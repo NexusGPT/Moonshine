@@ -3,6 +3,7 @@
    client (hard rule, U-08), Mathéo and Inès kept and standing under Sourced, Lucien skipped with a
    reason. Plus the 3 invented clients of C7. Marks and factor marks quote the person's own lines. */
 
+/** @import { Moment } from "./time.mjs" */
 import { row } from "../rows.mjs";
 import { FACTORS } from "../../../../src/contracts/base.mjs";
 import { eliaNeed, CRITERIA, criterionId } from "./need.mjs";
@@ -33,8 +34,8 @@ const langLine = p => `Languages: ${p.languages.map(l => (l.level ? `${l.name} (
 const placeLine = p => (p.location?.city ? `${p.location.city}, ${p.location.country}` : null);
 
 /** The marks of one person against the Hollisant criteria, each quoting a line of the profile. */
-export function marksOf(needId, p) {
-  const speaks = n => p.languages.some(l => l.name === n);
+export function marksOf(/** @type {string} */ needId, p) {
+  const speaks = (/** @type {string} */ n) => p.languages.some(l => l.name === n);
   return CRITERIA.map(c => {
     const criterionId_ = criterionId(needId, c.key);
     if (c.key === "studies") {
@@ -82,7 +83,12 @@ export function factorMarksOf(p) {
 }
 
 /** Evaluation, score and source of people judged for a need, ranked in the given order. */
-export function judgedRows(now, needId, people, { sourceKind = "campaign search", topScore = 92 } = {}) {
+export function judgedRows(
+  /** @type {Moment} */ now,
+  /** @type {string} */ needId,
+  people,
+  { sourceKind = "campaign search", topScore = 92 } = {}
+) {
   const at = daysAgo(now, 1);
   return people.flatMap((p, i) => [
     row("source", {
@@ -123,7 +129,13 @@ export function judgedRows(now, needId, people, { sourceKind = "campaign search"
   ]);
 }
 
-export const keep = (now, needId, personId, memberId = LENA, minutesAgo = 60) =>
+export const keep = (
+  /** @type {Moment} */ now,
+  /** @type {string} */ needId,
+  /** @type {number | string} */ personId,
+  memberId = LENA,
+  minutesAgo = 60
+) =>
   row("decision", {
     id: `dec-${needId}-${personId}`,
     needId,
@@ -134,7 +146,13 @@ export const keep = (now, needId, personId, memberId = LENA, minutesAgo = 60) =>
     at: plusMinutes(now, -minutesAgo),
     sample: true
   });
-export const skip = (now, needId, personId, reason, memberId = LENA) =>
+export const skip = (
+  /** @type {Moment} */ now,
+  /** @type {string} */ needId,
+  /** @type {string} */ personId,
+  /** @type {string} */ reason,
+  memberId = LENA
+) =>
   row("decision", {
     id: `dec-${needId}-${personId}`,
     needId,
@@ -148,7 +166,7 @@ export const skip = (now, needId, personId, reason, memberId = LENA) =>
 
 /** A pipeline row: the stage and the date of each stage reached so far. */
 export function pipelineRow(
-  now,
+  /** @type {Moment} */ now,
   { needId, personId, memberId = LENA, stage, daysInStage = 1, interviewAt = null, notes = null }
 ) {
   const at = daysAgo(now, daysInStage);
@@ -172,7 +190,7 @@ export function pipelineRow(
 }
 
 /** J1's state for Lena (without the identities: the state file adds them first). */
-export function eliaJudged(now, { pipeline = true } = {}) {
+export function eliaJudged(/** @type {Moment} */ now, { pipeline = true } = {}) {
   const people = castPeople();
   const ranked = people.filter(p => p.id !== P.zoe);
   return [

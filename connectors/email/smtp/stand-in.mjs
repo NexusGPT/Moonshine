@@ -43,6 +43,8 @@ function certificate() {
   return { dir, key: readFileSync(keyFile), cert: readFileSync(certFile), certFile };
 }
 
+/** @typedef {{ from?: string, to?: string, data: string }} Received */
+/** @param {{ security?: string, user?: string, password?: string, refuse?: "auth" | "rcpt" | null }} [given] */
 export async function startStandIn({
   security = "starttls",
   user = "mail.user@example.test",
@@ -51,28 +53,33 @@ export async function startStandIn({
 } = {}) {
   const { dir, key, cert, certFile } = certificate();
   const ctx = tls.createSecureContext({ key, cert });
+  /** @type {Received[]} */
   const received = [],
+    /** @type {boolean[]} */
     logins = [],
     sockets = new Set();
 
-  const talk = (sock, secure) => {
+  const talk = (/** @type {net.Socket} */ sock, /** @type {boolean} */ secure) => {
     let buf = "",
+      /** @type {{ from: string, to?: string } | null} */
       mail = null,
       inData = false,
+      /** @type {string[]} */
       data = [],
+      /** @type {"user" | { user: string } | null} */
       wantLogin = null;
-    const say = line => sock.write(line + "\r\n");
+    const say = (/** @type {string} */ line) => sock.write(line + "\r\n");
     const caps = () => [
       "250-stand-in.invalid",
       ...(secure ? ["250-AUTH PLAIN LOGIN"] : ["250-STARTTLS"]),
       "250 8BITMIME"
     ];
-    const signIn = (u, p) => {
+    const signIn = (/** @type {string} */ u, /** @type {string} */ p) => {
       const ok = refuse !== "auth" && u === user && p === password;
       logins.push(ok);
       say(ok ? "235 2.7.0 signed in" : "535 5.7.8 sign-in refused");
     };
-    const line = l => {
+    const line = (/** @type {string} */ l) => {
       if (inData) {
         if (l === ".") {
           inData = false;
@@ -135,7 +142,7 @@ export async function startStandIn({
           return say("502 5.5.2 unknown");
       }
     };
-    sock.on("data", c => {
+    sock.on("data", (/** @type {Buffer} */ c) => {
       buf += c.toString("utf8");
       let i;
       while ((i = buf.indexOf("\r\n")) >= 0) {
@@ -146,7 +153,7 @@ export async function startStandIn({
     });
     sock.on("error", () => {});
   };
-  const upgrade = raw => {
+  const upgrade = (/** @type {net.Socket} */ raw) => {
     const t = new tls.TLSSocket(raw, { isServer: true, secureContext: ctx });
     sockets.add(t);
     t.on("error", () => {});
@@ -164,9 +171,12 @@ export async function startStandIn({
           s.write("220 stand-in.invalid ready\r\n");
           talk(s, false);
         });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  /** @type {Promise<void>} */
+  const listening = new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  await listening;
+  const address = server.address();
   return {
-    port: server.address().port,
+    port: address && typeof address === "object" ? address.port : 0,
     ca: cert,
     caFile: certFile,
     received,

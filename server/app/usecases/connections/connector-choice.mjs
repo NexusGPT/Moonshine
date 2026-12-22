@@ -17,8 +17,8 @@ import { ROOT } from "../../../settings/load.mjs";
 import { keepDefault, PEOPLE } from "../../adapters/providers/store.mjs";
 import { ConnectionRefusal } from "./connector-keys.mjs";
 
-/** @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, any>> }> }} Db */
-/** @typedef {{ connectors: Record<string, string | undefined>, ai_steps?: Record<string, { runner: string, model?: string } | undefined> }} Settings */
+/** @typedef {import("../../db/database.mjs").Database} Db */
+/** @typedef {import("../../../settings/schema.mjs").Settings} Settings */
 /** @typedef {{ name: string, by: string, at: string }} Choice */
 
 export const CHOICE_KEY = "@server/connector-choice";
@@ -72,6 +72,7 @@ export async function readChoices(db) {
   /* the first start reads this before the database steps made the table */
   const there = await db.query("select to_regclass('app_state') as t");
   if (!there.rows[0]?.t) return {};
+  /** @type {import("../../db/database.mjs").Rows<{ value: Record<string, Choice> | null }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [CHOICE_KEY]);
   return rows[0]?.value ?? {};
 }

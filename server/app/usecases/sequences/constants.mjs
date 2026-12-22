@@ -22,21 +22,21 @@ export const SENT_SHOWN_HOURS = 24;
 
 /** Ids derived from the natural key, so a repeated tick or send writes the same row once. */
 export const IDS = Object.freeze({
-  sequence: needId => `seq-${needId}`,
-  step: (sequenceId, number) => `${sequenceId}-step-${number}`,
-  enrolment: (sequenceId, personId) => `${sequenceId}-enr-${personId}`,
-  followUp: (enrolmentId, step) => `fu-${enrolmentId}-${step}`,
-  alert: (enrolmentId, step) => `alert-fu-${enrolmentId}-${step}`
+  sequence: (/** @type {string} */ needId) => `seq-${needId}`,
+  step: (/** @type {string} */ sequenceId, /** @type {number} */ number) => `${sequenceId}-step-${number}`,
+  enrolment: (/** @type {string} */ sequenceId, /** @type {string} */ personId) => `${sequenceId}-enr-${personId}`,
+  followUp: (/** @type {string} */ enrolmentId, /** @type {number} */ step) => `fu-${enrolmentId}-${step}`,
+  alert: (/** @type {string} */ enrolmentId, /** @type {number} */ step) => `alert-fu-${enrolmentId}-${step}`
 });
 
 export const SAY = Object.freeze({
-  noText: n => `Step ${n} has no text. Fix it to publish.`,
+  noText: (/** @type {number} */ n) => `Step ${n} has no text. Fix it to publish.`,
   noSteps: "Add a step to publish.",
-  linkedInDays: (n, days) =>
+  linkedInDays: (/** @type {number} */ n, /** @type {number} */ days) =>
     `Step ${n} waits ${days} days; LinkedIn allows ${DEFAULT_SEQUENCE.minDays} to ${DEFAULT_SEQUENCE.maxDays}. Fix it to publish.`,
   stopsWhen: "Stops when the person replies",
   notYours: "This sequence is not one of yours",
-  stepGap: max => `Add the steps in order: the next step is ${max + 1}`,
+  stepGap: (/** @type {number} */ max) => `Add the steps in order: the next step is ${max + 1}`,
   noSequence: "Name the sequence: ?id=<sequence id>",
   firstSignIn: "finish your first sign-in: you have no team yet",
   noAccess: `no access: you are not in the ${productName()} group`,

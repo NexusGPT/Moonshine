@@ -10,25 +10,54 @@
    The one I/O of this file is the step runner every AI route calls (askStep): server/ai/step.mjs runStep, the step's
    folder ai-steps/<step>/ and the runner the settings name for it. The tests swap it (useStepRunner). */
 
+/** @import * as Tasks from "../../../../src/contracts/ai-tasks.mjs" */
+/** @import { RunInput, RunOutput } from "../../../connectors/contracts/ai-steps.mjs" */
 import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
 import { z } from "zod";
 import { runStep } from "../../../ai/step.mjs";
 import { productName } from "../../../settings/load.mjs";
 import { ordersTheReader } from "./_ai-words.mjs";
 
+/* The includes() of a fixed list of words takes any string. */
+/** @type {readonly string[]} */
+const FACTOR_NAMES = FACTORS;
+/** @type {readonly string[]} */
+const CHANNEL_NAMES = CHANNELS;
+/** @type {readonly string[]} */
+const LANGUAGE_NAMES = LANGUAGES;
+
+/** @typedef {{ name?: string, type?: string, assess?: string, weight?: number | string }} ScreenCriterion */
+/** @typedef {{ title?: string, company?: string, industry?: string, description?: string, from?: number | string | null, to?: number | string | null }} ScreenPosition */
+/** The person as a screen sends it: every field may be missing, and a list item may be a plain string.
+    @typedef {{ name?: string, first?: string, firstName?: string, last?: string, lastName?: string, headline?: string, summary?: string,
+      location?: string | { city?: string, country?: string }, years_total?: number | string | null, positions?: ScreenPosition[],
+      education?: (string | { degree?: string, field?: string, school?: string })[], certifications?: (string | { name?: string, by?: string })[],
+      skills?: string[], languages?: (string | { name?: string, level?: string })[],
+      currentRole?: string, currentCompany?: string, title?: string, company?: string }} ScreenPerson */
+/** The step of a message as a screen sends it. @typedef {{ intent?: string, number?: number | string, channel?: string, text?: string }} ScreenStep */
+/** @typedef {{ person?: ScreenPerson, step?: ScreenStep, language?: string, need?: { title?: string, sector?: string },
+      template?: string | { text?: string }, criteria?: (string | ScreenCriterion)[], signature?: string }} WriteMessageBody */
+/** What askStep and the runners put on the error they throw. @typedef {{ timedOut?: unknown, name?: unknown, code?: unknown, message?: unknown }} StepFailure */
+
 export const LIMITS = Object.freeze({ textChars: 20000, jsonChars: 60000 });
 
 /* ---- the step runner of every AI route ---- */
 
+/** @typedef {(step: string, input: RunInput["input"]) => Promise<RunOutput>} StepRunner */
+/** @type {{ run: StepRunner }} */
 const RUNNER = { run: (step, input) => runStep(step, input) };
 /** Tests only: answer every step through `fn(step, input)` -> { output, sample }; no argument puts runStep back. */
-export function useStepRunner(fn) {
+export function useStepRunner(/** @type {StepRunner | null} */ fn) {
   RUNNER.run = fn || ((step, input) => runStep(step, input));
 }
 
 /** One AI step for one input, within `timeoutMs`: { output, sample }. Throws an error with `timedOut` when late,
     and the runner's own error (StepError: the step's folder or the runner's answer) else. */
-export async function askStep(step, input, timeoutMs) {
+export async function askStep(
+  /** @type {string} */ step,
+  /** @type {RunInput["input"]} */ input,
+  /** @type {number} */ timeoutMs
+) {
   let timer;
   const late = new Promise((_, reject) => {
     timer = setTimeout(
@@ -49,17 +78,22 @@ export async function askStep(step, input, timeoutMs) {
 }
 
 /** A plain reason for the screen when a step failed; never the input, never a setting's value. */
-export function stepReason(err, step, timeoutMs) {
-  if (err?.timedOut) return `the AI step ${step} gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds`;
-  if (err?.name === "StepError")
+/** @param {unknown} err @returns {StepFailure} */
+export const failureOf = err => (err !== null && typeof err === "object" ? err : {});
+
+export function stepReason(/** @type {unknown} */ error, /** @type {string} */ step, /** @type {number} */ timeoutMs) {
+  const err = failureOf(error);
+  if (err.timedOut) return `the AI step ${step} gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds`;
+  if (err.name === "StepError")
     return `the AI step ${step} is not ready on this server: ${String(err.message).replace(/^AI step [a-z0-9-]+: /, "")}`;
-  if (err?.code === "refused") return `the AI step ${step} refused the request`;
-  if (err?.code === "internal") return `the AI step ${step} answered something ${productName()} cannot read`;
+  if (err.code === "refused") return `the AI step ${step} refused the request`;
+  if (err.code === "internal") return `the AI step ${step} answered something ${productName()} cannot read`;
   return `the AI step ${step} could not be reached`;
 }
 
 /** @param {unknown} v */
 const str = v => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
+/** @template T @param {T[] | undefined} v @returns {T[]} */
 const list = v => (Array.isArray(v) ? v : []);
 /** @param {string[]} a */
 const uniq = a => [...new Set(a.filter(Boolean))];
@@ -73,7 +107,7 @@ export const needTextSchema = z
   .max(LIMITS.textChars, { error: `text is at most ${LIMITS.textChars} characters` });
 
 /** A field an AI step takes whole: an object or a list, at most LIMITS.jsonChars characters as JSON. */
-export function jsonFieldSchema(field, kind) {
+export function jsonFieldSchema(/** @type {string} */ field, /** @type {string} */ kind) {
   const required = `${field} is required (${kind === "array" ? "a list" : "an object"})`;
   const whole =
     kind === "array"
@@ -86,16 +120,17 @@ export function jsonFieldSchema(field, kind) {
 
 /* ---- read-need ---- */
 
-export function readNeedInput(body, today) {
+export function readNeedInput(/** @type {{ text: string }} */ body, /** @type {string} */ today) {
   return { needText: str(body.text), today };
 }
 
+/** @type {{ [priority: string]: number }} */
 const WEIGHT = { "must-have": 3, stated: 2, assumed: 1 };
 
 /** Task output { noNeed, title, criteria[{ text, priority, factor, origin, quote, what? }], conditions, questions } -> contract. */
-export function mapReadNeed(out) {
+export function mapReadNeed(/** @type {z.infer<typeof Tasks.readNeedOutputSchema>} */ out) {
   const crit = list(out?.criteria);
-  const byFactor = f => uniq(crit.filter(c => c?.factor === f).map(c => str(c.text)));
+  const byFactor = (/** @type {string} */ f) => uniq(crit.filter(c => c?.factor === f).map(c => str(c.text)));
   const years = crit
     .filter(c => c?.factor === "experience" || c?.factor === "seniority")
     .map(c => /(\d{1,2})\s*\+?\s*(?:years?|ans?|jaar)/i.exec(str(c.text)))
@@ -145,7 +180,8 @@ function told(v) {
 
 /** The screen's person (headline, summary, location, positions, education, certifications, skills, languages)
     as one fact per line. No name is sent: the task needs none; no order to the AI either (told). */
-export function personLines(p) {
+export function personLines(/** @type {ScreenPerson} */ p) {
+  /** @type {string[]} */
   const lines = [];
   if (told(p.headline)) lines.push(`headline: ${told(p.headline)}`);
   if (told(p.summary)) lines.push(`summary: ${told(p.summary)}`);
@@ -178,6 +214,7 @@ export function personLines(p) {
   return lines;
 }
 
+/** @type {[string, RegExp][]} */
 const FACTOR_WORDS = [
   ["languages", /\b(language|english|french|dutch|german|spanish|bilingual|langue|taal)\b/i],
   ["location", /\b(location|based|on.?site|remote|hybrid|city|relocat)/i],
@@ -188,13 +225,16 @@ const FACTOR_WORDS = [
   ["sector", /\b(sector|industry|banking|insurance|pharma|public sector|telecom|energy)\b/i],
   ["experience", /\b(years?|experience)\b/i]
 ];
-const factorOf = c => {
+const factorOf = (/** @type {ScreenCriterion} */ c) => {
   const t = `${str(c?.name)} ${str(c?.assess)}`;
   const hit = FACTOR_WORDS.find(([, re]) => re.test(t));
-  return hit && FACTORS.includes(hit[0]) ? hit[0] : null;
+  return hit && FACTOR_NAMES.includes(hit[0]) ? hit[0] : null;
 };
 
-export function scorePersonInput(body, today) {
+export function scorePersonInput(
+  /** @type {{ criteria?: ScreenCriterion[], needTitle?: string, person?: ScreenPerson }} */ body,
+  /** @type {string} */ today
+) {
   const criteria = list(body.criteria)
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => str(c?.name))
@@ -215,6 +255,7 @@ export function scorePersonInput(body, today) {
 /** A quoted line as compared with the lines sent: trimmed, its white space folded. @param {unknown} s */
 const oneLine = s => str(s).normalize("NFC").replace(/\s+/g, " ");
 
+/** @type {{ [status: string]: { score: number, sure: string } }} */
 const MARK = {
   met: { score: 100, sure: "high" },
   likely: { score: 70, sure: "medium" },
@@ -227,7 +268,11 @@ const MARK = {
     total: 0 to 100, the mean of the criterion scores weighted by the screen's weight (a hard criterion with
     weight 0 counts 1); a hard criterion "not met" caps the total at 30. Null when there is no mark.
     @returns {{ scores: Array<{ name: string, status: string, score: number, sure: string, why: string, evidence: string[] }>, total: number | null, reasonLine: string | null, traits: string[] }} */
-export function mapScorePerson(out, input, criteria) {
+export function mapScorePerson(
+  /** @type {z.infer<typeof Tasks.judgeProfileOutputSchema>} */ out,
+  /** @type {{ criteria: { id: string, text: string }[], profileLines: string[] }} */ input,
+  /** @type {ScreenCriterion[] | undefined} */ criteria
+) {
   const marks = list(out?.marks),
     sent = new Set(input.profileLines.map(oneLine));
   const scores = input.criteria.map((ic, k) => {
@@ -274,9 +319,12 @@ export function mapScorePerson(out, input, criteria) {
 
 /* ---- write-message ---- */
 
+/** @type {{ [channel: string]: string }} */
 const CHANNEL = { linkedin: "LinkedIn", inmail: "InMail", email: "email", mail: "email" };
+/** @type {{ [name: string]: number }} */
 const STEP = { first: 1, intro: 1, reply: 1, follow: 2, "follow-up": 2, followup: 2, second: 2, last: 3, third: 3 };
 /* Starter base texts, in English: the task writes them in the asked language and drops a sentence whose fact is missing. */
+/** @type {{ [kind: string]: string }} */
 const STARTER = {
   first:
     "Hello {firstName},\n\nI am a Business Manager and I am looking for a {role} for a client in {sector}. Your experience at {lastExperience} caught my eye. Would you be open to a short call this week?\n\n{signature}",
@@ -288,7 +336,7 @@ const STARTER = {
     "Hello {firstName},\n\nThank you for your message. I would be glad to tell you more about the {role} mission for a client in {sector}. Would you have 15 minutes for a call this week?\n\n{signature}"
 };
 
-export function writeMessageInput(body, today) {
+export function writeMessageInput(/** @type {WriteMessageBody} */ body, /** @type {string} */ today) {
   const p = body.person || {};
   const full = str(p.name) || [str(p.first ?? p.firstName), str(p.last ?? p.lastName)].filter(Boolean).join(" ");
   const [firstName = "", ...rest] = full.split(/\s+/).filter(Boolean);
@@ -297,7 +345,7 @@ export function writeMessageInput(body, today) {
   const intent = str(step.intent);
   const n = Number(step.number);
   const channel =
-    CHANNEL[str(step.channel).toLowerCase()] ?? (CHANNELS.includes(step.channel) ? step.channel : "LinkedIn");
+    CHANNEL[str(step.channel).toLowerCase()] ?? (CHANNEL_NAMES.includes(step.channel) ? step.channel : "LinkedIn");
   const lang = str(body.language).toLowerCase();
   const title = str(body.need?.title);
   /* The task rewrites a BASE TEXT with the placeholders {firstName}, {role}, {sector}, {lastExperience}, {signature}.
@@ -313,7 +361,7 @@ export function writeMessageInput(body, today) {
   const kind = /reply|answer/.test(low) ? "reply" : stepNo > 1 ? "follow" : title ? "first" : "general";
   const base = str(step.text) || str(body.template?.text ?? body.template) || STARTER[kind];
   return {
-    language: LANGUAGES.includes(lang) ? lang : "en",
+    language: LANGUAGE_NAMES.includes(lang) ? lang : "en",
     step: stepNo,
     channel,
     template: { case: title ? "specific mission" : "general", text: base },
@@ -335,7 +383,7 @@ export function writeMessageInput(body, today) {
 }
 
 /** Task output { language, subject, text } -> contract { subject, text }. */
-export function mapWriteMessage(out) {
+export function mapWriteMessage(/** @type {{ language?: string, subject?: string, text?: string }} */ out) {
   return {
     subject: out?.subject ? str(out.subject) : null,
     text: out?.text ? str(out.text) : "",

@@ -20,6 +20,11 @@ import https from "node:https";
 import net from "node:net";
 import { lookup as dnsLookup } from "node:dns/promises";
 
+/** The answer of one GET. @typedef {{ status: number, headers: import("node:http").IncomingHttpHeaders, body: Buffer }} HttpsAnswer */
+/** The options of one GET. @typedef {{ timeoutMs: number, maxBytes: number, accept: string }} GetOptions */
+/** One GET with no redirect followed. @typedef {(url: string, opts: GetOptions) => Promise<HttpsAnswer>} Get */
+/** The addresses of a host name. @typedef {(host: string) => Promise<import("node:dns").LookupAddress[]>} Lookup */
+
 export const PAGE_MAX = 300 * 1024;
 export const IMAGE_MAX = 150 * 1024;
 export const LINKS_TRIED = 3;
@@ -41,7 +46,7 @@ const RESERVED_TLD = new Set([
 ]);
 
 /** A plain host name in lower case, or null. */
-export function cleanHost(v) {
+export function cleanHost(/** @type {unknown} */ v) {
   const h = typeof v === "string" ? v.trim().toLowerCase().replace(/\.$/, "") : "";
   if (!h || h.length > 253 || net.isIP(h)) return null;
   const parts = h.split(".");
@@ -53,7 +58,7 @@ export function cleanHost(v) {
 }
 
 /** The host of a company's web site as a person types it ("brivane.com", "https://brivane.com/about"), or null. */
-export function siteHost(site) {
+export function siteHost(/** @type {string} */ site) {
   const s = typeof site === "string" ? site.trim() : "";
   if (!s) return null;
   let u;
@@ -66,8 +71,9 @@ export function siteHost(site) {
   return cleanHost(u.hostname);
 }
 
-const v4num = a => a.split(".").reduce((n, x) => n * 256 + Number(x), 0);
-const V4_BLOCKED = [
+const v4num = (/** @type {string} */ a) => a.split(".").reduce((n, x) => n * 256 + Number(x), 0);
+/** @type {[string, number][]} */
+const V4_RANGES = [
   ["0.0.0.0", 8],
   ["10.0.0.0", 8],
   ["100.64.0.0", 10],
@@ -83,12 +89,13 @@ const V4_BLOCKED = [
   ["203.0.113.0", 24],
   ["224.0.0.0", 4],
   ["240.0.0.0", 4]
-].map(([b, bits]) => [v4num(b), bits]);
-function v4Public(a) {
+];
+const V4_BLOCKED = V4_RANGES.map(([b, bits]) => [v4num(b), bits]);
+function v4Public(/** @type {string} */ a) {
   const n = v4num(a);
   return !V4_BLOCKED.some(([b, bits]) => Math.floor(n / 2 ** (32 - bits)) === Math.floor(b / 2 ** (32 - bits)));
 }
-function v6Words(a) {
+function v6Words(/** @type {string} */ a) {
   let s = a.toLowerCase().split("%")[0];
   const tail = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
   if (tail) {
@@ -102,7 +109,7 @@ function v6Words(a) {
   return [...L, ...fill, ...R].map(x => parseInt(x || "0", 16));
 }
 /** True only for a public unicast address. */
-export function isPublicAddress(a) {
+export function isPublicAddress(/** @type {string} */ a) {
   const kind = net.isIP(String(a || ""));
   if (kind === 4) return v4Public(a);
   if (kind !== 6) return false;
@@ -110,7 +117,7 @@ export function isPublicAddress(a) {
   if (w.length !== 8 || w.some(x => !Number.isFinite(x))) return false;
   if (w.every(x => x === 0)) return false; // ::
   if (w.slice(0, 7).every(x => x === 0) && w[7] === 1) return false; // ::1
-  const asV4 = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  const asV4 = (/** @type {number} */ hi, /** @type {number} */ lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
   if (w.slice(0, 5).every(x => x === 0) && (w[5] === 0xffff || w[5] === 0)) return v4Public(asV4(w[6], w[7])); // mapped, compatible
   if (w[0] === 0x64 && w[1] === 0xff9b) return v4Public(asV4(w[6], w[7])); // NAT64
   if ((w[0] & 0xfe00) === 0xfc00) return false; // unique local
@@ -122,9 +129,10 @@ export function isPublicAddress(a) {
   return true;
 }
 
-const systemLookup = h => dnsLookup(h, { all: true, verbatim: true });
+const systemLookup = (/** @type {string} */ h) => dnsLookup(h, { all: true, verbatim: true });
 
 /** A lookup for node:https that answers only public addresses: the address connected to is the one checked. */
+/** @param {Lookup} [resolve] @returns {import("node:net").LookupFunction} */
 export function checkedLookup(resolve = systemLookup) {
   return (host, opts, cb) => {
     if (typeof opts === "function") {
@@ -149,6 +157,7 @@ export function checkedLookup(resolve = systemLookup) {
 }
 
 /** One https GET with no redirect followed: { status, headers, body } where body holds at most maxBytes + 1 bytes. */
+/** @param {string} url @param {GetOptions} opts @param {Lookup} [resolve] @returns {Promise<HttpsAnswer>} */
 export function httpsGet(url, { timeoutMs, maxBytes, accept }, resolve = systemLookup) {
   return new Promise((done, fail) => {
     const req = https.get(
@@ -159,6 +168,7 @@ export function httpsGet(url, { timeoutMs, maxBytes, accept }, resolve = systemL
         headers: { "user-agent": "Mozilla/5.0 (compatible; AppIcon/1.0)", accept, "accept-encoding": "identity" }
       },
       res => {
+        /** @type {Buffer[]} */
         const chunks = [];
         let size = 0;
         res.on("data", c => {
@@ -166,10 +176,10 @@ export function httpsGet(url, { timeoutMs, maxBytes, accept }, resolve = systemL
           size += c.length;
           if (size > maxBytes) {
             res.destroy();
-            done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) });
+            done({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) });
           }
         });
-        res.on("end", () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on("end", () => done({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
         res.on("error", fail);
       }
     );
@@ -181,7 +191,7 @@ export function httpsGet(url, { timeoutMs, maxBytes, accept }, resolve = systemL
 }
 
 /** The image type from the first bytes; SVG and anything else is null. */
-export function sniff(b) {
+export function sniff(/** @type {Buffer} */ b) {
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.length >= 6 && b.subarray(0, 4).toString("latin1") === "GIF8") return "image/gif";
@@ -198,8 +208,9 @@ const IMAGE_TYPES = /^image\/(png|jpeg|jpg|pjpeg|gif|webp|x-icon|vnd\.microsoft\
 const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The largest PNG picture inside an ICO file, or null (an ICO of bitmaps only). */
-export function pngOfIco(b) {
+export function pngOfIco(/** @type {Buffer} */ b) {
   if (b.length < 6 || b.readUInt16LE(0) !== 0 || b.readUInt16LE(2) !== 1) return null;
+  /** @type {{ side: number, body: Buffer } | null} */
   let best = null;
   for (let i = 0, n = b.readUInt16LE(4); i < n && 6 + 16 * (i + 1) <= b.length; i++) {
     const at = 6 + 16 * i;
@@ -213,7 +224,7 @@ export function pngOfIco(b) {
 }
 
 /** The contract's picture of an image body: png, jpg or webp; null for any other. */
-function pictureOf(type, body) {
+function pictureOf(/** @type {string} */ type, /** @type {Buffer} */ body) {
   if (type === "image/png") return { type: "png", base64: body.toString("base64") };
   if (type === "image/jpeg") return { type: "jpg", base64: body.toString("base64") };
   if (type === "image/webp") return { type: "webp", base64: body.toString("base64") };
@@ -224,11 +235,11 @@ function pictureOf(type, body) {
   return null;
 }
 
-const attr = (tag, name) => {
+const attr = (/** @type {string} */ tag, /** @type {string} */ name) => {
   const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
   return m ? (m[1] ?? m[2] ?? m[3] ?? "").trim() : null;
 };
-const decode = s =>
+const decode = (/** @type {string} */ s) =>
   s
     .replace(/&amp;/gi, "&")
     .replace(/&#x2f;/gi, "/")
@@ -236,7 +247,8 @@ const decode = s =>
     .replace(/&#39;/g, "'");
 
 /** The icon links of a page, largest first: [{ href, size }]. SVG and data: links are left out. */
-export function iconLinks(html) {
+export function iconLinks(/** @type {unknown} */ html) {
+  /** @type {{ href: string, size: number }[]} */
   const out = [];
   for (const m of String(html).matchAll(/<link\b[^>]*>/gi)) {
     const tag = m[0];
@@ -254,10 +266,11 @@ export function iconLinks(html) {
   return out.sort((a, b) => b.size - a.size);
 }
 
+/** @param {{ get?: Get, lookup?: Lookup }} [given] */
 export function makeReader({ get, lookup = systemLookup } = {}) {
-  const request = get ?? ((url, opts) => httpsGet(url, opts, lookup));
+  const request = get ?? ((/** @type {string} */ url, /** @type {GetOptions} */ opts) => httpsGet(url, opts, lookup));
 
-  async function hostIsPublic(host) {
+  async function hostIsPublic(/** @type {string} */ host) {
     try {
       const addrs = await lookup(host);
       return Array.isArray(addrs) && addrs.length > 0 && addrs.every(x => isPublicAddress(x?.address));
@@ -266,8 +279,8 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
     }
   }
 
-  /** A checked https URL, or null. */
-  async function checkedUrl(raw, baseUrl) {
+  /** A checked https URL, or null. @param {string} [baseUrl] */
+  async function checkedUrl(/** @type {string} */ raw, baseUrl) {
     let u;
     try {
       u = new URL(raw, baseUrl);
@@ -282,9 +295,10 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
   }
 
   /** GET with at most MAX_REDIRECTS redirects, each checked. null on a refusal, a failure or a body over the limit. */
-  async function follow(url, maxBytes, accept) {
+  async function follow(/** @type {string} */ url, /** @type {number} */ maxBytes, /** @type {string} */ accept) {
     let at = await checkedUrl(url);
     for (let hop = 0; at && hop <= MAX_REDIRECTS; hop++) {
+      /** @type {HttpsAnswer} */
       let r;
       try {
         r = await request(at, { timeoutMs: TIMEOUT_MS, maxBytes, accept });
@@ -303,7 +317,7 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
     return null;
   }
 
-  async function image(url) {
+  async function image(/** @type {string} */ url) {
     const r = await follow(url, IMAGE_MAX, "image/png,image/x-icon,image/*;q=0.8");
     if (!r) return null;
     const declared = String(r.headers["content-type"] || "")
@@ -315,14 +329,14 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
     return pictureOf(type, r.body);
   }
 
-  async function read(host) {
+  async function read(/** @type {string} */ host) {
     if (!(await hostIsPublic(host))) return "not-public";
     const page = await follow(`https://${host}/`, PAGE_MAX, "text/html");
     const links = page ? iconLinks(page.body.toString("utf8")).slice(0, LINKS_TRIED) : [];
     for (const l of links) {
       let url;
       try {
-        url = new URL(l.href, page.url).toString();
+        url = new URL(l.href, page?.url).toString();
       } catch {
         continue;
       }

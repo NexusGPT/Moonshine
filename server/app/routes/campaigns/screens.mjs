@@ -1,6 +1,7 @@
 /* Screen reads of campaigns: thin. Who calls (any member or partner: everyone reads every team's campaigns,
    signed choice 9), parse the query, ONE use case (one SQL statement), check against the contract, send. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
 import {
   campaignsReadSchema,
@@ -20,13 +21,14 @@ import { readCompare } from "../../usecases/campaigns/read-compare.mjs";
 import { CampaignRefusal } from "../../usecases/campaigns/refusal.mjs";
 import { nowOf, isoSecond, checked } from "./_http.mjs";
 
-const opt = (ctx, name) => (ctx.query.get(name) ?? "").trim() || null;
+const opt = (/** @type {Ctx} */ ctx, /** @type {string} */ name) => (ctx.query.get(name) ?? "").trim() || null;
 
+/** @param {string} screen @param {import("zod").ZodType} schema @param {(ctx: Ctx, memberId: string, now: Date) => unknown} run */
 function read(screen, schema, run) {
   return {
     method: "GET",
     path: `/api/screens/${screen}`,
-    async handler(ctx) {
+    async handler(/** @type {Ctx} */ ctx) {
       const me = await requireRole(ctx, "member");
       if (!me) return;
       const now = nowOf(ctx);
@@ -43,25 +45,25 @@ function read(screen, schema, run) {
 }
 
 export const routes = [
-  read("campaigns", campaignsReadSchema, (ctx, memberId, now) => {
+  read("campaigns", campaignsReadSchema, (/** @type {Ctx} */ ctx, memberId, now) => {
     const scope = opt(ctx, "scope") ?? "me";
-    if (!CAMPAIGN_SCOPES.includes(scope))
+    if (!CAMPAIGN_SCOPES.some(s => s === scope))
       ctx.fail("invalid", `scope must be one of ${CAMPAIGN_SCOPES.join(", ")}`, "scope");
     return readCampaigns(ctx.db, { memberId, scope, now: now.toISOString() });
   }),
-  read("campaign", campaignReadSchema, (ctx, memberId, now) =>
+  read("campaign", campaignReadSchema, (/** @type {Ctx} */ ctx, memberId, now) =>
     readCampaign(ctx.db, { memberId, campaignId: opt(ctx, "campaignId"), now: now.toISOString() })
   ),
-  read("campaign-new", campaignNewReadSchema, (ctx, memberId) =>
+  read("campaign-new", campaignNewReadSchema, (/** @type {Ctx} */ ctx, memberId) =>
     readCampaignNew(ctx.db, { memberId, needId: opt(ctx, "needId") })
   ),
-  read("campaign-run", campaignRunReadSchema, (ctx, memberId) =>
+  read("campaign-run", campaignRunReadSchema, (/** @type {Ctx} */ ctx, memberId) =>
     readCampaignRun(ctx.db, { memberId, runId: opt(ctx, "runId") })
   ),
-  read("review-queue", reviewQueueReadSchema, (ctx, memberId) =>
+  read("review-queue", reviewQueueReadSchema, (/** @type {Ctx} */ ctx, memberId) =>
     readReviewQueue(ctx.db, { memberId, campaignId: opt(ctx, "campaignId") })
   ),
-  read("compare", compareReadSchema, (ctx, memberId) => {
+  read("compare", compareReadSchema, (/** @type {Ctx} */ ctx, memberId) => {
     const raw = opt(ctx, "personIds");
     const personIds = raw
       ? [

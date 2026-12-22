@@ -10,6 +10,8 @@
       The first condition of kind deadline that carries a date fills need.deadline.
    5. record.changed to the caller after the commit. Out: ActionResult with one change per criterion and the deadline. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { NeedArgs, ActionInput } from "../types.ts" */
 import { randomUUID } from "node:crypto";
 import { readNeedOutputSchema } from "../../../../src/contracts/index.mjs";
 import { writableNeed, NeedActionError } from "./need-access.mjs";
@@ -26,7 +28,11 @@ const INSERT_SQL = `insert into criterion (id, need_id, text, priority, factor, 
   from jsonb_to_recordset($2::jsonb) as x(id text, text text, priority text, factor text, origin text, quote text)`;
 const DEADLINE_SQL = "update need set deadline = $2 where id = $1";
 
+/** The runner of an AI step: answers { output, sample }.
+    @typedef {(name: string, input: { needText: string, today: string }) => Promise<{ output: unknown, sample?: boolean }>} RunStep */
+
 /** The step's answer, or a NeedActionError with a plain reason (never the input, never a setting's value). */
+/** @param {RunStep} runStep @param {{ needText: string, today: string }} input */
 async function askStep(runStep, input) {
   let got;
   try {
@@ -39,7 +45,9 @@ async function askStep(runStep, input) {
         : code === "refused"
           ? `the AI step ${READ_NEED_STEP} refused the request`
           : `the AI step ${READ_NEED_STEP} could not be reached`;
-    throw Object.assign(new NeedActionError(code, reason, null), { stepError: String(e?.message ?? e) });
+    throw Object.assign(new NeedActionError(code, reason, null), {
+      stepError: String(e instanceof Error ? e.message : e)
+    });
   }
   const p = readNeedOutputSchema.safeParse(got?.output);
   if (!p.success)
@@ -54,6 +62,7 @@ async function askStep(runStep, input) {
   return { output: p.data, sample: got.sample === true };
 }
 
+/** @param {NeedArgs<ActionInput<"read-need">> & { runStep: RunStep }} args */
 export async function readNeed({ db, memberId, input, runStep, publish, now }) {
   const need = await writableNeed(db, memberId, input.needId);
   const at = isoNow(now);
@@ -70,8 +79,10 @@ export async function readNeed({ db, memberId, input, runStep, publish, now }) {
   }));
   const deadline = output.conditions.find(c => c.kind === "deadline" && c.date)?.date ?? null;
 
-  const changes = await db.transaction(async tx => {
-    const removed = (await tx.query(DELETE_READ_SQL, [need.id])).rows;
+  const changes = await db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ id: string, text: string }>} */
+    const deleted = await tx.query(DELETE_READ_SQL, [need.id]);
+    const removed = deleted.rows;
     if (rows.length) await tx.query(INSERT_SQL, [need.id, JSON.stringify(rows), sample]);
     const out = [
       ...removed.map(r => change("criterion", r.id, "text", r.text, null)),

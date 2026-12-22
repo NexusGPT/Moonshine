@@ -17,7 +17,7 @@ export const CREDENTIAL_VAR = "APP_LINKDAPI_CREDENTIAL_ID";
 const LIVE_FILE_VAR = "APP_PDL_LIVE_FILE",
   LIVE_VAR = "APP_PDL_LIVE",
   LIVE_FILE_DEFAULT = "~/.app-secrets/pdl.live";
-const setting = (name, fallback) => {
+const setting = (/** @type {string} */ name, /** @type {string} */ fallback) => {
   const v = process.env[name];
   const p = typeof v === "string" && v.trim() ? v.trim() : fallback;
   return p && p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p;
@@ -59,6 +59,7 @@ export function availability() {
 }
 
 /** True when the firm tool's call never reached the tool (firm-tool.mjs: class not-set-up or unreachable): no credit is spent. */
+/** @param {{ message?: unknown, toolStatus?: unknown, rateLimited?: unknown, nexusStatus?: unknown } | null | undefined} err */
 export function neverLeft(err) {
   const m = String(err?.message ?? "");
   if (Number.isInteger(err?.toolStatus) || err?.rateLimited === true || err?.nexusStatus) return false;

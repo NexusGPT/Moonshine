@@ -21,7 +21,9 @@ import {
 import { listOf, totalOf, isoDay } from "./map-common.mjs";
 import { toPersonLine } from "./map-person.mjs";
 
-/** @param {{ execute: import("../call.mjs").Execute, now?: () => Date }} deps @param {{ kind: 'candidates'|'bench'|'soon'|'bench-soon', q: string|null, page: number, withinDays?: number }} req */
+/** @typedef {{ kind: 'candidates'|'bench'|'soon'|'bench-soon', q: string|null, page: number, withinDays?: number }} Req */
+
+/** @param {{ execute: import("../call.mjs").Execute, now?: () => Date }} deps @param {Req} req */
 export async function readPeople(deps, { kind, q, page, withinDays }) {
   if (kind === "soon" || kind === "bench-soon") return readSoon(deps, { kind, q, page, withinDays });
   const base = { sort: "creationDate", order: "desc", page, maxResults: MAX_ROWS, ...(q ? { keywords: q } : {}) };
@@ -37,7 +39,7 @@ export async function readPeople(deps, { kind, q, page, withinDays }) {
 }
 
 /** "YYYY-MM-DD" of a moment in the firm's time zone. */
-const firmDay = d =>
+const firmDay = (/** @type {Date} */ d) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: FIRM_TIME_ZONE,
     year: "numeric",
@@ -46,17 +48,19 @@ const firmDay = d =>
   }).format(d);
 
 /** The day `n` days after an ISO day. */
-const addDays = (day, n) => {
+const addDays = (/** @type {string} */ day, /** @type {number | undefined} */ n) => {
   const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
+  d.setUTCDate(d.getUTCDate() + Number(n));
   return d.toISOString().slice(0, 10);
 };
 
 /** The Mission consultants inside the window, read page by page; plus the bench first for "bench-soon". */
+/** @param {{ execute: import("../call.mjs").Execute, now?: () => Date }} deps @param {Req} req */
 async function readSoon(deps, { kind, q, page, withinDays }) {
   const from = firmDay(typeof deps.now === "function" ? deps.now() : new Date());
   const to = addDays(from, withinDays);
   const keywords = q ? { keywords: q } : {};
+  /** @type {(ReturnType<typeof toPersonLine> & { overdue: boolean })[]} */
   let bench = [];
   let benchComplete = true;
   if (kind === "bench-soon") {
@@ -75,6 +79,7 @@ async function readSoon(deps, { kind, q, page, withinDays }) {
   let scanned = 0;
   let undated = 0;
   let complete = false;
+  /** @type {{ d: string, line: ReturnType<typeof toPersonLine> & { overdue: boolean } }[]} */
   const kept = [];
   for (let call = 1; call <= SOON_MAX_CALLS; call += 1) {
     const a = await callCrm(deps, "searchResources", {

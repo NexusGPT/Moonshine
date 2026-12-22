@@ -1,5 +1,6 @@
 /* The fixture CRM connector: invented data only, held in memory. Every core lane tests against it; it is the
    smallest connector that passes the CRM contract (pnpm run test:connector crm fixture). */
+/** @import { CrmConnector } from "../../contracts/crm.mjs" */
 
 import { ConnectorError } from "../../errors.mjs";
 
@@ -50,11 +51,14 @@ const CLIENTS = [
   { id: "client-2", name: "Lumenhal", site: null, own: false }
 ];
 /* Two invented saved views: views() answers their id and label, viewPeople({ id }) the people each holds. */
+/** @type {{ id: string, label: string, test: (p: (typeof PEOPLE)[number]) => boolean }[]} */
 const VIEWS = [
   { id: "all-people", label: "All people", test: () => true },
   { id: "my-people", label: "My people", test: p => p.history.length > 0 }
 ];
+/** @template T @param {T[]} items */
 const page = items => ({ items, next: null });
+/** @template {{ id: string }} T @param {T[]} list @param {string} id */
 const one = (list, id) => {
   const r = list.find(x => x.id === id);
   if (!r) throw new ConnectorError("not-found");
@@ -64,14 +68,16 @@ const one = (list, id) => {
 /** A fixture CRM made with its own people, paged: { connector, people } (the list can be changed between two calls).
     pageSize: the lines of one page of listPeople (the cursor `after` is the offset, as text); failPage: a page number (1, 2...)
     whose listPeople throws ConnectorError "unavailable", or null. The clients and needs are the fixture's own. */
+/** @param {{ people?: (typeof PEOPLE)[number][], pageSize?: number, failPage?: number | null }} [opts] */
 export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = null } = {}) {
   const held = { people: people.slice(), failPage };
-  const paged = (list, after) => {
+  const paged = (/** @type {(typeof PEOPLE)[number][]} */ list, /** @type {string | undefined} */ after) => {
     const from = after ? Number(after) : 0,
       to = from + pageSize;
     if (held.failPage && from / pageSize + 1 === held.failPage) throw new ConnectorError("unavailable");
     return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
   };
+  /** @type {CrmConnector} */
   const connector = {
     label: "Fixture CRM, paged",
     connect: { test: async () => ({ state: "connected" }) },
@@ -84,7 +90,8 @@ export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = nul
   return { connector, held };
 }
 
-export default {
+/** @type {CrmConnector} */
+const connector = {
   label: "Fixture CRM",
   connect: {
     test: async ({ key } = {}) =>
@@ -99,3 +106,4 @@ export default {
   views: async () => VIEWS.map(({ id, label }) => ({ id, label })),
   viewPeople: async ({ id } = {}) => page(PEOPLE.filter(one(VIEWS, id).test))
 };
+export default connector;

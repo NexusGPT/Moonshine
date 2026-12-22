@@ -20,9 +20,12 @@ import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { readStep } from "../step.mjs";
 
+/** The common chat interface: one call, a text back. @typedef {{ calls: number, complete: (request: { model?: string, messages: { role: string, content: string }[] }) => Promise<{ content: string }> }} Chat */
+
 export const UNKNOWN_CASE = Object.freeze({ answer: "the chat stub holds no case with this input" });
 
-function answerOf(step, input) {
+function answerOf(/** @type {string | undefined} */ step, /** @type {{ [key: string]: unknown } | undefined} */ input) {
+  if (step === undefined) return UNKNOWN_CASE;
   if (step === "fixture-echo") return { echo: input?.text ?? "" };
   let cases = [];
   try {
@@ -33,12 +36,15 @@ function answerOf(step, input) {
   return cases.find(c => isDeepStrictEqual(c.input, input))?.expected ?? UNKNOWN_CASE;
 }
 
+/** @returns {Chat} */
 export function createChatStub() {
+  /** @type {Chat} */
   const chat = {
     calls: 0,
     async complete({ messages }) {
       chat.calls++;
       const last = [...messages].reverse().find(m => m.role === "user");
+      /** @type {{ step?: string, input?: { [key: string]: unknown } }} */
       let asked = {};
       try {
         asked = JSON.parse(last?.content ?? "{}");
@@ -51,8 +57,13 @@ export function createChatStub() {
   return chat;
 }
 
+/** @param {{ port?: number, host?: string, chat?: Chat }} [opts] */
 export async function startChatStubServer({ port = 0, host = "127.0.0.1", chat = createChatStub() } = {}) {
-  const send = (res, status, body) => {
+  const send = (
+    /** @type {import("node:http").ServerResponse} */ res,
+    /** @type {number} */ status,
+    /** @type {unknown} */ body
+  ) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };

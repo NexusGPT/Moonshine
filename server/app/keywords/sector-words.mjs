@@ -1050,7 +1050,7 @@ export const SECTORS = Object.freeze([
   }
 ]);
 
-const n = s =>
+const n = (/** @type {unknown} */ s) =>
   String(s ?? "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -1058,13 +1058,16 @@ const n = s =>
     .replace(/\s+/g, " ")
     .trim();
 /** A word two sectors hold -> the key that owns it (compared without case and accents). */
+/** @type {Readonly<{ [word: string]: string | undefined }>} */
 export const SHARED = Object.freeze({});
+/** @type {("fr" | "nl" | "en")[]} */
 const LANGS = ["fr", "nl", "en"];
 const BY_NAME = new Map();
 for (const s of SECTORS) for (const a of [s.key, s.label, ...s.aliases]) if (!BY_NAME.has(n(a))) BY_NAME.set(n(a), s);
 const PREFIX = /^\s*sector\s*:\s*/i;
 
 /** The table's row for a sector name the AI gave, or null: the whole name, else every part of "a and b", "a or b", "a & b", "a, b" naming one row. */
+/** @param {unknown} name */
 export function sectorOf(name) {
   const whole = BY_NAME.get(n(name));
   if (whole) return whole;
@@ -1074,9 +1077,12 @@ export function sectorOf(name) {
   const rows = new Set(parts.map(p => BY_NAME.get(p)).filter(Boolean));
   return parts.length && rows.size === 1 && parts.every(p => BY_NAME.has(p)) ? [...rows][0] : null;
 }
-export const isSectorGroup = g => typeof g?.concept === "string" && PREFIX.test(g.concept);
+/** A keyword group of the AI: a concept and its words in each language. @typedef {{ concept: string, fr: string[], nl: string[], en: string[], from?: string, __key?: string }} KeywordGroup */
+export const isSectorGroup = (/** @type {{ concept?: unknown } | null | undefined} */ g) =>
+  typeof g?.concept === "string" && PREFIX.test(g.concept);
 export const SECTOR_NAME_MAX_WORDS = 5;
 export const SECTOR_GROUPS_MAX = 2;
+/** @param {unknown} name */
 function doubleOf(name) {
   const parts = n(name)
     .split(/\s*(?:,|&|\/|\band\b|\bet\b|\ben\b)\s*/)
@@ -1090,12 +1096,15 @@ function doubleOf(name) {
 /** The mapped keyword groups -> the same list when no group is a sector group; else a new list where a known sector's group carries the
     table's label and words (its `from` kept), two groups of one key are one (the first one's place and from), a word another group holds leaves
     the sector group (the first group never changes), and a word two sector groups hold stays only with its owner (SHARED) or the first. */
+/** @param {KeywordGroup[]} keywords @param {(reason: string) => void} [onDrop] */
 export function applySectorWords(keywords, onDrop = () => {}) {
   if (!Array.isArray(keywords) || !keywords.some(isSectorGroup)) return keywords;
-  const out = [],
-    byKey = new Map();
+  /** @type {KeywordGroup[]} */
+  const out = [];
+  /** @type {Map<string, KeywordGroup>} */
+  const byKey = new Map();
   let count = 0;
-  const put = (row, g) => {
+  const put = (/** @type {(typeof SECTORS)[number]} */ row, /** @type {KeywordGroup} */ g) => {
     if (byKey.has(row.key)) return;
     if (count >= SECTOR_GROUPS_MAX) {
       onDrop("more than two sectors");

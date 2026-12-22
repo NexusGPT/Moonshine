@@ -5,6 +5,8 @@
    - member  ?member=<member id> (default: the caller)
    - rules   the rules of contact; a member reads, a partner may edit */
 
+/** @import { MemberPerson } from "../../identity/person.mjs" */
+/** @import { Ctx } from "../../router.mjs" */
 import { idSchema } from "../../../../src/contracts/index.mjs";
 import {
   teamReadSchema,
@@ -20,7 +22,7 @@ import { readTeams } from "../../usecases/team/read-teams.mjs";
 import { readMember } from "../../usecases/team/read-member.mjs";
 import { readRules } from "../../usecases/team/read-rules.mjs";
 
-const viewerOf = (me, teamId) => ({
+const viewerOf = (/** @type {MemberPerson} */ me, /** @type {string} */ teamId) => ({
   memberId: me.member.id,
   role: me.role,
   teamId: me.team.id,
@@ -29,7 +31,7 @@ const viewerOf = (me, teamId) => ({
 });
 
 /** An optional id from the query string, refused when present and empty. */
-function idParam(ctx, key) {
+function idParam(/** @type {Ctx} */ ctx, /** @type {string} */ key) {
   const raw = ctx.query.get(key);
   if (raw === null) return null;
   const parsed = idSchema.safeParse(raw);
@@ -38,6 +40,7 @@ function idParam(ctx, key) {
 }
 
 /** Check the answer against the lane's schema: a shape drift is a 500 with the real reason logged. */
+/** @param {Ctx} ctx @param {import("zod").ZodType} schema @param {string} screen @param {unknown} data */
 function answer(ctx, schema, screen, data) {
   const body = { screen, at: nowIso(), data };
   const checked = schema.safeParse(body);
@@ -54,7 +57,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/team",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const teamId = idParam(ctx, "t") ?? me.team.id;
@@ -66,7 +69,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/teams",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const data = await readTeams(ctx.db, me.team.id);
@@ -77,7 +80,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/member",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const memberId = idParam(ctx, "member") ?? me.member.id;
@@ -89,7 +92,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/rules",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const { clients, ...rest } = await readRules(ctx.db);

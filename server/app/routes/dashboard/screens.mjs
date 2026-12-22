@@ -4,6 +4,7 @@
    GET /api/screens/dash-a-build    ?scope=&measure=&split=<need|member|stage|none>&chart=
    GET /api/screens/dash-a-review   ?scope=&session=<review id>&figure=<as the drill> */
 
+/** @import { Ctx } from "../../router.mjs" */
 import {
   dashAReadSchema,
   dashADrillReadSchema,
@@ -17,7 +18,7 @@ import { readDashABuild } from "../../usecases/dashboard/read-dash-a-build.mjs";
 import { readDashAReview } from "../../usecases/dashboard/read-dash-a-review.mjs";
 import { screenRoute } from "./_screen.mjs";
 
-const figureOf = (ctx, required) => {
+const figureOf = (/** @type {Ctx} */ ctx, /** @type {boolean} */ required) => {
   const figure = ctx.query.get("figure");
   if (figure === null && !required) return null;
   if (!figure || !DASH_FIGURE_RE.test(figure))
@@ -25,7 +26,7 @@ const figureOf = (ctx, required) => {
   return figure;
 };
 
-const pickOf = ctx => {
+const pickOf = (/** @type {Ctx} */ ctx) => {
   const measure = ctx.query.get("measure");
   if (!measure) return null;
   const split = ctx.query.get("split");

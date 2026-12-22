@@ -6,7 +6,7 @@
 import { RETRY_MS } from "./constants.mjs";
 
 /** The headers of the stream answer. no-store and X-Accel-Buffering stop proxy buffering. */
-export function streamHeaders(requestId) {
+export function streamHeaders(/** @type {string} */ requestId) {
   return {
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-store",
@@ -20,4 +20,4 @@ export function streamHeaders(requestId) {
 export const firstFlush = () => `retry: ${RETRY_MS}\n\n`;
 
 /** One event as one frame. JSON.stringify never emits a raw newline, so `data:` stays one line. */
-export const frameOf = event => `id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;
+export const frameOf = (/** @type {{ seq: number }} */ event) => `id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;

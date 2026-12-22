@@ -8,6 +8,15 @@
    and the row's last test time (and last sync when passed); (5) `connection.changed` to the member.
    Out: `{ connectionId, memberId, kind, at, eventId, lastTestBefore, detail }`. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Connection } from "../../../../src/contracts/types.ts" */
+/** @import { Publish } from "../types.ts" */
+/** The three reads of the messaging service this use case makes (adapters/providers, injected by the route).
+    @typedef {{
+      readAccountStates: (input: { memberId: string, accounts: Connection[] }, env: NodeJS.Dict<string>) => Promise<{ state: string, reason?: string | null }[]>,
+      recruiterSearch: (input: { memberId: string, accounts: Connection[], keywords: string }, env: NodeJS.Dict<string>) => Promise<{ hits: unknown[] }>,
+      listEmails: (input: { memberId: string, accounts: Connection[], threadId: string }, env: NodeJS.Dict<string>) => Promise<{ messages: unknown[] }>
+    }} UnipilePort */
 import { randomUUID } from "node:crypto";
 import { TEST_MAILS, TEST_READS, TEST_SEARCH_WORDS, TEST_THREAD_ID, LOG } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
@@ -21,6 +30,7 @@ const UPDATE_SQL = `update connection set last_test_at = $2,
   last_sync_at = case when $3 then $2::timestamptz else last_sync_at end where id = $1`;
 
 /** The one read of a product: `{ what, ok, note }`. */
+/** @param {UnipilePort} unipile @param {string} memberId @param {Connection[]} accounts @param {Connection} row @param {NodeJS.Dict<string>} env */
 async function readOnce(unipile, memberId, accounts, row, env) {
   const what = TEST_READS[row.product];
   try {
@@ -35,15 +45,17 @@ async function readOnce(unipile, memberId, accounts, row, env) {
     const { messages } = await unipile.listEmails({ memberId, accounts, threadId: TEST_THREAD_ID }, env);
     return { what, ok: true, note: `${Math.min(messages.length, TEST_MAILS)} mails read` };
   } catch (err) {
-    console.error(`${LOG} test read failed connection=${row.id} product=${row.product}: ${err?.message ?? err}`);
+    console.error(
+      `${LOG} test read failed connection=${row.id} product=${row.product}: ${err instanceof Error ? err.message : err}`
+    );
     return { what, ok: false, note: err?.message ?? "the read failed" };
   }
 }
 
 /**
- * @param {{ query: Function, transaction: Function }} db
- * @param {{ memberId: string, connectionId: string, now?: Date, env?: object }} input
- * @param {{ unipile: object, publish: Function }} ports
+ * @param {Database} db
+ * @param {{ memberId: string, connectionId: string, now?: Date, env?: NodeJS.Dict<string> }} input
+ * @param {{ unipile: UnipilePort, publish: Publish }} ports
  */
 export async function testConnection(
   db,
@@ -56,7 +68,9 @@ export async function testConnection(
       "unavailable",
       `Unipile is not configured: the environment variable ${config.missing[0]} is not set`
     );
-  const rows = (await db.query(ROWS_SQL, [memberId, connectionId])).rows;
+  /** @type {Rows<Connection>} */
+  const found = await db.query(ROWS_SQL, [memberId, connectionId]);
+  const rows = found.rows;
   const row = rows.find(r => r.id === connectionId);
   if (!row) throw new ConnectionsError("not-found", "This account does not exist", "connectionId");
   if (row.memberId !== memberId)
@@ -78,7 +92,7 @@ export async function testConnection(
   const at = new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z");
   const eventId = `cev-${randomUUID()}`;
   const detail = { reads: [read] };
-  await db.transaction(async tx => {
+  await db.transaction(async (/** @type {Queryable} */ tx) => {
     await tx.query(EVENT_SQL, [eventId, row.id, kind, read.ok ? null : read.note, JSON.stringify(detail), at]);
     await tx.query(UPDATE_SQL, [row.id, at, read.ok]);
   });

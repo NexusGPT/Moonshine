@@ -6,6 +6,7 @@
    Never stored: a picture address anywhere; a birth date, a birth year or a gender outside `short` and `full` (where the mapped record
    carries them as today). `search_text` never holds any of the four. */
 
+/** @import { Database, Queryable } from "../db/database.mjs" */
 import { statementsOf } from "../crm-copy/schema.mjs";
 
 export const FOUND_TABLES = ["found_person", "found_person_source"];
@@ -76,17 +77,18 @@ alter table found_person add column if not exists crm_checked_at timestamptz;
 const LOCK_KEY = 726650077; /* one advisory lock: two processes never create the tables at the same time */
 
 /** Runs the statements on one open client or transaction, under the lock (the caller holds the transaction). No memory. */
-export async function applyFoundSchema(tx) {
+export async function applyFoundSchema(/** @type {Queryable} */ tx) {
   await tx.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
   for (const statement of statementsOf(FOUND_SQL)) await tx.query(statement);
 }
 
+/** @type {WeakMap<Database, Promise<void>>} */
 const ready = new WeakMap();
 /** F8 a: a writer waits at most 2 s for the schema's lock (the backfill holds it for its whole transaction): then 55P03, a counted miss. */
 const WAIT_SQL = "select set_config('lock_timeout', '2000ms', true)";
 /** Makes the two tables when absent. Once per database object (an app database with `transaction`, or a pg client); a failure is not
     remembered, so the next call tries again. */
-export function ensureFoundSchema(db) {
+export function ensureFoundSchema(/** @type {Database} */ db) {
   let p = ready.get(db);
   if (!p) {
     p = (

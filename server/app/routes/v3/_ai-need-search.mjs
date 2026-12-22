@@ -2,27 +2,41 @@
    Not a route: the router skips a file that starts with "_". No I/O, no clock, no log. */
 
 import { protectedTraitOf } from "./ai-reasons.mjs";
+/** @typedef {{ value: string, from: string }} Found */
+/** @typedef {{ value: string, level: string | null, from: string }} FoundLanguage */
+/** @typedef {{ concept: string, from: string, fr: string[], nl: string[], en: string[], offered?: boolean }} KeywordGroup */
+/** @typedef {{ min: number | null, max: number | null, from: string }} Years */
+/** The answer of the step write-keywords in its declared form (shapeFault tests the top level at run time).
+    @typedef {{ noSearch: boolean, location: Found[], pastCompanies: Found[], currentCompanies: Found[], schools: Found[],
+      fieldsOfStudy: Found[], languages: FoundLanguage[], keywords: KeywordGroup[], years: Years | null, notes: string[],
+      plan?: { mainFunction?: { fr?: string, nl?: string, en?: string } } }} NeedSearchAnswer */
+/** @typedef {{ location: Found[], languages: FoundLanguage[], keywords: KeywordGroup[], pastCompanies: Found[], currentCompanies: Found[],
+      schools: Found[], fieldsOfStudy: Found[], years: { min: number | null, max: number | null, from: string } | null, notes: string[] }} NeedSearch */
+
 import { applySectorWords } from "../../keywords/sector-words.mjs";
 
 /** The longest keyword term, in words counted by spaces (docs/CONSTANTS.md line 11; the app's search drops a longer one). */
 export const KEYWORD_MAX_WORDS = 3;
 export const VALUE_LISTS = Object.freeze(["location", "pastCompanies", "currentCompanies", "schools", "fieldsOfStudy"]);
 const LIST_KEYS = Object.freeze([...VALUE_LISTS, "languages", "keywords", "notes"]);
+/** @type {readonly ("fr" | "nl" | "en")[]} */
 const LANGS = Object.freeze(["fr", "nl", "en"]);
 
+/** @param {unknown} v @returns {v is { [key: string]: unknown }} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v */
 const str = v => (typeof v === "string" ? v.trim() : "");
 /** Case and runs of spaces do not count when a `from` is looked for in the text. */
-export const loose = s =>
+export const loose = (/** @type {unknown} */ s) =>
   String(s ?? "")
     .normalize("NFC")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-const words = s => s.split(/\s+/).filter(Boolean).length;
+const words = (/** @type {string} */ s) => s.split(/\s+/).filter(Boolean).length;
 
 /** null when the answer has its declared form, else the fault (names a key, never a value). */
-export function shapeFault(out) {
+export function shapeFault(/** @type {{ [key: string]: unknown }} */ out) {
   if (!isObj(out)) return "the answer is not an object";
   if (typeof out.noSearch !== "boolean") return "noSearch is not true or false";
   for (const k of LIST_KEYS) if (!Array.isArray(out[k])) return `${k} is not a list`;
@@ -32,9 +46,9 @@ export function shapeFault(out) {
 
 /**
  * The task's answer -> { search, fault, dropped }.
- * @param out        the task's parsed output
- * @param text       the job description exactly as sent to the task
- * @param lists      { languages: [string], levels: [string] }: the app's own lists (public/app/ui/lists.js)
+ * @param {NeedSearchAnswer} out the task's parsed output
+ * @param {string} text the job description exactly as sent to the task
+ * @param {{ languages: string[], levels: string[] } | null | undefined} lists  { languages: [string], levels: [string] }: the app's own lists (public/app/ui/lists.js)
  * search is null when the answer is not its declared form (fault names why) or noSearch is true (fault null).
  * dropped counts what was left out, by rule: { from, words, language, level, trait, shape }.
  */
@@ -47,7 +61,7 @@ export function mapNeedSearch(out, text, lists) {
   const hay = loose(text);
   const languageSet = new Set(lists?.languages ?? []);
   const levelSet = new Set(lists?.levels ?? []);
-  const fromOk = from => {
+  const fromOk = (/** @type {string} */ from) => {
     const f = loose(from);
     if (!f || !hay.includes(f)) {
       dropped.from += 1;
@@ -55,14 +69,15 @@ export function mapNeedSearch(out, text, lists) {
     }
     return true;
   };
-  const fair = (...texts) => {
+  const fair = (/** @type {(string | undefined)[]} */ ...texts) => {
     if (texts.some(t => t && protectedTraitOf(t))) {
       dropped.trait += 1;
       return false;
     }
     return true;
   };
-  const valueList = raw => {
+  const valueList = (/** @type {Found[]} */ raw) => {
+    /** @type {Found[]} */
     const kept = [];
     for (const x of raw) {
       const value = str(x?.value);
@@ -77,6 +92,7 @@ export function mapNeedSearch(out, text, lists) {
     return kept;
   };
 
+  /** @type {FoundLanguage[]} */
   const languages = [];
   for (const x of out.languages) {
     const value = str(x?.value);
@@ -98,6 +114,7 @@ export function mapNeedSearch(out, text, lists) {
     languages.push({ value, level, from });
   }
 
+  /** @type {KeywordGroup[]} */
   const keywords = [];
   for (const g of out.keywords) {
     const concept = str(g?.concept);
@@ -133,11 +150,12 @@ export function mapNeedSearch(out, text, lists) {
     keywords.push(group);
   }
 
+  /** @type {NeedSearch["years"]} */
   let years = null;
   if (isObj(out.years)) {
     const { min, max } = out.years;
     const from = str(out.years.from);
-    const bound = n => n === null || n === undefined || (Number.isInteger(n) && n >= 0);
+    const bound = (/** @type {unknown} */ n) => n === null || n === undefined || (Number.isInteger(n) && n >= 0);
     if (
       !from ||
       !bound(min) ||
@@ -149,6 +167,7 @@ export function mapNeedSearch(out, text, lists) {
     else if (fromOk(from) && fair(from)) years = { min: min ?? null, max: max ?? null, from };
   }
 
+  /** @type {string[]} */
   const notes = [];
   for (const n of out.notes) {
     const note = str(n);

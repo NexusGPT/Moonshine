@@ -19,6 +19,11 @@
    LOCAL COPIES (to remove when exported from people-run.mjs; WIRING.md names the export line): caller, vendorGate's check, CLAIM_SQL, TAKE_SQL,
    REFRESH_SQL, UNCLAIM_SQL, claim, refresh, unclaim, putPart. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { FoundRecord } from "../../found/store.mjs" */
+/** @import { ErrorCode } from "../../router.mjs" */
+/** The stored full person of one read. @typedef {{ key: string, value: { person?: FoundRecord, readAt?: string } | null }} Stored */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.mjs";
@@ -63,7 +68,7 @@ export const SAY = Object.freeze({
 });
 
 /* ---- local copies of people-run.mjs (to remove when exported) ---- */
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to search people");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -75,14 +80,17 @@ const TAKE_SQL = `update app_state set value = jsonb_build_object('holder', $2::
 const REFRESH_SQL =
   "update app_state set value = jsonb_set(value, '{at}', to_jsonb(now())) where key = $1 and value->>'holder' = $2 returning 1";
 const UNCLAIM_SQL = "delete from app_state where key = $1 and value->>'holder' = $2";
-const gotRow = r => !!(r && Array.isArray(r.rows) && r.rows.length);
-async function claim(db, key, holder) {
+const gotRow = (/** @type {{ rows?: unknown } | null | undefined} */ r) =>
+  !!(r && Array.isArray(r.rows) && r.rows.length);
+async function claim(/** @type {Database} */ db, /** @type {string} */ key, /** @type {string} */ holder) {
   if (gotRow(await db.query(CLAIM_SQL, [key, holder]))) return true;
   return gotRow(await db.query(TAKE_SQL, [key, holder]));
 }
-const refresh = async (db, key, holder) => gotRow(await db.query(REFRESH_SQL, [key, holder]));
-const unclaim = (db, key, holder) => db.query(UNCLAIM_SQL, [key, holder]);
-async function putPart(db, key, part) {
+const refresh = async (/** @type {Database} */ db, /** @type {string} */ key, /** @type {string} */ holder) =>
+  gotRow(await db.query(REFRESH_SQL, [key, holder]));
+const unclaim = (/** @type {Database} */ db, /** @type {string} */ key, /** @type {string} */ holder) =>
+  db.query(UNCLAIM_SQL, [key, holder]);
+async function putPart(/** @type {Database} */ db, /** @type {string} */ key, /** @type {unknown} */ part) {
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
     on conflict (key) do update set value = app_state.value || excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
@@ -92,7 +100,7 @@ async function putPart(db, key, part) {
 /* ---- end of the local copies ---- */
 
 /** The handle of a LinkedIn person address (https://www.linkedin.com/in/<handle>), lower case, or null. */
-export function handleOf(url) {
+export function handleOf(/** @type {unknown} */ url) {
   const m = /^https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(
     String(url || "").trim()
   );
@@ -127,7 +135,7 @@ const HIDDEN = new Set([
   "contactAsked",
   "contactAskedAt"
 ]);
-export const viewOf = p =>
+export const viewOf = (/** @type {unknown} */ p) =>
   Object.fromEntries(Object.entries(p && typeof p === "object" ? p : {}).filter(([k]) => !HIDDEN.has(k)));
 
 /** The person and its address: { linkedin, from, vendorId } ; the copy is read for a person of the copy in real mode (CRM's link only). */
@@ -138,12 +146,16 @@ export const personFullBodySchema = z.preprocess(
   z.looseObject({ personId: z.string({ error: PID }).min(1, { error: PID }).max(200, { error: PID }) })
 );
 /** @typedef {z.infer<typeof personFullBodySchema>} PersonFullBody */
-async function whoIs(ctx, b) {
+async function whoIs(
+  /** @type {Ctx} */ ctx,
+  /** @type {{ personId: string, linkedin?: unknown, vendorId?: unknown, linkedinFrom?: unknown }} */ b
+) {
   const pid = b.personId;
   if (COPY_ID.test(pid) && crmMode() === "real") {
     if (!(await copyReady(ctx.db))) ctx.fail("unavailable", "the CRM copy is not ready on this server");
     /* CRM's own link only, ONE statement on the copy's table: the link read from a file (crm-copy/person-linkedin.mjs) is never read here
        (person-linkedin.test.mjs L9: no module that searches reaches that store) */
+    /** @type {Rows<{ linkedin_url: string | null }>} */
     const {
       rows: [r]
     } = await ctx.db.query("select p.linkedin_url from crm_person p where p.id = $1 and p.removed_at is null", [pid]);
@@ -162,7 +174,12 @@ async function whoIs(ctx, b) {
 }
 /** found-store W2: a profile answered from the pay-once store (no paid read) is given to the found store when it does not hold it yet, by key.
     No vendor call. -> {} or { storeMisses } when the found store could not be read or written. */
-async function foundToo(db, s, vendorId, handle) {
+async function foundToo(
+  /** @type {Database} */ db,
+  /** @type {Stored} */ s,
+  /** @type {string | null} */ vendorId,
+  /** @type {string | null} */ handle
+) {
   const person = s && s.value && s.value.person;
   if (!person || typeof person !== "object") return {};
   const sb = storeBudget(),
@@ -175,34 +192,41 @@ async function foundToo(db, s, vendorId, handle) {
       personId: person.id || vendorId || null,
       handle,
       record: person,
-      at: s.value.readAt || undefined,
+      at: s.value?.readAt || undefined,
       budget: sb
     })
   ).storeMisses;
   return m ? { storeMisses: m } : {};
 }
 /** The stored full person: by vendor id, then by handle. { key, value } or null. Each one statement. */
-async function stored(db, vendorId, handle) {
+async function stored(
+  /** @type {Database} */ db,
+  /** @type {string | null} */ vendorId,
+  /** @type {string | null} */ handle
+) {
   if (vendorId) {
+    /** @type {Rows<Stored>} */
     const { rows } = await db.query("select key, value from app_state where key = any($1::text[])", [
       [STORE_PREFIX + vendorId]
     ]);
     const r = rows.find(x => x.value && x.value.person && typeof x.value.person === "object");
     if (r) return r;
   }
+  /** @type {Rows<Stored>} */
   const { rows } = await db.query(
     "select key, value from app_state where left(key, length($1)) = $1 and lower(value->'person'->>'handle') = $2 limit 1",
     [STORE_PREFIX, handle]
   );
   return rows.find(x => x.value && x.value.person && typeof x.value.person === "object") || null;
 }
-const answerOf = (s, credits) => ({
-  person: viewOf(s.value.person),
-  readAt: s.value.readAt || null,
+const answerOf = (/** @type {Stored} */ s, /** @type {number} */ credits) => ({
+  person: viewOf(s.value?.person),
+  readAt: s.value?.readAt || null,
   credits,
   stored: credits === 0
 });
 /** G5: the sentence and the error code of a failed read. */
+/** @param {{ kind?: string, status?: number }} r @returns {[ErrorCode, string]} */
 function failOf(r) {
   if (r.kind === "credits") return ["refused", SAY.credits];
   if (r.kind === "key") return ["unavailable", SAY.keyRefused];
@@ -218,17 +242,13 @@ export const routes = [
        a person with no usable address: { stored: false, noAddress: <sentence> }. */
     method: "GET",
     path: PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
-      const q = k => (ctx.query && ctx.query.get ? ctx.query.get(k) : null);
-      const b = {
-        personId: q("personId"),
-        linkedin: q("linkedin"),
-        linkedinFrom: q("linkedinFrom"),
-        vendorId: q("vendorId")
-      };
-      if (typeof b.personId !== "string" || !b.personId || b.personId.length > 200)
+      const q = (/** @type {string} */ k) => (ctx.query && ctx.query.get ? ctx.query.get(k) : null);
+      const personId = q("personId");
+      if (typeof personId !== "string" || !personId || personId.length > 200)
         ctx.fail("invalid", "give the id of the person: personId", "personId");
+      const b = { personId, linkedin: q("linkedin"), linkedinFrom: q("linkedinFrom"), vendorId: q("vendorId") };
       const p = await whoIs(ctx, b);
       if (!p.linkedin) return { stored: false, noAddress: SAY.noAddress };
       if (p.from === "file") return { stored: false, noAddress: SAY.fileAddress };
@@ -241,7 +261,7 @@ export const routes = [
   {
     method: "POST",
     path: PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, personFullBodySchema);
       const v = await peopleDefault(ctx.db);

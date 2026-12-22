@@ -15,20 +15,26 @@
 import { createRequire } from "node:module";
 import { createTimer } from "./lib/jobs.mjs";
 
+/** @import { Pg, StartInput } from "./lib/jobs.mjs" */
+/** @import { Env } from "../../../server/connectors/contracts/_shapes.mjs" */
+
 const pg = createRequire(import.meta.url)("pg");
 const NO_DATABASE = "no database: set DATABASE_URL so that two server processes never run one due job twice";
 const NO_ANSWER = "the database did not answer: check DATABASE_URL and that the database server runs";
 
+/** @param {Pick<import("../../../server/connectors/contracts/_shapes.mjs").Given, "settings" | "env" | "db">} [given] */
 export default function create({ env = process.env, db = null } = {}) {
+  /** @type {(Pg & { end: () => Promise<void>, on: (event: string, listener: () => void) => void }) | null} */
   let own = null;
   if (!db && env?.DATABASE_URL) {
-    own = new pg.Pool({
+    const pool = new pg.Pool({
       connectionString: env.DATABASE_URL,
       max: 2,
       connectionTimeoutMillis: 5_000,
       application_name: "scheduled-jobs-timer"
     });
-    own.on("error", () => {}); // an idle connection that drops: the next statement opens another
+    own = pool;
+    pool.on("error", () => {}); // an idle connection that drops: the next statement opens another
   }
   const database = db ?? own;
   const timer = createTimer({ db: database });
@@ -45,7 +51,7 @@ export default function create({ env = process.env, db = null } = {}) {
         }
       }
     },
-    start: input => timer.start(input),
+    start: (/** @type {StartInput} */ input) => timer.start(input),
     stop: () => timer.stop(),
     async close() {
       await timer.stop();

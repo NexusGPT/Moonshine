@@ -4,6 +4,7 @@
 
 const FORMATS = new Map();
 
+/** @param {string} timeZone */
 function format(timeZone) {
   let f = FORMATS.get(timeZone);
   if (!f) {
@@ -22,7 +23,8 @@ function format(timeZone) {
   return f;
 }
 
-/** @returns {{ year: number, month: number, day: number, hour: number, minute: number, second: number }} */
+/** @param {number} ms @param {string} timeZone
+    @returns {{ year: number, month: number, day: number, hour: number, minute: number, second: number }} */
 export function localParts(ms, timeZone) {
   const out = {};
   for (const p of format(timeZone).formatToParts(new Date(ms))) if (p.type !== "literal") out[p.type] = Number(p.value);
@@ -30,13 +32,14 @@ export function localParts(ms, timeZone) {
 }
 
 /** Minutes the zone is ahead of UTC at that moment (Brussels in winter: 60). */
-export function offsetMinutes(ms, timeZone) {
+export function offsetMinutes(/** @type {number} */ ms, /** @type {string} */ timeZone) {
   const p = localParts(ms, timeZone);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60_000);
 }
 
 /** The moment (ms) of a local wall time in the zone. */
+/** @param {{ year: number, month: number, day: number, hour: number, minute: number }} parts @param {string} timeZone */
 export function localToMs({ year, month, day, hour, minute }, timeZone) {
   const guess = Date.UTC(year, month - 1, day, hour, minute);
   const first = guess - offsetMinutes(guess, timeZone) * 60_000;
@@ -45,13 +48,14 @@ export function localToMs({ year, month, day, hour, minute }, timeZone) {
 }
 
 /** The calendar day after { year, month, day }. */
+/** @param {{ year: number, month: number, day: number }} day */
 export function nextDay({ year, month, day }) {
   const d = new Date(Date.UTC(year, month - 1, day + 1));
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
 /** "HH:MM" -> minutes after midnight. */
-export const clockMinutes = hhmm => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const clockMinutes = (/** @type {string} */ hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** ISO UTC with Z, seconds precision. */
-export const isoSeconds = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+export const isoSeconds = (/** @type {number} */ ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");

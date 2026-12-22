@@ -2,7 +2,7 @@
    person as is, and the input field at fault. The route turns it into the action's answer. */
 
 export class SequenceError extends Error {
-  /** @param {'invalid'|'unauthenticated'|'forbidden'|'not-found'|'conflict'|'refused'|'unavailable'|'internal'} code */
+  /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.name = "SequenceError";

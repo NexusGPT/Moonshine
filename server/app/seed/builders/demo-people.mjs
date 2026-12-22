@@ -2,7 +2,12 @@
    Every name is invented. Employers are invented, except one person who works at a client of the
    Projects unit, so the client rule sets them aside. */
 
-const exp = (title, company, startDate, endDate = null) => ({
+const exp = (
+  /** @type {string} */ title,
+  /** @type {string} */ company,
+  /** @type {string} */ startDate,
+  /** @type {string | null} */ endDate = null
+) => ({
   title,
   company,
   location: "Brussels, Belgium",
@@ -10,7 +15,7 @@ const exp = (title, company, startDate, endDate = null) => ({
   endDate,
   description: null
 });
-const lang = (...pairs) => pairs.map(([name, level]) => ({ name, level }));
+const lang = (/** @type {[string, string][]} */ ...pairs) => pairs.map(([name, level]) => ({ name, level }));
 
 const SPEC = [
   [
@@ -228,7 +233,7 @@ const SPEC = [
 ];
 
 /** The demo people in the contract's `person` shape. */
-export function demoPeople(fetchedAt) {
+export function demoPeople(/** @type {string} */ fetchedAt) {
   return SPEC.map(([id, firstName, lastName, headline, languages, experiences, education]) => ({
     id,
     firstName,

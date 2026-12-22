@@ -8,10 +8,12 @@
    taken in at the run's start (source kind = the person's earliest source, else campaign search); then the
    run's counts: found = the need's evaluated people, new = the rows just taken. Written once. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Profile } from "../../jobs/search-score/sources.mjs" */
 import { randomUUID } from "node:crypto";
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 
-const j = v => JSON.stringify(v);
+const j = (/** @type {unknown} */ v) => JSON.stringify(v);
 
 const TODAY_RUN_SQL = `select id from campaign_run where campaign_id = $1
   and (at at time zone '${CAMPAIGN_TIME_ZONE}')::date = $2::date and ($3::boolean = false or failure_reason is null)
@@ -19,10 +21,13 @@ const TODAY_RUN_SQL = `select id from campaign_run where campaign_id = $1
 const INSERT_RUN_SQL = `insert into campaign_run (id, campaign_id, at, people_found, new_people, asked, missed, failure_reason, sample)
   values ($1, $2, $3, 0, 0, $4, null, null, $5)`;
 
+/** @param {Database} db @param {{ campaignId: string, day: string, at: string, asked: string, manual: boolean, sample: boolean }} args */
 export async function openRun(db, { campaignId, day, at, asked, manual, sample }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('campaign_run:' || $1))", [campaignId]);
-    const today = (await tx.query(TODAY_RUN_SQL, [campaignId, day, manual])).rows[0];
+    /** @type {Rows<{ id: string }>} */
+    const todays = await tx.query(TODAY_RUN_SQL, [campaignId, day, manual]);
+    const today = todays.rows[0];
     if (today) return { created: false, runId: today.id };
     const runId = `run-${randomUUID()}`;
     await tx.query(INSERT_RUN_SQL, [runId, campaignId, at, asked, sample]);
@@ -30,7 +35,11 @@ export async function openRun(db, { campaignId, day, at, asked, manual, sample }
   });
 }
 
-export const failRun = (db, runId, reason) =>
+export const failRun = (
+  /** @type {Database} */ db,
+  /** @type {string} */ runId,
+  /** @type {string | undefined} */ reason
+) =>
   db.query("update campaign_run set failure_reason = $2 where id = $1", [
     runId,
     String(reason || "the run failed").slice(0, 300)
@@ -52,7 +61,9 @@ const TAKE_NEED_SQL = `with taken as (
     new_people = (select count(*) from taken)
   where id = $3 returning people_found, new_people`;
 
+/** @param {Database} db @param {{ campaignId: string, needId: string | null, runId: string }} args */
 export async function takeNeedPeople(db, { campaignId, needId, runId }) {
+  /** @type {Rows<{ peopleFound: number, newPeople: number }>} */
   const { rows } = await db.query(TAKE_NEED_SQL, [campaignId, needId, runId]);
   return rows[0];
 }
@@ -68,11 +79,14 @@ const CP_SQL = `insert into campaign_person (id, campaign_id, person_id, source_
  * A campaign with no need fills the pool (signed choice 9): in ONE transaction with the same-day guard, the
  * run row, then each profile as a person (an existing row is kept), its source (once per kind), and a
  * campaign_person row (people already in the campaign are skipped); found = profiles, new = rows taken.
+ * @param {Database} db @param {{ campaignId: string, day: string, at: string, asked: string, manual: boolean, profiles: Profile[] }} args
  */
 export async function poolRun(db, { campaignId, day, at, asked, manual, profiles }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('campaign_run:' || $1))", [campaignId]);
-    const today = (await tx.query(TODAY_RUN_SQL, [campaignId, day, manual])).rows[0];
+    /** @type {Rows<{ id: string }>} */
+    const todays = await tx.query(TODAY_RUN_SQL, [campaignId, day, manual]);
+    const today = todays.rows[0];
     if (today) return { created: false, runId: today.id, peopleFound: 0, newPeople: 0 };
     const runId = `run-${randomUUID()}`;
     await tx.query(INSERT_RUN_SQL, [runId, campaignId, at, asked, true]);
@@ -114,7 +128,8 @@ export async function poolRun(db, { campaignId, day, at, asked, manual, profiles
 }
 
 /** The members of a campaign: who hears that a run finished. */
-export async function campaignMemberIds(db, campaignId) {
+export async function campaignMemberIds(/** @type {Database} */ db, /** @type {string} */ campaignId) {
+  /** @type {Rows<{ memberId: string }>} */
   const { rows } = await db.query(
     "select member_id from campaign_member where campaign_id = $1 order by is_owner desc, member_id",
     [campaignId]

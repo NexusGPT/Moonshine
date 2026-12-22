@@ -11,7 +11,7 @@ select json_build_object(
                left join member ob on ob.id = vt.owner_member_id where vt.id = $5)
 ) as data`;
 
-/** @param {{ db: { query: Function } }} ports @param {{ memberId: string, now: string, limits: object, threadId: string }} input */
+/** @param {{ db: import("../../db/database.mjs").Database }} ports @param {{ memberId: string, now: string, limits: import("./limits.mjs").Limits, threadId: string }} input */
 export async function readThread({ db }, { memberId, now, limits, threadId }) {
   const { rows } = await db.query(THREAD_SQL, [memberId, now, limits.silenceCount, limits.noBlockMonths, threadId]);
   return rows[0].data;

@@ -4,6 +4,9 @@
    first, at most COMPARE_MAX. The need = the campaign's need. Each person: marks beside the criteria, score,
    reason line, latest decision, stage. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").compareReadSchema>} Data */
 import { COMPARE_MAX } from "../../../../src/contracts/screens/api-campaigns.mjs";
 import { NEED_TITLE, NEW_SINCE_CTE, LATEST_DECISION_CTE } from "./sql-parts.mjs";
 import { MARKS_JSON } from "./marks-sql.mjs";
@@ -41,10 +44,12 @@ const SQL = `with ${NEW_SINCE_CTE}, ${LATEST_DECISION_CTE},
       left join pipeline_entry pe on pe.person_id = pk.pid and pe.need_id = c.need_id), '[]'::jsonb) as people
   from the_c c`;
 
+/** @param {Database} db @param {{ memberId: string, campaignId: string | null, personIds: string[] | null }} args */
 export async function readCompare(db, { memberId, campaignId, personIds }) {
   if (personIds && personIds.length > COMPARE_MAX) {
     throw new CampaignRefusal("refused", `${COMPARE_MAX} people at most side by side`, "personIds");
   }
+  /** @type {Rows<{ need: Data["need"], criteria: Data["criteria"], people: Data["people"] }>} */
   const { rows } = await db.query(SQL, [memberId, campaignId, personIds]);
   const r = rows[0];
   if (!r) {

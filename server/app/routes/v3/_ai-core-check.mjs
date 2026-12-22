@@ -18,6 +18,11 @@
    { concept: WIDER_CONCEPT, fr, nl, en (each dropped term in the lists that held it), from: "", offered: true } (never required:
    _ai-search-fields.mjs). A check that would drop every sent term changes nothing (outcome dropped-all). */
 
+/** @import { KeywordGroup, NeedSearch, NeedSearchAnswer } from "./_ai-need-search.mjs" */
+/** @typedef {"fr" | "nl" | "en"} Lang */
+/** The answer of the step check-keywords in its declared form (readCheck tests it at run time).
+    @typedef {{ verdicts: { term: string, keep: boolean, reason: string }[], add?: { term: string, lang: Lang, from: string }[] }} CheckAnswer */
+/** @typedef {{ drop: Map<string, string>, add: { term: string, lang: Lang }[], ignored: number }} Reading */
 import { loose } from "./_ai-need-search.mjs";
 import { protectedTraitOf } from "./ai-reasons.mjs";
 import { KEY_GROUP_WORDS_MAX, KEY_WORD_CHARS_MAX } from "./people-search.mjs";
@@ -34,13 +39,19 @@ export const CORE_TERMS_MAX = KEY_GROUP_WORDS_MAX;
 /** The reasons of a dropped term that is never offered back (row 20). */
 export const NOT_OFFERED = Object.freeze(["not_written", "protected"]);
 export const WIDER_CONCEPT = "Wider terms";
+/** @type {readonly Lang[]} */
 const LANGS = Object.freeze(["fr", "nl", "en"]);
+/** @param {unknown} v @returns {v is { [key: string]: unknown }} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v */
 const clean = v => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
-const keyOf = t => clean(t).toLowerCase();
+const keyOf = (/** @type {unknown} */ t) => clean(t).toLowerCase();
 
 /** The check's `check` value before or without a call: numbers only. */
-export const checkOf = (outcome, n = {}) => ({
+export const checkOf = (
+  /** @type {string} */ outcome,
+  /** @type {{ dropped?: number, added?: number, offered?: number, ignored?: number, ms?: number }} */ n = {}
+) => ({
   outcome,
   dropped: n.dropped || 0,
   added: n.added || 0,
@@ -50,11 +61,13 @@ export const checkOf = (outcome, n = {}) => ({
 });
 
 /** The distinct terms of the search's first group, in the order met over fr, nl, en, at most CORE_TERMS_MAX; [] when there is none. */
-export function coreTerms(search) {
+export function coreTerms(/** @type {NeedSearch | null | undefined} */ search) {
   const g = search && Array.isArray(search.keywords) ? search.keywords[0] : null;
   if (!isObj(g)) return [];
-  const out = [],
-    seen = new Set();
+  /** @type {string[]} */
+  const out = [];
+  /** @type {Set<string>} */
+  const seen = new Set();
   for (const l of LANGS)
     for (const t of Array.isArray(g[l]) ? g[l] : []) {
       const c = clean(t),
@@ -68,7 +81,7 @@ export function coreTerms(search) {
 }
 
 /** The distinct core terms with the lists of the first group that hold each: [{ term, langs }] (the task's input). */
-export function coreTermsWithLangs(search) {
+export function coreTermsWithLangs(/** @type {NeedSearch} */ search) {
   const g = search.keywords[0],
     terms = coreTerms(search);
   return terms.map(term => ({
@@ -77,10 +90,12 @@ export function coreTermsWithLangs(search) {
   }));
 }
 /** True when the specialty has a text in at least one language (else the check is not called: no-specialty). */
-export const hasSpecialty = sp => !!(sp && (sp.fr || sp.nl || sp.en));
+export const hasSpecialty = (/** @type {{ fr?: string, nl?: string, en?: string } | null | undefined} */ sp) =>
+  !!(sp && (sp.fr || sp.nl || sp.en));
 
 /** The writer's raw plan.mainFunction as { fr, nl, en }: a missing or non-text language is "". */
-export function specialtyOf(rawOut) {
+export function specialtyOf(/** @type {NeedSearchAnswer} */ rawOut) {
+  /** @type {{ fr?: string, nl?: string, en?: string }} */
   const m = isObj(rawOut) && isObj(rawOut.plan) && isObj(rawOut.plan.mainFunction) ? rawOut.plan.mainFunction : {};
   return { fr: clean(m.fr), nl: clean(m.nl), en: clean(m.en) };
 }
@@ -91,13 +106,19 @@ export function specialtyOf(rawOut) {
  * @param terms  the terms sent (coreTerms)
  * @param text   the text the writer received
  */
-export function readCheck(answer, terms, text) {
+/** @returns {{ fault: string } | ({ fault?: undefined } & Reading)} */
+export function readCheck(
+  /** @type {CheckAnswer} */ answer,
+  /** @type {string[]} */ terms,
+  /** @type {string} */ text
+) {
   if (!isObj(answer)) return { fault: "the answer is not an object" };
   if (!Array.isArray(answer.verdicts)) return { fault: "verdicts is not a list" };
   if (answer.add !== undefined && !Array.isArray(answer.add)) return { fault: "add is not a list" };
   let ignored = 0;
-  const sent = new Set(terms.map(keyOf)),
-    seen = new Map(); /* key -> [{ keep, reason }] */
+  const sent = new Set(terms.map(keyOf));
+  /** @type {Map<string, { keep: boolean, reason: string }[]>} */
+  const seen = new Map(); /* key -> [{ keep, reason }] */
   for (const v of answer.verdicts) {
     if (!isObj(v) || typeof v.term !== "string") {
       ignored += 1;
@@ -112,8 +133,9 @@ export function readCheck(answer, terms, text) {
     const reason = typeof v.reason === "string" ? v.reason.trim() : "";
     if (typeof v.keep === "boolean" && v.keep !== (reason === "ok"))
       ignored += 1; /* keep and reason disagree: keep is trusted, counted */
-    seen.get(k).push({ keep: v.keep, reason });
+    seen.get(k)?.push({ keep: v.keep, reason });
   }
+  /** @type {Map<string, string>} */
   const drop = new Map();
   for (const [k, vs] of seen) {
     if (vs.some(x => typeof x.keep !== "boolean")) continue; /* a keep that is not true or false keeps the term */
@@ -122,7 +144,7 @@ export function readCheck(answer, terms, text) {
       drop.set(
         k,
         vs.some(x => NOT_OFFERED.includes(x.reason))
-          ? vs.find(x => NOT_OFFERED.includes(x.reason)).reason
+          ? vs.find(x => NOT_OFFERED.includes(x.reason))?.reason
           : vs[0].reason
       );
   }
@@ -157,14 +179,20 @@ export function readCheck(answer, terms, text) {
  * The reading applied to the first group: { search, check } where check counts dropped, added, offered, ignored (ms is the caller's).
  * The search is a new object; the input is not changed. Every sent term dropped: the search unchanged, outcome dropped-all.
  */
-export function applyCheck(search, terms, reading) {
+export function applyCheck(
+  /** @type {NeedSearch} */ search,
+  /** @type {string[]} */ terms,
+  /** @type {Reading} */ reading
+) {
   const { drop, add, ignored } = reading;
   if (terms.length && terms.every(t => drop.has(keyOf(t))))
     return { search, check: checkOf("dropped-all", { ignored }) };
   const core = search.keywords[0];
-  const first = { ...core },
-    wider = { concept: WIDER_CONCEPT, fr: [], nl: [], en: [], from: "", offered: true };
+  const first = { ...core };
+  /** @type {KeywordGroup} */
+  const wider = { concept: WIDER_CONCEPT, fr: [], nl: [], en: [], from: "", offered: true };
   let offered = 0;
+  /** @type {Set<string>} */
   const offeredKeys = new Set();
   for (const l of LANGS) {
     const list = Array.isArray(core[l]) ? core[l] : [];

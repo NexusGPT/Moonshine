@@ -6,6 +6,9 @@
    No text: the caller's open needs, the people of visible needs who need them (Replied first, then
    score). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.mjs").paletteReadSchema>} Data */
 import { VISIBLE_NEEDS_CTE, fold, foldSql, needTitleSql } from "./sql.mjs";
 import { GO_TO, IDLE_GO, IDLE_DO, LIMITS, commands, NO_RESULT_LINE, noResultChoices } from "./palette-catalogue.mjs";
 
@@ -66,9 +69,11 @@ select
   (select coalesce(sum(ns.to_review), 0) from need_stats ns where ns.owner_member_id = $1 and ns.status = 'open')::int as my_to_review,
   (select coalesce(sum(ns.kept), 0) from need_stats ns where ns.owner_member_id = $1 and ns.status = 'open')::int as my_kept`;
 
+/** @type {Record<string, string>} */
 const SCOPE_PREFIX = { "@": "people", "#": "needs", ">": "commands" };
 
 /** Reads a typed text: a leading @, # or > sets the scope (the drawing's scope keys). */
+/** @param {unknown} raw @param {string | null | undefined} scope */
 export function readQuery(raw, scope) {
   const text = String(raw ?? "").trim();
   const prefix = SCOPE_PREFIX[text[0]];
@@ -76,8 +81,10 @@ export function readQuery(raw, scope) {
   return { text, scope: scope ?? "all" };
 }
 
+/** @param {{ db: Database, memberId: string, text: string | null, scope: string }} args */
 export async function searchPalette({ db, memberId, text, scope }) {
   const q = fold(text);
+  /** @type {Rows<{ needs: Omit<Data["needs"][number], "open">[], needsTotal: number, people: Omit<Data["people"][number], "open">[], peopleTotal: number, myToReview: number, myKept: number }>} */
   const { rows } = await db.query(PALETTE_SQL, [
     memberId,
     q,
@@ -87,8 +94,8 @@ export async function searchPalette({ db, memberId, text, scope }) {
     LIMITS.idlePeople
   ]);
   const r = rows[0];
-  const inScope = group => scope === "all" || scope === group;
-  const matches = row => !q || fold(row.label).includes(q);
+  const inScope = (/** @type {string} */ group) => scope === "all" || scope === group;
+  const matches = (/** @type {{ label: string }} */ row) => !q || fold(row.label).includes(q);
   const goTo = inScope("commands") ? (q ? GO_TO.filter(matches) : GO_TO.slice(0, IDLE_GO)) : [];
   const allCommands = commands({ toReview: r.myToReview, kept: r.myKept });
   const cmd = inScope("commands") ? (q ? allCommands.filter(matches) : allCommands.slice(0, IDLE_DO)) : [];

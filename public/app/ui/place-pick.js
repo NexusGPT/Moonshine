@@ -10,24 +10,33 @@
    screen sends it as it is written, whatever the page's own place list holds (screen-searches.js listVal). */
 import { O01PLACES } from "./li-places.js";
 
+/** @typedef {{ name: string, kind: string, n: number }} Suggestion */
+/** @typedef {{ name: string, n: number, f: string }} Place */
+/**
+ * @type {{
+ *   suggest: (text: string) => Suggestion[], kindOf: (name: string) => string,
+ *   valuesOf: (t: HTMLInputElement | null | undefined) => string[], nameOf: (v: unknown) => string | null,
+ *   townOf: (v: unknown) => string | null, MAX: number
+ * }}
+ */
 export let O01PK;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
     const MAX = 8;
-    const fold = s =>
+    const fold = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .replace(/\s+/g, " ")
         .trim();
-    const esc = s =>
+    const esc = (/** @type {unknown} */ s) =>
       String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const data = () => O01PLACES || { country: { code: "BE", name: "Belgium" }, places: [] };
-    const kindOf = name =>
+    const kindOf = (/** @type {string} */ name) =>
       /Metropolitan Area$/i.test(name)
         ? "Metropolitan area"
         : /,/.test(name)
@@ -37,6 +46,7 @@ export function start() {
             : name === data().country.name
               ? "Country"
               : "Town";
+    /** @type {Place[] | null} */
     let IDX = null;
     const index = () =>
       IDX ||
@@ -44,11 +54,12 @@ export function start() {
         .places.filter(p => Array.isArray(p) && typeof p[0] === "string")
         .map(p => ({ name: p[0], n: +p[1] || 0, f: fold(p[0]) }))
         .sort((a, b) => b.n - a.n));
-    function suggest(text) {
+    function suggest(/** @type {string} */ text) {
       const q = fold(text);
       if (!q) return [];
+      /** @type {Suggestion[]} */
+      const out = [];
       const re = new RegExp("(^|[^a-z0-9])" + rx(q)),
-        out = [],
         c = data().country;
       if (c && re.test(fold(c.name))) out.push({ name: c.name, kind: "Country", n: Infinity });
       for (const p of index()) {
@@ -58,6 +69,7 @@ export function start() {
       return out.slice(0, MAX);
     }
     /* ---- the list under a field ---- */
+    /** @type {{ el: HTMLDivElement | null, inp: HTMLInputElement | null, items: Suggestion[], at: number }} */
     const st = { el: null, inp: null, items: [], at: -1 };
     const close = () => {
       if (st.el) st.el.remove();
@@ -92,7 +104,7 @@ export function start() {
         )
         .join("");
     };
-    function open(inp) {
+    function open(/** @type {HTMLInputElement} */ inp) {
       const items = suggest(inp.value);
       if (!items.length) return close();
       if (!st.el) {
@@ -101,9 +113,9 @@ export function start() {
         st.el.setAttribute("role", "listbox");
         st.el.setAttribute("data-o01pk-list", "");
         st.el.addEventListener("mousedown", e => {
-          const it = e.target.closest("[data-o01pk-i]");
+          const it = e.target instanceof Element ? e.target.closest("[data-o01pk-i]") : null;
           e.preventDefault();
-          if (it) pick(+it.dataset.o01pkI, true);
+          if (it instanceof HTMLElement) pick(Number(it.dataset.o01pkI), true);
         });
         document.body.appendChild(st.el);
       }
@@ -113,7 +125,7 @@ export function start() {
       draw();
       place();
     }
-    function pick(i, click) {
+    function pick(/** @type {number} */ i, /** @type {boolean} */ click) {
       const inp = st.inp,
         s = st.items[i];
       if (!inp || !s) return;
@@ -122,7 +134,9 @@ export function start() {
       close();
       if (click) inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     }
-    const isPk = t => !!(t && t.matches && t.matches("input[data-o01pk]"));
+    /** @returns {t is HTMLInputElement} */
+    const isPk = (/** @type {EventTarget | null} */ t) =>
+      t instanceof HTMLInputElement && t.matches("input[data-o01pk]");
     document.addEventListener(
       "input",
       e => {
@@ -170,14 +184,14 @@ export function start() {
     );
     addEventListener("resize", () => place());
     addEventListener("scroll", () => place(), true);
-    const valuesOf = t =>
+    const valuesOf = (/** @type {HTMLInputElement | null | undefined} */ t) =>
       (t && t.hasAttribute && t.hasAttribute("data-o01pk-exact")
         ? [String(t.value)]
         : String(t && t.value != null ? t.value : "").split(/[,;]/)
       )
         .map(x => x.trim())
         .filter(Boolean);
-    const nameOf = v => {
+    const nameOf = (/** @type {unknown} */ v) => {
       const f = fold(v),
         c = data().country;
       if (!f) return null;

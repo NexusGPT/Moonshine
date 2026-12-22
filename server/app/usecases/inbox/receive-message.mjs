@@ -3,6 +3,7 @@
    channel; owner = the account's member, signed choice 10) and one source row for the thread. A repeated
    delivery of the same Unipile id writes nothing and publishes nothing. After the commit: one
    `message.received` event to the account's member. */
+/** @import { Queryable } from "../../db/database.mjs" */
 import { z } from "zod";
 import {
   idSchema,
@@ -31,6 +32,7 @@ export const incomingMessageSchema = z
   .strict();
 
 export class InboxError extends Error {
+  /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.name = "InboxError";
@@ -40,6 +42,7 @@ export class InboxError extends Error {
 }
 
 /** The refusal of an input outside incomingMessageSchema: its first fault, and the path to it. */
+/** @param {import("zod").ZodError} error */
 export function refusalOf(error) {
   const issue = error.issues[0];
   return new InboxError("invalid", `incoming message refused: ${issue.message}`, issue.path.join(".") || null);
@@ -59,7 +62,7 @@ export async function receiveMessage({ db, publish }, input) {
   const threadId = threadIdFor(m.connectionId, m.personId, m.channel);
   const messageId = messageIdFor(m.connectionId, m.providerMessageId);
 
-  const result = await db.transaction(async tx => {
+  const result = await db.transaction(async (/** @type {Queryable} */ tx) => {
     const conn = await tx.query("select member_id from connection where id = $1", [m.connectionId]);
     if (conn.rows.length === 0) throw new InboxError("not-found", `no account ${m.connectionId}`, "connectionId");
     const memberId = conn.rows[0].memberId;

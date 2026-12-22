@@ -22,6 +22,10 @@
    process; a server restart leaves the run "running" with an old heartbeat, and tick resumes it where its cursor says.
    Log lines: the object, counts and a code (crm-copy/log.mjs). Never a name, a mail, a phone or a text of CRM. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** The CRM connector the copy reads, with its name. @typedef {{ name: string, connector: () => Promise<CrmConnector> }} CrmSource */
+/** @import { CrmConnector } from "../../../connectors/contracts/crm.mjs" */
+/** The engine's clock, as a test gives it. @typedef {{ now: () => number, sleep: (ms: number) => Promise<unknown> }} Clock */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { createSyncEngine } from "../../crm-copy/run.mjs";
@@ -55,12 +59,13 @@ export const REASONS = Object.freeze({
 });
 const engines = new WeakMap(); /* database -> { execute, engine } */
 /** The clock of the import engines: null in the server (the real clock); a test gives a virtualClock so the pace waits no real time. */
+/** @type {Clock | null} */
 let syncClock = null;
-export const setSyncClockForTests = clock => {
+export const setSyncClockForTests = (/** @type {Clock | null} */ clock) => {
   syncClock = clock;
 };
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
   if (!person && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the CRM copy");
@@ -74,9 +79,10 @@ const fromSettings = async () => {
   const c = (await currentConnectors(loadSettings())).crm;
   return { name: c.name, connector: () => currentConnectors(loadSettings()).then(m => m.crm.connector) };
 };
+/** @type {() => Promise<CrmSource | null>} */
 let settingsCrm = fromSettings;
 /** Tests: the CRM connector of the copy (a function answering { name, connector } or null); no argument puts back the settings'. */
-export const wireCrmSyncConnector = fn => {
+export const wireCrmSyncConnector = (/** @type {(() => Promise<CrmSource | null>) | null | undefined} */ fn) => {
   settingsCrm = typeof fn === "function" ? fn : fromSettings;
 };
 
@@ -97,7 +103,10 @@ async function source() {
 }
 
 /** The engine of this server's database (one a process; made again only if the wired CRM call or the connector's name changed). */
-function engineFor(ctx, s) {
+function engineFor(
+  /** @type {Ctx} */ ctx,
+  /** @type {{ execute: NonNullable<Parameters<typeof createSyncEngine>[0]["execute"]>, crm?: undefined } | { execute?: undefined, crm: CrmSource }} */ s
+) {
   const held = engines.get(ctx.db),
     with_ = s.execute ?? `connector:${s.crm.name}`;
   if (held && held.with === with_) return held.engine;
@@ -117,7 +126,7 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
@@ -131,7 +140,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/start`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const c = await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
@@ -146,7 +155,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/stop`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
@@ -156,7 +165,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/tick`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       if (!tickAllowed(ctx.req)) ctx.fail("not-found", `no route for ${ctx.req.method} ${ctx.url.pathname}`);
       const s = await source();
       if (s.stop) return s.stop;

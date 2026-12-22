@@ -11,10 +11,14 @@ const KEY = "@server/opt-outs";
 const at = h => `https://www.linkedin.com/in/${h}`;
 const later = hours => new Date(NOW.getTime() + hours * 3600e3);
 
+/** @typedef {import("../../../connectors/contracts/messaging.mjs").MessagingConnector} Messaging */
 /** app_state and the said-no rows (`people`: the persons' addresses; `crm`: the CRM's, when its copy is there). A whole row written, or
-    one entry of its `entries` written on its own (jsonb_set), as the statements say. */
+    one entry of its `entries` written on its own (jsonb_set), as the statements say.
+    @param {{ people?: string[], crm?: string[], crmTable?: boolean }} [given] */
 function rows({ people = [], crm = [], crmTable = true } = {}) {
-  const t = { state: new Map(), asked: [] };
+  /** @type {string[]} */
+  const said = [];
+  const t = { state: new Map(), asked: said };
   const entries = () => t.state.get(KEY)?.entries ?? (t.state.get(KEY) ? (t.state.get(KEY).entries = {}) : null);
   const query = async (sql, p = []) => {
     const s = sql.replace(/\s+/g, " ").trim();
@@ -47,18 +51,19 @@ function rows({ people = [], crm = [], crmTable = true } = {}) {
   return { ...t, query, t };
 }
 /** A messaging connector whose optOut() answers by the person asked: `fail` (a function of the person) throws its error; its key test
-    answers `keyState`. */
+    answers `keyState`.
+    @param {(person: string) => Error | null} [fail] @param {"connected" | "failed"} [keyState] */
 const connector = (fail = () => null, keyState = "connected") => {
+  /** @type {string[]} */
   const asked = [];
   return {
     asked,
     connect: {
-      test: async () => ({
-        state: keyState,
-        ...(keyState === "connected" ? {} : { reason: "invented: the key was refused" })
-      })
+      /** @type {Messaging["connect"]["test"]} */
+      test: async () =>
+        keyState === "connected" ? { state: "connected" } : { state: "failed", reason: "invented: the key was refused" }
     },
-    optOut: async ({ person }) => {
+    optOut: async (/** @type {{ person: string }} */ { person }) => {
       asked.push(person);
       const e = fail(person);
       if (e) throw e;
@@ -75,7 +80,7 @@ test("a messaging connector with no do-not-contact list: nothing to do, no state
         throw new Error("asked");
       }
     },
-    messaging: { send: async () => ({}) },
+    messaging: {},
     now: NOW
   });
   assert.deepEqual(out, { ok: true, note: "the messaging connector keeps no do-not-contact list" });

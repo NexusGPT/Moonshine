@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
   const doc = () => root.document;
-  const el = (tag, attrs, ...kids) => {
+  const el = (/** @type {string} */ tag, attrs, ...kids) => {
     const n = doc().createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (k === "style") Object.assign(n.style, v);
@@ -27,12 +27,12 @@
   };
   const VEIL_STYLE =
     "position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)";
-  const STATE_WORDS = {
-    connected: "Connected",
-    failed: "Not connected: the test failed",
-    "not-connected": "Not connected yet",
-    testing: "Testing…"
-  };
+  const /** @type {{ [key: string]: string }} */ STATE_WORDS = {
+      connected: "Connected",
+      failed: "Not connected: the test failed",
+      "not-connected": "Not connected yet",
+      testing: "Testing…"
+    };
 
   function frame({ title, brand, onClose } = {}) {
     const close = () => {

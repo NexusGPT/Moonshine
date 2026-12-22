@@ -9,6 +9,11 @@
    Values: only what the person record holds. A value the record lacks shows "Not stated" and is not sent (real mode shows no invented
    value). The words Moonshine chooses itself (the source, the state "Sourced", the comment) are named as such in the code below.
    Sample: while the server is not in real mode the panel carries the "sample" mark. */
+/** @import { Person } from "../../../src/screen-types.ts" */
+/** @typedef {{ title: string, company: string, town: string, from: string, to: string }} RoleValue */
+/** @typedef {string | string[] | string[][] | RoleValue} FldValue */
+/** @typedef {{ k: string, l: string, i: string, v: FldValue, on: boolean, pick?: string[], fixed?: boolean, wrap?: boolean, need?: boolean, was?: string, chips?: boolean, who?: boolean, role?: boolean }} Fld */
+/** @typedef {{ kind?: string, type?: string, text?: string, need?: string, to?: string }} WriteOpts */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { APP } from "../_kit/app.js";
@@ -19,13 +24,13 @@ export let AppCrmWrite;
 export function start() {
   (function () {
     const PATH = "/api/v3/crm/write";
-    const esc = s =>
+    const esc = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
-    const ic = (n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
+    const ic = (/** @type {string} */ n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
     const NS = "Not stated";
     const STATES = [
       "Sourced",
@@ -36,13 +41,13 @@ export function start() {
       "Hired",
       "Not retained"
     ]; /* the states Moonshine offers; CRM keeps its own list */
-    const srcLab = v =>
+    const srcLab = (/** @type {string} */ v) =>
       v === "LinkedIn" && APPSERVICE
         ? APPSERVICE.searchHead
         : v === "Moonshine" && APPBRAND
           ? APPBRAND.name
           : v; /* the source value sent to the CRM stays; a person reads the people search's label, or the product's name of the settings */
-    const lab = v =>
+    const lab = (/** @type {string} */ v) =>
       APPWORDS
         ? APPWORDS.stageOf(v)
         : v; /* a state value stays the key sent to the CRM; a stage of the funnel is drawn with the settings' word */
@@ -66,6 +71,7 @@ export function start() {
     };
 
     /* ---------- the panel's memory (one panel at a time) ---------- */
+    /** @type {{ open: boolean, kind: string, person: Person | null, opts: WriteOpts, F: Fld[], choose: boolean, edit: string | null, phase: string, reason: string, field: string | null, crmId: string | number | null, server: { mode: string, enabled: boolean, reason: string } | null, sent: number, top: number, el: HTMLElement | null }} */
     const S = {
       open: false,
       kind: "candidate",
@@ -84,27 +90,32 @@ export function start() {
       el: null
     };
 
-    const str = v => (v == null ? "" : String(v)).trim();
+    const str = (/** @type {unknown} */ v) => (v == null ? "" : String(v)).trim();
+    /**
+     * @template T
+     * @param {T | T[] | null | undefined | ""} v
+     * @returns {T[]}
+     */
     const list = v => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
-    const firstLast = p => {
+    const firstLast = (/** @type {Person} */ p) => {
       const parts = str(p.name).split(/\s+/).filter(Boolean);
       return [str(p.first) || parts[0] || "", str(p.last) || parts.slice(1).join(" ")];
     };
-    const placeOf = loc => {
+    const placeOf = (/** @type {string | undefined} */ loc) => {
       const parts = str(loc)
         .split(",")
         .map(x => x.trim())
         .filter(Boolean);
       return [parts[0] || "", parts.length > 1 ? parts[parts.length - 1] : ""];
     };
-    const yearsOf = p => {
+    const yearsOf = (/** @type {Person} */ p) => {
       if (Number.isFinite(+p.years) && +p.years > 0) return +p.years;
       const ys = list(p.positions)
         .map(x => +x.from)
         .filter(Number.isFinite);
       return ys.length ? new Date().getFullYear() - Math.min(...ys) : 0;
     };
-    const band = y =>
+    const band = (/** @type {number} */ y) =>
       !y
         ? ""
         : y > 10
@@ -114,35 +125,52 @@ export function start() {
             : y >= 2
               ? "2 to 5 years"
               : "Less than 2 years";
-    const langs = p =>
+    const langs = (/** @type {Person} */ p) =>
       list(p.languages)
         .map(l => (typeof l === "string" ? [l, ""] : [str(l && l.name), str(l && l.level)]))
         .filter(x => x[0]);
-    const names = v =>
+    const names = (/** @type {Person["training"]} */ v) =>
       list(v)
         .map(x => (typeof x === "string" ? x : str(x && (x.name || x.degree || x.title))))
         .filter(Boolean);
-    const dnc = p =>
+    const dnc = (/** @type {Person | null} */ p) =>
       !!(p && (p.dnc || (p.bo && p.bo.state && /do not contact/i.test(str(p.bo.state.label || p.bo.state)))));
-    const crmNo = p => {
+    const crmNo = (/** @type {Person | null} */ p) => {
       const id = p && (p.crmId || (p.bo && p.bo.id));
       return id == null ? "" : String(id).split(":").pop();
     };
     /* The copy marks each link: linkedinFrom "crm" (CRM's own
      field) or "file" (read from a CV), null when it has none. The link goes to CRM only when it came from CRM; a person with no
      linkedinFrom at all is not a person of the copy (the people search found them: the link is that service's own) and keeps it. */
-    const linkOf = p => {
+    const linkOf = (/** @type {Person} */ p) => {
       const l = str(p && p.linkedin);
       if (!l) return "";
       return p && Object.prototype.hasOwnProperty.call(p, "linkedinFrom") ? (p.linkedinFrom === "crm" ? l : "") : l;
     };
-    const crmState = p => str(p && p.bo && p.bo.state && (p.bo.state.label || p.bo.state)) || str(p && p.crmState);
+    const crmState = (/** @type {Person | null} */ p) =>
+      str(p && p.bo && p.bo.state && (p.bo.state.label || p.bo.state)) || str(p && p.crmState);
 
     /* one field: key, label, icon, value (text, list of texts, list of [name, level], or a role), sent or left out */
-    const fld = (k, l, i, v, extra) => ({ k, l, i, v, on: true, ...extra });
-    const has = v => (Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? !!v.title : str(v) !== "");
+    /**
+     * @param {string} k
+     * @param {string} l
+     * @param {string} i
+     * @param {FldValue} v
+     * @param {Partial<Fld>} [extra]
+     * @returns {Fld}
+     */
+    const fld = (k, l, i, v, extra) => ({
+      k,
+      l,
+      i,
+      v,
+      on: true,
+      ...extra
+    });
+    const has = (/** @type {FldValue | undefined} */ v) =>
+      Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? !!v.title : str(v) !== "";
 
-    function fieldsOf(kind, p, o) {
+    function fieldsOf(/** @type {string} */ kind, /** @type {Person} */ p, /** @type {WriteOpts} */ o) {
       if (kind === "note")
         return [
           fld("type", "Type", "phone", str(o.type) || "Call", { pick: ["Call", "Email", "Meeting", "Note"] }),

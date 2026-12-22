@@ -4,7 +4,7 @@
 
 const PERSON_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 
-/** @returns {string | null} the person id, or null */
+/** @param {import("../router.mjs").Ctx} ctx @returns {string | null} the person id, or null */
 export function resolvePersonPlaceholder(ctx) {
   if (ctx.twin !== true) return null;
   const v = ctx.req.headers["x-app-test-person"];

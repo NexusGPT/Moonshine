@@ -13,35 +13,50 @@
   const APP = "/app/ui/index.html";
   const NO_ANSWER = () => W.product + "'s server does not answer. Check that it runs, then try again.";
   const WRONG = "The e-mail or the password is wrong.";
+  /** @typedef {{ message?: string, error?: { message?: string } } | null} Fault */
+  /** @typedef {{ status: number, body: Fault, retry?: string | null }} Reply */
+  /** @typedef {{ firstAccountOpen?: boolean, signUpCode?: string | null, signIn?: { label?: string, way?: string, start?: { kind?: string, url?: string } }, brand?: { name?: string, logo?: string, accent?: string }, words?: { roles?: { lead?: string } }, version?: string, user?: unknown }} Answer */
+  /** @typedef {{ label: string, type: string, auto: string, ph: string, key?: string, help?: string }} Field */
+  /** @typedef {{ title: string, sub: string, fields: string[], button: string, note: string, top: { text: string, link: string, to: string } | null }} State */
+  /** @type {{ [key: string]: { ok(v: string): boolean, why: string } }} */
   const RULES = {
-    name: { ok: v => v.trim().length > 1, why: "Type your name." },
-    email: { ok: v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()), why: "Type a full e-mail address." },
-    password: { ok: v => v.length >= 10, why: "Use at least 10 characters." },
-    code: { ok: v => v.trim().length > 0, why: "Type the code." },
-    team: { ok: v => v.trim().length > 0, why: "Type a team name." }
+    name: { ok: (/** @type {string} */ v) => v.trim().length > 1, why: "Type your name." },
+    email: {
+      ok: (/** @type {string} */ v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()),
+      why: "Type a full e-mail address."
+    },
+    password: { ok: (/** @type {string} */ v) => v.length >= 10, why: "Use at least 10 characters." },
+    code: { ok: (/** @type {string} */ v) => v.trim().length > 0, why: "Type the code." },
+    team: { ok: (/** @type {string} */ v) => v.trim().length > 0, why: "Type a team name." }
   };
   const ARROW = '<path d="M5 12h14M13 6l6 6-6 6"/>',
     TURN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
+  /** @type {{ state: string | null, info: Answer | null, busy: boolean, refusal: string, product: string, lead: string }} */
   const W = { state: null, info: null, busy: false, refusal: "", product: "Moonshine", lead: "team lead" };
   /* the lead's role word of the settings (words.roles.lead of the boot read), with its article: "a team lead", "an account lead" */
   const aLead = () => (/^[aeiou]/i.test(W.lead) ? "an " : "a ") + W.lead;
-  window.MSWELCOME = W; /* read by the page test */
-  const $ = id => document.getElementById(id);
-  const esc = s =>
-    String(s == null ? "" : s).replace(
-      /[&<>"']/g,
-      c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
-    );
+  Object.assign(window, { MSWELCOME: W }); /* read by the page test */
+  const $ = (/** @type {string} */ id) => document.getElementById(id);
+  /* an element the page always holds (index.html), unlike $, which may find none */
+  const need = (/** @type {string} */ id) => {
+    const el = document.getElementById(id);
+    if (!el) throw new Error("#" + id + " is missing");
+    return el;
+  };
+  /** @type {{ [c: string]: string }} */
+  const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const esc = (/** @type {unknown} */ s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ENT[c]);
 
   /* ---- the left half: as drawn ---- */
-  const mark = fill =>
+  const mark = (/** @type {string} */ fill) =>
     '<svg viewBox="-6.42 192.115 128 128" aria-hidden="true"><path d="m110.5 223.8-60.32 38.34v-14.11l50.01-31.41c0.1249-0.1873 0.06244-0.4371-0.1249-0.562l-39.4-21.6-57.13 31.78v60l54.51 31.53 53.57-34.65v-58.88c0-0.3746-0.6868-0.6244-1.124-0.4371zm-66.37 78.74-34.22-19.67v-52.95l50.64-29.6 29.72 16.61-46.14 28.35v57.26z" fill="' +
     fill +
     '"/></svg>';
-  $("mark").innerHTML = mark("#ffffff");
-  $("mark").style.display = "inline-flex";
+  need("mark").innerHTML = mark("#ffffff");
+  need("mark").style.display = "inline-flex";
 
   /* ---- the five states (STATES.md): title, sentence, fields, one button, one quiet line, one link top right ---- */
+  /** @type {{ [id: string]: Field }} */
   const F = {
     name: { label: "Your name", type: "text", auto: "name", ph: "Mara Lindqvist" },
     email: { label: "E-mail", type: "email", auto: "email", ph: "you@agency.example" },
@@ -67,6 +82,7 @@
     },
     team: { label: "Team name", type: "text", auto: "organization", ph: "" }
   };
+  /** @type {{ [state: string]: () => State }} */
   const STATES = {
     first: () => ({
       title: "Create the first account",
@@ -118,8 +134,12 @@
       .trim();
     return w ? w.charAt(0).toUpperCase() + w.slice(1) : "your sign-in";
   }
-  const keyOf = f => F[f].key || f;
+  const keyOf = (/** @type {string} */ f) => F[f].key || f;
 
+  /**
+   * @param {string} f
+   * @param {number} i
+   */
   function field(f, i) {
     const d = F[f],
       k = keyOf(f),
@@ -163,11 +183,11 @@
     );
   }
 
-  function draw(state) {
+  function draw(/** @type {string} */ state) {
     W.state = state;
     W.busy = false;
     const s = STATES[state](),
-      f = $("f");
+      f = form();
     document.body.dataset.state = state;
     f.innerHTML =
       '<h1 class="in" style="animation-delay:.3s" id="h">' +
@@ -192,19 +212,23 @@
           esc(s.note) +
           "</div>"
         : "");
-    $("top").innerHTML = s.top
+    need("top").innerHTML = s.top
       ? esc(s.top.text) + '<a href="#' + s.top.to + '" data-to="' + s.top.to + '">' + esc(s.top.link) + "</a>"
       : "";
     W.refusal = "";
   }
 
   /* ---- what the person types ---- */
-  const form = () => $("f");
-  function check(k, show) {
-    const inp = form().elements[k];
-    if (!inp || !RULES[k]) return true;
+  const form = () => {
+    const f = document.getElementById("f");
+    if (!(f instanceof HTMLFormElement)) throw new Error("the form #f is missing");
+    return f;
+  };
+  function check(/** @type {string} */ k, /** @type {boolean} */ show) {
+    const inp = form().elements.namedItem(k);
+    if (!(inp instanceof HTMLInputElement) || !RULES[k]) return true;
     const good = RULES[k].ok(inp.value),
-      lab = $("l-" + k);
+      lab = need("l-" + k);
     if (show || good) {
       lab.classList.toggle("bad", !good);
       inp.setAttribute("aria-invalid", good ? "false" : "true");
@@ -212,28 +236,33 @@
     return good;
   }
   document.addEventListener("input", e => {
-    const k = e.target && e.target.name;
-    if (k && RULES[k] && RULES[k].ok(e.target.value)) check(k, false);
+    const t = e.target;
+    const k = t instanceof HTMLInputElement ? t.name : "";
+    if (t instanceof HTMLInputElement && k && RULES[k] && RULES[k].ok(t.value)) check(k, false);
   });
   document.addEventListener("focusout", e => {
-    const k = e.target && e.target.name;
-    if (k && RULES[k] && e.target.value !== "") check(k, true);
+    const t = e.target;
+    const k = t instanceof HTMLInputElement ? t.name : "";
+    if (t instanceof HTMLInputElement && k && RULES[k] && t.value !== "") check(k, true);
   });
   document.addEventListener("click", e => {
-    const sh = e.target.closest("[data-show]");
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    const sh = t.closest("[data-show]");
     if (sh) {
       e.preventDefault();
       if (W.busy) return;
-      const inp = sh.parentNode.querySelector("input"),
-        on = inp.type === "password";
+      const inp = sh.parentNode && sh.parentNode.querySelector("input");
+      if (!inp) return;
+      const on = inp.type === "password";
       inp.type = on ? "text" : "password";
       sh.textContent = on ? "Hide" : "Show";
       sh.setAttribute("aria-label", on ? "Hide the password" : "Show the password");
       inp.focus();
       return;
     }
-    const to = e.target.closest("[data-to]");
-    if (to) {
+    const to = t.closest("[data-to]");
+    if (to instanceof HTMLElement && to.dataset.to) {
       e.preventDefault();
       if (W.busy) return;
       history.replaceState(null, "", to.dataset.to === "invited" ? "#invited" : location.pathname);
@@ -243,26 +272,32 @@
   });
   function focusFirst() {
     const i = form().querySelector("input");
-    (i || $("go")).focus();
+    (i || need("go")).focus();
   }
 
-  function refuse(text) {
+  function refuse(/** @type {string} */ text) {
     W.refusal = "";
     const r = $("refused");
     if (r) r.textContent = text;
   }
-  function busy(on) {
+  function busy(/** @type {boolean} */ on) {
     W.busy = on;
     const go = $("go");
     if (!go) return;
     go.classList.toggle("busy", on);
     go.setAttribute("aria-busy", on ? "true" : "false");
-    go.querySelector("svg").innerHTML = on ? TURN : ARROW;
+    const svg = go.querySelector("svg");
+    if (svg) svg.innerHTML = on ? TURN : ARROW;
     [...form().querySelectorAll("input")].forEach(i => {
       i.readOnly = on;
     });
   }
 
+  /**
+   * @param {string} url
+   * @param {{ [field: string]: string }} body
+   * @returns {Promise<Reply>}
+   */
   async function post(url, body) {
     let r;
     try {
@@ -275,6 +310,7 @@
     } catch (e) {
       return { status: 0, body: null };
     }
+    /** @type {Fault} */
     let j = null;
     try {
       j = await r.json();
@@ -283,8 +319,8 @@
     }
     return { status: r.status, body: j, retry: r.headers.get("x-retry-after") || r.headers.get("retry-after") };
   }
-  const message = b => (b && (b.message || (b.error && b.error.message))) || "";
-  function later(retry) {
+  const message = (/** @type {Fault} */ b) => (b && (b.message || (b.error && b.error.message))) || "";
+  function later(/** @type {string | null | undefined} */ retry) {
     const s = Number(retry);
     if (!(s > 0)) return "Try again in 15 minutes.";
     if (s < 60) return "Try again in " + Math.ceil(s) + (Math.ceil(s) === 1 ? " second." : " seconds.");
@@ -292,7 +328,7 @@
     return "Try again in " + m + (m === 1 ? " minute." : " minutes.");
   }
   /* the sentence of a refusal or a fault, by the server's own words (STATES.md "What every state does") */
-  function sentence(kind, a) {
+  function sentence(/** @type {string} */ kind, /** @type {Reply} */ a) {
     if (a.status === 0 || (a.status >= 500 && !message(a.body))) return NO_ANSWER();
     if (a.status === 429)
       return (message(a.body) || "Too many requests. Please try again later.") + " " + later(a.retry);
@@ -317,18 +353,25 @@
       return start();
     }
     const keys = [...form().querySelectorAll("input")].map(i => i.name);
+    /** @type {string | null} */
     let first = null;
     for (const k of keys) {
       if (!check(k, true) && !first) first = k;
     }
     if (first) {
-      form().elements[first].focus();
+      const inp = form().elements.namedItem(first);
+      if (inp instanceof HTMLElement) inp.focus();
       return;
     }
-    const v = k => form().elements[k].value,
-      body = {};
+    const v = (/** @type {string} */ k) => {
+      const inp = form().elements.namedItem(k);
+      return inp instanceof HTMLInputElement ? inp.value : "";
+    };
+    /** @type {{ [field: string]: string }} */
+    const body = {};
     refuse("");
     busy(true);
+    /** @type {Reply | undefined} */
     let a;
     if (s === "signin")
       a = await post("/api/auth/sign-in/email", { email: v("email").trim(), password: v("password") });
@@ -339,6 +382,7 @@
       if (keys.indexOf("code") >= 0) body.code = v("code").trim();
       a = await post("/api/auth/sign-up/email", body);
     } else if (s === "team") a = await post("/api/welcome/first-team", { teamName: v("team").trim() });
+    if (!a) return;
     if (a.status === 200) {
       if (s === "first") {
         draw("team");
@@ -358,7 +402,8 @@
   }
 
   /* ---- which state: the server decides (GET /api/welcome), never a guess of the page ---- */
-  async function read(url) {
+  /** @returns {Promise<{ status: number, body: Answer | null }>} */
+  async function read(/** @type {string} */ url) {
     try {
       const r = await fetch(url, { credentials: "same-origin", headers: { accept: "application/json" } });
       return { status: r.status, body: r.ok ? await r.json() : null };
@@ -378,27 +423,27 @@
     if (lead) W.lead = String(lead).toLowerCase();
     if (brand && brand.name) {
       W.product = brand.name;
-      $("pname").textContent = brand.name;
+      need("pname").textContent = brand.name;
       document.title = brand.name + " · Welcome";
     }
     /* the accent of the settings file colours what the design draws in the moon colour (the dot of the quiet line) */
     if (brand && /^#[0-9a-fA-F]{6}$/.test(String(brand.accent || "")))
-      document.documentElement.style.setProperty("--moon", brand.accent);
-    if (brand && brand.logo) $("mark").innerHTML = '<img src="' + esc(brand.logo) + '" alt="">';
+      document.documentElement.style.setProperty("--moon", String(brand.accent));
+    if (brand && brand.logo) need("mark").innerHTML = '<img src="' + esc(brand.logo) + '" alt="">';
     /* the product's own name with no logo of the settings: the whole logo of brand/lockup.svg (the mark and the word), white on the painting */
     if (brand && !brand.logo && brand.name === "Moonshine") {
       try {
         const r = await fetch("/brand/lockup.svg");
         if (r.ok) {
-          $("mark").innerHTML = (await r.text()).split('fill="#000"').join('fill="#fff"');
-          $("mark").classList.add("lockup");
-          $("pname").hidden = true;
+          need("mark").innerHTML = (await r.text()).split('fill="#000"').join('fill="#fff"');
+          need("mark").classList.add("lockup");
+          need("pname").hidden = true;
         }
       } catch (e) {
         /* the mark and the name stay */
       }
     }
-    $("ver").textContent = hz.body && hz.body.version ? "Version " + hz.body.version : "Version";
+    need("ver").textContent = hz.body && hz.body.version ? "Version " + hz.body.version : "Version";
     if (wel.status !== 200 || !wel.body) {
       W.info = null;
       W.refusal = NO_ANSWER();

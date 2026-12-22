@@ -29,7 +29,7 @@ export const APPLICATIONS = [
   }
 ];
 
-export const seniorityOf = years => (years >= 10 ? "Senior" : years >= 5 ? "Medior" : "Junior");
+export const seniorityOf = (/** @type {number} */ years) => (years >= 10 ? "Senior" : years >= 5 ? "Medior" : "Junior");
 
 export function sampleApplications() {
   return APPLICATIONS.flatMap(a => [

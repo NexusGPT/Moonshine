@@ -32,6 +32,8 @@
    The cursor, the id of the last event read, is the app_state row CURSOR_KEY, written after each page: the next tick reads
    on from it. An event read twice writes nothing twice (each use case keeps one of each). At most PAGES pages a tick. */
 
+/** @import { Database } from "../db/database.mjs" */
+/** @import { Publish } from "../usecases/types.ts" */
 import { readDoc, JOB_WRITER } from "./docs.mjs";
 import { receiveMessage } from "../usecases/inbox/receive-message.mjs";
 import { closeThread } from "../usecases/inbox/close-thread.mjs";
@@ -65,7 +67,7 @@ const PERSON_ID_SQL = "select 1 from person where id = $1";
     of a run record that joined a campaign at it, with the person row to write ({ id, newPerson }); else { why }, never a guess.
     The documents only link the handle to an id: a page can write them, so no field of theirs is copied. The row holds the name the
     messaging service gave the sender (the reply's thread participant), the sender's address and nothing else, never sample. */
-async function senderOf(db, handle, docs, e, now) {
+async function senderOf(/** @type {Database} */ db, /** @type {string} */ handle, docs, e, /** @type {Date} */ now) {
   const rows = (await db.query(PEOPLE_SQL, [handle])).rows;
   if (rows.length === 1) return { id: rows[0].id, newPerson: null };
   if (rows.length > 1) return { why: "two people have its LinkedIn handle" };
@@ -112,7 +114,7 @@ async function senderOf(db, handle, docs, e, now) {
 }
 
 /** One reply: { written, refused } or { left: why }. An error of the Inbox's own (a reply it refuses) leaves the reply out. */
-async function reply(db, publish, e, docs, now) {
+async function reply(/** @type {Database} */ db, publish, e, docs, /** @type {Date} */ now) {
   const conn = (await db.query(CONNECTION_SQL, [e.accountId])).rows[0];
   if (!conn) return { left: "no connection of this app has its account" };
   const handle = handleOfValue(e.from?.profileUrl);
@@ -148,7 +150,11 @@ const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] 
 /** An opt-out from this handle: each run record of a sequence whose person joined its campaign at it is stopped as said no and
     taken out of the campaign; the sequences job takes out anyone else the campaign holds at it, reading its list
     (sequence-campaigns.mjs). How many records were stopped. */
-async function saidNo(db, messaging, handle) {
+async function saidNo(
+  /** @type {Database} */ db,
+  /** @type {import("../../connectors/contracts/messaging.mjs").MessagingConnector} */ messaging,
+  /** @type {string | null} */ handle
+) {
   if (!handle) return 0;
   let stopped = 0,
     out = [];
@@ -176,7 +182,7 @@ async function saidNo(db, messaging, handle) {
 }
 /** The campaign's moves of one page on the run records of x.sequences, in one write: the number of people it named.
     @param {string} zone */
-async function moved(db, events, zone) {
+async function moved(/** @type {Database} */ db, events, zone) {
   if (!events.length) return 0;
   let named = 0;
   await updateDoc(db, KEY, V => {
@@ -199,7 +205,7 @@ async function moved(db, events, zone) {
 }
 
 /**
- * @param {{ db: object, messaging: object, publish?: Function, now?: Date, hours?: { time_zone: string } }} o
+ * @param {{ db: Database, messaging: import("../../connectors/contracts/messaging.mjs").MessagingConnector, publish?: Publish, now?: Date, hours?: { time_zone: string } }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runMessagingEvents({ db, messaging, publish = streamPublish, now = new Date(), hours }) {
@@ -221,7 +227,7 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
     }))());
   const wasLeft = Array.isArray(kept?.value?.left) ? kept.value.left : [],
     leftOut = [];
-  const leave = (e, why) => {
+  const leave = (e, /** @type {string} */ why) => {
     n.left++;
     leftOut.push({ id: e.id, at: e.at, threadId: e.threadId ?? null, accountId: e.accountId ?? null, why });
     console.log(`${LOG} the reply ${e.id} of the thread ${e.threadId ?? "(none)"} is left out: ${why}`);

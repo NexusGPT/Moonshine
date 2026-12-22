@@ -15,8 +15,13 @@
                                                                   (its person not "<kind>:<crmId>", e.g. "hold:...") answers as an unknown one
    A log line holds a route, a code and numbers: never a person's name, a file name or bytes. This file reaches no network. */
 
+/** @import { Ctx } from "../router.mjs" */
+/** @import { Database, Rows } from "../db/database.mjs" */
+/** A person of the CRM copy, as the match index reads it. @typedef {{ id: string, firstName?: unknown, lastName?: unknown, emails?: unknown, linkedinUrl?: unknown }} CopyPerson */
+/** @typedef {Map<string, Set<string>>} Keyed */
 import { createHash } from "node:crypto";
 import { statementCount } from "../db/sql-log.mjs";
+import { faultOf } from "../db/database.mjs";
 
 export const PREFIX = "@server/person-file.";
 /** Base64 characters a piece: the need document's own piece size (public/app/ui/need-doc.js CHUNK), a stored row stays under 1 MB. */
@@ -24,6 +29,7 @@ export const PIECE_CHARS = 600000;
 export const MAX_BYTES = 15 * 1024 * 1024;
 export const CACHE = "private, max-age=86400";
 /** The kept types and the content type each is answered with. */
+/** @type {Readonly<{ [type: string]: string }>} */
 export const TYPES = Object.freeze({
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -43,7 +49,11 @@ const NO_TABLE = "42P01";
 const LOG = "[person-files]";
 
 /** A line of the log: a route, a code and numbers. */
-export function filesLog(route, code, counts = {}) {
+export function filesLog(
+  /** @type {string} */ route,
+  /** @type {string} */ code,
+  /** @type {{ [name: string]: number }} */ counts = {}
+) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -54,6 +64,7 @@ export function filesLog(route, code, counts = {}) {
 }
 
 /** The kept type of a file name ("pdf" | "docx" | "doc" | "pptx"), from its ending; else null. */
+/** @param {unknown} name */
 export function typeOfName(name) {
   const m = /\.([A-Za-z0-9]{1,5})$/.exec(String(name ?? ""));
   const t = m ? m[1].toLowerCase() : null;
@@ -61,7 +72,7 @@ export function typeOfName(name) {
 }
 
 /** True when the bytes are of `type`: "%PDF-" in the first 1,024 bytes; a zip (docx, pptx); an OLE compound file (doc). */
-export function hasSignature(type, b) {
+export function hasSignature(/** @type {string} */ type, /** @type {unknown} */ b) {
   if (!Buffer.isBuffer(b)) return false;
   if (type === "pdf") return b.subarray(0, 1024).includes("%PDF-", 0, "latin1");
   if (type === "docx" || type === "pptx")
@@ -72,11 +83,11 @@ export function hasSignature(type, b) {
 }
 
 /** The label of a file for the screen, from its own name: "CV" for cv_..., "Competence file" for cf_..., else "File". */
-export const labelOf = name =>
+export const labelOf = (/** @type {unknown} */ name) =>
   /^cv_/i.test(String(name ?? "")) ? "CV" : /^cf_/i.test(String(name ?? "")) ? "Competence file" : "File";
 
 /** The words of a text: lower case, accents removed, split on everything that is not a letter. */
-export const wordsOf = text =>
+export const wordsOf = (/** @type {unknown} */ text) =>
   String(text ?? "")
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
@@ -86,6 +97,7 @@ export const wordsOf = text =>
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
 const LINKEDIN = /linkedin\.com\/in\/([a-z0-9%_-]+)/gi;
 /** The handle of a LinkedIn address ("linkedin.com/in/<handle>"), lower case and decoded; else null. */
+/** @param {unknown} url */
 export function handleOf(url) {
   const m = /linkedin\.com\/in\/([a-z0-9%_-]+)/i.exec(String(url ?? ""));
   if (!m) return null;
@@ -100,11 +112,14 @@ export function handleOf(url) {
  * The index of the people of the copy: rows { id: "<kind>:<crmId>", firstName, lastName, emails: [text], linkedinUrl }.
  * Names, addresses and handles stay in memory only.
  */
-export function matchIndex(people) {
-  const byEmail = new Map(),
-    byHandle = new Map(),
-    byName = new Map();
-  const add = (map, k, id) => {
+export function matchIndex(/** @type {CopyPerson[]} */ people) {
+  /** @type {Keyed} */
+  const byEmail = new Map();
+  /** @type {Keyed} */
+  const byHandle = new Map();
+  /** @type {Keyed} */
+  const byName = new Map();
+  const add = (/** @type {Keyed} */ map, /** @type {string | null} */ k, /** @type {string} */ id) => {
     if (!k) return;
     const set = map.get(k) ?? new Set();
     set.add(id);
@@ -135,10 +150,12 @@ export function matchIndex(people) {
  * person; 3. else a first name and last name (either order, next to each other) in the first NAME_WORDS words, of exactly ONE person (a name
  * of fewer than MIN_NAME_LETTERS letters is never used). Else unmatched: "several" when a step found more than one person, else "no-person".
  */
+/** @param {unknown} text @param {ReturnType<typeof matchIndex>} index */
 export function matchText(text, index) {
   if (typeof text !== "string" || !text.trim()) return { reason: "no-text" };
   let several = false;
-  const one = (keys, map) => {
+  const one = (/** @type {Iterable<string>} */ keys, /** @type {Keyed} */ map) => {
+    /** @type {Set<string>} */
     const found = new Set();
     for (const k of keys) for (const id of map.get(k) ?? []) found.add(id);
     if (found.size > 1) several = true;
@@ -146,6 +163,7 @@ export function matchText(text, index) {
   };
   const byEmail = one(new Set((text.match(EMAIL) ?? []).map(e => e.toLowerCase())), index.byEmail);
   if (byEmail) return { person: byEmail, by: "email" };
+  /** @type {Set<string>} */
   const handles = new Set();
   for (const m of text.matchAll(LINKEDIN)) {
     const h = handleOf(m[0]);
@@ -153,8 +171,9 @@ export function matchText(text, index) {
   }
   const byHandle = one(handles, index.byHandle);
   if (byHandle) return { person: byHandle, by: "linkedin" };
-  const words = wordsOf(text).slice(0, NAME_WORDS),
-    grams = new Set();
+  const words = wordsOf(text).slice(0, NAME_WORDS);
+  /** @type {Set<string>} */
+  const grams = new Set();
   for (let i = 0; i < words.length; i++)
     for (let n = 2; n <= MAX_NAME_WORDS && i + n <= words.length; n++) grams.add(words.slice(i, i + n).join(" "));
   const byName = one(grams, index.byName);
@@ -163,6 +182,8 @@ export function matchText(text, index) {
 }
 
 /** The checks of a file before any statement: { reason } or { id, sha, rows: [[key, json], ...] }. */
+/** @param {{ person?: unknown, name?: unknown, bytes?: unknown, at?: unknown }} [file]
+    @returns {{ reason: "no-person" | "type" | "too-big" | "at" } | { reason?: undefined, id: string, sha: string, rows: string[][] }} */
 export function checkPersonFile({ person, name, bytes, at } = {}) {
   if (typeof person !== "string" || !PERSON.test(person)) return { reason: "no-person" };
   const type = typeOfName(name);
@@ -194,19 +215,28 @@ const DRY_SQL = `select exists (select 1 from crm_person where id = $1 and remov
  * Keeps one file for `person`: { ok: true, id, stored: true } (written now), { ok: true, id, already: true } (the same file was kept before),
  * or { ok: false, reason } ("no-person" | "type" | "too-big" | "at"). `dry`: every check and no write (stored then means "would be").
  */
-export async function savePersonFile(db, file, { dry = false } = {}) {
+export async function savePersonFile(
+  /** @type {Database} */ db,
+  /** @type {{ person?: unknown, name?: unknown, bytes?: unknown, at?: unknown }} */ file,
+  { dry = false } = {}
+) {
   const c = checkPersonFile(file);
   if (c.reason) return { ok: false, reason: c.reason };
   if (dry) {
-    const {
-      rows: [r]
-    } = await db.query(DRY_SQL, [file.person, PREFIX + c.id]);
+    /** @type {Rows<{ held: boolean, kept: boolean }>} */
+    const dryAnswer = await db.query(DRY_SQL, [file.person, PREFIX + c.id]);
+    const [r] = dryAnswer.rows;
     if (!r.held) return { ok: false, reason: "no-person" };
     return r.kept ? { ok: true, id: c.id, already: true } : { ok: true, id: c.id, stored: true };
   }
-  const {
-    rows: [r]
-  } = await db.query(SAVE_SQL, [c.rows.map(x => x[0]), c.rows.map(x => x[1]), file.person, PREFIX + c.id]);
+  /** @type {Rows<{ held: number, kept: number, written: number }>} */
+  const saveAnswer = await db.query(SAVE_SQL, [
+    c.rows.map(x => x[0]),
+    c.rows.map(x => x[1]),
+    file.person,
+    PREFIX + c.id
+  ]);
+  const [r] = saveAnswer.rows;
   if (!r.held) return { ok: false, reason: "no-person" };
   if (r.kept || r.written === 0)
     return {
@@ -217,12 +247,12 @@ export async function savePersonFile(db, file, { dry = false } = {}) {
   return { ok: true, id: c.id, stored: true };
 }
 
-const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = (/** @type {unknown} */ e) => faultOf(e).pgCode === NO_TABLE || faultOf(e).code === NO_TABLE;
 
 /** "<kind>:<crmId>" of a request, or null. */
-export const parsePersonOfFiles = v => (typeof v === "string" && PERSON.test(v) ? v : null);
+export const parsePersonOfFiles = (/** @type {unknown} */ v) => (typeof v === "string" && PERSON.test(v) ? v : null);
 /** A file id of a request, or null. */
-export const parseFileId = v => (typeof v === "string" && FILE_ID.test(v) ? v : null);
+export const parseFileId = (/** @type {unknown} */ v) => (typeof v === "string" && FILE_ID.test(v) ? v : null);
 
 /* ONE statement. A record's key is exactly PREFIX + 16 characters; the CASE makes sure a piece's value is never opened by the filter. */
 const LIST_SQL = `select substr(key, ${PREFIX.length + 1}) as id, value->>'name' as name, value->>'type' as type, (value->>'size')::int as size, value->>'at' as at
@@ -230,9 +260,11 @@ const LIST_SQL = `select substr(key, ${PREFIX.length + 1}) as id, value->>'name'
   order by value->>'at' desc, value->>'name', key`;
 
 /** The files of a person, newest first: [{ id, name, type, size, at, label }]; [] when none or no table. ONE statement. */
-export async function listPersonFiles(db, person) {
+export async function listPersonFiles(/** @type {Database} */ db, /** @type {string | null} */ person) {
   try {
-    return (await db.query(LIST_SQL, [person])).rows.map(r => ({
+    /** @type {Rows<{ id: string, name: string, type: string, size: number, at: string }>} */
+    const answer = await db.query(LIST_SQL, [person]);
+    return answer.rows.map(r => ({
       id: r.id,
       name: r.name,
       type: r.type,
@@ -250,7 +282,7 @@ export async function listPersonFiles(db, person) {
  * True when a file's record names a person of the copy ("<kind>:<crmId>"): the file is SHOWN.
  * The one home of the rule: the read statement below uses the same pattern, and person-file-text.mjs calls this function.
  */
-export const isShownPerson = v => typeof v === "string" && PERSON.test(v);
+export const isShownPerson = (/** @type {unknown} */ v) => typeof v === "string" && PERSON.test(v);
 
 /* ONE statement: the record, only when it is shown, and its pieces joined in order (by their keys, at most MAX_PIECES). A hidden record
    gives no row, so no piece of it is read: it answers as an unknown file. */
@@ -261,10 +293,15 @@ const READ_SQL = `with m as (select value from app_state where key = $1 and valu
   from m`;
 
 /** A kept, shown file: { name, type, body } or null (none, hidden, or no table); { broken: true } when its pieces do not give back its bytes. ONE statement. */
+/** @param {Database} db @param {string} id
+    @returns {Promise<{ name: string, type: string, body: Buffer, broken?: undefined } | { broken: true, name?: undefined, type?: undefined, body?: undefined } | null>} */
 export async function readPersonFile(db, id) {
+  /** @type {Rows<{ name: string, type: string, size: number, sha: string, data: string | null }>["rows"][number] | undefined} */
   let row;
   try {
-    row = (await db.query(READ_SQL, [PREFIX + id])).rows[0];
+    /** @type {Rows<{ name: string, type: string, size: number, sha: string, data: string | null }>} */
+    const answer = await db.query(READ_SQL, [PREFIX + id]);
+    row = answer.rows[0];
   } catch (e) {
     if (noTable(e)) return null;
     throw e;
@@ -281,7 +318,7 @@ export async function readPersonFile(db, id) {
 }
 
 /** The content-disposition line: inline, the name (letters outside plain ASCII, quotes and backslashes made "_"), and its UTF-8 form. */
-export function dispositionOf(name) {
+export function dispositionOf(/** @type {unknown} */ name) {
   const plain = String(name)
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
@@ -294,7 +331,10 @@ export function dispositionOf(name) {
 }
 
 /** Answers the file: its bytes, its content type, inline with its name, the cache line. */
-export function sendPersonFile(ctx, file) {
+export function sendPersonFile(
+  /** @type {Ctx} */ ctx,
+  /** @type {{ type: string, body: Buffer, name: string }} */ file
+) {
   ctx.res.writeHead(200, {
     "content-type": TYPES[file.type],
     "content-length": String(file.body.length),

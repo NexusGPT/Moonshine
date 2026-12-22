@@ -5,6 +5,9 @@
    (pipeline_entry.notes) and go to CRM; once CRM holds a record (recorded_at set) its values win:
    notes.shown = CRM's notes, lastInterview = CRM's. undoUntil = recordedAt + CRM_UNDO_MINUTES. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").candidateCrmReadSchema>} CrmData */
 import { iso, day, needTitle, personName } from "./sql-parts.mjs";
 import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../../src/contracts/index.mjs";
 import { PRESENTED_MAX } from "../../../../src/contracts/screens/api-pipeline.mjs";
@@ -27,7 +30,15 @@ select pe.id as entry_id, pe.stage, pe.stage_dates, ${iso("pe.interview_at")} as
   left join crm_record br on br.id = coalesce(bs.detail, p.id)
  where pe.person_id = $1::text and pe.need_id = $2::text`;
 
+/** @param {{ db: Database, personId: string, needId: string, now: string }} args */
 export async function readCandidateCrm({ db, personId, needId, now }) {
+  /** @type {Rows<{
+   *   entryId: string, stage: CrmData["entry"]["stage"], stageDates: CrmData["entry"]["stageDates"], interviewAt: string | null,
+   *   appNotes: string | null, personId: string, personName: string, headline: string | null, needId: string,
+   *   needTitle: string, clientName: string | null, crmId: string, kind: CrmData["crm"]["kind"], crmName: string | null,
+   *   unit: string | null, benchEnd: string | null, lastInterview: string | null, interviewNotes: string | null,
+   *   recordedAt: string | null, recordedDay: string | null, crmSample: boolean, undoUntil: string | null, presented: number
+   * }>} */
   const { rows } = await db.query(SQL, [personId, needId]);
   const r = rows[0];
   if (!r) return null;
@@ -60,7 +71,7 @@ export async function readCandidateCrm({ db, personId, needId, now }) {
       lastInterview: r.lastInterview,
       recordedAt: r.recordedAt,
       chip,
-      undoUntil: recorded && crmUndoAllowed(r.recordedAt, now) ? r.undoUntil : null,
+      undoUntil: recorded && r.recordedAt !== null && crmUndoAllowed(r.recordedAt, now) ? r.undoUntil : null,
       sample: r.crmSample
     },
     presented: { count: r.presented, max: PRESENTED_MAX, full: r.presented >= PRESENTED_MAX }

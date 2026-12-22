@@ -10,6 +10,12 @@
      team (each member of the caller's team in force: drafts waiting, their channels), repliesWaiting
      (shared number: the caller's open threads whose latest message came in). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { HeadJson, PersonJson } from "./sql.mjs" */
+/** @import { RuleOfContact } from "../outreach/block-sql.mjs" */
+/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.mjs").followupsPayloadSchema>} Payload */
+/** One draft due, before the payload's own fields are added (head, person, rule and saidNo become label, facts and block).
+    @typedef {Omit<Payload["rows"][number], "person" | "sequenceLabel" | "stepCount" | "block" | "needsClick"> & { head: HeadJson, person: PersonJson, rule: RuleOfContact | null, saidNo: string | null }} DueRow */
 import { WORDS } from "../../../../src/contracts/index.mjs";
 import { ME_CTE } from "../settings/me.mjs";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.mjs";
@@ -62,7 +68,11 @@ select me.id as member_id, me.name, me.team_id,
   to_char(($2::timestamptz at time zone $4)::date, 'YYYY-MM-DD') as today
 from me`;
 
+/** @param {Database} db @param {{ userId: string | null, now: Date }} args */
 export async function readFollowups(db, { userId, now }) {
+  /** @type {Rows<{ memberId: string, name: string, teamId: string | null, rows: DueRow[],
+        sent: (Omit<Payload["sent"][number], "person" | "sent"> & { person: PersonJson, sentAt: string, sendMode: string })[],
+        nextDue: Payload["nextDue"], comingDays: { day: string, count: number }[], team: Payload["team"], repliesWaiting: number, today: string }>} */
   const {
     rows: [r]
   } = await db.query(SQL, [userId, now.toISOString(), monthsBefore(now, SAID_NO_MONTHS), TIME_ZONE]);

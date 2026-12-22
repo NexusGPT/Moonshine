@@ -31,7 +31,8 @@ export const LISTS_FILE = path.join(ROOT, "public/app/ui/lists.js");
 export const PAGE_TEXT = "page-never-named";
 
 /** The first value of each section of the kept page file lists.js: { ind: { label, value }, ... }. */
-export function sectionFirstValues(sections, file = LISTS_FILE) {
+export function sectionFirstValues(/** @type {readonly string[]} */ sections, file = LISTS_FILE) {
+  /** @type {{ window: { O01LISTS?: { [section: string]: { label?: string, values?: { v?: string }[] } } } }} */
   const ctx = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx, { filename: file });
   return Object.fromEntries(
@@ -45,16 +46,22 @@ export function sectionFirstValues(sections, file = LISTS_FILE) {
 /** Whether a function that threw e passes: not-connected is the contract's own answer of a connector that is off or has no
     key, where the function's words name it (the e-mail kind's send()); it passes when the connector does not claim to be
     connected, and fails when it does. */
-export function passesNotConnected(e, spec, claimsConnected) {
+export function passesNotConnected(
+  /** @type {{ code?: unknown } | null | undefined} */ e,
+  /** @type {{ words?: string } | null | undefined} */ spec,
+  /** @type {boolean} */ claimsConnected
+) {
   return e?.code === "not-connected" && /\bnot-connected\b/.test(spec?.words ?? "") && !claimsConnected;
 }
 
-export async function runContract(kind, name) {
+export async function runContract(/** @type {string} */ kind, /** @type {string} */ name) {
+  /** @type {{ test: string, ok: boolean, detail: string }[]} */
   const results = [];
-  const add = (test, ok, detail = "") => {
+  const add = (/** @type {string} */ test, /** @type {boolean} */ ok, detail = "") => {
     results.push({ test, ok, detail });
     if (!ok && failedFns) failedFns.add(test);
   };
+  /** @type {Set<string> | null} */
   let failedFns = null;
   let loaded;
   try {
@@ -67,10 +74,12 @@ export async function runContract(kind, name) {
   }
   const c = loaded.connector;
   const contract = await contractOf(kind);
+  /** @type {[string, unknown][]} */
   const answers = [];
   failedFns = new Set();
   /* connect.test({}) once, before the functions: its answer is checked as connect-test below, and it says whether the
      connector claims to be connected (an "off" connector, off: true, never claims it) */
+  /** @type {{ out?: { state?: string }, err?: unknown } | null} */
   let tested = null;
   if (typeof c.connect?.test === "function") {
     try {

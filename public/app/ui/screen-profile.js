@@ -5,6 +5,13 @@
    SAMPLE: everything the scoring model in data.js marks as sample (levels behind a status, how sure, weights, the intrinsic), the passages
    marked for a criterion (found by keywords in this drawing), the activity, the messages, the CRM record, the notes, the other needs,
    the questions to check. */
+/** @import { App, Need, Needs, Person, PersonNeedRecord, Position, Screen } from "../../../src/screen-types.ts" */
+/** A conversation of the inbox with one person. */
+/** @typedef {{ replies: { text?: string, at?: string }[], seq?: { done?: number }, dry?: (string | { t: string, at?: string })[], draft?: string | null }} Thread */
+/** One line of a person's history in the CRM. */
+/** @typedef {{ type?: { label?: string }, text?: string, date?: string }} HistLine */
+/** What the profile hands the alternative score view. */
+/** @typedef {{ EV: { [status: string]: string[] }, yn(r: { status: string }): string, dec(s: unknown): string }} ScoreAltHelpers */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -16,16 +23,25 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
 
-export let O01PFFIT, O01SCOREALT;
+/** @type {boolean | undefined} */
+export let O01PFFIT;
+/** @type {(K: App, X: Needs, p: Person, H: ScoreAltHelpers) => string} */
+export let O01SCOREALT;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("the need view is not loaded");
+      return (XX = shared.O01(K));
+    };
     const AW = APPWORDS,
       STEPS = AW.stages; /* the six stage names of the settings (ui/words.js); a step is kept as its number 0 to 5 */
     const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"],
@@ -59,7 +75,7 @@ export function start() {
       ["skills", "Skills"],
       ["lang", "Languages"]
     ];
-    const dec = s =>
+    const dec = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
@@ -67,11 +83,13 @@ export function start() {
         .replace(/&quot;/g, '"')
         .replace(/&#0?39;|&apos;/g, "'")
         .replace(/&nbsp;/g, " ");
-    const pc = v => Math.round(v * 100),
-      yn = r => (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes");
+    const pc = (/** @type {number} */ v) => Math.round(v * 100),
+      yn = (/** @type {{ status: string }} */ r) =>
+        r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes";
     /* The passages of a criterion: the line the AI quoted for this person, wherever it stands on the profile. */
+    /** @type {string[]} */
     const SECS = ["about", "exp", "edu", "cert", "skills", "lang"];
-    const hitsOf = (K, cid) => {
+    const hitsOf = (/** @type {App} */ K, /** @type {string | null | undefined} */ cid) => {
       const M = data(K).model,
         c = cid && M.crit.find(x => x.id === cid),
         r = c && M.read(cur(K), c);
@@ -102,6 +120,7 @@ export function start() {
         "For people already in the CRM: a short message, then a call task"
       ]
     ];
+    /** @type {{ hist: { [id: string]: { st: string, reason?: string, lines?: HistLine[] } }, last: string | null, pi: number | null, tab: string, pick: string | null, menu: boolean, sheet: boolean, sq: number, st: Record<string, never>, out: Set<number>, bo: Set<number>, seq: Record<string, never>, notes: Record<string, never>, sent: Record<string, never>, act: Record<string, never>, more: Set<string>, hit: number, top: number, ptop: number, keep: boolean, toHit: boolean, quiet: boolean, draft: string | null, cw?: { enabled: boolean, reason: string, wait?: boolean }, cwBusy?: boolean, rs?: { kind: string, pi: number | null, reason: string | null, fresh: boolean } | null, rsOk?: boolean, hello?: boolean, kept?: boolean, toCard?: boolean, aiBusy?: number | null, aiNoMsg?: number | null, draftSample?: boolean }} */
     const S = {
       hist: {},
       last: null,
@@ -129,8 +148,10 @@ export function start() {
     };
     /* v3: what a person changes here lives on the person in K.D, under p.pf[<place of the need>], and is saved with X.save("data").
      { st: step or null, out, seq, bo, draft, notes: [{ t, at, by }], sent: [{ t, at }], act: [[icon, tone, what, detail, at]] } */
+    /** @type {PersonNeedRecord} */
     const NIL = { st: null, out: false, seq: null, bo: false, draft: null, notes: [], sent: [], act: [] };
-    const rec = (K, p, w) => {
+    /** @param {number} [w] */
+    const rec = (/** @type {App} */ K, /** @type {Person} */ p, w) => {
       const k = String(data(K).ui.open != null ? data(K).ui.open : 0),
         all = p.pf && typeof p.pf === "object" ? p.pf : null;
       if (all?.[k]) return all[k];
@@ -139,7 +160,7 @@ export function start() {
       (p.pf = all || {})[k] = r;
       return r;
     };
-    const put = K => data(K).save("data");
+    const put = (/** @type {App} */ K) => data(K).save("data");
     const MON = [
       "January",
       "February",
@@ -154,10 +175,10 @@ export function start() {
       "November",
       "December"
     ];
-    const when = v => {
+    const when = (/** @type {string | null | undefined} */ v) => {
       if (!v || !/^\d{4}-\d\d-\d\dT/.test(v)) return v || "";
       const d = new Date(v),
-        z = n => String(n).padStart(2, "0");
+        z = (/** @type {number} */ n) => String(n).padStart(2, "0");
       return `${d.getDate()} ${MON[d.getMonth()]}, ${z(d.getHours())}:${z(d.getMinutes())}`;
     };
     const now = () => new Date().toISOString();
@@ -171,22 +192,25 @@ export function start() {
       ["nl", "NL", "Dutch"]
     ];
     const UIP = () => {
+      /** @type {{ lang: { [id: string]: string } }} */
       const d = AppStore.get("ui.profile", { lang: {} }, 1);
       if (!d.lang || typeof d.lang !== "object") d.lang = {};
       return d;
     };
-    const langOf = p => {
+    const langOf = (/** @type {Person} */ p) => {
       const v = UIP().lang[p.id];
       return LANGS.some(l => l[0] === v) ? v : "en";
     };
-    const langSw = (K, p) => {
+    const langSw = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const lg = langOf(p);
       return `<span class="seg o01pf-lang" role="group" aria-label="Language of the message" data-tip="Language of the next message ${K.esc(APPBRAND.name)} writes">${LANGS.map(([k, l, t]) => `<button class="${k === lg ? "on" : ""}" data-pf-lang="${k}" aria-pressed="${k === lg}" aria-label="${t}" title="${t}">${l}</button>`).join("")}</span>`;
     };
-    const ranked = K =>
-      data(K).open && data(K).critOK() ? [...K.P].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b)) : [...K.P];
-    const sub = K => K.P.find(p => K.stage(p) === "Interview");
-    const pst0 = (K, p) => {
+    const ranked = (/** @type {App} */ K) =>
+      data(K).open && data(K).critOK()
+        ? [...K.P].sort((a, b) => (b.score || 0) - (a.score || 0) || K.idx(a) - K.idx(b))
+        : [...K.P];
+    const sub = (/** @type {App} */ K) => K.P.find(p => K.stage(p) === "Interview");
+    const pst0 = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const s = K.stage(p);
       return p === sub(K)
         ? 5
@@ -200,15 +224,15 @@ export function start() {
                 ? 1
                 : 0;
     };
-    const pst = (K, p) => {
+    const pst = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const r = rec(K, p);
       return r.out ? -1 : r.st != null ? r.st : pst0(K, p);
     };
     /* Real mode (REAL-MODE.md): X.real is set by data.js when the server reads the firm's CRM. Then no invented value is shown:
      "In the CRM" is the person's own CRM record (p.bo), the CRM tab shows that record and its history, notes are only those typed in Moonshine,
      a write to the CRM is offered only when the CRM connector can write (below), and a person marked "Do not contact" gets no draft, no sequence and no send. Sample mode is unchanged. */
-    const RL = K => !!data(K).real;
-    const canC = (K, p) => {
+    const RL = (/** @type {App} */ K) => !!data(K).real;
+    const canC = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const X = data(K);
       return X.canContact?.(p) !== false;
     };
@@ -219,7 +243,7 @@ export function start() {
     const CW = "/api/v3/crm/write";
     const cwOn = () => !!S.cw?.enabled,
       cwWhy = () => (S.cw?.reason ? S.cw.reason : NOW_OFF);
-    const cwAsk = K => {
+    const cwAsk = (/** @type {App} */ K) => {
       if (S.cw) return;
       S.cw = { enabled: false, reason: NOW_OFF, wait: true };
       fetch(CW, { headers: { accept: "application/json" } })
@@ -239,12 +263,13 @@ export function start() {
           S.cw = { enabled: false, reason: NOW_OFF };
         })
         .finally(() => {
-          if (S.cw.enabled && document.querySelector(".o01pf-page"))
+          if (S.cw?.enabled && document.querySelector(".o01pf-page"))
             again(K, { set: { hello: !!document.querySelector("[data-pf-nx]") } });
         });
     }; /* the redraw keeps a "Next person" message that is on screen */
-    const cwFields = p => {
+    const cwFields = (/** @type {Person} */ p) => {
       const pos = (p.positions || [])[0] || {},
+        /** @type {{ [field: string]: string | null | undefined }} */
         o = {
           name: dec(p.name),
           title: dec(pos.title || p.headline),
@@ -257,7 +282,7 @@ export function start() {
       });
       return o;
     };
-    function cwWrite(K, p) {
+    function cwWrite(/** @type {App} */ K, /** @type {Person} */ p) {
       if (!cwOn() || S.cwBusy) return;
       S.cwBusy = true;
       again(K);
@@ -305,16 +330,17 @@ export function start() {
           if (document.querySelector(".o01pf-page")) again(K);
         });
     }
-    const inB = (K, p) => (RL(K) ? !!p?.bo?.id : rec(K, p).bo || ranked(K).indexOf(p) % 3 === 1 || pst(K, p) >= 5);
-    const me = n => n.own.find(b => b.me) || n.own[0];
+    const inB = (/** @type {App} */ K, /** @type {Person} */ p) =>
+      RL(K) ? !!p?.bo?.id : rec(K, p).bo || ranked(K).indexOf(p) % 3 === 1 || pst(K, p) >= 5;
+    const me = (/** @type {Need} */ n) => n.own.find(b => b.me) || n.own[0];
     /* fix2: a marked passage lands just under the section links, whose height grows when the marked-passages bar takes its own line. */
-    const jumpH = r => {
+    const jumpH = (/** @type {HTMLElement} */ r) => {
       const j = r?.querySelector(".o01pf-jump");
       return Math.max(60, (j ? j.getBoundingClientRect().height : 44) + 16);
     };
-    const plural = (v, w) => `${v} ${w}${v === 1 ? "" : "s"}`;
+    const plural = (/** @type {number} */ v, /** @type {string} */ w) => `${v} ${w}${v === 1 ? "" : "s"}`;
     /* One redraw that keeps the place: the scroll of the page and of the right column, no entrance animation. */
-    const again = (K, o = {}) => {
+    const again = (/** @type {App} */ K, /** @type {{ fresh?: boolean, set?: Partial<typeof S> }} */ o = {}) => {
       const r = document.querySelector("#view .scr"),
         pn = r?.querySelector("[data-pf-pane]");
       S.top = r ? r.scrollTop : 0;
@@ -326,7 +352,7 @@ export function start() {
     };
 
     /* ---------------- the head: who, the score, the status, the actions ---------------- */
-    function others(K, X, p) {
+    function others(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       if (X.real) return [];
       const i = K.idx(p),
         pool = X.needs.filter(n => n.i !== X.open.i),
@@ -340,23 +366,23 @@ export function start() {
           n,
           cl: X.needClosed(n),
           st: st[(i + j) % 2],
-          sc: X.critOK(n) ? Math.max(40, p.score - 6 - j * 9 - (i % 4)) : null
+          sc: X.critOK(n) ? Math.max(40, (p.score ?? 0) - 6 - j * 9 - (i % 4)) : null
         }));
       return L.filter(o => !o.cl).concat(
         L.filter(o => o.cl)
       ); /* open-rule, HISTORY: the open needs first, then a closed one with its pill */
     }
-    function statusCtl(K, p) {
+    function statusCtl(/** @type {App} */ K, /** @type {Person} */ p) {
       const s = pst(K, p),
         tone = s < 0 ? "bad" : STONE[s],
         lab = s < 0 ? "Out of this need" : STEPS[s];
       const menu = !S.menu
         ? ""
-        : `<div class="o01pf-menu"><small>Status in this need</small>${STEPS.map((l, j) => `<button class="${j === s ? "on" : ""}" data-pf-set="${j}"><span class="pill t-${STONE[j]}">${K.ic(SIC[j])}</span>${l}${j === s ? K.ic("check") : ""}</button>`).join("")}<i></i><button class="x ${s < 0 ? "on" : ""}" data-pf-set="-1"><span class="pill t-bad">${K.ic("ban")}</span>Out of this need${s < 0 ? K.ic("check") : ""}</button></div>`;
+        : `<div class="o01pf-menu"><small>Status in this need</small>${STEPS.map((/** @type {string} */ l, /** @type {number} */ j) => `<button class="${j === s ? "on" : ""}" data-pf-set="${j}"><span class="pill t-${STONE[j]}">${K.ic(SIC[j])}</span>${l}${j === s ? K.ic("check") : ""}</button>`).join("")}<i></i><button class="x ${s < 0 ? "on" : ""}" data-pf-set="-1"><span class="pill t-bad">${K.ic("ban")}</span>Out of this need${s < 0 ? K.ic("check") : ""}</button></div>`;
       const shut = data(K).needClosed(data(K).open); /* open-rule: a closed need is read only: no status change in it */
       return `<span class="o01pf-stw"><button class="o01pf-stb t-${tone} ${S.menu ? "open" : ""}" data-pf-menu ${shut ? `disabled data-tip="${K.esc(shut.text)}: this need is closed"` : `data-tip="Change the status in this need"`}>${K.ic(s < 0 ? "ban" : SIC[s])}<span>${lab}</span>${K.ic("chevron-down")}</button>${menu}</span>`;
     }
-    function mustLine(K, X, p, s) {
+    function mustLine(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p, /** @type {number} */ s) {
       const M = X.model,
         rs = M.musts.map(c => M.read(p, c)),
         out = rs.filter(r => !r.pending && r.status === "not_met" && r.sure >= 0.8).length,
@@ -369,16 +395,16 @@ export function start() {
             ? `<em class="warn">${K.ic("circle-help")}${plural(doubt, "must-have")} to check</em>`
             : `<em>${K.ic("check")}Passes the ${M.musts.length} must-haves</em>`;
     }
-    function head(K, X, p, R) {
+    function head(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p, /** @type {Person[]} */ R) {
       const i = K.idx(p),
         rk = R.indexOf(p),
         s = pst(K, p),
         b = inB(K, p),
         pos = (p.positions || [])[0] || {},
         sch = (p.education || [])[0] || {},
-        E = v => K.esc(dec(v)),
+        E = (/** @type {string} */ v) => K.esc(dec(v)),
         sq = rec(K, p).seq;
-      const ini = t => E(((t || "?").trim()[0] || "?").toUpperCase());
+      const ini = (/** @type {string} */ t) => E(((t || "?").trim()[0] || "?").toUpperCase());
       const also = others(K, X, p);
       return `<section class="card o01pf-head"><div class="o01pf-ban">${X.real ? "" : `<span class="o01pf-src">${K.ic(b && rk % 3 === 1 ? "database" : "search")}Found by ${K.esc(X.searches[b && rk % 3 === 1 ? 1 : 0].name)}</span>`}<span class="sp"></span>
         ${S.hello ? `<span class="o01pf-nx" data-pf-nx>${K.ic("arrow-right")}Next person: ${rk + 1} of ${R.length}</span>` : ""}<div class="o01pf-nav"><span class="num" data-pf-pos>${rk + 1} of ${R.length}</span><button class="btn icon sm" data-pf-nav="-1" ${rk ? "" : "disabled"} data-tip="Previous person  K">${K.ic("chevron-left")}</button><button class="btn icon sm" data-pf-nav="1" ${rk < R.length - 1 ? "" : "disabled"} data-tip="Next person  J">${K.ic("chevron-right")}</button></div></div>
@@ -398,7 +424,7 @@ export function start() {
     /* ---------------- the profile of the people search, in its own structure ---------------- */
     /* a label of "Also in" takes the room the bar has; only when the bar is really full is it cut, at a word, ending in "…".
      The full need name stays in data-pf-full and in the label's tip. Measured on the drawn label (scrollWidth against clientWidth); nothing is stored. */
-    function fitAlso(root) {
+    function fitAlso(/** @type {ParentNode} */ root) {
       const es = [...root.querySelectorAll(".o01pf-also .e[data-pf-full]")],
         k = new Map(es.map(e => [e, e.getAttribute("data-pf-full").split(" ")]));
       es.forEach(e => {
@@ -416,57 +442,66 @@ export function start() {
         e.textContent = w.join(" ").replace(/[\s,·&-]+$/, "") + "…";
       }
     }
-    const span = (f, t) => {
-      const a = +f || 0,
+    const span = (
+      /** @type {number | string | null | undefined} */ f,
+      /** @type {number | string | null | undefined} */ t
+    ) => {
+      const a = +(f || 0) || 0,
         now = t === "now",
-        b = now ? YEAR : +t || 0;
+        b = now ? YEAR : +(t || 0) || 0;
       if (!a && !b) return "";
       if (!a) return String(b);
       if (!b) return String(a);
       const n = b - a;
       return `${a} to ${now ? "today" : b} · ${n < 1 ? "under 1 year" : n === 1 ? "1 year" : n + " years"}`;
     };
-    function marker(K, cid) {
-      const plain = s => K.esc(dec(s)),
+    function marker(/** @type {App} */ K, /** @type {string | null | undefined} */ cid) {
+      const plain = (/** @type {unknown} */ s) => K.esc(dec(s)),
         H = hitsOf(K, cid);
       if (!H) return { hl: plain, has: () => false };
       const ws = H.words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
       const re = new RegExp("(^|[^\\p{L}\\p{N}])((?:" + ws.join("|") + ")\\p{L}*)", "giu"),
         te = new RegExp("(^|[^\\p{L}\\p{N}])(?:" + ws.join("|") + ")", "iu");
       return {
-        hl: s => plain(s).replace(re, (x, a, b) => `${a}<mark class="o01pf-mk">${b}</mark>`),
-        has: s => te.test(dec(s))
+        hl: (/** @type {unknown} */ s) => plain(s).replace(re, (x, a, b) => `${a}<mark class="o01pf-mk">${b}</mark>`),
+        has: (/** @type {unknown} */ s) => te.test(dec(s))
       };
     }
-    function profile(K, p) {
+    function profile(/** @type {App} */ K, /** @type {Person} */ p) {
       const cid = S.pick,
         H = hitsOf(K, cid) || { sec: [] },
         M = marker(K, cid),
         hl = M.hl,
-        E = v => K.esc(dec(v)),
-        ini = s => E(((s || "?").trim()[0] || "?").toUpperCase()),
-        on = k => H.sec.includes(k);
-      const more = k => S.more.has(k),
+        E = (/** @type {unknown} */ v) => K.esc(dec(v)),
+        ini = (/** @type {string | null | undefined} */ s) => E(((s || "?").trim()[0] || "?").toUpperCase()),
+        on = (/** @type {string} */ k) => H.sec.includes(k);
+      const more = (/** @type {string} */ k) => S.more.has(k),
         none = `<p class="o01pf-none">Not on this profile</p>`;
       /* in About each sentence with a word of the criterion is one marked passage */
-      const ps = s =>
+      const ps = (/** @type {string} */ s) =>
         dec(s)
           .split(/(?<=[.!?])\s+/)
           .map(t => (M.has(t) ? `<span class="o01pf-ps o01pf-hit">${hl(t)}</span>` : hl(t)))
           .join(" ");
       const about = p.summary || p.about;
-      const text = (k, s, n, cl) =>
+      const text = (
+        /** @type {string} */ k,
+        /** @type {string | null | undefined} */ s,
+        /** @type {number} */ n,
+        /** @type {string} */ cl
+      ) =>
         !s
           ? ""
           : `<p class="o01pf-tx ${more(k) || s.length <= n ? "" : cl}">${k === "about" && on("about") ? ps(s) : hl(s)}</p>${s.length > n ? `<a class="o01pf-more" data-pf-more="${k}">${more(k) ? "Show less" : "See more"}</a>` : ""}`;
+      /** @type {{ co: string, r: [Position, number][] }[]} */
       const gs = [];
       (p.positions || []).forEach((x, i) => {
         const g = gs[gs.length - 1];
         if (g && x.company && g.co === x.company) g.r.push([x, i]);
         else gs.push({ co: x.company, r: [[x, i]] });
       });
-      const rhit = x => on("exp") && M.has([x.title, x.industry, x.description].join(" "));
-      const role = ([x, i], inG) =>
+      const rhit = (/** @type {Position} */ x) => on("exp") && M.has([x.title, x.industry, x.description].join(" "));
+      const role = (/** @type {[Position, number]} */ [x, i], /** @type {boolean} */ inG) =>
         `<div class="o01pf-r ${rhit(x) ? "o01pf-hit" : ""}" data-pf-r="exp:${i}"><b>${hl(x.title)}</b>${inG ? "" : `<small class="o01pf-co">${E(x.company || "")}${x.industry ? ` · ${E(x.industry)}` : ""}</small>`}<small>${[span(x.from, x.to), x.location].filter(Boolean).map(E).join(" · ")}</small>${text("exp:" + i, x.description, 260, "cl3")}</div>`;
       const exp = gs
         .map(g => {
@@ -488,7 +523,14 @@ export function start() {
         .join("");
       const sk = p.skills || [],
         lg = p.languages || [];
-      const sec = (id, t, n, body, hit) =>
+      /** @param {boolean} [hit] */
+      const sec = (
+        /** @type {string} */ id,
+        /** @type {string} */ t,
+        /** @type {number} */ n,
+        /** @type {string} */ body,
+        hit
+      ) =>
         `<section class="card o01pf-s ${hit ? "o01pf-hit" : ""}" data-sec="${id}"><h3>${t}${n ? `<span class="cntb">${n}</span>` : ""}</h3>${body || none}</section>`;
       const jump = `<nav class="o01pf-jump">${JUMP.map(([id, l]) => `<button data-pf-jump="${id}">${l}</button>`).join("")}<span class="sp"></span>${cid ? markBar(K, cid) : `<span class="o01pf-jh" data-tip="Pick a criterion to mark its passages">${K.ic("mouse-pointer-click")}<span>Pick a criterion to mark its passages</span></span>`}</nav>`;
       return `<div class="o01pf-prof">${jump}
@@ -500,7 +542,7 @@ export function start() {
       ${sec("lang", "Languages", lg.length, lg.length ? `<div class="o01pf-lg">${lg.map(l => `<div class="${on("lang") && M.has(l.name) ? "o01pf-hit" : ""}"><b>${hl(l.name)}</b><small>${E(LV[l.level] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`;
     }
     /* fix2: the name of the marked criterion is the active filter; it reads in full, on two lines when its line is too short. */
-    const markBar = (K, cid) => {
+    const markBar = (/** @type {App} */ K, /** @type {string | null | undefined} */ cid) => {
       const c = data(K).model.crit.find(x => x.id === cid);
       return `<span class="o01pf-mb">${K.ic("highlighter")}<b>${K.esc(c ? c.name : "")}</b><span class="num" data-pf-hits>passages</span><button data-pf-hitnav="-1" data-tip="Previous passage">${K.ic("chevron-up")}</button><button data-pf-hitnav="1" data-tip="Next passage">${K.ic("chevron-down")}</button><button data-pf-pick="${cid}" data-tip="Clear the marks">${K.ic("x")}</button></span>`;
     };
@@ -509,7 +551,7 @@ export function start() {
     /* The judge answers come from data.js (v3-data, 4 Dec 16:48): it asks in the background and sends the window event "app:readings" { id }.
      This screen only listens: for the person shown it redraws the score button of the head and, on the Score tab, the cards, in place:
      no full redraw, no entrance animation, the page and the column keep their scroll, an open card stays open (its state lives in the alt-11 script). */
-    function onReadings(e) {
+    function onReadings(/** @type {Event} */ e) {
       const K = APP,
         page = document.querySelector(".o01pf-page");
       if (!K || !page || !e?.detail) return;
@@ -535,11 +577,11 @@ export function start() {
       });
     }
     window.addEventListener("app:readings", onReadings);
-    function scoreTab(K, X, p) {
+    function scoreTab(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       if (X.scoreOf(p) == null) return `<div class="o01pf-empty o01pf-nosc">${X.critLine()}</div>`;
       return O01SCOREALT(K, X, p, { EV, yn, dec });
     }
-    function activity(K, X, p) {
+    function activity(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       const i = K.idx(p),
         s0 = pst0(K, p),
         n = X.open,
@@ -549,16 +591,16 @@ export function start() {
         src = X.searches[boo ? 1 : 0];
       if (X.real) {
         const ev = rec(K, p)
-          .act.filter(a => a[2] !== "Scored again by AI")
-          .map(a => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]);
+          .act.filter((/** @type {string[]} */ a) => a[2] !== "Scored again by AI")
+          .map((/** @type {string[]} */ a) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]);
         return ev.length
           ? `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d]) => `<li><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`
           : `<div class="o01pf-empty">${K.ic("history")}<b>No activity yet in this need</b><small>A status, a note or a message you make here shows in this list.</small></div>`;
       }
       const ev = [
         ...rec(K, p)
-          .act.filter(a => a[2] !== "Scored again by AI")
-          .map(a => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]),
+          .act.filter((/** @type {string[]} */ a) => a[2] !== "Scored again by AI")
+          .map((/** @type {string[]} */ a) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]),
         ...(s0 >= 5
           ? [
               [
@@ -624,7 +666,12 @@ export function start() {
       ];
       return `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d], j) => `<li class="${j < rec(K, p).act.length ? "new" : ""}"><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`;
     }
-    const cmpBox = (K, p, i, draft) =>
+    const cmpBox = (
+      /** @type {App} */ K,
+      /** @type {Person} */ p,
+      /** @type {number} */ i,
+      /** @type {string | null | undefined} */ draft
+    ) =>
       `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div><textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${AINO}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
     /* The person's conversation in the saved document x.inbox: the entry under the person's id ({ seq: { name, done, stoppedOnReply },
      replies: [{ from, text, at }], dry: [{ t, at }] }), or an entry of the Inbox's own list (c) made with this person (who "id:<p.id>"). */
@@ -638,7 +685,7 @@ export function start() {
       }
       return AppStore.get("x.inbox", () => ({ c: {} }), 1);
     };
-    const threadOf = p => {
+    const threadOf = (/** @type {Person} */ p) => {
       const D = p && p.id != null ? inbox() : null;
       if (!D || typeof D !== "object") return null;
       const t =
@@ -647,7 +694,12 @@ export function start() {
           : Object.values(D.c || {}).find(x => x && x.who === "id:" + p.id && Array.isArray(x.replies));
       return t || null;
     };
-    function thread(K, p, th, draft) {
+    function thread(
+      /** @type {App} */ K,
+      /** @type {Person} */ p,
+      /** @type {Thread} */ th,
+      /** @type {string | null | undefined} */ draft
+    ) {
       const f = K.esc(K.first(p)),
         q = th.seq || {},
         done = Math.max(0, +q.done || 0),
@@ -674,14 +726,14 @@ export function start() {
       }</div>
       ${cmpBox(K, p, K.idx(p), draft)}`;
     }
-    function messages(K, X, p) {
+    function messages(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       const i = K.idx(p),
         s0 = pst0(K, p),
         n = X.open,
         f = K.esc(K.first(p)),
         pos = (p.positions || [])[0] || {},
         R0 = rec(K, p),
-        sent = R0.sent.map(x => (typeof x === "string" ? x : x.t));
+        sent = R0.sent.map((/** @type {string | { t: string }} */ x) => (typeof x === "string" ? x : x.t));
       if (!canC(K, p))
         return `<div class="o01pf-empty" data-pf-dnc>${K.ic("ban")}<b>Do not contact</b><small>The CRM marks ${f} as "Do not contact". ${K.esc(APPBRAND.name)} offers no message, sequence or send for this person.</small></div>`;
       const th = threadOf(p);
@@ -728,7 +780,7 @@ export function start() {
         ${sent.map(t => `<div class="o01pf-msg me dry"><p>${K.esc(t)}</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}</small></div>`).join("")}</div>
       ${replied ? cmpBox(K, p, i, draft) : ""}`;
     }
-    function crm(K, X, p) {
+    function crm(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       if (X.real) return realCrm(K, X, p);
       const i = K.idx(p),
         n = X.open,
@@ -737,8 +789,9 @@ export function start() {
         made = rec(K, p).bo,
         old = !made && ranked(K).indexOf(p) % 3 === 1,
         has = inB(K, p),
-        E = v => K.esc(dec(v));
-      const f = (l, v, ic) =>
+        E = (/** @type {string} */ v) => K.esc(dec(v));
+      /** @param {string} [ic] */
+      const f = (/** @type {string} */ l, /** @type {string} */ v, ic) =>
         `<div><small>${ic ? K.ic(ic) : ""}${l}</small><b class="e" data-tip="${K.esc(String(v).replace(/<[^>]+>/g, ""))}">${v}</b></div>`;
       const fields = [
         ["Name", E(p.name)],
@@ -784,11 +837,13 @@ export function start() {
         )
         .join("")}</ol>`;
     }
-    const DAYF = v => {
+    const DAYF = (/** @type {string | number | null | undefined} */ v) => {
       const t = v ? new Date(v) : null;
-      return t && !isNaN(t) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
+      return t && !isNaN(t.getTime())
+        ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+        : null;
     };
-    function loadHist(K, id) {
+    function loadHist(/** @type {App} */ K, /** @type {string} */ id) {
       const X = data(K);
       S.hist[id] = { st: "wait" };
       Promise.resolve()
@@ -813,11 +868,11 @@ export function start() {
           }
         });
     }
-    function realCrm(K, X, p) {
-      const E = v => K.esc(dec(v)),
+    function realCrm(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
+      const E = (/** @type {string} */ v) => K.esc(dec(v)),
         pos = (p.positions || [])[0] || {},
         bo = p.bo || null;
-      const f = (l, v) =>
+      const f = (/** @type {string} */ l, /** @type {string} */ v) =>
           `<div><small>${l}</small><b class="e" data-tip="${K.esc(String(v).replace(/<[^>]+>/g, ""))}">${v}</b></div>`,
         ns = "Not stated";
       if (!bo?.id) {
@@ -855,23 +910,23 @@ export function start() {
       d.notes = d.notes && typeof d.notes === "object" ? d.notes : {};
       return d;
     };
-    const nkey = (K, p) =>
+    const nkey = (/** @type {App} */ K, /** @type {Person} */ p) =>
       !data(K).real ? K.idx(p) : p.bo?.id ? p.bo.id : p.id != null && p.id !== "" ? "id:" + p.id : "place:" + K.idx(p);
-    const ini2 = s =>
+    const ini2 = (/** @type {unknown} */ s) =>
       String(s || "?")
         .split(/[\s@._-]+/)
         .filter(Boolean)
         .slice(0, 2)
         .map(w => w[0].toUpperCase())
         .join("") || "?";
-    const isMe = by => {
+    const isMe = (/** @type {{ userId?: string, email?: string } | null | undefined} */ by) => {
       const m = AppStore?.me();
       if (!m || !by || typeof by !== "object") return false;
       return by.userId != null && m.userId != null
         ? String(by.userId) === String(m.userId)
         : !!by.email && !!m.email && String(by.email).toLowerCase() === String(m.email).toLowerCase();
     };
-    const author = (n, by) => {
+    const author = (/** @type {Need} */ n, by) => {
       if (by == null) return me(n);
       if (typeof by === "string") {
         const b = n.own.find(o => o.n === by);
@@ -884,7 +939,7 @@ export function start() {
       const nm = b ? b.n : by.name || (mail ? mail.split("@")[0] : "A colleague");
       return b ? { ...b, me: false } : { n: nm, i: ini2(nm) };
     };
-    const notesOf = (K, X, p) => {
+    const notesOf = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) => {
       const D = UPN().notes,
         seen = new Set(),
         out = [];
@@ -904,7 +959,7 @@ export function start() {
       });
       return out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
     };
-    function notes(K, X, p) {
+    function notes(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       const i = K.idx(p),
         n = X.open,
         own = n.own,
@@ -930,7 +985,7 @@ export function start() {
       <div class="o01pf-lab"><b>Notes</b><span class="cntb" data-pf-nn>${all.length}</span></div>
       ${empty}<div class="o01pf-notes">${all.map(([w, t, d, nw]) => `<div class="o01pf-note ${nw ? "new" : ""}">${K.bfaces([w], 26)}<div><div class="o01pf-h"><b>${K.esc(w.n)}${w.me ? " (you)" : ""}</b><time>${d}</time></div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`;
     }
-    function side(K, X, p) {
+    function side(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       const i = K.idx(p),
         s0 = pst0(K, p),
         th = threadOf(p),
@@ -959,7 +1014,7 @@ export function start() {
                 : scoreTab(K, X, p);
       return `<aside class="card o01pf-side"><div class="tabs o01pf-tabs">${TABS.map(([id, l, ic]) => `<button class="tab ${S.tab === id ? "on" : ""}" data-pf-tab="${id}">${K.ic(ic)}${l}${cnt[id] ? `<span class="cnt">${cnt[id]}</span>` : ""}${id === "crm" && inB(K, p) ? `<i class="o01pf-tdot"></i>` : ""}</button>`).join("")}</div><div class="o01pf-pane t-${S.tab}" data-pf-pane>${body}</div></aside>`;
     }
-    function sheet(K, X, p) {
+    function sheet(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) {
       if (!S.sheet) return "";
       const f = K.esc(K.first(p)),
         pos = (p.positions || [])[0] || {},
@@ -972,12 +1027,12 @@ export function start() {
     }
 
     /* ---------------- actions ---------------- */
-    const log = (K, p, a) => {
+    const log = (/** @type {App} */ K, /** @type {Person} */ p, /** @type {string[]} */ a) => {
       a[4] = now();
       rec(K, p, 1).act.unshift(a);
       put(K);
     };
-    function setStatus(K, p, j) {
+    function setStatus(/** @type {App} */ K, /** @type {Person} */ p, /** @type {number} */ j) {
       const i = K.idx(p),
         was = pst(K, p);
       const r = rec(K, p, 1);
@@ -1004,7 +1059,7 @@ export function start() {
       }
     }
     /* a reason with each Select and each Skip (reason.js): the line opens under the row of buttons; nothing changes before it is saved */
-    function rsSave(K, p) {
+    function rsSave(/** @type {App} */ K, /** @type {Person} */ p) {
       const r = S.rs,
         L = S.rsLine,
         RS = O01REASON;
@@ -1021,11 +1076,11 @@ export function start() {
         if (!move(K, 1)) again(K);
       }
     }
-    const cur = K => {
+    const cur = (/** @type {App} */ K) => {
       const R = ranked(K);
-      return K.P[S.pi] || R[0];
+      return K.P[S.pi ?? -1] || R[0];
     };
-    function move(K, d) {
+    function move(/** @type {App} */ K, /** @type {number} */ d) {
       const R = ranked(K),
         i = R.indexOf(cur(K)),
         j = Math.max(0, Math.min(R.length - 1, i + d));
@@ -1052,16 +1107,16 @@ export function start() {
         ["notes", "Notes"],
         ["next", "The next person"]
       ],
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const X = data(K),
           n = X.open,
           p = cur(K);
         if (!n || !p) return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<b>Person</b>`;
         return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<a data-go="o01-need">${K.esc(n.need)}</a>${K.ic("chevron-right")}<a data-go="o01-need">People</a>${K.ic("chevron-right")}<b>${K.esc(p.short)}</b>`;
       },
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `<button class="btn" data-go="o01-need" data-tip="Back to the people of the need, the person beside the table">${K.ic("minimize-2")}<span class="lbl">Side panel</span></button><button class="btn" data-go="o01-criteria">${K.ic("list-checks")}<span class="lbl">Criteria</span></button>`,
-      html(K, st0) {
+      html(/** @type {App} */ K, /** @type {string} */ st0) {
         const X = data(K),
           st = st0 || "loaded",
           R = ranked(K);
@@ -1095,7 +1150,7 @@ export function start() {
           return `<div class="o01 o01pf-page"><section class="card o01pf-head o01pf-none-card"><div class="o01pf-empty" data-pf-empty>${K.ic("user-round-search")}<b>${!X.open ? "No need yet" : "No person in this need yet"}</b><small>${!X.open ? "Create a need from a CRM request, then search for people." : "Run a search of this need to find people."}</small><button class="btn pri" data-go="${!X.open ? "o01-newneed" : "o01-need"}">${K.ic(!X.open ? "plus" : "search")}${!X.open ? "New need" : "Open the need"}</button></div></section></div>`;
         return `<div class="o01 o01pf-page ${S.quiet ? "quiet" : ""}">${head(K, X, p, R)}<div class="o01pf-grid">${profile(K, p)}${side(K, X, p)}</div>${sheet(K, X, p)}</div>`;
       },
-      mount(root, K) {
+      mount(/** @type {HTMLElement} */ root, /** @type {App} */ K) {
         fitAlso(root);
         if (document.fonts?.ready) document.fonts.ready.then(() => fitAlso(root));
         if (!O01PFFIT) {
@@ -1111,6 +1166,7 @@ export function start() {
             r = S.rs,
             p0 = cur(K);
           if (host && RS && r) {
+            /** @type {HTMLButtonElement | null} */
             const save = root.querySelector("[data-pf-rssave]");
             const L = (S.rsLine = RS.line(host, {
               K,
@@ -1118,7 +1174,7 @@ export function start() {
               need: data(K).open,
               person: p0,
               kind: r.kind,
-              onChange: v => {
+              onChange: (/** @type {string | null} */ v) => {
                 r.reason = v;
                 if (save) save.disabled = !RS.valid(v);
               },
@@ -1131,14 +1187,23 @@ export function start() {
         }
         /* Escape typed in the reason box closes the line (the shell gives no Escape from a text box to esc(K)); the line's own menu closes first in reason.js */
         root.addEventListener("keydown", e => {
-          if (e.key !== "Escape" || e.defaultPrevented || !S.rs || !e.target.closest?.("[data-pf-rs]")) return;
+          if (
+            e.key !== "Escape" ||
+            e.defaultPrevented ||
+            !S.rs ||
+            !(e.target instanceof Element) ||
+            !e.target.closest("[data-pf-rs]")
+          )
+            return;
           e.preventDefault();
           e.stopPropagation();
           S.rs = null;
           again(K);
         });
-        const sideEl = root.querySelector(".o01pf-side"),
-          pane = root.querySelector("[data-pf-pane]");
+        /** @type {HTMLElement | null} */
+        const sideEl = root.querySelector(".o01pf-side");
+        /** @type {HTMLElement | null} */
+        const pane = root.querySelector("[data-pf-pane]");
         const fit = () => {
           if (!sideEl) return;
           const t = Math.max(0, sideEl.getBoundingClientRect().top - root.getBoundingClientRect().top);
@@ -1151,7 +1216,7 @@ export function start() {
         root.querySelectorAll("[data-pf-hits]").forEach(x => {
           x.textContent = nh ? plural(nh, "passage") : "No passage found";
         });
-        const goHit = k => {
+        const goHit = (/** @type {number} */ k) => {
           const h = hits();
           if (!h.length) return;
           S.hit = (k + h.length) % h.length;
@@ -1172,7 +1237,7 @@ export function start() {
         if (S.toCard && pane) {
           S.toCard = false;
           const c = pane.querySelector(".o01pf-cr.on");
-          if (c) pane.scrollTop = c.offsetTop - pane.offsetTop - 120;
+          if (c instanceof HTMLElement) pane.scrollTop = c.offsetTop - pane.offsetTop - 120;
         }
         if (S.tab === "messages" && pane && !S.kept) {
           pane.scrollTop = pane.scrollHeight;
@@ -1185,9 +1250,11 @@ export function start() {
         S.hello = false;
         if (S.sheet) {
           const o = root.querySelector(".o01ov");
-          if (o) o.style.top = root.scrollTop + "px";
+          if (o instanceof HTMLElement) o.style.top = root.scrollTop + "px";
         }
         root.addEventListener("click", e => {
+          if (!(e.target instanceof Element)) return;
+          /** @type {HTMLElement | null} */
           const t = e.target.closest(
             "[data-pf-tab],[data-pf-pick],[data-pf-nav],[data-pf-menu],[data-pf-set],[data-pf-select],[data-pf-skip],[data-pf-rsundo],[data-pf-rssave],[data-pf-seq],[data-pf-crm],[data-pf-more],[data-pf-jump],[data-pf-hitnav],[data-pf-send],[data-pf-addnote],[data-pf-sq],[data-pf-sqok],[data-pf-shut],[data-pf-ov],[data-pf-write],[data-pf-lang],[data-pf-hist],[data-pf-need],[data-pf-bopen]"
           );
@@ -1247,7 +1314,7 @@ export function start() {
             if (on) {
               const r = document.querySelector("#view .scr"),
                 h = r?.querySelector(".o01pf-prof .o01pf-hit");
-              if (h) {
+              if (r instanceof HTMLElement && h) {
                 h.classList.add("o01pf-cur");
                 r.scrollTo({
                   top: r.scrollTop + h.getBoundingClientRect().top - r.getBoundingClientRect().top - jumpH(r),
@@ -1337,18 +1404,20 @@ export function start() {
             /* reason-b (R3, as Y4): the profile is opened inside a need: "Why Selected?" first when the person has no saved "yes" on it; Save stores it, sets a person below Selected to Selected, then adds; Cancel adds nobody */
             const RS = O01REASON,
               n = data(K).open;
-            RS.ask(K, data(K), n, [p], "yes", { sub: `1 person, into the sequence ${SEQS[S.sq][0]}` }).then(res => {
-              if (!res) return again(K);
-              res.forEach(r => RS.save(n, r.person, "yes", r.reason));
-              if (pst(K, p) < 1) setStatus(K, p, 1);
-              S.rsOk = true;
-              try {
-                const b = document.querySelector("[data-pf-sqok]");
-                if (b) b.click();
-              } finally {
-                S.rsOk = false;
+            RS.ask(K, data(K), n, [p], "yes", { sub: `1 person, into the sequence ${SEQS[S.sq][0]}` }).then(
+              (/** @type {{ person: Person, reason: string | null }[]} */ res) => {
+                if (!res) return again(K);
+                res.forEach(r => RS.save(n, r.person, "yes", r.reason));
+                if (pst(K, p) < 1) setStatus(K, p, 1);
+                S.rsOk = true;
+                try {
+                  const b = document.querySelector("[data-pf-sqok]");
+                  if (b instanceof HTMLElement) b.click();
+                } finally {
+                  S.rsOk = false;
+                }
               }
-            });
+            );
             return;
           }
           if (t.hasAttribute("data-pf-sqok")) {
@@ -1412,7 +1481,8 @@ export function start() {
             if (!LANGS.some(l => l[0] === k) || !p.id) return;
             UIP().lang[p.id] = k;
             AppStore.save("ui.profile");
-            t.parentElement.querySelectorAll("[data-pf-lang]").forEach(b => {
+            t.parentElement?.querySelectorAll("[data-pf-lang]").forEach(b => {
+              if (!(b instanceof HTMLElement)) return;
               const on = b.dataset.pfLang === k;
               b.classList.toggle("on", on);
               b.setAttribute("aria-pressed", String(on));
@@ -1487,7 +1557,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-send")) {
-            const ta = root.querySelector("[data-pf-draft]"),
+            const /** @type {HTMLTextAreaElement | null} */ ta = root.querySelector("[data-pf-draft]"),
               v = ta ? ta.value.trim() : "";
             if (!v) return;
             const r = rec(K, p, 1),
@@ -1508,7 +1578,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-addnote")) {
-            const ta = root.querySelector("[data-pf-note]"),
+            const /** @type {HTMLTextAreaElement | null} */ ta = root.querySelector("[data-pf-note]"),
               v = ta ? ta.value.trim() : "";
             if (!v) {
               if (ta) ta.focus();
@@ -1530,14 +1600,14 @@ export function start() {
           }
         });
         root.addEventListener("input", e => {
-          if (e.target.matches("[data-pf-draft]")) {
+          if (e.target instanceof HTMLTextAreaElement && e.target.matches("[data-pf-draft]")) {
             S.draft = e.target.value;
             rec(K, cur(K), 1).draft = S.draft;
             put(K);
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (S.menu) {
           S.menu = false;
           again(K);
@@ -1562,13 +1632,14 @@ export function start() {
         K.go("o01-need");
         return true;
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (S.sheet) return;
         if (k === "j" || k === "k") {
           move(K, k === "j" ? 1 : -1);
           return true;
         }
         if (k === "s") {
+          /** @type {HTMLButtonElement | null} */
           const b = document.querySelector("[data-pf-select]");
           if (b && !b.disabled) {
             e.preventDefault();
@@ -1577,6 +1648,7 @@ export function start() {
           return true;
         }
         if (k === "x") {
+          /** @type {HTMLButtonElement | null} */
           const b = document.querySelector("[data-pf-skip]");
           if (b && !b.disabled) {
             e.preventDefault();
@@ -1594,6 +1666,7 @@ export function start() {
    Every part folds the same way: the whole head line is the control, one chevron, a height that slides. A fold never redraws the tab.
    Every number is computed from X.model when the page draws. */
   (() => {
+    /** @type {{ who: string | number | null, wf: boolean, open: { [id: string]: boolean }, must: { [id: string]: boolean } }} */
     const ST = { who: null, wf: false, open: {}, must: {} };
     const COLS = [
         "var(--blue)",
@@ -1602,8 +1675,13 @@ export function start() {
         "color-mix(in srgb, var(--chart) 22%, #fff)"
       ],
       ROW = 36;
-    const f2 = v => String(Math.round(v * 100) / 100);
-    O01SCOREALT = (K, X, p, H) => {
+    const f2 = (/** @type {number} */ v) => String(Math.round(v * 100) / 100);
+    O01SCOREALT = (
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {Person} */ p,
+      /** @type {ScoreAltHelpers} */ H
+    ) => {
       const M = X.model,
         sc = M.scored,
         nt = M.S.neutral,
@@ -1626,9 +1704,10 @@ export function start() {
       }));
       const sum = Math.round(rows.reduce((a, x) => a + x.pt, 0) * 100) / 100,
         gap = Math.round((tw - sum) * 100) / 100;
-      const pct = v => ((v * 100) / tw).toFixed(3) + "%";
+      const pct = (/** @type {number} */ v) => ((v * 100) / tw).toFixed(3) + "%";
       const chev = `<span class="sb-chev">${K.ic("chevron-down")}</span>`;
-      const see = id => `<span class="sb-see" data-pf-pick="${id}">${K.ic("scan-search")}Show in the profile</span>`;
+      const see = (/** @type {string} */ id) =>
+        `<span class="sb-see" data-pf-pick="${id}">${K.ic("scan-search")}Show in the profile</span>`;
 
       /* the weights bar and the waterfall: the same blocks, two places */
       let cw = 0,
@@ -1661,7 +1740,7 @@ export function start() {
     </div>`;
 
       /* one scored criterion */
-      const crit = x => {
+      const crit = (/** @type {import("../../../src/screen-types.ts").Criterion} */ x) => {
         const c = x.c,
           r = x.r,
           on = !!ST.open[c.id],
@@ -1678,7 +1757,7 @@ export function start() {
       };
 
       /* one must-have */
-      const must = c => {
+      const must = (/** @type {import("../../../src/screen-types.ts").Criterion} */ c) => {
         const r = M.read(p, c),
           nj = !!r.pending,
           hw = !nj && r.status === "not_stated" ? "To check" : saidOf(r),
@@ -1706,13 +1785,13 @@ export function start() {
     };
 
     /* folds change the page in place: no redraw, the open parts stay still */
-    const set = (el, on) => {
+    const set = (/** @type {Element} */ el, /** @type {boolean} */ on) => {
       if (!el) return;
       el.classList.toggle("on", on);
       const b = el.querySelector(":scope > button[aria-expanded]");
       if (b) b.setAttribute("aria-expanded", String(on));
     };
-    const card = id => document.querySelector(`.sb-cr[data-sb-cr="${CSS.escape(id)}"]`);
+    const card = (/** @type {string} */ id) => document.querySelector(`.sb-cr[data-sb-cr="${CSS.escape(id)}"]`);
     const allBtn = () => {
       const b = document.querySelector("[data-sb-all]");
       if (!b) return;
@@ -1720,7 +1799,7 @@ export function start() {
       b.textContent = cs.length && cs.every(c => c.classList.contains("on")) ? "Close all" : "Open all";
     };
     document.addEventListener("click", e => {
-      const q = s => e.target.closest(s);
+      const q = (/** @type {string} */ s) => e.target.closest(s);
       let t;
       if (ST.wf && (t = q("[data-sb-step]"))) {
         const id = t.getAttribute("data-sb-step"),

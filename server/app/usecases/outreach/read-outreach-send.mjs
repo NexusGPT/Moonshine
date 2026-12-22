@@ -4,6 +4,14 @@
    stage, the language, the colleague warning, the block. Page: the LinkedIn line it leaves from and
    what stops it, the Recruiter credits (shared number credits-left), the checks. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
+/** @import { RuleOfContact, Colleague } from "./block-sql.mjs" */
+/** One recipient: an approved or recently sent draft with its person (row_to_json keeps the columns' own names).
+    @typedef {{ draft_id: string, need_id: string, channel: string, text: string, status: string, language: string | null, id: string,
+      first_name: string, last_name: string, headline: string | null, location: { city?: string | null, country?: string | null } | null,
+      sample: boolean, stage: PipelineEntry["stage"] | null, sent: { at: string, sendMode: string } | null,
+      rule: RuleOfContact | null, said_no: string | null, colleague: Colleague | null }} Recipient */
 import { PER_SEND_MAX, SAY, SAID_NO_MONTHS, SENT_SHOWN_HOURS, ISO } from "./constants.mjs";
 import { ruleSql, saidNoSql, colleagueSql, blockOf } from "./block-sql.mjs";
 import { languageName, monthStartOf, monthsBefore, clockIn } from "./language.mjs";
@@ -27,9 +35,10 @@ select
   (select json_build_object('connectionId', c.id, 'product', c.product, 'state', c.state) from connection c where c.member_id = $1 and c.product = 'LinkedIn' order by c.id limit 1) as account,
   (select c.inmail_credits_left from connection c where c.member_id = $1 and c.product = 'LinkedIn Recruiter' order by c.id limit 1) as credits_left`;
 
-/** @param {{ query: Function }} db @param {{ memberId: string, memberName: string, teamId: string|null, now: Date }} input */
+/** @param {Database} db @param {{ memberId: string, memberName: string, teamId: string|null, now: Date }} input */
 export async function readOutreachSend(db, { memberId, memberName, teamId, now }) {
   const since = new Date(now.getTime() - SENT_SHOWN_HOURS * 3_600_000).toISOString();
+  /** @type {Rows<{ recipients: Recipient[], account: { connectionId: string, product: string, state: string } | null, creditsLeft: number | null }>} */
   const {
     rows: [page]
   } = await db.query(SQL, [memberId, teamId, monthStartOf(now), monthsBefore(now, SAID_NO_MONTHS), since]);
@@ -65,5 +74,5 @@ export async function readOutreachSend(db, { memberId, memberName, teamId, now }
 }
 
 /** "Not sent: dry run. Would go from your LinkedIn at 15:42" (fixed words), or the live time. */
-export const sentLine = sent =>
+export const sentLine = (/** @type {{ at: string, sendMode: string }} */ sent) =>
   sent.sendMode === "dry run" ? SAY.dryRunLine.replace("{time}", clockIn(sent.at)) : `Sent ${clockIn(sent.at)}`;

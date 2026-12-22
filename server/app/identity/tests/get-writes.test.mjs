@@ -79,7 +79,11 @@ const files = d => {
   return o;
 };
 const importsOf = f =>
-  [...readFileSync(f, "utf8").matchAll(/from\s+"(\.[^"]+)"/g)]
+  [
+    ...readFileSync(f, "utf8")
+      .replace(/\/\*\*[^*]*@import[^*]*\*\//g, "")
+      .matchAll(/from\s+"(\.[^"]+)"/g)
+  ]
     .map(m => path.resolve(path.dirname(f), m[1]))
     .filter(p => existsSync(p));
 

@@ -11,7 +11,10 @@
    With nobody named there, only the administrator writes; every other caller's write answers 403.
    Every write is one line of the log: who, which provider, which act; never the key. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Caller } from "../../identity/caller.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import {
@@ -128,6 +131,8 @@ export const defaultBodySchema = z.preprocess(
 const PAID_TEST =
   "at most 1 credit by the code's notes (nothing when the test search finds nobody); no call while paid calls are off on this server";
 
+/** One provider of the list. @typedef {{ id: string, name: string, kind: string, cost: string, testCost: string, soon?: boolean }} Provider */
+/** @type {readonly Provider[]} */
 export const CATALOG = Object.freeze([
   {
     id: "renidly",
@@ -175,6 +180,7 @@ export const CATALOG = Object.freeze([
     soon: true
   }
 ]);
+/** @type {{ [id: string]: (env?: NodeJS.ProcessEnv) => Promise<string> }} */
 const SETTING_KEY = { renidly: renidlySettingKey, pdl: pdlSettingKey, unipile: unipileSettingKey };
 
 export function admins(env = process.env) {
@@ -183,12 +189,13 @@ export function admins(env = process.env) {
     .map(s => s.trim())
     .filter(Boolean);
 }
-export async function reader(ctx) {
+export async function reader(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to see the providers");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return c;
 }
+/** @param {Caller} c @returns {{ admin: true, reason: null } | { admin: false, reason: string }} */
 export function adminOf(c) {
   // The administrator of the installation (the first account of the sign-in connector) may type a key; the setting below
   // names further people by id.
@@ -203,37 +210,48 @@ export function adminOf(c) {
     return { admin: false, reason: "only an admin of the firm can change a provider's key or default" };
   return { admin: true, reason: null };
 }
-export async function writer(ctx) {
+export async function writer(/** @type {Ctx} */ ctx) {
   const c = await reader(ctx),
     a = adminOf(c);
   if (!a.admin) ctx.fail("forbidden", a.reason);
   return String(c.userId);
 }
-function storeReady(ctx) {
+/** @returns {{ ready: true, reason: null } | { ready: false, reason: string }} */
+function storeReady(/** @type {Ctx} */ ctx) {
   const m = masterSecret();
   if (m.error) return { ready: false, reason: m.error };
   if (!ctx.db || typeof ctx.db.query !== "function" || ctx.db.configured === false)
     return { ready: false, reason: "the keys cannot be kept on this server: it has no database" };
   return { ready: true, reason: null };
 }
-const keyedId = ctx => {
+const keyedId = (/** @type {Ctx} */ ctx) => {
   const id = String(ctx.params.id || "");
   if (!CATALOG.some(p => p.id === id)) ctx.fail("not-found", `no provider ${id}`, "id");
   if (!KEYED.includes(id))
     ctx.fail(
       "refused",
-      CATALOG.find(p => p.id === id).soon
+      CATALOG.find(p => p.id === id)?.soon
         ? `${id} is not available yet (soon)`
         : `${id} has no key to type: it is linked through the firm`,
       "id"
     );
   return id;
 };
-const logWrite = (ctx, who, provider, act) =>
-  console.log(`${LOG} req=${ctx.requestId} user=${who} provider=${provider} act=${act}`);
+const logWrite = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ who,
+  /** @type {string} */ provider,
+  /** @type {string} */ act
+) => console.log(`${LOG} req=${ctx.requestId} user=${who} provider=${provider} act=${act}`);
 
 /** One provider as the list answers it. */
-async function describe(ctx, p, row, people, a) {
+async function describe(
+  /** @type {Ctx} */ ctx,
+  /** @type {Provider} */ p,
+  /** @type {Awaited<ReturnType<typeof readRow>>} */ row,
+  /** @type {string} */ people,
+  /** @type {{ admin: boolean }} */ a
+) {
   const base = {
     id: p.id,
     name: p.name,
@@ -280,6 +298,7 @@ async function describe(ctx, p, row, people, a) {
       const isDefault = p.kind === "people search" && people === p.id;
       let tail = `Searches with ${p.name} answer this fault until it is fixed`;
       if (p.kind === "people search") {
+        /** @type {{ [id: string]: boolean }} */
         const usable = {};
         for (const x of PEOPLE) usable[x] = await usableKey(m.secret, row, x);
         const user = CATALOG.find(x => x.id === people);
@@ -328,24 +347,27 @@ async function describe(ctx, p, row, people, a) {
     can
   };
 }
-async function rowOf(ctx, st) {
+async function rowOf(/** @type {Ctx} */ ctx, /** @type {ReturnType<typeof storeReady>} */ st) {
   if (!st.ready) return {};
   try {
     await ensureState(ctx.db);
     return await readRow(ctx.db, { fresh: true });
   } catch (err) {
-    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`);
+    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${faultOf(err).code ?? "fault"})`);
     ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");
   }
 }
-const dbUsable = ctx => !!ctx.db && typeof ctx.db.query === "function" && ctx.db.configured !== false;
+const dbUsable = (/** @type {Ctx} */ ctx) =>
+  !!ctx.db && typeof ctx.db.query === "function" && ctx.db.configured !== false;
 /** The cards of the connectors of the settings; a connector that did not load is one line of words, never a crash of the list. */
-async function cardsOf(ctx, a) {
+async function cardsOf(/** @type {Ctx} */ ctx, /** @type {{ admin: boolean }} */ a) {
   let connectors;
   try {
     connectors = await connectorsOf();
   } catch (err) {
-    console.error(`${LOG} req=${ctx.requestId} the connectors of the settings did not load (${err?.name ?? "fault"})`);
+    console.error(
+      `${LOG} req=${ctx.requestId} the connectors of the settings did not load (${faultOf(err).name ?? "fault"})`
+    );
     return [];
   }
   try {
@@ -356,11 +378,11 @@ async function cardsOf(ctx, a) {
       can: a.admin ? ["test", "put-key"] : ["test"]
     });
   } catch (err) {
-    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`);
+    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${faultOf(err).code ?? "fault"})`);
     ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");
   }
 }
-async function one(ctx, id, a) {
+async function one(/** @type {Ctx} */ ctx, /** @type {string} */ id, /** @type {{ admin: boolean }} */ a) {
   const st = storeReady(ctx),
     row = await rowOf(ctx, st);
   return describe(
@@ -376,7 +398,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/connections/team-accounts",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await reader(ctx);
       if (!dbUsable(ctx)) return { people: {} };
       return readTeamAccounts(ctx.db);
@@ -385,7 +407,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/connections",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const c = await reader(ctx),
         a = adminOf(c),
         st = storeReady(ctx);
@@ -434,7 +456,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/connections/:kind/:name/:fn",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const c = await reader(ctx);
       const kind = String(ctx.params.kind || ""),
         name = String(ctx.params.name || ""),
@@ -475,7 +497,7 @@ export const routes = [
   {
     method: "PUT",
     path: "/api/v3/connections/:id/key",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await writer(ctx),
         id = keyedId(ctx);
       const st = storeReady(ctx);
@@ -496,7 +518,7 @@ export const routes = [
   {
     method: "DELETE",
     path: "/api/v3/connections/:id/key",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await writer(ctx),
         id = keyedId(ctx);
       const st = storeReady(ctx);
@@ -518,7 +540,7 @@ export const routes = [
   {
     method: "PUT",
     path: "/api/v3/connections/default",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await writer(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
@@ -526,7 +548,7 @@ export const routes = [
       const k = await providerKey(p, SETTING_KEY[p], ctx.db);
       if (k.error) ctx.fail("unavailable", k.error);
       if (!k.key)
-        ctx.fail("refused", `${CATALOG.find(x => x.id === p).name} has no key: type its key first`, "provider");
+        ctx.fail("refused", `${CATALOG.find(x => x.id === p)?.name} has no key: type its key first`, "provider");
       await ensureState(ctx.db);
       await keepDefault(ctx.db, p, who);
       logWrite(ctx, who, p, "set-default");
@@ -536,12 +558,12 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/connections/:id/test",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await writer(ctx),
         id = keyedId(ctx);
       const k = await providerKey(id, SETTING_KEY[id], ctx.db);
       if (k.error) ctx.fail("unavailable", k.error);
-      if (!k.key) ctx.fail("refused", `${CATALOG.find(x => x.id === id).name} has no key to test`, "id");
+      if (!k.key) ctx.fail("refused", `${CATALOG.find(x => x.id === id)?.name} has no key to test`, "id");
       const r = await checkKey(id, k.key, { requestId: ctx.requestId, stored: k.from === "typed" ? true : "setting" });
       logWrite(ctx, who, id, `test ${r.ok ? "works" : "fails"}`);
       return {

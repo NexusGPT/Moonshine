@@ -46,7 +46,7 @@ function cachedShell() {
 }
 
 /** Width and height of a PNG, read from its header. */
-function pngSize(file) {
+function pngSize(/** @type {string} */ file) {
   const b = readFileSync(file);
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
 }
@@ -62,7 +62,7 @@ try {
   const executablePath = process.env.BANNER_CHROMIUM || (existsSync(own) ? undefined : cachedShell());
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
 } catch (e) {
-  console.log(`banner: no browser could start: ${e.message.split("\n")[0]}`);
+  console.log(`banner: no browser could start: ${(e instanceof Error ? e.message : String(e)).split("\n")[0]}`);
   process.exit(1);
 }
 
@@ -96,7 +96,7 @@ try {
     );
   }
 } catch (e) {
-  console.log(`banner: ${e.message}`);
+  console.log(`banner: ${e instanceof Error ? e.message : String(e)}`);
   await browser.close();
   process.exit(1);
 }

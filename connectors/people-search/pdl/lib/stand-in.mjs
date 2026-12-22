@@ -13,6 +13,9 @@
 import http from "node:http";
 import { REFUSALS } from "../recorded/replies.mjs";
 
+/** @import { Json, JsonObject } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** What the stand-in saw of one request. @typedef {{ method: string | undefined, path: string, body: JsonObject | null, keyOk: boolean }} Seen */
+
 const SCROLL = "inv-scroll-";
 
 /** Every value at a dotted path, arrays flattened. */
@@ -67,12 +70,14 @@ export function matches(rec, q) {
   throw new Error(`the stand-in does not read the clause ${kind}`);
 }
 
+/** @param {JsonObject[]} records @param {{ method?: string, path: string, query?: { [name: string]: string }, body?: JsonObject | null }} request */
 export function answer(records, { method, path, query = {}, body = {} }) {
   if (method === "POST" && path === "/person/search") {
     if (!body || typeof body.query !== "object") return { status: 400, json: REFUSALS[400] };
     const found = records.filter(r => matches(r, body.query));
     if (!found.length) return { status: 404, json: REFUSALS[404] };
-    const size = Number.isInteger(body.size) && body.size > 0 ? Math.min(body.size, 100) : 1;
+    const size =
+      typeof body.size === "number" && Number.isInteger(body.size) && body.size > 0 ? Math.min(body.size, 100) : 1;
     const from =
       typeof body.scroll_token === "string" && body.scroll_token.startsWith(SCROLL)
         ? Number(body.scroll_token.slice(SCROLL.length)) || 0
@@ -97,13 +102,18 @@ export function answer(records, { method, path, query = {}, body = {} }) {
   return { status: 404, json: REFUSALS[404] };
 }
 
-export function serve({ records, key, force = null } = {}) {
+/** @param {{ records: JsonObject[], key: string, force?: number | null }} given
+    @returns {Promise<{ base: string, seen: Seen[], close: () => Promise<void> }>} */
+export function serve({ records, key, force = null }) {
+  /** @type {Seen[]} */
   const seen = [];
   const server = http.createServer((req, res) => {
+    /** @type {Buffer[]} */
     const chunks = [];
-    req.on("data", c => chunks.push(c));
+    req.on("data", (/** @type {Buffer} */ c) => chunks.push(c));
     req.on("end", () => {
-      const url = new URL(req.url, "http://127.0.0.1");
+      const url = new URL(req.url ?? "", "http://127.0.0.1");
+      /** @type {JsonObject | null} */
       let body = {};
       try {
         body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
@@ -124,7 +134,8 @@ export function serve({ records, key, force = null } = {}) {
   });
   return new Promise(resolve => {
     server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
+      const address = server.address();
+      const port = address && typeof address === "object" ? address.port : 0;
       resolve({ base: `http://127.0.0.1:${port}/v5`, seen, close: () => new Promise(r => server.close(() => r())) });
     });
   });

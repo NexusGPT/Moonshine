@@ -69,7 +69,7 @@ export function settingKey(env) {
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 
-/** The key typed on the Connections screen, from the core's key store; "" when none or no database. @param {unknown} db */
+/** The key typed on the Connections screen, from the core's key store; "" when none or no database. @param {import("../../../server/app/db/database.mjs").Database | null} [db] */
 async function typedKey(db) {
   if (!db) return "";
   const { providerKey } = await import("../../../server/app/adapters/providers/store.mjs");

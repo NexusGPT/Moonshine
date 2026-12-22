@@ -5,6 +5,7 @@
    POST /api/v3/setup/clear-sample  the administrator -> { ok, cleared }: the sample's own records are deleted
           (usecases/setup/clear-sample.mjs), nothing a person made. It cannot be undone. */
 
+/** @import { Ctx as RouterCtx } from "../../router.mjs" */
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
@@ -14,7 +15,7 @@ import { adminOf, reader, writer } from "./connections.mjs";
 
 /** @typedef {import("../../usecases/connections/connector-choice.mjs").Db & { configured?: boolean, transaction: <T>(fn: (tx: import("../../usecases/setup/clear-sample.mjs").Tx) => Promise<T>) => Promise<T> }} AppDb */
 /** @typedef {{ db: AppDb, requestId: string, fail: (code: string, message: string, field?: string | null) => never }} Ctx */
-/** @param {Ctx} ctx */
+/** @param {RouterCtx} ctx */
 const usable = ctx => {
   if (!ctx.db || ctx.db.configured === false) ctx.fail("unavailable", "this server has no database");
 };
@@ -23,7 +24,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/setup",
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {RouterCtx} */ ctx) => {
       if (!adminOf(await reader(ctx)).admin) return { admin: false };
       usable(ctx);
       await ensureState(ctx.db);
@@ -52,7 +53,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/setup/clear-sample",
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {RouterCtx} */ ctx) => {
       const who = await writer(ctx);
       usable(ctx);
       await ensureState(ctx.db);

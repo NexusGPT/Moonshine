@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+/** @import { Counts } from "./lib/ratchet.mjs" */
 import { ratchet } from "./lib/ratchet.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,6 +29,7 @@ if (report.summary?.diagnosticsNotPrinted) {
   console.log(`FAIL lint: Biome left ${report.summary.diagnosticsNotPrinted} findings out of its report`);
   process.exit(1);
 }
+/** @type {Counts} */
 const counts = {};
 for (const d of report.diagnostics ?? []) {
   const file = typeof d.location?.path === "string" ? d.location.path : d.location?.path?.file;

@@ -92,7 +92,8 @@ beforeEach(async () => {
 
 async function call(method, p, body, params = {}) {
   const r = [...RUN.routes, ...SIM.routes].find(x => x.method === method && x.path === p);
-  return r.handler({
+  assert.ok(r, `${method} ${p} is a route`);
+  const answer = await r.handler({
     req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } },
     res: {},
     requestId: "prism-run",
@@ -106,6 +107,7 @@ async function call(method, p, body, params = {}) {
       throw new ApiError(c, m, f);
     }
   });
+  return JSON.parse(JSON.stringify(answer ?? null)); /* as it arrives over HTTP */
 }
 const startRun = extra =>
   call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });

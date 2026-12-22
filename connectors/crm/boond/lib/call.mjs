@@ -38,7 +38,7 @@ const SAFE_CODES = new Set([
   "EAI_AGAIN"
 ]);
 
-/** The CRM's tool, as the server or a test wires it; null: none. @typedef {((action: string, input: object) => Promise<unknown>) | null} Execute */
+/** The CRM's tool, as the server or a test wires it; null: none. @typedef {((action: string, input: { [name: string]: unknown }) => Promise<unknown>) | null} Execute */
 
 /** The status of the first upstream error, as text, or null. @param {unknown} errors */
 const upstreamStatus = errors => {
@@ -48,7 +48,7 @@ const upstreamStatus = errors => {
 };
 
 /**
- * @param {{ execute: ((action: string, input: object) => Promise<unknown>) | null }} deps
+ * @param {{ execute: Execute }} deps
  * @param {string} action
  * @param {Record<string, unknown>} input
  * @returns {Promise<{ data: any, included: any[], meta: any }>}
@@ -58,7 +58,10 @@ export async function callCrm({ execute }, action, input) {
     console.error(`${LOG} ${action}: no CRM connection is wired in this server`);
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   }
-  const page = Number.isInteger(input.page) && input.page >= 1 ? Math.min(input.page, MAX_PAGE) : 1;
+  const page =
+    typeof input.page === "number" && Number.isInteger(input.page) && input.page >= 1
+      ? Math.min(input.page, MAX_PAGE)
+      : 1;
   const sent = SEARCH_RE.test(action)
     ? { ...input, page, maxResults: Math.min(Number(input.maxResults) || MAX_ROWS, MAX_ROWS) }
     : input;

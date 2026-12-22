@@ -2,7 +2,12 @@ import { productName } from "../../../settings/load.mjs";
 /* The fixed rows of the palette: the Go to screens, the commands (Do), the no-result choices.
    Words and keys from the drawing (design boards, area system, palette). */
 
-const go = (label, keys, screen, detail) => ({ label, keys, detail, open: { screen, id: null } });
+const go = (
+  /** @type {string} */ label,
+  /** @type {string} */ keys,
+  /** @type {string} */ screen,
+  /** @type {string} */ detail
+) => ({ label, keys, detail, open: { screen, id: null } });
 
 export const GO_TO = [
   go("Home", "G H", "home", "What waits for you today"),
@@ -22,6 +27,7 @@ export const IDLE_DO = 4;
 export const LIMITS = { people: 8, needs: 5, idlePeople: 3, idleNeeds: 3 };
 
 /** The commands; `toReview` and `kept` are the caller's own needs' figures. */
+/** @param {{ toReview: number, kept: number }} figures */
 export function commands({ toReview, kept }) {
   return [
     go("New need", "C", "need", `Paste the client's text. ${productName()} reads the criteria.`),
@@ -34,6 +40,7 @@ export function commands({ toReview, kept }) {
 
 export const NO_RESULT_LINE = "No result. Try one of these instead.";
 
+/** @param {string} text */
 export function noResultChoices(text) {
   return [
     go(`Start a LinkedIn search for “${text}”`, "mod Enter", "need", "A new need from these words."),

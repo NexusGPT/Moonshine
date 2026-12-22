@@ -10,20 +10,23 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+/** @import { Counts } from "./lib/ratchet.mjs" */
 import { ratchet } from "./lib/ratchet.mjs";
-import { typeEscapesOf } from "./lib/source-text.mjs";
+import { codeLinesOf, typeEscapesOf } from "./lib/source-text.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(ROOT, "scripts/code-rules-baseline.json");
 const MAX_LINES = 800;
 
-const isCode = f => /\.(mjs|js|ts|mts)$/.test(f);
-const isScreen = f => f.startsWith("public/") && f.endsWith(".js");
-const isRoute = f => f.startsWith("server/app/routes/") && f.endsWith(".mjs") && !f.endsWith(".test.mjs");
-const count = (text, re) => (text.match(re) || []).length;
+const isCode = (/** @type {string} */ f) => /\.(mjs|js|ts|mts)$/.test(f);
+const isScreen = (/** @type {string} */ f) => f.startsWith("public/") && f.endsWith(".js");
+const isRoute = (/** @type {string} */ f) =>
+  f.startsWith("server/app/routes/") && f.endsWith(".mjs") && !f.endsWith(".test.mjs");
+const count = (/** @type {string} */ text, /** @type {RegExp} */ re) => (text.match(re) || []).length;
 /* The comments of a file: block comments and line comments (a "//" inside a string can be read as one; it only adds). */
-const commentsOf = text => (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join("\n");
+const commentsOf = (/** @type {string} */ text) => (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join("\n");
 
+/** @typedef {{ id: string, says: string, applies(f: string): boolean, count(t: string, f: string): number }} Rule */
 /** The rules: id, what it says, the files it reads, and the number of findings in one file's text. */
 /** The body reads of a route's text that no zod parse takes in the same statement or the 7 lines after it.
     @param {string} t */
@@ -38,6 +41,7 @@ function unparsedReads(t) {
   }, 0);
 }
 
+/** @type {Rule[]} */
 export const RULES = [
   {
     id: "no-casts",
@@ -51,7 +55,7 @@ export const RULES = [
     applies: isCode,
     // the word also stands in comments and strings: only a match that holds `any` read as a type counts
     count: (t, f) => {
-      const found = [...t.matchAll(/:\s*any\b|<any>|\bas\s+any\b|\bany\[\]|\{\s*(?:any|\*)\s*\}/g)];
+      const found = [...t.matchAll(/:\s*any\b|<any>|\bas\s+any\b|\bany\[\]|,\s*any\s*>|\{\s*(?:any|\*)\s*\}/g)];
       if (!found.length) return 0;
       const { anys } = typeEscapesOf(t, f);
       return found.filter(m => anys.some(at => at >= m.index && at < m.index + m[0].length)).length;
@@ -73,9 +77,9 @@ export const RULES = [
   },
   {
     id: "file-lines",
-    says: `a file holds at most ${MAX_LINES} lines; each line past that is one finding`,
+    says: `a file holds at most ${MAX_LINES} lines of code, comments and written types left out; each line past that is one finding`,
     applies: isCode,
-    count: t => Math.max(0, t.split("\n").length - MAX_LINES)
+    count: (t, f) => Math.max(0, codeLinesOf(t, f) - MAX_LINES)
   },
   {
     id: "window-globals",
@@ -112,7 +116,12 @@ function files() {
 }
 
 /** { rule: { file: count } } for every file with at least one finding. */
-export function countAll(list = files(), read = f => readFileSync(path.join(ROOT, f), "utf8")) {
+/**
+ * @param {string[]} list
+ * @param {(f: string) => string} read
+ */
+export function countAll(list = files(), read = (/** @type {string} */ f) => readFileSync(path.join(ROOT, f), "utf8")) {
+  /** @type {Counts} */
   const counts = Object.fromEntries(RULES.map(r => [r.id, {}]));
   for (const f of list) {
     const rules = RULES.filter(r => r.applies(f));

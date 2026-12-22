@@ -9,6 +9,7 @@ export const OTHER_ACTION = "Other";
 
 /** HistoryLine: { date, type: { code, label }, text, mine: false }. The label comes from the action list of the
     person's kind (candidate or resource); a code that list does not hold reads "Other". */
+/** @param {unknown} raw @param {string} kind */
 export function toHistoryLine(raw, kind) {
   const row = checked(raw, "action");
   const a = row.attributes;
@@ -22,13 +23,14 @@ export function toHistoryLine(raw, kind) {
 }
 
 /** The history of one person, newest first, at most 50 lines. */
-export const historyOf = (rows, kind) =>
+export const historyOf = (/** @type {unknown[]} */ rows, /** @type {string} */ kind) =>
   rows
     .map(r => toHistoryLine(r, kind))
     .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
     .slice(0, MAX_HISTORY);
 
 /** ClientLine: { id, name, state, isClient, picture, area, town }. */
+/** @param {unknown} raw */
 export function toClientLine(raw) {
   const row = checked(raw, "company");
   const a = row.attributes;

@@ -11,9 +11,17 @@
 
 import { VISIBLE_NEEDS_CTE, fold, foldSql, needTitleSql } from "./sql.mjs";
 import { GO_TO } from "./palette-catalogue.mjs";
+/** @import { Database, Rows } from "../../db/database.mjs" */
 import { productName } from "../../../settings/load.mjs";
 
-const card = (kind, message, todo, button, stillWorks, waits) => ({ kind, message, todo, button, stillWorks, waits });
+const card = (
+  /** @type {string} */ kind,
+  /** @type {string} */ message,
+  /** @type {string} */ todo,
+  /** @type {string} */ button,
+  /** @type {string[]} */ stillWorks,
+  /** @type {string[]} */ waits
+) => ({ kind, message, todo, button, stillWorks, waits });
 export const CARDS = [
   card(
     "offline",
@@ -96,7 +104,7 @@ select
      'owners', coalesce(l.owners, '[]'::json)) from locked l) as locked`;
 
 /** The words of a broken link, folded: "/needs/hollisant-2025-07" -> ["needs", "hollisant", "2025"]. */
-export function linkWords(path) {
+export function linkWords(/** @type {string} */ path) {
   return [
     ...new Set(
       fold(path)
@@ -106,7 +114,9 @@ export function linkWords(path) {
   ];
 }
 
+/** @param {{ db: Database, memberId: string, path?: string | null, needId?: string | null }} args */
 export async function readFailures({ db, memberId, path = null, needId = null }) {
+  /** @type {Rows<{ myName: string, myTeam: string | null, closest: { needId: string, title: string, client: string | null } | null, locked: { needId: string, title: string, client: string | null, team: string | null, partner: string | null, owners: { id: string, name: string }[] } | null }>} */
   const { rows } = await db.query(FAILURES_SQL, [memberId, linkWords(path ?? ""), needId]);
   const r = rows[0];
   const me = { name: r.myName, team: r.myTeam };

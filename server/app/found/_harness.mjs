@@ -5,6 +5,7 @@
    app_state and the CRM copy (crm-copy/schema.mjs STATE_SQL, CRM_COPY_SQL) and this module's ensureFoundSchema.
    The server: the one DATABASE_URL names (server/app/db/test-server.mjs). Invented people only. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
@@ -18,7 +19,13 @@ export const BACKFILL = join(HERE, "backfill.mjs");
 export const HOST = TEST_HOST;
 let made = 0;
 
-export function runNode(file, args, url, extraEnv = {}) {
+export function runNode(
+  /** @type {string} */ file,
+  /** @type {string[]} */ args,
+  /** @type {string} */ url,
+  /** @type {{ [name: string]: string }} */ extraEnv = {}
+) {
+  /** @type {{ [name: string]: string | undefined }} */
   const env = { ...process.env, DATABASE_URL: url, ...extraEnv };
   if (!("APP_BACKFILL_ALLOW_REMOTE" in extraEnv)) delete env.APP_BACKFILL_ALLOW_REMOTE;
   const r = spawnSync(process.execPath, [file, ...args], { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -27,7 +34,7 @@ export function runNode(file, args, url, extraEnv = {}) {
 
 /** A scratch database: { url, db (a pg.Client), name, drop() }. opts.app: app_state and the CRM copy (default true);
     opts.found: the found store's tables by ensureFoundSchema (default true). */
-export async function scratch(_tag, opts = {}) {
+export async function scratch(/** @type {string} */ _tag, /** @type {{ app?: boolean, found?: boolean }} */ opts = {}) {
   made += 1;
   const name = `app_found_scratch_${process.pid}_${made}`;
   if (!/^app_found_scratch_[0-9]+_[0-9]+$/.test(name)) throw new Error("bad scratch name");
@@ -65,7 +72,7 @@ export async function scratch(_tag, opts = {}) {
 }
 
 /** Every row of the two tables, as text, in order (to compare a state before and after). */
-export async function storeSnapshot(db) {
+export async function storeSnapshot(/** @type {Database} */ db) {
   const a = await db.query(
     `select to_jsonb(f) - 'search_text' as r, search_text::text as t from found_person f order by key`
   );
@@ -74,10 +81,10 @@ export async function storeSnapshot(db) {
 }
 
 /** A db wrapper that counts the statements sent. */
-export function counting(db) {
+export function counting(/** @type {Database} */ db) {
   const w = {
     n: 0,
-    query: (...a) => {
+    query: (/** @type {Parameters<Database["query"]>} */ ...a) => {
       w.n += 1;
       return db.query(...a);
     }
@@ -88,7 +95,7 @@ export function counting(db) {
 /* ---- invented vendor records (no real person) ---- */
 export const PIC = "https://media.licdn.example/dms/image/zz-invented-picture.jpg";
 /** A People Data Labs record holding a gender, a birth date, a birth year and a picture address. */
-export const pdlRecord = (n, o = {}) => ({
+export const pdlRecord = (/** @type {number} */ n, o = {}) => ({
   id: `pdlid-${n}`,
   full_name: `zorvan quillet${n}`,
   first_name: "zorvan",
@@ -116,7 +123,7 @@ export const pdlRecord = (n, o = {}) => ({
   ...o
 });
 /** A renidly search row (lite). */
-export const renidlyRow = (n, o = {}) => ({
+export const renidlyRow = (/** @type {number} */ n, o = {}) => ({
   id: `rn-${n}`,
   handle: `Vellis-Ardon-${n}`,
   first_name: "Vellis",
@@ -129,7 +136,7 @@ export const renidlyRow = (n, o = {}) => ({
   ...o
 });
 /** A renidly full record. */
-export const renidlyFull = (n, o = {}) => ({
+export const renidlyFull = (/** @type {number} */ n, o = {}) => ({
   ...renidlyRow(n),
   full_positions: [
     {

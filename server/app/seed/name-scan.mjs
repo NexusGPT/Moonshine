@@ -13,11 +13,11 @@ export const SCAN_DIRS = ["server/app/seed", "journeys", "src/app"];
 const SKIP = new Set(["node_modules", ".git"]);
 
 /** Lower case, no accents, curly apostrophes made straight, spaces collapsed. */
-export const fold = s =>
+export const fold = (/** @type {string} */ s) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’ʼ]/g, "'").toLowerCase().replace(/\s+/g, " ");
-const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escape = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function* files(dir) {
+function* files(/** @type {string} */ dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
     const p = join(dir, name);

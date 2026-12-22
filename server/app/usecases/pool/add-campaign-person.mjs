@@ -13,6 +13,9 @@
         skipped (unique key campaign_person_campaign_person_key) and is absent from `changes`.
    Out: { changes, added: [{ personId, sourceKind }], skipped: [personId] }. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
 import { randomUUID } from "node:crypto";
 import { resolvePoolPerson } from "./resolve-person.mjs";
 import { PoolRefusal } from "./refusal.mjs";
@@ -27,13 +30,18 @@ const INSERT_SQL = `insert into campaign_person (id, campaign_id, person_id, sou
   values ($1, $2, $3, $4, $5, $6) on conflict (campaign_id, person_id) do nothing returning id`;
 const SAMPLE_SQL = `select sample from person where id = $1`;
 
+/** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"add-campaign-person">, now: string }} args */
 export async function addCampaignPerson(tx, { memberId, input, now }) {
-  const campaign = (await tx.query(CAMPAIGN_SQL, [input.campaignId, memberId])).rows[0];
+  /** @type {Rows<{ id: string, mine: boolean }>} */
+  const campaigns = await tx.query(CAMPAIGN_SQL, [input.campaignId, memberId]);
+  const campaign = campaigns.rows[0];
   if (!campaign) throw new PoolRefusal("not-found", "this campaign does not exist", "campaignId");
   if (!campaign.mine)
     throw new PoolRefusal("forbidden", "only the members of this campaign can add people to it", "campaignId");
 
+  /** @type {Change[]} */
   const changes = [];
+  /** @type {NonNullable<Awaited<ReturnType<typeof resolvePoolPerson>>>[]} */
   const people = [];
   for (const id of [...new Set(input.personIds)]) {
     const r = await resolvePoolPerson(tx, id, now);
@@ -45,9 +53,13 @@ export async function addCampaignPerson(tx, { memberId, input, now }) {
   const added = [];
   const skipped = [];
   for (const p of people) {
-    const kinds = (await tx.query(SOURCES_SQL, [p.personId])).rows.map(x => x.kind);
+    /** @type {Rows<{ kind: string }>} */
+    const kindRows = await tx.query(SOURCES_SQL, [p.personId]);
+    const kinds = kindRows.rows.map(x => x.kind);
     const sourceKind = kinds.includes(input.sourceKind) ? input.sourceKind : (kinds[0] ?? input.sourceKind);
-    const sample = (await tx.query(SAMPLE_SQL, [p.personId])).rows[0].sample;
+    /** @type {Rows<{ sample: boolean }>} */
+    const sampleRows = await tx.query(SAMPLE_SQL, [p.personId]);
+    const sample = sampleRows.rows[0].sample;
     const id = `cp-${randomUUID()}`;
     const ins = await tx.query(INSERT_SQL, [id, input.campaignId, p.personId, sourceKind, now, sample]);
     if (ins.rowCount === 0) {

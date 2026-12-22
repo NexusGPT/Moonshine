@@ -2,6 +2,7 @@
    "credentials", with its alert; Ruben's Recruiter line is out of date, so the filter "Needs
    sign-in" still lists one account after Lena repairs hers. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { row } from "../rows.mjs";
 import { journeyBase } from "./common.mjs";
 import { castClients } from "../builders/judged.mjs";
@@ -11,7 +12,7 @@ import { LENA, RUBEN } from "../builders/identities.mjs";
 
 export const stoppedRecruiter = { "LinkedIn Recruiter": "stopped" };
 
-export const accountAlert = (now, memberId) =>
+export const accountAlert = (/** @type {Moment} */ now, /** @type {string} */ memberId) =>
   row("alert", {
     id: `alert-${memberId}-account`,
     memberId,
@@ -22,7 +23,7 @@ export const accountAlert = (now, memberId) =>
     sample: true
   });
 
-export const build = now => [
+export const build = (/** @type {Moment} */ now) => [
   ...journeyBase(now, {
     [LENA]: { connections: stoppedRecruiter },
     [RUBEN]: { connections: { "LinkedIn Recruiter": "out of date" } }

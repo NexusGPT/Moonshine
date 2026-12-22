@@ -14,7 +14,7 @@ const FOLDERS = [
   ["docs/surfaces", "The surfaces of the app: one file per screen, its last line is its state."]
 ];
 
-export function indexOf(folder, words) {
+export function indexOf(/** @type {string} */ folder, /** @type {string} */ words) {
   const dir = path.join(ROOT, folder);
   const files = existsSync(dir)
     ? readdirSync(dir)

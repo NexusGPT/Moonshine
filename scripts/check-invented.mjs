@@ -22,7 +22,7 @@ const people = new Set(LIST.people || []);
 const firsts = new Set([...people].map(p => p.split(" ")[0]));
 const lasts = new Set([...people].map(p => p.split(" ").slice(1).join(" ")));
 const COMPANY = new Set(["company", "employer", "client", "organisation", "organization"]);
-const ok = (key, v) => {
+const ok = (/** @type {string} */ key, /** @type {string} */ v) => {
   if (COMPANY.has(key)) return companies.has(v);
   if (key === "name") return companies.has(v) || people.has(v);
   if (key === "firstName") return firsts.has(v);
@@ -33,8 +33,10 @@ const SHAPED = new Set([...COMPANY, "name", "firstName", "lastName"]);
 /* Where a `name` sits tells a value's name from a person's or a company's: in an item of a list under one of these
    keys (a language, a skill, a factor, a search, a sequence) it is the value's own name and is not read. Every other
    name-shaped field of such an item (firstName, company, ...) is still read. */
+/** @type {Set<unknown>} */
 const VALUE_LISTS = new Set(["languages", "skills", "factors", "searches", "sequences"]);
 
+/** @param {string} dir @returns {string[]} */
 function files(dir) {
   const out = [];
   for (const n of readdirSync(dir)) {
@@ -60,9 +62,13 @@ for (const f of folders.flatMap(d => files(path.resolve(d)))) {
   try {
     json = JSON.parse(readFileSync(f, "utf8"));
   } catch (e) {
-    bad.push(`${path.relative(process.cwd(), f)}: not JSON (${e.message})`);
+    bad.push(`${path.relative(process.cwd(), f)}: not JSON (${e instanceof Error ? e.message : String(e)})`);
     continue;
   }
+  /**
+   * @param {unknown} v
+   * @param {(string | number)[]} at
+   */
   const walk = (v, at, valueItem = false) => {
     if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...at, i], VALUE_LISTS.has(at[at.length - 1])));
     else if (v && typeof v === "object") {

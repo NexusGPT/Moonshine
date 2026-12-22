@@ -39,7 +39,7 @@ const UNAVAILABLE_NODE = new Set([
 /**
  * The fields a caught value may carry (a Node or Postgres error, a DatabaseError, or anything thrown).
  * @param {unknown} e
- * @returns {{ name?: string, message?: string, stack?: string, code?: string, pgCode?: string | null }}
+ * @returns {{ name?: string, message?: string, stack?: string, code?: string, pgCode?: string | null, cause?: unknown }}
  */
 export const faultOf = e => (typeof e === "object" && e !== null ? e : {});
 /** @param {ReturnType<typeof faultOf>} e */

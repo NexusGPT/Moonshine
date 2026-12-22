@@ -37,6 +37,7 @@
      logs      the object, counts and a code of a fixed list (log.mjs). Never a name, a mail, a phone or a text of CRM.
    Nothing here runs at boot. A server that does not call start or tick never touches CRM or the tables. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { randomUUID } from "node:crypto";
 import { faultOf } from "../db/database.mjs";
 import { ensureCrmCopy, countOf, countsOf } from "./schema.mjs";

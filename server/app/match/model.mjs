@@ -4,6 +4,10 @@
    APP features: per field t, s, o, c: W_hits (groups of today's keyword writer answer hit), W_bm25, X_bm25 (the job text and the title
    as words); len_<field> = log(1 + words); kind_employee; then the dated facts G1 (facts.mjs). */
 
+/** @import { FactCtx } from "./facts.mjs" */
+/** @import { Index } from "./index.mjs" */
+/** The linear model of model.json.
+    @typedef {{ name: string, trainedOn: string | null, names: string[], cols: Int32Array, w: number[], mean: number[], sd: number[], b0: number }} Model */
 import fs from "node:fs";
 import { searchToFields } from "../routes/v3/_ai-search-fields.mjs";
 import { FIELDS, scoreGroups } from "./index.mjs";
@@ -19,6 +23,7 @@ export const APP = [
 export const MODEL_FILE = new URL("./model.json", import.meta.url);
 
 /** The writer's stored answer (raw `{ output: {...} }` or the search itself) -> its required groups, by the app's own mapper. */
+/** @param {unknown} spec */
 export function groupsOfSpec(spec) {
   if (!spec || typeof spec !== "object") return [];
   const o = spec.output && typeof spec.output === "object" ? spec.output : spec;
@@ -29,6 +34,7 @@ export function groupsOfSpec(spec) {
 }
 
 /** The feature matrix of one need over every person: Float32Array(n * APP.length). need = { id, at, company, title, text, spec }. */
+/** @param {Index} I @param {FactCtx} ctx @param {{ id: string | null, at: string | number | Date, company?: string | null, title?: string | null, text?: string | null, spec?: unknown }} need */
 export function featureMatrix(I, ctx, need) {
   const n = I.n,
     D = APP.length,
@@ -81,6 +87,7 @@ export function loadModel(file = MODEL_FILE) {
 }
 
 /** The score of every person (the model's logit). */
+/** @param {Model} M @param {Float32Array} X @param {number} n */
 export function predictAll(M, X, n) {
   const D = APP.length,
     s = new Float64Array(n);
@@ -93,7 +100,7 @@ export function predictAll(M, X, n) {
 }
 
 export const CODES = ["action_recent", "proposed_before", "same_company", "title_match", "skills_match", "employee"];
-const codeOf = name =>
+const codeOf = (/** @type {string} */ name) =>
   /^act/.test(name)
     ? "action_recent"
     : /^prop/.test(name)
@@ -108,8 +115,9 @@ const codeOf = name =>
               ? "skills_match"
               : null;
 /** True when the person has the fact a code names. */
+/** @param {string} code @param {ArrayLike<number>} row */
 function present(code, row) {
-  const v = n => row[APP.indexOf(n)];
+  const v = (/** @type {string} */ n) => row[APP.indexOf(n)];
   if (code === "action_recent") return v("act365") > 0;
   if (code === "proposed_before") return v("prop_before") > 0;
   if (code === "same_company") return v("same_company") > 0;
@@ -120,6 +128,7 @@ function present(code, row) {
   return false;
 }
 /** Up to three codes that pushed this person up most (w * (x - mean) / sd summed per code), only facts the person has. */
+/** @param {Model} M @param {ArrayLike<number>} row */
 export function reasonsOf(M, row) {
   const by = new Map();
   M.names.forEach((name, j) => {

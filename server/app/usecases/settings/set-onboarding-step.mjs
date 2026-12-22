@@ -6,9 +6,14 @@
    or update its status. The unique key (member_id, step) keeps one row per step.
    Out: { id, changes }: one change on `status` when it changed, else none. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
+/** @param {Database} db @param {{ memberId: string, input: ActionInput<"set-onboarding-step"> }} args */
 export async function setOnboardingStep(db, { memberId, input }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     const id = `onb-${memberId}-${input.step}`;
+    /** @type {Rows<{ id: string, status: string }>} */
     const { rows } = await tx.query(
       "select id, status from onboarding_step where member_id = $1 and step = $2 for update",
       [memberId, input.step]
@@ -20,6 +25,7 @@ export async function setOnboardingStep(db, { memberId, input }) {
        on conflict (member_id, step) do update set status = excluded.status`,
       [rowId, memberId, input.step, input.status]
     );
+    /** @type {Change[]} */
     const changes =
       before === input.status
         ? []

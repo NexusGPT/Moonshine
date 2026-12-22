@@ -35,7 +35,8 @@ import { ROOT } from "../../../settings/load.mjs";
  *   "x.ui"?: ({ open?: unknown } & Fields) | null
  * }} Docs the documents of the screens, by key */
 /** @typedef {Record<string, Fields>} Found the documents x.found.<k>, by key: each person found, by id */
-/** @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, any>> }> }} Tx */
+/** A stored document, in its envelope (d) or bare. @typedef {Fields & { d?: Fields }} Stored */
+/** @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<{ key: string, value: Stored }> }> }} Tx */
 
 const SEEDED_BY = "seed-sample";
 const KEYS = ["data", "x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.person", "ui.needpage", "x.ui"];
@@ -151,11 +152,11 @@ export function withoutSample(docs, found, tasks) {
 export const holdsSample = docs =>
   (docs["x.needs"] ?? []).some(sampleNeed) || (docs.data?.people ?? []).some(p => samplePerson(p?.id));
 
-const inner = (/** @type {unknown} */ v) => (v && typeof v === "object" && "d" in v ? v.d : v);
+const inner = (/** @type {Stored} */ v) => (v && typeof v === "object" && v.d !== undefined ? v.d : v);
 
 /** Clears the sample; answers how many documents changed. @param {{ transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> }} db @param {string} by */
 export const clearSample = (db, by) =>
-  db.transaction(async tx => {
+  db.transaction(async (/** @type {Tx} */ tx) => {
     const { rows } = await tx.query(
       `select key, value from app_state where key = any($1::text[]) or key ~ '^x\\.found\\.[0-9]+$' order by key for update`,
       [KEYS]

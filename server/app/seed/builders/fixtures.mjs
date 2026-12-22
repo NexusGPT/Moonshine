@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const DIR = fileURLToPath(new URL("../../../../journeys/fixtures/app/", import.meta.url));
 const cache = new Map();
 
-export function fixture(name) {
+export function fixture(/** @type {string} */ name) {
   if (!cache.has(name)) {
     const text = readFileSync(DIR + name, "utf8");
     cache.set(name, name.endsWith(".json") ? JSON.parse(text) : text);

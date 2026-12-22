@@ -30,7 +30,7 @@ export const KEY_FIELDS = ["job_title", "summary", "skills", "experience.title.n
 export const NOTHING_LEFT = Object.freeze({ bool: { must: [{ exists: { field: "job_title" } }] } });
 
 /** @typedef {{ v: string, g?: string, k?: string, path?: string }} Entry */
-/** One clause of the vendor's query. @typedef {Record<string, unknown>} Clause */
+/** One clause of the vendor's query. @typedef {import("../../../../server/connectors/contracts/_shapes.mjs").JsonObject} Clause */
 /** @type {Record<string, Entry[]> | null} */
 let lists = null;
 /** The entries of lists.js, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */

@@ -7,6 +7,7 @@
    (role partner, effective 14 days before now; membership is dated, the latest in force wins) and a
    new team row whose partnerId is hers. Her member row changes only by the door's identity exception. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { row } from "../rows.mjs";
 import { build as base, SAMPLE_NEED_ID } from "./base.mjs";
 import { SAMPLE_MEMBERS, ENTITY_ID, memberRows } from "../builders/org.mjs";
@@ -50,7 +51,7 @@ const PIPE = [
   ["demo-p09", "Sourced", 2]
 ];
 
-export function demoRows(now) {
+export function demoRows(/** @type {Moment} */ now) {
   const people = demoPeople(daysAgo(now, 6));
   const by = id => people.find(p => p.id === id);
   const eliaPeople = [
@@ -71,7 +72,7 @@ export function demoRows(now) {
   const camp = "demo-camp-hollisant";
   const poolCamp = "demo-camp-pool-harbour";
   const seq = "demo-seq-hollisant";
-  const alert = (id, kind, target, minutes) =>
+  const alert = (/** @type {string} */ id, /** @type {string} */ kind, target, /** @type {number} */ minutes) =>
     row("alert", { id, memberId: ME, kind, target, read: false, at: plusMinutes(now, -minutes), sample: true });
   return [
     row("team", { id: DEMO_TEAM, name: "Team Harbour", entityId: ENTITY_ID, partnerId: ME, sample: true }),
@@ -274,4 +275,4 @@ export function demoRows(now) {
   ];
 }
 
-export const build = now => [...base(now), ...demoRows(now)];
+export const build = (/** @type {Moment} */ now) => [...base(now), ...demoRows(now)];

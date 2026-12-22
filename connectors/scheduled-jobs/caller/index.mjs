@@ -25,6 +25,10 @@
 
 import { timingSafeEqual, createHash } from "node:crypto";
 import { keyFor } from "../../../server/connectors/keys.mjs";
+import { codeOf } from "../../../server/connectors/errors.mjs";
+
+/** @import { Given } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @typedef {(name: string) => Promise<import("../../../server/connectors/contracts/scheduled-jobs.mjs").JobResult>} JobFn */
 
 export const SECRET_VAR = "SCHEDULE_SECRET";
 export const SECRET_HEADER = "x-schedule-secret";
@@ -42,28 +46,38 @@ const UNAUTHENTICATED = {
   reason: `send the secret of this app in the header ${SECRET_HEADER}`
 };
 
-function sendJson(res, status, body, headers = {}) {
+function sendJson(
+  /** @type {import("node:http").ServerResponse} */ res,
+  /** @type {number} */ status,
+  /** @type {unknown} */ body,
+  headers = {}
+) {
   if (res.headersSent) return;
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
   res.end(JSON.stringify(body));
 }
 
 /** Constant time on the content: both sides are hashed first, so their lengths never differ. */
-function sameSecret(got, want) {
+function sameSecret(/** @type {string} */ got, /** @type {string} */ want) {
   const a = createHash("sha256").update(got, "utf8").digest();
   const b = createHash("sha256").update(want, "utf8").digest();
   return timingSafeEqual(a, b);
 }
 
+/** @param {Given} [given] */
 export default function create({ env = process.env } = {}) {
+  /** @type {string | null} */
   let typed = null;
+  /** @type {Set<string> | null} */
   let jobs = null; /* null: not started or stopped */
+  /** @type {JobFn | null} */
   let run = null;
   const running = new Set();
 
+  /** @param {string} [key] */
   const secret = key => keyFor({ typed: key ?? typed, env: env?.[SECRET_VAR] }).key;
 
-  function allowed(req) {
+  function allowed(/** @type {import("node:http").IncomingMessage} */ req) {
     const want = secret();
     if (!want || want.length < SECRET_MIN) return false;
     const got = req.headers[SECRET_HEADER];
@@ -71,7 +85,10 @@ export default function create({ env = process.env } = {}) {
     return sameSecret(got.trim(), want);
   }
 
-  async function handler(req, res) {
+  async function handler(
+    /** @type {import("node:http").IncomingMessage} */ req,
+    /** @type {import("node:http").ServerResponse} */ res
+  ) {
     /* the body is not used: drain it so the connection is left clean */
     req.resume();
     const pathname = String(req.url || "").split("?")[0];
@@ -89,12 +106,13 @@ export default function create({ env = process.env } = {}) {
       return sendJson(res, 409, { error: "conflict", reason: "this job still runs from an earlier call" });
     running.add(name);
     try {
-      const out = await run(name);
+      const out = await run?.(name);
+      /** @type {{ job: string, ok: boolean, note?: string }} */
       const answer = { job: name, ok: out?.ok === true };
       if (typeof out?.note === "string") answer.note = out.note;
       return sendJson(res, 200, answer);
     } catch (e) {
-      console.error(`${LOG} job ${name} failed: ${e?.code ?? e?.name ?? "error"}`);
+      console.error(`${LOG} job ${name} failed: ${codeOf(e) ?? (e instanceof Error ? e.name : undefined) ?? "error"}`);
       return sendJson(res, 500, { error: "internal", reason: "the job failed: see the server's log" });
     } finally {
       running.delete(name);
@@ -104,14 +122,14 @@ export default function create({ env = process.env } = {}) {
   return {
     label: "Scheduled jobs called from outside",
     connect: {
-      test: async ({ key } = {}) => {
+      test: async (/** @type {{ key?: string }} */ { key } = {}) => {
         const s = secret(typeof key === "string" && key.trim() ? key : undefined);
         if (!s) return { state: "failed", reason: NO_SECRET };
         if (s.length < SECRET_MIN) return { state: "failed", reason: SHORT_SECRET };
         return { state: "connected" };
       }
     },
-    start: async ({ jobs: list, run: fn }) => {
+    start: async (/** @type {{ jobs: { name: string }[], run: JobFn }} */ { jobs: list, run: fn }) => {
       jobs = new Set(list.map(j => j.name));
       run = fn;
       return { running: [...jobs] };
@@ -121,7 +139,7 @@ export default function create({ env = process.env } = {}) {
       run = null;
       return { stopped: true };
     },
-    useKey(key) {
+    useKey(/** @type {unknown} */ key) {
       typed = typeof key === "string" && key.trim() ? key.trim() : null;
     },
     handler,

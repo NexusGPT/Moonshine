@@ -2,6 +2,7 @@
 
 import { row } from "../rows.mjs";
 
+/** @param {{ id: string, needId: string | null, teamId: string, ownerMemberId: string, createdAt: string, schedule?: string, state?: string, poolFirst?: boolean }} args */
 export function campaign({
   id,
   needId,
@@ -24,10 +25,16 @@ export function campaign({
   ];
 }
 
-export const campaignPeople = (campaignId, personIds, at, sourceKind = "campaign search") =>
+export const campaignPeople = (
+  /** @type {string} */ campaignId,
+  /** @type {string[]} */ personIds,
+  /** @type {string} */ at,
+  sourceKind = "campaign search"
+) =>
   personIds.map(personId =>
     row("campaign-person", { id: `${campaignId}-p-${personId}`, campaignId, personId, sourceKind, at, sample: true })
   );
 
+/** @param {{ id: string, campaignId: string, at: string, peopleFound: number, newPeople: number, asked?: string | null, missed?: string | null }} args */
 export const campaignRun = ({ id, campaignId, at, peopleFound, newPeople, asked = null, missed = null }) =>
   row("campaign-run", { id, campaignId, at, peopleFound, newPeople, asked, missed, failureReason: null, sample: true });

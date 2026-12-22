@@ -2,13 +2,14 @@
    tick secret (_tick-guard.mjs; else the router's 404). No person: the campaign's owner starts its search.
    Out (200): { weekday, day, runs: [{ campaignId, runId, created }] }. The answer leaves before the searches end. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { publish } from "../../stream/index.mjs";
 import { defaultSteps } from "../../jobs/search-score/index.mjs";
 import { runDueCampaigns } from "../../usecases/campaigns/run-due.mjs";
 import { guard, TICK_PATH } from "./_tick-guard.mjs";
 import { nowOf } from "./_http.mjs";
 
-async function runDue(ctx) {
+async function runDue(/** @type {Ctx} */ ctx) {
   guard(ctx);
   const now = nowOf(ctx);
   const out = await runDueCampaigns({ db: ctx.db, now, publish, steps: defaultSteps });

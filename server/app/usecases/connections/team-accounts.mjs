@@ -14,6 +14,7 @@
    sign-in, its callback and the messaging events write: network, a LinkedIn row connected; email, an Outlook row connected;
    a sample row never counts. A member with no row is not named (not connected). */
 
+/** @import { Database } from "../../db/database.mjs" */
 import { OWN } from "../../routes/v3/state.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 
@@ -29,11 +30,16 @@ export const TEAM_ACCOUNTS_SQL = `select p.id, d.value as doc
   where left(w.key, ${OWN.length}) = '${OWN}' and right(w.key, 4) = '/who'
   order by p.id`;
 
-const inner = v => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
-const on = (a, real) =>
+/** A member's own screen document: its accounts, as the page stores them ({ v, d } or bare).
+    @typedef {{ state?: string, paused?: boolean, real?: boolean }} Account
+    @typedef {{ accounts?: { li?: Account, ol?: Account }, d?: Doc }} Doc */
+const inner = (/** @type {Doc | null | undefined} */ v) =>
+  v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v;
+const on = (/** @type {Account | undefined} */ a, /** @type {boolean} */ real) =>
   !!a && typeof a === "object" && CONNECTED.has(a.state) && !a.paused && (!real || a.real === true);
 
 /** One member's two states from the member's own document. */
+/** @param {Doc | null | undefined} value */
 export function statesOf(value) {
   const acc = (inner(value) || {}).accounts || {};
   return { network: on(acc.li, false), email: on(acc.ol, true) };
@@ -44,10 +50,12 @@ export const MEMBER_ROWS_SQL = `select c.member_id,
   from connection c join member b on b.id = c.member_id where not c.sample group by c.member_id order by c.member_id`;
 const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
-export async function readTeamAccounts(db) {
+export async function readTeamAccounts(/** @type {Database} */ db) {
   await ensureState(db);
-  let rows = [],
-    mem = [];
+  /** @type {{ id: string, doc: Doc }[]} */
+  let rows = [];
+  /** @type {{ memberId: string, network: boolean | null, email: boolean | null }[]} */
+  let mem = [];
   try {
     rows = (await db.query(TEAM_ACCOUNTS_SQL)).rows;
   } catch (e) {
@@ -58,8 +66,10 @@ export async function readTeamAccounts(db) {
   } catch (e) {
     if (!noTable(e)) throw e;
   }
-  const people = {},
-    members = {};
+  /** @type {{ [personId: string]: ReturnType<typeof statesOf> }} */
+  const people = {};
+  /** @type {{ [memberId: string]: { network: boolean, email: boolean } }} */
+  const members = {};
   for (const r of rows) people[r.id] = statesOf(r.doc);
   for (const m of mem) members[m.memberId] = { network: m.network === true, email: m.email === true };
   return { people, members };

@@ -17,6 +17,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+/** @import { Database } from "../server/app/db/database.mjs" */
 import pg from "pg";
 import { saveClientLogo, REASONS } from "../server/app/logos/client-logos.mjs";
 import { ensureState } from "../server/app/crm-copy/schema.mjs";
@@ -27,7 +28,10 @@ const ID = /^[0-9]{1,18}$/;
 const EXT = /^[a-z]{2,5}$/;
 const FOUND = new Set(["page", "site", "renidly"]);
 
-/** The counts of a run, in the order they are printed. */
+/**
+ * The counts of a run, in the order they are printed.
+ * @returns {{ [counter: string]: number }}
+ */
 const emptyCounts = () => ({
   lines: 0,
   skipped: 0,
@@ -39,7 +43,8 @@ const emptyCounts = () => ({
   ...Object.fromEntries(REASONS.map(r => [`refused.${r}`, 0]))
 });
 /** The one line printed: counts only. */
-export const countsLine = (counts, dry) =>
+/** @param {{ [counter: string]: number }} counts */
+export const countsLine = (counts, /** @type {boolean} */ dry) =>
   `${LOG}${dry ? " dry=1" : ""} ${Object.entries(counts)
     .map(([k, v]) => `${k}=${v}`)
     .join(" ")}`;
@@ -47,6 +52,7 @@ export const countsLine = (counts, dry) =>
 /**
  * Runs the loading over `results` (the text of the jsonl file) and `folder`; `db` answers query(text, params) -> { rows }.
  * Returns the counts (emptyCounts). `today` is "YYYY-MM-DD".
+ * @param {{ db: Database, folder: string, results: string, dry?: boolean, today?: string }} run
  */
 export async function loadClientLogos({
   db,
@@ -112,15 +118,17 @@ export async function loadClientLogos({
 }
 
 /** A database object over one pg pool: the same query(text, params) -> { rows } as the app's, and no statement log line. */
-function poolDb(connectionString) {
+function poolDb(/** @type {string} */ connectionString) {
   const pool = new pg.Pool({ connectionString, max: 2, application_name: "load-client-logos" });
   return {
-    query: async (text, params = []) => ({ rows: (await pool.query(text, params)).rows }),
+    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => ({
+      rows: (await pool.query(text, params)).rows
+    }),
     close: () => pool.end()
   };
 }
 
-async function main(argv) {
+async function main(/** @type {string[]} */ argv) {
   const args = argv.filter(a => a !== "--dry"),
     dry = argv.includes("--dry");
   if (args.length !== 2 || argv.some(a => a.startsWith("--") && a !== "--dry")) {
@@ -143,8 +151,9 @@ async function main(argv) {
     console.log(countsLine(await loadClientLogos({ db, folder: args[0], results, dry }), dry));
     return 0;
   } catch (e) {
+    const code = typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
     console.error(
-      `${LOG} failed code=${/^[0-9A-Z]{5}$/.test(String(e?.code)) ? e.code : "error"}`
+      `${LOG} failed code=${/^[0-9A-Z]{5}$/.test(String(code)) ? code : "error"}`
     ); /* the code only: a message can carry a value */
     return 1;
   } finally {

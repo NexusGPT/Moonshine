@@ -18,7 +18,7 @@ const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 const args = process.argv.slice(2);
-const arg = name => {
+const arg = (/** @type {string} */ name) => {
   const i = args.indexOf(name);
   const v = i >= 0 ? args[i + 1] : undefined;
   if (!v || !/^[a-z][a-z0-9]{1,39}$/i.test(v)) throw new Error(`${name} <word> is needed (letters and digits)`);

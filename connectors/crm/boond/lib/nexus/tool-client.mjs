@@ -18,7 +18,7 @@ export {
   firmConfigReport
 } from "../../../../_lib/nexus-client/config.mjs";
 
-export async function callFirmNexus(path, opts = {}, env = process.env) {
+export async function callFirmNexus(/** @type {string} */ path, opts = {}, env = process.env) {
   const key = firmKey(env);
   const base = firmBaseUrl(env);
   return callNexusWith({ key, base, env, tag: "firm" }, path, opts);

@@ -15,7 +15,9 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+/** @import { z } from "zod" */
+/** @import { Entry } from "./files.mjs" */
+import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
 import contract from "../../../server/connectors/contracts/crm.mjs";
 import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelopes.mjs";
 import { matchesAllWords } from "./lib/fold.mjs";
@@ -28,9 +30,16 @@ const ROOT = path.resolve(HERE, "../../..");
 const F = contract.functions;
 const CANDIDATE = "candidate-";
 
+/** A row of crm_record as the connector selects it (the server's database answers wire fields, camelCase).
+    @typedef {{ id: string, name: string, recordedAt?: Date | string | null, recorded_at?: Date | string | null }} CrmRow */
+/** The app's database as the sample asks it. @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: CrmRow[] }> }} SampleDb */
+/** A candidate record written by writeCandidate. @typedef {{ id: string, name: string, recordedAt: string }} Written */
+/** An interview record kept in memory. @typedef {{ recordId: string, personId: string, needId: string, notes: string, recordedAt: string }} Interview */
+
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
-function input(fn, value) {
-  const r = F[fn].input.safeParse(value ?? {});
+/** @template {z.ZodType} S @param {string} fn @param {S} schema @param {unknown} value @returns {z.output<S>} */
+function input(fn, schema, value) {
+  const r = schema.safeParse(value ?? {});
   if (!r.success)
     throw new ConnectorError(
       "invalid",
@@ -40,6 +49,7 @@ function input(fn, value) {
 }
 
 /** One page of `list` from the cursor `after` (the offset, as text). */
+/** @template T @param {T[]} list @param {string | undefined} after @param {number} size */
 function pageOf(list, after, size) {
   let from = 0;
   if (after !== undefined) {
@@ -50,6 +60,7 @@ function pageOf(list, after, size) {
   return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
 }
 
+/** @param {{ now?: () => Date, pageSize?: number, dataDir?: string, rosterFile?: string, db?: SampleDb | null }} [given] */
 export function createSample({
   now = () => new Date(),
   pageSize = 50,
@@ -57,29 +68,33 @@ export function createSample({
   rosterFile = path.join(ROOT, "sample/roster.json"),
   db = null
 } = {}) {
+  /** @type {ReturnType<typeof readFiles> | null} */
   let files = null;
   const data = () => (files ??= readFiles({ dataDir, rosterFile }));
+  /** @type {Interview[]} */
   const records = [];
   let serial = 0;
+  /** @type {Map<string, Written>} */
   const written = new Map();
   const store = db && typeof db.query === "function" ? db : null;
 
   /** A candidate record written by writeCandidate, as { id, name, recordedAt }, or null. */
-  async function writtenOf(id) {
+  async function writtenOf(/** @type {string} */ id) {
     if (!id.startsWith(CANDIDATE)) return null;
     if (!store) return written.get(id) ?? null;
+    /** @type {CrmRow[]} */
     let rows;
     try {
       ({ rows } = await store.query("select id, name, recorded_at from crm_record where id = $1", [id]));
     } catch (e) {
-      throw new ConnectorError("unavailable", `the sample CRM's table could not be read: ${e?.message ?? e}`);
+      throw new ConnectorError("unavailable", `the sample CRM's table could not be read: ${messageOf(e)}`);
     }
     const r = rows[0];
     if (!r) return null;
     const at = r.recordedAt ?? r.recorded_at;
     return { id: r.id, name: r.name, recordedAt: at ? new Date(at).toISOString() : now().toISOString() };
   }
-  const writtenPerson = w => ({
+  const writtenPerson = (/** @type {Written} */ w) => ({
     id: w.id,
     name: w.name,
     headline: null,
@@ -90,12 +105,12 @@ export function createSample({
     history: [{ at: w.recordedAt, kind: "created", text: `Candidate record created from ${productName()}` }]
   });
 
-  const entry = id => {
+  const entry = (/** @type {string} */ id) => {
     const e = data().people.find(p => p.person.id === id);
     if (!e) throw new ConnectorError("not-found", `no person ${id} in the sample CRM`);
     return e;
   };
-  const personOf = e => ({
+  const personOf = (/** @type {Entry} */ e) => ({
     ...e.person,
     history: [
       ...records
@@ -117,45 +132,45 @@ export function createSample({
           return { state: "connected" };
         } catch (e) {
           files = null;
-          return { state: "failed", reason: e.message };
+          return { state: "failed", reason: messageOf(e) };
         }
       }
     },
 
-    async listNeeds(args) {
-      const { state = "open", after } = input("listNeeds", args);
+    async listNeeds(/** @type {unknown} */ args) {
+      const { state = "open", after } = input("listNeeds", F.listNeeds.input, args);
       return pageOf(
         data().needs.filter(n => state === "all" || n.state === "open"),
         after,
         pageSize
       );
     },
-    async getNeed(args) {
-      const { id } = input("getNeed", args);
+    async getNeed(/** @type {unknown} */ args) {
+      const { id } = input("getNeed", F.getNeed.input, args);
       const n = data().needs.find(x => x.id === id);
       if (!n) throw new ConnectorError("not-found", `no need ${id} in the sample CRM`);
       return n;
     },
-    async listPeople(args) {
-      const { query, after } = input("listPeople", args);
+    async listPeople(/** @type {unknown} */ args) {
+      const { query, after } = input("listPeople", F.listPeople.input, args);
       const people = data().people.filter(e => !query || matchesAllWords(query, e.person.name));
       return pageOf(people.map(personOf), after, pageSize);
     },
-    async getPerson(args) {
-      const { id } = input("getPerson", args);
+    async getPerson(/** @type {unknown} */ args) {
+      const { id } = input("getPerson", F.getPerson.input, args);
       const w = await writtenOf(id);
       return w ? writtenPerson(w) : personOf(entry(id));
     },
-    async listClients(args) {
-      const { after } = input("listClients", args);
+    async listClients(/** @type {unknown} */ args) {
+      const { after } = input("listClients", F.listClients.input, args);
       return pageOf(data().clients, after, pageSize);
     },
-    async views(args) {
-      input("views", args);
+    async views(/** @type {unknown} */ args) {
+      input("views", F.views.input, args);
       return VIEWS.map(({ id, label }) => ({ id, label }));
     },
-    async writeCandidate(args) {
-      const { personId, name } = input("writeCandidate", args);
+    async writeCandidate(/** @type {unknown} */ args) {
+      const { personId, name } = input("writeCandidate", F.writeCandidate.input, args);
       const crmId = CANDIDATE + personId;
       if (crmId.length > 200) throw new ConnectorError("invalid", "writeCandidate(): personId is too long");
       const recordedAt = now().toISOString();
@@ -164,6 +179,7 @@ export function createSample({
         written.set(crmId, { id: crmId, name: name.trim(), recordedAt });
         return { crmId, created: true };
       }
+      /** @type {{ id: string }[]} */
       let rows;
       try {
         ({ rows } = await store.query(
@@ -171,13 +187,13 @@ export function createSample({
           [crmId, name.trim(), recordedAt]
         ));
       } catch (e) {
-        throw new ConnectorError("unavailable", `the sample CRM's table could not be written: ${e?.message ?? e}`);
+        throw new ConnectorError("unavailable", `the sample CRM's table could not be written: ${messageOf(e)}`);
       }
       return { crmId, created: rows.length === 1 };
     },
 
-    async viewPeople(args) {
-      const { id, after } = input("viewPeople", args);
+    async viewPeople(/** @type {unknown} */ args) {
+      const { id, after } = input("viewPeople", F.viewPeople.input, args);
       const view = VIEWS.find(v => v.id === id);
       if (!view) throw new ConnectorError("not-found", `no view ${id} in the sample CRM`);
       const day = today();
@@ -190,7 +206,9 @@ export function createSample({
       );
     },
 
-    async writeInterviewRecord(args) {
+    async writeInterviewRecord(
+      /** @type {{ notes?: unknown, personId?: unknown, needId?: unknown } | null | undefined} */ args
+    ) {
       const notes = typeof args?.notes === "string" ? args.notes.trim() : "";
       if (!notes) throw new ConnectorError("invalid", "notes: the notes of the interview are empty");
       if (typeof args?.personId !== "string" || typeof args?.needId !== "string")
@@ -204,7 +222,7 @@ export function createSample({
       records.push(r);
       return { recordId: r.recordId, recordedAt, sample: true };
     },
-    async undoRecord(recordId) {
+    async undoRecord(/** @type {string} */ recordId) {
       const i = records.findIndex(r => r.recordId === recordId);
       if (i < 0)
         return {
@@ -228,6 +246,7 @@ export function createSample({
 }
 
 /* The registry's create({ settings, env, db }): the sample needs only the database, where writeCandidate keeps its rows. */
+/** @param {{ db?: SampleDb | null }} [given] */
 export default function create({ db = null } = {}) {
   return createSample({ db });
 }

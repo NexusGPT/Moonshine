@@ -5,6 +5,7 @@
    Run: node connectors/people-search/renidly/live-check/drive-renidly-full.mjs */
 
 import { liveConnector, check, shaped, end } from "./_live.mjs";
+import { codeOf } from "../../../../server/connectors/errors.mjs";
 
 const c = await liveConnector("drive-renidly-full");
 const s = await c.search({ sections: {}, keywords: process.env.KEYWORDS || "planner" });
@@ -23,6 +24,6 @@ try {
   await c.getProfile({ id: "no-such-profile" });
   check("an unknown id throws not-found", false, "it answered");
 } catch (e) {
-  check("an unknown id throws not-found", e.code === "not-found", e.code);
+  check("an unknown id throws not-found", codeOf(e) === "not-found", String(codeOf(e)));
 }
 end();

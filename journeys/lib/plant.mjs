@@ -82,7 +82,7 @@ export function pageVersions(root = REPO) {
   const dv = /\bDATA_VERSION\s*=\s*(\d+)/.exec(existsSync(dataFile) ? readFileSync(dataFile, "utf8") : "");
   if (!dv) throw new Error(`plant: no DATA_VERSION in ${path.relative(root, dataFile)}`);
   const dataVersion = Number(dv[1]);
-  const kit = readFileSync(path.join(pub, "ui", "data.js"), "utf8");
+  const kit = readFileSync(path.join(pub, "ui", "data.js"), "utf8").replace(/\/\*\* @type \{[^*]*\} \*\/ ?/g, "");
   const xv = /\bXV\s*=\s*"([^"]*)"\s*\+\s*\((?:window\.)?DATA_VERSION\s*\|\|\s*\d+\)/.exec(kit);
   const keepDef =
     /\bkeep\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*\)\s*=>\s*\w+\.get\(\s*"([^"]*)"\s*\+\s*\1\s*,\s*\w+\s*,\s*XV\s*\)/.exec(kit);

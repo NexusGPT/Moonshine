@@ -9,9 +9,12 @@
 
 import { ConnectorError } from "../../../../server/connectors/errors.mjs";
 
+/** One message of a chat. @typedef {{ role: string, content: string }} Message */
+/** The chat object a runner is made over. @typedef {{ complete: (given: { model: string | undefined, messages: Message[] }) => Promise<{ content: string }> }} Chat */
+
 export const TIMEOUT_MS = 60000;
 
-function failFor(status, what) {
+function failFor(/** @type {number} */ status, /** @type {string} */ what) {
   if (status === 429)
     return new ConnectorError(
       "rate-limited",
@@ -26,9 +29,15 @@ function failFor(status, what) {
   );
 }
 
+/** @param {{ address: string, key: string, timeoutMs?: number }} given */
 export function httpChat({ address, key, timeoutMs = TIMEOUT_MS }) {
   const base = String(address).replace(/\/+$/, "");
-  async function call(method, p, body, what) {
+  async function call(
+    /** @type {string} */ method,
+    /** @type {string} */ p,
+    /** @type {unknown} */ body,
+    /** @type {string} */ what
+  ) {
     let r;
     try {
       r = await fetch(base + p, {
@@ -42,7 +51,7 @@ export function httpChat({ address, key, timeoutMs = TIMEOUT_MS }) {
         signal: AbortSignal.timeout(timeoutMs)
       });
     } catch (e) {
-      const late = e?.name === "TimeoutError" || e?.name === "AbortError";
+      const late = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       throw new ConnectorError(
         "unavailable",
         late
@@ -61,7 +70,7 @@ export function httpChat({ address, key, timeoutMs = TIMEOUT_MS }) {
     }
   }
   return {
-    async complete({ model, messages }) {
+    async complete(/** @type {{ model: string | undefined, messages: Message[] }} */ { model, messages }) {
       const b = await call("POST", "/chat/completions", { model, messages }, "chat");
       const content = b?.choices?.[0]?.message?.content;
       if (typeof content !== "string")

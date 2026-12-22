@@ -40,9 +40,23 @@
    A page that fails keeps what arrived: status "failed" with the plain sentence of its error word (failOf); never the connector's message.
    No route of this file reads a setting of an outside service. Who may call: a signed-in person of the app's group; a run is its owner's. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Caller } from "../../identity/caller.mjs" */
+/** @import { Criteria, CriteriaPage } from "../../../connectors/contracts/people-search.mjs" */
+/** @import { Door as PeopleDoor } from "../../found/people-connector.mjs" */
+/** One run's document, as it is saved (the header names its fields). @typedef {{ v?: number, kind?: string, source?: string,
+    userId?: string | null, startedAt?: string, at?: string | null, criteria: Criteria, query?: ReturnType<typeof queryOf>,
+    exclude?: string[], next?: number | string | null, status: string, taken: number, total: number | null, found: number | null,
+    max: number, pages?: number, docs?: { k: number, n: number }[], ids?: string[], error?: string | null, ranked?: boolean,
+    by?: string, keywordsCut?: ReturnType<typeof keywordsCutOf>, lease?: string, waits?: number, retryAt?: string, pageSize?: number,
+    idle?: number, budgetStop?: boolean, reason?: string, outOfCredits?: boolean, storeMisses?: number,
+    notSearched?: CriteriaPage["notSearched"], filtered?: number, leftOutBy?: CriteriaPage["leftOutBy"] }} Run */
+/** One person as the people search answers it (personOf); a person read from a raw record always has its id. @typedef {ReturnType<typeof personOf> & { id: string }} Person */
 import { randomUUID } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
+import { faultOf } from "../../db/database.mjs";
 import * as bodies from "./_people-search-bodies.mjs";
 export { RUN_MAX_LIMIT, PERSON_IDS_MAX } from "./_people-search-bodies.mjs";
 import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
@@ -101,41 +115,49 @@ const RECORD_FIELDS = [
   "languages",
   "geo"
 ];
-export const isRecord = r =>
+export const isRecord = (/** @type {{ [key: string]: unknown } | null | undefined} */ r) =>
   !!r &&
   typeof r === "object" &&
   !Array.isArray(r) &&
-  RECORD_FIELDS.some(k => r[k] !== undefined && r[k] !== null && r[k] !== "" && !(Array.isArray(r[k]) && !r[k].length));
+  RECORD_FIELDS.some(k => {
+    const v = r[k];
+    return v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
+  });
 
 /* ---- the claim: one holder at a time for a paid read or a click, across requests and server processes (one row of app_state) ---- */
 export const CLAIM_SQL =
   "insert into app_state (key, value) values ($1, jsonb_build_object('holder', $2::text, 'at', now())) on conflict (key) do nothing returning 1";
 export const TAKE_SQL = `update app_state set value = jsonb_build_object('holder', $2::text, 'at', now()) where key = $1 and (value->>'at')::timestamptz < now() - interval '${CLAIM_STALE_SECONDS} seconds' returning 1`;
 export const UNCLAIM_SQL = "delete from app_state where key = $1 and value->>'holder' = $2";
-const gotRow = r => !!(r && Array.isArray(r.rows) && r.rows.length);
-export async function claim(db, key, holder) {
+const gotRow = (/** @type {{ rows?: unknown } | null | undefined} */ r) =>
+  !!(r && Array.isArray(r.rows) && r.rows.length);
+export async function claim(/** @type {Database} */ db, /** @type {string} */ key, /** @type {string} */ holder) {
   if (gotRow(await db.query(CLAIM_SQL, [key, holder]))) return true;
   return gotRow(await db.query(TAKE_SQL, [key, holder]));
 }
-export const unclaim = (db, key, holder) => db.query(UNCLAIM_SQL, [key, holder]);
+export const unclaim = (/** @type {Database} */ db, /** @type {string} */ key, /** @type {string} */ holder) =>
+  db.query(UNCLAIM_SQL, [key, holder]);
 /** The waits of a busy claim (tests shorten them). */
 export const WAIT = { askMs: ASK_WAIT_MS, pollMs: 200, busyMs: 10000 };
-const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const sleep = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
 
 /* ---- pay once: a full profile read through the door is kept, by connector and person id, and never paid again ---- */
 /** The kept profile of one person of one connector: STORE_PREFIX + "<connector>:<id>" (person-full.mjs keeps renidly's own records under
     STORE_PREFIX + the vendor id, with no colon: the two never meet). */
-export const fullKey = (name, id) => `${STORE_PREFIX}${name}:${id}`;
-const askKey = (name, id) => `${ASK_PREFIX}${name}:${id}.record`;
+export const fullKey = (/** @type {string} */ name, /** @type {string} */ id) => `${STORE_PREFIX}${name}:${id}`;
+const askKey = (/** @type {string} */ name, /** @type {string} */ id) => `${ASK_PREFIX}${name}:${id}.record`;
 /** A paid answer kept at `key`: { value, paid: false } when kept (ok(value)), else { value, paid: true } after ONE ask() under the claim
     `ck`, kept at once; { busy: true } when another request holds the claim past WAIT.askMs. A failure of ask() is thrown and nothing is
-    kept (the claim is let go). */
+    kept (the claim is let go).
+    @template V @param {Database} db @param {string} key @param {string} ck @param {(v: unknown) => v is V} ok @param {() => Promise<V>} ask
+    @returns {Promise<{ value: V, paid: boolean, busy?: undefined } | { busy: true, value?: undefined, paid?: undefined }>} */
 async function keptOnce(db, key, ck, ok, ask) {
   const holder = randomUUID(),
     t0 = Date.now();
   let held = false;
   try {
     for (;;) {
+      /** @type {Rows<{ value: unknown }>} */
       const { rows } = await db.query("select value from app_state where key = $1", [key]);
       const v = rows[0] && rows[0].value;
       if (ok(v)) return { value: v, paid: false };
@@ -161,13 +183,15 @@ async function keptOnce(db, key, ck, ok, ask) {
   }
 }
 /** One person's full profile: { person, paid: false } from the store, { person, paid: true } after ONE getProfile() under the claim,
-    { busy: true } when another request holds the claim past WAIT.askMs. A connector failure is thrown (the claim is let go). */
-export async function profileOnce(db, pc, id) {
+    { busy: true } when another request holds the claim past WAIT.askMs. A connector failure is thrown (the claim is let go).
+    @returns {Promise<{ busy: true, person?: undefined, readAt?: undefined, paid?: undefined } | { busy?: undefined, person: Person, readAt: string | null, paid: boolean }>} */
+export async function profileOnce(/** @type {Database} */ db, /** @type {PeopleDoor} */ pc, /** @type {string} */ id) {
   const r = await keptOnce(
     db,
     fullKey(pc.name, id),
     askKey(pc.name, id),
-    v => !!(v && v.person && typeof v.person === "object"),
+    /** @param {unknown} v @returns {v is { person: Person, readAt?: string }} */
+    v => !!(v && typeof v === "object" && "person" in v && v.person && typeof v.person === "object"),
     async () => ({ person: personOf(await pc.connector.getProfile({ id }), pc.name), readAt: new Date().toISOString() })
   );
   return r.busy ? r : { person: r.value.person, readAt: r.value.readAt || null, paid: r.paid };
@@ -175,16 +199,18 @@ export async function profileOnce(db, pc, id) {
 
 /* ---- pay once: a person's e-mail and phone (the connector's contact()), kept by connector and person id, never asked twice, by anyone ---- */
 export const CONTACT_PREFIX = "@server/people-contact.";
-const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
-/** One person's contact { email, phone, askedAt } (null where none was found): { contact, paid } as profileOnce answers, or { busy: true }. */
-export async function contactOnce(db, pc, id) {
+const text = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** One person's contact { email, phone, askedAt } (null where none was found): { contact, paid } as profileOnce answers, or { busy: true }.
+    @returns {Promise<{ busy: true, contact?: undefined, paid?: undefined } | { busy?: undefined, contact: { email: string | null, phone: string | null, askedAt: string }, paid: boolean }>} */
+export async function contactOnce(/** @type {Database} */ db, /** @type {PeopleDoor} */ pc, /** @type {string} */ id) {
   const r = await keptOnce(
     db,
     `${CONTACT_PREFIX}${pc.name}:${id}`,
     `${ASK_PREFIX}${pc.name}:${id}.contact`,
-    v => !!(v && typeof v.askedAt === "string"),
+    /** @param {unknown} v @returns {v is { email: string | null, phone: string | null, askedAt: string }} */
+    v => !!(v && typeof v === "object" && "askedAt" in v && typeof v.askedAt === "string"),
     async () => {
-      const c = await pc.connector.contact({ id });
+      const c = await pc.connector.contact?.({ id });
       return { email: text(c?.email), phone: text(c?.phone), askedAt: new Date().toISOString() };
     }
   );
@@ -197,7 +223,7 @@ const CLICK_RE = /^[A-Za-z0-9_-]{8,80}$/;
 const CLICK_SQL =
   "insert into app_state (key, value) values ($1, jsonb_build_object('runId', $2::text, 'at', now())) on conflict (key) do nothing returning 1";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to search people");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -207,14 +233,16 @@ async function caller(ctx) {
 /* ---- the run documents ---- */
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
-const put = (db, key, value) => db.query(PUT, [key, JSON.stringify(value), "people-run"]);
-async function loadRun(db, id) {
+const put = (/** @type {Database} */ db, /** @type {string} */ key, /** @type {unknown} */ value) =>
+  db.query(PUT, [key, JSON.stringify(value), "people-run"]);
+async function loadRun(/** @type {Database} */ db, /** @type {string} */ id) {
   if (!db || typeof db.query !== "function") throw new Error("no database on this server");
+  /** @type {Rows<{ value: Run }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [RUN_PREFIX + id]);
   return rows[0] ? rows[0].value : null;
 }
 /* the save lets the run's lease go: the run's document is written without it */
-const saveRun = (db, id, run) => {
+const saveRun = (/** @type {Database} */ db, /** @type {string} */ id, /** @type {Run} */ run) => {
   const { lease, ...kept } = run;
   return put(db, RUN_PREFIX + id, kept);
 };
@@ -224,22 +252,30 @@ const saveRun = (db, id, run) => {
 export const LEASE_SECONDS = 180;
 const LEASE_SQL = `update app_state set value = value || jsonb_build_object('lease', (now() + make_interval(secs => $2))::text), updated_at = now()
   where key = $1 and (value->>'lease' is null or (value->>'lease')::timestamptz < now()) returning value`;
-async function leased(db, id) {
+async function leased(/** @type {Database} */ db, /** @type {string} */ id) {
+  /** @type {Rows<{ value: Run }>} */
   const { rows } = await db.query(LEASE_SQL, [RUN_PREFIX + id, LEASE_SECONDS]);
   return rows[0] ? rows[0].value : null;
 }
 /** A caller with no person owns no run. An unknown run and a run of someone else get ONE answer, not-found, before any call or write. */
-export const ownsRun = (who, run) => !!(who && who.userId && run && run.userId === who.userId);
-async function ownRun(ctx, who, id) {
+export const ownsRun = (
+  /** @type {{ userId?: string | null } | null | undefined} */ who,
+  /** @type {{ userId?: string | null } | null | undefined} */ run
+) => !!(who && who.userId && run && run.userId === who.userId);
+/** @param {Ctx} ctx @param {unknown} id @returns {asserts id is string} */
+function mustBeRunId(ctx, id) {
   if (typeof id !== "string" || !ID_RE.test(id)) ctx.fail("invalid", "runId is not a run of this server", "runId");
+}
+async function ownRun(/** @type {Ctx} */ ctx, /** @type {Caller} */ who, /** @type {unknown} */ id) {
+  mustBeRunId(ctx, id);
   const run = await loadRun(ctx.db, id);
   if (!run || !ownsRun(who, run)) ctx.fail("not-found", "this run is not known on this server");
   return run;
 }
 /** Whether the criteria name anything that ranks people (a title, a skill, a keyword or a company); a place alone does not. */
-export function ranks(c) {
+export function ranks(/** @type {Criteria} */ c) {
   const F = c.fields || {},
-    has = id => !!(F[id] && F[id].inc && F[id].inc.length);
+    has = (/** @type {string} */ id) => !!(F[id] && F[id].inc && F[id].inc.length);
   return !!(
     c.titles.length ||
     c.skills.length ||
@@ -252,11 +288,13 @@ export function ranks(c) {
     has("pastco")
   );
 }
-/** People in documents of at most DOC_MAX characters: [[people], ...]. */
+/** People in documents of at most DOC_MAX characters: [[people], ...]. @template T @param {T[]} people @returns {T[][]} */
 export function chunks(people) {
+  /** @type {T[][]} */
   const out = [];
-  let cur = [],
-    size = 2;
+  /** @type {T[]} */
+  let cur = [];
+  let size = 2;
   for (const p of people) {
     const n = JSON.stringify(p).length + 1;
     if (cur.length && size + n > DOC_MAX) {
@@ -270,7 +308,12 @@ export function chunks(people) {
   if (cur.length) out.push(cur);
   return out;
 }
-async function savePeople(db, id, run, people) {
+async function savePeople(
+  /** @type {Database} */ db,
+  /** @type {string} */ id,
+  /** @type {Run} */ run,
+  /** @type {Person[]} */ people
+) {
   run.docs = run.docs || [];
   for (const part of chunks(people)) {
     const k = run.docs.length;
@@ -279,13 +322,21 @@ async function savePeople(db, id, run, people) {
   }
 }
 /** The people of a run from place `from`, at most `count`, read from the documents that hold them. */
-export async function readPeople(db, id, run, from, count) {
+export async function readPeople(
+  /** @type {Database} */ db,
+  /** @type {string} */ id,
+  /** @type {Run} */ run,
+  /** @type {number} */ from,
+  /** @type {number} */ count
+) {
+  /** @type {Person[]} */
   const out = [];
   let at = 0;
   for (const d of run.docs || []) {
     if (out.length >= count) break;
     const end = at + d.n;
     if (end > from) {
+      /** @type {Rows<{ value: { people?: Person[] } | null }>} */
       const { rows } = await db.query("select value from app_state where key = $1", [`${RUN_PREFIX}${id}.p${d.k}`]);
       const ps = rows[0] && rows[0].value && Array.isArray(rows[0].value.people) ? rows[0].value.people : [];
       out.push(...ps.slice(Math.max(0, from - at), Math.max(0, from - at) + (count - out.length)));
@@ -295,12 +346,9 @@ export async function readPeople(db, id, run, from, count) {
   /* the contact details kept for them ("Get contact details", contactOnce), in one read, so a page read again shows them with nothing asked */
   const keys = out.map(p => p && p.id != null && `${CONTACT_PREFIX}${run.source}:${p.id}`).filter(Boolean);
   if (keys.length && run.source) {
-    const kept = new Map(
-      (await db.query("select key, value from app_state where key = any($1::text[])", [keys])).rows.map(r => [
-        r.key,
-        r.value
-      ])
-    );
+    /** @type {Rows<{ key: string, value: { email?: string | null, phone?: string | null, askedAt?: string } }>} */
+    const found = await db.query("select key, value from app_state where key = any($1::text[])", [keys]);
+    const kept = new Map(found.rows.map(r => [r.key, r.value]));
     return out.map(p => {
       const c = p && kept.get(`${CONTACT_PREFIX}${run.source}:${p.id}`);
       return c && typeof c.askedAt === "string"
@@ -316,7 +364,8 @@ export const EARLIER_SQL = `select key from app_state where key ~ $1 and key <> 
   and coalesce(value->>'userId', '') = $4 and coalesce(value->>'startedAt', '') <= $5
   order by value->>'startedAt' desc limit ${EARLIER_MAX}`;
 export const RUN_KEY_RE = "^@server/people-run\\.[a-z0-9-]+$";
-export async function earlierRuns(db, id, run) {
+export async function earlierRuns(/** @type {Database} */ db, /** @type {string} */ id, /** @type {Run} */ run) {
+  /** @type {Rows<{ key: string }>} */
   const { rows } = await db.query(EARLIER_SQL, [
     RUN_KEY_RE,
     RUN_PREFIX + id,
@@ -332,21 +381,42 @@ export const CALLS_PER_50 = 3;
 export const CALLS_MIN = 6;
 /** The search calls a run may make that keep nobody: CALLS_PER_50 x ceil(max / 50), at least CALLS_MIN. At the budget the run ends
     done with budgetStop and budgetReason; nothing more is asked, a raised max included. */
-export const callBudget = max => Math.max(CALLS_MIN, CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
-export const budgetReason = n =>
+export const callBudget = (/** @type {number} */ max) =>
+  Math.max(CALLS_MIN, CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
+export const budgetReason = (/** @type {number} */ n) =>
   `${productName()} stopped after ${n} calls that found nobody new: every person read was left out or taken before.`;
 
 /* ---- busy: a connector that asks to wait ---- */
 /** The busy answers in a row that fail a run: the RUN_WAITS-th one fails it, with BUSY_END. */
 export const RUN_WAITS = 10;
 export const BUSY_END = `The people search stayed busy: it asked to wait ${RUN_WAITS} times in a row. The people already read are kept; run the search again later.`;
-const waitsUntil = run => (run.retryAt ? Date.parse(run.retryAt) || 0 : 0);
+const waitsUntil = (/** @type {Run} */ run) => (run.retryAt ? Date.parse(run.retryAt) || 0 : 0);
+
+/** The seconds a connector error asks to wait, or null. @param {unknown} err */
+const waitOf = err =>
+  err instanceof Error &&
+  "retryAfter" in err &&
+  typeof err.retryAfter === "number" &&
+  Number.isFinite(err.retryAfter) &&
+  err.retryAfter >= 0
+    ? err.retryAfter
+    : null;
+/** A fault of a connector or of its key (the two a run answers in words). @param {unknown} err */
+const isFault = err =>
+  !!err && typeof err === "object" && "name" in err && (err.name === "ConnectorError" || err.name === "KeyFault");
 
 /* ---- a run goes on: pages of the connector's search() ---- */
 /** Reads up to `pages` pages; answers the new people (not in exclude, not taken before). Writes nothing but the people documents. */
-async function advance(ctx, pc, run, pages, id) {
-  const got = [],
-    seen = new Set([...(run.ids || []), ...(run.exclude || [])]);
+async function advance(
+  /** @type {Ctx} */ ctx,
+  /** @type {PeopleDoor} */ pc,
+  /** @type {Run} */ run,
+  /** @type {number} */ pages,
+  /** @type {string} */ id
+) {
+  /** @type {Person[]} */
+  const got = [];
+  const seen = new Set([...(run.ids || []), ...(run.exclude || [])]);
   if (waitsUntil(run) > Date.now()) return got; /* the connector asked to wait: no page before retryAt */
   for (let i = 0; i < pages && run.status === "running"; i++) {
     const t0 = Date.now();
@@ -363,7 +433,7 @@ async function advance(ctx, pc, run, pages, id) {
       r = await searchPageOf(pc, {
         criteria: run.criteria,
         query: run.query,
-        page: run.next,
+        page: run.next ?? undefined,
         criteriaFirst: run.by === "criteria",
         exclude: [...seen],
         size,
@@ -371,13 +441,12 @@ async function advance(ctx, pc, run, pages, id) {
       });
     } catch (err) {
       const f = failOf(err),
-        busy = err?.name === "ConnectorError" && err.code === "busy";
+        busy = err instanceof Error && err.name === "ConnectorError" && "code" in err && err.code === "busy";
       console.error(`${LOG} run=${id} page ${run.next} answered ${busy ? "busy" : f.code}`);
       if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) {
         run.pageSize = size;
-        run.retryAt = new Date(
-          Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)
-        ).toISOString();
+        const wait = waitOf(err);
+        run.retryAt = new Date(Date.now() + (wait === null ? WAIT.busyMs : wait * 1000)).toISOString();
         break;
       }
       run.status = "failed";
@@ -400,15 +469,16 @@ async function advance(ctx, pc, run, pages, id) {
         ms: Date.now() - t0
       });
     } catch (err) {
-      console.error(`${LOG} run=${id} usage record not written: ${logSafe(err?.message ?? err)}`);
+      console.error(`${LOG} run=${id} usage record not written: ${logSafe(faultOf(err).message ?? err)}`);
     }
     run.pages = (run.pages || 0) + 1;
     if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
-    if (Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
+    if (typeof r.filtered === "number" && Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
     if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy);
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
-    const room = run.max - run.taken,
-      fresh = [];
+    const room = run.max - run.taken;
+    /** @type {Person[]} */
+    const fresh = [];
     for (const p of r.people) {
       if (fresh.length >= room) break;
       if (!p || seen.has(p.id)) continue;
@@ -425,7 +495,7 @@ async function advance(ctx, pc, run, pages, id) {
       run.status = "done";
       run.next = null;
       run.budgetStop = true;
-      run.reason = budgetReason(run.idle);
+      run.reason = budgetReason(run.idle ?? 0);
     }
   }
   run.total = run.status === "running" ? (run.found != null ? Math.min(run.found, run.max) : null) : run.taken;
@@ -446,7 +516,7 @@ async function advance(ctx, pc, run, pages, id) {
   run.at = new Date().toISOString();
   return got;
 }
-const progressOf = run => ({
+const progressOf = (/** @type {Partial<Run>} */ run) => ({
   taken: run.taken || 0,
   total: run.total,
   done: run.status !== "running",
@@ -456,7 +526,12 @@ const progressOf = run => ({
   ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}),
   ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {})
 });
-const answerOf = (id, run, people, from) => ({
+const answerOf = (
+  /** @type {string} */ id,
+  /** @type {Run} */ run,
+  /** @type {Person[]} */ people,
+  /** @type {number} */ from
+) => ({
   runId: id,
   status: run.status,
   progress: progressOf(run),
@@ -480,12 +555,13 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/people-search/run",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, bodies.runBodySchema);
       const pc = await connectorOf(ctx);
       if (b.runId !== undefined) {
         const was = await ownRun(ctx, who, b.runId);
+        mustBeRunId(ctx, b.runId);
         /* another request advances it now: the run as it stands, nothing asked (the screen asks again) */
         const run = await leased(ctx.db, b.runId);
         if (!run) return answerOf(b.runId, was, [], was.taken || 0);
@@ -515,16 +591,19 @@ export const routes = [
         if (!gotRow(await ctx.db.query(CLICK_SQL, [k, id]))) {
           /* the same press again (a second request or a second server process): the run that press started, once it is written */
           for (const t0 = Date.now(); ; ) {
+            /** @type {Rows<{ value: { runId?: string } }>} */
             const { rows } = await ctx.db.query("select value from app_state where key = $1", [k]);
             const rid = rows[0] && rows[0].value && rows[0].value.runId;
             const run = rid ? await loadRun(ctx.db, rid) : null;
-            if (run && ownsRun(who, run)) return answerOf(rid, run, await readPeople(ctx.db, rid, run, 0, 1000), 0);
+            if (rid && run && ownsRun(who, run))
+              return answerOf(rid, run, await readPeople(ctx.db, rid, run, 0, 1000), 0);
             if (Date.now() - t0 >= WAIT.askMs)
               ctx.fail("conflict", "This search is being started by another request: try again in a moment.");
             await sleep(WAIT.pollMs);
           }
         }
       }
+      /** @type {Run} */
       const run = {
         v: 3,
         source: pc.name,
@@ -557,7 +636,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/people-search/run/:id",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const id = String(ctx.params?.id || "");
       const run = await ownRun(ctx, who, id);
@@ -573,7 +652,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/people-search/runs/:id",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const id = String(ctx.params?.id || "");
       const run = await ownRun(ctx, who, id);
@@ -583,10 +662,11 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/people-search/run/stop",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, bodies.runStopBodySchema);
       const run = await ownRun(ctx, who, b.runId);
+      mustBeRunId(ctx, b.runId);
       if (run.status === "running") {
         run.status = "stopped";
         run.next = null;
@@ -599,7 +679,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/people-search/count",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const { c } = criteriaOf(await bodyOf(ctx, bodies.countBodySchema));
       const query = queryOf(c);
@@ -626,7 +706,7 @@ export const routes = [
     /* The cost line of the full-record button: the connector's cost() of one profile. No search, no profile read. */
     method: "GET",
     path: "/api/v3/people-search/person/cost",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const pc = await connectorOf(ctx);
       /* the contract reads no e-mail and no phone: their prices are null and contact is false (the screen shows no contact price) */
@@ -637,19 +717,23 @@ export const routes = [
     /* The full record of people of a run: the connector's getProfile() for each id the run holds. */
     method: "POST",
     path: "/api/v3/people-search/person",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, bodies.runPeopleBodySchema);
       const { ids } = b;
       const run = await ownRun(ctx, who, b.runId);
+      mustBeRunId(ctx, b.runId);
       const held = new Set(run.ids || []);
       if (ids.some(x => !held.has(x))) ctx.fail("not-found", "this person is not in this run");
       const pc = await connectorOf(ctx),
         sb = budgetOf(ctx),
+        /** @type {(Person & { readAt: string | null, credits: number | string | null })[]} */
         people = [],
+        /** @type {string[]} */
         busy = [];
-      let paid = 0,
-        fail = null;
+      let paid = 0;
+      /** @type {ReturnType<typeof failOf> | null} */
+      let fail = null;
       /* Pay once: each person is read from the kept profile, else ONE getProfile() under the claim (two presses, two processes: one call).
          A failure keeps the people already read and answers its sentence; out of credits says its own. */
       for (const pid of [...new Set(ids)]) {
@@ -657,7 +741,7 @@ export const routes = [
         try {
           r = await profileOnce(ctx.db, pc, pid);
         } catch (err) {
-          if (!(err && (err.name === "ConnectorError" || err.name === "KeyFault"))) throw err;
+          if (!isFault(err)) throw err;
           fail = failOf(err);
           console.error(
             `${LOG} run=${b.runId} profile read answered ${fail.code}${fail.outOfCredits ? " (no credits left)" : ""}`
@@ -694,10 +778,11 @@ export const routes = [
     /* "Get contact details" of one person of the caller's own run: the connector's contact(), asked once a person and kept. */
     method: "POST",
     path: "/api/v3/people-search/contact",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, bodies.runPersonBodySchema);
       const run = await ownRun(ctx, who, b.runId);
+      mustBeRunId(ctx, b.runId);
       if (!(run.ids || []).includes(b.id)) ctx.fail("not-found", "this person is not in this run");
       const pc = await connectorOf(ctx);
       if (typeof pc.connector.contact !== "function") ctx.fail("refused", NO_CONTACT);
@@ -706,7 +791,7 @@ export const routes = [
       try {
         r = await contactOnce(ctx.db, pc, b.id);
       } catch (err) {
-        if (!(err && (err.name === "ConnectorError" || err.name === "KeyFault"))) throw err;
+        if (!isFault(err)) throw err;
         const fail = failOf(err);
         console.error(
           `${LOG} run=${b.runId} contact lookup answered ${fail.code}${fail.outOfCredits ? " (no credits left)" : ""}`
@@ -729,7 +814,7 @@ export const routes = [
             ms: Date.now() - t0
           });
         } catch (err) {
-          console.error(`${LOG} run=${b.runId} usage record not written: ${logSafe(err?.message ?? err)}`);
+          console.error(`${LOG} run=${b.runId} usage record not written: ${logSafe(faultOf(err).message ?? err)}`);
         }
       return { contact: r.contact, paid: r.paid };
     }
@@ -738,8 +823,9 @@ export const routes = [
     /* The scheduler's call: the caller's running runs go on, RUN_PAGES pages each, at most TICK_RUNS runs. */
     method: "POST",
     path: "/api/v3/people-search/tick",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
+      /** @type {Rows<{ key: string, value: Run }>} */
       const { rows } = await ctx.db.query("select key, value from app_state where left(key, length($1)) = $1", [
         RUN_PREFIX
       ]);
@@ -755,6 +841,7 @@ export const routes = [
         .map(r =>
           r.key.slice(RUN_PREFIX.length)
         ); /* a similar search runs to its end in its own route: the scheduler never continues it as a people search */
+      /** @type {{ runId: string, status: string, progress: ReturnType<typeof progressOf>, added: number, busy?: boolean }[]} */
       const out = [];
       if (!ids.length) return { runs: out };
       const pc = await connectorOf(ctx);

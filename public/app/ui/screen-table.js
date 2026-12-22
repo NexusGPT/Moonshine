@@ -12,6 +12,16 @@
      views: [{ id, name, ic, st: { f, sort, group, hide } }],  head(K) -> html,  roll(rows) -> html,
      bulk(K, n) -> html,  act(name, ids),  edit(ids, colId, value),  editable: [colId] });
    T.html(K), T.mount(root, K), T.set(partial), T.keep(), T.esc1(), T.esc2(), T.key(k, e, K), T.state */
+/** @import { App, Person } from "../../../src/screen-types.ts" */
+/**
+ * @typedef {{ c: string, op: string, v: string | string[] }} TFilter
+ * @typedef {{ k: string, d: number }} TSort
+ * @typedef {{ f: TFilter[], sort: TSort[], group: string | null, hide: string[] }} TView
+ * @typedef {{ id: string, name: string, ic?: string, mine?: boolean, st: TView }} TSaved
+ * @typedef {{ id: string, g?: string, l: string, w?: number, t: string, u?: string, qo?: number, dir?: string[],
+ *   quick?: boolean, group?: boolean, opts?: string[], gl?: (v: string) => string,
+ *   v: (p: Person) => string | number | string[] | null, td?: (p: Person, rank?: number) => string }} TCol
+ */
 import { AppStore } from "./store.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
@@ -21,33 +31,34 @@ export let O01TABLE;
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const OPS = {
-      text: [
-        ["has", "contains"],
-        ["not", "does not contain"],
-        ["empty", "is empty"],
-        ["full", "is not empty"]
-      ],
-      list: [
-        ["has", "contains"],
-        ["not", "does not contain"],
-        ["empty", "is empty"]
-      ],
-      enum: [
-        ["in", "is"],
-        ["out", "is not"]
-      ],
-      num: [
-        ["gte", "at least"],
-        ["lte", "at most"],
-        ["eq", "equal to"]
-      ]
-    };
+    const /** @type {{ [key: string]: string[][] }} */ OPS = {
+        text: [
+          ["has", "contains"],
+          ["not", "does not contain"],
+          ["empty", "is empty"],
+          ["full", "is not empty"]
+        ],
+        list: [
+          ["has", "contains"],
+          ["not", "does not contain"],
+          ["empty", "is empty"]
+        ],
+        enum: [
+          ["in", "is"],
+          ["out", "is not"]
+        ],
+        num: [
+          ["gte", "at least"],
+          ["lte", "at most"],
+          ["eq", "equal to"]
+        ]
+      };
     const OPL = Object.fromEntries(Object.values(OPS).flat());
     const low = v => String(v == null ? "" : v).toLowerCase();
-    const has = (v, q) => (Array.isArray(v) ? v.some(x => low(x).includes(low(q))) : low(v).includes(low(q)));
+    const has = (v, /** @type {string | string[]} */ q) =>
+      Array.isArray(v) ? v.some(x => low(x).includes(low(q))) : low(v).includes(low(q));
     const empty = v => (Array.isArray(v) ? !v.length : v == null || v === "");
-    function test(c, f, p) {
+    function test(c, /** @type {TFilter} */ f, p) {
       const v = c.v(p),
         vs = [].concat(f.v);
       /* 4 Dec, confirm: a number held back (a score while the criteria are not confirmed: null) leaves a number filter off */
@@ -77,6 +88,18 @@ export function start() {
     const clone = x => JSON.parse(JSON.stringify(x));
 
     O01TABLE = function (spec) {
+      /**
+       * @typedef {{
+       *   q: string, f: TFilter[], sort: TSort[], group: string | null, coll: Set<string>, hide: Set<string>,
+       *   order: string[], wd: { [colId: string]: number }, tick: Set<string | number>, gone: Set<string | number>,
+       *   view: string, menu: string | null, foc: string | number | null, sl: number, drag: null, vh: string[], qh: string[],
+       *   saved: TSaved[], name: string, _scr?: typeof window | Element, _vis?: (string | number)[], _card?: HTMLElement,
+       *   _win?: { list: Person[], off: number, i0: number, i1: number, all?: number }, _C?: TCol[],
+       *   wy?: number, wvh?: number, st?: number, _onsc?: () => void, _fq0?: number, _fq?: string, _rzd?: number,
+       *   _pq?: number, _pn?: number, _ft?: number, _qk?: string, _vmPick?: string | null, _tkt?: ReturnType<typeof setTimeout>
+       * }} TableState
+       */
+      /** @type {TableState} */
       const S = {
         q: "",
         f: [],
@@ -99,12 +122,12 @@ export function start() {
         name: ""
       };
       const first = S.saved[0];
-      const stOf = v => (v && v.st) || { f: [], sort: [], group: null, hide: [] };
+      const stOf = (/** @type {TSaved | undefined} */ v) => (v && v.st) || { f: [], sort: [], group: null, hide: [] };
       const snap = () => ({ f: clone(S.f), sort: clone(S.sort), group: S.group, hide: [...S.hide].sort() });
-      const same = (a, b) =>
+      const same = (a, /** @type {TView} */ b) =>
         JSON.stringify({ ...a, hide: [...(a.hide || [])].sort() }) ===
         JSON.stringify({ ...b, hide: [...(b.hide || [])].sort() });
-      function apply(v) {
+      function apply(/** @type {TSaved | undefined} */ v) {
         const st = stOf(v);
         S.view = v ? v.id : "all";
         S.f = clone(st.f || []);
@@ -167,7 +190,8 @@ export function start() {
       restore();
 
       /* the columns in their order: the order is kept inside each category, so the categories stay together */
-      function cols(K) {
+      /** @returns {TCol[]} */
+      function cols(/** @type {App} */ K) {
         const all = spec.cols(K),
           gs = [...new Set(all.map(c => c.g))];
         const rk = c => {
@@ -176,10 +200,11 @@ export function start() {
         };
         return gs.flatMap(g => all.filter(c => c.g === g).sort((a, b) => rk(a) - rk(b)));
       }
-      const colById = (C, id) =>
+      const colById = (/** @type {TCol[] | undefined} */ C, id) =>
         id === "name" ? { id: "name", l: spec.name.l, v: spec.name.v, t: "text" } : C.find(c => c.id === id);
-      const W = c => S.wd[c.id] || c.w;
-      const gtOf = vis => ["38px", (S.wd.name || spec.name.w || 224) + "px", ...vis.map(c => W(c) + "px")].join(" ");
+      const W = (/** @type {TCol | undefined} */ c) => S.wd[c.id] || c.w;
+      const gtOf = (/** @type {TCol[]} */ vis) =>
+        ["38px", (S.wd.name || spec.name.w || 224) + "px", ...vis.map(c => W(c) + "px")].join(" ");
       /* spec.remote (lane people-copy): the lines are not in the page. total() places, line(i) when loaded, need(i0, i1) asks, query(st) on a change; without it nothing below changes */
       const rm = () => spec.remote || null;
       const stNow = () => ({ q: S.q, f: S.f, sort: S.sort, view: S.view });
@@ -190,14 +215,30 @@ export function start() {
           rm().query(stNow());
         }
       }
-      const base = K => (rm() ? [] : noPlaces() ? spec.rows(K) : spec.rows(K).filter(p => !S.gone.has(spec.key(p))));
-      const qhit = (C, p) =>
+      const base = (/** @type {App} */ K) =>
+        rm() ? [] : noPlaces() ? spec.rows(K) : spec.rows(K).filter(p => !S.gone.has(spec.key(p)));
+      const qhit = (/** @type {TCol[]} */ C, p) =>
         !S.q ||
         [
           spec.name.q ? spec.name.q(p) : spec.name.v(p),
           ...C.filter(c => c.t === "text" || c.t === "enum" || c.t === "list").map(c => c.v(p))
         ].some(v => has(v, S.q));
-      function rowsOf(K, C, st, q) {
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
+      /** @param {boolean} [q] */
+      function rowsOf(/** @type {App} */ K, /** @type {TCol[]} */ C, st, q) {
         const f = st ? st.f : S.f,
           srt = st ? st.sort : S.sort,
           B = base(K);
@@ -244,7 +285,7 @@ export function start() {
         });
         return r;
       }
-      const opts = (K, c) =>
+      const opts = (/** @type {App} */ K, c) =>
         c.opts
           ? [
               ...c.opts
@@ -258,7 +299,7 @@ export function start() {
             ]
               .filter(Boolean)
               .sort();
-      const fLabel = (C, f) => {
+      const fLabel = (/** @type {TCol[]} */ C, /** @type {TFilter} */ f) => {
         const c = colById(C, f.c);
         if (!c) return "";
         const v = [].concat(f.v);
@@ -266,13 +307,19 @@ export function start() {
       };
 
       /* ---------- pieces ---------- */
-      const pw = (K, id, btn, pop) => `<span class="o01nt-pw">${btn}${S.menu === id ? pop() : ""}</span>`;
-      const ck = (K, on) => `<i class="o01nt-ck ${on ? "on" : ""}">${K.ic("check")}</i>`;
-      const ok1 = (K, on) => `<i class="o01nt-ok ${on ? "on" : ""}" aria-hidden="true">${K.ic("check")}</i>`;
+      const pw = (
+        /** @type {App} */ K,
+        /** @type {string} */ id,
+        /** @type {string} */ btn,
+        /** @type {(() => string)} */ pop
+      ) => `<span class="o01nt-pw">${btn}${S.menu === id ? pop() : ""}</span>`;
+      const ck = (/** @type {App} */ K, on) => `<i class="o01nt-ck ${on ? "on" : ""}">${K.ic("check")}</i>`;
+      const ok1 = (/** @type {App} */ K, /** @type {boolean} */ on) =>
+        `<i class="o01nt-ok ${on ? "on" : ""}" aria-hidden="true">${K.ic("check")}</i>`;
       const vmShow = id =>
         S.vh.includes(id) ||
         (S._vmPick === id && S.view === id); /* the view picked from "More views" stays in the menu, ticked */
-      function viewTabs(K, C) {
+      function viewTabs(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         return `<div class="o01nt-vt" data-xwide>${S.saved
           .map(v => {
             const n = rm()
@@ -284,12 +331,12 @@ export function start() {
       }
       /* 4 Dec, fix-table: a narrow table never cuts a view tab in a word. The tabs that do not fit whole move into "More views";
        mount() measures which, so the row of tabs is the same idea at every width */
-      function vMore(K, C) {
+      function vMore(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         const n = S.vh.length;
         return `<span class="o01nt-pw o01nt-vmw" ${n ? "" : "hidden"}><button class="btn sm o01nt-vm ${S.menu === "vmore" ? "on" : ""}" data-t-menu="vmore" ${S.menu === "vmore" ? "" : `data-tip="The views that do not fit here"`}>More<em class="num" data-t-vmn>${n}</em>${K.ic("chevron-down")}</button>${S.menu === "vmore" ? `<div class="o01nt-pop o01nt-menu r"><small class="h">More views</small>${S.saved.map(v => `<button class="${S.view === v.id ? "on" : ""}" role="menuitemradio" aria-checked="${S.view === v.id}" data-t-view="${v.id}" data-t-vmi="${v.id}" ${vmShow(v.id) ? "" : "hidden"}>${ok1(K, S.view === v.id)}<span>${K.esc(v.name)}</span><em class="num">${rm() ? rm().viewCount(v.id) : rowsOf(K, C, { ...stOf(v), f: stOf(v).f || [], count: 1 }, false).length}</em></button>`).join("")}</div>` : ""}</span>`;
       }
       /* 4 Dec, fix-table: a quick filter the page hides for room stays reachable under "More filters" */
-      function qMore(K, C, qc, qn) {
+      function qMore(/** @type {App} */ K, /** @type {TCol[]} */ C, /** @type {TCol[]} */ qc, qn) {
         const hid = qc.filter(c => S.qh.includes(c.id)),
           on = hid.some(c => qn(c.id)),
           m = S.menu || "";
@@ -301,18 +348,18 @@ export function start() {
               : "";
         return `<span class="o01nt-pw o01nt-qmw" ${hid.length ? "" : "hidden"}><button class="btn sm o01nt-qm ${on ? "act" : ""} ${m === "qmore" || m.startsWith("qfm:") ? "on" : ""}" data-t-menu="qmore" ${S.menu === "qmore" || (S.menu || "").startsWith("qfm:") ? "" : `data-tip="The quick filters that do not fit here"`}>More<em class="num" data-t-qmn>${hid.length}</em>${K.ic("chevron-down")}</button>${pop}</span>`;
       }
-      function savePop(K) {
+      function savePop(/** @type {App} */ K) {
         return `<div class="o01nt-pop o01nt-svp r"><b>Save this view</b><label class="o01in"><input data-t-vname placeholder="Name of the view" value="${K.esc(S.name)}"></label>
         <small>${K.ic("users")}Saved with its filters, sort, groups and columns. Your team sees it.</small>
         <footer><button class="btn sm" data-t-menu="save">Cancel</button><button class="btn sm pri" data-t-vsave>Save view</button></footer></div>`;
       }
-      function exportPop(K, fil) {
+      function exportPop(/** @type {App} */ K, fil) {
         const n = S.tick.size;
         return `<div class="o01nt-pop o01nt-menu r x2"><button data-t-csv="view">${K.ic("file-spreadsheet")}<span><b>CSV of this view</b><small>${fil.length} people, the columns shown</small></span></button>
         <button data-t-csv="ticked" ${n ? "" : "disabled"}>${K.ic("list-checks")}<span><b>CSV of the ticked people</b><small>${n ? n + " people" : "Tick people first"}</small></span></button>
         <button data-t-pdf>${K.ic("file-text")}<span><b>PDF of this view</b><small>To send to the client, with your logo</small></span></button></div>`;
       }
-      function quickPop(K, C, c) {
+      function quickPop(/** @type {App} */ K, /** @type {TCol[]} */ C, c) {
         if (rm()) return rquick(K, c);
         const cur = S.f.find(f => f.c === c.id && f.op === "in"),
           on = cur ? [].concat(cur.v) : [],
@@ -326,7 +373,7 @@ export function start() {
         ${on.length ? `<footer><button class="btn xs" data-t-qclr="${c.id}">Clear</button></footer>` : ""}</div>`;
       }
       /* remote: the menu of one quick filter, its values and counts asked from the answer (facets), a find box for the long ones */
-      const fitems = (K, c, on) => {
+      const fitems = (/** @type {App} */ K, c, on) => {
         const fx = S._fx && S._fx[c.id];
         return fx
           ? fx.items.length
@@ -340,17 +387,17 @@ export function start() {
           : `<p class="o01nt-none">Loading</p>`;
       };
       const note = (id, fx) => (rm().menuNote ? rm().menuNote(id, fx) : fx.note || "");
-      function rquick(K, c) {
+      function rquick(/** @type {App} */ K, c) {
         const cur = S.f.find(f => f.c === c.id && f.op === "in"),
           on = cur ? [].concat(cur.v) : [],
           fx = S._fx && S._fx[c.id];
         return `<div class="o01nt-pop o01nt-menu o01pp-fm">${(rm().can.find || []).includes(c.id) ? `<label class="o01in o01pp-ff">${K.ic("search")}<input data-t-qfind="${c.id}" placeholder="Find a ${K.esc((c.fl || c.l).toLowerCase())}" value="${K.esc(S._fq || "")}" autocomplete="off"></label>` : ""}<small class="h" data-t-fnote>${fx ? K.esc(note(c.id, fx)) : "Asking the copy"}</small><div data-t-fl>${fitems(K, c, on)}</div>${on.length ? `<footer><button class="btn xs" data-t-qclr="${c.id}">Clear</button></footer>` : ""}</div>`;
       }
-      const qid = m =>
+      const qid = (/** @type {string} */ m) =>
         /^qfm?:/.test(m)
           ? m.slice(m.indexOf(":") + 1)
           : null; /* the column of an open quick-filter menu, "qf:<id>" or, under More, "qfm:<id>" */
-      function rfacet(card, K, id, text) {
+      function rfacet(card, /** @type {App} */ K, id, text) {
         const c = (S._C || []).find(x => x.id === id);
         if (!c) return;
         const tk = (S._ft = (S._ft || 0) + 1);
@@ -372,12 +419,13 @@ export function start() {
       }
       /* remote: the number columns the answer can filter (spec.remote.can.filter), each by a lower or an upper bound */
       const RNUM = OPS.num.filter(([o]) => o !== "eq");
-      const rnum = C => C.filter(c => c.t === "num" && !c.quick && (rm().can.filter || []).includes(c.id));
-      function filterPop(K, C) {
+      const rnum = (/** @type {TCol[]} */ C) =>
+        C.filter(c => c.t === "num" && !c.quick && (rm().can.filter || []).includes(c.id));
+      function filterPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         if (rm()) {
           const nc = rnum(C),
-            ed = f => nc.find(c => c.id === f.c);
-          const row = (f, i) => {
+            ed = (/** @type {TFilter} */ f) => nc.find(c => c.id === f.c);
+          const row = (/** @type {TFilter} */ f, /** @type {number} */ i) => {
             const c = ed(f);
             return c
               ? `<select data-t-fc="${i}">${nc.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${K.esc(x.l)}</option>`).join("")}</select>
@@ -394,7 +442,7 @@ export function start() {
             )}${nc.length ? `<button class="btn sm" data-t-fadd>${K.ic("plus")}Add a filter</button>` : ""}</footer></div>`;
         }
         const fc = [colById(C, "name"), ...C.filter(c => c.t)];
-        const val = (f, i, c) =>
+        const val = (/** @type {TFilter} */ f, /** @type {number} */ i, c) =>
           f.op === "empty" || f.op === "full"
             ? `<span class="o01nt-nv"></span>`
             : c.t === "enum"
@@ -419,7 +467,7 @@ export function start() {
         }
         <footer><button class="btn sm" data-t-fadd>${K.ic("plus")}Add a filter</button></footer></div>`;
       }
-      function sortPop(K, C) {
+      function sortPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         if (rm())
           return `<div class="o01nt-pop o01nt-menu r"><small class="h">Sort the people by</small>${C.filter(
             c => c.t && (rm().can.sort || []).includes(c.id)
@@ -444,7 +492,7 @@ export function start() {
           .join("")}
         <footer><button class="btn sm" data-t-sadd ${S.sort.length >= 3 ? "disabled" : ""}>${K.ic("plus")}Add a level</button></footer></div>`;
       }
-      function groupPop(K, C) {
+      function groupPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         const gc = C.filter(c => c.group);
         return `<div class="o01nt-pop o01nt-menu r"><small class="h">Group the people by</small>
         <button class="${S.group ? "" : "on"}" data-t-grp="">${ck(K, !S.group)}<span>No groups</span></button>
@@ -463,7 +511,7 @@ export function start() {
         })()}
         ${S.group ? `<footer><button class="btn xs" data-t-gall="1">Collapse all</button><button class="btn xs" data-t-gall="0">Expand all</button></footer>` : ""}</div>`;
       }
-      function colsPop(K, C) {
+      function colsPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         /* spec.name.g: the group of the pinned name column; drawn first, the name ticked and locked (it always stays) */
         const ng = spec.name.g
           ? `<div class="g" data-t-cg="${K.esc(spec.name.g)}"><small>${K.esc(spec.name.g)}</small><div class="o01nt-ci on lock" data-t-ci="name"><button disabled aria-disabled="true" data-tip="The name always stays"><i class="ck">${K.ic("check")}</i><span>${K.esc(spec.name.l)}</span></button><i class="o01nt-lk">${K.ic("lock")}</i></div></div>`
@@ -481,7 +529,7 @@ export function start() {
           .join("")}</div>
         <footer><span class="muted">${K.ic("pin")}The name always stays</span><span class="sp"></span><button class="btn xs" data-t-wreset ${Object.keys(S.wd).length || S.order.length ? "" : "disabled"}>Reset order and widths</button><button class="btn xs" data-t-colall ${S.hide.size ? "" : "disabled"}>Show all</button></footer></div>`;
       }
-      function editPop(K, C) {
+      function editPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         const ec = (spec.editable || []).map(id => colById(C, id)).filter(Boolean);
         return `<div class="o01nt-pop o01nt-menu">${ec
           .map(
@@ -495,13 +543,13 @@ export function start() {
           )
           .join("")}</div>`;
       }
-      function rmPop(K) {
+      function rmPop(/** @type {App} */ K) {
         const ps = base(K).filter(p => S.tick.has(spec.key(p)));
         return `<div class="o01nt-pop o01nt-svp r"><b>Remove ${ps.length} people from this need?</b><div class="o01nt-rml">${ps.map(p => `<span>${K.av(p, 22)}${K.esc(p.short)}</span>`).join("")}</div>
         <small>${K.ic("info")}They stay in People and in the CRM. Their messages are kept.</small>
         <footer><button class="btn sm" data-t-menu="rm">Cancel</button><button class="btn sm o01nt-bad" data-t-rmok>Remove ${ps.length}</button></footer></div>`;
       }
-      function suggest(K, C) {
+      function suggest(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         if (!S.q || rm()) return "";
         const B = base(K),
           out = [];
@@ -533,7 +581,7 @@ export function start() {
             : ""
         }</div>`;
       }
-      function bar(K, C, fil) {
+      function bar(/** @type {App} */ K, /** @type {TCol[]} */ C, fil) {
         const n = S.tick.size;
         if (n)
           return `<div class="o01nt-bar sel"><span class="o01nt-n"><b class="num">${n}</b>ticked</span>${spec.bulk ? spec.bulk(K, n) : ""}
@@ -555,7 +603,7 @@ export function start() {
         ${rm() ? "" : pw(K, "group", `<button class="btn sm ${S.group ? "act" : ""} ${S.menu === "group" ? "on" : ""}" data-t-menu="group">${K.ic("rows-3")}${S.group ? `Group: ${K.esc(gl)}` : "Group"}</button>`, () => groupPop(K, C))}
         ${pw(K, "cols", `<button class="btn sm ${S.menu === "cols" ? "on" : ""}" data-t-menu="cols">${K.ic("columns-3")}Columns<em class="num">${C.length - S.hide.size} of ${C.length}</em></button>`, () => colsPop(K, C))}</div>`;
       }
-      function chips(K, C) {
+      function chips(/** @type {App} */ K, /** @type {TCol[]} */ C) {
         if (!S.f.length && !S.group) return "";
         return `<div class="o01nt-chips">${S.f.map((f, i) => `<span class="o01nt-fc">${K.ic("list-filter")}<span>${fLabel(C, f)}</span><button data-t-fx="${i}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}
         ${S.group ? `<span class="o01nt-fc g">${K.ic("rows-3")}<span>Grouped by <b>${K.esc(colById(C, S.group).l)}</b></span><button data-t-grp="" data-tip="No groups">${K.ic("x")}</button></span>` : ""}
@@ -563,7 +611,7 @@ export function start() {
       }
       /*
        Counted on the shown columns. Opt-in per table: the Clients list sets it; a table without it is drawn as before. */
-      function head(K, C, vis) {
+      function head(/** @type {App} */ K, /** @type {TCol[]} */ C, /** @type {TCol[]} */ vis) {
         const gs = [];
         vis.forEach(c => {
           const g = gs[gs.length - 1];
@@ -576,15 +624,15 @@ export function start() {
           first.add(at);
           at += g.n;
         });
-        const lev = k => S.sort.findIndex(s => s.k === k);
-        const arrow = k => {
+        const lev = (/** @type {string} */ k) => S.sort.findIndex(s => s.k === k);
+        const arrow = (/** @type {string} */ k) => {
           const i = lev(k);
           return i < 0
             ? ""
             : K.ic(S.sort[i].d < 0 ? "arrow-down" : "arrow-up") +
                 (S.sort.length > 1 ? `<sup class="num">${i + 1}</sup>` : "");
         };
-        const sh = (k, inner) =>
+        const sh = (/** @type {string} */ k, inner) =>
           `<button class="o01sh ${lev(k) === 0 ? "on" : lev(k) > 0 ? "on2" : ""}" data-t-sort="${k}" data-tip="Sort by this column. Shift and click: a second level">${inner}${arrow(k)}</button>`;
         const allT = S._vis && S._vis.length > 0 && S._vis.every(id => S.tick.has(id));
         return {
@@ -593,7 +641,7 @@ export function start() {
         <div class="o01tr th"><span class="bc bs0"><label class="o01ck" data-tip="Tick every person shown"><input type="checkbox" data-t-tickall ${allT ? "checked" : ""}></label></span><span class="bc bs1">${sh("name", K.esc(spec.name.l))}</span>${vis.map((c, j) => `<span class="bc ${first.has(j) ? "g0" : ""} ${c.cl || ""}">${c.t && c.t !== "list" ? sh(c.id, c.th || K.esc(c.l)) : c.th || K.esc(c.l)}<i class="o01nt-rz" data-t-rz="${c.id}" data-tip="Drag to size. Double click: back to normal"></i></span>`).join("")}</div>`
         };
       }
-      function row(K, p, rank, vis, first) {
+      function row(/** @type {App} */ K, p, rank, vis, first) {
         const id = spec.key(p),
           tk = S.tick.has(id),
           sel = spec.sel && spec.sel() === id;
@@ -601,7 +649,7 @@ export function start() {
         <span class="bc bs1 who">${spec.name.td(p, rank)}</span>${vis.map((c, j) => `<span class="bc ${first.has(j) ? "g0" : ""} ${c.cl || ""}">${c.td(p)}</span>`).join("")}</div>`;
       }
       /* remote: one place per line found; a place not loaded yet is a grey line of the height of a plain row */
-      const skel = (i, vis) =>
+      const skel = (/** @type {number} */ i, vis) =>
         `<div class="o01tr o01pp-sk" data-t-i="${i}" style="height:${Math.round(EST.r)}px"><span class="bc bs0"></span><span class="bc bs1 who"><i class="o01pp-skb w1"></i></span>${vis.map(() => `<span class="bc"><i class="o01pp-skb"></i></span>`).join("")}</div>`;
       function rlist() {
         const R = rm(),
@@ -622,7 +670,14 @@ export function start() {
         S._rl = { n, v, list };
         return list;
       }
-      function body(K, C, vis, first, fil, ranks) {
+      function body(
+        /** @type {App} */ K,
+        /** @type {TCol[] | undefined} */ C,
+        /** @type {TCol[]} */ vis,
+        first,
+        fil,
+        ranks
+      ) {
         if (rm()) {
           S._rc = { K, vis, first };
           return rm().total()
@@ -672,7 +727,7 @@ export function start() {
         HT = new Map(),
         EST = { r: 49, g: 41 };
       const hOf = it => HT.get(it.k) || (it.g ? EST.g : EST.r);
-      function remoteVis(list, a, b) {
+      function remoteVis(list, /** @type {number} */ a, b) {
         const R = rm(),
           k = [];
         for (let i = a; i < b; i++) {
@@ -711,7 +766,7 @@ export function start() {
         }
         return (S._win = { list, off, i0, i1 });
       }
-      const rows2 = (list, a, b) =>
+      const rows2 = (list, /** @type {number} */ a, b) =>
         list
           .slice(a, b)
           .map(it => it.f())
@@ -719,7 +774,7 @@ export function start() {
       function win(list) {
         const w = span(list);
         if (w.all) return rows2(list, 0, list.length);
-        const sp = (k, h) =>
+        const sp = (/** @type {string} */ k, /** @type {number} */ h) =>
           `<div class="o01nt-sp" data-t-sp="${k}" style="height:${Math.round(h)}px;flex:none" aria-hidden="true"></div>`;
         return sp("t", w.off[w.i0]) + rows2(list, w.i0, w.i1) + sp("b", w.off[list.length] - w.off[w.i1]);
       }
@@ -763,6 +818,7 @@ export function start() {
         });
         if (plain) EST.r = plain;
       }
+      /** @param {boolean} [force] */
       function slide(card, force) {
         const t0 = window.__slideMs ? performance.now() : 0;
         try {
@@ -771,6 +827,7 @@ export function start() {
           if (t0) window.__slideMs.push(performance.now() - t0);
         }
       } /* a test sets window.__slideMs = [] to read the cost of each slide */
+      /** @param {boolean} [force] */
       function slide1(card, force) {
         const W0 = S._win;
         if (!W0 || W0.all || !card.isConnected) return;
@@ -839,7 +896,7 @@ export function start() {
         if (spec.afterSlide) spec.afterSlide();
       }
       /* the keys J and K: a focused row that is not drawn yet is scrolled to and drawn first */
-      function reveal(card, id) {
+      function reveal(/** @type {HTMLElement} */ card, /** @type {null} */ id) {
         const W0 = S._win;
         if (!W0 || W0.all) return;
         const j = W0.list.findIndex(it => it.k === "r" + id);
@@ -854,7 +911,7 @@ export function start() {
       }
 
       /* ---------- the table ---------- */
-      function html(K) {
+      function html(/** @type {App} */ K) {
         const C = cols(K),
           vis = C.filter(c => !S.hide.has(c.id)),
           fil = rm() ? [] : rowsOf(K, C),
@@ -997,7 +1054,7 @@ export function start() {
           );
         go();
       };
-      function paintBody(root, K) {
+      function paintBody(root, /** @type {App} */ K) {
         if (rm()) {
           qsync();
           return;
@@ -1025,7 +1082,7 @@ export function start() {
         K.icons && K.icons();
       }
       /* remote: every line of the view is asked from the answer (spec.remote.every) before the file is made */
-      function download(K, which) {
+      function download(/** @type {App} */ K, which) {
         const C = cols(K),
           vis = C.filter(c => !S.hide.has(c.id));
         if (rm() && rm().every) {
@@ -1036,7 +1093,7 @@ export function start() {
         }
         write(K, vis, which === "ticked" ? base(K).filter(p => S.tick.has(spec.key(p))) : rowsOf(K, C));
       }
-      function write(K, vis, ps) {
+      function write(/** @type {App} */ K, /** @type {TCol[]} */ vis, ps) {
         const q = v => `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`;
         const csv = [
           [spec.name.l, ...vis.map(c => c.l)].map(q).join(","),
@@ -1058,7 +1115,7 @@ export function start() {
         K.toast(`${name}: ${ps.length} people, ${vis.length + 1} columns`);
       }
       /* 4 Dec, v3-need: the PDF is made in the page: the rows on screen go to the print view of the browser, which saves them as a PDF */
-      function pdf(K) {
+      function pdf(/** @type {App} */ K) {
         const C = cols(K),
           vis = C.filter(c => !S.hide.has(c.id)),
           ps = rowsOf(K, C),
@@ -1086,7 +1143,7 @@ export function start() {
         }
         K.toast(`PDF of ${ps.length} people: choose Save as PDF in the print view`);
       }
-      function setF(i, patch, K) {
+      function setF(/** @type {number} */ i, patch, /** @type {App} */ K) {
         const C = S._C || cols(K),
           f = { ...S.f[i], ...patch },
           c = colById(C, f.c);
@@ -1164,7 +1221,7 @@ export function start() {
         }
       }
       const cue = (card, bw) => O01TABLE.edge(bw);
-      function mount(root, K) {
+      function mount(root, /** @type {App} */ K) {
         const card = root.querySelector("[data-t-card]");
         if (!card) return;
         const bw = card.querySelector(".o01bw"),
@@ -1546,7 +1603,7 @@ export function start() {
               x0 = e.clientX,
               w0 = W(c);
             let on = false;
-            const mv = ev => {
+            const mv = (/** @type {MouseEvent} */ ev) => {
               if (!on) {
                 if (Math.abs(ev.clientX - x0) < 3) return;
                 on = true;
@@ -1577,7 +1634,7 @@ export function start() {
               item = gp.closest("[data-t-ci]"),
               grp = gp.closest("[data-t-cg]");
             item.classList.add("drag");
-            const mv = ev => {
+            const mv = (/** @type {MouseEvent} */ ev) => {
               const its = [...grp.querySelectorAll("[data-t-ci]")].filter(x => x !== item),
                 at = its.find(x => {
                   const r = x.getBoundingClientRect();
@@ -1609,7 +1666,7 @@ export function start() {
         });
       }
 
-      function key(k, e, K) {
+      function key(k, e, /** @type {App} */ K) {
         const ids = S._vis || [],
           i = ids.indexOf(S.foc);
         const mark = () => {

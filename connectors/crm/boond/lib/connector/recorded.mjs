@@ -14,9 +14,10 @@ import { READ_ACTION_RE } from "./guard.mjs";
 
 const DIR = new URL("./recorded/", import.meta.url);
 const ACTION_RE = /^[A-Za-z][A-Za-z0-9]{0,79}$/;
+/** The recorded file of each action, read once; null: none. @type {Map<string, { byId?: { [id: string]: unknown }, result: { data?: unknown, meta?: object } } | null>} */
 const cache = new Map();
 
-function fileOf(action) {
+function fileOf(/** @type {string} */ action) {
   if (!cache.has(action)) {
     const url = new URL(`./${action}.json`, DIR);
     cache.set(action, existsSync(url) ? JSON.parse(readFileSync(url, "utf8")) : null);
@@ -24,12 +25,13 @@ function fileOf(action) {
   return cache.get(action);
 }
 
-const words = s =>
+const words = (/** @type {unknown} */ s) =>
   String(s ?? "")
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
 
+/** @param {{ data?: unknown, meta?: object }} result @param {{ [name: string]: unknown }} input */
 function search(result, input) {
   let rows = Array.isArray(result.data) ? result.data : [];
   if (input.opportunityStates !== undefined)
@@ -42,13 +44,14 @@ function search(result, input) {
       return want.every(w => have.toLowerCase().includes(w));
     });
   }
-  const page = Number.isInteger(input.page) && input.page > 1 ? input.page : 1;
+  const page = typeof input.page === "number" && Number.isInteger(input.page) && input.page > 1 ? input.page : 1;
   const size = Number(input.maxResults) > 0 ? Number(input.maxResults) : rows.length;
   const total = rows.length;
   rows = rows.slice((page - 1) * size, page * size);
   return structuredClone({ ...result, meta: { ...(result.meta ?? {}), totals: { rows: total } }, data: rows });
 }
 
+/** @param {string} action @param {{ [name: string]: unknown }} [input] */
 export async function recordedExecute(action, input = {}) {
   if (typeof action !== "string" || !ACTION_RE.test(action) || !READ_ACTION_RE.test(action)) {
     throw new NexusAdapterError(

@@ -4,6 +4,7 @@
    pool        ?source=<kind> (repeatable, empty = every source) &tab=all|bench|interviewed|sourced &q=<text>
    pool-merge  ?merge=<person merge id>  or  ?a=<kind>:<id>[&b=<kind>:<id>]  (kind person|crm), or nothing */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
 import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
 import {
@@ -17,6 +18,7 @@ import { readPoolMerge } from "../../usecases/pool/read-pool-merge.mjs";
 
 const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
+/** @param {Ctx} ctx @param {import("zod").ZodType} schema @param {{ screen: string, at: string, data: unknown }} envelope */
 function checked(ctx, schema, envelope) {
   const r = schema.safeParse(envelope);
   if (!r.success) {
@@ -28,29 +30,30 @@ function checked(ctx, schema, envelope) {
   return r.data;
 }
 
-function parseRef(ctx, raw, field) {
+function parseRef(/** @type {Ctx} */ ctx, /** @type {string | null} */ raw, /** @type {string} */ field) {
   if (raw === null) return null;
   const i = raw.indexOf(":");
   const kind = i > 0 ? raw.slice(0, i) : "";
   const id = i > 0 ? raw.slice(i + 1) : "";
-  if (!POOL_REF_KINDS.includes(kind) || !id) ctx.fail("invalid", `${field} must read person:<id> or crm:<id>`, field);
+  if (!POOL_REF_KINDS.some(k => k === kind) || !id)
+    ctx.fail("invalid", `${field} must read person:<id> or crm:<id>`, field);
   return { kind, id };
 }
 
-async function poolRead(ctx) {
+async function poolRead(/** @type {Ctx} */ ctx) {
   const me = await requireRole(ctx, "member");
   if (!me) return;
   const sources = ctx.query.getAll("source");
-  const unknown = sources.filter(s => !SOURCE_KINDS.includes(s));
+  const unknown = sources.filter(s => !SOURCE_KINDS.some(k => k === s));
   if (unknown.length) ctx.fail("invalid", `unknown source: ${unknown.join(", ")}`, "source");
   const tab = ctx.query.get("tab") ?? "all";
-  if (!POOL_TABS.includes(tab)) ctx.fail("invalid", `tab must be one of ${POOL_TABS.join(", ")}`, "tab");
+  if (!POOL_TABS.some(t => t === tab)) ctx.fail("invalid", `tab must be one of ${POOL_TABS.join(", ")}`, "tab");
   const q = (ctx.query.get("q") ?? "").trim() || null;
   const data = await readPool(ctx.db, { memberId: me.member.id, sources: [...new Set(sources)], tab, q });
   return checked(ctx, poolReadSchema, { screen: "pool", at: nowIso(), data });
 }
 
-async function poolMergeRead(ctx) {
+async function poolMergeRead(/** @type {Ctx} */ ctx) {
   const me = await requireRole(ctx, "member");
   if (!me) return;
   const mergeId = ctx.query.get("merge") || null;

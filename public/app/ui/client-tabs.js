@@ -22,7 +22,7 @@ export function start() {
     const P = CL.parts,
       K0 = () => APP,
       esc = s => K0().esc(s == null ? "" : String(s)),
-      ic = n => K0().ic(n);
+      ic = (/** @type {string} */ n) => K0().ic(n);
     const norm = s =>
       String(s || "")
         .normalize("NFD")
@@ -30,7 +30,7 @@ export function start() {
         .toLowerCase()
         .trim();
     const num = v => (+v || 0).toLocaleString("en-US"),
-      plural = (n, w, ws) => `${num(n)} ${n === 1 ? w : ws || w + "s"}`;
+      plural = (n, /** @type {string} */ w, ws) => `${num(n)} ${n === 1 ? w : ws || w + "s"}`;
     const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
       MONL = [
         "January",
@@ -86,7 +86,7 @@ export function start() {
           (ST[id] = { af: "all", cf: "all", pf: "all", pn: 50, act: [], prop: [], q: "", cq: "", fo: new Set() })
         );
       };
-    const redo = (root, sel, html, c) => {
+    const redo = (root, /** @type {string} */ sel, /** @type {string} */ html, c) => {
       const h = root.querySelector(sel);
       if (h) {
         h.innerHTML = html;
@@ -130,12 +130,21 @@ export function start() {
       const n = daysTo(d);
       return `${long(d)} · ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
     };
-    const strip = h =>
+    const strip = (/** @type {string} */ h) =>
       String(h)
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ");
     /* one line of the timeline: k = the kind (the chip), act = a CRM action (counted by "Load older") */
-    const mk = (k, ico, tone, title, sub, right, at, o) => ({
+    const mk = (
+      /** @type {string} */ k,
+      /** @type {string} */ ico,
+      /** @type {string} */ tone,
+      /** @type {string} */ title,
+      /** @type {string} */ sub,
+      /** @type {string} */ right,
+      at,
+      o
+    ) => ({
       k,
       at,
       act: !!(o && o.act),
@@ -367,9 +376,9 @@ export function start() {
       ["need", "Needs"],
       ["other", "Other"]
     ];
-    const findBox = attr =>
+    const findBox = (/** @type {string} */ attr) =>
       `<label class="o01in o01cl2t-find">${ic("search")}<input ${attr} autocomplete="off" spellcheck="false" placeholder="Find" aria-label="Find in this tab"></label><small class="o01cl2t-found" data-o01cl2t-found></small>`;
-    const chipBar = (c, list, on, attr) =>
+    const chipBar = (c, list, on, /** @type {string} */ attr) =>
       `<div class="o01cl2t-bar"><div ${attr}>${P.chips(
         list.filter((x, i) => !i || x.n > 0),
         on
@@ -382,7 +391,7 @@ export function start() {
         n: id === "all" ? ev.length : ev.filter(e => e.k === id).length
       }));
     };
-    const found = (root, q, n) => {
+    const found = (root, q, /** @type {number} */ n) => {
       const e = root.querySelector("[data-o01cl2t-found]");
       if (e) e.textContent = q ? `${n} found` : "";
     };
@@ -391,7 +400,7 @@ export function start() {
         r = actStream(c, s.af, s.q);
       return `${chipBar(c, actChips(c), s.af, 'data-o01cl2t-chipbar="act"')}<div class="o01cl2t-stack" data-o01cl2t-stream>${r.html}</div>`;
     };
-    function paintAct(root, c, chips) {
+    function paintAct(root, c, /** @type {boolean} */ chips) {
       const s = st(c),
         r = actStream(c, s.af, s.q);
       if (chips)
@@ -517,7 +526,7 @@ export function start() {
     }
     const convList = c => {
       const th = THREADS(c),
-        n = k => th.filter(x => cls(x) === k).length;
+        n = (/** @type {string} */ k) => th.filter(x => cls(x) === k).length;
       return [
         { id: "all", label: "All", n: th.length },
         { id: "turn", label: "Your turn", n: n("turn") },
@@ -534,12 +543,12 @@ export function start() {
       const s = st(c);
       return `${THREADS(c).length ? chipBar(c, convList(c), s.cf, 'data-o01cl2t-chipbar="conv"') : ""}<div class="o01cl2t-stack" data-o01cl2t-stream>${convBody(c, s.cf, s.cq).html}</div>`;
     }
-    const openInbox = (c, idx) => {
+    const openInbox = (c, /** @type {number} */ idx) => {
       if (idx >= 0) shared.O01INBOXNEED = idx;
       c.K.go("o01-inbox");
     };
     function convMount(root, c) {
-      const paint = chips => {
+      const paint = (/** @type {boolean} */ chips) => {
         const c2 = CL.ctx(),
           s = st(c2),
           r = convBody(c2, s.cf, s.cq);
@@ -621,7 +630,7 @@ export function start() {
       };
     const reach = o => {
       o = o || ZERO;
-      const g = k => o[k] || 0;
+      const g = (/** @type {string} */ k) => o[k] || 0;
       return [
         g("idea") + g("sent") + g("meeting") + g("go") + g("declined-client") + g("declined-person"),
         g("sent") + g("meeting") + g("go") + g("declined-client"),
@@ -630,7 +639,7 @@ export function start() {
       ];
     };
     const add = (a, b) => a.map((v, i) => v + b[i]);
-    const sumOut = (needs, k) => needs.reduce((a, n) => a + ((n.byOutcome || ZERO)[k] || 0), 0);
+    const sumOut = (needs, /** @type {string} */ k) => needs.reduce((a, n) => a + ((n.byOutcome || ZERO)[k] || 0), 0);
     function funnel(c) {
       const needs = c.rec.needs.filter(n => n.proposals),
         by = new Map();
@@ -710,7 +719,7 @@ export function start() {
       const w = norm(s).replace(/[.]/g, "").split(/\s+/).filter(Boolean);
       return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}` : w[0] || "";
     };
-    const reasons = (rows, cls) => {
+    const reasons = (rows, /** @type {string} */ cls) => {
       const m = new Map();
       rows
         .filter(r => r.outcome.class === cls)
@@ -720,7 +729,14 @@ export function start() {
         });
       return [...m.entries()].sort((a, b) => b[1] - a[1]);
     };
-    const barCard = (id, icon, title, list, tone, empty) => {
+    const barCard = (
+      /** @type {string} */ id,
+      /** @type {string} */ icon,
+      /** @type {string} */ title,
+      list,
+      /** @type {string} */ tone,
+      /** @type {string} */ empty
+    ) => {
       const sum = list.reduce((a, e) => a + e[1], 0),
         max = Math.max(1, ...list.map(e => e[1]));
       return P.card(
@@ -798,7 +814,7 @@ export function start() {
     const propChips = c => {
       const rows = props(c),
         s = st(c),
-        n = k => rows.filter(r => (r.outcome && r.outcome.class) === k).length;
+        n = (/** @type {string} */ k) => rows.filter(r => (r.outcome && r.outcome.class) === k).length;
       const list = [{ id: "all", label: "All", n: rows.length }].concat(
         ["idea", "sent", "meeting", "go", "declined-client", "declined-person", "unknown"].map(k => ({
           id: k,

@@ -14,7 +14,17 @@ const withheld = {
   phone_numbers: true
 };
 
-const job = (title, role, sub_role, levels, company, size, industry, start_date, location) => ({
+const job = (
+  /** @type {string} */ title,
+  /** @type {string} */ role,
+  /** @type {string | null} */ sub_role,
+  /** @type {string[]} */ levels,
+  /** @type {string} */ company,
+  /** @type {string} */ size,
+  /** @type {string} */ industry,
+  /** @type {string} */ start_date,
+  /** @type {string} */ location
+) => ({
   company: { name: company, size, industry },
   title: { name: title, role, sub_role, levels },
   start_date,
@@ -23,7 +33,12 @@ const job = (title, role, sub_role, levels, company, size, industry, start_date,
   location_names: [location],
   summary: null
 });
-const past = (title, company, start_date, end_date) => ({
+const past = (
+  /** @type {string} */ title,
+  /** @type {string} */ company,
+  /** @type {string} */ start_date,
+  /** @type {string} */ end_date
+) => ({
   company: { name: company, size: null, industry: null },
   title: { name: title, role: null, sub_role: null, levels: [] },
   start_date,
@@ -32,16 +47,24 @@ const past = (title, company, start_date, end_date) => ({
   location_names: [],
   summary: null
 });
-const school = (name, degrees, majors, start_date, end_date) => ({
+const school = (
+  /** @type {string} */ name,
+  /** @type {string[]} */ degrees,
+  /** @type {string[]} */ majors,
+  /** @type {string} */ start_date,
+  /** @type {string} */ end_date
+) => ({
   school: { name, type: "post-secondary institution" },
   degrees,
   majors,
   start_date,
   end_date
 });
-const lang = (...names) => names.map(name => ({ name, proficiency: null }));
+const lang = (/** @type {string[]} */ ...names) => names.map(name => ({ name, proficiency: null }));
 
-function person(n, full_name, p) {
+/** @typedef {{ location_name: string, country: string, continent: string, summary?: string, skills: string[], languages: ReturnType<typeof lang>,
+      experience: [ReturnType<typeof job>, ...ReturnType<typeof past>[]], education: ReturnType<typeof school>[] }} Given */
+function person(/** @type {number} */ n, /** @type {string} */ full_name, /** @type {Given} */ p) {
   const [first_name, last_name] = full_name.split(" ");
   const current = p.experience[0];
   return {

@@ -11,6 +11,9 @@
    The Nexus user id comes from the session only. The write is one transaction; `record.changed` is published
    after the commit. The answer is the action envelope { ok: true, action, at, changes, undoId: null, screens }. */
 
+/** @import { Ctx } from "../../router.mjs" */
+import { faultOf } from "../../db/database.mjs";
+/** @import { Database } from "../../db/database.mjs" */
 import { z } from "zod";
 import { ERROR_STATUS, changeSchema, screenIdSchema } from "../../../../src/contracts/index.mjs";
 import { readPerson, requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
@@ -41,12 +44,17 @@ const createProfileResultSchema = z
   })
   .strict();
 
-function refuse(ctx, code, message, field = null) {
+function refuse(
+  /** @type {Ctx} */ ctx,
+  /** @type {import("../../router.mjs").ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null} */ field = null
+) {
   ctx.json(ERROR_STATUS[code], { ok: false, action: CREATE_PROFILE_ACTION, error: { code, message, field } });
   return undefined;
 }
 
-async function handler(ctx) {
+async function handler(/** @type {Ctx} */ ctx) {
   const p = await readPerson(ctx);
   if (!p) {
     await requirePerson(ctx); // no identity: the identity part answers 401 (no statement)
@@ -58,7 +66,11 @@ async function handler(ctx) {
   const parsed = createProfileInputSchema.safeParse(await ctx.readJson());
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const field = issue.path.length ? String(issue.path[0]) : (issue.keys?.[0] ?? null);
+    const field = issue.path.length
+      ? String(issue.path[0])
+      : issue.code === "unrecognized_keys"
+        ? (issue.keys[0] ?? null)
+        : null;
     const message =
       issue.code === "unrecognized_keys"
         ? `${field}: this field cannot be set`
@@ -80,7 +92,7 @@ async function handler(ctx) {
     });
   } catch (e) {
     console.error(
-      `[settings] req=${ctx.requestId} create-profile saved member ${done.memberId} but the live event failed: ${e.message}`
+      `[settings] req=${ctx.requestId} create-profile saved member ${done.memberId} but the live event failed: ${faultOf(e).message}`
     );
   }
   return createProfileResultSchema.parse({

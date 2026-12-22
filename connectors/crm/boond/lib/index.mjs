@@ -23,7 +23,7 @@ export { decodeRealRecordId } from "./record-id.mjs";
 export { MAX_ROWS } from "./constants.mjs";
 
 /**
- * @param {{ execute?: ((action: string, input: object) => Promise<unknown>) | null, now?: () => Date, writes?: boolean,
+ * @param {{ execute?: import("./call.mjs").Execute, now?: () => Date, writes?: boolean,
  *   units?: Record<string, Record<string, number>>, findNeed?: (needId: string) => Promise<object|null> }} [options]
  * @returns {import('../../../../src/contracts/types.ts').CrmAdapter}
  */

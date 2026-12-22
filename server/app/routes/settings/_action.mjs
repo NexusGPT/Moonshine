@@ -9,17 +9,30 @@
    5. the answer: ActionResult { ok: true, action, at, changes, undoId: null, screens }, checked against the contract.
    An error answers { ok: false, action, error } with the code's HTTP status (docs/CONTRACT.md "Action envelope"). */
 
-import { parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { SettingsRefusal } from "../../usecases/settings/index.mjs";
 import { NO_ACCESS_MESSAGE, NO_ROW_MESSAGE } from "./_screen.mjs";
 
-function refuse(ctx, action, code, message, field = null) {
+function refuse(
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null} */ field = null
+) {
   ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
   return undefined;
 }
 
+/** @template {ActionNameKey} N @param {Ctx} ctx @param {N} action
+    @param {(db: Database, given: { memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]> }) => Promise<{ id: string, changes: unknown }>} work
+    @param {{ record: string, screens: readonly string[] }} where */
 export async function runAction(ctx, action, work, { record, screens }) {
   const me = await requirePerson(ctx);
   if (!me) return undefined;
@@ -28,7 +41,11 @@ export async function runAction(ctx, action, work, { record, screens }) {
   const parsed = parseActionInput(action, await ctx.readJson());
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const field = issue.path.length ? String(issue.path[0]) : (issue.keys?.[0] ?? null);
+    const field = issue.path.length
+      ? String(issue.path[0])
+      : issue.code === "unrecognized_keys"
+        ? (issue.keys[0] ?? null)
+        : null;
     return refuse(ctx, action, "invalid", `${field ?? "input"}: ${issue.message}`, field);
   }
   let done;
@@ -42,7 +59,7 @@ export async function runAction(ctx, action, work, { record, screens }) {
     publish(me.member.id, { event: "record.changed", payload: { record, id: done.id, screens: [...screens] } });
   } catch (e) {
     console.error(
-      `[settings] req=${ctx.requestId} ${action} saved ${record} ${done.id} but the live event failed: ${e.message}`
+      `[settings] req=${ctx.requestId} ${action} saved ${record} ${done.id} but the live event failed: ${faultOf(e).message}`
     );
   }
   return actionResultSchema.parse({

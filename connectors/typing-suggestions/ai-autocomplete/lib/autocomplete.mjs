@@ -39,7 +39,17 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError, messageOf } from "../../../../server/connectors/errors.mjs";
+
+/** @import { Env } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** One piece the service read from the typed text; each part is checked as it is used. @typedef {{ type?: unknown, text?: unknown, value?: unknown, state?: unknown, source?: unknown }} Segment */
+/** What /api/suggest answers: only the parts read here. @typedef {{ data?: { input?: Segment[], suggestions?: (string | Segment)[] } } | null | undefined} Answer */
+/** The credentials of one call, or why there are none. @typedef {{ kind: "recorded", bearer: string, secrets: string[] } | { kind: "public", bearer: string, secrets: string[] }
+      | { kind: "secret", key: string, product: string, secrets: string[] } | { reason: string }} Creds */
+/** The transport: fetch, or a stand-in. @typedef {(url: string, init: { method: string, signal: AbortSignal, headers: { [name: string]: string }, body: string }) => Promise<{ status: number, text: () => Promise<string> }>} Send */
+
+/** The value of a field of a caught value, or undefined. @param {unknown} e @param {string} k @returns {unknown} */
+const prop = (e, k) => (typeof e === "object" && e !== null ? Reflect.get(e, k) : undefined);
 
 export const SERVICE_BASE = "https://api.ai-autocomplete.com";
 export const TOKEN_PATH = "/api/auth/token";
@@ -51,6 +61,7 @@ const PUB_VAR = "APP_AUTOCOMPLETE_PUBLIC_KEY_FILE";
 const LOG = "[typing-suggestions/ai-autocomplete]";
 export const FIELDS = ["Location", "Job title", "Years of experience", "Industry", "Languages", "Skills"];
 /* the field ids of the page (public/app/ui/screen.js RID) -> the six fields */
+/** @type {{ [id: string]: string }} */
 const FIELD_IDS = {
   loc: "Location",
   titles: "Job title",
@@ -64,13 +75,14 @@ const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
 
 /** The service's address: its own, or a stand-in on 127.0.0.1 named by APP_AUTOCOMPLETE_BASE. */
-export function baseOf(env = {}) {
+export function baseOf(/** @type {Env} */ env = {}) {
   const b = typeof env.APP_AUTOCOMPLETE_BASE === "string" ? env.APP_AUTOCOMPLETE_BASE.trim().replace(/\/+$/, "") : "";
   return STAND_IN.test(b) ? b : SERVICE_BASE;
 }
 
 /** What the page sends back from the previous answer: [{ type, value }], at most 40, each a plain type name and a short text. */
-export function cleanIdentified(list) {
+export function cleanIdentified(/** @type {unknown} */ list) {
+  /** @type {{ type: string, value: string }[]} */
   const out = [];
   for (const x of Array.isArray(list) ? list : []) {
     const type = typeof x?.type === "string" ? x.type.trim() : "",
@@ -83,7 +95,8 @@ export function cleanIdentified(list) {
 }
 
 /** The pieces the service inferred from the typed text, as it sent them: the list to send back with the next request. */
-export function identifiedOf(answer) {
+export function identifiedOf(/** @type {Answer} */ answer) {
+  /** @type {{ type: string, value: string }[]} */
   const out = [];
   for (const s of Array.isArray(answer?.data?.input) ? answer.data.input : []) {
     const type = typeof s?.type === "string" ? s.type : "",
@@ -103,7 +116,7 @@ export function identifiedOf(answer) {
 }
 
 /** The service's types are set per product in its editor: map a type name to one of the six fields, or null. */
-export function fieldOf(type) {
+export function fieldOf(/** @type {unknown} */ type) {
   const t = String(type || "").toLowerCase();
   if (!t || t === "intent" || t === "placeholder") return null;
   if (/lang/.test(t)) return "Languages";
@@ -120,8 +133,9 @@ export function fieldOf(type) {
 /** The answer of /api/suggest -> [{ field, type, text, unsure }]: only segments read from the typed text, whose text is a part
     of the sentence. Never a value the sentence does not hold. field: one of the six when the type names one, else null; type:
     the service's own type, which the page maps to every field of the manual search (an unknown type shows as a keyword). */
-export function mapAnswer(answer, sentence) {
+export function mapAnswer(/** @type {Answer} */ answer, /** @type {string} */ sentence) {
   const lo = String(sentence || "").toLowerCase(),
+    /** @type {{ field: string | null, type: string, text: string, unsure: boolean }[]} */
     out = [];
   const segs = Array.isArray(answer?.data?.input) ? answer.data.input : [];
   for (const s of segs) {
@@ -150,8 +164,9 @@ export function mapAnswer(answer, sentence) {
 
 /** The service's suggestions for one field: words (a text, or { text | value, type }), up to ten, none twice; a suggestion whose
     type names another of the six fields than the one asked is left out. */
-export function suggestionsOf(answer, field) {
+export function suggestionsOf(/** @type {Answer} */ answer, /** @type {string} */ field) {
   const want = FIELD_IDS[field] ?? (FIELDS.includes(field) ? field : null);
+  /** @type {string[]} */
   const out = [];
   for (const s of Array.isArray(answer?.data?.suggestions) ? answer.data.suggestions : []) {
     const text =
@@ -171,12 +186,12 @@ export function suggestionsOf(answer, field) {
   return out;
 }
 
-const fileSetting = (env, name, fallback) => {
+const fileSetting = (/** @type {Env} */ env, /** @type {string} */ name, /** @type {string} */ fallback) => {
   const v = env[name];
   const p = typeof v === "string" && v.trim() ? v.trim() : fallback;
   return p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p;
 };
-const readTrim = async file => {
+const readTrim = async (/** @type {string} */ file) => {
   if (!file) return "";
   try {
     return (await readFile(file, "utf8")).trim();
@@ -186,6 +201,7 @@ const readTrim = async file => {
 };
 
 /** A fetch that answers from the recorded replies and calls nothing. */
+/** @param {string} file @returns {Send} */
 function replayFetch(file) {
   return async (url, init) => {
     const R = JSON.parse(await readFile(file, "utf8"));
@@ -195,21 +211,29 @@ function replayFetch(file) {
       p === TOKEN_PATH
         ? R.token
         : p === SUGGEST_PATH
-          ? (R.suggest.find(s => s.raw_query === body?.data?.raw_query)?.answer ?? R.otherwise)
+          ? (R.suggest.find(
+              (/** @type {{ raw_query: string, answer: Answer }} */ s) => s.raw_query === body?.data?.raw_query
+            )?.answer ?? R.otherwise)
           : null;
     return { status: json ? 200 : 404, text: async () => JSON.stringify(json ?? {}) };
   };
 }
 
+/** @param {{ env?: Env, fetch?: Send | null, timeoutMs?: number }} [given] */
 export function createClient({ env = process.env, fetch = null, timeoutMs = TIMEOUT_MS } = {}) {
+  /** @type {{ product: string, token: string, until: number } | null} */
   let token = null; /* { product, token, until (ms) } in memory only */
   const recorded = () =>
     typeof env.APP_AUTOCOMPLETE_RECORDED === "string" && env.APP_AUTOCOMPLETE_RECORDED.trim()
       ? path.resolve(env.APP_AUTOCOMPLETE_RECORDED.trim())
       : "";
-  const fetcher = () => (recorded() ? replayFetch(recorded()) : (fetch ?? ((u, o) => globalThis.fetch(u, o))));
+  const fetcher = () =>
+    recorded()
+      ? replayFetch(recorded())
+      : (fetch ?? ((/** @type {string} */ u, /** @type {Parameters<Send>[1]} */ o) => globalThis.fetch(u, o)));
 
   /** { kind: "public" | "secret" | "recorded", ... } or { reason } when the service is not set up on this server. */
+  /** @returns {Promise<Creds>} */
   async function credentials() {
     if (recorded()) return { kind: "recorded", bearer: "recorded", secrets: [] };
     let pub = await readTrim(fileSetting(env, PUB_VAR, ""));
@@ -227,7 +251,12 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
     return { kind: "secret", key, product, secrets: [key] };
   }
 
-  async function call(p, auth, body, scrub) {
+  async function call(
+    /** @type {string} */ p,
+    /** @type {string} */ auth,
+    /** @type {unknown} */ body,
+    /** @type {(t: unknown) => string} */ scrub
+  ) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -250,7 +279,7 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
         status: 0,
         why: ctrl.signal.aborted
           ? `no answer within ${timeoutMs} ms`
-          : scrub(err?.cause?.message ?? err?.message ?? err)
+          : scrub(prop(prop(err, "cause"), "message") ?? prop(err, "message") ?? err)
       };
     } finally {
       clearTimeout(timer);
@@ -258,7 +287,11 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
   }
 
   /** A failed call -> ConnectorError, its words scrubbed and logged. */
-  const fail = (r, what, scrub) => {
+  const fail = (
+    /** @type {{ status: number, json?: { error?: { code?: unknown } } | null, why?: string }} */ r,
+    /** @type {string} */ what,
+    /** @type {(t: unknown) => string} */ scrub
+  ) => {
     const code = r.status === 401 || r.status === 403 ? "refused" : r.status === 429 ? "rate-limited" : "unavailable";
     const why = scrub(
       r.status
@@ -270,10 +303,14 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
   };
 
   /** One question to /api/suggest with the credentials: the service's answer, or throws ConnectorError. */
-  async function ask(c, data, meta) {
+  async function ask(
+    /** @type {Exclude<Creds, { reason: string }>} */ c,
+    /** @type {{ [name: string]: unknown }} */ data,
+    /** @type {{ [name: string]: unknown }} */ meta
+  ) {
     const secrets = [...c.secrets];
-    const scrub = t => secrets.reduce((s, k) => s.split(k).join("[key]"), String(t));
-    const send = auth =>
+    const scrub = (/** @type {unknown} */ t) => secrets.reduce((s, k) => s.split(k).join("[key]"), String(t));
+    const send = (/** @type {string} */ auth) =>
       call(
         SUGGEST_PATH,
         auth,
@@ -285,7 +322,7 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
       if (r.status !== 200 || !r.json) throw fail(r, "could not read the sentence", scrub);
       return r.json;
     }
-    const tokenOf = async force => {
+    const tokenOf = async (/** @type {boolean} */ force) => {
       if (!force && token && token.product === c.product && token.until > Date.now()) return token.token;
       const r = await call(TOKEN_PATH, c.key, { product_id: c.product }, scrub);
       const t = r.json?.access_token;
@@ -306,7 +343,7 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
     return r.json;
   }
 
-  const textOf = v => {
+  const textOf = (/** @type {unknown} */ v) => {
     if (typeof v !== "string") throw new ConnectorError("invalid", "give the typed text as text");
     const t = v.replace(/\s+/g, " ").trim();
     if (t.length > TEXT_MAX) throw new ConnectorError("invalid", `the text is longer than ${TEXT_MAX} characters`);
@@ -314,11 +351,18 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
   };
 
   return {
-    async readSentence({ text, identified, session, language } = {}) {
+    async readSentence(
+      /** @type {{ text?: unknown, identified?: unknown, session?: unknown, language?: unknown }} */ {
+        text,
+        identified,
+        session,
+        language
+      } = {}
+    ) {
       const t = textOf(text);
       if (!t) throw new ConnectorError("invalid", "give the typed sentence as text");
       const c = await credentials();
-      if (c.reason) throw new ConnectorError("not-connected", c.reason);
+      if ("reason" in c) throw new ConnectorError("not-connected", c.reason);
       const ident = cleanIdentified(identified);
       const ses = typeof session === "string" && UUID4.test(session.trim()) ? session.trim() : randomUUID();
       const lang = typeof language === "string" && LOCALE.test(language.trim()) ? language.trim() : "";
@@ -331,19 +375,20 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
     },
 
     /* No key on this server: no suggestion and no call (as the sentence box without the service). */
-    async suggest({ field, text } = {}) {
+    async suggest(/** @type {{ field?: unknown, text?: unknown }} */ { field, text } = {}) {
       if (typeof field !== "string" || !field.trim()) throw new ConnectorError("invalid", "name the field being typed");
       const t = textOf(text);
       if (!t) return { suggestions: [] };
       const c = await credentials();
-      if (c.reason) return { suggestions: [] };
+      if ("reason" in c) return { suggestions: [] };
       const json = await ask(c, { raw_query: t }, { session_id: randomUUID() });
       return { suggestions: suggestionsOf(json, field.trim()) };
     },
 
     /* A typed key (the Connections screen) is tried as it is; else the key of this server. */
-    async test(typed) {
+    async test(/** @type {unknown} */ typed) {
       const k = typeof typed === "string" ? typed.trim() : "";
+      /** @type {Creds} */
       let c;
       if (k.startsWith("pk_v1_")) c = { kind: "public", bearer: k, secrets: [k] };
       else if (k.startsWith("sk_v1_")) {
@@ -362,12 +407,12 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
           reason: "this is not a key of the service: a public key starts pk_v1_, a secret key sk_v1_"
         };
       else c = await credentials();
-      if (c.reason) return { state: "failed", reason: c.reason };
+      if ("reason" in c) return { state: "failed", reason: c.reason };
       try {
         await ask(c, { raw_query: "test" }, { session_id: randomUUID() });
         return { state: "connected" };
       } catch (e) {
-        return { state: "failed", reason: e.message };
+        return { state: "failed", reason: messageOf(e) };
       }
     }
   };

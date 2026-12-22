@@ -7,11 +7,13 @@
    main list (prev and next ids for J and K). No person (unknown id) -> not-found.
    Out: { record, list }. */
 
+/** @import { ListRaw, RecordRaw } from "./read-statement.mjs" */
 import { listPayload } from "./read-people.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
 import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
 import { productName } from "../../../settings/load.mjs";
 
+/** @param {ListRaw & RecordRaw} raw @param {string | null} needId */
 export function recordOf(raw, needId) {
   if (!raw.person) throw new PeopleRefusal("not-found", `Nobody in ${productName()} has this id`, "personId");
   const { payload, extras } = listPayload(raw, needId);

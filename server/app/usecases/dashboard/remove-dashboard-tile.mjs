@@ -2,10 +2,16 @@
    In: { db, me, input: { tileId } }. Out: { id, changes, notify }. Refusals: not-found, forbidden
    (a tile the caller did not add). One transaction. */
 
+/** @import { Database, Queryable } from "../../db/database.mjs" */
+/** @import { Me, ActionInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
+/** @import { TileRow } from "./save-dashboard-tile.mjs" */
 import { refuse, change } from "./action-error.mjs";
 
+/** @param {{ db: Database, me: Me, input: ActionInput<"remove-dashboard-tile"> }} args */
 export async function removeDashboardTile({ db, me, input }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<Pick<TileRow, "id" | "owner" | "measure">>} */
     const { rows } = await tx.query("select id, owner, measure from dashboard_tile where id = $1 for update", [
       input.tileId
     ]);

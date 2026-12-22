@@ -2,7 +2,29 @@
    waiting list, the figures under the funnel and the person's tiles need, in one row.
    In: { me, scope, now } (me = the identity object of requirePerson). Out: the facts (below). */
 
+/** @import { Stage } from "../../../../src/contracts/types.ts" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { Me } from "../types.ts" */
+/** @import { Scope } from "./scope-sql.mjs" */
 import { SCOPE_CTES, iso, needTitle, personName, scopeParams } from "./scope-sql.mjs";
+
+/**
+ * The one row of the statement below (camelCase column names; the json columns carry the keys written in the SQL).
+ * @typedef {{
+ *   found: number,
+ *   kept: number,
+ *   cells: { stage: Stage, needId: string, memberId: string, n: number }[],
+ *   stageDays: { stage: Stage, median: number }[],
+ *   needs: { id: string, title: string, status: string, deadline: string | null, sample: boolean,
+ *            client: { id: string, name: string } | null, owner: { id: string, name: string } }[],
+ *   waiting: { personId: string, name: string, headline: string | null, needId: string, needTitle: string,
+ *              memberId: string, memberName: string, stage: Stage | null, keptAt: string, sample: boolean }[],
+ *   members: { id: string, name: string, target: number, interviews: number, sent: number }[],
+ *   credits: { seats: number, left: number | null },
+ *   tiles: { id: string, owner: string, measure: string, split: string | null, chart: string, position: number,
+ *            mine: boolean, sample: boolean }[]
+ * }} Facts
+ */
 
 /** The time zone a "week" is counted in (Monday 00:00 to Sunday 24:00): the firm's office zone. */
 export const WEEK_TIME_ZONE = "Europe/Brussels";
@@ -44,8 +66,9 @@ select
       'position', position, 'mine', owner->>'kind' = 'member', 'sample', sample) order by position, id)
     from dashboard_tile where (owner->>'kind' = 'member' and owner->>'memberId' = $1::text) or (owner->>'kind' = 'team' and owner->>'teamId' = $3::text)), '[]') as tiles`;
 
-/** Run the one statement. @returns {Promise<object>} the facts row (camelCase column names). */
+/** Run the one statement. @param {Database} db @param {{ me: Me, scope: Scope, now: string }} args @returns {Promise<Facts>} */
 export async function readFlowFacts(db, { me, scope, now }) {
+  /** @type {import("../../db/database.mjs").Rows<Facts>} */
   const { rows } = await db.query(FLOW_SQL, scopeParams({ me, scope, now }));
   return rows[0];
 }

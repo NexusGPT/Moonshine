@@ -2,6 +2,7 @@
    Wiring only: the envelope is the People part's _action.mjs, the work usecases/notes/add-note.mjs. The
    alert events raiseAlert queued inside the transaction are sent after the commit, with record.changed. */
 
+/** @import { Database } from "../../db/database.mjs" */
 import { actionRoute, recordChanged } from "../people/_action.mjs";
 import { addNote } from "../../usecases/notes/add-note.mjs";
 

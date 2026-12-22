@@ -30,7 +30,7 @@ test("connector_settings: plain settings are kept and handed to create() as own;
     );
     const g = readSettings(good);
     assert.deepEqual(g.problems, []);
-    assert.deepEqual(g.settings.connector_settings, {
+    assert.deepEqual(g.settings?.connector_settings, {
       crm: { folio: { address: "https://folio.example.test", page_size: 50 } }
     });
     const b = readSettings(bad);

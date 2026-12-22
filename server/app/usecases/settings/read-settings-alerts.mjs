@@ -7,8 +7,13 @@
    Then: quietNow and heldUntil from heldUntil() at the read moment (kind "reply", the common case).
    Out: null when Moonshine holds no member row; else { access, payload } (settingsAlertsPayloadSchema). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
 import { ME_CTE, accessOf } from "./me.mjs";
 import { preferenceValues } from "./preference-values.mjs";
+/** @import { MeRow } from "./me.mjs" */
+/** @import { PreferenceRow } from "./preference-values.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.mjs").settingsAlertsReadSchema>} Data */
 import { heldUntil } from "./alert-hold.mjs";
 import { AT_ONCE_KINDS, DEFAULT_QUIET_HOURS } from "./constants.mjs";
 
@@ -43,8 +48,13 @@ select me.id as member_id, me.membership_role as role, me.team_id,
   from me
   left join preference pr on pr.member_id = me.id`;
 
-export async function readSettingsAlerts(db, nexusIdentity, { timeZone, now }) {
+export async function readSettingsAlerts(
+  /** @type {Database} */ db,
+  /** @type {string | null} */ nexusIdentity,
+  /** @type {{ timeZone: string, now: Date }} */ { timeZone, now }
+) {
   const at = now.toISOString();
+  /** @type {Rows<MeRow & PreferenceRow & Pick<Data, "outlookConnected" | "latest" | "unread" | "week">>} */
   const { rows } = await db.query(SETTINGS_ALERTS_SQL, [nexusIdentity, timeZone, at]);
   const row = rows[0];
   if (!row) return null;

@@ -2,13 +2,17 @@
    of that unit with the same name that was removed (ownClient false) comes back with the new
    values; one still on the list is refused. */
 
+/** @import { TeamArgs, ActionInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { myUnit, OWN_UNIT_ONLY } from "./scope.mjs";
 
+/** @param {TeamArgs<ActionInput<"add-client">>} args */
 export async function addClient({ tx, me, input }) {
   const unit = myUnit(me);
   if (input.unit !== unit) throw refuse("forbidden", OWN_UNIT_ONLY, "unit");
   const name = input.name.trim();
+  /** @type {Rows<{ id: string, decider: string | null, ownClient: boolean }>} */
   const { rows } = await tx.query(
     "select id, decider, own_client from client where unit = $1 and lower(name) = lower($2) order by id limit 1 for update",
     [unit, name]

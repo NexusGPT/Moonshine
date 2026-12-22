@@ -75,11 +75,21 @@ select jsonb_build_object(
       'undoUntil', ${iso(`at + interval '${MERGE_UNDO_MINUTES} minutes'`)}) from ms)
 ) as data`;
 
-const recordKind = r =>
+/** One side of the pair as the statement writes it (the facts the table shows are text).
+    @typedef {{ side: "left" | "right", kind: string, id: string, personId: string | null, pid: string | null, name: string, nkey: string,
+      role: string | null, city: string | null, since: string | null, employers: string[], languages: string | null, freeFrom: string | null,
+      lastInterview: string | null, notes: string | null, crmId: string | null, profileUrl: string | null, fetchedAt: string | null,
+      sources: string[], sample: boolean, location?: undefined }} PoolRecord
+    The merge row of the pair, when there is one.
+    @typedef {{ id: string, winnerPersonId: string, mergedPersonId: string, factsKept: string[], by: string, byName: string | null,
+      at: string, undone: boolean, undoUntil: string }} MergeJson */
+
+const recordKind = (/** @type {PoolRecord} */ r) =>
   r.crmId ? "CRM" : r.profileUrl || r.sources.some(s => LINKEDIN_KINDS.includes(s)) ? "LinkedIn" : "Moonshine";
-const norm = s => (s ?? "").trim().toLowerCase();
+const norm = (/** @type {string | null | undefined} */ s) => (s ?? "").trim().toLowerCase();
 
 /** The pure part: fact rows, winner and signals from the two raw records. */
+/** @param {PoolRecord[]} records @param {MergeJson | null} merge */
 export function buildPair(records, merge) {
   const left = records.find(r => r.side === "left");
   const right = records.find(r => r.side === "right");
@@ -119,7 +129,7 @@ export function buildPair(records, merge) {
     { signal: "employers", match: commonEmployer },
     { signal: "phone", match: null }
   ];
-  const rec = r => ({
+  const rec = (/** @type {PoolRecord} */ r) => ({
     ref: { kind: r.kind, id: r.id },
     personId: r.personId,
     record: recordKind(r),
@@ -151,10 +161,11 @@ export function buildPair(records, merge) {
 }
 
 /**
- * @param {{ query: Function }} db
+ * @param {import("../../db/database.mjs").Database} db
  * @param {{ mergeId: string | null, a: { kind: string, id: string } | null, b: { kind: string, id: string } | null }} which
  */
 export async function readPoolMerge(db, { mergeId, a, b }) {
+  /** @type {import("../../db/database.mjs").Rows<{ data: { records: PoolRecord[], merge: MergeJson | null } }>} */
   const { rows } = await db.query(POOL_MERGE_SQL, [
     mergeId,
     a?.kind ?? null,

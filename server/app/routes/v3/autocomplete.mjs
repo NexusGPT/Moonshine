@@ -22,6 +22,7 @@
    A POST: a call may start a paid outside call. Who may call: signed-in people, as the people search. No key reaches this
    file, an answer or the browser: the connector keeps it. The connector's own words are logged; a person reads ours. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf, objectOf } from "../_body.mjs";
@@ -32,7 +33,7 @@ const KIND = "typing-suggestions";
 const TEXT_MAX = 500;
 const LOG = "[app:v3-autocomplete]";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read a search sentence");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -73,7 +74,7 @@ export const suggestBodySchema = z.preprocess(
 /** @typedef {z.infer<typeof suggestBodySchema>} SuggestBody */
 
 /** A connector's failure -> the route's own words (its message goes to the log only). */
-function failed(ctx, e, what) {
+function failed(/** @type {Ctx} */ ctx, e, /** @type {string} */ what) {
   if (e?.name === "ApiError") throw e;
   if (e?.code === "invalid") ctx.fail("invalid", `the typing suggestions refused the input: ${what}`);
   console.error(`${LOG} req=${ctx.requestId} ${e?.code ?? "error"}: ${e?.message ?? e}`);
@@ -87,7 +88,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/autocomplete",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, sentenceBodySchema);
       const { name, connector } = await connectorOf();
@@ -119,7 +120,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/autocomplete/suggest",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const { field, text } = await bodyOf(ctx, suggestBodySchema);
       const { connector } = await connectorOf();

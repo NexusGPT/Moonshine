@@ -28,7 +28,10 @@
    "bench-soon", `withinDays` a whole number from 1 to 365, default 60).
    Log lines name the route and the error code only: never a body, an email, a phone or a record text (rule 3). */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Caller } from "../../identity/caller.mjs" */
 import { z } from "zod";
+import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
@@ -58,7 +61,7 @@ export const REASONS = Object.freeze({
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;
 
 /** The signed-in caller (resolveCaller's answer), else ctx.fail. */
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the CRM");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -79,16 +82,16 @@ const listFields = {
     .nullish()
     .transform(p => p ?? 1)
 };
-const choiceOf = (field, values) => ({
+const choiceOf = (/** @type {string} */ field, /** @type {[string, ...string[]]} */ values) => ({
   [field]: z.enum(values, { error: `${field} is ${values.map(v => `"${v}"`).join(" or ")}` })
 });
 /** The body of a list read: { state|kind, q, page }, a choice first when the read has one. */
-const listBody = (...choice) =>
+const listBody = (/** @type {[] | [string, [string, ...string[]]]} */ ...choice) =>
   z.object({ ...(choice.length ? choiceOf(...choice) : {}), ...listFields }, { error: "the body is an object" });
 
 const SOON = new Set(["soon", "bench-soon"]);
 const WITHIN = `withinDays is a whole number from ${SOON_DAYS.min} to ${SOON_DAYS.max}`;
-const withinOf = b => b.withinDays ?? SOON_DAYS.default;
+const withinOf = (/** @type {{ withinDays?: unknown }} */ b) => b.withinDays ?? SOON_DAYS.default;
 /** The body of the people read: kind "candidates" and "bench" as before; "soon" and "bench-soon" add `withinDays`. */
 export const peopleReadBodySchema = z
   .object(
@@ -127,7 +130,12 @@ function source() {
 }
 
 /** Runs one read; a CRM failure is { available: false } with no data, an invalid id is a 400. */
-async function guarded(ctx, name, mode, run) {
+async function guarded(
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ name,
+  /** @type {string} */ mode,
+  /** @type {() => Promise<object>} */ run
+) {
   try {
     return { mode, available: true, ...(await run()) };
   } catch (e) {
@@ -137,21 +145,24 @@ async function guarded(ctx, name, mode, run) {
     const reason =
       code === "not-found"
         ? REASONS.notFound
-        : code === "unavailable" && NOT_SET_UP_RE.test(e.message)
-          ? e.message
+        : code === "unavailable" && NOT_SET_UP_RE.test(faultOf(e).message ?? "")
+          ? faultOf(e).message
           : REASONS.failed;
     return { mode, available: false, reason };
   }
 }
 
-/** A data route: caller, request, mode; then the read (which also gets the caller). */
+/** A data route: caller, request, mode; then the read (which also gets the caller).
+    @template Req @param {string} method @param {string} sub @param {string} name
+    @param {{ body: z.ZodType<Req>, request?: undefined, run: (deps: Parameters<typeof readNeeds>[0], req: Req, who: Caller) => Promise<object> }
+      | { request: (ctx: Ctx) => Req, body?: undefined, run: (deps: Parameters<typeof readNeeds>[0], req: Req, who: Caller) => Promise<object> }} read */
 function dataRoute(method, sub, name, read) {
   return {
     method,
     path: `${BASE}/${sub}`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
-      const req = method === "POST" ? await bodyOf(ctx, read.body) : read.request(ctx);
+      const req = read.body ? await bodyOf(ctx, read.body) : read.request(ctx);
       const s = source();
       if (s.stop) return s.stop;
       return guarded(ctx, name, s.mode, () => read.run(s.deps, req, who));
@@ -160,7 +171,7 @@ function dataRoute(method, sub, name, read) {
 }
 
 /** The `id` of the query, checked by its id rule before any call (a wrong id is a 400 in every mode). */
-const idOf = (ctx, rule) => {
+const idOf = (/** @type {Ctx} */ ctx, /** @type {(id: string) => unknown} */ rule) => {
   const id = ctx.query?.get?.("id");
   if (typeof id !== "string" || !id.trim()) ctx.fail("invalid", "id is required", "id");
   try {
@@ -175,7 +186,7 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const s = source();
       return s.stop ?? { mode: s.mode, available: true, reason: null };
@@ -186,7 +197,7 @@ export const routes = [
     run: async (deps, req) => readNeeds(deps, req)
   }),
   dataRoute("GET", "need", "need", {
-    request: ctx => idOf(ctx, needKey),
+    request: (/** @type {Ctx} */ ctx) => idOf(ctx, needKey),
     run: async (deps, id) => ({ need: await readNeed(deps, id) })
   }),
   dataRoute("POST", "people", "people", {
@@ -194,11 +205,11 @@ export const routes = [
     run: async (deps, req) => readPeople(deps, req)
   }),
   dataRoute("GET", "person", "person", {
-    request: ctx => idOf(ctx, personKey),
+    request: (/** @type {Ctx} */ ctx) => idOf(ctx, personKey),
     run: async (deps, id) => ({ person: await readPerson(deps, id) })
   }),
   dataRoute("GET", "history", "history", {
-    request: ctx => idOf(ctx, personKey),
+    request: (/** @type {Ctx} */ ctx) => idOf(ctx, personKey),
     run: async (deps, id) => ({ history: await readHistory(deps, id) })
   }),
   dataRoute("POST", "clients", "clients", {

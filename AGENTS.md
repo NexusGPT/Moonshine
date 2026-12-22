@@ -40,7 +40,7 @@ Some rules came in after the code they judge. The findings that were there that 
 ## Structure
 
 13. Biome formats every file and lints it (`biome.json`).
-14. A file holds at most 800 lines.
+14. A file holds at most 800 lines of code. Comments do not count, so writing a type never costs a line.
 15. Screen code uses `import` and `export`, and adds no global on `window`.
 16. No synchronous request: an `XMLHttpRequest` opened with `false` freezes the page.
 17. HTML goes in through the escaping helper, never as a string written to `innerHTML`, `outerHTML` or `insertAdjacentHTML`.

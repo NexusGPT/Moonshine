@@ -12,6 +12,7 @@
         does not exist yet), counted in calendar days in Brussels.
    Out: { enrolment, sequenceId, created } or null (no need). Sends nothing. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 import { sequenceEnrolmentSchema } from "../../../../src/contracts/index.mjs";
 import { DEFAULT_SEQUENCE, IDS, TIME_ZONE } from "./constants.mjs";
 
@@ -29,21 +30,30 @@ const UPSERT_SQL = `insert into sequence_enrolment (id, person_id, sequence_id, 
   on conflict (id) do update set current_step = excluded.current_step, next_due_at = excluded.next_due_at, stopped = excluded.stopped
   returning id, person_id, sequence_id, current_step, next_due_at, stopped, sample`;
 
+/** @param {Queryable & { transaction?: <T>(fn: (tx: Queryable) => Promise<T>) => Promise<T> }} q @param {{ personId: string, needId: string, step: number, sentAt: string }} args */
 export async function enrolOnSend(q, { personId, needId, step, sentAt }) {
-  if (typeof q.transaction === "function") return q.transaction(tx => enrol(tx, { personId, needId, step, sentAt }));
+  if (typeof q.transaction === "function")
+    return q.transaction((/** @type {Queryable} */ tx) => enrol(tx, { personId, needId, step, sentAt }));
   return enrol(q, { personId, needId, step, sentAt });
 }
 
+/** @param {Queryable} tx @param {{ personId: string, needId: string, step: number, sentAt: string }} args */
 async function enrol(tx, { personId, needId, step, sentAt }) {
   let created = false;
-  let seq = (await tx.query(SEQUENCE_SQL, [needId])).rows[0];
+  /** @type {Rows<{ id: string, defaultDelayDays: number }>} */
+  const found = await tx.query(SEQUENCE_SQL, [needId]);
+  let seq = found.rows[0];
   if (!seq) {
-    seq = (await tx.query(CREATE_SQL, [IDS.sequence(needId), needId, DEFAULT_SEQUENCE.delayDays])).rows[0];
+    /** @type {Rows<{ id: string, defaultDelayDays: number }>} */
+    const made = await tx.query(CREATE_SQL, [IDS.sequence(needId), needId, DEFAULT_SEQUENCE.delayDays]);
+    seq = made.rows[0];
     if (!seq) return null;
     created = true;
   }
   const next = step + 1;
-  const plan = (await tx.query(PLAN_SQL, [seq.id, next, personId])).rows[0];
+  /** @type {Rows<{ stepCount: number, nextDays: number | null, enrolment: { id: string, stopped: string | null } | null }>} */
+  const planned = await tx.query(PLAN_SQL, [seq.id, next, personId]);
+  const plan = planned.rows[0];
   const id = plan.enrolment?.id ?? IDS.enrolment(seq.id, personId);
   if (plan.enrolment?.stopped) {
     const kept = (

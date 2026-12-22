@@ -20,6 +20,10 @@
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { BASE_ERROR_CODES } from "better-auth";
 import { productName } from "../../../../server/settings/load.mjs";
+import { codeOf } from "../../../../server/connectors/errors.mjs";
+
+/** @import { Db, Env, MayJoin } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** @typedef {ReturnType<typeof addressOf>} Where */
 
 export const BASE_PATH = "/api/auth";
 export const COOKIE_PREFIX = "moonshine";
@@ -27,7 +31,7 @@ export const ROLE_LEAD = "lead";
 export const ROLE_RECRUITER = "recruiter";
 
 /** The role and the administrator flag of the next account: the first one on an empty database leads and administers. */
-export async function rolesOfNextAccount(pool) {
+export async function rolesOfNextAccount(/** @type {Db} */ pool) {
   const r = await pool.query('select exists (select 1 from "user") as taken');
   return r.rows[0].taken ? { role: ROLE_RECRUITER, administrator: false } : { role: ROLE_LEAD, administrator: true };
 }
@@ -38,7 +42,7 @@ export const REFUSED_LINE = "a sign-in was refused: the e-mail or the password i
 const TELLING = new Set(["User not found", "Invalid password", "Password not found"]);
 
 /** The library's logger option `log(level, message, ...args)`: every line as the library writes it, but one line for a refused sign-in. */
-export function logLine(level, message, ...args) {
+export function logLine(/** @type {string} */ level, /** @type {string} */ message, /** @type {unknown[]} */ ...args) {
   const text = `${level.toUpperCase()} [Better Auth]: ${TELLING.has(message) ? REFUSED_LINE : message}`;
   if (level === "error") console.error(text, ...args);
   else if (level === "warn") console.warn(text, ...args);
@@ -46,12 +50,13 @@ export function logLine(level, message, ...args) {
 }
 
 /** Usage reporting to the library's makers: off, unless BETTER_AUTH_TELEMETRY is "1" or "true" (the library's own switch). */
-export const telemetryOn = (env = {}) => /^(1|true)$/i.test(String(env.BETTER_AUTH_TELEMETRY ?? "").trim());
+export const telemetryOn = (/** @type {Env} */ env = {}) =>
+  /^(1|true)$/i.test(String(env.BETTER_AUTH_TELEMETRY ?? "").trim());
 
 /* The address sign-in accepts. Never taken from a request: BETTER_AUTH_URL when set (that origin only), else
    http://localhost:<PORT> and http://127.0.0.1:<PORT> (PORT of the environment, else 3000). */
 export const DEFAULT_PORT = "3000";
-export function addressOf(env = {}) {
+export function addressOf(/** @type {Env} */ env = {}) {
   const typed = typeof env.BETTER_AUTH_URL === "string" ? env.BETTER_AUTH_URL.trim() : "";
   if (typed) {
     let u;
@@ -68,8 +73,8 @@ export function addressOf(env = {}) {
   const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
   return { base: origins[0], origins, hosts: new Set(origins.map(o => new URL(o).host)), typed: false };
 }
-export const foreignWords = where =>
-  `set the app's address (BETTER_AUTH_URL) to sign in from this address; sign-in accepts ${where.origins.join(" and ")}`;
+export const foreignWords = (/** @type {Where} */ where) =>
+  `set the app's address (BETTER_AUTH_URL) to sign in from this address; sign-in accepts ${where.origins?.join(" and ")}`;
 
 /* Who may make an account (the hardening of 9 December 2026).
    - The first account of an empty database: mayJoin.first({ code }) decides (on this machine only it always says
@@ -87,7 +92,7 @@ export const INVITE_CODE = "SIGN_UP_NOT_OPEN";
 export const INVITE_WAIT_MS = 5000;
 
 /** The answer of fn within INVITE_WAIT_MS, true only for true; a throw, another value or no answer is false. */
-async function withinWait(fn) {
+async function withinWait(/** @type {() => unknown} */ fn) {
   let timer;
   const late = new Promise(ok => {
     timer = setTimeout(() => ok(false), INVITE_WAIT_MS);
@@ -102,8 +107,11 @@ async function withinWait(fn) {
   }
 }
 /** true only when mayJoin answers true within INVITE_WAIT_MS (kept for the callers of round 4). */
-export const invited = (mayJoin, email, code) =>
-  typeof mayJoin === "function" ? withinWait(() => mayJoin(email, { code })) : Promise.resolve(false);
+export const invited = (
+  /** @type {MayJoin | null | undefined} */ mayJoin,
+  /** @type {string} */ email,
+  /** @type {string} */ code
+) => (typeof mayJoin === "function" ? withinWait(() => mayJoin(email, { code })) : Promise.resolve(false));
 
 const refuse = () => new APIError("FORBIDDEN", { message: INVITE_REASON, code: INVITE_CODE });
 const SIGN_UP = "/sign-up/email";
@@ -115,12 +123,12 @@ export const PASSWORD_SHORT = `The password must have at least ${PASSWORD_MIN} c
 const NEW_PASSWORD_PATHS = new Set(["/change-password", "/reset-password"]);
 const tooShort = () => new APIError("BAD_REQUEST", { message: PASSWORD_SHORT, code: "PASSWORD_TOO_SHORT" });
 const SIGN_IN = "/sign-in/email";
-const mailOf = v =>
+const mailOf = (/** @type {unknown} */ v) =>
   String(v ?? "")
     .trim()
     .toLowerCase();
 
-async function anyAccount(pool) {
+async function anyAccount(/** @type {Db} */ pool) {
   return (await pool.query('select exists (select 1 from "user") as taken')).rows[0].taken;
 }
 
@@ -145,9 +153,10 @@ export const TOO_MANY = "Too many requests. Please try again later.";
 
 /** The library's rate-limit store, in memory, on the clock `now`: the library's rule (a window from the first request). */
 export function memoryLimitStore(now = Date.now) {
+  /** @type {Map<string, { first: number, count: number }>} */
   const held = new Map();
   return {
-    async consume(key, rule) {
+    async consume(/** @type {string} */ key, /** @type {{ window: number, max: number }} */ rule) {
       const t = now();
       const w = rule.window * 1000;
       const d = held.get(key);
@@ -173,27 +182,30 @@ export function memoryLimitStore(now = Date.now) {
    While CLOSED the answer is the refusal of that address itself, word for word: a sign-in gets the library's 401
    "Invalid email or password" (after hashing the given password, as a wrong password does), a sign-up the one sentence. */
 export function mailLimit(now = Date.now, { failures, windowMs, closedMs, crowd, slowMs } = LIMITS.perMail) {
+  /** @type {Map<string, number[]>} */
   const pairs = new Map(); /* "<e-mail> <address>" -> [refusal times] */
+  /** @type {Map<string, number[]>} */
   const mails = new Map(); /* "<e-mail>" -> [refusal times, every address] */
-  const keep = (list, t) => list.filter(x => t - x < Math.max(windowMs, closedMs));
+  const keep = (/** @type {number[]} */ list, /** @type {number} */ t) =>
+    list.filter(x => t - x < Math.max(windowMs, closedMs));
   return {
-    closed(mail, addr) {
+    closed(/** @type {string} */ mail, /** @type {string} */ addr) {
       const list = pairs.get(`${mail} ${addr}`);
       if (!list) return false;
       const t = now();
       const recent = list.filter(x => t - x < windowMs + closedMs);
       return recent.length >= failures && t - list[list.length - 1] < closedMs;
     },
-    slowed(mail) {
+    slowed(/** @type {string} */ mail) {
       const t = now();
       return (mails.get(mail) ?? []).filter(x => t - x < windowMs).length >= crowd;
     },
-    fail(mail, addr) {
+    fail(/** @type {string} */ mail, /** @type {string} */ addr) {
       const t = now();
       pairs.set(`${mail} ${addr}`, [...keep(pairs.get(`${mail} ${addr}`) ?? [], t), t].slice(-failures));
       mails.set(mail, [...keep(mails.get(mail) ?? [], t), t].slice(-crowd));
     },
-    clear(mail, addr) {
+    clear(/** @type {string} */ mail, /** @type {string} */ addr) {
       pairs.delete(`${mail} ${addr}`);
     },
     slowMs
@@ -202,11 +214,13 @@ export function mailLimit(now = Date.now, { failures, windowMs, closedMs, crowd,
 
 /** The library's own refusal of a sign-in, word for word (node_modules/better-auth/dist/api/routes/sign-in.mjs). */
 const wrongSignIn = () => APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
-const addressOfRequest = ctx =>
+const addressOfRequest = (/** @type {{ request?: Request, headers?: Headers }} */ ctx) =>
   String(ctx.request?.headers?.get?.(PEER_HEADER) ?? ctx.headers?.get?.(PEER_HEADER) ?? "server");
 
 /** The options passed to betterAuth(). pool: a pg Pool on the app's database; secret: the signing secret.
     limits: false only from a test of the connector's own (never from a setting); now: the clock of the limits. */
+/** @param {{ pool: Db, checkPool?: Db, secret: string | undefined, where?: Where, appName?: string, env?: Env,
+      mayJoin?: MayJoin | null, limits?: boolean, now?: () => number, slowMs?: number }} given */
 export function authOptions({
   pool,
   checkPool = pool,
@@ -222,7 +236,11 @@ export function authOptions({
   /* The before hook's decision, read by the create hook: e-mail -> "first" | "invite". */
   const granted = new Map();
   const perMail = mailLimit(now, { ...LIMITS.perMail, slowMs });
-  const after = async (mail, kind, ok) => {
+  const after = async (
+    /** @type {string} */ mail,
+    /** @type {string | undefined} */ kind,
+    /** @type {boolean} */ ok
+  ) => {
     granted.delete(mail);
     if (typeof mayJoin !== "function" || !kind) return;
     try {
@@ -230,7 +248,7 @@ export function authOptions({
       else if (kind === "invite") await mayJoin.release?.(mail);
     } catch (e) {
       console.error(
-        `[sign-in/local] the invitation was not updated after the sign-up: ${e?.code ?? e?.name ?? "error"}`
+        `[sign-in/local] the invitation was not updated after the sign-up: ${codeOf(e) ?? (e instanceof Error ? e.name : undefined) ?? "error"}`
       );
     }
   };
@@ -274,7 +292,8 @@ export function authOptions({
         const code = typeof ctx.body?.code === "string" ? ctx.body.code : "";
         const first = !(await anyAccount(checkPool));
         let ok;
-        if (first) ok = typeof mayJoin?.first === "function" ? await withinWait(() => mayJoin.first({ code })) : true;
+        if (first)
+          ok = typeof mayJoin?.first === "function" ? await withinWait(() => mayJoin?.first?.({ code })) : true;
         else ok = await invited(mayJoin, mail, code);
         if (!ok) {
           if (limits) perMail.fail(mail, addr);
@@ -329,7 +348,7 @@ export function authOptions({
           // Where the role is decided. No second question to mayJoin: the before hook's decision for this e-mail is read.
           // The administrator's way needs "first" (the unique index of step 0008 lets one through); a recruiter's way
           // needs "invite". A sign-up made by the server itself with no before hook (none in this app) is refused.
-          before: async user => {
+          before: async (/** @type {{ email: string }} */ user) => {
             const mail = mailOf(user.email);
             const kind = granted.get(mail);
             const roles = await rolesOfNextAccount(checkPool);

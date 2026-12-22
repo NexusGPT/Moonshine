@@ -41,7 +41,7 @@ const pg = createRequire(import.meta.url)("pg");
 
 const NO_DATABASE_SETTING =
   "database: no database is set: set DATABASE_URL to a Postgres database (postgres://<role>@<host>:<port>/<database>) and start again; the server does not start";
-const isTestConnector = name => name === FIXTURE || String(name).startsWith(FIXTURE + "-");
+const isTestConnector = (/** @type {string} */ name) => name === FIXTURE || String(name).startsWith(FIXTURE + "-");
 import { testIdentityOn, TEST_IDENTITY_LINE } from "./app/identity/test-opening.mjs";
 import { listenPlan, wideLine, narrowLine } from "./app/identity/listen.mjs";
 
@@ -58,7 +58,10 @@ if (!process.env.PORT) process.env.PORT = String(env.PORT);
 const CHECK_ONLY = process.argv.includes("--check");
 /* The app's database: one lazy pool (no connection until the first statement); the invitation check reads it. */
 const appDb = createDatabase({ connectionString: env.DATABASE_URL });
-let settings, connectors;
+/** @type {import("./settings/schema.mjs").Settings} */
+let settings;
+/** @type {import("./connectors/registry.mjs").LoadedMap} */
+let connectors;
 /* The setup code of a network start is asked for only after the database steps (MAY_JOIN.announce() below). */
 const MAY_JOIN = invitationCheck(appDb, { announce: false });
 try {
@@ -267,7 +270,8 @@ function hashedAssets() {
   }
 }
 const HASHED_ASSETS = hashedAssets();
-const isHashedAsset = fp => HASHED_ASSETS.has(path.relative(DIST, fp).split(path.sep).join("/"));
+const isHashedAsset = (/** @type {string} */ fp) =>
+  HASHED_ASSETS.has(path.relative(DIST, fp).split(path.sep).join("/"));
 
 /* A screen page (an .html under dist/app/) names its scripts and stylesheets by plain address, and
    the hosting edge keeps a .js or .css for 4 hours. So the page is sent with each local address
@@ -276,7 +280,13 @@ const isHashedAsset = fp => HASHED_ASSETS.has(path.relative(DIST, fp).split(path
 const staticVersion = await import("./static-version.mjs");
 const versionOfFile = staticVersion.createVersioner({ statSync: (await import("node:fs")).statSync, readFileSync });
 
-async function send(res, code, body, type = "application/json", filePath = null) {
+async function send(
+  /** @type {http.ServerResponse} */ res,
+  /** @type {number} */ code,
+  body,
+  type = "application/json",
+  /** @type {string | null} */ filePath = null
+) {
   const data = type === "application/json" ? JSON.stringify(body) : body;
   // API JSON is NEVER browser-cacheable: a max-age here serves stale lists/timelines
   // for 60s after every write — the "moved card still in the old column" class
@@ -296,7 +306,7 @@ async function send(res, code, body, type = "application/json", filePath = null)
   res.end(data);
 }
 
-async function handler(req, res) {
+async function handler(/** @type {http.IncomingMessage} */ req, /** @type {http.ServerResponse} */ res) {
   const url = new URL(req.url, "http://x");
   // Moonshine first: its sign-in is its own (the Nexus login, lane identity), never the
   // starter's AUTH_USERS gate, and an unknown /api/ path is a contract 404.
@@ -379,7 +389,7 @@ async function handler(req, res) {
         pagePath: url.pathname,
         root: DIST,
         versionOf: versionOfFile,
-        readText: file => readFileSync(file, "latin1")
+        readText: (/** @type {string} */ file) => readFileSync(file, "latin1")
       });
     }
     // the RESOLVED path decides the cache policy, never the request URL: a missing
@@ -390,11 +400,12 @@ async function handler(req, res) {
   }
 }
 
+/** @type {http.Server[]} */
 const servers = [];
 if (!LISTEN.wide) console.log(narrowLine(LISTEN));
 for (const p of LISTEN.ports) {
   const srv = http.createServer(handler);
-  srv.on("error", e => console.error(`[server] port ${p}: ${e.code}`));
+  srv.on("error", (/** @type {NodeJS.ErrnoException} */ e) => console.error(`[server] port ${p}: ${e.code}`));
   srv.listen(p, LISTEN.host, () =>
     console.log(`[server] ${APP.slug} v${VERSION} on :${p} (${LISTEN.host ?? "every interface"})`)
   );

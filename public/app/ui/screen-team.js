@@ -6,6 +6,24 @@
    the ten people, their current employer, and which of them work at a client of the agency (computed from the profiles).
    SAMPLE: roles beyond partner and member, account states other than your own, every send count, every limit and its value,
    dates of messages, last activity, the clients of the agency after the three of data.js (from the earlier signed rules drawing). */
+/** @import { App, Counts, Member, Need, Needs, Person, Screen } from "../../../src/screen-types.ts" */
+/** @import { TeamRead } from "./team-list.js" */
+/** @typedef {[state: string, detail: string]} Acc */
+/** @typedef {{ [limit: string]: number }} Today */
+/** @typedef {{ id: string, n: string, i: string, role: string, team: string, active: boolean, target: number, ind: string[], kit?: number | null, me?: boolean, email?: string, access?: string, ends?: string | null, server?: boolean }} DocMember */
+/** @typedef {{ mail: string, role: string, needs: number[], at: string, state: string }} Invite */
+/** @typedef {{ [limit: string]: number }} Limits */
+/** @typedef {{ lim: Limits, who: number, free: number, clients: string[] | null, back: string[], why: { [id: string]: { scope: string, reason: string } }, wait?: number, cliEdited?: boolean }} Rules */
+/** @typedef {{ teams: string[], members: DocMember[], invites: Invite[], rules: Rules, seq: number }} Doc */
+/** @typedef {{ n: string, i: string, me?: boolean, own: string, ind: string[], rev: number, int: number, rep?: number, partner: boolean, id: string, team: string, active: boolean, target: number, email: string }} Brief */
+/** @typedef {{ b: Brief, i: number, d: DocMember, role: string, acc: Acc[], today: Today, week: number[], last: string, needs: Need[], contacted: number, src: string, sends: number }} MemberRow */
+/** @typedef {{ n: string, i: string }} Bav */
+/** @typedef {{ p: Person, i: number, c: string }} AtClient */
+/** @typedef {{ id: string, name: string, roleL: string, teamName: string | null, me?: boolean, teamId?: string }} RtPerson */
+/** @typedef {{ st: string, people: RtPerson[], teams?: { id: string, name: string }[], copyAt?: string | null, fresh?: boolean }} CrmTeam */
+/** @typedef {Needs & { team?: CrmTeam, crm?: { available?: boolean }, teamRetry?(): void }} TeamNeeds */
+/** @typedef {{ html(K: App, o?: { page?: boolean }): string, rows(): RtRow[], filter(): boolean }} RteamApi */
+/** @typedef {RtPerson & { acc: { li?: boolean, ol?: boolean, bd: boolean }, nc: boolean }} RtRow */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { TEAM } from "../_kit/alts.js";
@@ -19,18 +37,36 @@ import { shared } from "./shared.js";
 import { O01TLIST } from "./team-list.js";
 import { answerOf } from "./read-ahead.js";
 
-export let O01RTEAM, O01TEAM, O01TMENTER, O01TMFIT;
+/** @type {RteamApi} */
+export let O01RTEAM;
+/** @type {{ members(): DocMember[], accounts(id: string | number): Acc[] | null, teams(): string[], me(): { idx: number, n: string } | null, counts(n: Need): number[], memberCounts(name: string): number[], rules(): Rules, ruledOut(person: Person | number): boolean }} */
+export let O01TEAM;
+/** @type {boolean} */
+export let O01TMENTER;
+/** @type {boolean} */
+export let O01TMFIT;
+
+/** The needs document the screens share; it is built before any screen draws. */
+const needsOf = (/** @type {App} */ K) => {
+  if (!shared.O01) throw new Error("the needs document is not built yet");
+  return shared.O01(K);
+};
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (
+      /** @type {string} */ id,
+      /** @type {Omit<Screen, "states"> & Partial<Pick<Screen, "states">>} */ def
+    ) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     /* The role and stage words come from the settings (ui/words.js); a member keeps a role KEY, "recruiter" or "lead". */
     const W = APPWORDS;
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => XX || (XX = needsOf(K));
     /* A signed-in person: the mode answer of the server says real (data.js O01MODE). Read here without building the
      screens' shared document (O01), so the Team screen's list does not depend on it. */
     const signedIn = () => !!(O01MODE && O01MODE.mode === "real");
@@ -41,12 +77,14 @@ export function start() {
     /* The three accounts a member connects, in the messaging connector's channel words (ui/words.js APPSERVICE; the paid message is its
      own seat) and neutral icons: the core names no outside product. */
     const PAID = "Paid messages";
+    /** @type {[string, string][]} */
     const ACC = [
       [APPSERVICE.networkHead, "share-2"],
       [PAID, "mail-plus"],
       [APPSERVICE.emailHead, "mail"]
     ];
     /* SAMPLE: per member, in the order partner then the members of the kit. */
+    /** @type {{ role: string, acc: Acc[] | null, today: Today, week: number[], last: string }[]} */
     const SAMPLE = [
       {
         role: "lead",
@@ -126,6 +164,7 @@ export function start() {
       "Quillon Nuclear"
     ]; /* invented names, in the style of the invented clients of _data/data.js */
     /* The limits a day, per account. SAMPLE values; a team default each member keeps. */
+    /** @type {[string, string, string, string][]} */
     const LIMS = [
       ["inv", APPSERVICE.networkHead, "user-plus", "Invitations"],
       ["msg", APPSERVICE.networkHead, "message-square", "Messages"],
@@ -133,6 +172,7 @@ export function start() {
       ["mail", APPSERVICE.emailHead, "mail", "Emails"]
     ];
     /* No wait here: a wait is the team's only once a person saves one (the reader takes a stored wait as the team's value). */
+    /** @returns {Rules} */
     const R0 = () => ({
       lim: { inv: 20, msg: 40, inm: 25, mail: 60 },
       who: 1,
@@ -143,6 +183,7 @@ export function start() {
     });
     /* The first values of the rules of contact ("File starts, Team screen wins"): the reader's answer (server/app/rules/contact-rules.mjs,
      GET /api/v3/rules/contact), read once, the way ui/words.js reads the settings' words. With no answer: the product's own first values. */
+    /** @type {{ daysBetweenContacts: number, contactOwnClientsPeople: boolean } | null} */
     let FIRST = null;
     const first = () =>
       FIRST ||
@@ -161,9 +202,11 @@ export function start() {
         }
         return out;
       })());
-    const waitOf = () => (Number.isInteger(R.wait) && R.wait >= 0 ? R.wait : first().daysBetweenContacts);
+    const waitOf = () =>
+      typeof R.wait === "number" && Number.isInteger(R.wait) && R.wait >= 0 ? R.wait : first().daysBetweenContacts;
     /* The team document "x.team": members, teams, roles, targets, invitations and the rules of contact. Seeded from the kit's TEAM (placeholder names). */
     const ROLES = ["recruiter", "lead"]; /* the two role keys; drawn as W.role(key) */
+    /** @returns {Doc} */
     const SEED = () => {
       const T = TEAM || { name: "Team", partner: { n: W.role("lead"), i: "P" }, members: [] };
       return {
@@ -190,17 +233,25 @@ export function start() {
     };
     /* The kit's own names, read before anything renames them: a stored member under one of them is the kit's placeholder, drawn under
      the signed-in name where the kit marks it me; any other stored member keeps its own name (only the signed-in person's name is you). */
-    const KITN = new Set(TEAM ? [TEAM.partner, ...TEAM.members].filter(Boolean).map(b => b.n) : []);
+    const KITN = new Set(
+      TEAM ? [TEAM.partner, ...TEAM.members].filter(Boolean).map((/** @type {Member} */ b) => b.n) : []
+    );
+    /** @type {Doc} */
     const DOC = AppStore ? AppStore.get("x.team", SEED, 1) : SEED();
     if (!DOC.rules) DOC.rules = R0();
     if (!Array.isArray(DOC.rules.back)) DOC.rules.back = [];
     if (!DOC.rules.why) DOC.rules.why = {};
     const R = DOC.rules;
+    /* the draft of the rule being changed, by the kind of rule: the limits, the wait or the order of who (a number), the clients */
+    const limDraft = () => (M.draft && typeof M.draft === "object" && !Array.isArray(M.draft) ? M.draft : R.lim);
+    const numDraft = (/** @type {number} */ dflt) => (typeof M.draft === "number" ? M.draft : dflt);
+    const listDraft = (/** @type {string[]} */ dflt) => (Array.isArray(M.draft) ? M.draft : dflt);
     const keep = () => {
       if (AppStore) AppStore.save("x.team");
     };
-    const pk = (K, i) => String((K.P[i] || {}).id || i);
-    const isBack = (K, i) => R.back.includes(pk(K, i));
+    const pk = (/** @type {App} */ K, /** @type {number} */ i) => String((K.P[i] || {}).id || i);
+    const isBack = (/** @type {App} */ K, /** @type {number} */ i) => R.back.includes(pk(K, i));
+    /** @type {{ last: string, tab: string, sel: number | null, full: boolean, invite: boolean, edit: string | null, draft: Limits | number | string[] | null, ro: number | null, scope: number, mail: string, role: number, share: Set<number>, top: number, keep: boolean, manage: boolean, newTeam: string, free?: number | null }} */
     const M = {
       last: "",
       tab: "members",
@@ -219,6 +270,7 @@ export function start() {
       manage: false,
       newTeam: ""
     };
+    /** @type {App | null} */
     let KK = null;
 
     /* ---------- the people of the team ---------- */
@@ -227,8 +279,9 @@ export function start() {
     /*
      The need with i===0 counts its people K.P by the step saved on the person (p.o01st[key of the need], written by the need page), else by K.stage;
      every other need reads its saved fields. The same rule as cnt(n, "d30") of screen-dash.js. */
+    /** @type {(keyof Counts)[]} */
     const STEPKEYS = ["found", "kept", "contacted", "replied", "interview", "submitted"];
-    function counts(K, n) {
+    function counts(/** @type {App} */ K, /** @type {Need} */ n) {
       /* One computation: the Dashboard's count when it is loaded (screen-dash.js sets O01FIG), this copy otherwise. */
       if (O01FIG && typeof O01FIG.needCounts === "function") {
         try {
@@ -238,13 +291,14 @@ export function start() {
           /* fall back to the copy below */
         }
       }
+      /** @type {Needs} */
       const X = O01X || data(K);
       if (!(n && n.i === 0 && K.P && K.P.length)) return STEPKEYS.map(k => (n && n[k]) || 0);
       const n0 = X.needs.find(x => x.i === 0),
         at = n0 ? X.needs.indexOf(n0) : 0,
         key = String(n0 && n0.id != null ? n0.id : at < 0 ? 0 : at);
       const sub = K.P.find(p => K.stage(p) === "Interview");
-      const st = p => {
+      const st = (/** @type {Person} */ p) => {
         const o = p && p.o01st,
           v = o && typeof o === "object" ? o[key] : null;
         if (v != null && !isNaN(+v)) return Math.max(0, Math.min(5, +v));
@@ -263,7 +317,7 @@ export function start() {
       };
       return [0, 1, 2, 3, 4, 5].map(i => K.P.filter(p => st(p) >= i).length);
     }
-    const sumCounts = (K, ns) =>
+    const sumCounts = (/** @type {App} */ K, /** @type {Need[]} */ ns) =>
       ns.reduce(
         (a, n) => {
           const c = counts(K, n);
@@ -272,8 +326,8 @@ export function start() {
         [0, 0, 0, 0, 0, 0]
       );
     /* "You" is the person the sidebar shows (the kit prints K.H.member in .side .me). The kit marks one member me: that member is shown under that name. */
-    const meName = K => String((K.H && K.H.member) || "").trim();
-    const ini = n =>
+    const meName = (/** @type {App} */ K) => String((K.H && K.H.member) || "").trim();
+    const ini = (/** @type {string} */ n) =>
       String(n || "")
         .split(/\s+/)
         .filter(Boolean)
@@ -286,10 +340,11 @@ export function start() {
      Not read yet: no member, and the read is asked once; when it answers, the screen draws again. */
     const TL = () => O01TLIST;
     let askedServer = false;
-    const dayOf = iso => {
+    const dayOf = (/** @type {string | null | undefined} */ iso) => {
       const t = Date.parse(iso || "");
       return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     };
+    /** @returns {DocMember[]} */
     function serverMembers() {
       const d = TL() && TL().state().data;
       if (!d) {
@@ -307,7 +362,11 @@ export function start() {
         team: d.team.name,
         active: m.access === "active" || m.access == null,
         target:
-          m.role === "partner" ? 0 : m.week && Number.isInteger(m.week.interviewTarget) ? m.week.interviewTarget : 5,
+          m.role === "partner"
+            ? 0
+            : m.week && typeof m.week.interviewTarget === "number" && Number.isInteger(m.week.interviewTarget)
+              ? m.week.interviewTarget
+              : 5,
         ind: (m.industries || []).map(x => x.industry),
         me: m.memberId === d.viewer.memberId,
         email: m.email || "",
@@ -322,8 +381,9 @@ export function start() {
     };
     /* each member's own accounts, from their connection rows (GET /api/v3/connections/team-accounts members: network and e-mail of each
      member, the same record the member's own card reads): asked once; when it answers, an open Team screen draws again */
+    /** @type {{ asked: boolean, members: { [id: string]: { network?: boolean, email?: boolean } } }} */
     const ACCS = { asked: false, members: {} };
-    const accsOf = id => {
+    const accsOf = (/** @type {string | number} */ id) => {
       if (!ACCS.asked && AppStore && !AppStore.off && typeof fetch === "function") {
         ACCS.asked = true;
         fetch("/api/v3/connections/team-accounts")
@@ -338,6 +398,10 @@ export function start() {
       return Object.hasOwn(ACCS.members, String(id)) ? ACCS.members[String(id)] : null;
     };
     /* the Accounts column of a member of the server: network, paid seat (none read yet), e-mail; null until the read answers */
+    /**
+     * @param {string | number} id
+     * @returns {Acc[] | null}
+     */
     const serverAcc = id => {
       const a = accsOf(id);
       return a
@@ -349,7 +413,8 @@ export function start() {
         : null;
     };
     const docMembers = () => (signedIn() ? serverMembers() : DOC.members);
-    function members(K) {
+    /** @returns {MemberRow[]} */
+    function members(/** @type {App} */ K) {
       const X = data(K),
         T = K.T,
         kit = [{ ...T.partner, ind: [], rev: 0, rep: 0, int: 0, partner: true }, ...T.members];
@@ -361,6 +426,7 @@ export function start() {
         const kb = d.kit != null ? kit[d.kit] || {} : {},
           partner = W.roleKey(d.role) === "lead";
         const me = d.server ? d.me : !!meName(K) && (d.n === meName(K) || (!!kb.me && KITN.has(d.n)));
+        /** @type {Brief} */
         const b = {
           n: me && !d.server ? meName(K) : d.n,
           i: me && !d.server ? ini(meName(K)) : d.i,
@@ -376,6 +442,7 @@ export function start() {
           target: d.target == null ? 5 : d.target,
           email: d.email || ""
         };
+        /** @type {{ acc: Acc[] | null, today: Today, week: number[], last: string }} */
         const s =
           !X.real && d.kit != null && SAMPLE[d.kit]
             ? SAMPLE[d.kit]
@@ -389,10 +456,9 @@ export function start() {
                 week: [0, 0, 0, 0, 0],
                 last: "Not signed in yet"
               };
-        const acc =
-          (d.server && serverAcc(d.id)) ||
-          s.acc ||
-          K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
+        /** @returns {Acc[]} */
+        const fromHome = () => K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
+        const acc = (d.server && serverAcc(d.id)) || s.acc || fromHome();
         const needs = partner ? ON : ON.filter(n => n.own.some(o => o.n === d.n));
         const sq = seq ? seq.byMember(d.n) : null;
         const c = sumCounts(K, needs),
@@ -437,7 +503,7 @@ export function start() {
       me() {
         const K = KK || APP;
         if (!K || !K.T) return null;
-        const idx = K.T.members.findIndex(b => b.me);
+        const idx = K.T.members.findIndex((/** @type {Member} */ b) => b.me);
         return idx < 0 ? null : { idx, n: meName(K) || K.T.members[idx].n };
       },
       counts(n) {
@@ -453,8 +519,8 @@ export function start() {
         return sumCounts(
           K,
           X.openNeeds()
-            .map(o => o.n)
-            .filter(n => n.own.some(o => o.n === nm))
+            .map((/** @type {{ n: Need }} */ o) => o.n)
+            .filter((/** @type {Need} */ n) => n.own.some(o => o.n === nm))
         );
       },
       rules: () => JSON.parse(JSON.stringify(R)),
@@ -467,17 +533,18 @@ export function start() {
             : K.P.indexOf(person) >= 0
               ? K.P.indexOf(person)
               : K.P.findIndex(p => person && p.id != null && p.id === person.id);
-        const p = i >= 0 ? K.P[i] : person;
+        const p = i >= 0 ? K.P[i] : typeof person === "number" ? undefined : person;
         if (!p) return false;
         const emp = ((p.positions || [])[0] || {}).company || p.current || "";
         const c = clientList(K).find(n => rx(n).test(emp));
         return !!c && !(i >= 0 && isBack(K, i));
       }
     };
-    const accBad = m => m.acc.filter(a => a[0] === "bad" || a[0] === "warn").length;
-    const seats = m => m.acc.filter(a => a[0] !== "none").length;
+    const accBad = (/** @type {MemberRow} */ m) => m.acc.filter(a => a[0] === "bad" || a[0] === "warn").length;
+    const seats = (/** @type {MemberRow} */ m) => m.acc.filter(a => a[0] !== "none").length;
     /* The clients of the rule: the list a person saved, else computed at each draw from the needs (never stored, so new needs and new data show). */
-    const clientList = K =>
+    /** @returns {string[]} */
+    const clientList = (/** @type {App} */ K) =>
       R.cliEdited && Array.isArray(R.clients)
         ? R.clients
         : first().contactOwnClientsPeople
@@ -489,34 +556,39 @@ export function start() {
                   .map(n => n.client)
               )
             ].concat(MORE.filter(c => !data(K).needs.some(n => n.client === c)));
-    const rx = n => new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
-    const atClient = (K, list) =>
+    const rx = (/** @type {string} */ n) => new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+    /**
+     * @param {{ p: Person, i: number, c: string | undefined }} x
+     * @returns {x is AtClient}
+     */
+    const hasClient = x => !!x.c;
+    const atClient = (/** @type {App} */ K, /** @type {string[]} */ list) =>
       K.P.map((p, i) => ({
         p,
         i,
         c: list.find(n => rx(n).test(((p.positions || [])[0] || {}).company || p.current || ""))
-      })).filter(x => x.c);
-    const logoOf = (K, name, size) => {
+      })).filter(hasClient);
+    const logoOf = (/** @type {App} */ K, /** @type {string} */ name, /** @type {string} */ size) => {
       const n = data(K).needs.find(x => x.client === name);
       return O01LOGO(K, n || { client: name, domain: "", tone: "soft" }, size);
     };
 
     /* ---------- small drawings ---------- */
-    const bars = (K, w, cls = "") => {
+    const bars = (/** @type {App} */ K, /** @type {number[]} */ w, cls = "") => {
       const mx = Math.max(...w, 1);
       return `<span class="o01tm-bars ${cls}">${w.map((v, i) => `<i class="${i === TODAY ? "o01tm-td" : ""} ${v ? "" : "o01tm-z"}" style="--h:${Math.max(6, Math.round((v / mx) * 100))}%" data-tip="${DAYS[i]}: ${v} sends"></i>`).join("")}</span>`;
     };
-    const dot = st => "o01tm-" + (st === "none" ? "no" : st);
-    const accIcons = (K, m) =>
+    const dot = (/** @type {string} */ st) => "o01tm-" + (st === "none" ? "no" : st);
+    const accIcons = (/** @type {App} */ K, /** @type {MemberRow} */ m) =>
       `<span class="o01tm-acc">${m.acc.map((a, j) => `<span class="o01tm-ai ${dot(a[0])}" data-tip="${ACC[j][0]}: ${K.esc(a[1])}">${K.ic(ACC[j][1])}<i></i></span>`).join("")}</span>`;
-    const logos = (K, ns0, k = 3) => {
+    const logos = (/** @type {App} */ K, /** @type {Need[]} */ ns0, k = 3) => {
       const ns = ns0.filter((n, j) => ns0.findIndex(x => x.client === n.client) === j);
       return `<span class="o01tm-lgs">${ns
         .slice(0, k)
         .map(n => O01LOGO(K, n, "sm"))
         .join("")}${ns.length > k ? `<span class="o01tm-more num">+${ns.length - k}</span>` : ""}</span>`;
     };
-    const rolePill = m =>
+    const rolePill = (/** @type {MemberRow} */ m) =>
       m.d && m.d.access === "invited"
         ? `<span class="pill t-mute">Invited</span>`
         : m.d && m.d.access === "ended"
@@ -529,14 +601,14 @@ export function start() {
 
     /* ---------- the head of the screen ---------- */
     /* The team's name and its team lead: the server's for a signed-in person, else the kit's. */
-    function teamHead(K, ms) {
+    function teamHead(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const d = signedIn() ? serverTeam() : null;
       if (!d) return K.T;
       const lead = ms.find(m => m.b.partner && m.d.access !== "invited") ||
         ms.find(m => m.b.partner) || { b: { n: "", i: "" } };
       return { ...K.T, name: d.team.name, partner: { n: lead.b.n, i: lead.b.i } };
     }
-    function head(K, ms, slim) {
+    function head(/** @type {App} */ K, /** @type {MemberRow[]} */ ms, /** @type {boolean} */ slim) {
       const T = teamHead(K, ms),
         X = data(K),
         sends = ms.reduce((a, m) => a + m.sends, 0),
@@ -550,18 +622,25 @@ export function start() {
       const seat = ms.reduce((a, m) => a + seats(m), 0),
         bad = ms.reduce((a, m) => a + accBad(m), 0),
         ro = atClient(K, clientList(K)).filter(x => !isBack(K, x.i)).length;
-      const tile = (cls, ic, v, l, x, extra = "") =>
+      const tile = (
+        /** @type {string} */ cls,
+        /** @type {string} */ ic,
+        /** @type {string | number} */ v,
+        /** @type {string} */ l,
+        /** @type {string} */ x,
+        extra = ""
+      ) =>
         `<div class="o01tm-k ${cls}"><div class="o01tm-kh"><span class="tile sm t-soft">${K.ic(ic)}</span><small>${l}</small></div><div class="o01tm-kv"><b class="num">${v}</b>${x}</div>${extra}</div>`;
+      /** @type {[string, string, string, number][]} */
+      const TABS = [
+        ["members", "users-round", "Members", ms.length],
+        ["rules", "shield-check", "Rules of contact", 4]
+      ];
       return `<header class="o01tm-hd"><span class="tile t-ink o01tm-mark">${K.esc(T.name[0])}</span><div class="tt"><h1>${K.esc(T.name)}${/\bteam$/i.test(T.name) ? "" : " team"}</h1><small>${K.bfaces([T.partner], 18)}${K.esc(W.role("lead"))} ${K.esc(T.partner.n)}<i></i>${ms.length} member${ms.length === 1 ? "" : "s"}<i></i>${ON.length} open need${ON.length === 1 ? "" : "s"}</small></div><span class="sp"></span>
-        <div class="o01seg o01tm-tabs">${[
-          ["members", "users-round", "Members", ms.length],
-          ["rules", "shield-check", "Rules of contact", 4]
-        ]
-          .map(
-            ([id, ic, l, n]) =>
-              `<button class="${M.tab === id ? "on" : ""}" data-s-tab="${id}">${K.ic(ic)}${l}<em class="num">${n}</em></button>`
-          )
-          .join("")}</div></header>
+        <div class="o01seg o01tm-tabs">${TABS.map(
+          ([id, ic, l, n]) =>
+            `<button class="${M.tab === id ? "on" : ""}" data-s-tab="${id}">${K.ic(ic)}${l}<em class="num">${n}</em></button>`
+        ).join("")}</div></header>
       ${
         slim
           ? ""
@@ -576,29 +655,30 @@ export function start() {
     }
 
     /* ---------- the members ---------- */
-    function needCell(K, m) {
+    function needCell(/** @type {App} */ K, /** @type {MemberRow} */ m) {
       const ns = m.needs,
         rest = ns.slice(2),
-        nm = n =>
+        nm = (/** @type {Need} */ n) =>
           `<span class="o01tm-nn" data-tm-need data-tip="${K.esc(n.need + " · " + n.client)}">${O01LOGO(K, n, "xs")}<b data-tm-title data-tm-full="${K.esc(n.need)}">${K.esc(n.need)}</b></span>`;
       if (!ns.length) return `<span class="o01tm-nd o01tm-nd2"><span class="muted">No need yet</span></span>`;
       return `<span class="o01tm-nd o01tm-nd2"><span class="t"><span class="o01tm-nl2">${nm(ns[0])}</span>${ns[1] ? `<span class="o01tm-nl2">${nm(ns[1])}${rest.length ? `<em class="o01tm-nmore num" data-tm-more data-tip="${K.esc(ns.map(n => n.need + ", " + n.client).join("; "))}">+${rest.length}</em>` : ""}</span>` : ""}</span></span>`;
     }
     /* A team of one: the person's own line, then the line that asks for the first colleague (a team lead) */
-    function firstColleague(K, ms) {
+    function firstColleague(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const d = signedIn() ? serverTeam() : null;
       if (!d || ms.length > 1) return "";
       const lead = d.viewer.role === "partner" && d.viewer.canEdit;
       return `<div class="o01tm-first" data-ta-first-row><span class="t"><b data-ta-first>Invite your first colleague.</b><small>${lead ? "They get a one-time code to sign up with their e-mail." : "A team lead invites the people of this team."}</small></span>${lead ? `<button class="btn pri sm" data-setstate="invite">${K.ic("user-plus")}Invite a member${K.kbd("I")}</button>` : ""}</div>`;
     }
-    function table(K, ms) {
+    function table(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const sel = M.sel;
-      const row =
-        m => `<div class="o01tm-tr ${sel === m.i ? "on" : ""} ${m.b.active ? "" : "o01tm-off"}" data-s-mem="${m.i}"${m.d && m.d.server ? ` data-ta-row="${K.esc(m.d.id)}"` : ""} style="--i:${m.i}">
+      const row = (
+        /** @type {MemberRow} */ m
+      ) => `<div class="o01tm-tr ${sel === m.i ? "on" : ""} ${m.b.active ? "" : "o01tm-off"}" data-s-mem="${m.i}"${m.d && m.d.server ? ` data-ta-row="${K.esc(m.d.id)}"` : ""} style="--i:${m.i}">
         <span class="o01tm-who">${K.bav(m.b, 34)}<span class="t"><b>${K.esc(m.b.n)}${m.b.me ? `<em>you</em>` : ""}</b><small>${m.d && m.d.server ? K.esc(m.b.email) : `${m.b.team !== K.T.name ? "Team " + K.esc(m.b.team) + (m.b.ind.length ? " · " : "") : ""}${m.b.partner ? "Runs the team" : m.b.ind.map(K.esc).join(" · ")}`}</small></span></span>
         <span data-ta-rolew>${rolePill(m)}</span>
         ${needCell(K, m)}
-        <span class="o01tm-ac">${accIcons(K, m)}${accBad(m) ? `<small class="o01tm-bad">${K.esc(m.acc.find(a => a[0] === "bad" || a[0] === "warn")[1])}</small>` : `<small>${seats(m)} connected</small>`}</span>
+        <span class="o01tm-ac">${accIcons(K, m)}${accBad(m) ? `<small class="o01tm-bad">${K.esc(m.acc.find(a => a[0] === "bad" || a[0] === "warn")?.[1])}</small>` : `<small>${seats(m)} connected</small>`}</span>
         <span class="o01tm-wk">${bars(K, m.week)}<b class="num">${m.sends}</b></span>
         <span class="o01tm-n r num ${m.b.rep ? "" : "o01tm-z"}" data-tip="${m.contacted} people contacted, ${m.b.rep} replied, from the ${m.src} of the member">${m.b.rep || 0}</span>
         <span class="o01tm-iv">${m.b.partner || !m.b.target ? `<span class="muted">No target</span>` : `${K.stepsN(m.b.int || 0)}<b class="num">${m.b.int || 0}<small>/${m.b.target}</small></b>`}</span>
@@ -608,7 +688,7 @@ export function start() {
         ${ms.map(row).join("")}${firstColleague(K, ms)}${signedIn() ? "" : DOC.invites.map((v, j) => `<div class="o01tm-tr o01tm-pr"><span class="tile sm t-soft">${K.ic("mail")}</span><span class="t"><b>${K.esc(v.mail)}</b><small>Invited as ${K.esc(W.roleOf(v.role))} · Not sent: dry run</small></span><span class="sp"></span><button class="btn xs" data-s-drop="${j}">Remove</button><button class="btn xs pri" data-s-add="${j}">${K.ic("user-plus")}Add to the team</button></div>`).join("")}</div>
         <footer class="o01tm-tf"><span class="muted">${K.ic("info")}A member's accounts send only inside the rules of contact of the team.</span><span class="sp"></span><a class="lnk" data-s-tab="rules">See the rules${K.ic("arrow-right")}</a></footer></section>`;
     }
-    function accBlock(K, m) {
+    function accBlock(/** @type {App} */ K, /** @type {MemberRow} */ m) {
       return (
         `<small class="o01tm-smpl">${SMP}Account states and sends a day</small>` +
         m.acc
@@ -632,7 +712,7 @@ export function start() {
           .join("")
       );
     }
-    function needRows(K, m) {
+    function needRows(/** @type {App} */ K, /** @type {MemberRow} */ m) {
       return m.needs
         .map(n => {
           const lead = n.own[0] && n.own[0].n === m.b.n;
@@ -641,7 +721,7 @@ export function start() {
         .join("");
     }
     /* A team lead's actions on a member of the server, done by O01TLIST (a popup that names the person, then the team action) */
-    function serverActs(K, m) {
+    function serverActs(/** @type {App} */ K, /** @type {MemberRow} */ m) {
       const d = serverTeam();
       if (!d || d.viewer.role !== "partner" || !d.viewer.canEdit) return "";
       const leads = d.members.filter(x => x.role === "partner" && x.access !== "ended").length;
@@ -664,7 +744,7 @@ export function start() {
           : "")
       );
     }
-    function memberPanel(K, m, ms) {
+    function memberPanel(/** @type {App} */ K, /** @type {MemberRow} */ m, /** @type {MemberRow[]} */ ms) {
       const wkTot = m.sends,
         fri = m.week[TODAY];
       return `<aside class="o01pn o01tm-pn"><header>${K.bav(m.b, 42)}<div class="tt"><b>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</b><small>${K.esc(m.role)} · ${m.d && m.d.server ? K.esc(m.last) : "active" + K.esc(m.last.toLowerCase())}</small></div>
@@ -687,7 +767,7 @@ export function start() {
       <footer>${m.d && m.d.server ? serverActs(K, m) : `<button class="btn ${M.manage ? "on" : ""}" data-s-manage>${K.ic("user-cog")}Change the role</button>`}<span class="sp"></span><button class="btn pri" data-s-full>${K.ic("maximize-2")}Open the full page</button></footer></aside>`;
     }
     /* Edit a member: name, role, team (move or create), interview target, active. Each change is saved in "x.team" at once. */
-    function manageBlock(K, m) {
+    function manageBlock(/** @type {App} */ K, /** @type {MemberRow} */ m) {
       const d = m.d;
       return `<div class="o01tm-mg"><div class="o01lab">Name</div>${m.b.me ? `<label class="o01in" data-tip="Your name comes from your sign-in">${K.ic("lock")}<input value="${K.esc(m.b.n)}" readonly></label>` : `<label class="o01in">${K.ic("pencil")}<input data-s-mname value="${K.esc(d.n)}" placeholder="Name of the member"></label>`}
       <div class="o01lab">Role</div><div class="o01seg o01tm-sc">${ROLES.map((r, j) => `<button class="${W.roleKey(d.role) === r ? "on" : ""}" data-s-mrole="${j}">${K.esc(W.role(r))}</button>`).join("")}</div>
@@ -696,7 +776,7 @@ export function start() {
       ${W.roleKey(d.role) === "lead" ? "" : `<div class="o01lab">Interviews a week, target</div><span class="o01tm-step"><button data-s-mtgt="-1" data-tip="1 less">${K.ic("minus")}</button><b class="num" data-s-mtgtv>${d.target}</b><button data-s-mtgt="1" data-tip="1 more">${K.ic("plus")}</button></span>`}
       <div class="o01tm-mgf"><button class="btn sm ${d.active === false ? "pri" : ""}" data-s-mact>${K.ic(d.active === false ? "user-check" : "user-x")}${d.active === false ? "Activate again" : "Deactivate"}</button><span class="muted">Saved for the team at each change</span></div></div>`;
     }
-    function memberFull(K, m, ms) {
+    function memberFull(/** @type {App} */ K, /** @type {MemberRow} */ m, /** @type {MemberRow[]} */ ms) {
       const rules = [
         [
           "gauge",
@@ -707,16 +787,18 @@ export function start() {
         ["building-2", "People at a client", `ruled out, ${clientList(K).length} clients`],
         ["users-round", "Already contacted by a colleague", WHO[R.who][0]]
       ];
+      /** @type {[string, string | number, string][]} */
+      const stats = [
+        ["Replies", m.b.rep || 0, "reply"],
+        ["Interviews", m.b.partner ? "No target" : `${m.b.int || 0} of 5`, "video"],
+        ["To review", m.b.rev || 0, "sparkles"],
+        ["Needs", m.needs.length, "briefcase"]
+      ];
       return `<div class="o01tm-full"><header class="o01tm-fh"><button class="btn sm" data-s-unfull>${K.ic("arrow-left")}Back to the members</button>${K.bav(m.b, 48)}<div class="tt"><h1>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</h1><small>${K.esc(m.role)} · ${K.esc(teamHead(K, ms).name)} team${m.b.ind && m.b.ind.length ? " · " + m.b.ind.map(K.esc).join(", ") : ""}</small></div><span class="sp"></span>${rolePill(m)}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01tm-fg">
         <section class="card o01tm-fc"><div class="mh"><h3>Sends this week</h3><span class="cntb">${m.sends}</span><span class="sp"></span><span class="muted">Monday to today</span></div>
           <div class="o01tm-wc o01tm-xl">${bars(K, m.week, "o01tm-xl")}<div class="o01tm-wl">${DAYS.map((d, i) => `<span class="${i === TODAY ? "o01tm-td" : ""}">${i === TODAY ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
-          <div class="o01tm-wn o01tm-row">${[
-            ["Replies", m.b.rep || 0, "reply"],
-            ["Interviews", m.b.partner ? "No target" : `${m.b.int || 0} of 5`, "video"],
-            ["To review", m.b.rev || 0, "sparkles"],
-            ["Needs", m.needs.length, "briefcase"]
-          ]
+          <div class="o01tm-wn o01tm-row">${stats
             .map(
               ([l, v, i]) =>
                 `<span><span class="tile sm t-soft">${K.ic(i)}</span><b class="num">${v}</b><small>${l}</small></span>`
@@ -758,26 +840,34 @@ export function start() {
       "November",
       "December"
     ];
-    const dayName = d => {
+    const dayName = (/** @type {number} */ d) => {
       const t = new Date(Date.UTC(new Date().getUTCFullYear(), 11, d));
       return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
     }; /* d: a day of December, 0 or less in November, over 31 in January */
-    const plus = (d, n) => dayName(d + n);
-    const cardHead = (K, id, ic, t, val) =>
+    const plus = (/** @type {number} */ d, /** @type {number} */ n) => dayName(d + n);
+    const cardHead = (
+      /** @type {App} */ K,
+      /** @type {string} */ id,
+      /** @type {string} */ ic,
+      /** @type {string} */ t,
+      /** @type {string} */ val
+    ) =>
       `<header class="o01tm-rh"><span class="tile t-soft">${K.ic(ic)}</span><div class="tt"><b>${t}</b>${val}</div>${M.edit === id ? "" : `<button class="btn sm" data-s-edit="${id}">${K.ic("pencil")}Change</button>`}</header>`;
-    const editFoot = (K, id, note) =>
+    const editFoot = (/** @type {App} */ K, /** @type {string} */ id, /** @type {string} */ note) =>
       `<footer class="o01tm-ef"><span class="muted">${K.ic("users-round")}${note}</span><span class="sp"></span><button class="btn sm" data-s-cancel>Cancel</button><button class="btn sm pri" data-s-save="${id}">Save for the team${K.kbd("Enter")}</button></footer>`;
-    const stops = (K, lines, tone = "warn") =>
+    const stops = (/** @type {App} */ K, /** @type {string} */ lines, tone = "warn") =>
       `<div class="o01tm-stop o01tm-${tone}"><div class="o01tm-sh">${K.ic("shield-alert")}<b>What it will stop</b></div>${lines}</div>`;
 
     /* SAMPLE: sends that reached a limit today and wait for the next working day: member index, how many. */
+    /** @type {{ [limit: string]: number[] }} */
     const QUEUE = { inv: [5, 3] };
-    function limitsCard(K, ms) {
+    function limitsCard(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const ed = M.edit === "lim",
-        L = ed ? M.draft : R.lim;
-      const seat = acc => ms.filter(m => m.acc[ACC.findIndex(a => a[0] === acc)][0] !== "none");
-      const cut = k => ms.reduce((a, m) => a + Math.max(0, m.today[k] - L[k]), 0);
-      const freed = k => (QUEUE[k] && L[k] > R.lim[k] ? Math.min(QUEUE[k][1], L[k] - R.lim[k]) : 0);
+        L = ed ? limDraft() : R.lim;
+      const seat = (/** @type {string} */ acc) => ms.filter(m => m.acc[ACC.findIndex(a => a[0] === acc)][0] !== "none");
+      const cut = (/** @type {string} */ k) => ms.reduce((a, m) => a + Math.max(0, m.today[k] - L[k]), 0);
+      const freed = (/** @type {string} */ k) =>
+        QUEUE[k] && L[k] > R.lim[k] ? Math.min(QUEUE[k][1], L[k] - R.lim[k]) : 0;
       const rows = LIMS.map(([k, acc, ic, l]) => {
         const mx = L[k],
           who = seat(acc),
@@ -817,9 +907,9 @@ export function start() {
           : `<footer class="o01tm-rf">${qm ? `<span>${K.bav(qm.b, 20)}<b class="num">${q[1]}</b> invitations of ${K.esc(qm.b.n)} wait for Monday</span>` : ""}<span class="sp"></span><span class="muted">Team default · a member can go lower</span></footer>`
       }</section>`;
     }
-    function waitCard(K) {
+    function waitCard(/** @type {App} */ K) {
       const ed = M.edit === "wait",
-        d = ed ? M.draft : waitOf(),
+        d = ed ? numDraft(waitOf()) : waitOf(),
         people = SENT.filter(([i]) => K.P[i]).map(([i, s]) => ({ p: K.P[i], s }));
       const waits = [...new Set([...WAITS, waitOf()])].sort(
         (x, y) => x - y
@@ -841,19 +931,19 @@ export function start() {
           : `<div class="o01lab">Second messages planned<span class="cntb">${people.length}</span></div><div class="o01tm-mvs">${people.map(({ p, s }) => `<div class="o01tm-mv">${K.av(p, 26)}<span class="t"><b>${K.esc(p.short)}</b><small>First message ${dayName(s)}, no reply yet</small></span><span class="o01tm-dt"><b class="o01tm-nx">${plus(s, waitOf())}</b></span></div>`).join("")}</div><footer class="o01tm-rf">${people.length ? `<span>${K.ic("calendar-clock")}Next leaves<b>${plus(people[people.length - 1].s, waitOf())}</b></span>` : ""}<span class="sp"></span><span class="muted">Team default · a member can wait longer</span></footer>`
       }</section>`;
     }
-    function clientCard(K) {
+    function clientCard(/** @type {App} */ K) {
       const ed = M.edit === "cli",
-        list = ed ? M.draft : clientList(K),
+        list = ed ? listDraft(clientList(K)) : clientList(K),
         hit = atClient(K, list),
         out = hit.filter(x => !isBack(K, x.i)),
         back = hit.filter(x => isBack(K, x.i)),
         base = atClient(K, clientList(K)).length;
-      const lg = (n, j) => {
+      const lg = (/** @type {string} */ n, /** @type {number} */ j) => {
         const h = hit.find(x => x.c === n);
         return `<span class="o01tm-cl ${h ? "o01tm-hit" : ""}" style="--i:${j}" data-tip="${K.esc(n)}${h ? ": a person of the open needs works here" : ""}">${logoOf(K, n, "sm")}<span>${K.esc(n)}</span>${ed ? `<button data-s-cdel="${K.esc(n)}" data-tip="Remove">${K.ic("x")}</button>` : ""}</span>`;
       };
       const show = ed ? list : list.filter((n, j) => j < 3 || hit.some(x => x.c === n));
-      const pr = ({ p, i, c }) =>
+      const pr = (/** @type {AtClient} */ { p, i, c }) =>
         `<div class="o01tm-or ${M.ro === i ? "on" : ""} ${isBack(K, i) ? "o01tm-bk2" : ""}" data-s-ro="${i}">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(((p.positions || [])[0] || {}).title || p.current)} at ${K.esc(c)}</small></span>${isBack(K, i) ? `<span class="pill t-good">${K.ic("undo-2")}Brought back</span>` : `<span class="pill t-bad">${K.ic("shield-x")}Ruled out</span><button class="btn xs" data-s-ro="${i}">Bring back</button>`}</div>`;
       return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""} ${M.ro != null ? "o01tm-focus" : ""}" data-rule="cli">${cardHead(K, "cli", "building-2", "A person at a client is ruled out", `<small>${K.esc(APPBRAND.name)} reads the current employer before any search result shows.</small>`)}
       <div class="o01tm-cls">${show.map(lg).join("")}${!ed && list.length > show.length ? `<span class="o01tm-cl o01tm-more2" data-s-edit="cli"><span class="num">+${list.length - show.length}</span><span>more clients</span></span>` : ""}${ed ? `<label class="o01in o01tm-add">${K.ic("plus")}<input data-s-cadd placeholder="Add a client from the CRM"></label>` : ""}</div>
@@ -867,9 +957,9 @@ export function start() {
           : `<div class="o01lab">Ruled out now<span class="cntb">${out.length}</span>${back.length ? `<span class="o01tm-bk">${back.length} brought back</span>` : ""}</div><div class="o01tm-ors">${hit.map(pr).join("")}</div>`
       }</section>`;
     }
-    function whoCard(K, ms) {
+    function whoCard(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const ed = M.edit === "who",
-        w = ed ? M.draft : R.who,
+        w = ed ? numDraft(R.who) : R.who,
         a = ms[2] || ms[1] || ms[0],
         b = ms[5] || ms[1] || ms[0],
         p = K.P[5] || K.P[K.P.length - 1];
@@ -892,7 +982,7 @@ export function start() {
           : `<footer class="o01tm-rf"><span>${K.ic("message-circle-question")}<b class="num">1</b> request waits for ${K.esc(a.b.n)}</span><span class="sp"></span><span class="muted">This week: 1 contact held</span></footer>`
       }</section>`;
     }
-    function roPanel(K) {
+    function roPanel(/** @type {App} */ K) {
       const hit = atClient(K, clientList(K)).find(x => x.i === M.ro);
       if (!hit) return "";
       const { p, i, c } = hit,
@@ -917,12 +1007,12 @@ export function start() {
         }</div>
       <footer>${bk ? `<button class="btn" data-s-undo="${i}">${K.ic("undo-2")}Rule out again</button><span class="sp"></span><button class="btn pri" data-go="o01-need">Open the need${K.ic("arrow-right")}</button>` : `<button class="btn" data-s-close>Keep ruled out</button><span class="sp"></span><button class="btn pri" data-s-back="${i}">${K.ic("undo-2")}Bring back${K.kbd("B")}</button>`}</footer></aside>`;
     }
-    function rulesView(K, ms) {
+    function rulesView(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       return `<div class="o01tm-rg ${M.ro != null ? "o01tm-one" : ""}">${limitsCard(K, ms)}${waitCard(K)}${clientCard(K)}${whoCard(K, ms)}</div>`;
     }
 
     /* ---------- invite ---------- */
-    function inviteSheet(K, ms) {
+    function inviteSheet(/** @type {App} */ K, /** @type {MemberRow[]} */ ms) {
       const X = data(K),
         ok = /\S+@\S+\.\S+/.test(M.mail);
       return `<div class="o01ov" data-s-shut><div class="o01sheet o01tm-inv"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Invite a member to ${K.esc(teamHead(K, ms).name)}</h2><span class="sp"></span><button class="btn icon sm" data-s-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
@@ -965,9 +1055,9 @@ export function start() {
 
     /* a need title wider than its cell loses whole words from its end and ends in "…"; the full title stays in data-tm-full and in the tip.
      Measured on the drawn cell (scrollWidth against clientWidth), never by a letter count; nothing is stored. */
-    function fitNeeds(root) {
+    function fitNeeds(/** @type {Element} */ root) {
       root.querySelectorAll(".o01tm-nn [data-tm-full]").forEach(b => {
-        const full = b.getAttribute("data-tm-full");
+        const full = b.getAttribute("data-tm-full") || "";
         b.textContent = full;
         if (b.scrollWidth <= b.clientWidth) return;
         const w = full.split(" ");
@@ -982,14 +1072,15 @@ export function start() {
       });
     }
     /* ---------- the screen ---------- */
-    const mem = () => DOC.members[M.sel] || {};
-    const again = K => {
+    /** @returns {Partial<DocMember>} */
+    const mem = () => DOC.members[M.sel ?? -1] || {};
+    const again = (/** @type {App} */ K) => {
       const r = document.querySelector("#view .scr");
       M.top = r ? r.scrollTop : 0;
       M.keep = true;
       K.redraw();
     };
-    function init(K, st) {
+    function init(/** @type {App} */ K, /** @type {string} */ st) {
       M.last = st;
       Object.assign(M, {
         tab: /^(rules|rule-edit|ruled-out)$/.test(st) ? "rules" : "members",
@@ -1026,12 +1117,13 @@ export function start() {
           if (
             e.key !== "Enter" ||
             !M.edit ||
+            !(e.target instanceof Element) ||
             /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) ||
             !document.querySelector("#view .scr.v-o01-team")
           )
             return;
           const b = document.querySelector("#view [data-s-save]");
-          if (b) {
+          if (b instanceof HTMLElement) {
             e.preventDefault();
             e.stopImmediatePropagation();
             b.click();
@@ -1052,12 +1144,15 @@ export function start() {
         ["rule-edit", "A rule being changed"],
         ["ruled-out", "A person ruled out, and the way back"]
       ],
-      crumbs: K => `<b>Team</b>${signedIn() ? "" : `<span class="cnote">${K.esc(K.T.name)}</span>`}`,
-      acts: K =>
-        signedIn() && !(serverTeam() && serverTeam().viewer.role === "partner" && serverTeam().viewer.canEdit)
+      crumbs: (/** @type {App} */ K) =>
+        `<b>Team</b>${signedIn() ? "" : `<span class="cnote">${K.esc(K.T.name)}</span>`}`,
+      acts: (/** @type {App} */ K) => {
+        const st = serverTeam();
+        return signedIn() && !(st && st.viewer.role === "partner" && st.viewer.canEdit)
           ? ""
-          : `<button class="btn" data-setstate="rules">${K.ic("shield-check")}<span class="lbl">Rules of contact</span></button><button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`,
-      html(K, st) {
+          : `<button class="btn" data-setstate="rules">${K.ic("shield-check")}<span class="lbl">Rules of contact</span></button><button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`;
+      },
+      html(/** @type {App} */ K, st) {
         KK = K;
         if (st !== M.last) init(K, st);
         const ms = members(K),
@@ -1065,7 +1160,7 @@ export function start() {
         let body;
         /* on a phone the panel beside the list is a sheet over the list (the app's popup layer) */
         const ph = PH(),
-          side = h => (ph && h ? `<div class="o01ov o01tm-pov" data-s-close>${h}</div>` : h);
+          side = (/** @type {string} */ h) => (ph && h ? `<div class="o01ov o01tm-pov" data-s-close>${h}</div>` : h);
         if (M.tab === "members")
           body =
             sel && M.full
@@ -1075,7 +1170,7 @@ export function start() {
           body = `<div class="o01split ${M.ro != null ? "open" : ""}"><div class="o01lw">${rulesView(K, ms)}</div>${M.ro != null ? side(roPanel(K)) : ""}</div>`;
         return `<div class="o01 o01tm-root ${sel ? "o01tm-sel" : ""} ${M.full ? "o01tm-fullp" : ""} t-${M.tab}">${M.full && sel ? "" : head(K, ms, !ph && (!!sel || M.ro != null))}${body}</div>${M.invite ? inviteSheet(K, ms) : ""}`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         if (M.keep) root.scrollTop = M.top;
         M.keep = false;
         fitNeeds(root);
@@ -1086,9 +1181,9 @@ export function start() {
             const r = document.querySelector("#view .scr.v-o01-team");
             if (r) fitNeeds(r);
           });
-          if (window.matchMedia)
+          if (typeof window.matchMedia === "function")
             matchMedia("(max-width:760px)").addEventListener("change", () => {
-              if (document.querySelector("#view .scr.v-o01-team")) KK.redraw();
+              if (KK && document.querySelector("#view .scr.v-o01-team")) KK.redraw();
             });
         }
         if (M.edit || M.ro != null) {
@@ -1097,12 +1192,14 @@ export function start() {
             root.scrollTop += c.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
         }
         root.addEventListener("click", e => {
-          if (e.target.closest("[data-go],[data-peek],[data-act]")) return;
-          const ov = e.target.closest(".o01sheet");
-          const t = e.target.closest(
+          const et = e.target instanceof Element ? e.target : null;
+          if (!et) return;
+          if (et.closest("[data-go],[data-peek],[data-act]")) return;
+          const ov = et.closest(".o01sheet");
+          const t = et.closest(
             "[data-s-tab],[data-s-mem],[data-s-close],[data-s-full],[data-s-unfull],[data-s-nav],[data-s-edit],[data-s-cancel],[data-s-save],[data-s-lim],[data-s-wait],[data-s-who],[data-s-cdel],[data-s-ro],[data-s-back],[data-s-undo],[data-s-scope],[data-s-shut],[data-s-role],[data-s-send],[data-s-add],[data-s-drop],[data-s-manage],[data-s-mrole],[data-s-mteam],[data-s-mtgt],[data-s-mact],[data-s-tnew],[data-s-remind],[data-s-free]"
           );
-          if (!t) return;
+          if (!(t instanceof HTMLElement)) return;
           if (t.hasAttribute("data-s-shut") && ov && t.classList.contains("o01ov")) return;
           if (t.hasAttribute("data-s-close") && t.classList.contains("o01ov") && e.target !== t) return;
           const d = t.dataset;
@@ -1125,7 +1222,7 @@ export function start() {
           else if (t.hasAttribute("data-s-unfull")) M.full = false;
           else if (d.sNav) {
             const n = members(K).length;
-            M.sel = Math.max(0, Math.min(n - 1, M.sel + +d.sNav));
+            M.sel = Math.max(0, Math.min(n - 1, (M.sel ?? 0) + +d.sNav));
             M.manage = false;
           } else if (d.sEdit) {
             M.edit = d.sEdit;
@@ -1144,14 +1241,14 @@ export function start() {
             M.free = null;
           } else if (d.sSave) {
             const k = d.sSave;
-            if (k === "lim") R.lim = M.draft;
-            else if (k === "wait") R.wait = M.draft;
+            if (k === "lim") R.lim = limDraft();
+            else if (k === "wait") R.wait = numDraft(waitOf());
             else if (k === "who") {
-              R.who = M.draft;
+              R.who = numDraft(R.who);
               if (M.free != null) R.free = M.free;
               M.free = null;
             } else {
-              R.clients = M.draft;
+              R.clients = listDraft(clientList(K));
               R.cliEdited = true;
             }
             keep();
@@ -1159,14 +1256,15 @@ export function start() {
             M.draft = null;
             K.toast("Saved for the team. Applies from the next send.");
           } else if (d.sLim) {
-            M.draft[d.sLim] = Math.max(5, Math.min(100, M.draft[d.sLim] + +d.d));
+            const L = limDraft();
+            L[d.sLim] = Math.max(5, Math.min(100, L[d.sLim] + Number(d.d)));
           } else if (d.sWait) M.draft = +d.sWait;
           else if (d.sFree != null) {
             M.free = +d.sFree;
             M.draft = 2;
           } else if (d.sWho != null) M.draft = +d.sWho;
           else if (d.sCdel) {
-            M.draft = M.draft.filter(n => n !== d.sCdel);
+            M.draft = listDraft([]).filter(n => n !== d.sCdel);
           } else if (d.sRo != null) {
             e.stopPropagation();
             M.ro = M.ro === +d.sRo && !t.matches("button") ? null : +d.sRo;
@@ -1176,7 +1274,10 @@ export function start() {
               rs = root.querySelector("[data-s-reason]"),
               n = data(K).open;
             if (!R.back.includes(id)) R.back.push(id);
-            R.why[id] = { scope: M.scope ? "every need" : n.need, reason: rs ? rs.value.trim() : "" };
+            R.why[id] = {
+              scope: M.scope ? "every need" : n.need,
+              reason: rs instanceof HTMLTextAreaElement ? rs.value.trim() : ""
+            };
             keep();
             K.toast(`Brought back for ${M.scope ? "every need" : n.need}`);
           } else if (d.sUndo != null) {
@@ -1211,7 +1312,8 @@ export function start() {
               .invite({ name, email: mail, role: role === "lead" ? "partner" : "member" })
               .then(err => {
                 const sent = err ? null : TL().mailToast();
-                if (err || sent) K.toast(err || sent);
+                const say = err || sent;
+                if (say) K.toast(say);
               });
             K.toast("Not sent: dry run. " + APPBRAND.name + " sends no e-mail: give " + mail + " the code shown once");
             M.mail = "";
@@ -1285,17 +1387,18 @@ export function start() {
           again(K);
         });
         root.addEventListener("mousedown", e => {
-          if (e.target.classList && e.target.classList.contains("o01ov") && M.invite) {
+          if (e.target instanceof Element && e.target.classList.contains("o01ov") && M.invite) {
             M.invite = false;
             again(K);
           }
         });
         root.addEventListener("change", e => {
           const t = e.target;
+          if (!(t instanceof HTMLInputElement)) return;
           if (t.matches("[data-s-mname]") && t.value.trim()) {
             mem().n = t.value.trim();
-            mem().i = mem()
-              .n.split(/\s+/)
+            mem().i = (mem().n ?? "")
+              .split(/\s+/)
               .map(w => w[0])
               .join("")
               .slice(0, 2)
@@ -1306,36 +1409,44 @@ export function start() {
             return;
           }
           if (t.matches("[data-s-share]")) {
-            const i = +t.dataset.sShare;
+            const i = Number(t.dataset.sShare);
             if (!M.share.delete(i)) M.share.add(i);
             again(K);
           }
         });
         root.addEventListener("input", e => {
           const t = e.target;
+          if (!(t instanceof HTMLInputElement)) return;
           if (t.matches("[data-s-tname]")) M.newTeam = t.value;
           if (t.matches("[data-s-mail]")) {
             M.mail = t.value;
             const b = root.querySelector("[data-s-send]");
-            if (b) b.disabled = !/\S+@\S+\.\S+/.test(M.mail);
+            if (b instanceof HTMLButtonElement) b.disabled = !/\S+@\S+\.\S+/.test(M.mail);
             const h = root.querySelector("[data-s-mailhint]");
-            if (h) h.hidden = !b || !b.disabled;
+            if (h instanceof HTMLElement) h.hidden = !(b instanceof HTMLButtonElement) || !b.disabled;
           }
         });
         const mi = root.querySelector("[data-s-mail]");
-        if (mi && M.invite && !M.mail && new URLSearchParams(location.search).get("still") !== "1") mi.focus();
+        if (
+          mi instanceof HTMLElement &&
+          M.invite &&
+          !M.mail &&
+          new URLSearchParams(location.search).get("still") !== "1"
+        )
+          mi.focus();
         root.addEventListener("keydown", e => {
           const t = e.target;
+          if (!(t instanceof HTMLInputElement)) return;
           if (t.matches("[data-s-cadd]") && e.key === "Enter" && t.value.trim()) {
             e.preventDefault();
-            M.draft = [...M.draft.filter(n => n.toLowerCase() !== t.value.trim().toLowerCase()), t.value.trim()];
+            M.draft = [...listDraft([]).filter(n => n.toLowerCase() !== t.value.trim().toLowerCase()), t.value.trim()];
             again(K);
             const f = document.querySelector("[data-s-cadd]");
-            if (f) f.focus();
+            if (f instanceof HTMLElement) f.focus();
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (M.invite) {
           M.invite = false;
           again(K);
@@ -1359,7 +1470,7 @@ export function start() {
           return true;
         }
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (k === "i") {
           M.invite = true;
           again(K);
@@ -1367,14 +1478,14 @@ export function start() {
         }
         if (k === "b" && M.ro != null && !isBack(K, M.ro)) {
           const b = document.querySelector("[data-s-back]");
-          if (b) {
+          if (b instanceof HTMLElement) {
             b.click();
             return true;
           }
         }
         if ((k === "j" || k === "k") && M.sel != null) {
           const b = document.querySelector(`[data-s-nav="${k === "j" ? 1 : -1}"]`);
-          if (b) {
+          if (b instanceof HTMLElement) {
             b.click();
             return true;
           }
@@ -1390,9 +1501,10 @@ export function start() {
    (two states per member, read once: no key and no log of another person); a member that route does not name reads "Not connected".
    CRM is the firm's link: one state for everyone. No figure without a real source is drawn. ---- */
   (() => {
+    /** @type {{ nc: boolean, asked?: boolean, gone?: string | null, banner?: string | null, goneT?: ReturnType<typeof setTimeout> }} */
     const F = { nc: false };
     const conn = () => O01CONN || null;
-    const liveOf = kind => {
+    const liveOf = (/** @type {string} */ kind) => {
       const c = conn();
       try {
         return !!(c && c.live(kind));
@@ -1401,8 +1513,9 @@ export function start() {
       }
     };
     /* the other members' own accounts: { <person id>: { network, email } }, asked once with the first drawing */
+    /** @type {{ asked: boolean, people: { [id: string]: { network?: boolean, email?: boolean } } }} */
     const TA = { asked: false, people: {} };
-    const theirs = id => TA.people[String(id)] || { network: false, email: false };
+    const theirs = (/** @type {string | number} */ id) => TA.people[String(id)] || { network: false, email: false };
     function askTeamAccounts() {
       if (TA.asked || (AppStore && AppStore.off) || !AppStore) return;
       TA.asked = true;
@@ -1416,6 +1529,10 @@ export function start() {
         })
         .catch(e => console.info("[app team] team accounts: " + ((e && e.message) || e)));
     }
+    /**
+     * @param {TeamNeeds} X
+     * @returns {RtRow[]}
+     */
     const rows = X => {
       const T = X.team || { st: "off", people: [] },
         M = O01ME || { name: "You", role: null, team: null };
@@ -1440,11 +1557,12 @@ export function start() {
         }))
         .map(p => ({ ...p, nc: !p.acc.li || !p.acc.ol || !p.acc.bd }));
     };
-    const st = (K, on, firm) =>
+    /** @param {boolean} [firm] */
+    const st = (/** @type {App} */ K, /** @type {boolean | undefined} */ on, firm) =>
       on
         ? `<span class="pill t-good o01rt-st">${K.ic("circle-check")}${firm ? "Connected, firm link" : "Connected"}</span>`
         : `<span class="pill t-warn o01rt-st" data-rt-nc>${K.ic("circle-alert")}Not connected</span>`;
-    const ini = n =>
+    const ini = (/** @type {string} */ n) =>
       String(n || "")
         .split(/\s+/)
         .filter(Boolean)
@@ -1453,22 +1571,24 @@ export function start() {
         .slice(0, 2)
         .toUpperCase() || "?";
     const row = (
-      K,
-      p,
-      i
+      /** @type {App} */ K,
+      /** @type {RtRow} */ p,
+      /** @type {number} */ i
     ) => `<div class="o01rt-tr" data-rt-row="${K.esc(String(p.id))}" style="--i:${Math.min(i || 0, 12)}"><span class="o01rt-who"><span class="av" style="--s:30px">${K.esc(ini(p.name))}</span><span class="t"><b>${K.esc(p.name || "Not stated")}${p.me ? "<em>you</em>" : ""}</b></span></span>
     <span>${K.esc(p.roleL || "Not stated")}</span><span>${st(K, p.acc.li)}</span><span>${st(K, p.acc.ol)}</span><span>${st(K, p.acc.bd, true)}</span></div>`;
-    function html(K, o = {}) {
+    function html(/** @type {App} */ K, /** @type {{ page?: boolean }} */ o = {}) {
       askTeamAccounts();
       if (!F.asked && conn() && conn().refresh && !(AppStore && AppStore.off)) {
         F.asked = true;
         setTimeout(() => conn().refresh(), 0);
       } /* the signed-in person's own accounts, read once */
-      const X = O01X || shared.O01(K),
-        T = X.team || { st: "off" },
+      /** @type {TeamNeeds} */
+      const X = O01X || needsOf(K);
+      const T = X.team || { st: "off", people: [] },
         all = rows(X),
         ncN = all.filter(p => p.nc).length;
       const shown = F.nc ? [...all.filter(p => p.nc), ...all.filter(p => !p.nc)] : all;
+      /** @type {[string, RtRow[]][]} */
       const groups = [];
       if (F.nc) {
         const a = shown.filter(p => p.nc),
@@ -1531,8 +1651,8 @@ export function start() {
       <footer class="o01rt-ft muted">${K.ic("info")}Each person connects their own ${APPSERVICE.networkName} and ${APPSERVICE.emailName}. ${K.esc(APPBRAND.name)} holds no account of another person yet, so theirs read "Not connected". The CRM is linked once for the firm.</footer></section>`;
     }
     document.addEventListener("click", e => {
-      const r = e.target.closest("[data-rt-retry]");
-      if (!r) return;
+      const r = e.target instanceof Element ? e.target.closest("[data-rt-retry]") : null;
+      if (!(r instanceof HTMLButtonElement)) return;
       const X = O01X;
       if (X && X.teamRetry) {
         r.disabled = true;
@@ -1540,7 +1660,7 @@ export function start() {
       }
     });
     document.addEventListener("click", e => {
-      const b = e.target.closest("[data-rt-filter]");
+      const b = e.target instanceof Element ? e.target.closest("[data-rt-filter]") : null;
       if (!b) return;
       F.nc = !F.nc;
       const K = APP;

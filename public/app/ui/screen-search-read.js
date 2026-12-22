@@ -1,19 +1,38 @@
 /* After the sentence is read, its criteria show inside the same box as rows, with the count of people
    and "Run the search"; no other page opens before the run. The reading (screen.js) asks POST ai/write-search first, read-search only when it
    answers available: false. This file draws the box's read state and applies the edits of its rows. O01SREAD. */
+/** @import { AiRead, App, KeywordOffer, Needs, SearchCrit, SearchFieldState } from "../../../src/screen-types.ts" */
+/**
+ * The writer's box state (screen.js): what the sentence was read as.
+ * @typedef {{
+ *   fields: { [fieldId: string]: SearchFieldState }, kg: string[][] | null, kgl: (string | null)[], kgf: boolean[], kgo: KeywordOffer[],
+ *   ui: { clAdd?: string | number | null, kwAdd?: number | null, kwAll?: Set<number>, offAll?: boolean },
+ *   count?: { total?: number, rn?: boolean }, max?: number, maxOver?: boolean, _mxShown?: number | null, unreach?: boolean,
+ *   aiRead?: (AiRead & { tooLong?: boolean, via?: string }) | null, ask?: boolean, text?: string, label?: string
+ * }} Writer
+ */
 import { APPBRAND } from "./words.js";
 import { O01WW } from "./writer-wait.js";
 import { O01SRL } from "./screen-searches-crit.js";
 import { O01PSVEND } from "./screen-searches.js";
 
-export let O01RUNMAX, O01SREAD;
+/** The most people one run reads. @type {number} */
+export let O01RUNMAX;
+/**
+ * @type {{
+ *   box: (K: App, X: Needs, R: Writer, src: string[][]) => string, wait: (K: App) => string, people: (K: App) => string,
+ *   edit: (X: Needs, R: Writer, a: { del?: [string, string], add?: [string, string[]], kwdel?: [number, string], kwadd?: [number, string[]], offer?: number, gdel?: number }) => void,
+ *   critOf: (X: Needs, f: { [fieldId: string]: SearchFieldState }) => SearchCrit[]
+ * }}
+ */
+export let O01SREAD;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const str = v => (v == null ? "" : String(v).trim());
+    const str = (/** @type {unknown} */ v) => (v == null ? "" : String(v).trim());
     /* the criteria of the box, in the shape the rows read: [{ id, l, ic, inc, exc, range }] and the keyword groups */
-    const critOf = (X, f) =>
+    const critOf = (/** @type {Needs} */ X, /** @type {{ [fieldId: string]: SearchFieldState }} */ f) =>
       X.groups
         .filter(g => f[g.id] && ((f[g.id].inc || []).length || (f[g.id].exc || []).length))
         .map(g => ({
@@ -24,8 +43,14 @@ export function start() {
           exc: [...(f[g.id].exc || [])],
           range: f[g.id].range || null
         }));
-    const psOf = (X, R) => ({ crit: critOf(X, R.fields), kg: R.kg, kgl: R.kgl, kgf: R.kgf, kgo: R.kgo });
-    const n = v => Number(v || 0).toLocaleString("en-US");
+    const psOf = (/** @type {Needs} */ X, /** @type {Writer} */ R) => ({
+      crit: critOf(X, R.fields),
+      kg: R.kg,
+      kgl: R.kgl,
+      kgf: R.kgf,
+      kgo: R.kgo
+    });
+    const n = (/** @type {unknown} */ v) => Number(v || 0).toLocaleString("en-US");
     /* renidly-full G4: the highest number of people of one run, the one copy the screens read (screen.js, screen-searches.js); it is the server's
      RUN_MAX_LIMIT in server/app/routes/v3/people-run.mjs (docs/CONSTANTS.md row 18): change both together */
     O01RUNMAX = 10000;
@@ -35,7 +60,7 @@ export function start() {
     document.addEventListener(
       "click",
       e => {
-        const b = e.target.closest && e.target.closest("[data-lt-more]");
+        const b = e.target instanceof Element ? e.target.closest("[data-lt-more]") : null;
         if (!b) return;
         e.preventDefault();
         e.stopPropagation();
@@ -51,7 +76,7 @@ export function start() {
       },
       true
     );
-    function box(K, X, R, src) {
+    function box(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Writer} */ R, /** @type {string[][]} */ src) {
       const E = K.esc,
         ps = psOf(X, R),
         c = R.count;
@@ -96,22 +121,26 @@ export function start() {
       <div class="o01s-run">${src.map(([l, i]) => `<span class="chip" data-tip="${E(l)}" aria-label="${E(l)}">${K.ic(i)}${E(l)}</span>`).join("")}<span class="sp"></span>${cnt}${menu}${R.ask ? `<span class="o01s-ask" data-s-ask role="alertdialog" aria-label="Confirm the run"><span>${unk ? `Run the search for up to ${n(mx)} people? The cost shows when the people search answers.` : rn ? `Read up to ${n(mx)} people for about ${n(cr + mx)} credits (${n(cr)} for the search and ${n(mx)} for their full records)?` : `Take ${n(take)} people for ${n(take)} credits?`}</span><button class="btn sm" data-s-cancel>Cancel</button><button class="btn pri sm" data-s-gook>${K.ic("play")}Run</button></span>` : `<button class="btn pri o01s-go" data-s-go>${K.ic("play")}Run the search</button>`}</div></div>`;
     }
     /* the box's own waiting state, up to 40 seconds: the line scene of board 32 (writer-wait W4; writer-wait.js), the grey bars when the module is absent */
-    const wait = K =>
+    const wait = (/** @type {App} */ K) =>
       O01WW
         ? `<div class="o01s-wait2" data-s-wait>${O01WW.line("box")}</div>`
         : `<div class="o01s-wait" data-s-wait role="status"><span>${K.ic("loader-circle", "o01sl-spin")}${K.esc(APPBRAND.name)} is reading your sentence</span><i></i><i></i><i></i></div>`;
-    const people = K =>
+    const people = () =>
       `<section class="card o01s-pph" data-s-people><div class="mh"><h3>People</h3><span class="muted">The results come here, on this screen, when the search runs.</span></div><div class="o01s-sk"><i></i><i></i><i></i><i></i></div></section>`;
     /* one edit of the rows: a value removed or added, a keyword removed or added (a new group when i is past the last) */
-    function edit(X, R, a) {
+    function edit(
+      /** @type {Needs} */ X,
+      /** @type {Writer} */ R,
+      /** @type {{ del?: [string, string], add?: [string, string[]], kwdel?: [number, string], kwadd?: [number, string[]], offer?: number, gdel?: number }} */ a
+    ) {
       const f = R.fields,
-        slot = id => f[id] || (f[id] = { inc: [], exc: [], range: null }),
+        slot = (/** @type {string} */ id) => f[id] || (f[id] = { inc: [], exc: [], range: null }),
         gs = () =>
           (Array.isArray(R.kg) && R.kg.length ? R.kg : f.key && f.key.inc.length ? [f.key.inc.slice()] : []).map(g =>
             g.slice()
           );
       const L = O01SRL,
-        apply = st => {
+        apply = (/** @type {import("./screen-searches-crit.js").KwState} */ st) => {
           L.norm(st);
           R.kg = st.kg;
           R.kgl = st.kgl;
@@ -128,7 +157,7 @@ export function start() {
             else delete f.key.more;
           }
         };
-      const setKg = kg => {
+      const setKg = (/** @type {string[][]} */ kg) => {
         const st = L.kst(psOf(X, R));
         st.kg = kg;
         apply(st);

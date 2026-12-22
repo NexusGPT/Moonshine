@@ -4,18 +4,24 @@
    Out: { id, changes, notify }. Refusals: invalid (measure or split outside the catalogue),
    not-found (unknown tile), forbidden (another person's or a team's tile). One transaction. */
 
+/** @import { Database, Queryable } from "../../db/database.mjs" */
+/** @import { Me, ActionInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
+/** The columns read of a dashboard_tile row (owner is the json { kind: "member", memberId } or { kind: "team", teamId }).
+    @typedef {{ id: string, owner: { kind?: string, memberId?: string, teamId?: string }, measure: string, split: string | null, chart: string, position: number }} TileRow */
 import { randomUUID } from "node:crypto";
 import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { splitAllowed } from "./measures.mjs";
 import { refuse, change } from "./action-error.mjs";
 import { productName } from "../../../settings/load.mjs";
 
+/** @param {{ db: Database, me: Me, input: ActionInput<"save-dashboard-tile"> }} args */
 export async function saveDashboardTile({ db, me, input }) {
   if (!DASH_MEASURES.includes(input.measure))
     refuse("invalid", `"${input.measure}" is not a measure ${productName()} can show.`, "measure");
   if (!splitAllowed(input.measure, input.split))
     refuse("invalid", `"${input.measure}" cannot be split by ${input.split ?? "nothing"}.`, "split");
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     if (input.tileId === null) {
       const id = `tile-${randomUUID()}`;
       await tx.query(
@@ -40,6 +46,7 @@ export async function saveDashboardTile({ db, me, input }) {
         notify: [me.member.id]
       };
     }
+    /** @type {Rows<TileRow>} */
     const { rows } = await tx.query(
       "select id, owner, measure, split, chart, position from dashboard_tile where id = $1 for update",
       [input.tileId]
@@ -55,7 +62,9 @@ export async function saveDashboardTile({ db, me, input }) {
       input.chart,
       input.position
     ]);
-    const changes = ["measure", "split", "chart", "position"]
+    /** @type {("measure" | "split" | "chart" | "position")[]} */
+    const fields = ["measure", "split", "chart", "position"];
+    const changes = fields
       .filter(f => old[f] !== input[f])
       .map(f => change("dashboard-tile", old.id, f, old[f], input[f]));
     return { id: old.id, changes, notify: [me.member.id] };

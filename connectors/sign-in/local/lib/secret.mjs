@@ -15,6 +15,8 @@ export const MIN_LENGTH = 32;
 const MADE_LENGTH = 64;
 
 /** { secret, source: "environment" | "database" } or { reason } (never the secret in a reason). */
+/** @returns {Promise<{ reason: string } | { secret: string, source: string }>} */
+/** @param {{ env: import("../../../../server/connectors/contracts/_shapes.mjs").Env, pool: import("../../../../server/connectors/contracts/_shapes.mjs").Db }} given */
 export async function sessionSecret({ env, pool }) {
   const typed = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";
   if (typed) {
@@ -29,7 +31,8 @@ export async function sessionSecret({ env, pool }) {
     [SECRET_KEY, { secret: generateRandomString(MADE_LENGTH), at: new Date().toISOString() }]
   );
   const r = await pool.query("select value from app_state where key = $1", [SECRET_KEY]);
-  const kept = r.rows[0]?.value?.secret;
+  const value = r.rows[0]?.value;
+  const kept = typeof value === "object" && value !== null && "secret" in value ? value.secret : undefined;
   if (typeof kept !== "string" || kept.length < MIN_LENGTH)
     return {
       reason: `the kept sign-in secret (app_state ${SECRET_KEY}) is not usable: delete that row and start again`

@@ -18,9 +18,11 @@ export const KNOWN = Object.freeze({
 });
 
 /** A PDF of the given page contents (each a content stream), with Helvetica and the given extra objects. */
+/** @param {string[]} pageStreams @param {{ image?: string | null }} [extra] */
 function pdf(pageStreams, { image = null } = {}) {
+  /** @type {(string | null)[]} */
   const objs = [];
-  const add = (body) => { objs.push(body); return objs.length; };
+  const add = (/** @type {string | null} */ body) => { objs.push(body); return objs.length; };
   const catalog = add(null);
   const pagesId = add(null);
   const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
@@ -34,6 +36,7 @@ function pdf(pageStreams, { image = null } = {}) {
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
   let out = "%PDF-1.4\n% invented test file of connectors/file-reading/builtin\n";
+  /** @type {number[]} */
   const offsets = [];
   objs.forEach((body, i) => { offsets.push(Buffer.byteLength(out, "latin1")); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
   const xref = Buffer.byteLength(out, "latin1");
@@ -42,11 +45,11 @@ function pdf(pageStreams, { image = null } = {}) {
   return Buffer.from(out, "latin1");
 }
 
-const textStream = (line) => `BT /F1 18 Tf 72 760 Td (${line}) Tj ET`;
+const textStream = (/** @type {string} */ line) => `BT /F1 18 Tf 72 760 Td (${line}) Tj ET`;
 
 /** A zip of the given { name: text } entries, the form of a .docx. Stored, not deflated: deflate's bytes differ between zlib
     versions, so a deflated file would match make() on one Node version only. */
-function zip(entries) {
+function zip(/** @type {{ [name: string]: string }} */ entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
@@ -75,12 +78,12 @@ function zip(entries) {
   return Buffer.concat([...locals, dir, end]);
 }
 
-function docx(paragraphs) {
+function docx(/** @type {string[]} */ paragraphs) {
   const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   return zip({
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
-    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W}"><w:body>${paragraphs.map((p) => `<w:p><w:r><w:t>${p}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`,
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W}"><w:body>${paragraphs.map((/** @type {string} */ p) => `<w:p><w:r><w:t>${p}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`,
   });
 }
 

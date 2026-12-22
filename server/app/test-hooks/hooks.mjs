@@ -24,8 +24,11 @@ if (hooksOn()) {
   );
 }
 
+/** @import { JsonValue } from "../../../src/contracts/types.ts" */
+
 const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 /** True when the request's socket comes from this machine's loopback. A header never opens. */
+/** @param {{ socket?: { remoteAddress?: string } } | null | undefined} req */
 export const fromThisMachine = req => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));
 /* A header may close: a proxy on this machine makes every outside request arrive from 127.0.0.1, and says so in one
    of these headers. A request that carries one is refused, whatever its socket. */
@@ -33,10 +36,12 @@ export const FORWARDING_HEADERS = ["x-forwarded-for", "forwarded", "x-real-ip"];
 /** @param {{ headers?: import("node:http").IncomingHttpHeaders }} req */
 export const forwarded = req => FORWARDING_HEADERS.some(h => req?.headers?.[h] !== undefined);
 /** The opening answers this request: from this machine's loopback, and not forwarded. */
+/** @param {{ socket?: { remoteAddress?: string }, headers?: import("node:http").IncomingHttpHeaders }} req */
 export const mayAnswer = req => fromThisMachine(req) && !forwarded(req);
 
 let offsetMs = 0;
 export const now = () => new Date(Date.now() + offsetMs);
+/** @param {string | null | undefined} iso */
 export function setNow(iso) {
   if (iso == null) {
     offsetMs = 0;
@@ -50,11 +55,11 @@ export function setNow(iso) {
 
 const jobs = new Map();
 export class NoSuchJob extends Error {}
-export function registerJob(name, fn) {
+export function registerJob(/** @type {string} */ name, /** @type {() => Promise<unknown>} */ fn) {
   jobs.set(name, fn);
 }
 export const jobNames = () => [...jobs.keys()].sort();
-export async function runJob(name) {
+export async function runJob(/** @type {string} */ name) {
   const fn = jobs.get(name);
   if (!fn) throw new NoSuchJob(`no job named ${name}; jobs the server has: ${jobNames().join(", ") || "(none)"}`);
   return fn();
@@ -63,6 +68,9 @@ export async function runJob(name) {
 /* The functions that only describe a connector (the channels it sends on, whether its sends go for real, the CRM's views,
    the people search's cost per call) reach no outside service: outside: false. Every other function is an outside call. */
 export const DESCRIBING = new Set(["channels", "live", "views", "cost"]);
+/** One call of a connector, as the journal keeps it.
+    @typedef {{ seq: number, kind: string, name: string, fn: string, outside: boolean, argCount?: number, args?: JsonValue, at: string }} Call */
+/** @type {Call[]} */
 const journal = [];
 let seq = 0;
 /* No secret in the journal. The sign-in kind: the function's name and the count of its arguments, never their
@@ -71,6 +79,7 @@ let seq = 0;
    "code" for another meaning (statusCode, countryCode) stays visible. */
 export const SECRET_WORDS = /password|secret|token|key|authorization|cookie|^code$|setupcode|invitationcode|^otp$/i;
 export const NO_VALUES_KINDS = new Set(["sign-in"]);
+/** @param {JsonValue} v @param {number} [depth] @returns {JsonValue} */
 function hide(v, depth = 0) {
   if (depth > 20) return "(too deep)";
   if (Array.isArray(v)) return v.map(x => hide(x, depth + 1));
@@ -80,13 +89,14 @@ function hide(v, depth = 0) {
     );
   return v;
 }
-const copyArgs = args => {
+const copyArgs = (/** @type {unknown[]} */ args) => {
   try {
     return hide(JSON.parse(JSON.stringify(args)));
   } catch {
     return ["(arguments not copyable)"];
   }
 };
+/** @param {string} kind @param {string} name @param {string} fn @param {unknown[]} [args] */
 export function record(kind, name, fn, args = []) {
   if (!hooksOn()) return;
   seq += 1;
@@ -100,6 +110,7 @@ export const journalCalls = ({ kind = null, since = 0, outsideOnly = false } = {
 
 /* The whole connector, through a Proxy: every function it has (own or on its prototype, a class's methods included)
    is recorded when called; every other property, getter and the prototype answer as before. */
+/** @template T @param {string} kind @param {string} name @param {T} connector @returns {T} */
 export function journaled(kind, name, connector) {
   if (!hooksOn() || !connector || typeof connector !== "object") return connector;
   const wrappers = new Map();

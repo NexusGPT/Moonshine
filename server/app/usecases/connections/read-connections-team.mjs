@@ -5,6 +5,8 @@
    the connection table holds none. Real rows are read when Unipile is configured or the messaging connector signs members in
    itself (`own`, as read-connections.mjs), else the sample rows only. Out: the `connections-team` payload. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { ConnectionRow } from "./read-connections.mjs" */
 import { connectionsTeamPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
 import { PRODUCTS } from "../../../../src/contracts/index.mjs";
 import { NEEDS_SIGN_IN } from "./constants.mjs";
@@ -33,13 +35,17 @@ left join lateral (select e.kind from connection_event e
 where mb.team_id = $2 or (b.id = $1 and $2::text is null)
 order by b.name, b.id, c.product, c.id`;
 
+/** @param {Database} db @param {{ memberId: string, teamId: string | null, env?: NodeJS.Dict<string>, own?: boolean }} args */
 export async function readConnectionsTeam(db, { memberId, teamId, env = process.env, own = false }) {
+  /** @type {Rows<Partial<Pick<ConnectionRow, "id" | "product" | "state" | "lastSyncAt" | "lastTestAt" | "inmailCreditsLeft" | "sample" | "testKind" | "stopAt" | "stopReason">> & { memberId: string, memberName: string, teamName: string | null, testsToday: number, passedToday: number }>} */
   const { rows } = await db.query(TEAM_SQL, [memberId, teamId, unipileStatus(env).ok || own]);
+  /** @type {Map<string, { name: string, rows: Map<string, (typeof rows)[number]> }>} */
   const people = new Map();
   for (const r of rows) {
     if (!people.has(r.memberId)) people.set(r.memberId, { name: r.memberName, rows: new Map() });
     if (r.id && !people.get(r.memberId).rows.has(r.product)) people.get(r.memberId).rows.set(r.product, r);
   }
+  /** @type {{ memberId: string, memberName: string, you: boolean, product: string, connectionId: string | null, state: string, needsSignIn: boolean, lastSyncAt: string | null, lastTestAt: string | null, lastTestKind: string | null, since: string | null, reason: string | null, inmailCreditsLeft: number | null, sample: boolean, _tests: number, _passed: number }[]} */
   const lines = [];
   for (const [id, person] of people) {
     for (const product of PRODUCTS) {

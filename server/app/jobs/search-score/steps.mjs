@@ -10,6 +10,18 @@
      4. publish `record.changed { record: 'evaluation', id, screens: ['people'] }` to the person who started the job.
    The score is the ranking part's own number: imported, never computed here. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { SearchJob } from "../../../../src/contracts/types.ts" */
+/** @import { NeedContext } from "./need-context.mjs" */
+/** @import { Profile, SearchPerson } from "./sources.mjs" */
+/** @import { Publish } from "../../usecases/types.ts" */
+/** What the job runs, step by step (run-job.mjs).
+    @typedef {{ sample: boolean,
+      prepare: (a: { db: Database, job: SearchJob }) => Promise<NeedContext>,
+      findProfiles: (a: { db: Database, job?: SearchJob | null, ctx: { unit: string | null } }) => Promise<Profile[]>,
+      alreadyWritten: (a: { db: Database, job: SearchJob, ctx: NeedContext, profiles: Profile[] }) => Promise<Set<string>>,
+      processProfile: (a: { db: Database, job: SearchJob, ctx: NeedContext, profile: Profile, publish: Publish }) => Promise<{ outcome: string }>
+    }} Steps */
 import { FACTORS } from "../../../../src/contracts/index.mjs";
 import { rankNeed } from "../../domain/ranking/rank-need.mjs";
 import { loadNeedContext } from "./need-context.mjs";
@@ -20,7 +32,7 @@ import { TIME_ZONE, NOT_SCORED_PREFIX, PEOPLE_SCREENS } from "./constants.mjs";
 
 const LOG = "[app:search-job]";
 
-/** The evaluation of a profile the judge could not score. */
+/** The evaluation of a profile the judge could not score. @param {{ id: string }[]} criteria @param {unknown} reason */
 export function notScoredEvaluation(criteria, reason) {
   return {
     marks: criteria.map(c => ({ criterionId: c.id, status: "not stated", profileLine: null })),
@@ -30,7 +42,8 @@ export function notScoredEvaluation(criteria, reason) {
   };
 }
 
-/** The ranking part's verdict on one judged person: { ruledOut } or { score } (score null: no factor mark). */
+/** The ranking part's verdict on one judged person: { ruledOut } or { score } (score null: no factor mark).
+    @param {{ ctx: NeedContext, person: SearchPerson, evaluation: { marks: import("../../domain/hard-rules/must-have-contradicted.mjs").Mark[], factorMarks: import("../../domain/ranking/score.mjs").FactorMark[] }, viewerMemberId: string, now: Date }} args */
 export function decide({ ctx, person, evaluation, viewerMemberId, now }) {
   const { ranked, ruledOut } = rankNeed({
     people: [
@@ -61,7 +74,8 @@ export function decide({ ctx, person, evaluation, viewerMemberId, now }) {
 }
 
 /**
- * @param {{ runStep?: Function, findPeople?: Function, now?: () => Date }} [deps]
+ * @param {{ runStep?: import("./judge.mjs").RunStep, findPeople?: (a: { db: Database, unit: string | null, now: () => Date }) => Promise<Profile[]>, now?: () => Date }} [deps]
+ * @returns {Steps}
  */
 export function createSteps({ runStep, findPeople = samplePeople, now = () => new Date() } = {}) {
   return {
@@ -82,8 +96,8 @@ export function createSteps({ runStep, findPeople = samplePeople, now = () => ne
         evaluation = await judgeProfile({ runStep, ctx, person: profile.person, asOf: at.toISOString().slice(0, 10) });
         outcome = "judged";
       } catch (e) {
-        console.error(`${LOG} job ${job.id}: profile ${profile.key} not scored: ${e.message}`);
-        evaluation = notScoredEvaluation(ctx.criteria, e.message);
+        console.error(`${LOG} job ${job.id}: profile ${profile.key} not scored: ${e instanceof Error ? e.message : e}`);
+        evaluation = notScoredEvaluation(ctx.criteria, e instanceof Error ? e.message : e);
         outcome = "failed";
       }
       const verdict =
@@ -106,7 +120,9 @@ export function createSteps({ runStep, findPeople = samplePeople, now = () => ne
           payload: { record: "evaluation", id: res.evaluationId, screens: PEOPLE_SCREENS }
         });
       } catch (e) {
-        console.error(`${LOG} job ${job.id}: the event for ${profile.key} was not published: ${e.message}`);
+        console.error(
+          `${LOG} job ${job.id}: the event for ${profile.key} was not published: ${e instanceof Error ? e.message : e}`
+        );
       }
       return { outcome: outcome === "failed" ? "failed" : verdict.ruledOut ? "ruled-out" : "scored" };
     }

@@ -26,10 +26,12 @@ export const PASSWORD_REASON =
   "this copy is hosted on Nexus: sign in through Nexus at this app's own address; no password is checked here";
 export const OFF_EDGE_REASON = `this copy is not marked as behind the Nexus edge: set ${BEHIND_EDGE_VAR}=1 on a copy every request of which comes through the edge, then restart`;
 
-const behindEdge = env => String(env?.[BEHIND_EDGE_VAR] ?? "").trim() === "1";
+/** @import { Given, Env } from "../../../server/connectors/contracts/_shapes.mjs" */
+
+const behindEdge = (/** @type {Env | undefined} */ env) => String(env?.[BEHIND_EDGE_VAR] ?? "").trim() === "1";
 
 /** The public address as an origin, or null when unset or not an http(s) address. */
-function publicOrigin(env) {
+function publicOrigin(/** @type {Env | undefined} */ env) {
   const raw = typeof env?.[PUBLIC_URL_VAR] === "string" ? env[PUBLIC_URL_VAR].trim() : "";
   if (!raw) return null;
   try {
@@ -40,6 +42,7 @@ function publicOrigin(env) {
   }
 }
 
+/** @param {Given} [given] */
 export default function create({ env = process.env } = {}) {
   return {
     label: "Nexus sign-in",
@@ -50,7 +53,7 @@ export default function create({ env = process.env } = {}) {
       }
     },
 
-    async start({ returnTo }) {
+    async start(/** @type {{ returnTo?: unknown }} */ { returnTo }) {
       const origin = publicOrigin(env);
       if (!origin) return { kind: "form" };
       let url;
@@ -71,7 +74,7 @@ export default function create({ env = process.env } = {}) {
       return null;
     },
 
-    async sessionOf(nodeHeaders) {
+    async sessionOf(/** @type {import("node:http").IncomingHttpHeaders} */ nodeHeaders) {
       if (!behindEdge(env)) return null;
       const p = personOfHeaders(nodeHeaders);
       return p ? { ...p, administrator: false } : null;

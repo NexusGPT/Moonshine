@@ -25,6 +25,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
+/** @import { Database } from "../server/app/db/database.mjs" */
 import pg from "pg";
 import {
   savePersonFile,
@@ -44,7 +45,11 @@ const WORKERS = 4;
 const TOOL_MS = 30000;
 const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 
-/** The counts of a run, in the order they are printed. */
+/** @typedef {{ [counter: string]: number }} Counts */
+/**
+ * The counts of a run, in the order they are printed.
+ * @returns {Counts}
+ */
 const emptyCounts = () => ({
   files: 0,
   matched: 0,
@@ -63,20 +68,27 @@ const emptyCounts = () => ({
   "stopped.limit": 0
 });
 /** The one line printed: counts only. */
-export const countsLine = (counts, dry) =>
+/** @param {Counts} counts */
+export const countsLine = (counts, /** @type {boolean} */ dry) =>
   `${LOG}${dry ? " dry=1" : ""} ${Object.entries(counts)
     .map(([k, v]) => `${k}=${v}`)
     .join(" ")}`;
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @returns {Promise<string | null>}
+ */
 const run = (cmd, args) =>
   new Promise(resolve => {
     execFile(cmd, args, { timeout: TOOL_MS, maxBuffer: 64 * 1024 * 1024, encoding: "utf8" }, (err, stdout) =>
       resolve(err ? null : stdout)
     );
   });
+/** @type {{ [name: string]: string }} */
 const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 /** The text of an Office XML part: a paragraph, a line break or a tab as a new line or a space; every other tag removed; entities decoded. */
-export const xmlText = xml =>
+export const xmlText = (/** @type {string | null | undefined} */ xml) =>
   String(xml ?? "")
     .replace(/<\/(?:w|a):p>|<(?:w|a):br\b[^>]*>/g, "\n")
     .replace(/<w:tab\b[^>]*>/g, " ")
@@ -90,6 +102,11 @@ export const xmlText = xml =>
 /** The largest part read out of an Office file. */
 const PART_BYTES = 64 * 1024 * 1024;
 /** The parts of a zip whose names pass `want`, in the zip's order: [name, Buffer]. Stored and deflated parts only. */
+/**
+ * @param {Buffer} buf
+ * @param {(name: string) => boolean} want
+ * @returns {[string, Buffer][]}
+ */
 export function zipParts(buf, want) {
   let end = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--)
@@ -98,8 +115,9 @@ export function zipParts(buf, want) {
       break;
     }
   if (end < 0) return [];
-  const out = [],
-    count = buf.readUInt16LE(end + 10);
+  /** @type {[string, Buffer][]} */
+  const out = [];
+  const count = buf.readUInt16LE(end + 10);
   for (let n = 0, at = buf.readUInt32LE(end + 16); n < count && buf.readUInt32LE(at) === 0x02014b50; n++) {
     const method = buf.readUInt16LE(at + 10),
       size = buf.readUInt32LE(at + 20),
@@ -115,12 +133,13 @@ export function zipParts(buf, want) {
   }
   return out;
 }
-const slideNo = ([name]) => Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+const slideNo = (/** @type {[string, Buffer]} */ [name]) => Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);
 
 /** The text of the first PDF_PAGES pages of a PDF, by pdfjs-dist (a dependency of package.json). */
-async function pdfText(bytes) {
+async function pdfText(/** @type {Buffer} */ bytes) {
   const { getDocument, VerbosityLevel } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = getDocument({
+  /* a variable, not a literal: the package's types do not list isEvalSupported, which its code reads */
+  const options = {
     data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
     isEvalSupported: false,
     disableFontFace: true,
@@ -128,13 +147,19 @@ async function pdfText(bytes) {
     useWorkerFetch: false,
     stopAtErrors: false,
     verbosity: VerbosityLevel.ERRORS
-  });
+  };
+  const task = getDocument(options);
   try {
-    const doc = await task.promise,
-      texts = [];
+    const doc = await task.promise;
+    /** @type {string[]} */
+    const texts = [];
     for (let n = 1; n <= Math.min(doc.numPages, PDF_PAGES); n++) {
       const page = await doc.getPage(n);
-      texts.push((await page.getTextContent()).items.map(i => (i.str ?? "") + (i.hasEOL ? "\n" : "")).join(""));
+      texts.push(
+        (await page.getTextContent()).items
+          .map(i => ("str" in i ? i.str : "") + ("hasEOL" in i && i.hasEOL ? "\n" : ""))
+          .join("")
+      );
       page.cleanup();
     }
     return texts.join("\n");
@@ -145,6 +170,11 @@ async function pdfText(bytes) {
 
 /** The text of a file, or null when it cannot be read: PDF by pdfjs-dist, docx and pptx by node's zlib (the XML parts with the
     tags stripped), an old .doc by the system's textutil where the machine has it (else null). */
+/**
+ * @param {string} file
+ * @param {string} type
+ * @returns {Promise<string | null>}
+ */
 export async function readText(file, type) {
   try {
     if (type === "pdf") return await pdfText(await fs.readFile(file));
@@ -169,7 +199,13 @@ export async function readText(file, type) {
 }
 
 /** Every file under `folder`, as paths relative to it, in a stable order. */
+/**
+ * @param {string} folder
+ * @param {string} rel
+ * @returns {Promise<string[]>}
+ */
 async function walk(folder, rel = "") {
+  /** @type {string[]} */
   const out = [];
   const entries = (await fs.readdir(path.join(folder, rel), { withFileTypes: true })).sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
@@ -187,6 +223,7 @@ async function walk(folder, rel = "") {
  * Runs the loading over `folder`; `db` answers query(text, params) -> { rows }; `textOf(fullPath, type)` gives a file's text or null.
  * `limitBytes`: stop once this run stored that many bytes; `only`: a Set of person keys. Returns { counts, unmatched: [[reason, relPath], ...] }.
  * The people's names and addresses are read once and stay in memory.
+ * @param {{ db: Database, folder: string, dry?: boolean, textOf?: (file: string, type: string) => Promise<string | null>, limitBytes?: number | null, only?: Set<string> | null, workers?: number }} run
  */
 export async function loadPersonFiles({
   db,
@@ -197,8 +234,9 @@ export async function loadPersonFiles({
   only = null,
   workers = WORKERS
 }) {
-  const counts = emptyCounts(),
-    unmatched = [];
+  const counts = emptyCounts();
+  /** @type {[string, string][]} */
+  const unmatched = [];
   if (!dry) await ensureState(db);
   const { rows: people } = await db.query(
     "select id, first_name, last_name, emails, linkedin_url from crm_person where removed_at is null"
@@ -215,7 +253,7 @@ export async function loadPersonFiles({
   const files = await walk(folder);
   let next = 0,
     stop = false;
-  const one = async rel => {
+  const one = async (/** @type {string} */ rel) => {
     const full = path.join(folder, rel),
       name = path.basename(rel),
       type = typeOfName(name);
@@ -228,6 +266,7 @@ export async function loadPersonFiles({
       counts["skipped.too-big"]++;
       return;
     }
+    /** @type {string | null} */
     let text = null;
     try {
       text = await textOf(full, type);
@@ -295,18 +334,22 @@ export async function loadPersonFiles({
 }
 
 /** A database object over one pg pool: the same query(text, params) -> { rows } as the app's, and no statement log line. */
-function poolDb(connectionString) {
+function poolDb(/** @type {string} */ connectionString) {
   const pool = new pg.Pool({ connectionString, max: WORKERS + 1, application_name: "load-person-files" });
   return {
-    query: async (text, params = []) => ({ rows: (await pool.query(text, params)).rows }),
+    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => ({
+      rows: (await pool.query(text, params)).rows
+    }),
     close: () => pool.end()
   };
 }
 
 /** { folder, dry, unmatchedFile, limitMb, onlyFile } of the command line, or null when it is wrong. */
-function argsOf(argv) {
-  const rest = [],
-    a = { dry: false, unmatchedFile: null, limitMb: null, onlyFile: null };
+function argsOf(/** @type {string[]} */ argv) {
+  /** @type {string[]} */
+  const rest = [];
+  /** @type {{ dry: boolean, unmatchedFile: string | null, limitMb: number | null, onlyFile: string | null }} */
+  const a = { dry: false, unmatchedFile: null, limitMb: null, onlyFile: null };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === "--dry") a.dry = true;
@@ -330,7 +373,7 @@ function argsOf(argv) {
   return rest.length === 1 ? { folder: rest[0], ...a } : null;
 }
 
-async function main(argv) {
+async function main(/** @type {string[]} */ argv) {
   const a = argsOf(argv);
   if (!a) {
     console.error(USAGE);
@@ -346,6 +389,7 @@ async function main(argv) {
     console.error(`${LOG} the folder cannot be read`);
     return 2;
   }
+  /** @type {Set<string> | null} */
   let only = null;
   if (a.onlyFile !== null) {
     let lines;
@@ -379,8 +423,9 @@ async function main(argv) {
     console.log(countsLine(counts, a.dry));
     return 0;
   } catch (e) {
+    const code = typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
     console.error(
-      `${LOG} failed code=${/^[0-9A-Z]{5}$/.test(String(e?.code)) ? e.code : "error"}`
+      `${LOG} failed code=${/^[0-9A-Z]{5}$/.test(String(code)) ? code : "error"}`
     ); /* the code only: a message can carry a value */
     return 1;
   } finally {

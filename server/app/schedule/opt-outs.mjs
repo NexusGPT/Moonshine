@@ -18,6 +18,9 @@
       service keeps an entry already there as it is, and asks no credits for it). A parked entry stays parked.
    Nothing is ever taken off the list, neither here nor at the service. */
 
+/** @import { Queryable, Rows } from "../db/database.mjs" */
+/** @import { MessagingConnector } from "../../connectors/contracts/messaging.mjs" */
+/** @import { Entry } from "../usecases/outreach/opt-out-outbox.mjs" */
 import { handleOfValue } from "../found/identity.mjs";
 import { crmMode } from "../../../src/contracts/crm-connector.mjs";
 import { JOB_WRITER } from "./docs.mjs";
@@ -29,8 +32,9 @@ export const PER_TICK = 25;
 export const PARK_AFTER = 3;
 export const BACKOFF_MS = 3600e3;
 const LOG = "[app:schedule] opt-outs:";
-const SAID_NO_SQL =
-  crm => `select p.profile_url as url, case when exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
+const SAID_NO_SQL = (
+  /** @type {boolean} */ crm
+) => `select p.profile_url as url, case when exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
       then 'said no in a conversation' else 'a rule of contact for the whole firm' end as why
   from person p
   where not p.sample and p.profile_url is not null
@@ -39,6 +43,7 @@ const SAID_NO_SQL =
   ${crm ? "union select b.linkedin_url, 'marked Do not contact in the CRM' from crm_person b where b.do_not_contact and b.linkedin_url is not null" : ""}
   order by 1`;
 /* the errors that stop the tick: nothing about the person; the same entry is asked at the next tick */
+/** @type {Record<string, string>} */
 const STOPS = {
   unavailable: "the messaging service did not answer",
   "rate-limited": "the messaging service asks to wait",
@@ -46,10 +51,10 @@ const STOPS = {
   "not-connected": "the messaging connection has no key"
 };
 const KEY_REFUSED = "the messaging connection's key was refused or is missing";
-const REFUSED = n => `the messaging service refused their address ${n} times`;
+const REFUSED = (/** @type {number} */ n) => `the messaging service refused their address ${n} times`;
 
 /**
- * @param {{ db: object, messaging: object, crm?: { mode?: string }, now?: Date }} o
+ * @param {{ db: Queryable, messaging: Partial<Pick<MessagingConnector, "connect" | "optOut" | "listOf">>, crm?: { mode?: string }, now?: Date }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) {
@@ -74,8 +79,10 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
   const at = now.toISOString(),
     t = now.getTime();
   /* the list the entries go to now; a connector that names none keeps one list */
-  let list = null,
-    stop = null;
+  /** @type {string | null} */
+  let list = null;
+  /** @type {string | null} */
+  let stop = null;
   if (typeof messaging.listOf === "function") {
     try {
       list = (await messaging.listOf({}))?.id ?? null;
@@ -84,7 +91,7 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
       stop = "key";
     }
   }
-  const again = e => e.state === "sent" && list != null && e.list !== list;
+  const again = (/** @type {Entry} */ e) => e.state === "sent" && list != null && e.list !== list;
   const due = Object.entries(entries)
     .filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(e.nextAt) > t)) || again(e)))
     .sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)));

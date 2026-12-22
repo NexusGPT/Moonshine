@@ -14,6 +14,11 @@
    A key that cannot be opened (another server's APP_KEYS_SECRET) is a fault { error }: no call is made with it, no setting replaces it.
    A key is never logged and never put in an error text. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** A sealed key: nonce, tag and cipher text in base64. @typedef {{ n: string, t: string, c: string }} Box */
+/** One part of the row: a provider's typed key (box, last4), or the people default (provider). @typedef {{ box?: Box, last4?: string, by?: string | null, at?: string, provider?: string }} Part */
+/** The stored row, by part name. @typedef {{ [part: string]: Part | undefined }} Row */
+import { faultOf } from "../../db/database.mjs";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createDatabase } from "../../db/index.mjs";
 
@@ -30,7 +35,9 @@ export const KEYED = Object.freeze(["renidly", "pdl", "unipile"]);
 export const PEOPLE = Object.freeze(["renidly", "pdl"]);
 const LOG = "[app:provider-keys]";
 
-/** The master secret: { secret: Buffer } | { error } | { none: true } (unset). Never logged. */
+/** The master secret: { secret: Buffer } | { error } | { none: true } (unset). Never logged.
+    @param {{ [name: string]: string | undefined }} [env]
+    @returns {{ none: true, error: string, secret?: undefined } | { error: string, none?: undefined, secret?: undefined } | { secret: Buffer, error?: undefined, none?: undefined }} */
 export function masterSecret(env = process.env) {
   const raw = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";
   if (!raw)
@@ -43,6 +50,7 @@ export function masterSecret(env = process.env) {
   return { secret: b };
 }
 
+/** @param {Buffer} secret @param {string} provider @param {unknown} key */
 export function seal(secret, provider, key) {
   const n = randomBytes(NONCE_BYTES),
     c = createCipheriv("aes-256-gcm", secret, n);
@@ -51,6 +59,7 @@ export function seal(secret, provider, key) {
   return { n: n.toString("base64"), t: c.getAuthTag().toString("base64"), c: body.toString("base64") };
 }
 /** The opened key, or null when the box does not open with this secret. */
+/** @param {Buffer} secret @param {string} provider @param {Box} box */
 export function open(secret, provider, box) {
   try {
     const n = Buffer.from(String(box.n), "base64"),
@@ -67,9 +76,11 @@ export function open(secret, provider, box) {
 
 /* ---- the database: the one the server's routes give; a caller with no database at hand (a job, the renidly page) uses the last one given
    (one per server); before any request gave one, the store opens its own on DATABASE_URL (only when APP_KEYS_SECRET is set). */
-let lastDb = null,
-  ownDb = null;
-const useDb = db => {
+/** @type {Database | null} */
+let lastDb = null;
+/** @type {Database | null} */
+let ownDb = null;
+const useDb = (/** @type {Database | null | undefined} */ db) => {
   if (db && typeof db.query === "function") {
     lastDb = db;
     return db;
@@ -78,31 +89,38 @@ const useDb = db => {
   if (!ownDb && process.env.DATABASE_URL) ownDb = createDatabase({ connectionString: process.env.DATABASE_URL });
   return ownDb;
 };
+/** @param {Database | null | undefined} db @returns {db is Database} */
 const usable = db => !!db && typeof db.query === "function" && db.configured !== false;
 /* the sealed row, per database object: { at, value } */
+/** @type {WeakMap<Database, { at: number, value: Row }>} */
 const kept = new WeakMap();
 const now = () => Date.now();
 
 /** Forget the kept row (tests; a write on this server does it itself). */
-export function forget(db) {
+export function forget(/** @type {Database} */ db) {
   if (db) kept.delete(db);
   else lastDb = null;
 }
 
 /** The stored row ({} when none), read again after KEEP_MS. Throws on a database fault (the caller decides). */
-export async function readRow(db, { fresh = false } = {}) {
+export async function readRow(/** @type {Database} */ db, { fresh = false } = {}) {
   const k = kept.get(db);
   if (!fresh && k && now() - k.at < KEEP_MS) return k.value;
-  const { rows } = await db.query("select value from app_state where key = $1", [STORE_KEY]);
+  /** @type {Rows<{ value: Row | null }>} */
+  const answer = await db.query("select value from app_state where key = $1", [STORE_KEY]);
+  const { rows } = answer;
   const value = rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
   kept.set(db, { at: now(), value });
   return value;
 }
 
 /** Writes some top-level parts of the row (null deletes a part), in one statement; another part written at the same time is kept. */
+/** @param {Database} db @param {{ [part: string]: Part | null }} parts @param {string | null | undefined} by */
 export async function writeParts(db, parts, by) {
-  const set = {},
-    drop = [];
+  /** @type {Row} */
+  const set = {};
+  /** @type {string[]} */
+  const drop = [];
   for (const [k, v] of Object.entries(parts)) v === null ? drop.push(k) : (set[k] = v);
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $4)
@@ -113,6 +131,7 @@ export async function writeParts(db, parts, by) {
 }
 
 /** What the store holds for one provider, without the key: { typed: false } | { typed: true, last4, by, at }. */
+/** @param {Row | null | undefined} row @param {string} provider */
 export function entryOf(row, provider) {
   const e = row && row[provider];
   if (!e || typeof e !== "object" || !e.box) return { typed: false };
@@ -122,7 +141,7 @@ export function entryOf(row, provider) {
 /**
  * V2: a provider's key for the server's own callers.
  *   from "typed": the key typed on the Connections page; "setting": fallback() gave it; "none": neither (key "").
- * @param {string} provider @param {() => string | Promise<string>} [fallback] @param {unknown} [db]
+ * @param {string} provider @param {() => string | Promise<string>} [fallback] @param {Database | null} [db]
  * @returns {Promise<{ key: string, from: string, error?: undefined } | { key?: undefined, from: string, error: string }>}
  */
 export async function providerKey(provider, fallback = async () => "", db) {
@@ -131,14 +150,16 @@ export async function providerKey(provider, fallback = async () => "", db) {
     return { key, from: key ? "setting" : "none" };
   };
   const m = masterSecret();
-  if (m.error) return base();
+  if (!m.secret) return base();
   db = useDb(db);
   if (!usable(db)) return base();
   let row;
   try {
     row = await readRow(db);
   } catch (err) {
-    console.error(`${LOG} the stored keys could not be read (${err?.code ?? "fault"}): the server's settings are used`);
+    console.error(
+      `${LOG} the stored keys could not be read (${faultOf(err).code ?? "fault"}): the server's settings are used`
+    );
     return base();
   }
   const e = row[provider];
@@ -155,6 +176,7 @@ export async function providerKey(provider, fallback = async () => "", db) {
 }
 
 /** The setting's provider of the people search (today's rule): "renidly" when absent or empty, "pdl", or null for any other value. */
+/** @param {{ [name: string]: string | undefined }} [env] */
 export function settingPeople(env = process.env) {
   const v = String(env[VENDOR_VAR] ?? "")
     .trim()
@@ -164,10 +186,10 @@ export function settingPeople(env = process.env) {
 }
 
 /** V2: the default provider of the people search: the stored default, else APP_PEOPLE_VENDOR, else renidly (null: a setting of another value). */
-export async function peopleDefault(db, { asAbsent = false } = {}) {
+export async function peopleDefault(/** @type {Database | null} */ db, { asAbsent = false } = {}) {
   const setting = () => (asAbsent ? "renidly" : settingPeople());
   const m = masterSecret();
-  if (m.error) {
+  if (!m.secret) {
     if (db && typeof db.query === "function") lastDb = db;
     return setting();
   }
@@ -177,11 +199,11 @@ export async function peopleDefault(db, { asAbsent = false } = {}) {
   try {
     row = await readRow(db);
   } catch (err) {
-    console.error(`${LOG} the stored default could not be read (${err?.code ?? "fault"}): the setting is used`);
+    console.error(`${LOG} the stored default could not be read (${faultOf(err).code ?? "fault"}): the setting is used`);
     return setting();
   }
   const p = row.people,
-    chosen = p && PEOPLE.includes(p.provider) ? p.provider : setting();
+    chosen = p && PEOPLE.some(x => x === p.provider) ? p.provider : setting();
   /* When neither has a usable key the choice stays, and the search answers the fault of its key (the list says the same). */
   if (chosen && unreadable(m.secret, row, chosen)) {
     const other = PEOPLE.find(x => x !== chosen);
@@ -189,42 +211,51 @@ export async function peopleDefault(db, { asAbsent = false } = {}) {
   }
   return chosen;
 }
+/** @type {{ [provider: string]: (() => string | Promise<string>) | undefined }} */
 const SETTING_KEYS = {};
-export function registerSettingKey(provider, fn) {
+export function registerSettingKey(/** @type {string} */ provider, /** @type {() => string | Promise<string>} */ fn) {
   if (typeof fn === "function") SETTING_KEYS[provider] = fn;
 }
-/** True when a search with this provider would have a key here: its typed key opens, or it has no typed key and its setting gives one. */
+/** True when a search with this provider would have a key here: its typed key opens, or it has no typed key and its setting gives one.
+    @param {Buffer | null | undefined} secret @param {Row | null | undefined} row @param {string} [provider] */
 export async function usableKey(secret, row, provider) {
-  const box = row && row[provider] && row[provider].box;
+  const part = row && provider ? row[provider] : undefined;
+  const box = part?.box;
   if (box) return !!(secret && open(secret, provider, box) !== null);
   try {
-    return !!String((await (SETTING_KEYS[provider] || (async () => ""))()) || "").trim();
+    return !!String((await ((provider && SETTING_KEYS[provider]) || (async () => ""))()) || "").trim();
   } catch {
     return false;
   }
 }
 export const BAD_VENDOR = `the setting ${VENDOR_VAR} is not a provider (it must be renidly, pdl or empty): the default is shown as with no setting, and a search answers a fault until the setting is fixed or a default is chosen here`;
-export async function listDefault(db) {
+export async function listDefault(/** @type {Database | null} */ db) {
   const people = await peopleDefault(db);
   if (people) return { people, note: null };
   return { people: await peopleDefault(db, { asAbsent: true }), note: BAD_VENDOR };
 }
 /** True when the row holds a typed key of the provider that does not open with this secret. */
+/** @param {Buffer | null | undefined} secret @param {Row | null | undefined} row @param {string} provider */
 export function unreadable(secret, row, provider) {
-  const box = row && row[provider] && row[provider].box;
+  const box = row?.[provider]?.box;
   return !!(secret && box && open(secret, provider, box) === null);
 }
 /** The stored default part ({ provider, by, at }) or null, without the setting. */
-export async function storedDefault(db) {
+export async function storedDefault(/** @type {Database} */ db) {
   if (masterSecret().error || !usable(db)) return null;
   const p = (await readRow(db)).people;
   return p && PEOPLE.includes(p.provider) ? p : null;
 }
 
 /** Keeps a key (after its test). { ok } | { error }. */
-export async function keepKey(db, provider, key, by) {
+export async function keepKey(
+  /** @type {Database} */ db,
+  /** @type {string} */ provider,
+  /** @type {string} */ key,
+  /** @type {string} */ by
+) {
   const m = masterSecret();
-  if (m.error) return { error: m.error };
+  if (!m.secret) return { error: m.error };
   const k = String(key);
   await writeParts(
     db,
@@ -235,9 +266,10 @@ export async function keepKey(db, provider, key, by) {
   );
   return { ok: true };
 }
-export async function dropKey(db, provider, by) {
+export async function dropKey(/** @type {Database} */ db, /** @type {string} */ provider, /** @type {string} */ by) {
   await writeParts(db, { [provider]: null }, by);
 }
+/** @param {Database} db @param {string | undefined} provider @param {string} by */
 export async function keepDefault(db, provider, by) {
   await writeParts(db, { people: { provider, by: by ?? null, at: new Date().toISOString() } }, by);
 }

@@ -4,7 +4,7 @@
 import { ERROR_CODES } from "../../../connectors/errors.mjs";
 
 export class ConnectionsError extends Error {
-  /** @param {'invalid'|'forbidden'|'not-found'|'refused'|'unavailable'|'internal'} code */
+  /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.name = "ConnectionsError";

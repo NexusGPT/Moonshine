@@ -8,6 +8,9 @@
    4. Writes the campaign (state running, created now) and one campaign_member row per member.
    Out: changes (the campaign's state, then each campaign-member row). */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
 import { randomUUID } from "node:crypto";
 import { CampaignRefusal } from "./refusal.mjs";
 
@@ -22,6 +25,7 @@ const CAMPAIGN_SQL = `insert into campaign (id, need_id, team_id, schedule, stat
   values ($1, $2, $3, $4, 'running', $5, $6, false)`;
 const MEMBER_ROW_SQL = `insert into campaign_member (id, campaign_id, member_id, is_owner, sample) values ($1, $2, $3, $4, false)`;
 
+/** @param {Queryable} tx @param {string} memberId @param {string} campaignId @param {string} state */
 async function joinCampaign(tx, memberId, campaignId, state) {
   const rowId = `${campaignId}-member-${memberId}`;
   const ins = await tx.query(
@@ -29,27 +33,36 @@ async function joinCampaign(tx, memberId, campaignId, state) {
     on conflict (campaign_id, member_id) do nothing`,
     [rowId, campaignId, memberId]
   );
+  /** @type {Change[]} */
   const changes = [{ record: "campaign", id: campaignId, field: "state", before: state, after: state }];
   if (ins.rowCount)
     changes.push({ record: "campaign-member", id: rowId, field: "memberId", before: null, after: memberId });
   return { campaignId, changes };
 }
 
+/** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"start-campaign">, now: string }} args */
 export async function startCampaign(tx, { memberId, input, now }) {
   if (input.needId) {
-    const need = (await tx.query(NEED_SQL, [input.needId])).rows[0];
+    /** @type {Rows<{ id: string, campaignId: string | null, campaignState: string }>} */
+    const needs = await tx.query(NEED_SQL, [input.needId]);
+    const need = needs.rows[0];
     if (!need) throw new CampaignRefusal("not-found", `no need has the id "${input.needId}"`, "needId");
     if (need.campaignId) return joinCampaign(tx, memberId, need.campaignId, need.campaignState);
   }
-  const team = (await tx.query(TEAM_SQL, [memberId, input.teamId])).rows[0];
+  /** @type {Rows<{ id: string, mine: boolean }>} */
+  const teams = await tx.query(TEAM_SQL, [memberId, input.teamId]);
+  const team = teams.rows[0];
   if (!team) throw new CampaignRefusal("not-found", `no team has the id "${input.teamId}"`, "teamId");
   if (!team.mine) throw new CampaignRefusal("forbidden", "a campaign is started for your own team", "teamId");
   const others = [...new Set(input.memberIds)].filter(id => id !== memberId);
-  const known = new Set((await tx.query(MEMBERS_SQL, [others])).rows.map(r => r.id));
+  /** @type {Rows<{ id: string }>} */
+  const found = await tx.query(MEMBERS_SQL, [others]);
+  const known = new Set(found.rows.map(r => r.id));
   const unknown = others.filter(id => !known.has(id));
   if (unknown.length) throw new CampaignRefusal("invalid", `unknown member: ${unknown.join(", ")}`, "memberIds");
   const id = `camp-${randomUUID()}`;
   await tx.query(CAMPAIGN_SQL, [id, input.needId, input.teamId, input.schedule.trim(), input.poolFirst, now]);
+  /** @type {Change[]} */
   const changes = [{ record: "campaign", id, field: "state", before: null, after: "running" }];
   for (const [i, b] of [memberId, ...others].entries()) {
     const rowId = `${id}-member-${b}`;

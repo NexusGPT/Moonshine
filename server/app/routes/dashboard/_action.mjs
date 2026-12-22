@@ -4,21 +4,33 @@
    `record.changed` event per person to tell, then the ActionResult. A refusal answers its contract
    status with { ok: false, action, error }. */
 
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** What a dashboard use case answers: who to tell, the record, and what changed. @typedef {{ notify: string[], id: string, changes: unknown }} Out */
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.mjs";
 import { actionApiFor } from "../../../../src/contracts/screens.mjs";
 import { ActionRefusal } from "../../usecases/dashboard/action-error.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { nowIso } from "./_screen.mjs";
 
-const failWith = (ctx, action, code, message, field) =>
-  ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
+const failWith = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null | undefined} */ field
+) => ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
 
+/** @template {ActionNameKey} N @param {N} action
+    @param {(given: { db: Database, me: import("../../identity/person.mjs").MemberPerson, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string }) => Promise<Out>} run */
 export function actionRoute(action, run) {
   return {
     method: "POST",
     path: actionApiFor(action),
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const parsed = parseActionInput(action, await ctx.readJson());
@@ -43,7 +55,9 @@ export function actionRoute(action, run) {
         try {
           publish(to, { event: "record.changed", payload: { record, id: out.id, screens: [...screens] } });
         } catch (e) {
-          console.error(`[dashboard] req=${ctx.requestId} ${action} saved, event to ${to} failed: ${e.message}`);
+          console.error(
+            `[dashboard] req=${ctx.requestId} ${action} saved, event to ${to} failed: ${faultOf(e).message}`
+          );
         }
       }
       const result = { ok: true, action, at, changes: out.changes, undoId: null, screens: [...screens] };

@@ -2,6 +2,7 @@
    Each read: the caller (requireRole member: a partner passes), the use case, the payload checked against
    its contract schema, the envelope { screen, at, data }. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
 import { screenApiFor } from "../../../../src/contracts/screens.mjs";
 import { PIPELINE_SCOPES } from "../../../../src/contracts/screens/api-pipeline.mjs";
@@ -10,19 +11,21 @@ import { PIPELINE_SCOPES } from "../../../../src/contracts/screens/api-pipeline.
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** ?scope=me|team|all, default me; team needs a team. */
-export function scopeOf(ctx, me) {
+export function scopeOf(/** @type {Ctx} */ ctx, /** @type {{ team: object | null }} */ me) {
   const scope = ctx.query.get("scope") ?? "me";
-  if (!PIPELINE_SCOPES.includes(scope))
+  if (!PIPELINE_SCOPES.some(s => s === scope))
     ctx.fail("invalid", `scope must be one of ${PIPELINE_SCOPES.join(", ")}`, "scope");
   if (scope === "team" && !me.team) ctx.fail("refused", "You have no team yet: choose Me.", "scope");
   return scope;
 }
 
+/** @param {string} screen @param {import("zod").ZodType} readSchema
+    @param {(given: { ctx: Ctx, db: Ctx["db"], me: import("../../identity/person.mjs").MemberPerson, now: string }) => unknown} read */
 export function screenRoute(screen, readSchema, read) {
   return {
     method: "GET",
     path: screenApiFor(screen),
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const at = nowIso();

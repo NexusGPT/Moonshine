@@ -8,6 +8,9 @@
      and the criteria the person's evaluation marks "not stated" (to check before sending).
    - toastRules and words: fixed (drawing area system, state toasts; contract WORDS). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.mjs").feedbackReadSchema>} Data */
 import { WORDS } from "../../../../src/contracts/index.mjs";
 import { VISIBLE_NEEDS_CTE, isoSql } from "./sql.mjs";
 import { productName } from "../../../settings/load.mjs";
@@ -59,7 +62,9 @@ select
                  where e.need_id = d.need_id and e.person_id = d.person_id and mk->>'status' = 'not stated'))
    from draft d join person p on p.id = d.person_id) as confirm`;
 
+/** @param {{ db: Database, memberId: string, draftId?: string | null }} args */
 export async function readFeedback({ db, memberId, draftId = null }) {
+  /** @type {Rows<{ banners: Omit<Data["banners"][number], "stillWorking" | "open">[], working: string[], confirm: Omit<NonNullable<Data["confirm"]>, "words"> & { text: string } | null }>} */
   const { rows } = await db.query(FEEDBACK_SQL, [memberId, draftId]);
   const r = rows[0];
   const banners = r.banners.map(b => ({

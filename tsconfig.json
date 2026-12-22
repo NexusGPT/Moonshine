@@ -25,5 +25,5 @@
     "ai-steps",
     ".github"
   ],
-  "exclude": ["node_modules", "public/app/_vendor", "**/testfiles"]
+  "exclude": ["node_modules", "public/app/_vendor", "**/testfiles", "journeys/seed-drives"]
 }

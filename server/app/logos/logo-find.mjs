@@ -21,6 +21,9 @@
    one-key read leave those out), so neither the state nor the boot answer ever carries one.
    Log: "[app:logo-find] <code> <counts>": codes and numbers only, never a client's name, id, web site or a picture. */
 
+/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { CompanyLogosConnector } from "../../connectors/contracts/company-logos.mjs" */
+/** What a lookup is given: the connector and its name, and the clock and the cap. @typedef {{ connector?: CompanyLogosConnector, name?: string | null, now?: () => Date, limit?: number }} FindOptions */
 import { saveClientLogo, PREFIX as LOGO_PREFIX } from "./client-logos.mjs";
 import { ensureState } from "../crm-copy/schema.mjs";
 import { ConnectorError } from "../../connectors/errors.mjs";
@@ -46,7 +49,7 @@ const ID = /^[0-9]{1,18}$/;
 const LOG = "[app:logo-find]";
 
 /** A line of the log: a code and numbers. */
-export function logoFindLog(code, counts = {}) {
+export function logoFindLog(/** @type {string} */ code, /** @type {{ [name: string]: number }} */ counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -55,33 +58,42 @@ export function logoFindLog(code, counts = {}) {
 }
 
 /** A "none" mark for one client (not removed): { ok: true } or { ok: false, reason: "bad-id" | "why" | "no-client" }. ONE statement. */
-export async function saveNoneMark(db, clientId, why, at, { dry = false } = {}) {
+/** @returns {Promise<{ ok: true } | { ok: false, reason: string }>} */
+export async function saveNoneMark(
+  /** @type {Database} */ db,
+  /** @type {unknown} */ clientId,
+  /** @type {string} */ why,
+  /** @type {string} */ at,
+  { dry = false } = {}
+) {
   if (typeof clientId !== "string" || !ID.test(clientId)) return { ok: false, reason: "bad-id" };
   if (!NONE_WHY.includes(why) || typeof at !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(at))
     return { ok: false, reason: "why" };
   if (dry) {
-    const {
-      rows: [r]
-    } = await db.query("select exists (select 1 from crm_company where crm_id = $1 and removed_at is null) as held", [
-      clientId
-    ]);
+    /** @type {Rows<{ held: boolean }>} */
+    const heldAnswer = await db.query(
+      "select exists (select 1 from crm_company where crm_id = $1 and removed_at is null) as held",
+      [clientId]
+    );
+    const [r] = heldAnswer.rows;
     return r.held ? { ok: true } : { ok: false, reason: "no-client" };
   }
-  const {
-    rows: [r]
-  } = await db.query(
+  /** @type {Rows<{ written: number }>} */
+  const writeAnswer = await db.query(
     `with held as (select 1 from crm_company where crm_id = $3 and removed_at is null),
     put as (insert into app_state (key, value, updated_by) select $1, $2::jsonb, 'logo-find' from held
       on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by returning 1)
     select (select count(*) from put)::int as written`,
     [NONE_PREFIX + clientId, JSON.stringify({ r: "none", why, at }), clientId]
   );
+  const [r] = writeAnswer.rows;
   return r.written > 0 ? { ok: true } : { ok: false, reason: "no-client" };
 }
 
 /** The clients to ask now, oldest id first: [{ id, name, website }]. ONE statement. */
-export async function clientsToAsk(db, today, limit = CLIENTS_PER_RUN) {
-  const { rows } = await db.query(
+export async function clientsToAsk(/** @type {Database} */ db, /** @type {string} */ today, limit = CLIENTS_PER_RUN) {
+  /** @type {Rows<{ id: string, name: string | null, website: string | null }>} */
+  const answer = await db.query(
     `select c.crm_id as id, c.name, c.website from crm_company c
     where c.removed_at is null
       and not exists (select 1 from app_state s where s.key = '${LOGO_PREFIX}' || c.crm_id)
@@ -89,15 +101,20 @@ export async function clientsToAsk(db, today, limit = CLIENTS_PER_RUN) {
     order by length(c.crm_id), c.crm_id limit $3`,
     [today, NONE_DAYS, limit]
   );
-  return rows;
+  return answer.rows;
 }
 
-const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+const text = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /** Asks the connector for the logos of the clients due now. Never throws for a connector failure; a database failure throws. */
 export async function findClientLogos(
-  db,
-  { connector, name = null, now = () => new Date(), limit = CLIENTS_PER_RUN } = {}
+  /** @type {Database} */ db,
+  /** @type {FindOptions & { connector: CompanyLogosConnector }} */ {
+    connector,
+    name = null,
+    now = () => new Date(),
+    limit = CLIENTS_PER_RUN
+  }
 ) {
   await ensureState(db);
   const today = now().toISOString().slice(0, 10);
@@ -159,12 +176,13 @@ export async function logoConnector() {
   return { connector: c.connector, name: c.name };
 }
 
+/** @type {Promise<Awaited<ReturnType<typeof findClientLogos>> | null>} */
 let last = Promise.resolve(null);
 /** The promise of the last lookup started by startLogoFind (null when it did nothing). */
 export const whenLogoFindDone = () => last;
 
 /** After a copy run: the lookup through the company-logos connector. Never throws; returns at once. */
-export function startLogoFind(db, opts = {}) {
+export function startLogoFind(/** @type {Database} */ db, /** @type {FindOptions} */ opts = {}) {
   /* Under the test runner (node --test sets NODE_TEST_CONTEXT), a copy run reads no web site: only a test that hands its own
      connector runs the lookup, so no test reaches a company's site through the default connector. */
   if (!opts.connector && process.env.NODE_TEST_CONTEXT) {
@@ -176,8 +194,9 @@ export function startLogoFind(db, opts = {}) {
       .then(c => findClientLogos(db, { ...opts, ...c }))
       .catch(e => {
         logoFindLog("failed");
+        const code = typeof e === "object" && e !== null && "code" in e ? e.code : null;
         console.error(
-          `${LOG} failed code=${typeof e?.code === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(e.code) ? e.code : "error"}`
+          `${LOG} failed code=${typeof code === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(code) ? code : "error"}`
         );
         return null;
       });

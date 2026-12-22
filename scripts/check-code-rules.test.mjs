@@ -83,8 +83,13 @@ test("the screen rules count globals, synchronous requests and raw HTML", () => 
   );
 });
 
-test("file-lines counts the lines past 800; plain-comments reads labels in comments only", () => {
-  assert.equal(one("file-lines", "x\n".repeat(805), "x.mjs"), 6);
+test("no-any reads the value type of a Record", () => {
+  assert.equal(one("no-any", "/** @type {Record<string, any>} */\nconst a = {};", "x.mjs"), 1);
+});
+
+test("file-lines counts the lines of code past 800; plain-comments reads labels in comments only", () => {
+  assert.equal(one("file-lines", "/* a\n note */\n\n/** @type {string} */\nlet y;\n".repeat(801), "x.mjs"), 1);
+  assert.equal(one("file-lines", "x;\n".repeat(805), "x.mjs"), 5);
   assert.equal(one("plain-comments", '/* empty-states r3: the card */ const s = "style C";', "x.mjs"), 1);
 });
 

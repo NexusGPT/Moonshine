@@ -12,6 +12,22 @@
 
    O01CONN stays as the other screens read it (Inbox, Sequences, Team): accounts(), live(kind), refresh(), and the
    "o01conn" event after each answer. */
+/** @import { App, Screen } from "../../../src/screen-types.ts" */
+/** @typedef {{ kind: string, kindWords?: string, name: string, label?: string, state: string, reason?: string | null, source: string | null, last4: string | null, testedAt?: string | null, typedAt?: string | null, downAt?: string | null, can: string[], noAccount?: boolean }} Card */
+/** @typedef {{ kind: string, state: string, real: boolean, paused: boolean, lim: number[], rules: { spread: boolean, wait: boolean }, reason?: string, downAt?: string }} Account */
+/** @typedef {{ at: string, id: string | null, kind?: string, name?: string, ev: string, t?: string, ok?: boolean, reason?: string }} LogLine */
+/** @typedef {{ accounts: { [id: string]: Account }, log: LogLine[], range: string, team: string }} Doc */
+/** @typedef {{ id: string, kind: string, state: string, paused: boolean, sample: boolean, live: boolean, reason?: string | null, account?: string | null, label?: string | null, since?: string | null, cap?: number | null, lim: number[], rules: { spread: boolean, wait: boolean } }} AccountRow */
+/** @typedef {{ read?: number | string, written?: number | string, failed?: number | string }} Counted */
+/** @typedef {{ [object: string]: Counted | string | undefined }} Per */
+/** @typedef {Per & { objects?: Per }} Progress */
+/** @typedef {{ progress?: Progress, state?: string, endedAt?: string, ended_at?: string }} Run */
+/** @typedef {{ memberId?: string, id?: string, name?: string, access?: string, inviteEndsAt?: string | null }} TeamLine */
+/** @typedef {{ state: string, sample?: boolean, product?: string, stoppedAt?: string }} MeData */
+/** @typedef {{ network?: boolean, email?: boolean }} MemberAccounts */
+/** @typedef {{ ok?: boolean, state?: string, last4?: string, reason?: string, started?: boolean, available?: boolean, connected?: boolean, account?: string, since?: string, live?: boolean, cap?: number | string, cards?: Card[], me?: { admin?: boolean, reason?: string } | null, run?: Run | null, last?: Run, counts?: { [object: string]: number }, data?: { members?: TeamLine[], viewer?: { memberId?: string } | null } & MeData, members?: { [id: string]: MemberAccounts }, error?: { message?: string, field?: string, code?: string }, changes?: { field: string, after?: { url?: string, expiresAt?: string } }[] }} Body */
+/** @typedef {{ busy: boolean, line: string, rows: [string, number, number, number][] | null, counts?: [string, number][] }} CopyState */
+/** @typedef {{ open(mod: unknown, opts: { kind: string, name: string, state: { state: string, last4: string | null }, brand: unknown, done(a: { result?: string, reason?: string } | undefined): void }): { close?(): void } }} ConnectKitApi */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE } from "./words.js";
 import { O01X } from "./data.js";
@@ -19,18 +35,24 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { connectorPick } from "./connector-pick.js";
 
+/** @type {{ refresh(): Promise<AccountRow[]>, accounts(): AccountRow[], live(kind: string): boolean }} */
 export let O01CONN;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (
+      /** @type {string} */ id,
+      /** @type {Omit<Screen, "states"> & Partial<Pick<Screen, "states">>} */ def
+    ) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
 
     /* ---------- the accounts other screens read (O01CONN), unchanged in what they answer ---------- */
     const ST = AppStore;
     /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
+    /** @returns {Doc} */
     const SEED = () => ({
       accounts: {
         li: {
@@ -70,6 +92,7 @@ export function start() {
       range: "7 days",
       team: ""
     });
+    /** @type {Doc} */
     const CD = ST ? ST.get("x.connections", SEED, 1) : SEED();
     O01CONN = {
       /* state: ok, fresh, fixed (connected), off (not connected), down (stopped); live: connected for real; sample: true while the account is the drawing.
@@ -150,7 +173,7 @@ export function start() {
                     }
         ),
       /* the network account: the member's own row whenever the server answered; the drawing only when it did not */
-      live: kind =>
+      live: (/** @type {string} */ kind) =>
         kind === "linkedin" && !OFFLINE && ME.d
           ? meLive()
           : (kind === "crm" && isReal() && BD().available) ||
@@ -165,6 +188,7 @@ export function start() {
       const x = XX();
       return !!(x && x.crm && x.crm.mode === "real");
     };
+    /** @type {{ init: boolean, available: boolean, reason: string | null, at: Date | null }} */
     const BDS = { init: false, available: false, reason: null, at: null };
     const BD = () => {
       if (!BDS.init) {
@@ -178,6 +202,7 @@ export function start() {
     };
     const OFFLINE = !ST || ST.off,
       OLAPI = "/api/v3/outlook/";
+    /** @type {{ connected: boolean, account: string | null, since: string | null, asked: boolean }} */
     const OL = { connected: false, account: null, since: null, asked: false };
     const told = () => {
       try {
@@ -186,8 +211,10 @@ export function start() {
         console.info("[app connections] event: " + e);
       }
     };
-    async function getJson(url) {
+    /** @returns {Promise<Body>} */
+    async function getJson(/** @type {string} */ url) {
       const r = await fetch(url, { method: "GET" });
+      /** @type {Body | null} */
       let j = null;
       try {
         j = await r.json();
@@ -212,8 +239,9 @@ export function start() {
           told();
         });
     }
-    const olReal = id => id === "ol" && !OFFLINE;
+    const olReal = (/** @type {string} */ id) => id === "ol" && !OFFLINE;
     /* the paid people search: GET /api/v3/people-search/status -> { live, cap }, no vendor call. Never with nostore=1. */
+    /** @type {{ asked: boolean, answered: boolean, live: boolean, cap: number | null }} */
     const PS = { asked: false, answered: false, live: false, cap: null };
     function psStatus() {
       if (OFFLINE) return Promise.resolve();
@@ -239,6 +267,7 @@ export function start() {
     /* ---------- the Connections page ---------- */
     const API = "/api/v3/connections";
     /* the kinds, in the order of the settings file (server/connectors/kinds.mjs), each with its icon and the short name of its tile */
+    /** @type {{ [kind: string]: [string, string] }} */
     const KINDS = {
       "crm": ["database", "CRM"],
       "people-search": ["search", "People search"],
@@ -251,11 +280,11 @@ export function start() {
       "scheduled-jobs": ["clock", "Scheduled jobs"],
       "email": ["mail", "E-mail"]
     };
-    const icOf = k => (KINDS[k] || ["plug"])[0],
-      shortOf = c => (KINDS[c.kind] || [null, c.kindWords || c.kind])[1];
+    const icOf = (/** @type {string} */ k) => (KINDS[k] || ["plug"])[0],
+      shortOf = (/** @type {Card} */ c) => (KINDS[c.kind] || [null, c.kindWords || c.kind])[1];
     /* A server message may name a setting, a file or an address: the page never shows those. The detail goes to the console only. */
     const SECRETY = /[A-Z][A-Z0-9]*_[A-Z0-9_]+|https?:\/\/|~\/|\.key\b|\/[\w.-]+\/[\w.-]+|environment variable/i;
-    function safeMsg(m, fallback) {
+    function safeMsg(/** @type {unknown} */ m, /** @type {string} */ fallback) {
       const t = String(m || "").trim();
       if (!t || SECRETY.test(t)) {
         if (t) console.info("[app connections] " + t);
@@ -263,27 +292,30 @@ export function start() {
       }
       return t;
     }
-    const cap1 = s => {
+    const cap1 = (/** @type {string | null | undefined} */ s) => {
       const t = String(s || "");
       return t ? t[0].toUpperCase() + t.slice(1) : t;
     };
-    const keyOf = c => c.kind + "/" + c.name;
+    const keyOf = (/** @type {Card} */ c) => c.kind + "/" + c.name;
     /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
      answers only the caller's: routes/v3/state.mjs PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
      over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes.
      A card with noAccount (the sample people search, the dry run: no outside account) has no own account: the server's state stands. */
+    /** @type {{ [kind: string]: string }} */
     const OWN = { "messaging": "li", "people-search": "pd" };
     /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
+    /** @returns {Doc} */
     const doc = () => {
       const d = ST && !OFFLINE ? ST.get("x.connections", SEED, 1) : CD;
       if (!d.accounts) d.accounts = SEED().accounts;
       return d;
     };
-    const ownOf = c => (!c.noAccount && OWN[c.kind] && doc().accounts[OWN[c.kind]]) || null;
+    const ownOf = (/** @type {Card} */ c) => (!c.noAccount && OWN[c.kind] && doc().accounts[OWN[c.kind]]) || null;
     /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
      line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
     /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
-    const view = c => {
+    /** @returns {Card} */
+    const view = (/** @type {Card} */ c) => {
       const a = ownOf(c);
       if (a && a.state === "down")
         return {
@@ -297,16 +329,17 @@ export function start() {
         : c;
     };
     /* what waits while an own account is stopped */
+    /** @type {{ [kind: string]: string[] }} */
     const WAITS = { "messaging": ["Messages", "Replies"], "people-search": ["Searches"] };
     const cardsNow = () => (N.cards || []).map(view);
-    function logOwn(c, ev, t) {
+    function logOwn(/** @type {Card} */ c, /** @type {string} */ ev, /** @type {string} */ t) {
       const D = doc();
       D.log = Array.isArray(D.log) ? D.log : [];
       D.log.unshift({ at: new Date().toISOString(), id: OWN[c.kind] || null, kind: c.kind, name: c.name, ev, t });
       D.log.length = Math.min(D.log.length, 400);
     }
     /* a passed test or Connect of an own account connects it; every test is one line of the log; saved in x.connections */
-    function keepOwn(c, ok, how) {
+    function keepOwn(/** @type {Card} */ c, /** @type {boolean} */ ok, /** @type {string} */ how) {
       const a = ownOf(c);
       if (a && ok && a.state === "down") {
         a.state = "ok";
@@ -324,19 +357,20 @@ export function start() {
       ST.save("x.connections");
       return ST.flush().catch(e => console.info("[app connections] save: " + ((e && e.message) || e)));
     }
-    const PHONE = () => !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+    const PHONE = () => !!(typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches);
     /* the top bar's History (a phone) does what the page's own History does */
     document.addEventListener("click", e => {
-      const p = e.target.closest && e.target.closest("[data-cx-px]");
-      if (!p) return;
+      const p = e.target instanceof Element ? e.target.closest("[data-cx-px]") : null;
+      if (!(p instanceof HTMLElement)) return;
       const b = document.querySelector(`#view [data-cx-${p.dataset.cxPx}]`);
-      if (b) b.click();
+      if (b instanceof HTMLElement) b.click();
     });
     /* the window crosses 760 px: the top bar is drawn again, with or without the phone's History */
-    if (window.matchMedia)
+    if (typeof window.matchMedia === "function")
       matchMedia("(max-width:760px)").addEventListener("change", () => {
         if (document.body.dataset.cur === "o01-connections" && APP && APP.redraw) APP.redraw();
       });
+    /** @type {{ cards: Card[] | null, me: { admin?: boolean, reason?: string } | null, err: string, busy: { [key: string]: string | null }, msg: { [key: string]: { ok: boolean, t: string } | null }, open: string | null, ev: number | null, all: { done: number, of: number } | null, copy: CopyState | null, asked: boolean, tab: string, top?: number, keep?: boolean, win?: string | null, rep?: { k: string, step: number, res: { ok: boolean, t: string } | null } | null, heatOf?: string, copyAsked?: boolean }} */
     const N = {
       cards: null,
       me: null,
@@ -350,7 +384,17 @@ export function start() {
       asked: false,
       tab: "connectors"
     };
-    /** the sample of ?nostore=1, as the picked page draws it @param {string} kind @param {string} kindWords @param {string} name @param {string} label @param {string} state @param {string[]} can @param {{ noAccount?: boolean }} [more] */
+    /**
+     * the sample of ?nostore=1, as the picked page draws it
+     * @param {string} kind
+     * @param {string} kindWords
+     * @param {string} name
+     * @param {string} label
+     * @param {string} state
+     * @param {string[]} can
+     * @param {{ noAccount?: boolean }} [more]
+     * @returns {Card}
+     */
     const card0 = (kind, kindWords, name, label, state, can, more = {}) => ({
       kind,
       kindWords,
@@ -404,6 +448,12 @@ export function start() {
         })
         .then(redraw);
     }
+    /**
+     * @param {string} url
+     * @param {{ [field: string]: string | undefined }} [body]
+     * @param {{ [header: string]: string }} [extra]
+     * @returns {Promise<{ status: number, j: Body | null }>}
+     */
     async function post(url, body, extra) {
       let r;
       try {
@@ -417,9 +467,10 @@ export function start() {
       }
       return { status: r.status, j: await r.json().catch(() => null) };
     }
-    const why = (r, fb) => safeMsg(r && r.j && (r.j.reason || (r.j.error && r.j.error.message)), fb);
+    const why = (/** @type {{ status: number, j: Body | null }} */ r, /** @type {string} */ fb) =>
+      safeMsg(r && r.j && (r.j.reason || (r.j.error && r.j.error.message)), fb);
     /* Test: the key of the field (or the key the server keeps when the field is empty), sent once; the field is emptied */
-    async function test(c, key) {
+    async function test(/** @type {Card} */ c, /** @type {string} */ key) {
       const k = keyOf(c);
       if (N.busy[k]) return;
       N.busy[k] = "test";
@@ -449,7 +500,7 @@ export function start() {
       else N.msg[k] = { ok: false, t: why(r, "The test could not run here.") };
       return load();
     }
-    async function testAll(K) {
+    async function testAll(/** @type {App} */ K) {
       if (N.all || !N.cards) return;
       const list = N.cards.filter(c => (c.can || []).includes("test"));
       if (!list.length) {
@@ -469,19 +520,37 @@ export function start() {
       redraw();
     }
     /* the connector's own Connect window, in the kit's pop-up frame */
+    /** @type {Promise<ConnectKitApi> | null} */
     let kitP = null;
-    const kit = () =>
-      window.ConnectKit
-        ? Promise.resolve(window.ConnectKit)
+    /** the kit the page loads from _kit/connect-kit.js: it sets window.ConnectKit */
+    const kitNow = () => {
+      /** @type {ConnectKitApi | undefined} */
+      const k = Reflect.get(window, "ConnectKit");
+      return k;
+    };
+    /** @returns {Promise<ConnectKitApi>} */
+    const kit = () => {
+      const loaded = kitNow();
+      return loaded
+        ? Promise.resolve(loaded)
         : (kitP =
             kitP ||
             new Promise((res, rej) => {
               const s = document.createElement("script");
               s.src = "../_kit/connect-kit.js";
-              s.onload = () => res(window.ConnectKit);
+              s.onload = () => {
+                const k = kitNow();
+                if (k) res(k);
+                else rej(new Error("the window kit did not load"));
+              };
               s.onerror = () => rej(new Error("the window kit did not load"));
               document.head.appendChild(s);
             }));
+    };
+    /**
+     * @param {Card} c
+     * @param {(a: { result?: string, reason?: string } | undefined) => void} [then]
+     */
     async function connect(c, then) {
       const k = keyOf(c);
       try {
@@ -491,13 +560,14 @@ export function start() {
         );
         const st = c.state === "connected" ? "connected" : c.state === "failed" ? "failed" : "not-connected";
         N.win = k;
+        /** @type {{ close?(): void } | null} */
         let fr = null;
         fr = ck.open(mod, {
           kind: c.kind,
           name: c.name,
           state: { state: st, last4: c.last4 || null },
           brand: APPBRAND || {},
-          done: a => {
+          done: (/** @type {{ result?: string, reason?: string } | undefined} */ a) => {
             N.win = null;
             /* a window that answered closes; its answer is kept for the person's own account */
             if (a && a.result !== "closed" && fr && fr.close) fr.close();
@@ -517,7 +587,7 @@ export function start() {
         });
       } catch (e) {
         N.msg[k] = { ok: false, t: "Its Connect window could not open here." };
-        console.info("[app connections] window: " + ((e && e.message) || e));
+        console.info("[app connections] window: " + (e instanceof Error ? e.message : String(e)));
         redraw();
       }
     }
@@ -545,6 +615,8 @@ export function start() {
       copyFollow();
     }
     /* the people first, then the clients and the needs, then any other object of the run */
+    /** @type {(keyof Counted)[]} */
+    const COUNTED = ["read", "written", "failed"];
     const COPY_ORDER = ["people", "clients", "needs", "candidate", "resource", "company", "contact", "opportunity"];
     /* GET /api/v3/crm-sync: the running run per object (asked again each second until it ends), else the counts and the time of the last copy */
     async function copyFollow() {
@@ -562,17 +634,17 @@ export function start() {
       const run = j.run || j.last,
         p = run && run.progress && typeof run.progress === "object" ? run.progress : {};
       const per = p.objects && typeof p.objects === "object" ? p.objects : p,
-        rank = o => {
+        rank = (/** @type {string} */ o) => {
           const i = COPY_ORDER.indexOf(o);
           return i < 0 ? COPY_ORDER.length : i;
         };
-      const rows = Object.keys(per)
-        .filter(
-          o =>
-            per[o] && typeof per[o] === "object" && ["read", "written", "failed"].some(x => Number.isFinite(+per[o][x]))
-        )
-        .sort((a, b) => rank(a) - rank(b))
-        .map(o => [o, +per[o].read || 0, +per[o].written || 0, +per[o].failed || 0]);
+      /** @type {[string, number, number, number][]} */
+      const rows = [];
+      for (const o of Object.keys(per).sort((a, b) => rank(a) - rank(b))) {
+        const c = per[o];
+        if (c && typeof c === "object" && COUNTED.some(x => Number.isFinite(Number(c[x]))))
+          rows.push([o, Number(c.read) || 0, Number(c.written) || 0, Number(c.failed) || 0]);
+      }
       const counts = j.counts && typeof j.counts === "object" ? Object.entries(j.counts) : [];
       if (j.run) {
         N.copy = { busy: true, line: "Copying", rows };
@@ -581,10 +653,11 @@ export function start() {
         return;
       }
       const end = run && (run.endedAt || run.ended_at),
+        /** @type {{ [state: string]: string }} */
         said = { done: "ended", failed: "failed", stopped: "was stopped" };
       const line = !run
         ? "No copy has run yet."
-        : `The last copy ${said[run.state] || "ended"}${end ? " at " + when(end) : ""}${run.state === "failed" && p.reason ? ": " + safeMsg(p.reason, "no reason was given") : ""}`;
+        : `The last copy ${said[run.state || ""] || "ended"}${end ? " at " + when(end) : ""}${run.state === "failed" && p.reason ? ": " + safeMsg(p.reason, "no reason was given") : ""}`;
       N.copy = { busy: false, line, rows, counts };
       redraw();
     }
@@ -594,6 +667,7 @@ export function start() {
      accounts (GET /api/v3/connections/team-accounts: two states per member, nothing else of another person), "Needs
      attention" (a member not signed in yet, or with an account not connected), the team's daily limits (the rules of contact
      in x.team), and on an opened member "Remind": a dry run, nothing is sent. Never with nostore=1. ---------- */
+    /** @type {{ asked: boolean, members: TeamLine[] | null, viewer: { memberId?: string } | null, acc: { [id: string]: MemberAccounts }, failed: boolean, f: string, open: string | null }} */
     const TM = { asked: false, members: null, viewer: null, acc: {}, failed: false, f: "all", open: null };
     function loadTeam() {
       if (TM.asked) return;
@@ -605,7 +679,9 @@ export function start() {
       }
       const acc = getJson("/api/v3/connections/team-accounts").catch(e => {
         console.info("[app connections] team accounts: " + ((e && e.message) || e));
-        return { members: {} };
+        /** @type {Body} */
+        const none = { members: {} };
+        return none;
       });
       Promise.all([getJson("/api/screens/team"), acc])
         .then(([t, a]) => {
@@ -622,10 +698,10 @@ export function start() {
         })
         .then(redraw);
     }
-    const midOf = m => String(m.memberId != null ? m.memberId : m.id);
-    const accOf = m => TM.acc[midOf(m)] || { network: false, email: false };
-    const isMe = m => !!(TM.viewer && String(TM.viewer.memberId) === midOf(m));
-    const needs = m => m.access !== "active" || !accOf(m).network || !accOf(m).email;
+    const midOf = (/** @type {TeamLine} */ m) => String(m.memberId != null ? m.memberId : m.id);
+    const accOf = (/** @type {TeamLine} */ m) => TM.acc[midOf(m)] || { network: false, email: false };
+    const isMe = (/** @type {TeamLine} */ m) => !!(TM.viewer && String(TM.viewer.memberId) === midOf(m));
+    const needs = (/** @type {TeamLine} */ m) => m.access !== "active" || !accOf(m).network || !accOf(m).email;
     /* the team's daily limits: the rules of contact the Team screen keeps in x.team */
     const LIMW = [
       ["inv", "invitations"],
@@ -635,7 +711,10 @@ export function start() {
     ];
     const lims = () => {
       try {
-        const d = ST && !OFFLINE ? ST.get("x.team", () => ({}), 1) : null;
+        const d =
+          ST && !OFFLINE
+            ? ST.get("x.team", /** @returns {{ rules?: { lim?: { [limit: string]: number } } }} */ () => ({}), 1)
+            : null;
         const L = d && d.rules && d.rules.lim;
         return L && typeof L === "object" ? L : null;
       } catch (e) {
@@ -647,8 +726,8 @@ export function start() {
       const parts = L ? LIMW.filter(([k]) => Number.isFinite(+L[k])).map(([k, w]) => `${+L[k]} ${w}`) : [];
       return parts.length ? `A day, for each member: ${parts.join(", ")}` : "";
     };
-    const remindWhat = m => (m.access === "active" ? "connect" : "sign in");
-    function teamTab(K) {
+    const remindWhat = (/** @type {TeamLine} */ m) => (m.access === "active" ? "connect" : "sign in");
+    function teamTab(/** @type {App} */ K) {
       if (!TM.members)
         return `<section class="o01cx-card"><p class="o01cx-wait" role="status">Reading the members of the team…</p></section>`;
       if (TM.failed)
@@ -659,9 +738,9 @@ export function start() {
         list = TM.f === "need" ? need : all,
         L = lims(),
         lim = limLine();
-      const fb = (f, l, n) =>
+      const fb = (/** @type {string} */ f, /** @type {string} */ l, /** @type {number} */ n) =>
         `<button class="o01cx-btn ${TM.f === f ? "pri" : ""}" data-cn-tf="${f}" aria-pressed="${TM.f === f}">${l} <span class="o01cx-n">${n}</span></button>`;
-      const ini = n =>
+      const ini = (/** @type {string | undefined} */ n) =>
         String(n || "")
           .split(/\s+/)
           .filter(Boolean)
@@ -670,13 +749,13 @@ export function start() {
           .slice(0, 2)
           .toUpperCase() || "?";
       /* one account cell: its icon with a dot, its name and its state in words */
-      const cell = (ic, name, on) =>
+      const cell = (/** @type {string} */ ic, /** @type {string} */ name, /** @type {boolean | undefined} */ on) =>
         `<span class="o01cn-tc ${on ? "" : "off"}"><span class="o01cn-ti">${K.ic(ic)}<span class="o01cn-dot ${on ? "good" : ""}"></span></span><span class="t"><b>${on ? "Connected" : "Not connected"}</b><small>${K.esc(name)}</small></span></span>`;
-      const limCell = (k, w) =>
+      const limCell = (/** @type {string} */ k, /** @type {string} */ w) =>
         L && Number.isFinite(+L[k])
           ? `<span class="o01cn-tu"><b>${+L[k]} <small>${K.esc(w)} a day</small></b></span>`
           : `<span class="o01cn-tu"><b><small>No limit set</small></b></span>`;
-      const row = m => {
+      const row = (/** @type {TeamLine} */ m) => {
         const id = midOf(m),
           a = accOf(m),
           open = TM.open === id,
@@ -690,7 +769,7 @@ export function start() {
             : ""
         }`;
       };
-      const invRow = m => {
+      const invRow = (/** @type {TeamLine} */ m) => {
         const id = midOf(m),
           open = TM.open === id;
         return `<div class="o01cn-inv-l ${open ? "on" : ""}" role="button" tabindex="0" data-cn-row="${K.esc(id)}" aria-expanded="${open}" style="display:flex;align-items:center;gap:9px;padding:9px 8px;border-top:1px solid var(--line-2);cursor:pointer"><span class="o01cn-tb"><span class="av" style="--s:28px">${K.esc(ini(m.name))}</span><span class="t"><b>${K.esc(m.name || "Not stated")}</b><small>Invited${m.inviteEndsAt ? ", the code works until " + K.esc(when(m.inviteEndsAt)) : ""}</small></span></span></div>
@@ -701,7 +780,7 @@ export function start() {
       ${list.length ? list.map(row).join("") : `<p class="o01cx-none">${TM.f === "need" ? "Every member who signed in has both accounts connected." : "No member yet."}</p>`}</div>
       ${inv.length ? `<div class="o01cx-lab">Invited, not signed in yet <span class="o01cx-n">${inv.length}</span></div><div class="o01cn-tt">${inv.map(invRow).join("")}</div>` : ""}</section>`;
     }
-    function remind(K, id) {
+    function remind(/** @type {App} */ K, /** @type {string} */ id) {
       const m = (TM.members || []).find(x => midOf(x) === id);
       if (!m) return;
       K.toast(`Not sent: dry run. Would remind ${m.name || "the member"} to ${remindWhat(m)}.`);
@@ -713,7 +792,9 @@ export function start() {
      every 5 seconds until the account is connected or the link expires. A read that fails forgets the last answer; a failed
      read is asked again by refresh(), by Try again and when the screen is drawn anew. A sample row is never connected.
      Never with nostore=1. ---------- */
-    const ME = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: null };
+    /** @type {{ d: MeData | null, failed: boolean, reading: Promise<void> | null, busy: boolean, msg: { ok: boolean, t: string } | null, link: string | null, wait: ReturnType<typeof setTimeout> | 0 }} */
+    const ME = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: 0 };
+    /** @type {{ [state: string]: [string, string] }} */
     const ME_STATE = {
       "connected": ["good", "Connected"],
       "stopped": ["bad", "Needs signing in again"],
@@ -737,7 +818,7 @@ export function start() {
           told();
           redraw();
         }));
-    function followMe(until) {
+    function followMe(/** @type {number} */ until) {
       clearTimeout(ME.wait);
       ME.wait = setTimeout(
         () =>
@@ -787,10 +868,10 @@ export function start() {
           ? "Finish signing in in the window that opened. This line changes when it is done."
           : "Open the sign-in page and finish signing in there. This line changes when it is done."
       };
-      followMe(Date.parse(link.expiresAt) || Date.now() + 30 * 6e4);
+      followMe(Date.parse(link.expiresAt || "") || Date.now() + 30 * 6e4);
       redraw();
     }
-    function meBlock(K) {
+    function meBlock(/** @type {App} */ K) {
       if (OFFLINE) return "";
       if (!ME.d && !ME.failed) loadMe();
       const head = `<div class="o01cx-lab">Your ${K.esc(APPSERVICE.networkHead)} account</div>`;
@@ -814,6 +895,7 @@ export function start() {
     }
 
     /* ---------- drawing ---------- */
+    /** @type {{ [state: string]: [string, string] }} */
     const STATE = {
       "connected": ["good", "Connected"],
       "waits for its key": ["warn", "Waits for its key"],
@@ -822,6 +904,7 @@ export function start() {
       "stopped": ["bad", "Stopped"],
       "switched off": ["plain", "Switched off"]
     };
+    /** @type {{ [state: string]: [string, string] }} */
     const TILE = {
       "connected": ["", "Connected"],
       "waits for its key": ["warn", "Waits"],
@@ -830,21 +913,21 @@ export function start() {
       "stopped": ["bad", "Stopped"],
       "switched off": ["plain", "Off"]
     };
-    const chip = (K, c) => {
+    const chip = (/** @type {App} */ K, /** @type {Card} */ c) => {
       const s = STATE[c.state] || ["plain", cap1(c.state)];
       return `<span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span>`;
     };
-    const when = v => {
+    const when = (/** @type {string | null | undefined} */ v) => {
       const d = v ? new Date(v) : null;
-      if (!d || isNaN(d)) return "";
+      if (!d || isNaN(d.getTime())) return "";
       const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       return d.toDateString() === new Date().toDateString()
         ? t
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t;
     };
-    const lineOf = c =>
+    const lineOf = (/** @type {Card} */ c) =>
       c.state === "failed" ? "The last test failed" : c.testedAt ? `Tested ${when(c.testedAt)}` : c.label || "";
-    function card(K, c, attn) {
+    function card(/** @type {App} */ K, /** @type {Card} */ c, /** @type {boolean} */ attn) {
       const k = keyOf(c),
         m = N.msg[k],
         busy = N.busy[k],
@@ -882,7 +965,7 @@ export function start() {
       ${m ? `<p class="o01cx-msg ${m.ok ? "ok" : "no"}" role="status">${K.esc(m.t)}</p>` : ""}
       ${c.kind === "crm" && c.state === "connected" && can ? copyBlock(K) : ""}</div>`;
     }
-    function copyBlock(K) {
+    function copyBlock(/** @type {App} */ K) {
       /* the counts of the last copy are asked once when the card first shows */
       if (!N.copy && !N.copyAsked && !OFFLINE) {
         N.copyAsked = true;
@@ -897,7 +980,7 @@ export function start() {
     /* the columns of the strip for n tiles and at most max a row: the fewest rows, the tiles spread evenly over them, and never
      one tile alone on the last row (10 at most 9 a row: two rows of 5; 10 at most 3 a row: five rows of 2); when no count of
      2 or more columns avoids it, as many as fit */
-    function cols(n, max) {
+    function cols(/** @type {number} */ n, /** @type {number} */ max) {
       for (let r = Math.max(1, Math.ceil(n / max)); r <= n; r++) {
         const c = Math.ceil(n / r);
         if (c < 2) break;
@@ -905,7 +988,7 @@ export function start() {
       }
       return Math.max(1, Math.min(n, max));
     }
-    function strip(K, cards) {
+    function strip(/** @type {App} */ K, /** @type {Card[]} */ cards) {
       return `<div class="o01cx-strip" role="list" style="--cx-cols:${cols(cards.length, 9)};--cx-cols-s:${cols(cards.length, 3)}">${cards
         .map(c => {
           const t = TILE[c.state] || ["", cap1(c.state)];
@@ -913,7 +996,7 @@ export function start() {
         })
         .join("")}</div>`;
     }
-    function row(K, c) {
+    function row(/** @type {App} */ K, /** @type {Card} */ c) {
       const k = keyOf(c),
         open = N.open === k;
       return `<div class="o01cx-row ${open ? "open" : ""}"><button class="o01cx-rb" data-cx-row="${K.esc(k)}" aria-expanded="${open}"><span class="k">${K.ic(icOf(c.kind))}${K.esc(cap1(c.kindWords || c.kind))}</span><span class="nm">${K.esc(c.name)}</span><span class="st">${K.esc(lineOf(c))}</span>${chip(K, c)}${K.ic(open ? "chevron-up" : "chevron-down", "ch")}</button>${open ? card(K, c, false) : ""}</div>`;
@@ -925,7 +1008,12 @@ export function start() {
       ["crm", "CRM copy"],
       ["ai-steps", "AI answers"]
     ];
+    /**
+     * @param {Card[]} cards
+     * @returns {{ at: string, c: Card, t: string, d: string }[]}
+     */
     function events(cards) {
+      /** @type {{ at: string, c: Card, t: string, d: string }[]} */
       const out = [];
       cards.forEach(c => {
         /* the test of a messaging connector asks its account only, it sends no message: the line says so */
@@ -957,7 +1045,7 @@ export function start() {
       const since = Date.now() - 7 * 864e5;
       (doc().log || []).forEach(l => {
         const c = l && cards.find(x => OWN[x.kind] === l.id);
-        if (!c || !(l.ev === "stop" || l.ev === "repair") || new Date(l.at) < since) return;
+        if (!c || !(l.ev === "stop" || l.ev === "repair") || new Date(l.at).getTime() < since) return;
         out.push({
           at: l.at,
           c,
@@ -969,17 +1057,17 @@ export function start() {
         });
       });
       return out
-        .filter(e => !isNaN(new Date(e.at)))
-        .sort((a, b) => new Date(b.at) - new Date(a.at))
+        .filter(e => !isNaN(new Date(e.at).getTime()))
+        .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
         .slice(0, 40);
     }
     /* the hourly checks of 7 days of one own account at a time (one cell per hour: passed, stopped or not checked): the account
      picked with its button, else the one that stopped last, else the first checked */
-    function heat(K, cards) {
+    function heat(/** @type {App} */ K, /** @type {Card[]} */ cards) {
       const log = doc().log || [],
         now = Date.now(),
         H = 36e5,
-        checked = l => l && (l.ev === "check" || l.ev === "stop");
+        checked = (/** @type {LogLine} */ l) => l && (l.ev === "check" || l.ev === "stop");
       const list = cards.filter(c => OWN[c.kind] && log.some(l => checked(l) && l.id === OWN[c.kind]));
       if (!list.length) return "";
       const lastStop = log.find(l => l && l.ev === "stop" && list.some(c => OWN[c.kind] === l.id));
@@ -988,7 +1076,7 @@ export function start() {
       const cell = Array(168).fill("");
       log.forEach(l => {
         if (!checked(l) || l.id !== OWN[c.kind]) return;
-        const i = 167 - Math.floor((now - new Date(l.at)) / H);
+        const i = 167 - Math.floor((now - new Date(l.at).getTime()) / H);
         if (i >= 0 && i < 168) cell[i] = l.ev === "stop" || l.ok === false ? "bad" : cell[i] || "good";
       });
       const pick =
@@ -997,8 +1085,8 @@ export function start() {
           : "";
       return `${pick}<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(c.kindWords || c.kind)}"><small>${K.esc(cap1(c.kindWords || c.kind))}: the hourly checks of 7 days</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
     }
-    function right(K, cards) {
-      const by = k => cards.find(c => c.kind === k);
+    function right(/** @type {App} */ K, /** @type {Card[]} */ cards) {
+      const by = (/** @type {string} */ k) => cards.find(c => c.kind === k);
       const today = cards.filter(c => c.testedAt && new Date(c.testedAt).toDateString() === new Date().toDateString());
       const ev = events(cards),
         sel = N.ev != null ? ev[N.ev] : null;
@@ -1006,7 +1094,7 @@ export function start() {
       <section class="o01cx-card"><div class="o01cx-lab">What works now</div>${WORKS.filter(([k]) => by(k))
         .map(
           ([k, l]) =>
-            `<div class="o01cx-kv"><span>${l}</span><b${by(k).state === "stopped" ? ` class="o01cx-waits" data-cx-waits` : ""}>${K.esc(by(k).state === "stopped" ? "Waits" : (STATE[by(k).state] || [0, cap1(by(k).state)])[1])}</b></div>`
+            `<div class="o01cx-kv"><span>${l}</span><b${by(k)?.state === "stopped" ? ` class="o01cx-waits" data-cx-waits` : ""}>${K.esc(by(k)?.state === "stopped" ? "Waits" : (STATE[by(k)?.state || ""] || [0, cap1(by(k)?.state)])[1])}</b></div>`
         )
         .join("")}</section>
       <section class="o01cx-card"><div class="o01cx-lab">Today</div><div class="o01cx-kv"><span>Tested today</span><b>${today.length}</b></div><div class="o01cx-kv"><span>Passed</span><b>${today.filter(c => c.state === "connected").length}</b></div><div class="o01cx-kv"><span>Waiting</span><b>${cards.filter(c => c.state === "waits for its key").length}</b></div></section>
@@ -1014,7 +1102,7 @@ export function start() {
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.kindWords || sel.c.kind)} · ${K.esc(sel.c.name)}</small></aside>` : ""}</section></div>`;
     }
     /* the banner of an own account the hourly check found stopped: what waits, and Repair (the same as the red card's) */
-    function banner(K, cards) {
+    function banner(/** @type {App} */ K, /** @type {Card[]} */ cards) {
       return cards
         .filter(c => c.state === "stopped")
         .map(
@@ -1025,7 +1113,7 @@ export function start() {
     }
     /* Repair, three steps in a pop-up: 1 connect again (the server's test of the account; when it fails, the connector's own
      window), 2 the test runs by itself, 3 what waited runs now */
-    function repairBox(K) {
+    function repairBox(/** @type {App} */ K) {
       const R = N.rep,
         c = R && cardsNow().find(x => keyOf(x) === R.k);
       if (!c) return "";
@@ -1052,7 +1140,7 @@ export function start() {
           R.res =
             v && v.state === "connected"
               ? { ok: true, t: "Connected: the test passed." }
-              : { ok: false, t: (N.msg[R.k] && N.msg[R.k].t) || "The test did not pass." };
+              : { ok: false, t: N.msg[R.k]?.t || "The test did not pass." };
           redraw();
         });
       };
@@ -1074,7 +1162,7 @@ export function start() {
           }
         });
     }
-    function page(K) {
+    function page(/** @type {App} */ K) {
       if (!N.cards)
         return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
       const cards = cardsNow(),
@@ -1115,25 +1203,27 @@ export function start() {
       states: [["loaded", "Loaded"]],
       crumbs: () => `<b>Connections</b>`,
       /* on a phone "Test all" is the top bar's main action (data-phone-main) and History is in its "more actions" sheet */
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         PHONE() && N.cards && N.tab !== "team"
           ? `<button class="btn" data-cx-px="history">${K.ic("history")}<span class="lbl">History</span></button>`
           : "",
-      html(K) {
+      html(/** @type {App} */ K) {
         if (!N.asked) {
           N.asked = true;
           load();
         }
         return page(K);
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         if (N.keep) {
-          root.scrollTop = N.top;
+          root.scrollTop = N.top ?? 0;
           N.keep = false;
         } else if (ME.failed) loadMe(); /* drawn anew: a failed read is asked again */
         root.addEventListener("click", e => {
-          const tt = e.target.closest("[data-cn-tab],[data-cn-tf],[data-cn-row],[data-cn-remind]");
-          if (tt) {
+          const et = e.target instanceof Element ? e.target : null;
+          if (!et) return;
+          const tt = et.closest("[data-cn-tab],[data-cn-tf],[data-cn-row],[data-cn-remind]");
+          if (tt instanceof HTMLElement) {
             const d = tt.dataset;
             if (d.cnTab) {
               N.tab = d.cnTab === "team" ? "team" : "connectors";
@@ -1149,18 +1239,18 @@ export function start() {
             }
             if (d.cnRemind) return remind(K, d.cnRemind);
           }
-          if (e.target.closest("[data-cx-me]:not([disabled])")) return signIn();
-          if (e.target.closest("[data-cx-me-again]")) return loadMe();
-          const t = e.target.closest(
+          if (et.closest("[data-cx-me]:not([disabled])")) return signIn();
+          if (et.closest("[data-cx-me-again]")) return loadMe();
+          const t = et.closest(
             "[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]"
           );
-          if (!t || t.disabled) return;
+          if (!(t instanceof HTMLButtonElement) || t.disabled) return;
           const d = t.dataset,
-            find = k => cardsNow().find(c => keyOf(c) === k);
+            find = (/** @type {string} */ k) => cardsNow().find(c => keyOf(c) === k);
           if (d.cxTest) {
             const f = root.querySelector(`[data-cx-key="${CSS.escape(d.cxTest)}"]`),
-              v = f ? f.value.trim() : "";
-            if (f) f.value = "";
+              v = f instanceof HTMLInputElement ? f.value.trim() : "";
+            if (f instanceof HTMLInputElement) f.value = "";
             const c = find(d.cxTest);
             if (c) test(c, v);
             return;
@@ -1177,7 +1267,7 @@ export function start() {
           if (t.hasAttribute("data-cx-all")) return testAll(K);
           if (t.hasAttribute("data-cx-history")) {
             const h = root.querySelector("#o01cx-hist");
-            if (h) {
+            if (h instanceof HTMLElement) {
               h.scrollIntoView({ block: "nearest" });
               h.focus();
             }
@@ -1227,22 +1317,22 @@ export function start() {
         PICK.listen(root);
         /* a member line opens with Enter or Space too */
         root.addEventListener("keydown", e => {
-          const r = e.target.closest && e.target.closest("[data-cn-row]");
-          if (r && (e.key === "Enter" || e.key === " ") && e.target === r) {
+          const r = e.target instanceof Element ? e.target.closest("[data-cn-row]") : null;
+          if (r instanceof HTMLElement && (e.key === "Enter" || e.key === " ") && e.target === r) {
             e.preventDefault();
             r.click();
           }
         });
         root.addEventListener("keydown", e => {
           const t = e.target;
-          if (e.key === "Enter" && t.matches && t.matches("[data-cx-key]")) {
+          if (e.key === "Enter" && t instanceof HTMLInputElement && t.matches("[data-cx-key]")) {
             e.preventDefault();
-            const b = root.querySelector(`[data-cx-test="${CSS.escape(t.dataset.cxKey)}"]`);
-            if (b) b.click();
+            const b = root.querySelector(`[data-cx-test="${CSS.escape(t.dataset.cxKey || "")}"]`);
+            if (b instanceof HTMLElement) b.click();
           }
         });
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (N.tab === "team") return;
         if (k === "t") {
           testAll(K);
@@ -1250,7 +1340,7 @@ export function start() {
         }
         if (k === "h") {
           const h = document.querySelector("#o01cx-hist");
-          if (h) h.focus();
+          if (h instanceof HTMLElement) h.focus();
           return true;
         }
       }
@@ -1263,7 +1353,7 @@ export function start() {
         const veil = document.querySelector("[data-ck-veil]");
         if (veil) {
           const x = veil.querySelector(".ck-close");
-          if (x) {
+          if (x instanceof HTMLElement) {
             e.preventDefault();
             e.stopImmediatePropagation();
             x.click();
@@ -1284,7 +1374,7 @@ export function start() {
           redraw();
           return;
         }
-        if (N.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+        if (N.open && !(e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) {
           e.preventDefault();
           e.stopImmediatePropagation();
           N.open = null;

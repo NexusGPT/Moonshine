@@ -4,6 +4,16 @@
    The data is O01COPY (copy.js). A tab switch, a fold and a key make no call: the answer of the client is read once per visit.
    The contract of the eight other tabs is O01CLIENT (below). It is frozen: a part may gain an option, never lose one.
    New classes carry the prefix o01cl2- (o01cl- is the side bar's); the cards reuse the need page's classes (o01nt-cd, o01nt-ch, o01nt-props, o01nt-none, o01nt-sk). */
+/** @import { App, Needs, Need, Screen } from "../../../src/screen-types.ts" */
+/** @typedef {Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/client.mjs").readClient>> & { syncedAt?: string | null, available?: true, empty?: undefined, unnamed?: undefined, reason?: undefined, matches?: undefined }} ClientFound */
+/** @typedef {{ client?: undefined, available?: boolean, empty?: boolean, unnamed?: boolean, reason?: string, matches?: { id: string, name: string, town: string | null }[] }} ClientMissing */
+/** @typedef {ClientFound | ClientMissing} ClientAnswer */
+/** @typedef {ClientFound["needs"][number]} BoNeed */
+/** @typedef {{ id: string, name: string, need: Need | undefined, wait: boolean, mine: boolean, unread: boolean, closed: boolean, channel: string, time: string, last: string, lastBy: string }} Thread */
+/** @typedef {{ decides: { [contactId: string]: boolean }, notes: { id: string, title?: string, text: string, at: string, by?: string }[], files: { id: string, name: string, mime: string, size: number, at: string, n?: number }[] }} ClientDoc */
+/** @typedef {{ K: App, X: Needs, rec: ClientFound | null, name: string, state: string, tab: string, needs: Need[], go(t: string): boolean, redraw(): void, doc(): ClientDoc, saveDoc(): void, threads(o?: { closed?: boolean }): Thread[], appNeedOf(bn: BoNeed): Need | null, pickOf(bn: BoNeed): NonNullable<import("../../../src/screen-types.ts").Shared["O01NNPICK"]>, openPerson(id: string): boolean, dockPerson(id: string, ids?: string[]): void }} Ctx */
+/** @typedef {Ctx & { rec: ClientFound }} OkCtx */
+/** @typedef {{ html(c: OkCtx): string, mount?(root: HTMLElement, c: OkCtx): void, count?(c: Ctx): number | null, split?(c: OkCtx): unknown }} TabDef */
 import { AppStore } from "./store.js";
 import { APPBRAND, plural } from "./words.js";
 import { O01LOGO, O01NEEDSHUT } from "./data.js";
@@ -14,16 +24,27 @@ import { O01PEOPLE } from "./screen-people.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
+/** @typedef {{ card(h: string, body: string, attrs?: string): string, head(icon: string, title: string, count?: number | string | null, right?: string): string, row(lead: string | undefined, title: string, sub?: string, right?: string, attrs?: string): string, chips(list: (string | { id: string, label: string, n?: number | string | null })[], on: string): string, stat(label: string, icon: string, value: string | number, sub?: string, attrs?: string): string, bar(label: string, n: number, max: number, tone?: string): string, av(name: string | null | undefined, size?: number): string, popup(o: { id?: string, label?: string, title: string, icon?: string, count?: number | string | null, actions?: string, find?: string, body?: string, foot?: string }): string, ib(icon: string, tone?: string): string }} Parts */
+/** @type {{ TABS: string[], LABELS: { [tab: string]: { label: string, icon: string } }, register(id: string, def: TabDef): boolean, has(id: string): boolean, ctx(): Ctx, parts: Parts }} */
 export let O01CLIENT;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (
+      /** @type {string} */ id,
+      /** @type {Omit<Screen, "states"> & Partial<Pick<Screen, "states">>} */ def
+    ) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("the needs document is not built yet");
+      return (XX = shared.O01(K));
+    };
     const TABS = [
       "overview",
       "activity",
@@ -46,25 +67,42 @@ export function start() {
       notes: ["sticky-note", "Notes"],
       files: ["folder", "Files"]
     };
+    /** @type {{ [tab: string]: TabDef }} */
     const REG = {};
     const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
       DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const Q = { key: "", state: "loading", ans: null, tab: "overview", open: new Set(), pop: null, seq: 0, root: null };
+    /** @type {{ key: string, state: string, ans: ClientAnswer | null, tab: string, open: Set<string>, pop: string | null, seq: number, root: Element | null, at: number, started: boolean }} */
+    const Q = {
+      key: "",
+      state: "loading",
+      ans: null,
+      tab: "overview",
+      open: new Set(),
+      pop: null,
+      seq: 0,
+      root: null,
+      at: 0,
+      started: false
+    };
     const still = () =>
       document.documentElement.classList.contains("still") ||
-      !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     const K0 = () => APP,
-      esc = s => K0().esc(s == null ? "" : String(s)),
+      esc = (/** @type {unknown} */ s) => K0().esc(s == null ? "" : String(s)),
+      /**
+       * @param {string} n
+       * @param {string} [c]
+       */
       ic = (n, c) => K0().ic(n, c);
-    const norm = s =>
+    const norm = (/** @type {unknown} */ s) =>
       String(s || "")
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
-    const num = v => (+v || 0).toLocaleString("en-US");
+    const num = (/** @type {unknown} */ v) => (+v || 0).toLocaleString("en-US");
     /* ---- dates: a day "2026-12-02" is read as written (no time zone shift) ---- */
-    const dayOf = v => {
+    const dayOf = (/** @type {unknown} */ v) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
     };
@@ -72,20 +110,20 @@ export function start() {
       const t = new Date();
       return new Date(t.getFullYear(), t.getMonth(), t.getDate());
     };
-    const daysTo = v => {
+    const daysTo = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
-      return d ? Math.round((d - today()) / 864e5) : null;
+      return d ? Math.round((d.getTime() - today().getTime()) / 864e5) : null;
     };
-    const short = v => {
+    const short = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
       if (!d) return "";
       return `${d.getDate()} ${MONS[d.getMonth()]}${d.getFullYear() === today().getFullYear() ? "" : " " + d.getFullYear()}`;
     };
-    const long = v => {
+    const long = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
       return d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONS[d.getMonth()]}` : "";
     };
-    const ago = iso => {
+    const ago = (/** @type {string | null | undefined} */ iso) => {
       const t = iso ? Date.parse(iso) : NaN;
       if (!isFinite(t)) return "";
       const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
@@ -97,16 +135,17 @@ export function start() {
             ? `${Math.round(m / 60)} h ago`
             : `${Math.round(m / 1440)} days ago`;
     };
-    const since = v => {
+    const since = (/** @type {unknown} */ v) => {
       const m = /^(\d{4})/.exec(String(v || ""));
       return m ? m[1] : "";
     };
-    const inPast = iso => {
+    const inPast = (/** @type {string | null | undefined} */ iso) => {
       const t = Date.parse(iso || "");
       return isFinite(t) && t <= Date.now();
     };
 
     /* ================= the parts (O01CLIENT.parts): every one returns a string ================= */
+    /** @type {Parts["av"]} */
     const av = (name, size) =>
       `<span class="av bd" style="--s:${size || 30}px">${esc(
         String(name || "?")
@@ -117,12 +156,17 @@ export function start() {
           .join("")
           .toUpperCase()
       )}</span>`;
+    /** @type {Parts["ib"]} */
     const ib = (icon, tone) => `<span class="o01cl2-ib ${tone || ""}">${ic(icon)}</span>`;
+    /** @type {Parts["head"]} */
     const head = (icon, title, count, right) =>
       `<div class="o01nt-ch">${ic(icon)}<b>${title}</b>${count != null && count !== "" ? `<span class="cnt">${count}</span>` : ""}<span class="sp"></span>${right || ""}</div>`;
+    /** @type {Parts["card"]} */
     const card = (h, body, attrs) => `<section class="card o01nt-cd" ${attrs || ""}>${h}${body}</section>`;
+    /** @type {Parts["row"]} */
     const row = (lead, title, sub, right, attrs) =>
       `<div class="o01cl2-r" ${attrs || ""}>${lead || ""}<span class="o01cl2-t"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right || ""}</div>`;
+    /** @type {Parts["chips"]} */
     const chips = (list, on) =>
       `<div class="o01cl2-chips">${list
         .map(c => {
@@ -130,22 +174,25 @@ export function start() {
           return `<button class="btn sm ${o.id === on ? "pri" : ""}" data-cl2-chip="${esc(o.id)}" aria-pressed="${o.id === on}">${esc(o.label)}${o.n != null ? ` <span class="n">${esc(o.n)}</span>` : ""}</button>`;
         })
         .join("")}</div>`;
+    /** @type {Parts["stat"]} */
     const stat = (label, icon, value, sub, attrs) =>
       `<section class="card o01cl2-stat" ${attrs || ""}><label>${label}${ic(icon)}</label><b>${value}</b><small>${sub || ""}</small></section>`;
+    /** @type {Parts["bar"]} */
     const bar = (label, n, max, tone) =>
       `<div class="o01cl2-bar"><span>${esc(label)}</span><b>${esc(n)}</b><i><u class="${tone || ""}" style="width:${Math.max(0, Math.min(100, max ? Math.round((100 * (+n || 0)) / max) : 0))}%"></u></i></div>`;
+    /** @type {Parts["popup"]} */
     const popup = o =>
       `<div class="o01ov" data-cl2-pop="${esc(o.id || "")}"><div class="o01sheet o01cl2-sheet" role="dialog" aria-label="${esc(o.label || String(o.title || "").replace(/<[^>]+>/g, ""))}"><header>${ic(o.icon || "list")}<h2>${o.title}</h2>${o.count != null ? `<span class="cnt">${o.count}</span>` : ""}<span class="sp"></span>${o.actions || ""}<button class="btn icon sm" data-cl2-pop-x aria-label="Close" data-tip="Close  Esc">${ic("x")}</button></header>${o.find ? `<div class="o01cl2-pf"><label class="o01in">${ic("search")}<input data-cl2-find autocomplete="off" spellcheck="false" placeholder="${esc(o.find)}" aria-label="${esc(o.find)}"></label></div>` : ""}<div class="o01cl2-pbody">${o.body || ""}</div><footer><small>${o.foot || "Esc closes."}</small></footer></div></div>`;
     const PARTS = { card, head, row, chips, stat, bar, av, popup, ib };
 
     /* ================= the data of the visit ================= */
     const keyOf = () => (new URLSearchParams(location.search).get("client") || "").trim();
-    const asKey = s => (/^company:\d+$/.test(s) ? { id: s } : { name: s });
+    const asKey = (/** @type {string} */ s) => (/^company:\d+$/.test(s) ? { id: s } : { name: s });
     const tabOfUrl = () => {
       const t = new URLSearchParams(location.search).get("tab");
       return TABS.includes(t) ? t : "overview";
     };
-    const stateOf = a =>
+    const stateOf = (/** @type {ClientAnswer | null | undefined} */ a) =>
       !a || a.available === false
         ? a && a.empty
           ? "empty"
@@ -155,13 +202,13 @@ export function start() {
           : a.matches && a.matches.length
             ? "pick"
             : "missing";
-    const apply = a => {
+    const apply = (/** @type {ClientAnswer | null | undefined} */ a) => {
       Q.ans = a || null;
       Q.state = stateOf(a);
       Q.at = Date.now();
     };
     const here = () => /v-o01-client(\s|$)/.test((document.querySelector("#view .scr") || {}).className || "");
-    function ensure(K) {
+    function ensure(/** @type {App} */ K) {
       const key = keyOf();
       if (key !== Q.key || !Q.started) {
         Q.key = key;
@@ -208,7 +255,7 @@ export function start() {
       }
     }
     const nameOf = () =>
-      Q.state === "ok"
+      Q.state === "ok" && Q.ans && Q.ans.client
         ? Q.ans.client.name
         : Q.ans && Q.ans.matches && Q.ans.matches[0]
           ? Q.ans.matches[0].name
@@ -216,7 +263,7 @@ export function start() {
             ? "This client"
             : Q.key || "Client";
     /* the needs of Moonshine that belong to this client: its CRM request is one of the client's needs, or the names agree (PLAN 1.7) */
-    function appNeeds(X, rec, name) {
+    function appNeeds(/** @type {Needs} */ X, /** @type {ClientFound | null} */ rec, /** @type {string} */ name) {
       const ids = new Set(
         (rec && rec.needs ? rec.needs : []).flatMap(n =>
           [n.id, String(n.id).replace(/^\D+/, ""), n.reference].filter(Boolean).map(String)
@@ -227,22 +274,23 @@ export function start() {
         return (b && ids.has(b)) || (n.client && norm(n.client) === norm(name));
       });
     }
-    const sameNeed = (n, need) => {
+    const sameNeed = (/** @type {Need} */ n, /** @type {BoNeed} */ need) => {
       const b = String(n.boId || (n.bo && n.bo.id) || n.crmId || "");
       return (
         (b && [need.id, String(need.id).replace(/^\D+/, ""), need.reference].map(String).includes(b)) ||
         norm(n.need) === norm(need.title)
       );
     };
-    const inApp = (c, need) => c.needs.some(n => sameNeed(n, need));
+    const inApp = (/** @type {Ctx} */ c, /** @type {BoNeed} */ need) => c.needs.some(n => sameNeed(n, need));
     /* what is kept for the person in Moonshine: the marks of "decides", the notes and the files (the tabs lane writes notes and files in the same document) */
     const docKey = () =>
       "clientdoc." +
-      String(Q.state === "ok" ? Q.ans.client.id : Q.key || "none")
+      String(Q.state === "ok" && Q.ans && Q.ans.client ? Q.ans.client.id : Q.key || "none")
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 60);
+    /** @returns {ClientDoc} */
     const doc = () => {
       const d = AppStore.get(docKey(), () => ({ decides: {}, notes: [], files: [] }), 1);
       if (!d.decides) d.decides = {};
@@ -252,7 +300,8 @@ export function start() {
     };
     const saveDoc = () => AppStore.save(docKey());
     /* the conversations of Moonshine about the needs of this client: the Inbox's own saved document (x.inbox). waitingIds first, so the Inbox makes its document before it is read */
-    function threads(c, all) {
+    /** @returns {Thread[]} */
+    function threads(/** @type {Ctx} */ c, /** @type {boolean} */ all) {
       try {
         const I = O01INBOX;
         if (I && I.waitingIds) I.waitingIds(c.K);
@@ -283,29 +332,31 @@ export function start() {
         return [];
       }
     }
+    /** @returns {Ctx} */
     const ctx = () => {
       const K = K0(),
         X = data(K),
-        rec = Q.state === "ok" ? Q.ans : null,
-        name = nameOf(),
-        c = {
-          K,
-          X,
-          rec,
-          name,
-          state: Q.state,
-          tab: Q.tab,
-          needs: appNeeds(X, rec, name),
-          go: t => setTab(Q.root || document.querySelector("#view .o01cl2"), t),
-          redraw: () => K.redraw(),
-          doc,
-          saveDoc
-        };
-      c.threads = o => threads(c, !!(o && o.closed));
-      c.appNeedOf = bn => c.needs.find(n => sameNeed(n, bn)) || null;
-      c.pickOf = bn => pickOf(c, bn);
-      c.openPerson = id => !!(O01PEOPLE && typeof O01PEOPLE.openPerson === "function" && O01PEOPLE.openPerson(id));
-      c.dockPerson = dockOpen;
+        rec = Q.state === "ok" && Q.ans && Q.ans.client ? Q.ans : null,
+        name = nameOf();
+      /** @type {Ctx} */
+      const c = {
+        K,
+        X,
+        rec,
+        name,
+        state: Q.state,
+        tab: Q.tab,
+        needs: appNeeds(X, rec, name),
+        go: t => setTab(Q.root || document.querySelector("#view .o01cl2"), t),
+        redraw: () => K.redraw(),
+        doc,
+        saveDoc,
+        threads: o => threads(c, !!(o && o.closed)),
+        appNeedOf: bn => c.needs.find(n => sameNeed(n, bn)) || null,
+        pickOf: bn => pickOf(c, bn),
+        openPerson: id => !!(O01PEOPLE && typeof O01PEOPLE.openPerson === "function" && O01PEOPLE.openPerson(id)),
+        dockPerson: dockOpen
+      };
       return c;
     };
     /* review-fix-c (C6): a person of Candidates opens in the People page's own panel, docked beside this page's list (the right column gives way, the list
@@ -398,7 +449,7 @@ export function start() {
     /* "Sync now" of the About card: starts a read of CRM for what changed; the line says that it runs; when it ends the record is read again.
      Nothing is written to CRM. In sample mode no call is made: the line shows the running state for a moment, then "just now". */
     const SYNC = { on: false, fail: false, at: 0, t: null };
-    const syncLine = c =>
+    const syncLine = (/** @type {Ctx} */ c) =>
       c.rec && c.rec.syncedAt
         ? `<div class="o01cl2-sync" data-cl2-syncline>${ic(SYNC.on ? "loader" : "refresh-cw")}<span>${SYNC.on ? "Syncing with the CRM" : SYNC.fail ? "The sync did not start" : `Synced with the CRM ${esc(ago(SYNC.at ? new Date(SYNC.at).toISOString() : c.rec.syncedAt))}`}</span><span class="sp"></span>${SYNC.on ? "" : `<button class="o01cl2-syncnow" data-cl2-syncnow>${SYNC.fail ? "Try again" : "Sync now"}</button>`}</div>`
         : "";
@@ -409,7 +460,7 @@ export function start() {
         K0().icons();
       }
     };
-    function syncDone(ok) {
+    function syncDone(/** @type {boolean} */ ok) {
       clearTimeout(SYNC.t);
       SYNC.on = false;
       SYNC.fail = !ok;
@@ -458,12 +509,12 @@ export function start() {
     }
 
     /* ================= the left: the client card and the menu ================= */
-    const logo = c => {
+    const logo = (/** @type {Ctx} */ c) => {
       const n = c.needs[0] || {},
         d = c.rec ? c.rec.client.domain : n.domain;
       return O01LOGO(c.K, { client: c.name, domain: d || "", tone: n.tone || "ink" }, "");
     };
-    function idcard(c) {
+    function idcard(/** @type {Ctx} */ c) {
       const cl = c.rec && c.rec.client,
         sub = cl ? [cl.sector, [cl.town, cl.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : "";
       const tags = cl
@@ -488,7 +539,7 @@ export function start() {
       teams: c => (c.rec ? c.rec.teams.length : null),
       contacts: c => (c.rec ? c.rec.contacts.filter(x => !x.removedAt).length : null)
     };
-    const countOf = (id, c) => {
+    const countOf = (/** @type {string} */ id, /** @type {Ctx} */ c) => {
       const d = REG[id];
       try {
         if (d && typeof d.count === "function") {
@@ -500,13 +551,14 @@ export function start() {
       }
       return DEF[id] ? DEF[id](c) : null;
     };
-    const menu = (c, tab) =>
+    const menu = (/** @type {Ctx} */ c, /** @type {string} */ tab) =>
       `<section class="card o01nt-cd o01cl2-mcard"><nav class="o01cl2-menu" role="tablist" aria-orientation="vertical" aria-label="The client's tabs"><i class="o01cl2-mark"></i>${TABS.map(
         t => {
           const n = countOf(t, c);
           return `<button role="tab" id="o01cl2-t-${t}" aria-controls="o01cl2-p-${t}" data-cl2-tab="${t}" class="${t === tab ? "on" : ""}" aria-selected="${t === tab}" aria-keyshortcuts="${TABS.indexOf(t) + 1}">${ic(TD[t][0])}<span class="l">${TD[t][1]}</span>${n != null ? `<span class="n">${num(n)}</span>` : ""}</button>`;
         }
       ).join("")}</nav></section>`;
+    /** @param {boolean} [instant] */
     function placeMark(root, instant) {
       const nav = root && root.querySelector(".o01cl2-menu"),
         mk = nav && nav.querySelector(".o01cl2-mark"),
@@ -661,9 +713,9 @@ export function start() {
       }
     };
     const RIGHT = ["needs", "contacts", "teams", "placed"];
-    const xBtn = id =>
+    const xBtn = (/** @type {string} */ id) =>
       `<button class="btn icon xs o01cl2-exp" data-cl2-expand="${id}" data-tip="Open in a pop-up" aria-label="Open the ${esc(CARDS[id].title)} in a pop-up">${ic("maximize-2")}</button>`;
-    function cardHtml(id, c) {
+    function cardHtml(/** @type {string} */ id, /** @type {OkCtx} */ c) {
       const d = CARDS[id],
         its = d.items(c),
         n = its.length,
@@ -680,7 +732,7 @@ export function start() {
             )}</div>${hid.length ? `<div class="o01cl2-xtra ${open ? "open" : ""}"><div class="in">${hid.map(i => i.row).join("")}</div></div><button class="o01cl2-more" data-cl2-fold aria-expanded="${open}" data-more="${esc((d.more && d.more(hid, hid.length)) || (hid.length === 1 ? "See the 1 other" : `See the ${hid.length} others`))}">${open ? "Show less" : esc((d.more && d.more(hid, hid.length)) || (hid.length === 1 ? "See the 1 other" : `See the ${hid.length} others`))}</button>` : ""}`;
       return card(head(d.icon, d.title, n, d.add(c) + (n ? xBtn(id) : "")), body, `data-cl2-card="${id}"`);
     }
-    function about(c) {
+    function about(/** @type {OkCtx} */ c) {
       const cl = c.rec.client,
         own = cl.owner && cl.owner.name,
         lc = cl.lastContact,
@@ -703,10 +755,11 @@ export function start() {
         `data-cl2-card="about"`
       );
     }
-    const skRows = n =>
+    const skRows = (/** @type {number} */ n) =>
       `<div class="o01cl2-rows">${Array.from({ length: n }, (_, i) => `<div class="o01nt-bmr sk"><span class="o01nt-sk r"></span><span class="t"><span class="o01nt-sk" style="width:${70 - i * 9}%"></span><span class="o01nt-sk s" style="width:${48 - i * 6}%"></span></span></div>`).join("")}</div>`;
-    const skCard = (icon, title, n) => card(head(icon, title, ""), skRows(n));
-    function right(c) {
+    const skCard = (/** @type {string} */ icon, /** @type {string} */ title, /** @type {number} */ n) =>
+      card(head(icon, title, ""), skRows(n));
+    function right(/** @type {OkCtx} */ c) {
       if (c.state === "loading")
         return (
           skCard("list", "About this client", 5) +
@@ -725,13 +778,13 @@ export function start() {
         );
       return about(c) + RIGHT.map(id => cardHtml(id, c)).join("");
     }
-    const appNeedRows = c =>
+    const appNeedRows = (/** @type {OkCtx} */ c) =>
       c.needs.length
         ? `<div class="o01cl2-rows">${c.needs.map(n => row(`${O01LOGO(c.K, { client: c.name, clientId: c.rec && c.rec.client ? c.rec.client.id : null, tone: "ink" }, "sm")}`, esc(n.need), esc(n.clientTeam || `Made in ${APPBRAND.name}`), (S => (S && !S.open(n) ? `<span class="pill t-${S.tone(n)}">${esc(S.label(n))}</span>` : `<span class="pill t-mute">${esc(n.state === "filled" ? "Filled" : "Searching")}</span>`))(O01NEEDSHUT) /* closed-everywhere r1 (K3): a closed need reads the Needs page's words, never "Archived" */, `data-cl2-appneed`)).join("")}</div>`
         : `<div class="o01nt-none sm"><small>No need of ${esc(APPBRAND.name)} for this client yet.</small></div>`;
 
     /* ================= the middle: the tab ================= */
-    const stateCard = c => {
+    const stateCard = (/** @type {Ctx} */ c) => {
       const nm = esc(c.name),
         a = Q.ans || {};
       if (c.state === "pick")
@@ -758,7 +811,7 @@ export function start() {
     };
     const loadingMid = () =>
       `<div class="o01cl2-load" data-cl2-state="loading"><div class="o01cl2-stats">${[0, 1, 2].map(() => `<section class="card o01cl2-stat"><span class="o01nt-sk" style="width:55%"></span><span class="o01nt-sk" style="width:70%;height:18px;margin-top:12px"></span><span class="o01nt-sk s" style="width:45%"></span></section>`).join("")}</div>${skCard("list-todo", "Next steps", 3)}${skCard("activity", "Latest activity", 3)}</div>`;
-    const tabHtml = (t, c) => {
+    const tabHtml = (/** @type {string} */ t, /** @type {Ctx} */ c) => {
       if (c.state === "loading") return loadingMid();
       if (c.state !== "ok") return stateCard(c);
       const d = REG[t];
@@ -777,7 +830,7 @@ export function start() {
         );
       }
     };
-    function mid(c, tab) {
+    function mid(/** @type {Ctx} */ c, /** @type {string} */ tab) {
       return `<div class="o01cl2-panels">${TABS.map(t => `<div class="o01cl2-panel ${t === tab ? "on" : ""}" id="o01cl2-p-${t}" aria-labelledby="o01cl2-t-${t}" data-cl2-panel="${t}" role="tabpanel" ${t === tab ? `data-filled="1"` : ""}>${t === tab ? tabHtml(t, c) : ""}</div>`).join("")}</div>`;
     }
 
@@ -789,7 +842,7 @@ export function start() {
       low: ["Low", 1],
       none: ["No request in 12 months", 0]
     };
-    function tiles(c) {
+    function tiles(/** @type {OkCtx} */ c) {
       const cl = c.rec.client,
         out = [],
         rel = cl.relationship,
@@ -840,7 +893,7 @@ export function start() {
       );
       return `<div class="o01cl2-stats">${out.join("")}</div>`;
     }
-    function nextSteps(c) {
+    function nextSteps(/** @type {OkCtx} */ c) {
       const its = [],
         now = Date.now();
       c.rec.needs
@@ -899,7 +952,7 @@ export function start() {
         )
       };
     }
-    function convCard(c) {
+    function convCard(/** @type {OkCtx} */ c) {
       const th = c.threads().filter(t => t.wait && t.mine),
         shown = th.slice(0, 3);
       return card(
@@ -935,7 +988,7 @@ export function start() {
       meeting: ["users", "blue"],
       idea: ["lightbulb", ""]
     };
-    function latest(c) {
+    function latest(/** @type {OkCtx} */ c) {
       const a = c.rec.activity.rows
         .filter(r => inPast(r.at))
         .map(r => ({
@@ -996,7 +1049,7 @@ export function start() {
         `data-cl2-card="latest"`
       );
     }
-    function noAppNeed(c) {
+    function noAppNeed(/** @type {OkCtx} */ c) {
       const open = c.rec.needs
           .filter(n => n.open)
           .sort((a, b) => String(b.received || "").localeCompare(String(a.received || ""))),
@@ -1016,7 +1069,7 @@ export function start() {
       }
       return `<section class="card" data-e29-empty="client" data-cl2-state="noneed" style="--i:1"><div class="e29-s"><div><span class="tile">${ic("briefcase")}</span><h3>${k || (sp && (sp.open || sp.past)) ? `No need in ${esc(APPBRAND.name)} yet` : "No need for this client yet"}</h3><p>${k ? `The CRM holds ${k === 1 ? "1 open request" : `${k} open requests`} for this client.` : "The CRM holds no open request for this client."}</p><div class="e29-acts">${k ? `<button class="btn pri" data-cl2-create="${esc(open[0].id)}" data-e29-cstart>${ic("database")}Start from one of its requests</button>` : ""}<button class="btn ${k ? "" : "pri"}" data-cl2-newneed>${ic("plus")}New need</button></div></div></div></section>`;
     }
-    function overview(c) {
+    function overview(/** @type {OkCtx} */ c) {
       if (!c.needs.length && c.X && c.X.real) return tiles(c) + noAppNeed(c) + latest(c);
       const noNeed = !c.rec.needs.length && !c.needs.length;
       const steps = noNeed ? null : nextSteps(c);
@@ -1032,7 +1085,7 @@ export function start() {
       );
     }
     /* ================= the pop-up of a right card ================= */
-    function popHtml(id, c) {
+    function popHtml(/** @type {string} */ id, /** @type {OkCtx} */ c) {
       const d = CARDS[id],
         its = d.items(c);
       const body = d.cols
@@ -1066,7 +1119,7 @@ export function start() {
       if (b) b.focus({ preventScroll: true });
       return true;
     };
-    function openPop(root, id) {
+    function openPop(/** @type {Element} */ root, /** @type {string} */ id) {
       closePop();
       const c = ctx();
       if (!CARDS[id] || !c.rec) return;
@@ -1122,7 +1175,7 @@ export function start() {
         /* no address change */
       }
     };
-    function mountTab(panel, t, c) {
+    function mountTab(/** @type {HTMLElement} */ panel, /** @type {string} */ t, /** @type {Ctx} */ c) {
       const d = REG[t];
       if (d && typeof d.mount === "function" && c.state === "ok") {
         try {
@@ -1180,13 +1233,14 @@ export function start() {
       b.setAttribute("aria-expanded", on);
       b.textContent = on ? "Show less" : b.dataset.more;
     }
-    function newNeed(c) {
+    function newNeed(/** @type {Ctx} */ c) {
       shared.O01NNPICK = { client: c.name };
       c.K.go("o01-newneed");
     }
     /* the pick New need reads for a request of CRM: id = CRM's own number of the request (the copy's id without its kind), t, c, d, place;
      sample = its place among the sample requests when it is one. One rule for the Overview and the tabs (ctx.pickOf). */
-    const pickOf = (c, bn) => {
+    /** @returns {NonNullable<import("../../../src/screen-types.ts").Shared["O01NNPICK"]>} */
+    const pickOf = (/** @type {Ctx} */ c, /** @type {BoNeed} */ bn) => {
       const i = (c.X.crm || []).findIndex(r => norm(r.t) === norm(bn.title) && norm(r.c) === norm(c.name)),
         tm = bn.team && !/^no team stated$/i.test(String(bn.team).trim()) ? String(bn.team) : null,
         pick = {
@@ -1305,9 +1359,10 @@ export function start() {
     reg("o01-client", {
       title: "Client",
       icon: "building-2",
-      crumbs: K => `<a data-go="o01-clients">Clients</a>${K.ic("chevron-right")}<b>${K.esc(nameOf())}</b>`,
+      crumbs: (/** @type {App} */ K) =>
+        `<a data-go="o01-clients">Clients</a>${K.ic("chevron-right")}<b>${K.esc(nameOf())}</b>`,
       /* on a phone the head's quick buttons go in the top bar's "more actions" sheet */
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `<button class="btn pri" data-cl2-newneed="top">${K.ic("plus")}<span class="lbl">New need</span></button>${
           matchMedia("(max-width:760px)").matches
             ? [
@@ -1322,14 +1377,14 @@ export function start() {
                 .join("")
             : ""
         }`,
-      html(K) {
+      html(/** @type {App} */ K) {
         const X = data(K);
         ensure(K);
         Q.tab = tabOfUrl();
         const c = ctx();
         return `<div class="o01 o01cl2" data-cl2-root><div class="o01cl2-grid"><aside class="o01cl2-left">${idcard(c)}${menu(c, Q.tab)}</aside><section class="o01cl2-mid">${mid(c, Q.tab)}</section><aside class="o01cl2-right">${right(c)}</aside></div>${Q.pop && c.rec && CARDS[Q.pop] ? popHtml(Q.pop, c) : ""}</div>`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         const el = root.querySelector(".o01cl2") || root;
         Q.root = el;
         const c = ctx(),
@@ -1354,7 +1409,7 @@ export function start() {
       esc() {
         return closePop() || dockClose();
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (
           e.shiftKey ||
           e.metaKey ||

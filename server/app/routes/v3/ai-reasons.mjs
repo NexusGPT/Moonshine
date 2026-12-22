@@ -21,6 +21,14 @@
    The same body is asked at most once per minute (a small in-memory cache), since the screen calls after every saved
    choice. No body, no reason text and no proposal is ever logged. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { ReasonsBody } from "./_ai-reasons-body.mjs" */
+/** What a step answered, read field by field. @typedef {{ [key: string]: unknown }} Raw */
+/** @typedef {{ trait: number, unknownId: number, shape: number, instruction: number, tooFew: number, overLimit: number, keptByList: number }} Dropped */
+/** @typedef {{ id: string, level: number | null, add: string, why: string, from: string[] }} TextAddition */
+/** @typedef {{ name: string, kind: "nice", text: string, why: string, from: string[] }} NewCriterion */
+/** @typedef {ReturnType<typeof reasonsInput>} ReasonsInput */
+/** @typedef {ReasonsBody["reasons"][number]} ReasonBody */
 import { createHash } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
@@ -317,18 +325,18 @@ export const PROTECTED = {
   ]
 };
 /* ---- words, for the count of reasons: a word is a run of letters and digits, whatever stands around it ---- */
-const isWordChar = c => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+const isWordChar = (/** @type {string | undefined} */ c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 /** True when the folded quote `q` stands in the folded text `t` with no letter or digit right before or after it. */
-function standsIn(t, q) {
+function standsIn(/** @type {string} */ t, /** @type {string} */ q) {
   for (let i = t.indexOf(q); i !== -1; i = t.indexOf(q, i + 1)) {
     if (!isWordChar(t[i - 1]) && !isWordChar(t[i + q.length])) return true;
   }
   return false;
 }
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const esc = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /* A listed word or a safe phrase is found only as whole words, in every alphabet: no letter or digit (\p{L}, \p{N}) right
    before its first character or right after its last one (an edge that is itself a sign, such as the apostrophe of "ce genre d'", needs no check). */
-const edged = list =>
+const edged = (/** @type {readonly string[]} */ list) =>
   [...new Set(list.map(fold))]
     .sort((a, b) => b.length - a.length)
     .map(
@@ -463,29 +471,30 @@ export const SAFE_COMPOUNDS = Object.freeze([
   "oud-werknemer"
 ]);
 const SAFE_RE = new RegExp(`(?:${edged(SAFE_COMPOUNDS)})`, "gu");
-const traitIn = t => {
+const traitIn = (/** @type {string} */ t) => {
   for (const [k, re] of Object.entries(TRAIT_RE)) if (re.test(t)) return k;
   return null;
 };
 
 /** The protected trait a text names ("age", "gender", ...), or null. Safe compounds are taken out first. */
-export function protectedTraitOf(text) {
+export function protectedTraitOf(/** @type {string} */ text) {
   return traitIn(fold(text).replace(SAFE_RE, " "));
 }
 
 /** True when a trait word is found only inside a safe compound: the text is kept because of the list. */
-export function keptBySafeList(text) {
+export function keptBySafeList(/** @type {string} */ text) {
   const t = fold(text);
   return traitIn(t) !== null && traitIn(t.replace(SAFE_RE, " ")) === null;
 }
 
 /* ---- the request ---- */
+/** @param {unknown} v @returns {v is Raw} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** null when fine, else { field, message } for a 400. */
 
 /** The task input: only these fields. */
-export function reasonsInput(b, today) {
+export function reasonsInput(/** @type {ReasonsBody} */ b, /** @type {string} */ today) {
   return {
     needTitle: b.need.title.trim(),
     criteria: b.need.criteria.map(c => ({
@@ -507,6 +516,7 @@ export function reasonsInput(b, today) {
 }
 
 /* ---- the task's answer ---- */
+/** @param {unknown} v @param {number} max @returns {v is string} */
 const filled = (v, max) => typeof v === "string" && v.trim() !== "" && v.length <= max;
 
 /**
@@ -518,6 +528,7 @@ const filled = (v, max) => typeof v === "string" && v.trim() !== "" && v.length 
  * criterion is kept when minReasons or more reasons are quoted; ticks never count for it. Runs after shape, unknown id,
  * trait and hidden order.
  */
+/** @param {unknown} raw @param {ReasonsBody} body @returns {{ ok: false } | { ok: true, texts: TextAddition[], added: NewCriterion[], dropped: Dropped }} */
 export function checkReasonsAnswer(raw, body) {
   if (!isObj(raw)) return { ok: false };
   const out = withoutNulls(raw);
@@ -527,6 +538,7 @@ export function checkReasonsAnswer(raw, body) {
     return { ok: false };
   const ids = new Set(body.need.criteria.map(c => c.id));
   const words = fold(body.reasons.flatMap(r => [r.text ?? "", ...(r.new ?? [])]).join(" \n "));
+  /** @type {Dropped} */
   const dropped = { trait: 0, unknownId: 0, shape: 0, instruction: 0, tooFew: 0, overLimit: 0, keptByList: 0 };
   const reasons = body.reasons.map(r => ({
     text: fold(r.text ?? ""),
@@ -535,7 +547,7 @@ export function checkReasonsAnswer(raw, body) {
   }));
   const asks = body.reasons.flatMap(r => (r.new ?? []).map(n => fold(n).trim()));
   /** True when a proposal with these KEPT quotes rests on enough reasons. `id` is the criterion of a text addition, null for a new criterion. */
-  const enough = (quotes, id) => {
+  const enough = (/** @type {string[]} */ quotes, /** @type {string | null} */ id) => {
     const q = quotes.map(w => fold(w).trim());
     if (q.some(w => asks.includes(w))) return true;
     let quoted = 0;
@@ -547,9 +559,9 @@ export function checkReasonsAnswer(raw, body) {
     }
     return quoted >= 1 && counted >= L.minReasons;
   };
-  const fromOf = f =>
+  const fromOf = (/** @type {unknown} */ f) =>
     (Array.isArray(f) ? f : []).filter(w => filled(w, L.fromChars) && words.includes(fold(w).trim())).slice(0, L.from);
-  const judge = (p, texts) => {
+  const judge = (/** @type {unknown} */ p, /** @type {string[]} */ texts) => {
     if (texts.some(t => protectedTraitOf(t))) {
       dropped.trait += 1;
       return false;
@@ -561,7 +573,11 @@ export function checkReasonsAnswer(raw, body) {
     return true;
   };
   /** After the count: a proposal that rests on too few reasons is dropped; one kept only by the safe list is counted as such. */
-  const settle = (p, texts, id) => {
+  const settle = (
+    /** @type {{ from: unknown }} */ p,
+    /** @type {string[]} */ texts,
+    /** @type {string | null} */ id
+  ) => {
     if (!enough(fromOf(p.from), id)) {
       dropped.tooFew += 1;
       return false;
@@ -569,6 +585,7 @@ export function checkReasonsAnswer(raw, body) {
     if (texts.some(t => keptBySafeList(t))) dropped.keptByList += 1;
     return true;
   };
+  /** @type {TextAddition[]} */
   const texts = [];
   for (const t of texts0) {
     if (!isObj(t)) {
@@ -601,6 +618,7 @@ export function checkReasonsAnswer(raw, body) {
     if (!judge(p, seen) || !settle(p, seen, p.id)) continue;
     texts.push({ id: p.id, level: p.level, add: p.add.trim(), why: p.why.trim(), from: fromOf(p.from) });
   }
+  /** @type {NewCriterion[]} */
   const added = [];
   for (const a of added0) {
     if (!isObj(a)) {
@@ -634,7 +652,8 @@ export function checkReasonsAnswer(raw, body) {
   return { ok: true, texts: texts.slice(0, L.texts), added: added.slice(0, L.added), dropped };
 }
 
-function reasonOf(d) {
+function reasonOf(/** @type {Dropped} */ d) {
+  /** @type {string[]} */
   const parts = [];
   if (d.trait)
     parts.push(
@@ -660,32 +679,34 @@ function reasonOf(d) {
 }
 
 /* ---- the cache: one task call per body per minute ---- */
+/** @type {Map<string, { at: number, answer: Raw }>} */
 const cache = new Map();
+/** @type {() => number} */
 let clock = () => Date.now();
 /** Tests only: a fixed clock and an empty cache. */
-export function _setReasonsClock(fn) {
+export function _setReasonsClock(/** @type {(() => number) | null} */ fn) {
   clock = typeof fn === "function" ? fn : () => Date.now();
 }
 export function _clearReasonsCache() {
   cache.clear();
 }
-const keyOf = input =>
+const keyOf = (/** @type {ReasonsInput} */ input) =>
   createHash("sha256")
     .update(JSON.stringify({ ...input, today: undefined }))
     .digest("hex");
-function fromCache(key) {
+function fromCache(/** @type {string} */ key) {
   const hit = cache.get(key);
   if (hit && clock() - hit.at < REASONS_CACHE_MS) return hit.answer;
   if (hit) cache.delete(key);
   return null;
 }
-function keep(key, answer) {
+function keep(/** @type {string} */ key, /** @type {Raw} */ answer) {
   cache.set(key, { at: clock(), answer });
   if (cache.size > 200) cache.delete(cache.keys().next().value);
 }
 
 /** The stems of the words of a text: folded, 4 letters or more, a final "s" taken off. */
-const stemsOf = t =>
+const stemsOf = (/** @type {unknown} */ t) =>
   new Set(
     fold(String(t ?? ""))
       .split(/[^\p{L}\p{N}]+/u)
@@ -703,17 +724,19 @@ const stemsOf = t =>
  * - when none of the quotes of a new criterion stands in the reasons, it quotes the reasons whose own words name no criterion.
  * Never used for a model's answer.
  */
-export function mapSampleTexts(out, body) {
+export function mapSampleTexts(/** @type {unknown} */ out, /** @type {ReasonsBody} */ body) {
   if (!isObj(out)) return out;
   const crit = Array.isArray(body?.need?.criteria) ? body.need.criteria : [];
   if (!crit.length) return out;
   const ids = new Set(crit.map(c => c.id));
   const reasons = Array.isArray(body.reasons) ? body.reasons : [];
-  const words = r => stemsOf(r.text);
+  const words = (/** @type {ReasonBody} */ r) => stemsOf(r.text);
   const nameStems = new Map(crit.map(c => [c.id, stemsOf(c.name)]));
-  const names = (r, id) =>
-    [...(r.good ?? []), ...(r.weak ?? [])].includes(id) || [...words(r)].some(w => nameStems.get(id).has(w));
-  const quotes = rs => [...new Set(rs.map(r => String(r.text ?? "").trim()).filter(Boolean))];
+  const names = (/** @type {ReasonBody} */ r, /** @type {string} */ id) =>
+    [...(r.good ?? []), ...(r.weak ?? [])].includes(id) || [...words(r)].some(w => nameStems.get(id)?.has(w));
+  const quotes = (/** @type {ReasonBody[]} */ rs) => [
+    ...new Set(rs.map(r => String(r.text ?? "").trim()).filter(Boolean))
+  ];
   let texts = out.texts;
   if (Array.isArray(texts) && texts.length && !texts.some(t => isObj(t) && ids.has(t.id))) {
     const order = crit
@@ -741,10 +764,16 @@ export function mapSampleTexts(out, body) {
   return { ...out, texts, added };
 }
 
-const unavailable = reason => ({ available: false, texts: [], added: [], reason, sample: false });
+const unavailable = (/** @type {string} */ reason) => ({
+  available: false,
+  texts: [],
+  added: [],
+  reason,
+  sample: false
+});
 
 /** The step's { out, sample }, or { failed: "<plain reason>" }. Never throws. */
-async function runReasons(input) {
+async function runReasons(/** @type {ReasonsInput} */ input) {
   try {
     const { output, sample } = await askStep(STEP, input, REASONS_TIMING.timeoutMs);
     return { out: output, sample };
@@ -753,7 +782,7 @@ async function runReasons(input) {
   }
 }
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the AI");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -763,7 +792,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai-reasons",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, reasonsBodySchema);
       const input = reasonsInput(b, new Date().toISOString().slice(0, 10));

@@ -36,10 +36,26 @@
    DOC_MAX characters each. No route of this file reads a setting of an outside service.
    Who may call: a signed-in person of the app's group. Log: counts, codes and the run id only; never a name or an address. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Door } from "../../found/people-connector.mjs" */
+/** @import { PeopleSearchConnector } from "../../../connectors/contracts/people-search.mjs" */
+/** The run's filter, lower case. @typedef {{ countries: string[], towns: string[], languages: string[] }} Filter */
+/** The rule of contact this search does not apply. @typedef {{ rule: string, value: number | string[] | null, line: string }} NotApplied */
+/** One person kept by a run: the app's person with the seed it came from and its level. @typedef {ReturnType<typeof personOf> & { seed?: string, level?: number }} Person */
+/** A similar run's document, as it is saved (the header names its fields).
+    @typedef {{ v: number, kind: string, source: string, userId: string | null, need: string, startedAt: string, at: string, seeds: string[],
+    depth: number, max: number, filter: Filter, exclude: string[], status: string,
+    progress: { calls: number, answered: number, credits: number, kept: number, paidUnread?: number },
+    dropped: { rule: number, known: number, place?: number, language?: number }, seedsFailed: number, docs: { k: number, n: number }[],
+    error: string | null, rules?: Awaited<ReturnType<typeof contactRules>>["rules"], notApplied?: NotApplied[],
+    levels?: { level: number, asked: number, kept: number }[] }} SimilarRun */
+/** A door whose connector has similar(). @typedef {Door & { connector: Required<Pick<PeopleSearchConnector, "similar">> }} SimilarDoor */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf, objectOf } from "../_body.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { SAID_NO_MONTHS } from "../../usecases/outreach/constants.mjs";
 import { contactRules as teamRules } from "../../rules/contact-rules.mjs";
 import { chunks } from "./people-run.mjs";
@@ -76,20 +92,23 @@ const ID_RE = /^[a-z0-9-]{8,64}$/;
 const NEED_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
 const LOG = "[app:v3-similar]";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to search people");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return c;
 }
-const holds = (text, word) =>
+const holds = (/** @type {string} */ text, /** @type {string} */ word) =>
   new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(text);
 /** A language without its script ("Chinese - Simplified" is Chinese): a profile lists the language, never its script, so the script cannot
     be checked (the run names it in notApplied, as the main search names it in notSearched). */
-const baseLang = v => String(v).replace(/\s+-\s+.*$/, "");
+const baseLang = (/** @type {unknown} */ v) => String(v).replace(/\s+-\s+.*$/, "");
 export const SCRIPT_NOT_CHECKED = "Asked as the language, not its script";
 /** The filter's verdict on one person: null when kept, else "place" or "language". */
-export function failsFilter(person, filter) {
+export function failsFilter(
+  /** @type {{ location?: string | null, languages?: unknown }} */ person,
+  /** @type {Filter} */ filter
+) {
   if (filter.countries.length || filter.towns.length) {
     const parts = String(person.location || "")
       .split(",")
@@ -119,14 +138,14 @@ const AGAIN = new Set(["busy", "unavailable"]);
 export const PLACES_MAX = 25;
 /** The refusal of a run, and of its cost estimate, whose places come to more than PLACES_MAX: one sentence for both. */
 export const TOO_MANY_PLACES = `Narrow the places to ${PLACES_MAX} or fewer: each town counts once with each country.`;
-export const placesOf = f =>
+export const placesOf = (/** @type {Filter} */ f) =>
   f.towns.length && f.countries.length
     ? f.towns.flatMap(t => f.countries.map(c => `${t}, ${c}`))
     : [...f.towns, ...f.countries];
 /* ---- the bodies of the estimate and the run ---- */
 
 /** A list of ids (each a text of 1 to 300 characters), trimmed and once each. */
-const idListOf = (most, error) =>
+const idListOf = (/** @type {number} */ most, /** @type {string} */ error) =>
   z
     .array(
       z
@@ -137,18 +156,21 @@ const idListOf = (most, error) =>
     )
     .max(most, { error })
     .transform(v => [...new Set(v.map(x => x.trim()))]);
-const idsOk = (v, most) => v == null || (Array.isArray(v) && idListOf(most, "").safeParse(v).success);
+const idsOk = (/** @type {unknown} */ v, /** @type {number} */ most) =>
+  v == null || (Array.isArray(v) && idListOf(most, "").safeParse(v).success);
 const SEEDS = `give 1 to ${SEEDS_MAX} seeds, each { id } of a person found by the people search`;
 const MAX = `max must be a whole number from 1 to ${MAX_PROFILES}`;
 const DEPTH = `depth must be a whole number from ${DEPTH_MIN} to ${DEPTH_MAX}`;
 const NO_FILTER = { countries: [], towns: [], languages: [] };
-const lowerOnce = v => [...new Set((v ?? []).map(x => x.trim().toLowerCase()))];
+const lowerOnce = (/** @type {unknown} */ v) => [
+  ...new Set((Array.isArray(v) ? v : []).map(x => x.trim().toLowerCase()))
+];
 
 const bodyFields = {
   seeds: z
     .array(z.unknown(), { error: SEEDS })
     .min(1, { error: SEEDS })
-    .transform(seeds => seeds.map(x => (x && typeof x === "object" ? x.id : null)))
+    .transform(seeds => seeds.map(x => (x && typeof x === "object" && "id" in x ? x.id : null)))
     .pipe(idListOf(SEEDS_MAX, SEEDS)),
   max: z.int({ error: MAX }).min(1, { error: MAX }).max(MAX_PROFILES, { error: MAX }),
   depth: z
@@ -202,7 +224,7 @@ const HANDLE_SQL = handleSql;
    said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted,
    $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.mjs matches one). */
 export const ALLOWED_SQL = (
-  crm,
+  /** @type {boolean} */ crm,
   state = false
 ) => `select exists (select 1 from person p join thread t on t.person_id = p.id join message m on m.thread_id = t.id
            where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and m.at >= $4::timestamptz
@@ -237,7 +259,10 @@ const REFUSALS = [
 /* The sequences' real sends since `since`, which only their run records hold (no message row): [sequence, LinkedIn handle, address
    lower case] of each step sent (sequences.mjs went: never a dry run, a failure or an invitation not needed), the step's own
    address, else the one its person joined the campaign at. The document is written by pages too: any odd value counts for nothing. */
-const sequenceSends = (D, since) =>
+const sequenceSends = (
+  /** @type {{ runs?: { [sequence: string]: { [person: string]: { to?: string, steps?: { [step: string]: { on: string, to?: string } } } } } } | null | undefined} */ D,
+  /** @type {Date} */ since
+) =>
   Object.entries(D?.runs ?? {}).flatMap(([seq, people]) =>
     Object.values(people ?? {}).flatMap(r =>
       Object.values(r?.steps ?? {})
@@ -252,8 +277,9 @@ const sequenceSends = (D, since) =>
 /** { allowed(person), refusal(person, sequence?), rules } for one run: allowed is true when no rule of contact refuses the person;
     refusal names the first rule that does, or null. A sequence asking for its own step names itself: its own sends never hold it.
     Throws on a database failure. */
-export async function contactRules(db, now) {
+export async function contactRules(/** @type {Database} */ db, /** @type {Date} */ now) {
   const r = await teamRules({ db });
+  /** @type {Rows<{ crm: boolean, state: boolean }>} */
   const { rows } = await db.query(
     "select to_regclass('crm_person') is not null as crm, to_regclass('app_state') is not null as state"
   );
@@ -266,54 +292,69 @@ export async function contactRules(db, now) {
     contactOwnClientsPeople: r.contactOwnClientsPeople,
     from: r.from
   };
+  /** @type {NotApplied[]} */
   const notApplied = [
     { rule: "maxOpenNeedsPerPerson", value: r.maxOpenNeedsPerPerson ?? null, line: OPEN_NEEDS_NOT_APPLIED }
   ];
   const sent =
     rows[0] && rows[0].state === false ? [] : sequenceSends(inner((await readDoc(db, SEQUENCES))?.value), recent);
-  const refusal = async (person, sequence = null) => {
+  const refusal = async (
+    /** @type {{ url?: string | null, email?: unknown, experience?: { current?: boolean, company?: unknown }[] }} */ person,
+    /** @type {string | null} */ sequence = null
+  ) => {
     const url = handleOfValue(person.url);
     const employers = [
       ...new Set(
         (person.experience || [])
           .filter(e => e && e.current && typeof e.company === "string" && e.company.trim())
-          .map(e => e.company.trim().toLowerCase())
+          .map(e => String(e.company).trim().toLowerCase())
       )
     ];
     const email = typeof person.email === "string" && person.email.trim() ? person.email.trim() : null;
-    const x =
-      (
-        await db.query(sql, [
-          url,
-          employers,
-          saidNo.toISOString(),
-          recent.toISOString(),
-          r.contactOwnClientsPeople === true,
-          email
-        ])
-      ).rows[0] || {};
+    /** @type {Rows<{ [rule: string]: boolean }>} */
+    const asked = await db.query(sql, [
+      url,
+      employers,
+      saidNo.toISOString(),
+      recent.toISOString(),
+      r.contactOwnClientsPeople === true,
+      email
+    ]);
+    const x = asked.rows[0] || {};
     x.recent ||= sent.some(
       ([seq, handle, to]) => seq !== sequence && ((url && handle === url) || (email && to === email.toLowerCase()))
     );
     return REFUSALS.find(([k]) => x[k])?.[1] ?? null;
   };
-  return { allowed: async person => !(await refusal(person)), refusal, rules, notApplied };
+  return {
+    allowed: async (/** @type {Parameters<typeof refusal>[0]} */ person) => !(await refusal(person)),
+    refusal,
+    rules,
+    notApplied
+  };
 }
 
 /* ---- the run documents ---- */
-async function loadRun(db, id) {
+async function loadRun(/** @type {Database} */ db, /** @type {string} */ id) {
   if (!db || typeof db.query !== "function") throw new Error("no database on this server");
+  /** @type {Rows<{ value: SimilarRun }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [RUN_PREFIX + id]);
   return rows[0] ? rows[0].value : null;
 }
-const put = (db, key, value) =>
+const put = (/** @type {Database} */ db, /** @type {string} */ key, /** @type {unknown} */ value) =>
   db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
     [key, JSON.stringify(value), "similar-run"]
   );
-const saveRun = (db, id, run) => put(db, RUN_PREFIX + id, run);
-async function savePeople(db, id, run, people) {
+const saveRun = (/** @type {Database} */ db, /** @type {string} */ id, /** @type {SimilarRun} */ run) =>
+  put(db, RUN_PREFIX + id, run);
+async function savePeople(
+  /** @type {Database} */ db,
+  /** @type {string} */ id,
+  /** @type {SimilarRun} */ run,
+  /** @type {Person[]} */ people
+) {
   run.docs = [];
   for (const part of chunks(people)) {
     const k = run.docs.length;
@@ -321,13 +362,21 @@ async function savePeople(db, id, run, people) {
     run.docs.push({ k, n: part.length });
   }
 }
-async function readPeople(db, id, run, from, count) {
+async function readPeople(
+  /** @type {Database} */ db,
+  /** @type {string} */ id,
+  /** @type {SimilarRun} */ run,
+  /** @type {number} */ from,
+  /** @type {number} */ count
+) {
+  /** @type {Person[]} */
   const out = [];
   let at = 0;
   for (const d of run.docs || []) {
     if (out.length >= count) break;
     const end = at + d.n;
     if (end > from) {
+      /** @type {Rows<{ value: { people?: Person[] } | null }>} */
       const { rows } = await db.query("select value from app_state where key = $1", [`${RUN_PREFIX}${id}.p${d.k}`]);
       const ps = rows[0] && rows[0].value && Array.isArray(rows[0].value.people) ? rows[0].value.people : [];
       out.push(...ps.slice(Math.max(0, from - at), Math.max(0, from - at) + (count - out.length)));
@@ -337,14 +386,21 @@ async function readPeople(db, id, run, from, count) {
   return out;
 }
 
+/** @param {Door} c @returns {c is SimilarDoor} */
+const canSimilar = c => typeof c.connector.similar === "function";
 /** The runs this process is running: runId -> promise (settled when the run's documents are written). */
 const pending = new Map();
 /** The promise of a run started by this process (settled when its last document is written), or a settled one. */
-export const whenDone = id => pending.get(id) || Promise.resolve();
+export const whenDone = (/** @type {string} */ id) => pending.get(id) || Promise.resolve();
 
 /** Asks similar() level by level from the seeds, keeps the people the filter and the rules of contact allow, up to max, within the
     credit ceiling. Never throws: a failure is written as "failed". */
-async function work(db, id, run, pc) {
+async function work(
+  /** @type {Database} */ db,
+  /** @type {string} */ id,
+  /** @type {SimilarRun} */ run,
+  /** @type {SimilarDoor} */ pc
+) {
   let last = Date.now();
   const beat = async () => {
     const t = Date.now();
@@ -369,8 +425,9 @@ async function work(db, id, run, pc) {
           ]
         : [])
     ];
-    const seen = new Set([...run.seeds, ...run.exclude]),
-      kept = [];
+    const seen = new Set([...run.seeds, ...run.exclude]);
+    /** @type {Person[]} */
+    const kept = [];
     const price = await costOf(pc, "similar").catch(() => ({ amount: null }));
     const cost = await similarCostOf(pc, {
       seeds: run.seeds.map(s => ({ id: s })),
@@ -383,8 +440,9 @@ async function work(db, id, run, pc) {
     let frontier = run.seeds.map(s => ({ id: s, seed: s })),
       stop = false;
     for (let level = 1; level <= run.depth && frontier.length && !stop; level++) {
-      const L = { level, asked: 0, kept: 0 },
-        next = [];
+      const L = { level, asked: 0, kept: 0 };
+      /** @type {{ id: string, seed: string }[]} */
+      const next = [];
       run.levels.push(L);
       for (const parent of frontier) {
         if (kept.length >= run.max) {
@@ -393,7 +451,9 @@ async function work(db, id, run, pc) {
         }
         /* never one credit over the ceiling: a call that would pass it is not asked */
         if (
+          typeof cost.ceiling === "number" &&
           Number.isFinite(cost.ceiling) &&
+          typeof price.amount === "number" &&
           Number.isFinite(price.amount) &&
           run.progress.credits + price.amount > cost.ceiling
         ) {
@@ -419,21 +479,29 @@ async function work(db, id, run, pc) {
               r = await pc.connector.similar(ask);
               break;
             } catch (err) {
-              if (!(err && err.name === "ConnectorError" && AGAIN.has(err.code)) || n >= SIMILAR_RETRY.tries) throw err;
-              console.error(`${LOG} run=${id} level=${level} a call answered ${err.code}: asked again with its key`);
+              const e = faultOf(err);
+              if (!(e.name === "ConnectorError" && AGAIN.has(e.code ?? "")) || n >= SIMILAR_RETRY.tries) throw err;
+              console.error(`${LOG} run=${id} level=${level} a call answered ${e.code}: asked again with its key`);
               await new Promise(ok => setTimeout(ok, SIMILAR_RETRY.waitMs));
             }
           }
         } catch (err) {
           /* the service took the call (it answered with its search) but it could not be read: its price counts toward the ceiling */
-          if (err && err.accepted === true && Number.isFinite(price.amount)) {
+          if (
+            typeof err === "object" &&
+            err !== null &&
+            "accepted" in err &&
+            err.accepted === true &&
+            typeof price.amount === "number" &&
+            Number.isFinite(price.amount)
+          ) {
             run.progress.credits += price.amount;
             run.progress.paidUnread = (run.progress.paidUnread || 0) + 1;
           }
           if (level === 1) run.seedsFailed++;
           console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
           /* not connected: no later call can be answered, so none is asked */
-          if (err && err.name === "ConnectorError" && err.code === "not-connected") {
+          if (faultOf(err).name === "ConnectorError" && faultOf(err).code === "not-connected") {
             run.error = failOf(err).message;
             stop = true;
             break;
@@ -442,7 +510,7 @@ async function work(db, id, run, pc) {
         }
         /* a credit is counted only for a call the connector answered: a call that failed or never left counts none */
         run.progress.answered++;
-        if (Number.isFinite(price.amount)) run.progress.credits += price.amount;
+        if (typeof price.amount === "number" && Number.isFinite(price.amount)) run.progress.credits += price.amount;
         for (const raw of r.people) {
           if (kept.length >= run.max) break;
           if (seen.has(raw.id)) {
@@ -484,7 +552,7 @@ async function work(db, id, run, pc) {
     await saveRun(db, id, run);
   } catch (err) {
     console.error(
-      `${LOG} run=${id} failed code=${typeof err?.code === "string" && /^[a-z0-9_-]{1,32}$/i.test(err.code) ? err.code : "error"}`
+      `${LOG} run=${id} failed code=${typeof faultOf(err).code === "string" && /^[a-z0-9_-]{1,32}$/i.test(faultOf(err).code ?? "") ? faultOf(err).code : "error"}`
     );
     run.status = "failed";
     run.error = "The similar search stopped on a server error. Nothing more was asked; start it again.";
@@ -493,13 +561,18 @@ async function work(db, id, run, pc) {
       await saveRun(db, id, run);
     } catch (e) {
       console.error(
-        `${LOG} run=${id} failed status not written code=${typeof e?.code === "string" ? e.code : "error"}`
+        `${LOG} run=${id} failed status not written code=${typeof faultOf(e).code === "string" ? faultOf(e).code : "error"}`
       );
     }
   }
 }
 
-const answerOf = (id, run, people, from) => ({
+const answerOf = (
+  /** @type {string} */ id,
+  /** @type {SimilarRun} */ run,
+  /** @type {Person[]} */ people,
+  /** @type {number} */ from
+) => ({
   runId: id,
   need: run.need,
   status: run.status,
@@ -516,14 +589,14 @@ const answerOf = (id, run, people, from) => ({
   ...(run.progress.paidUnread ? { note: paidUnreadNote(run.progress.paidUnread) } : {})
 });
 /** The run's note when calls were paid but their people never read. */
-export const paidUnreadNote = n =>
+export const paidUnreadNote = (/** @type {number} */ n) =>
   `${n} ${n === 1 ? "call was" : "calls were"} paid but ${n === 1 ? "its" : "their"} people could not be read: ${n === 1 ? "it counts" : "they count"} toward the credit ceiling.`;
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/similar/estimate",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const { seeds, max, depth } = await bodyOf(ctx, similarEstimateBodySchema);
       const pc = await connectorOf(ctx),
@@ -543,14 +616,15 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/similar/run",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, similarRunBodySchema);
       const { seeds, max, depth, filter, exclude } = b;
       const pc = await connectorOf(ctx);
-      if (typeof pc.connector.similar !== "function") return { available: false, reason: NO_SIMILAR };
+      if (!canSimilar(pc)) return { available: false, reason: NO_SIMILAR };
       const id = randomUUID(),
         at = new Date().toISOString();
+      /** @type {SimilarRun} */
       const run = {
         v: 2,
         kind: "similar",
@@ -581,7 +655,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/similar/run/:id",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const id = String(ctx.params?.id || "");
       if (!ID_RE.test(id)) ctx.fail("invalid", "runId is not a run of this server", "id");

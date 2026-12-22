@@ -11,6 +11,7 @@ const PREFIX = "bra1.";
 export const encodeRealRecordId = parts => PREFIX + Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
 
 /** @returns {{ actionId: string, id: string, at: string } | null} */
+/** @param {unknown} recordId */
 export function decodeRealRecordId(recordId) {
   if (typeof recordId !== "string" || !recordId.startsWith(PREFIX)) return null;
   let p;

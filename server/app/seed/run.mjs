@@ -10,12 +10,14 @@
    Reads DATABASE_URL from the environment; refuses a host other than 127.0.0.1 or localhost unless
    APP_SEED_ALLOW_REMOTE=1; never prints the connection string. Exit 0 loaded, 1 refused or failed. */
 
+/** @import { Queryable } from "../db/database.mjs" */
 import { createDatabase } from "../db/index.mjs";
 import { prepareRows, insertPrepared, appTables, onlyMissing } from "./rows.mjs";
 import { buildState } from "./loader.mjs";
 import { DEMO_PERSON } from "./states/demo.mjs";
 import { productName } from "../../settings/load.mjs";
 
+/** @param {string} [url] */
 export function checkSeedTarget(url, env = process.env) {
   if (!url) throw new Error("DATABASE_URL is not set");
   let host;
@@ -34,7 +36,7 @@ export function checkSeedTarget(url, env = process.env) {
 /** Loads base into an empty database. @returns {Promise<Record<string, number>>} counts per table */
 export async function seedEmptyDatabase(db, now = new Date()) {
   const prepared = prepareRows(buildState("base", now));
-  await db.transaction(async tx => {
+  await db.transaction(async (/** @type {Queryable} */ tx) => {
     const tables = await appTables(tx);
     if (tables.length === 0)
       throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
@@ -59,7 +61,7 @@ export async function seedEmptyDatabase(db, now = new Date()) {
 export async function seedDemo(db, identity, now = new Date()) {
   if (typeof identity !== "string" || identity.trim() === "") throw new Error("refused: APP_DEMO_IDENTITY is not set");
   const prepared = prepareRows(buildState("demo", now));
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     if ((await appTables(tx)).length === 0)
       throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
     const holders = await tx.query("select id from member where identity = $1 and id <> $2", [identity, DEMO_PERSON]);

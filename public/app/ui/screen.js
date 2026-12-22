@@ -1,5 +1,9 @@
 /* Moonshine version on the Juicebox structure, in the Moonshine look. One version per screen.
    Screens: o01-home (dashboard, no chat box) · o01-search (start of a search: sentence box, six checks, four other ways). */
+/** @import { AiRead, BoxAnswer, BoxPiece, BoxState, SearchUi } from "../../../src/screen-types-search.ts" */
+/** @typedef {import("./screen-search-read.js").Writer} Writer */
+/** @import { App, Counts, Member, Need, Needs, Screen, SearchField } from "../../../src/screen-types.ts" */
+/** @typedef {{ client: string, mine?: boolean, days?: number }} HomeView */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -19,31 +23,42 @@ import { shared } from "./shared.js";
 import { mountSetupCard, setupCard } from "./setup-card.js";
 import { nameOf } from "./verdicts.js";
 
-export let O01CW, O01DET, O01READOF, O01REG, O01SEARCHFOR, O01SHEET, __o01selch;
+export let O01CW,
+  /** @type {(string | number | RegExp)[][]} */ O01DET,
+  O01READOF,
+  /** @type {(() => { key: string; label: string; ic: string; fam: string; }[])} */ O01REG,
+  O01SEARCHFOR,
+  O01SHEET,
+  /** @type {number} */ __o01selch;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const reg = (id, def) => {
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states: string[][] }} */ def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
-    let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    let /** @type {Needs | undefined} */ XX;
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
     const hr = new Date().getHours(),
       greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-    const status = (K, n) =>
+    const status = (/** @type {App} */ K, /** @type {Need} */ n) =>
       n.state === "paused"
         ? K.pill("Paused", "mute", "pause")
         : O01NEED && typeof O01NEED.running === "function" && O01NEED.running(n)
           ? `<span class="pill t-good"><i class="live"></i>Searching</span>`
           : K.pill("Open", "good", "briefcase");
     /* real mode (X.real, docs/CRM-MAP.md): a calm empty state with its one next action; no invented value */
-    const EMPTY = (K, icn, text, action) =>
-      `<div class="o01sl-empty">${K.ic(icn)}<span>${K.esc(text)}</span>${action || ""}</div>`;
-    const fig = (v, l) => `<span class="o01n"><b class="num">${v}</b><small>${l}</small></span>`;
+    const EMPTY = (
+      /** @type {App} */ K,
+      /** @type {string} */ icn,
+      /** @type {string} */ text,
+      /** @type {string} */ action
+    ) => `<div class="o01sl-empty">${K.ic(icn)}<span>${K.esc(text)}</span>${action || ""}</div>`;
+    const fig = (/** @type {number} */ v, /** @type {string} */ l) =>
+      `<span class="o01n"><b class="num">${v}</b><small>${l}</small></span>`;
 
     /* ---------------- Home: a dashboard ---------------- */
-    const spark = a => {
+    const spark = (/** @type {number[]} */ a) => {
       const mx = Math.max(...a, 1),
         w = 60,
         h = 22,
@@ -51,16 +66,18 @@ export function start() {
       return `<svg class="o01sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${a.map((v, i) => `${(i * st).toFixed(1)},${(h - 3 - (v / mx) * (h - 6)).toFixed(1)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     };
     /* Home reads X live: the needs of the client chosen in "All clients" (kept in ui.home), their sums, the tasks. */
+    /** @type {() => HomeView} */
     const HOME = () => AppStore.get("ui.home", { client: "" }, 1);
     /* closed-everywhere r1 (K2): the needs of Home are the open needs; a closed need is neither listed nor counted (the Needs page's rule, O01NEEDSHUT of screen-dash.js) */
-    const homeNeeds = X => {
+    const homeNeeds = (/** @type {Needs} */ X) => {
       const h = HOME(),
         c = h.client;
       return X.needs.filter(n => X.needOpen(n) && (!c || n.client === c) && (!h.mine || n.mine));
     };
-    const sumOf = (ns, k) => ns.reduce((a, n) => a + (n[k] || 0), 0);
+    const sumOf = (/** @type {Need[]} */ ns, /** @type {keyof Counts} */ k) => ns.reduce((a, n) => a + (n[k] || 0), 0);
+    /** @type {(keyof Counts)[]} */
     const FK = ["found", "kept", "contacted", "replied", "interview", "submitted"];
-    const cnts = (K, n) => {
+    const cnts = (/** @type {App} */ K, /** @type {Need} */ n) => {
       const F = O01FIG;
       if (F && typeof F.needCounts === "function") {
         try {
@@ -72,9 +89,10 @@ export function start() {
       }
       return FK.map(k => +n[k] || 0);
     };
-    const sumC = (K, ns, i) => ns.reduce((a, n) => a + cnts(K, n)[i], 0);
+    const sumC = (/** @type {App} */ K, /** @type {Need[]} */ ns, /** @type {number} */ i) =>
+      ns.reduce((a, n) => a + cnts(K, n)[i], 0);
     /* "you" among the owners is O01TEAM.me() (the person the sidebar shows), as on the Dashboard */
-    const youOwn = (K, list) => {
+    const youOwn = (/** @type {App} */ K, /** @type {Member[]} */ list) => {
       const m = O01TEAM && typeof O01TEAM.me === "function" ? O01TEAM.me() : null;
       if (!m || !m.n) return list || [];
       const ini = String(m.n)
@@ -86,8 +104,9 @@ export function start() {
         .toUpperCase();
       return (list || []).map(b => (b && b.me && b.n !== m.n ? { ...b, n: m.n, i: ini } : b));
     };
-    function kpis(K, X) {
+    function kpis(/** @type {App} */ K, /** @type {Needs} */ X) {
       const ns = homeNeeds(X),
+        /** @type {[string, number, string, string, number[], string][]} */
         rows = [
           [
             "Open needs",
@@ -129,7 +148,7 @@ export function start() {
     /* REAL: the weeks drawn from the needs' own people: a person added to a need and selected (step 1 or further) counts in the week
      of the add's date; the last eight weeks, the newest last. One story with the funnel beside it. */
     const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const weeksOfNeeds = X => {
+    const weeksOfNeeds = (/** @type {Needs} */ X) => {
       const W8 = 8,
         wk = 7 * 864e5,
         now = Date.now(),
@@ -150,7 +169,7 @@ export function start() {
       });
       return { labels, linkedin: cnt, app: cnt.map(() => 0), recent: 4 };
     };
-    function weekly(K, X) {
+    function weekly(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (X.real && !X.weeks.linkedin.some((v, i) => v + (X.weeks.app[i] || 0) > 0)) {
         const own = weeksOfNeeds(X);
         if (own.linkedin.some(v => v > 0)) X = Object.assign(Object.create(X), { weeks: own });
@@ -163,7 +182,7 @@ export function start() {
         tot = w.linkedin.map((v, i) => v + w.app[i]),
         mx = Math.max(...tot),
         from = tot.length - rc;
-      const add = a => a.reduce((x, y) => x + y, 0),
+      const add = (/** @type {number[]} */ a) => a.reduce((x, y) => x + y, 0),
         now = add(tot.slice(from)),
         prev = add(tot.slice(Math.max(0, from - rc), from)),
         d = prev ? Math.round(((now - prev) / prev) * 100) : 0;
@@ -171,7 +190,7 @@ export function start() {
       <div class="o01big"><b class="num">${now}</b><span>in the last ${days} days</span>${prev ? `<span class="pill ${d < 0 ? "t-mute" : "t-good"}">${K.ic(d < 0 ? "trending-down" : "trending-up")}${d > 0 ? "+" : ""}${d}%</span>` : ""}<span class="muted">${prev} in the ${days} days before</span></div>
       <div class="o01bars">${tot.map((t, i) => `<div class="o01bar ${i >= from ? "on" : ""}" style="--i:${i};--h:${(t / mx).toFixed(3)}" data-tip="Week of ${w.labels[i]}: ${w.linkedin[i]} from ${APPSERVICE.search}, ${w.app[i]} from the CRM"><div class="well"><span class="v num">${t}</span><span class="col"><i class="b" style="flex:${w.app[i]}"></i><i class="a" style="flex:${w.linkedin[i]}"></i></span></div><span class="x">${w.labels[i]}</span></div>`).join("")}</div></div>`;
     }
-    function funnel(K, X) {
+    function funnel(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (X.real && !homeNeeds(X).length)
         return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3></div>${EMPTY(K, "filter", X.count(X.needs) ? "No need for this filter." : "No need yet, so no funnel. It follows the people of your needs.", X.count(X.needs) ? "" : `<button class="btn sm" data-go="o01-newneed">${K.ic("plus")}Create a need</button>`)}</div>`;
       const F = O01FLOW,
@@ -183,7 +202,7 @@ export function start() {
       <div class="o01flow home">${F.svg(layers, { h: 130, glow: true })}<div class="o01fcs">${f.map(([l, v, icn], i) => F.col(K, APPWORDS.short(i), icn, v, i ? f[i - 1][1] : 0, `data-go="o01-people" data-arg="step=${APPWORDS.KEYS[i].toLowerCase()}" style="--w:${f[0][1] ? Math.min(1, v / f[0][1]).toFixed(3) : 0}"`)).join("")}</div></div>
       <div class="o01ft">${K.ic("info")}A percent is the share of the step before</div></div>`;
     }
-    const createMenu = K =>
+    const createMenu = (/** @type {App} */ K) =>
       `<div class="o01menu"><a data-go="o01-newneed"><span class="tile sm t-ink">${K.ic("briefcase")}</span><span class="tx"><b>Need</b><small>A client's request, with its searches and its people</small></span>${K.kbd("N")}</a><a data-go="o01-sequences"><span class="tile sm t-soft">${K.ic("workflow")}</span><span class="tx"><b>Sequence</b><small>Steps of contact on a schedule</small></span>${K.kbd("S")}</a></div>`;
     /* Shown when, and only when, the app is in real mode AND the person
      holds no need: the Needs page's own test for its "No need yet" state (screen-need.js, html of o01-needs: !X.count(X.needs)). Sample mode never.
@@ -195,11 +214,11 @@ export function start() {
      A count that cannot be read (the copy off, the route failing, no number) hides its tile; no tile left, no row, and the sentence is
      "Moonshine is ready." alone. No number is ever made up. */
     const HF = { st: "idle", n: { people: null, clients: null, requests: null } };
-    const hfNum = r =>
+    const hfNum = (/** @type {{ available?: boolean, stale?: boolean, total?: number } | null | undefined} */ r) =>
       r && r.available !== false && !r.stale && typeof r.total === "number" && Number.isFinite(r.total) && r.total >= 0
         ? r.total
         : null;
-    const hfAsk = async (route, body) => {
+    const hfAsk = async (/** @type {string} */ route, body) => {
       try {
         const r = await fetch("/api/v3/copy/" + route, {
           method: "POST",
@@ -213,7 +232,7 @@ export function start() {
         return null;
       }
     };
-    function hfLoad(K) {
+    function hfLoad(/** @type {App} */ K) {
       HF.st = "wait";
       const C = O01COPY,
         safe = p =>
@@ -230,7 +249,7 @@ export function start() {
         if (document.querySelector("#view [data-o01hf]")) K.redraw();
       });
     }
-    const hfFirst = X => {
+    const hfFirst = (/** @type {Needs} */ X) => {
       const me = typeof X.teamMe === "function" ? X.teamMe() : null,
         f = me && String(me.first || "").trim();
       const M = O01ME;
@@ -243,7 +262,7 @@ export function start() {
           : "")
       );
     }; /* the first name CRM gives, else the one typed at sign-up; never the one guessed from the email */ /* the first name CRM gives; never the one guessed from the email */
-    function first(K, X) {
+    function first(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (HF.st === "idle") setTimeout(() => hfLoad(K), 0);
       const f = n => (+n).toLocaleString("en-US"),
         nm = hfFirst(X);
@@ -255,7 +274,14 @@ export function start() {
               ["requests", "database", "Open Requests in CRM"]
             ].filter(([k]) => HF.n[k] != null)
           : [];
-      const block = (cap, capIc, ic, t, s, i) =>
+      const block = (
+        /** @type {string} */ cap,
+        /** @type {string} */ capIc,
+        /** @type {string} */ ic,
+        /** @type {string} */ t,
+        /** @type {string} */ s,
+        /** @type {number} */ i
+      ) =>
         `<section class="card o01hf-blk" style="--i:${i}"><div class="o01hf-cap">${K.ic(capIc)}${cap}</div><div class="o01hf-s"><div><span class="tile">${K.ic(ic)}</span><h3>${t}</h3><p>${s}</p><div class="o01hf-acts"></div></div></div></section>`;
       /* the sentence follows the counts read: people or clients there, or none (also when no count could be read) */
       const some = T.some(([k]) => k !== "requests" && HF.n[k] > 0),
@@ -282,7 +308,7 @@ export function start() {
         ["loaded", "Dashboard"],
         ["create", "Create new, open"]
       ],
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         const X = data(K);
         if (X.real && !X.count(X.needs))
           return first(
@@ -321,7 +347,7 @@ export function start() {
             <div class="list">${X.real && !X.count(X.tasks) ? EMPTY(K, "list-checks", "No task yet. A reminder you add shows here.", "") : ""}${X.tasks.map((t, i) => `<a class="li hov o01t ${t.done ? "done" : ""}" data-i="${i}" data-go="${t.go}"><span class="o01ck" data-s-done data-tip="Mark as done"></span><span class="tile sm t-soft">${K.ic(t.ic)}</span><span class="t"><b>${K.esc(t.t)}</b><small>${K.esc(t.s)}</small></span>${K.pill(t.due, t.tone)}</a>`).join("")}</div></div>
         </section></div>`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         mountSetupCard(root, K);
         const X = data(K);
         root.addEventListener("click", e => {
@@ -387,13 +413,13 @@ export function start() {
           K.redraw();
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (K.state() !== "loaded") {
           K.setState("loaded");
           return true;
         }
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (k === "n") {
           K.go("o01-newneed");
           return true;
@@ -422,34 +448,64 @@ export function start() {
     ];
     O01DET =
       DET; /* one vocabulary: the sentence reading of screen-searches.js (O01READ) reads the Industry and Skills patterns from here */
-    const ADD = {
-      Location: ["Belgium", "Brussels"],
-      "Job title": ["contract managers"],
-      "Years of experience": ["5+ years"],
-      Industry: ["infrastructure", "rail"],
-      Languages: ["French", "Dutch"],
-      Skills: ["FIDIC", "NEC", "claims handling"]
-    };
-    const FROM = {
-      Location: "loc",
-      "Job title": "titles",
-      "Years of experience": "years",
-      Industry: "ind",
-      Languages: "lang",
-      Skills: "skills"
-    };
+    const /** @type {{ [key: string]: string[] }} */ ADD = {
+        Location: ["Belgium", "Brussels"],
+        "Job title": ["contract managers"],
+        "Years of experience": ["5+ years"],
+        Industry: ["infrastructure", "rail"],
+        Languages: ["French", "Dutch"],
+        Skills: ["FIDIC", "NEC", "claims handling"]
+      };
+    const /** @type {{ [key: string]: string }} */ FROM = {
+        Location: "loc",
+        "Job title": "titles",
+        "Years of experience": "years",
+        Industry: "ind",
+        Languages: "lang",
+        Skills: "skills"
+      };
     const FILE = { name: "Need from the client.pdf", meta: "PDF · 2 pages", ic: "file-text" };
-    const M = {
-      q: "Contract and claim managers in Belgium with 5+ years on infrastructure projects, French and Dutch",
-      fq: "",
-      file: null,
-      src: new Set(["LinkedIn", "CRM"]),
-      jd: "crm",
-      grp: "titles",
-      ff: "",
-      sec: new Set(["main"]),
-      bool: '("contract manager" OR "claim manager") AND (infrastructure OR rail OR energy) AND (French OR Dutch) NOT "account manager"'
-    };
+    /**
+     * @typedef {{
+     *   q: string,
+     *   fq: string,
+     *   file: { name: string; meta: string; ic: string; unread?: boolean; text?: string } | null,
+     *   src: Set<string>,
+     *   jd: string,
+     *   grp: string,
+     *   ff: string,
+     *   sec: Set<string> | Set<string | undefined>,
+     *   bool: string,
+     *   ai?: { key: string; found: (string | number | boolean | RegExp)[]; off: boolean; wait: boolean; } | { key: string; found: (string | number | RegExp)[]; off: boolean; sample: boolean; } | { key: string; found: (string | number | boolean | RegExp)[]; off: boolean; } | { key: string; found: (string | number | boolean | RegExp)[]; off: boolean; local: boolean; } | null,
+     *   ovClean?: number,
+     *   reading?: number,
+     *   hyd?: number,
+     *   openGrp?: string | null,
+     *   fly?: { text: string; ctl: AbortController; tm: ReturnType<typeof setTimeout>; wt: ReturnType<typeof setTimeout>; } | null,
+     *   svcWait?: boolean,
+     *   svcNo?: boolean,
+     *   svcT?: ReturnType<typeof setTimeout>,
+     *   svc?: BoxAnswer | null,
+     *   svcSent?: string,
+     *   read?: (Writer & { sample?: boolean, way?: string, when?: string, employer?: string, sim?: { max?: number } }) | null,
+     *   jdq?: string | null,
+     *   bo?: { st: string, reason?: string, rows: { [key: string]: string }[], on: number | null, copy?: boolean, text?: string } | null,
+     *   ex?: Set<string>,
+     *   last?: string,
+     *   pt?: ReturnType<typeof setTimeout>
+     * }} MState
+     */
+    const /** @type {MState} */ M = {
+        q: "Contract and claim managers in Belgium with 5+ years on infrastructure projects, French and Dutch",
+        fq: "",
+        file: null,
+        src: new Set(["LinkedIn", "CRM"]),
+        jd: "crm",
+        grp: "titles",
+        ff: "",
+        sec: new Set(["main"]),
+        bool: '("contract manager" OR "claim manager") AND (infrastructure OR rail OR energy) AND (French OR Dutch) NOT "account manager"'
+      };
     /* A small decision model on the machine finds the fields at each keystroke and highlights them inside the text. */
     const spans = s => {
       const out = [];
@@ -479,14 +535,14 @@ export function start() {
     /* read gives found (true) or missing (false) per field. */
     /* One reading of the sentence for the whole product: the rules of the search list (screen-searches.js, O01READ), so the chips here
      and the criteria there never disagree. A field is found only when that reading takes a value for it. Industry has no rule there: "not said". */
-    const RID = {
-      Location: "loc",
-      "Job title": "titles",
-      "Years of experience": "years",
-      Industry: "ind",
-      Languages: "lang",
-      Skills: "skills"
-    };
+    const /** @type {{ [key: string]: string }} */ RID = {
+        Location: "loc",
+        "Job title": "titles",
+        "Years of experience": "years",
+        Industry: "ind",
+        Languages: "lang",
+        Skills: "skills"
+      };
     const saidIds = s => {
       if (typeof O01READ !== "function" || !String(s || "").trim()) return null;
       try {
@@ -513,21 +569,21 @@ export function start() {
           ? M.svc.fields
           : null;
     /* Per field: key (g.id), label (g.l), icon (g.ic), and a family for its tint. */
-    const FAMS = {
-      role: ["titles", "func", "emp"],
-      company: ["comp", "pastco", "csize", "ctype", "ind"],
-      edu: ["school", "degree", "field", "grad"],
-      place: ["loc", "zip", "work"],
-      skill: ["skills", "lang", "plang"],
-      time: ["years", "yrsco", "yrspos", "level", "seen"]
-    };
-    const famOf = id => Object.keys(FAMS).find(f => FAMS[f].includes(id)) || "other";
+    const /** @type {{ [key: string]: string[] }} */ FAMS = {
+        role: ["titles", "func", "emp"],
+        company: ["comp", "pastco", "csize", "ctype", "ind"],
+        edu: ["school", "degree", "field", "grad"],
+        place: ["loc", "zip", "work"],
+        skill: ["skills", "lang", "plang"],
+        time: ["years", "yrsco", "yrspos", "level", "seen"]
+      };
+    const famOf = (/** @type {string} */ id) => Object.keys(FAMS).find(f => FAMS[f].includes(id)) || "other";
     const REG = () => {
       const X = O01X;
       return X ? X.groups.map(g => ({ key: g.id, label: g.l, ic: g.ic, fam: famOf(g.id) })) : [];
     };
     O01REG = REG; /* read by the checks: its length equals the number of fields of the manual search */
-    const CHIP = { loc: 0, titles: 1, years: 2, ind: 3, lang: 4, skills: 5 };
+    const /** @type {{ [key: string]: number }} */ CHIP = { loc: 0, titles: 1, years: 2, ind: 3, lang: 4, skills: 5 };
     const nw = t =>
       String(t || "")
         .toLowerCase()
@@ -539,16 +595,16 @@ export function start() {
       const n = nw(t),
         r = REG();
       if (!n) return "key";
-      const six = {
-        location: "loc",
-        "job title": "titles",
-        "years of experience": "years",
-        industry: "ind",
-        languages: "lang",
-        skills: "skills"
-      };
+      const /** @type {{ [key: string]: string }} */ six = {
+          location: "loc",
+          "job title": "titles",
+          "years of experience": "years",
+          industry: "ind",
+          languages: "lang",
+          skills: "skills"
+        };
       if (six[n]) return six[n];
-      const sg = x => x.replace(/ies$/, "y").replace(/s$/, ""),
+      const sg = (/** @type {string} */ x) => x.replace(/ies$/, "y").replace(/s$/, ""),
         hit =
           r.find(x => x.key === n) ||
           r.find(x => sg(nw(x.label)) === sg(n)) ||
@@ -602,7 +658,7 @@ export function start() {
         if (!keep.some(y => x.a < y.b && x.b > y.a)) keep.push(x);
       return keep.sort((x, y) => x.a - y.a);
     };
-    const svcShown = s => !!svcOf(s) && marksOf(s).some(x => x.src === "svc");
+    const svcShown = (/** @type {string} */ s) => !!svcOf(s) && marksOf(s).some(x => x.src === "svc");
     const read = s => {
       const sv = svcOf(s),
         ks = new Set(sv ? marksOf(s).map(x => x.key) : []);
@@ -619,16 +675,16 @@ export function start() {
         .filter(x => x[2])
         .map(x => x[0]);
     /* A pasted text or a file: the AI (read-need) says which fields it holds. M.ai: { key, found: [field names], off: AI not reached }. */
-    const AIF = {
-      Location: "location",
-      "Job title": "jobTitles",
-      "Years of experience": "years",
-      Industry: "industries",
-      Languages: "languages",
-      Skills: "skills"
-    };
+    const /** @type {{ [key: string]: string }} */ AIF = {
+        Location: "location",
+        "Job title": "jobTitles",
+        "Years of experience": "years",
+        Industry: "industries",
+        Languages: "languages",
+        Skills: "skills"
+      };
     const has = v => (Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0);
-    function readNeed(K, text, done) {
+    function readNeed(/** @type {App} */ K, text, done) {
       const key = String(text).slice(0, 200) + text.length;
       if (M.ai && M.ai.key === key) return;
       M.ai = { key, found: foundOf(text), off: false, wait: true };
@@ -662,30 +718,30 @@ export function start() {
      The textarea stays the real input (transparent, on top); this layer draws the text, the pills and the caret (cur = its place in the text). */
     /* Marks "Icon only": each piece shows the field's icon
      and the value, no label word. Nothing opens by itself; a click on a piece opens ONE compact menu under it. Row "Small grey words". ---- */
-    const SN = {
-      titles: "Job title",
-      loc: "Place",
-      skills: "Skill",
-      comp: "Company",
-      years: "Years",
-      ind: "Industry",
-      level: "Level",
-      func: "Function",
-      yrsco: "Years in the company",
-      yrspos: "Years in the role",
-      lang: "Language",
-      emp: "Contract type",
-      work: "Office or remote",
-      zip: "Postcode",
-      pastco: "Past companies",
-      csize: "Company size",
-      ctype: "Company type",
-      school: "School",
-      degree: "Degree",
-      field: "Field of study",
-      grad: "Graduation year",
-      key: "Keyword"
-    };
+    const /** @type {{ [key: string]: string }} */ SN = {
+        titles: "Job title",
+        loc: "Place",
+        skills: "Skill",
+        comp: "Company",
+        years: "Years",
+        ind: "Industry",
+        level: "Level",
+        func: "Function",
+        yrsco: "Years in the company",
+        yrspos: "Years in the role",
+        lang: "Language",
+        emp: "Contract type",
+        work: "Office or remote",
+        zip: "Postcode",
+        pastco: "Past companies",
+        csize: "Company size",
+        ctype: "Company type",
+        school: "School",
+        degree: "Degree",
+        field: "Field of study",
+        grad: "Graduation year",
+        key: "Keyword"
+      };
     const F21 = Object.keys(SN).filter(
       k => k !== "key"
     ); /* the 21 fields of the manual search that "Add a field" lists */
@@ -698,8 +754,13 @@ export function start() {
       ["ind", "Industry"]
     ];
     const wordOf = k => (SIX.find(w => w[0] === k) || [])[1] || SN[k] || fld(k).name;
-    const YW = { years: "Years of experience", yrsco: "Years in the company", yrspos: "Years in the role" };
+    const /** @type {{ [key: string]: string }} */ YW = {
+        years: "Years of experience",
+        yrsco: "Years in the company",
+        yrspos: "Years in the role"
+      };
     /* the page state of the box (never saved): the open menu, the piece the keyboard is on, the ringed pieces, the quiet line and its Undo */
+    /** @type {BoxState} */
     const B = { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], box: null };
     const resetB = () => {
       Object.assign(B, { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], av: false });
@@ -764,7 +825,7 @@ export function start() {
     const caretEl = `<span class="o01sl-caret"></span>`;
     /* the layer under the textarea: the text, the pieces and the caret (cur = its place in the text). The "?" of an unsure piece is drawn by CSS, so the text stays the text. */
     /* sel = [start, end] of the textarea's selection: drawn here as a tint (the textarea's own text is invisible), over plain words and pieces alike */
-    const mirror = (K, s, cur = -1, sel = null) => {
+    const mirror = (/** @type {App} */ K, s, cur = -1, sel = null) => {
       let o = "",
         at = 0;
       const ss = sel ? sel[0] : -1,
@@ -813,7 +874,7 @@ export function start() {
       return o + put(at, s.length) + (!on && cur === s.length ? caretEl : "") + "​";
     };
     /* under the text: six small grey words (a check when read), "Add a field", the page's one "sample" mark; then at most the quiet lines */
-    const boxRow = (K, X, s) => {
+    const boxRow = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ s) => {
       const smp = X.real ? "" : `<em class="o01sl-smp">sample</em>`;
       if (!String(s || "").trim()) return `<div class="o01sl-row"><span class="sp"></span>${smp}</div>`;
       const P = piecesOf(s),
@@ -832,7 +893,7 @@ export function start() {
       return `<div class="o01sl-row" data-s-row>${[...SIX, ...[...sd].filter(k => !SIX.some(w => w[0] === k)).map(k => [k, wordOf(k)])].map(([k, l]) => `<button class="o01sl-w${sd.has(k) ? " ok" : ""}${(mo && mo.from === "mark" && mo.k === k) || B.ringK === k ? " on" : ""}" data-s-mark="${k}">${sd.has(k) ? K.ic("check") : ""}${l}</button>`).join("")}<span class="o01sl-sep"></span><button class="o01sl-add${mo && mo.from === "add" ? " on" : ""}" data-s-addf>${K.ic("plus")}Add a field</button><span class="sp"></span>${M.svcWait ? `<span class="o01sl-wait" data-s-wait>${K.ic("hourglass")}Reading</span>` : ""}${smp}</div>${note}${kh}${d}`;
     };
     /* other values of a piece, from the lists Moonshine holds (places, industries, functions, ranges of years); close job titles: sample suggestions, none in real mode */
-    const alts = (X, k, t) => {
+    const alts = (/** @type {Needs} */ X, k, t) => {
       prep(X);
       const g = X.groups.find(y => y.id === k),
         n = nw(t);
@@ -875,7 +936,7 @@ export function start() {
         .slice(0, 3)
         .map(v => ({ v, ic: g.ic }));
     };
-    const finds = (X, k, q) => {
+    const finds = (/** @type {Needs} */ X, k, q) => {
       prep(X);
       const g = X.groups.find(y => y.id === k) || {},
         nq = nrm(q.trim()),
@@ -892,9 +953,9 @@ export function start() {
         : all;
       return { rows: hit.slice(0, nq ? 3 : 4), n: hit.length, of: all.length };
     };
-    const article = w => (/^[aeiou]/i.test(w) ? "an" : "a");
+    const article = (/** @type {string} */ w) => (/^[aeiou]/i.test(w) ? "an" : "a");
     /* the compact menu: a header (the field's icon and short name), a few rows, the actions; items[] are the rows the keyboard walks */
-    function menuHtml(K, X, s) {
+    function menuHtml(/** @type {App} */ K, /** @type {Needs} */ X, s) {
       const mo = B.menu;
       B.items = [];
       if (!mo) return "";
@@ -909,15 +970,16 @@ export function start() {
         f = fld(k),
         items = B.items,
         hl = (v, q) => (q ? mk(K, v, q) : K.esc(v));
-      const it = (act, ic, label, o = {}) => {
+      const it = (/** @type {string} */ act, ic, label, o = {}) => {
         const n = items.push({ act, ...o }) - 1;
         return `<button class="o01sl-mo${n === B.mi ? " act" : ""}" data-s-mo="${n}">${K.ic(ic)}<span>${o.html || K.esc(label)}</span>${o.tag ? `<small>${K.esc(o.tag)}</small>` : ""}${o.go ? K.ic("chevron-right", "go") : ""}</button>`;
       };
-      const head = (ic, name, fam, q) =>
+      /** @param {number} [q] */
+      const head = (/** @type {string} */ ic, /** @type {string} */ name, /** @type {string} */ fam, q) =>
         `<div class="o01sl-mh"><span class="o01sl-mt fam-${fam}">${K.ic(ic)}</span><b>${K.esc(name)}</b>${q ? `<span class="o01sl-mq">?</span>` : ""}</div>`;
-      const find = ph =>
+      const find = (/** @type {string} */ ph) =>
         `<label class="o01sl-mf">${K.ic("search")}<input data-s-mq autocomplete="off" spellcheck="false" placeholder="${K.esc(ph)}" value="${K.esc(mo.q || "")}"></label>`;
-      const acts = (chg, unmark) =>
+      const acts = (/** @type {boolean} */ chg, /** @type {boolean} */ unmark) =>
         `<div class="o01sl-div"></div>${chg ? it("change", "replace", "Change the field", { go: 1 }) : ""}${it("out", "ban", "Leave out")}${unmark ? it("rm", "eraser", "Remove the mark") : ""}`;
       let body = "",
         wide = false;
@@ -1007,7 +1069,7 @@ export function start() {
     const CWCORE = ["titles", "years", "lang"];
     const lst = a => (a.length < 2 ? a[0] || "" : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
     /* the sentence the writer starts from: the pieces the service read in the search sentence (the place is a search criterion, never a score) */
-    const cwSentence = s => {
+    const cwSentence = (/** @type {string} */ s) => {
       const P = piecesOf(s).filter(p => !p.excl && p.key !== "loc");
       if (!P.length) return String(s || "").trim();
       const mu = P.filter(p => CWCORE.includes(p.key)).map(p => p.t),
@@ -1034,7 +1096,7 @@ export function start() {
       return n;
     };
     /* the criterion for review, with the weight it gets, and the confirm button */
-    const cwReview = (K, X, where) => {
+    const cwReview = (/** @type {App} */ K, /** @type {Needs} */ X, where) => {
       const S = CW[where],
         share = Math.round(100 / (X.model.scored.length + 1));
       return `<div class="o01sl-cr-rv" data-s-cwrv="${where}"><div class="o01sl-cr-rh"><b>From your sentence</b><button class="o01sl-cr-x" data-s-cwx="${where}" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>
@@ -1044,7 +1106,7 @@ export function start() {
     O01CW = { CW, propose: cwPropose, confirm: cwConfirm, review: cwReview };
     /* New search: under the box, "Scored by" and one pill per criterion (must-haves dark with a shield, nice-to-haves with their weight);
      no confirmed criteria: one dashed pill "+ Assessment criteria". A click on it opens the writer in the place of the row. */
-    const critRow = (K, X) => {
+    const critRow = (/** @type {App} */ K, /** @type {Needs} */ X) => {
       const S = CW.search;
       if (S.open) {
         return `<div class="o01sl-cr-wr" data-s-cwwr><div class="o01sl-cr-wh">${K.ic("list-checks")}<b>Write the assessment criteria</b><span class="sp"></span><button class="o01sl-cr-x" data-s-cwx="search" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>
@@ -1075,7 +1137,7 @@ export function start() {
           : a.soon
             ? `Free in ${a.days} days`
             : "Any time"; /* short: the bar of the box stays on one line */
-    const avMenu = K => {
+    const avMenu = (/** @type {App} */ K) => {
       const a = AV();
       return `<div class="o01sl-avm" data-s-avm role="dialog" aria-label="Availability in the CRM"><div class="o01sl-mh"><span class="o01sl-mt">${K.ic("database")}</span><b>Availability in the CRM</b></div>
       <label class="o01sl-avr"><input type="checkbox" data-s-avnow ${a.now ? "checked" : ""}><span>Available now</span><small>on the bench</small></label>
@@ -1084,7 +1146,7 @@ export function start() {
     };
     const srcShare = () => (M.src.has("LinkedIn") ? 0.925 : 0) + (M.src.has("CRM") ? 0.075 : 0);
     const srcLabel = () => [...M.src].map(s => (s === "LinkedIn" ? APPSERVICE.search : s)).join(" and ") || "no source";
-    function checks(K, X, file) {
+    function checks(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {boolean} */ file) {
       if (!file) return boxRow(K, X, M.q);
       let r = read(file ? M.fq : M.q).map(x => [...x, false]);
       /* a file: a field is found when the AI found it in the pasted text, or, for the sample file, when the need already has values for it. Presence only. */
@@ -1110,7 +1172,7 @@ export function start() {
       ${miss.length ? `<div class="o01add">${K.ic("corner-down-right")}<span>Add ${miss[0][0].toLowerCase()}</span>${ADD[miss[0][0]].map(v => `<button class="chip sm" data-s-add="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>` : `<div class="o01add ok">${K.ic("check-check")}<span>${K.esc(APPBRAND.name)} has what it needs for a first search</span></div>`}`;
     }
     /* the six fields of a pasted job description: found or missing, read by the AI (read-need), the local check when it is not reached */
-    const jdChecks = K => {
+    const jdChecks = (/** @type {App} */ K) => {
       const f = (M.ai && M.ai.found) || [],
         w = M.ai && M.ai.wait;
       return `${M.ai && !M.ai.off && !w && M.ai.sample && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01chips">${DET.map(
@@ -1122,7 +1184,7 @@ export function start() {
         ""
       )}<span class="o01loc" ${M.ai && M.ai.off ? "data-s-ainote" : ""}>${K.ic(M.ai && M.ai.off ? "info" : "sparkles")}${M.ai && M.ai.off ? "AI not reached: sample shown" : w ? `${K.esc(APPBRAND.name)} is reading the text` : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : M.ai && M.ai.sample ? "Sample reading" : "Read by the agent of this search"}</span></div>`;
     };
-    const fileRow = K =>
+    const fileRow = (/** @type {App} */ K) =>
       `<div class="o01file"><span class="tile sm t-soft">${K.ic(M.file.ic)}</span><span class="t"><b>${K.esc(M.file.name)}</b><small>${K.esc(M.file.meta)}</small></span>${M.file.unread ? K.pill("Not read here", "mute", "info") : K.pill("Read", "good", "check")}<button class="btn icon sm" data-s-nofile data-tip="Remove">${K.ic("x")}</button></div>`;
     const TRY = [
       "Claim managers in Brussels or Antwerp, 8+ years in rail or energy, FIDIC, Dutch",
@@ -1135,8 +1197,8 @@ export function start() {
       ["boolean", "Boolean", "braces", "Write the expression yourself"],
       ["manual", "Select manually", "sliders-horizontal", "Every search criterion, one by one"]
     ];
-    const COUNT = { similar: 860, jd: 1240, boolean: 1420 };
-    const MST = {
+    const /** @type {{ [key: string]: number }} */ COUNT = { similar: 860, jd: 1240, boolean: 1420 };
+    const /** @type {{ [key: string]: string }} */ MST = {
         "m-range": "years",
         "m-options": "level",
         "m-keywords": "key",
@@ -1146,13 +1208,13 @@ export function start() {
         "m-lang": "lang",
         "m-live": "titles"
       },
-      TAQ = { "m-ind": "eng", "m-loc": "", "m-live": "contract" },
+      /** @type {{ [key: string]: string }} */ TAQ = { "m-ind": "eng", "m-loc": "", "m-live": "contract" },
       way = st => (MST[st] ? "manual" : st); /* drawn states of the manual search */
     /* THis cannot be"): a start window opened from a need (its link
      names from=need, or from=need-searches for the four buttons of the Searches tab) closes back to that need, on the tab it came from. Opened on this
      screen itself it closes to this screen, as before. */
     /* need-search (N4): a window opened over a need (screen-need-search.js hosts this screen there) closes through the host: the need as it was */
-    const closeWay = K => {
+    const closeWay = (/** @type {App} */ K) => {
       if (K.nsxClose) return K.nsxClose();
       const f = K.arg("from") || "";
       if (/^need/.test(f) && K.arg("state") === way(K.state()))
@@ -1173,7 +1235,9 @@ export function start() {
     const fmt = n => n.toLocaleString("en-US");
 
     /* scores of the open need only once its assessment criteria are confirmed; before that the order of the list */
-    const byScore = (K, X) => (X.critOK() ? [...K.P].sort((a, b) => X.scoreOf(b) - X.scoreOf(a)) : [...K.P]);
+    const byScore = (/** @type {App} */ K, /** @type {Needs} */ X) =>
+      X.critOK() ? [...K.P].sort((a, b) => X.scoreOf(b) - X.scoreOf(a)) : [...K.P];
+    /** @returns {SearchUi} */
     const SR = () => AppStore.get("ui.search", { pick: null }, 1);
     /* One draft per need
      (ui.search.byNeed, by the need's key) and one for the general New search (ui.search.q, as before); both stay after a reload.
@@ -1199,7 +1263,7 @@ export function start() {
       const X = O01X;
       return X && X.open && O01NEED ? O01NEED.key(X.open) : null;
     };
-    const forNeed = X =>
+    const forNeed = (/** @type {Needs} */ X) =>
       DR.for && O01NEED
         ? X.needs.find(n => O01NEED.key(n) === DR.for) || null
         : null; /* r12: the need New search was opened for, or null */
@@ -1261,7 +1325,7 @@ export function start() {
         press();
       },
       /* The New search box keeps its own wiring (menus, steps of 12 words). */
-      box(K, ta, hl) {
+      box(/** @type {App} */ K, ta, hl) {
         if (!ta || !hl) return;
         let ans = null,
           tm = 0,
@@ -1367,7 +1431,7 @@ export function start() {
           ta.focus({ preventScroll: true });
           ta.setSelectionRange(n0, n0);
           draw();
-          const move = m => {
+          const move = (/** @type {MouseEvent} */ m) => {
             const n = offAt(m.clientX, m.clientY);
             if (n != null) {
               ta.setSelectionRange(Math.min(n0, n), Math.max(n0, n), n < n0 ? "backward" : "forward");
@@ -1411,7 +1475,7 @@ export function start() {
       SP_SEEDS = 5; /* depth as drawn; max as a search run with no maximum (docs/CONSTANTS.md row 18) */
     const SPU = { open: null, adding: null, pyr: false, find: null, pq: "", cost: { key: null, ans: null }, last: {} };
     const spKey = () => DR.for || "_";
-    const spS = K => {
+    const spS = (/** @type {App} */ K) => {
       const r = SR();
       if (!r.sim || typeof r.sim !== "object") r.sim = {};
       const k = spKey();
@@ -1487,21 +1551,21 @@ export function start() {
       if (s && !s.dflt) spDraft(s);
     };
     /* the people kept on the need the window is for (O01NEEDPPL, the need page's one answer), by score; no need: the people of Moonshine by score */
-    const spNeedPeople = (K, X) => {
+    const spNeedPeople = (/** @type {App} */ K, /** @type {Needs} */ X) => {
       const n = forNeed(X) || X.open,
         P = n && O01NEEDPPL ? O01NEEDPPL.of(n).people : null,
         top = byScore(K, X);
       return P ? top.filter(p => P.includes(p)) : top;
     };
-    const spPerson = (K, id) => K.P.find(p => p && p.id === id) || null;
+    const spPerson = (/** @type {App} */ K, id) => K.P.find(p => p && p.id === id) || null;
     const spHandle = u => {
       const m = String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i);
       return m ? m[1] : null;
     };
-    const spFrom = (K, s) => {
+    const spFrom = (/** @type {App} */ K, s) => {
       const o = { loc: [], lang: [], key: [], titles: [], ind: [], years: [] },
-        yrs = [],
-        add = (k, v) => {
+        /** @type {number[]} */ yrs = [],
+        add = (/** @type {string} */ k, v) => {
           v = String(v == null ? "" : v).trim();
           if (v && !o[k].some(x => nw(x) === nw(v))) o[k].push(v);
         };
@@ -1545,7 +1609,7 @@ export function start() {
       }
       return o;
     };
-    const spVals = (K, s) => {
+    const spVals = (/** @type {App} */ K, s) => {
       const b = spFrom(K, s),
         o = {};
       SPP.forEach(([k]) => {
@@ -1588,7 +1652,7 @@ export function start() {
     };
     /* the seeds the server can start from: a profile address (pasted, or the person's own); a resume or a person with no address cannot */
     /* a seed as the server's similar routes take it (server/app/routes/v3/similar.mjs seedsOf: { id } of the person), its address beside it */
-    const spOut = (K, s) =>
+    const spOut = (/** @type {App} */ K, s) =>
       s.seeds.map(z =>
         z.t === "li"
           ? { address: z.url }
@@ -1599,7 +1663,7 @@ export function start() {
                   : null)(spPerson(K, z.id))
             : null
       );
-    const spCostText = (K, s) => {
+    const spCostText = (/** @type {App} */ K, s) => {
       const c = SPU.cost.ans,
         out = spOut(K, s),
         miss = out.filter(x => !x).length,
@@ -1619,7 +1683,7 @@ export function start() {
       return `At most <b class="num">${f(c.ceiling)}</b> credits.${tail}`;
     };
     /* the estimate is asked with the run's own filter (screen-searches.js simFilter), so it refuses what the run would refuse */
-    const spCost = (K, s, paint) => {
+    const spCost = (/** @type {App} */ K, s, paint) => {
       const seeds = spOut(K, s).filter(Boolean),
         flt = O01SIM && O01SIM.filter ? O01SIM.filter(spSnap(K, s)) : null,
         body = JSON.stringify({ seeds, depth: s.depth, max: s.max, ...(flt ? { filter: flt } : {}) });
@@ -1662,14 +1726,14 @@ export function start() {
         });
     };
     /* similar-wire S3: no profile the server can start from, or the server refused one: the search is off */
-    const swOff = K => {
+    const swOff = (/** @type {App} */ K) => {
       const s = spS(K);
       return !spOut(K, s).some(Boolean) || !!(SPU.cost.ans && (SPU.cost.ans.refused || SPU.cost.ans.places));
     };
     const spFoot = s => `${s.seeds.length}`,
-      spFootHTML = (K, s) =>
+      spFootHTML = (/** @type {App} */ K, s) =>
         `<span class="o01cnt o01sp-foot" data-sp-foot>${K.ic("users")}<b class="num">Up to ${fmt(s.max)}</b> people, ${s.depth} deep, from ${spFoot(s)} ${s.seeds.length === 1 ? "profile" : "profiles"}</span>`;
-    const swWhy = (K, z) =>
+    const swWhy = (/** @type {App} */ K, z) =>
       z.t === "cv"
         ? `A resume cannot start the similar search: it needs the person's ${APPSERVICE.searchName} address`
         : z.t === "p" && !spHandle((spPerson(K, z.id) || {}).linkedin)
@@ -1677,12 +1741,13 @@ export function start() {
           : z.t === "li" && SPU.cost.ans && SPU.cost.ans.refused
             ? `The server refused this address: ${SPU.cost.ans.refused}`
             : "";
-    const swNote = (K, z) => {
+    const swNote = (/** @type {App} */ K, z) => {
       const w = swWhy(K, z);
       return w ? `<small class="o01sw-why" data-o01sw-why>${K.ic("circle-alert")}${K.esc(w)}</small>` : "";
     };
-    const spSeedRow = (K, X, z, i) => spSeedRow0(K, X, z, i) + swNote(K, z); /* the reason under its profile */
-    const spSeedRow0 = (K, X, z, i) => {
+    const spSeedRow = (/** @type {App} */ K, /** @type {Needs} */ X, z, i) =>
+      spSeedRow0(K, X, z, i) + swNote(K, z); /* the reason under its profile */
+    const spSeedRow0 = (/** @type {App} */ K, /** @type {Needs} */ X, z, i) => {
       const x = `<button class="btn icon sm" data-sp-unseed="${i}" data-tip="Remove" aria-label="Remove this profile">${K.ic("x")}</button>`;
       if (z.t === "p") {
         const p = spPerson(K, z.id);
@@ -1694,7 +1759,7 @@ export function start() {
       const n = Array.isArray(z.f) ? z.f.length : 0;
       return `<div class="li o01sp-seed" data-sp-seed="cv"><span class="tile sm t-soft">${K.ic("file-text")}</span><span class="t"><b>${K.esc(z.name || "Resume")}</b><small>Resume · ${z.st === "reading" ? "being read" : z.st === "read" ? (n ? `read: ${n} ${n === 1 ? "value" : "values"} found` : "read: nothing found") : z.st === "down" ? "the sentence service did not answer: not read" : "not read here: this window reads a text file only"}</small></span>${x}</div>`;
     };
-    const spFindHTML = (K, s) => {
+    const spFindHTML = (/** @type {App} */ K, s) => {
       const q = nrm(SPU.find || ""),
         has = new Set(s.seeds.filter(z => z.t === "p").map(z => z.id)),
         L = K.P.filter(
@@ -1707,7 +1772,7 @@ export function start() {
           ).join("")
         : `<span class="muted o01sp-fn">${K.P.length ? `No person of ${K.esc(APPBRAND.name)} has this name.` : `No person in ${K.esc(APPBRAND.name)} yet. People found by a search, or added from the CRM, show here.`}</span>`;
     };
-    function similar(K) {
+    function similar(/** @type {App} */ K) {
       const X = data(K),
         s = spS(K),
         V = spVals(K, s),
@@ -1750,7 +1815,7 @@ export function start() {
           ${SPU.over ? `<small class="o01sp-over" data-sp-maxover role="status">A search takes at most ${fmt(O01RUNMAX)} people.</small>` : ""}<small class="o01sp-cost" data-sp-cost>${spCostText(K, s)}</small></div></div>`;
     }
     /* "Use this search": the window's settings as kept on the need's search (seeds without a resume's text) */
-    const spSnap = (K, s) => {
+    const spSnap = (/** @type {App} */ K, s) => {
       const V = spVals(K, s),
         parts = {};
       SPP.forEach(([k]) => {
@@ -1773,7 +1838,7 @@ export function start() {
         at: new Date().toISOString()
       };
     };
-    const spFields = (X, snap) => {
+    const spFields = (/** @type {Needs} */ X, snap) => {
       const f = {};
       SPP.forEach(([k]) => {
         const p = snap.parts[k];
@@ -1788,7 +1853,7 @@ export function start() {
       });
       return f;
     };
-    const spSaveUse = (K, s) => {
+    const spSaveUse = (/** @type {App} */ K, s) => {
       const snap = spSnap(K, s);
       s.used = snap;
       SPU.last[spKey()] = snap;
@@ -1796,7 +1861,7 @@ export function start() {
       return snap;
     };
     /* real mode, tab "From CRM" (N5): the open requests of CRM, read when the tab opens; a pick reads the text of that request */
-    const boRows = (K, X) => {
+    const boRows = (/** @type {App} */ K, X) => {
       const B = M.bo || { st: "wait" };
       if (B.st === "down")
         return `<div class="o01sl-bodown" data-s-bodown>${K.ic("cloud-off")}<span>The CRM did not answer${B.reason ? ": " + K.esc(B.reason) : ""}</span><button class="btn sm" data-s-botry>${K.ic("rotate-ccw")}Try again</button></div>`;
@@ -1805,7 +1870,7 @@ export function start() {
       if (!B.rows.length) return EMPTY(K, "database", "No open request in the CRM.", "");
       return `<div class="o01pl">${B.rows.map((b, i) => `<label class="li hov o01rad ${B.on === i ? "on" : ""}" data-s-boreq="${i}"><i></i><span class="tile letter sm t-soft">${K.esc((b.c || "?")[0])}</span><span class="t"><b>${K.esc(b.t || "Not stated")}</b><small>${K.esc(b.c || "Not in the CRM")}${b.d ? " · " + K.esc(b.d) : ""}</small></span>${B.on === i ? K.pill(B.text === undefined ? "Reading" : "Chosen", "info") : ""}</label>`).join("")}</div>`;
     };
-    function jd(K, X) {
+    function jd(/** @type {App} */ K, X) {
       const tab = M.jd,
         D = K.D;
       const body =
@@ -1842,7 +1907,7 @@ export function start() {
       }
       return out;
     };
-    const balanced = s => {
+    const balanced = (/** @type {string} */ s) => {
       let d = 0;
       for (const c of s) {
         if (c === "(") d++;
@@ -1851,7 +1916,7 @@ export function start() {
       }
       return d === 0 && (s.match(/"/g) || []).length % 2 === 0;
     };
-    const boolRead = (K, s = M.bool) => {
+    const boolRead = (/** @type {App} */ K, s = M.bool) => {
       const g = parseB(s),
         ok = balanced(s);
       return `<div class="o01parse">${g.map((x, i) => `${i ? `<span class="op">${x.not ? "AND NOT" : "AND"}</span>` : ""}<span class="g ${x.not ? "not" : ""}"><small>${x.not ? "None of" : x.terms.length > 1 ? "Any of" : "Has"}</small>${x.terms.map(t => `<span class="chip sm">${K.esc(t)}</span>`).join("")}</span>`).join("")}</div><div class="o01bal ${ok ? "ok" : "bad"}">${K.ic(ok ? "check" : "triangle-alert")}${ok ? "Brackets and quotes are balanced" : "A bracket or a quote is not closed"}</div>`;
@@ -1871,9 +1936,9 @@ export function start() {
       "degree",
       "field"
     ]);
-    const boolFrom = s => {
+    const boolFrom = (/** @type {string} */ s) => {
       s = String(s || "");
-      const q = v => (/\s/.test(v) ? `"${v.replace(/"/g, "")}"` : v.replace(/"/g, "")),
+      const q = (/** @type {string} */ v) => (/\s/.test(v) ? `"${v.replace(/"/g, "")}"` : v.replace(/"/g, "")),
         seen = new Set(),
         t = [],
         w = [];
@@ -1888,7 +1953,7 @@ export function start() {
         });
       return [t.length > 1 ? `(${t.join(" OR ")})` : t[0], ...w].filter(Boolean).join(" AND ");
     };
-    const bool = K =>
+    const bool = (/** @type {App} */ K) =>
       `<textarea class="o01ta code" data-s-bool spellcheck="false">${K.esc(M.bool)}</textarea><div class="o01lab">How ${K.esc(APPBRAND.name)} reads it</div><div data-s-boolread>${boolRead(K)}</div>`;
     const hsh = v => [...v].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
     /*
@@ -1903,6 +1968,7 @@ export function start() {
     /* lists.js ships as read (its texts name the service the pages were read from). What a screen draws of it says the
      service's label, or the neutral words with none: GSAY, the note of a field (its "gap"); DSAY, the line under a value */
     const GLIVE = () => `Searched in ${APPSERVICE.search} as you type: millions of values, no fixed list.`;
+    /** @type {{ [key: string]: () => string }} */
     const GSAY = {
       titles: GLIVE,
       comp: GLIVE,
@@ -1916,7 +1982,10 @@ export function start() {
         `Belgian provinces and cities: the published list holds only Belgium, Antwerp Area and Brussels Area. ${APPSERVICE.searchCap} finds cities live as you type.`,
       zip: () => "No published list of Belgian postal codes, nor of the radius choices."
     };
-    const DSAY = { "Active talent": () => `More active on ${APPSERVICE.network}, more likely to respond` };
+    /** @type {{ [key: string]: () => string }} */
+    const DSAY = {
+      "Active talent": () => `More active on ${APPSERVICE.network}, more likely to respond`
+    };
     function prep(X) {
       if (PREP) return;
       PREP = true;
@@ -1973,7 +2042,7 @@ export function start() {
       const p = (g.src || {}).page || "";
       return `${/linkedin\.com/.test(p) ? `${APPSERVICE.searchHead} Help` : `The ${APPSERVICE.searchName} reference`}, read 4 December 2026`;
     };
-    const mk = (K, v, q) => {
+    const mk = (/** @type {App} */ K, v, q) => {
       if (!q) return K.esc(v);
       const n = [...v].map(c => nrm(c)[0] || c).join(""),
         i = n.indexOf(nrm(q));
@@ -1981,7 +2050,7 @@ export function start() {
         ? K.esc(v)
         : K.esc(v.slice(0, i)) + `<mark>${K.esc(v.slice(i, i + q.length))}</mark>` + K.esc(v.slice(i + q.length));
     };
-    const rank = (x, q) => {
+    const rank = (x, /** @type {string} */ q) => {
       const v = nrm(x.v);
       if (v.startsWith(q)) return 0;
       if (new RegExp("(^|[^a-z0-9])" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(v)) return 1;
@@ -1991,7 +2060,7 @@ export function start() {
     };
     const groupsOf = g => [...new Set(g.list.map(x => x.g).filter(Boolean))];
     const CAP = 60;
-    function taList(K, g) {
+    function taList(/** @type {App} */ K, g) {
       const q = T.q.trim(),
         nq = nrm(q),
         on = v => g.inc.includes(v),
@@ -2062,7 +2131,7 @@ export function start() {
       T.items = items;
       return `<div class="o01sl-ls">${body}</div><footer>${foot}<span class="sp"></span><span class="o01sl-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>↵</kbd>add<kbd>⇧↵</kbd>leave out</span></footer>`;
     }
-    function ta(K, g) {
+    function ta(/** @type {App} */ K, g) {
       const mine = T.f === g.id,
         open = mine && T.open,
         ph = g.live
@@ -2073,15 +2142,15 @@ export function start() {
         : `<span class="o01sl-tag" data-tip="${K.esc(srcTip(g))}">${K.ic("linkedin")}${APPSERVICE.searchHead} list<b class="num">${fmt(g.list.length)}</b></span>`;
       return `<div class="o01sl-ta ${open ? "open" : ""}" data-s-taw><label class="o01in o01sl-in">${K.ic("search")}<input data-s-ta autocomplete="off" spellcheck="false" placeholder="${ph}" value="${K.esc(mine ? T.q : "")}">${tag}</label><div class="o01sl-dd" data-s-tal>${open ? taList(K, g) : ""}</div></div>`;
     }
-    const prof = (K, g) =>
+    const prof = (/** @type {App} */ K, g) =>
       !g.levels
         ? ""
         : `<div class="o01sl-pf"><div class="o01lab">Proficiency, for every language above<span class="o01sl-src" data-tip="Levels of the Languages section of a ${APPSERVICE.searchName} profile">${K.ic("linkedin")}5 levels</span></div>
       <div class="o01sl-lv">${g.levels.map((l, i) => `<button class="${i === g.prof ? "on" : ""} ${i < g.prof ? "lo" : ""}" data-s-prof="${i}"><span class="bars">${[0, 1, 2, 3, 4].map(j => `<i class="${j <= i ? "f" : ""}"></i>`).join("")}</span><span>${K.esc(l)}</span></button>`).join("")}</div>
       <small class="o01sl-pn">At least ${K.esc(g.levels[g.prof].toLowerCase())}. ${APPSERVICE.searchCap} applies one level to all the languages chosen.</small></div>`;
-    const stopNote = (K, g) => {
+    const stopNote = (/** @type {App} */ K, g) => {
       if (!g.stop) return "";
-      const hits = [];
+      const /** @type {((string | string[])[])[]} */ hits = [];
       (String(g.expr || "").match(/"[^"]+"/g) || []).forEach(p => {
         const w = p
           .slice(1, -1)
@@ -2121,17 +2190,17 @@ export function start() {
         : g.range[1] >= g.max
           ? `${g.range[0]}${g.unit ? " " + g.unit : ""} ${g.more}`
           : `${g.range[0]} to ${g.range[1]}${g.unit ? " " + g.unit : ""}`;
-    const setRange = (g, r) => {
+    const setRange = (/** @type {SearchField | undefined} */ g, r) => {
       g.range = r;
       g.inc = r ? [rlab(g)] : [];
     };
-    const setExpr = (g, s) => {
+    const setExpr = (/** @type {SearchField | undefined} */ g, s) => {
       g.expr = s;
       const x = parseB(s);
       g.inc = x.filter(y => !y.not).map(y => y.terms.join(" OR "));
       g.exc = x.filter(y => y.not).map(y => y.terms.join(" OR "));
     };
-    function field(K, g, tot) {
+    function field(/** @type {App} */ K, g, /** @type {number} */ tot) {
       const share = sh => fmt(Math.round((tot * sh) / 100));
       if (g.kind === "range") {
         const [a, b] = g.range || [g.min, g.max],
@@ -2160,7 +2229,7 @@ export function start() {
         return `<textarea class="o01ta code o01kx" data-s-kexpr spellcheck="false" placeholder='"contract management" AND (FIDIC OR NEC)'>${K.esc(g.expr || "")}</textarea>
         <div class="o01sg">${["AND", "OR", "NOT", "( )", '" "'].map(o => `<button class="chip sm o01kop" data-s-kop="${K.esc(o)}">${K.esc(o)}</button>`).join("")}<span class="sp"></span>${g.sug.map(v => `<button class="chip sm" data-s-ksug="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>
         <div class="o01lab">How ${K.esc(APPBRAND.name)} reads it</div><div data-s-kread>${boolRead(K, g.expr || "")}</div><div data-s-kstop>${stopNote(K, g)}</div>`;
-      const chip = (v, kind) =>
+      const chip = (v, /** @type {string} */ kind) =>
         `<span class="chip o01v ${kind} ${(g.pin || []).includes(v) ? "pin" : ""}" ${g.list && g.list.length && !g.list.some(x => x.v === v) ? `data-tip="Typed value, not in ${APPSERVICE.search}'s list"` : ""}>${kind === "exc" ? K.ic("ban") : ""}${K.esc(v)}${kind === "inc" ? `<button data-s-pin="${K.esc(v)}" data-tip="Must have">${K.ic("pin")}</button>` : ""}<button data-s-del="${K.esc(v)}" data-kind="${kind}" data-tip="Remove">${K.ic("x")}</button></span>`;
       return `${g.list ? ta(K, g) : `<label class="o01in">${K.ic("search")}<input placeholder="Add ${g.l.toLowerCase()}"></label>`}
         <div class="o01lab">Can have${g.inc.length ? `<span class="cntb">${g.inc.length}</span>` : ""}</div><div class="o01sg">${g.inc.map(v => chip(v, "inc")).join("") || `<span class="muted">Nothing yet. Pick a suggestion or type one.</span>`}</div>
@@ -2169,13 +2238,13 @@ export function start() {
         <div class="o01lab">${K.ic("sparkles")}Close to these</div><div class="o01sg">${g.sug.map(v => `<button class="chip o01sugg" data-s-sug="${K.esc(v)}" data-tip="People this adds">${K.ic("plus")}${K.esc(v)}<em class="num">+${40 + (hsh(v) % 380)}</em></button>`).join("") || `<span class="muted">No more suggestion</span>`}</div>
         <span class="sp"></span><div class="o01hint">${K.ic("lightbulb")}<span>Too few people? Move a narrow search criterion to the assessment criteria. It then ranks people and removes nobody.</span><button class="btn xs" data-go="o01-criteria">Move a criterion</button></div>`;
     }
-    function manual(K, X) {
+    function manual(/** @type {App} */ K, X) {
       prep(X);
       const g = X.groups.find(x => x.id === M.grp) || X.groups[0],
         n = x => x.inc.length + x.exc.length,
         tot = manualCount(X),
         bo = Math.round(tot * 0.075),
-        by = { LinkedIn: tot - bo, CRM: bo },
+        /** @type {{ [key: string]: number }} */ by = { LinkedIn: tot - bo, CRM: bo },
         ff = M.ff.trim().toLowerCase();
       const nav = SECS.map(([id, l]) => {
         const list = X.groups.filter(x => x.sec === id && (!ff || x.l.toLowerCase().includes(ff)));
@@ -2208,9 +2277,10 @@ export function start() {
           )
           .join("")}</aside></div>`;
     }
-    const jdText = (K, X) => (M.jdq != null ? M.jdq : X.real ? "" : String((K.D && K.D.need && K.D.need.text) || ""));
-    const jdEmpty = (K, X, st) => way(st) === "jd" && M.jd === "paste" && !jdText(K, X).trim();
-    function sheet(K, X, st) {
+    const jdText = (/** @type {App} */ K, X) =>
+      M.jdq != null ? M.jdq : X.real ? "" : String((K.D && K.D.need && K.D.need.text) || "");
+    const jdEmpty = (/** @type {App} */ K, X, st) => way(st) === "jd" && M.jd === "paste" && !jdText(K, X).trim();
+    function sheet(/** @type {App} */ K, X, st) {
       const W = WAYS.find(w => w[0] === st);
       if (!W) return "";
       const body = st === "similar" ? similar(K) : st === "jd" ? jd(K, X) : st === "boolean" ? bool(K) : manual(K, X),
@@ -2221,7 +2291,7 @@ export function start() {
     }
     /* newneed-search: the New need wizard opens two of these popups ("Or start over from": a prompt = the Job description popup on its
      Paste tab, with the need's own text; a Boolean). Only the drawing of the popup is lent; its own behaviour is unchanged. */
-    O01SHEET = (K, X, w, o = {}) => {
+    O01SHEET = (/** @type {App} */ K, X, w, o = {}) => {
       if (o.jd != null) {
         M.jd = "paste";
         M.jdq = String(o.jd);
@@ -2231,14 +2301,14 @@ export function start() {
       return sheet(K, X, w);
     };
     /* The searches of the open need: the sample ones (no need set) and those created for this need. */
-    const ownerN = X => X.sgFor || X.open,
+    const ownerN = (/** @type {Needs} */ X) => X.sgFor || X.open,
       NSR = () => O01NEEDSRCH || null;
-    const mine = X => {
+    const mine = (/** @type {Needs} */ X) => {
       const R = NSR(),
         n = ownerN(X);
       return R && n ? R.of(n) : X.searches.filter(s => s.need == null || s.need === X.openPlace());
     };
-    const minePeople = (X, s) => {
+    const minePeople = (/** @type {Needs} */ X, s) => {
       const R = NSR(),
         n = ownerN(X),
         k = R && n ? R.people(n, s) : 0;
@@ -2254,7 +2324,12 @@ export function start() {
      A piece changed by hand in the box (its field, left out, its mark removed, "Not this", a picked value) wins for its words. An added value
      is searched and tagged; an unsure value waits in it.aiRead.unsure until the recruiter keeps it; set_aside is kept for one quiet line.
      A protected trait never becomes a criterion. No answer: the pieces of the box, as before, and it.aiRead = { ok: false }. ---- */
-    const RANGE_B = { years: [0, 30], yrsco: [0, 20], yrspos: [0, 20], grad: [1985, 2025] };
+    const /** @type {{ [key: string]: number[] }} */ RANGE_B = {
+        years: [0, 30],
+        yrsco: [0, 20],
+        yrspos: [0, 20],
+        grad: [1985, 2025]
+      };
     const spanOf = (s, w) => {
       w = String(w || "");
       const a = w ? String(s).toLowerCase().indexOf(w.toLowerCase()) : -1;
@@ -2382,7 +2457,7 @@ export function start() {
       });
       /* The new engine's "evaluate"
        items join the parts to evaluate (shown with the set-aside soft traits and wishes with no field). */
-      const txt = (v, n) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : "");
+      const txt = (v, /** @type {number} */ n) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : "");
       const reasons = (Array.isArray(ans.reasons) ? ans.reasons : [])
         .map(r => r && { use: txt(r.use, 20), why: txt(r.why, 300), words: txt(r.words, 200) })
         .filter(r => r && r.why && !isProt(r.words))
@@ -2391,7 +2466,7 @@ export function start() {
         .map(r => r && { term: txt(r.term, 80), question: txt(r.question, 300) })
         .filter(r => r && r.term && !isProt(r.term))
         .slice(0, 6);
-      const shares = {};
+      const /** @type {{ [key: string]: number }} */ shares = {};
       if (ans.shares && typeof ans.shares === "object")
         Object.keys(ans.shares).forEach(k => {
           const v = +ans.shares[k];
@@ -2532,7 +2607,7 @@ export function start() {
       };
     };
     O01READOF = readOf;
-    function addRead(K, X) {
+    function addRead(/** @type {App} */ K, /** @type {Needs} */ X) {
       const R = M.read,
         src = [...M.src],
         d = new Date(),
@@ -2583,8 +2658,8 @@ export function start() {
       return di >= 0 ? di : X.searches.length - 1;
     }
     /* F6: the choice of the manual search per group (g.opt[g.oi], the people search's "Current or past" list) as the search's when: current, past or any */
-    const manWhen = X => {
-      const o = {};
+    const manWhen = (/** @type {Needs} */ X) => {
+      const /** @type {{ [key: string]: string }} */ o = {};
       X.groups
         .filter(g => (g.id === "titles" || g.id === "comp") && Array.isArray(g.opt))
         .forEach(g => {
@@ -2594,7 +2669,7 @@ export function start() {
       return o;
     };
     /* the label of Run search: while the AI reads the sentence (M.reading), a short waiting state */
-    const runLabel = K =>
+    const runLabel = (/** @type {App} */ K) =>
       M.reading
         ? `${K.ic("loader-circle", "o01sl-spin")}Reading your sentence`
         : `${K.ic("play")}Run search${K.kbd("mod ↵")}`;
@@ -2602,7 +2677,7 @@ export function start() {
       title: "New search",
       icon: "search",
       nav: "o01-search",
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `<button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
       states: [
         ["loaded", "Sentence"],
@@ -2620,11 +2695,11 @@ export function start() {
         ["m-lang", "Manual: languages and level"],
         ["m-live", `Manual: searched in ${APPSERVICE.search}`]
       ],
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const n = data(K).open;
         return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}${n ? `<a data-go="o01-need">${K.esc(n.need)}</a>${K.ic("chevron-right")}<a data-go="o01-searches">Searches</a>${K.ic("chevron-right")}` : ""}<b>New search</b>`;
       },
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         const X = data(K),
           n = X.open,
           file = st === "file";
@@ -2755,9 +2830,9 @@ export function start() {
               .join("")}</div></div>
         </aside>${sheet(K, X, way(st))}</div>`;
       },
-      mount(root, K, st) {
+      mount(root, /** @type {App} */ K, st) {
         const X = data(K),
-          $ = s => root.querySelector(s);
+          $ = (/** @type {string} */ s) => root.querySelector(s);
         if (!root.querySelector(".o01box")) return; /* real mode with no open need: only the empty state is drawn */
         /* real mode, "From CRM": read the open requests once, from the app's copy of the CRM (POST /api/v3/copy/requests); the live CRM only when the
          copy is not there. Try again asks again; a pick reads the request's text (GET /api/v3/copy/request, else the live CRM) into the Paste tab */
@@ -2846,7 +2921,7 @@ export function start() {
           const a = l.querySelector(".o01sl-o.act");
           if (a) a.scrollIntoView({ block: "nearest" });
         };
-        const pick = (v, ex) => {
+        const pick = (v, /** @type {boolean} */ ex) => {
           const g = tg(),
             typed = !!T.q.trim();
           if (ex) {
@@ -2865,7 +2940,7 @@ export function start() {
           }
           again();
         };
-        const enter = (it, ex) => {
+        const enter = (it, /** @type {boolean} */ ex) => {
           if (!it) return;
           if (it.t === "g") {
             T.grp = it.v;
@@ -2996,7 +3071,7 @@ export function start() {
               : null;
         /* the local reading shows at once; the service's marks join when they arrive: only what changed is redrawn, the caret stays */
         /* only the parts that changed are replaced: a mark that stays the same keeps its element (no flicker) */
-        const morph = (el, html) => {
+        const morph = (/** @type {null | Element} */ el, /** @type {string} */ html) => {
           const t = document.createElement("template");
           t.innerHTML = html;
           const nw2 = [...t.content.childNodes],
@@ -3113,7 +3188,7 @@ export function start() {
             setDraft(DR.shown, q.value);
           } else AppStore.save("ui.search");
         };
-        const openPiece = (a, kb) => {
+        const openPiece = (a, /** @type {boolean} */ kb) => {
           B.menu = { a, view: "value", q: "", from: "piece" };
           B.mi = 0;
           B.done = null;
@@ -3122,7 +3197,7 @@ export function start() {
           if (!kb) B.kf = -1;
           paintBox();
         };
-        const closeMenu = soft => {
+        const closeMenu = (/** @type {boolean} */ soft) => {
           if (!B.menu) return;
           B.menu = null;
           if (soft) {
@@ -3139,7 +3214,7 @@ export function start() {
           save();
           askSvc(v);
         };
-        const after = (u, t, ring) => {
+        const after = (u, /** @type {string} */ t, ring) => {
           B.undo = u;
           B.done = { t };
           B.menu = null;
@@ -3153,7 +3228,7 @@ export function start() {
             k = t.toLowerCase();
           o.ov[k] = { ...(o.ov[k] || {}), ...ch };
         };
-        const run = n => {
+        const run = (/** @type {number} */ n) => {
           const I = B.items[n],
             mo = B.menu;
           if (!I || !mo) return;
@@ -3291,7 +3366,7 @@ export function start() {
         });
         /* keys. In the menu: up and down walk its rows, Enter picks, Escape closes. In the text: Tab (or Alt and an arrow) goes to the pieces; then left and right move,
          Enter opens the menu of the piece, Escape goes back to the text */
-        const keys = e => {
+        const keys = (/** @type {KeyboardEvent} */ e) => {
           const P = piecesOf(q.value);
           if (B.menu) {
             const n = B.items.length;
@@ -3419,7 +3494,7 @@ export function start() {
             q.setSelectionRange(Math.min(anchor, a0), Math.max(anchor, a0), a0 < anchor ? "backward" : "forward");
           else q.setSelectionRange(a0, a0);
           caret();
-          const move = m => {
+          const move = (/** @type {MouseEvent} */ m) => {
             if (!drag && Math.abs(m.clientX - x0) + Math.abs(m.clientY - y0) < 4) return;
             drag = true;
             const n = offAt(m.clientX, m.clientY);
@@ -3453,7 +3528,10 @@ export function start() {
             f.ctl.abort();
           }
         };
-        const done = (f, j) => {
+        const done = (
+          /** @type {{ text: string; ctl: AbortController; tm: ReturnType<typeof setTimeout>; wt: ReturnType<typeof setTimeout>; }} */ f,
+          j
+        ) => {
           if (M.fly !== f) return; /* stopped by an emptied box or Run search */
           clearTimeout(f.tm);
           clearTimeout(f.wt);
@@ -3554,6 +3632,7 @@ export function start() {
         B.paint = () => {
           if (root.isConnected) paintBox();
         };
+        /** @param {boolean} [now] */
         const askSvc = (v, now) => {
           if (!v.trim()) {
             stopSvc();
@@ -3641,7 +3720,7 @@ export function start() {
             }
           };
         if (jq) {
-          let tm = null;
+          let /** @type {ReturnType<typeof setTimeout> | null} */ tm = null;
           if (!M.ai || M.ai.key !== String(jq.value).slice(0, 200) + jq.value.length) {
             M.ai = {
               key: String(jq.value).slice(0, 200) + jq.value.length,
@@ -3800,7 +3879,7 @@ export function start() {
          A pasted job description or a file is read as a sentence (write-search, then read-search); a Boolean becomes keyword groups (each AND part
          one group, a NOT part left out); Select manually, Find similar and a job description from CRM carry the fields of the box's sheet. ---- */
         const UI0 = () => ({ clAdd: null, kwAdd: null, kwAll: new Set() });
-        const sheetRun = st => {
+        const sheetRun = (/** @type {string} */ st) => {
           const w = way(st),
             file = st === "file";
           const text =
@@ -3814,7 +3893,12 @@ export function start() {
             K.setState("loaded");
             return readRun(text, file ? "file" : w);
           }
-          let f = {},
+          /**
+           * @typedef {{
+           *   key?: { groups?: string[][] | undefined; inc: string[]; exc: string[]; range: null; }
+           * }} FState
+           */
+          let /** @type {FState} */ f = {},
             kg = null;
           if (w === "boolean") {
             const P = parseB(M.bool || ""),
@@ -3870,7 +3954,7 @@ export function start() {
           askCount();
         };
         /* the rows of the read box: remove, add, keyword groups; Change goes back to the text; Run the search stores, confirms and runs */
-        const focusIn = q2 =>
+        const focusIn = (/** @type {string} */ q2) =>
           setTimeout(() => {
             const f = root.querySelector(q2);
             if (f) f.focus();
@@ -4139,7 +4223,7 @@ export function start() {
           };
           const live = () => {
             const d = s.depth,
-              q = x => root.querySelector(x);
+              q = (/** @type {string} */ x) => root.querySelector(x);
             const r = q("[data-sp-depth]");
             if (r) r.style.setProperty("--p", (((d - 1) / 9) * 100).toFixed(1) + "%");
             const dn = q("[data-sp-dnum]");
@@ -4168,6 +4252,7 @@ export function start() {
             spSave(s);
             K.redraw();
           }; /* the rule of the read box's "Take at most" (renidly-full G2) */
+          /** @param {string | null} [sel] */
           const redo = sel => {
             spSave(s);
             K.redraw();
@@ -4377,7 +4462,7 @@ export function start() {
             K.icons();
           });
         const cur = () => X.groups.find(x => x.id === M.grp) || X.groups[0],
-          end = sel => {
+          end = (/** @type {string} */ sel) => {
             const f = $(sel);
             if (f) {
               f.focus();
@@ -4440,12 +4525,21 @@ export function start() {
             if (!fl) return;
             const kind = (String(fl.name).match(/\.([a-z0-9]{1,5})$/i) || [, "file"])[1].toUpperCase(),
               isText = /^text\//.test(fl.type || "") || /\.(txt|md|text)$/i.test(fl.name || "");
-            const z = {
-              name: String(fl.name || "File").slice(0, 120),
-              meta: `${kind} · ${Math.max(1, Math.round((fl.size || 0) / 1024))} KB`,
-              ic: "file-text",
-              unread: !isText
-            };
+            /**
+             * @typedef {{
+             *   name: string,
+             *   meta: string,
+             *   ic: string,
+             *   unread: boolean,
+             *   text?: string
+             * }} ZState
+             */
+            const /** @type {ZState} */ z = {
+                name: String(fl.name || "File").slice(0, 120),
+                meta: `${kind} · ${Math.max(1, Math.round((fl.size || 0) / 1024))} KB`,
+                ic: "file-text",
+                unread: !isText
+              };
             M.file = z;
             M.ai = null;
             const show = () => {
@@ -4636,7 +4730,7 @@ export function start() {
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (WAYS.some(w => w[0] === way(K.state()))) {
           closeWay(K);
           return true;

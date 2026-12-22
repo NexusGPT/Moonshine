@@ -15,8 +15,9 @@ import {
 
 const SOURCES_SQL = `array[${SOURCE_KINDS.map(s => `'${s.replace(/'/g, "''")}'`).join(", ")}]::text[]`;
 
-const applicationJson =
-  kind => `json_build_object(${kind ? "'kind', 'application', " : ""}'applicationId', a.id, 'person', ${personJson("p")},
+const applicationJson = (
+  /** @type {boolean} */ kind
+) => `json_build_object(${kind ? "'kind', 'application', " : ""}'applicationId', a.id, 'person', ${personJson("p")},
   'unit', a.unit, 'yearsExperience', a.years_experience, 'seniority', a.seniority, 'source', a.source, 'arrivedAt', ${iso("a.arrived_at")},
   'taken', case when a.taken is null then null else json_build_object('memberId', a.taken ->> 'by', 'name', coalesce(tb.name, a.taken ->> 'by'),
     'at', ${iso("(a.taken ->> 'at')::timestamptz")}) end,

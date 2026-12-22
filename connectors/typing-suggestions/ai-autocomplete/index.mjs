@@ -12,12 +12,15 @@
 
 import { createClient } from "./lib/autocomplete.mjs";
 
+/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given & { fetch?: typeof globalThis.fetch | null, timeoutMs?: number }} [given] */
 export default function create({ env = process.env, fetch = null, timeoutMs } = {}) {
   const client = createClient({ env, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
   return {
     label: "ai-autocomplete.com",
-    connect: { test: ({ key } = {}) => client.test(key) },
-    suggest: input => client.suggest(input),
-    readSentence: input => client.readSentence(input)
+    connect: { test: (/** @type {{ key?: string }} */ { key } = {}) => client.test(key) },
+    suggest: (/** @type {{ field?: unknown, text?: unknown } | undefined} */ input) => client.suggest(input),
+    readSentence: (
+      /** @type {{ text?: unknown, identified?: unknown, session?: unknown, language?: unknown } | undefined} */ input
+    ) => client.readSentence(input)
   };
 }

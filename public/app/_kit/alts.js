@@ -1,5 +1,22 @@
 /* The ten alternatives: same data and behaviour, a different layout each. Looks are in skins.css. */
-export let ALTS, TEAM;
+/** @import { Counts, Member } from "../../../src/screen-types.ts" */
+/**
+ * @typedef {{ cols: string, rows: string, areas: string[], mods: string[] }} AltHome
+ * @typedef {{ id: string, name: string, nav: string, ai: string, table: string, fields: string[], home: AltHome,
+ *   dense?: boolean, group?: string, tview?: string, side?: { needs?: boolean, accounts?: boolean, search?: boolean }, scoreStyle?: string,
+ *   kpiSkip?: string[], filtersPanel?: boolean, dash?: boolean, hero?: boolean }} Alt
+ * @typedef {Counts & { need: string, client: string, closes: string, state?: string }} TeamNeed
+ * @typedef {TeamNeed & { owners: number[] }} TeamExtra
+ * @typedef {TeamNeed & { team: string, own: Member[] }} TeamOther
+ * @typedef {{ n: string, p: string, members: number, needs: number, int: number, mine?: boolean }} TeamRow
+ * @typedef {{ days: string[], sent: number[], replies: number[], today: number }} TeamWeek
+ * @typedef {{ name: string, partner: { n: string, i: string, none?: boolean }, members: Member[], owners: number[][],
+ *   extra: TeamExtra[], other: TeamOther[], teams: TeamRow[], week: TeamWeek }} Team
+ */
+/** @type {{ [id: string]: Alt }} */
+export let ALTS;
+/** @type {Team} */
+export let TEAM;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -247,7 +264,7 @@ export function start() {
   };
   (function () {
     const b = Object.assign({}, ALTS["06"], { dash: true });
-    const v = (id, name, home) => {
+    const v = (/** @type {string} */ id, /** @type {string} */ name, /** @type {AltHome} */ home) => {
       ALTS[id] = Object.assign({}, b, { id, name, home });
     };
     v("6A", "Brief", {
@@ -291,7 +308,7 @@ export function start() {
   /* Chat-first home: the greeting and the chat take the centre and most of the height; a few key information items sit at the bottom, the top or the side. */
   (function () {
     const h = Object.assign({}, ALTS["06"], { dash: true, hero: true, side: { needs: false, accounts: false } });
-    const w = (id, name, home) => {
+    const w = (/** @type {string} */ id, /** @type {string} */ name, /** @type {AltHome} */ home) => {
       ALTS[id] = Object.assign({}, h, { id, name, home });
     };
     w("7A", "Cards", {

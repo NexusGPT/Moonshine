@@ -12,25 +12,30 @@
    A rule the team never saved keeps the settings' value. from: "team" when the team's document holds rules, else "settings".
    One reader for the Team screen (through route.mjs, GET /api/v3/rules/contact) and the similar search. */
 
+/** @import { Queryable } from "../db/database.mjs" */
+/** The rules of the Team screen, as that document keeps them. @typedef {{ wait?: unknown, cliEdited?: unknown, clients?: unknown }} TeamRules */
+import { faultOf } from "../db/database.mjs";
 import { loadSettings } from "../../settings/load.mjs";
 
 const NO_TABLE = "42P01";
 
-/** The team's rules of the stored x.team document, or null. */
+/** The team's rules of the stored x.team document, or null. @param {Queryable | null} db @returns {Promise<TeamRules | null>} */
 async function teamRules(db) {
   if (!db || typeof db.query !== "function") return null;
   let rows;
   try {
     ({ rows } = await db.query("select value from app_state where key = $1", ["x.team"]));
   } catch (e) {
-    if (e?.pgCode === NO_TABLE || e?.code === NO_TABLE) return null; /* no table yet: no team document */
+    const f = faultOf(e);
+    if (f.pgCode === NO_TABLE || f.code === NO_TABLE) return null; /* no table yet: no team document */
     throw e;
   }
   const v = rows && rows[0] ? rows[0].value : null;
   const d = v && typeof v === "object" && "d" in v ? v.d : v;
-  return d && typeof d === "object" && d.rules && typeof d.rules === "object" ? d.rules : null;
+  return d && typeof d === "object" && "rules" in d && d.rules && typeof d.rules === "object" ? d.rules : null;
 }
 
+/** @param {{ db: Queryable | null, settings?: Pick<ReturnType<typeof loadSettings>, "contact_rules"> }} given */
 export async function contactRules({ db, settings = loadSettings() }) {
   const first = settings.contact_rules;
   const base = {
@@ -40,7 +45,10 @@ export async function contactRules({ db, settings = loadSettings() }) {
   };
   const rules = await teamRules(db);
   if (!rules) return { ...base, from: "settings" };
-  const wait = Number.isInteger(rules.wait) && rules.wait >= 0 ? rules.wait : base.daysBetweenContacts;
+  const wait =
+    typeof rules.wait === "number" && Number.isInteger(rules.wait) && rules.wait >= 0
+      ? rules.wait
+      : base.daysBetweenContacts;
   const own =
     rules.cliEdited === true && Array.isArray(rules.clients)
       ? rules.clients.length === 0

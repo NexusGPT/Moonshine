@@ -3,6 +3,8 @@
    else status → published. Pause: status → paused. One transaction, the row locked first.
    Out: { changes, events }: one change on status, or none when the status is already the asked one. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
 import { SequenceError } from "./errors.mjs";
 import { SAY } from "./constants.mjs";
 import { publishProblems } from "./problems.mjs";
@@ -12,12 +14,22 @@ const LOCK_SQL =
 const STEPS_SQL =
   "select number, channel, days_after_previous, text from sequence_step where sequence_id = $1 order by number, id";
 
-async function setStatus(db, sequenceId, memberId, to, check) {
-  return db.transaction(async tx => {
-    const seq = (await tx.query(LOCK_SQL, [sequenceId, memberId])).rows[0];
+async function setStatus(
+  /** @type {Database} */ db,
+  /** @type {string} */ sequenceId,
+  /** @type {string} */ memberId,
+  /** @type {string} */ to,
+  /** @type {boolean} */ check
+) {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ id: string, status: string, defaultDelayDays: number }>} */
+    const locked = await tx.query(LOCK_SQL, [sequenceId, memberId]);
+    const seq = locked.rows[0];
     if (!seq) throw new SequenceError("not-found", SAY.notYours, "sequenceId");
     if (check) {
-      const steps = (await tx.query(STEPS_SQL, [sequenceId])).rows;
+      /** @type {Rows<{ number: number, channel: string, daysAfterPrevious: number, text: string }>} */
+      const found = await tx.query(STEPS_SQL, [sequenceId]);
+      const steps = found.rows;
       const problems = publishProblems(steps, seq.defaultDelayDays);
       if (problems.length) throw new SequenceError("refused", problems.map(p => p.message).join(" "), "sequenceId");
     }
@@ -27,6 +39,13 @@ async function setStatus(db, sequenceId, memberId, to, check) {
   });
 }
 
-export const publishSequence = (db, input, { memberId }) =>
-  setStatus(db, input.sequenceId, memberId, "published", true);
-export const pauseSequence = (db, input, { memberId }) => setStatus(db, input.sequenceId, memberId, "paused", false);
+export const publishSequence = (
+  /** @type {Database} */ db,
+  /** @type {ActionInput<"publish-sequence">} */ input,
+  /** @type {{ memberId: string }} */ { memberId }
+) => setStatus(db, input.sequenceId, memberId, "published", true);
+export const pauseSequence = (
+  /** @type {Database} */ db,
+  /** @type {ActionInput<"pause-sequence">} */ input,
+  /** @type {{ memberId: string }} */ { memberId }
+) => setStatus(db, input.sequenceId, memberId, "paused", false);

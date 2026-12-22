@@ -44,10 +44,38 @@ const LEDGER = "app_migration";
 const STAGE_TABLE = "pipeline_entry";
 const DOCS_SCRIPT = "0007_documents_crm_copy";
 
-const q = name => `"${String(name).replaceAll('"', '""')}"`;
-const lit = s => `'${String(s).replaceAll("'", "''")}'`;
+/** @typedef {{ query: <R = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<{ rows: R[], rowCount: number | null }> }} Db */
+/** @typedef {{ mode: string, crm?: string, role?: string }} Args */
+/** @typedef {{ [kind: string]: number }} StepCounts */
+/** @typedef {{ [key: string]: Json }} JsonObject */
+/** @typedef {Array<Json>} JsonArray */
+/** @typedef {string | number | boolean | null | JsonObject | JsonArray} Json */
+/** @typedef {{ t: string, c: string }} ColumnRow */
+/** @typedef {{ t: string, name: string, type: string, def: string, cols: string[] }} ConstraintRow */
+/** @typedef {{ name: string, t: string, def: string, owned: boolean }} IndexRow */
+/** @typedef {{ id: string, name: string, checksum: string, applied_at: string }} LedgerRow */
+/** What a step wrote into seed_move.step, by its kind: what --down needs to undo it.
+    @typedef {{ kind: "rename_table", info: { old: string, new: string } }
+      | { kind: "rename_column", info: { table: string, old: string, new: string } }
+      | { kind: "rename_constraint", info: { table: string, old: string, new: string } }
+      | { kind: "rename_index", info: { old: string, new: string } }
+      | { kind: "add_column", info: { table: string, column: string } }
+      | { kind: "add_constraint", info: { table: string, name: string } }
+      | { kind: "drop_constraint", info: { table: string, name: string, def: string } }
+      | { kind: "create_index", info: { name: string } }
+      | { kind: "drop_index", info: { name: string, def: string } }
+      | { kind: "update_row", info: { table: string, column: string, id: string | number, old: unknown, json?: boolean } }
+      | { kind: "state_row", info: { old_key: string, new_key: string, old_value: unknown } }
+      | { kind: "create_table", info: { table: string } }
+      | { kind: "create_extension", info: { name: string } }
+      | { kind: "set_schema", info: { table: string } }
+      | { kind: "ledger", info: { rows: LedgerRow[] } }} Step */
 
-export function parseArgs(argv) {
+const q = (/** @type {string} */ name) => `"${String(name).replaceAll('"', '""')}"`;
+const lit = (/** @type {string | null} */ s) => `'${String(s).replaceAll("'", "''")}'`;
+
+export function parseArgs(/** @type {string[]} */ argv) {
+  /** @type {Args} */
   const o = { mode: "move" };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -71,10 +99,12 @@ export function parseArgs(argv) {
 }
 
 /** The rename rules of part B, built from the two old words. */
+/** @param {string} crm @param {string} role */
 export function renamer(crm, role) {
   const title = crm[0].toUpperCase() + crm.slice(1);
-  const swapToken = t => (t.toLowerCase() === crm ? "crm" : t.toLowerCase() === role ? "member" : t);
-  const holds = s =>
+  const swapToken = (/** @type {string} */ t) =>
+    t.toLowerCase() === crm ? "crm" : t.toLowerCase() === role ? "member" : t;
+  const holds = (/** @type {string} */ s) =>
     s
       .toLowerCase()
       .split(/[^a-z0-9]+/)
@@ -83,7 +113,7 @@ export function renamer(crm, role) {
     holds,
     // B1-B18: a name whose `_`-separated part is an old word takes `crm` / `member` there; the two seed tables of
     // EXACT_TABLES take their new name, also at the head of their constraint and index names (`<table>_pkey`).
-    name: n => {
+    name: (/** @type {string} */ n) => {
       for (const [o, to] of Object.entries(EXACT_TABLES)) {
         if (n === o) return to;
         if (n.startsWith(`${o}_`)) return to + n.slice(o.length);
@@ -91,7 +121,7 @@ export function renamer(crm, role) {
       return n.split("_").map(swapToken).join("_");
     },
     // B26: a state key whose `.`, `-`, `_`, `:` or `/` separated part is an old word.
-    key: k => {
+    key: (/** @type {string} */ k) => {
       const n = holds(k)
         ? k
             .split(/([.\-_:/@])/)
@@ -101,7 +131,7 @@ export function renamer(crm, role) {
       return n.startsWith(RAW_OLD) ? RAW_NEW + n.slice(RAW_OLD.length) : n;
     },
     // B22-B24 and the source kind value: the check values that hold an old word.
-    value: v => {
+    value: (/** @type {string} */ v) => {
       if (v === `In ${title}`) return "In the CRM";
       if (v.toLowerCase() === crm) return "CRM";
       if (v === role) return "member";
@@ -109,13 +139,15 @@ export function renamer(crm, role) {
       return null;
     },
     // B25: role values of the stored documents (an object field named `role`).
-    role: v => (v === role ? "member" : v === `senior_${role}` ? "senior_member" : null)
+    role: (/** @type {string} */ v) => (v === role ? "member" : v === `senior_${role}` ? "senior_member" : null)
   };
 }
 
 /* ---------------- catalog reads ---------------- */
 
+/** @param {Db} db @param {string} schema @returns {Promise<string[]>} */
 async function tablesOf(db, schema) {
+  /** @type {{ rows: { t: string }[] }} */
   const r = await db.query(
     `select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = $1 and c.relkind in ('r', 'p') order by 1`,
@@ -123,7 +155,9 @@ async function tablesOf(db, schema) {
   );
   return r.rows.map(x => x.t);
 }
+/** @param {Db} db @param {string} schema @returns {Promise<ColumnRow[]>} */
 async function columnsOf(db, schema) {
+  /** @type {{ rows: ColumnRow[] }} */
   const r = await db.query(
     `select table_name as t, column_name as c from information_schema.columns
     where table_schema = $1 order by 1, 2`,
@@ -131,7 +165,9 @@ async function columnsOf(db, schema) {
   );
   return r.rows;
 }
+/** @param {Db} db @param {string} schema @returns {Promise<ConstraintRow[]>} */
 async function constraintsOf(db, schema) {
+  /** @type {{ rows: ConstraintRow[] }} */
   const r = await db.query(
     `select t.relname as t, con.conname as name, con.contype as type, pg_get_constraintdef(con.oid) as def,
       array(select a.attname from unnest(con.conkey) k join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k)::text[] as cols
@@ -141,7 +177,9 @@ async function constraintsOf(db, schema) {
   );
   return r.rows;
 }
+/** @param {Db} db @param {string} schema @returns {Promise<IndexRow[]>} */
 async function indexesOf(db, schema) {
+  /** @type {{ rows: IndexRow[] }} */
   const r = await db.query(
     `select i.relname as name, t.relname as t, pg_get_indexdef(i.oid) as def,
       exists (select 1 from pg_constraint con where con.conindid = i.oid) as owned
@@ -151,13 +189,18 @@ async function indexesOf(db, schema) {
   );
   return r.rows;
 }
-const exists = async (db, schema, table) =>
-  (await db.query("select to_regclass($1) is not null as ok", [`${q(schema)}.${q(table)}`])).rows[0].ok;
+/** @param {Db} db @param {string} schema @param {string} table @returns {Promise<boolean>} */
+const exists = async (db, schema, table) => {
+  /** @type {{ rows: { ok: boolean }[] }} */
+  const r = await db.query("select to_regclass($1) is not null as ok", [`${q(schema)}.${q(table)}`]);
+  return r.rows[0].ok;
+};
 
 /* ---------------- the step log ---------------- */
 
+/** @param {Db} db @param {StepCounts} counts */
 function logger(db, counts) {
-  return async (kind, info) => {
+  return async (/** @type {string} */ kind, /** @type {{ [field: string]: unknown }} */ info) => {
     await db.query(`insert into ${BACKUP}.step (kind, info) values ($1, $2)`, [kind, JSON.stringify(info)]);
     counts[kind] = (counts[kind] ?? 0) + 1;
   };
@@ -165,18 +208,23 @@ function logger(db, counts) {
 
 /* ---------------- the move ---------------- */
 
+/** @param {Db} db @param {{ crm: string, role: string }} words */
 async function move(db, words) {
   const R = renamer(words.crm, words.role);
+  /** @type {StepCounts} */
   const counts = {};
+  /** @type {Map<string, number>} */
   const changedRows = new Map(); // table (new name) -> rows changed
-  const bump = (t, n = 1) => changedRows.set(t, (changedRows.get(t) ?? 0) + n);
+  const bump = (/** @type {string} */ t, n = 1) => changedRows.set(t, (changedRows.get(t) ?? 0) + n);
 
   const ledgerOld = await exists(db, "public", "atlas_migration");
   const ledgerNew = await exists(db, "public", LEDGER);
   if (!ledgerOld && !ledgerNew)
     throw new MigrationError("refused: no migration ledger: this database was not built by the seed's migrations");
   if (ledgerOld) {
-    const ids = (await db.query("select id from atlas_migration order by id")).rows.map(x => x.id);
+    /** @type {{ rows: { id: string }[] }} */
+    const idRows = await db.query("select id from atlas_migration order by id");
+    const ids = idRows.rows.map(x => x.id);
     const want = ["0001", "0002", "0003", "0004", "0005", "0006"];
     if (want.some(id => !ids.includes(id)))
       throw new MigrationError(
@@ -191,9 +239,14 @@ async function move(db, words) {
       ? "atlas_state"
       : null;
   if (stateTable) {
-    const keys = (await db.query(`select key from public.${q(stateTable)} order by key`)).rows.map(x => x.key);
-    const moving = new Map(keys.map(k => [k, R.key(k)]).filter(([k, n]) => k !== n));
+    /** @type {{ rows: { key: string }[] }} */
+    const keyRows = await db.query(`select key from public.${q(stateTable)} order by key`);
+    const keys = keyRows.rows.map(x => x.key);
+    /** @type {[string, string][]} */
+    const renamedKeys = keys.map(k => [k, R.key(k)]);
+    const moving = new Map(renamedKeys.filter(([k, n]) => k !== n));
     const staying = new Set(keys.filter(k => !moving.has(k)));
+    /** @type {Map<string, string>} */
     const taken = new Map();
     for (const [k, n] of moving) {
       if (staying.has(n))
@@ -215,6 +268,7 @@ async function move(db, words) {
   const log = logger(db, counts);
 
   // 1. The chat tables and screen_change leave the public schema (kept in seed_move for --down).
+  /** @type {string[]} */
   const left = [];
   for (const t of LEFT_OUT_TABLES) {
     if (await exists(db, "public", t)) {
@@ -241,6 +295,7 @@ async function move(db, words) {
     await db.query(`alter table public.${q(t)} rename column ${q(c)} to ${q(n)}`);
     await log("rename_column", { table: t, old: c, new: n });
   }
+  /** @type {[string, (c: string) => boolean, string][]} */
   const NAMED = [
     ["member", c => c === "nexus_identity", "identity"],
     ["message", c => c === "unipile_id", "provider_message_id"],
@@ -256,6 +311,7 @@ async function move(db, words) {
   }
 
   // 4. Constraint names (B11, B18), then the index names that no constraint owns.
+  /** @type {{ [name: string]: string }} */
   const NAMED_CON = { member_nexus_identity_filled: "member_identity_filled" };
   for (const con of await constraintsOf(db, "public")) {
     let n = R.name(con.name);
@@ -264,6 +320,7 @@ async function move(db, words) {
     await db.query(`alter table public.${q(con.t)} rename constraint ${q(con.name)} to ${q(n)}`);
     await log("rename_constraint", { table: con.t, old: con.name, new: n });
   }
+  /** @type {{ [name: string]: string }} */
   const NAMED_IDX = {
     message_connection_unipile_key: "message_connection_provider_message_id_key",
     connection_unipile_account_id_idx: "connection_provider_account_id_idx"
@@ -283,7 +340,7 @@ async function move(db, words) {
     await db.query("alter table public.member add column identity_kind text");
     await log("add_column", { table: "member", column: "identity_kind" });
     const r = await db.query("update public.member set identity_kind = 'nexus'");
-    bump("member", r.rowCount);
+    bump("member", r.rowCount ?? 0);
     await db.query("alter table public.member alter column identity_kind set not null");
     await db.query(
       "alter table public.member add constraint member_identity_kind_filled check (btrim(identity_kind) <> '')"
@@ -321,7 +378,9 @@ async function move(db, words) {
     await log("drop_constraint", { table: con.t, name: con.name, def: con.def });
     for (const col of con.cols) {
       for (const [v, n] of pairs) {
-        const rows = (await db.query(`select id from public.${q(con.t)} where ${q(col)} = $1 order by id`, [v])).rows;
+        /** @type {{ rows: { id: string | number }[] }} */
+        const idsOf = await db.query(`select id from public.${q(con.t)} where ${q(col)} = $1 order by id`, [v]);
+        const rows = idsOf.rows;
         for (const { id } of rows) {
           await db.query(`update public.${q(con.t)} set ${q(col)} = $1 where id = $2`, [n, id]);
           await log("update_row", { table: con.t, column: col, id, old: v });
@@ -334,7 +393,9 @@ async function move(db, words) {
   }
   // The stage dates of a pipeline entry are keyed by stage: the key follows the stage value (B22).
   if (await exists(db, "public", STAGE_TABLE)) {
-    const rows = (await db.query(`select id, stage_dates from public.${STAGE_TABLE} order by id`)).rows;
+    /** @type {{ rows: { id: string | number, stage_dates: { [stage: string]: unknown } | null }[] }} */
+    const stageRows = await db.query(`select id, stage_dates from public.${STAGE_TABLE} order by id`);
+    const rows = stageRows.rows;
     for (const { id, stage_dates: sd } of rows) {
       if (!sd || typeof sd !== "object") continue;
       const keys = Object.keys(sd);
@@ -348,10 +409,13 @@ async function move(db, words) {
 
   // 7. State keys (B26) and role values (B25) of the stored documents.
   if (await exists(db, "public", "app_state")) {
-    const rows = (await db.query("select key, value from public.app_state order by key")).rows;
+    /** @type {{ rows: { key: string, value: Json }[] }} */
+    const stateRows = await db.query("select key, value from public.app_state order by key");
+    const rows = stateRows.rows;
     for (const { key, value } of rows) {
       const nextKey = R.key(key);
       let roles = 0;
+      /** @param {Json} v @returns {Json} */
       const walk = v => {
         if (Array.isArray(v)) return v.map(walk);
         if (v && typeof v === "object") {
@@ -386,11 +450,15 @@ async function move(db, words) {
 
   // 8. The stored documents and the CRM copy (0007): the tables the seed's server had not made yet.
   const docs = listScripts().find(s => s.name === DOCS_SCRIPT);
+  if (!docs) throw new MigrationError(`refused: the script ${DOCS_SCRIPT} is missing`);
   const docTables = [...docs.upSql.matchAll(/create table if not exists ([a-z_]+)/g)].map(m => m[1]);
   const docExt = [...docs.upSql.matchAll(/create extension if not exists ([a-z_]+)/g)].map(m => m[1]);
+  /** @type {string[]} */
   const missing = [];
   for (const t of docTables) if (!(await exists(db, "public", t))) missing.push(t);
-  const extBefore = new Set((await db.query("select extname from pg_extension")).rows.map(x => x.extname));
+  /** @type {{ rows: { extname: string }[] }} */
+  const extRows = await db.query("select extname from pg_extension");
+  const extBefore = new Set(extRows.rows.map(x => x.extname));
   if (missing.length || docExt.some(e => !extBefore.has(e))) {
     await db.query("set local search_path = public");
     await db.query(docs.upSql);
@@ -400,9 +468,11 @@ async function move(db, words) {
 
   // 9. The ledger: one row per neutral script, with its checksum (the old rows are logged).
   const scripts = listScripts();
-  const ledger = (
-    await db.query(`select id, name, checksum, applied_at::text as applied_at from public.${LEDGER} order by id`)
-  ).rows;
+  /** @type {{ rows: LedgerRow[] }} */
+  const ledgerRows = await db.query(
+    `select id, name, checksum, applied_at::text as applied_at from public.${LEDGER} order by id`
+  );
+  const ledger = ledgerRows.rows;
   const same =
     ledger.length === scripts.length &&
     scripts.every((s, i) => ledger[i].id === s.id && ledger[i].name === s.name && ledger[i].checksum === s.checksum);
@@ -421,17 +491,23 @@ async function move(db, words) {
   return { counts, changedRows, left };
 }
 
+/** @param {Db} db @param {{ counts: StepCounts, changedRows: Map<string, number>, left: string[] }} result @param {Set<string>} renamedTables */
 async function report(db, { counts, changedRows, left }, renamedTables) {
+  /** @type {string[]} */
   const lines = [];
   for (const t of await tablesOf(db, "public")) {
-    const n = (await db.query(`select count(*)::int as n from public.${q(t)}`)).rows[0].n;
+    /** @type {{ rows: { n: number }[] }} */
+    const total = await db.query(`select count(*)::int as n from public.${q(t)}`);
+    const n = total.rows[0].n;
     lines.push(`${t}  rows ${n}  changed ${changedRows.get(t) ?? 0}${renamedTables.has(t) ? "  renamed" : ""}`);
   }
   for (const t of left) {
-    const n = (await db.query(`select count(*)::int as n from ${BACKUP}.${q(t)}`)).rows[0].n;
+    /** @type {{ rows: { n: number }[] }} */
+    const total = await db.query(`select count(*)::int as n from ${BACKUP}.${q(t)}`);
+    const n = total.rows[0].n;
     lines.push(`${t}  rows ${n}  left out (kept in schema ${BACKUP} for --down)`);
   }
-  const c = k => counts[k] ?? 0;
+  const c = (/** @type {string} */ k) => counts[k] ?? 0;
   const schema =
     c("rename_table") +
     c("rename_column") +
@@ -455,9 +531,12 @@ async function report(db, { counts, changedRows, left }, renamedTables) {
 
 /* ---------------- down ---------------- */
 
+/** @param {Db} db */
 async function down(db) {
   if (!(await exists(db, BACKUP, "step"))) return ["nothing to reverse: no move recorded (schema seed_move absent)"];
-  const steps = (await db.query(`select seq, kind, info from ${BACKUP}.step order by seq desc`)).rows;
+  /** @type {{ rows: Step[] }} */
+  const stepRows = await db.query(`select seq, kind, info from ${BACKUP}.step order by seq desc`);
+  const steps = stepRows.rows;
   let rows = 0;
   for (const { kind, info: i } of steps) {
     switch (kind) {
@@ -513,7 +592,7 @@ async function down(db) {
         await db.query(`alter table ${BACKUP}.${q(i.table)} set schema public`);
         break;
       case "ledger": {
-        const n = (await db.query(`delete from public.${LEDGER}`)).rowCount;
+        const n = (await db.query(`delete from public.${LEDGER}`)).rowCount ?? 0;
         for (const r of i.rows)
           await db.query(`insert into public.${LEDGER} (id, name, checksum, applied_at) values ($1, $2, $3, $4)`, [
             r.id,
@@ -535,8 +614,10 @@ async function down(db) {
 
 /* ---------------- schema diff ---------------- */
 
+/** @param {Db} db @param {string} schema @returns {Promise<Set<string>>} */
 async function shape(db, schema) {
-  const strip = s => s.replaceAll(`${schema}.`, "").replaceAll("public.", "");
+  const strip = (/** @type {string} */ s) => s.replaceAll(`${schema}.`, "").replaceAll("public.", "");
+  /** @type {{ rows: { t: string, c: string, type: string, nn: boolean, def: string | null, note: string | null }[] }} */
   const cols = await db.query(
     `select c.relname as t, a.attname as c, format_type(a.atttypid, a.atttypmod) as type, a.attnotnull as nn,
       pg_get_expr(d.adbin, d.adrelid) as def, col_description(c.oid, a.attnum) as note
@@ -545,11 +626,13 @@ async function shape(db, schema) {
     where n.nspname = $1 and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped`,
     [schema]
   );
+  /** @type {{ rows: { t: string, note: string | null }[] }} */
   const tabs = await db.query(
     `select c.relname as t, obj_description(c.oid, 'pg_class') as note from pg_class c
     join pg_namespace n on n.oid = c.relnamespace where n.nspname = $1 and c.relkind in ('r', 'p')`,
     [schema]
   );
+  /** @type {Set<string>} */
   const out = new Set();
   for (const r of tabs.rows) out.add(`table ${r.t}${r.note ? ` comment ${r.note}` : ""}`);
   for (const r of cols.rows)
@@ -561,6 +644,7 @@ async function shape(db, schema) {
   return out;
 }
 
+/** @param {Db} db */
 async function schemaDiff(db) {
   await db.query("set local search_path = public");
   const moved = await shape(db, "public");
@@ -569,14 +653,15 @@ async function schemaDiff(db) {
   await db.query(LEDGER_SQL);
   for (const s of listScripts()) await db.query(s.upSql);
   const neutral = await shape(db, REF);
+  /** @type {string[]} */
   const lines = [];
   for (const x of [...moved].sort()) if (!neutral.has(x)) lines.push(`only in the moved database: ${x}`);
   for (const x of [...neutral].sort()) if (!moved.has(x)) lines.push(`only in the neutral migrations: ${x}`);
   if (!(await exists(db, "public", LEDGER))) lines.push(`ledger ${LEDGER} missing`);
   else {
-    const ledger = new Map(
-      (await db.query(`select id, name, checksum from public.${LEDGER}`)).rows.map(r => [r.id, r])
-    );
+    /** @type {{ rows: { id: string, name: string, checksum: string }[] }} */
+    const ledgerRows = await db.query(`select id, name, checksum from public.${LEDGER}`);
+    const ledger = new Map(ledgerRows.rows.map(r => [r.id, r]));
     for (const s of listScripts()) {
       const r = ledger.get(s.id);
       if (!r) lines.push(`ledger: ${s.name} not recorded`);
@@ -617,9 +702,10 @@ async function main() {
         lines = await down(db);
         keep = true;
       } else {
+        if (!o.crm || !o.role) throw new MigrationError("--old-crm-word and --old-role-word are both needed", 2);
         const R = renamer(o.crm, o.role);
         const renamed = new Set((await tablesOf(db, "public")).filter(t => R.name(t) !== t).map(t => R.name(t)));
-        const result = await move(db, o);
+        const result = await move(db, { crm: o.crm, role: o.role });
         lines = await report(db, result, renamed);
         if (o.mode === "dry-run") lines.push("dry run: rolled back, nothing changed");
         keep = o.mode === "move";

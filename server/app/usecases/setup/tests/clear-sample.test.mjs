@@ -11,9 +11,16 @@ import { createDatabase } from "../../../db/database.mjs";
 import { testDatabaseUrl } from "../../../db/test-server.mjs";
 import { clearSample, holdsSample, withoutSample } from "../clear-sample.mjs";
 
-/** @returns {Record<string, any>} the seed's documents, without their envelopes */
-const seeded = () => Object.fromEntries(sampleRows().map(r => [r.key, r.value.d ?? r.value]));
-/** @returns {Record<string, any>} the seed's documents after a person worked beside them */
+/** what the database hands back of a document */
+const asJson = (/** @type {object} */ o) => JSON.parse(JSON.stringify(o));
+/** the seed's documents, without their envelopes */
+const seeded = () =>
+  asJson(
+    Object.fromEntries(
+      sampleRows().map(r => [r.key, r.value instanceof Object && "d" in r.value ? r.value.d : r.value])
+    )
+  );
+/** the seed's documents after a person worked beside them */
 function lived() {
   const { "x.found.0": found, ...d } = seeded();
   d["x.needs"] = [
@@ -45,11 +52,12 @@ function lived() {
 test("what a person made stays, and still points at its own need once the sample's place is gone", () => {
   const all = lived(),
     before = JSON.stringify(all),
-    /** @type {{ docs: Record<string, any>, found: Record<string, any> }} */
-    { docs: out, found } = withoutSample(
-      all.d,
-      all.found,
-      new Set(seeded()["x.tasks"].map((/** @type {{ t: string, s: string }} */ t) => `${t.t}\n${t.s}`))
+    { docs: out, found } = asJson(
+      withoutSample(
+        all.d,
+        all.found,
+        new Set(seeded()["x.tasks"].map((/** @type {{ t: string, s: string }} */ t) => `${t.t}\n${t.s}`))
+      )
     );
   assert.equal(JSON.stringify(all), before, "the documents read are not changed");
   assert.deepEqual(

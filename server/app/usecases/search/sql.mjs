@@ -21,6 +21,7 @@ const TO = GROUPS.map(([from, to]) => to.repeat([...from].length)).join("");
 if ([...FROM].length !== [...TO].length) throw new Error("fold tables differ in length");
 
 /** The folded form of a text in JS: lower case, accents removed, spaces squeezed, trimmed. */
+/** @param {unknown} text */
 export function fold(text) {
   const map = new Map([...FROM].map((c, i) => [c, [...TO][i]]));
   return [...String(text ?? "").toLowerCase()]
@@ -31,13 +32,16 @@ export function fold(text) {
 }
 
 /** The folded form of an SQL expression (same rule as `fold`, without the space squeeze). */
-export const foldSql = expr => `translate(lower(coalesce(${expr}, '')), '${FROM}', '${TO.replace(/'/g, "''")}')`;
+export const foldSql = (/** @type {string} */ expr) =>
+  `translate(lower(coalesce(${expr}, '')), '${FROM}', '${TO.replace(/'/g, "''")}')`;
 
 /** An ISO UTC moment with Z inside a JSON value (the db layer converts only top-level columns). */
-export const isoSql = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const isoSql = (/** @type {string} */ expr) =>
+  `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 /** The display title of a need: the first non-empty line of the client's text. */
-export const needTitleSql = alias => `nullif(btrim(split_part(btrim(${alias}.client_text), E'\\n', 1)), '')`;
+export const needTitleSql = (/** @type {string} */ alias) =>
+  `nullif(btrim(split_part(btrim(${alias}.client_text), E'\\n', 1)), '')`;
 
 /**
  * CTEs: the caller's team (membership in force), each member's team in force, and the needs the

@@ -4,16 +4,20 @@
    also recorded, in the same transaction, in the do-not-contact outbox (usecases/outreach/opt-out-outbox.mjs), where it stays even if the
    rule is taken off; a team's own rule stays the team's. */
 
+/** @import { TeamArgs, ActionInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
 import { productName } from "../../../settings/load.mjs";
 import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
 
+/** @param {TeamArgs<ActionInput<"add-rule-of-contact">>} args */
 export async function addRuleOfContact({ tx, me, input, at }) {
   if ((input.scope === "team") !== (input.teamId !== null))
     throw refuse("invalid", "A team rule names its team; a firm rule names none.", "teamId");
   if (input.scope === "team" && input.teamId !== me.team.id) throw refuse("forbidden", OWN_TEAM_ONLY, "teamId");
   const t = input.target;
+  /** @type {Rows<{ id: string, url?: string | null, sample?: boolean }>} */
   const found =
     t.kind === "person"
       ? await tx.query("select id, profile_url as url, sample from person where id = $1", [t.personId])

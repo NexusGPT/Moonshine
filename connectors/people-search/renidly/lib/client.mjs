@@ -75,12 +75,12 @@ export async function renidlySettingKey() {
 }
 registerSettingKey("renidly", renidlySettingKey);
 /** The key the server uses (provider-keys V2): the key typed on the Connections page, else the setting; "" when neither, or when a typed key
-    does not open on this server (renidlyAccess says why). Never logged. @param {unknown} db */
+    does not open on this server (renidlyAccess says why). Never logged. @param {import("../../../../server/app/db/database.mjs").Database | null} [db] */
 export async function renidlyKey(db) {
   const k = await providerKey("renidly", renidlySettingKey, db);
   return k.error ? "" : k.key;
 }
-/** @param {unknown} db @returns {Promise<{ key: string, error?: undefined } | { key?: undefined, error: string }>} */
+/** @param {import("../../../../server/app/db/database.mjs").Database | null} [db] @returns {Promise<{ key: string, error?: undefined } | { key?: undefined, error: string }>} */
 export async function renidlyAccess(db) {
   if (!switchedOn())
     return {

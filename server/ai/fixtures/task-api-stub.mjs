@@ -24,8 +24,12 @@
 
 import http from "node:http";
 
+/** @typedef {{ [key: string]: unknown }} JsonMap */
+
 const API = "/api/public/v1";
+/** @type {readonly unknown[]} */
 const PROVIDERS = ["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"];
+/** @type {readonly unknown[]} */
 const REASONING = [
   "minimal",
   "low",
@@ -66,11 +70,13 @@ const GENERATION_FIELDS = [
   "documentTemplateId"
 ];
 
+/** @param {unknown} v @returns {v is JsonMap} */
 const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v @returns {v is string} */
 const isText = v => typeof v === "string" && v.trim() !== "";
 
 /** The first fault of a modelOverride, or null. */
-function overrideFault(o) {
+function overrideFault(/** @type {unknown} */ o) {
   if (!isMap(o)) return "modelOverride must be an object";
   if (!isText(o.modelName)) return "modelOverride.modelName is required";
   if (!PROVIDERS.includes(o.modelProvider)) return `modelOverride.modelProvider must be one of ${PROVIDERS.join(", ")}`;
@@ -80,7 +86,7 @@ function overrideFault(o) {
 }
 
 /** The first fault of a field map of generation (a flat map of JSON Schema nodes, no outer wrapper), or null. */
-function mapFault(name, m) {
+function mapFault(/** @type {string} */ name, /** @type {unknown} */ m) {
   if (m === undefined) return null;
   if (!isMap(m)) return `generation.${name} must be an object`;
   if (m.type === "object" && isMap(m.properties))
@@ -91,7 +97,7 @@ function mapFault(name, m) {
 }
 
 /** The value at a local JSON pointer ("#/a/b") of a format, or undefined. */
-function pointed(format, ref) {
+function pointed(/** @type {unknown} */ format, /** @type {unknown} */ ref) {
   if (typeof ref !== "string" || !ref.startsWith("#/")) return undefined;
   let at = format;
   for (const part of ref
@@ -112,7 +118,8 @@ const NAMED = ["properties", "patternProperties", "$defs", "definitions"];
 export const MAX_ALTERNATIVES = 12;
 
 /** The alternative forms of one format (a flat map of fields): the branches of every anyOf and oneOf, added up. */
-export function alternativesOf(format) {
+export function alternativesOf(/** @type {unknown} */ format) {
+  /** @param {unknown} node @returns {number} */
   const visit = node => {
     if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
     if (!isMap(node)) return 0;
@@ -129,9 +136,11 @@ export function alternativesOf(format) {
 
 /** The first fault the service finds in one format (a flat map of fields), or null: a reference that does not resolve
     inside the format, prefixItems, or more alternative forms than MAX_ALTERNATIVES. */
-export function formatFault(name, format) {
+export function formatFault(/** @type {string} */ name, /** @type {unknown} */ format) {
   if (!isMap(format)) return null;
+  /** @type {string | null} */
   let fault = null;
+  /** @param {unknown} node @returns {void} */
   const visit = node => {
     if (fault) return;
     if (Array.isArray(node)) {
@@ -160,13 +169,13 @@ export function formatFault(name, format) {
   return fault;
 }
 
-const generationFault = g =>
+const generationFault = (/** @type {unknown} */ g) =>
   isMap(g)
     ? (formatFault("jsonInputSchema", g.jsonInputSchema) ?? formatFault("jsonOutputSchema", g.jsonOutputSchema))
     : null;
 
 /** The first fault of a creation body, or null. */
-function createFault(b) {
+function createFault(/** @type {unknown} */ b) {
   if (!isMap(b)) return "the body must be an object";
   const extra = Object.keys(b).filter(k => !CREATE_FIELDS.includes(k));
   if (extra.length) return `unknown fields: ${extra.join(", ")}`;
@@ -192,12 +201,15 @@ function createFault(b) {
   );
 }
 
+/** @param {{ answers?: { [id: string]: unknown }, keys?: string[] | null, tasks?: { [id: string]: { generation?: unknown } } }} [opts] */
 export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} } = {}) {
+  /** @type {{ method: string | undefined, path: string | undefined, body: unknown }[]} */
   const calls = [];
+  /** @type {{ id: string, body: JsonMap }[]} */
   const created = [];
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", c => {
+    req.on("data", (/** @type {Buffer} */ c) => {
       raw += c;
     });
     req.on("end", () => {
@@ -208,11 +220,12 @@ export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} }
         body = raw;
       }
       calls.push({ method: req.method, path: req.url, body });
-      const send = (code, obj) => {
+      const send = (/** @type {number} */ code, /** @type {unknown} */ obj) => {
         res.writeHead(code, { "content-type": "application/json" });
         res.end(JSON.stringify(obj));
       };
-      const fail = (code, error, message) => send(code, { success: false, error: { code: error, message } });
+      const fail = (/** @type {number} */ code, /** @type {string} */ error, /** @type {string} */ message) =>
+        send(code, { success: false, error: { code: error, message } });
       const url = new URL(req.url || "/", "http://127.0.0.1");
       if (!url.pathname.startsWith(API + "/")) return fail(404, "NOT_FOUND", "no such address");
       const key = req.headers["api-key"];

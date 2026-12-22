@@ -5,12 +5,14 @@
    row has no membership in force (usecases/team/sql-parts.mjs INFORCE_CTE). A recruiter is refused by the action's
    own role check (partner); a team lead of another team by memberOfMyTeam (403). Not pending: 409. */
 
+/** @import { TeamArgs, TeamLaneInput } from "../types.ts" */
 import { change, refuse } from "./write.mjs";
 import { memberOfMyTeam } from "./scope.mjs";
 import { PENDING_KIND, REMOVED_KIND, deleteInvitationCode } from "../../identity/invitations.mjs";
 
 export const NOT_PENDING = "This person has already signed up: remove them instead.";
 
+/** @param {TeamArgs<TeamLaneInput<"withdraw-invitation">>} args */
 export async function withdrawInvitation({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
   const row = (

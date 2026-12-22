@@ -1,6 +1,8 @@
 /* From CRM JSON:API rows to the contract shapes (README.md, "Mapping"). Every value leaves through its
    contract schema: a row the schema refuses throws `internal`, never a half-shaped row. */
 
+/** @import { Row } from "./v3/map-common.mjs" */
+/** @import { CrmPerson } from "../../../../src/contracts/types.ts" */
 import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.mjs";
 import { CrmAdapterError } from "../../sample/lib/errors.mjs";
 import { INTERVIEW_ACTION_TYPES, KINDS } from "./constants.mjs";
@@ -9,9 +11,10 @@ import { productName } from "../../../../server/settings/load.mjs";
 const UNREADABLE = `CRM answered something ${productName()} cannot read.`;
 
 /** `candidate:<crm id>` or `resource:<crm id>`. */
-export const recordKey = (kind, crmId) => `${kind}:${crmId}`;
+export const recordKey = (/** @type {string} */ kind, /** @type {string} */ crmId) => `${kind}:${crmId}`;
 
 /** @returns {{ kind: 'candidate'|'resource', crmId: string } | null} null: not a CRM record id (an Moonshine id). */
+/** @param {unknown} personId */
 export function parseKey(personId) {
   const m = /^(candidate|resource):([^\s:]+)$/.exec(String(personId));
   const kind = m && KINDS.find(k => k === m[1]);
@@ -19,19 +22,20 @@ export function parseKey(personId) {
 }
 
 /** "YYYY-MM-DD" when the text starts with a calendar date, else null. */
-export const dayOf = text =>
+export const dayOf = (/** @type {unknown} */ text) =>
   typeof text === "string" && /^\d{4}-\d{2}-\d{2}/.test(text) && !Number.isNaN(Date.parse(text.slice(0, 10)))
     ? text.slice(0, 10)
     : null;
 
 /** ISO UTC moment of a CRM time text, else null. */
-export const momentOf = text => {
+export const momentOf = (/** @type {unknown} */ text) => {
   if (typeof text !== "string" || text.trim() === "") return null;
   const t = Date.parse(text);
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 };
 
 /** The unit of a row: the name of its pole in `included`, else of its agency, else null (assumption). */
+/** @param {Row | null | undefined} row @param {Row[]} included */
 export function unitOf(row, included) {
   for (const rel of ["pole", "agency"]) {
     const ref = row?.relationships?.[rel]?.data;
@@ -43,9 +47,10 @@ export function unitOf(row, included) {
   return null;
 }
 
-const fullName = a =>
+const fullName = (/** @type {{ [name: string]: unknown } | null | undefined} */ a) =>
   `${typeof a?.firstName === "string" ? a.firstName.trim() : ""} ${typeof a?.lastName === "string" ? a.lastName.trim() : ""}`.trim();
 
+/** @template {import("zod").ZodType} S @param {S} schema @param {unknown} value @param {string} kind @returns {import("zod").output<S>} */
 const parseOut = (schema, value, kind) => {
   const r = schema.safeParse(value);
   if (r.success) return r.data;
@@ -54,8 +59,10 @@ const parseOut = (schema, value, kind) => {
 };
 
 /** The latest interview action of a person, from a list of CRM actions, or null. */
+/** @param {unknown} actions @param {import("./constants.mjs").Kind} kind */
 export function latestInterview(actions, kind) {
   const types = INTERVIEW_ACTION_TYPES[kind];
+  /** @type {{ id: string, at: string, text: string | null } | null} */
   let best = null;
   for (const a of Array.isArray(actions) ? actions : []) {
     const at = momentOf(a?.attributes?.startDate);
@@ -95,6 +102,7 @@ export function toPerson(row, kind, included, over = {}) {
 }
 
 /** A CrmPerson plus its latest interview as a CrmAdapterRecord. */
+/** @param {CrmPerson} person @param {{ at: string, text: string | null } | null} interview */
 export function toRecord(person, interview) {
   return parseOut(
     crmAdapterRecordSchema,
@@ -109,11 +117,11 @@ export function toRecord(person, interview) {
 }
 
 /** Order of a list: soonest bench end first (nulls last), then latest interview first, then name, then id. */
-export const byBenchEnd = (x, y) =>
+export const byBenchEnd = (/** @type {CrmPerson} */ x, /** @type {CrmPerson} */ y) =>
   (x.benchEnd ?? "9999").localeCompare(y.benchEnd ?? "9999") ||
   x.name.localeCompare(y.name) ||
   x.id.localeCompare(y.id);
-export const byLastInterview = (x, y) =>
+export const byLastInterview = (/** @type {CrmPerson} */ x, /** @type {CrmPerson} */ y) =>
   (y.lastInterview ?? "").localeCompare(x.lastInterview ?? "") ||
   x.name.localeCompare(y.name) ||
   x.id.localeCompare(y.id);

@@ -22,6 +22,9 @@
    No specialty in the writer's plan.mainFunction (absent, null or empty in fr, nl and en): not called, outcome no-specialty.
    Steps of this file: read-need, judge-profile, write-message, write-keywords (the search), check-keywords (the core check). */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { RunInput } from "../../../connectors/contracts/ai-steps.mjs" */
+/** @import { NeedSearch, NeedSearchAnswer } from "./_ai-need-search.mjs" */
 import path from "node:path";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -50,6 +53,7 @@ import {
 import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
 import {
   askStep,
+  failureOf,
   stepReason,
   needTextSchema,
   jsonFieldSchema,
@@ -67,13 +71,14 @@ export const STEP_TIMING = { timeoutMs: 45000 }; /* writer-wait W6: docs/CONSTAN
 const WRITE_LANGUAGES = ["en", "fr", "nl"];
 const today = () => new Date().toISOString().slice(0, 10);
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the AI");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
 /** One step for the route: { output, sample }, the output inside the step's contract schema; else 503 in words. */
+/** @template T @param {Ctx} ctx @param {string} step @param {RunInput["input"]} input @param {z.ZodType<T>} schema */
 async function run(ctx, step, input, schema) {
   let got;
   try {
@@ -107,12 +112,13 @@ const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 
 /** The app's spoken languages and its five levels, read ONCE at load from the screens' lists file (window.O01LISTS
     `lang` and `lang_level`, the way _ai-read-search.mjs loadFields reads it). Unreadable: null, and no search. */
-function loadLanguageLists(file) {
+function loadLanguageLists(/** @type {string} */ file) {
+  /** @type {{ window: { O01LISTS?: { [key: string]: { values?: (string | { v?: string })[] } } } }} */
   const box = { window: {} };
   vm.createContext(box);
   vm.runInContext(readFileSync(file, "utf8"), box, { timeout: 5000 });
   /* Array.from: a list of this realm, not of the lists file's context. */
-  const values = k =>
+  const values = (/** @type {string} */ k) =>
     Array.from(box.window.O01LISTS?.[k]?.values ?? [], x => (typeof x === "string" ? x : x?.v)).filter(
       x => typeof x === "string" && x
     );
@@ -120,12 +126,13 @@ function loadLanguageLists(file) {
   if (!lists.languages.length || lists.levels.length !== 5) throw new Error("no language list or not five levels");
   return lists;
 }
+/** @type {{ languages: string[], levels: string[] } | null} */
 let LANGUAGE_LISTS = null;
 try {
   LANGUAGE_LISTS = loadLanguageLists(LISTS_FILE);
 } catch (err) {
   console.error(
-    `${SEARCH_LOG}: the app's language lists could not be read (${err?.code ?? err?.name ?? "error"}); read-need answers search null`
+    `${SEARCH_LOG}: the app's language lists could not be read (${failureOf(err).code ?? failureOf(err).name ?? "error"}); read-need answers search null`
   );
 }
 export const languageLists = () => LANGUAGE_LISTS;
@@ -137,7 +144,12 @@ export const checkIdle = () => checkOf("no-core");
 /** The core check (step check-keywords) of one writer answer: { search, check, sample }. Fails open (the writer's search unchanged),
     never throws, never waits longer than the smaller of CORE_CHECK_TIMING.timeoutMs and leftMs - CORE_CHECK_TIMING.marginMs; not
     called with less than minLeftMs left. */
-async function coreCheck(rawOut, search, text, leftMs) {
+async function coreCheck(
+  /** @type {NeedSearchAnswer} */ rawOut,
+  /** @type {NeedSearch | null} */ search,
+  /** @type {string} */ text,
+  /** @type {number} */ leftMs
+) {
   const terms = coreTerms(search);
   if (!search || !terms.length) return { search, check: checkOf("no-core"), sample: false };
   const specialty = specialtyOf(rawOut);
@@ -157,11 +169,11 @@ async function coreCheck(rawOut, search, text, leftMs) {
     const applied = applyCheck(search, terms, reading);
     return { search: applied.search, check: { ...applied.check, ms: ms() }, sample };
   } catch (err) {
-    return { search, check: checkOf(err?.timedOut ? "late" : "failed", { ms: ms() }), sample: false };
+    return { search, check: checkOf(failureOf(err).timedOut ? "late" : "failed", { ms: ms() }), sample: false };
   }
 }
 /** A text with every copy of `text` (as given, trimmed, JSON-escaped) cut out: an error may echo the request. */
-function cutText(msg, text) {
+function cutText(/** @type {unknown} */ msg, /** @type {string} */ text) {
   let t = String(msg ?? "");
   const forms = [text, text.trim(), JSON.stringify(text).slice(1, -1), JSON.stringify(text.trim()).slice(1, -1)];
   for (const f of [...new Set(forms)].filter(x => x.length > 0).sort((a, b) => b.length - a.length))
@@ -174,9 +186,19 @@ function cutText(msg, text) {
     in its form (noSearch included), else a plain reason with the text cut out; outcome and line: codes, counts and time only (line = the
     log line); sample: true when the search's step or its check answered a canned sample.
     Never throws, never waits longer than `limitMs` (default SEARCH_TIMING.timeoutMs). */
-export async function needSearch(text, title, limitMs = SEARCH_TIMING.timeoutMs) {
+export async function needSearch(
+  /** @type {string} */ text,
+  /** @type {string | null} */ title,
+  limitMs = SEARCH_TIMING.timeoutMs
+) {
   const t0 = Date.now();
-  const done = (search, outcome, reason = null, check = checkIdle(), sample = false) => {
+  const done = (
+    /** @type {NeedSearch | null} */ search,
+    /** @type {string} */ outcome,
+    /** @type {string | null} */ reason = null,
+    check = checkIdle(),
+    sample = false
+  ) => {
     const ms = Date.now() - t0;
     return {
       search,
@@ -194,13 +216,14 @@ export async function needSearch(text, title, limitMs = SEARCH_TIMING.timeoutMs)
   try {
     got = await askStep(NEED_SEARCH_STEP, { text, title, languageList: LANGUAGE_LISTS.languages }, limitMs);
   } catch (err) {
-    if (err?.timedOut) return done(null, "failed late", stepReason(err, NEED_SEARCH_STEP, limitMs));
+    const fail = failureOf(err);
+    if (fail.timedOut) return done(null, "failed late", stepReason(err, NEED_SEARCH_STEP, limitMs));
     return done(
       null,
-      `failed ${err?.name === "StepError" ? "not-ready" : (err?.code ?? "error")}`,
-      err?.name === "StepError"
+      `failed ${fail.name === "StepError" ? "not-ready" : (fail.code ?? "error")}`,
+      fail.name === "StepError"
         ? stepReason(err, NEED_SEARCH_STEP, limitMs)
-        : `${SEARCH_TASK} failed: ${cutText(err?.message ?? err, text)}`
+        : `${SEARCH_TASK} failed: ${cutText(fail.message ?? err, text)}`
     );
   }
   const out = got.output;
@@ -262,7 +285,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/read-need",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, readNeedBodySchema);
       /* Both steps are asked at once; the search never rejects. */
@@ -290,7 +313,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/score-person",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, scorePersonBodySchema);
       const input = scorePersonInput(b, today());
@@ -304,7 +327,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/write-message",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, writeMessageBodySchema);
       const { output, sample } = await run(

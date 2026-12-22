@@ -18,6 +18,7 @@ export const KINDS = Object.freeze([
 
 /* The kinds a settings file may leave out, with the connector chosen then: a file written before the kind existed
    keeps working, and sends no e-mail. */
+/** @type {{ [kind: string]: string }} */
 export const OPTIONAL_KINDS = Object.freeze({ email: "off" });
 
 /* The words a screen shows for a kind (the connector's own label comes from the connector). */

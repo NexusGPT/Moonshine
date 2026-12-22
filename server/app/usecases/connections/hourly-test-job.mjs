@@ -7,6 +7,12 @@
    that throws is logged at error level and counted in the status. Never fire-and-forget silently:
    `status()` answers what the last round did. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { UnipilePort } from "./test-connection.mjs" */
+/** @import { Publish } from "../types.ts" */
+/** What the last round did (status()).
+    @typedef {{ rounds: number, lastRoundAt: string | null, lastClaimed: number, lastPassed: number, lastFailed: number,
+      lastErrors: { connectionId: string | null, message: string }[], skipped: string | null }} Status */
 import { CLAIM_GAP_MINUTES, HOURLY_MS, LOG } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 import { testConnection } from "./test-connection.mjs";
@@ -21,13 +27,17 @@ where id in (
 )
 returning id, member_id`;
 
+/** The running job. @typedef {{ runOnce: () => Promise<Status>, status: () => Status & { intervalMs: number }, stop: () => void, timer: ReturnType<typeof setInterval> }} Job */
+/** @type {Job | null} */
 let current = null;
 
 /**
- * @param {{ db: object, ports: { unipile: object, publish: Function }, intervalMs?: number, env?: object, now?: () => Date }} options
+ * @returns {Job}
+ * @param {{ db: Database, ports: { unipile: UnipilePort, publish: Publish }, intervalMs?: number, env?: NodeJS.Dict<string>, now?: () => Date }} options
  */
 export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = process.env, now = () => new Date() }) {
   if (current) return current;
+  /** @type {Status} */
   const status = {
     rounds: 0,
     lastRoundAt: null,
@@ -49,7 +59,10 @@ export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = proce
       return { ...status };
     }
     status.skipped = null;
-    const claimed = (await db.query(CLAIM_SQL, [at.toISOString(), CLAIM_GAP_MINUTES])).rows;
+    /** @type {Rows<{ id: string, memberId: string }>} */
+    const claim = await db.query(CLAIM_SQL, [at.toISOString(), CLAIM_GAP_MINUTES]);
+    const claimed = claim.rows;
+    /** @type {Status["lastErrors"]} */
     const errors = [];
     let passed = 0;
     let failed = 0;
@@ -59,8 +72,8 @@ export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = proce
         if (r.kind === "test passed") passed += 1;
         else failed += 1;
       } catch (err) {
-        console.error(`${LOG} hourly test of connection=${row.id} threw: ${err?.message ?? err}`);
-        errors.push({ connectionId: row.id, message: err?.message ?? String(err) });
+        console.error(`${LOG} hourly test of connection=${row.id} threw: ${err instanceof Error ? err.message : err}`);
+        errors.push({ connectionId: row.id, message: err instanceof Error ? err.message : String(err) });
       }
     }
     Object.assign(status, { lastClaimed: claimed.length, lastPassed: passed, lastFailed: failed, lastErrors: errors });
@@ -69,8 +82,8 @@ export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = proce
 
   const tick = () =>
     runOnce().catch(err => {
-      console.error(`${LOG} hourly test round failed: ${err?.message ?? err}`);
-      status.lastErrors = [{ connectionId: null, message: err?.message ?? String(err) }];
+      console.error(`${LOG} hourly test round failed: ${err instanceof Error ? err.message : err}`);
+      status.lastErrors = [{ connectionId: null, message: err instanceof Error ? err.message : String(err) }];
     });
   const timer = setInterval(tick, intervalMs);
   timer.unref?.();

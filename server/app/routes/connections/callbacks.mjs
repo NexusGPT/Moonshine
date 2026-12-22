@@ -1,5 +1,7 @@
 /* Unipile's two calls into Moonshine. No person signs these: each address carries a token Moonshine signed. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
 import {
   applyStateReport,
   checkToken,
@@ -13,6 +15,7 @@ import { productName } from "../../../settings/load.mjs";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.mjs";
 
+/** @type {{ [word: string]: string | undefined }} */
 const WHY = {
   CREDENTIALS: "the sign-in is no longer valid, sign in again",
   PERMISSIONS: "the access was withdrawn, sign in again",
@@ -21,7 +24,7 @@ const WHY = {
   CONNECTING: "the account is still connecting",
   DELETED: "the account was removed at Unipile"
 };
-const text = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+const text = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 const textField = z.unknown().optional().transform(text);
 
 /** The sign-in report the messaging service sends when a member's account is connected. */
@@ -48,6 +51,7 @@ export const statusReportSchema = z.preprocess(
 );
 /** @typedef {z.infer<typeof statusReportSchema>} StatusReport */
 
+/** @param {Ctx} ctx @param {string} purpose @param {string} subject */
 function requireToken(ctx, purpose, subject) {
   const secretSet = text(deps.env[CONNECTIONS.NOTIFY_SECRET_VAR]);
   if (!secretSet)
@@ -61,7 +65,7 @@ function requireToken(ctx, purpose, subject) {
 }
 
 /** The test that runs by itself after a sign-in (J7.2). Its result is a test line; a throw is logged. */
-function selfTest(db, memberId, connectionId) {
+function selfTest(/** @type {Database} */ db, /** @type {string} */ memberId, /** @type {string} */ connectionId) {
   deps.lastSelfTest = testConnection(db, { memberId, connectionId, now: deps.now(), env: deps.env }, ports()).catch(
     err => {
       console.error(`${CONNECTIONS.LOG} self test after sign-in connection=${connectionId}: ${err?.message ?? err}`);
@@ -75,7 +79,7 @@ export const routes = [
   {
     method: "POST",
     path: CONNECTIONS.NOTIFY_PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const connectionId = text(ctx.query.get("c"));
       if (!connectionId) return ctx.fail("invalid", "The callback address names no account", "c");
       requireToken(ctx, "notify", connectionId);
@@ -105,7 +109,7 @@ export const routes = [
   {
     method: "POST",
     path: CONNECTIONS.STATUS_PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       requireToken(ctx, "status", "account-status");
       const { account_id: accountId, message: word } = await bodyOf(ctx, statusReportSchema);
       const state = CONNECTIONS.STATUS_WORDS[word] ?? "out of date";

@@ -49,11 +49,22 @@ export const contract = c => c;
 /** The default export of a connector's connect-window.js.
     @typedef {(kit: WindowKit, ctx: WindowCtx) => { el: HTMLElement, body: HTMLElement, close: () => void }} Mount */
 
+/** A JSON value (what JSON.parse gives). @typedef {null | boolean | number | string | JsonList | JsonObject} Json */
+/** @typedef {Json[]} JsonList */
+/** @typedef {{ [key: string]: Json }} JsonObject */
+
 /** The database as a connector asks it.
     @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }} Db */
 /** The environment a connector reads. @typedef {Record<string, string | undefined>} Env */
+/** The settings file as loaded (server/settings/load.mjs). @typedef {z.infer<typeof import("../../settings/schema.mjs").settingsSchema>} Settings */
+/** A connector's own settings, connector_settings.<kind>.<name> of the settings file. @typedef {{ [name: string]: string | number | boolean }} Own */
+/** The question the sign-in connector asks before it makes an account (server/app/identity/invitations.mjs).
+    @typedef {((email: string, given?: { code?: string }) => Promise<boolean>) & {
+      first?: (given?: { code?: string }) => Promise<boolean>,
+      release?: (email: string) => Promise<void>,
+      done?: (email: string, kind: string) => Promise<void> }} MayJoin */
 /** What the registry hands a connector's create() (server/connectors/registry.mjs); a test gives a part of it.
-    @typedef {{ settings?: object | null, env?: Env, db?: Db | null, key?: string | null, typedKey?: (() => string) | null }} Given */
+    @typedef {{ settings?: object | null, own?: Own, mayJoin?: MayJoin | null, env?: Env, db?: import("../../app/db/database.mjs").Database | null, key?: string | null, typedKey?: (() => string) | null }} Given */
 
 /* Every connector answers its Connect window's Test through connect.test({ key? }). */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();

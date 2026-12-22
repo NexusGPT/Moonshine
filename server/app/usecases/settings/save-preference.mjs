@@ -9,6 +9,9 @@
    whole row with preferenceSchema, write it.
    Out: { id, changes }: one change per field whose value changed, with before and after. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Preference } from "../../../../src/contracts/types.ts" */
 import { isDeepStrictEqual } from "node:util";
 import { preferenceSchema } from "../../../../src/contracts/index.mjs";
 import { DEFAULT_PREFERENCE, PREFERENCE_FIELDS, SIGNATURE_MAX } from "./constants.mjs";
@@ -17,6 +20,7 @@ import { SettingsRefusal } from "./refusal.mjs";
 
 const COLUMNS = "id, member_id, signature, language, sending_hours, weekly_targets, alerts, quiet_hours, sample";
 
+/** @param {ActionInput<"save-preference">} input */
 function check(input) {
   if (input.signature !== undefined && input.signature.length > SIGNATURE_MAX) {
     throw new SettingsRefusal(
@@ -33,9 +37,10 @@ function check(input) {
   }
 }
 
+/** @param {Database} db @param {{ memberId: string, input: ActionInput<"save-preference"> }} args */
 export async function savePreference(db, { memberId, input }) {
   check(input);
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     const id = `pref-${memberId}`;
     await tx.query(
       `insert into preference (${COLUMNS}) values ($1, $2, $3, $4, $5, $6, $7, $8, false) on conflict (member_id) do nothing`,
@@ -50,11 +55,13 @@ export async function savePreference(db, { memberId, input }) {
         null
       ]
     );
+    /** @type {Rows<Preference>} */
     const { rows } = await tx.query(`select ${COLUMNS} from preference where member_id = $1 for update`, [memberId]);
     const before = rows[0];
     const after = { ...before };
     for (const f of PREFERENCE_FIELDS)
-      if (input[f] !== undefined) after[f] = f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f];
+      if (input[f] !== undefined)
+        Object.assign(after, { [f]: f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f] });
     preferenceSchema.parse(after);
     await tx.query(
       "update preference set signature = $2, language = $3, sending_hours = $4, weekly_targets = $5, alerts = $6, quiet_hours = $7 where id = $1",

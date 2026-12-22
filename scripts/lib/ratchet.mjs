@@ -5,9 +5,16 @@
    --update writes it lower, so the baseline always says what is left. --update refuses to write when a count grew. */
 import { readFileSync, writeFileSync } from "node:fs";
 
-/** { grew: [[group, file, n, allowed]], shrank: [[group, file, n, allowed]] } */
+/** @typedef {{ [group: string]: { [file: string]: number } }} Counts */
+/**
+ * { grew: [[group, file, n, allowed]], shrank: [[group, file, n, allowed]] }
+ * @param {Counts} counts
+ * @param {Counts} baseline
+ */
 export function compare(counts, baseline) {
+  /** @type {[string, string, number, number][]} */
   const grew = [];
+  /** @type {[string, string, number, number][]} */
   const shrank = [];
   for (const group of new Set([...Object.keys(counts), ...Object.keys(baseline)])) {
     const now = counts[group] ?? {};
@@ -22,7 +29,7 @@ export function compare(counts, baseline) {
   return { grew, shrank };
 }
 
-const sorted = counts =>
+const sorted = (/** @type {Counts} */ counts) =>
   Object.fromEntries(
     Object.keys(counts)
       .sort()
@@ -30,8 +37,12 @@ const sorted = counts =>
       .map(g => [g, Object.fromEntries(Object.entries(counts[g]).sort())])
   );
 
-/** Checks counts against the baseline file, or writes it with update. Returns the exit code. */
+/**
+ * Checks counts against the baseline file, or writes it with update. Returns the exit code.
+ * @param {{ counts: Counts, file: string, command: string, update: boolean, says?: { [group: string]: string } }} run
+ */
 export function ratchet({ counts, file, command, update, says = {} }) {
+  /** @type {Counts} */
   let baseline = {};
   let fresh = false;
   try {

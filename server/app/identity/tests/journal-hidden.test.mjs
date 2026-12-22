@@ -11,11 +11,9 @@ const hooks = await import("../../test-hooks/hooks.mjs");
 
 test('a connector call with a field named code (or setupCode, invitationCode, otp) is journaled with "(hidden)" in its place', () => {
   const since = hooks.journalSeq();
-  const fake = hooks.journaled("crm", "invented", {
-    async lookup() {
-      return null;
-    }
-  });
+  /** @type {(asked: object) => Promise<null>} */
+  const lookup = async () => null;
+  const fake = hooks.journaled("crm", "invented", { lookup });
   fake.lookup({
     code: "AAAA-BBBB-CCCC",
     setupCode: "DDDD-EEEE-FFFF",

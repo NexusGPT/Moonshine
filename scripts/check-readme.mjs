@@ -37,10 +37,12 @@ const OUTSIDE_TOOLS = ["createdb", "curl", "git", "psql"];
 const md = existsSync(FILE) ? readFileSync(FILE, "utf8") : "";
 const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const scripts = pkg.scripts ?? {};
+/** @type {{ check: string, ok: boolean }[]} */
 const results = [];
-const note = (check, ok, line) => {
+const note = (/** @type {string} */ check, /** @type {boolean} */ ok, /** @type {string} */ line) => {
   console.log(`${ok ? "  ok  " : "  BAD "} ${check}: ${line}`);
-  if (!ok) results.find(r => r.check === check).ok = false;
+  const found = results.find(r => r.check === check);
+  if (!ok && found) found.ok = false;
 };
 for (const check of ["headings", "commands", "paths", "pictures", "dashes"]) results.push({ check, ok: true });
 
@@ -92,6 +94,10 @@ for (const l of codeLines) {
   if (c && !c.startsWith("#")) commands.push(c);
 }
 for (const m of proseText.matchAll(/`((?:pnpm|node)\s[^`\n]+)`/g)) commands.push(m[1].trim());
+/**
+ * @param {string} c
+ * @returns {[boolean, string]}
+ */
 function checkCommand(c) {
   const words = c.split(/\s+/);
   while (words.length && /^[A-Z_][A-Z0-9_]*=/.test(words[0])) words.shift();
@@ -106,7 +112,7 @@ function checkCommand(c) {
   }
   if (tool === "node") {
     const file = words.slice(1).find(w => !w.startsWith("-"));
-    return [Boolean(file) && existsSync(path.join(ROOT, file)), `file ${file}`];
+    return [!!file && existsSync(path.join(ROOT, file)), `file ${file}`];
   }
   if (OUTSIDE_TOOLS.includes(tool)) return [true, `outside tool ${tool}, not run`];
   return [false, `tool "${tool}" is neither a package script, a file of this repository, nor a listed outside tool`];
@@ -118,7 +124,7 @@ for (const c of commands) {
 }
 
 // 3. paths
-function exists(p) {
+function exists(/** @type {string} */ p) {
   const clean = p.replace(/[#?].*$/, "").replace(/\/$/, "");
   if (!clean) return false;
   if (!/<[^>]+>/.test(clean)) return existsSync(path.join(ROOT, clean));
@@ -135,7 +141,7 @@ function exists(p) {
   }
   return bases.length > 0;
 }
-const looksLikePath = s =>
+const looksLikePath = (/** @type {string} */ s) =>
   !/\s/.test(s) &&
   !/^[a-z]+:\/\//i.test(s) &&
   !s.startsWith("#") &&
@@ -153,8 +159,9 @@ if (!paths.size) note("paths", false, "the README names no path");
 for (const p of [...paths].filter(x => !/^https?:/.test(x))) note("paths", exists(p), p);
 
 // 4. pictures
+/** @type {string[]} */
 const allow = JSON.parse(readFileSync(path.join(ROOT, "scan", "allow-pictures.json"), "utf8")).pictures ?? [];
-const globRe = g =>
+const globRe = (/** @type {string} */ g) =>
   new RegExp(
     "^" +
       g

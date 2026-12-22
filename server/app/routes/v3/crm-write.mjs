@@ -16,7 +16,11 @@
    would create; it starts no message, no sequence and no send, so a person marked "Do not contact" is written as any other.
    Who may call: a signed-in person or the app's own token, else 401 (as state.mjs and crm.mjs). */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { CrmConnector } from "../../../connectors/contracts/crm.mjs" */
+/** A CRM connector that can write a candidate. @typedef {CrmConnector & Required<Pick<CrmConnector, "writeCandidate">>} WritingCrm */
 import { z } from "zod";
+import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
 import { crmMode } from "../../../../src/contracts/crm-connector.mjs";
@@ -33,27 +37,32 @@ const LOG = "[app:v3-crm-write]";
 
 /** The CRM connector of the installation, as the server's start loaded it (server/connectors/registry.mjs). */
 const fromSettings = async () => (await currentConnectors(loadSettings())).crm.connector;
+/** @type {() => Promise<CrmConnector | null | undefined>} */
 let connectorOf = fromSettings;
 /** Tests: the connector the route uses (a function answering it); null puts back the installation's. */
-export function wireCrmWriter(fn) {
+export function wireCrmWriter(/** @type {(() => Promise<CrmConnector | null | undefined>) | null | undefined} */ fn) {
   connectorOf = typeof fn === "function" ? fn : fromSettings;
 }
 
+/** @param {CrmConnector | null | undefined} c @returns {c is WritingCrm} */
+const canWrite = c => !!c && typeof c.writeCandidate === "function";
+
 /** { connector } when the CRM connector can write, else { reason }. */
-async function writer(ctx) {
+async function writer(/** @type {Ctx} */ ctx) {
+  /** @type {CrmConnector | null | undefined} */
   let c;
   try {
     c = await connectorOf();
   } catch (e) {
     console.error(
-      `${LOG} req=${ctx.requestId} the CRM connector did not load: ${String(e?.message ?? e).split("\n")[0]}`
+      `${LOG} req=${ctx.requestId} the CRM connector did not load: ${String(faultOf(e).message ?? e).split("\n")[0]}`
     );
     return { reason: WRITE_OFF };
   }
-  return c && typeof c.writeCandidate === "function" ? { connector: c } : { reason: c ? NO_WRITE : WRITE_OFF };
+  return canWrite(c) ? { connector: c } : { reason: c ? NO_WRITE : WRITE_OFF };
 }
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to write to the CRM");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -115,7 +124,7 @@ export const routes = [
   {
     method: "GET",
     path: PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const w = await writer(ctx);
       return { mode: crmMode(), enabled: Boolean(w.connector), reason: w.connector ? null : w.reason };
@@ -124,7 +133,7 @@ export const routes = [
   {
     method: "POST",
     path: PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const req = await bodyOf(ctx, crmWriteBodySchema);
       if (req.kind !== "candidate") {
@@ -145,9 +154,9 @@ export const routes = [
       try {
         out = await w.connector.writeCandidate({ personId: req.personId, name: req.name, fields: req.fields });
       } catch (e) {
-        console.error(`${LOG} req=${ctx.requestId} candidate: the CRM answered ${e?.code ?? "error"}`);
-        if (e?.code === "invalid" || e?.code === "refused")
-          ctx.fail("refused", `the CRM did not take the record: ${e.message}`);
+        console.error(`${LOG} req=${ctx.requestId} candidate: the CRM answered ${faultOf(e).code ?? "error"}`);
+        if (faultOf(e).code === "invalid" || faultOf(e).code === "refused")
+          ctx.fail("refused", `the CRM did not take the record: ${faultOf(e).message}`);
         ctx.fail("unavailable", "the CRM did not answer: the record is not written");
       }
       if (!isObj(out) || typeof out.crmId !== "string" || out.crmId === "")

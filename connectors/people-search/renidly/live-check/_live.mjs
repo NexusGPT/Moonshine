@@ -8,7 +8,7 @@ import { protectedPaths } from "../../../../server/connectors/protected.mjs";
 import contract from "../../../../server/connectors/contracts/people-search.mjs";
 import create, { KEY_VAR } from "../index.mjs";
 
-export async function liveConnector(name) {
+export async function liveConnector(/** @type {string} */ name) {
   if (!String(process.env[KEY_VAR] || "").trim()) {
     console.log(`skipped: no key (${name} runs only with ${KEY_VAR} set; it calls the provider and may spend credits)`);
     process.exit(0);
@@ -17,12 +17,12 @@ export async function liveConnector(name) {
 }
 
 let failed = 0;
-export function check(what, ok, detail = "") {
+export function check(/** @type {string} */ what, /** @type {unknown} */ ok, detail = "") {
   if (!ok) failed++;
   console.log(`${ok ? "pass" : "FAIL"}  ${what}${!ok && detail ? `: ${detail}` : ""}`);
 }
 /** The answer has the contract's shape of `fn` and no protected part. */
-export function shaped(fn, out) {
+export function shaped(/** @type {string} */ fn, /** @type {unknown} */ out) {
   const p = contract.functions[fn].output.safeParse(out);
   check(`${fn}() answers the contract's shape`, p.success, p.success ? "" : p.error.issues[0]?.message);
   check(`${fn}() answers no private part`, protectedPaths(out).length === 0, protectedPaths(out).join(", "));

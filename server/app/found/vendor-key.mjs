@@ -2,6 +2,7 @@
    pdlSettingKey through people-search.mjs). No people-search route calls these: the routes go through the connector of the
    settings (people-connector.mjs). This file goes when the Connections route reads keys through server/connectors/keys.mjs. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -10,7 +11,7 @@ import { providerKey, registerSettingKey } from "../adapters/providers/store.mjs
 
 const LIVE_VAR = "APP_PDL_LIVE_FILE";
 const KEY_VAR = "APP_PDL_KEY_FILE";
-const setting = (name, fallback) => {
+const setting = (/** @type {string} */ name, /** @type {string} */ fallback) => {
   const v = process.env[name];
   const p = typeof v === "string" && v.trim() ? v.trim() : fallback;
   return p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p;
@@ -28,7 +29,7 @@ export async function pdlSettingKey() {
 }
 registerSettingKey("pdl", pdlSettingKey);
 /** { key } or { error } with a plain reason. The key never leaves this value. */
-export async function vendorAccess(db) {
+export async function vendorAccess(/** @type {Database} */ db) {
   const liveFile = setting(LIVE_VAR, "~/.app-secrets/pdl.live");
   if (!existsSync(liveFile) && process.env.APP_PDL_LIVE !== "1")
     return {

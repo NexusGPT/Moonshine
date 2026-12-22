@@ -6,10 +6,14 @@
    (drawing "This sequence has unpublished changes"); a paused one stays paused.
    Out: { changes }: one change per field that moved, plus the status change. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Change, SequenceStep } from "../../../../src/contracts/types.ts" */
 import { sequenceStepSchema } from "../../../../src/contracts/index.mjs";
 import { SequenceError } from "./errors.mjs";
 import { IDS, SAY } from "./constants.mjs";
 
+/** @type {["channel" | "daysAfterPrevious" | "text" | "stopRule", string][]} */
 const FIELDS = [
   ["channel", "channel"],
   ["daysAfterPrevious", "days_after_previous"],
@@ -17,15 +21,17 @@ const FIELDS = [
   ["stopRule", "stop_rule"]
 ];
 
+/** @param {Database} db @param {ActionInput<"save-sequence-step">} input @param {{ memberId: string }} who */
 export async function saveSequenceStep(db, input, { memberId }) {
-  return db.transaction(async tx => {
-    const seq = (
-      await tx.query("select id, status from sequence where id = $1 and owner_member_id = $2 for update", [
-        input.sequenceId,
-        memberId
-      ])
-    ).rows[0];
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ id: string, status: string }>} */
+    const locked = await tx.query("select id, status from sequence where id = $1 and owner_member_id = $2 for update", [
+      input.sequenceId,
+      memberId
+    ]);
+    const seq = locked.rows[0];
     if (!seq) throw new SequenceError("not-found", SAY.notYours, "sequenceId");
+    /** @type {Rows<{ maxNumber: number, step: Pick<SequenceStep, "id" | "channel" | "daysAfterPrevious" | "text" | "stopRule"> | null }>} */
     const {
       rows: [read]
     } = await tx.query(
@@ -35,6 +41,7 @@ export async function saveSequenceStep(db, input, { memberId }) {
          from sequence_step where sequence_id = $1 and number = $2 order by id limit 1) as step`,
       [input.sequenceId, input.number]
     );
+    /** @type {Change[]} */
     const changes = [];
     const old = read.step;
     if (!old && input.number !== read.maxNumber + 1)

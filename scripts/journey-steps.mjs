@@ -17,7 +17,8 @@ export const JOURNEYS_MD = path.join(ROOT, "docs", "JOURNEYS.md");
 export const STEPS_JSON = path.join(ROOT, "journeys", "steps.json");
 
 /** The "does" words of every step row of a JOURNEYS.md text, keyed "J3#4" (in file order). */
-export function stepsOfText(text) {
+export function stepsOfText(/** @type {string} */ text) {
+  /** @type {{ [id: string]: string }} */
   const steps = {};
   for (const line of String(text).split("\n")) {
     const m = /^\| (J\d+)\.(\d+) \|/.exec(line);
@@ -33,12 +34,12 @@ export function stepsOfText(text) {
 }
 
 /** The journey heads ("## J3: ...") of a JOURNEYS.md text, in file order. */
-export function headsOfText(text) {
+export function headsOfText(/** @type {string} */ text) {
   return [...String(text).matchAll(/^## (J\d+):/gm)].map(m => m[1]);
 }
 
 /** The content of journeys/steps.json for a JOURNEYS.md text. */
-export function stepsFileOf(text) {
+export function stepsFileOf(/** @type {string} */ text) {
   const doc = {
     note: "The words of each journey step and the list of journeys, made from the journey list by node scripts/journey-steps.mjs. Do not edit by hand.",
     heads: headsOfText(text),
@@ -60,7 +61,7 @@ export function readJourneySource({ md = JOURNEYS_MD, json = STEPS_JSON } = {}) 
   return null;
 }
 
-function main(args) {
+function main(/** @type {string[]} */ args) {
   if (!existsSync(JOURNEYS_MD)) {
     console.log("journey-steps: no docs/JOURNEYS.md here: nothing to check");
     return args.includes("--check") ? 0 : 1;

@@ -36,7 +36,11 @@ export const KEYWORDS = new Set([
   "allOf",
   "format"
 ]);
+/** A format. The keywords are typed for the checker; schemaFaults reads a format as outside data and vets each one first. */
+/** @typedef {boolean | { [keyword: string]: unknown, $ref?: string, type?: string | string[], enum?: unknown[], const?: unknown, properties?: { [name: string]: Schema }, required?: string[], additionalProperties?: Schema, items?: Schema, prefixItems?: Schema[], minItems?: number, maxItems?: number, uniqueItems?: boolean, minLength?: number, maxLength?: number, pattern?: string, minimum?: number, maximum?: number, exclusiveMinimum?: number, exclusiveMaximum?: number, anyOf?: Schema[], oneOf?: Schema[], allOf?: Schema[], format?: string }} Schema */
+/** @type {Set<unknown>} */
 const TYPES = new Set(["string", "number", "integer", "boolean", "null", "array", "object"]);
+/** @type {{ [format: string]: (s: string) => boolean }} */
 const FORMATS = {
   date: s => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -45,31 +49,50 @@ const FORMATS = {
     return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
   }
 };
+/** @type {{ [format: string]: string }} */
 const FORMAT_WORDS = { date: "a date (YYYY-MM-DD)" };
 
-const where = at => (at.length ? at.join(".") : "(root)");
-const isSchema = s => typeof s === "boolean" || (s && typeof s === "object" && !Array.isArray(s));
-const isNum = n => typeof n === "number" && Number.isFinite(n);
-const isCount = n => Number.isInteger(n) && n >= 0;
+const where = (/** @type {string[]} */ at) => (at.length ? at.join(".") : "(root)");
+/**
+ * @param {unknown} s
+ * @returns {s is Schema}
+ */
+const isSchema = s => typeof s === "boolean" || (!!s && typeof s === "object" && !Array.isArray(s));
+const isNum = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n);
+const isCount = (/** @type {unknown} */ n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
 
+/**
+ * @param {unknown} root
+ * @param {unknown} ref
+ * @returns {Schema | undefined}
+ */
 function resolve(root, ref) {
   if (typeof ref !== "string" || !ref.startsWith("#")) return undefined;
+  /** @type {unknown} */
   let node = root;
   for (const part of ref.slice(1).split("/").filter(Boolean)) {
     const key = decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~");
     if (!node || typeof node !== "object" || !(key in node)) return undefined;
-    node = node[key];
+    node = Reflect.get(node, key);
   }
   return isSchema(node) ? node : undefined;
 }
 
-/** The faults of a format: unknown keywords, types and formats, keywords of a wrong shape, a $ref to nothing. */
+/**
+ * The faults of a format: unknown keywords, types and formats, keywords of a wrong shape, a $ref to nothing.
+ * @param {unknown} schema
+ * @param {unknown} root
+ * @param {string[]} at
+ * @returns {string[]}
+ */
 export function schemaFaults(schema, root = schema, at = []) {
+  /** @type {string[]} */
   const out = [];
-  const f = m => out.push(`${where(at)}: ${m}`);
+  const f = (/** @type {string} */ m) => out.push(`${where(at)}: ${m}`);
   if (typeof schema === "boolean") return out;
   if (!isSchema(schema)) return [`${where(at)}: is not a JSON Schema (an object or true/false)`];
-  const sub = (s, p) => out.push(...schemaFaults(s, root, [...at, ...p]));
+  const sub = (/** @type {unknown} */ s, /** @type {string[]} */ p) =>
+    out.push(...schemaFaults(s, root, [...at, ...p]));
   for (const [k, v] of Object.entries(schema)) {
     if (!KEYWORDS.has(k)) {
       f(`the keyword ${k} is not known to the checker`);
@@ -140,14 +163,25 @@ export function schemaFaults(schema, root = schema, at = []) {
   return out;
 }
 
-const typeOf = v => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
-const fits = (v, t) => (t === "number" ? typeof v === "number" : typeOf(v) === t);
+const typeOf = (/** @type {unknown} */ v) =>
+  v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
+const fits = (/** @type {unknown} */ v, /** @type {string} */ t) =>
+  t === "number" ? typeof v === "number" : typeOf(v) === t;
 
+/**
+ * @param {unknown} v
+ * @param {Schema | undefined} s
+ * @param {Schema | undefined} root
+ * @param {string[]} at
+ * @returns {string[]}
+ */
 function check(v, s, root, at) {
+  /** @type {string[]} */
   const out = [];
-  const f = m => out.push(`${where(at)}: ${m}`);
+  const f = (/** @type {string} */ m) => out.push(`${where(at)}: ${m}`);
   if (s === true) return out;
   if (s === false) return [`${where(at)}: is past what the format allows`];
+  if (s === undefined) return [`${where(at)}: the format points at nothing`];
   if (s.$ref !== undefined) out.push(...check(v, resolve(root, s.$ref), root, at));
   if (s.type !== undefined) {
     const ts = [s.type].flat();
@@ -217,6 +251,10 @@ function check(v, s, root, at) {
 }
 
 /** The faults of a value against a format, as "<path>: <fault>"; throws when the format itself has a fault. */
+/**
+ * @param {unknown} value
+ * @param {Schema} schema
+ */
 export function validate(value, schema) {
   const faults = schemaFaults(schema);
   if (faults.length) throw new Error(`the format has a fault: ${faults.join("; ")}`);

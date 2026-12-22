@@ -1,5 +1,6 @@
 /* The four screen reads of connected accounts (thin: identity, one use case, the envelope). */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { PRODUCTS } from "../../../../src/contracts/index.mjs";
 import {
   connectionsReadSchema,
@@ -18,23 +19,28 @@ import { deps } from "./_deps.mjs";
 import { requireMember, isoNow } from "./_http.mjs";
 
 /** The drawing's short account names (`&a=li|rec|ol`) and the product names. */
+/** @type {{ [short: string]: string | undefined }} */
 const SHORT = { li: "LinkedIn", rec: "LinkedIn Recruiter", ol: "Outlook", sn: "LinkedIn" };
-function productOf(ctx, fallback) {
+function productOf(/** @type {Ctx} */ ctx, /** @type {string} */ fallback) {
   const raw = ctx.query.get("product") ?? ctx.query.get("a");
   if (raw === null) return fallback;
   const product = SHORT[raw] ?? raw;
-  if (!PRODUCTS.includes(product))
+  if (!PRODUCTS.some(p => p === product))
     ctx.fail("invalid", `Unknown account "${raw}"; known: ${PRODUCTS.join(", ")}`, "product");
   return product;
 }
 
-const envelope = (schema, screen, data) => schema.parse({ screen, at: isoNow(deps.now()), data });
+const envelope = (
+  /** @type {import("zod").ZodType} */ schema,
+  /** @type {string} */ screen,
+  /** @type {unknown} */ data
+) => schema.parse({ screen, at: isoNow(deps.now()), data });
 
 export const routes = [
   {
     method: "GET",
     path: "/api/screens/connections",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireMember(ctx);
       if (!me) return;
       const own = signsInItself(await deps.messaging());
@@ -48,7 +54,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/connect-signin",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireMember(ctx);
       if (!me) return;
       const product = productOf(ctx, "LinkedIn");
@@ -63,7 +69,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/connections-team",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireMember(ctx);
       if (!me) return;
       const own = signsInItself(await deps.messaging());
@@ -79,7 +85,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/connection-history",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireMember(ctx);
       if (!me) return;
       const connectionId = ctx.query.get("connection");

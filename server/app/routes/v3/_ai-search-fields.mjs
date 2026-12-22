@@ -9,18 +9,25 @@
    (people-search.mjs KEY_GROUP_WORDS_MAX words, KEY_WORD_CHARS_MAX characters a word; a group left empty is dropped); no key.more when
    there is none. The search routes never search key.more (people-search.mjs cleanFields keeps only inc, exc, range and groups). */
 
+/** @import { NeedSearch } from "./_ai-need-search.mjs" */
+/** One field of the page's criteria map. @typedef {{ inc?: string[], range?: { min: number | null, max: number | null },
+      groups?: string[][], labels?: string[], more?: { label: string, words: string[] }[] }} SearchFieldValues */
 import { KEY_GROUP_WORDS_MAX, KEY_WORD_CHARS_MAX } from "./people-search.mjs";
 
 export const WIDER_LABEL = "Wider terms (left out of the core)";
 /** The most offered groups in key.more (docs/CONSTANTS.md row 19). */
 export const KEY_MORE_MAX = 12;
 
+/** @type {readonly ("fr" | "nl" | "en")[]} */
 const LANGS = Object.freeze(["fr", "nl", "en"]);
+/** @param {unknown} v */
 const text = v => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 /** The texts of a list, once each (lower case compared), empty ones left out. */
-function once(xs) {
-  const out = [],
-    seen = new Set();
+function once(/** @type {unknown[]} */ xs) {
+  /** @type {string[]} */
+  const out = [];
+  /** @type {Set<string>} */
+  const seen = new Set();
   for (const x of xs) {
     const t = text(x);
     const l = t.toLowerCase();
@@ -31,26 +38,35 @@ function once(xs) {
   }
   return out;
 }
-const values = list => once((Array.isArray(list) ? list : []).map(x => x?.value));
-const num = n => (Number.isInteger(n) && n >= 0 ? n : null);
+const values = (/** @type {{ value?: string }[] | undefined} */ list) =>
+  once((Array.isArray(list) ? list : []).map(x => x?.value));
+const num = (/** @type {unknown} */ n) => (Number.isInteger(n) && n >= 0 ? n : null);
 
 /** An offered group's words with the limits of a searched group. */
-const offered = words => words.filter(w => w.length <= KEY_WORD_CHARS_MAX).slice(0, KEY_GROUP_WORDS_MAX);
+const offered = (/** @type {string[]} */ words) =>
+  words.filter(w => w.length <= KEY_WORD_CHARS_MAX).slice(0, KEY_GROUP_WORDS_MAX);
 
 /** The writer's search -> the page's criteria map; `required`: how many of its first groups are required (absent: all). */
-export function searchToFields(search, { required } = {}) {
+export function searchToFields(
+  /** @type {NeedSearch | null} */ search,
+  /** @type {{ required?: number }} */ { required } = {}
+) {
   const s = search && typeof search === "object" && !Array.isArray(search) ? search : null;
-  if (!s) return {};
+  /** @type {{ [id: string]: SearchFieldValues }} */
   const out = {};
-  const put = (id, list) => {
+  if (!s) return out;
+  const put = (/** @type {string} */ id, /** @type {{ value?: string }[] | undefined} */ list) => {
     const inc = values(list);
     if (inc.length) out[id] = { inc };
   };
   put("loc", s.location);
   put("lang", s.languages);
-  const groups = [],
-    labels = [],
-    wider = [];
+  /** @type {string[][]} */
+  const groups = [];
+  /** @type {string[]} */
+  const labels = [];
+  /** @type {{ label: string, words: string[] }[]} */
+  const wider = [];
   for (const g of Array.isArray(s.keywords) ? s.keywords : []) {
     if (!g || typeof g !== "object") continue;
     const words = once(LANGS.flatMap(l => (Array.isArray(g[l]) ? g[l] : [])));

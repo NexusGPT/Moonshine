@@ -7,6 +7,9 @@
       that does not run in this process (the process that ran it ended) is resumed here.
    4. Publish `search-job.progress` to the caller AFTER the write committed; answer the ActionResult. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { Steps } from "./steps.mjs" */
+/** @import { Publish } from "../../usecases/types.ts" */
 import { ACTIONS } from "../../../../src/contracts/index.mjs";
 import { writableNeed } from "../../usecases/need/need-access.mjs";
 import { openOrCreateJob } from "./job-store.mjs";
@@ -15,10 +18,10 @@ import { launchJob } from "./run-job.mjs";
 const LOG = "[app:search-job]";
 const ACTION = "start-search-job";
 
-const isoSecond = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const isoSecond = (/** @type {Date} */ d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
- * @param {{ db: object, memberId: string, input: { needId: string }, publish: Function, steps: object, now?: () => Date }} a
+ * @param {{ db: Database, memberId: string, input: { needId: string }, publish: Publish, steps: Steps, now?: () => Date }} a
  */
 export async function startSearchJob({ db, memberId, input, publish, steps, now = () => new Date() }) {
   const need = await writableNeed(db, memberId, input.needId);
@@ -37,7 +40,7 @@ export async function startSearchJob({ db, memberId, input, publish, steps, now 
         payload: { jobId: job.id, needId: job.needId, profilesDone: 0, status: "queued" }
       });
     } catch (e) {
-      console.error(`${LOG} job ${job.id}: the queued event was not published: ${e.message}`);
+      console.error(`${LOG} job ${job.id}: the queued event was not published: ${e instanceof Error ? e.message : e}`);
     }
   }
   return {

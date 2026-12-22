@@ -19,10 +19,14 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import contract from "../../../server/connectors/contracts/file-reading.mjs";
 
+/** @import { Given } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { ErrorCode } from "../../../server/connectors/errors.mjs" */
+
 const NOT_SET = `the file reader is not set: set ${URL_VAR} (its address, http or https) and ${TOKEN_VAR} (its token) on the server, or type the token here`;
 const TEST_FILE = Buffer.from("Invented text of an invented file, sent to test the connection.\n");
 
 /** The code of lib/index.mjs -> [the error word of errors.mjs, the words]. */
+/** @type {{ [code: string]: [ErrorCode, string] }} */
 const ERRORS = {
   "not-set": ["not-connected", NOT_SET],
   refused: ["refused", "the file reader refused the token"],
@@ -43,14 +47,17 @@ const ERRORS = {
 };
 /** The codes that say no file reader took the token at the address; any other code is the reader's own answer. */
 const NO_READER = Object.freeze([...OWN_CODES, "not-found"]);
-const errorOf = code => ERRORS[code] ?? ["unavailable", "the file reader answered an unknown refusal"];
+const errorOf = (/** @type {string} */ code) =>
+  ERRORS[code] ?? ["unavailable", "the file reader answered an unknown refusal"];
 
+/** @param {Given & { fetch?: typeof globalThis.fetch }} [given] */
 export default function create({ settings = null, env = process.env, fetch } = {}) {
-  const deps = e => (fetch ? { env: e, fetch } : { env: e });
+  const deps = (/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Env} */ e) =>
+    fetch ? { env: e, fetch } : { env: e };
   return {
     label: "File reader at an address",
     connect: {
-      async test({ key } = {}) {
+      async test(/** @type {{ key?: string }} */ { key } = {}) {
         const token = keyFor({ typed: key, env: env[TOKEN_VAR] }).key;
         const r = await parseFile(
           { bytes: TEST_FILE, name: "file.txt" },
@@ -61,7 +68,7 @@ export default function create({ settings = null, env = process.env, fetch } = {
       }
     },
 
-    async read(input) {
+    async read(/** @type {unknown} */ input) {
       const p = contract.functions.read.input.safeParse(input);
       if (!p.success) throw new ConnectorError("invalid");
       const { type, base64 } = p.data;

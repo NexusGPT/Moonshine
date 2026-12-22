@@ -11,7 +11,7 @@
 import { AT_ONCE_KINDS } from "./constants.mjs";
 import { localParts, localToMs, nextDay, clockMinutes, isoSeconds } from "./clock.mjs";
 
-/** @returns {string | null} */
+/** @param {{ at: string, kind: string, quietHours: { from: string, to: string } | null, timeZone: string }} args @returns {string | null} */
 export function heldUntil({ at, kind, quietHours, timeZone }) {
   if (!quietHours || AT_ONCE_KINDS.includes(kind)) return null;
   const from = clockMinutes(quietHours.from);
@@ -29,4 +29,4 @@ export function heldUntil({ at, kind, quietHours, timeZone }) {
 }
 
 /** The moment an alert shows to the person: its own time, or the morning hour when held. */
-export const arrivesAt = args => heldUntil(args) ?? args.at;
+export const arrivesAt = (/** @type {Parameters<typeof heldUntil>[0]} */ args) => heldUntil(args) ?? args.at;

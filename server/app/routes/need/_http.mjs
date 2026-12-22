@@ -4,21 +4,24 @@
    - action: checks the body with the contract (parseActionInput, never coerced), runs the use case, and answers the
      ActionResult; a refusal answers { ok: false, action, error } with the error's HTTP status. */
 
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
 import { requireRole } from "../../identity/index.mjs";
 import { runStep, publish } from "./_deps.mjs";
-import { parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { NeedActionError } from "../../usecases/need/need-access.mjs";
 import { isoNow } from "../../usecases/need/action-result.mjs";
 
 const LOG = "[app:need]";
 
-export async function callerMemberId(ctx) {
+export async function callerMemberId(/** @type {Ctx} */ ctx) {
   const me = await requireRole(ctx, "member");
   return me ? me.member.id : null;
 }
 
+/** @param {string} id @param {import("zod").ZodType} schema @param {(ctx: Ctx, memberId: string) => unknown} read */
 export function screen(id, schema, read) {
-  return async ctx => {
+  return async (/** @type {Ctx} */ ctx) => {
     const memberId = await callerMemberId(ctx);
     if (!memberId) return undefined;
     const data = await read(ctx, memberId);
@@ -27,7 +30,7 @@ export function screen(id, schema, read) {
     if (!checked.success) {
       const issues = checked.error.issues
         .slice(0, 5)
-        .map(i => `${i.path.join(".")}: ${i.message}`)
+        .map((/** @type {{ path: PropertyKey[], message: string }} */ i) => `${i.path.join(".")}: ${i.message}`)
         .join("; ");
       console.error(`${LOG} screen ${id}: the payload is outside its schema: ${issues}`);
       ctx.fail("internal", `the screen ${id} could not be read`);
@@ -36,13 +39,21 @@ export function screen(id, schema, read) {
   };
 }
 
-const refusal = (ctx, action, code, message, field) => {
+const refusal = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null | undefined} */ field
+) => {
   ctx.json(ERROR_STATUS[code] ?? 500, { ok: false, action, error: { code, message, field } });
   return undefined;
 };
 
+/** @template {ActionNameKey} N @param {N} name
+    @param {(given: { db: Ctx["db"], memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, runStep: typeof runStep, publish: typeof publish }) => unknown} usecase */
 export function action(name, usecase) {
-  return async ctx => {
+  return async (/** @type {Ctx} */ ctx) => {
     const memberId = await callerMemberId(ctx);
     if (!memberId) return undefined;
     const parsed = parseActionInput(name, await ctx.readJson());

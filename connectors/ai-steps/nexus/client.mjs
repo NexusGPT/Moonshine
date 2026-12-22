@@ -11,6 +11,8 @@
 
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
+/** @import { Env, Json } from "../../../server/connectors/contracts/_shapes.mjs" */
+
 export const KEY_VAR = "NEXUS_API_KEY";
 export const BASE_VAR = "NEXUS_BASE_URL";
 export const API_PATH = "/api/public/v1";
@@ -19,19 +21,22 @@ export const API_PATH = "/api/public/v1";
 export const PROVIDERS = Object.freeze(["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"]);
 
 /** The variable holding the task id of a step: NEXUS_TASK_ and the step name upper case, dashes to underscores. */
-export const taskVar = step => "NEXUS_TASK_" + String(step).toUpperCase().replace(/-/g, "_");
+export const taskVar = (/** @type {string} */ step) => "NEXUS_TASK_" + String(step).toUpperCase().replace(/-/g, "_");
 
 /** A setting of the environment, trimmed; "" when it is not set. */
-export const settingOf = (env, name) => (typeof env?.[name] === "string" ? env[name].trim() : "");
+export const settingOf = (/** @type {Env | undefined} */ env, /** @type {string} */ name) =>
+  typeof env?.[name] === "string" ? env[name].trim() : "";
 
 /** The full address of a path of the service's public API. */
-export const urlOf = (base, p) => String(base).replace(/\/+$/, "") + API_PATH + p;
+export const urlOf = (/** @type {string} */ base, /** @type {string} */ p) =>
+  String(base).replace(/\/+$/, "") + API_PATH + p;
 
 /** The payload of an answer: `data` when present, else the body itself. */
-export const unwrap = body => (body && typeof body === "object" && "data" in body ? body.data : body);
+export const unwrap = (/** @type {Json} */ body) =>
+  body && typeof body === "object" && "data" in body ? body.data : body;
 
 /** The code of a status the service answered. */
-export function codeOfStatus(status) {
+export function codeOfStatus(/** @type {number} */ status) {
   if (status === 404) return "not-found";
   if (status === 429) return "rate-limited";
   if (status >= 500) return "unavailable";
@@ -40,14 +45,14 @@ export function codeOfStatus(status) {
 
 /** A text with the key and every long token (20 or more letters, digits, dashes or underscores, with a digit and a
     letter) replaced by [masked]. */
-export function masked(text, key = "") {
+export function masked(/** @type {string} */ text, key = "") {
   const t = key ? String(text).split(key).join("[masked]") : String(text);
   return t.replace(/[A-Za-z0-9_-]{20,}/g, w => (/\d/.test(w) && /[A-Za-z]/.test(w) ? "[masked]" : w));
 }
 
 /** The service's own message in an answer's body: error.message (or message) of a JSON body, else the first 300
     characters of the body; masked; "" when there is none. */
-export function serviceMessage(text, key) {
+export function serviceMessage(/** @type {string} */ text, /** @type {string} */ key) {
   let said = "";
   try {
     const b = JSON.parse(text);
@@ -61,13 +66,19 @@ export function serviceMessage(text, key) {
   return masked(said.slice(0, 300).replace(/\s+/g, " ").trim(), key);
 }
 
-const withMessage = (sentence, text, key) => {
+const withMessage = (/** @type {string} */ sentence, /** @type {string} */ text, /** @type {string} */ key) => {
   const said = serviceMessage(text, key);
   return said ? `${sentence}: ${said}` : sentence;
 };
 
 /** One call: method, path under <base>/api/public/v1, an optional JSON body. -> { status, body } of a 2xx answer. */
-export async function callTasks({ base, key }, method, p, body, { timeoutMs = 120000, what = "the call" } = {}) {
+export async function callTasks(
+  /** @type {{ base: string, key: string }} */ { base, key },
+  /** @type {string} */ method,
+  /** @type {string} */ p,
+  /** @type {unknown} */ body,
+  { timeoutMs = 120000, what = "the call" } = {}
+) {
   let res;
   try {
     res = await fetch(urlOf(base, p), {
@@ -100,3 +111,6 @@ export async function callTasks({ base, key }, method, p, body, { timeoutMs = 12
     });
   return { status: res.status, body: parsed };
 }
+
+/** The status a caught error carries (callTasks sets it on its errors), or undefined. @param {unknown} e */
+export const statusOf = e => (typeof e === "object" && e !== null && "status" in e ? e.status : undefined);

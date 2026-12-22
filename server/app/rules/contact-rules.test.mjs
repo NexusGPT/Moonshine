@@ -14,7 +14,8 @@ const dbWith = value => ({
   query: async (text, params) => {
     assert.match(text, /from app_state where key = \$1/);
     assert.deepEqual(params, ["x.team"]);
-    return { rows: value === undefined ? [] : [{ value }] };
+    const found = value === undefined ? [] : [{ value }];
+    return { rows: JSON.parse(JSON.stringify(found)), rowCount: found.length };
   }
 });
 const team = rules => dbWith({ v: 1, d: { teams: ["Data platform"], members: [], invites: [], rules } });

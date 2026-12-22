@@ -15,6 +15,7 @@ export const NOTIFY_PATH = "/api/connections/unipile-notify";
 export const STATUS_PATH = "/api/connections/unipile-status";
 
 /** Product → the drawn line key and label (docs/JOURNEYS.md J6.1). */
+/** @type {Readonly<Record<string, { key: string, label: string, provider: string, page: string }>>} */
 export const LINE_OF = Object.freeze({
   "LinkedIn": { key: "linkedin", label: "LinkedIn", provider: "linkedin", page: "LinkedIn" },
   "LinkedIn Recruiter": { key: "recruiter", label: "LinkedIn Recruiter", provider: "linkedin", page: "LinkedIn" },
@@ -31,6 +32,7 @@ export const SALES_NAVIGATOR = Object.freeze({
 export const LINE_ORDER = Object.freeze(["LinkedIn", "SN", "LinkedIn Recruiter", "Outlook"]);
 
 /** A state that needs the owner of the account to sign in again. */
+/** @type {readonly string[]} */
 export const NEEDS_SIGN_IN = Object.freeze(["stopped", "out of date"]);
 
 /** History kept on the screen, in days (the drawing: "Moonshine keeps 90 days of history per account"). */

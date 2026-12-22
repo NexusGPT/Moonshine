@@ -18,11 +18,20 @@ import { HEARTBEAT_MS, KEEP_EVENTS, KEEP_MS, SWEEP_MS } from "./constants.mjs";
 import { firstFlush, frameOf, streamHeaders } from "./sse.mjs";
 
 export class StreamEventError extends Error {
+  /** @param {string} message */
   constructor(message) {
     super(message);
     this.name = "StreamEventError";
   }
 }
+
+/**
+ * One live connection of a person's browser session.
+ * @typedef {{ personId: string, sid: string, res: import("node:http").ServerResponse, closed: boolean,
+ *   timer: ReturnType<typeof setInterval> | null, openedAt: number }} Conn
+ * What the hub keeps of one person: the last id given, the recent events, the live connections.
+ * @typedef {{ lastSeq: number, events: { seq: number, atMs: number, frame: string }[], conns: Set<Conn> }} Kept
+ */
 
 /**
  * @param {{ heartbeatMs?: number, keepEvents?: number, keepMs?: number, sweepMs?: number, now?: () => number }} [options]
@@ -34,12 +43,12 @@ export function createStreamHub({
   sweepMs = SWEEP_MS,
   now = Date.now
 } = {}) {
-  /** @type {Map<string, { lastSeq: number, events: { seq: number, atMs: number, frame: string }[], conns: Set<object> }>} */
+  /** @type {Map<string, Kept>} */
   const people = new Map();
-  /** @type {Map<string, object>} sid -> live connection */
+  /** @type {Map<string, Conn>} sid -> live connection */
   const sessions = new Map();
 
-  function personOf(personId) {
+  function personOf(/** @type {string} */ personId) {
     let p = people.get(personId);
     if (!p) {
       p = { lastSeq: now(), events: [], conns: new Set() };
@@ -48,14 +57,15 @@ export function createStreamHub({
     return p;
   }
 
-  function trim(p) {
+  function trim(/** @type {Kept} */ p) {
     const cutoff = now() - keepMs;
     let drop = Math.max(0, p.events.length - keepEvents);
     while (drop < p.events.length && p.events[drop].atMs < cutoff) drop += 1;
     if (drop > 0) p.events.splice(0, drop);
   }
 
-  /** Builds, checks and numbers one event for `personId`; throws StreamEventError on a bad event. */
+  /** Builds, checks and numbers one event for `personId`; throws StreamEventError on a bad event.
+      @param {string} personId @param {string | undefined} event @param {unknown} payload */
   function stamp(personId, event, payload) {
     const p = personOf(personId);
     const envelope = { seq: p.lastSeq + 1, event, at: new Date(now()).toISOString(), to: personId, payload };
@@ -68,12 +78,12 @@ export function createStreamHub({
     return { p, envelope };
   }
 
-  function write(conn, frame) {
+  function write(/** @type {Conn} */ conn, /** @type {string} */ frame) {
     if (conn.closed) return;
     conn.res.write(frame);
   }
 
-  function drop(conn, why) {
+  function drop(/** @type {Conn} */ conn, /** @type {string} */ why) {
     if (conn.closed) return;
     conn.closed = true;
     clearInterval(conn.timer);
@@ -86,7 +96,7 @@ export function createStreamHub({
   /**
    * Sends one event to every live connection of `personId` and keeps it for a reconnect.
    * @param {string} personId
-   * @param {{ event?: string, payload?: object }} [event]  a contract event name (never "heartbeat") and its payload;
+   * @param {{ event?: string, payload?: unknown }} [event]  a contract event name (never "heartbeat") and its payload;
    *   one left out is refused by the contract check, like every bad event
    * @returns the StreamEvent as sent ({ seq, event, at, to, payload })
    */
@@ -117,6 +127,7 @@ export function createStreamHub({
     res.write(firstFlush());
 
     const p = personOf(personId);
+    /** @type {Conn} */
     const conn = { personId, sid, res, closed: false, timer: null, openedAt: now() };
     if (lastEventId !== null) {
       trim(p);
@@ -131,7 +142,7 @@ export function createStreamHub({
     }, heartbeatMs);
     res.on("close", () => drop(conn, "closed"));
     res.on("error", e => {
-      console.error(`[stream] req=${requestId} person=${personId} write failed: ${e.message}`);
+      console.error(`[stream] req=${requestId} person=${personId} write failed: ${e instanceof Error ? e.message : e}`);
       drop(conn, "closed");
     });
     return conn;

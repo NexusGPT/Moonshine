@@ -32,6 +32,7 @@
    A wrong input answers 400 `invalid` with the field's name. Lines CRM no longer lists carry `removedAt` (people, clients, contacts) and are left out of every count.
    Never in an answer: a raw record, a date of birth, a civility, a picture; a list line holds no mail and no phone. Log lines: the route, a code and counts (read/log.mjs). */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { z } from "zod";
@@ -127,7 +128,7 @@ const BASE = "/api/v3/copy";
 const MODE = "real";
 const realLogoReader = iconReader({ iconOf, cleanHost });
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
   if (!person && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the CRM copy");
@@ -138,9 +139,12 @@ async function caller(ctx) {
     ); /* the app's own token has no group: it is not refused here */
 }
 
-/** The request checked and the copy ready: { stop: answer } or { value }. `input` may throw Invalid. */
+/** The request checked and the copy ready: { stop: answer } or { value }. `input` may throw Invalid.
+    @template T @param {Ctx} ctx @param {string} route @param {() => T} input
+    @returns {Promise<{ stop: { mode: string, available: boolean, empty: boolean, reason: string }, value?: undefined } | { value: Awaited<T>, stop?: undefined }>} */
 async function gate(ctx, route, input) {
   await caller(ctx);
+  /** @type {Awaited<T>} */
   let value;
   try {
     value = await input();
@@ -158,11 +162,16 @@ async function gate(ctx, route, input) {
   return { value };
 }
 
-const answerOf = r => ({ running: r.running, total: r.total, asked: r.asked });
-const notHeld = route => {
+const answerOf = (/** @type {{ running: boolean, total: number, asked: number }} */ r) => ({
+  running: r.running,
+  total: r.total,
+  asked: r.asked
+});
+const notHeld = (/** @type {string} */ route) => {
   readLog(route, "not-found");
   return { mode: MODE, available: false, reason: NOT_HELD };
 };
+/** @template T @param {() => T} fn @returns {Promise<[Awaited<T>, number]>} */
 const timed = async fn => {
   const t = performance.now();
   const out = await fn();
@@ -170,8 +179,11 @@ const timed = async fn => {
 };
 
 /* The doubles routes: the gate of `gate` with the log lines of doubles.mjs; `by` is the signed-in person's id (null for the app's own token). */
+/** @template T @param {Ctx} ctx @param {string} route @param {() => T} input
+    @returns {Promise<{ stop: { mode: string, available: boolean, empty: boolean, reason: string }, value?: undefined, by?: undefined } | { value: Awaited<T>, by: string | null, stop?: undefined }>} */
 async function doublesGate(ctx, route, input) {
   await caller(ctx);
+  /** @type {Awaited<T>} */
   let value;
   try {
     value = await input();
@@ -188,11 +200,16 @@ async function doublesGate(ctx, route, input) {
   }
   return { value, by: (await resolveCaller(ctx)).userId ?? null };
 }
+/** @type {[string, typeof readProposals | typeof readActivity, number][]} */
+const CLIENT_PARTS = [
+  ["proposals", readProposals, 200],
+  ["activity", readActivity, 100]
+];
 const doublesRoutes = [
   {
     method: "POST",
     path: `${BASE}/doubles/check`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await doublesGate(ctx, "check", async () => parseWith(checkBodySchema, await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await checkPeople(ctx.db, g.value.people, g.by)) };
     }
@@ -200,7 +217,7 @@ const doublesRoutes = [
   {
     method: "POST",
     path: `${BASE}/doubles`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await doublesGate(ctx, "list", async () => parseWith(listBodySchema, await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await listPairs(ctx.db, g.value)) };
     }
@@ -208,7 +225,7 @@ const doublesRoutes = [
   {
     method: "POST",
     path: `${BASE}/doubles/decide`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await doublesGate(ctx, "decide", async () => parseWith(decideBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       try {
@@ -227,7 +244,7 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "status", () => true);
       if (g.stop) return g.stop;
       const [[s, logos], ms] = await timed(() => Promise.all([readStatus(ctx.db), readLogoCounts(ctx.db)]));
@@ -238,7 +255,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/people`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "people", async () => parseWith(peopleBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readPeople(ctx.db, g.value));
@@ -249,7 +266,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/person`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "person", () => parsePersonId(ctx.query.get("id")));
       if (g.stop) return g.stop;
       const [[r, ms], photos] = await Promise.all([
@@ -265,7 +282,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/clients`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "clients", async () => {
         const b = await ctx.readJson();
         return clientsRest(b, parseWith(clientsBodySchema, b));
@@ -282,7 +299,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/requests`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "requests", async () => parseWith(openRequestsBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readOpenRequests(ctx.db, g.value));
@@ -293,7 +310,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/request`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "request", () => parseRequestId(ctx.query));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readOneRequest(ctx.db, g.value));
@@ -308,7 +325,7 @@ export const routes = [
   {
     method: "POST",
     path: `${BASE}/logos`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "logos", async () => {
         return parseWith(logosBodySchema, await ctx.readJson());
       });
@@ -330,7 +347,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/logo` /* the kept picture of one client: ONE statement; none kept: 404 */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const id = parseClientId(ctx.query.get("client"));
       if (!id) {
@@ -350,7 +367,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/person/files` /* a person's files, newest first: ONE statement (person-files.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const person = parsePersonOfFiles(ctx.query.get("person"));
       if (!person) {
@@ -365,7 +382,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/person/file` /* one kept file: its bytes, ONE statement (person-files.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const id = parseFileId(ctx.query.get("id"));
       if (!id) {
@@ -390,7 +407,7 @@ export const routes = [
        must not be able to trigger with a person's cookie (a GET is outside the origin rule of identity/gate.mjs). Body { id }. */
     method: "POST",
     path: `${BASE}/person/file/text` /* a kept file's text: the kept one (ONE statement), else read by the file parser service and kept (person-file-text.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const asked = fileTextBodySchema.safeParse(await ctx.readJson());
       if (!asked.success) {
@@ -414,7 +431,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/person/cv` /* a person's CV records, read from their shown files: ONE statement by keys (person-cv.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const person = parseCvPerson(ctx.query.get("person"));
       if (!person) {
@@ -456,7 +473,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/team` /* the firm's members and their teams from the copy: ONE statement (crm-copy/team.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "team", () => null);
       if (g.stop) return g.stop;
       const c = await resolveCaller(ctx); /* the session's email marks `me`; a query or a body never does */
@@ -468,7 +485,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/logos/kept` /* which clients have a kept picture: ONE statement */,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const [kept, ms] = await timed(() => readKeptLogos(ctx.db));
       logoLog("kept", "ok", { ms, total: kept.length });
@@ -478,7 +495,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/client`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, "client", () => parseClientKey(ctx.query));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(async () => {
@@ -507,13 +524,10 @@ export const routes = [
       return { mode: MODE, available: true, ...answer };
     }
   },
-  ...[
-    ["proposals", readProposals, 200],
-    ["activity", readActivity, 100]
-  ].map(([part, read, dflt]) => ({
+  ...CLIENT_PARTS.map(([part, read, dflt]) => ({
     method: "GET",
     path: `${BASE}/client/${part}`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const route = `client-${part}`;
       const g = await gate(ctx, route, () => parsePart(ctx.query, dflt));
       if (g.stop) return g.stop;

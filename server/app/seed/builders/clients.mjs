@@ -22,7 +22,7 @@ export const CLIENTS_BY_UNIT = {
   "Finance unit": ["Corvanto BV", "Dornavel BV", "Eskerline NV", "Fennimoor BV"]
 };
 
-export const clientId = name => `client-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+export const clientId = (/** @type {string} */ name) => `client-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 export const ELIA_CLIENT_ID = clientId("Hollisant");
 
 export function unitClients() {

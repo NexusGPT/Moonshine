@@ -6,6 +6,10 @@
      00:00 to Sunday 24:00 (Europe/Brussels, the team part's WEEK_CTE), against preference.weeklyTargets.interviews
      (default 5). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Me, Payload } from "../types.ts" */
+/** @import { Scope } from "./sql-parts.mjs" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").pipelineReadSchema>} PipelineData */
 import { CARD_CTES, cardParams } from "./sql-parts.mjs";
 import { WEEK_CTE, DEFAULT_INTERVIEW_TARGET } from "../team/sql-parts.mjs";
 import { PRESENTED_MAX, STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
@@ -24,7 +28,9 @@ select
   (select count(*)::int from pipeline_entry x, wk where x.member_id = $1::text and x.interview_at >= wk.week_start and x.interview_at < wk.week_end) as interviews,
   coalesce((select (p.weekly_targets->>'interviews')::int from preference p where p.member_id = $1::text), ${DEFAULT_INTERVIEW_TARGET}) as target`;
 
+/** @param {{ db: Database, me: Me, scope: Scope, now: string, needId: string | null }} args */
 export async function readBoard({ db, me, scope, now, needId }) {
+  /** @type {Rows<{ cards: PipelineData["stopped"], needs: PipelineData["needs"], stuck: number, interviews: number, target: number }>} */
   const { rows } = await db.query(SQL, [...cardParams({ me, scope, now, needId }), [...STAGES]]);
   const r = rows[0];
   return {

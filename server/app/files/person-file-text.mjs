@@ -16,10 +16,17 @@
      5. ONE statement keeps the text; the answer { available: true, text, format, characters, ocr, cut, at }.
    Callers that ask for the same file at once share one run of these steps: ONE call to the service (a flight per database object and id). A log line holds a route, a code and counts: never a file name, a person or a piece of text. */
 
+/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { FileReadingConnector } from "../../connectors/contracts/file-reading.mjs" */
+/** What a parse answers: the text of the file, or why not.
+    @typedef {{ ok: true, text: string, format: string, characters: number, ocr: boolean } | { ok: false, code: string }} Parsed */
+/** What a parse is given: the file's bytes, its name, and whether it may read by sight. @typedef {{ bytes: Buffer, name?: string | null, ocr?: string }} ToParse */
+/** What fileText is given. @typedef {{ parse: (file: ToParse) => Promise<Parsed>, ready: boolean, now?: () => Date }} TextOptions */
 import { PREFIX as FILE_PREFIX, readPersonFile, isShownPerson, hasSignature } from "./person-files.mjs";
 import { loadSettings } from "../../settings/load.mjs";
 import { currentConnectors, contractOf } from "../../connectors/registry.mjs";
 import { ERROR_CODES } from "../../connectors/errors.mjs";
+import { faultOf } from "../db/database.mjs";
 
 /* The file-reading connector (server/connectors/contracts/file-reading.mjs) as the `parse` of fileText:
      read({ name: "file.<type>", type, base64 }) with the kept file's own bytes (they come from this server, never from an address);
@@ -27,9 +34,15 @@ import { ERROR_CODES } from "../../connectors/errors.mjs";
      A ConnectorError answers its word; any other throw "unavailable"; an answer outside the contract "malformed".
      The answer { ok: true, text, format: <type>, characters: <code points of text>, ocr: false }. */
 export const READ_TYPES = Object.freeze(["pdf", "docx"]);
-const codeOf = e => (typeof e?.code === "string" && Object.hasOwn(ERROR_CODES, e.code) ? e.code : "unavailable");
+const codeOf = (/** @type {unknown} */ error) => {
+  const e = faultOf(error);
+  return typeof e.code === "string" && Object.hasOwn(ERROR_CODES, e.code) ? e.code : "unavailable";
+};
+/** @param {string} t @returns {t is "pdf" | "docx"} */
+const isReadType = t => READ_TYPES.includes(t);
 
 /** Reads bytes of `type` through the connector: { ok: true, text } or { ok: false, code }. */
+/** @param {FileReadingConnector} connector @param {"pdf" | "docx"} type @param {Buffer} bytes @returns {Promise<{ ok: true, text: string } | { ok: false, code: string }>} */
 async function readThrough(connector, type, bytes) {
   let r;
   try {
@@ -42,16 +55,20 @@ async function readThrough(connector, type, bytes) {
 }
 
 /** The `parse` of fileText for a file-reading connector. */
+/** @param {FileReadingConnector} connector @returns {TextOptions["parse"]} */
 export function readerParse(connector) {
   return async ({ bytes, name }) => {
     const type = (/\.([A-Za-z0-9]{1,5})$/.exec(String(name ?? "")) ?? [])[1]?.toLowerCase();
-    if (!READ_TYPES.includes(type)) return { ok: false, code: "unsupported" };
+    if (!type || !isReadType(type)) return { ok: false, code: "unsupported" };
     const r = await readThrough(connector, type, bytes);
     return r.ok ? { ok: true, text: r.text, format: type, characters: [...r.text].length, ocr: false } : r;
   };
 }
 /** The options of fileText for a file-reading connector: { parse, ready: true }. */
-export const readerOptions = connector => ({ parse: readerParse(connector), ready: true });
+export const readerOptions = (/** @type {FileReadingConnector} */ connector) => ({
+  parse: readerParse(connector),
+  ready: true
+});
 /** The options of fileText for the file-reading connector of the settings (registry.mjs, as the server's start loaded it). */
 export async function settingsReaderOptions() {
   return readerOptions((await currentConnectors(loadSettings()))["file-reading"].connector);
@@ -59,6 +76,7 @@ export async function settingsReaderOptions() {
 
 /** The text of a Word file (.docx) given as base64, through the connector: the text view of the need-file viewer.
     { ok: true, text } or { ok: false, code }: "unsupported" for another type or bytes that are not a Word file (no call). */
+/** @param {FileReadingConnector} connector @param {{ name?: string, base64?: string }} [file] */
 export async function wordText(connector, { name, base64 } = {}) {
   const bytes = typeof base64 === "string" ? Buffer.from(base64, "base64") : null;
   if (!/\.docx$/i.test(String(name ?? "")) || !bytes || !hasSignature("docx", bytes))
@@ -72,7 +90,7 @@ const NO_TABLE = "42P01";
 const LOG = "[person-file-text]";
 
 /** A line of the log: a route, a code and numbers. */
-export function textLog(code, counts = {}) {
+export function textLog(/** @type {string} */ code, /** @type {{ [name: string]: number }} */ counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -81,15 +99,16 @@ export function textLog(code, counts = {}) {
 }
 
 /** A text cut to `max` code points (a pair of UTF-16 halves is never split): { text, cut }. */
-export function cutText(text, max = MAX_CHARS) {
+export function cutText(/** @type {unknown} */ text, max = MAX_CHARS) {
   const s = String(text);
   if (s.length <= max) return { text: s, cut: false };
   let i = 0;
-  for (let n = 0; n < max && i < s.length; n++) i += s.codePointAt(i) > 0xffff ? 2 : 1;
+  for (let n = 0; n < max && i < s.length; n++) i += (s.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
   return i >= s.length ? { text: s, cut: false } : { text: s.slice(0, i), cut: true };
 }
 
 /** The answer of a kept value, or null when the value is not a whole kept text (it is then read again). */
+/** @param {{ [k: string]: unknown } | null | undefined} v */
 function keptAnswer(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const { text, format, characters, ocr, cut, at } = v;
@@ -111,14 +130,15 @@ const STATE_SQL = `select exists (select 1 from app_state where key = $1) as hel
   (select value from app_state where key = $2) as kept`;
 
 /** { held, person, kept } of a file id; held false when no record or no table. ONE statement. */
-export async function readTextState(db, id) {
+export async function readTextState(/** @type {Database} */ db, /** @type {string} */ id) {
   try {
-    const {
-      rows: [r]
-    } = await db.query(STATE_SQL, [FILE_PREFIX + id, PREFIX + id]);
+    /** @type {Rows<{ held: boolean, person: string | null, kept: { [k: string]: unknown } | null }>} */
+    const answer = await db.query(STATE_SQL, [FILE_PREFIX + id, PREFIX + id]);
+    const [r] = answer.rows;
     return { held: r.held === true, person: r.person ?? null, kept: r.kept ?? null };
   } catch (e) {
-    if (e?.pgCode === NO_TABLE || e?.code === NO_TABLE) return { held: false, person: null, kept: null };
+    const f = faultOf(e);
+    if (f.pgCode === NO_TABLE || f.code === NO_TABLE) return { held: false, person: null, kept: null };
     throw e;
   }
 }
@@ -129,15 +149,29 @@ const SAVE_SQL = `insert into app_state (key, value, updated_by) select $1, $2::
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by returning 1`;
 
 /** Keeps the text of file `file` of `person`: true when written, false when the file's record is gone or names another person. ONE statement. */
-export async function saveFileText(db, { file, person, at, format, characters, ocr, cut, text }) {
+export async function saveFileText(
+  /** @type {Database} */ db,
+  /** @type {{ file: string, person: string | null, at: string, format: string, characters: number, ocr: boolean, cut: boolean, text: string }} */ {
+    file,
+    person,
+    at,
+    format,
+    characters,
+    ocr,
+    cut,
+    text
+  }
+) {
   const value = { file, person, at, format, characters, ocr, cut, text };
   const { rows } = await db.query(SAVE_SQL, [PREFIX + file, JSON.stringify(value), FILE_PREFIX + file, person]);
   return rows.length === 1;
 }
 
 /* The runs in flight: per database object, per file id. */
+/** @type {WeakMap<Database, Map<string, Promise<unknown>>>} */
 const flights = new WeakMap();
 
+/** @param {Database} db @param {string} id @param {Required<TextOptions>} options */
 async function run(db, id, { parse, ready, now }) {
   const s = await readTextState(db, id);
   if (!s.held) return { refused: "not-found" };
@@ -178,6 +212,7 @@ async function run(db, id, { parse, ready, now }) {
  * { code, answer, counts }. `parse` is the adapter's parseFile; `ready` says both of its settings are there; `now` gives the time.
  * Two callers of the same id at once share ONE run.
  */
+/** @param {Database} db @param {string} id @param {TextOptions} options */
 export function fileText(db, id, { parse, ready, now = () => new Date() }) {
   let byId = flights.get(db);
   if (!byId) {

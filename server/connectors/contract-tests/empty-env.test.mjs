@@ -18,7 +18,7 @@ test("with a key-shaped value and an address in the shell, the contract run of c
     const results = await runContract("crm", "folio");
     assert.equal(calls, 0, "outside requests made: " + calls);
     assert.ok(
-      results.length > 0 && results.find(r => r.test === "loads").ok,
+      results.length > 0 && results.find(r => r.test === "loads")?.ok,
       JSON.stringify(results.filter(r => !r.ok))
     );
   } finally {

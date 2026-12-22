@@ -7,15 +7,21 @@
       interviewAt: absent = unchanged, null = cleared.
    Out: { entry, from, changes, notify } — the route publishes after the commit. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Me, DbArgs, ActionInput } from "../types.ts" */
+/** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
 import { refuse, change } from "../dashboard/action-error.mjs";
 import { PRESENTED_MAX, THIRD_PRESENTATION_REFUSAL } from "../../../../src/contracts/screens/api-pipeline.mjs";
 
 const PRESENTING = ["Presented", "Accepted"];
 
+/** @param {DbArgs<ActionInput<"move-pipeline-entry">>} args */
 export async function movePipelineEntry({ db, me, input, now }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ needId: string }>} */
     const found = await tx.query("select need_id from pipeline_entry where id = $1", [input.entryId]);
     if (!found.rows[0]) refuse("not-found", "This card no longer exists.", "entryId");
+    /** @type {Rows<Pick<PipelineEntry, "id" | "personId" | "needId" | "memberId" | "stage" | "stageDates" | "interviewAt">>} */
     const { rows } = await tx.query(
       "select id, person_id, need_id, member_id, stage, stage_dates, interview_at from pipeline_entry where need_id = $1 order by id for update",
       [found.rows[0].needId]

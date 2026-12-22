@@ -9,12 +9,17 @@
    A held alert is NOT published here: the alerts list shows it from `heldUntil` on (arrivesAt), and the
    release at the morning hour needs a ticker that no part owns yet (handoff, question 3). */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Alert, Preference } from "../../../../src/contracts/types.ts" */
+/** @import { Publish } from "../types.ts" */
 import { randomUUID } from "node:crypto";
 import { alertSchema } from "../../../../src/contracts/index.mjs";
 import { DEFAULT_PREFERENCE, DEFAULT_TIME_ZONE } from "./constants.mjs";
 import { heldUntil } from "./alert-hold.mjs";
 import { isoSeconds } from "./clock.mjs";
 
+/** @param {Pick<Database, "transaction">} db @param {{ id?: string, memberId: string, kind: Alert["kind"], target: Alert["target"], at: string, sample?: boolean }} input
+    @param {{ publish: Publish, timeZone?: string }} ports */
 export async function raiseAlert(db, input, { publish, timeZone = DEFAULT_TIME_ZONE }) {
   const alert = alertSchema.parse({
     id: input.id ?? `alert-${randomUUID()}`,
@@ -25,7 +30,8 @@ export async function raiseAlert(db, input, { publish, timeZone = DEFAULT_TIME_Z
     at: isoSeconds(Date.parse(input.at)),
     sample: input.sample ?? false
   });
-  const choice = await db.transaction(async tx => {
+  const choice = await db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<Pick<Preference, "alerts" | "quietHours">>} */
     const { rows } = await tx.query("select alerts, quiet_hours from preference where member_id = $1", [
       alert.memberId
     ]);
@@ -41,7 +47,7 @@ export async function raiseAlert(db, input, { publish, timeZone = DEFAULT_TIME_Z
     try {
       publish(alert.memberId, { event: "alert.raised", payload: { alertId: alert.id, kind: alert.kind } });
     } catch (e) {
-      console.error(`[settings] alert ${alert.id} written but not published: ${e.message}`);
+      console.error(`[settings] alert ${alert.id} written but not published: ${e instanceof Error ? e.message : e}`);
     }
   }
   return { alert, told, heldUntil: held };

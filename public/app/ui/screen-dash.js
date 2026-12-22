@@ -5,6 +5,14 @@
    the ten people of the first need, the weekly selections of data.js.
    SAMPLE: the counts of each need for this week, the week before, the selected people and the replies waiting per member,
    the closed needs, the CRM share of the needs other than the first, the dates of the replies. */
+/** @import { App, Member, Need, Needs, Person, Screen } from "../../../src/screen-types.ts" */
+/** @typedef {{ k: string, a: string | number }} Panel the panel beside the tiles: what it lists (k) and which one (a) */
+/** @typedef {{ id: string, sz: string }} Tile a tile of the layout and its size */
+/** @typedef {{ tiles: Tile[], per: string, split: string, team: string, client: string, member: number }} Mine what one person chose */
+/** @typedef {{ by: { [user: string]: Mine } }} Doc */
+/** @typedef {{ id: string, t: string, ic: string, d: string, sz: string[] }} LibTile a tile of the library */
+/** @typedef {Extract<NonNullable<Need["added"]>[number], object>} Added */
+/** @typedef {{ version: number, needCounts(K: App, n: Need): number[], replied(K: App, needs: Need[]): number, memberCounts(K: App, b: Member): number[], interviews(K: App, needs?: Need[]): number }} Fig the counts the other screens read */
 import { AppStore } from "./store.js";
 import { APPSERVICE, APPWORDS, plural } from "./words.js";
 import { O01LOGO, O01ME, O01NEEDSHUT, O01X } from "./data.js";
@@ -14,12 +22,15 @@ import { O01INBOX } from "./screen-inbox.js";
 import { O01TEAM } from "./screen-team.js";
 import { shared } from "./shared.js";
 
-export let O01FIG, __o01dsR;
+/** @type {Fig} */
+export let O01FIG;
+/** @type {boolean | undefined} */
+export let __o01dsR;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
+    const reg = (/** @type {string} */ id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     const PHONE = window.matchMedia("(max-width:760px)");
@@ -30,18 +41,21 @@ export function start() {
       const t = document.querySelector(`#view .o01ds-hd [data-s-${b.dataset.dsPx}]`);
       if (t) t.click();
     });
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
     /* closed-everywhere r1 (K4) and open-rule: the Dashboard, Home and the client page ask the doorway of the data layer
      (data.js O01NEEDSHUT); no rule, outcome word or day format is kept here. */
     const SHUT = O01NEEDSHUT;
     const F = O01FLOW;
     /* the six stage names of the settings (ui/words.js) and their short forms; a person's step is kept as its number 0 to 5 */
     const AW = APPWORDS,
+      /** @type {string[]} */
       STEPS = AW.stages,
       SHORT = STEPS.map((_, i) => AW.short(i));
     const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"],
       STONE = ["mute", "ink", "sky", "warn", "good", "info"];
+    /** @type {string[]} */
     const SCOL = [
       "#dfe5ec",
       "color-mix(in srgb, var(--chart) 25%, #fff)",
@@ -50,8 +64,10 @@ export function start() {
       "var(--chart)",
       "#141414"
     ];
+    /** @type {("found" | "kept" | "contacted" | "replied" | "interview" | "submitted")[]} */
     const KEYS = ["found", "kept", "contacted", "replied", "interview", "submitted"];
     /* SAMPLE: this week per need (the first figure is the "week" of data.js), and the team's week before. */
+    /** @type {{ [need: string]: number[] }} */
     const WEEK = {
       "Contract & Claim Manager": [2, 2, 2, 1, 1, 1],
       "Bid Manager": [4, 2, 2, 1, 0, 0],
@@ -65,6 +81,7 @@ export function start() {
       WAIT = [1, 0, 1, 1, 0],
       WAITN = ["Contract & Claim Manager", "", "Loyalty Program Manager", "Validation Engineer", ""],
       WAITD = ["Yesterday", "", "2 December", "3 December", ""];
+    /** @type {[string, string][]} */
     const PER = [
       ["week", "This week"],
       ["d30", "Last 30 days"],
@@ -72,10 +89,11 @@ export function start() {
     ];
     /* v3: the figures are computed when the page draws. The first need counts its people in K.P by their status (a status moved on the
      page of the need moves the figures); every other need counts the saved figures of X.needs. What has no source yet carries the label "sample". */
+    /** @type {App | null} */
     let KK = null;
     /* Real mode (REAL-MODE.md): X.real is true when the server reads the firm's CRM. Then no drawn figure and no "sample" mark is shown. */
     const RL = () => !!(O01X && O01X.real);
-    const SMP = (tip = "No source in the product yet: drawn figure") =>
+    const SMP = (/** @type {string} */ tip = "No source in the product yet: drawn figure") =>
       RL() ? "" : `<span class="o01ds-smp" data-tip="${tip}">sample</span>`;
     const upd = () => {
       const d = new Date();
@@ -88,7 +106,9 @@ export function start() {
         const m = ST && ST.me && ST.me();
         return m && m.userId ? "u" + String(m.userId) : "anon";
       };
+    /** @returns {Doc} */
     const doc = () => ST.get("ui.dash", { by: {} }, 1);
+    /** @returns {Mine} */
     const mine = () => {
       const d = doc();
       d.by = d.by || {};
@@ -116,27 +136,27 @@ export function start() {
     };
 
     /* the people of the first need and where each one stands (the same rule as the page of the need) */
-    const sub = K => K.P.find(p => K.stage(p) === "Interview");
+    const sub = (/** @type {App} */ K) => K.P.find(p => K.stage(p) === "Interview");
     /* 4 Dec, P10: the page of the need saves a moved status on the person, p.o01st[<key of the need>] (key: n.id, else its place in X.needs),
      in the saved document "data". The dashboard reads that saved step first, so a status moved on the need page moves the figures. */
     const nk0 = () => {
       const X = O01X,
         n =
           X &&
-          (X.needs.find(x => x.i === 0) ||
+          (X.needs.find((/** @type {Need} */ x) => x.i === 0) ||
             X.needs.find(
               Boolean
             )); /* empty-states r3: the first need that shows when place 0 holds a hidden sample need */
       const i = X && n ? X.needs.indexOf(n) : 0;
       return String(n && n.id != null ? n.id : i < 0 ? 0 : i);
     };
-    const saved = p => {
+    const saved = (/** @type {Person} */ p) => {
       const o = p && p.o01st;
       if (!o || typeof o !== "object") return null;
       const v = o[nk0()];
       return v == null || isNaN(+v) ? null : Math.max(0, Math.min(5, +v));
     };
-    const pst0 = (K, p) => {
+    const pst0 = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const s = K.stage(p);
       return p === sub(K)
         ? 5
@@ -150,37 +170,38 @@ export function start() {
                 ? 1
                 : 0;
     };
-    const pst = (K, p) => {
+    const pst = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const v = saved(p);
       return v != null ? v : pst0(K, p);
     };
     /* the key under which the Need page saves a status for need n (n.id, else its place in X.needs), and the step saved under it */
-    const keyOf = n => {
+    const keyOf = (/** @type {Need} */ n) => {
       const X = O01X,
         i = X ? X.needs.indexOf(n) : -1;
       return String(n && n.id != null ? n.id : i < 0 ? 0 : i);
     };
-    const savedK = (p, k) => {
+    const savedK = (/** @type {Person} */ p, /** @type {string} */ k) => {
       const o = p && p.o01st;
       if (!o || typeof o !== "object") return null;
       const v = o[k];
       return v == null || isNaN(+v) ? null : Math.max(0, Math.min(5, +v));
     };
     /* real mode: the people of a need are its list n.people (places in K.P); each one's step is the step saved for that need, else its stage */
-    const stg = (K, p) => {
+    const stg = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const s = K.stage(p);
       return s === "Interview" ? 4 : s === AW.KEY.replied ? 3 : s === AW.KEY.contacted ? 2 : s === "Kept" ? 1 : 0;
     };
     /* lane need-people (M1): the people of a need and their steps come from the need page's one function (O01NEEDPPL, screen-need.js: by identity, the added
      people and the removals read, skipped people out), so the Dashboard, Home and Team say what the need's People tab lists */
     const NPPL = () => (O01NEEDPPL && typeof O01NEEDPPL.of === "function" ? O01NEEDPPL : null);
-    const stepOf = (K, n, p) => {
+    const stepOf = (/** @type {App} */ K, /** @type {Need} */ n, /** @type {Person} */ p) => {
       const N = NPPL();
       if (N) return N.step(n, p);
       const v = savedK(p, keyOf(n));
       return v != null ? v : stg(K, p);
     };
-    const peopleOf = (K, n) => {
+    /** @returns {Person[]} */
+    const peopleOf = (/** @type {App} */ K, /** @type {Need} */ n) => {
       const N = NPPL();
       if (N && n) return N.of(n).people.slice();
       return Array.isArray(n.people) && K && K.P ? K.P.filter(p => n.people.includes(K.idx(p))) : [];
@@ -198,7 +219,7 @@ export function start() {
       const inW = dated.filter(a => Date.parse(a.at) >= wk);
       return STEPS.map((_, i) => inW.filter(a => (+a.s || 0) >= i).length);
     };
-    const realCnt = (n, per) => {
+    const realCnt = (/** @type {Need} */ n, /** @type {string} */ per) => {
       if (per === "week") return weekCnt(n);
       if ((NPPL() || Array.isArray(n.people)) && KK) {
         const ppl = peopleOf(KK, n);
@@ -208,6 +229,7 @@ export function start() {
     };
 
     /* ---- state of the screen ---- */
+    /** @type {{ [size: string]: [number, number, string] }} */
     const SZ = {
       s: [4, 1, "Small"],
       w: [8, 1, "Wide"],
@@ -218,6 +240,7 @@ export function start() {
     /*
      With it in the library, the library offers 6 Add buttons on the standard layout (journeys/v3/drive-dash.mjs expected 5). false hides the tile. */
     const NEEDS_TILE = true;
+    /** @type {LibTile[]} */
     const LIB = [
       { id: "funnel", t: "Team funnel", ic: "filter", d: "People of every need, step by step", sz: ["l", "x"] },
       {
@@ -286,6 +309,7 @@ export function start() {
     ];
     /* To turn it on, set this to true. */
     const NEEDS_IN_DEFAULT = false; /* needs NEEDS_TILE true as well */
+    /** @type {string[][]} */
     const DEF = [
       ["funnel", "l"],
       ["states", "s"],
@@ -297,6 +321,7 @@ export function start() {
       ...(NEEDS_TILE && NEEDS_IN_DEFAULT ? [["needs", "l"]] : [])
     ];
     const fresh = () => DEF.map(([id, sz]) => ({ id, sz }));
+    /** @type {{ client: string, member: number, last: string, per: string, split: string, pn: Panel | null, full: boolean, edit: boolean, lib: boolean, tiles: Tile[], snap: Tile[] | null, anim: string, count: boolean, lq: string, fit: boolean, flash: string, closed?: number, vx?: Needs }} */
     const D = {
       client: "",
       member: -1,
@@ -315,12 +340,13 @@ export function start() {
       fit: true,
       flash: ""
     };
-    const lib = id => LIB.find(x => x.id === id);
+    const lib = (/** @type {string} */ id) => LIB.find(x => x.id === id);
 
     /* ---- figures ---- */
-    const live = n => !RL() && n.i === 0 && KK && KK.P && KK.P.length; /* the first need: its people are K.P */
+    const live = (/** @type {Need} */ n) =>
+      !RL() && n.i === 0 && KK && KK.P && KK.P.length; /* the first need: its people are K.P */
     /* a need other than the first: its saved counts, moved by each status the Need page saved for that need (the page lists K.P, or n.people when set) */
-    const moved = n => {
+    const moved = (/** @type {Need} */ n) => {
       const c = KEYS.map(k => n[k] || 0);
       if (!KK || !KK.P || !(n.found > 0)) return c;
       const k = keyOf(n),
@@ -333,7 +359,7 @@ export function start() {
       });
       return c.map(v => Math.max(0, v));
     };
-    const cnt = (n, per) =>
+    const cnt = (n, /** @type {string} */ per) =>
       RL()
         ? realCnt(n, per)
         : per === "week"
@@ -341,14 +367,17 @@ export function start() {
           : live(n)
             ? STEPS.map((_, i) => KK.P.filter(p => pst(KK, p) >= i).length)
             : moved(n);
-    const tot = (X, per) => STEPS.map((_, i) => X.needs.reduce((a, n) => a + cnt(n, per)[i], 0));
-    const exc = c => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
+    const tot = (/** @type {Needs} */ X, /** @type {string} */ per) =>
+      STEPS.map((_, i) => X.needs.reduce((a, n) => a + cnt(n, per)[i], 0));
+    const exc = (/** @type {number[]} */ c) => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
     const per = () => (D.per === "q" ? "d30" : D.per);
     const perL = () => PER.find(p => p[0] === D.per)[1];
     /* real mode: the members of the team document "x.team" (the Team screen's, read when that screen loaded), each { n, i }; the
      signed-in person is the one of the same name. With no such member: the kit's team (the signed-in person alone) */
-    const team = K => {
+    /** @returns {Member[]} */
+    const team = (/** @type {App} */ K) => {
       if (!RL() || !AppStore || typeof AppStore.get !== "function") return K.T.members;
+      /** @type {{ members?: { n?: string, i?: string, active?: boolean }[] } | null | undefined} */
       let d = null;
       try {
         d = AppStore.get("x.team");
@@ -358,7 +387,7 @@ export function start() {
       const ms = d && Array.isArray(d.members) ? d.members.filter(m => m && m.n && m.active !== false) : [];
       if (!ms.length) return K.T.members;
       const me = O01ME,
-        ini = s =>
+        ini = (/** @type {string | undefined} */ s) =>
           String(s || "")
             .split(/\s+/)
             .filter(Boolean)
@@ -376,10 +405,12 @@ export function start() {
         int: 0
       }));
     };
-    const isOwn = (n, b) => !!b && (n.own || []).some(o => o === b || (o && o.n === b.n));
-    const owned = (X, b) => X.needs.filter(n => isOwn(n, b));
+    const isOwn = (/** @type {Need} */ n, /** @type {Member | null} */ b) =>
+      !!b && (n.own || []).some(o => o === b || (o && o.n === b.n));
+    const owned = (/** @type {Needs} */ X, /** @type {Member | null} */ b) => X.needs.filter(n => isOwn(n, b));
     const PAL = ["var(--chart)", "#4b5563", "#7cc4ea", "#aab2bd"];
-    const clients = X => {
+    const clients = (/** @type {Needs} */ X) => {
+      /** @type {Map<string, { name: string, n0: Need, col: string, needs: Need[] }>} */
       const m = new Map();
       X.needs.forEach(n => {
         if (!m.has(n.client)) m.set(n.client, { name: n.client, n0: n, col: n.col || PAL[m.size % 4], needs: [] });
@@ -387,7 +418,7 @@ export function start() {
       });
       return [...m.values()];
     };
-    function crmOf(K, X, n, c) {
+    function crmOf(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Need} */ n, /** @type {number[]} */ c) {
       /* people from CRM at each step: the first need counts its people, the others take a fifth (SAMPLE) */
       if (RL() && per() === "week" && Array.isArray(n.added) && n.added.some(a => a && !isNaN(Date.parse(a.at)))) {
         /* this week: the dated adds of the last 7 days whose person came from the CRM */
@@ -407,13 +438,15 @@ export function start() {
       } /* real: the people of the need with src "crm" */
       if (n.i === 0 && per() === "d30") {
         const top = [...K.P].sort((a, b) => b.score - a.score),
-          bo = p => top.indexOf(p) % 3 === 1;
+          bo = (/** @type {Person} */ p) => top.indexOf(p) % 3 === 1;
         return STEPS.map((_, i) => K.P.filter(p => bo(p) && pst(K, p) >= i).length);
       }
       return c.map(v => Math.round(v * 0.2));
     }
-    const reached = (K, i) => [...K.P].filter(p => pst(K, p) >= i).sort((a, b) => b.score - a.score);
-    const at = (K, j) => [...K.P].filter(p => pst(K, p) === j).sort((a, b) => b.score - a.score);
+    const reached = (/** @type {App} */ K, /** @type {number} */ i) =>
+      [...K.P].filter(p => pst(K, p) >= i).sort((a, b) => b.score - a.score);
+    const at = (/** @type {App} */ K, /** @type {number} */ j) =>
+      [...K.P].filter(p => pst(K, p) === j).sort((a, b) => b.score - a.score);
     const MONS = [
       "January",
       "February",
@@ -429,9 +462,10 @@ export function start() {
       "December"
     ];
     /* a closing date typed in Moonshine ("20 December" or 2026-12-20); days from today in real mode, from the drawn day in sample mode */
-    const daysLeft = s => {
+    const daysLeft = (/** @type {string} */ s) => {
       const t = new Date(),
         ref = RL() ? new Date(t.getFullYear(), t.getMonth(), t.getDate()) : new Date(2026, 11, 4);
+      /** @type {Date | null} */
       let d = null;
       const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""),
         m = /^(\d+) (\w+)/.exec(s || "");
@@ -442,11 +476,11 @@ export function start() {
       }
       return d ? Math.round((d - ref) / 864e5) : null;
     };
-    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+    const pct = (/** @type {number} */ a, /** @type {number} */ b) => (b ? Math.round((a / b) * 100) : 0);
     /* closed-everywhere r1 (K1): the closed figure is the count of the stored closed needs in both modes (a recruiter closes a need since 7 Dec, so
      sample mode keeps its closed needs too); the drawn 4 of sample mode is gone */
     const closedN = () => D.closed || 0;
-    const waits = (K, X) =>
+    const waits = (/** @type {App} */ K, /** @type {Needs} */ X) =>
       WAIT.map((v, i) => {
         const n = X.needs.find(y => y.need === WAITN[i]);
         return n && live(n) ? at(K, 3).length : n ? v : 0;
@@ -454,16 +488,17 @@ export function start() {
     /*
      No weekly history exists, so Replied and Interview are the step counts of the needs, each need once,
      the same counts Team prints per member (memberC: the needs a member owns, matched by name). "You" is the name the sidebar shows (K.H.member). */
-    const ivs = K => team(K).filter(b => D.member < 0 || team(K)[D.member] === b);
-    const memberC = (X, b) => owned(X, b).reduce((a, n) => cnt(n, "d30").map((v, i) => a[i] + v), [0, 0, 0, 0, 0, 0]);
-    const wk = (K, X) => {
+    const ivs = (/** @type {App} */ K) => team(K).filter(b => D.member < 0 || team(K)[D.member] === b);
+    const memberC = (/** @type {Needs} */ X, /** @type {Member} */ b) =>
+      owned(X, b).reduce((a, n) => cnt(n, "d30").map((v, i) => a[i] + v), [0, 0, 0, 0, 0, 0]);
+    const wk = (/** @type {App} */ K, /** @type {Needs} */ X) => {
       const w = tot(X, "week"),
         c = tot(X, "d30");
       w[3] = c[3];
       w[4] = c[4];
       return w;
     };
-    const ini = n =>
+    const ini = (/** @type {string} */ n) =>
       String(n || "")
         .split(/\s+/)
         .filter(Boolean)
@@ -471,41 +506,44 @@ export function start() {
         .join("")
         .slice(0, 2)
         .toUpperCase();
-    const youB = (K, b) => {
+    const youB = (/** @type {App} */ K, /** @type {Member} */ b) => {
       if (!b || !b.me) return b;
       const n = youN(K, b);
       return n && n !== b.n ? { ...b, n, i: ini(n) } : b;
     };
-    const BF = (K, list, sz) =>
+    const BF = (/** @type {App} */ K, /** @type {Member[] | undefined} */ list, /** @type {number} */ sz) =>
       K.bfaces(
         (list || []).map(b => youB(K, b)),
         sz
       );
-    const youN = (K, b) => {
+    const youN = (/** @type {App} */ K, /** @type {Member} */ b) => {
       if (!b || !b.me) return b ? b.n : "";
       const m = O01TEAM && typeof O01TEAM.me === "function" ? O01TEAM.me() : null;
       return (m && m.n) || (K.H && K.H.member) || b.n;
     };
     O01FIG = {
       version: 1,
-      needCounts: (K, n) => {
+      needCounts: (/** @type {App} */ K, /** @type {Need} */ n) => {
         KK = KK || K;
         return cnt(n, "d30");
       },
-      replied: (K, needs) => {
+      replied: (/** @type {App} */ K, /** @type {Need[]} */ needs) => {
         KK = KK || K;
         return (needs || []).reduce((a, n) => a + cnt(n, "d30")[3], 0);
       },
-      memberCounts: (K, b) => {
+      memberCounts: (/** @type {App} */ K, /** @type {Member} */ b) => {
         KK = KK || K;
         return memberC(O01X, b);
       },
-      interviews: (K, needs) => {
+      interviews: (/** @type {App} */ K, /** @type {Need[] | undefined} */ needs) => {
         KK = KK || K;
-        return (needs || O01X.needs).reduce((a, n) => a + cnt(n, "d30")[4], 0);
+        return (needs || O01X.needs).reduce(
+          (/** @type {number} */ a, /** @type {Need} */ n) => a + cnt(n, "d30")[4],
+          0
+        );
       }
     };
-    const inboxN = K =>
+    const inboxN = (/** @type {App} */ K) =>
       O01INBOX && typeof O01INBOX.waiting === "function"
         ? (() => {
             try {
@@ -516,33 +554,42 @@ export function start() {
             }
           })()
         : null;
-    const selOf = (X, b, p) => owned(X, b).reduce((a, n) => a + cnt(n, p)[1], 0);
+    const selOf = (/** @type {Needs} */ X, /** @type {Member} */ b, /** @type {string} */ p) =>
+      owned(X, b).reduce((a, n) => a + cnt(n, p)[1], 0);
 
     /* ---- small parts ---- */
-    const N = (v, cls = "") => `<b class="num ${cls}" data-ds-n="${v}">${v}</b>`;
-    const LG = (K, n, s) => O01LOGO(K, n, s);
-    const mini = (n, c) =>
+    const N = (/** @type {string | number} */ v, /** @type {string} */ cls = "") =>
+      `<b class="num ${cls}" data-ds-n="${v}">${v}</b>`;
+    const LG = (/** @type {App} */ K, /** @type {Need} */ n, /** @type {string} */ s) => O01LOGO(K, n, s);
+    const mini = (/** @type {Need} */ n, /** @type {number[]} */ c) =>
       `<div class="o01mf"><div class="o01mfl">${SHORT.map((s, i) => `<span><small>${s}</small><b class="num ${c[i] ? "" : "z"}">${c[i]}</b></span>`).join("")}</div>${F.svg([{ col: n.state === "paused" ? "#aab2bd" : "var(--chart)", v: c }], { h: 30, min: 4, pad: 0.09, solid: true, cls: "mini", align: "left" })}</div>`;
-    const status = (K, n) =>
+    const status = (/** @type {App} */ K, /** @type {Need} */ n) =>
       n.state === "paused"
         ? K.pill("Paused", "mute", "pause")
         : O01NEED && typeof O01NEED.running === "function" && O01NEED.running(n)
           ? `<span class="pill t-good"><i class="live"></i>Searching</span>`
           : K.pill("Open", "good", "briefcase");
-    const delta = (a, b) => {
+    const delta = (/** @type {number} */ a, /** @type {number} */ b) => {
       const d = a - b;
       return `<em class="o01ds-dl ${d > 0 ? "up" : d < 0 ? "dn" : ""}" data-tip="${a} against ${b} the week before">${d > 0 ? "+" + d : d < 0 ? "−" + -d : "same"}</em>`;
     };
-    const act = (k, a, inner, cls = "", tip = "") =>
+    const act = (
+      /** @type {string} */ k,
+      /** @type {string | number} */ a,
+      /** @type {string} */ inner,
+      /** @type {string} */ cls = "",
+      /** @type {string} */ tip = ""
+    ) =>
       `<a class="${cls} ${D.pn && D.pn.k === k && String(D.pn.a) === String(a) ? "on" : ""}" data-s-k="${k}" data-s-a="${a}"${tip ? ` data-tip="${tip}"` : ""}>${inner}</a>`;
 
     /* ---- the tiles ---- */
+    /** @type {{ [tile: string]: (K: App, X: Needs, sz: string) => string }} */
     const T = {};
-    T.funnel = (K, X, sz) => {
+    T.funnel = (/** @type {App} */ K, /** @type {Needs} */ X, sz) => {
       const p = per(),
         c = tot(X, p),
         cl = clients(X);
-      let layers, leg;
+      let /** @type {{ col: string, v: number[] }[]} */ layers, /** @type {string} */ leg;
       if (D.split === "client") {
         layers = cl.map(x => ({ col: x.col, v: STEPS.map((_, i) => x.needs.reduce((a, n) => a + cnt(n, p)[i], 0)) }));
         leg = cl
@@ -569,13 +616,14 @@ export function start() {
       <div class="o01flow o01ds-fl">${F.svg(layers, { h: 150, glow: true })}<div class="o01fcs">${STEPS.map((l, i) => F.col(K, sz === "x" ? l : SHORT[i], SIC[i], c[i], i ? c[i - 1] : 0, `data-s-k="step" data-s-a="${i}" style="--w:${c[0] ? Math.min(1, c[i] / c[0]).toFixed(3) : 0}"`, D.pn && D.pn.k === "step" && D.pn.a === i)).join("")}</div></div>
       <div class="o01ft o01ds-hint">${K.ic("info")}Click a step to see its people</div>`;
     };
-    T.states = (K, X, sz) => {
+    T.states = (/** @type {App} */ K, /** @type {Needs} */ X, sz) => {
       const run = X.needs.filter(n => n.state !== "paused"),
         pau = X.needs.filter(n => n.state === "paused"),
         soon = X.needs.filter(n => {
           const d = daysLeft(n.closes);
           return d != null && d <= 10;
         });
+      /** @type {[string, string, number, string][]} */
       const seg = [
         ["run", "Open", run.length, "var(--chart)"],
         ["paused", "Paused", pau.length, "#c3c9d1"]
@@ -587,7 +635,7 @@ export function start() {
           <span class="o01ds-ofg"><span class="o01ds-of">of these</span>${act("state", "soon", `${K.ic("calendar-clock")}${soon.length ? `Closes in ${daysLeft(soon[0].closes) || 0} days` : "Closes within 10 days"}<b class="num">${soon.length}</b>`, "warn")}</span></div>
         ${sz === "m" ? `<div class="o01ds-ls">${X.needs.map(n => `<a class="o01ds-lr" data-s-k="state" data-s-a="${n.state === "paused" ? "paused" : "run"}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span>${status(K, n)}</a>`).join("")}</div>` : ""}</div>`;
     };
-    T.replies = (K, X, sz) => {
+    T.replies = (/** @type {App} */ K, X, sz) => {
       const IB = inboxN(K);
       const WT = waits(K, X),
         w = IB != null ? IB : WT.reduce((a, b) => a + b, 0),
@@ -623,7 +671,7 @@ export function start() {
       )}
       <div class="o01ds-rl"><a class="lnk" data-go="o01-inbox">Open the inbox${K.ic("arrow-right")}</a></div>`;
     };
-    T.stage = (K, X, sz) => {
+    T.stage = (/** @type {App} */ K, X, sz) => {
       const c = tot(X, per()),
         e = exc(c),
         all = e.reduce((a, b) => a + b, 0);
@@ -631,7 +679,7 @@ export function start() {
       <div class="o01ds-b o01ds-sg"><div class="o01ds-stb">${e.map((v, i) => (v ? `<a data-s-k="stage" data-s-a="${i}" class="${D.pn && D.pn.k === "stage" && D.pn.a === i ? "on" : ""}" style="flex:${v};background:${SCOL[i]}" data-tip="${v} at ${STEPS[i].toLowerCase()} now"></a>` : "")).join("")}</div>
         <div class="o01ds-stl">${e.map((v, i) => act("stage", i, `<span><i style="background:${SCOL[i]}"></i><b class="num">${v}</b></span><small>${SHORT[i]}</small>`, v ? "" : "z")).join("")}</div></div>`;
     };
-    T.member = (K, X, sz) => {
+    T.member = (/** @type {App} */ K, X, sz) => {
       const p = per(),
         bs = team(K),
         sel = bs.map(b => selOf(X, b, p)),
@@ -641,7 +689,7 @@ export function start() {
       <div class="o01ds-b o01ds-mb ${sz}"><div class="o01ds-mr th"><span>Member</span><span class="r" data-tip="Open needs the member owns">Needs</span><span class="r" data-tip="People selected, ${perL().toLowerCase()}">${K.esc(AW.stage(1))}</span><span class="r o01ds-mw" data-tip="Replies that wait for the member's answer">Waiting</span><span data-tip="People at interview in the member's needs, against 5 each">Interviews</span>${sz === "l" ? "<span>Covers</span>" : ""}</div>
         ${bs.map((b, i) => `<a class="o01ds-mr ${D.pn && D.pn.k === "member" && D.pn.a === i ? "on" : ""}" data-s-k="member" data-s-a="${i}"><span class="who">${BF(K, [b], 26)}<b title="${K.esc(youN(K, b))}">${K.esc(youN(K, b))}${b.me ? `<small> you</small>` : ""}</b></span><span class="r num">${owned(X, b).length}</span><span class="r o01ds-sel">${sel[i] ? `<i style="width:${Math.round((sel[i] / mx) * 100)}%"></i>` : ""}<b class="num">${sel[i]}</b></span><span class="r num o01ds-mw ${WT[i] ? "w" : "z"}">${WT[i]}</span>${(iv => `<span class="o01ds-iv"><i>${[0, 1, 2, 3, 4].map(k => `<u class="${k < iv ? "on" : ""}"></u>`).join("")}</i><b class="num">${iv}<small>/5</small></b></span>`)(memberC(X, b)[4])}${sz === "l" ? `<span class="e muted">${b.ind.map(K.esc).join(", ")}</span>` : ""}</a>`).join("")}</div>`;
     };
-    T.client = (K, X, sz) => {
+    T.client = (/** @type {App} */ K, X, sz) => {
       const p = per();
       return `<div class="mh"><h3>Per client</h3><span class="cntb">${clients(X).length}</span><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
       <div class="o01ds-b o01ds-cb">${clients(X)
@@ -654,7 +702,7 @@ export function start() {
         })
         .join("")}</div>`;
     };
-    T.week = (K, X, sz) => {
+    T.week = (/** @type {App} */ K, X, sz) => {
       const w = wk(K, X);
       return `<div class="mh"><h3>This week</h3><span class="muted o01ds-hm">${RL() ? "" : "against last week"}</span><span class="sp"></span>${SMP("The week before is drawn: the product keeps no weekly history yet")}<span class="muted">${RL() ? "this week" : "1 to 4 December"}</span></div>
       <div class="o01ds-b o01ds-wk">${[0, 1, 2, 3, 4]
@@ -669,13 +717,13 @@ export function start() {
         })
         .join("")}</div>`;
     };
-    T.rate = (K, X, sz) => {
+    T.rate = (/** @type {App} */ K, X, sz) => {
       const c = tot(X, per()),
         r = pct(c[3], c[2]);
       return `<div class="mh"><h3>Reply rate</h3><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
       ${act("step", 3, `<span class="ring o01ds-rg" style="--s:58px;--v:${r}"><b>${r}%</b></span><span class="o01ds-rt"><b class="num">${c[3]} of ${c[2]}</b><small>contacted people replied</small><em class="pill ${r >= 13 ? "t-good" : "t-bad"}">${r >= 13 ? "Above" : "Under"} the 13% floor</em></span>`, "o01ds-b o01ds-ra")}`;
     };
-    T.src = (K, X, sz) => {
+    T.src = (/** @type {App} */ K, /** @type {Needs} */ X, sz) => {
       const c = tot(X, per()),
         bo = X.needs.reduce((a, n) => a + crmOf(K, X, n, cnt(n, per()))[0], 0),
         li = c[0] - bo;
@@ -690,7 +738,7 @@ export function start() {
         )
         .join("")}</div>`;
     };
-    T.close = (K, X, sz) => {
+    T.close = (/** @type {App} */ K, /** @type {Needs} */ X, sz) => {
       const ns = X.needs.filter(n => n.closes).sort((a, b) => daysLeft(a.closes) - daysLeft(b.closes));
       return `<div class="mh"><h3>Closing soon</h3><span class="cntb">${ns.length}</span></div>
       <div class="o01ds-b o01ds-ls">${ns
@@ -701,8 +749,8 @@ export function start() {
         .join("")}</div>`;
     };
     /* one line per open need: client, title, owners and its counts at five steps, from the shared counts (cnt, O01FIG) */
-    const openNeeds = X => X.needs.filter(n => X.needOpen(n));
-    T.needs = (K, X, sz) => {
+    const openNeeds = (/** @type {Needs} */ X) => X.needs.filter(n => X.needOpen(n));
+    T.needs = (/** @type {App} */ K, X, sz) => {
       const ns = openNeeds(X);
       return `<div class="mh"><h3>Needs</h3><span class="cntb">${ns.length}</span><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
       <div class="o01ds-b o01ds-nd ${sz}"><div class="o01ds-ndr th"><span>Need</span>${sz === "m" ? "" : "<span>Owners</span>"}${SHORT.slice(
@@ -721,7 +769,7 @@ export function start() {
           })
           .join("")}</div>`;
     };
-    T.weekly = (K, X, sz) => {
+    T.weekly = (/** @type {App} */ K, X, sz) => {
       const w = X.weeks,
         t = w.linkedin.map((v, i) => v + w.app[i]),
         mx = Math.max(...t);
@@ -732,21 +780,35 @@ export function start() {
     };
 
     /* ---- the panel beside the tiles: the people or the needs behind a number ---- */
-    const dnc = p => {
+    const dnc = (/** @type {Person} */ p) => {
       const X = O01X;
       return !!(X && typeof X.canContact === "function" && X.canContact(p) === false);
     };
+    /**
+     * @param {App} K
+     * @param {Person} p
+     * @param {string} [extra]
+     * @param {number | null} [st]
+     */
     const prow = (K, p, extra = "", st = null) =>
       `<div class="o01ds-pr" data-peek="${K.idx(p)}">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short || p.name || "")}</b><small>${K.esc(p.current || "")}</small></span><span class="o01ds-x e">${K.esc(K.city(p) || "")}</span>${extra}${dnc(p) ? `<span class="pill t-bad">${K.ic("ban")}Do not contact</span>` : ""}${(s => `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>`)(st != null ? st : pst(K, p))}${K.ring(p, 28)}<button class="btn icon sm o01ds-po" data-s-person="${K.idx(p)}" data-tip="Open the profile page">${K.ic("arrow-up-right")}</button></div>`;
+    /**
+     * @param {App} K
+     * @param {Need} n
+     * @param {number} v
+     * @param {string} lbl
+     * @param {string} [body]
+     * @param {string} [extra]
+     */
     const nrow = (K, n, v, lbl, body = "", extra = "") =>
       `<div class="o01ds-nb"><div class="o01ds-nh" data-go="o01-need" data-s-open="${O01X ? O01X.needs.indexOf(n) : n.i}" data-tip="Open this need">${LG(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${n.clientTeam ? ` · ${K.esc(n.clientTeam)}` : ""}</small></span>${extra}${BF(K, n.own, 20)}<span class="o01ds-nv"><b class="num">${v}</b><small>${lbl}</small></span>${K.ic("chevron-right", "go")}</div>${body}</div>`;
-    const split = (K, X, vs) => {
+    const split = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {number[]} */ vs) => {
       const all = vs.reduce((a, b) => a + b, 0);
       return all
         ? `<div class="o01ds-ps">${X.needs.map((n, i) => (vs[i] ? `<i style="flex:${vs[i]};background:${F.paint(n.col || PAL[i % 4])}" data-tip="${K.esc(n.need)}: ${vs[i]}"></i>` : "")).join("")}</div>`
         : "";
     };
-    function panel(K, X) {
+    function panel(/** @type {App} */ K, /** @type {Needs} */ X) {
       const p = per(),
         k = D.pn.k,
         a = D.pn.a,
@@ -973,11 +1035,11 @@ export function start() {
     }
 
     /* ---- the tile library (edit mode), beside the tiles ---- */
-    function library(K) {
+    function library(/** @type {App} */ K) {
       const on = new Set(D.tiles.map(t => t.id)),
         q = D.lq.trim().toLowerCase(),
-        hit = x => !q || (x.t + " " + x.d).toLowerCase().includes(q);
-      const item = x =>
+        hit = (/** @type {LibTile} */ x) => !q || (x.t + " " + x.d).toLowerCase().includes(q);
+      const item = (/** @type {LibTile} */ x) =>
         `<div class="o01ds-li ${on.has(x.id) ? "in" : ""}"><span class="tile t-soft">${K.ic(x.ic)}</span><span class="t"><b>${K.esc(x.t)}</b><small>${K.esc(x.d)}</small></span><span class="o01ds-lz">${x.sz.map(s => `<i data-tip="${SZ[s][2]}" style="--w:${SZ[s][0]};--h:${SZ[s][1]}"></i>`).join("")}</span>${on.has(x.id) ? `<span class="o01ds-on" data-tip="This tile is on the dashboard; remove it from its tile bar">${K.ic("check")}Added</span>` : `<button class="btn sm" data-s-add="${x.id}">${K.ic("plus")}Add</button>`}</div>`;
       const off = LIB.filter(x => !on.has(x.id) && hit(x)),
         inn = LIB.filter(x => on.has(x.id) && hit(x));
@@ -988,8 +1050,9 @@ export function start() {
     }
 
     /* ---- the screen ---- */
-    const EMPTY = (K, ic, text) =>
+    const EMPTY = (/** @type {App} */ K, /** @type {string} */ ic, /** @type {string} */ text) =>
       `<div class="o01ds-b o01ds-empty"><span class="tile t-soft">${K.ic(ic)}</span><span class="t">${text}</span><button class="btn sm" data-go="o01-newneed">${K.ic("plus")}New need</button></div>`;
+    /** @type {{ [tile: string]: string }} */
     const NOTHING = {
       funnel: "No need yet. Create one from a CRM request.",
       states: "No open need yet. Create one from a CRM request.",
@@ -1001,7 +1064,7 @@ export function start() {
       src: "Nobody sourced yet. Start with a need.",
       rate: "Nobody contacted yet. Start with a need."
     };
-    function tileHTML(K, X, t, j) {
+    function tileHTML(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Tile} */ t, /** @type {number} */ j) {
       const L = lib(t.id),
         [w, h] = SZ[t.sz];
       const none = RL() && NOTHING[t.id] && (!X.count(X.needs) || (t.id === "close" && !X.needs.some(n => n.closes)));
@@ -1010,7 +1073,7 @@ export function start() {
         : "";
       return `<section class="card o01ds-t t-${t.id} z-${t.sz} ${D.flash === t.id ? "o01ds-new" : ""}" data-id="${t.id}" style="--w:${w};--h:${h};--i:${j}">${bar}${none ? `<div class="mh"><h3>${K.esc(t.id === "week" ? "This week" : L.t)}</h3></div>${EMPTY(K, L.ic, NOTHING[t.id])}` : T[t.id](K, X, t.sz)}${D.edit ? `<button class="o01ds-co" data-s-cyc="${t.id}" data-tip="Next size">${K.ic("move-diagonal-2")}</button>` : ""}</section>`;
     }
-    function header(K, X) {
+    function header(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (D.edit)
         return `<header class="o01ds-hd o01ds-eh"><span class="tile sm t-ink">${K.ic("layout-dashboard")}</span><b>Editing the dashboard</b><span class="o01ds-fit ${D.fit ? "ok" : "no"}" data-s-fit>${K.ic(D.fit ? "check" : "triangle-alert")}${D.fit ? "Fits one screen" : "Taller than one screen"}</span><span class="o01ds-tc num">${D.tiles.length} tiles</span><span class="sp"></span>
       <button class="btn ${D.lib ? "on" : ""}" data-s-lib>${K.ic("plus")}Add a tile${K.kbd("A")}</button><button class="btn" data-s-reset data-tip="Reset to the standard layout">${K.ic("rotate-ccw")}Reset</button><button class="btn" data-s-cancel>Cancel</button><button class="btn pri" data-s-done>${K.ic("check")}Done${K.kbd("↵")}</button></header>`;
@@ -1021,7 +1084,7 @@ export function start() {
       <span class="o01ds-up" data-s-ref data-tip="Figures read at ${UPD}. Click to read again">${K.ic("refresh-cw")}${UPD}</span>
       <button class="btn" data-s-edit>${K.ic("pencil")}Edit${K.kbd("E")}</button></header>`;
     }
-    function setState(K, st) {
+    function setState(/** @type {App} */ K, /** @type {string} */ st) {
       const m =
         st === "loaded"
           ? mine()
@@ -1045,7 +1108,7 @@ export function start() {
       D.count = true;
       D.flash = "";
     }
-    const again = K => {
+    const again = (/** @type {App} */ K) => {
       D.count = false;
       K.redraw();
     };
@@ -1062,13 +1125,13 @@ export function start() {
         ["add", "The tile library"],
         ["period", "This week"]
       ],
-      crumbs: K => `<b>Dashboard</b>${D.edit ? `${K.ic("chevron-right")}<b>Edit</b>` : ""}`,
+      crumbs: (/** @type {App} */ K) => `<b>Dashboard</b>${D.edit ? `${K.ic("chevron-right")}<b>Edit</b>` : ""}`,
       /* on a phone (760 px or less) the client filter and Edit of the header are the top bar's other actions: each one clicks the header's own button */
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         !PHONE.matches || D.edit
           ? ""
           : `<button class="btn" data-ds-px="cli">${K.ic("building-2")}<span class="lbl">${D.client ? K.esc(D.client) : "All clients"}</span></button><button class="btn" data-ds-px="edit">${K.ic("pencil")}<span class="lbl">Edit the dashboard</span></button>`,
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         const X0 = data(K);
         KK = K;
         UPD = upd();
@@ -1078,7 +1141,7 @@ export function start() {
         if (st !== D.last) setState(K, st);
         /* the filters chosen: one client, one member; the team is the team of the signed-in partner */
         const b = D.member >= 0 ? team(K)[D.member] : null,
-          in_ = n => (!D.client || n.client === D.client) && (!b || isOwn(n, b)),
+          in_ = (/** @type {Need} */ n) => (!D.client || n.client === D.client) && (!b || isOwn(n, b)),
           X = { ...X0, needs: X0.needs.filter(n => SHUT.open(n) && in_(n)) };
         D.closed = X0.needs.filter(
           n => !SHUT.open(n) && in_(n)
@@ -1088,7 +1151,7 @@ export function start() {
         return `<div class="o01 o01ds ${D.edit ? "o01ds-ed" : ""} ${D.count ? "" : "o01ds-q"}">${header(K, X)}
         <div class="o01ds-w ${side ? "open" : ""} ${D.full && D.pn ? "full" : ""}"><div class="o01ds-g" data-s-grid>${D.edit ? `<div class="o01ds-gd">${Array.from({ length: 48 }, () => "<i></i>").join("")}</div>` : ""}${D.tiles.map((t, j) => tileHTML(K, X, t, j)).join("")}</div>${side}</div></div>`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         const X = data(K),
           g = root.querySelector("[data-s-grid]"),
           w = root.querySelector(".o01ds-w");
@@ -1168,7 +1231,7 @@ export function start() {
         ) {
           const els = [...root.querySelectorAll("[data-ds-n]")],
             t0 = performance.now(),
-            step = now => {
+            step = (/** @type {number} */ now) => {
               const f = Math.min(1, (now - t0) / 520),
                 e = 1 - Math.pow(1 - f, 3);
               els.forEach(el => {
@@ -1213,10 +1276,11 @@ export function start() {
           const tile = h.closest(".o01ds-t"),
             x0 = e.clientX,
             y0 = e.clientY;
+          /** @type {HTMLElement | null} */
           let over = null;
           tile.classList.add("o01ds-lift");
           g.classList.add("o01ds-drag");
-          const mv = ev => {
+          const mv = (/** @type {PointerEvent} */ ev) => {
             tile.style.transform = `translate(${ev.clientX - x0}px,${ev.clientY - y0}px) rotate(.6deg)`;
             tile.style.pointerEvents = "none";
             const el = document.elementFromPoint(ev.clientX, ev.clientY),
@@ -1406,7 +1470,7 @@ export function start() {
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (D.lib) {
           D.lib = false;
           again(K);
@@ -1430,7 +1494,7 @@ export function start() {
           return true;
         }
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (k === "e" && !D.edit) {
           D.edit = true;
           D.snap = D.tiles.map(x => ({ ...x }));

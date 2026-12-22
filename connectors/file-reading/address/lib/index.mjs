@@ -11,6 +11,9 @@
    that is not the service's result, or another refusal that is not the service's envelope; its status is in the log line).
    A log line holds the call's code and numbers (status, ms, bytes, characters): never the address, the token, the file name or its text. */
 
+/** @import { Env, Json } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** What parseFile answers. @typedef {{ ok: false, code: string } | { ok: true, text: string, format: string, characters: number, ocr: boolean }} ParseResult */
+
 export const URL_VAR = "APP_FILE_PARSER_URL";
 export const TOKEN_VAR = "APP_FILE_PARSER_TOKEN";
 /** The whole call's time limit: the service's own inside cut (30,000 ms, its LIMITS.timeoutMs) plus 5,000 ms for the way there and back. */
@@ -37,7 +40,7 @@ const EDGE_REFUSALS = Object.freeze([401, 403]);
 const LOG = "[file-parser-client]";
 
 /** A line of the log: the code and numbers. */
-function parserLog(code, counts = {}) {
+function parserLog(/** @type {string} */ code, /** @type {{ [name: string]: number }} */ counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -46,7 +49,7 @@ function parserLog(code, counts = {}) {
 }
 
 /** The two settings: { url, token } (the address without its ending slashes), or null when one is missing, blank or not http/https. */
-export function parserSettings(env = process.env) {
+export function parserSettings(/** @type {Env} */ env = process.env) {
   const raw = typeof env[URL_VAR] === "string" ? env[URL_VAR].trim() : "";
   const token = typeof env[TOKEN_VAR] === "string" ? env[TOKEN_VAR].trim() : "";
   if (!raw || !token) return null;
@@ -61,22 +64,23 @@ export function parserSettings(env = process.env) {
 }
 
 /** True when both settings are there (no request). */
-export const parserReady = (env = process.env) => parserSettings(env) !== null;
+export const parserReady = (/** @type {Env} */ env = process.env) => parserSettings(env) !== null;
 
 /** The `name` sent for a stored file name: "file.<extension>" (lower case), or null when the name has no extension. */
-export function extensionName(name) {
+export function extensionName(/** @type {unknown} */ name) {
   const m = /\.([A-Za-z0-9]{1,5})$/.exec(typeof name === "string" ? name : "");
   return m ? `file.${m[1].toLowerCase()}` : null;
 }
 
 /** The service's result checked against its ParseResult: { text, format, characters, ocr } or null. */
-function resultOf(body) {
+function resultOf(/** @type {Json} */ body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const { markdown, format, characters, ocr } = body;
   if (
     typeof markdown !== "string" ||
     typeof format !== "string" ||
     !format ||
+    typeof characters !== "number" ||
     !Number.isInteger(characters) ||
     characters < 0 ||
     typeof ocr !== "boolean"
@@ -89,11 +93,13 @@ function resultOf(body) {
  * Asks the service for the text of one file. `deps`: { env, fetch, timeoutMs } (the defaults: process.env, the global fetch, TIMEOUT_MS).
  * Never throws: every failure is { ok: false, code }.
  */
+/** @param {{ bytes?: Buffer, name?: unknown }} [file] @param {{ env?: Env, fetch?: typeof globalThis.fetch, timeoutMs?: number }} [deps] @returns {Promise<ParseResult>} */
 export async function parseFile({ bytes, name } = {}, deps = {}) {
   const { env = process.env, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS } = deps;
   const started = performance.now();
   const size = Buffer.isBuffer(bytes) ? bytes.length : 0;
-  const out = (code, counts = {}) => {
+  /** @returns {{ ok: false, code: string }} */
+  const out = (/** @type {string} */ code, /** @type {{ [name: string]: number }} */ counts = {}) => {
     parserLog(code, { ...counts, ms: performance.now() - started, bytes: size });
     return { ok: false, code };
   };

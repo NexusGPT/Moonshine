@@ -5,7 +5,7 @@
 import { APPBOOT } from "./store.js";
 
 /** The words of the tag, or null when no connector is a stand-in.
-    @param {Record<string, { sample?: boolean }> | null | undefined} connectors @returns {{ head: string, text: string } | null} */
+    @param {Record<string, { name?: string, sample?: boolean }> | null | undefined} connectors @returns {{ head: string, text: string } | null} */
 export function tagWords(connectors) {
   const is = (/** @type {string} */ kind) => connectors?.[kind]?.sample === true;
   const invented = is("crm")

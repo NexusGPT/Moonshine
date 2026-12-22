@@ -19,6 +19,7 @@ export const minutesIn = (now, zone) => {
 };
 
 /** The time a schedule text names ("Weekdays at 08:30" -> 510); no time in the text: 0 (due all day). */
+/** @param {string | null | undefined} schedule */
 export function scheduleMinutes(schedule) {
   const m = /(\d{1,2}):(\d{2})/.exec(schedule ?? "");
   if (!m) return 0;

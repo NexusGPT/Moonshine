@@ -14,6 +14,18 @@
    choice = { id, person, name, kind, reason, by: { id, name }, at, was: { crit, read, score, person } }
    Stored through AppStore under "choices.<need>.<n>" (50 a document). With nostore=1 / sample mode: memory only, nothing written, no server call.
    A reason is valid with one token or three typed characters. A choice without a reason cannot be saved: save() refuses it. */
+/** @import { App, Criterion, Need, Needs, Person, ScoreModel } from "../../../src/screen-types.ts" */
+/** @typedef {{ good: string[], weak: string[], new: string[], text: string }} Reason */
+/** @typedef {{ id: string, name: string, kind: string, w: number | null, text: string }} SnapCrit */
+/** @typedef {{ crit: SnapCrit[], read: { [criterionId: string]: { v: number | string | null | undefined, status: string } }, score: number | null, person: Partial<Person> }} Snapshot */
+/** @typedef {{ id: string, person: string | number, name: string, kind: string, reason: Reason, by: { id: string, name: string }, at: string, was: Snapshot }} Choice */
+/** @typedef {{ id: string, level?: string, add?: string, why?: string, from?: string[] }} AiText */
+/** @typedef {{ name: string, text?: string, why?: string, from?: string[] }} AiAdded */
+/** @typedef {{ state: string, texts: AiText[], added: AiAdded[], sample?: boolean }} AiState */
+/** @typedef {Need | string} NeedRef */
+/** @typedef {{ sub?: string | ((k: number, need: Need) => string), one?: boolean, needs?: Need[], at?: number }} AskOpt */
+/** @typedef {{ person: Person, reason: Reason }[] | { repick: number } | null} AskResult */
+/** @typedef {{ K?: App, X?: Needs, need?: NeedRef, person?: Person | null, kind: string, up?: boolean, onChange?: (r: Reason) => void, onSave?: (r: Reason) => void }} LineCtx */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPWORDS } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -32,6 +44,7 @@ export function start() {
       PER = 50;
     /* J22.3: the sample-answer line beside the reason menu while the reasons are written by the canned runner. Known from the last answer of
      ai-reasons (its sample flag), else from GET /api/v3/connections (the card of kind "ai-steps" named "canned"), asked once. */
+    /** @type {boolean | null} */
     let SAMPLE = null,
       askedConn = false;
     const askConn = () => {
@@ -40,17 +53,21 @@ export function start() {
       fetch("/api/v3/connections")
         .then(r => (r.ok ? r.json() : null))
         .then(j => {
-          const c = j && Array.isArray(j.cards) ? j.cards.find(x => x && x.kind === "ai-steps") : null;
+          const c =
+            j && Array.isArray(j.cards)
+              ? j.cards.find((/** @type {{ kind?: string }} */ x) => x && x.kind === "ai-steps")
+              : null;
           if (SAMPLE == null && c) SAMPLE = c.name === "canned";
         })
         .catch(e => console.info("[app reasons] connections: " + e));
     };
     const sampleOn = () => SAMPLE === true;
-    const esc = s =>
+    const esc = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s).replace(
         /[&<>"]/g,
-        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
+        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c
       );
+    /** @type {{ [icon: string]: string }} */
     const PATH = {
       "thumbs-up":
         '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
@@ -63,13 +80,13 @@ export function start() {
       sparkles: '<path d="M9.94 14.34 12 21l2.06-6.66L21 12l-6.94-2.34L12 3 9.94 9.66 3 12z"/>'
     };
     /* inline icons: no scan of the whole page by the icon library while a person types */
-    const ic = n =>
+    const ic = (/** @type {string} */ n) =>
         `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATH[n] || ""}</svg>`,
       icons = () => {};
     const still = () =>
       document.documentElement.classList.contains("still") ||
       !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const nkey = need =>
+    const nkey = (/** @type {NeedRef | null | undefined} */ need) =>
       need == null
         ? ""
         : typeof need === "string"
@@ -77,56 +94,66 @@ export function start() {
           : O01NEED && O01NEED.key
             ? O01NEED.key(need)
             : String(need.id != null ? need.id : need.client + "|" + need.need);
-    const san = s =>
+    const san = (/** @type {string} */ s) =>
       String(s)
         .toLowerCase()
         .replace(/[^a-z0-9._-]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 40) || "need";
+    /** @type {{ [needKey: string]: Choice[] }} */
     const mem = {},
+      /** @type {{ [needKey: string]: AiState }} */
       ai = {},
+      /** @type {{ [needKey: string]: string[] }} */
       dec = {},
+      /** @type {((kind: string, needKey: string) => void)[]} */
       subs = [],
+      /** @type {{ [needKey: string]: ReturnType<typeof setTimeout> }} */
       tm = {};
-    const X = () => O01X,
-      M = () => X().model;
+    /** @returns {Needs} */
+    const X = () => O01X;
+    const M = () => X().model;
+    /** @returns {Reason} */
     const empty = () => ({ good: [], weak: [], new: [], text: "" });
-    const valid = r =>
+    const valid = (/** @type {Reason | null | undefined} */ r) =>
       !!r &&
       ((r.good || []).length + (r.weak || []).length + (r.new || []).length > 0 ||
         String(r.text || "").trim().length >= 3);
-    const needOf = id => {
+    const needOf = (/** @type {string} */ id) => {
       const x = X();
       return (x && x.needs.find(n => nkey(n) === id)) || x.open;
     };
 
     /* ---------- the store ---------- */
-    const docKey = (id, n) => `choices.${san(id)}.${n}`;
-    function load(id) {
+    const docKey = (/** @type {string} */ id, /** @type {number} */ n) => `choices.${san(id)}.${n}`;
+    function load(/** @type {string} */ id) {
       if (mem[id]) return mem[id];
+      /** @type {Choice[]} */
       const out = [];
       if (OFF()) return (mem[id] = out);
       for (let n = 0; n < 200; n++) {
+        /** @type {Choice[]} */
         const d = ST().get(docKey(id, n), [], 1);
         out.push(...d);
         if (d.length < PER) break;
       }
       return (mem[id] = out);
     }
-    const persist = (id, c) => {
+    const persist = (/** @type {string} */ id, /** @type {Choice} */ c) => {
       if (OFF()) return;
       const all = load(id),
         n = Math.floor((all.length - 1) / PER),
+        /** @type {Choice[]} */
         d = ST().get(docKey(id, n), [], 1);
       if (!d.some(x => x.id === c.id)) d.push(c);
       ST().save(docKey(id, n));
     };
-    const decKeys = id => {
+    const decKeys = (/** @type {string} */ id) => {
       if (dec[id]) return dec[id];
       if (OFF()) return (dec[id] = []);
       return (dec[id] = ST().get(`choices.${san(id)}.dec`, [], 1));
     };
-    const emit = (kind, id) =>
+    const emit = (/** @type {string} */ kind, /** @type {string} */ id) =>
       subs.slice().forEach(f => {
         try {
           f(kind, id);
@@ -136,11 +163,12 @@ export function start() {
       });
 
     /* ---------- what Moonshine knew at the moment of the choice ---------- */
-    function snapshot(p) {
+    function snapshot(/** @type {Person | null | undefined} */ p) {
       const m = M(),
         c = JSON.parse(JSON.stringify(p || {}));
       delete c.picture;
       delete c.img;
+      /** @type {Snapshot["read"]} */
       const read = {};
       m.crit.forEach(k => {
         try {
@@ -171,7 +199,12 @@ export function start() {
         name: (t && t.n) || (APP && APP.H && APP.H.member) || "Someone"
       };
     };
-    function save(need, person, kind, reason) {
+    function save(
+      /** @type {NeedRef} */ need,
+      /** @type {Person | string} */ person,
+      /** @type {string} */ kind,
+      /** @type {Reason} */ reason
+    ) {
       if (!valid(reason)) throw new Error("A choice needs a reason");
       const id = nkey(need),
         p = person && typeof person === "object" ? person : APP.P.find(x => x.id === person);
@@ -196,10 +229,10 @@ export function start() {
       askSoon(id);
       return c;
     }
-    const choices = id => load(nkey(id)).slice();
+    const choices = (/** @type {NeedRef} */ id) => load(nkey(id)).slice();
 
     /* ---------- the words go to the server once after a save (never while typing) ---------- */
-    function askSoon(id) {
+    function askSoon(/** @type {string} */ id) {
       if (OFF()) return;
       clearTimeout(tm[id]);
       tm[id] = setTimeout(async () => {
@@ -257,7 +290,7 @@ export function start() {
      the other way: half a step back. The weights are then put back to 100 and the one criterion that moves most (3 points or more)
      is proposed: accepting it spreads the rest over the others in their own proportions (setWeight). */
     const STEP = 10;
-    const stems = t =>
+    const stems = (/** @type {string | undefined} */ t) =>
       new Set(
         String(t || "")
           .toLowerCase()
@@ -267,11 +300,13 @@ export function start() {
           .filter(w => w.length >= 4)
           .map(w => w.replace(/s$/, ""))
       );
-    function weightLines(id, list) {
+    function weightLines(/** @type {string} */ id, /** @type {Choice[]} */ list) {
       const m = M(),
         sc = m.crit.filter(c => !c.must);
       if (!sc.length) return [];
+      /** @type {{ [criterionId: string]: { good: number, weak: number, d: number } }} */
       const cnt = {},
+        /** @type {{ [criterionId: string]: Set<string> }} */
         nm = {};
       sc.forEach(c => {
         cnt[c.id] = { good: 0, weak: 0, d: 0 };
@@ -313,6 +348,7 @@ export function start() {
             left--;
           }
         });
+      /** @type {{ key: string, id: string, name: string, from: number, to: number, good: number, weak: number, why: string }[]} */
       const out = [];
       sc.forEach((c, i) => {
         const from = m.S.w[c.id] || 0,
@@ -334,12 +370,13 @@ export function start() {
       });
       return out.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 1);
     }
-    function proposals(needId) {
+    function proposals(/** @type {NeedRef} */ needId) {
       const id = nkey(needId),
         list = load(id),
         skip = new Set(decKeys(id)),
         a = ai[id] || { state: "none", texts: [], added: [] };
-      const key = (t, o, i) => `${t}:${o.id || o.name || i}:${list.length}`;
+      const key = (/** @type {string} */ t, /** @type {{ id?: string, name?: string }} */ o, /** @type {number} */ i) =>
+        `${t}:${o.id || o.name || i}:${list.length}`;
       return {
         n: list.length,
         reasons: list.filter(c => valid(c.reason)).length,
@@ -375,7 +412,7 @@ export function start() {
           .filter(t => !skip.has(t.key))
       };
     }
-    function setWeight(m, id, to) {
+    function setWeight(/** @type {ScoreModel} */ m, /** @type {string} */ id, /** @type {number} */ to) {
       const sc = m.crit.filter(c => !c.must),
         rest = sc.filter(c => c.id !== id),
         room = 100 - to,
@@ -396,7 +433,7 @@ export function start() {
         m.S.w[c.id] = fl[i];
       });
     }
-    function decide(needId, key, accept) {
+    function decide(/** @type {NeedRef} */ needId, /** @type {string} */ key, /** @type {boolean} */ accept) {
       const id = nkey(needId),
         p = proposals(id),
         x = X(),
@@ -435,7 +472,7 @@ export function start() {
 
     /* ---------- the reason line ---------- */
     const READ = { met: "Met", probable: "Likely", not_stated: "Not stated", not_met: "Not met" };
-    const strength = r =>
+    const strength = (/** @type {{ status: string, v?: number | string | null } | null} */ r) =>
       !r
         ? 5
         : r.status === "met" && r.v == null
@@ -449,11 +486,12 @@ export function start() {
                 : r.status === "not_stated"
                   ? 4
                   : 0;
-    function items(ctx, typed) {
+    function items(/** @type {LineCtx} */ ctx, /** @type {string} */ typed) {
       const m = M(),
         q = typed.trim().toLowerCase(),
         p = ctx.person;
       const list = m.crit.map(c => {
+        /** @type {ReturnType<ScoreModel["read"]> | null} */
         let r = null;
         try {
           r = p ? m.read(p, c) : null;
@@ -474,28 +512,43 @@ export function start() {
       list.sort((a, b) => b.hit - a.hit || (ctx.kind === "no" ? a.s - b.s : b.s - a.s));
       return list;
     }
-    function line(el, ctx) {
+    function line(/** @type {HTMLElement} */ el, /** @type {LineCtx} */ ctx) {
       askConn();
       let R = empty(),
         open = false,
         hi = -1,
+        /** @type {ReturnType<typeof items>} */
         list = [],
         dead = false;
       const m = () => M(),
-        nameOf = id => (m().crit.find(c => c.id === id) || {}).name || id;
+        nameOf = (/** @type {string} */ id) => m().crit.find(c => c.id === id)?.name || id;
       el.classList.add("o01rs-host");
       el.innerHTML = `<div class="o01rs" data-rs-line><span class="o01rs-tks"></span><input class="o01rs-in" data-rs-in autocomplete="off" spellcheck="false" aria-label="Why?" aria-autocomplete="list"><div class="o01rs-mn" data-rs-menu hidden></div></div>`;
       const box = el.querySelector(".o01rs"),
-        tks = box.querySelector(".o01rs-tks"),
-        inp = box.querySelector("input"),
-        mn = box.querySelector(".o01rs-mn");
+        tks = box?.querySelector(".o01rs-tks"),
+        inp = box?.querySelector("input"),
+        mn = box?.querySelector(".o01rs-mn");
+      if (
+        !(
+          box instanceof HTMLElement &&
+          tks instanceof HTMLElement &&
+          inp instanceof HTMLInputElement &&
+          mn instanceof HTMLElement
+        )
+      )
+        throw new Error("The reason line's markup is missing");
       const pop = el.closest(".o01ov");
       if (pop) {
         mn.classList.add("fx");
         pop.appendChild(mn);
       }
-      const tk = (cls, icn, t, kind, v) =>
-        `<span class="o01rs-tk ${cls}" data-rs-tk="${kind}" data-v="${esc(v)}">${ic(icn)}${esc(t)}</span>`;
+      const tk = (
+        /** @type {string} */ cls,
+        /** @type {string} */ icn,
+        /** @type {string} */ t,
+        /** @type {string} */ kind,
+        /** @type {string} */ v
+      ) => `<span class="o01rs-tk ${cls}" data-rs-tk="${kind}" data-v="${esc(v)}">${ic(icn)}${esc(t)}</span>`;
       const draw = () => {
         tks.innerHTML =
           R.good.map(i => tk("g", "thumbs-up", nameOf(i), "good", i)).join("") +
@@ -547,7 +600,7 @@ export function start() {
         hi = -1;
         mn.hidden = true;
       };
-      const add = i => {
+      const add = (/** @type {number} */ i) => {
         const q = inp.value.trim();
         if (i === list.length) {
           if (q.length < 3) return;
@@ -616,12 +669,13 @@ export function start() {
         }
       });
       box.addEventListener("mousedown", e => {
-        if (e.target.closest(".o01rs-mi")) e.preventDefault();
+        if (e.target instanceof Element && e.target.closest(".o01rs-mi")) e.preventDefault();
       });
-      const click = e => {
-        const mi = e.target.closest("[data-rs-mi]");
-        if (mi && mn.contains(mi)) return add(+mi.dataset.rsMi);
-        if (e.target.closest(".o01rs") && !e.target.closest(".o01rs-mn")) {
+      const click = (/** @type {MouseEvent} */ e) => {
+        const t = e.target instanceof Element ? e.target : null,
+          mi = t?.closest("[data-rs-mi]");
+        if (mi instanceof HTMLElement && mn.contains(mi)) return add(Number(mi.dataset.rsMi));
+        if (t?.closest(".o01rs") && !t.closest(".o01rs-mn")) {
           inp.focus();
           if (!inp.value) {
             hi = -1;
@@ -635,6 +689,10 @@ export function start() {
       change();
       return {
         get,
+        /**
+         * @param {Reason | null | undefined} r
+         * @param {boolean} [quiet]
+         */
         set(r, quiet) {
           R = Object.assign(empty(), {
             good: [...((r && r.good) || [])],
@@ -663,12 +721,21 @@ export function start() {
     /* ---------- the pop-up (one line per person) ---------- */
     /* yes-reason (Y3, Y4): opt = { sub } names the act on the second line ("1 person, from the search to the need", "N people, into the sequence <name>");
      past 50 people (or opt.one) the pop-up holds the line "Same reason for all" alone ("N people: one reason for all") and each person gets that reason. */
+    /**
+     * @param {App} K
+     * @param {Needs} Xo
+     * @param {NeedRef} need
+     * @param {Person[]} people
+     * @param {string} kind
+     * @param {AskOpt} [opt]
+     * @returns {Promise<AskResult>}
+     */
     function ask(K, Xo, need, people, kind, opt) {
       return new Promise(resolve => {
         const yes = kind !== "no",
           ps = people.filter(Boolean),
           n = ps.length,
-          from = p => (O01NEED && O01NEED.stepOf ? O01NEED.stepOf(p) : APPWORDS.stage(0));
+          from = (/** @type {Person} */ p) => (O01NEED && O01NEED.stepOf ? O01NEED.stepOf(p) : APPWORDS.stage(0));
         const o = opt || {},
           one = n > 1 && (n > 50 || !!o.one),
           pk =
@@ -688,25 +755,34 @@ export function start() {
           root
         ); /* on the body, not the screen: a redraw of the page must not take the window away */
         const ok = root.querySelector("[data-rs-ok]"),
+          /** @type {(ReturnType<typeof line> | undefined)[]} */
           lines = [],
+          /** @type {Reason[]} */
           pend = [],
+          /** @type {Set<number>} */
           touched = new Set();
+        if (!(ok instanceof HTMLButtonElement)) throw new Error("The reason pop-up's markup is missing");
         let done = false,
+          /** @type {ReturnType<typeof line> | null} */
           allLine = null,
+          /** @type {ReturnType<typeof setTimeout> | 0} */
           timer = 0;
+        /** @type {Reason[]} */
         const applied = [],
-          cur = i => (!touched.has(i) && pend[i] ? pend[i] : lines[i] ? lines[i].get() : empty()),
-          val = i => valid(cur(i)),
-          get = i => cur(i);
-        const sync = i => {
+          cur = (/** @type {number} */ i) =>
+            !touched.has(i) && pend[i] ? pend[i] : lines[i] ? lines[i].get() : empty(),
+          val = (/** @type {number} */ i) => valid(cur(i)),
+          get = (/** @type {number} */ i) => cur(i);
+        const sync = (/** @type {number} */ i) => {
           if (lines[i] && !touched.has(i) && pend[i] && applied[i] !== pend[i]) {
             lines[i].set(pend[i], true);
             applied[i] = pend[i];
           }
         }; /* the typed reason reaches the lines in view; the others when they come into view or into focus */
         const seeIn = () => {
-          const ls = root.querySelector(".o01rs-ls"),
-            a = Math.max(0, Math.floor(ls.scrollTop / 46) - 1);
+          const ls = root.querySelector(".o01rs-ls");
+          if (!(ls instanceof HTMLElement)) return;
+          const a = Math.max(0, Math.floor(ls.scrollTop / 46) - 1);
           for (let i = a; i < Math.min(n, a + 12); i++) sync(i);
         };
         const upd = () => {
@@ -721,7 +797,7 @@ export function start() {
           ok.disabled = k < n;
           ok.innerHTML = k < n ? `${k} of ${n} reasons` : `Save<span class="kbds"><kbd>↵</kbd></span>`;
         };
-        const finish = v => {
+        const finish = (/** @type {AskResult} */ v) => {
           if (done) return;
           done = true;
           clearTimeout(timer);
@@ -731,7 +807,7 @@ export function start() {
           root.remove();
           resolve(v);
         };
-        const esc2 = e => {
+        const esc2 = (/** @type {KeyboardEvent} */ e) => {
           if (e.key === "Escape" && !e.defaultPrevented) {
             e.preventDefault();
             e.stopPropagation();
@@ -743,8 +819,9 @@ export function start() {
           }
         };
         document.addEventListener("keydown", esc2, true);
-        const saveAll = () => finish(ps.map((p, i) => ({ person: p, reason: one ? allLine.get() : get(i) })));
-        const next = i => {
+        const saveAll = () =>
+          finish(ps.map((p, i) => ({ person: p, reason: one && allLine ? allLine.get() : get(i) })));
+        const next = (/** @type {number} */ i) => {
           if (one) {
             if (!ok.disabled) saveAll();
             return;
@@ -759,9 +836,10 @@ export function start() {
             if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" });
           } else if (!ok.disabled) saveAll();
         };
-        const mount = i => {
+        const mount = (/** @type {number} */ i) => {
           if (lines[i] || i >= n) return;
           const el = root.querySelector(`[data-rs-ln="${i}"]`);
+          if (!(el instanceof HTMLElement)) return;
           lines[i] = line(el, {
             K,
             X: Xo,
@@ -773,7 +851,7 @@ export function start() {
           });
           sync(i);
           const inp = el.querySelector("input");
-          inp.addEventListener("focus", () => sync(i));
+          inp?.addEventListener("focus", () => sync(i));
           el.addEventListener("input", () => touched.add(i), true);
         };
         /* the first lines at once (the pop-up is on screen in one frame), the rest in small chunks after it */
@@ -787,27 +865,30 @@ export function start() {
         };
         if (!one && at < n) timer = setTimeout(chunk, 30);
         if (n > 1) {
-          allLine = line(root.querySelector("[data-rs-all]"), {
-            K,
-            X: Xo,
-            need,
-            person: null,
-            kind: yes ? "yes" : "no",
-            onChange: r => {
-              if (one) return upd();
-              for (let i = 0; i < n; i++) if (!touched.has(i)) pend[i] = r;
-              seeIn();
-              upd();
-            },
-            onSave: () => next(-1)
-          });
+          const allEl = root.querySelector("[data-rs-all]");
+          if (allEl instanceof HTMLElement)
+            allLine = line(allEl, {
+              K,
+              X: Xo,
+              need,
+              person: null,
+              kind: yes ? "yes" : "no",
+              onChange: (/** @type {Reason} */ r) => {
+                if (one) return upd();
+                for (let i = 0; i < n; i++) if (!touched.has(i)) pend[i] = r;
+                seeIn();
+                upd();
+              },
+              onSave: () => next(-1)
+            });
         }
         root.addEventListener("click", e => {
-          if (e.target === root || e.target.closest("[data-rs-x]")) finish(null);
-          else if (e.target.closest("[data-rs-ok]") && !ok.disabled) saveAll();
+          const t = e.target instanceof Element ? e.target : null;
+          if (e.target === root || t?.closest("[data-rs-x]")) finish(null);
+          else if (t?.closest("[data-rs-ok]") && !ok.disabled) saveAll();
         });
         const sel = root.querySelector("[data-rs-need]");
-        if (sel) {
+        if (sel instanceof HTMLSelectElement) {
           sel.addEventListener("change", () => finish({ repick: +sel.value }));
           /* the arrows change the need on every system (a closed select on a Mac opens its menu on an arrow instead) */
           sel.addEventListener("keydown", e => {
@@ -823,15 +904,17 @@ export function start() {
             }
           });
         }
-        root.querySelector(".o01rs-ls").addEventListener("scroll", seeIn, { passive: true });
+        root.querySelector(".o01rs-ls")?.addEventListener("scroll", seeIn, { passive: true });
         upd();
         const f0 = sel || allLine || lines[0];
         if (f0) f0.focus();
       });
     }
     /* reason-b (R3, R4): the people of a list with no saved "yes" choice on the need (the newest choice of a person counts) */
-    const pkey = p => (p && typeof p === "object" ? String(p.id != null ? p.id : APP.idx(p)) : String(p));
-    function noYes(need, people) {
+    const pkey = (/** @type {Person | string} */ p) =>
+      p && typeof p === "object" ? String(p.id != null ? p.id : APP.idx(p)) : String(p);
+    function noYes(/** @type {NeedRef} */ need, /** @type {Person[]} */ people) {
+      /** @type {Map<string, string>} */
       const last = new Map();
       choices(need).forEach(c => last.set(String(c.person), c.kind));
       return (people || []).filter(p => p && last.get(pkey(p)) !== "yes");
@@ -840,10 +923,10 @@ export function start() {
      is already in first; one pick for the group; then the reason lines for the people with no "yes" on the picked need. Resolves { need, res } (res [] when
      nobody is left to ask) or null on Cancel; with no open need it resolves { need: null, res: [] } at once and opens nothing. */
     /* open-rule: whether a need is closed is asked of data.js (Xo.needOpen); a paused or filled need is still left out here */
-    function openNeeds(Xo, people) {
+    function openNeeds(/** @type {Needs} */ Xo, /** @type {Person[]} */ people) {
       const ns = ((Xo && Xo.needs) || []).filter(n => n && Xo.needOpen(n) && !["paused", "filled"].includes(n.state)),
         P = O01NEEDPPL;
-      const inIt = n => {
+      const inIt = (/** @type {Need} */ n) => {
         try {
           if (!P) return false;
           const w = new Set(P.of(n).who || []);
@@ -855,12 +938,18 @@ export function start() {
       const a = ns.map(n => ({ n, in: inIt(n) }));
       return a.filter(x => x.in).concat(a.filter(x => !x.in));
     }
+    /**
+     * @param {App} K
+     * @param {Needs} Xo
+     * @param {Person[]} people
+     * @param {{ sub?: AskOpt["sub"] }} [opt]
+     */
     function askNeed(K, Xo, people, opt) {
       const o = opt || {},
         L = openNeeds(Xo, people);
       if (!L.length) return Promise.resolve({ need: null, res: [] });
       const needs = L.map(x => Object.assign(Object.create(x.n), { __in: x.in, need: x.n.need }));
-      const go = at => {
+      const go = (/** @type {number} */ at) => {
         const need = L[at].n,
           ps = noYes(need, people),
           k = ps.length;
@@ -876,6 +965,14 @@ export function start() {
     }
     /* reason-b (R4): an add to the sequence <nm> that names no need: askNeed, then Save stores each reason on the picked need and go() adds; Cancel: done() only.
      Returns false (and asks nothing) when there is no open need: the caller adds at once. */
+    /**
+     * @param {App} K
+     * @param {Needs} Xo
+     * @param {Person[]} people
+     * @param {string} nm
+     * @param {() => void} go
+     * @param {() => void} [done]
+     */
     function askSeq(K, Xo, people, nm, go, done) {
       const ps = (people || []).filter(Boolean);
       if (!openNeeds(Xo, ps).length) return false;
@@ -902,7 +999,7 @@ export function start() {
       choices,
       proposals,
       decide,
-      on: fn => {
+      on: (/** @type {(kind: string, needKey: string) => void} */ fn) => {
         if (typeof fn === "function") subs.push(fn);
         return () => {
           const i = subs.indexOf(fn);

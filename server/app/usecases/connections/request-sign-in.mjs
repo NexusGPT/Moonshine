@@ -17,6 +17,16 @@
    that names its link (linkUsed); and by the next press of Connect, which reads the row's kept links first, so a used one
    gives the row its account and the new link signs that account in again instead of making a second one. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Connection } from "../../../../src/contracts/types.ts" */
+/** @import { Publish } from "../types.ts" */
+/** @import { UnipilePort } from "./test-connection.mjs" */
+/** A messaging connector that signs the member in with its own link.
+    @typedef {{ signInLink: (input: { member: string, accountId?: string }) => Promise<Link>,
+      readSignInLink: (input: { id: string }) => Promise<{ state: string, accountId?: string | null }> }} Hosted
+    @typedef {{ id: string, url: string, expiresAt: string }} Link
+    The sign-in links kept on the server until used or expired.
+    @typedef {{ connectionId: string, memberId: string, expiresAt: string }} Pending */
 import { randomUUID } from "node:crypto";
 import { LINE_OF, LOG, NOTIFY_PATH, PUBLIC_URL_VAR } from "./constants.mjs";
 import { callbackUnreachable, firstMissingForSignIn } from "./config.mjs";
@@ -25,10 +35,11 @@ import { signToken } from "./notify-token.mjs";
 import { applyStateReport } from "./apply-state-report.mjs";
 
 /** Whether the messaging connector signs a member's LinkedIn account in with its own link. */
+/** @param {{ signInLink?: unknown, readSignInLink?: unknown } | null} c @returns {c is Hosted} */
 export const signsInItself = c => typeof c?.signInLink === "function" && typeof c.readSignInLink === "function";
 /** How often a sign-in link of the messaging connector is read while the member signs in. */
 export const POLL_MS = 5000;
-const sleep = ms => new Promise(done => setTimeout(done, ms).unref());
+const sleep = (/** @type {number} */ ms) => new Promise(done => setTimeout(done, ms).unref());
 
 const OWN_ROWS_SQL = "select * from connection where member_id = $1 order by id";
 const ROW_SQL = "select * from connection where id = $1";
@@ -37,15 +48,15 @@ const PENDING_READ = "select value, updated_at::text as at from app_state where 
 const PENDING_ADD = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'sign-in')
   on conflict (key) do update set value = app_state.value || excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 const PENDING_DROP = "update app_state set value = value - $2::text, updated_at = now() where key = $1";
-const stamp = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const stamp = (/** @type {Date} */ d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const INSERT_SQL = `insert into connection (id, member_id, provider, product, provider_account_id, state, last_sync_at, last_test_at,
   recruiter_contract, inmail_credits_left, sample) values ($1, $2, $3, $4, null, 'not connected', null, null, null, null, false)
   returning *`;
 
 /**
- * @param {{ query: Function, transaction: Function }} db
- * @param {{ memberId: string, product: string, origin: string, now?: Date, env?: object }} input
- * @param {{ unipile: { requestSignInLink: Function }, publish: Function, messaging?: () => Promise<object|null>, wait?: Function }} ports
+ * @param {Database} db
+ * @param {{ memberId: string, product: string, origin: string, now?: Date, env?: NodeJS.Dict<string> }} input
+ * @param {{ unipile: Pick<UnipilePort, never> & { requestSignInLink: (input: object, env: NodeJS.Dict<string>) => Promise<unknown> }, publish: Publish, messaging?: (() => Promise<{ signInLink?: unknown, readSignInLink?: unknown } | null>) | null, wait?: (ms: number) => Promise<unknown> }} ports
  */
 export async function requestSignIn(
   db,
@@ -70,11 +81,15 @@ export async function requestSignIn(
   const meta = LINE_OF[product];
   if (!meta) throw new ConnectionsError("invalid", `Unknown product ${product}`, "product");
 
-  const { accounts, row, created } = await db.transaction(async tx => {
-    const own = (await tx.query(OWN_ROWS_SQL, [memberId])).rows;
+  const { accounts, row, created } = await db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<Connection>} */
+    const owned = await tx.query(OWN_ROWS_SQL, [memberId]);
+    const own = owned.rows;
     const hit = own.find(r => r.product === product);
     if (hit) return { accounts: own, row: hit, created: false };
-    const made = (await tx.query(INSERT_SQL, [`conn-${randomUUID()}`, memberId, meta.provider, product])).rows[0];
+    /** @type {Rows<Connection>} */
+    const inserted = await tx.query(INSERT_SQL, [`conn-${randomUUID()}`, memberId, meta.provider, product]);
+    const made = inserted.rows[0];
     return { accounts: [...own, made], row: made, created: true };
   });
   if (created) publish(memberId, { event: "connection.changed", payload: { connectionId: row.id, state: row.state } });
@@ -82,7 +97,9 @@ export async function requestSignIn(
   if (hosted) {
     /* a link of this row used while no watch ran (a restart): its account first, so this link signs it in again */
     await resumeSignIns(db, hosted, { publish, now, connectionId: row.id });
-    const cur = (await db.query(ROW_SQL, [row.id])).rows[0] ?? row;
+    /** @type {Rows<Connection>} */
+    const curRows = await db.query(ROW_SQL, [row.id]);
+    const cur = curRows.rows[0] ?? row;
     const kind = cur.messagingAccountId ? "reconnect" : "create";
     const link = await hosted.signInLink({
       member: memberId,
@@ -122,6 +139,7 @@ export async function requestSignIn(
 }
 
 /** A used link: its row takes the account and is connected, and the link is no longer kept. */
+/** @param {Database} db @param {{ linkId: string, connectionId: string, memberId: string, accountId: string, at: string }} used @param {Publish} publish */
 async function connectRow(db, { linkId, connectionId, memberId, accountId, at }, publish) {
   const out = await applyStateReport(
     db,
@@ -131,12 +149,16 @@ async function connectRow(db, { linkId, connectionId, memberId, accountId, at },
   await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
   return out;
 }
+/** @param {Database} db @returns {Promise<{ [linkId: string]: Pending }>} */
 async function pendingLinks(db) {
-  const v = (await db.query(PENDING_READ, [PENDING_KEY])).rows[0]?.value;
+  /** @type {Rows<{ value: { [linkId: string]: Pending } | Pending[] | null }>} */
+  const found = await db.query(PENDING_READ, [PENDING_KEY]);
+  const v = found.rows[0]?.value;
   return v && typeof v === "object" && !Array.isArray(v) ? v : {};
 }
 
 /** An account event that names the link it was signed in with: that link's row is connected. Null when no kept link has the id. */
+/** @param {Database} db @param {{ linkId: string, accountId: string, at: string }} used @param {{ publish: Publish }} ports */
 export async function linkUsed(db, { linkId, accountId, at }, { publish }) {
   const p = (await pendingLinks(db))[linkId];
   return p
@@ -146,6 +168,7 @@ export async function linkUsed(db, { linkId, accountId, at }, { publish }) {
 
 /** The kept links (of one row, when connectionId is given), each read once: a used one is applied, an expired or unknown one
     is let go, a pending one stays. A read that fails leaves it for the next time. Answers the rows connected; never throws. */
+/** @param {Database} db @param {Hosted} hosted @param {{ publish: Publish, now?: Date, connectionId?: string | null }} args */
 export async function resumeSignIns(db, hosted, { publish, now = new Date(), connectionId = null }) {
   let n = 0;
   try {
@@ -176,6 +199,7 @@ export async function resumeSignIns(db, hosted, { publish, now = new Date(), con
 }
 
 /** Reads the link until it is used (the row takes its account and is connected) or expires; a read that fails is tried again. */
+/** @param {Database} db @param {{ hosted: Hosted, link: Link, row: Connection, now: Date, wait: (ms: number) => Promise<unknown> }} args @param {Publish} publish */
 async function watchLink(db, { hosted, link, row, now, wait }, publish) {
   const tries = Math.max(1, Math.ceil((Date.parse(link.expiresAt) - now.getTime()) / POLL_MS) + 1 || 1);
   const done = () => db.query(PENDING_DROP, [PENDING_KEY, link.id]).then(() => null);

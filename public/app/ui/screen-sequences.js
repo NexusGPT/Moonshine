@@ -6,6 +6,19 @@
    leads to a draft with a three-part guide: pick a start, check each step, add people.
    REAL: the need of the data and its client, the ten people (names, photos, companies, stages), the members.
    SAMPLE: every other sequence, message text and ready sequence. The overview's figures are x.sequences' own (sequence-figures.js). */
+/** @import { App, Member, Need, Person, Position, Screen } from "../../../src/screen-types.ts" */
+/** @typedef {{ ch: string, d: number, b: string, subj?: string, ok?: boolean, ai?: boolean, cond?: string, send?: string }} Step one timed step of a sequence */
+/** @typedef {{ ch?: string, at?: string, on?: string, dry?: boolean }} Sent a step the sequences job sent or planned */
+/** @typedef {{ steps?: { [step: string]: Sent }, stopped?: boolean | string, held?: string, status?: string }} Run what happened to one person in one sequence (or, under "@campaign", to the campaign) */
+/** @typedef {{ [sequenceId: string]: { [personId: string]: Run } }} Runs */
+/** @typedef {{ id: string, name: string, need: number | null, needId?: string | null, steps: Step[], own: number[], state: string, people: number, sent: number, replied: number, real?: boolean, ready?: string, fresh?: boolean, lang?: string, rules?: boolean[], fitted?: string[], prev?: string }} Seq */
+/** @typedef {{ list: Seq[], enrolled: { [sequenceId: string]: string[] }, runs: Runs, tests: { seq: string, step: number, ch: string, at: string, on: string, dry: boolean }[] }} SeqDoc the saved document "x.sequences" */
+/** @typedef {{ st: string, tone: string, ic: string }} RunLine */
+/** @typedef {{ at: number, done: number, st: string, tone: string, ic: string, next: string }} Where */
+/** @typedef {{ id: string, live?: boolean, paused?: boolean, sample?: boolean, state: string }} Acc a connected account */
+/** @typedef {{ id: string, name: string, ic: string, best: string, langs: string[], rate: number, steps: Step[] }} Ready a ready sequence */
+/** @typedef {{ lang: { [key: string]: string } }} UiDoc */
+/** @typedef {{ added(now: string[] | undefined, ids: string[]): string[], replied(s: Seq | null | undefined, runs?: Runs | null): number, all(): { id: string, name: string, need: number | null, state: string, steps: number, people: number }[], enroll(sequenceId: string, personIds: (string | number)[]): number, of(personId: string | number): { id: string, name: string, state: string }[], line(K: App, run: Run | null | undefined): RunLine | null, firstStep(): string, kinds(i: number): string[], locked(s: Seq | null | undefined): boolean, fit(steps: Step[], notes?: string[]): Step[], done(run: Run, s: Seq, done: number): Where, guide(K: App, s: Seq): string, hours(s: Seq): string, pill(K: App, s: Seq, runs?: Runs): string }} SeqApi what the other screens read */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -17,23 +30,32 @@ import { figuresOf, LIMITS } from "./sequence-figures.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
-export let O01SEQ, O01SEQNEW, O01SEQSAMPLE, __o01sqDoc;
+/** @type {SeqApi} */
+export let O01SEQ;
+/** @type {{ ready(): { id: string, name: string, line: string }[], create(K: App, pick: string | null | undefined, name: string): Seq }} */
+export let O01SEQNEW;
+/** @type {(id: string) => { steps: string, state: string, people: number } | null} */
+export let O01SEQSAMPLE;
+/** @type {boolean | undefined} */
+export let __o01sqDoc;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
+    const reg = (/** @type {string} */ id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {import("../../../src/screen-types.ts").Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
-    const LG = (K, n, s) => O01LOGO(K, n, s);
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
+    const LG = (/** @type {App} */ K, n, /** @type {string} */ s) => O01LOGO(K, n, s);
     /* a phone (a window of 760 px or less): the head's actions go to the top bar; a sequence beside the list and a step's editor open as sheets */
     const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
     const AW =
       APPWORDS; /* the stage names of the settings (ui/words.js); AW.KEY: the fixed keys a person's stage is kept under */
 
     /* ---------- channels and variables ---------- */
+    /** @type {{ [ch: string]: { l: string, s: string, ic: string, from: string, max?: number, unit?: string, subj?: boolean } }} */
     const CH = {
       inv: {
         l: `${APPSERVICE.networkHead} invitation`,
@@ -59,22 +81,25 @@ export function start() {
         subj: true
       }
     };
+    /** @type {string[]} */
     const CHK = ["inv", "msg", "inm", "out"];
     /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation first, with
      no note (a message reaches only people already connected), then messages only, no approval before each send, and the steps
      of a started sequence stay as they are. */
     const CMP = () => !!(APPSERVICE && APPSERVICE.campaigns);
-    const kindsAt = i => (CMP() ? (i ? ["msg"] : ["inv"]) : CHK);
-    const locked = s =>
+    const kindsAt = (/** @type {number} */ i) => (CMP() ? (i ? ["msg"] : ["inv"]) : CHK);
+    const locked = (/** @type {Seq | null | undefined} */ s) =>
       CMP() && !!s && s.state !== "draft"; /* no sequence open (the New sequence sheet): nothing is locked */
     const FIRST = "a campaign starts with an invitation: a message reaches only people already connected";
     /* the steps as a campaign takes them: the first invitation goes first, with no note; messages keep their order; any other step
      is left out; an invitation is put first when there is none, and a message after it when there is none. Each change is
      said in notes (pushed there), never made silently. */
-    const fitSteps = (steps, notes = []) => {
+    const fitSteps = (/** @type {Step[]} */ steps, /** @type {string[]} */ notes = []) => {
       if (!CMP()) return steps;
-      const at = (x, i) => `step ${i + 1} (${CH[x.ch] ? CH[x.ch].s.toLowerCase() : x.ch})`,
+      const at = (/** @type {Step} */ x, /** @type {number} */ i) =>
+          `step ${i + 1} (${CH[x.ch] ? CH[x.ch].s.toLowerCase() : x.ch})`,
         k = steps.findIndex(x => x.ch === "inv"),
+        /** @type {Step[]} */
         out = [];
       if (k < 0) notes.push(`an invitation was put first: ${FIRST.split(": ")[1]}`);
       else {
@@ -98,11 +123,12 @@ export function start() {
       return out;
     };
     /* what fitSteps changed in a draft, shown on its guide until it is checked */
-    const fitNote = (K, s) =>
+    const fitNote = (/** @type {App} */ K, /** @type {Seq} */ s) =>
       Array.isArray(s.fitted) && s.fitted.length
         ? `<p class="o01sq-note">${K.ic("info")}Changed to run as a campaign: ${s.fitted.map(x => K.esc(x)).join("; ")}.</p>`
         : "";
     const LOCKED = "A started sequence keeps its steps: duplicate it to change them";
+    /** @type {[string, string][]} */
     const VARS = [
       ["first", "First name"],
       ["company", "Current company"],
@@ -115,8 +141,9 @@ export function start() {
     /* A planned step agrees with it:
      inside the window now plus 10 minutes plus its gap; before the window "Today" from its start; past its end "Tomorrow" from its start. */
     const WIN = [APPSENDING.start, APPSENDING.end],
-      mOf = v => +v.slice(0, 2) * 60 + +v.slice(3, 5),
-      hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      mOf = (/** @type {string} */ v) => +v.slice(0, 2) * 60 + +v.slice(3, 5),
+      hhmm = (/** @type {number} */ m) =>
+        `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
     /* "today" and "from HH:MM" are read on the clock of the sending hours' time zone (words.js APPSENDING), not the browser's */
     const zoneNow = () => {
       const p = new Intl.DateTimeFormat("en-GB", {
@@ -125,7 +152,7 @@ export function start() {
           minute: "2-digit",
           hourCycle: "h23"
         }).formatToParts(new Date()),
-        g = t => +((p.find(x => x.type === t) || {}).value || 0);
+        g = (/** @type {string} */ t) => +((p.find(x => x.type === t) || {}).value || 0);
       return g("hour") * 60 + g("minute");
     };
     const plan = (gap = 0) => {
@@ -141,8 +168,8 @@ export function start() {
       const t = hhmm(m);
       return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" };
     };
-    const isPlan = v => /^(Today|Tomorrow) \d/.test(v || ""),
-      whenOf = v =>
+    const isPlan = (/** @type {string | undefined} */ v) => /^(Today|Tomorrow) \d/.test(v || ""),
+      whenOf = (/** @type {string} */ v) =>
         String(v || "")
           .replace(/^Today (.*)$/, "$1")
           .replace(/^Tomorrow (.*)$/, "$1 tomorrow");
@@ -151,6 +178,7 @@ export function start() {
     ); /* the planned first steps, in the order of the old 15:42 to 16:30 */
 
     /* ---------- sample message texts (invented), each with its variables ---------- */
+    /** @type {{ [text: string]: string }} */
     const T = {
       inv1: "Hello {first}, I am Business Manager at our firm. We look for a {title} on {sector} projects in Belgium, and your work at {company} fits well. Can we connect?",
       msg1: "Thank you for connecting, {first}.\nThe assignment: {title} on {sector} works, contracts and claims, start in January, French and Dutch.\nWould you send me your CV and your availability? A call of 15 minutes this week also works.\n{me}",
@@ -171,9 +199,20 @@ export function start() {
       ow1: "Hello {first}, I saw that you are open to new roles. A client in {sector} looks for a {title} now. Interested in the details?",
       ow2: "{first}, the client decides this week. Shall I send your profile, yes or no?"
     };
-    const st = (ch, d, b, x = {}) => ({ ch, d, b, ...x });
+    const st = (
+      /** @type {string} */ ch,
+      /** @type {number} */ d,
+      /** @type {string} */ b,
+      /** @type {Partial<Step>} */ x = {}
+    ) => ({
+      ch,
+      d,
+      b,
+      ...x
+    });
     /* The ready sequences a member starts from (field facts of the first version: Specific mission, Young graduate, Open to Work,
      General screening, in French, Dutch and English). SAMPLE texts. */
+    /** @type {Ready[]} */
     const READY = [
       {
         id: "r1",
@@ -247,7 +286,7 @@ export function start() {
         steps: [st("out", 0, "out1", { subj: "out1s" }), st("out", 4, "out2", { subj: "out2s" })]
       }
     ];
-    const clone = s =>
+    const clone = (/** @type {Step[]} */ s) =>
       s.map(x => ({
         ...x,
         b: T[x.b] != null ? T[x.b] : x.b,
@@ -255,6 +294,7 @@ export function start() {
       }));
     /* lane need-people B4: the sample's own sequences as build() makes them (ready sequence, state, people), read by data.js sampleSeq to tell a sample sequence the person
      has not made their own (same steps, same state, same people) from one they edited, started or paused, or put people into. s1's people are the sample's ten. */
+    /** @type {{ [id: string]: [string, string, number] }} */
     const SAMPLE0 = {
       s1: ["r1", "active", 10],
       s2: ["r5", "active", 24],
@@ -263,6 +303,7 @@ export function start() {
       s5: ["r3", "paused", 12],
       s6: ["r4", "draft", 0]
     };
+    /** @type {{ [id: string]: { steps: string, state: string, people: number } | null }} */
     const S0C = {}; /* built once per id: the check runs on every read of the list */
     O01SEQSAMPLE = id => {
       if (S0C[id] !== undefined) return S0C[id];
@@ -274,15 +315,27 @@ export function start() {
     };
 
     /* The sequences of the team. s1 runs on the need of the data with its ten real people. SAMPLE: the others and every count. */
-    function build(K) {
+    /** @returns {Seq[]} */
+    function build(/** @type {App} */ K) {
       const X = data(K),
         N = X.needs,
-        byT = t => {
+        byT = (/** @type {string} */ t) => {
           const n = N.find(x => x.need === t);
           return n ? n.i : null;
         };
       if (X.real) return []; /* real mode: no invented sequence; the list starts empty */
-      const one = (id, name, need, ready, own, state, people, sent, replied, x = {}) => ({
+      const one = (
+        /** @type {string} */ id,
+        /** @type {string} */ name,
+        /** @type {number | null} */ need,
+        /** @type {string} */ ready,
+        /** @type {number[]} */ own,
+        /** @type {string} */ state,
+        /** @type {number} */ people,
+        /** @type {number} */ sent,
+        /** @type {number} */ replied,
+        /** @type {Partial<Seq>} */ x = {}
+      ) => ({
         id,
         name,
         need,
@@ -343,10 +396,11 @@ export function start() {
      and its owner, the user id of the person who last changed what it sends (owner), set by the server when it is saved (routes/v3/state.mjs
      keepSequences), never by this page: its steps go from the owner's own accounts. A save never takes away the job's records. */
     const KEY = "x.sequences";
-    const pid = (K, p) => (p.id != null ? String(p.id) : "i" + K.idx(p));
-    const byId = (K, id) => K.P.find(p => pid(K, p) === String(id));
+    const pid = (/** @type {App} */ K, /** @type {Person} */ p) => (p.id != null ? String(p.id) : "i" + K.idx(p));
+    const byId = (/** @type {App} */ K, /** @type {string | number} */ id) => K.P.find(p => pid(K, p) === String(id));
+    /** @type {SeqDoc | null} */
     let DOC = null;
-    function doc(K) {
+    function doc(/** @type {App} */ K) {
       if (DOC) return DOC;
       K = K || APP;
       if (!K || !K.P || !shared.O01 || !AppStore) return null;
@@ -365,15 +419,19 @@ export function start() {
     const sv = () => {
       if (!Q.ro) AppStore.save(KEY);
     };
-    const runOf = (K, s, p) => ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
+    /** @param {Person} [p] */
+    const runOf = (/** @type {App} */ K, s, p) => ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
     /* empty-states r6: in real mode the sample's sequences a store kept are hidden by a view (data.js X.hideSequences); nothing is written */
+    /** @param {Seq[]} L @returns {Seq[]} */
     const vw = L => {
       const X = O01X || (shared.O01 && APP ? data(APP) : null);
       return X && typeof X.hideSequences === "function" ? X.hideSequences(L) : L;
     };
     /* Add people only adds: the people ticked join those already in the sequence, and nobody is taken out by being left unticked (a
      teammate's add never removes anyone; in a campaign a person taken out never joins again). Taking a person out is its own action. */
-    const added = (now, ids) => [...new Set([...(Array.isArray(now) ? now : []), ...ids])];
+    const added = (/** @type {string[] | undefined} */ now, /** @type {string[]} */ ids) => [
+      ...new Set([...(Array.isArray(now) ? now : []), ...ids])
+    ];
     /* for the other screens (People, the need page) */
     O01SEQ = {
       added,
@@ -433,6 +491,7 @@ export function start() {
     };
 
     /* ---------- state of the screen ---------- */
+    /** @type {{ D: SeqDoc | null, ro: boolean, ai: { i: number, busy?: boolean, note: string, sample?: boolean } | null, scope: string, last: string, mode: string, sel: string | null, tab: string, step: number, who: number, pp: number | null, way: string, pick: string | null | undefined, needFor: number, lang: string, seqs: Seq[] | null, tabF: string, flt: string, checked: Set<number>, guide: boolean, add: Set<number>, from: string, top: number, keep: boolean, K: App | null, bch?: string, bname?: string, focus?: boolean, rsOk?: boolean }} */
     const Q = {
       D: null,
       ro: false,
@@ -461,13 +520,13 @@ export function start() {
       K: null
     };
     const seq = () => Q.seqs.find(s => s.id === Q.sel);
-    const again = K => {
+    const again = (/** @type {App} */ K) => {
       const r = document.querySelector("#view .scr");
       Q.top = r ? r.scrollTop : 0;
       Q.keep = true;
       K.redraw();
     };
-    const ini = n =>
+    const ini = (/** @type {string} */ n) =>
       String(n || "")
         .split(/\s+/)
         .filter(Boolean)
@@ -475,9 +534,11 @@ export function start() {
         .join("")
         .slice(0, 2)
         .toUpperCase();
-    const me = K => {
+    /** @returns {Member} */
+    const me = (/** @type {App} */ K) => {
       const B = (K.T && K.T.members) || [],
-        kit = B.find(b => b.me);
+        kit = B.find((/** @type {Member} */ b) => b.me);
+      /** @type {{ n: string, idx: number } | null} */
       let t = null;
       try {
         t = O01TEAM && typeof O01TEAM.me === "function" ? O01TEAM.me() : null;
@@ -487,37 +548,40 @@ export function start() {
       if (t && t.n) return { ...(B[t.idx] || kit || {}), n: t.n, i: ini(t.n), me: true };
       return kit || { n: "You", i: "Y", me: true };
     };
-    const member = (K, i) => {
+    const member = (/** @type {App} */ K, /** @type {number} */ i) => {
       const B = (K.T && K.T.members) || [],
         b = B[i % (B.length || 1)];
       return b && b.me ? me(K) : b;
     };
-    const needOf = (K, s) => (s.need == null ? null : data(K).needs[s.need]);
+    const needOf = (/** @type {App} */ K, /** @type {Seq} */ s) => (s.need == null ? null : data(K).needs[s.need]);
     /* open-rule (data.js X.needClosed): a sequence whose need is closed stays in the list (HISTORY) with "Need closed" and the Needs page's text;
      it leaves the figures of running sequences (NOW), and nothing on it adds people or starts it again */
-    const nCl = (K, s) => {
+    const nCl = (/** @type {App} */ K, /** @type {Seq} */ s) => {
       const n = needOf(K, s);
       return n ? data(K).needClosed(n) : null;
     };
-    const clPill = (K, s) => {
+    const clPill = (/** @type {App} */ K, /** @type {Seq} */ s) => {
       const c = nCl(K, s);
       return c
         ? `<span class="pill t-${c.tone === "ink" ? "ink" : "mute"}" data-sq-closed>Need closed · ${K.esc(c.text)}</span>`
         : "";
     };
-    const pos = p => (p.positions || [])[0] || {};
-    const day = s => s.steps.reduce((a, x) => a + (x.d || 0), 0);
-    const dayAt = (s, i) => s.steps.slice(0, i + 1).reduce((a, x) => a + (x.d || 0), 0);
+    /** @returns {Partial<Position>} */
+    const pos = (/** @type {Person} */ p) => (p.positions || [])[0] || {};
+    const day = (/** @type {{ steps: Step[] }} */ s) => s.steps.reduce((a, x) => a + (x.d || 0), 0);
+    const dayAt = (/** @type {{ steps: Step[] }} */ s, /** @type {number} */ i) =>
+      s.steps.slice(0, i + 1).reduce((a, x) => a + (x.d || 0), 0);
     /* the people a sequence's runs stopped as replied (the sequences job and the campaign's moves write it); a sample sequence keeps its own figure */
-    const repliedOf = (s, runs) =>
+    const repliedOf = (/** @type {Seq | null | undefined} */ s, /** @type {Runs | null | undefined} */ runs) =>
       s && s.real
         ? Object.values((runs && runs[s.id]) || {}).filter(r => r && r.stopped === "replied").length
         : (s && s.replied) || 0;
-    const repl = s => repliedOf(s, Q.D && Q.D.runs);
-    const rate = s => (s.people ? Math.round((repl(s) / Math.max(1, Math.min(s.people, s.sent))) * 100) : 0);
+    const repl = (/** @type {Seq} */ s) => repliedOf(s, Q.D && Q.D.runs);
+    const rate = (/** @type {Seq} */ s) =>
+      s.people ? Math.round((repl(s) / Math.max(1, Math.min(s.people, s.sent))) * 100) : 0;
 
     /* the values of the variables for one real person */
-    const sector = n =>
+    const sector = (/** @type {Need | null} */ n) =>
       !n
         ? "infrastructure"
         : /grid|northvale|energy/i.test(n.client + n.clientTeam)
@@ -527,6 +591,12 @@ export function start() {
             : /helix|pharma|valid|quality/i.test(n.client + n.clientTeam + n.need)
               ? "pharma"
               : "infrastructure";
+    /**
+     * @param {App} K
+     * @param {Seq} s
+     * @param {Person | null} [p]
+     * @returns {{ [variable: string]: string }}
+     */
     const vals = (K, s, p) => {
       const n = needOf(K, s);
       return {
@@ -538,8 +608,14 @@ export function start() {
         me: me(K).n.split(" ")[0]
       };
     };
-    const fill = (text, v) => String(text || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+    const fill = (/** @type {string | undefined} */ text, /** @type {{ [variable: string]: string }} */ v) =>
+      String(text || "").replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
     /* the text with its variables drawn as chips; in a preview, the filled values are marked */
+    /**
+     * @param {App} K
+     * @param {string | undefined} text
+     * @param {{ [variable: string]: string } | null} [v]
+     */
     const rich = (K, text, v) =>
       K.esc(text || "")
         .replace(/\{(\w+)\}/g, (m, k) =>
@@ -552,6 +628,7 @@ export function start() {
               : `<span class="o01sq-var" contenteditable="false" data-v="${k}">${VL[k]}</span>`
         )
         .replace(/\n/g, "<br>");
+    /** @param {Node} el @returns {string} */
     const flat = el => {
       let s = "";
       el.childNodes.forEach(n => {
@@ -566,25 +643,28 @@ export function start() {
 
     /* ---------- the connection state, as the Connections screen saves it (x.connections, read through O01CONN) ---------- */
     const ACC = { "LinkedIn": "li", "LinkedIn Recruiter": "li", "Outlook": "ol" },
+      /** @type {{ [key: string]: string }} */
       ACCN = {
         li: APPSERVICE.networkCap,
         ol: APPSERVICE.emailCap
       }; /* the subject of "... is not connected" */
     /* an account key (network or mailbox) drawn as the label of its messaging channel; the paid seat keeps its words */
-    const SQL = f =>
+    const SQL = (/** @type {string} */ f) =>
       f === "Outlook" ? APPSERVICE.emailName : f === "LinkedIn" ? APPSERVICE.networkName : f; /* after "Your" */
-    const accOf = f => {
+    /** @returns {Acc | null} */
+    const accOf = (/** @type {string} */ f) => {
       const C = O01CONN;
       if (!C || typeof C.accounts !== "function") return null;
       try {
-        return C.accounts().find(a => a.id === ACC[f]) || null;
+        return C.accounts().find((/** @type {Acc} */ a) => a.id === ACC[f]) || null;
       } catch (e) {
         return null;
       }
     };
     /* v3-connections: connected means live === true (a real account, not paused); a sample account reads "sample", never connected */
-    const accOn = a => !!a && a.live === true && !a.paused;
-    const accSmp = a => !!a && a.live !== true && a.sample === true && !a.paused && !/^(off|down)$/.test(a.state);
+    const accOn = (/** @type {Acc | null} */ a) => !!a && a.live === true && !a.paused;
+    const accSmp = (/** @type {Acc | null} */ a) =>
+      !!a && a.live !== true && a.sample === true && !a.paused && !/^(off|down)$/.test(a.state);
     /* ask the servers once when the screen draws (never with nostore=1); redraw on each answer unless a field of the screen has the focus */
     let connAsked = false;
     const connAsk = () => {
@@ -610,14 +690,15 @@ export function start() {
         return; /* empty-states r1: the empty card shows no account: nothing to draw again */
       again(K);
     });
-    const accOff = (K, f) =>
+    const accOff = (/** @type {App} */ K, /** @type {string} */ f) =>
       `<b class="o01sq-off">${ACCN[ACC[f]]} is not connected</b><a class="lnk" data-go="o01-connections">Connections${K.ic("arrow-right")}</a>`;
     const SMPL = `<span class="o01sq-smp" data-tip="A sample account: no real account is connected yet">sample</span>`;
 
     /* ---------- small parts ---------- */
-    const chIc = (K, c, cls = "") =>
+    const chIc = (/** @type {App} */ K, /** @type {string} */ c, /** @type {string} */ cls = "") =>
       `<span class="o01sq-ch ${cls} c-${c}" data-tip="${CH[c].l}">${K.ic(CH[c].ic)}</span>`;
-    const chain = (K, s, big) =>
+    /** @param {boolean} [big] */
+    const chain = (/** @type {App} */ K, /** @type {{ steps: Step[] }} */ s, big) =>
       `<span class="o01sq-chain ${big ? "big" : ""}">${s.steps.map((x, i) => `${i ? `<em class="num">${x.d}d</em>` : ""}${chIc(K, x.ch)}`).join("")}</span>`;
     /* a running sequence whose campaign does not send: why, from the campaign's own record (runs[<id>]["@campaign"], the server's,
      server/app/schedule/sequence-campaigns.mjs), else null; such a sequence never shows as Running */
@@ -633,6 +714,11 @@ export function start() {
               ? "its campaign was stopped: start a new sequence"
               : null;
     };
+    /**
+     * @param {App} K
+     * @param {Seq} s
+     * @param {Runs} [R]
+     */
     const stPill = (K, s, R) => {
       const w = campWhy(s, R);
       return w
@@ -645,17 +731,17 @@ export function start() {
               ? K.pill("Paused", "mute", "pause")
               : K.pill("Draft", "warn", "pencil");
     };
-    const mark = (K, s, sz) => {
+    const mark = (/** @type {App} */ K, /** @type {Seq} */ s, /** @type {string} */ sz) => {
       const n = needOf(K, s);
       return n
         ? LG(K, n, sz)
         : `<span class="tile ${sz} t-soft" data-tip="No client: a pool of consultants">${K.ic("users")}</span>`;
     };
-    const sub = (K, s) => {
+    const sub = (/** @type {App} */ K, /** @type {Seq} */ s) => {
       const n = needOf(K, s);
       return n ? `${K.esc(n.need)} · ${K.esc(n.client)}` : "No client · pool of consultants";
     };
-    const line1 = b => {
+    const line1 = (/** @type {string | undefined} */ b) => {
       const L = String(b || "")
         .split("\n")
         .map(x => x.trim())
@@ -663,8 +749,9 @@ export function start() {
       return L.find(x => x.replace(/\{\w+\}/g, "").length > 30) || L[0] || "";
     };
     /* the time a step goes, as its schedule says: step 1 when the person is added (today from 15:42, inside the sending hours), every later step at their start */
-    const slot = (K, i, p) => (i ? WIN[0] : plan(0).at);
-    const dry = (K, ch, t) =>
+    /** @param {Person} [p] */
+    const slot = (/** @type {App} */ K, /** @type {number} */ i, p) => (i ? WIN[0] : plan(0).at);
+    const dry = (/** @type {App} */ K, /** @type {string} */ ch, /** @type {string} */ t) =>
       `<div class="o01sq-dry">${K.ic("flask-conical")}<span><b>Not sent: dry run.</b> Would go from your ${CH[ch].from} at ${t}</span></div>`;
     /* the screen says "dry run" of a step to come only when the messaging connection sends dry runs (its live(), read at the start:
      words.js APPSERVICE.live false); sending for real, or not known: queued, the next run sends it */
@@ -675,7 +762,8 @@ export function start() {
         ? `Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t} in dry run. Nothing is sent.`
         : `Queued: the next run sends step 1, ${plan(0).day.toLowerCase()} from ${plan(0).t}.`;
     /* a person's steps done, from their records: "dry run" only when every one of them was a dry run */
-    const doneLine = (R, s, done) => {
+    /** @returns {Where} */
+    const doneLine = (/** @type {Run} */ R, /** @type {Seq} */ s, /** @type {number} */ done) => {
       const n = s.steps.length,
         dr = Object.values(R.steps).every(x => x && x.dry === true) ? ", dry run" : "",
         at = Math.min(done, n - 1);
@@ -691,14 +779,16 @@ export function start() {
           };
     };
     /* a rule of a sequence, each with its own default when the saved list is short (server/app/schedule/sequences.mjs ruleOn) */
-    const ruleAt = (s, k) =>
+    const ruleAt = (/** @type {Seq} */ s, /** @type {number} */ k) =>
       Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : [true, true, true, false][k];
     /* the sending hours of a sequence, as its rule "Weekdays only" has them */
-    const hoursOf = s => `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, ${APPSENDING.place} time`;
+    const hoursOf = (/** @type {Seq} */ s) =>
+      `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, ${APPSENDING.place} time`;
 
     /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
      written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
-    const runLine = (K, R) =>
+    /** @returns {RunLine | null} */
+    const runLine = (/** @type {App} */ K, /** @type {Run | null | undefined} */ R) =>
       !R
         ? null
         : R.stopped
@@ -717,12 +807,14 @@ export function start() {
               }
             : null;
     /* where each real person stands in s1 (from the stage of the person in the data) */
-    function where(K, s, p) {
+    /** @returns {Where} */
+    function where(/** @type {App} */ K, /** @type {Seq} */ s, /** @type {Person} */ p) {
       const w = whereBase(K, s, p),
         l = runLine(K, runOf(K, s, p));
       return l ? { ...w, ...l, next: "" } : w;
     }
-    function whereBase(K, s, p) {
+    /** @returns {Where} */
+    function whereBase(/** @type {App} */ K, /** @type {Seq} */ s, /** @type {Person} */ p) {
       const g = K.stage(p),
         n = s.steps.length,
         i = K.idx(p),
@@ -746,16 +838,16 @@ export function start() {
         next: TIMES[i % TIMES.length]
       };
     }
-    const inSeq = (K, s) =>
+    const inSeq = (/** @type {App} */ K, /** @type {Seq} */ s) =>
       ((Q.D && Q.D.enrolled[s.id]) || [])
         .map(id => byId(K, id))
         .filter(Boolean)
         .sort((a, b) => b.score - a.score);
 
     /* ---------- the list ---------- */
-    function overview(K) {
+    function overview(/** @type {App} */ K) {
       const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)),
-        sum = k => S.reduce((a, s) => a + s[k], 0),
+        sum = (/** @type {string} */ k) => S.reduce((a, s) => a + s[k], 0),
         ppl = sum("people"),
         rep = S.reduce((a, s) => a + repl(s), 0);
       const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }, APPSENDING.zone),
@@ -772,7 +864,13 @@ export function start() {
           return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${F.labels[i]}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : F.labels[i].split(" ")[0]}</text></g>`;
         })
         .join("");
-      const k = (ic, l, n, x, t = "") =>
+      const k = (
+        /** @type {string} */ ic,
+        /** @type {string} */ l,
+        /** @type {string | number} */ n,
+        /** @type {string} */ x,
+        /** @type {string} */ t = ""
+      ) =>
         `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
       return `<section class="card o01sq-ov"><div class="o01sq-ks">
         ${k("users", "People", ppl, `in ${plural(S.length, "sequence")}`)}
@@ -794,7 +892,7 @@ export function start() {
           )
           .join("")}</div></section>`;
     }
-    function list(K) {
+    function list(/** @type {App} */ K) {
       const mi = ((K.T && K.T.members) || []).findIndex(b => b.me),
         rows = Q.seqs.filter(
           s =>
@@ -821,7 +919,7 @@ export function start() {
         })
         .join("")}</div></div>`;
     }
-    function panel(K, s) {
+    function panel(/** @type {App} */ K, /** @type {Seq} */ s) {
       const P = inSeq(K, s),
         nx = P.map(p => ({ p, w: where(K, s, p) }))
           .filter(x => isPlan(x.w.next))
@@ -848,12 +946,19 @@ export function start() {
     }
 
     /* ---------- one sequence ---------- */
-    function guide(K, s) {
+    function guide(/** @type {App} */ K, /** @type {Seq} */ s) {
       if (!s.fresh) return "";
       const n = s.steps.length,
         c = s.steps.filter(x => x.ok).length,
         added = s.people > 0;
-      const part = (i, t, d, done, now) =>
+      /** @param {boolean} [now] */
+      const part = (
+        /** @type {string} */ i,
+        /** @type {string} */ t,
+        /** @type {string} */ d,
+        /** @type {boolean} */ done,
+        now
+      ) =>
         `<div class="o01sq-gp ${done ? "done" : ""} ${now ? "now" : ""}"><i>${K.ic(done ? "check" : i)}</i><div><b>${t}</b><small>${d}</small></div></div>`;
       const next =
         c < n
@@ -863,7 +968,7 @@ export function start() {
             : `<button class="btn pri sm" data-sq-addp>${K.ic("user-plus")}Add people</button>`;
       return `${fitNote(K, s)}<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
     }
-    function head(K, s) {
+    function head(/** @type {App} */ K, /** @type {Seq} */ s) {
       const n = needOf(K, s);
       return `<header class="o01sq-hd">${mark(K, s, "lg")}<div class="tt"><div class="o01sq-nmw"><h1 class="o01sq-nmx" data-sq-name contenteditable="true" spellcheck="false" data-tip="Click to rename">${K.esc(s.name)}</h1><button class="o01sq-pen" data-sq-ren data-tip="Rename">${K.ic("pencil")}</button></div><small>${n ? `${K.esc(n.need)} · ${K.esc(n.client)} · ${K.esc(n.clientTeam)}` : "No client · pool of consultants"}${s.ready ? ` · from the ready sequence ${K.esc(s.ready)}` : ""}</small></div>${clPill(K, s)}${K.bfaces(
         s.own.map(i => member(K, i)),
@@ -872,11 +977,11 @@ export function start() {
       <button class="btn icon" data-sq-dup data-tip="Duplicate">${K.ic("copy")}</button><button class="btn icon" data-sq-arch data-tip="${s.state === "archived" ? "Restore from the archive" : "Archive"}">${K.ic(s.state === "archived" ? "archive-restore" : "archive")}</button>
       ${s.state === "draft" || s.state === "archived" || (nCl(K, s) && s.state === "paused") ? "" : `<button class="btn" data-sq-pause>${K.ic(s.state === "paused" ? "play" : "pause")}${s.state === "paused" ? "Start again" : "Pause"}</button>`}<button class="btn ${s.fresh && s.steps.some(x => !x.ok) ? "" : "pri"}" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button></header>`;
     }
-    function tabs(K, s) {
+    function tabs(/** @type {App} */ K, s) {
       return `<div class="o01sq-tabs"><div class="tabs"><button class="tab ${Q.tab === "steps" ? "on" : ""}" data-sq-tab="steps">Steps<span class="cnt">${s.steps.length}</span></button><button class="tab ${Q.tab === "people" ? "on" : ""}" data-sq-tab="people">People<span class="cnt">${s.people}</span></button><button class="tab ${Q.tab === "results" ? "on" : ""}" data-sq-tab="results">Results<span class="cnt">${Object.values(Q.D.runs[s.id] || {}).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0)}</span></button></div>
       <span class="sp"></span><span class="o01sq-rule">${K.ic("octagon-x")}Stops on a reply</span><span class="o01sq-rule">${K.ic("calendar-clock")}${hoursOf(s)}</span></div>`;
     }
-    function timeline(K, s) {
+    function timeline(/** @type {App} */ K, /** @type {Seq} */ s) {
       const v0 = vals(K, s, null);
       return `<div class="o01sq-tl">${s.steps
         .map(
@@ -892,7 +997,7 @@ export function start() {
       <div class="o01sq-wait">${locked(s) ? `<span class="o01sq-wp">${K.ic("lock")}${LOCKED}</span>` : `<button class="o01sq-addst" data-sq-addst>${K.ic("plus")}Add a step</button>`}</div>
       <article class="o01sq-st end"><div class="o01sq-sn">${K.ic("octagon-x")}</div><div class="o01sq-sc"><header><div class="t"><b>The sequence stops for a person who replies</b><small>Also on a refusal, when the person is selected for an interview, or when you stop it for that person</small></div></header></div></article></div>`;
     }
-    function rail(K, s) {
+    function rail(/** @type {App} */ K, /** @type {Seq} */ s) {
       const m = me(K),
         used = new Set(s.steps.map(x => CH[x.ch].from));
       return `<div class="o01sq-rail">
@@ -925,9 +1030,10 @@ export function start() {
         .join("")}</section>
       <section class="card o01sq-rc"><div class="mh"><h3>Language</h3><span class="sp"></span><div class="o01seg">${["FR", "NL", "EN"].map(l => `<button class="${(s.lang || "EN") === l ? "on" : ""}" data-sq-lang="${l}">${l}</button>`).join("")}</div></div><p class="o01sq-note">One text per language. ${K.esc(APPBRAND.name)} picks the language of each profile.</p></section></div>`;
     }
-    function peopleTab(K, s) {
+    function peopleTab(/** @type {App} */ K, /** @type {Seq} */ s) {
       const P = inSeq(K, s),
         W = P.map(p => ({ p, w: where(K, s, p) }));
+      /** @type {{ [filter: string]: (x: { p: Person, w: Where }) => boolean }} */
       const F = {
         all: () => true,
         due: x => isPlan(x.w.next),
@@ -966,7 +1072,7 @@ export function start() {
         )
         .join("")}</div></section>`;
     }
-    function personPanel(K, s, p) {
+    function personPanel(/** @type {App} */ K, /** @type {Seq} */ s, /** @type {Person} */ p) {
       const w = where(K, s, p),
         R = runOf(K, s, p),
         v = vals(K, s, p),
@@ -987,7 +1093,7 @@ export function start() {
     }
 
     /* ---------- results: read from the dry-run records of the document ---------- */
-    function results(K, s) {
+    function results(/** @type {App} */ K, s) {
       const R = Q.D.runs[s.id] || {},
         rows = [];
       Object.keys(R).forEach(id => {
@@ -1015,7 +1121,7 @@ export function start() {
     }
 
     /* ---------- one step, edited ---------- */
-    function editor(K, s) {
+    function editor(/** @type {App} */ K, /** @type {Seq} */ s) {
       const i = Q.step,
         x = s.steps[i],
         c = CH[x.ch],
@@ -1056,7 +1162,7 @@ export function start() {
     }
 
     /* ---------- the preview: the message as one real person of the data gets it ---------- */
-    function preview(K, s) {
+    function preview(/** @type {App} */ K, /** @type {Seq} */ s) {
       const i = Q.step,
         x = s.steps[i],
         c = CH[x.ch],
@@ -1085,11 +1191,11 @@ export function start() {
     }
 
     /* ---------- add people ---------- */
-    function addSheet(K, s) {
-      const rk = p => (K.stage(p) === "Kept" ? 0 : K.stage(p) === "To review" ? 2 : 1),
+    function addSheet(/** @type {App} */ K, /** @type {Seq} */ s) {
+      const rk = (/** @type {Person} */ p) => (K.stage(p) === "Kept" ? 0 : K.stage(p) === "To review" ? 2 : 1),
         P = [...K.P].sort((a, b) => rk(a) - rk(b) || b.score - a.score),
         n = needOf(K, s),
-        other = p => K.stage(p) === AW.KEY.replied || K.stage(p) === "Interview";
+        other = (/** @type {Person} */ p) => K.stage(p) === AW.KEY.replied || K.stage(p) === "Interview";
       return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-as"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Add people to ${K.esc(s.name)}</h2><span class="sp"></span><button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb"><div class="o01sq-asf"><span class="chip">${n ? LG(K, n, "xs") : ""}People of ${n ? K.esc(n.need) : "the pool"}</span><span class="chip">${K.ic("bookmark")}${K.esc(AW.stage(1))} first</span><span class="sp"></span><span class="muted num"><b data-sq-addn>${Q.add.size}</b> of ${P.length} ticked</span></div>
         <div class="o01sq-asl">${P.map(p => {
@@ -1101,8 +1207,9 @@ export function start() {
     }
 
     /* ---------- new sequence ---------- */
-    function newSheet(K) {
+    function newSheet(/** @type {App} */ K) {
       const X = data(K),
+        /** @type {[string, string, string, number | string][]} */
         ways = [
           ["ready", "From a ready sequence", "layout-template", READY.length],
           ["copy", "Copy one of yours", "copy", X.count(Q.seqs)],
@@ -1111,9 +1218,9 @@ export function start() {
       const pickR = READY.find(r => r.id === Q.pick),
         pickC = Q.seqs.find(s => s.id === Q.pick),
         pk = Q.way === "ready" ? pickR : Q.way === "copy" ? pickC : null;
-      const cardR = r =>
+      const cardR = (/** @type {Ready} */ r) =>
         `<button class="o01sq-rc2 ${Q.pick === r.id ? "on" : ""}" data-sq-pick="${r.id}"><header><span class="tile sm t-soft">${K.ic(r.ic)}</span><b>${K.esc(r.name)}</b><span class="sp"></span>${Q.pick === r.id ? `<i class="o01sq-tick">${K.ic("check")}</i>` : ""}</header><p>${K.esc(r.best)}</p>${chain(K, r, true)}<footer><span class="num">${r.steps.length} steps · ${day(r)} days</span><span class="sp"></span><span class="num" data-tip="Share of people who replied, on the firm's past sequences of this kind">${r.rate}% replied</span></footer></button>`;
-      const cardC = s =>
+      const cardC = (/** @type {Seq} */ s) =>
         `<button class="o01sq-rc2 ${Q.pick === s.id ? "on" : ""}" data-sq-pick="${s.id}"><header>${mark(K, s, "sm")}<b>${K.esc(s.name)}</b><span class="sp"></span>${Q.pick === s.id ? `<i class="o01sq-tick">${K.ic("check")}</i>` : ""}</header><p>${sub(K, s)}</p>${chain(K, s, true)}<footer><span class="num">${s.steps.length} steps · ${day(s)} days</span><span class="sp"></span><span class="num">${s.people ? rate(s) + "% replied" : "Not started"}</span></footer></button>`;
       const ON = X.openNeeds().map(o => o.n);
       if (Q.needFor !== -1 && !ON.some(n => n.i === Q.needFor))
@@ -1149,10 +1256,11 @@ export function start() {
     }
 
     /* create a draft from the pick of the new-sequence sheet */
-    function make(K) {
+    /** @returns {Seq} */
+    function make(/** @type {App} */ K) {
       const X = data(K),
         n = Q.needFor >= 0 ? X.needs[Q.needFor] : null;
-      let steps, name, ready;
+      let /** @type {Step[]} */ steps, /** @type {string} */ name, /** @type {string} */ ready;
       if (Q.way === "blank") {
         steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }];
         name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence");
@@ -1168,6 +1276,7 @@ export function start() {
         name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase();
         ready = r.name;
       }
+      /** @type {string[]} */
       const fitted = [];
       steps = fitSteps(steps, fitted);
       const s = {
@@ -1192,6 +1301,7 @@ export function start() {
       return s; /* r6: the stored list (Q.seqs may be a view) */
     }
 
+    /** @type {{ [ch: string]: string }} */
     const WORD = {
       inv: "invitation",
       msg: `${APPSERVICE.networkHead} message`,
@@ -1227,11 +1337,13 @@ export function start() {
       }
     };
     /* The default is the language of the sequence (EN when none). */
+    /** @type {[string, string][]} */
     const WL = [
       ["en", "English"],
       ["fr", "French"],
       ["nl", "Dutch"]
     ];
+    /** @type {UiDoc | null} */
     let UI = null;
     const ui = () =>
       UI ||
@@ -1240,13 +1352,13 @@ export function start() {
         if (!d.lang || typeof d.lang !== "object") d.lang = {};
         return d;
       })());
-    const wl = (s, i) => {
+    const wl = (/** @type {Seq} */ s, /** @type {number} */ i) => {
       const v = ui().lang[s.id + ":" + i];
       return WL.some(([k]) => k === v) ? v : String(s.lang || "EN").toLowerCase();
     };
 
     /* ---------- Write with AI: POST ai/write-message; on failure the drawn text stays, with a note ---------- */
-    async function aiWrite(K, s, i) {
+    async function aiWrite(/** @type {App} */ K, /** @type {Seq} */ s, /** @type {number} */ i) {
       const x = s.steps[i],
         P = inSeq(K, s),
         p = P[0] || [...K.P].sort((a, b) => b.score - a.score)[0],
@@ -1291,7 +1403,7 @@ export function start() {
     }
 
     /* ---------- reset from the URL state ---------- */
-    function reset(K, st) {
+    function reset(/** @type {App} */ K, /** @type {string} */ st) {
       const D0 = doc(K);
       Q.ro = st === "draft" || st === "add";
       Q.D = Q.ro ? JSON.parse(JSON.stringify(D0)) : D0;
@@ -1358,19 +1470,19 @@ export function start() {
         ["add", "Add people, then it starts"]
       ],
       /* on a phone the link to the list carries data-go too, so the top bar shows it as its back arrow */
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const s = Q.seqs && seq();
         return s && Q.mode !== "list" && Q.mode !== "new"
           ? `<a data-sq-list${PH() ? ` data-go="o01-sequences"` : ""}>Sequences</a>${K.ic("chevron-right")}<b>${K.esc(s.name)}</b>`
           : `<b>Sequences</b>`;
       },
-      acts: K => {
+      acts: (/** @type {App} */ K) => {
         const s = PH() && Q.seqs && Q.mode !== "list" && Q.mode !== "new" ? seq() : null;
         if (s)
           return `<button class="btn pri" data-sq-px="addp" ${nCl(K, s) ? "disabled" : ""}>${K.ic("user-plus")}<span class="lbl">Add people</span></button>${s.state === "draft" || s.state === "archived" || (nCl(K, s) && s.state === "paused") ? "" : `<button class="btn" data-sq-px="pause">${K.ic(s.state === "paused" ? "play" : "pause")}<span class="lbl">${s.state === "paused" ? "Start again" : "Pause"}</span></button>`}<button class="btn" data-sq-px="dup">${K.ic("copy")}<span class="lbl">Duplicate</span></button><button class="btn" data-sq-px="arch">${K.ic(s.state === "archived" ? "archive-restore" : "archive")}<span class="lbl">${s.state === "archived" ? "Restore from the archive" : "Archive"}</span></button><button class="btn" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span></button>`;
         return `<button class="btn pri" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span>${K.kbd("N")}</button>`;
       },
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         Q.K = K;
         if (st !== Q.last || !Q.seqs) {
           Q.last = st;
@@ -1407,7 +1519,7 @@ export function start() {
         ${Q.tab === "results" ? results(K, s) : Q.tab === "people" ? `<div class="o01split o01sq-split ${pp ? "open" : ""}"><div class="o01lw">${peopleTab(K, s)}</div>${pp ? personPanel(K, s, pp) : ""}</div>` : `<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div>`}
         ${Q.mode === "add" ? addSheet(K, s) : ""}</div>`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         if (Q.keep) root.scrollTop = Q.top;
         Q.keep = false;
         connAsk();
@@ -1535,6 +1647,7 @@ export function start() {
               ready: s.name,
               real: false
             });
+            /** @type {string[]} */
             const fitted = [];
             c.steps = fitSteps(c.steps, fitted);
             delete c.fitted;
@@ -1688,11 +1801,11 @@ export function start() {
               X = O01X,
               ps = [...Q.add].map(i => K.P[i]).filter(Boolean);
             RS.askNeed(K, X, ps, {
-              sub: (k, n) =>
+              sub: (/** @type {number} */ k, /** @type {Need} */ n) =>
                 k
                   ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}`
                   : `Every person has a reason on the need ${n.need}`
-            }).then(r => {
+            }).then((/** @type {{ need: Need | null, res: { person: Person, reason: string }[] } | null} */ r) => {
               if (!r) return K.redraw();
               if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason));
               Q.rsOk = true;
@@ -1871,7 +1984,7 @@ export function start() {
           });
         }
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (Q.mode === "preview") {
           Q.mode = "step";
           again(K);
@@ -1903,7 +2016,7 @@ export function start() {
           return true;
         }
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (k === "n" && Q.mode !== "new") {
           Q.mode = "new";
           Q.way = "ready";

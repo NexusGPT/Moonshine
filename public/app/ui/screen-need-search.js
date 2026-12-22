@@ -8,6 +8,7 @@
        entry point: O01SRHOST (on while hosted: the address stays the need's; open(): the next drawing picks the search the address names).
    The address: the need page keeps view=o01-need and tab=searches; an open search adds s=<its place in the list of searches> (a reload reopens it).
    Step 1 is not in the address. O01NSX, used by screen-need.js (searchesHTML, mountSearches, esc). */
+/** @import { App, Needs } from "../../../src/screen-types.ts" */
 import { O01SEARCHFOR } from "./screen.js";
 import { O01SRHOST } from "./screen-searches.js";
 import { APP } from "../_kit/app.js";
@@ -19,7 +20,7 @@ export let O01NSX;
 export function start() {
   (function () {
     const H = { s1: null, st1: "loaded", way: null, auto: false, shown: null, focus: null, top: null };
-    const SC = id => (shared.SCREENS || {})[id];
+    const SC = (/** @type {string} */ id) => (shared.SCREENS || {})[id];
     const SF = () => O01SEARCHFOR || null;
     const SRH = () => O01SRHOST || null;
     const EASE = "cubic-bezier(.2,.8,.2,1)";
@@ -64,7 +65,7 @@ export function start() {
       }
     };
     /* the open search of this need: the one the address names, when it is one of this need's searches */
-    const openOf = (X, list) => {
+    const openOf = (/** @type {Needs} */ X, list) => {
       const at = sOf();
       if (at == null) return null;
       const s = X.searches[at];
@@ -72,7 +73,7 @@ export function start() {
     };
 
     /* ---- the kits handed to the hosted screens: the app's kit, with state, redraw and moves that stay in the need ---- */
-    const KS = K =>
+    const KS = (/** @type {App} */ K) =>
       Object.assign(Object.create(K), {
         state: () => H.st1,
         setState: s => {
@@ -106,7 +107,7 @@ export function start() {
           if (ta) ta.focus({ preventScroll: true });
         }
       });
-    const KR = K =>
+    const KR = (/** @type {App} */ K) =>
       Object.assign(Object.create(K), {
         state: () => "one",
         setState: s => {
@@ -123,14 +124,14 @@ export function start() {
       });
 
     /* ---- the hosted drawings ---- */
-    function newSearchInner(K, st) {
+    function newSearchInner(/** @type {App} */ K, /** @type {string} */ st) {
       const f = SF();
       if (f && f.host && CTX) f.host(CTX.key);
       const sc = SC("o01-search");
       if (!sc) return "";
       return `<div class="scr v-o01-search o01nsx-in" data-st="${K.esc(st)}">${sc.html(KS(K), st)}</div>`;
     }
-    function searchInner(K) {
+    function searchInner(/** @type {App} */ K) {
       const sc = SC("o01-searches"),
         h = SRH();
       if (!sc) return "";
@@ -141,13 +142,13 @@ export function start() {
         if (h) h.on = false;
       }
     }
-    function mountNew(K, el) {
+    function mountNew(/** @type {App} */ K, el) {
       const sc = SC("o01-search"),
         r = el && el.querySelector(".o01nsx-in");
       if (!sc || !r) return;
       sc.mount(r, KS(K), H.st1);
     }
-    function mountSearch(K, el) {
+    function mountSearch(/** @type {App} */ K, el) {
       const sc = SC("o01-searches"),
         h = SRH(),
         r = el && el.querySelector(".o01nsx-in");
@@ -160,7 +161,7 @@ export function start() {
       }
     }
     /* a redraw asked by New search inside the tab: only its host is drawn again (the box grows from its old height to its new one) */
-    function paintS(K) {
+    function paintS(/** @type {App} */ K) {
       const el = document.querySelector("#view [data-nsx-host1],#view [data-nsx-hostw]");
       if (!el) return;
       const card = el.closest("[data-nsx-s1]"),
@@ -173,7 +174,7 @@ export function start() {
       grow(card, h0);
       focusStep();
     }
-    function paintR(K) {
+    function paintR(/** @type {App} */ K) {
       const el = document.querySelector("#view [data-nsx-host2]");
       if (!el) return;
       const html = searchInner(K);
@@ -182,7 +183,7 @@ export function start() {
       mountSearch(K, el);
       focusStep();
     }
-    const grow = (card, h0) => {
+    const grow = (/** @type {Element | null} */ card, h0) => {
       if (!card || !h0 || still() || !card.animate) return;
       const h1 = card.offsetHeight;
       if (Math.abs(h1 - h0) < 4) return;
@@ -209,13 +210,13 @@ export function start() {
     }
 
     /* the card of step 1: the need's card, its head with Full screen, and New search's own box in its read state */
-    const s1HTML = (K, head) =>
+    const s1HTML = (/** @type {App} */ K, head) =>
       `<section class="card o01nt-sx o01nsx-s1" data-nsx-s1>${head(`<button type="button" class="btn xs o01nsx-fs" data-nsx-full data-tip="Open this reading on the New search screen">${K.ic("maximize-2")}Full screen</button>`)}<div class="o01nsx-host o01nsx-h1" data-nsx-host1>${newSearchInner(K, "loaded")}</div></section>`;
     /* a start window over the need: New search drawn in that way's state; only its window shows (lifted to the top layer by shell.js, one backdrop) */
-    const wayHTML = K =>
+    const wayHTML = (/** @type {App} */ K) =>
       `<div class="o01nsx-host o01nsx-hw ${H.auto ? "auto" : ""}" data-nsx-hostw>${H.way ? newSearchInner(K, H.st1) : ""}</div>`;
     /* step 2: the link back and Full screen, then the page of the search as it is today */
-    function openHTML(K, o, count) {
+    function openHTML(/** @type {App} */ K, o, count) {
       const h = SRH();
       if (H.shown !== o.at) {
         H.shown = o.at;
@@ -247,7 +248,7 @@ export function start() {
       C.repaint();
       return press(".o01nsx-hw .o01sheet [data-s-run]");
     } /* the need's own criteria: Select manually's Run search, its window never shown */
-    const press = sel => {
+    const press = (/** @type {string} */ sel) => {
       const b = document.querySelector("#view " + sel);
       if (b && !b.disabled) {
         b.click();
@@ -375,7 +376,7 @@ export function start() {
       run: text => startRead(text),
       open: at => openSearch(at),
       /* Escape on the need page: the hosted screen's own Escape first, then a start window closes, then step 1 returns to the typing state */
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (!CTX) return false;
         if (sOf() != null && document.querySelector("#view [data-nsx-host2]")) {
           const sc = SC("o01-searches");

@@ -12,6 +12,8 @@
        The undo of an invitation (undoId = the pending member id; before: null): POST /api/actions/withdraw-invitation
        { memberId: undoId }, after which the code no longer works. Without an e-mail, undoId stays null as before. */
 
+/** @import { TeamArgs, TeamLaneInput } from "../types.ts" */
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
 import { PENDING_KIND, CODE_DAYS, issueInvitationCode } from "../../identity/invitations.mjs";
@@ -24,6 +26,7 @@ export const ALREADY_INVITED = "This e-mail is already invited.";
    the invited address gets one e-mail with the code and the app's own address (identity/gate.mjs appOrigins: the
    server's setting, never a request's), and once.mail says "sent" or "failed". A failed send leaves the invitation as
    it is. No log line holds the code, the address or the text: a failure logs its error word only. */
+/** @param {{ code: string, days: number, product: string, address: string }} args */
 export function invitationMail({ code, days, product, address }) {
   return {
     subject: `Your invitation to ${product}`,
@@ -39,6 +42,10 @@ export function invitationMail({ code, days, product, address }) {
   };
 }
 
+/** What a test hands in: the e-mail connector in use and the environment (else the settings' and the process').
+    @typedef {{ email?: { name: string, connector: { send: (mail: { to: string, subject: string, text: string }) => Promise<unknown> } } | null, env?: NodeJS.ProcessEnv }} SendDeps
+    @typedef {{ code: string, days: number, mail?: string }} Once */
+/** @param {string} email @param {Once} once @param {SendDeps} [deps] */
 async function sendInvitation(email, once, deps = {}) {
   try {
     const { currentConnectors } = await import("../../../connectors/registry.mjs");
@@ -59,6 +66,7 @@ async function sendInvitation(email, once, deps = {}) {
 }
 
 /* The answer of an invitation, with the e-mail sent after the commit (once.mail set then: the route passes the same once). */
+/** @template {{ once: Once }} O @param {O} out @param {string} email @param {SendDeps} [deps] */
 const mailed = (out, email, deps) => ({
   ...out,
   afterCommit: async () => {
@@ -67,6 +75,7 @@ const mailed = (out, email, deps) => ({
   }
 });
 
+/** @param {Queryable} tx @param {{ email: string, name: string, unit: string | null }} args */
 async function insertPendingMember(tx, { email, name, unit }) {
   const id = newId("member");
   await tx.query(
@@ -76,11 +85,14 @@ async function insertPendingMember(tx, { email, name, unit }) {
   return { id, name, email };
 }
 
+/** @param {TeamArgs<TeamLaneInput<"add-member">> & { deps?: SendDeps }} args */
 export async function addMember({ tx, me, input, deps }) {
   if (input.teamId !== me.team.id) throw refuse("forbidden", OWN_TEAM_ONLY, "teamId");
+  /** @type {{ id: string, name: string, email?: string, code?: string }} */
   let member;
   if (input.email !== undefined) {
     const email = input.email.trim().toLowerCase();
+    /** @type {Rows<{ id: string, teamId: string }>} */
     const taken = await tx.query(
       `select b.id, (select mm.team_id from membership mm where mm.member_id = b.id order by mm.effective_from desc, mm.id desc limit 1) as team_id
          from member b where b.identity_kind = $1 and b.identity = $2 for update`,
@@ -115,7 +127,9 @@ export async function addMember({ tx, me, input, deps }) {
       sample: false
     });
   }
-  const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;
+  /** @type {Rows<{ d: string }>} */
+  const day = await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d");
+  const today = day.rows[0].d;
   const mem = await insertRecord(tx, "membership", {
     id: newId("mem"),
     memberId: member.id,

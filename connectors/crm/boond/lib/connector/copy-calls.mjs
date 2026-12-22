@@ -20,7 +20,7 @@ export const DETAIL_CALLS = Object.freeze({
   opportunity: "getOpportunityInformation",
   company: "getCompanyInformation",
   /** The two reads of one person: its information, then its technical data. */
-  person: kind =>
+  person: (/** @type {string} */ kind) =>
     kind === "resource"
       ? ["getResourceInformation", "getResourceTechnicalData"]
       : ["getCandidateInformation", "getCandidateTechnicalData"]

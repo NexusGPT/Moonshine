@@ -9,7 +9,7 @@ import { callCrm } from "./call.mjs";
 import { toPerson, unitOf, byBenchEnd } from "./map.mjs";
 import { MAX_ROWS, RESOURCE_STATE_BENCH } from "./constants.mjs";
 
-const norm = s => String(s).trim().toLowerCase();
+const norm = (/** @type {string} */ s) => String(s).trim().toLowerCase();
 
 /** @param {{ execute: import("./call.mjs").Execute, units?: Record<string, Record<string, number>> }} deps @param {{ unit: string }} args */
 export async function listBench(deps, args) {

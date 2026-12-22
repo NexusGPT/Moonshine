@@ -14,9 +14,10 @@ const FILE = new URL("../recorded/replies.json", import.meta.url);
 const NONE = Object.freeze({ success: true, statusCode: 200, message: "ok", errors: null, data: { companies: [] } });
 const NOT_FOUND = Object.freeze({ success: false, statusCode: 404, message: "not found", errors: null, data: null });
 
+/** @param {URL} [file] @returns {import("./lookup.mjs").Tool} */
 export function recordedTool(file = FILE) {
   const r = JSON.parse(readFileSync(file, "utf8"));
-  const copy = x => JSON.parse(JSON.stringify(x));
+  const copy = (/** @type {unknown} */ x) => JSON.parse(JSON.stringify(x));
   return {
     async execute({ action, input }) {
       if (action === ACTIONS.lookup) return copy(r.lookups?.[String(input?.query ?? "").toLowerCase()] ?? NONE);

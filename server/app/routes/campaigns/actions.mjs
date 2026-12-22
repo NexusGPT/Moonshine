@@ -2,6 +2,7 @@
    start-campaign · pause-campaign · resume-campaign · start-campaign-run ("Run now": a member of the campaign;
    the same-day guard holds, except after a run of that day that failed). add-campaign-person is the pool part's. */
 
+/** @import { Rows } from "../../db/database.mjs" */
 import { actionRoute } from "./_action.mjs";
 import { publish } from "../../stream/index.mjs";
 import { defaultSteps } from "../../jobs/search-score/index.mjs";
@@ -28,7 +29,9 @@ export const routes = [
     "start-campaign-run",
     async (db, args) => {
       const c = await editableCampaign(db, args.memberId, args.input.campaignId);
-      const { rows } = await db.query("select unit from member where id = $1", [c.ownerMemberId ?? args.memberId]);
+      /** @type {Rows<{ unit: string | null }>} */
+      const unitAnswer = await db.query("select unit from member where id = $1", [c.ownerMemberId ?? args.memberId]);
+      const { rows } = unitAnswer;
       const out = await runCampaign({
         db,
         campaign: {

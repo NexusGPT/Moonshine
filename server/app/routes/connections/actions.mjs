@@ -1,10 +1,13 @@
 /* The actions of connected accounts: connect-connection (a sign-in link), test-connection. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
 import { ACTIONS, actionResultSchema, parseActionInput } from "../../../../src/contracts/index.mjs";
 import { requestSignIn, testConnection } from "../../usecases/connections/index.mjs";
 import { deps, ports } from "./_deps.mjs";
 import { requireMember, actionFailed, isoNow, originOf } from "./_http.mjs";
 
+/** @template T @param {Ctx} ctx @param {string} action @param {import("zod").ZodSafeParseResult<T>} parsed @returns {T | null} */
 function inputOf(ctx, action, parsed) {
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0];
@@ -16,7 +19,7 @@ function inputOf(ctx, action, parsed) {
   return null;
 }
 
-const done = (action, changes) =>
+const done = (/** @type {ActionNameKey} */ action, /** @type {unknown} */ changes) =>
   actionResultSchema.parse({
     ok: true,
     action,
@@ -30,7 +33,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/actions/connect-connection",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const action = "connect-connection";
       const me = await requireMember(ctx);
       if (!me) return;
@@ -74,7 +77,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/actions/test-connection",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const action = "test-connection";
       const me = await requireMember(ctx);
       if (!me) return;

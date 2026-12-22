@@ -3,7 +3,13 @@
    write succeeded. Answer: ActionResult { ok, action, at, changes, undoId, screens } or
    { ok: false, action, error } with the error's status. */
 
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** What the use case is given beside the input: who asks, when, and the ports. @typedef {{ memberId: string, teamId: string | null, now: Date } & typeof ports} Who */
+/** @typedef {{ code: ErrorCode, message: string, field: string | null }} Refusal */
 import { requireRole } from "../../identity/index.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { publish } from "../../stream/index.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
@@ -20,20 +26,23 @@ const stamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 /** The ports, read at call time. writeMessage: the AI step write-message (write-step.mjs). send: the messaging connector
     the settings name, as the server's start loaded it (server/connectors/registry.mjs). */
 const ports = {
-  writeMessage: input => writeMessageStep(input),
+  writeMessage: (/** @type {Parameters<typeof writeMessageStep>[0]} */ input) => writeMessageStep(input),
   send: messagingSend(async () => (await currentConnectors(loadSettings())).messaging.connector)
 };
 
+/** @template {ActionNameKey} N @param {N} name
+    @param {(db: Database, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, who: Who) => Promise<{ events?: { event: string, payload: object }[], changes: { record: string, id: string }[] }>} run */
 function action(name, run) {
-  return async ctx => {
+  return async (/** @type {Ctx} */ ctx) => {
     const me = await requireRole(ctx, "member");
     if (!me) return;
-    const refuse = error => ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
+    const refuse = (/** @type {Refusal} */ error) =>
+      ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
     let body;
     try {
       body = await ctx.readJson();
     } catch (e) {
-      return refuse({ code: "invalid", message: e.message, field: null });
+      return refuse({ code: "invalid", message: faultOf(e).message ?? "", field: null });
     }
     const parsed = parseActionInput(name, body);
     if (!parsed.success) {

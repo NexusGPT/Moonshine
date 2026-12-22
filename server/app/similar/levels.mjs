@@ -28,6 +28,18 @@
             stopped, ceiling, seedsFailed }
    A log line holds counts and codes only: never a name, a headline or an error message. */
 
+/** @import { VRecord } from "./map-renidly.mjs" */
+/** A seed of a run, checked: a profile id, or an address still to resolve. @typedef {{ entityId?: string, address?: string }} Seed */
+/** What a run is asked: each part is checked by checkRun before it is used.
+    @typedef {{ seeds?: unknown, depth?: unknown, max?: unknown, filter?: { countries?: unknown, towns?: unknown, languages?: unknown } | null,
+      ceiling?: unknown }} RunInput */
+/** @typedef {{ countries: string[], towns: string[], languages: string[] }} Filter */
+/** A person the run keeps. @typedef {ReturnType<typeof mapRenidly> & { id: string }} Kept */
+/** What a run is given to reach the vendor and the caller's rules (see the head of this file).
+    @typedef {{ similar: (entityId: string) => Promise<{ people?: ({ entityId?: unknown } | null)[] }>,
+      enrich: (entityId: string) => Promise<VRecord | null>, resolve: (address: string) => Promise<{ entityId?: unknown } | null>,
+      allowed: (person: Kept) => boolean | Promise<boolean>, known?: Set<unknown> | unknown[], clock: () => Date,
+      log?: (line: string) => void }} Deps */
 import { mapRenidly, placeOf, languagesOf } from "./map-renidly.mjs";
 
 export const DEPTH_MIN = 1;
@@ -36,30 +48,33 @@ export const SEEDS_MAX = 5; /* journey R53 step 1: "up to five seeds" */
 export const PEOPLE_PER_CALL = 20;
 export const CEILING_FACTOR = 2;
 export const CEILING_EXTRA = 10;
-export const ceilingOf = max => CEILING_FACTOR * max + CEILING_EXTRA;
+export const ceilingOf = (/** @type {number} */ max) => CEILING_FACTOR * max + CEILING_EXTRA;
 export const STOPS = ["depth", "max", "empty", "ceiling", "payment", "busy"];
 const LOG = "[app:similar]";
 
 /** A refused input: code "invalid", the field it names, a plain message (never a person's data). */
 export class SimilarInputError extends Error {
-  constructor(field, message) {
+  constructor(/** @type {string} */ field, /** @type {string} */ message) {
     super(message);
     this.name = "SimilarInputError";
     this.code = "invalid";
     this.field = field;
   }
 }
-const refuse = (field, message) => {
+/** @param {string} field @param {string} message @returns {never} */
+function refuse(field, message) {
   throw new SimilarInputError(field, message);
-};
+}
+/** @param {unknown} v */
 const idOf = v =>
   typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
-const texts = (v, field) => {
+const texts = (/** @type {unknown} */ v, /** @type {string} */ field) => {
   if (v == null) return [];
   if (!Array.isArray(v) || v.some(x => typeof x !== "string")) refuse(field, `${field} must be a list of texts`);
   return [...new Set(v.map(x => x.trim().toLowerCase()).filter(Boolean))];
 };
 
+/** @param {unknown} seeds @returns {Seed[]} */
 function checkSeeds(seeds) {
   if (!Array.isArray(seeds) || seeds.length < 1 || seeds.length > SEEDS_MAX)
     refuse("seeds", `give 1 to ${SEEDS_MAX} seeds`);
@@ -72,32 +87,37 @@ function checkSeeds(seeds) {
     return refuse("seeds", "each seed is { entityId } or { address }");
   });
 }
+/** @param {RunInput} input */
 function checkDepthMax(input) {
   const { depth, max } = input;
-  if (!Number.isInteger(depth) || depth < DEPTH_MIN || depth > DEPTH_MAX)
+  if (typeof depth !== "number" || !Number.isInteger(depth) || depth < DEPTH_MIN || depth > DEPTH_MAX)
     refuse("depth", `depth must be a whole number from ${DEPTH_MIN} to ${DEPTH_MAX}`);
-  if (!Number.isInteger(max) || max < 1) refuse("max", "max must be a whole number from 1");
+  if (typeof max !== "number" || !Number.isInteger(max) || max < 1) refuse("max", "max must be a whole number from 1");
   return { depth, max };
 }
 /** The input of a run, checked; throws SimilarInputError. */
+/** @param {RunInput | null | undefined} input */
 export function checkRun(input) {
   const i = input && typeof input === "object" ? input : {};
   const seeds = checkSeeds(i.seeds),
     { depth, max } = checkDepthMax(i);
+  /** @type {NonNullable<RunInput["filter"]>} */
   const f = i.filter && typeof i.filter === "object" ? i.filter : {};
   const filter = {
     countries: texts(f.countries, "countries"),
     towns: texts(f.towns, "towns"),
     languages: texts(f.languages, "languages")
   };
-  if (i.ceiling != null && (!Number.isInteger(i.ceiling) || i.ceiling < 1))
+  const given = i.ceiling;
+  if (given != null && (typeof given !== "number" || !Number.isInteger(given) || given < 1))
     refuse("ceiling", "ceiling must be a whole number from 1");
-  const ceiling = Math.min(i.ceiling ?? Infinity, ceilingOf(max));
+  const ceiling = Math.min(typeof given === "number" ? given : Infinity, ceilingOf(max));
   return { seeds, depth, max, filter, ceiling };
 }
 
 /** The cost of a run before any call: { likely, ceiling } credits. likely = the people it can keep (max, or fewer when the depth
     cannot reach max at PEOPLE_PER_CALL a call) + the similar calls needed to reach them + the seeds to resolve. */
+/** @param {RunInput | null | undefined} input */
 export function estimate(input) {
   const i = input && typeof input === "object" ? input : {};
   const seeds = checkSeeds(i.seeds),
@@ -121,19 +141,22 @@ export function estimate(input) {
   return { likely: reach + calls + resolves, ceiling: ceilingOf(max) };
 }
 
-const holds = (text, word) =>
+const holds = (/** @type {string} */ text, /** @type {string} */ word) =>
   new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(text);
 /** The filter's verdict on one enriched record: { keep: true, languageUnknown } or { keep: false, why: "place"|"language", noPlace }. */
+/** @param {VRecord | null | undefined} record @param {Filter} filter
+    @returns {{ keep: false, why: "place", noPlace: boolean } | { keep: false, why: "language", noPlace?: undefined } | { keep: true, languageUnknown: boolean }} */
 export function judge(record, filter) {
   const pl = placeOf(record);
   if (filter.countries.length) {
     if (!pl.country && !pl.countryCode) return { keep: false, why: "place", noPlace: true };
-    const c = [pl.country, pl.countryCode].filter(Boolean).map(x => x.toLowerCase());
+    const c = [pl.country, pl.countryCode].filter(x => x != null).map(x => x.toLowerCase());
     if (!filter.countries.some(x => c.includes(x))) return { keep: false, why: "place", noPlace: false };
   }
   if (filter.towns.length) {
-    if (!pl.city) return { keep: false, why: "place", noPlace: !pl.country && !pl.countryCode };
-    if (!filter.towns.some(t => holds(pl.city, t))) return { keep: false, why: "place", noPlace: false };
+    const city = pl.city;
+    if (!city) return { keep: false, why: "place", noPlace: !pl.country && !pl.countryCode };
+    if (!filter.towns.some(t => holds(city, t))) return { keep: false, why: "place", noPlace: false };
   }
   const langs = languagesOf(record);
   if (!langs.length) return { keep: true, languageUnknown: true };
@@ -142,22 +165,32 @@ export function judge(record, filter) {
   return { keep: true, languageUnknown: false };
 }
 
-const codeOf = err =>
-  err && typeof err.code === "string" && /^[a-z0-9_-]{1,32}$/i.test(err.code) ? err.code : "error";
+const codeOf = (/** @type {unknown} */ err) => {
+  const code = typeof err === "object" && err !== null && "code" in err ? err.code : null;
+  return typeof code === "string" && /^[a-z0-9_-]{1,32}$/i.test(code) ? code : "error";
+};
 
-/** Runs the similar search level by level. Throws SimilarInputError on a refused input; never throws for a vendor error. */
-export async function runSimilar(input, deps) {
-  const { seeds, depth, max, filter, ceiling } = checkRun(input);
-  const d = deps && typeof deps === "object" ? deps : {};
-  for (const k of ["similar", "enrich", "allowed", "clock"])
+/** The functions of deps are checked before any call (resolve only when a seed is an address, and then it is there).
+    @param {Partial<Deps>} d @param {Seed[]} seeds @returns {asserts d is Deps} */
+function checkDeps(d, seeds) {
+  for (const k of /** @type {const} */ (["similar", "enrich", "allowed", "clock"]))
     if (typeof d[k] !== "function") refuse("deps", `deps.${k} must be a function`);
   if (seeds.some(s => s.address) && typeof d.resolve !== "function")
     refuse("deps", "deps.resolve must be a function for a seed given as an address");
+}
+
+/** Runs the similar search level by level. Throws SimilarInputError on a refused input; never throws for a vendor error. */
+/** @param {RunInput} input @param {Partial<Deps>} deps */
+export async function runSimilar(input, deps) {
+  const { seeds, depth, max, filter, ceiling } = checkRun(input);
+  /** @type {Partial<Deps>} */
+  const d = deps && typeof deps === "object" ? deps : {};
+  checkDeps(d, seeds);
   const log = typeof d.log === "function" ? d.log : () => {};
   const now = d.clock();
   const credits = { similar: 0, enrich: 0, resolve: 0, total: 0 };
   const seen = new Set(
-    [...(d.known instanceof Set ? d.known : Array.isArray(d.known) ? d.known : [])].map(idOf).filter(Boolean)
+    [...(d.known instanceof Set ? d.known : Array.isArray(d.known) ? d.known : [])].flatMap(x => idOf(x) ?? [])
   );
   const people = [],
     levels = [];
@@ -165,6 +198,8 @@ export async function runSimilar(input, deps) {
     seedsFailed = 0;
 
   /* One vendor call: counted before it is made; busy is asked again once. { value } | { stop } | { failed } */
+  /** @template A, V @param {"similar" | "enrich" | "resolve"} kind @param {(arg: A) => Promise<V>} fn @param {A} arg
+      @returns {Promise<{ value?: V, stop?: string, failed?: boolean }>} */
   async function call(kind, fn, arg) {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (credits.total + 1 > ceiling) return { stop: "ceiling" };
@@ -187,11 +222,12 @@ export async function runSimilar(input, deps) {
   }
 
   /* level 0: the seeds, in the given order, once each */
+  /** @type {{ id: string, seed: string }[]} */
   let frontier = [];
   for (const s of seeds) {
     let id = s.entityId ?? null;
     if (!id) {
-      const r = await call("resolve", d.resolve, s.address);
+      const r = await call("resolve", d.resolve, s.address ?? "");
       if (r.stop) {
         stopped = r.stop;
         break;

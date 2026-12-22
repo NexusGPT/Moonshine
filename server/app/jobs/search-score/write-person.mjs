@@ -8,10 +8,13 @@
    - ruled_out: only for a person set aside by the ranking part's rules, with its rule and reason.
    Out: { written: boolean, evaluationId }. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Profile } from "./sources.mjs" */
 import { randomBytes } from "node:crypto";
 
-const id = (prefix, now) => `${prefix}-${String(now.getTime()).padStart(13, "0")}-${randomBytes(4).toString("hex")}`;
-const j = v => JSON.stringify(v);
+const id = (/** @type {string} */ prefix, /** @type {Date} */ now) =>
+  `${prefix}-${String(now.getTime()).padStart(13, "0")}-${randomBytes(4).toString("hex")}`;
+const j = (/** @type {unknown} */ v) => JSON.stringify(v);
 
 const PERSON_SQL = `insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample)
   values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12) on conflict (id) do nothing`;
@@ -24,7 +27,7 @@ const SCORE_SQL = `insert into score (id, need_id, person_id, value, factors, ca
 const RULED_OUT_SQL = `insert into ruled_out (id, need_id, person_id, rule, reason, at, brought_back, sample) values ($1, $2, $3, $4, $5, $6, null, $7)`;
 
 /**
- * @param {{ db: object, needId: string, profile: { person: object, sourceKind: string, sourceDetail: string|null },
+ * @param {{ db: Database, needId: string, profile: Profile,
  *   evaluation: { marks: object[], traits: object[], factorMarks: object[], reasonLine: string, sample?: boolean },
  *   score: { value: number, factors: { factor: string, weight: number }[] } | null,
  *   ruledOut: { rule: string, reason: string } | null, now: Date }} a
@@ -33,7 +36,7 @@ export async function writePerson({ db, needId, profile, evaluation, score, rule
   const p = profile.person;
   const at = now.toISOString();
   const sample = p.sample === true;
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
     await tx.query(PERSON_SQL, [
       p.id,
       p.firstName,
@@ -79,8 +82,13 @@ export async function writePerson({ db, needId, profile, evaluation, score, rule
 }
 
 /** The person ids among `keys` this need already holds an evaluation for (one statement). */
-export async function heldPersonIds(db, needId, keys) {
+export async function heldPersonIds(
+  /** @type {Database} */ db,
+  /** @type {string} */ needId,
+  /** @type {string[]} */ keys
+) {
   if (keys.length === 0) return new Set();
+  /** @type {Rows<{ personId: string }>} */
   const { rows } = await db.query(
     "select person_id from evaluation where need_id = $1 and person_id = any($2::text[])",
     [needId, keys]

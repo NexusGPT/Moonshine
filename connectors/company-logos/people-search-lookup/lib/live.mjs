@@ -13,7 +13,7 @@ import { MAX_BYTES } from "./lookup.mjs";
 export const TOOL = "linkedin";
 const PICTURE_TIMEOUT_MS = 5000;
 
-export async function fetchPictureLive(url) {
+export async function fetchPictureLive(/** @type {string} */ url) {
   let u;
   try {
     u = new URL(url);
@@ -35,6 +35,7 @@ export async function fetchPictureLive(url) {
   }
 }
 
+/** @param {import("../../../../server/connectors/contracts/_shapes.mjs").Env} env @returns {import("./lookup.mjs").Tool} */
 export function liveTool(env) {
   return {
     execute: ({ action, input }) => executeTool(TOOL, action, input, { timeoutMs: 30000 }, env),

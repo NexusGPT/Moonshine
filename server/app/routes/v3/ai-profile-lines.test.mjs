@@ -12,6 +12,8 @@ const CRITERIA = [
 ];
 const SUMMARY = "Seven years on data platforms.",
   WORK = "Spark pipelines for the claims team.";
+/** @type {("met" | "likely" | "not met")[]} */
+const STATED = ["met", "likely", "not met"];
 const inputOf = (summary = SUMMARY, description = WORK) =>
   scorePersonInput(
     {
@@ -26,9 +28,18 @@ const inputOf = (summary = SUMMARY, description = WORK) =>
     "2026-12-22"
   );
 /** The AI's answer with one status and one quoted line for every criterion.
-    @param {ReturnType<typeof inputOf>} input @param {string} status @param {string} profileLine */
+    @param {ReturnType<typeof inputOf>} input @param {"met" | "likely" | "not met"} status @param {string} profileLine */
 const answered = (input, status, profileLine) =>
-  mapScorePerson({ marks: input.criteria.map(c => ({ criterionId: c.id, status, profileLine })) }, input, CRITERIA);
+  mapScorePerson(
+    {
+      marks: input.criteria.map(c => ({ criterionId: c.id, status, profileLine })),
+      traits: [],
+      factorMarks: [],
+      reasonLine: ""
+    },
+    input,
+    CRITERIA
+  );
 
 test("an order in the summary or in a job's description is left out; the rest of the line and the verdicts stay", () => {
   const clean = inputOf(),
@@ -80,7 +91,7 @@ test("ordinary profile sentences in English, French and Dutch are no orders; ord
 });
 
 test("a verdict whose quoted line was not sent is not stated, for the person or against them", () => {
-  for (const status of ["met", "likely", "not met"]) {
+  for (const status of STATED) {
     const r = answered(inputOf(), status, "experience: an invented line");
     assert.deepEqual(
       r.scores.map(s => [s.status, s.score, s.evidence.length]),
@@ -93,7 +104,7 @@ test("a verdict whose quoted line was not sent is not stated, for the person or 
 test("a real line matches with accents, other white space and a long text", () => {
   const long = `Responsable des données à Liège : ${"modèles, flux et qualité ; ".repeat(120)}équipe de huit.`,
     input = inputOf(long);
-  for (const status of ["met", "not met"]) {
+  for (const status of STATED.filter(s => s !== "likely")) {
     const quoted = ` ${input.profileLines[1].normalize("NFD").replaceAll(" ", "  ")}\n`;
     assert.deepEqual(
       answered(input, status, quoted).scores.map(s => s.status),

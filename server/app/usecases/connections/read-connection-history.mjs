@@ -4,6 +4,8 @@
    its events of the last HISTORY_DAYS days, newest first; "again" marks a connected event that
    follows a stop. Out: the payload, or null when the account is unknown or outside the team. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Connection } from "../../../../src/contracts/types.ts" */
 import { connectionHistoryPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
 import { HISTORY_DAYS } from "./constants.mjs";
 
@@ -26,12 +28,15 @@ join member b on b.id = t.member_id
 left join connection_event e on e.connection_id = t.id and e.at >= now() - make_interval(days => $5)
 order by e.at desc nulls last, e.id desc`;
 
-const dayStart = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).getTime();
+const dayStart = (/** @type {Date} */ now) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).getTime();
 
+/** @param {Database} db @param {{ memberId: string, teamId: string | null, connectionId?: string | null, product?: string, now?: Date }} args */
 export async function readConnectionHistory(
   db,
   { memberId, teamId, connectionId = null, product = "LinkedIn Recruiter", now = new Date() }
 ) {
+  /** @type {Rows<Pick<Connection, "id" | "memberId" | "product" | "state" | "lastSyncAt" | "lastTestAt" | "sample"> & { memberName: string, eventId: string | null, eventKind: string | null, eventAt: string | null, eventReason: string | null, eventDetail: string | null, eventSample: boolean | null }>} */
   const { rows } = await db.query(HISTORY_SQL, [memberId, teamId ?? null, connectionId, product, HISTORY_DAYS]);
   if (rows.length === 0) return null;
   const head = rows[0];

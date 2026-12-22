@@ -9,6 +9,8 @@
    runStep(name, input, { settings, runner }) -> { output, sample }  through the runner the settings name for the step;
      an output that does not hold in the step's own output.schema.json throws StepError with its first fault */
 
+/** @import { Settings } from "../settings/schema.mjs" */
+/** @import { AiStepsConnector, RunInput } from "../connectors/contracts/ai-steps.mjs" */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, loadSettings } from "../settings/load.mjs";
@@ -18,20 +20,20 @@ import { lintJsonSchema } from "../connectors/lint-inputs.mjs";
 import { validate } from "../../scripts/lib/json-schema.mjs";
 
 export class StepError extends Error {
-  constructor(step, reason) {
+  constructor(/** @type {string} */ step, /** @type {string} */ reason) {
     super(`AI step ${step}: ${reason}`);
     this.name = "StepError";
     this.step = step;
   }
 }
 
-export function stepDir(name) {
+export function stepDir(/** @type {string} */ name) {
   for (const d of [path.join(ROOT, "ai-steps", name), path.join(ROOT, "server/ai/fixtures", name)])
     if (existsSync(d)) return d;
   return null;
 }
 
-export function readStep(name) {
+export function readStep(/** @type {string} */ name) {
   if (!/^[a-z0-9-]{1,40}$/.test(String(name))) throw new StepError(name, "a step name is a to z, 0 to 9 and dashes");
   const dir = stepDir(name);
   if (!dir) throw new StepError(name, "no folder ai-steps/" + name + "/");
@@ -40,22 +42,22 @@ export function readStep(name) {
 
 /** The prompt of a prompt.md: the file without its head comments (<!-- ... --> before the first word, for the person who edits
     the file) and the blank lines after them. A comment never reaches a runner or a model. */
-export const promptText = raw => String(raw).replace(/^﻿?(?:\s*<!--[\s\S]*?-->)+\s*/, "");
+export const promptText = (/** @type {string} */ raw) => String(raw).replace(/^﻿?(?:\s*<!--[\s\S]*?-->)+\s*/, "");
 
 /** A step folder at any path (a scratch copy too), read as readStep reads ai-steps/<name>/. */
-export function readStepDir(dir, name = path.basename(dir)) {
+export function readStepDir(/** @type {string} */ dir, name = path.basename(dir)) {
   if (!existsSync(dir)) throw new StepError(name, `no folder ${dir}`);
-  const read = f => {
+  const read = (/** @type {string} */ f) => {
     const p = path.join(dir, f);
     if (!existsSync(p)) throw new StepError(name, `no ${f} in its folder`);
     return readFileSync(p, "utf8");
   };
-  const json = f => {
+  const json = (/** @type {string} */ f) => {
     try {
       return JSON.parse(read(f));
     } catch (e) {
       if (e instanceof StepError) throw e;
-      throw new StepError(name, `${f} is not JSON: ${e.message}`);
+      throw new StepError(name, `${f} is not JSON: ${e instanceof Error ? e.message : e}`);
     }
   };
   const prompt = promptText(read("prompt.md"));
@@ -77,7 +79,7 @@ export function readStepDir(dir, name = path.basename(dir)) {
           try {
             c = JSON.parse(readFileSync(path.join(cdir, f), "utf8"));
           } catch (e) {
-            throw new StepError(name, `cases/${f} is not JSON: ${e.message}`);
+            throw new StepError(name, `cases/${f} is not JSON: ${e instanceof Error ? e.message : e}`);
           }
           if (!c || typeof c.input !== "object" || typeof c.expected !== "object")
             throw new StepError(name, `cases/${f} needs an input and an expected object`);
@@ -87,11 +89,13 @@ export function readStepDir(dir, name = path.basename(dir)) {
   return { name, dir, prompt, inputSchema, outputSchema, cases };
 }
 
-/** The runner of a step: --runner, else ai_steps.<step>.runner of the settings, else connectors.ai-steps. */
+/** The runner of a step: --runner, else ai_steps.<step>.runner of the settings, else connectors.ai-steps.
+    @param {string} step @param {Settings | null | undefined} settings @param {string} [override] */
 export function runnerOf(step, settings, override) {
   return override || settings?.ai_steps?.[step]?.runner || settings?.connectors?.["ai-steps"] || "canned";
 }
 
+/** @param {string} name @param {RunInput["input"]} input @param {{ settings?: Settings | null, runner?: string, connector?: AiStepsConnector }} [opts] */
 export async function runStep(name, input, { settings = loadSettings(), runner, connector } = {}) {
   const step = readStep(name);
   const which = runnerOf(name, settings, runner);

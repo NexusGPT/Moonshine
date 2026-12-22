@@ -14,6 +14,8 @@
    Out: { personId, crmId, created: Change[] } or null. `crmId` is the CRM record the person
    holds (from this step or an earlier link), or null. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
 const PERSON_SQL = `select p.id, p.sample, pm.winner_person_id as winner
   from person p left join person_merge pm on pm.merged_person_id = p.id and not pm.undone
   where p.id = $1 order by pm.at desc limit 1`;
@@ -26,28 +28,37 @@ const INSERT_PERSON = `insert into person (id, first_name, last_name, headline, 
 const INSERT_SOURCE = `insert into source (id, person_id, thread_id, kind, detail, at, sample)
   values ($1, $2, null, 'CRM', $3, $4, true) on conflict (id) do nothing`;
 
-export const crmPersonId = crmId => `person-crm-${crmId}`;
+export const crmPersonId = (/** @type {string} */ crmId) => `person-crm-${crmId}`;
 
 /** Split a CRM name at its first space: "Aurélie Nguyên-Lefèvre" -> "Aurélie", "Nguyên-Lefèvre". */
+/** @param {string} name */
 export function splitName(name) {
   const t = name.trim();
   const i = t.indexOf(" ");
   return i < 0 ? { firstName: t, lastName: "" } : { firstName: t.slice(0, i), lastName: t.slice(i + 1).trim() };
 }
 
+/** @param {Queryable} tx @param {string} personId */
 async function crmOf(tx, personId) {
-  const link = (await tx.query(LINK_SQL, [personId])).rows[0];
+  /** @type {Rows<{ personId: string, crmId: string | null }>} */
+  const found = await tx.query(LINK_SQL, [personId]);
+  const link = found.rows[0];
   return link ? link.crmId : null;
 }
 
-/** @returns {Promise<null | { personId: string, crmId: string | null, created: object[] }>} */
+/** @param {Queryable} tx @param {string} id @param {string} now
+    @returns {Promise<null | { personId: string, crmId: string | null, created: Change[] }>} */
 export async function resolvePoolPerson(tx, id, now) {
-  const person = (await tx.query(PERSON_SQL, [id])).rows[0];
+  /** @type {Rows<{ id: string, winner: string | null }>} */
+  const people = await tx.query(PERSON_SQL, [id]);
+  const person = people.rows[0];
   if (person) {
     const personId = person.winner ?? person.id;
     return { personId, crmId: await crmOf(tx, personId), created: [] };
   }
-  const crm = (await tx.query(CRM_SQL, [id])).rows[0];
+  /** @type {Rows<{ id: string, name: string, sample: boolean, personId: string | null }>} */
+  const crms = await tx.query(CRM_SQL, [id]);
+  const crm = crms.rows[0];
   if (!crm) return null;
   if (crm.personId) {
     const again = await resolvePoolPerson(tx, crm.personId, now);

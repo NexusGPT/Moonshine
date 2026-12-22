@@ -3,32 +3,50 @@
    write: one `pipeline-entry.moved` per stage change and one `record.changed`, to each person to tell.
    A refusal answers its contract status with { ok: false, action, error }. */
 
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** What a pipeline use case answers: who to tell, the entry that moved, and what changed. @typedef {{ notify: string[], id: string, from?: string,
+      entry?: { id: string, needId: string, personId: string, stage: string }, changes: unknown, undoId?: string | null }} Out */
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.mjs";
 import { actionApiFor } from "../../../../src/contracts/screens.mjs";
 import { ActionRefusal } from "../../usecases/dashboard/action-error.mjs";
 import { createCrmPort } from "../../../../src/contracts/crm-connector.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { nowIso } from "./_screen.mjs";
 
-const failWith = (ctx, action, code, message, field) =>
-  ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
+const failWith = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null | undefined} */ field
+) => ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
 
-const tell = (ctx, action, to, event) => {
+const tell = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {string} */ to,
+  /** @type {{ event: string, payload: object }} */ event
+) => {
   try {
     publish(to, event);
   } catch (e) {
     console.error(
-      `[pipeline] req=${ctx.requestId} ${action} saved, event ${event.event} to ${to} failed: ${e.message}`
+      `[pipeline] req=${ctx.requestId} ${action} saved, event ${event.event} to ${to} failed: ${faultOf(e).message}`
     );
   }
 };
 
+/** @template {ActionNameKey} N @param {N} action
+    @param {(given: { db: Database, crm: ReturnType<typeof createCrmPort>, me: import("../../identity/person.mjs").MemberPerson, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string }) => Promise<Out>} run */
 export function actionRoute(action, run) {
   return {
     method: "POST",
     path: actionApiFor(action),
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const parsed = parseActionInput(action, await ctx.readJson());

@@ -14,7 +14,9 @@ const here = path.dirname(fileURLToPath(import.meta.url)),
 const rd = f => fs.readFileSync(path.join(UI, f), "utf8"),
   line = (txt, re) => {
     const name = /^\^const (\w+)/.exec(re.source)[1];
-    const m = declarationsOf(txt, name).find(d => re.test(d.replace(/\s+/g, " ")));
+    const m = declarationsOf(txt, name).find(d =>
+      re.test(d.replace(/\s+/g, " ").replace(/\(\/\*\* @type .*? \*\/ (\w+)\) =>/, "$1 =>"))
+    ); /* a typed parameter reads as a plain one */
     if (!m) throw new Error("reader not found: " + re);
     return m;
   };

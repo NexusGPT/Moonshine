@@ -5,6 +5,12 @@
    the rows the figure counts: the same scope CTEs and the same filter. */
 
 import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Me } from "../types.ts" */
+/** @import { Scope } from "./scope-sql.mjs" */
+/** One person of the payload, before the team decision gets its label.
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashDrillPersonSchema>} DrillPerson
+    @typedef {Omit<DrillPerson, "teamDecision"> & { teamDecision: Omit<NonNullable<DrillPerson["teamDecision"]>, "label"> | null }} DrillRow */
 import { SCOPE_CTES, iso, needTitle, personName, scopeParams } from "./scope-sql.mjs";
 
 const DRILL_SQL = `
@@ -40,27 +46,31 @@ left join lateral (
   where t.need_id = f.need_id and t.person_id = f.person_id order by t.at desc, t.id desc limit 1
 ) td on true`;
 
-/** Parse a figure key into the statement's two parameters; null when it is not a figure. */
+/** Parse a figure key into the statement's two parameters; null when it is not a figure.
+    @param {string | null | undefined} key */
 export function parseFigure(key) {
   if (key === "kept" || key === "waiting") return { kind: key, value: null };
   const m = /^(stage|need):(.+)$/.exec(key ?? "");
   return m ? { kind: m[1], value: m[2] } : null;
 }
 
-const labelOf = (key, people) => {
+const labelOf = (/** @type {string} */ key, /** @type {DrillRow[]} */ people) => {
   if (key === "kept") return "Kept";
   if (key === "waiting") return "Waiting for a team decision";
   if (key.startsWith("stage:")) return key.slice(6);
   return people[0]?.needTitle ?? "This need";
 };
 
+/** @param {{ db: Database, me: Me, scope: Scope, now: string, figure: string }} args */
 export async function readDashADrill({ db, me, scope, now, figure }) {
   const f = parseFigure(figure);
+  /** @type {Rows<{ people: DrillRow[] }>} */
   const { rows } = await db.query(DRILL_SQL, [...scopeParams({ me, scope, now }), f.kind, f.value]);
   const people = rows[0].people.map(p => ({
     ...p,
     teamDecision: p.teamDecision ? { ...p.teamDecision, label: TEAM_DECISION_LABELS[p.teamDecision.outcome] } : null
   }));
+  /** @type {Map<string, { needId: string, title: string, count: number }>} */
   const byNeed = new Map();
   for (const p of people) {
     const g = byNeed.get(p.needId) ?? { needId: p.needId, title: p.needTitle, count: 0 };

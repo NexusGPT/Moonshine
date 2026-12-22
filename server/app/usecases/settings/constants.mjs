@@ -31,7 +31,8 @@ export const DEFAULT_PREFERENCE = Object.freeze({
   quietHours: null
 });
 
-/** The fields a save may change (the input of action save-preference), in screen order. */
+/** The fields a save may change (the input of action save-preference), in screen order.
+    @type {readonly ("signature" | "language" | "sendingHours" | "weeklyTargets" | "alerts" | "quietHours")[]} */
 export const PREFERENCE_FIELDS = Object.freeze([
   "signature",
   "language",

@@ -16,14 +16,14 @@ export const DEFAULT_FILE = "moonshine.settings.yaml";
 export const SETTINGS_VAR = "MOONSHINE_SETTINGS";
 
 export class SettingsError extends Error {
-  constructor(problems) {
+  constructor(/** @type {string[]} */ problems) {
     super(problems.join("\n"));
     this.name = "SettingsError";
     this.problems = problems;
   }
 }
 
-/** The settings file in use: the argument, else MOONSHINE_SETTINGS, else moonshine.settings.yaml at the root. */
+/** The settings file in use: the argument, else MOONSHINE_SETTINGS, else moonshine.settings.yaml at the root. @param {string} [file] */
 export function settingsFile(file, env = process.env) {
   const f = file || env[SETTINGS_VAR] || DEFAULT_FILE;
   return path.isAbsolute(f) ? f : path.resolve(ROOT, f);
@@ -32,16 +32,17 @@ export function settingsFile(file, env = process.env) {
 /** The folder of a connector: "fixture" is server/connectors/fixtures/<kind>/; "fixture-<x>" is the planted test
     connector server/connectors/fixtures/planted/<x>/ (names starting "fixture" are kept for test connectors); a name
     with a slash is a folder from the root (a copy under test); any other name is connectors/<kind>/<name>/. */
-export function connectorDir(kind, name) {
+export function connectorDir(/** @type {string} */ kind, /** @type {string} */ name) {
   if (name === FIXTURE) return path.join(ROOT, "server/connectors/fixtures", kind);
   if (name.startsWith(FIXTURE + "-"))
     return path.join(ROOT, "server/connectors/fixtures/planted", name.slice(FIXTURE.length + 1));
   if (name.includes("/")) return path.isAbsolute(name) ? name : path.resolve(ROOT, name);
   return path.join(ROOT, "connectors", kind, name);
 }
-const isDir = p => existsSync(p) && statSync(p).isDirectory();
+const isDir = (/** @type {string} */ p) => existsSync(p) && statSync(p).isDirectory();
 
 /* Every value of the parsed file shaped like a key, with its setting name (dotted). */
+/** @param {unknown} node @param {string[]} [at] @returns {string[]} */
 function keyShaped(node, at = []) {
   if (typeof node === "string") return looksLikeKey(node) ? [at.join(".")] : [];
   if (Array.isArray(node)) return node.flatMap((v, i) => keyShaped(v, [...at, String(i)]));
@@ -53,6 +54,7 @@ function keyShaped(node, at = []) {
   return [];
 }
 
+/** @param {string} [file] */
 export function readSettings(file) {
   const where = settingsFile(file);
   if (!existsSync(where))
@@ -64,7 +66,7 @@ export function readSettings(file) {
     return {
       file: where,
       settings: null,
-      problems: [`settings: the file is not plain YAML: ${String(e.message).split("\n")[0]}`]
+      problems: [`settings: the file is not plain YAML: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`]
     };
   }
   const secrets = keyShaped(doc);
@@ -98,12 +100,13 @@ export function readSettings(file) {
   return { file: where, settings: problems.length ? null : s, problems };
 }
 
+/** @type {import("./schema.mjs").Settings | null} */
 let current = null;
-/** The settings of this process, read once (restart to apply). Throws SettingsError. */
+/** The settings of this process, read once (restart to apply). Throws SettingsError. @param {string} [file] */
 export function loadSettings(file) {
   if (current && !file) return current;
   const r = readSettings(file);
-  if (r.problems.length) throw new SettingsError(r.problems);
+  if (r.problems.length || !r.settings) throw new SettingsError(r.problems);
   if (!file) current = r.settings;
   return r.settings;
 }
@@ -115,7 +118,7 @@ export function productName() {
   if (current) return current.product.name;
   try {
     const r = readSettings();
-    if (r.problems.length) throw new SettingsError(r.problems);
+    if (r.problems.length || !r.settings) throw new SettingsError(r.problems);
     return r.settings.product.name;
   } catch {
     try {

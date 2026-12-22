@@ -9,12 +9,19 @@
    lowest id among the marked ones when one is marked, else the lowest id, so that a reader who follows crm_person_id also meets the mark.
    Writes only found_person (under the store's lock). Never logs. */
 
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
+/** The two functions the caller hands in (either may be missing: the call refuses then).
+    @typedef {{ ALLOWED_SQL?: (all: boolean, withState: boolean) => string, matchLinkSql?: (column: string, id: string) => string }} Rule */
+/** A CRM person's line: its link text, id, whether the link is its own, and its mark. @typedef {{ link: string, id: string, own: boolean, dnc: boolean }} CrmLine */
+/** What the write answers, a line per linked found person.
+    @typedef {{ key: string, crm_person_id: string, crm_link_basis: string, dnc: boolean, changed: boolean }} LinkedRow */
 import { ensureFoundSchema } from "./schema.mjs";
 import { handleOfValue, handleSql } from "./identity.mjs";
 import { STORE_LOCK, LOCK_WAIT_MS } from "./store.mjs";
 
 /** The handle expression of the CRM person `b`, cut out of ALLOWED_SQL (similar.mjs) with matchLinkSql (person-linkedin.mjs) inside.
     Throws when ALLOWED_SQL no longer holds it (the two must stay one comparison). */
+/** @param {Rule} rule @param {boolean} [withState] */
 export function crmHandleSql({ ALLOWED_SQL, matchLinkSql }, withState = true) {
   if (typeof ALLOWED_SQL !== "function" || typeof matchLinkSql !== "function")
     throw new TypeError("linkCrm needs ALLOWED_SQL of similar.mjs and matchLinkSql of person-linkedin.mjs");
@@ -26,19 +33,23 @@ export function crmHandleSql({ ALLOWED_SQL, matchLinkSql }, withState = true) {
 }
 
 /** The CRM link of person `b`, by matchLinkSql, checked to be the one inside ALLOWED_SQL (the find-similar route's basis). */
+/** @param {Rule} rule @param {boolean} [withState] */
 export function crmLinkSql({ ALLOWED_SQL, matchLinkSql }, withState = true) {
   crmHandleSql({ ALLOWED_SQL, matchLinkSql }, withState);
-  return withState ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url";
+  return withState && matchLinkSql ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url";
 }
 
 /** One line per handle of the CRM: { h, id, basis, dnc } (pure; the rule of the linked id above). */
+/** @param {CrmLine[]} rows */
 export function crmByHandle(rows) {
+  /** @type {Map<string, CrmLine[]>} */
   const by = new Map();
   for (const r of rows) {
     const h = handleOfValue(r.link);
     if (!h) continue;
-    if (!by.has(h)) by.set(h, []);
-    by.get(h).push(r);
+    const same = by.get(h) ?? [];
+    by.set(h, same);
+    same.push(r);
   }
   return [...by].map(([h, list]) => {
     const sorted = list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
@@ -63,8 +74,10 @@ const CHECKED_SQL = "update found_person set crm_checked_at = $1::timestamptz";
 
 /** linkCrm(db, { ALLOWED_SQL, matchLinkSql }) -> { linked, changed, doNotContact, people: [{ key, crmPersonId, basis, doNotContact, changed }] };
     { skipped: "no-crm-copy" } with no crm_person. db: a pg client or the app's database (with transaction). */
+/** @param {Database} db @param {Rule} rule */
 export async function linkCrm(db, rule) {
   crmHandleSql(rule || {}); /* refuses before any statement when the comparison is not given */
+  /** @type {Rows<{ crm: boolean, state: boolean }>} */
   const t = await db.query(
     "select to_regclass('public.crm_person') is not null as crm, to_regclass('public.app_state') is not null as state"
   );
@@ -72,17 +85,18 @@ export async function linkCrm(db, rule) {
     return { linked: 0, changed: 0, doNotContact: 0, people: [], skipped: "no-crm-copy" };
   await ensureFoundSchema(db);
   const link = crmLinkSql(rule, t.rows[0].state === true);
-  const crm = (
+  /** @type {Rows<CrmLine>} */
+  const crmAnswer =
     await db.query(`select b.id, coalesce(b.do_not_contact, false) as dnc, nullif(btrim(b.linkedin_url), '') is not null as own, ${link} as link
-    from crm_person b where ${link} is not null`)
-  ).rows;
-  const lines = crmByHandle(crm);
-  const run = async tx => {
+    from crm_person b where ${link} is not null`);
+  const lines = crmByHandle(crmAnswer.rows);
+  const run = async (/** @type {Queryable} */ tx) => {
     await tx.query("select set_config('lock_timeout', $1, true), pg_advisory_xact_lock($2)", [
       `${LOCK_WAIT_MS}ms`,
       STORE_LOCK
     ]);
     const cleared = await tx.query(CLEAR_SQL, [lines.map(x => x.h)]);
+    /** @type {Rows<LinkedRow> & { cleared?: number }} */
     const w = await tx.query(WRITE_SQL, [JSON.stringify(lines)]);
     await tx.query(CHECKED_SQL, [new Date().toISOString()]);
     w.cleared = cleared.rows.length;

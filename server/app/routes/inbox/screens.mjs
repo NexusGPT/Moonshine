@@ -1,11 +1,12 @@
 /* Screen reads of the Inbox part: inbox, inbox-mail, candidate-conversation. Thin: who calls, one use case. */
+/** @import { Ctx } from "../../router.mjs" */
 import { readInbox, readThread, readConversation, readLimits } from "../../usecases/inbox/index.mjs";
 import { caller, nowIso } from "./_http.mjs";
 import { productName } from "../../../settings/load.mjs";
 
-const envelope = (screen, data) => ({ screen, at: nowIso(), data });
+const envelope = (/** @type {string} */ screen, /** @type {unknown} */ data) => ({ screen, at: nowIso(), data });
 
-async function inbox(ctx) {
+async function inbox(/** @type {Ctx} */ ctx) {
   const me = await caller(ctx);
   if (!me) return undefined;
   const threadId = ctx.query.get("thread");
@@ -20,7 +21,7 @@ async function inbox(ctx) {
   return envelope("inbox", data);
 }
 
-async function inboxMail(ctx) {
+async function inboxMail(/** @type {Ctx} */ ctx) {
   const me = await caller(ctx);
   if (!me) return undefined;
   const threadId = ctx.query.get("thread");
@@ -33,7 +34,7 @@ async function inboxMail(ctx) {
   return envelope("inbox-mail", data);
 }
 
-async function candidateConversation(ctx) {
+async function candidateConversation(/** @type {Ctx} */ ctx) {
   const me = await caller(ctx);
   if (!me) return undefined;
   const personId = ctx.query.get("person");

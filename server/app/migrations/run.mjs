@@ -25,6 +25,6 @@ try {
     process.exit(e.exitCode);
   }
   // A connection or driver error: its real message, never the connection string.
-  console.error(`error: ${e.message}${e.code ? ` (${e.code})` : ""}`);
+  console.error(`error: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`);
   process.exit(1);
 }

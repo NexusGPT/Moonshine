@@ -3,6 +3,7 @@
    message: 0, 3, 6 (LinkedIn waits 3 to 28 days), so the journey's added step is the only one on day 7; Inès and Pieter-Jan (Kept) enrolled and due today; Mathéo enrolled
    and stopped because he replied: his thread holds the dry-run first message and his reply. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { row } from "../rows.mjs";
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED, keep, pipelineRow } from "../builders/judged.mjs";
@@ -13,8 +14,8 @@ import { LENA } from "../builders/identities.mjs";
 
 export const SEQUENCE = "seq-hollisant";
 
-export function build(now) {
-  const enrol = (personId, o) =>
+export function build(/** @type {Moment} */ now) {
+  const enrol = (/** @type {string} */ personId, o) =>
     row("sequence-enrolment", {
       id: `${SEQUENCE}-enr-${personId}`,
       personId,

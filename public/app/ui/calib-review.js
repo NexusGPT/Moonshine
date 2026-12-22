@@ -1,8 +1,31 @@
 // Individual calibration records never enter the pair engine. A reason identifies
 // what mattered, not whether the person passed that particular requirement.
-const labels = { yes: "Yes", no: "No", unsure: "Unsure" };
-const key = p => String(p.reviewId ?? p.id);
+/** @import { CalibCriterion, CalibMust, CalibWeights } from "./calib-engine.js" */
+/** @import { CalibProfilePerson, CalibProfileView, CalibProfileOptions } from "./calib-profile.js" */
+/** @import { DockPerson, DockView } from "./calib-dock.js" */
+/** @typedef {{ id: string, label: string, verdict: string, reasons: string[], note: string }} CalibReviewRecord  one person's decision */
+/** @typedef {{ criteria: CalibCriterion[], musts: CalibMust[], people: DockPerson[], reviews?: CalibReviewRecord[], applied?: number,
+ *   onReview(records: CalibReviewRecord[], weights: CalibWeights | null): void, onLater?: () => void, onView?: (v: DockView) => void,
+ *   compare(): void,
+ *   renderProfile(el: HTMLElement, p: CalibProfilePerson, o: CalibProfileOptions): CalibProfileView }} CalibReviewConfig */
 
+/* DOM type checks that do not need the page's globals (a test runs this file in another window) */
+/** @param {unknown} x @returns {x is Element} */
+const isEl = x => typeof x === "object" && x !== null && "closest" in x;
+/** @param {unknown} x @returns {x is HTMLElement} */
+const isHtml = x => typeof x === "object" && x !== null && "dataset" in x;
+/** @param {unknown} x @returns {x is HTMLButtonElement} */
+const isBtn = x => isHtml(x) && x.tagName === "BUTTON";
+
+/** @type {{ [verdict: string]: string }} */
+const labels = { yes: "Yes", no: "No", unsure: "Unsure" };
+const key = (/** @type {DockPerson} */ p) => String(p.reviewId ?? p.id);
+
+/**
+ * @param {CalibCriterion[]} criteria
+ * @param {CalibReviewRecord[]} reviews
+ * @returns {{ name: string, count: number, weights: CalibWeights } | null}
+ */
 export function propose(criteria, reviews) {
   // Suggest one small change only for a repeated, unambiguous priority.
   const tally = criteria.map(c => reviews.filter(r => r.verdict !== "unsure" && r.reasons.includes(c.name)).length);
@@ -27,6 +50,10 @@ export function propose(criteria, reviews) {
   return { name: criteria[i].name, count: most, weights };
 }
 
+/**
+ * @param {CalibReviewConfig} cfg
+ * @param {(t: unknown) => string} esc
+ */
 export function createReview(cfg, esc) {
   const { criteria, musts, people } = cfg;
   const options = [...musts, ...criteria];
@@ -35,13 +62,14 @@ export function createReview(cfg, esc) {
   const queue = [...byId.values()].filter(p => !records.some(r => r.id === key(p)));
   const weights = Object.fromEntries(criteria.map(c => [c.id, c.w0]));
   const unread = criteria.filter(c => people.every(p => !(p.scores[c.id] > 0))).map(c => c.id);
-  let root,
-    profile,
+  /** @type {HTMLElement} */
+  let root;
+  let /** @type {CalibProfileView | undefined} */ profile,
     blind = true,
     summary = !queue.length;
   let applied = cfg.applied || 0;
   let verdict = "",
-    selected = new Set(),
+    /** @type {Set<string>} */ selected = new Set(),
     note = "";
   const pending = () => !!(verdict || selected.size || note.trim());
   const save = (approved = false) => cfg.onReview(records.slice(), approved ? weights : null);
@@ -55,7 +83,7 @@ export function createReview(cfg, esc) {
       fresh
     );
     const canCompare = criteria.length > 1 && byId.size > 1 && applied === (cfg.applied || 0);
-    const button = (action, text, extra = "") =>
+    const button = (/** @type {string} */ action, /** @type {string} */ text, extra = "") =>
       `<button type="button" class="cd-tb" data-review="${action}" ${extra}>${text}</button>`;
     const bar = `<div class="cd-bar">
       <strong class="crv-count" aria-live="polite" data-review-count>${visible.length} of ${byId.size} reviewed</strong>
@@ -106,32 +134,42 @@ export function createReview(cfg, esc) {
       </div>`;
     root.innerHTML = `<div class="cd crv" data-cd>${bar}<div class="cd-stage">${summary ? summaryHtml() : reviewHtml()}</div></div>`;
     if (!summary) {
-      profile = cfg.renderProfile(root.querySelector("[data-cd-col]"), p, {
-        blind,
-        label: `Candidate ${visible.length + 1}`,
-        criteria,
-        musts,
-        weights,
-        unread,
-        single: true
-      });
-      root.querySelector("textarea").oninput = e => {
-        note = e.target.value;
-      };
+      const col = root.querySelector("[data-cd-col]");
+      if (isHtml(col))
+        profile = cfg.renderProfile(col, p, {
+          blind,
+          label: `Candidate ${visible.length + 1}`,
+          criteria,
+          musts,
+          weights,
+          unread,
+          single: true
+        });
+      const area = root.querySelector("textarea");
+      if (area)
+        area.oninput = () => {
+          note = area.value;
+        };
     }
     cfg.onView?.({ step: summary ? "end" : "review", used: applied || summary });
-    root.querySelector(".crv").onclick = e => {
-      const b = e.target.closest("button[data-review]");
-      if (!b || b.disabled) return;
+    const crv = root.querySelector(".crv");
+    if (!isHtml(crv)) return;
+    crv.onclick = e => {
+      const b = isEl(e.target) ? e.target.closest("button[data-review]") : null;
+      if (!isBtn(b) || b.disabled) return;
       const action = b.dataset.review;
+      if (action === undefined) return;
       if (pending() && ["undo", "compare", "later", "summary"].includes(action)) {
-        root.querySelector("[data-review-warning]").hidden = false;
+        const warn = root.querySelector("[data-review-warning]");
+        if (isHtml(warn)) warn.hidden = false;
         return;
       }
       if (Object.hasOwn(labels, action)) {
         verdict = action;
-        for (const el of b.parentElement.children) el.setAttribute("aria-pressed", String(el === b));
-        root.querySelector('[data-review="save"]').disabled = false;
+        for (const el of b.parentElement ? b.parentElement.children : [])
+          el.setAttribute("aria-pressed", String(el === b));
+        const saveBtn = root.querySelector('[data-review="save"]');
+        if (isBtn(saveBtn)) saveBtn.disabled = false;
         return;
       }
       if (action === "reason") {
@@ -141,7 +179,7 @@ export function createReview(cfg, esc) {
         b.setAttribute("aria-pressed", String(selected.has(name)));
         return;
       }
-      if (action === "later") return cfg.onLater();
+      if (action === "later") return cfg.onLater?.();
       if (action === "compare") return cfg.compare();
       if (action === "names") blind = !blind;
       if (action === "clear") {
@@ -165,9 +203,11 @@ export function createReview(cfg, esc) {
         save();
       }
       if (action === "undo") {
-        const last = fresh.at(-1);
+        const last = fresh.at(-1),
+          back = last && byId.get(last.id);
+        if (!last || !back) return;
         records.splice(records.indexOf(last), 1);
-        queue.unshift(byId.get(last.id));
+        queue.unshift(back);
         verdict = last.verdict;
         selected = new Set(last.reasons);
         note = last.note;
@@ -182,7 +222,7 @@ export function createReview(cfg, esc) {
       draw();
       const target = root.querySelector("[data-pk-name], .crv-panel h2");
       if (action === "save" || action === "undo" || action === "resume") root.scrollIntoView({ block: "start" });
-      if (target) {
+      if (isHtml(target)) {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }
@@ -190,7 +230,7 @@ export function createReview(cfg, esc) {
   }
   return {
     pending,
-    mount(el) {
+    mount(/** @type {HTMLElement} */ el) {
       root = el;
       draw();
     },

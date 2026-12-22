@@ -22,6 +22,7 @@ import { protectedPaths } from "../../../../server/connectors/protected.mjs";
 export const LIVE_PAGE = 5;
 const MB = 1048576;
 
+/** @param {{ env?: import("../../../../server/connectors/contracts/_shapes.mjs").Env, keywords?: string, say?: (line: string) => void }} [given] */
 export async function checkLive({ env = process.env, keywords = "planner", say = () => {} } = {}) {
   if (env.APP_PDL_LIVE !== "1" || !(typeof env.APP_PDL_KEY === "string" && env.APP_PDL_KEY.trim())) {
     return {
@@ -31,8 +32,13 @@ export async function checkLive({ env = process.env, keywords = "planner", say =
     };
   }
   const c = create({ env: { ...env, APP_PDL_PAGE_SIZE: String(LIVE_PAGE) } });
+  /** @type {{ ok: boolean, words: string }[]} */
   const checks = [];
-  const check = (ok, words, numbers) => {
+  const check = (
+    /** @type {boolean} */ ok,
+    /** @type {string} */ words,
+    /** @type {unknown} */ numbers = undefined
+  ) => {
     checks.push({ ok, words });
     say(`${ok ? "OK " : "BAD"} ${words}${numbers ? " " + JSON.stringify(numbers) : ""}`);
   };
@@ -81,7 +87,10 @@ export async function checkLive({ env = process.env, keywords = "planner", say =
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const r = await checkLive({ keywords: process.argv[2] || "planner", say: l => console.log(l) });
+  const r = await checkLive({
+    keywords: process.argv[2] || "planner",
+    say: (/** @type {string} */ l) => console.log(l)
+  });
   if (!r.ran) {
     console.log(r.reason);
     process.exit(2);

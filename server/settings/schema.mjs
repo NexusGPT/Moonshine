@@ -31,7 +31,8 @@ const KEY_SHAPES = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /^(?=[A-Za-z0-9+/_=-]{24,}$)(?=.*[0-9])(?=.*[A-Za-z])[A-Za-z0-9+/_=-]+$/
 ];
-export const looksLikeKey = v => typeof v === "string" && KEY_SHAPES.some(re => re.test(v.trim()));
+export const looksLikeKey = (/** @type {string} */ v) =>
+  typeof v === "string" && KEY_SHAPES.some(re => re.test(v.trim()));
 
 /* A setting named like a secret (key, token, secret, password, in any case, alone or inside a longer name). */
 export const SECRET_NAME = /key|token|secret|passw(or)?d|pwd/i;
@@ -48,7 +49,8 @@ const connectorOwn = z
       if (SECRET_NAME.test(k)) ctx.addIssue({ code: "custom", path: [k], message: SECRET_SENTENCE });
   });
 
-const words = max => z.string().trim().min(1, "must not be empty").max(max, `at most ${max} characters`);
+const words = (/** @type {number} */ max) =>
+  z.string().trim().min(1, "must not be empty").max(max, `at most ${max} characters`);
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is # and six hex digits, for example #5b4bdb");
 
 /* The hours sequences send in, on the clock of one time zone. A file of before, with no such part, keeps these values. */
@@ -81,6 +83,7 @@ const sendingHours = z
       ctx.addIssue({ code: "custom", path: ["start"], message: `${h.start} is not before the end, ${h.end}` });
   });
 
+/** @typedef {z.infer<typeof settingsSchema>} Settings */
 export const settingsSchema = z
   .object({
     product: z

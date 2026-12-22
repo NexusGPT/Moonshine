@@ -6,17 +6,24 @@
      SAMPLE_LINE           the text of the line
      badge(answer)         the HTML of the badge for an answer { sample }: the sample-answer line, or "" for a model's answer
      place(el, answer)     puts the badge right after the element that shows the answer (once) */
+/** @typedef {{ sample?: boolean } | null | undefined} Answer */
+/** @type {{ SAMPLE_LINE: string, badge(answer: Answer): string, place(el: Element | null | undefined, answer: Answer): void }} */
 export let AiBadge;
+/** @type {{ [c: string]: string }} */
+const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
     "use strict";
     const SAMPLE_LINE = "Sample answer: no AI is connected.";
-    const esc = s =>
-      String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const badge = answer =>
+    const esc = (/** @type {string} */ s) => String(s ?? "").replace(/[&<>"]/g, c => ENT[c]);
+    const badge = (/** @type {Answer} */ answer) =>
       answer && answer.sample === true ? `<p class="ai-sample" data-ai-sample>${esc(SAMPLE_LINE)}</p>` : "";
+    /**
+     * @param {Element | null | undefined} el
+     * @param {Answer} answer
+     */
     function place(el, answer) {
       if (!el || !el.insertAdjacentHTML) return;
       const next = el.nextElementSibling;

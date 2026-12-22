@@ -7,9 +7,20 @@
    copy/people: id and what X.crm.toPerson reads; rank, hasCv, reasons). Nothing else is read. No vendor call, no AI call, no paid read.
    Kind: the switch "Candidates | On the bench" sends kind "candidate" | "consultant" (the route keeps people whose id starts "candidate:" or
    "resource:", match.mjs line 9 and index.mjs line 28: the bench is the firm's consultants, CRM's resources). */
+/** @import { App, Person, Search, SearchCol, SearchRec } from "../../../src/screen-types.ts" */
+/** @typedef {{ put: (K: App, S: SearchRec, keys: string[]) => void, redraw: (K: App) => void, clock: () => string, read: (K: App, S: SearchRec) => void, cur: () => SearchRec | null, words?: (K: App, S: SearchRec) => unknown }} OwnSeam */
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
+/**
+ * @type {{
+ *   hook: (h: OwnSeam) => void, on: (K: App, S: SearchRec) => boolean, best: (K: App, S: SearchRec) => boolean,
+ *   avail: (S: SearchRec) => boolean, load: (S: SearchRec, it: Partial<Search>) => void, sw: (K: App, S: SearchRec) => string,
+ *   strip: (K: App, S: SearchRec) => string[], LEFT_OUT: string[], findFit: (card: HTMLElement | null) => void,
+ *   run: (K: App, S: SearchRec) => Promise<void>, bar: (K: App, S: SearchRec) => string, cols: (K: App, S: SearchRec) => SearchCol[],
+ *   order: (K: App, S: SearchRec) => ((a: Person, b: Person) => number) | null, REASONS: { [code: string]: string }
+ * }}
+ */
 export let O01SO;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -28,25 +39,28 @@ export function start() {
       action_recent: "In touch this year",
       employee: "The firm's consultant"
     };
+    /** @type {string[]} */
     const LEFT_OUT = [];
+    /** @type {OwnSeam | null} */
     let H = null; /* the seam of screen-searches.js: { put(K, S, keys), redraw(K), clock(), read(K, S), cur() } */
     const ST = new Map(); /* per search item place (S.at): { k: "ask" | "building" | "fail" | "off", msg, t0 } */
-    const X = K => shared.O01(K);
-    const esc = s =>
+    const X = (/** @type {App} */ K) => shared.O01(K);
+    const esc = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s).replace(
         /[&<>"']/g,
         c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
       );
-    const fmt = n => Number(n).toLocaleString("en-GB");
-    const on = (K, S) => {
+    const fmt = (/** @type {unknown} */ n) => Number(n).toLocaleString("en-GB");
+    const on = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const x = X(K);
       return !!(x && x.real && S && S.src === "CRM" && x.open);
     };
     /* "Any time" is bkind "candidates" (screen.js avKind). omode keeps its meaning. */
-    const avail = S => !!S && (["bench", "soon", "bench-soon"].includes(S.bkind) || !!S.bdays);
-    const best = (K, S) => on(K, S) && S.omode === "best" && !avail(S);
+    const avail = (/** @type {SearchRec} */ S) =>
+      !!S && (["bench", "soon", "bench-soon"].includes(S.bkind) || !!S.bdays);
+    const best = (/** @type {App} */ K, /** @type {SearchRec} */ S) => on(K, S) && S.omode === "best" && !avail(S);
     /* M7: the fields kept with the search's item; a search stored before this change (no omode, with its list) opens as Words */
-    function load(S, it) {
+    function load(/** @type {SearchRec} */ S, /** @type {Partial<Search>} */ it) {
       S.omode = it.omode === "best" || it.omode === "words" ? it.omode : Array.isArray(it.blines) ? "words" : "best";
       S.ocv = it.ocv === true;
       S.omatch = it.omatch && typeof it.omatch === "object" ? it.omatch : null;
@@ -54,10 +68,10 @@ export function start() {
       /* the stored lines of a Best matches list (screen-searches.js keeps the people of the lines, not the lines: Show more and the foot need them) */
       S.olines = S.omode === "best" && Array.isArray(it.blines) ? it.blines.slice() : null;
     }
-    const linesOf = S => S.blines || S.olines || [];
+    const linesOf = (/** @type {SearchRec} */ S) => S.blines || S.olines || [];
     const KEYS = ["omode", "ocv", "omatch", "oidx", "blines", "btotal", "bpage", "last", "found"];
     /* M2: the switch, and the toggle "Only with a CV" (Best matches only) */
-    function sw(K, S) {
+    function sw(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       if (!on(K, S)) return "";
       const av = avail(S),
         m = av || S.omode === "words" ? "words" : "best";
@@ -76,7 +90,7 @@ export function start() {
           : "")
       );
     }
-    function strip(K, S) {
+    function strip(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       if (!on(K, S)) return [];
       const out = [sw(K, S)];
       if (best(K, S) && S.omatch && S.oidx && Number.isFinite(S.oidx.people))
@@ -85,8 +99,8 @@ export function start() {
         );
       return out;
     }
-    const kindOf = S => (S.bkind === "bench" ? "consultant" : "candidate");
-    function body(K, S, except) {
+    const kindOf = (/** @type {SearchRec} */ S) => (S.bkind === "bench" ? "consultant" : "candidate");
+    function body(/** @type {App} */ K, /** @type {SearchRec} */ S, except) {
       const x = X(K),
         n = x.open || {},
         t = v => (typeof v === "string" ? v.trim() : "");
@@ -104,7 +118,7 @@ export function start() {
       if (except.length) b.exceptIds = except;
       return b;
     }
-    const lineOf = p => {
+    const lineOf = (/** @type {Person} */ p) => {
       const l = { ...p };
       delete l.rank;
       delete l.hasCv;
@@ -112,7 +126,7 @@ export function start() {
       return l;
     };
     /* M3, M5: one call (and its waits while the index is built); more = the next 50 with the shown ids left out */
-    async function run(K, S, more) {
+    async function run(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {boolean} */ more) {
       const at = S.at,
         had = more ? linesOf(S) : [],
         except = had.map(l => l.id).filter(Boolean);
@@ -189,10 +203,11 @@ export function start() {
       }
     }
     /* M3, M5, M6, M8: the lines above and under the list */
-    function bar(K, S) {
+    function bar(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const s = ST.get(S.at) || {},
         n = linesOf(S).length,
-        ln = (ic, t, x, a) => `<div class="o01sr-berr o01so-ln" ${a}>${K.ic(ic)}<span>${t}</span>${x || ""}</div>`;
+        ln = (/** @type {string} */ ic, /** @type {string} */ t, /** @type {string} */ x, /** @type {string} */ a) =>
+          `<div class="o01sr-berr o01so-ln" ${a}>${K.ic(ic)}<span>${t}</span>${x || ""}</div>`;
       if (s.k === "ask") return ln("database", "Asking your database", "", "data-so-asking");
       if (s.k === "building")
         return ln("hourglass", "Preparing your database for the first search", "", "data-so-building");
@@ -235,14 +250,14 @@ export function start() {
       return fail + foot;
     }
     /* M4: the Match cell: the rank and up to three reasons in words, a CV chip */
-    function cols(K, S) {
+    function cols(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       if (!best(K, S) || !S.omatch) return [];
       return [
         {
           id: "match",
           l: "Match",
           w: "196px",
-          td: p => {
+          td: (/** @type {Person} */ p) => {
             const m = p && p.bo && S.omatch[p.bo.id];
             if (!m) return `<span class="o01na">Not ranked</span>`;
             const rs = (m.k || []).map(c => REASONS[c]).filter(Boolean);
@@ -252,22 +267,29 @@ export function start() {
       ];
     }
     /* M4: rank order (a person the route did not rank goes last) */
-    function order(K, S) {
-      if (!best(K, S) || !S.omatch) return null;
-      const r = p => {
-        const m = p && p.bo && S.omatch[p.bo.id];
+    function order(/** @type {App} */ K, /** @type {SearchRec} */ S) {
+      const om = S.omatch;
+      if (!best(K, S) || !om) return null;
+      const r = (/** @type {Person} */ p) => {
+        const m = p && p.bo && om[p.bo.id];
         return m && Number.isFinite(m.r) ? m.r : 1e9;
       };
       return (a, b) => r(a) - r(b);
     }
     /* With room the box shows as before. No new key. */
+    /** @type {HTMLElement | null} */
     let FCARD = null;
-    function findFit(card) {
-      const mh = card && card.querySelector(".mh"),
-        lab = mh && mh.querySelector("label.o01pf"),
+    /* the first HTML element under `r` that the selector names, or null */
+    const q1 = (/** @type {ParentNode} */ r, /** @type {string} */ sel) => {
+      const m = r.querySelector(sel);
+      return m instanceof HTMLElement ? m : null;
+    };
+    function findFit(/** @type {HTMLElement | null} */ card) {
+      const mh = card && q1(card, ".mh"),
+        lab = mh && q1(mh, "label.o01pf"),
         inp = lab && lab.querySelector("[data-sr-find]"),
-        fl = mh && mh.querySelector("[data-sr-filters]");
-      if (!lab || !inp) return;
+        fl = mh && q1(mh, "[data-sr-filters]");
+      if (!lab || !(inp instanceof HTMLInputElement)) return;
       FCARD = card;
       const open = lab.classList.contains("o01so-fon") || !!inp.value;
       if (fl && !fl.__soMo) {
@@ -358,26 +380,30 @@ export function start() {
       "click",
       e => {
         /* A3: a Best matches search whose availability is set in the confirm head becomes a Words search and runs once as one */
-        const kb = e.target.closest && e.target.closest("[data-c-kind]");
-        if (kb && H) {
+        const kb = e.target instanceof Element ? e.target.closest("[data-c-kind]") : null;
+        const h = H;
+        if (kb && h) {
           const K = APP,
-            S = H.cur();
+            S = h.cur();
           if (K && S && best(K, S))
             setTimeout(() => {
               if (avail(S) && on(K, S)) {
                 S.omode = "words";
-                H.put(K, S, ["omode"]);
-                if (H.words) H.words(K, S);
+                h.put(K, S, ["omode"]);
+                if (h.words) h.words(K, S);
               }
             }, 0);
           return;
         }
-        const t = e.target.closest && e.target.closest("[data-so-mode],[data-so-cv],[data-so-more],[data-so-retry]");
-        if (!t || !H) return;
+        const t =
+          e.target instanceof Element
+            ? e.target.closest("[data-so-mode],[data-so-cv],[data-so-more],[data-so-retry]")
+            : null;
+        if (!(t instanceof HTMLElement) || !H) return;
         const K = APP,
           S = H.cur();
         if (!K || !S || !on(K, S)) return;
-        if (t.matches("[data-so-cv]")) {
+        if (t instanceof HTMLInputElement && t.matches("[data-so-cv]")) {
           S.ocv = !!t.checked;
           H.put(K, S, ["ocv"]);
           if (S.omatch) run(K, S, false);
@@ -415,7 +441,7 @@ export function start() {
       strip,
       LEFT_OUT,
       findFit,
-      run: (K, S) => run(K, S, false),
+      run: (/** @type {App} */ K, /** @type {SearchRec} */ S) => run(K, S, false),
       bar,
       cols,
       order,

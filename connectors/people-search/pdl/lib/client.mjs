@@ -12,7 +12,7 @@
 import { isRecord } from "../../../_lib/outside.mjs";
 import { ConnectorError, codeOf } from "../../../../server/connectors/errors.mjs";
 
-/** One call. @typedef {{ method: string, path: string, query?: Record<string, string>, body?: Record<string, unknown> }} Ask */
+/** One call. @typedef {{ method: string, path: string, query?: Record<string, string>, body?: import("../../../../server/connectors/contracts/_shapes.mjs").JsonObject }} Ask */
 /** Its answer; json: an outside body, read by the caller. @typedef {{ status: number, json: unknown }} Answer */
 
 export const VENDOR_BASE = "https://api.peopledatalabs.com/v5";

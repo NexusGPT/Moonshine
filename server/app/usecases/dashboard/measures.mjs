@@ -3,7 +3,10 @@
 
 import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.mjs";
 
-/** measure -> { splits (null = no split allowed), proposedSplit, proposedChart, why } */
+/**
+ * measure -> { splits (null = no split allowed), proposedSplit, proposedChart, why }
+ * @type {Record<string, { splits: (string | null)[], proposedSplit: string | null, proposedChart: string, why: string }>}
+ */
 export const MEASURE_RULES = {
   "Replies per need": {
     splits: ["need", "Member"],
@@ -53,7 +56,8 @@ if (DASH_MEASURES.some(m => !MEASURE_RULES[m]) || Object.keys(MEASURE_RULES).len
   throw new Error("measures.mjs: MEASURE_RULES must hold exactly the measures of DASH_MEASURES");
 }
 
-/** True when the measure takes this split (null = no split). */
+/** True when the measure takes this split (null = no split).
+    @param {string} measure @param {string | null | undefined} split */
 export const splitAllowed = (measure, split) => Boolean(MEASURE_RULES[measure]?.splits.includes(split ?? null));
 
 /** The catalogue as dash-a-build serves it. */

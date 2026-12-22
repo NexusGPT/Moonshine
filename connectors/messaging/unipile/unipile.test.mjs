@@ -101,9 +101,9 @@ test("with the switch exactly 'on' an e-mail leaves from the mail account: one s
   assert.equal(out.id, "pv-invented-sent-1");
   assert.equal(double.sendHits(), 1);
   const sent = double.requests.find(r => r.line === "POST /api/v1/emails");
-  assert.ok(sent.keyOk, "the key went in the header");
-  assert.match(String(sent.body), /acc-ol-creds/);
-  assert.match(String(sent.body), /ines\.vandaal@example\.test/);
+  assert.ok(sent?.keyOk, "the key went in the header");
+  assert.match(String(sent?.body), /acc-ol-creds/);
+  assert.match(String(sent?.body), /ines\.vandaal@example\.test/);
 });
 
 test("with the switch exactly 'on' a network message starts a chat with the person's id, from the account named", async () => {
@@ -116,8 +116,8 @@ test("with the switch exactly 'on' a network message starts a chat with the pers
   });
   assert.deepEqual(out, { id: "msg-invented-started-1", state: "sent" });
   const sent = double.requests.find(r => r.line === "POST /api/v1/chats");
-  assert.match(String(sent.body), /ACoAAinventedNeliah/);
-  assert.match(String(sent.body), /acc-li-ok/);
+  assert.match(String(sent?.body), /ACoAAinventedNeliah/);
+  assert.match(String(sent?.body), /acc-li-ok/);
 });
 
 test("two LinkedIn accounts signed in and none named: the send is refused, never guessed, and nothing is sent", async () => {
@@ -151,10 +151,10 @@ test("a profile link: the profile is looked up with the account, then the chat s
   });
   assert.deepEqual(out, { id: "msg-invented-started-1", state: "sent" });
   const lookup = double.requests.find(r => r.line === "GET /api/v1/users/inv-neliah-brustor");
-  assert.deepEqual(lookup.query, { account_id: "acc-li-ok" });
+  assert.deepEqual(lookup?.query, { account_id: "acc-li-ok" });
   const chat = double.requests.find(r => r.line === "POST /api/v1/chats");
-  assert.match(String(chat.body), /ACoAAinventedNeliah/);
-  assert.doesNotMatch(String(chat.body), /linkedin\.com/);
+  assert.match(String(chat?.body), /ACoAAinventedNeliah/);
+  assert.doesNotMatch(String(chat?.body), /linkedin\.com/);
 });
 
 test("an invitation: the provider's invite call with the person's provider id, the account and the note", async () => {
@@ -167,7 +167,7 @@ test("an invitation: the provider's invite call with the person's provider id, t
   });
   assert.deepEqual(out, { id: "inv-invented-sent-1", state: "sent" });
   const invite = double.requests.find(r => r.line === "POST /api/v1/users/invite");
-  assert.deepEqual(invite.body, {
+  assert.deepEqual(invite?.body, {
     provider_id: "ACoAAinventedBram",
     account_id: "acc-li-ok",
     message: "Invented note."

@@ -11,22 +11,24 @@ import path from "node:path";
 
 const tree = process.cwd();
 const wantMatrix = process.argv.includes("--matrix");
-const rd = p => readFileSync(path.join(tree, p), "utf8");
+const rd = (/** @type {string} */ p) => readFileSync(path.join(tree, p), "utf8");
 
+/** @type {Map<string, string[]>} */
 const journeys = new Map(); // J7 -> [ "J7#1", ... ]
 for (const line of rd("docs/JOURNEYS.md").split("\n")) {
   const m = /^\| (J\d+)\.(\d+) \|/.exec(line);
   if (!m) continue;
-  const lastCell = line
-    .trim()
-    .replace(/\|\s*$/, "")
-    .split("|")
-    .pop()
-    .trim();
+  const lastCell = (
+    line
+      .trim()
+      .replace(/\|\s*$/, "")
+      .split("|")
+      .pop() ?? ""
+  ).trim();
   const id = m[1] + "#" + m[2];
   if (lastCell !== id) console.log("NOTE: JOURNEYS.md row " + m[1] + "." + m[2] + " ends with test id " + lastCell);
   if (!journeys.has(m[1])) journeys.set(m[1], []);
-  journeys.get(m[1]).push(id);
+  journeys.get(m[1])?.push(id);
 }
 
 const risks = [];
@@ -93,7 +95,7 @@ let designed = 0;
 let steps = 0;
 const order = [...journeys.keys()].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 for (const j of order) {
-  const want = journeys.get(j);
+  const want = journeys.get(j) ?? [];
   const got = rows.get(j) || [];
   steps += want.length;
   const same = want.length === got.length && want.every(x => got.includes(x)) && new Set(got).size === got.length;
@@ -170,6 +172,7 @@ for (const f of files) {
 const SIGNED_HEAD = "## Steps amended and signed on 9 December 2026";
 const tpText = existsSync(path.join(tree, "docs", "TEST-PLAN.md")) ? rd("docs/TEST-PLAN.md") : "";
 const signedAt = tpText.indexOf(SIGNED_HEAD);
+/** @type {string[]} */
 let signedIds = [];
 if (signedAt < 0)
   problems.push('docs/TEST-PLAN.md has no section "' + SIGNED_HEAD.slice(3) + '": the signed steps are not listed');

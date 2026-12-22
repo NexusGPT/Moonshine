@@ -15,14 +15,30 @@
    own key and switch. Who may call: a signed-in person of the app's group.
    The query helpers below (buildQuery, widenQuery, mapPerson, ...) are the older path's, kept for the files that import them. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { Criteria, CriteriaField as Field } from "../../../connectors/contracts/people-search.mjs" */
+/** One clause of the vendor's query. @typedef {{ [key: string]: string | number | string[] | Clause | Clause[] | undefined }} Clause */
+/** @typedef {{ bool: { must: Clause[], should?: Clause[], must_not?: Clause[] } }} Query */
+/** @typedef {{ [id: string]: Field }} Fields */
+/** A list value of the app as the vendor holds it: one of three kinds. @typedef {{ value: string, role?: undefined, subrole?: undefined }} ByValue */
+/** @typedef {{ role: string, value?: undefined, subrole?: undefined }} ByRole */
+/** @typedef {{ subrole: string, value?: undefined, role?: undefined }} BySub */
+/** One record of a month's usage. @typedef {{ at: Date | string | number, userId?: string | null, vendor?: string, size?: number,
+    profiles?: number, contacts?: number, total?: number | null, status?: number, ms?: number, calls?: number, people?: number,
+    credits?: number }} UsageRecord */
+/** What a widen asks for, checked (widenOf). @typedef {{ kind: string, value: string, industry?: string,
+    profile?: { title: string, country: string | null, industry: string | null, skills: string[] } }} Widen */
 import { ROLE_CONCEPTS } from "./_ai-read-search.mjs";
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ApiError } from "../../router.mjs";
+import { faultOf } from "../../db/database.mjs";
 import {
   peopleConnector,
+  KeyFault,
   queryOf,
   isEmpty,
   hasCriteria,
@@ -40,7 +56,7 @@ export const PAGE_SIZE = 100;
 export const VENDOR_URL = "https://api.peopledatalabs.com/v5/person/search";
 const LOG = "[app:v3-people-search]";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to search people");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -52,25 +68,25 @@ async function caller(ctx) {
 export const USAGE_LAST = 20;
 const USAGE_PREFIX = "@server/people-search-usage.";
 /** The document key of a month: the UTC month of `when`. */
-export const usageKey = (when = new Date()) => USAGE_PREFIX + new Date(when).toISOString().slice(0, 7);
+export const usageKey = (/** @type {Date | string | number} */ when = new Date()) =>
+  USAGE_PREFIX + new Date(when).toISOString().slice(0, 7);
 /* One statement appends the record to the month's document (a row lock, so two searches at once both land). */
 const USAGE_APPEND = `insert into app_state (key, value, updated_by) values ($1, jsonb_build_object('records', jsonb_build_array($2::jsonb)), $3)
   on conflict (key) do update set value = jsonb_set(app_state.value, '{records}', coalesce(app_state.value->'records', '[]'::jsonb) || jsonb_build_array($2::jsonb)), updated_at = now(), updated_by = excluded.updated_by`;
 /** Writes one usage record { at, userId, size, profiles, total, status, ms } to the document of its month (or of `key`). */
-export async function recordUsage(db, rec, key = usageKey(rec.at)) {
+export async function recordUsage(/** @type {Database} */ db, /** @type {UsageRecord} */ rec, key = usageKey(rec.at)) {
   if (!db || typeof db.query !== "function") throw new Error("no database on this server");
   await db.query(USAGE_APPEND, [key, JSON.stringify(rec), "people-search"]);
 }
 /** The usage of one month's document: { calls, profiles, last: up to USAGE_LAST records, newest first }. */
-export async function readUsage(db, key, withRenidly = false) {
+export async function readUsage(/** @type {Database} */ db, /** @type {string} */ key, withRenidly = false) {
   if (!db || typeof db.query !== "function") throw new Error("no database on this server");
   const { rows } = await db.query("select value from app_state where key = $1", [key]);
-  const recs =
-    rows[0] && rows[0].value && Array.isArray(rows[0].value.records)
-      ? rows[0].value.records.filter(r => r && typeof r === "object")
-      : [];
+  const doc = rows[0]?.value;
+  const recs = isRec(doc) && Array.isArray(doc.records) ? doc.records.filter(r => r && typeof r === "object") : [];
   const pdl = recs.filter(r => r.vendor !== "renidly"),
     rn = recs.filter(r => r.vendor === "renidly");
+  /** @type {{ calls: number, profiles: number, last: UsageRecord[], renidly?: { calls: number, people: number, credits: number } }} */
   const out = {
     calls: pdl.length,
     profiles: pdl.reduce((n, r) => n + (Number.isFinite(r.profiles) ? r.profiles : 0), 0),
@@ -85,23 +101,26 @@ export async function readUsage(db, key, withRenidly = false) {
   return out;
 }
 
-const list = v =>
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
+const isRec = v => typeof v === "object" && v !== null;
+const list = (/** @type {unknown} */ v) =>
   Array.isArray(v)
     ? v
         .map(x => (typeof x === "string" ? x.trim() : ""))
         .filter(Boolean)
         .slice(0, 50)
     : [];
-const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
-const num = v => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const anyOf = (field, values, kind = "match") => ({
+const str = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const num = (/** @type {unknown} */ v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const anyOf = (/** @type {string} */ field, /** @type {string[]} */ values, kind = "match") => ({
   bool: { should: values.map(v => ({ [kind]: { [field]: kind === "term" ? v.toLowerCase() : v } })) }
 });
 
 /** The Elasticsearch query (docs types: bool, match, match_phrase, term, range). MUST: titles, locations, years, companies.
     SHOULD (rank, never exclude): skills, keywords, languages, industries. */
-const singular = t => t.replace(/([^s])s$/, "$1");
-export function titleForms(titles) {
+const singular = (/** @type {string} */ t) => t.replace(/([^s])s$/, "$1");
+export function titleForms(/** @type {string[]} */ titles) {
+  /** @type {string[]} */
   const out = [];
   for (const t of titles) {
     const l = t.toLowerCase().replace(/\s+/g, " ").trim();
@@ -113,25 +132,27 @@ export function titleForms(titles) {
    4,070 does not hold "Senior Software Engineer" 1,222). */
 export const WILD_MAX = 20;
 /** A value for a wildcard: lower case, no star or question mark typed by the user, single spaces. */
-export const wildValue = v => String(v).toLowerCase().replace(/[*?]/g, "").replace(/\s+/g, " ").trim();
+export const wildValue = (/** @type {unknown} */ v) =>
+  String(v).toLowerCase().replace(/[*?]/g, "").replace(/\s+/g, " ").trim();
 /** Drops a value that contains another value of the same list ("senior software engineer" beside "software engineer"). */
-const dropContaining = xs => {
+const dropContaining = (/** @type {string[]} */ xs) => {
   const u = [...new Set(xs.filter(Boolean))];
   return u.filter(x => !u.some(y => y !== x && x.includes(y)));
 };
 /** The plan of a request with fields: which titles and fields of study go out as wildcards, which exact. */
-export function wildPlan(c) {
+export function wildPlan(/** @type {{ fields?: unknown }} */ c) {
   const F = cleanFields(c.fields),
-    inc = id => (F[id] ? F[id].inc : []);
+    inc = (/** @type {string} */ id) => (F[id] ? F[id].inc : []);
   const typed = inc("field").filter(v => !studyCategory(v));
   const studies = dropContaining(typed.map(wildValue));
-  const rawOf = (list, w) => list.find(x => wildValue(x) === w) || w;
+  const rawOf = (/** @type {string[]} */ list, /** @type {string} */ w) => list.find(x => wildValue(x) === w) || w;
   const f = { wild: studies.slice(0, WILD_MAX), exact: studies.slice(WILD_MAX) };
   return { studies: f, exactOnly: f.exact.map(v => ({ field: "field", value: rawOf(typed, v) })) };
 }
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /*
    The 4 degree levels (Z4), each a list of the vendor's degree values (education.degrees): degree-levels.json beside this file, read at run time. */
+/** @type {{ [name: string]: string[] }} */
 export const STUDY_CATEGORIES = (() => {
   try {
     const c = JSON.parse(readFileSync(path.join(HERE, "study-categories.json"), "utf8")).categories;
@@ -141,14 +162,16 @@ export const STUDY_CATEGORIES = (() => {
   }
 })();
 /** The category of a typed field of study (its name, any case, with at least one value), or null. */
-export const studyCategory = v => {
+export const studyCategory = (/** @type {unknown} */ v) => {
   const l = String(v).trim().toLowerCase();
   const k = Object.keys(STUDY_CATEGORIES).find(n => n.toLowerCase() === l);
   return k && Array.isArray(STUDY_CATEGORIES[k]) && STUDY_CATEGORIES[k].length ? k : null;
 };
 const DEGREE_FILE = path.join(HERE, "degree-levels.json");
+/** @type {{ mtime: number, levels: { [name: string]: string[] } }} */
 let degreeCache = { mtime: -1, levels: {} };
 /** The degree levels of degree-levels.json, read at run time: the file is read again when it changes (no value is copied into the code). */
+/** @returns {{ [name: string]: string[] }} */
 export function degreeLevels() {
   let m = -1;
   try {
@@ -165,24 +188,26 @@ export function degreeLevels() {
   }
   return degreeCache.levels;
 }
+/** @type {{ [typed: string]: string }} */
 const DEGREE_ALIAS = { "bachelor's degree": "Bachelor", "master's degree": "Master", phd: "Doctorate" };
 /** The degree level of a typed degree (its name, any case, or an alias), or null. */
-export const degreeLevel = v => {
+export const degreeLevel = (/** @type {unknown} */ v) => {
   const l = String(v).trim().toLowerCase(),
     L = degreeLevels();
   const k = Object.keys(L).find(n => n.toLowerCase() === l) || DEGREE_ALIAS[l] || null;
   return k && Array.isArray(L[k]) && L[k].length ? k : null;
 };
 
-export const exactOnlyOf = c => wildPlan(c).exactOnly;
+export const exactOnlyOf = (/** @type {{ fields?: unknown }} */ c) => wildPlan(c).exactOnly;
 /** A company or past company (Z5): its exact name or its name followed by more words, lower case (live: "accenture" 869 exact, 525 followed
     by more words, 1,394 together of the 1,435 that contain the word; "proximus" 1 exact, 12,912 followed by more words). */
-const nameClauses = (field, name) => {
+const nameClauses = (/** @type {string} */ field, /** @type {unknown} */ name) => {
   const l = String(name).trim().toLowerCase();
   return [{ term: { [field]: l } }, { prefix: { [field]: l + " " } }];
 };
 /* The field ids are those of a search on the screen (data.js groups). The saved docs do not hold the vendor's search mapping: a field inside a list (experience, education, languages) is
    searched by its dotted path, as for languages.name before this round. */
+/** @type {{ [id: string]: { label: string, vendor: string[], when?: { [when: string]: { must: string[], mustNot?: string[] } } } }} */
 export const FIELD_MAP = {
   titles: {
     label: "Job titles",
@@ -232,6 +257,7 @@ export const FIELD_MAP = {
   csize: { label: "Company sizes", vendor: ["job_company_size (61)"] }
 };
 /* Fields of a search the vendor cannot search (LinkedIn or Moonshine only, or no value list in the saved docs): never sent, named in notSearched. */
+/** @type {{ [id: string]: string }} */
 export const NOT_SEARCHED = {
   yrspos: "Years in current position",
   plang: "Profile languages",
@@ -249,6 +275,7 @@ export const NOT_SEARCHED = {
    LIST_MAP: app value -> vendor value; for a function { role } (job_title_role) or { subrole } (job_title_sub_role); null = no clear
    vendor value: not sent, named in notSearched with the value. Industries: an app value is mapped only when its text is the vendor's
    (case, "&" and "and", commas aside). */
+/** @type {{ [list: string]: string[] }} */
 export const VENDOR_VALUES = {
   "level": ["cxo", "director", "entry", "manager", "owner", "partner", "senior", "training", "unpaid", "vp"],
   "role": [
@@ -536,6 +563,7 @@ export const VENDOR_VALUES = {
     "writing and editing"
   ]
 };
+/** @type {{ [id: string]: { [name: string]: string | ByRole | BySub | null } }} */
 export const LIST_MAP = {
   level: {
     "Unpaid": "unpaid",
@@ -910,8 +938,10 @@ export const LIST_MAP = {
   }
 };
 /* Older labels of the same lists (data.js groups) and a free text equal to a vendor value are read too. */
+/** @type {{ [typed: string]: string }} */
 const LEVEL_ALIAS = { entry: "entry", vp: "vp", cxo: "cxo" };
 /* The vendor's company size buckets (the example record holds "10001+"), from the screen's labels. */
+/** @type {{ [typed: string]: string }} */
 const CSIZE = {
   "1 to 10": "1-10",
   "11 to 50": "11-50",
@@ -922,13 +952,14 @@ const CSIZE = {
   "5,001 to 10,000": "5001-10000",
   "10,001 or more": "10001+"
 };
-const lower = xs => xs.map(x => x.toLowerCase());
+const lower = (/** @type {string[]} */ xs) => xs.map(x => x.toLowerCase());
 /** One list value of the app -> { level|size|industry: vendor value } or { role } or { subrole }, null (not searched), or undefined (free text). */
+/** @param {string} id @param {unknown} v @returns {ByValue | ByRole | BySub | null | undefined} */
 function vendorOf(id, v) {
   const t = String(v).trim(),
     l = t.toLowerCase(),
     M = LIST_MAP[id] || {};
-  if (Object.hasOwn(M, t)) return M[t] == null ? null : id === "func" ? M[t] : { value: M[t] };
+  if (Object.hasOwn(M, t)) return M[t] == null ? null : typeof M[t] === "string" ? { value: M[t] } : M[t];
   if (id === "level") {
     const x = LEVEL_ALIAS[l] || (VENDOR_VALUES.level.includes(l) ? l : null);
     return x ? { value: x } : null;
@@ -949,28 +980,32 @@ function vendorOf(id, v) {
 }
 const LISTED = ["level", "func", "csize", "ind"];
 /** The values of a list field split: vendor values to send, app values with no vendor value, free text (industries only). */
-function split(id, vals) {
+function split(/** @type {string} */ id, /** @type {string[]} */ vals) {
+  /** @type {{ values: string[], roles: string[], subroles: string[], skipped: string[], free: string[] }} */
   const out = { values: [], roles: [], subroles: [], skipped: [], free: [] };
   for (const v of vals) {
     const m = vendorOf(id, v);
     if (m === null) out.skipped.push(v);
     else if (m === undefined) out.free.push(v);
-    else if (m.role) out.roles.push(m.role);
-    else if (m.subrole) out.subroles.push(m.subrole);
+    else if (m.role !== undefined) out.roles.push(m.role);
+    else if (m.subrole !== undefined) out.subroles.push(m.subrole);
     else out.values.push(m.value);
   }
-  for (const k of ["values", "roles", "subroles"]) out[k] = [...new Set(out[k])];
+  /** @type {("values" | "roles" | "subroles")[]} */
+  const pools = ["values", "roles", "subroles"];
+  for (const k of pools) out[k] = [...new Set(out[k])];
   return out;
 }
 const PLACE_FIELDS = ["location_name", "location_locality", "location_region", "location_country"];
-const postCode = v => {
+const postCode = (/** @type {string} */ v) => {
   const m = /^[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)?/.exec(v.trim());
   const t = m ? m[0] : v.trim();
   return /\d/.test(t.split(" ")[0]) ? t.split(" ")[0] : t;
 };
+/** @param {unknown} r @returns {[number | null, number | null] | null} */
 const rangeOf = r => (Array.isArray(r) && r.length === 2 ? [num(r[0]), num(r[1])] : null);
 export const WHEN_FIELDS = ["titles", "comp"];
-export const whenOf = v => (v === "past" || v === "any" ? v : "current");
+export const whenOf = (/** @type {unknown} */ v) => (v === "past" || v === "any" ? v : "current");
 /* fields.key may carry `groups`: a list of groups, each a list of words or phrases. Each group is ONE must
    condition ("at least one word of this group"), so a person matches every group. Without groups, inc keeps its meaning (one group).
    Limits (docs/CONSTANTS.md row 16): at most KEY_GROUPS_MAX groups, KEY_GROUP_WORDS_MAX words a group, KEY_WORD_CHARS_MAX characters a
@@ -982,14 +1017,16 @@ export const KEY_WORD_CHARS_MAX = 60;
 /* A phrase clause on each: one word or a phrase of words in that order. */
 export const KEY_FIELDS = ["job_title.text", "summary", "skills", "experience.title.name.text", "experience.summary"];
 /** The clauses of one keyword: a phrase on each field of KEY_FIELDS, lower case. */
-export const keyClauses = w => KEY_FIELDS.map(f => ({ match_phrase: { [f]: String(w).toLowerCase() } }));
+export const keyClauses = (/** @type {unknown} */ w) =>
+  KEY_FIELDS.map(f => ({ match_phrase: { [f]: String(w).toLowerCase() } }));
 /** One keyword condition: at least one word of the list, in any field of KEY_FIELDS. */
-export const keyCondition = words => ({ bool: { should: words.flatMap(keyClauses) } });
-const keyWord = v => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+export const keyCondition = (/** @type {string[]} */ words) => ({ bool: { should: words.flatMap(keyClauses) } });
+const keyWord = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 /** One group's words cleaned and limited; what a limit leaves out is added to `cut`. */
-function keyGroup(raw, cut) {
-  const out = [],
-    seen = new Set();
+function keyGroup(/** @type {unknown} */ raw, /** @type {{ groups: number, words: number, long: number }} */ cut) {
+  /** @type {string[]} */
+  const out = [];
+  const seen = new Set();
   for (const v of Array.isArray(raw) ? raw : []) {
     const w = keyWord(v);
     if (!w) continue;
@@ -1010,9 +1047,10 @@ function keyGroup(raw, cut) {
 }
 /** The keyword groups of a search: { groups: [[word]] | null, cut: { groups, words, long } }. `loose`: keywords given outside the groups
     (inc, the old key); those that are in no group make one more group, last (today's meaning of inc). No group left: groups null. */
-export function keyGroupsOf(groups, loose = []) {
+export function keyGroupsOf(/** @type {unknown} */ groups, /** @type {unknown[]} */ loose = []) {
   const cut = { groups: 0, words: 0, long: 0 };
   if (!Array.isArray(groups)) return { groups: null, cut };
+  /** @type {string[][]} */
   const out = [];
   for (const g of groups) {
     const w = keyGroup(g, cut);
@@ -1032,21 +1070,24 @@ export function keyGroupsOf(groups, loose = []) {
   return { groups: out, cut };
 }
 /** What the limits of the keyword groups left out of a request body's criteria: { groups, words, long }, or null when nothing. */
-export function keywordsCutOf(rawCriteria) {
-  const raw = rawCriteria && typeof rawCriteria === "object" ? rawCriteria : {};
-  const f = raw.fields && typeof raw.fields === "object" && !Array.isArray(raw.fields) ? raw.fields : null;
-  const k = f && f.key && typeof f.key === "object" ? f.key : null;
+export function keywordsCutOf(/** @type {unknown} */ rawCriteria) {
+  /** @type {Record<string, unknown>} */
+  const raw = isRec(rawCriteria) ? rawCriteria : {};
+  const f = isRec(raw.fields) && !Array.isArray(raw.fields) ? raw.fields : null;
+  const k = f && isRec(f.key) ? f.key : null;
   if (!k || !Array.isArray(k.groups)) return null;
   const { cut } = keyGroupsOf(k.groups, [...list(raw.keywords), ...list(k.inc)]);
   return cut.groups || cut.words || cut.long ? cut : null;
 }
 /** The fields of body.criteria.fields, cleaned: { <id>: { inc, exc, range, when?, groups? } }; when only on titles and comp, only when past
     or any; groups only on key (keyGroupsOf, the loose keywords joined in buildQuery). */
-export function cleanFields(v) {
+export function cleanFields(/** @type {unknown} */ v) {
+  /** @type {Fields} */
   const out = {};
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   for (const [id, f] of Object.entries(v).slice(0, 60)) {
     if (!/^[a-z0-9_-]{1,30}$/.test(id) || !f || typeof f !== "object") continue;
+    /** @type {Field} */
     const x = { inc: list(f.inc), exc: list(f.exc), range: rangeOf(f.range) };
     if (WHEN_FIELDS.includes(id) && whenOf(f.when) !== "current") x.when = f.when;
     if (
@@ -1065,7 +1106,7 @@ export function cleanFields(v) {
   }
   return out;
 }
-const uniq = xs => {
+const uniq = (/** @type {string[]} */ xs) => {
   const seen = new Set();
   return xs.filter(x => {
     const k = x.toLowerCase();
@@ -1078,10 +1119,14 @@ const uniq = xs => {
 /** The usual job title word of a vendor level, used to rank (never to filter). */
 /* true = a filter: inside the field its values are alternatives, across fields all must hold. false = switched off:
    not sent at all (not as a filter, not as an exclusion, never as a silent ranking clause) and named in notSearched. A request without fields (an old caller) is not affected. */
+/** @type {{ [id: string]: boolean }} */
 export const FILTERS = { skills: true, lang: true, key: true, ind: true, level: true };
 /* Seniority filters on the vendor's level alone. */
 
-export function employerClause(row, when) {
+export function employerClause(
+  /** @type {{ industries: readonly string[], subroles: readonly string[] } | null | undefined} */ row,
+  /** @type {unknown} */ when
+) {
   if (!row) return null;
   const cur = whenOf(when) === "current";
   return {
@@ -1093,10 +1138,11 @@ export function employerClause(row, when) {
     }
   };
 }
+/** @param {Criteria} c @returns {Query} */
 export function buildQuery(c) {
   const F = cleanFields(c.fields),
-    inc = id => (F[id] ? F[id].inc : []),
-    exc = id => (F[id] ? F[id].exc : []);
+    inc = (/** @type {string} */ id) => (F[id] ? F[id].inc : []),
+    exc = (/** @type {string} */ id) => (F[id] ? F[id].exc : []);
   const titles = uniq([...c.titles, ...inc("titles")]),
     locations = uniq([...c.locations, ...inc("loc")]),
     companies = uniq([...c.companies, ...inc("comp")]);
@@ -1109,16 +1155,19 @@ export function buildQuery(c) {
   const indSplit = split("ind", withF ? uniq([...c.industries, ...inc("ind")]) : []),
     industries = withF ? [] : uniq(c.industries);
   const yr = F.years && F.years.range ? F.years.range : null;
+  /** @type {Clause[]} */
   const must = [];
+  /** @type {Clause[]} */
   const should = [];
+  /** @type {Clause[]} */
   const mustNot = [];
   const plan = withF ? wildPlan(c) : null;
   const tWhen = whenOf(F.titles && F.titles.when),
     cWhen = whenOf(F.comp && F.comp.when);
-  const mpT = f => ({ match_phrase: { "job_title.text": f } }),
-    mpX = f => ({ match_phrase: { "experience.title.name.text": f } });
+  const mpT = (/** @type {string} */ f) => ({ match_phrase: { "job_title.text": f } }),
+    mpX = (/** @type {string} */ f) => ({ match_phrase: { "experience.title.name.text": f } });
   const emp = F.titles && F.titles.employer ? employerClause(ROLE_CONCEPTS[F.titles.employer.concept], tWhen) : null,
-    withEmp = xs => (emp ? [...xs, emp] : xs);
+    withEmp = (/** @type {Clause[]} */ xs) => (emp ? [...xs, emp] : xs);
   if (plan) {
     const forms = [...new Set(titleForms(titles).map(wildValue).filter(Boolean))],
       or = forms.map(mpT);
@@ -1171,6 +1220,7 @@ export function buildQuery(c) {
   if (inc("school").length) must.push(anyOf("education.school.name", lower(inc("school"))));
   if (inc("degree").length) {
     if (plan) {
+      /** @type {Clause[]} */
       const or = [];
       for (const v of uniq(inc("degree"))) {
         const lv = degreeLevel(v);
@@ -1184,7 +1234,7 @@ export function buildQuery(c) {
     } else must.push(anyOf("education.degrees", lower(inc("degree"))));
   }
   if (plan) {
-    const cats = [...new Set(inc("field").map(studyCategory).filter(Boolean))];
+    const cats = [...new Set(inc("field").flatMap(v => studyCategory(v) || []))];
     const or = [
       ...cats.map(k => ({ terms: { "education.majors": STUDY_CATEGORIES[k] } })),
       ...plan.studies.wild.map(w => ({ wildcard: { "education.majors": `*${w}*` } })),
@@ -1220,7 +1270,7 @@ export function buildQuery(c) {
   }
   /*
      Without fields (an old caller) they rank as before. */
-  const anyOfClauses = or => (or.length === 1 ? or[0] : { bool: { should: or } });
+  const anyOfClauses = (/** @type {Clause[]} */ or) => (or.length === 1 ? or[0] : { bool: { should: or } });
   if (withF) {
     if (FILTERS.skills && skills.length)
       must.push(anyOfClauses(skills.map(v => ({ term: { skills: v.toLowerCase() } }))));
@@ -1291,20 +1341,24 @@ export function buildQuery(c) {
     const cs = split("csize", exc("csize"));
     if (cs.values.length) mustNot.push({ terms: { job_company_size: cs.values } });
   }
+  /** @type {Query} */
   const q = { bool: { must } };
   if (should.length) q.bool.should = should;
   if (mustNot.length) q.bool.must_not = mustNot;
   return q;
 }
 /** The fields given a value that the vendor cannot search: [{ id, label }]. */
+/** @type {{ [id: string]: "skills" | "languages" | "keywords" | "industries" }} */
 const OLD_KEY = { skills: "skills", lang: "languages", key: "keywords", ind: "industries" };
-export function notSearchedOf(fields, c = {}) {
-  const F = cleanFields(fields),
-    out = [];
+export function notSearchedOf(
+  /** @type {unknown} */ fields,
+  /** @type {Partial<Pick<Criteria, "skills" | "languages" | "keywords" | "industries">>} */ c = {}
+) {
+  const F = cleanFields(fields);
+  /** @type {{ id: string, label: string, values?: string[] }[]} */
+  const out = [];
   /* a field switched off in FILTERS, with a value in fields or in its old key (when fields are present) */
-  const off = Object.keys(FILTERS).filter(
-    id => !FILTERS[id] && (F[id] || (OLD_KEY[id] && Array.isArray(c[OLD_KEY[id]]) && c[OLD_KEY[id]].length))
-  );
+  const off = Object.keys(FILTERS).filter(id => !FILTERS[id] && (F[id] || (OLD_KEY[id] && c[OLD_KEY[id]]?.length)));
   for (const id of [...new Set([...Object.keys(F), ...off])].sort()) {
     if (off.includes(id)) {
       out.push({
@@ -1330,12 +1384,14 @@ export function notSearchedOf(fields, c = {}) {
    only (an old caller without fields is unchanged). Body: widen { kind, value, profile? } and exclude [service ids already in the list].
    company, industry, place, title: the search's own criteria with that field's included values replaced by the value (its left-out values stay);
    school: the criteria plus that school, exact name (term), the search's own included schools replaced; similar: a query from the profile only. */
+/** @type {unknown[]} */
 export const WIDEN_KINDS = ["company", "school", "industry", "place", "title", "similar"];
 export const EXCLUDE_MAX = 1000; /* results.md: a request cannot hold a list of more than 1,000 values (E2-none) */
 export const SIMILAR_SKILLS = 5;
 /** The widen of a body checked: { kind, value, industry?, profile? }, or { error } in plain words. Nothing of the profile goes in an error. */
+/** @param {unknown} w @returns {Widen | { error: string }} */
 export function widenOf(w) {
-  if (!w || typeof w !== "object" || Array.isArray(w) || !WIDEN_KINDS.includes(w.kind))
+  if (!isRec(w) || Array.isArray(w) || typeof w.kind !== "string" || !WIDEN_KINDS.includes(w.kind))
     return { error: `widen.kind must be one of: ${WIDEN_KINDS.join(", ")}` };
   const kind = w.kind,
     value = str(w.value);
@@ -1353,7 +1409,8 @@ export function widenOf(w) {
         };
   }
   if (kind !== "similar") return { kind, value };
-  const p = w.profile && typeof w.profile === "object" && !Array.isArray(w.profile) ? w.profile : {};
+  /** @type {Record<string, unknown>} */
+  const p = isRec(w.profile) && !Array.isArray(w.profile) ? w.profile : {};
   const title = str(p.title);
   if (!title) return { error: "widen by similar people needs the job title of the profile: the profile has no title" };
   const ind = str(p.industry) ? vendorOf("ind", str(p.industry)) : null;
@@ -1369,10 +1426,10 @@ export function widenOf(w) {
   };
 }
 /** The criteria of a widen by company, school, industry, place or title: that field's included values replaced by the one value. */
-export function widenCriteria(c, w) {
+export function widenCriteria(/** @type {Criteria} */ c, /** @type {Widen} */ w) {
   const F = { ...(c.fields || {}) },
     out = { ...c, fields: F };
-  const set = (id, inc) => {
+  const set = (/** @type {string} */ id, /** @type {string[]} */ inc) => {
     F[id] = {
       inc,
       exc: F[id] ? F[id].exc : [],
@@ -1401,8 +1458,10 @@ export function widenCriteria(c, w) {
   return out;
 }
 /** The query of a widen by similar people: the profile's title as a phrase, its country, and one clause "its industry OR any of its skills". */
-export function similarQuery(p) {
-  const one = or => (or.length === 1 ? or[0] : { bool: { should: or } });
+/** @returns {Query} */
+export function similarQuery(/** @type {NonNullable<Widen["profile"]>} */ p) {
+  const one = (/** @type {Clause[]} */ or) => (or.length === 1 ? or[0] : { bool: { should: or } });
+  /** @type {Clause[]} */
   const must = [
     one(
       [...new Set(titleForms([p.title]).map(wildValue).filter(Boolean))].map(f => ({
@@ -1419,7 +1478,7 @@ export function similarQuery(p) {
   return { bool: { must } };
 }
 /** The ids of body.exclude: plain strings of letters, digits, _ or - only, once each; the last EXCLUDE_MAX kept, cut = the number left out. */
-export function excludeOf(v) {
+export function excludeOf(/** @type {unknown} */ v) {
   const ids = [
     ...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[A-Za-z0-9_-]+$/.test(x)))
   ];
@@ -1427,9 +1486,13 @@ export function excludeOf(v) {
   return { ids: ids.slice(cut), cut };
 }
 /** The vendor query of a request with fields: the first search, or a widen; the excluded ids in one must_not clause. */
-export function widenQuery(c, w, ids = []) {
+export function widenQuery(
+  /** @type {Criteria} */ c,
+  /** @type {Widen | null | undefined} */ w,
+  /** @type {string[]} */ ids = []
+) {
   let q;
-  if (w && w.kind === "similar") q = similarQuery(w.profile);
+  if (w && w.kind === "similar" && w.profile) q = similarQuery(w.profile);
   else if (w) {
     q = buildQuery(widenCriteria(c, w));
     if (w.kind === "school") q.bool.must.push({ term: { "education.school.name": w.value.toLowerCase() } });
@@ -1438,20 +1501,21 @@ export function widenQuery(c, w, ids = []) {
   return q;
 }
 
-const nameOf = v => (typeof v === "string" ? str(v) : str(v?.name));
+const nameOf = (/** @type {string | { name?: unknown } | null | undefined} */ v) =>
+  typeof v === "string" ? str(v) : str(v?.name);
 
 /** Display case for the vendor's lowercase text: first letter of each word (after a space, hyphen, slash or dot+space). */
-export const titleCase = s =>
+export const titleCase = (/** @type {string | null | undefined} */ s) =>
   s == null ? null : s.replace(/(^|[\s\-/(])([a-zà-ÿ])/g, (_, a, b) => a + b.toUpperCase());
 /** The first string of an array; a plan-withheld `true` flag (or anything else) is no value. */
-const first = v => (Array.isArray(v) ? (v.map(str).find(Boolean) ?? null) : null);
-const fullUrl = v => {
+const first = (/** @type {unknown} */ v) => (Array.isArray(v) ? (v.map(str).find(Boolean) ?? null) : null);
+const fullUrl = (/** @type {unknown} */ v) => {
   const s = str(v);
   return s ? (/^https?:\/\//i.test(s) ? s.replace(/^http:/i, "https:") : `https://${s.replace(/^\/+/, "")}`) : null;
 };
 /** The host name of a website ("Acme.com/about", "https://www.acme.com:8080/x") in lower case, no scheme, port or path; null when
     it is not a plain host name with a last part of 2 letters or more (an IP address or "not a site" is null). */
-export function hostOf(v) {
+export function hostOf(/** @type {unknown} */ v) {
   const s = str(v);
   if (!s || (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) && !/^https?:\/\//i.test(s))) return null;
   let h;
@@ -1464,36 +1528,36 @@ export function hostOf(v) {
 }
 
 /** Whole years from the earliest experience start date ("YYYY", "YYYY-MM" or "YYYY-MM-DD") to `now`; null with no date. */
-export function yearsSince(experience, now = new Date()) {
+export function yearsSince(/** @type {unknown} */ experience, now = new Date()) {
   const starts = (Array.isArray(experience) ? experience : [])
     .map(e => /^(\d{4})(?:-(\d{2}))?/.exec(str(e?.start_date) ?? ""))
-    .filter(Boolean)
+    .filter(m => m !== null)
     .map(m => Number(m[1]) * 12 + (m[2] ? Number(m[2]) - 1 : 0));
   if (!starts.length) return null;
   const months = now.getUTCFullYear() * 12 + now.getUTCMonth() - Math.min(...starts);
   return months >= 0 ? Math.floor(months / 12) : null;
 }
 
-const strs = v => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
-const year = v =>
-  Number.isInteger(v) && v > 1900 && v < 2100
+const strs = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+const year = (/** @type {unknown} */ v) =>
+  typeof v === "number" && Number.isInteger(v) && v > 1900 && v < 2100
     ? v
     : typeof v === "string" && /^\d{4}$/.test(v.trim())
       ? Number(v.trim())
       : null;
-const day = v => {
+const day = (/** @type {unknown} */ v) => {
   const s = str(v);
   return s && /^\d{4}(-\d{2}){0,2}$/.test(s) ? s : null;
 };
 /** The other profile links of a person: [{ network, url }] from `profiles` (the LinkedIn profile is in `linkedin`). */
-const profileLinks = v =>
+const profileLinks = (/** @type {unknown} */ v) =>
   Array.isArray(v)
     ? v
         .filter(x => x && typeof x === "object")
         .map(x => ({ network: str(x.network), url: fullUrl(x.url) }))
         .filter(x => x.url)
     : [];
-const emailList = v =>
+const emailList = (/** @type {unknown} */ v) =>
   Array.isArray(v)
     ? v
         .map(x =>
@@ -1505,14 +1569,15 @@ const emailList = v =>
         )
         .filter(x => x && x.address)
     : [];
-const joinOf = (...xs) => {
+const joinOf = (/** @type {unknown[]} */ ...xs) => {
   const t = xs.map(str).filter(Boolean).join(", ");
   return t || null;
 };
 
 /** One vendor person record -> the contract's person. A missing or withheld (`true`) field is null or []. */
-export function mapPerson(p, now = new Date()) {
-  const r = p && typeof p === "object" ? p : {};
+export function mapPerson(/** @type {unknown} */ p, now = new Date()) {
+  /** @type {Record<string, unknown>} */
+  const r = isRec(p) ? p : {};
   const companyAddress = joinOf(
     r.job_company_location_street_address,
     r.job_company_location_address_line_2,
@@ -1560,8 +1625,12 @@ export function mapPerson(p, now = new Date()) {
     education: Array.isArray(r.education)
       ? r.education.map(e => ({
           school: titleCase(nameOf(e?.school)),
-          degree: Array.isArray(e?.degrees) ? str(e.degrees.filter(x => typeof x === "string").join(", ")) : null,
-          field: Array.isArray(e?.majors) ? str(e.majors.filter(x => typeof x === "string").join(", ")) : null,
+          degree: Array.isArray(e?.degrees)
+            ? str(e.degrees.filter((/** @type {unknown} */ x) => typeof x === "string").join(", "))
+            : null,
+          field: Array.isArray(e?.majors)
+            ? str(e.majors.filter((/** @type {unknown} */ x) => typeof x === "string").join(", "))
+            : null,
           from: str(e?.start_date),
           to: str(e?.end_date)
         }))
@@ -1597,16 +1666,18 @@ export function mapPerson(p, now = new Date()) {
 }
 
 /** A text for a log line: no email address, no phone number (a name cannot be told apart, so a log line never carries vendor text). */
-export const logSafe = t =>
+export const logSafe = (/** @type {unknown} */ t) =>
   String(t)
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email]")
     .replace(/\+?\d[\d ()-]{7,}\d/g, "[phone]")
     .slice(0, 200);
 
-export function vendorReason(parsed, text) {
+export function vendorReason(
+  /** @type {{ error?: unknown, message?: unknown } | null | undefined} */ parsed,
+  /** @type {unknown} */ text
+) {
   const e = parsed?.error;
-  if (e && typeof e === "object")
-    return [e.type, e.message].filter(x => typeof x === "string").join(": ") || JSON.stringify(e);
+  if (isRec(e)) return [e.type, e.message].filter(x => typeof x === "string").join(": ") || JSON.stringify(e);
   if (typeof e === "string") return e;
   if (typeof parsed?.message === "string") return parsed.message;
   return (
@@ -1619,8 +1690,11 @@ export function vendorReason(parsed, text) {
 /* The key reading of the older path, for the Connections route only (no route of this file calls it). */
 export { pdlSettingKey, vendorAccess } from "../../found/vendor-key.mjs";
 /** The criteria of a request body, cleaned as the search route cleans them: { c, withFields }. */
-export function criteriaOf(b) {
-  const raw = b && typeof b === "object" && b.criteria && typeof b.criteria === "object" ? b.criteria : {};
+export function criteriaOf(/** @type {{ [key: string]: unknown } | null | undefined} */ b) {
+  /** @type {Record<string, unknown>} */
+  const raw = isRec(b) && isRec(b.criteria) ? b.criteria : {};
+  const yearsMin = num(raw.yearsMin);
+  /** @type {Criteria} */
   const c = {
     titles: list(raw.titles),
     skills: list(raw.skills),
@@ -1629,7 +1703,7 @@ export function criteriaOf(b) {
     languages: list(raw.languages),
     industries: list(raw.industries),
     keywords: list(raw.keywords),
-    yearsMin: num(raw.yearsMin) != null && raw.yearsMin >= 0 ? Math.floor(raw.yearsMin) : null,
+    yearsMin: yearsMin != null && yearsMin >= 0 ? Math.floor(yearsMin) : null,
     fields:
       raw.fields != null && typeof raw.fields === "object" && !Array.isArray(raw.fields)
         ? cleanFields(raw.fields)
@@ -1637,7 +1711,8 @@ export function criteriaOf(b) {
   };
   return { c, withFields: raw.fields != null && typeof raw.fields === "object" && !Array.isArray(raw.fields) };
 }
-/** A connector call: its answer, or the route's error word in plain words (never the connector's own message). */
+/** A connector call: its answer, or the route's error word in plain words (never the connector's own message).
+    @template T @param {Ctx} ctx @param {() => Promise<T>} fn @returns {Promise<T>} */
 export async function ask(ctx, fn) {
   try {
     return await fn();
@@ -1651,11 +1726,11 @@ export async function ask(ctx, fn) {
   }
 }
 /** The connector of the settings, or 503 in plain words when it does not load. */
-export async function connectorOf(ctx, { check = true } = {}) {
+export async function connectorOf(/** @type {Ctx} */ ctx, { check = true } = {}) {
   try {
     return await peopleConnector({ db: ctx.db, check });
   } catch (err) {
-    if (err && err.name === "KeyFault") {
+    if (err instanceof KeyFault) {
       console.error(`${LOG} req=${ctx.requestId} the typed key of the people search cannot be opened here`);
       ctx.fail("unavailable", err.message);
     }
@@ -1669,7 +1744,7 @@ export const routes = [
     /* One page of the connector's search() for the criteria. */
     method: "POST",
     path: "/api/v3/people-search",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, searchBodySchema);
       const { c } = criteriaOf(b);
@@ -1694,7 +1769,7 @@ export const routes = [
       try {
         await recordUsage(ctx.db, rec);
       } catch (err) {
-        console.error(`${LOG} req=${ctx.requestId} usage record not written: ${logSafe(err?.message ?? err)}`);
+        console.error(`${LOG} req=${ctx.requestId} usage record not written: ${logSafe(faultOf(err).message ?? err)}`);
       }
       const kCut = keywordsCutOf(b.criteria ?? {});
       return {
@@ -1714,7 +1789,7 @@ export const routes = [
     /* Which connector the search uses, by its label. No call of the connector, nothing billed, no key in the answer. */
     method: "GET",
     path: "/api/v3/people-search/status",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const pc = await connectorOf(ctx, { check: false });
       return { source: pc.name, label: pc.label, live: true, cap: null }; /* no cap: a run takes every match */
@@ -1724,14 +1799,14 @@ export const routes = [
     /* The month's searches: calls and people answered, and the last records. Same callers as the search. */
     method: "GET",
     path: "/api/v3/people-search/usage",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const now = new Date();
       let u = null;
       try {
         u = await readUsage(ctx.db, usageKey(now));
       } catch (err) {
-        const why = logSafe(err?.message ?? err);
+        const why = logSafe(faultOf(err).message ?? err);
         console.error(`${LOG} req=${ctx.requestId} usage not read: ${why}`);
         ctx.fail("unavailable", `the usage of the people search could not be read: ${why}`);
       }
