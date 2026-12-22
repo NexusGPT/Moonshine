@@ -3,13 +3,24 @@
    REAL: the clients and teams of data.js, the members, the CRM request of need 0 and its text, the four criteria of that need, the people.
    SAMPLE: the weight sources and their dates, the texts of the three other CRM requests, the ready-made descriptions, every count,
    the run times, the progress of the first search. */
-/** @typedef {{ title?: string, client?: string | null, jd?: string, reqObj?: NewNeedRequest | null, boId?: string | null, ac?: NewNeedCriterion[], made?: { at: number | null, frun: NewNeedState["frun"] | null } }} NewNeedDraft */
+/** @typedef {{ [F in keyof NewNeedState]?: NewNeedState[F] extends Set<infer V> ? V[] : NewNeedState[F] } & { made?: { at: number | null, frun: NewNeedState["frun"] | null } }} NewNeedDraft */
 /** @typedef {{ [field: string]: NewNeedFieldValue }} NNFields */
 /** @typedef {{ id?: string, title?: string, client?: { name?: string }, received?: string, place?: string, team?: string, hasText?: boolean, text?: string | null }} CopyRequest */
-/** @typedef {{ name: string, needs?: number | string, openNeeds?: number | string, logo?: string | { [size: string]: string } | null, sector?: string }} CopyClient */
-/** @typedef {{ available?: boolean, reason?: string, empty?: boolean, requests?: CopyRequest[], total?: number, clients?: CopyClient[], request?: CopyRequest }} CopyReply */
+/** @typedef {{ id?: string | number, name: string, needs?: number | string, openNeeds?: number | string, logo?: string | { [size: string]: string } | null, sector?: string }} CopyClient */
+/** @typedef {{ id: string, short?: string | null, name?: string, title?: string | null, city?: string | null, country?: string | null, hasCv?: boolean, experience?: { label?: string } | null, skills?: CopyLabel[], languages?: CopyLabel[] }} MatchLine */
+/** @typedef {string | { name?: string, language?: string, label?: string, title?: string }} CopyLabel */
+/** @typedef {{ title?: string, company?: string, from?: string | number | null, to?: string | number | null, description?: string }} CopyPosition */
+/** @typedef {MatchLine & { summary?: string | null, diplomas?: CopyLabel | CopyLabel[] | null, languageLevels?: CopyLabel[], positions?: CopyPosition[] }} MatchPerson */
+/** @typedef {{ role?: string, org?: string, start?: string | number | null, end?: string | number | null, place?: string }} CvExperience */
+/** @typedef {{ name?: string, role?: string, experiences?: CvExperience[], degrees?: { title?: string, school?: string, year?: string | number }[] }} CvRecord */
+/** @typedef {{ available?: boolean, reason?: string, empty?: boolean, requests?: CopyRequest[], total?: number, clients?: CopyClient[], request?: CopyRequest, building?: boolean, retryAfterMs?: number | string, people?: MatchLine[], person?: MatchPerson | null, records?: CvRecord[] }} CopyReply */
+/** @typedef {{ t: string, c: string, y: string, d?: string }} CalRole */
+/** @typedef {{ name: string, headline: string, summary: string, location: string, skills: string[], languages: string[], education: { degree: string }[], positions: { title: string, company: string, from: number | null, to: number | null, description: string }[] }} CalProf */
+/** @typedef {{ cid: string, name: string, title: string, place: string, years: string, roles: CalRole[], edu: string[], langs: string[], skills: string[], cv: boolean, rec: CvRecord | null, prof: Person | CalProf }} CalPerson */
+/** @typedef {{ key: string | null, busy: boolean, err: string | null, few: { n: number, more: number } | null, list: CalPerson[], total: number, tries: number, wide: boolean, prev: { [criterionId: string]: number } | null, dl: number, slide: boolean, pop: boolean, cv: string | null, auto?: boolean, dock?: DockReview | null, dockKey?: string, reviewState?: NewNeedPick, K?: App, go?: (to: string) => void }} CalState */
 /** @typedef {CopyClient & { o: number, isClient: boolean, picture: string | null }} ClientLine */
-/** @import { App, Need, Needs, Member, NewNeedCriterion, NewNeedFieldValue, NewNeedKeywordGroup, NewNeedRequest, NewNeedSearch, NewNeedSearchGroup, NewNeedState, Person, ReadNeedAnswer, ReadNeedBody, ReadNeedCriterion, RawSearch, Screen, Search } from "../../../src/screen-types.ts" */
+/** @import { DockReview } from "./calib-dock.js" */
+/** @import { App, Need, Needs, Member, NewNeedCriterion, NewNeedFieldValue, NewNeedKeywordGroup, NewNeedPick, NewNeedRequest, NewNeedSearch, NewNeedSearchGroup, NewNeedState, NewNeedValue, Person, ReadNeedAnswer, ReadNeedBody, ReadNeedCriterion, RawSearch, Screen, Search, ServicePerson } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -24,10 +35,12 @@ import { O01TEAM } from "./screen-team.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
+import { field, near, one, oneOf, qsa } from "./dom.js";
 
 /** @typedef {{ k: string, ic: string, t: string, s: string, list?: { name: string, w: number }[] }} NewNeedWeights */
 /** @type {number | undefined} */
 export let O01NNADDKEY;
+/** @type {{ count(f: NNFields, place: string): Promise<{ n: number | null, why?: string }>, run(f: NNFields, at: number | null | undefined, place: string): { criteria: { [part: string]: unknown } }, fields(s: NewNeedSearch): { f: NNFields, out: string[] } } | undefined} */
 export let O01NNASK;
 /** @type {((client: string | null, team: string | null) => NewNeedWeights) | undefined} */
 export let O01NNCAL;
@@ -46,7 +59,11 @@ export function start() {
     };
     /** @type {Needs | undefined} */
     let XX;
-    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("Missing shared.O01");
+      return (XX = shared.O01(K));
+    };
     const STEPS = [
       ["start", "Client", "building-2"],
       ["jd", "Job description", "file-text"],
@@ -85,7 +102,8 @@ export function start() {
           return out;
         })();
       const T = O01TEAM && typeof O01TEAM.rules === "function" ? O01TEAM.rules() : null;
-      const wait = T && Number.isInteger(T.wait) && T.wait >= 0 ? T.wait : TRC.daysBetweenContacts;
+      const wait =
+        T && typeof T.wait === "number" && Number.isInteger(T.wait) && T.wait >= 0 ? T.wait : TRC.daysBetweenContacts;
       const own =
         T && T.cliEdited === true && Array.isArray(T.clients) ? T.clients.length === 0 : TRC.contactOwnClientsPeople;
       return [
@@ -388,7 +406,11 @@ export function start() {
       const d = DR().d;
       if (!d || typeof d !== "object") return;
       KEEP.forEach(k => {
-        if (d[k] !== undefined) S[k] = k === "src" || k === "days" ? new Set(d[k]) : d[k];
+        const v = d[k];
+        if (v === undefined) return;
+        if (k === "src") S.src = new Set(d.src);
+        else if (k === "days") S.days = new Set(d.days);
+        else Object.assign(S, { [k]: v });
       });
       if (d.made && typeof d.made === "object")
         Object.assign(S, {
@@ -661,7 +683,7 @@ export function start() {
           S.ac
             .filter(c => !c.must)
             .forEach(c => {
-              const x = r.criteria.find(y => y.name === c.name);
+              const x = r.criteria?.find(y => y.name === c.name);
               S.w[c.id] = Math.max(0, Number(x && x.weight) || 0);
             });
           S.ac.push(...hand);
@@ -773,7 +795,7 @@ export function start() {
     /* the headless checks: the request of the count (it is asked, with fetch) and of the first run, for fields f and the need's place */
     O01NNASK = {
       count: (/** @type {NNFields} */ f, /** @type {string} */ place) => psCount(f, place),
-      run: (/** @type {NNFields} */ f, /** @type {number | null} */ at, /** @type {string} */ place) =>
+      run: (/** @type {NNFields} */ f, /** @type {number | null | undefined} */ at, /** @type {string} */ place) =>
         reqOf(f, at, place),
       fields: (/** @type {NewNeedSearch} */ s) => lcFields(s)
     };
@@ -1000,7 +1022,7 @@ export function start() {
         .map((c, i) => ({
           ...c,
           o: i,
-          isClient: (+c.needs || 0) > 0 || (+c.openNeeds || 0) > 0,
+          isClient: (Number(c.needs) || 0) > 0 || (Number(c.openNeeds) || 0) > 0,
           picture: logoOf(c.logo)
         }))
         .sort((a, b) => Number(b.isClient === true) - Number(a.isClient === true) || a.o - b.o);
@@ -1039,11 +1061,11 @@ export function start() {
       readReq(K, X, b.id);
       return true;
     }
-    async function readReq(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ id) {
+    async function readReq(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string | null | undefined} */ id) {
       S.reqBusy = true;
       S.reqErr = null;
       redraw(K);
-      const r = await copyAsk("GET", "/request?id=" + encodeURIComponent(id));
+      const r = await copyAsk("GET", "/request?id=" + encodeURIComponent(String(id)));
       if (!S.reqObj || S.reqObj.id !== id) return;
       S.reqBusy = false;
       if (!r || r.available === false || !r.request) {
@@ -1532,19 +1554,30 @@ export function start() {
     };
     /* The one request of these fields, for the count and the first run alike: the Searches screen's body (O01PDL.body), so the default place
      (the need's place, here the place of the request it is made from, else the settings' default place) comes in the same way in both */
-    const reqOf = (/** @type {NNFields} */ f, /** @type {number | null} */ at, /** @type {string} */ place) => {
+    const reqOf = (
+      /** @type {NNFields} */ f,
+      /** @type {number | null | undefined} */ at,
+      /** @type {string} */ place
+    ) => {
       const crit = Object.entries(f).map(([id, v]) => ({
         id,
+        l: id,
+        ic: "",
         inc: v.inc || [],
         exc: v.exc || [],
         range: v.range ? [v.range.min, v.range.max] : null
       }));
       return O01PDL && typeof O01PDL.body === "function"
-        ? O01PDL.body(crit, null, at, typeof place === "string" ? place : "")
+        ? O01PDL.body(crit, null, at ?? undefined, typeof place === "string" ? place : "")
         : { criteria: { fields: f } };
     };
     /* the people search's count of these fields: { n } or { n: null, why } */
-    const psCount = (/** @type {NNFields} */ f, place = S.place || "") =>
+    /**
+     * @param {NNFields} f
+     * @param {string} [place]
+     * @returns {Promise<{ n: number | null, why?: string }>}
+     */
+    const psCount = (f, place = S.place || "") =>
       fetch("/api/v3/people-search/count", {
         method: "POST",
         credentials: "same-origin",
@@ -1565,7 +1598,7 @@ export function start() {
       LC.out = out;
       if (sig === LC.sig) return;
       LC.sig = sig;
-      clearTimeout(LC.timer);
+      if (LC.timer) clearTimeout(LC.timer);
       if (!Object.keys(f).length) {
         Object.assign(LC, { ps: 0, crm: 0, busy: false, why: "" });
         return;
@@ -1576,7 +1609,7 @@ export function start() {
         const crm =
           X.crm && typeof X.crm.people === "function" && X.crm.available !== false && q
             ? Promise.resolve(X.crm.people({ kind: "candidates", q, page: 1 }))
-                .then(a => (a && a.available !== false && Number.isFinite(+a.total) ? +a.total : null))
+                .then(a => (a && a.available !== false && Number.isFinite(Number(a.total)) ? Number(a.total) : null))
                 .catch(() => null)
             : Promise.resolve(q ? null : 0);
         Promise.all([ps, crm]).then(([p, c]) => {
@@ -1767,7 +1800,7 @@ export function start() {
                 : c && c.teams.some(x => TW[x])
                   ? ["mute", "building-2", `Uses the weights of ${S.client}`]
                   : ["warn", "circle-dashed", "No weights yet"];
-        return `<div class="o01nn-tm ${S.team === t ? "on" : ""}" data-s-team="${K.esc(t)}"><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("users-round")}</span><span class="t"><b>${K.esc(t)}</b><small>${nn.length ? nn.map(n => K.esc(n.need)).join(", ") : (S.teams[S.client] || []).includes(t) ? ("New team, kept in " + K.esc(APPBRAND.name)) : "No open need"}</small>${tw ? `<small class="o01nn-tw" data-tip="${K.esc("From " + tw.need.need + ", the newest need of this team")}">${K.esc(twText(tw))}</small>` : ""}</span>${K.pill(w[2], w[0], w[1])}</div>`;
+        return `<div class="o01nn-tm ${S.team === t ? "on" : ""}" data-s-team="${K.esc(t)}"><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("users-round")}</span><span class="t"><b>${K.esc(t)}</b><small>${nn.length ? nn.map(n => K.esc(n.need)).join(", ") : (S.teams[String(S.client)] || []).includes(t) ? ("New team, kept in " + K.esc(APPBRAND.name)) : "No open need"}</small>${tw ? `<small class="o01nn-tw" data-tip="${K.esc("From " + tw.need.need + ", the newest need of this team")}">${K.esc(twText(tw))}</small>` : ""}</span>${K.pill(w[2], w[0], w[1])}</div>`;
       };
       const none = `<div class="o01nn-tm ${S.team == null ? "on" : ""}" data-s-team=""><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("building-2")}</span><span class="t"><b>The whole client</b><small>No team of the client named</small></span>${c && c.teams.some(x => TW[x]) ? K.pill(`Uses the weights of ${S.client}`, "mute", "building-2") : K.pill("No weights yet", "warn", "circle-dashed")}</div>`;
       const reqs = XR
@@ -1803,14 +1836,14 @@ export function start() {
       <aside class="o01nn-col">
         <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>Open requests in the CRM</h3><span class="cntb">${XR ? Math.max(0, RB.total - (RB.list.length - RB.list.filter(b => !new Set(X.needs.map(n => n.boId).filter(Boolean)).has(b.id)).length)) : X.crm.filter(b => !b.on).length}</span></div>${XR ? `<label class="o01in o01nn-rqs">${K.ic("search")}<input data-s-rq placeholder="Find a request by its title" value="${K.esc(RB.q)}"></label>` : ""}
           <div class="o01nn-rl">${reqs}</div>
-          ${XR ? reqNote(K) : ""}<div class="o01nn-rf ${curReq(X) ? "on" : ""}">${K.ic(curReq(X) ? "check-check" : "corner-down-right")}${curReq(X) ? `<span>${XR ? "Client, title, place and text" : "Client, team and text"} taken from <b>${K.esc(curReq(X).t)}</b></span><button class="btn xs" data-s-noreq>Clear</button>` : `<span>${XR ? "A request fills the client, the title, the place and the text" : "A request fills the client, the team and the text"}</span>`}</div></section>
+          ${XR ? reqNote(K) : ""}<div class="o01nn-rf ${curReq(X) ? "on" : ""}">${K.ic(curReq(X) ? "check-check" : "corner-down-right")}${curReq(X) ? `<span>${XR ? "Client, title, place and text" : "Client, team and text"} taken from <b>${K.esc(curReq(X)?.t)}</b></span><button class="btn xs" data-s-noreq>Clear</button>` : `<span>${XR ? "A request fills the client, the title, the place and the text" : "A request fills the client, the team and the text"}</span>`}</div></section>
         <section class="card o01nn-c o01nn-in o01nn-mini" style="--i:3"><div class="o01lab">${K.ic("history")}Last needs of ${K.esc(S.pool ? "the pool" : S.client || "this client")}</div>
           ${
             (c ? c.needs.filter(X.needOpen).concat(c.needs.filter(n => !X.needOpen(n))) : [])
               .slice(0, 3)
               .map(
                 n =>
-                  `<div class="o01nn-ln">${logo(K, X, n.client, "xs")}<span class="e">${K.esc(n.need)}</span>${X.needClosed(n) ? `<span class="pill t-${X.needClosed(n).tone === "ink" ? "ink" : "mute"}">${K.esc(X.needClosed(n).text)}</span>` : ""}<small class="num">${n.found} found</small></div>`
+                  `<div class="o01nn-ln">${logo(K, X, n.client, "xs")}<span class="e">${K.esc(n.need)}</span>${X.needClosed(n) ? `<span class="pill t-${X.needClosed(n)?.tone === "ink" ? "ink" : "mute"}">${K.esc(X.needClosed(n)?.text)}</span>` : ""}<small class="num">${n.found} found</small></div>`
               )
               .join("") || `<span class="muted">None yet</span>`
           }</section>
@@ -2250,13 +2283,6 @@ export function start() {
         `<label class="o01nn-ai o01nn-ai2">${K.ic("plus")}<input data-s-xadd="${k}"${k === "location" ? ' data-o01pk autocomplete="off"' : ""} placeholder="${ph}"></label>`; /* place-pick L2: Location offers the places of the people search */
       const none = (/** @type {string} */ k, /** @type {string} */ ph) =>
         `<span class="o01nn-nonejd">Not in the job description</span>${add(k, ph)}`;
-      const vals = (
-        /** @type {"location" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy"} */ k,
-        /** @type {string} */ ph
-      ) =>
-        s[k].length
-          ? s[k].map((x, j) => chip(k, j, x.value)).join("") + q(s[k].map(x => x.from)) + add(k, ph)
-          : none(k, ph);
       const rules = X.real ? teamRules() : (X.groups.find(g => g.id === "rules") || { exc: [] }).exc;
       const ww =
         !!O01WW &&
@@ -2282,6 +2308,13 @@ export function start() {
         <div class="o01bx"><label class="btn sm" data-s-sbriefl>${K.ic("paperclip")}${S.sbrief ? E(S.sbrief.name) : "Attach a client brief"}<input type="file" data-s-sbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">${K.esc(APPBRAND.name)} writes the search from your words${S.sbrief && S.sbrief.text ? " and the brief" : ""}</span><span class="sp"></span><button class="btn pri" data-s-sgo ${S.ai === "busy" ? "disabled" : ""}>${K.ic("sparkles")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " writes the search" : "Write the search"}</button></div></div>
       <div class="o01nn-or2"><span>Or start from</span></div><div class="o01nn-ways">${[WS, WB, ["hand", "sliders-horizontal", "Filters by hand", `Every ${APPSERVICE.searchName} filter, one by one`]].map(wayA).join("")}</div>`
         );
+      const vals = (
+        /** @type {"location" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy"} */ k,
+        /** @type {string} */ ph
+      ) =>
+        s[k].length
+          ? s[k].map((x, j) => chip(k, j, x.value)).join("") + q(s[k].map(x => x.from)) + add(k, ph)
+          : none(k, ph);
       const lang = s.languages.length
         ? s.languages
             .map((x, j) =>
@@ -2602,6 +2635,9 @@ export function start() {
         if (f instanceof HTMLElement) f.focus({ preventScroll: true });
       };
       const s = () => S.srch || (S.srch = sNorm({}));
+      /** @type {(k: string) => k is "location" | "languages" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy"} */
+      const isValueKey = k =>
+        ["location", "languages", "pastCompanies", "currentCompanies", "schools", "fieldsOfStudy"].includes(k);
       /* Y3: a control of the empty range starts it at 5 to 15, with the number typed in that control when there is one */
       const yStart = (/** @type {string} */ k, /** @type {number | null} */ v) => {
         const y = (s().years = { min: 5, max: 15, from: "" });
@@ -2657,6 +2693,7 @@ export function start() {
         }
         if (d.sXdel) {
           const [k, j] = d.sXdel.split("|");
+          if (!isValueKey(k)) return;
           s()[k].splice(+j, 1);
           return back(`[data-s-xadd="${k}"]`);
         }
@@ -2703,7 +2740,7 @@ export function start() {
           return back("[data-s-twq]");
         }
         if (t.hasAttribute("data-s-twok")) {
-          S.srch = S.tw.next;
+          S.srch = S.tw?.next ?? null;
           S.boolTxt = null;
           S.tw = null;
           S.sanim = true;
@@ -2773,9 +2810,11 @@ export function start() {
             d = t.dataset;
           if (!v) return;
           if (d.sXadd) {
+            if (!isValueKey(d.sXadd)) return;
+            /** @type {NewNeedValue[]} */
             const L = s()[d.sXadd];
-            if (!L.some(x => x.value.toLowerCase() === v.toLowerCase()))
-              L.push(d.sXadd === "languages" ? { value: v, level: null, from: "" } : { value: v, from: "" });
+            const item = d.sXadd === "languages" ? { value: v, level: null, from: "" } : { value: v, from: "" };
+            if (!L.some(x => x.value.toLowerCase() === v.toLowerCase())) L.push(item);
             return back(`[data-s-xadd="${d.sXadd}"]`);
           }
           if (t.hasAttribute("data-s-twq")) {
@@ -2790,7 +2829,9 @@ export function start() {
             )
               /* the new count: the people search's count of the changed search (signed in), else the sample's count */
               .then(nx =>
-                !nx ? null : (XR ? psCount(lcFields(nx).f) : Promise.resolve({ n: count() })).then(c => ({ nx, c }))
+                !nx
+                  ? null
+                  : (XR ? psCount(lcFields(nx).f) : Promise.resolve({ n: count(), why: "" })).then(c => ({ nx, c }))
               )
               .then(a => {
                 S.tw = a
@@ -2824,7 +2865,7 @@ export function start() {
       /* Y2: the slider by mouse: the handle nearest the pointer follows it; on two handles at one value, the first move decides (left: the lower one).
        The keyboard stays the inputs' own (arrow keys, Home, End); the handle used keeps the focus. */
       root.addEventListener("pointerdown", e => {
-        const sl = e.target instanceof Element ? e.target.closest(".o01nn-ysl") : null,
+        const sl = near(e, ".o01nn-ysl"),
           y = S.srch && S.srch.years;
         if (!sl || !y || e.button !== 0) return;
         e.preventDefault();
@@ -2937,36 +2978,38 @@ export function start() {
       mountKw(root, K, s, back);
     }
     /* the keyword block's own handlers (K1 to K9): one field open at a time; Enter keeps, Escape gives up; the field to type in keeps the focus */
+    /** @type {{ t: ReturnType<typeof setTimeout> | undefined, on: number, K: App | undefined }} */
+    const KWT = { t: undefined, on: 0, K: undefined };
     function kwToast(/** @type {App} */ K) {
       const t = document.getElementById("toast");
       if (!t) return;
-      clearTimeout(kwToast.t);
+      clearTimeout(KWT.t);
       t.innerHTML = `<span>Group removed</span><button data-kundo>Undo</button>`;
       t.classList.add("on");
-      kwToast.t = setTimeout(() => {
+      KWT.t = setTimeout(() => {
         t.classList.remove("on");
         KU.undo = null;
       }, 6000);
-      if (!kwToast.on) {
-        kwToast.on = 1;
+      if (!KWT.on) {
+        KWT.on = 1;
         document.addEventListener("click", e => {
           if (!(e.target instanceof Element) || !e.target.closest("#toast [data-kundo]") || !KU.undo) return;
           e.preventDefault();
           const u = KU.undo;
           KU.undo = null;
-          clearTimeout(kwToast.t);
+          clearTimeout(KWT.t);
           t.classList.remove("on");
           if (S.srch) {
             S.srch.keywords.splice(Math.min(u.i, S.srch.keywords.length), 0, u.g);
             kuReset();
             KU.fresh = u.i;
-            again(kwToast.K);
+            if (KWT.K) again(KWT.K);
             const f = document.querySelector(`#view [data-krn="${u.i}"]`);
             if (f instanceof HTMLElement) f.focus({ preventScroll: true });
           }
         });
       }
-      kwToast.K = K;
+      KWT.K = K;
     }
     function mountKw(
       /** @type {HTMLElement} */ root,
@@ -3019,7 +3062,7 @@ export function start() {
         const vs = kwSplit(text);
         if (!vs.length) return;
         kwAdd(G(i), vs);
-        KU.add = +i;
+        KU.add = Number(i);
         back(`[data-kin="${i}"]`);
       };
       box.addEventListener("click", e => {
@@ -3135,8 +3178,8 @@ export function start() {
             e.stopPropagation();
             const i = d.kname ?? d.kin ?? d.kedit;
             const g = G(i);
-            if (d.kname != null && KU.newg === +i && g && !g.concept.trim() && !kwOf(g).length) {
-              s().keywords.splice(+i, 1);
+            if (d.kname != null && KU.newg === Number(i) && g && !g.concept.trim() && !kwOf(g).length) {
+              s().keywords.splice(Number(i), 1);
               shut();
               KU.newg = null;
               return back("[data-knew]");
@@ -3197,7 +3240,7 @@ export function start() {
           last = parts.pop() ?? "";
         const i = t.dataset.kin;
         kwAdd(G(i), kwSplit(parts.join(",")));
-        KU.add = +i;
+        KU.add = Number(i);
         back(`[data-kin="${i}"]`);
         const f = document.querySelector(`#view [data-kin="${i}"]`);
         if (f instanceof HTMLInputElement) f.value = last.trimStart();
@@ -3254,7 +3297,7 @@ export function start() {
         S.sqFor = S.reqObj.id;
         S.sqSel = true;
       }
-      const set = S.sc.filter(g => g.inc.length || g.exc.length || g.id === S.open),
+      const set = (S.sc || []).filter(g => g.inc.length || g.exc.length || g.id === S.open),
         musts = S.ac.filter(c => c.must),
         sc = S.ac.filter(c => !c.must),
         src = wsrc(X);
@@ -3272,7 +3315,7 @@ export function start() {
                 .join("")}`
             : `<button class="o01nn-plus" data-s-sopen="${g.id}" data-tip="Add a value">${K.ic("plus")}</button>`
         }</div></div>`;
-      const more = S.sc.filter(g => !g.inc.length && !g.exc.length && g.id !== S.open);
+      const more = (S.sc || []).filter(g => !g.inc.length && !g.exc.length && g.id !== S.open);
       /* crit-clear C2: a drafted criterion = its label, under it ONE description line (what, when the answer has it) and one quiet source line; a criterion
        added by hand keeps its one line as before */
       const ccLines = (/** @type {NewNeedCriterion} */ c) =>
@@ -3280,7 +3323,7 @@ export function start() {
           ? `<small data-tip="${K.esc(c.def)}">${K.esc(c.def)}</small>`
           : `${c.what ? `<small class="o01cc-what" data-o01cc-what data-tip="${K.esc(c.what)}">${K.esc(c.what)}</small>` : ""}${c.origin === "assumed" ? `<span class="o01cc-src" data-o01cc-src>Suggested by ${K.esc(APPBRAND.name)}, not in the text</span>` : c.quote ? `<span class="o01cc-src" data-o01cc-src data-tip="${K.esc(c.quote)}">From the job text: "${K.esc(c.quote)}"</span>` : `<span class="o01cc-src" data-o01cc-src>From the job text</span>`}`;
       const mrow = (/** @type {NewNeedCriterion} */ c) =>
-        `<div class="o01nn-ar must" data-s-row="${c.id}"><span class="tile sm t-ink">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span><span class="pill t-ink">${K.ic("shield-check")}Yes or no</span><button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a scored criterion">${K.ic("gauge")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
+        `<div class="o01nn-ar must" data-s-row="${c.id}"><span class="tile sm t-ink">${K.ic(String(c.ic))}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span><span class="pill t-ink">${K.ic("shield-check")}Yes or no</span><button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a scored criterion">${K.ic("gauge")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
       const lib = (/** @type {NewNeedCriterion} */ c) =>
         S.libNote === c.id
           ? `<span class="o01nn-lib" data-s-libnote>Added as scored.<button class="btn xs" data-s-libmust="${c.id}">Make it a must-have</button></span>`
@@ -3292,7 +3335,7 @@ export function start() {
       };
       const srow = (
         /** @type {NewNeedCriterion} */ c
-      ) => `<div class="o01nn-ar" data-s-row="${c.id}"><span class="tile sm ${c.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.type === "Intrinsic" ? `<span class="pill t-info">Intrinsic</span>` : ""}${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span>
+      ) => `<div class="o01nn-ar" data-s-row="${c.id}"><span class="tile sm ${c.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(String(c.ic))}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.type === "Intrinsic" ? `<span class="pill t-info">Intrinsic</span>` : ""}${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span>
       <label class="o01nn-wr" data-tip="Weight in the score"><input type="range" min="0" max="100" step="1" value="${S.w[c.id]}" data-s-w="${c.id}"><b class="num" data-s-wv="${c.id}">${S.w[c.id]}%</b></label>${lib(c)}<button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a must-have">${K.ic("shield-check")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
       const have = new Set(S.ac.map(c => c.name));
       return `${window.NeedClarification.card(K, S)}${useNew ? searchCard(K, X, `<div class="mh"><h3>Search criteria</h3><span class="chip sm">No weight</span><span class="chip sm">${K.ic("search")}${APPSERVICE.searchHead} filters</span><span class="sp"></span>${cntHtml(K, X)}</div>`) : ""}<div class="o01nn-body">
@@ -3347,6 +3390,7 @@ export function start() {
      K8 the pairs and the weights are the engine's (calib-engine.js through calib-dock.js). No AI reads a person before
      the need exists, so the profiles carry no score here: the answers teach the weights.
      K9 the picks (pair ids and pick) are S.pick and the weights S.w: both are in the form's draft (KEEP), so Back, a reload and the stepper keep them. */
+    /** @type {CalState} */
     const CL = {
       key: null,
       busy: false,
@@ -3368,16 +3412,19 @@ export function start() {
         S.pick = { list: [], at: 0, skip: 0, w0: null, done: false, skipped: false };
       return S.pick;
     };
-    const cyr = v => {
+    const cyr = (/** @type {string | number | null | undefined} */ v) => {
       const m = /(\d{4})/.exec(String(v == null ? "" : v));
       return m ? m[1] : "";
     };
-    const cspan = (f, t) => {
+    const cspan = (
+      /** @type {string | number | null | undefined} */ f,
+      /** @type {string | number | null | undefined} */ t
+    ) => {
       const a = cyr(f),
         z = cyr(t);
       return a && z ? (a === z ? a : `${a} to ${z}`) : a ? `${a} to today` : z;
     };
-    const ctx = v =>
+    const ctx = (/** @type {CopyLabel} */ v) =>
       typeof v === "string"
         ? v.trim()
         : v && typeof v === "object"
@@ -3412,6 +3459,12 @@ export function start() {
         prof: p
       };
     }
+    /**
+     * @param {Partial<MatchLine> | null} l
+     * @param {Partial<MatchPerson> | null} d
+     * @param {CopyReply | null} cvA
+     * @returns {CalPerson}
+     */
     function calCopy(l, d, cvA) {
       l = l || {};
       d = d || {};
@@ -3482,7 +3535,10 @@ export function start() {
       };
     }
     function calPeople(/** @type {App} */ K) {
-      if (!XR) return [...K.P].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b)).map(p => calSample(K, p));
+      if (!XR)
+        return [...K.P]
+          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || K.idx(a) - K.idx(b))
+          .map(p => calSample(K, p));
       return CL.wide ? CL.list : CL.list.filter(p => p.cv);
     }
     const calCompany = () => {
@@ -3523,6 +3579,7 @@ export function start() {
           withCv: !CL.wide,
           limit: 30
         };
+      /** @type {CopyReply} */
       let r;
       for (;;) {
         r = await copyAsk("POST", "/match", body);
@@ -3535,7 +3592,7 @@ export function start() {
             };
             break;
           }
-          await new Promise(f => setTimeout(f, Math.max(100, Math.min(15000, +r.retryAfterMs || 1000))));
+          await new Promise(f => setTimeout(f, Math.max(100, Math.min(15000, Number(r.retryAfterMs) || 1000))));
           if (CL.key !== key) return;
           continue;
         }
@@ -3559,7 +3616,7 @@ export function start() {
       CL.list = ppl.map((p, i) =>
         calCopy(
           p,
-          det[i][0] && det[i][0].available !== false ? det[i][0].person : null,
+          det[i][0] && det[i][0].available !== false ? (det[i][0].person ?? null) : null,
           det[i][1] && det[i][1].available !== false ? det[i][1] : null
         )
       );
@@ -3581,20 +3638,26 @@ export function start() {
     }
     const calReset = () => {
       const R = calR();
-      if (R.w0)
-        Object.keys(R.w0).forEach(id => {
-          if (S.w[id] != null) S.w[id] = R.w0[id];
+      const w0 = R.w0;
+      if (w0)
+        Object.keys(w0).forEach(id => {
+          if (S.w[id] != null) S.w[id] = w0[id];
         });
-      if ("wby0" in R && S.wby === "calib") S.wby = R.wby0;
+      if ("wby0" in R && S.wby === "calib") S.wby = R.wby0 ?? null;
       S.pick = { list: [], at: 0, skip: 0, w0: null, done: false, skipped: false };
       CL.prev = null;
       CL.dl = 0;
     };
 
-    function calCard(/** @type {App} */ K, p, side, kw) {
-      const sec = (/** @type {string} */ l, body) =>
+    function calCard(
+      /** @type {App} */ K,
+      /** @type {CalPerson} */ p,
+      /** @type {string} */ side,
+      /** @type {string[]} */ kw
+    ) {
+      const sec = (/** @type {string} */ l, /** @type {string} */ body) =>
         body ? `<div class="o01cal-sec" data-cal-sec><div class="o01lab">${l}</div>${body}</div>` : "";
-      const mk = s =>
+      const mk = (/** @type {string} */ s) =>
         kw.some(w => {
           const a = s.toLowerCase();
           return a.includes(w) || w.includes(a);
@@ -3628,17 +3691,17 @@ export function start() {
           : ""
       )}</article>`;
     }
-    function calWeights(/** @type {App} */ K, sc) {
+    function calWeights(/** @type {App} */ K, /** @type {NewNeedCriterion[]} */ sc) {
       const fresh = CL.prev && Date.now() - CL.dl < 2000;
-      return `<section class="card o01nn-c o01nn-in" style="--i:2" data-cal-weights><div class="mh"><h3>Weights</h3><span class="sp"></span><span class="muted num" data-cal-total>Total ${sc.reduce((a, c) => a + (S.w[c.id] || 0), 0)}</span></div><p class="o01cal-wsrc muted" data-cal-wsrc>${K.esc(wsrc(XX).t)}</p>
+      return `<section class="card o01nn-c o01nn-in" style="--i:2" data-cal-weights><div class="mh"><h3>Weights</h3><span class="sp"></span><span class="muted num" data-cal-total>Total ${sc.reduce((a, c) => a + (S.w[c.id] || 0), 0)}</span></div><p class="o01cal-wsrc muted" data-cal-wsrc>${K.esc(wsrc(data(K)).t)}</p>
       ${wstack(K)}<div class="o01wl o01nn-wl o01cal-wl">${sc
         .map((c, i) => {
-          const d = fresh ? (S.w[c.id] || 0) - (CL.prev[c.id] || 0) : 0;
+          const d = fresh ? (S.w[c.id] || 0) - (CL.prev?.[c.id] || 0) : 0;
           return `<div><span><i class="o01nn-sw" style="background:${SHADES[i % SHADES.length]}"></i><em class="e">${K.esc(c.name)}</em></span><i><u data-cal-wb="${c.id}" style="width:${S.w[c.id] || 0}%"></u></i><b class="num" data-cal-wv="${c.id}">${S.w[c.id] || 0}%</b>${d ? `<em class="o01cal-d ${d > 0 ? "up" : "dn"}">${d > 0 ? "+" : ""}${d}</em>` : `<span class="o01cal-dz"></span>`}</div>`;
         })
         .join("")}</div></section>`;
     }
-    function calSide(/** @type {App} */ K, ppl) {
+    function calSide(/** @type {App} */ K, /** @type {CalPerson[]} */ ppl) {
       const n = ppl.length,
         db = XR
           ? `<b class="num">${CL.wide ? n : CL.total}</b> best matches${CL.wide ? "" : " with a CV"}`
@@ -3655,7 +3718,7 @@ export function start() {
           ? `<div class="o01cal-file">${K.ic("file-text")}<span>${K.esc(rec.name || "CV")}</span></div>${rec.role ? `<p class="o01cal-cvr">${K.esc(rec.role)}</p>` : ""}
       ${
         (rec.experiences || []).length
-          ? `<div class="o01lab">Experience in the CV</div>${rec.experiences
+          ? `<div class="o01lab">Experience in the CV</div>${(rec.experiences || [])
               .slice(0, 8)
               .map(
                 x =>
@@ -3664,7 +3727,7 @@ export function start() {
               .join("")}`
           : ""
       }
-      ${(rec.degrees || []).length ? `<div class="o01lab">Degrees</div>${rec.degrees.map(g => `<div class="o01cal-ed">${K.esc([g.title, g.school, g.year].filter(Boolean).join(", "))}</div>`).join("")}` : ""}`
+      ${(rec.degrees || []).length ? `<div class="o01lab">Degrees</div>${(rec.degrees || []).map(g => `<div class="o01cal-ed">${K.esc([g.title, g.school, g.year].filter(Boolean).join(", "))}</div>`).join("")}` : ""}`
           : `<p class="muted">${K.esc(APPBRAND.name)} holds no CV record for this person yet.</p>`
       }</section>`
         : "";
@@ -3672,7 +3735,7 @@ export function start() {
     }
     /* The people are the step's people with
      no reading (no AI reads a person before the need exists); the save is S.pick.list ({ a, b, k }, k "A", "B", "same", or "cannot" which teaches nothing) and S.w (the engine's weights). */
-    function calPersons(ppl) {
+    function calPersons(/** @type {CalPerson[]} */ ppl) {
       return ppl.map(p => {
         return {
           id: p.cid,
@@ -3698,7 +3761,7 @@ export function start() {
           ppl.map(p => p.cid),
           sc.map(c => [c.id, c.name]),
           (S.ac || []).filter(c => c.must).map(c => c.id),
-          R.w0 ? sc.map(c => R.w0[c.id]) : sc.map(c => S.w[c.id])
+          R.w0 ? sc.map(c => R.w0?.[c.id]) : sc.map(c => S.w[c.id])
         ]);
       if (CL.dock && CL.dockKey === key && CL.reviewState === R) return CL.dock;
       if (CL.dock) CL.dock.destroy();
@@ -3725,7 +3788,7 @@ export function start() {
         /* the footer's "Next" is quiet while the panel has pairs to show; filled again when the calibration cannot run or its weights were used */
         onView(v) {
           const nb = document.querySelector("#view .o01nn-ft [data-s-next]");
-          if (nb) nb.classList.toggle("pri", v.step === "empty" || v.used);
+          if (nb) nb.classList.toggle("pri", Boolean(v.step === "empty" || v.used));
         },
         onSave(list, w, applied) {
           const R2 = calR();
@@ -3746,10 +3809,11 @@ export function start() {
           }
           // Pair decisions are a draft until the recruiter applies the proposed weights.
           else if (!list.length) {
-            Object.keys(R2.w0).forEach(id => {
-              if (S.w[id] != null) S.w[id] = R2.w0[id];
+            const w0 = R2.w0;
+            Object.keys(w0).forEach(id => {
+              if (S.w[id] != null) S.w[id] = w0[id];
             });
-            if (S.wby === "calib") S.wby = R2.wby0;
+            if (S.wby === "calib") S.wby = R2.wby0 ?? null;
           }
           persist();
         },
@@ -3761,10 +3825,10 @@ export function start() {
             CL.dock.destroy();
             CL.dock = null;
           }
-          S.pick.skipped = true;
+          calR().skipped = true;
           S.cal = "later";
           persist();
-          CL.go("schedule");
+          CL.go?.("schedule");
         }
       });
       return CL.dock;
@@ -3800,6 +3864,8 @@ export function start() {
       const intro = `<p class="o01cal-skp muted" data-cal-intro>${K.ic("scale")}<span>Review one profile at a time. Your weights stay the same until you approve a change.${XR && CL.auto && CL.wide ? " No matching CVs found. Showing profiles without a CV." : ""}</span></p>`;
       return `<div class="o01nn-body o01cal o01cal-one"><div class="o01nn-col">${skipped}${intro}<div data-cal-dock></div></div></div>`;
     }
+    /** @type {WeakSet<HTMLElement>} */
+    const CALMOUNTED = new WeakSet();
     /* the step's own clicks (mount, step calibrate); the dock's keys are its own (calib-dock.js) */
     function calMount(
       /** @type {HTMLElement} */ root,
@@ -3809,10 +3875,10 @@ export function start() {
     ) {
       CL.go = go;
       if (XR && S.ac.length && CL.key !== calKey() && !CL.busy) calStart(K, X);
-      const h = root.querySelector("[data-cal-dock]");
+      const h = one(root, "[data-cal-dock]");
       if (h) calDock(K).mount(h);
-      if (root.__cal) return;
-      root.__cal = 1;
+      if (CALMOUNTED.has(root)) return;
+      CALMOUNTED.add(root);
       root.addEventListener("click", e => {
         const t =
           e.target instanceof Element
@@ -3826,7 +3892,7 @@ export function start() {
             CL.dock.destroy();
             CL.dock = null;
           }
-          S.pick.skipped = true;
+          calR().skipped = true;
           S.cal = "later";
           persist();
           return go("schedule");
@@ -3851,7 +3917,7 @@ export function start() {
         /** @type {string} */ s
       ) =>
         `<div class="o01nn-sc ${S.src.has(l) ? "on" : ""}" data-s-src="${l}"><span class="tile ${S.src.has(l) ? "t-ink" : "t-soft"}">${K.ic(i)}</span><span class="t"><b>${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</b><small>${s}</small></span><span class="n"><b class="num">${S.src.has(l) ? (XR ? "on" : fmt(n)) : "off"}</b><small>${S.src.has(l) && !XR ? "match now" : ""}</small></span><i class="o01sw"></i></div>`;
-      const seg = (/** @type {string} */ k, /** @type {(string | number | boolean)[][]} */ opts) =>
+      const seg = (/** @type {"first" | "until" | "unit"} */ k, /** @type {(string | number | boolean)[][]} */ opts) =>
         `<div class="o01seg">${opts.map(([v, l]) => `<button class="${String(S[k]) === String(v) ? "on" : ""}" data-s-set="${k}|${v}">${l}</button>`).join("")}</div>`;
       return `<div class="o01nn-body">
       <div class="o01nn-col">
@@ -3983,12 +4049,19 @@ export function start() {
     /* runAdd: the people of the first run join the need (O01NEEDADD); once the store has written them, the search is marked runIn so
      they are added once (a page left before that write reads the run again: runBack; a person added twice is one person).
      The open need page or New need is drawn again with them. */
-    function runAdd(/** @type {App} */ K, /** @type {Needs} */ X, n, /** @type {Search} */ s, at, ppl) {
+    function runAdd(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {Need} */ n,
+      /** @type {Search} */ s,
+      /** @type {number | null | undefined} */ at,
+      /** @type {ServicePerson[]} */ ppl
+    ) {
       return Promise.all(ppl.map(p => runPerson(K, X, p, s.name)))
-        .then(qs => {
-          qs = qs.filter(Boolean);
+        .then(all => {
+          const qs = all.filter(q => q !== null);
           if (qs.length && typeof O01NEEDADD === "function")
-            O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at, run: s.runId });
+            O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at ?? undefined, run: s.runId });
           return (AppStore && typeof AppStore.flush === "function" ? AppStore.flush() : Promise.resolve()).then(
             () => qs
           );
@@ -4007,7 +4080,7 @@ export function start() {
       const at = S.madeAt,
         s = at != null && Array.isArray(X.searches) ? X.searches[at] : null;
       if (!XR || !s || !(s.runId || s.runKey) || s.runIn || S.back) return;
-      const n = X.needs.find(x => x && x.i === s.need) || X.needs[s.need] || null;
+      const n = X.needs.find(x => x && x.i === s.need) || X.needs[s.need ?? -1] || null;
       if (!n) return;
       S.back = true;
       const ask = s.runId
@@ -4048,7 +4121,12 @@ export function start() {
     /* runPerson: one person of a run (the server's shape, people-connector.mjs personOf) as a person of the page, a Promise of it or null.
      A person the page already holds is that person: the same id, or the sample person whose roster id the sample people search answers.
      Anyone else is kept as a found record (X.keepFound), with the run's fields in the page's shape. */
-    function runPerson(/** @type {App} */ K, /** @type {Needs} */ X, p, /** @type {string} */ search) {
+    function runPerson(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {ServicePerson} */ p,
+      /** @type {string} */ search
+    ) {
       if (!p || p.id == null) return Promise.resolve(null);
       const id = String(p.id),
         had = K.P.find(q => q && (String(q.id) === id || (p.source === "sample" && q.roster === id)));
@@ -4112,7 +4190,7 @@ export function start() {
         top = XR
           ? needTop(X)
           : K.P.filter(p => own.includes(K.idx(p)))
-              .sort((a, b) => b.score - a.score)
+              .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
               .slice(0, 5),
         sc = S.ac.filter(c => !c.must),
         li = count(),
@@ -4140,7 +4218,7 @@ export function start() {
                 `${S.ac.filter(c => c.must).length} must-haves`,
                 `scored: ${sc.map(c => c.name).join(", ") || "none"}`
               ].join(" · ")
-            : `${S.sc.reduce((a, g) => a + g.inc.length + g.exc.length, 0)} search values · ${S.ac.filter(c => c.must).length} must-haves · ${sc.length} scored`
+            : `${(S.sc || []).reduce((a, g) => a + g.inc.length + g.exc.length, 0)} search values · ${S.ac.filter(c => c.must).length} must-haves · ${sc.length} scored`
         ],
         ["scale", "Weights", src.t],
         ["calendar-clock", "Schedule", sentence()]
@@ -4185,6 +4263,7 @@ export function start() {
     }
 
     /* ---------------- the view ---------------- */
+    /** @type {{ [step: string]: (K: App, X: Needs) => string }} */
     const BODY = { start, jd, criteria, calibrate, schedule, done };
     /* on a phone (a window of 760 px or less) the side column of a step folds into one block "Summary" at the top: its button opens and
      closes it. The button is drawn only at that width; it carries the hidden attribute, which lane-newneed.css undoes on a phone only */
@@ -4199,18 +4278,18 @@ export function start() {
           "afterbegin",
           `<button type="button" class="o01nn-sumb" data-nn-sum hidden aria-expanded="${sumOpen}">${APP.ic("list")}<b>Summary</b>${APP.ic("chevron-down")}</button>`
         );
-        a.firstElementChild.addEventListener("click", e => {
+        a.firstElementChild?.addEventListener("click", e => {
           e.stopPropagation();
           sumOpen = !sumOpen;
           a.classList.toggle("o01nn-sumo", sumOpen);
-          e.currentTarget.setAttribute("aria-expanded", String(sumOpen));
+          a.firstElementChild?.setAttribute("aria-expanded", String(sumOpen));
         });
       });
       APP.icons();
     }
     if (PHONE)
       PHONE.addEventListener("change", () => {
-        const r = document.querySelector("#view .scr.v-o01-newneed");
+        const r = one(document, "#view .scr.v-o01-newneed");
         if (r) phoneSum(r);
       });
     reg("o01-newneed", {
@@ -4436,14 +4515,14 @@ export function start() {
         }
         return out;
       },
-      mount(root, /** @type {App} */ K, st) {
+      mount(root, /** @type {App} */ K, /** @type {string} */ st) {
         const X = data(K),
-          $ = (/** @type {string} */ s) => root.querySelector(s);
+          $ = (/** @type {string} */ s) => one(root, s);
         if (S.keep) root.scrollTop = S.top;
         S.keep = false;
         S.quiet = false;
         S.swap = false;
-        if (S.ntxAnim && root.querySelector("[data-s-notext]")) S.ntxAnim = false; /* N2: the box enters once */
+        if (S.ntxAnim && one(root, "[data-s-notext]")) S.ntxAnim = false; /* N2: the box enters once */
         phoneSum(root);
         const go = (/** @type {string} */ to) => {
           S.open = null;
@@ -4467,21 +4546,21 @@ export function start() {
                 CP.click(e, K, X);
                 return;
               }
-              if (e.target.closest("[data-s-addwin]")) {
+              if (near(e, "[data-s-addwin]")) {
                 e.stopPropagation();
                 openWin(K, X);
                 return;
               }
-              const ro = e.target.closest("[data-s-ropen]");
+              const ro = near(e, "[data-s-ropen]");
               if (ro) {
                 e.stopPropagation();
                 S.rowOpen = S.rowOpen === ro.dataset.sRopen ? null : ro.dataset.sRopen;
                 again(K);
-                const f = document.querySelector("#view [data-s-rname]");
+                const f = one(document, "#view [data-s-rname]");
                 if (f) f.focus();
                 return;
               }
-              const rk = e.target.closest("[data-s-rkind]");
+              const rk = near(e, "[data-s-rkind]");
               if (rk) {
                 e.stopPropagation();
                 const c = S.ac.find(x => x.id === S.rowOpen);
@@ -4506,11 +4585,11 @@ export function start() {
                 persist();
                 return again(K);
               }
-              if (e.target.closest("[data-s-undo]")) {
+              if (near(e, "[data-s-undo]")) {
                 e.stopPropagation();
                 return undoRm(K);
               }
-              const lm = e.target.closest("[data-s-libmust]");
+              const lm = near(e, "[data-s-libmust]");
               if (lm) {
                 e.stopPropagation();
                 const c = S.ac.find(x => x.id === lm.dataset.sLibmust);
@@ -4533,23 +4612,24 @@ export function start() {
             e => {
               if (CP.inside(e.target)) {
                 e.stopPropagation();
-                CP.input(e, K, X);
+                CP.input(e, K);
                 return;
               }
-              const rb = e.target.closest && e.target.closest("[data-s-rbody]");
+              const rb = near(e, "[data-s-rbody]");
               if (!rb) return;
               const c = S.ac.find(x => x.id === rb.dataset.sRbody);
               if (!c) return;
-              const t = e.target;
+              const tn = field(e, "[data-s-rname]"),
+                td = field(e, "[data-s-rdef]");
               e.stopPropagation();
               if (c.drafted) S.dtouch = true;
-              if (t.matches("[data-s-rname]")) {
-                c.name = t.value.trim() || c.name;
-                const nm = root.querySelector(`[data-s-cname="${c.id}"]`);
+              if (tn) {
+                c.name = tn.value.trim() || c.name;
+                const nm = one(root, `[data-s-cname="${c.id}"]`);
                 if (nm) nm.textContent = c.name;
-              } else if (t.matches("[data-s-rdef]")) {
-                c.def = t.value;
-                if (c.drafted) c.what = t.value; /* the drafted sentence is what the need keeps */
+              } else if (td) {
+                c.def = td.value;
+                if (c.drafted) c.what = td.value; /* the drafted sentence is what the need keeps */
               }
               persist();
             },
@@ -4560,7 +4640,7 @@ export function start() {
             e => {
               if (CP.inside(e.target)) {
                 e.stopPropagation();
-                CP.change(e, K, X);
+                CP.change(e);
               }
             },
             true
@@ -4586,8 +4666,8 @@ export function start() {
               if (
                 (e.key === "z" || e.key === "Z") &&
                 S.undo &&
-                document.querySelector("#view [data-s-undo]") &&
-                !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))
+                one(document, "#view [data-s-undo]") &&
+                !(t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))
               ) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -4601,10 +4681,10 @@ export function start() {
             e => {
               if ((e.key !== "n" && e.key !== "N") || e.metaKey || e.ctrlKey || e.altKey) return;
               const t = e.target,
-                b = document.querySelector("#view [data-s-addwin]");
+                b = one(document, "#view [data-s-addwin]");
               if (
                 !b ||
-                (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) ||
+                (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) ||
                 (O01CRPOP && O01CRPOP.on())
               )
                 return;
@@ -4621,7 +4701,7 @@ export function start() {
           if (!RC.done && !RC.busy) loadClients(K, X);
         }
         /* the job description: the marks follow each key press, the caret stays */
-        const ta = $("[data-s-jd]"),
+        const ta = oneOf(root, "[data-s-jd]", HTMLTextAreaElement),
           hl = $("[data-s-hl]");
         const fit = () => {
           if (!ta) return;
@@ -4629,6 +4709,7 @@ export function start() {
           ta.style.height = Math.max(150, ta.scrollHeight) + "px";
         };
         const sync = () => {
+          if (!ta || !hl) return;
           S.jd = ta.value;
           S.followUps = [];
           S.fpres = null;
@@ -4642,7 +4723,7 @@ export function start() {
             const g = guessTitle(X, S.jd);
             if (g) {
               S.title = g;
-              const ti = $("[data-s-title]");
+              const ti = oneOf(root, "[data-s-title]", HTMLInputElement);
               if (ti) ti.value = g;
               const h = $("[data-s-htitle]");
               if (h) h.textContent = g;
@@ -4660,12 +4741,12 @@ export function start() {
         root.addEventListener("mouseover", e => {
           const d = $("[data-s-doc]");
           if (!d) return;
-          const r = e.target.closest(".o01nn-fr[data-hf]");
+          const r = near(e, ".o01nn-fr[data-hf]");
           if (r) d.dataset.hf = r.dataset.hf;
           else delete d.dataset.hf;
         });
         /* names of criteria edited in place */
-        root.querySelectorAll("[data-s-cname]").forEach(el => {
+        qsa(root, "[data-s-cname]").forEach(el => {
           el.addEventListener("keydown", e => {
             e.stopPropagation();
             if (e.key === "Enter" || e.key === "Escape") {
@@ -4682,24 +4763,25 @@ export function start() {
           });
         });
         root.addEventListener("input", e => {
-          const t = e.target,
-            d = t.dataset;
+          const t = e.target;
+          if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement)) return;
+          const d = t.dataset;
           if (t.matches("[data-s-rq]")) {
             RB.q = t.value.trim();
-            clearTimeout(S.rqT);
+            if (S.rqT) clearTimeout(S.rqT);
             S.rqT = setTimeout(() => {
               loadReqs(K, X);
             }, 300);
             return;
           }
           if (t.matches("[data-s-cq]") && XR) {
-            clearTimeout(S.cqT);
+            if (S.cqT) clearTimeout(S.cqT);
             S.cqT = setTimeout(() => loadClients(K, X), 300);
           }
           if (t.matches("[data-s-cq]")) {
             S.q = t.value;
             again(K);
-            const f = document.querySelector("#view [data-s-cq]");
+            const f = oneOf(document, "#view [data-s-cq]", HTMLInputElement);
             if (f) {
               f.focus();
               f.setSelectionRange(f.value.length, f.value.length);
@@ -4719,14 +4801,14 @@ export function start() {
             S.ac
               .filter(c => !c.must)
               .forEach(c => {
-                root.querySelectorAll(`[data-s-wv="${c.id}"]`).forEach(b => {
+                qsa(root, `[data-s-wv="${c.id}"]`).forEach(b => {
                   b.textContent = S.w[c.id] + "%";
                 });
-                root.querySelectorAll(`[data-s-wb="${c.id}"]`).forEach(u => {
+                qsa(root, `[data-s-wb="${c.id}"]`).forEach(u => {
                   u.style.width = S.w[c.id] + "%";
                 });
-                const r = root.querySelector(`input[data-s-w="${c.id}"]`);
-                if (r && r !== t) r.value = S.w[c.id];
+                const r = oneOf(root, `input[data-s-w="${c.id}"]`, HTMLInputElement);
+                if (r && r !== t) r.value = String(S.w[c.id]);
               });
             const st2 = $("[data-s-wstack]");
             if (st2) st2.outerHTML = wstack(K);
@@ -4734,6 +4816,7 @@ export function start() {
         });
         root.addEventListener("change", e => {
           const t = e.target;
+          if (!(t instanceof HTMLInputElement)) return;
           if (t.matches("[data-s-w]")) again(K);
           else if (t.matches("[data-s-time]")) {
             if (t.value) S.time = t.value;
@@ -4745,6 +4828,7 @@ export function start() {
         });
         root.addEventListener("keydown", e => {
           const t = e.target;
+          if (!(t instanceof HTMLInputElement)) return;
           if (t.matches("[data-s-ntv]") && e.key === "Enter") {
             e.preventDefault();
             const b = $("[data-s-ntok]");
@@ -4752,32 +4836,33 @@ export function start() {
           } else if (t.matches("[data-s-sadd]") && e.key === "Enter") {
             e.preventDefault();
             const v = t.value.trim(),
-              g = S.sc.find(x => x.id === t.dataset.sSadd);
+              g = S.sc?.find(x => x.id === t.dataset.sSadd);
             if (v && g && !g.inc.includes(v)) {
               g.inc.push(v);
               again(K);
-              const f = document.querySelector(`#view [data-s-sadd="${g.id}"]`);
+              const f = one(document, `#view [data-s-sadd="${g.id}"]`);
               if (f) f.focus();
             }
           }
         });
         root.addEventListener("click", e => {
-          if (e.target.closest("[data-rf-continue]")) {
+          if (near(e, "[data-rf-continue]")) {
             S.offer = null;
             restore();
             persist();
             return redraw(K);
           } /* N2: Continue loads the draft */
-          if (e.target.closest("[data-rf-discard]")) {
+          if (near(e, "[data-rf-discard]")) {
             S.offer = null;
             clearDraft();
             return redraw(K);
           } /* N2: Discard removes it */
-          const t = e.target.closest(
+          const t = near(
+            e,
             "[data-s-runnow],[data-s-next],[data-s-back],[data-s-step],[data-s-client],[data-s-pool],[data-s-team],[data-s-nt],[data-s-ntok],[data-s-ntno],[data-s-req],[data-s-noreq],[data-s-tab],[data-s-tpl],[data-s-upload],[data-s-nofile],[data-s-clear],[data-s-fadd],[data-s-sopen],[data-s-sdel],[data-s-ssug],[data-s-crm],[data-s-cadd],[data-s-wreset],[data-s-cal],[data-s-src],[data-s-set],[data-s-rep],[data-s-n],[data-s-day],[data-s-days],[data-s-tset],[data-s-again],[data-s-read],[data-s-cnew],[data-s-mf],[data-s-fpick],[data-s-cown],[data-s-cownm],[data-s-ctype],[data-s-pk],[data-s-rtry],[data-s-rmore],[data-s-ctry],[data-s-qtry],[data-s-ntpaste],[data-s-rchg],[data-s-redraft]"
           );
-          if (!t || t.disabled) {
-            if (S.open && !e.target.closest(".o01nn-sr")) {
+          if (!t || ("disabled" in t && t.disabled)) {
+            if (S.open && !near(e, ".o01nn-sr")) {
               S.open = null;
               again(K);
             }
@@ -4795,8 +4880,8 @@ export function start() {
               s = at != null ? X.searches[at] : null;
             if (!s) return K.toast("The first search was not found");
             if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function")
-              X.confirmSearch(s, X.needs[s.need]);
-            if (O01SRGO) O01SRGO(at);
+              X.confirmSearch(s, X.needs[s.need ?? -1]);
+            if (O01SRGO && at != null) O01SRGO(at);
             K.go("o01-searches", null, "s=" + at);
             return K.setState("one");
           }
@@ -4840,7 +4925,7 @@ export function start() {
               }
               const ts = teamsOf(X, S.client);
               S.team = ts[0] || null;
-              if (curReq(X) && curReq(X).c !== S.client) {
+              if (curReq(X) && curReq(X)?.c !== S.client) {
                 S.req = null;
                 S.reqObj = null;
                 S.boId = null;
@@ -4877,7 +4962,7 @@ export function start() {
             S.nt = true;
             S.ntv = "";
             again(K);
-            const f = document.querySelector("#view [data-s-ntv]");
+            const f = one(document, "#view [data-s-ntv]");
             if (f) f.focus();
             return;
           }
@@ -4888,7 +4973,7 @@ export function start() {
           if (t.hasAttribute("data-s-ntok")) {
             const v = S.ntv.trim();
             if (!v) return K.toast("Type the name of the team");
-            (S.teams[S.client] = S.teams[S.client] || []).push(v);
+            (S.teams[String(S.client)] = S.teams[String(S.client)] || []).push(v);
             S.team = v;
             S.nt = false;
             S.wby = null;
@@ -4926,7 +5011,7 @@ export function start() {
           if (t.hasAttribute("data-s-ntpaste")) {
             S.rfold = true;
             again(K);
-            const f = document.querySelector("#view [data-s-jd]");
+            const f = one(document, "#view [data-s-jd]");
             if (f) {
               f.focus({ preventScroll: true });
               f.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -4936,7 +5021,7 @@ export function start() {
           if (t.hasAttribute("data-s-rchg")) {
             S.rfold = false;
             again(K);
-            const f = document.querySelector(`#view [data-s-req].on`);
+            const f = one(document, `#view [data-s-req].on`);
             if (f) f.focus && f.focus({ preventScroll: true });
             return;
           }
@@ -4989,6 +5074,7 @@ export function start() {
           }
           if (d.sTpl) {
             const p = TPL.find(x => x.id === d.sTpl);
+            if (!p) return;
             S.tpl = p.id;
             S.jd = p.txt;
             S.req = null;
@@ -5042,33 +5128,36 @@ export function start() {
             S.ai = null;
             S.fpres = null;
             again(K);
-            const f = document.querySelector("#view [data-s-jd]");
+            const f = one(document, "#view [data-s-jd]");
             if (f) f.focus();
             return;
           }
           if (d.sFadd) {
-            const [, v] = split(d.sFadd),
-              f = DET.find(x => x.id === split(d.sFadd)[0]);
+            const [fid, v] = split(d.sFadd),
+              f = DET.find(x => x.id === fid);
+            if (!f) return;
             S.jd = S.jd.replace(/\s+$/, "") + (S.jd.trim() ? " " : "") + `${f.l}: ${v}.`;
             return again(K);
           }
           if (d.sSopen) {
             S.open = S.open === d.sSopen ? null : d.sSopen;
             again(K);
-            const f = document.querySelector(`#view [data-s-sadd="${d.sSopen}"]`);
+            const f = one(document, `#view [data-s-sadd="${d.sSopen}"]`);
             if (f) f.focus();
             return;
           }
           if (d.sSdel) {
-            const [id, k, v] = split(d.sSdel),
-              g = S.sc.find(x => x.id === id);
+            const [id, k, v = ""] = split(d.sSdel),
+              g = S.sc?.find(x => x.id === id);
+            if (!g || (k !== "inc" && k !== "exc")) return;
             g[k] = g[k].filter(x => x !== v);
             if (k === "inc" && !g.sug.includes(v)) g.sug.unshift(v);
             return again(K);
           }
           if (d.sSsug) {
-            const [id, v] = split(d.sSsug),
-              g = S.sc.find(x => x.id === id);
+            const [id, v = ""] = split(d.sSsug),
+              g = S.sc?.find(x => x.id === id);
+            if (!g) return;
             g.sug = g.sug.filter(x => x !== v);
             if (!g.inc.includes(v)) g.inc.push(v);
             return again(K);
@@ -5078,11 +5167,11 @@ export function start() {
             if (c && c.drafted) S.dtouch = true;
             if (c) {
               S.undo = { c, at: S.ac.indexOf(c), w: { ...S.w } };
-              clearTimeout(S.undoT);
+              if (S.undoT) clearTimeout(S.undoT);
               S.undoT = setTimeout(() => {
                 if (S.undo && S.undo.c === c) {
                   S.undo = null;
-                  if (document.querySelector("#view [data-s-undoline]")) again(K);
+                  if (one(document, "#view [data-s-undoline]")) again(K);
                 }
               }, 6000);
             }
@@ -5097,6 +5186,7 @@ export function start() {
           }
           if (d.sCadd) {
             const x = INTR.find(y => y[0] === d.sCadd);
+            if (!x) return;
             let k = S.ac.length + 1;
             while (S.ac.some(c => c.id === "x" + k)) k++;
             const id = "x" + k; /* crit-add F3: the next free id, so a removal no longer gives two rows the same id */
@@ -5117,7 +5207,7 @@ export function start() {
           }
           if (d.sSet) {
             const [k, v] = split(d.sSet);
-            S[k] = v;
+            Object.assign(S, { [String(k)]: v });
             return again(K);
           }
           if (t.hasAttribute("data-s-rep")) {
@@ -5179,8 +5269,8 @@ export function start() {
           }
           if (d.sFpick) {
             const g = X.groups.find(x => x.id === d.sFpick);
-            if (g && !S.sc.find(x => x.id === g.id))
-              S.sc.push({
+            if (g && !S.sc?.find(x => x.id === g.id))
+              S.sc?.push({
                 id: g.id,
                 l: g.l,
                 ic: g.ic,
@@ -5193,7 +5283,7 @@ export function start() {
             S.open = d.sFpick;
             S.allf = false;
             again(K);
-            const f = document.querySelector(`#view [data-s-sadd="${d.sFpick}"]`);
+            const f = one(document, `#view [data-s-sadd="${d.sFpick}"]`);
             if (f) f.focus();
             return;
           }
@@ -5209,7 +5299,7 @@ export function start() {
               isNew: true
             });
             again(K);
-            const f = document.querySelector(`#view [data-s-cname="${id}"]`);
+            const f = one(document, `#view [data-s-cname="${id}"]`);
             selName(f);
             return;
           }
@@ -5249,7 +5339,7 @@ export function start() {
             setW(id, 15);
             S.wby = "hand";
             again(K);
-            const f = document.querySelector(`#view [data-s-cname="${id}"]`);
+            const f = one(document, `#view [data-s-cname="${id}"]`);
             selName(f);
             return;
           }

@@ -3,8 +3,12 @@
 /** @import { App, AppData, AppState, Counts, Member, Person } from "../../../src/screen-types.ts" */
 /**
  * @typedef {{ f: string, op: string, v: string | number }} Filter
- * @typedef {{ label: string, type: string, get: (p: Person) => string | number | string[], opts: () => (string | number)[] }} FieldDef
+ * @typedef {{ label: string, type: string, get: (p: Person) => string | number | string[] | null, opts: () => (string | number)[] }} FieldDef
  * @typedef {[id: string, label: string, icon: string, keys?: string, n?: number | "!"]} NavItem
+ * @typedef {"found" | "new" | "kept" | "contacted" | "replied" | "interview"} CountKey
+ * @typedef {{ a: string, t: string, s: string, p: string, b: string, peek?: number, tab?: string }} TodayItem
+ * @typedef {[group: string, label: string, icon: string | null, keys: string, run: () => void, person?: Person]} CmdRow
+ * @typedef {{ k: string, v: number | string, suf?: string, l: string, t: string, s: string, i: string, a: string, go: string, attr: string, bad?: boolean }} GlItem
  */
 import { AppStore } from "../ui/store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "../ui/words.js";
@@ -15,6 +19,7 @@ import { O01INBOX } from "../ui/screen-inbox.js";
 import { APPSIDEBAR } from "../ui/shell.js";
 import { shared } from "../ui/shared.js";
 import { sampleTag } from "../ui/sample-tag.js";
+import { field, hit, must, near, one, qsa } from "../ui/dom.js";
 
 /** @type {App} */
 export let APP;
@@ -26,7 +31,7 @@ export function start() {
     /* Kit start guard: a stored "data" document from real mode may hold no need, no Home figures or no person.
    The kit then reads empty values, never invented ones: DN() is the need or an empty one, H the Home figures or empty ones. */
     /** @type {AppData} */
-    const D = shared.DATA || (shared.DATA = {});
+    const D = shared.DATA || (shared.DATA = { criteria: [], people: [] });
     if (!Array.isArray(D.people)) D.people = [];
     const NEED0 = { title: "", client: "", unit: "", deadline: "", limit: "", received: "", text: "" },
       DN = () => D.need || NEED0;
@@ -52,8 +57,8 @@ export function start() {
       CHROME =
         new URLSearchParams(location.search).get("chrome") ===
         "1"; /* in the app the review bar of the design boards is off; ?chrome=1 shows it */
-    const $ = (/** @type {string} */ s, r = document) => r.querySelector(s),
-      $$ = (/** @type {string} */ s, r = document) => [...r.querySelectorAll(s)];
+    const $ = (/** @type {string} */ s, /** @type {ParentNode} */ r = document) => one(r, s),
+      $$ = (/** @type {string} */ s, /** @type {ParentNode} */ r = document) => qsa(r, s);
     /** @type {{ [c: string]: string }} */
     const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
     const esc = (/** @type {unknown} */ s) => String(s ?? "").replace(/[&<>"]/g, c => ESCAPES[c]);
@@ -61,8 +66,8 @@ export function start() {
     const MAC = /Mac|iP(hone|ad)/.test(navigator.platform),
       MODK = MAC ? "⌘" : "Ctrl";
     if (qs.get("still") === "1") document.documentElement.classList.add("still");
-    const ic = (n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
-    const kbd = k =>
+    const ic = (/** @type {string} */ n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
+    const kbd = (/** @type {string} */ k) =>
       `<span class="kbds">${k
         .split(" ")
         .map(x => `<kbd>${x === "mod" ? MODK : esc(x)}</kbd>`)
@@ -122,13 +127,13 @@ export function start() {
       };
     const STAGES = ["To review", "Kept", KW.KEY.contacted, KW.KEY.replied, "Interview", "Skipped"];
     const match = (/** @type {Person} */ p) =>
-      p.score >= 90
+      (p.score ?? 0) >= 90
         ? ["Strong match", "good", "thumbs-up"]
-        : p.score >= 75
+        : (p.score ?? 0) >= 75
           ? ["Good match", "info", "equal"]
           : ["Partial match", "warn", "circle-dashed"];
-    const pill = (/** @type {string | number | string[]} */ t, tone, icon) =>
-      `<span class="pill t-${tone}">${icon ? ic(icon) : ""}${esc(t)}</span>`;
+    /** @param {string | number | string[]} t @param {string} tone @param {string} [icon] */
+    const pill = (t, tone, icon) => `<span class="pill t-${tone}">${icon ? ic(icon) : ""}${esc(t)}</span>`;
     const marks = (/** @type {Person} */ p) =>
       `<span class="marks">${D.criteria
         .map(c => {
@@ -139,7 +144,7 @@ export function start() {
     const ring = (/** @type {Person | Pick<Person, "score">} */ p, s = 34) =>
       `<span class="ring" style="--s:${s}px;--v:${p.score}"><b>${p.score}</b></span>`;
     const first = (/** @type {Person} */ p) => p.short.split(" ")[0];
-    const idx = (/** @type {Person | string} */ p) => P.indexOf(p);
+    const idx = (/** @type {Person} */ p) => P.indexOf(p);
 
     /* ---------- state ---------- */
     /** @type {AppState} */
@@ -240,13 +245,13 @@ export function start() {
         case "is not":
           return v !== f.v;
         case "≥":
-          return v >= +f.v;
+          return Number(v) >= +f.v;
         case "≤":
-          return v <= +f.v;
+          return Number(v) <= +f.v;
         case "includes":
-          return v.includes(f.v);
+          return v != null && typeof v !== "number" && v.includes(String(f.v));
         default:
-          return !v.includes(f.v);
+          return !(v != null && typeof v !== "number" && v.includes(String(f.v)));
       }
     };
     const VIEWS = () => [
@@ -270,11 +275,11 @@ export function start() {
     /** @type {{ [id: string]: (p: Person) => string | number }} */
     const SORTV = {
       person: (/** @type {Person} */ p) => p.short,
-      score: p => p.score,
+      score: p => p.score ?? 0,
       criteria: p => D.criteria.filter(c => ev(p, c.id) === "met").length,
       current: p => p.current,
       why: p => p.reason,
-      years: (/** @type {Person} */ p) => p.years_total,
+      years: (/** @type {Person} */ p) => p.years_total ?? 0,
       city,
       languages: p => p.languages.length,
       check: (/** @type {Person} */ p) => p.to_check.length,
@@ -293,14 +298,17 @@ export function start() {
         return (x < y ? -1 : x > y ? 1 : a.rank - b.rank) * S.sort.d;
       });
       if (S.group) {
-        const order = FF[S.group].opts();
-        r.sort((a, b) => order.indexOf(FF[S.group].get(a)) - order.indexOf(FF[S.group].get(b)));
+        const grp = FF[S.group],
+          /** @type {unknown[]} */ order = grp.opts();
+        r.sort((a, b) => order.indexOf(grp.get(a)) - order.indexOf(grp.get(b)));
       }
       return r;
     }
     const cols = () => FIELDS.filter(f => !S.hidden.has(f.id)).sort((a, b) => ford(a.id) - ford(b.id));
 
     /* ---------- navigation ---------- */
+    /** @type {NavItem} */
+    const DASHITEM = ["dash", "Dashboard", "layout-dashboard", "G D"];
     /** @type {{ g: string, items: NavItem[] }[]} */
     const NAV = FULL
       ? [
@@ -339,10 +347,7 @@ export function start() {
       : [
           {
             g: "",
-            items: [
-              ["home", "Home", "house", "G H"],
-              ...(A.dash ? [["dash", "Dashboard", "layout-dashboard", "G D"]] : [])
-            ]
+            items: [["home", "Home", "house", "G H"], ...(A.dash ? [DASHITEM] : [])]
           },
           {
             g: "Sourcing",
@@ -490,6 +495,7 @@ export function start() {
         }
       ].filter(k => !(A.kpiSkip || []).includes(k.k));
     };
+    /** @returns {[label: string, n: number][]} */
     const flow = (
       /** @type {Counts & { need: string; client: string; last_run: string; state: string; } | Counts} */ c
     ) => [
@@ -499,6 +505,7 @@ export function start() {
       [KW.short(4), c.interview]
     ];
     const TONES = ["ink", "blue", "soft"];
+    /** @returns {TodayItem[]} */
     function todayItems() {
       const by = (/** @type {string} */ s) => P.filter(p => stage(p) === s),
         bad = H.accounts.filter(a => a.state !== "connected");
@@ -559,10 +566,16 @@ export function start() {
       `<span class="av bd ${b.me ? "self" : ""}" style="--s:${s}px" data-tip="${esc(b.n)}">${esc(b.i)}</span>`;
     const bfaces = (/** @type {Member[]} */ bs, s = 22) =>
       `<span class="faces">${bs.map(b => bav(b, s)).join("")}</span>`;
-    const exc = c => [c.new, c.kept - c.contacted, c.contacted - c.replied, c.replied - c.interview, c.interview];
+    const exc = (/** @type {Counts} */ c) => [
+      c.new,
+      c.kept - c.contacted,
+      c.contacted - c.replied,
+      c.replied - c.interview,
+      c.interview
+    ];
     const SEG = ["s-rev", "s-kept", "s-con", "s-rep", "s-int"],
       SEGL = ["to review", "kept", "contacted", "replied", "interview"];
-    const sbar5 = c =>
+    const sbar5 = (/** @type {Counts} */ c) =>
       `<span class="stg">${exc(c)
         .map((n, i) => (n ? `<i class="${SEG[i]}" style="flex:${n}" title="${n} ${SEGL[i]}"></i>` : ""))
         .join("")}</span>`;
@@ -584,8 +597,9 @@ export function start() {
               mine: c.owners.includes(0)
             }))
           ];
-    const stepsN = (/** @type {number | undefined} */ n, of = 5) =>
+    const stepsN = (/** @type {number} */ n, of = 5) =>
       `<span class="steps">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+    /** @returns {GlItem[]} */
     const GL = () => {
       const by = (/** @type {string} */ s) => P.filter(p => stage(p) === s),
         rp = by(KW.KEY.replied)[0],
@@ -661,8 +675,9 @@ export function start() {
               bad: true
             }
           : null
-      ].filter(Boolean);
+      ].filter(x => x !== null);
     };
+    /** @type {{ [name: string]: (v?: string) => string }} */
     const M = {
       kpis: v =>
         `<div class="kpis ${v || "row"}">${KP()
@@ -692,7 +707,8 @@ export function start() {
         return `<div class="card fill"><div class="mh"><h3>Needs you today</h3><span class="cntb">${it.length}</span></div><div class="list">${it.map(x => `<div class="li hov" ${x.peek != null ? `data-peek="${x.peek}"` : x.tab ? `data-go="people" data-tab="${x.tab}"` : `data-act="soon"`}>${x.a}<span class="t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.p}<button class="btn sm">${x.b}</button></div>`).join("")}</div></div>`;
       },
       funnel: () => {
-        const sum = (/** @type {string} */ k) => H.campaigns.reduce((s, c) => s + c[k], 0),
+        const sum = (/** @type {CountKey} */ k) => H.campaigns.reduce((s, c) => s + c[k], 0),
+          /** @type {[string, number][]} */
           rows = [
             ["Found", sum("found")],
             ["Kept", sum("kept")],
@@ -727,9 +743,17 @@ export function start() {
           })
           .join("")}</div></div>`,
       stand: v => {
+        /** @type {[CountKey, string][]} */
+        const RATES = [
+          ["found", "Found"],
+          ["kept", "Kept"],
+          ["contacted", KW.stage(2)],
+          ["replied", KW.stage(3)],
+          ["interview", KW.short(4)]
+        ];
         const ns = NEEDS().filter(n => n.mine),
           full = v === "full",
-          tot = (/** @type {string} */ k) => ns.reduce((a, c) => a + c[k], 0);
+          tot = (/** @type {CountKey} */ k) => ns.reduce((a, c) => a + c[k], 0);
         return `<div class="card fill ${full ? "sf" : ""}"><div class="mh"><h3>Where we stand</h3><span class="cntb">${ns.length}</span><a class="lnk" data-go="dash">Dashboard${ic("arrow-right")}</a></div>${full ? `<div class="slg in">${SEGL.map((l, i) => `<span><i class="${SEG[i]}"></i>${l[0].toUpperCase() + l.slice(1)}</span>`).join("")}</div>` : ""}<div class="list">${ns
           .map(
             (c, i) =>
@@ -744,22 +768,16 @@ export function start() {
           )
           .join("")}</div>${
           full
-            ? `<div class="rates five">${[
-                ["found", "Found"],
-                ["kept", "Kept"],
-                ["contacted", KW.stage(2)],
-                ["replied", KW.stage(3)],
-                ["interview", KW.short(4)]
-              ]
-                .map(([k, l]) => `<div><b class="num">${tot(k)}</b><small>${l}</small></div>`)
-                .join("")}</div>`
+            ? `<div class="rates five">${RATES.map(
+                ([k, l]) => `<div><b class="num">${tot(k)}</b><small>${l}</small></div>`
+              ).join("")}</div>`
             : ""
         }</div>`;
       },
       week: () => {
         const w = T.week,
           mx = Math.max(...w.sent, 1),
-          sum = (/** @type {string} */ k) => H.campaigns.reduce((a, c) => a + c[k], 0),
+          sum = (/** @type {CountKey} */ k) => H.campaigns.reduce((a, c) => a + c[k], 0),
           done = H.week.interviews_done,
           tg = H.week.interviews_target;
         return `<div class="card fill wk"><div class="mh"><h3>My week</h3><a class="lnk" data-go="dash">Dashboard${ic("arrow-right")}</a></div><div class="wkb">
@@ -770,7 +788,7 @@ export function start() {
     </div></div>`;
       },
       team: () =>
-        `<div class="card fill"><div class="mh"><h3>My team</h3><span class="muted">${esc(T.name)} · team lead ${esc(T.partner.n)}</span></div><div class="list">${T.members.map(b => `<a class="li hov" data-go="dash">${bav(b, 28)}<span class="t"><b>${esc(b.n)}${b.me ? " (you)" : ""}</b><small>${b.ind.map(esc).join(" · ")}</small></span>${stepsN(b.int)}</a>`).join("")}</div></div>`,
+        `<div class="card fill"><div class="mh"><h3>My team</h3><span class="muted">${esc(T.name)} · team lead ${esc(T.partner.n)}</span></div><div class="list">${T.members.map(b => `<a class="li hov" data-go="dash">${bav(b, 28)}<span class="t"><b>${esc(b.n)}${b.me ? " (you)" : ""}</b><small>${(b.ind || []).map(esc).join(" · ")}</small></span>${stepsN(b.int ?? 0)}</a>`).join("")}</div></div>`,
       next: () => {
         const it = todayItems(),
           a = it[0],
@@ -786,7 +804,7 @@ export function start() {
           by = (/** @type {string} */ s) => P.filter(p => stage(p) === s),
           con = by(KW.KEY.contacted),
           bad = H.accounts.filter(a => a.state !== "connected"),
-          top = n.slice().sort((a, b) => b.score - a.score)[0];
+          top = n.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
         const L = [
           n.length
             ? [
@@ -822,7 +840,7 @@ export function start() {
             `data-act="soon"`,
             "plug"
           ])
-        ].filter(Boolean);
+        ].filter(x => x !== null);
         return `<div class="card fill br"><div class="mh"><span class="tile sm t-blue">${ic("sparkles")}</span><h3>Your brief</h3><span class="muted">Written by ${esc(BR().name)} AI after the 07:00 run</span></div><div class="brl">${L.map(([t, b, attr, i]) => `<div class="brr" ${attr}><span class="tile sm t-soft">${ic(i)}</span><p>${t}</p><button class="btn sm">${b}</button></div>`).join("")}</div></div>`;
       },
       chat: v => {
@@ -831,9 +849,9 @@ export function start() {
           G = GL(),
           q = (/** @type {string} */ k) => G.find(x => x.k === k);
         const parts = [
-          q("new") && `<a ${q("new").attr}>${q("new").v} new people</a>`,
-          q("rep") && `<a ${q("rep").attr}>${q("rep").v} reply</a>`,
-          q("fol") && `<a ${q("fol").attr}>${q("fol").v} follow-ups</a>`
+          q("new") && `<a ${q("new")?.attr}>${q("new")?.v} new people</a>`,
+          q("rep") && `<a ${q("rep")?.attr}>${q("rep")?.v} reply</a>`,
+          q("fol") && `<a ${q("fol")?.attr}>${q("fol")?.v} follow-ups</a>`
         ].filter(Boolean);
         const sub =
           v === "next"
@@ -856,7 +874,7 @@ export function start() {
           bad = G.find(x => x.bad),
           dl = `<a class="lnk" data-go="dash">Open the dashboard${kbd("G D")}</a>`,
           bl = bad ? `<a class="gbad" ${bad.attr}>${ic("plug")}${esc(bad.l)}</a>` : "";
-        const txt = x => esc((x.suf ? x.suf + " " : "") + x.l);
+        const txt = (/** @type {GlItem} */ x) => esc((x.suf ? x.suf + " " : "") + x.l);
         if (v === "strip")
           return `<div class="gsw"><div class="gs">${G.map(x => `<a class="${x.bad ? "bad" : ""}" ${x.attr}>${x.bad ? ic("plug") : `<b class="num">${x.v}</b>`}${txt(x)}</a>`).join(`<i class="sep"></i>`)}<i class="sep"></i><a data-go="dash">${ic("layout-dashboard")}Dashboard${kbd("G D")}</a></div></div>`;
         if (v === "rail")
@@ -902,9 +920,10 @@ export function start() {
               ? [...all, ...T.other.map(o => ({ ...o, mine: false }))]
               : all,
         bd = sc === "me" ? T.members.filter(b => b.me) : T.members;
-      const sum = (/** @type {string} */ k) => ns.reduce((a, c) => a + c[k], 0),
-        ints = sc === "all" ? T.teams.reduce((a, t) => a + t.int, 0) : bd.reduce((a, b) => a + b.int, 0),
+      const sum = (/** @type {CountKey} */ k) => ns.reduce((a, c) => a + c[k], 0),
+        ints = sc === "all" ? T.teams.reduce((a, t) => a + t.int, 0) : bd.reduce((a, b) => a + (b.int ?? 0), 0),
         nb = sc === "all" ? T.teams.reduce((a, t) => a + t.members, 0) : bd.length;
+      /** @type {[string, string | number, string, string, string][]} */
       const K = [
         ["Open needs", ns.length, "briefcase", "ink", `${nb} MEMBER${nb > 1 ? "s" : ""}`],
         ["People found", sum("found"), "users", "soft", `${sum("new")} to review`],
@@ -920,11 +939,14 @@ export function start() {
       ];
       const by = (/** @type {string} */ s) => P.filter(p => stage(p) === s),
         own0 = NEEDS()[0].own;
+      /** @param {Person} p @param {string} q @param {string} b @returns {[Person, string, string]} */
+      const row = (p, q, b) => [p, q, b];
+      /** @type {[Person, string, string][]} */
       const dec = [
-        ...by("Interview").map(p => [p, `Present to ${DN().client}?`, "Present"]),
-        ...by(KW.KEY.replied).map(p => [p, "Plan a first call?", "Plan the call"]),
-        ...by("Kept").map(p => [p, "Contact this week?", "Contact"]),
-        ...by(KW.KEY.contacted).map(p => [p, "No reply yet. Follow up?", "Follow up"])
+        ...by("Interview").map(p => row(p, `Present to ${DN().client}?`, "Present")),
+        ...by(KW.KEY.replied).map(p => row(p, "Plan a first call?", "Plan the call")),
+        ...by("Kept").map(p => row(p, "Contact this week?", "Contact")),
+        ...by(KW.KEY.contacted).map(p => row(p, "No reply yet. Follow up?", "Follow up"))
       ].slice(0, 5);
       const label = sc === "me" ? "My needs" : sc === "all" ? "All teams" : `${T.name} team`;
       return `<div class="dash">
@@ -939,7 +961,7 @@ export function start() {
       )}</span><span class="chip">${ic("users")}${sc === "all" ? `${T.teams.length} teams · ${nb} members` : `${esc(T.name)} · team lead ${esc(T.partner.n)} · ${T.members.length} members`}</span><span class="chip">${ic("calendar")}This week</span><span class="slg">${SEGL.map((l, i) => `<span><i class="${SEG[i]}"></i>${l[0].toUpperCase() + l.slice(1)}</span>`).join("")}</span></div>
     <section class="m rise" style="grid-area:kpis;--i:0"><div class="kpis inline">${K.map(([l, v, i, tone, note]) => `<div class="kpi"><span class="tile t-${tone}">${ic(i)}</span><span class="kl">${l}</span><span class="kv"><b class="num">${v}</b></span><span class="kn">${note ? `<span class="muted">${note}</span>` : ""}</span></div>`).join("")}</div></section>
     <section class="m rise" style="grid-area:pipe;--i:1"><div class="card fill"><div class="mh"><h3>Pipeline by need</h3><span class="cntb">${ns.length}</span><span class="muted">${esc(label)}</span></div><div class="ptb"><div class="ptr th"><span>Need</span><span>members</span><span>Pipeline</span><span class="r">New</span><span class="r">${esc(KW.stage(3))}</span><span class="r">${esc(KW.short(4))}</span><span>Closes</span></div>${ns.map((c, i) => `<a class="ptr hov" data-go="people"><span class="cn"><span class="tile letter sm t-${TONES[i % 3]}">${esc(c.client[0])}</span><span class="t"><b>${esc(c.need)}</b><small>${esc(c.client)}${sc === "all" ? " · " + esc(c.team) : ""}</small></span></span><span>${bfaces(c.own)}</span>${sbar5(c)}<span class="num r ${c.new ? "hotn" : ""}">${c.new}</span><span class="num r">${c.replied}</span><span class="num r">${c.interview}</span><span class="muted">${esc(c.closes || "No date")}</span></a>`).join("")}</div></div></section>
-    <section class="m rise" style="grid-area:member;--i:2"><div class="card fill"><div class="mh"><h3>By member</h3><span class="cntb">${bd.length}</span><span class="muted">Interviews this week, target 5</span></div><div class="list">${bd.map(b => `<div class="li hov" data-act="soon">${bav(b, 30)}<span class="t"><b>${esc(b.n)}${b.me ? " (you)" : ""}</b><small>${b.ind.map(esc).join(" · ")}</small></span>${b.rev ? pill(b.rev + " to review", "info") : ""}${b.rep ? pill(b.rep + " repl" + (b.rep > 1 ? "ies" : "y"), "warn") : ""}${stepsN(b.int)}</div>`).join("")}</div></div></section>
+    <section class="m rise" style="grid-area:member;--i:2"><div class="card fill"><div class="mh"><h3>By member</h3><span class="cntb">${bd.length}</span><span class="muted">Interviews this week, target 5</span></div><div class="list">${bd.map(b => `<div class="li hov" data-act="soon">${bav(b, 30)}<span class="t"><b>${esc(b.n)}${b.me ? " (you)" : ""}</b><small>${(b.ind || []).map(esc).join(" · ")}</small></span>${b.rev ? pill(b.rev + " to review", "info") : ""}${b.rep ? pill(b.rep + " repl" + (b.rep > 1 ? "ies" : "y"), "warn") : ""}${stepsN(b.int ?? 0)}</div>`).join("")}</div></div></section>
     <section class="m rise" style="grid-area:dec;--i:3"><div class="card fill"><div class="mh"><h3>To decide together</h3><span class="cntb">${dec.length}</span><span class="muted">${esc(DN().title)} · ${esc(DN().client)}</span></div><div class="list">${dec.map(([p, q, b]) => `<div class="li hov" data-peek="${idx(p)}">${av(p, 30)}<span class="t"><b>${esc(p.short)}</b><small>${esc(p.current)}</small></span>${pill(stage(p), STG[stage(p)][0], STG[stage(p)][1])}<span class="dq">${esc(q)}</span>${bfaces(own0)}<span class="acts"><button class="btn sm pri" data-act="soon">${b}</button><button class="btn sm" data-act="soon">Hold</button></span></div>`).join("")}</div></div></section>
     <section class="m rise" style="grid-area:teams;--i:4"><div class="card fill"><div class="mh"><h3>Across teams</h3><span class="muted">One candidate pool for all teams</span></div><div class="list">${T.teams.map((t, i) => `<div class="li hov ${t.mine ? "mine" : ""}" data-scope="all"><span class="tile letter sm t-${TONES[i % 3]}">${esc(t.n[0])}</span><span class="t"><b>${esc(t.n)}${t.mine ? " (yours)" : ""}</b><small>${esc(KW.role("lead"))} ${esc(t.p)} · ${t.members} members · ${t.needs} needs</small></span><span class="fb mini"><i style="--w:${Math.round((100 * t.int) / (t.members * 5))}%"></i></span><span class="tint"><b class="num">${t.int}</b><small>of ${t.members * 5}</small></span></div>`).join("")}</div></div></section>
   </div>`;
@@ -1011,16 +1033,17 @@ export function start() {
         /** @type {string | number | string[] | null} */ gk = null;
       rs.forEach((p, n) => {
         if (S.group) {
-          const k = FF[S.group].get(p);
+          const grp = FF[S.group],
+            k = grp.get(p);
           if (k !== gk) {
             gk = k;
-            const cnt = rs.filter(x => FF[S.group].get(x) === k).length;
-            body += `<div class="tg">${ic("chevron-down")}${S.group === "stage" ? pill(KW.stageOf(k), STG[k][0], STG[k][1]) : `<b>${esc(k)}</b>`}<span class="cnt">${cnt}</span></div>`;
+            const cnt = rs.filter(x => grp.get(x) === k).length;
+            body += `<div class="tg">${ic("chevron-down")}${S.group === "stage" && typeof k === "string" ? pill(KW.stageOf(k), STG[k][0], STG[k][1]) : `<b>${esc(k)}</b>`}<span class="cnt">${cnt}</span></div>`;
           }
         }
         body += row(p, n);
       });
-      const avg = rs.length ? Math.round(rs.reduce((s, p) => s + p.score, 0) / rs.length) : 0;
+      const avg = rs.length ? Math.round(rs.reduce((s, p) => s + (p.score ?? 0), 0) / rs.length) : 0;
       return `<div class="table" style="--cols:${tpl};--minw:${minw}px">${head}${body || `<div class="empty">${ic("search")}No person matches. Remove a filter or clear the search.</div>`}</div>
     <div class="tfoot"><span><b class="num">${rs.length}</b> of ${P.length} people</span><span>Average match <b class="num">${avg}</b></span><span><b class="num">${rs.filter(p => p.kept).length}</b> kept or further</span><span class="sp"></span><span class="hints">${kbd("J")}${kbd("K")} move<i></i>${kbd("X")} select<i></i>${kbd("Y")} keep<i></i>${kbd("N")} skip<i></i>${kbd("↵")} open<i></i>${kbd("?")} all shortcuts</span></div>`;
     }
@@ -1085,7 +1108,7 @@ export function start() {
     }
     function peopleHTML() {
       const vs = VIEWS();
-      const cnt = v => P.filter(p => v.fs.every(f => test(p, f))).length;
+      const cnt = (/** @type {{ fs: Filter[] }} */ v) => P.filter(p => v.fs.every(f => test(p, f))).length;
       const sortL = (FIELDS.find(f => f.id === S.sort.f) || {}).label || "Match";
       return `<div class="people pv-${A.table}">
     <div class="need rise" style="--i:0"><span class="tile letter t-ink">${esc(DN().client[0])}</span><div class="nt"><b>${esc(DN().title)}</b><small>${esc(DN().client)} · ${esc(DN().unit)} · received ${esc(DN().received)}</small></div><div class="crits">${D.criteria.map(c => `<span class="crit" data-tip="${esc(c.label)}"><em class="${c.kind}">${c.kind === "must" ? "Must" : "Nice"}</em>${esc(c.short)}</span>`).join("")}</div><div class="nr">${pill("Closes " + DN().deadline, "warn", "calendar")}${pill(DN().limit, "mute")}</div></div>
@@ -1125,18 +1148,21 @@ export function start() {
     /* ---------- command palette, shortcuts sheet, popovers, toast ---------- */
     /* the side bar's collapse (its button and the key [): the choice is kept for the person (ui/shell.js APPSIDEBAR) */
     const sbCollapse = () => {
-      const on = $("#app").classList.toggle("collapsed");
+      const on = must(document, "#app", HTMLElement).classList.toggle("collapsed");
       if (APPSIDEBAR) APPSIDEBAR.keepCollapsed(on);
     };
     const soon = () => toast(FULL ? "Not drawn yet in this design" : "This screen comes in the next round");
+    /** @param {string} g @param {string} l @param {string | null} i @param {string} k @param {() => void} run @param {Person} [p] @returns {CmdRow} */
+    const cmd = (g, l, i, k, run, p) => (p ? [g, l, i, k, run, p] : [g, l, i, k, run]);
+    /** @returns {CmdRow[]} */
     const CMDS = () => [
       ["Go to", "Home", "house", "G H", () => go("home")],
       ["Go to", "People", "users", "G P", () => go("people")],
-      ...(A.dash ? [["Go to", "Dashboard", "layout-dashboard", "G D", () => go("dash")]] : []),
+      ...(A.dash ? [cmd("Go to", "Dashboard", "layout-dashboard", "G D", () => go("dash"))] : []),
       ...(FULL
         ? NAV.flatMap(g => g.items)
             .filter(i => !["home", "people", "dash"].includes(i[0]))
-            .map(i => ["Go to", i[1], i[2], i[3] || "", () => go(i[0])])
+            .map(i => cmd("Go to", i[1], i[2], i[3] || "", () => go(i[0])))
         : []),
       ["Do", "New need", "plus", "C", () => (FULL ? go("need") : toast("New need: drawn in the next round"))],
       ["Do", "Calibrate the ranking", "sliders-horizontal", "", soon],
@@ -1184,36 +1210,41 @@ export function start() {
         }
       ],
       ["Help", "Keyboard shortcuts", "keyboard", "?", () => toggleHelp(true)],
-      ...P.map(p => [
-        "People",
-        p.short,
-        null,
-        "",
-        () => {
-          go("people");
-          openPeek(idx(p));
-        },
-        p
-      ])
+      ...P.map(p =>
+        cmd(
+          "People",
+          p.short,
+          null,
+          "",
+          () => {
+            go("people");
+            openPeek(idx(p));
+          },
+          p
+        )
+      )
     ];
     let cmdI = 0,
-      cmdL = [];
-    function cmdList(q) {
+      /** @type {CmdRow[]} */ cmdL = [];
+    function cmdList(/** @type {string} */ q) {
       q = (q || "").toLowerCase();
       cmdL = CMDS()
         .filter(c => !q || (c[1] + " " + c[0] + " " + (c[5] ? c[5].current : "")).toLowerCase().includes(q))
         .slice(0, q ? 12 : 13);
       cmdI = Math.min(cmdI, Math.max(0, cmdL.length - 1));
       let g = "";
-      $("#cl").innerHTML =
+      must(document, "#cl", HTMLElement).innerHTML =
         cmdL
           .map(
             (c, i) =>
-              `${c[0] !== g ? `<div class="cg">${(g = c[0])}</div>` : ""}<div class="co ${i === cmdI ? "on" : ""}" data-ci="${i}">${c[5] ? av(c[5], 22) : `<span class="tile sm t-soft">${ic(c[2])}</span>`}<span>${esc(c[1])}</span>${c[5] ? `<small class="muted">${esc(c[5].current)}</small>` : ""}<span class="sp"></span>${c[3] ? kbd(c[3]) : ""}</div>`
+              `${c[0] !== g ? `<div class="cg">${(g = c[0])}</div>` : ""}<div class="co ${i === cmdI ? "on" : ""}" data-ci="${i}">${c[5] ? av(c[5], 22) : `<span class="tile sm t-soft">${ic(c[2] ?? "")}</span>`}<span>${esc(c[1])}</span>${c[5] ? `<small class="muted">${esc(c[5].current)}</small>` : ""}<span class="sp"></span>${c[3] ? kbd(c[3]) : ""}</div>`
           )
           .join("") || `<div class="empty">Nothing matches.</div>`;
       icons();
     }
+    /** @type {[string, string]} */
+    const GDASH = ["G D", "Go to Dashboard"];
+    /** @type {[string, [string, string][]][]} */
     const SHORT = [
       [
         "Everywhere",
@@ -1221,7 +1252,7 @@ export function start() {
           ["mod K", "Search and commands"],
           ["G H", "Go to Home"],
           ["G P", "Go to People"],
-          ...(A.dash ? [["G D", "Go to Dashboard"]] : []),
+          ...(A.dash ? [GDASH] : []),
           ["C", "New need"],
           ["[", "Collapse the menu"],
           ["?", "This list"],
@@ -1247,15 +1278,16 @@ export function start() {
   <div class="ov" id="help"><div class="sheet"><div class="sh"><b>${ic("keyboard")}Keyboard shortcuts</b><button class="ib" data-act="help">${ic("x")}</button></div><div class="sg">${SHORT.map(([t, l]) => `<div><h5>${t}</h5>${l.map(([k, d]) => `<div class="sr"><span>${d}</span>${kbd(k)}</div>`).join("")}</div>`).join("")}</div></div></div>
   <div class="pop" id="pop"></div><div class="toast" id="toast"></div>`;
     let /** @type {ReturnType<typeof setTimeout> | undefined} */ toastT;
-    function toast(/** @type {string} */ t, undo) {
-      const el = $("#toast");
+    /** @param {string} t @param {unknown} [undo] */
+    function toast(t, undo) {
+      const el = must(document, "#toast", HTMLElement);
       el.innerHTML = `<span>${esc(t)}</span>${undo ? `<button data-act="undo">Undo${kbd("Z")}</button>` : ""}`;
       el.classList.add("on");
       clearTimeout(toastT);
       toastT = setTimeout(() => el.classList.remove("on"), 2600);
     }
-    function pop(anchor, /** @type {string} */ html) {
-      const el = $("#pop"),
+    function pop(/** @type {Element} */ anchor, /** @type {string} */ html) {
+      const el = must(document, "#pop", HTMLElement),
         r = anchor.getBoundingClientRect();
       el.innerHTML = html;
       el.classList.add("on");
@@ -1266,8 +1298,9 @@ export function start() {
     }
     /* The upward placement (the account menu of the person chip): ABOVE the anchor, left edges aligned, 6 px between, as wide as the anchor
    with a minimum of 220 px, never outside the window. The width rides on the content's own box, so pop() above is left as it was. */
-    function popUp(/** @type {Element} */ anchor, /** @type {string} */ html, /** @type {string | undefined} */ k) {
-      const el = $("#pop"),
+    /** @param {Element} anchor @param {string} html @param {string} [k] */
+    function popUp(anchor, html, k) {
+      const el = must(document, "#pop", HTMLElement),
         r = anchor.getBoundingClientRect(),
         W = Math.min(Math.max(220, Math.round(r.width)), innerWidth - 16);
       el.dataset.k = k || "";
@@ -1278,15 +1311,15 @@ export function start() {
     }
     /* placed again after its content changed: the bottom edge stays 6 px above the anchor, the menu grows upward */
     function popUpAt(/** @type {Element} */ anchor) {
-      const el = $("#pop"),
+      const el = must(document, "#pop", HTMLElement),
         r = anchor.getBoundingClientRect(),
         w = el.offsetWidth,
         h = el.offsetHeight;
       el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
       el.style.top = Math.max(8, Math.min(r.top - 6 - h, innerHeight - h - 8)) + "px";
     }
-    const closePop = () => $("#pop").classList.remove("on");
-    function popFor(kind, anchor) {
+    const closePop = () => must(document, "#pop", HTMLElement).classList.remove("on");
+    function popFor(/** @type {string} */ kind, /** @type {Element} */ anchor) {
       if (kind === "sort")
         return pop(
           anchor,
@@ -1325,10 +1358,10 @@ export function start() {
       syncFilterSelects();
     }
     function syncFilterSelects() {
-      const k = $("#ff").value,
+      const k = must(document, "#ff", HTMLSelectElement).value,
         f = FF[k];
-      $("#fo").innerHTML = OPS[f.type].map(o => `<option>${o}</option>`).join("");
-      $("#fv").innerHTML = f
+      must(document, "#fo", HTMLElement).innerHTML = OPS[f.type].map(o => `<option>${o}</option>`).join("");
+      must(document, "#fv", HTMLElement).innerHTML = f
         .opts()
         .map(o => `<option>${esc(o)}</option>`)
         .join("");
@@ -1364,14 +1397,14 @@ export function start() {
     const icons = () => window.lucide && window.lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
     /* A window, side panel or menu that is already open stays still on a redraw: only what changed inside fades in. */
     const OPENERS = ".o01ov,.o01sheet,.o01pn,.o01menu,[data-opens]";
-    const openSig = el =>
+    const openSig = (/** @type {Element} */ el) =>
       el.tagName +
       "|" +
       String(el.className)
         .replace(/\s*\bo01-(keep|swap)\b/g, "")
         .trim();
-    const openHtml = el => el.outerHTML.replace(/\s*\bo01-(keep|swap)\b/g, "");
-    function swapMark(o, n, d) {
+    const openHtml = (/** @type {Element} */ el) => el.outerHTML.replace(/\s*\bo01-(keep|swap)\b/g, "");
+    function swapMark(/** @type {Element} */ o, /** @type {Element} */ n, /** @type {number} */ d) {
       if (openHtml(o) === openHtml(n)) return;
       const oc = o.children,
         nc = n.children;
@@ -1385,7 +1418,7 @@ export function start() {
       document.body.dataset.cur = S.view;
       if (A.hero) document.body.dataset.hero = "1";
       const sc = SC[S.view];
-      const v = $("#view");
+      const v = must(document, "#view", HTMLElement);
       const was = new Map(),
         seen = new Set(),
         wasView = v.dataset.cur + "|" + v.dataset.arg,
@@ -1404,8 +1437,9 @@ export function start() {
           : S.view === "dash"
             ? dashHTML()
             : homeHTML();
-      $("#top").innerHTML = topHTML();
+      must(document, "#top", HTMLElement).innerHTML = topHTML();
       $$(".ni:not(.nneed)").forEach(n => n.classList.toggle("on", n.dataset.go === navOn()));
+      /** @type {[Element, Element][]} */
       const kept = [];
       if (was.size)
         v.querySelectorAll(OPENERS).forEach(el => {
@@ -1417,14 +1451,15 @@ export function start() {
         });
       drawPeek();
       icons();
-      if (sc && sc.mount) sc.mount(v.firstElementChild, K, S.state);
+      if (sc && sc.mount && v.firstElementChild instanceof HTMLElement) sc.mount(v.firstElementChild, K, S.state);
       /* the same screen drawn again: a part that was already there does not play its entry motion a second time */
       if (seen.size && v.getAnimations) {
         try {
           v.getAnimations({ subtree: true }).forEach(a => {
-            const el = a.effect && a.effect.target,
-              t = a.effect && a.effect.getComputedTiming && a.effect.getComputedTiming();
-            if (!el || !a.animationName || a.effect.pseudoElement || !t || t.iterations === Infinity) return;
+            const eff = a.effect instanceof KeyframeEffect ? a.effect : null,
+              el = eff && eff.target,
+              t = eff && eff.getComputedTiming && eff.getComputedTiming();
+            if (!el || !(a instanceof CSSAnimation) || eff?.pseudoElement || !t || t.iterations === Infinity) return;
             if (seen.has(openSig(el))) el.classList.add("o01-keep");
           });
         } catch (e) {
@@ -1446,7 +1481,7 @@ export function start() {
       const b = $("#bulk");
       if (b) {
         b.classList.toggle("on", S.checked.size > 0);
-        b.querySelector("b").textContent = S.checked.size + " selected";
+        must(b, "b", HTMLElement).textContent = S.checked.size + " selected";
       }
       icons();
       const c = $(".tr.cur,.srow.cur,.bcard.cur");
@@ -1457,12 +1492,12 @@ export function start() {
       if (!el) return;
       const open = (S.peek != null && A.table !== "split") || (S.peek != null && S.view !== "people");
       el.classList.toggle("open", !!open);
-      if (open) {
+      if (open && S.peek != null) {
         el.innerHTML = recordHTML(P[S.peek], "peek");
         icons();
       }
     }
-    /** @param {boolean} [back] */
+    /** @param {string} v @param {string | null} [tab] @param {string} [arg] @param {boolean} [back] */
     function go(v, tab, arg, back) {
       const moved = S.view !== v,
         builtin = v === "home" || v === "people" || (v === "dash" && A.dash && !RT.dash),
@@ -1514,18 +1549,19 @@ export function start() {
     /** @param {boolean} [on] */
     function toggleCmd(on) {
       S.cmd = on == null ? !S.cmd : on;
-      $("#cmd").classList.toggle("open", S.cmd);
+      must(document, "#cmd", HTMLElement).classList.toggle("open", S.cmd);
       if (S.cmd) {
         cmdI = 0;
-        $("#cmdq").value = "";
+        const cq = must(document, "#cmdq", HTMLInputElement);
+        cq.value = "";
         cmdList("");
-        $("#cmdq").focus();
+        cq.focus();
       }
     }
     /** @param {boolean} [on] */
     function toggleHelp(on) {
       S.help = on == null ? !S.help : on;
-      $("#help").classList.toggle("open", S.help);
+      must(document, "#help", HTMLElement).classList.toggle("open", S.help);
       icons();
     }
     function openPeek(/** @type {number} */ i) {
@@ -1539,10 +1575,10 @@ export function start() {
     function redraw() {
       if (S.view === "people") {
         drawZone();
-        $("#top").innerHTML = topHTML();
+        must(document, "#top", HTMLElement).innerHTML = topHTML();
         $$(".tab").forEach(t => {
           const v = VIEWS().find(x => x.id === t.dataset.tab);
-          if (v) t.querySelector(".cnt").textContent = P.filter(p => v.fs.every(f => test(p, f))).length;
+          if (v) must(t, ".cnt", HTMLElement).textContent = String(P.filter(p => v.fs.every(f => test(p, f))).length);
         });
       } else drawView();
       drawPeek();
@@ -1583,7 +1619,7 @@ export function start() {
       drawZone();
       drawPeek();
     }
-    function addFilter(f) {
+    function addFilter(/** @type {Filter} */ f) {
       if (!S.filters.some(x => x.f === f.f && x.op === f.op && String(x.v) === String(f.v))) S.filters.push(f);
       S.q = "";
       S.cur = 0;
@@ -1593,9 +1629,9 @@ export function start() {
 
     /* ---------- events ---------- */
     document.addEventListener("click", e => {
-      const t = e.target,
-        cl = (/** @type {string} */ s) => t.closest(s);
+      const cl = (/** @type {string} */ s) => near(e, s);
       if (cl(".li-in")) return;
+      /** @type {HTMLElement | null} */
       let el;
       if ((el = cl("[data-ruledtab]"))) {
         go("people-x");
@@ -1603,7 +1639,7 @@ export function start() {
         return drawView();
       }
       if ((el = cl("[data-setstate]"))) {
-        S.state = el.dataset.setstate;
+        S.state = el.dataset.setstate ?? "";
         history.replaceState(
           null,
           "",
@@ -1613,15 +1649,15 @@ export function start() {
       }
       if ((el = cl("[data-keep]"))) {
         e.stopPropagation();
-        return keep(+el.dataset.keep);
+        return keep(Number(el.dataset.keep));
       }
-      if ((el = cl("[data-skip]"))) return skip(+el.dataset.skip);
+      if ((el = cl("[data-skip]"))) return skip(Number(el.dataset.skip));
       if ((el = cl("[data-undo]"))) {
-        last = { i: +el.dataset.undo, a: "skip" };
+        last = { i: Number(el.dataset.undo), a: "skip" };
         return undo();
       }
       if ((el = cl("[data-ck]"))) {
-        const i = +el.dataset.ck;
+        const i = Number(el.dataset.ck);
         S.checked.has(i) ? S.checked.delete(i) : S.checked.add(i);
         return drawZone();
       }
@@ -1645,7 +1681,7 @@ export function start() {
         return redraw();
       }
       if ((el = cl("[data-qf]"))) {
-        const [f, op, v] = el.dataset.qf.split("|");
+        const [f, op, v] = (el.dataset.qf ?? "").split("|");
         const at = S.filters.findIndex(x => x.f === f && String(x.v) === v);
         if (at >= 0 && cl(".fpanel")) {
           S.filters.splice(at, 1);
@@ -1654,16 +1690,16 @@ export function start() {
         return addFilter({ f, op, v: FF[f].type === "num" ? +v : v });
       }
       if ((el = cl("[data-rmf]"))) {
-        S.filters.splice(+el.dataset.rmf, 1);
+        S.filters.splice(Number(el.dataset.rmf), 1);
         return drawView();
       }
       if ((el = cl("[data-sort]"))) {
-        const f = el.dataset.sort;
+        const f = el.dataset.sort ?? "";
         S.sort = { f, d: S.sort.f === f ? -S.sort.d : f === "score" || f === "years" ? -1 : 1 };
         return drawZone();
       }
       if ((el = cl("[data-sortp]"))) {
-        const f = el.dataset.sortp;
+        const f = el.dataset.sortp ?? "";
         S.sort = { f, d: S.sort.f === f ? -S.sort.d : -1 };
         closePop();
         return drawView();
@@ -1674,27 +1710,28 @@ export function start() {
         return drawView();
       }
       if ((el = cl("[data-fieldp]"))) {
-        const f = el.dataset.fieldp;
+        const f = el.dataset.fieldp ?? "";
         S.hidden.has(f) ? S.hidden.delete(f) : S.hidden.add(f);
         return drawZone();
       }
       if ((el = cl("[data-pop]"))) {
         e.stopPropagation();
-        return $("#pop").classList.contains("on") && $("#pop").dataset.k === el.dataset.pop
+        const pp = must(document, "#pop", HTMLElement);
+        return pp.classList.contains("on") && pp.dataset.k === el.dataset.pop
           ? closePop()
-          : (($("#pop").dataset.k = el.dataset.pop), popFor(el.dataset.pop, el));
+          : ((pp.dataset.k = el.dataset.pop), popFor(el.dataset.pop ?? "", el));
       }
       if ((el = cl("[data-tview]"))) {
-        S.tview = el.dataset.tview;
+        S.tview = el.dataset.tview ?? "";
         return drawView();
       }
       if ((el = cl("[data-ci]"))) {
-        const c = cmdL[+el.dataset.ci];
+        const c = cmdL[Number(el.dataset.ci)];
         toggleCmd(false);
         return c && c[4]();
       }
       if ((el = cl("[data-scope]"))) {
-        S.scope = el.dataset.scope;
+        S.scope = el.dataset.scope ?? "";
         return drawView();
       }
       if ((el = cl("[data-act]"))) {
@@ -1717,7 +1754,7 @@ export function start() {
           S.extraViews.push({
             id: "v" + n,
             name: "My view " + n,
-            fs: [...VIEWS().find(v => v.id === S.tab).fs, ...S.filters]
+            fs: [...(VIEWS().find(v => v.id === S.tab)?.fs ?? []), ...S.filters]
           });
           S.tab = "v" + n;
           S.filters = [];
@@ -1725,9 +1762,14 @@ export function start() {
           return drawView();
         }
         if (a === "addf") {
-          const f = $("#ff").value;
+          const f = must(document, "#ff", HTMLSelectElement).value,
+            fv = must(document, "#fv", HTMLSelectElement).value;
           closePop();
-          return addFilter({ f, op: $("#fo").value, v: FF[f].type === "num" ? +$("#fv").value : $("#fv").value });
+          return addFilter({
+            f,
+            op: must(document, "#fo", HTMLSelectElement).value,
+            v: FF[f].type === "num" ? +fv : fv
+          });
         }
         if (a === "mustmet") {
           closePop();
@@ -1738,45 +1780,48 @@ export function start() {
         if (!a) return;
       }
       if ((el = cl("[data-tab]")) && !cl("[data-go]") && !cl(".scr")) {
-        S.tab = el.dataset.tab;
+        S.tab = el.dataset.tab ?? "";
         S.cur = 0;
         return drawView();
       }
-      if ((el = cl("[data-peek]"))) return openPeek(+el.dataset.peek);
+      if ((el = cl("[data-peek]"))) return openPeek(Number(el.dataset.peek));
       if ((el = cl("[data-srow]"))) {
-        S.cur = +el.dataset.n;
+        S.cur = Number(el.dataset.n);
         return drawZone();
       }
       if ((el = cl("[data-row]"))) {
-        S.cur = +el.dataset.n;
-        if (t.closest("input")) return;
+        S.cur = Number(el.dataset.n);
+        if (cl("input")) return;
         drawZone();
-        return openPeek(+el.dataset.row);
+        return openPeek(Number(el.dataset.row));
       }
-      if ((el = cl("[data-go]"))) return go(el.dataset.go, el.dataset.tab, el.dataset.arg);
+      if ((el = cl("[data-go]"))) return go(el.dataset.go ?? "", el.dataset.tab, el.dataset.arg);
       if (!cl("#pop")) closePop();
-      if (t.id === "cmd") toggleCmd(false);
-      if (t.id === "help") toggleHelp(false);
+      if (hit(e, "#cmd")) toggleCmd(false);
+      if (hit(e, "#help")) toggleHelp(false);
     });
     document.addEventListener("change", e => {
-      if (e.target.id === "ff") syncFilterSelects();
+      if (hit(e, "#ff")) syncFilterSelects();
     });
     document.addEventListener("input", e => {
-      if (e.target.id === "q") {
-        S.q = e.target.value;
+      const q = field(e, "#q");
+      if (q) {
+        S.q = q.value;
         S.cur = 0;
         drawZone();
         suggest();
       }
-      if (e.target.id === "cmdq") {
+      const cq = field(e, "#cmdq");
+      if (cq) {
         cmdI = 0;
-        cmdList(e.target.value);
+        cmdList(cq.value);
       }
     });
     let seq = "",
       /** @type {ReturnType<typeof setTimeout> | undefined} */ seqT;
     document.addEventListener("keydown", e => {
-      const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !!e.target.isContentEditable,
+      const tg = e.target instanceof HTMLElement ? e.target : null,
+        typing = /INPUT|TEXTAREA|SELECT/.test(tg?.tagName ?? "") || !!tg?.isContentEditable,
         o01 = String(S.view).startsWith("o01-"),
         mod = e.metaKey || e.ctrlKey,
         k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1787,8 +1832,8 @@ export function start() {
       if (k === "Escape") {
         if (S.cmd) return toggleCmd(false);
         if (S.help) return toggleHelp(false);
-        if ($("#pop").classList.contains("on")) return closePop();
-        if (typing) return e.target.blur();
+        if (must(document, "#pop", HTMLElement).classList.contains("on")) return closePop();
+        if (typing) return tg?.blur();
         if (S.peek != null) {
           S.peek = null;
           return drawPeek();
@@ -1803,7 +1848,7 @@ export function start() {
         if (k === "ArrowDown" || k === "ArrowUp") {
           e.preventDefault();
           cmdI = Math.max(0, Math.min(cmdL.length - 1, cmdI + (k === "ArrowDown" ? 1 : -1)));
-          cmdList($("#cmdq").value);
+          cmdList(must(document, "#cmdq", HTMLInputElement).value);
           const on = $(".co.on");
           on && on.scrollIntoView({ block: "nearest" });
         }
@@ -1815,7 +1860,7 @@ export function start() {
         return;
       }
       if (typing) {
-        if (e.target.id === "q" && k === "Enter") {
+        if (hit(e, "#q") && k === "Enter") {
           const f = $("#sugg .po.first");
           if (f) f.click();
         }
@@ -1824,6 +1869,7 @@ export function start() {
       if (mod || e.altKey) return;
       if (seq === "g") {
         seq = "";
+        /** @type {{ [key: string]: string }} */
         const gm = o01
           ? {
               h: "o01-dash",
@@ -1838,7 +1884,8 @@ export function start() {
         if (gm[k]) return go(gm[k]);
         return;
       }
-      if (SC[S.view] && SC[S.view].key && SC[S.view].key(k, e, K) === true) return;
+      const sv = SC[S.view];
+      if (sv && sv.key && sv.key(k, e, K) === true) return;
       const cur = S.rows[S.cur];
       switch (k) {
         case "g":
@@ -1853,7 +1900,7 @@ export function start() {
             break;
           }
           if (S.view !== "people") go("people");
-          $("#q") && $("#q").focus();
+          one(document, "#q")?.focus();
           break;
         case "?":
           toggleHelp();
@@ -1904,7 +1951,7 @@ export function start() {
         case "f":
           if (S.view === "people") {
             const b = $('[data-pop="filter"]');
-            b && (($("#pop").dataset.k = "filter"), popFor("filter", b));
+            b && ((must(document, "#pop", HTMLElement).dataset.k = "filter"), popFor("filter", b));
           }
           break;
       }
@@ -1973,7 +2020,7 @@ export function start() {
 
     /* ---------- boot ---------- */
     document.body.dataset.chrome = CHROME ? "1" : "0";
-    const app = $("#app");
+    const app = must(document, "#app", HTMLElement);
     app.className = `app nav-${A.nav} table-${A.table}`;
     app.innerHTML =
       navHTML() +

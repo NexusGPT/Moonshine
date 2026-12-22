@@ -11,13 +11,21 @@
    Sample: while the server is not in real mode the panel carries the "sample" mark. */
 /** @import { Person } from "../../../src/screen-types.ts" */
 /** @typedef {{ title: string, company: string, town: string, from: string, to: string }} RoleValue */
-/** @typedef {string | string[] | string[][] | RoleValue} FldValue */
-/** @typedef {{ k: string, l: string, i: string, v: FldValue, on: boolean, pick?: string[], fixed?: boolean, wrap?: boolean, need?: boolean, was?: string, chips?: boolean, who?: boolean, role?: boolean }} Fld */
+/** @typedef {string | (string | string[])[] | RoleValue} FldValue */
+/** @typedef {{ k: string, l: string, i: string, on: boolean, pick?: string[], fixed?: boolean, wrap?: boolean, need?: boolean, who?: boolean }} FldBase */
+/** @typedef {FldBase & { role: true, chips?: false, was?: undefined, v: RoleValue }} RoleFld */
+/** @typedef {FldBase & { chips: true, role?: false, was?: undefined, v: (string | string[])[] }} ChipFld */
+/** @typedef {FldBase & { chips?: false, role?: false, was?: string, v: string }} TextFld */
+/** @typedef {RoleFld | ChipFld | TextFld} Fld */
+/** @typedef {{ written?: boolean, crmId?: string | number | null, available?: boolean, reason?: string, exists?: boolean, error?: { message?: string, field?: string }, field?: string }} WriteAnswer */
 /** @typedef {{ kind?: string, type?: string, text?: string, need?: string, to?: string }} WriteOpts */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { APP } from "../_kit/app.js";
+import { near, one } from "./dom.js";
 
+/** @typedef {{ kind: string, person: { id: string, name: string | null, linkedin: string | null, crmId: string | null }, fields: { [key: string]: FldValue }, leftOut: string[] }} WriteBody */
+/** @type {{ version: string, open: (person: Person | null | undefined, opts?: WriteOpts) => boolean, close: () => boolean, isOpen: () => boolean, body: () => WriteBody | null, phase: () => string }} */
 export let AppCrmWrite;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -109,9 +117,9 @@ export function start() {
       return [parts[0] || "", parts.length > 1 ? parts[parts.length - 1] : ""];
     };
     const yearsOf = (/** @type {Person} */ p) => {
-      if (Number.isFinite(+p.years) && +p.years > 0) return +p.years;
+      if (Number.isFinite(Number(p.years)) && Number(p.years) > 0) return Number(p.years);
       const ys = list(p.positions)
-        .map(x => +x.from)
+        .map(x => Number(x.from))
         .filter(Number.isFinite);
       return ys.length ? new Date().getFullYear() - Math.min(...ys) : 0;
     };
@@ -152,21 +160,49 @@ export function start() {
 
     /* one field: key, label, icon, value (text, list of texts, list of [name, level], or a role), sent or left out */
     /**
+     * @overload
+     * @param {string} k
+     * @param {string} l
+     * @param {string} i
+     * @param {string} v
+     * @param {Partial<FldBase> & { was?: string }} [extra]
+     * @returns {TextFld}
+     */
+    /**
+     * @overload
+     * @param {string} k
+     * @param {string} l
+     * @param {string} i
+     * @param {RoleValue} v
+     * @param {Partial<FldBase> & { role: true }} extra
+     * @returns {RoleFld}
+     */
+    /**
+     * @overload
+     * @param {string} k
+     * @param {string} l
+     * @param {string} i
+     * @param {(string | string[])[]} v
+     * @param {Partial<FldBase> & { chips: true }} extra
+     * @returns {ChipFld}
+     */
+    /**
      * @param {string} k
      * @param {string} l
      * @param {string} i
      * @param {FldValue} v
-     * @param {Partial<Fld>} [extra]
-     * @returns {Fld}
+     * @param {Partial<FldBase> & { was?: string, role?: boolean, chips?: boolean }} [extra]
      */
-    const fld = (k, l, i, v, extra) => ({
-      k,
-      l,
-      i,
-      v,
-      on: true,
-      ...extra
-    });
+    function fld(k, l, i, v, extra) {
+      return {
+        k,
+        l,
+        i,
+        v,
+        on: true,
+        ...extra
+      };
+    }
     const has = (/** @type {FldValue | undefined} */ v) =>
       Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? !!v.title : str(v) !== "";
 
@@ -251,13 +287,13 @@ export function start() {
     };
 
     /* ---------- drawing ---------- */
-    const vtext = f =>
+    const vtext = (/** @type {Fld} */ f) =>
       Array.isArray(f.v)
         ? f.v.map(x => (Array.isArray(x) ? (x[1] ? `${x[0]} ${x[1]}` : x[0]) : x)).join(", ")
         : f.role
           ? `${f.v.title}, ${f.v.company}`
           : str(f.v);
-    function vhtml(f) {
+    function vhtml(/** @type {Fld} */ f) {
       if (!has(f.v)) return `<span class="e bwp-ns">${NS}</span>`;
       if (f.chips)
         return `<span class="bwp-chips">${f.v.map(x => (Array.isArray(x) ? `<span class="bwp-c">${esc(x[0])}${x[1] ? ` <small>${esc(x[1])}</small>` : ""}</span>` : `<span class="bwp-c">${esc(x)}</span>`)).join("")}</span>`;
@@ -265,23 +301,23 @@ export function start() {
         return `<span class="bwp-chg"><span class="pill t-mute">${esc(f.k === "source" ? srcLab(f.was) : f.was)}</span>${ic("arrow-right", "to")}<b>${esc(f.k === "state" ? lab(f.v) : f.k === "source" ? srcLab(f.v) : f.v)}</b></span>`;
       return f.wrap
         ? esc(f.v)
-        : `<span class="e">${esc(f.k === "state" ? lab(f.v) : f.k === "source" ? srcLab(f.v) : f.v)}</span>`;
+        : `<span class="e">${esc(f.k === "state" ? lab(String(f.v)) : f.k === "source" ? srcLab(String(f.v)) : f.v)}</span>`;
     }
-    const tick = f =>
+    const tick = (/** @type {Fld} */ f) =>
       `<span class="bwp-tk ${f.on ? "on" : ""}" role="checkbox" tabindex="-1" aria-checked="${f.on}" data-bw-tick="${f.k}" title="${f.on ? "Leave this field out" : "Send this field"}">${f.on ? ic("check") : ""}</span>`;
     const locked = () => S.phase === "writing";
-    function acts(f, leave = true) {
+    function acts(/** @type {Fld} */ f, leave = true) {
       if (locked() || f.fixed) return "";
       return `<span class="bwp-a"><button class="bwp-b" data-bw-change="${f.k}">Change</button>${leave && !f.need ? `<button class="bwp-b" data-bw-leave="${f.k}">Leave out</button>` : ""}</span>`;
     }
-    function editor(f) {
+    function editor(/** @type {Fld} */ f) {
       if (f.pick)
         return `<select class="bwp-in" data-bw-input="${f.k}" aria-label="${esc(f.l)}">${f.pick.map(x => `<option value="${esc(x)}"${x === f.v ? " selected" : ""}>${esc(f.k === "state" ? lab(x) : f.k === "source" ? srcLab(x) : x)}</option>`).join("")}</select>`;
       if (f.wrap)
         return `<textarea class="bwp-in" rows="3" data-bw-input="${f.k}" aria-label="${esc(f.l)}">${esc(vtext(f))}</textarea>`;
       return `<input class="bwp-in" data-bw-input="${f.k}" aria-label="${esc(f.l)}" value="${esc(vtext(f))}">`;
     }
-    function line(f) {
+    function line(/** @type {Fld} */ f) {
       const out = !f.on && has(f.v),
         bad = S.phase === "refused" && S.field === f.k,
         ed = S.edit === f.k;
@@ -295,12 +331,18 @@ export function start() {
           : acts(f);
       return `<div class="bwp-r ${bad ? "bad" : ""} ${out ? "out" : ""} ${ed ? "edit" : ""}" data-f="${f.k}" tabindex="0">${tick(f)}${ic(f.i)}<span class="bwp-l">${esc(f.l)}</span><span class="bwp-v ${f.wrap ? "wrap" : ""}">${ed ? editor(f) : vhtml(f)}</span>${ed ? `<span class="bwp-a on"><button class="bwp-b" data-bw-save="${f.k}">Done</button></span>` : right}</div>`;
     }
-    const get = k => S.F.find(f => f.k === k);
+    const get = (/** @type {string | null} */ k) => S.F.find(f => f.k === k);
+    /* a field the panel always draws for this kind: its absence is a bug */
+    const must = (/** @type {string} */ k) => {
+      const f = get(k);
+      if (!f) throw new Error(`Missing field ${k}`);
+      return f;
+    };
     function who() {
-      const W = ["first", "last", "title", "town", "country"].map(get),
+      const W = ["first", "last", "title", "town", "country"].map(k => must(k)),
         ed = W.find(f => f.k === S.edit);
       if (ed) return W.map(line).join("");
-      const span = f =>
+      const span = (/** @type {Fld} */ f) =>
         `${tick(f)}<span data-f="${f.k}" class="${f.on ? "" : "out"}">${has(f.v) ? esc(f.v) : NS}</span>`;
       return `<div class="bwp-who" tabindex="0"><b>${span(W[0])} ${span(W[1])}</b><span class="s">${span(W[2])} · ${span(W[3])}, ${span(W[4])}</span>${locked() ? "" : `<span class="bwp-a"><button class="bwp-b" data-bw-change="first">Change</button></span>`}</div>`;
     }
@@ -310,8 +352,13 @@ export function start() {
       ({ candidate: "Add to the CRM", note: "Add a note in the CRM", state: "Change the state in the CRM" })[S.kind];
     const head = () =>
       `<header class="bwp-hd"><h2>${TITLE()}</h2>${SMP()}<span class="sp"></span><button class="bwp-x" aria-label="Close" data-bw-close>${ic("x")}</button></header>`;
+    /* the person the panel is open on: the panel is drawn only while one is set */
+    const who1 = () => {
+      if (!S.person) throw new Error("The panel has no person");
+      return S.person;
+    };
     function target() {
-      const p = S.person;
+      const p = who1();
       if (S.kind === "candidate")
         return `<div class="bwp-cnt" data-bw-target>${ic("user-plus")}<span>A new candidate in the CRM · <b data-bw-count>${n()} fields</b> will be written</span><span class="sp"></span>${locked() ? "" : `<button class="bwp-sw" role="switch" aria-checked="${S.choose}" data-bw-choose><i class="t"></i>Choose fields</button>`}</div>`;
       const no = crmNo(p);
@@ -319,7 +366,7 @@ export function start() {
     }
     const dncLine = () =>
       dnc(S.person)
-        ? `<div class="bwp-note" data-bw-dnc>${ic("ban")}<span>The CRM marks ${esc(S.person.name)} "Do not contact". A note only: the note does not change the mark, and ${esc(APPBRAND.name)} writes no message to this person.</span></div>`
+        ? `<div class="bwp-note" data-bw-dnc>${ic("ban")}<span>The CRM marks ${esc(who1().name)} "Do not contact". A note only: the note does not change the mark, and ${esc(APPBRAND.name)} writes no message to this person.</span></div>`
         : "";
     const offLine = () =>
       S.server && !enabled() && S.phase !== "off"
@@ -364,7 +411,7 @@ export function start() {
       return `<footer class="bwp-ft"><span class="muted" data-bw-nothing>${why}</span><span class="sp"></span><button class="btn" data-bw-close>Cancel</button><button class="btn pri" data-bw-write ${can ? "" : "disabled"}>${ic(again ? "rotate-cw" : "database")}${again ? "Try again" : "Write to the CRM"}</button></footer>`;
     }
     function result() {
-      const p = S.person;
+      const p = who1();
       if (S.phase === "exists")
         return `<div class="bwp-ok" data-bw-exists><span class="tile">${ic("database")}</span><h3>Already in the CRM</h3><p>The CRM already holds ${esc(p.name)} as candidate <span class="num">${esc(S.crmId)}</span>. Nothing was written.</p><div class="row"><button class="btn pri" data-bw-asnote>${ic("sticky-note")}Add a note instead</button><button class="btn" data-bw-close>Close</button></div></div>`;
       const what =
@@ -372,14 +419,14 @@ export function start() {
           ? `${esc(p.name)} is in the CRM as candidate <span class="num">${esc(S.crmId)}</span>. ${S.sent} fields written, with you as owner.`
           : S.kind === "note"
             ? `The note is in the CRM as action <span class="num">${esc(S.crmId)}</span>.`
-            : `${esc(p.name)} is now "${esc(get("state").v)}" in the CRM.`;
+            : `${esc(p.name)} is now "${esc(must("state").v)}" in the CRM.`;
       return `<div class="bwp-ok" data-bw-ok><span class="tile">${ic("check")}</span><h3>Written to the CRM</h3><p>${what}</p><div class="row"><button class="btn" data-bw-close>Close</button></div></div>`;
     }
     function inner() {
       if (S.phase === "written" || S.phase === "exists") return `${head()}${result()}`;
       let body;
       if (S.kind === "candidate") {
-        const L = k => line(get(k));
+        const L = (/** @type {string} */ k) => line(must(k));
         body =
           `${who()}${["email", "source", "state", "avail", "mob", "comment"].map(L).join("")}<div class="bwp-st">Skills and background</div>${["skills", "band", "training", "langs", "diplomas", "expert", "activity", "tools"].map(L).join("")}` +
           (S.F.some(f => f.role)
@@ -403,40 +450,41 @@ export function start() {
         }
         return;
       }
-      const first = !S.el;
-      if (first) {
-        S.el = document.createElement("aside");
-        S.el.setAttribute("data-bw-panel", "");
-        S.el.setAttribute("role", "dialog");
-        S.el.setAttribute("aria-label", "Add to the CRM");
-        document.body.appendChild(S.el);
-        bind(S.el);
+      let el = S.el;
+      const first = !el;
+      if (!el) {
+        el = document.createElement("aside");
+        S.el = el;
+        el.setAttribute("data-bw-panel", "");
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-label", "Add to the CRM");
+        document.body.appendChild(el);
+        bind(el);
       } else {
-        const b = S.el.querySelector("[data-bw-scroll]");
+        const b = one(el, "[data-bw-scroll]");
         if (b) S.top = b.scrollTop;
       }
       const fit = S.kind !== "candidate" || S.phase === "written" || S.phase === "exists";
-      S.el.className =
+      el.className =
         `bwp-p ${fit ? "fit" : ""} ${S.choose ? "choose" : ""} ${locked() ? "ro" : ""} ${first ? "bwp-enter" : ""}`
           .replace(/\s+/g, " ")
           .trim();
-      S.el.setAttribute("data-bw-kind", S.kind);
-      S.el.setAttribute("data-bw-phase", S.phase);
+      el.setAttribute("data-bw-kind", S.kind);
+      el.setAttribute("data-bw-phase", S.phase);
       /* as drawn: the panel sits under the page's top bar (the crumbs stay in sight), 8 px from the edges */
-      const bar = document.querySelector(".main > .top"),
+      const bar = one(document, ".main > .top"),
         y = bar && bar.offsetHeight ? Math.round(bar.getBoundingClientRect().bottom) + 8 : 8;
-      S.el.style.top = y + "px";
-      S.el.style.maxHeight = `calc(100vh - ${y + 8}px)`;
-      S.el.innerHTML = inner();
+      el.style.top = y + "px";
+      el.style.maxHeight = `calc(100vh - ${y + 8}px)`;
+      el.innerHTML = inner();
       if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
-      const b = S.el.querySelector("[data-bw-scroll]");
+      const b = one(el, "[data-bw-scroll]");
       if (b) b.scrollTop = S.top;
-      if (first)
-        S.el.addEventListener("animationend", () => S.el && S.el.classList.remove("bwp-enter"), { once: true });
-      const inp = S.el.querySelector("[data-bw-input]");
+      if (first) el.addEventListener("animationend", () => S.el && S.el.classList.remove("bwp-enter"), { once: true });
+      const inp = one(el, "[data-bw-input]");
       if (inp) {
         inp.focus();
-        if (inp.setSelectionRange && inp.tagName !== "SELECT")
+        if (inp instanceof HTMLInputElement || inp instanceof HTMLTextAreaElement)
           inp.setSelectionRange(inp.value.length, inp.value.length);
       }
     }
@@ -456,7 +504,8 @@ export function start() {
       draw();
     }
     function bodyOf() {
-      const p = S.person,
+      const p = who1(),
+        /** @type {{ [key: string]: FldValue }} */
         fields = {};
       for (const f of sends()) fields[f.k] = f.v;
       return {
@@ -478,7 +527,10 @@ export function start() {
       S.phase = "writing";
       S.edit = null;
       draw();
-      let r, b;
+      /** @type {Response} */
+      let r;
+      /** @type {WriteAnswer | null} */
+      let b;
       try {
         r = await fetch(PATH, {
           method: "POST",
@@ -513,10 +565,13 @@ export function start() {
     }
 
     /* ---------- clicks and keys inside the panel ---------- */
-    function saveEdit(k) {
+    function saveEdit(/** @type {string} */ k) {
       const f = get(k),
-        el = S.el && S.el.querySelector(`[data-bw-input="${k}"]`);
-      if (!f || !el) {
+        el = S.el && one(S.el, `[data-bw-input="${k}"]`);
+      if (
+        !f ||
+        !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)
+      ) {
         S.edit = null;
         return;
       }
@@ -540,9 +595,10 @@ export function start() {
       if (S.phase === "refused" && S.field === k) S.field = null;
       S.edit = null;
     }
-    function bind(el) {
+    function bind(/** @type {HTMLElement} */ el) {
       el.addEventListener("click", e => {
-        const t = e.target.closest(
+        const t = near(
+          e,
           "[data-bw-close],[data-bw-choose],[data-bw-tick],[data-bw-leave],[data-bw-send],[data-bw-change],[data-bw-save],[data-bw-write],[data-bw-asnote]"
         );
         if (!t || !el.contains(t)) return;
@@ -550,7 +606,7 @@ export function start() {
         const d = t.dataset;
         if (t.hasAttribute("data-bw-close")) return close();
         if (t.hasAttribute("data-bw-write")) {
-          if (!t.disabled) write();
+          if (!(t instanceof HTMLButtonElement && t.disabled)) write();
           return;
         }
         if (locked()) return;
@@ -574,15 +630,15 @@ export function start() {
         } else if (d.bwSave) saveEdit(d.bwSave);
         else if (t.hasAttribute("data-bw-asnote")) {
           const id = S.crmId;
-          return open({ ...S.person, crmId: id }, { ...S.opts, kind: "note" });
+          return open({ ...who1(), crmId: id ?? undefined }, { ...S.opts, kind: "note" });
         }
         draw();
       });
       el.addEventListener("keydown", e => {
-        const inp = e.target.closest && e.target.closest("[data-bw-input]");
+        const inp = near(e, "[data-bw-input]");
         if (inp && e.key === "Enter" && inp.tagName !== "TEXTAREA") {
           e.preventDefault();
-          saveEdit(inp.dataset.bwInput);
+          saveEdit(inp.dataset.bwInput ?? "");
           draw();
         } else if (inp && e.key === "Escape") {
           e.preventDefault();
@@ -592,9 +648,9 @@ export function start() {
         }
       });
       el.addEventListener("change", e => {
-        const inp = e.target.closest && e.target.closest("select[data-bw-input]");
+        const inp = near(e, "select[data-bw-input]");
         if (inp) {
-          saveEdit(inp.dataset.bwInput);
+          saveEdit(inp.dataset.bwInput ?? "");
           draw();
         }
       });
@@ -604,22 +660,25 @@ export function start() {
       "keydown",
       e => {
         if (!S.open) return;
-        if (e.key === "Escape" && !(e.target.closest && e.target.closest("[data-bw-input]"))) {
+        if (e.key === "Escape" && !near(e, "[data-bw-input]")) {
           e.stopImmediatePropagation();
           e.preventDefault();
           if (S.phase !== "writing") close();
           return;
         }
-        if (!(S.el && S.el.contains(e.target)) && !e.metaKey && !e.ctrlKey) e.stopImmediatePropagation();
+        if (!(S.el && e.target instanceof Node && S.el.contains(e.target)) && !e.metaKey && !e.ctrlKey)
+          e.stopImmediatePropagation();
       },
       true
     );
 
     /* ---------- open and close ---------- */
+    /** @param {Person | null | undefined} person @param {WriteOpts} [opts] */
     function open(person, opts) {
       if (!person || typeof person !== "object") return false;
       const o = opts || {};
-      let kind = ["candidate", "note", "state"].includes(o.kind) ? o.kind : crmNo(person) ? "note" : "candidate";
+      let kind =
+        o.kind && ["candidate", "note", "state"].includes(o.kind) ? o.kind : crmNo(person) ? "note" : "candidate";
       if (kind === "candidate" && crmNo(person))
         kind = "note"; /* a person already in CRM gets a note or a state change, never a second record */
       if (dnc(person)) kind = "note"; /* Do not contact: a note only */
@@ -654,7 +713,7 @@ export function start() {
     }
 
     /* a click on any element carrying data-crm-write opens the panel for its person */
-    function personOfEl(el) {
+    function personOfEl(/** @type {HTMLElement} */ el) {
       const K = APP,
         a = el.getAttribute("data-crm-person");
       if (K && K.P && a != null && a !== "" && K.P[+a]) return K.P[+a];
@@ -666,8 +725,8 @@ export function start() {
       return null;
     }
     document.addEventListener("click", e => {
-      const el = e.target.closest && e.target.closest("[data-crm-write]");
-      if (!el || el.disabled || (S.el && S.el.contains(el))) return;
+      const el = near(e, "[data-crm-write]");
+      if (!el || (el instanceof HTMLButtonElement && el.disabled) || (S.el && S.el.contains(el))) return;
       const p = personOfEl(el);
       if (!p) return;
       e.preventDefault();

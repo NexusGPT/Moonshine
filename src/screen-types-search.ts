@@ -1,5 +1,5 @@
 /* The shapes of a search and of its value lists. Types only; screen-types.ts hands them on. */
-import type { App, Person, PersonPrivate, SearchRun, ServicePerson } from "./screen-types.ts";
+import type { App, Person, PersonPrivate, ServicePerson } from "./screen-types.ts";
 import type { NewNeedCriterion, NewNeedFollowUp, NewNeedState, NewNeedSuggestion } from "./screen-types-answers.ts";
 
 /* ---------- the searches of a need (ui/screen-searches.js) ---------- */
@@ -40,6 +40,8 @@ export interface AiRead {
   /** what is in no field of the search: set aside, or a soft trait */
   aside?: { kind: string; label?: string; words?: string }[];
   added?: { [fieldId: string]: string[] };
+  /** how long the read took */
+  ms?: number | null;
 }
 
 /** What the connector left out, by check. */
@@ -82,6 +84,8 @@ export interface RunProgress {
 export interface SearchMiss {
   t: string;
   msg?: string;
+  /** the vendor that gave the answer */
+  v?: string;
   lb?: LeftOut[];
   read?: number;
   excl?: number;
@@ -96,25 +100,33 @@ export interface SearchMiss {
 
 /** The widen actions of a search and what they found. */
 export interface Widen {
-  acts?: { kind: string; value: string }[];
-  runs?: { kind: string; value: string; label: string; found: number; fresh: number; at: string }[];
-  by?: { [personId: string]: string[] };
+  acts?: { kind: string; value: string; label?: string }[];
+  runs: { kind: string; value: string; label: string; found: number; fresh: number; at: string }[];
+  by: { [personId: string]: string[] };
 }
 
 /** What a search keeps of one field of the people search (S.fields). */
 export interface SearchFieldState {
   inc: string[];
   exc: string[];
-  range?: number[] | null;
+  range?: (number | null)[] | null;
   /** the key words: their groups, labels and the groups left off */
   groups?: string[][];
-  labels?: string[];
-  more?: string[][] | null;
+  labels?: (string | null)[];
+  more?: KeywordOffer[] | null;
 }
 
 /** The employer concept the AI added to the job titles of a search. */
 export interface Employer {
   titles: { concept: string; label: string; why?: string };
+}
+
+/** The people search's own reading of one person against the criteria (the answer's fit). */
+export interface SearchFit {
+  score?: number;
+  reason?: string;
+  checks?: { verdict: string; label: string; field?: string; evidence?: string }[];
+  [key: string]: unknown;
 }
 
 /** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.mjs). */
@@ -171,7 +183,7 @@ export interface SearchRec {
   k: string;
   cls?: string;
   /** its place in the list of searches of the needs object */
-  at: number;
+  at?: number;
   name: string;
   src: string;
   ic: string;
@@ -227,8 +239,13 @@ export interface SearchRec {
   pdlRawKey?: string | null;
   notSearched?: string[];
   loose?: string[];
+  /** the loosening changes the person ticked and ran, the last 20 */
+  loosened?: { id: string; from: string; to: string; n?: number | null; at: string }[];
+  /** the ids the shared document held for the search before the list moved to its own document */
+  ids?: string[];
+  newIds?: string[];
   pdlRaw?: { [personId: string]: PersonPrivate } | null;
-  pdlPeople?: Person[];
+  pdlPeople?: Partial<Person>[];
   wd?: Widen | null;
   wdOK?: boolean;
   vend?: string | null;
@@ -296,12 +313,35 @@ declare global {
     __soMo?: boolean;
     __so?: boolean;
     __o01sr?: boolean;
+    /** the HTML last drawn in the layer under the search box (screen.js) */
+    _h?: string | null;
+  }
+  interface Window {
+    /** set by a check to ask the people count where the page would not */
+    __appPdlCountAsk?: boolean;
+    /** set only by a test before the page loads: lifts the rule that asks no company icon */
+    APP_ICON_TEST?: boolean;
+    /** the test hook of ui/main.js: every shared value and module export by name; the ones a test reads */
+    moonshine: {
+      AppStore: typeof import("../public/app/ui/store.js").AppStore;
+      APPWORDS: typeof import("../public/app/ui/words.js").APPWORDS;
+      O01X: typeof import("../public/app/ui/data.js").O01X;
+    };
+  }
+  interface Node {
+    /** the HTML a node was drawn from (screen.js morph) */
+    _src?: string | null;
+    __nsx?: boolean;
   }
   interface Event {
     __o6?: boolean;
     __nx?: boolean;
   }
   interface Window {
+    __appPdlAsk?: boolean;
+    __appPdlStatusAsk?: boolean;
+    __appPdlFake?: boolean;
+    __appPdlCountAsk?: boolean;
     NeedClarification: {
       card(K: App, s: NewNeedState): string;
       mount(
@@ -324,6 +364,8 @@ declare global {
     };
     /** the icon library of the page (a script tag); it draws the icons named in data-lucide */
     lucide?: { createIcons(options?: object): void };
+    /** the value lists of the manual search, by field id (lists.js) */
+    O01LISTS?: { [fieldId: string]: ListDef };
   }
 }
 
@@ -343,6 +385,8 @@ export interface BoxMenu {
   from: string;
   a?: number;
   k?: string;
+  /** the field the menu was opened on, kept while a field is chosen for a piece */
+  kk?: string;
   focus?: boolean;
 }
 
@@ -359,23 +403,36 @@ export interface BoxState {
   items: { act: string; k?: string; v?: string }[];
   box: Element | null;
   av?: boolean;
-  selFn?: ((e: Event) => void) | null;
+  selFn?: (() => void) | null;
   pump?: (now?: boolean) => void;
   paint?: () => void;
 }
 
 /** What the sentence service answered for the box: its fields, and what its next question hands back. */
 export interface BoxAnswer {
+  available?: boolean;
   text?: string;
-  fields?: { field: string; type?: string; text: string; unsure?: string }[];
+  fields?: { field: string; type?: string; text: string; unsure?: boolean | string }[];
   identified?: object[];
   session?: string;
 }
 
+/** A profile Find similar starts from: a person ("p"), a pasted address ("li") or a resume ("cv", with the fields read from it). */
+export interface SimSeed {
+  t: string;
+  id?: string;
+  name?: string;
+  url?: string;
+  size?: number;
+  st?: string;
+  f?: { field: string; type?: string; text: string }[] | null;
+}
+
 /** The settings of the Find similar window for one need. */
 export interface SimilarSettings {
-  seeds: { t: string; id?: string; name?: string; url?: string }[] | null;
-  ed: { [key: string]: string[] };
+  seeds: SimSeed[] | null;
+  /** the values a person added to a part and took from it, by part */
+  ed: { [key: string]: { add?: string[]; rm?: string[] } };
   off: { [key: string]: boolean | number };
   depth: number;
   max: number;
@@ -396,5 +453,32 @@ export interface SearchUi {
   q?: string;
   bool?: string;
   src?: string[];
-  presets?: object[];
+  presets?: {
+    at: string;
+    need: number;
+    groups: { id: string; inc: string[]; exc: string[]; range: number[] | null; expr: string | null }[];
+  }[];
+}
+
+/** A run of a search as the server and the page keep it. */
+export interface SearchRun {
+  id?: string;
+  status?: string;
+  taken?: number | string | null;
+  total?: number | null;
+  found?: number | null;
+  max?: number | null;
+  running?: boolean;
+  line?: string;
+  src?: string;
+  filtered?: number;
+  ns?: NotSearched[];
+  lb?: LeftOut[];
+  prev?: string[];
+  by?: string;
+  kind?: string;
+  at?: string;
+  people?: ServicePerson[];
+  error?: string;
+  done?: boolean;
 }

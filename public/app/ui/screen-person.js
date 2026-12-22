@@ -1,5 +1,6 @@
 /* The profile of a person, above the needs (view o01-person). Written by the helper v3-person. */
-/** @import { App, Need, Needs, Person, Screen } from "../../../src/screen-types.ts" */
+/** @import { AskResult } from "./reason.js" */
+/** @import { App, FoundRecord, Need, NeedAdded, Needs, Person, Screen } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { O01CLOCK, O01ICON, O01LOGO } from "./data.js";
@@ -12,6 +13,7 @@ import { O01NEEDADD } from "./screen-searches.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
+import { must } from "./dom.js";
 
 /** @typedef {{ id: string, name?: string, type?: string, label?: string, size?: number, at?: string }} PFile */
 /** @typedef {{ st: string, files: PFile[], fresh?: boolean }} FileSlot */
@@ -26,7 +28,7 @@ import { saidOf } from "./verdicts.js";
 /** What this screen keeps by the place of a person: the needs left and the notes written here. */
 /** @typedef {{ add: Record<string, never>, out: { [place: string]: number[] }, sc: Record<string, never>, notes: { [place: string]: { t: string, at: string }[] }, ch: string }} PnMine */
 /** @typedef {{ n: number, s: number, sc: number | null, at: string, real?: boolean, added?: boolean }} NeedMember */
-/** @typedef {NeedMember & { need: Need, cl: { why?: string, at?: string } | null, ok: boolean, how: string }} NeedRow */
+/** @typedef {NeedMember & { need: Need, cl: ReturnType<Needs["needClosed"]>, ok: boolean, how: string }} NeedRow */
 /** the person the panel of People hands over: a person of the copy, with its CRM id */
 /** @typedef {{ bo?: { id: string | null }, linkedin?: string | null, linkedinFrom?: string | null, id?: undefined, vendor?: undefined }} FxPanelPerson */
 /** @typedef {{ key: string, li: string | null, lf: string | null, vendorId: string | null }} FxWho */
@@ -77,6 +79,7 @@ export function start() {
       STEPS = AW.stages; /* the six stage names of the settings (ui/words.js); a step is kept as its number 0 to 5 */
     const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"],
       STONE = ["mute", "ink", "sky", "warn", "good", "info"];
+    /** @type {{ [level: string]: string }} */
     /** @type {{ [level: string]: string }} */
     const LV = {
       NATIVE_OR_BILINGUAL: "Native or bilingual",
@@ -353,7 +356,7 @@ export function start() {
       const esc = (/** @type {unknown} */ s) =>
         String(s == null ? "" : s).replace(
           /[&<>"']/g,
-          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
         );
       const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
       const kind = (/** @type {PFile} */ f) => {
@@ -367,8 +370,8 @@ export function start() {
         doc: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         slides: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
       };
-      const size = (/** @type {number} */ n) => {
-        n = +n || 0;
+      const size = (/** @type {number | undefined} */ n) => {
+        n = Number(n) || 0;
         return n >= 1048576
           ? (Math.round(n / 104857.6) / 10).toLocaleString("en-GB") + " MB"
           : Math.max(1, Math.round(n / 1024)) + " KB";
@@ -398,7 +401,7 @@ export function start() {
       const ORD = { slides: 0, pdf: 1, doc: 2 };
       const order = (/** @type {PFile[]} */ fs) =>
         fs
-          .map((f, i) => [f, i])
+          .map(/** @returns {[PFile, number]} */ (f, i) => [f, i])
           .sort((a, b) => ORD[kind(a[0])] - ORD[kind(b[0])] || a[1] - b[1])
           .map(x => x[0]);
       const labels = (/** @type {PFile[]} */ fs) => {
@@ -556,7 +559,8 @@ export function start() {
               .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("read " + r.status))))
               .then(b => new Uint8Array(b))
         }));
-        const v = (VW = { ov, person, fid, h: null, key: null });
+        VW = { ov, person, fid, h: null, key: null };
+        const v = VW;
         /* Escape: the viewer closes itself (need-doc.js listens first); the pop-up then goes with it. A click on the darkened part closes too. */
         v.key = (/** @type {KeyboardEvent} */ e) => {
           if (e.key === "Escape" && VW === v && !v.h) shut(true);
@@ -569,10 +573,10 @@ export function start() {
           id: "person." + person,
           files,
           key: fid,
-          slot: ov.firstElementChild,
+          slot: must(ov, ".o01fl-slot", HTMLElement),
           K: APP,
-          onChange: (/** @type {string} */ k, /** @type {{ key?: string } | undefined} */ d) => {
-            if (k === "viewer-open" && d && d.key) v.fid = d.key;
+          onChange: (/** @type {string} */ k, /** @type {{ [key: string]: unknown } | undefined} */ d) => {
+            if (k === "viewer-open" && d && typeof d.key === "string" && d.key) v.fid = d.key;
             if (k === "viewer-close" && VW === v) setTimeout(() => shut(true), 0);
           }
         });
@@ -639,7 +643,7 @@ export function start() {
       const esc = (/** @type {unknown} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
-          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
         );
       const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
       const real = () => !!(O01COPY && O01COPY.mode === "real");
@@ -844,7 +848,7 @@ export function start() {
       const esc = (/** @type {string} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
-          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
         );
       /* the circle: cls = the circle's own classes ("av o01pp-avb"), letters = its escaped letters, lazy = the list (asked in view only) */
       /** @param {boolean} [lazy] */
@@ -916,7 +920,7 @@ export function start() {
       const esc = (/** @type {unknown} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
-          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
         );
       const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
       const MON = [
@@ -1064,7 +1068,7 @@ export function start() {
             : "",
           lg.length
             ? lab("Languages", lg.length) +
-              `<div class="o01pn-lg">${lg.map(l => `<div data-pfx-lang><b>${esc(l.name)}</b><small>${esc(LV[l.level] || txt(l.level))}</small></div>`).join("")}</div>`
+              `<div class="o01pn-lg">${lg.map(l => `<div data-pfx-lang><b>${esc(l.name)}</b><small>${esc(LV[l.level || ""] || txt(l.level))}</small></div>`).join("")}</div>`
             : ""
         ].join("");
       }
@@ -1220,10 +1224,11 @@ export function start() {
       );
       /* SAVED: the people added to a need on People or here (X.needs[i].added, the source People reads). */
       /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, O01NEEDPPL.who) is not in it */
-      const aid = a => (a && typeof a === "object" ? a.id : a),
+      const aid = (/** @type {string | number | Partial<NeedAdded> | null | undefined} */ a) =>
+          a && typeof a === "object" ? a.id : a,
         outOf = (/** @type {Need} */ n, /** @type {Person} */ p) => {
           const W = O01NEEDPPL;
-          return !!(W && p && Array.isArray(n.gone) && n.gone.includes(W.who(p)));
+          return !!(W && p && Array.isArray(n.gone) && n.gone.includes(W.who(p) ?? ""));
         };
       X.needs.forEach(n =>
         (n.added || []).forEach(a => {
@@ -1236,9 +1241,9 @@ export function start() {
           if (m && !outOf(n, K.P[j]) && !m.some(x => x.n === n.i))
             m.push({
               n: n.i,
-              s: a.s || 0,
-              sc: a.sc == null ? null : a.sc,
-              at: a.at || "Today",
+              s: (typeof a === "object" && a.s) || 0,
+              sc: typeof a !== "object" || a.sc == null ? null : a.sc,
+              at: (typeof a === "object" && a.at) || "Today",
               added: true,
               real: !!(X.real && X.open && n === X.open)
             });
@@ -1298,7 +1303,7 @@ export function start() {
       const lf = cp && cp.linkedinFrom !== undefined ? cp.linkedinFrom : p.linkedinFrom,
         liTip = lf === "crm" ? "From CRM" : lf === "file" ? "From their CV" : "";
       return `<section class="card o01pn-head"><div class="o01pn-ban"></div>
-      <div class="o01pn-id">${REAL(K) && p.bo && p.bo.id ? PH.circle(p.bo.id, (B.copy[p.bo.id] && B.copy[p.bo.id].person && B.copy[p.bo.id].person.photo) || p.photo || null, 104, K.esc(p.initials || ini(K, p.name)), "av") : K.av(p, 104)}<div class="o01pn-who"><h1>${E(p.name)}${p.open_to_work ? K.pill("Open to work", "good") : ""}${data(K).canContact && !data(K).canContact(p) ? `<span class="pill t-bad o01pn-dnc">${K.ic("ban")}Do not contact</span>` : ""}</h1>${p.headline || !REAL(K) ? `<p>${E(p.headline)}</p>` : ""}
+      <div class="o01pn-id">${REAL(K) && p.bo && p.bo.id ? PH.circle(String(p.bo.id), (cp && cp.photo) || p.photo || null, 104, K.esc(p.initials || ini(K, p.name)), "av") : K.av(p, 104)}<div class="o01pn-who"><h1>${E(p.name)}${p.open_to_work ? K.pill("Open to work", "good") : ""}${data(K).canContact && !data(K).canContact(p) ? `<span class="pill t-bad o01pn-dnc">${K.ic("ban")}Do not contact</span>` : ""}</h1>${p.headline || !REAL(K) ? `<p>${E(p.headline)}</p>` : ""}
         <div class="o01pn-meta"><span>${K.ic("map-pin")}${E(p.location || (REAL(K) ? "Not stated" : ""))}</span>${p.years_total != null ? `<span>${K.ic("clock")}${p.years_total} years of experience</span>` : ""}${pos.company ? `<span>${K.ic("building-2")}${E(pos.company)}</span>` : ""}${li ? `<a class="o01pn-li o01pf-fxli" href="${E(li)}" target="_blank" rel="noopener"${liTip ? ` data-tip="${liTip}"` : ""}>${K.ic("linkedin")}${APPSERVICE.searchHead} profile${K.ic("arrow-up-right")}</a>` : ""}</div></div>
         <div class="o01pn-acts">${FX.head(K, p)}<button class="btn" data-crm-write="${p.bo && p.bo.id ? "note" : "candidate"}" data-crm-person="${K.idx(p)}">${K.ic(p.bo && p.bo.id ? "sticky-note" : "database")}${p.bo && p.bo.id ? "Note in the CRM" : "Add to the CRM"}</button><button class="btn pri" data-pn-add>${K.ic("plus")}Add to a need</button><a class="btn" data-go="o01-people">${K.ic("users")}All people</a></div></div></section>`;
     }
@@ -1309,7 +1314,7 @@ export function start() {
     /* the profile of a person of the copy: every job newest first (its text cut at four lines), the diplomas and the training, the CV files */
     function profileCopy(/** @type {App} */ K, /** @type {Person} */ p, /** @type {CrmCopy} */ a) {
       const q = a.person || {},
-        id = p.bo.id,
+        id = String(p.bo?.id ?? ""),
         E = (/** @type {unknown} */ v) => K.esc(String(v)),
         jobs = PC.newest(q.positions),
         dip = PC.list(q.diplomas),
@@ -1319,7 +1324,7 @@ export function start() {
       B.fade[id] = 1;
       const lg = (
           (q.languageLevels || []).length
-            ? q.languageLevels
+            ? q.languageLevels || []
             : (q.languages || []).map(x => (typeof x === "string" ? { name: x } : x))
         ).filter(l => l && l.name),
         sk = (q.skills || p.skills || []).filter(Boolean);
@@ -1338,7 +1343,7 @@ export function start() {
           .join("") + (tr ? `<div class="o01pc-tr"><small>Training</small>${PC.clip(K, tr, 4, id + ":tr")}</div>` : "");
       /* person-files r1: the Files block right under Experience (the files Moonshine keeps; CRM's own count of CV files as its quiet foot) */
       const fc = FL.count(id),
-        files = `<section class="card o01pn-s o01pc-files ${fd}" data-fl-sec><h3>Files<span class="cntb" data-fl-n="${E(id)}" ${fc ? "" : "hidden"}>${fc || ""}</span></h3>${FL.block(id, 0, n > 0 ? `<p class="o01fl-extra" data-pc-cvn>${K.ic("database")}<span>${plural(n, "CV file")} in the CRM</span></p>` : "")}</section>`;
+        files = `<section class="card o01pn-s o01pc-files ${fd}" data-fl-sec><h3>Files<span class="cntb" data-fl-n="${E(id)}" ${fc ? "" : "hidden"}>${fc || ""}</span></h3>${FL.block(id, 0, (n ?? 0) > 0 ? `<p class="o01fl-extra" data-pc-cvn>${K.ic("database")}<span>${plural(n ?? 0, "CV file")} in the CRM</span></p>` : "")}</section>`;
       return (
         FX.block(K, p) +
         sec("About", 0, q.summary ? PC.clip(K, q.summary, 6, id + ":ab") : "", "", fd) +
@@ -1346,7 +1351,7 @@ export function start() {
         CV.slot(id, "full") +
         (FL.block(id) ? files : "") +
         sec("Education", dip.length, edu, "", fd) +
-        `<div class="o01pn-two">${sec("Skills", sk.length, sk.length ? `<div class="o01pn-sk">${sk.map(s => `<span class="chip">${E(typeof s === "string" ? s : s && s.name)}</span>`).join("")}</div>` : "")}${sec("Languages", lg.length, lg.length ? `<div class="o01pn-lg">${lg.map(l => `<div><b>${E(l.name)}</b><small>${E(LV[l.level] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`
+        `<div class="o01pn-two">${sec("Skills", sk.length, sk.length ? `<div class="o01pn-sk">${sk.map(s => `<span class="chip">${E(typeof s === "string" ? s : s && s.name)}</span>`).join("")}</div>` : "")}${sec("Languages", lg.length, lg.length ? `<div class="o01pn-lg">${lg.map(l => `<div><b>${E(l.name)}</b><small>${E(LV[l.level || ""] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`
       );
     }
     function profile(/** @type {App} */ K, /** @type {Person} */ p) {
@@ -1377,7 +1382,7 @@ export function start() {
         sec("About", 0, p.summary ? `<p class="o01pn-tx">${E(p.summary)}</p>` : "") +
         sec("Experience", (p.positions || []).length, exp) +
         sec("Education", (p.education || []).length, edu) +
-        `<div class="o01pn-two">${sec("Skills", sk.length, sk.length ? `<div class="o01pn-sk">${sk.map(s => `<span class="chip">${E(typeof s === "string" ? s : s && s.name)}</span>`).join("")}</div>` : "")}${sec("Languages", lg.length, lg.length ? `<div class="o01pn-lg">${lg.map(l => `<div><b>${E(l.name)}</b><small>${E(LV[l.level] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>` +
+        `<div class="o01pn-two">${sec("Skills", sk.length, sk.length ? `<div class="o01pn-sk">${sk.map(s => `<span class="chip">${E(typeof s === "string" ? s : s && s.name)}</span>`).join("")}</div>` : "")}${sec("Languages", lg.length, lg.length ? `<div class="o01pn-lg">${lg.map(l => `<div><b>${E(l.name)}</b><small>${E(LV[l.level || ""] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>` +
         (p.xf ? foundPart(K, p) : "")
       );
     }
@@ -1386,6 +1391,7 @@ export function start() {
     function foundPart(/** @type {App} */ K, /** @type {Person} */ p) {
       const E = (/** @type {unknown} */ v) => K.esc(dec(v)),
         c = p.contact || {},
+        /** @type {Partial<FoundRecord>} */
         rec = (data(K).foundOf && data(K).foundOf(p.id)) || {};
       const mails = [c.workEmail, ...(c.personalEmails || []), ...(c.emails || []).map(e => e && e.address)]
         .filter(Boolean)
@@ -1502,7 +1508,7 @@ export function start() {
       }
     };
     function syncDone(/** @type {App} */ K, /** @type {boolean} */ ok) {
-      clearTimeout(SY.t);
+      clearTimeout(SY.t ?? undefined);
       SY.on = false;
       SY.fail = !ok;
       if (ok) SY.at = Date.now();
@@ -1558,8 +1564,8 @@ export function start() {
       if (!p.bo || !p.bo.id)
         return sec("CRM record", 0, `<p class="o01pn-none">Not in the CRM. This person was found outside the CRM.</p>`);
       const b = p.bo,
-        raw = B.raw[b.id] || {},
-        st = B.ask[b.id],
+        raw = B.raw[String(b.id)] || {},
+        st = B.ask[String(b.id)],
         E = (/** @type {unknown} */ v) => K.esc(dec(v)),
         ns = (/** @type {unknown} */ v) => (v == null || v === "" ? "Not stated" : v),
         wait = st === "loading" ? "Reading the CRM" : null;
@@ -1606,6 +1612,7 @@ export function start() {
     /* Messages: SAMPLE, made from the status in each need (the product has no message store per person yet). Newest first. */
     function msgs(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       const f = K.esc(K.first(p)),
+        /** @type {[string, string, string, string, number, string][]} */
         out = [];
       L.forEach(x => {
         const nd = x.need.need;
@@ -1665,7 +1672,7 @@ export function start() {
       if (!id) return { none: true };
       const h = B.hist[id];
       if (!h) return { wait: true };
-      if (h.off) return { off: h.off };
+      if (!Array.isArray(h)) return { off: h.off };
       return { lines: [...h].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) };
     };
     const tl = (/** @type {CrmEvent} */ x) => (x.type && x.type.label) || "Action";
@@ -1682,14 +1689,15 @@ export function start() {
       if (H.wait) return sec("Conversations", 0, `<p class="o01pn-none">Reading the history in the CRM</p>`);
       if (H.off) return sec("Conversations", 0, offLine(K, H.off));
       const cur = labs.includes(ch) ? ch : "all",
-        M = cur === "all" ? H.lines : H.lines.filter(x => tl(x) === cur);
-      const bar = H.lines.length
-        ? `<div class="o01seg o01pn-chf"><button class="${cur === "all" ? "on" : ""}" data-pn-ch="all">${K.ic("filter")}All<span class="num">${H.lines.length}</span></button>${labs.map(l => `<button class="${cur === l ? "on" : ""}" data-pn-ch="${K.esc(l)}">${K.esc(l)}<span class="num">${H.lines.filter(x => tl(x) === l).length}</span></button>`).join("")}</div>`
+        lines = H.lines || [],
+        M = cur === "all" ? lines : lines.filter(x => tl(x) === cur);
+      const bar = lines.length
+        ? `<div class="o01seg o01pn-chf"><button class="${cur === "all" ? "on" : ""}" data-pn-ch="all">${K.ic("filter")}All<span class="num">${lines.length}</span></button>${labs.map(l => `<button class="${cur === l ? "on" : ""}" data-pn-ch="${K.esc(l)}">${K.esc(l)}<span class="num">${lines.filter(x => tl(x) === l).length}</span></button>`).join("")}</div>`
         : "";
       const body = M.length
         ? `<div class="o01pn-conv">${M.map(x => `<div class="o01pn-msg"><div class="o01pn-mh"><span class="o01pn-ch">${K.ic("history")}${K.esc(tl(x))}</span><span class="o01pn-nd">${K.ic("database")}<span>from the CRM</span></span><span class="sp"></span><time>${K.esc(bday(x.date) || "Not stated")}</time></div>${x.text ? `<p class="o01pc-hx">${K.esc(x.text)}</p>` : ""}</div>`).join("")}</div>`
         : `<p class="o01pn-none">No history in the CRM for this person</p>`;
-      return sec("Conversations", H.lines.length, bar + body);
+      return sec("Conversations", lines.length, bar + body);
     }
     function conv(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       if (REAL(K)) return convReal(K, p);
@@ -1752,7 +1760,7 @@ export function start() {
       const R0 = REAL(K),
         H = R0 ? histOf(K, p) : null,
         nn = (my().notes[nkey(K, p)] || []).length + (R0 ? 0 : NOTES0.length),
-        nm = R0 ? (H.lines || []).length : msgs(K, p, L).length;
+        nm = R0 ? (H?.lines || []).length : msgs(K, p, L).length;
       /* on a phone the Profile tab is the one column of the page: the CRM record first, the needs (the side column), the profile, the history last */
       const body =
         S.tab === "record"
@@ -1909,7 +1917,7 @@ export function start() {
         }
         {
           const bid = (person(K) || {}).bo;
-          if (bid && bid.id) CV.focus(bid.id);
+          if (bid?.id) CV.focus(String(bid.id));
         } /* person-cv r1: "Open the full CV" lands with the block in view (after the kept scroll is put back) */
         if (S.sheet) {
           const o = root.querySelector(".o01ov");
@@ -1965,12 +1973,12 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pn-to")) {
-            S.to = +d.pnTo;
+            S.to = Number(d.pnTo);
             again(K);
             return;
           }
           if (t.hasAttribute("data-pn-st")) {
-            S.st = +d.pnSt;
+            S.st = Number(d.pnSt);
             again(K);
             return;
           }
@@ -2021,8 +2029,8 @@ export function start() {
             const RS = O01REASON,
               n = X.needs[S.to];
             RS.ask(K, X, n, [p], "yes", { sub: `1 person, into the need ${n.need}` }).then(
-              (/** @type {{ person: Person, reason: string | null }[]} */ res) => {
-                if (!res) return again(K);
+              (/** @type {AskResult} */ res) => {
+                if (!res || !Array.isArray(res)) return again(K);
                 res.forEach(r => RS.save(n, r.person, "yes", r.reason));
                 S.rsOk = true;
                 try {

@@ -92,7 +92,7 @@ export function start() {
       interviewed: KEYS[4],
       submitted: KEYS[5]
     });
-    const step = v => {
+    const step = (/** @type {unknown} */ v) => {
       const s = String(v == null ? "" : v)
         .trim()
         .toLowerCase();
@@ -100,7 +100,7 @@ export function start() {
       return i >= 0 ? i : s === "interview" ? 4 : -1;
     };
     /* The role a stored member holds: "lead" or "Team lead" is the lead; any other ("recruiter", "Member", "Senior member") the recruiter. */
-    const roleKey = v => {
+    const roleKey = (/** @type {unknown} */ v) => {
       const s = String(v == null ? "" : v)
         .trim()
         .toLowerCase();
@@ -159,7 +159,7 @@ export function start() {
       chans = app.messaging && Array.isArray(app.messaging.channels) ? app.messaging.channels : [];
     /* a channel label written as a phrase ("a mail", "an invitation") is a plain word, not a name: the neutral words are used */
     const chan = (/** @type {string} */ id) => {
-      const c = chans.find(x => x && x.id === id);
+      const c = chans.find((/** @type {{ id?: string, label?: string } | null} */ x) => x && x.id === id);
       return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null;
     };
     const lab = (/** @type {string} */ k) => (con[k] && con[k].label ? String(con[k].label) : null);
@@ -174,14 +174,35 @@ export function start() {
         email: "e-mail",
         messaging: "messaging"
       };
-    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const cap = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
     const /** @type {{ [key: string]: string | null }} */ given = {
         search: lab("people-search"),
         network: chan("network"),
         email: chan("email"),
         messaging: lab("messaging")
       };
-    APPSERVICE = {};
+    APPSERVICE = {
+      search: "",
+      searchName: "",
+      searchCap: "",
+      searchHead: "",
+      network: "",
+      networkName: "",
+      networkCap: "",
+      networkHead: "",
+      email: "",
+      emailName: "",
+      emailCap: "",
+      emailHead: "",
+      messaging: "",
+      messagingName: "",
+      messagingCap: "",
+      messagingHead: "",
+      live: null,
+      campaigns: false,
+      replies: false,
+      searchContact: false
+    };
     /* whether the messaging connection sends for real now (its live(), boot.mjs app.messaging.live); null when not known */
     const live = app.messaging && typeof app.messaging.live === "boolean" ? app.messaging.live : null;
     for (const k of Object.keys(SBASE)) {

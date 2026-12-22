@@ -4,12 +4,32 @@
    and one compact Contact box (each email and phone on one line with a copy button, then the links as chips, each address once).
    While the person is only the list line (lite: loading, or its record could not load) no Contact box is drawn: the list holds no contact
    (part F, F3). Gender and birth date come from the page's PRIV store only, never from the person object the score reads. O01SRP: full, contact. */
-/** @import { App, Needs, Person, SearchRec, ServicePerson } from "../../../src/screen-types.ts" */
+/** @import { App, Education, Needs, Person, PersonContact, PersonPrivate, Position, SearchRec, ServicePerson } from "../../../src/screen-types.ts" */
+/** @typedef {{ ps: Position[], ed: Education[], sk: string[], lg: { name: string, level?: string }[], about: string }} Prof */
+/** @typedef {{ fs: string | null | undefined, prof: (p: Person) => Prof, recent: <T extends { from?: unknown, to?: unknown }>(list: T[]) => T[], span: (a: unknown, b: unknown) => string, priv: (p: Person) => PersonPrivate | null, i: number, inNeed: boolean, avail?: (p: Person) => string, scored: boolean, ring: (p: Person, n: number) => string, parts: (p: Person) => string }} FullHelpers */
+/** @typedef {{ k?: string, msg?: string }} RnState */
+/** @typedef {{ error?: string | { message?: string }, outOfCredits?: boolean, busy?: string[], people?: ServicePerson[], contact?: { email?: string, phone?: string, askedAt?: string } }} PersonAnswer */
+/** @typedef {{ st: number, j: PersonAnswer | null, msg: string }} PersonReply */
+/** @typedef {{ record: number, email: number, phone: number }} RnCost */
+/** @typedef {{ st: Map<string, RnState>, cost: RnCost | null, costAsk: boolean, fresh: Set<string>, hooks: (() => void)[], fill?: (p: Person, x: ServicePerson) => void, refull?: (id: string) => void, ticked?: () => Person[] }} RnStore */
 import { APPSERVICE } from "./words.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
+import { near, one } from "./dom.js";
 
-export let O01RNPOP, O01SRP;
+/** @type {HTMLElement | null} */
+export let O01RNPOP;
+/**
+ * @type {{
+ *   full: (K: App, X: Needs, S: SearchRec, p: Person, h: FullHelpers) => string, contact: (K: App, p: Person, notAsked?: boolean) => string,
+ *   fit: (K: App, p: Person) => string, born: (v: PersonPrivate | null) => string, MONTHS: string[],
+ *   rnContact: (x: ServicePerson, base: PersonContact | undefined) => PersonContact, isRn: (p: Person) => boolean, rnId: (p: Person) => string,
+ *   block: (K: App, p: Person) => string, ask: (p: Person) => Promise<void>, bulk: (K: App, people: Person[], from: HTMLElement) => void,
+ *   cost: () => RnCost | null, RN: RnStore, redrawAll: () => void, canAsk: (p: Person, runId?: string) => boolean,
+ *   ctBox: (K: App, p: Person, runId?: string) => string
+ * }}
+ */
+export let O01SRP;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -38,6 +58,7 @@ export function start() {
         .replace(/\/+$/, "");
     const netName = (/** @type {unknown} */ n, /** @type {unknown} */ u) => {
       const v = str(n).toLowerCase() || (str(u).match(/^https?:\/\/(?:www\.)?([^./]+)\./i) || [])[1] || "";
+      /** @type {{ [name: string]: string }} */
       const M = {
         linkedin: APPSERVICE.searchHead,
         github: "GitHub",
@@ -52,7 +73,8 @@ export function start() {
       return M[v.replace(/[\s_-]/g, "")] || (v ? v[0].toUpperCase() + v.slice(1) : "Profile");
     };
     /* each email and phone once, with its kind; each link once (the person's address in the people search counts) */
-    function contact(/** @type {App} */ K, /** @type {Person} */ p, /** @type {boolean | undefined} */ notAsked) {
+    /** @param {boolean} [notAsked] */
+    function contact(/** @type {App} */ K, /** @type {Person} */ p, notAsked) {
       const c = p.contact || {},
         E = K.esc;
       const mails = [
@@ -110,20 +132,21 @@ export function start() {
         (ch ? `<div class="o01sr-cl">${ch}</div>` : "")
       ); /* notAsked: the e-mail and phone can still be asked (ctBox) */
     }
-    const born = (/** @type {unknown} */ v) => {
+    const born = (/** @type {PersonPrivate | null} */ v) => {
       if (!v) return "";
       const d = str(v.birthDate),
         m = d.match(/^(\d{4})/);
       return m ? m[1] : v.birthYear ? String(v.birthYear) : "";
     };
     /* the whole birth date as the record gives it ("14 March 1979"), for the chip's tip: the chip shows the year as drawn, nothing is lost */
-    const dob = (/** @type {unknown} */ v) => {
+    const dob = (/** @type {PersonPrivate | null} */ v) => {
       const m = v ? str(v.birthDate).match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/) : null;
       return m && m[2] ? (m[3] ? `${+m[3]} ` : "") + `${MONTHS[+m[2] - 1]} ${m[1]}` : "";
     };
     /* The search's own judgment of the person (p.fit, as the people search answered it), drawn apart from the app's score and never added
      to it: its number of 100 ("Search fit"), its one-line reason, and each requirement or preference it checked, one short line each
      (the profile text it rests on as the line's tip). Nothing when the search judged nothing. */
+    /** @type {{ [verdict: string]: string[] }} */
     const FV = {
       met: ["Met", "good", "check"],
       not_met: ["Not met", "bad", "x"],
@@ -133,7 +156,7 @@ export function start() {
       const f = p && p.fit && typeof p.fit === "object" ? p.fit : null;
       if (!f) return "";
       const E = K.esc,
-        n = Number.isFinite(f.score) ? Math.round(f.score) : null,
+        n = typeof f.score === "number" && Number.isFinite(f.score) ? Math.round(f.score) : null,
         why = str(f.reason),
         cs = (Array.isArray(f.checks) ? f.checks : []).filter(c => c && Object.hasOwn(FV, c.verdict) && str(c.label));
       if (n == null && !why && !cs.length) return "";
@@ -153,7 +176,7 @@ export function start() {
       /** @type {Needs} */ X,
       /** @type {SearchRec} */ S,
       /** @type {Person} */ p,
-      h
+      /** @type {FullHelpers} */ h
     ) {
       const E = K.esc,
         f = h.prof(p),
@@ -165,9 +188,17 @@ export function start() {
         role =
           [p0.title || p.headline, p0.company].map(str).filter(Boolean).join(" at ") ||
           str(p.current); /* drawing: "Software Developer at Brightmoor Systems" */
-      const sec = (/** @type {string} */ id, /** @type {string} */ l, /** @type {string} */ ic, body, n) =>
+      /**
+       * @param {string} id
+       * @param {string} l
+       * @param {string} ic
+       * @param {string} body
+       * @param {number} [n]
+       */
+      const sec = (id, l, ic, body, n) =>
         `<section class="card o01sr-ps2" data-sec="${id}"><h3>${K.ic(ic)}${l}${n ? `<span class="cntb">${n}</span>` : ""}</h3>${body}</section>`;
-      const none = (/** @type {string | undefined} */ t) => `<p class="o01na">${t || "Not stated"}</p>`;
+      /** @param {string} [t] */
+      const none = t => `<p class="o01na">${t || "Not stated"}</p>`;
       /** @param {string} [a] */
       const chip = (/** @type {string} */ ic, /** @type {unknown} */ t, /** @type {string | undefined} */ a) =>
         `<span class="chip sm" ${a || ""}>${ic ? K.ic(ic) : ""}${E(t)}</span>`;
@@ -252,19 +283,19 @@ export function start() {
      load, a hover or a redraw. The cost line reads GET people-search/person/cost once. States per person: never asked, asking, answered,
      partly failed, busy, out of credits. What a press returned goes on the person (contact) and, for a found person kept in a need, into its
      found record (X.foundContact). The block is drawn by rnBlock and redrawn in place (data-rn-box), so nothing else of the page moves. */
+    /** @type {RnStore} */
     const RN = { st: new Map(), cost: null, costAsk: false, fresh: new Set(), hooks: [] };
     const isRn = (/** @type {Person} */ p) => !!(p && p.vendor === "renidly");
     const rnId = (/** @type {Person} */ p) => str(p && p.id).replace(/^pdl-/, "");
-    const ATT = (/** @type {unknown} */ v) =>
-      String(v == null ? "" : v).replace(
-        /[&<>"]/g,
-        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
-      );
+    /** @type {{ [ch: string]: string }} */
+    const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+    const ATT = (/** @type {unknown} */ v) => String(v == null ? "" : v).replace(/[&<>"]/g, c => ENT[c]);
     const KK = () => APP;
     /* the person's contact as renidly answered it: the UI keeps phones as numbers (every reader of contact.phones reads strings); the server's
      phone list (number, type, line type, country, shared) is kept whole as phoneDetails */
     function rnContact(/** @type {ServicePerson} */ x, /** @type {Person["contact"]} */ base) {
       const c = { ...(base || {}) },
+        /** @type {<T>(v: T[] | undefined) => T[]} */
         ar = v => (Array.isArray(v) ? v : []);
       c.workEmail = str(x.workEmail) || null;
       c.emailConfidence = str(x.emailConfidence) || null;
@@ -308,7 +339,7 @@ export function start() {
       const d = new Date(str(iso));
       return Number.isFinite(d.getTime()) ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : "";
     };
-    const kindOf = q => {
+    const kindOf = (/** @type {{ number?: string, lineType?: string | null, type?: string | null }} */ q) => {
       const k = str(q.lineType || q.type)
         .toLowerCase()
         .replace(/_/g, " ");
@@ -393,6 +424,7 @@ export function start() {
       return `${head}${mailL}${telL}<button class="btn pri o01rn-b" data-rn-ask="${E(id)}">${K.ic(again ? "rotate-cw" : "mail")}${again ? "Try again" : "Get full info"}</button>${line}</div>`;
     }
     /* the people drawn with a block, by id (the click finds its person here); in place: every block of that person is drawn again */
+    /** @type {Map<string, Person>} */
     const SEEN = new Map();
     const seen = (/** @type {Person} */ p) => {
       if (p && p.id != null) SEEN.set(str(p.id), p);
@@ -423,16 +455,22 @@ export function start() {
       else p.contact = rnContact(x, p.contact);
       const X = O01X,
         q = X && X.foundOf && X.foundOf(p.id) ? X : null;
-      if (q && typeof q.foundContact === "function") q.foundContact(p.id, p.contact);
+      if (q && typeof q.foundContact === "function" && p.contact) q.foundContact(p.id, p.contact);
     }
-    const errOf = async r => {
+    /** @returns {Promise<PersonReply>} */
+    const errOf = async (/** @type {Response} */ r) => {
+      /** @type {PersonAnswer | null} */
       let j = null;
       try {
         j = await r.json();
       } catch (e) {
         j = null;
       }
-      return { st: r.status, j, msg: str(j && j.error && (j.error.message || j.error)) };
+      return {
+        st: r.status,
+        j,
+        msg: str(j && j.error && (typeof j.error === "string" ? j.error : j.error.message || j.error))
+      };
     };
     const isOut = (/** @type {unknown} */ m) => /no credits left/i.test(str(m));
     async function ask(/** @type {Person} */ p) {
@@ -454,7 +492,7 @@ export function start() {
       const j = res.j,
         x = res.st === 200 && j && Array.isArray(j.people) ? j.people[0] : null;
       if (res.st === 409) RN.st.set(id, { k: "busy" });
-      else if (x) {
+      else if (x && j) {
         take(p, x);
         RN.fresh.add(id);
         setTimeout(() => {
@@ -489,7 +527,7 @@ export function start() {
     /* B4: the bulk press of the ticked people of a search: one confirm popup (an .o01ov layer: the whole window darkens and blurs), then ONE request
      of at most 50 ids; the answer's people are laid on their persons, the busy ones are named busy; one toast counts the emails and phones read */
     const BULK_MAX = 50;
-    function bulk(/** @type {App} */ K, /** @type {Person[]} */ people, from) {
+    function bulk(/** @type {App} */ K, /** @type {Person[]} */ people, /** @type {HTMLElement} */ from) {
       const ps = people.filter(p => isRn(p) && p.runId),
         n = ps.length;
       if (!n) return;
@@ -518,7 +556,7 @@ export function start() {
         if (O01RNPOP === pop) O01RNPOP = null;
         if (from && from.isConnected) from.focus({ preventScroll: true });
       };
-      const key = e => {
+      const key = (/** @type {KeyboardEvent} */ e) => {
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -531,18 +569,18 @@ export function start() {
         true
       ); /* on window: before the shell's own Escape (document, capture), which would close the side panel first */
       pop.addEventListener("click", e => {
-        if (e.target.closest("[data-rn-px]") || e.target === pop) {
+        if (near(e, "[data-rn-px]") || e.target === pop) {
           e.preventDefault();
           return close();
         }
-        if (e.target.closest("[data-rn-pgo]")) {
+        if (near(e, "[data-rn-pgo]")) {
           e.preventDefault();
           close();
           go(K, now);
         }
       });
       setTimeout(() => {
-        const b = pop.querySelector("[data-rn-pgo]");
+        const b = one(pop, "[data-rn-pgo]");
         if (b) b.focus({ preventScroll: true });
       }, 30);
     }
@@ -697,26 +735,26 @@ export function start() {
     document.addEventListener(
       "click",
       e => {
-        const b = e.target.closest("[data-rn-ask]");
-        if (b && !b.disabled) {
+        const b = near(e, "[data-rn-ask]");
+        if (b && !(b instanceof HTMLButtonElement && b.disabled)) {
           e.preventDefault();
           e.stopPropagation();
-          const p = SEEN.get(b.dataset.rnAsk);
+          const p = SEEN.get(b.dataset.rnAsk ?? "");
           if (p) ask(p);
           return;
         }
-        const ca = e.target.closest("[data-ct-ask]");
-        if (ca && !ca.disabled) {
+        const ca = near(e, "[data-ct-ask]");
+        if (ca && !(ca instanceof HTMLButtonElement && ca.disabled)) {
           e.preventDefault();
           e.stopPropagation();
-          ctAsk(ca.dataset.ctAsk);
+          ctAsk(ca.dataset.ctAsk ?? "");
           return;
         }
-        const c = e.target.closest("[data-rn-copy]");
+        const c = near(e, "[data-rn-copy]");
         if (c) {
           e.preventDefault();
           e.stopPropagation();
-          const v = c.dataset.rnCopy;
+          const v = c.dataset.rnCopy ?? "";
           try {
             navigator.clipboard.writeText(v).catch(() => {});
           } catch (x) {
@@ -726,7 +764,7 @@ export function start() {
           if (K) K.toast(`Copied ${v}`);
           return;
         }
-        const bk = e.target.closest("[data-rn-bulk]");
+        const bk = near(e, "[data-rn-bulk]");
         if (bk) {
           e.preventDefault();
           e.stopPropagation();
@@ -735,12 +773,12 @@ export function start() {
           if (K && ps.length) bulk(K, ps, bk);
           return;
         }
-        const f = e.target.closest("[data-rn-refull]");
+        const f = near(e, "[data-rn-refull]");
         if (f) {
           e.preventDefault();
           e.stopPropagation();
           const fn = RN.refull;
-          if (fn) fn(f.dataset.rnRefull);
+          if (fn) fn(f.dataset.rnRefull ?? "");
         }
       },
       true

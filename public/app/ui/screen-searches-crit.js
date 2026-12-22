@@ -49,7 +49,7 @@ export function start() {
       ])((X.groups || []).find(g => g.id === id) || {});
     const order = (/** @type {SearchLike} */ S) => {
       const C = (S.crit || []).filter(c => c && (c.inc.length || c.exc.length));
-      return [...FIRST.map(id => C.find(c => c.id === id)).filter(Boolean), ...C.filter(c => !FIRST.includes(c.id))];
+      return [...FIRST.map(id => C.find(c => c.id === id)).filter(c => !!c), ...C.filter(c => !FIRST.includes(c.id))];
     };
     const gs = (/** @type {SearchLike} */ S) => O01SRC.groups(S);
     const nOf = (/** @type {SearchLike} */ S) => order(S).length;
@@ -104,14 +104,15 @@ export function start() {
                 label: String(o.label || o.words[0] || "")
                   .trim()
                   .slice(0, 80),
-                words: [...new Set(o.words.map(w => String(w == null ? "" : w).trim()).filter(Boolean))].slice(
-                  0,
-                  KW_MAX
-                )
+                words: [
+                  ...new Set(
+                    o.words.map((/** @type {unknown} */ w) => String(w == null ? "" : w).trim()).filter(Boolean)
+                  )
+                ].slice(0, KW_MAX)
               }
             : null
         )
-        .filter(o => o && o.words.length && o.label);
+        .filter(/** @returns {o is KeywordOffer} */ o => !!(o && o.words.length && o.label));
     const narrow = (/** @type {App} */ K, /** @type {SearchLike} */ S, /** @type {CritUi} */ R) => {
       const L = S.kgo || [];
       if (!L.length) return "";
@@ -131,12 +132,13 @@ export function start() {
         g = gs(S),
         has = (/** @type {string} */ id) => C.some(c => c.id === id);
       /* part D (the hint lane's T1): each chip of the line carries the whole value as its hint, since the line shows only the first one and "+N" */
-      const chip = (
-        /** @type {string} */ id,
-        /** @type {string} */ val,
-        /** @type {string | undefined} */ cls,
-        /** @type {string | undefined} */ tip
-      ) => {
+      /**
+       * @param {string} id
+       * @param {string} val
+       * @param {string} [cls]
+       * @param {string} [tip]
+       */
+      const chip = (id, val, cls, tip) => {
         const [ic, l] = labOf(
           X,
           id,
@@ -144,8 +146,8 @@ export function start() {
         );
         return `<span class="o01sr-crl-g ${cls || ""}" data-cl="${id}" data-tip="${E(l + ": " + (tip || "Any"))}">${K.ic(ic)}<span class="k">${E(l)}</span>${val}</span>`;
       };
-      const all = c => [...c.inc, ...c.exc.map(v => "not " + v)].join(", ");
-      const first = c =>
+      const all = (/** @type {SearchCrit} */ c) => [...c.inc, ...c.exc.map(v => "not " + v)].join(", ");
+      const first = (/** @type {SearchCrit} */ c) =>
         `${E(c.inc[0] || "")}${c.inc.length > 1 ? ` <em class="num">+${c.inc.length - 1}</em>` : ""}${c.exc.length ? ` <em class="x">not ${E(c.exc[0])}${c.exc.length > 1 ? " +" + (c.exc.length - 1) : ""}</em>` : ""}`;
       const parts = [];
       const kc = S.kwCut,
@@ -185,7 +187,7 @@ export function start() {
         parts.push(
           `<button class="o01sr-crl-g sug" data-cl-tog data-cl-sug data-tip="Suggested by the AI reading, not searched yet: open the criteria to keep one">${K.ic("users")}${o.nSug} ${o.nSug === 1 ? "suggestion" : "suggestions"}</button>`
         );
-      return `<section class="card o01sr-crl" data-crit-line><button class="o01sr-crl-t" data-cl-tog aria-expanded="false">${K.ic("chevron-down")}Criteria <span class="cntb">${C.length}</span></button><span class="o01sr-crl-gs">${parts.join("") || `<span class="o01na">No search criterion yet</span>`}</span>${(S.kgo || []).length ? `<button class="o01sr-crl-g sug" data-cl-tog data-cl-key data-kw-narrow-n data-tip="Keyword groups offered to narrow the search: open the criteria to add one">${K.ic("tag")}${S.kgo.length} to narrow</button>` : ""}<a class="lnk o01sr-crl-e" data-cl-tog>Edit</a></section>`;
+      return `<section class="card o01sr-crl" data-crit-line><button class="o01sr-crl-t" data-cl-tog aria-expanded="false">${K.ic("chevron-down")}Criteria <span class="cntb">${C.length}</span></button><span class="o01sr-crl-gs">${parts.join("") || `<span class="o01na">No search criterion yet</span>`}</span>${(S.kgo || []).length ? `<button class="o01sr-crl-g sug" data-cl-tog data-cl-key data-kw-narrow-n data-tip="Keyword groups offered to narrow the search: open the criteria to add one">${K.ic("tag")}${S.kgo?.length} to narrow</button>` : ""}<a class="lnk o01sr-crl-e" data-cl-tog>Edit</a></section>`;
     }
     /* opened in place: one row per field; values can be removed and added; keywords as groups */
     function rows(
@@ -198,16 +200,29 @@ export function start() {
         C = order(S),
         g = gs(S),
         R = o.R;
-      const x = (id, v) =>
+      const x = (/** @type {string} */ id, /** @type {string} */ v) =>
         `<button class="o01sr-v-x" data-cl-del="${E(id)}" data-v="${E(v)}" aria-label="Remove ${E(v)}" data-tip="Remove">${K.ic("x")}</button>`;
+      /**
+       * @param {string} id
+       * @param {string} [l]
+       */
       const add = (id, l) =>
         R.clAdd === id
           ? `<input class="o01sr-v in" data-cl-in="${E(id)}"${id === "loc" ? ` data-o01pk autocomplete="off" placeholder="Type a place, then Enter"` : ` placeholder="Type, then Enter"`} aria-label="Add a value">`
           : /* place-pick L2: the Location field offers the places of the people search (place-pick.js) */ `<button class="o01sr-v add" data-cl-add="${E(id)}">${K.ic("plus")}${l || "Add"}</button>`;
-      /** @param {boolean} [ex] */
+      /**
+       * @param {string} id
+       * @param {string} v
+       * @param {boolean} [ex]
+       */
       const val = (id, v, ex) =>
         `<span class="o01sr-v ${ex ? "x" : ""}">${ex ? K.ic("ban") : ""}${E(v)}${o.tag ? o.tag(id, v) : ""}${x(id, v)}</span>`;
-      const row = (id, /** @type {string} */ body, extra) => {
+      /**
+       * @param {string} id
+       * @param {string} body
+       * @param {string} [extra]
+       */
+      const row = (id, body, extra) => {
         const [ic, l] = labOf(
           X,
           id,
@@ -215,7 +230,8 @@ export function start() {
         );
         return `<div class="o01sr-cr2" data-cl-row="${E(id)}"><span class="lab">${K.ic(ic)}${E(l)}${extra || ""}</span><span class="vals">${body}</span></div>`;
       };
-      const vals = c => [...c.inc.map(v => val(c.id, v)), ...c.exc.map(v => val(c.id, v, true))].join("");
+      const vals = (/** @type {SearchCrit} */ c) =>
+        [...c.inc.map(v => val(c.id, v)), ...c.exc.map(v => val(c.id, v, true))].join("");
       const out = [];
       const cl = C.find(c => c.id === "loc");
       out.push(row("loc", `${cl ? vals(cl) : ""}${add("loc")}`));

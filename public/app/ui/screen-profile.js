@@ -5,9 +5,16 @@
    SAMPLE: everything the scoring model in data.js marks as sample (levels behind a status, how sure, weights, the intrinsic), the passages
    marked for a criterion (found by keywords in this drawing), the activity, the messages, the CRM record, the notes, the other needs,
    the questions to check. */
-/** @import { App, Need, Needs, Person, PersonNeedRecord, Position, Screen } from "../../../src/screen-types.ts" */
+/** @import { AskResult, Reason } from "./reason.js" */
+/** @import { App, Criterion, InboxConv, Member, InboxDoc, Need, Needs, Person, PersonNeedRecord, Position, ScoreRead, Screen, WriteMessageBody } from "../../../src/screen-types.ts" */
+/** The saved document ui.person: the notes of the team by the key of a person. */
+/** @typedef {{ userId?: string | null, email?: string | null, name?: string | null }} NoteBy */
+/** @typedef {{ t?: string, text?: string, at?: string, by?: string | NoteBy | null }} UpNote */
+/** @typedef {{ add: Record<string, never>, out: Record<string, never>, sc: Record<string, never>, notes: { [key: string]: UpNote[] }, ch: string }} UpDoc */
+/** A scored criterion with what it adds to a person's score. */
+/** @typedef {{ c: Criterion, j: number, r: ScoreRead, w: number, cnt: number, pt: number, col: string }} SbRow */
 /** A conversation of the inbox with one person. */
-/** @typedef {{ replies: { text?: string, at?: string }[], seq?: { done?: number }, dry?: (string | { t: string, at?: string })[], draft?: string | null }} Thread */
+/** @typedef {InboxConv} Thread */
 /** One line of a person's history in the CRM. */
 /** @typedef {{ type?: { label?: string }, text?: string, date?: string }} HistLine */
 /** What the profile hands the alternative score view. */
@@ -22,6 +29,7 @@ import { O01INBOX } from "./screen-inbox.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
+import { one } from "./dom.js";
 
 /** @type {boolean | undefined} */
 export let O01PFFIT;
@@ -52,6 +60,7 @@ export function start() {
       not_stated: ["To check", "warn", "circle-help"],
       not_met: ["Not met", "bad", "x"]
     };
+    /** @type {{ [level: string]: string }} */
     const LV = {
       NATIVE_OR_BILINGUAL: "Native or bilingual proficiency",
       FULL_PROFESSIONAL: "Full professional proficiency",
@@ -120,7 +129,7 @@ export function start() {
         "For people already in the CRM: a short message, then a call task"
       ]
     ];
-    /** @type {{ hist: { [id: string]: { st: string, reason?: string, lines?: HistLine[] } }, last: string | null, pi: number | null, tab: string, pick: string | null, menu: boolean, sheet: boolean, sq: number, st: Record<string, never>, out: Set<number>, bo: Set<number>, seq: Record<string, never>, notes: Record<string, never>, sent: Record<string, never>, act: Record<string, never>, more: Set<string>, hit: number, top: number, ptop: number, keep: boolean, toHit: boolean, quiet: boolean, draft: string | null, cw?: { enabled: boolean, reason: string, wait?: boolean }, cwBusy?: boolean, rs?: { kind: string, pi: number | null, reason: string | null, fresh: boolean } | null, rsOk?: boolean, hello?: boolean, kept?: boolean, toCard?: boolean, aiBusy?: number | null, aiNoMsg?: number | null, draftSample?: boolean }} */
+    /** @type {{ hist: { [id: string]: { st: "wait" } | { st: "off", reason: string } | { st: "ok", lines: HistLine[] } }, last: string | null, pi: number | null, tab: string, pick: string | null, menu: boolean, sheet: boolean, sq: number, st: Record<string, never>, out: Set<number>, bo: Set<number>, seq: Record<string, never>, notes: Record<string, never>, sent: Record<string, never>, act: Record<string, never>, more: Set<string>, hit: number, top: number, ptop: number, keep: boolean, toHit: boolean, quiet: boolean, draft: string | null, cw?: { enabled: boolean, reason: string, wait?: boolean }, cwBusy?: boolean, rsLine?: { get(): Reason, set(r: Reason): void, focus(): void }, rs?: { kind: string, pi: number | null, reason: Reason | null, fresh: boolean } | null, rsOk?: boolean, hello?: boolean, kept?: boolean, toCard?: boolean, aiBusy?: number | null, aiNoMsg?: number | null, draftSample?: boolean }} */
     const S = {
       hist: {},
       last: null,
@@ -156,7 +165,7 @@ export function start() {
         all = p.pf && typeof p.pf === "object" ? p.pf : null;
       if (all?.[k]) return all[k];
       if (!w) return NIL;
-      const r = JSON.parse(JSON.stringify(NIL));
+      /** @type {PersonNeedRecord} */ const r = JSON.parse(JSON.stringify(NIL));
       (p.pf = all || {})[k] = r;
       return r;
     };
@@ -426,7 +435,7 @@ export function start() {
      The full need name stays in data-pf-full and in the label's tip. Measured on the drawn label (scrollWidth against clientWidth); nothing is stored. */
     function fitAlso(/** @type {ParentNode} */ root) {
       const es = [...root.querySelectorAll(".o01pf-also .e[data-pf-full]")],
-        k = new Map(es.map(e => [e, e.getAttribute("data-pf-full").split(" ")]));
+        k = new Map(es.map(e => [e, (e.getAttribute("data-pf-full") || "").split(" ")]));
       es.forEach(e => {
         e.textContent = e.getAttribute("data-pf-full");
       });
@@ -434,10 +443,10 @@ export function start() {
       for (let guard = 0; guard < 40; guard++) {
         if (!es.some(e => e.scrollWidth > e.clientWidth)) return;
         const e = es
-          .filter(x => k.get(x).length > 1)
-          .sort((a, b) => k.get(b).join(" ").length - k.get(a).join(" ").length)[0];
+          .filter(x => (k.get(x) || []).length > 1)
+          .sort((a, b) => (k.get(b) || []).join(" ").length - (k.get(a) || []).join(" ").length)[0];
         if (!e) return;
-        const w = k.get(e).slice(0, -1);
+        const w = (k.get(e) || []).slice(0, -1);
         k.set(e, w);
         e.textContent = w.join(" ").replace(/[\s,·&-]+$/, "") + "…";
       }
@@ -469,7 +478,7 @@ export function start() {
     }
     function profile(/** @type {App} */ K, /** @type {Person} */ p) {
       const cid = S.pick,
-        H = hitsOf(K, cid) || { sec: [] },
+        H = hitsOf(K, cid) || { sec: SECS.slice(0, 0) },
         M = marker(K, cid),
         hl = M.hl,
         E = (/** @type {unknown} */ v) => K.esc(dec(v)),
@@ -539,7 +548,7 @@ export function start() {
       ${sec("edu", "Education", (p.education || []).length, edu)}
       ${sec("cert", "Licenses and certifications", (p.certifications || []).length, cert)}
       ${sec("skills", "Skills", sk.length, sk.length ? `<div class="o01pf-sk">${sk.map(s => `<span class="chip ${cid && M.has(s) ? "o01pf-skh" : ""}">${hl(s)}</span>`).join("")}</div>` : "")}
-      ${sec("lang", "Languages", lg.length, lg.length ? `<div class="o01pf-lg">${lg.map(l => `<div class="${on("lang") && M.has(l.name) ? "o01pf-hit" : ""}"><b>${hl(l.name)}</b><small>${E(LV[l.level] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`;
+      ${sec("lang", "Languages", lg.length, lg.length ? `<div class="o01pf-lg">${lg.map(l => `<div class="${on("lang") && M.has(l.name) ? "o01pf-hit" : ""}"><b>${hl(l.name)}</b><small>${E(LV[l.level || ""] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`;
     }
     /* fix2: the name of the marked criterion is the active filter; it reads in full, on two lines when its line is too short. */
     const markBar = (/** @type {App} */ K, /** @type {string | null | undefined} */ cid) => {
@@ -554,7 +563,7 @@ export function start() {
     function onReadings(/** @type {Event} */ e) {
       const K = APP,
         page = document.querySelector(".o01pf-page");
-      if (!K || !page || !e?.detail) return;
+      if (!K || !page || !(e instanceof CustomEvent) || !e.detail) return;
       const p = cur(K);
       if (!p || e.detail.id !== p.id) return;
       const X = data(K),
@@ -675,6 +684,7 @@ export function start() {
       `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div><textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${AINO}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
     /* The person's conversation in the saved document x.inbox: the entry under the person's id ({ seq: { name, done, stoppedOnReply },
      replies: [{ from, text, at }], dry: [{ t, at }] }), or an entry of the Inbox's own list (c) made with this person (who "id:<p.id>"). */
+    /** @returns {InboxDoc} */
     const inbox = () => {
       const I = O01INBOX,
         K = APP;
@@ -702,8 +712,9 @@ export function start() {
     ) {
       const f = K.esc(K.first(p)),
         q = th.seq || {},
-        done = Math.max(0, +q.done || 0),
+        done = Math.max(0, Number(q.done) || 0),
         dry = Array.isArray(th.dry) ? th.dry : [];
+      /** @type {{ them?: boolean, t?: string, at?: string | ((index: number) => string | undefined) }[]} */
       const msgs = [
         ...th.replies.filter(r => r?.text).map(r => ({ them: true, t: r.text, at: r.at })),
         ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: x.at }))
@@ -750,12 +761,12 @@ export function start() {
         return `<div class="o01pf-empty">${K.ic("message-square-dashed")}<b>No message yet</b><small>Add ${f} to a sequence. Each step is shown here before it goes.</small><button class="btn pri" data-pf-seq>${K.ic("workflow")}Add to a sequence</button></div>`;
       /* a real person in a sequence: only what is stored for them; no step has written a message yet, so the plain empty state */
       if (s0 < 2 && X.real) {
-        const q = SEQS[R0.seq] || SEQS[0];
+        const q = SEQS[R0.seq ?? 0] || SEQS[0];
         return `<div class="o01pf-seqh"><span class="tile sm t-soft">${K.ic(q[1])}</span><span class="t"><b>${K.esc(q[0])}</b><small>Added to this sequence</small></span></div>
       <div class="o01pf-empty" data-pf-nomsg>${K.ic("message-square-dashed")}<b>No message in ${K.esc(APPBRAND.name)} yet</b><small>Each step is shown here when the sequence writes it.</small></div>`;
       }
       if (s0 < 2) {
-        const q = SEQS[R0.seq] || SEQS[0];
+        const q = SEQS[R0.seq ?? 0] || SEQS[0];
         return `<div class="o01pf-seqh"><span class="tile sm t-soft">${K.ic(q[1])}</span><span class="t"><b>${K.esc(q[0])}</b><small>Step 1 of ${q[2].split(" ")[0]} is ready</small></span></div>
       <div class="o01pf-msg me dry"><p>Hello ${f}, I work with infrastructure owners in Belgium on contract and claim roles. Your path at ${K.esc(dec(pos.company || "your company"))} caught my eye. Glad to connect.</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}</small></div>`;
       }
@@ -843,7 +854,7 @@ export function start() {
         ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
         : null;
     };
-    function loadHist(/** @type {App} */ K, /** @type {string} */ id) {
+    function loadHist(/** @type {App} */ K, /** @type {string | number} */ id) {
       const X = data(K);
       S.hist[id] = { st: "wait" };
       Promise.resolve()
@@ -906,6 +917,7 @@ export function start() {
      the CRM id or "id:<p.id>", else the place in K.P), each { t, at, by }; an entry under the plain p.id and the older notes kept on the
      person (p.pf, rec().notes) are read too. by is a name, or { userId, email, name } of the person who wrote it. */
     const UPN = () => {
+      /** @type {UpDoc} */
       const d = AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
       d.notes = d.notes && typeof d.notes === "object" ? d.notes : {};
       return d;
@@ -919,14 +931,14 @@ export function start() {
         .slice(0, 2)
         .map(w => w[0].toUpperCase())
         .join("") || "?";
-    const isMe = (/** @type {{ userId?: string, email?: string } | null | undefined} */ by) => {
+    const isMe = (/** @type {NoteBy | null | undefined} */ by) => {
       const m = AppStore?.me();
       if (!m || !by || typeof by !== "object") return false;
       return by.userId != null && m.userId != null
         ? String(by.userId) === String(m.userId)
         : !!by.email && !!m.email && String(by.email).toLowerCase() === String(m.email).toLowerCase();
     };
-    const author = (/** @type {Need} */ n, by) => {
+    const author = (/** @type {Need} */ n, /** @type {string | NoteBy | null | undefined} */ by) => {
       if (by == null) return me(n);
       if (typeof by === "string") {
         const b = n.own.find(o => o.n === by);
@@ -941,13 +953,14 @@ export function start() {
     };
     const notesOf = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p) => {
       const D = UPN().notes,
-        seen = new Set(),
-        out = [];
+        seen = new Set();
+      /** @type {{ w: Member, t: string, at: string | undefined, d: string }[]} */
+      const out = [];
       [
         ...(D[nkey(K, p)] || []),
         ...(p.id != null && String(p.id) !== String(nkey(K, p)) ? D[p.id] || [] : []),
         ...rec(K, p).notes
-      ].forEach(x => {
+      ].forEach((/** @type {UpNote} */ x) => {
         const t = typeof x === "string" ? x : x && (x.t || x.text);
         if (!t) return;
         const k = t + "|" + (x.at || "");
@@ -966,6 +979,7 @@ export function start() {
         a = own[0],
         b = own[1] || own[0],
         mine = notesOf(K, X, p);
+      /** @type {[Member, string, string][]} */
       const base = X.real
         ? []
         : [
@@ -980,7 +994,11 @@ export function start() {
         X.real && !mine.length
           ? `<div class="o01pf-empty">${K.ic("sticky-note")}<b>No note yet</b><small>Notes typed here are seen by the team. Nothing is read from the CRM.</small></div>`
           : "";
-      const all = [...mine.map(x => [x.w, x.t, x.d, true]), ...base];
+      /** @type {[Member, string, string, boolean?][]} */
+      const all = [
+        ...mine.map(/** @returns {[Member, string, string, boolean]} */ x => [x.w, x.t, x.d, true]),
+        ...base
+      ];
       return `<div class="o01pf-cmp note"><textarea data-pf-note rows="2" placeholder="Write a note for the team"></textarea><div class="o01pf-cmf"><small class="muted">${K.ic("users-round")}Seen by the ${K.esc(n.team)} team</small><span class="sp"></span><button class="btn sm pri" data-pf-addnote>${K.ic("plus")}Add the note</button></div></div>
       <div class="o01pf-lab"><b>Notes</b><span class="cntb" data-pf-nn>${all.length}</span></div>
       ${empty}<div class="o01pf-notes">${all.map(([w, t, d, nw]) => `<div class="o01pf-note ${nw ? "new" : ""}">${K.bfaces([w], 26)}<div><div class="o01pf-h"><b>${K.esc(w.n)}${w.me ? " (you)" : ""}</b><time>${d}</time></div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`;
@@ -989,6 +1007,7 @@ export function start() {
       const i = K.idx(p),
         s0 = pst0(K, p),
         th = threadOf(p),
+        /** @type {{ [tab: string]: number }} */
         cnt = th
           ? {
               messages: th.replies.length + (Array.isArray(th.dry) ? th.dry.length : 0),
@@ -1161,7 +1180,7 @@ export function start() {
           });
         }
         {
-          const host = root.querySelector("[data-pf-rsline]"),
+          const host = one(root, "[data-pf-rsline]"),
             RS = O01REASON,
             r = S.rs,
             p0 = cur(K);
@@ -1174,7 +1193,7 @@ export function start() {
               need: data(K).open,
               person: p0,
               kind: r.kind,
-              onChange: (/** @type {string | null} */ v) => {
+              onChange: (/** @type {Reason} */ v) => {
                 r.reason = v;
                 if (save) save.disabled = !RS.valid(v);
               },
@@ -1285,14 +1304,14 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-hitnav")) {
-            goHit(S.hit + +d.pfHitnav);
+            goHit(S.hit + Number(d.pfHitnav));
             return;
           }
           if (t.hasAttribute("data-pf-tab")) {
             if (t.hasAttribute("data-pf-crm") && !inB(K, p)) {
               /* falls through to add */
             } else {
-              S.tab = d.pfTab;
+              S.tab = d.pfTab ?? "";
               S.ptop = 0;
               const k = root.scrollTop;
               again(K);
@@ -1304,7 +1323,7 @@ export function start() {
             }
           }
           if (t.hasAttribute("data-pf-pick")) {
-            const id = d.pfPick,
+            const id = d.pfPick ?? null,
               on = S.pick !== id;
             S.pick = on ? id : null;
             S.tab = "score";
@@ -1325,7 +1344,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-nav")) {
-            move(K, +d.pfNav);
+            move(K, Number(d.pfNav));
             return;
           }
           if (t.hasAttribute("data-pf-menu")) {
@@ -1334,7 +1353,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-set")) {
-            const j = +d.pfSet;
+            const j = Number(d.pfSet);
             S.menu = false;
             if (j !== pst(K, p)) {
               setStatus(K, p, j);
@@ -1380,12 +1399,12 @@ export function start() {
           }
           if (t.hasAttribute("data-pf-seq")) {
             S.sheet = true;
-            S.sq = rec(K, p).seq != null ? rec(K, p).seq : 0;
+            S.sq = rec(K, p).seq ?? 0;
             again(K);
             return;
           }
           if (t.hasAttribute("data-pf-sq")) {
-            S.sq = +d.pfSq;
+            S.sq = Number(d.pfSq);
             again(K);
             return;
           }
@@ -1405,8 +1424,8 @@ export function start() {
             const RS = O01REASON,
               n = data(K).open;
             RS.ask(K, data(K), n, [p], "yes", { sub: `1 person, into the sequence ${SEQS[S.sq][0]}` }).then(
-              (/** @type {{ person: Person, reason: string | null }[]} */ res) => {
-                if (!res) return again(K);
+              (/** @type {AskResult} */ res) => {
+                if (!res || !Array.isArray(res)) return again(K);
                 res.forEach(r => RS.save(n, r.person, "yes", r.reason));
                 if (pst(K, p) < 1) setStatus(K, p, 1);
                 S.rsOk = true;
@@ -1479,7 +1498,7 @@ export function start() {
           if (t.hasAttribute("data-pf-lang")) {
             const k = d.pfLang;
             if (!LANGS.some(l => l[0] === k) || !p.id) return;
-            UIP().lang[p.id] = k;
+            UIP().lang[p.id] = k || "";
             AppStore.save("ui.profile");
             t.parentElement?.querySelectorAll("[data-pf-lang]").forEach(b => {
               if (!(b instanceof HTMLElement)) return;
@@ -1495,6 +1514,7 @@ export function start() {
             S.aiBusy = i;
             S.aiNoMsg = null;
             again(K);
+            /** @type {WriteMessageBody["person"]} */
             const person = {
               first: K.first(p),
               headline: dec(p.headline || ""),
@@ -1520,7 +1540,7 @@ export function start() {
                 const tx = r && typeof r.text === "string" ? r.text.trim() : "";
                 if (!tx) throw new Error("no text");
                 S.draft = tx;
-                S.draftSample = r.sample === true;
+                S.draftSample = r?.sample === true;
                 rec(K, p, 1).draft = tx;
                 put(K);
                 K.toast(
@@ -1538,7 +1558,7 @@ export function start() {
           }
           if (t.hasAttribute("data-pf-need")) {
             const X = data(K),
-              j = +d.pfNeed;
+              j = Number(d.pfNeed);
             if (X.needs[j]) {
               X.ui.open = j;
               X.open = X.needs[j];
@@ -1552,7 +1572,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pf-more")) {
-            if (!S.more.delete(d.pfMore)) S.more.add(d.pfMore);
+            if (!S.more.delete(d.pfMore ?? "")) S.more.add(d.pfMore ?? "");
             again(K);
             return;
           }
@@ -1740,7 +1760,7 @@ export function start() {
     </div>`;
 
       /* one scored criterion */
-      const crit = (/** @type {import("../../../src/screen-types.ts").Criterion} */ x) => {
+      const crit = (/** @type {SbRow} */ x) => {
         const c = x.c,
           r = x.r,
           on = !!ST.open[c.id],
@@ -1785,7 +1805,7 @@ export function start() {
     };
 
     /* folds change the page in place: no redraw, the open parts stay still */
-    const set = (/** @type {Element} */ el, /** @type {boolean} */ on) => {
+    const set = (/** @type {Element | null} */ el, /** @type {boolean} */ on) => {
       if (!el) return;
       el.classList.toggle("on", on);
       const b = el.querySelector(":scope > button[aria-expanded]");
@@ -1799,10 +1819,11 @@ export function start() {
       b.textContent = cs.length && cs.every(c => c.classList.contains("on")) ? "Close all" : "Open all";
     };
     document.addEventListener("click", e => {
-      const q = (/** @type {string} */ s) => e.target.closest(s);
+      const q = (/** @type {string} */ s) => (e.target instanceof Element ? e.target.closest(s) : null);
+      /** @type {Element | null} */
       let t;
       if (ST.wf && (t = q("[data-sb-step]"))) {
-        const id = t.getAttribute("data-sb-step"),
+        const id = t.getAttribute("data-sb-step") ?? "",
           el = card(id);
         ST.open[id] = true;
         set(el, true);
@@ -1817,22 +1838,23 @@ export function start() {
       if ((t = q("[data-sb-wf]")) || (!ST.wf && (t = q(".sb-stage")))) {
         const box = t.closest(".sb-wfbox");
         ST.wf = !ST.wf;
+        if (!box) return;
         box.classList.toggle("open", ST.wf);
-        box.querySelector("[data-sb-wf]").setAttribute("aria-expanded", String(ST.wf));
+        box.querySelector("[data-sb-wf]")?.setAttribute("aria-expanded", String(ST.wf));
         box.querySelectorAll("[data-sb-step]").forEach(b => {
-          b.tabIndex = ST.wf ? 0 : -1;
+          if (b instanceof HTMLElement) b.tabIndex = ST.wf ? 0 : -1;
         });
         return;
       }
       if ((t = q("[data-sb-open]"))) {
-        const id = t.getAttribute("data-sb-open");
+        const id = t.getAttribute("data-sb-open") ?? "";
         ST.open[id] = !ST.open[id];
         set(t.closest(".sb-cr"), ST.open[id]);
         allBtn();
         return;
       }
       if ((t = q("[data-sb-must]"))) {
-        const id = t.getAttribute("data-sb-must");
+        const id = t.getAttribute("data-sb-must") ?? "";
         ST.must[id] = !ST.must[id];
         set(t.closest(".sb-mu"), ST.must[id]);
         return;
@@ -1841,7 +1863,7 @@ export function start() {
         const cs = [...document.querySelectorAll(".sb-cr")],
           on = !cs.every(c => c.classList.contains("on"));
         cs.forEach(c => {
-          ST.open[c.getAttribute("data-sb-cr")] = on;
+          ST.open[c.getAttribute("data-sb-cr") ?? ""] = on;
           set(c, on);
         });
         allBtn();

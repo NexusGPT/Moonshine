@@ -11,16 +11,27 @@
      open(windowModule, ctx)            mounts a connector's window: ctx { kind, name, state, brand, done }; gives the
                                         window ctx.call(path, body), which reaches /api/v3/connections/<kind>/<name>/<path> only.
    Text is set with textContent only: no connector text is read as HTML. */
+/**
+ * @typedef {{ [prop: string]: string }} Style
+ * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
+ * @typedef {{ colour?: string }} Brand
+ * @typedef {{ kind: string, name: string, state?: object, brand?: Brand, done?: (answer: unknown) => void }} OpenCtx
+ */
 (function (root) {
   "use strict";
   const doc = () => root.document;
-  const el = (/** @type {string} */ tag, attrs, ...kids) => {
+  /**
+   * @template {keyof HTMLElementTagNameMap} K
+   * @param {K} tag @param {Attrs | null} [attrs] @param {(Node | string | null)[]} kids
+   * @returns {HTMLElementTagNameMap[K]}
+   */
+  const el = (tag, attrs, ...kids) => {
     const n = doc().createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
-      if (k === "style") Object.assign(n.style, v);
-      else if (k === "text") n.textContent = v;
-      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-      else n.setAttribute(k, v);
+      if (k === "style" && typeof v === "object") Object.assign(n.style, v);
+      else if (k === "text") n.textContent = typeof v === "string" ? v : null;
+      else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, String(v));
     }
     for (const k of kids) if (k != null) n.append(k);
     return n;
@@ -34,6 +45,7 @@
       testing: "Testing…"
     };
 
+  /** @param {{ title?: string, brand?: Brand, onClose?: () => void }} [opts] */
   function frame({ title, brand, onClose } = {}) {
     const close = () => {
       veil.remove();
@@ -74,6 +86,7 @@
     return { el: veil, body, close: () => veil.remove() };
   }
 
+  /** @param {{ label?: string, last4?: string }} [opts] */
   function keyBox({ label, last4 } = {}) {
     const input = el("input", {
       class: "ck-key",
@@ -93,6 +106,7 @@
     return { el: wrap, value: () => input.value };
   }
 
+  /** @param {() => Promise<unknown>} onTest */
   function testButton(onTest) {
     const b = el("button", { class: "ck-test", type: "button", text: "Test" });
     b.addEventListener("click", async () => {
@@ -106,8 +120,10 @@
     return { el: b };
   }
 
+  /** @param {string} [state] @param {string} [words] */
   function stateLine(state, words) {
     const n = el("p", { class: "ck-state", "data-state": state || "not-connected", style: { margin: "0" } });
+    /** @param {string} s @param {string} [w] */
     const set = (s, w) => {
       n.dataset.state = s;
       n.textContent = w ? `${STATE_WORDS[s] || s}: ${w}` : STATE_WORDS[s] || s;
@@ -116,10 +132,11 @@
     return { el: n, set };
   }
 
+  /** @param {{ default(api: object, ctx: object): unknown }} windowModule @param {OpenCtx} ctx */
   function open(windowModule, ctx) {
     const base = `/api/v3/connections/${encodeURIComponent(ctx.kind)}/${encodeURIComponent(ctx.name)}/`;
     let answered = false;
-    const call = async (p, body) => {
+    const call = async (/** @type {string} */ p, /** @type {object} */ body) => {
       if (!/^[a-z0-9-]{1,40}$/.test(String(p))) throw new Error("a window calls a path of its own connector only");
       const r = await root.fetch(base + p, {
         method: "POST",
@@ -128,7 +145,7 @@
       });
       return r.json();
     };
-    const done = answer => {
+    const done = (/** @type {unknown} */ answer) => {
       if (answered) return;
       answered = true;
       if (ctx.done) ctx.done(answer);

@@ -29,6 +29,7 @@ import { O01TEAM } from "./screen-team.js";
 import { figuresOf, LIMITS } from "./sequence-figures.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { field, must, near, one, oneOf, qsa } from "./dom.js";
 
 /** @type {SeqApi} */
 export let O01SEQ;
@@ -42,13 +43,19 @@ export let __o01sqDoc;
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (/** @type {string} */ id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     /** @type {import("../../../src/screen-types.ts").Needs | undefined} */
     let XX;
-    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
-    const LG = (/** @type {App} */ K, n, /** @type {string} */ s) => O01LOGO(K, n, s);
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("the needs document is not built yet");
+      return (XX = shared.O01(K));
+    };
+    const LG = (/** @type {App} */ K, /** @type {Need | null | undefined} */ n, /** @type {string} */ s) =>
+      O01LOGO(K, n, s);
     /* a phone (a window of 760 px or less): the head's actions go to the top bar; a sequence beside the list and a step's editor open as sheets */
     const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
     const AW =
@@ -286,6 +293,12 @@ export function start() {
         steps: [st("out", 0, "out1", { subj: "out1s" }), st("out", 4, "out2", { subj: "out2s" })]
       }
     ];
+    /** the ready sequence with this id: the page only offers ids that exist */
+    const readyOf = (/** @type {string | null | undefined} */ id) => {
+      const r = READY.find(x => x.id === id);
+      if (!r) throw new Error(`No ready sequence ${id}`);
+      return r;
+    };
     const clone = (/** @type {Step[]} */ s) =>
       s.map(x => ({
         ...x,
@@ -339,7 +352,7 @@ export function start() {
         id,
         name,
         need,
-        steps: clone(READY.find(r => r.id === ready).steps),
+        steps: clone(readyOf(ready).steps),
         own,
         state,
         people,
@@ -400,7 +413,8 @@ export function start() {
     const byId = (/** @type {App} */ K, /** @type {string | number} */ id) => K.P.find(p => pid(K, p) === String(id));
     /** @type {SeqDoc | null} */
     let DOC = null;
-    function doc(/** @type {App} */ K) {
+    /** @param {App} [K] */
+    function doc(K) {
       if (DOC) return DOC;
       K = K || APP;
       if (!K || !K.P || !shared.O01 || !AppStore) return null;
@@ -419,8 +433,8 @@ export function start() {
     const sv = () => {
       if (!Q.ro) AppStore.save(KEY);
     };
-    /** @param {Person} [p] */
-    const runOf = (/** @type {App} */ K, s, p) => ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
+    const runOf = (/** @type {App} */ K, /** @type {Seq} */ s, /** @type {Person} */ p) =>
+      ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
     /* empty-states r6: in real mode the sample's sequences a store kept are hidden by a view (data.js X.hideSequences); nothing is written */
     /** @param {Seq[]} L @returns {Seq[]} */
     const vw = L => {
@@ -519,9 +533,24 @@ export function start() {
       keep: false,
       K: null
     };
-    const seq = () => Q.seqs.find(s => s.id === Q.sel);
+    const seq = () => (Q.seqs || []).find(s => s.id === Q.sel);
+    /** the open sequence, for a click that has no meaning without one */
+    const openSeq = () => {
+      const s = seq();
+      if (!s) throw new Error("No sequence is open");
+      return s;
+    };
+    const curDoc = () => {
+      if (!Q.D) throw new Error("The sequences document is not loaded");
+      return Q.D;
+    };
+    const pageSelection = () => {
+      const s = getSelection();
+      if (!s) throw new Error("No selection");
+      return s;
+    };
     const again = (/** @type {App} */ K) => {
-      const r = document.querySelector("#view .scr");
+      const r = one(document, "#view .scr");
       Q.top = r ? r.scrollTop : 0;
       Q.keep = true;
       K.redraw();
@@ -633,7 +662,7 @@ export function start() {
       let s = "";
       el.childNodes.forEach(n => {
         if (n.nodeType === 3) s += n.textContent;
-        else if (n.dataset && n.dataset.v) s += "{" + n.dataset.v + "}";
+        else if (n instanceof HTMLElement && n.dataset.v) s += "{" + n.dataset.v + "}";
         else if (n.nodeName === "BR") s += "\n";
         else if (n.nodeName === "DIV" || n.nodeName === "P") s += (s && !s.endsWith("\n") ? "\n" : "") + flat(n);
         else s += n.textContent;
@@ -642,6 +671,7 @@ export function start() {
     };
 
     /* ---------- the connection state, as the Connections screen saves it (x.connections, read through O01CONN) ---------- */
+    /** @type {{ [label: string]: string }} */
     const ACC = { "LinkedIn": "li", "LinkedIn Recruiter": "li", "Outlook": "ol" },
       /** @type {{ [key: string]: string }} */
       ACCN = {
@@ -686,7 +716,7 @@ export function start() {
         (a && a.closest && a.closest("#view") && a.matches("input,textarea,select,[contenteditable=true]"))
       )
         return;
-      if (document.querySelector('#view [data-e29-empty="sequences"]'))
+      if (one(document, '#view [data-e29-empty="sequences"]'))
         return; /* empty-states r1: the empty card shows no account: nothing to draw again */
       again(K);
     });
@@ -702,7 +732,7 @@ export function start() {
       `<span class="o01sq-chain ${big ? "big" : ""}">${s.steps.map((x, i) => `${i ? `<em class="num">${x.d}d</em>` : ""}${chIc(K, x.ch)}`).join("")}</span>`;
     /* a running sequence whose campaign does not send: why, from the campaign's own record (runs[<id>]["@campaign"], the server's,
      server/app/schedule/sequence-campaigns.mjs), else null; such a sequence never shows as Running */
-    const campWhy = (s, R = (Q.D && Q.D.runs) || {}) => {
+    const campWhy = (/** @type {Seq | null | undefined} */ s, /** @type {Runs} */ R = (Q.D && Q.D.runs) || {}) => {
       const c = CMP() && s && s.state === "active" ? (R[s.id] || {})["@campaign"] : null;
       return !c
         ? null
@@ -765,7 +795,7 @@ export function start() {
     /** @returns {Where} */
     const doneLine = (/** @type {Run} */ R, /** @type {Seq} */ s, /** @type {number} */ done) => {
       const n = s.steps.length,
-        dr = Object.values(R.steps).every(x => x && x.dry === true) ? ", dry run" : "",
+        dr = Object.values(R.steps || {}).every(x => x && x.dry === true) ? ", dry run" : "",
         at = Math.min(done, n - 1);
       return done >= n
         ? { at: n - 1, done: n, st: `Every step done${dr}`, tone: "good", ic: "check-check", next: "" }
@@ -840,14 +870,16 @@ export function start() {
     }
     const inSeq = (/** @type {App} */ K, /** @type {Seq} */ s) =>
       ((Q.D && Q.D.enrolled[s.id]) || [])
-        .map(id => byId(K, id))
-        .filter(Boolean)
-        .sort((a, b) => b.score - a.score);
+        .flatMap(id => {
+          const p = byId(K, id);
+          return p ? [p] : [];
+        })
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
     /* ---------- the list ---------- */
     function overview(/** @type {App} */ K) {
-      const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)),
-        sum = (/** @type {string} */ k) => S.reduce((a, s) => a + s[k], 0),
+      const S = (Q.seqs || []).filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)),
+        sum = (/** @type {"people" | "sent" | "replied"} */ k) => S.reduce((a, s) => a + s[k], 0),
         ppl = sum("people"),
         rep = S.reduce((a, s) => a + repl(s), 0);
       const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }, APPSENDING.zone),
@@ -857,6 +889,13 @@ export function start() {
         W = 22,
         G = 10,
         H = 74;
+      /** @type {[string, string, keyof typeof LIMITS][]} */
+      const limRows = [
+        ["user-plus", "Invitations", "inv"],
+        ["send", `${APPSERVICE.networkHead} messages`, "msg"],
+        ["mail-plus", "Paid messages", "inm"],
+        ["mail", APPSERVICE.emailHead, "mail"]
+      ];
       const bars = v
         .map((x, i) => {
           const h = x ? Math.max(4, (x / mx) * H) : 2,
@@ -880,12 +919,7 @@ export function start() {
       <div class="o01sq-chart"><div class="o01sq-ch-h"><b>Steps per day</b><span class="sp"></span><span class="o01sq-lg"><i class="p"></i>Sent${dryNote()}</span><span class="o01sq-lg"><i class="f"></i>Planned</span></div>
         <svg viewBox="0 0 ${v.length * (W + G) - G} ${H + 20}" preserveAspectRatio="none" class="o01sq-svg">${bars}</svg></div>
       <div class="o01sq-lim"><b>Team limits today</b>
-        ${[
-          ["user-plus", "Invitations", "inv"],
-          ["send", `${APPSERVICE.networkHead} messages`, "msg"],
-          ["mail-plus", "Paid messages", "inm"],
-          ["mail", APPSERVICE.emailHead, "mail"]
-        ]
+        ${limRows
           .map(
             ([ic, l, n]) =>
               `<div class="o01sq-lr"><span>${K.ic(ic)}${l}</span><b class="num">${F.used[n]}<small> of ${lim[n]}</small></b><i><u style="width:${lim[n] ? Math.min(100, (F.used[n] / lim[n]) * 100) : 0}%"></u></i></div>`
@@ -894,7 +928,7 @@ export function start() {
     }
     function list(/** @type {App} */ K) {
       const mi = ((K.T && K.T.members) || []).findIndex(b => b.me),
-        rows = Q.seqs.filter(
+        rows = (Q.seqs || []).filter(
           s =>
             (Q.tabF === "all"
               ? s.state !== "draft" && s.state !== "archived"
@@ -939,7 +973,7 @@ export function start() {
         <div class="o01lab">${K.ic("clock")}Next sends</div>
         ${
           nx.length
-            ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}<small>dry run</small></span></div>`).join("")}</div>`
+            ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p?.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}<small>dry run</small></span></div>`).join("")}</div>`
             : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : campWhy(s) ? K.esc(`Waiting: ${campWhy(s)}`) : `Next: tomorrow ${WIN[0]}, ${Math.max(1, Math.round(s.people / 6))} people.`}</p>`
         }</div>
       <footer><button class="btn" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button><span class="sp"></span><button class="btn pri" data-sq-open>Open the sequence${K.ic("arrow-right")}</button></footer></aside>`;
@@ -977,8 +1011,8 @@ export function start() {
       <button class="btn icon" data-sq-dup data-tip="Duplicate">${K.ic("copy")}</button><button class="btn icon" data-sq-arch data-tip="${s.state === "archived" ? "Restore from the archive" : "Archive"}">${K.ic(s.state === "archived" ? "archive-restore" : "archive")}</button>
       ${s.state === "draft" || s.state === "archived" || (nCl(K, s) && s.state === "paused") ? "" : `<button class="btn" data-sq-pause>${K.ic(s.state === "paused" ? "play" : "pause")}${s.state === "paused" ? "Start again" : "Pause"}</button>`}<button class="btn ${s.fresh && s.steps.some(x => !x.ok) ? "" : "pri"}" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button></header>`;
     }
-    function tabs(/** @type {App} */ K, s) {
-      return `<div class="o01sq-tabs"><div class="tabs"><button class="tab ${Q.tab === "steps" ? "on" : ""}" data-sq-tab="steps">Steps<span class="cnt">${s.steps.length}</span></button><button class="tab ${Q.tab === "people" ? "on" : ""}" data-sq-tab="people">People<span class="cnt">${s.people}</span></button><button class="tab ${Q.tab === "results" ? "on" : ""}" data-sq-tab="results">Results<span class="cnt">${Object.values(Q.D.runs[s.id] || {}).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0)}</span></button></div>
+    function tabs(/** @type {App} */ K, /** @type {Seq} */ s) {
+      return `<div class="o01sq-tabs"><div class="tabs"><button class="tab ${Q.tab === "steps" ? "on" : ""}" data-sq-tab="steps">Steps<span class="cnt">${s.steps.length}</span></button><button class="tab ${Q.tab === "people" ? "on" : ""}" data-sq-tab="people">People<span class="cnt">${s.people}</span></button><button class="tab ${Q.tab === "results" ? "on" : ""}" data-sq-tab="results">Results<span class="cnt">${Object.values(Q.D?.runs[s.id] || {}).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0)}</span></button></div>
       <span class="sp"></span><span class="o01sq-rule">${K.ic("octagon-x")}Stops on a reply</span><span class="o01sq-rule">${K.ic("calendar-clock")}${hoursOf(s)}</span></div>`;
     }
     function timeline(/** @type {App} */ K, /** @type {Seq} */ s) {
@@ -1063,8 +1097,8 @@ export function start() {
           ({
             p,
             w
-          }) => `<div class="o01sq-tr ${Q.pp === K.idx(p) ? "on" : ""}" data-sq-pp="${K.idx(p)}" data-q="${K.esc((p.short + " " + (p.current || "")).toLowerCase())}">
-        <span class="o01sq-nm">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(pos(p).title || p.current || "")}${pos(p).company ? " · " + K.esc(pos(p).company) : ""}</small></span></span>
+          }) => `<div class="o01sq-tr ${Q.pp === K.idx(p) ? "on" : ""}" data-sq-pp="${K.idx(p)}" data-q="${K.esc((p?.short + " " + (p?.current || "")).toLowerCase())}">
+        <span class="o01sq-nm">${K.av(p, 30)}<span class="t"><b>${K.esc(p?.short)}</b><small>${K.esc(pos(p).title || p?.current || "")}${pos(p).company ? " · " + K.esc(pos(p).company) : ""}</small></span></span>
         <span class="o01sq-at"><span class="o01sq-dots">${s.steps.map((x, i) => `<i class="${i < w.done ? "d" : i === w.at && !/stopped/i.test(w.st) ? "c" : ""}" data-tip="Step ${i + 1}, ${CH[x.ch].l}">${K.ic(CH[x.ch].ic)}</i>`).join("")}</span><small>Step ${w.at + 1} of ${n} · ${CH[s.steps[w.at].ch].s}</small></span>
         <span><span class="pill t-${w.tone}">${K.ic(w.ic)}${w.st}</span></span>
         <span class="o01sq-nx">${w.next ? `<b class="num">${K.esc(w.next)}</b>${isPlan(w.next) ? `<small>${dryRuns() ? "dry run" : "queued"}</small>` : ""}` : `<span class="muted">None</span>`}</span>
@@ -1093,12 +1127,14 @@ export function start() {
     }
 
     /* ---------- results: read from the dry-run records of the document ---------- */
-    function results(/** @type {App} */ K, s) {
-      const R = Q.D.runs[s.id] || {},
+    function results(/** @type {App} */ K, /** @type {Seq} */ s) {
+      const R = Q.D?.runs[s.id] || {},
+        /** @type {{ p: Person, i: number, r: Sent }[]} */
         rows = [];
       Object.keys(R).forEach(id => {
         const p = byId(K, id);
-        if (p) Object.keys(R[id].steps || {}).forEach(i => rows.push({ p, i: +i, r: R[id].steps[i] }));
+        const steps = R[id].steps || {};
+        if (p) Object.keys(steps).forEach(i => rows.push({ p, i: +i, r: steps[i] }));
       });
       if (!rows.length)
         return `<section class="card o01sq-empty"><span class="tile t-soft">${K.ic("flask-conical")}</span><b>No dry run recorded yet</b><small>Add people: each step is recorded here per person, as a dry run. Nothing is sent.</small><button class="btn pri" data-sq-addp>${K.ic("user-plus")}Add people</button></section>`;
@@ -1166,7 +1202,7 @@ export function start() {
       const i = Q.step,
         x = s.steps[i],
         c = CH[x.ch],
-        P = inSeq(K, s).length ? inSeq(K, s) : [...K.P].sort((a, b) => b.score - a.score),
+        P = inSeq(K, s).length ? inSeq(K, s) : [...K.P].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
         p = P[Q.who % P.length],
         v = vals(K, s, p),
         m = me(K);
@@ -1175,11 +1211,11 @@ export function start() {
       const lin = x.ch !== "out",
         t = slot(K, i, p);
       return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-pv"><header><span class="tile sm t-soft">${K.ic("eye")}</span><h2>Preview of step ${i + 1}, ${c.l}</h2><span class="sp"></span>
-        <div class="o01sq-who">${K.av(p, 26)}<span class="t"><b>${K.esc(p.short)}</b><small class="num">${(Q.who % P.length) + 1} of ${P.length} people</small></span><button class="btn icon sm" data-sq-who="-1" data-tip="Previous person">${K.ic("chevron-left")}</button><button class="btn icon sm" data-sq-who="1" data-tip="Next person">${K.ic("chevron-right")}</button></div>
+        <div class="o01sq-who">${K.av(p, 26)}<span class="t"><b>${K.esc(p?.short)}</b><small class="num">${(Q.who % P.length) + 1} of ${P.length} people</small></span><button class="btn icon sm" data-sq-who="-1" data-tip="Previous person">${K.ic("chevron-left")}</button><button class="btn icon sm" data-sq-who="1" data-tip="Next person">${K.ic("chevron-right")}</button></div>
         <button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb o01sq-pvb"><div class="o01sq-frame ${lin ? "li" : "ol"}">
           <div class="o01sq-fh">${lin ? `${K.ic("message-square")}<b>${c.l}</b>` : `${K.ic("mail")}<b>${APPSERVICE.emailHead}</b>`}<span class="sp"></span><small>${x.ch === "inv" ? "Invitation with a note" : lin ? `${APPSERVICE.networkHead} conversation` : "New email"}</small></div>
-          <div class="o01sq-to"><small>From</small>${K.bav(m, 22)}<b>${K.esc(m.n)}</b><small class="gap">To</small>${K.av(p, 22)}<b>${K.esc(p.short)}</b></div>
+          <div class="o01sq-to"><small>From</small>${K.bav(m, 22)}<b>${K.esc(m.n)}</b><small class="gap">To</small>${K.av(p, 22)}<b>${K.esc(p?.short)}</b></div>
           ${x.subj ? `<div class="o01sq-to sj"><small>Subject</small><b>${rich(K, x.subj, v)}</b></div>` : ""}
           <div class="o01sq-bub">${rich(K, x.b, v)}</div>
           ${dry(K, x.ch, t)}</div>
@@ -1193,7 +1229,7 @@ export function start() {
     /* ---------- add people ---------- */
     function addSheet(/** @type {App} */ K, /** @type {Seq} */ s) {
       const rk = (/** @type {Person} */ p) => (K.stage(p) === "Kept" ? 0 : K.stage(p) === "To review" ? 2 : 1),
-        P = [...K.P].sort((a, b) => rk(a) - rk(b) || b.score - a.score),
+        P = [...K.P].sort((a, b) => rk(a) - rk(b) || (b.score ?? 0) - (a.score ?? 0)),
         n = needOf(K, s),
         other = (/** @type {Person} */ p) => K.stage(p) === AW.KEY.replied || K.stage(p) === "Interview";
       return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-as"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Add people to ${K.esc(s.name)}</h2><span class="sp"></span><button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
@@ -1216,7 +1252,7 @@ export function start() {
           ["blank", "Start blank", "file-plus-2", ""]
         ];
       const pickR = READY.find(r => r.id === Q.pick),
-        pickC = Q.seqs.find(s => s.id === Q.pick),
+        pickC = (Q.seqs || []).find(s => s.id === Q.pick),
         pk = Q.way === "ready" ? pickR : Q.way === "copy" ? pickC : null;
       const cardR = (/** @type {Ready} */ r) =>
         `<button class="o01sq-rc2 ${Q.pick === r.id ? "on" : ""}" data-sq-pick="${r.id}"><header><span class="tile sm t-soft">${K.ic(r.ic)}</span><b>${K.esc(r.name)}</b><span class="sp"></span>${Q.pick === r.id ? `<i class="o01sq-tick">${K.ic("check")}</i>` : ""}</header><p>${K.esc(r.best)}</p>${chain(K, r, true)}<footer><span class="num">${r.steps.length} steps · ${day(r)} days</span><span class="sp"></span><span class="num" data-tip="Share of people who replied, on the firm's past sequences of this kind">${r.rate}% replied</span></footer></button>`;
@@ -1237,7 +1273,7 @@ export function start() {
             )
             .join("")}</div></div></div>`
           : pk
-            ? `<div class="o01sq-dt"><div class="o01sq-dth">${Q.way === "ready" ? `<span class="tile t-soft">${K.ic(pk.ic)}</span>` : mark(K, pk, "")}<div><b class="o01sq-dtt">${K.esc(pk.name)}</b><small class="num">${pk.steps.length} steps over ${day(pk)} days · stops on a reply</small></div></div>
+            ? `<div class="o01sq-dt"><div class="o01sq-dth">${pickR && Q.way === "ready" ? `<span class="tile t-soft">${K.ic(pickR.ic)}</span>` : pickC ? mark(K, pickC, "") : ""}<div><b class="o01sq-dtt">${K.esc(pk.name)}</b><small class="num">${pk.steps.length} steps over ${day(pk)} days · stops on a reply</small></div></div>
           <ol class="o01sq-mini dt">${pk.steps
             .map((x, i) => {
               const b = T[x.b] != null ? T[x.b] : x.b;
@@ -1250,7 +1286,7 @@ export function start() {
       return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-nw"><header><span class="tile sm t-soft">${K.ic("workflow")}</span><h2>New sequence</h2>
         <div class="o01sq-stepper"><span class="on"><i>${K.ic("layout-template")}</i>Pick a start</span>${K.ic("chevron-right")}<span><i>${K.ic("eye")}</i>Check each step</span>${K.ic("chevron-right")}<span><i>${K.ic("user-plus")}</i>Add people</span></div><span class="sp"></span><button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sq-nb"><nav class="o01sq-ways">${ways.map(([k, l, ic, n]) => `<button class="${Q.way === k ? "on" : ""}" data-sq-way="${k}">${K.ic(ic)}<span>${l}</span>${n ? `<em class="num">${n}</em>` : ""}</button>`).join("")}</nav>
-        <div class="o01sq-grid">${Q.way === "ready" ? READY.map(cardR).join("") : Q.way === "copy" ? Q.seqs.map(cardC).join("") : `<div class="o01sq-blank"><span class="tile t-soft">${K.ic("file-plus-2")}</span><b>Start from one step</b><small>Name it, pick its need and its first channel on the right</small></div>`}</div>
+        <div class="o01sq-grid">${Q.way === "ready" ? READY.map(cardR).join("") : Q.way === "copy" ? (Q.seqs || []).map(cardC).join("") : `<div class="o01sq-blank"><span class="tile t-soft">${K.ic("file-plus-2")}</span><b>Start from one step</b><small>Name it, pick its need and its first channel on the right</small></div>`}</div>
         ${detail}</div>
       <footer><span class="muted">${K.ic("info")}${can ? "Next: you check each step, then you add people. Nothing is sent." : "Pick a sequence to go on"}</span><span class="sp"></span><button class="btn" data-sq-ovx>Cancel</button><button class="btn pri" data-sq-use ${can ? "" : "disabled"}>${Q.way === "blank" ? "Create the sequence" : "Use this sequence"}${K.ic("arrow-right")}</button></footer></div></div>`;
     }
@@ -1266,12 +1302,13 @@ export function start() {
         name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence");
         ready = "blank";
       } else if (Q.way === "copy") {
-        const c = Q.seqs.find(s => s.id === Q.pick);
+        const c = (Q.seqs || []).find(s => s.id === Q.pick);
+        if (!c) throw new Error(`No sequence ${Q.pick} to copy`);
         steps = c.steps.map(x => ({ ...x, ok: false }));
         name = c.name + " (copy)";
         ready = c.name;
       } else {
-        const r = READY.find(x => x.id === Q.pick);
+        const r = readyOf(Q.pick);
         steps = clone(r.steps);
         name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase();
         ready = r.name;
@@ -1297,7 +1334,7 @@ export function start() {
         rules: [true, true, true, false],
         ...(fitted.length ? { fitted } : {})
       };
-      Q.D.list.unshift(s);
+      curDoc().list.unshift(s);
       return s; /* r6: the stored list (Q.seqs may be a view) */
     }
 
@@ -1348,6 +1385,7 @@ export function start() {
     const ui = () =>
       UI ||
       (UI = (() => {
+        /** @type {UiDoc} */
         const d = AppStore.get("ui.sequences", { lang: {} }, 1);
         if (!d.lang || typeof d.lang !== "object") d.lang = {};
         return d;
@@ -1361,12 +1399,13 @@ export function start() {
     async function aiWrite(/** @type {App} */ K, /** @type {Seq} */ s, /** @type {number} */ i) {
       const x = s.steps[i],
         P = inSeq(K, s),
-        p = P[0] || [...K.P].sort((a, b) => b.score - a.score)[0],
+        p = P[0] || [...K.P].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0],
         n = needOf(K, s);
       Q.ai = { i, busy: true, note: "" };
       again(K);
       try {
-        const r = await AppStore.ai("write-message", {
+        /** @type {import("../../../src/screen-types.ts").WriteMessageBody} */
+        const wmBody = {
           person: {
             name: p.short,
             first: K.first(p),
@@ -1379,9 +1418,10 @@ export function start() {
           step: { channel: CH[x.ch].l, intent: i ? "follow-up, step " + (i + 1) : "first contact" },
           tone: "short, warm, professional",
           language: wl(s, i)
-        });
+        };
+        const r = await AppStore.ai("write-message", wmBody);
         if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text");
-        const gen = t => {
+        const gen = (/** @type {string} */ t) => {
           let v = String(t);
           const f = K.first(p),
             c = String(pos(p).company || "").trim();
@@ -1406,8 +1446,11 @@ export function start() {
     function reset(/** @type {App} */ K, /** @type {string} */ st) {
       const D0 = doc(K);
       Q.ro = st === "draft" || st === "add";
-      Q.D = Q.ro ? JSON.parse(JSON.stringify(D0)) : D0;
-      Q.seqs = vw(Q.D.list);
+      /** @type {SeqDoc} */
+      const D = Q.ro ? JSON.parse(JSON.stringify(D0)) : D0;
+      Q.D = D;
+      const list = vw(D.list);
+      Q.seqs = list;
       Q.ai = null;
       Object.assign(Q, {
         mode: "list",
@@ -1430,7 +1473,7 @@ export function start() {
       });
       /* lane need-people B3: an address that names a state opens the sample's s1 when it shows, else the first sequence that shows, else the list (or the empty screen): never a hidden one */
       const first = () => {
-        const L = [...Q.seqs];
+        const L = [...list];
         return (L.find(s => s && s.id === "s1") || L.find(Boolean) || {}).id || null;
       };
       if (st === "panel") Q.sel = first();
@@ -1482,7 +1525,7 @@ export function start() {
           return `<button class="btn pri" data-sq-px="addp" ${nCl(K, s) ? "disabled" : ""}>${K.ic("user-plus")}<span class="lbl">Add people</span></button>${s.state === "draft" || s.state === "archived" || (nCl(K, s) && s.state === "paused") ? "" : `<button class="btn" data-sq-px="pause">${K.ic(s.state === "paused" ? "play" : "pause")}<span class="lbl">${s.state === "paused" ? "Start again" : "Pause"}</span></button>`}<button class="btn" data-sq-px="dup">${K.ic("copy")}<span class="lbl">Duplicate</span></button><button class="btn" data-sq-px="arch">${K.ic(s.state === "archived" ? "archive-restore" : "archive")}<span class="lbl">${s.state === "archived" ? "Restore from the archive" : "Archive"}</span></button><button class="btn" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span></button>`;
         return `<button class="btn pri" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span>${K.kbd("N")}</button>`;
       },
-      html(/** @type {App} */ K, st) {
+      html(/** @type {App} */ K, /** @type {string} */ st) {
         Q.K = K;
         if (st !== Q.last || !Q.seqs) {
           Q.last = st;
@@ -1499,15 +1542,16 @@ export function start() {
           )
           .join("")}</div></div></div></section></div>`;
         if (Q.mode === "list" || (Q.mode === "new" && !s)) {
-          const nA = Q.seqs.filter(x => x.state !== "draft" && x.state !== "archived").length,
-            nR = Q.seqs.filter(x => x.state === "archived").length,
-            nD = Q.seqs.filter(x => x.state === "draft").length;
+          const nA = (Q.seqs || []).filter(x => x.state !== "draft" && x.state !== "archived").length,
+            nR = (Q.seqs || []).filter(x => x.state === "archived").length,
+            nD = (Q.seqs || []).filter(x => x.state === "draft").length;
           return `<div class="o01 o01sq"><div class="o01tl"><div class="tabs"><button class="tab ${Q.tabF === "all" ? "on" : ""}" data-sq-tf="all">In use<span class="cnt">${nA}</span></button><button class="tab ${Q.tabF === "draft" ? "on" : ""}" data-sq-tf="draft">Drafts<span class="cnt">${nD}</span></button><button class="tab ${Q.tabF === "arch" ? "on" : ""}" data-sq-tf="arch">Archived<span class="cnt">${nR}</span></button></div>
             <div class="o01seg">${["Mine", "My team", "All teams"].map((l, i) => `<button class="${Q.scope === ["mine", "team", "all"][i] ? "on" : ""}" data-sq-scope="${["mine", "team", "all"][i]}">${l}</button>`).join("")}</div><span class="sp"></span><label class="o01in q">${K.ic("search")}<input data-sq-q placeholder="Find a sequence"></label></div>
           ${overview(K)}
           <div class="o01split o01sq-split ${s ? "open" : ""}"><div class="o01lw">${list(K)}</div>${s ? (PH() ? `<div class="o01ov o01sq-pov" data-sq-ovx>${panel(K, s)}</div>` : panel(K, s)) : ""}</div>
           ${Q.mode === "new" ? newSheet(K) : ""}</div>`;
         }
+        if (!s) return "";
         if (Q.mode === "new")
           return `<div class="o01 o01sq">${head(K, s)}${tabs(K, s)}<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div>${newSheet(K)}</div>`;
         if ((Q.mode === "step" || Q.mode === "preview") && PH())
@@ -1519,33 +1563,34 @@ export function start() {
         ${Q.tab === "results" ? results(K, s) : Q.tab === "people" ? `<div class="o01split o01sq-split ${pp ? "open" : ""}"><div class="o01lw">${peopleTab(K, s)}</div>${pp ? personPanel(K, s, pp) : ""}</div>` : `<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div>`}
         ${Q.mode === "add" ? addSheet(K, s) : ""}</div>`;
       },
-      mount(root, /** @type {App} */ K) {
+      mount(/** @type {HTMLElement} */ root, /** @type {App} */ K) {
         if (Q.keep) root.scrollTop = Q.top;
         Q.keep = false;
         connAsk();
         if (!__o01sqDoc) {
           __o01sqDoc = true;
-          if (window.matchMedia)
+          if (typeof window.matchMedia === "function")
             matchMedia("(max-width:760px)").addEventListener("change", () => {
               if (Q.K && document.body.dataset.cur === "o01-sequences") Q.K.redraw();
             });
           document.addEventListener("click", e => {
             const K2 = Q.K;
             if (!K2 || document.body.dataset.cur !== "o01-sequences") return;
-            if (e.target.closest("[data-sq-new]")) {
+            const nw = near(e, "[data-sq-new]");
+            if (nw) {
               e.preventDefault();
               Q.mode = "new";
               Q.way = "ready";
-              Q.pick = e.target.closest("[data-sq-new]").dataset.sqPick || "r1";
+              Q.pick = nw.dataset.sqPick || "r1";
               return again(K2);
             } /* empty-states r1: a ready one of the empty screen arrives picked */
-            const px = e.target.closest("[data-sq-px]");
+            const px = near(e, "[data-sq-px]");
             if (px) {
-              const b = document.querySelector(`#view .o01sq-hd [data-sq-${px.dataset.sqPx}]`);
+              const b = one(document, `#view .o01sq-hd [data-sq-${px.dataset.sqPx}]`);
               if (b) b.click();
               return;
             }
-            if (e.target.closest("[data-sq-list]")) {
+            if (near(e, "[data-sq-list]")) {
               e.preventDefault();
               Q.mode = "list";
               Q.sel = null;
@@ -1555,8 +1600,9 @@ export function start() {
           });
         }
         root.addEventListener("click", e => {
-          if (e.target.closest("[data-go],[data-act],[data-peek],input,select,label.o01sq-ar,.o01sq-tx")) return;
-          const t = e.target.closest(
+          if (near(e, "[data-go],[data-act],[data-peek],input,select,label.o01sq-ar,.o01sq-tx")) return;
+          const t = near(
+            e,
             "[data-sq-row],[data-sq-close],[data-sq-open],[data-sq-tf],[data-sq-tab],[data-sq-step],[data-sq-prev],[data-sq-back],[data-sq-ok],[data-sq-okpv],[data-sq-who],[data-sq-ovx],[data-sq-test],[data-sq-ch],[data-sq-d],[data-sq-var],[data-sq-del],[data-sq-addst],[data-sq-pause],[data-sq-addp],[data-sq-addok],[data-sq-flt],[data-sq-pp],[data-sq-stopp],[data-sq-way],[data-sq-pick],[data-sq-use],[data-sq-nlang],[data-sq-lang],[data-sq-bch],[data-sq-tg],[data-sq-ai],[data-sq-dup],[data-sq-arch],[data-sq-scope],[data-sq-wl]"
           );
           if (!t) return;
@@ -1572,9 +1618,9 @@ export function start() {
           }
           if (d.sqVar && locked(s)) return;
           if (d.sqVar) {
-            const tx = root.querySelector("[data-sq-tx]");
+            const tx = one(root, "[data-sq-tx]");
             if (!tx) return;
-            const sel = getSelection();
+            const sel = pageSelection();
             const inside = sel.rangeCount && tx.contains(sel.anchorNode);
             tx.focus();
             if (!inside) {
@@ -1602,7 +1648,8 @@ export function start() {
             return;
           }
           if (d.sqTest != null) {
-            Q.D.tests.push({
+            const s = openSeq();
+            curDoc().tests.push({
               seq: s.id,
               step: Q.step,
               ch: s.steps[Q.step].ch,
@@ -1610,7 +1657,8 @@ export function start() {
               on: new Date().toISOString(),
               dry: true
             });
-            if (Q.D.tests.length > 50) Q.D.tests.splice(0, Q.D.tests.length - 50);
+            const tests = curDoc().tests;
+            if (tests.length > 50) tests.splice(0, tests.length - 50);
             sv();
             K.toast(
               `Not sent: dry run. Would go from your ${CH[s.steps[Q.step].ch].from} to you at ${O01CLOCK.todayIn(10)}`
@@ -1618,6 +1666,7 @@ export function start() {
             return;
           }
           if (d.sqTg != null) {
+            const s = openSeq();
             const k = +d.sqTg;
             s.rules = [0, 1, 2, 3].map(j => ruleAt(s, j));
             s.rules[k] = !s.rules[k];
@@ -1626,15 +1675,19 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-sq-ai")) {
+            const s = openSeq();
             aiWrite(K, s, Q.step);
             return;
           }
           if (d.sqWl) {
+            const s = openSeq();
             ui().lang[s.id + ":" + Q.step] = d.sqWl;
             if (!Q.ro) AppStore.save("ui.sequences");
             return again(K);
           }
           if (t.hasAttribute("data-sq-dup")) {
+            const s = openSeq();
+            /** @type {Seq} */
             const c = JSON.parse(JSON.stringify(s));
             Object.assign(c, {
               id: "d" + (Date.now() % 1e6),
@@ -1656,7 +1709,7 @@ export function start() {
               x.ok = false;
             });
             if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false];
-            Q.D.list.unshift(c);
+            curDoc().list.unshift(c);
             Q.sel = c.id;
             Q.mode = "open";
             Q.tab = "steps";
@@ -1667,6 +1720,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-sq-arch")) {
+            const s = openSeq();
             if (s.state === "archived") {
               s.state = s.prev || "paused";
               K.toast("Restored from the archive");
@@ -1709,11 +1763,12 @@ export function start() {
           } else if (d.sqStep != null) {
             Q.step = +d.sqStep;
             Q.mode = "step";
-            Q.focus = !PH() && !!e.target.closest(".o01sq-body,.o01sq-subj,.o01sq-sc,.o01sq-si");
+            Q.focus = !PH() && !!near(e, ".o01sq-body,.o01sq-subj,.o01sq-sc,.o01sq-si");
             K.redraw();
             return;
           } else if (t.hasAttribute("data-sq-back")) Q.mode = "open";
           else if (t.hasAttribute("data-sq-ok")) {
+            const s = openSeq();
             const x = s.steps[Q.step];
             x.ok = !x.ok;
             sv();
@@ -1728,6 +1783,7 @@ export function start() {
               }
             }
           } else if (t.hasAttribute("data-sq-okpv")) {
+            const s = openSeq();
             s.steps[Q.step].ok = true;
             Q.mode = "step";
             sv();
@@ -1745,6 +1801,7 @@ export function start() {
             K.toast(LOCKED);
             return;
           } else if (d.sqCh) {
+            const s = openSeq();
             const x = s.steps[Q.step];
             x.ch = d.sqCh;
             if (CMP() && d.sqCh === "inv") x.b = "";
@@ -1752,10 +1809,12 @@ export function start() {
             if (d.sqCh === "inv" && x.b.length > 300) x.b = T.inv1;
             sv();
           } else if (d.sqD) {
+            const s = openSeq();
             const x = s.steps[Q.step];
             x.d = Math.max(3, Math.min(28, x.d + +d.sqD));
             sv();
           } else if (t.hasAttribute("data-sq-del")) {
+            const s = openSeq();
             if (s.steps.length < 2) return;
             if (CMP() && Q.step === 0) {
               K.toast(`Step 1 stays: ${FIRST}`);
@@ -1767,6 +1826,7 @@ export function start() {
             sv();
             K.toast("Step removed");
           } else if (t.hasAttribute("data-sq-addst")) {
+            const s = openSeq();
             s.steps.push({ ch: "msg", d: 7, b: "{first}, ", subj: "", ok: false });
             Q.step = s.steps.length - 1;
             Q.mode = "step";
@@ -1774,6 +1834,7 @@ export function start() {
             K.redraw();
             return;
           } else if (t.hasAttribute("data-sq-pause")) {
+            const s = openSeq();
             s.state = s.state === "paused" ? "active" : "paused";
             sv();
             K.toast(
@@ -1792,10 +1853,10 @@ export function start() {
             t.hasAttribute("data-sq-addok") &&
             !Q.rsOk &&
             O01REASON &&
-            O01REASON.askNeed &&
             O01X &&
             O01REASON.openNeeds(O01X, [...Q.add].map(i => K.P[i]).filter(Boolean)).length
           ) {
+            const s = openSeq();
             /* No open need at all: the add goes through with no question. */
             const RS = O01REASON,
               X = O01X,
@@ -1805,18 +1866,21 @@ export function start() {
                 k
                   ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}`
                   : `Every person has a reason on the need ${n.need}`
-            }).then((/** @type {{ need: Need | null, res: { person: Person, reason: string }[] } | null} */ r) => {
+            }).then(r => {
               if (!r) return K.redraw();
-              if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason));
+              const need = r.need;
+              if (need) r.res.forEach(x => RS.save(need, x.person, "yes", x.reason));
               Q.rsOk = true;
               try {
-                t.isConnected ? t.click() : (document.querySelector("[data-sq-addok]") || { click() {} }).click();
+                t.isConnected ? t.click() : (one(document, "[data-sq-addok]") || { click() {} }).click();
               } finally {
                 Q.rsOk = false;
               }
             });
             return;
           } else if (t.hasAttribute("data-sq-addok")) {
+            const s = openSeq();
+            if (!Q.D) throw new Error("The sequences document is not loaded");
             const ids = added(
                 Q.D.enrolled[s.id],
                 [...Q.add].map(i => pid(K, K.P[i]))
@@ -1839,18 +1903,22 @@ export function start() {
             const i = +d.sqPp;
             Q.pp = Q.pp === i ? null : i;
           } else if (d.sqStopp) {
+            const s = openSeq();
             const p = K.P[+d.sqStopp],
-              RR = Q.D.runs[s.id] || (Q.D.runs[s.id] = {}),
+              D = curDoc(),
+              RR = D.runs[s.id] || (D.runs[s.id] = {}),
               r = RR[pid(K, p)] || (RR[pid(K, p)] = { steps: {} });
             r.stopped = true;
             sv();
             K.toast("Stopped for this person");
           } else if (d.sqWay) {
             Q.way = d.sqWay;
-            Q.pick = d.sqWay === "ready" ? "r1" : d.sqWay === "copy" ? (Q.seqs.find(() => true) || {}).id : null;
+            Q.pick =
+              d.sqWay === "ready" ? "r1" : d.sqWay === "copy" ? ((Q.seqs || []).find(() => true) || {}).id : null;
           } else if (d.sqPick) Q.pick = d.sqPick;
           else if (d.sqNlang) Q.lang = d.sqNlang;
           else if (d.sqLang) {
+            const s = openSeq();
             s.lang = d.sqLang;
             sv();
             if (d.sqLang !== "EN") K.toast("Saved. French and Dutch texts: sample, the English text is shown");
@@ -1872,63 +1940,68 @@ export function start() {
         });
         /* a variable goes where the caret was; a press on its button keeps the caret in the text */
         root.addEventListener("mousedown", e => {
-          if (e.target.closest("[data-sq-var]")) e.preventDefault();
+          if (near(e, "[data-sq-var]")) e.preventDefault();
         });
         root.addEventListener("input", e => {
-          const t = e.target,
+          const t = e.target instanceof HTMLElement ? e.target : null,
             s = seq();
-          if (t.matches("[data-sq-tx]") && locked(s)) return;
-          if (t.matches("[data-sq-tx]")) {
+          if (t?.matches("[data-sq-tx]") && locked(s)) return;
+          const subj = field(e, "[data-sq-subj]"),
+            bname = field(e, "[data-sq-bname]"),
+            finder = field(e, "[data-sq-q]"),
+            who = field(e, "[data-sq-find]");
+          if (t?.matches("[data-sq-tx]")) {
+            const s = openSeq();
             const x = s.steps[Q.step];
             x.b = flat(t);
             const c = CH[x.ch],
               v = vals(K, s, inSeq(K, s)[0] || null),
               f = fill(x.b, v),
-              el = root.querySelector("[data-sq-cnt]");
+              el = one(root, "[data-sq-cnt]");
             if (el) {
-              el.querySelector("b").textContent = c.max ? f.length : f.split(/\s+/).filter(Boolean).length;
+              must(el, "b", HTMLElement).textContent = String(c.max ? f.length : f.split(/\s+/).filter(Boolean).length);
               el.classList.toggle("bad", !!c.max && f.length > c.max);
             }
             sv();
-          } else if (t.matches("[data-sq-subj]")) {
-            s.steps[Q.step].subj = t.value;
+          } else if (subj) {
+            openSeq().steps[Q.step].subj = subj.value;
             sv();
-          } else if (t.matches("[data-sq-name]")) {
-            const v = t.textContent.replace(/\s+/g, " ").trim();
+          } else if (t?.matches("[data-sq-name]")) {
+            const v = (t.textContent || "").replace(/\s+/g, " ").trim();
             if (v) {
-              s.name = v.slice(0, 120);
+              openSeq().name = v.slice(0, 120);
               sv();
             }
-          } else if (t.matches("[data-sq-bname]")) Q.bname = t.value;
-          else if (t.matches("[data-sq-q]")) {
-            const q = t.value.trim().toLowerCase();
-            root.querySelectorAll("[data-sq-row]").forEach(r => {
-              r.hidden = !!q && !r.textContent.toLowerCase().includes(q);
+          } else if (bname) Q.bname = bname.value;
+          else if (finder) {
+            const q = finder.value.trim().toLowerCase();
+            qsa(root, "[data-sq-row]").forEach(r => {
+              r.hidden = !!q && !(r.textContent || "").toLowerCase().includes(q);
             });
-          } else if (t.matches("[data-sq-find]")) {
-            const q = t.value.trim().toLowerCase();
-            root.querySelectorAll("[data-sq-pp]").forEach(r => {
+          } else if (who) {
+            const q = who.value.trim().toLowerCase();
+            qsa(root, "[data-sq-pp]").forEach(r => {
               r.hidden = !!q && !(r.dataset.q || "").includes(q);
             });
           }
         });
         root.addEventListener("change", e => {
           const t = e.target;
-          if (t.matches("[data-sq-needfor]")) {
+          if (t instanceof HTMLSelectElement && t.matches("[data-sq-needfor]")) {
             Q.needFor = +t.value;
             return again(K);
           }
-          if (t.matches("[data-sq-addt]")) {
-            const i = +t.dataset.sqAddt;
+          if (t instanceof HTMLInputElement && t.matches("[data-sq-addt]")) {
+            const i = Number(t.dataset.sqAddt);
             if (!Q.add.delete(i)) Q.add.add(i);
-            root.querySelectorAll("[data-sq-addn],[data-sq-addn2]").forEach(x => {
-              x.textContent = Q.add.size;
+            qsa(root, "[data-sq-addn],[data-sq-addn2]").forEach(x => {
+              x.textContent = String(Q.add.size);
             });
-            const b = root.querySelector("[data-sq-addok]");
+            const b = oneOf(root, "[data-sq-addok]", HTMLButtonElement);
             if (b) b.disabled = !Q.add.size;
           }
         });
-        const tx = root.querySelector("[data-sq-tx]");
+        const tx = one(root, "[data-sq-tx]");
         if (tx)
           tx.addEventListener("keydown", e => {
             e.stopPropagation();
@@ -1936,10 +2009,9 @@ export function start() {
           });
         /* while the focus is in a field of this screen, no key reaches the global shortcuts (g then a would leave the page) */
         root.addEventListener("keydown", e => {
-          const t = e.target;
+          const t = e.target instanceof Element ? e.target : null;
           if (
             t &&
-            t.closest &&
             t.closest("input,textarea,select,[contenteditable=true],[contenteditable='']") &&
             !(e.key === "Escape" && !t.matches("[data-sq-tx],[data-sq-name]"))
           )
@@ -1951,25 +2023,25 @@ export function start() {
           const r = document.createRange();
           r.selectNodeContents(tx);
           r.collapse(false);
-          const sl = getSelection();
+          const sl = pageSelection();
           sl.removeAllRanges();
           sl.addRange(r);
         }
-        const ren = root.querySelector("[data-sq-ren]");
+        const ren = one(root, "[data-sq-ren]");
         if (ren)
           ren.addEventListener("click", e => {
             e.preventDefault();
             e.stopPropagation();
-            const h = root.querySelector("[data-sq-name]");
+            const h = one(root, "[data-sq-name]");
             if (!h) return;
             h.focus();
             const r = document.createRange();
             r.selectNodeContents(h);
-            const sl = getSelection();
+            const sl = pageSelection();
             sl.removeAllRanges();
             sl.addRange(r);
           });
-        const nm = root.querySelector("[data-sq-name]");
+        const nm = one(root, "[data-sq-name]");
         if (nm) {
           nm.addEventListener("keydown", e => {
             e.stopPropagation();
@@ -2016,7 +2088,7 @@ export function start() {
           return true;
         }
       },
-      key(k, e, /** @type {App} */ K) {
+      key(/** @type {string} */ k, /** @type {KeyboardEvent} */ e, /** @type {App} */ K) {
         if (k === "n" && Q.mode !== "new") {
           Q.mode = "new";
           Q.way = "ready";

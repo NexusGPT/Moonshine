@@ -8,6 +8,7 @@
    dates of messages, last activity, the clients of the agency after the three of data.js (from the earlier signed rules drawing). */
 /** @import { App, Counts, Member, Need, Needs, Person, Screen } from "../../../src/screen-types.ts" */
 /** @import { TeamRead } from "./team-list.js" */
+/** @import { SeqApi } from "./screen-sequences.js" */
 /** @typedef {[state: string, detail: string]} Acc */
 /** @typedef {{ [limit: string]: number }} Today */
 /** @typedef {{ id: string, n: string, i: string, role: string, team: string, active: boolean, target: number, ind: string[], kit?: number | null, me?: boolean, email?: string, access?: string, ends?: string | null, server?: boolean }} DocMember */
@@ -19,9 +20,8 @@
 /** @typedef {{ b: Brief, i: number, d: DocMember, role: string, acc: Acc[], today: Today, week: number[], last: string, needs: Need[], contacted: number, src: string, sends: number }} MemberRow */
 /** @typedef {{ n: string, i: string }} Bav */
 /** @typedef {{ p: Person, i: number, c: string }} AtClient */
-/** @typedef {{ id: string, name: string, roleL: string, teamName: string | null, me?: boolean, teamId?: string }} RtPerson */
-/** @typedef {{ st: string, people: RtPerson[], teams?: { id: string, name: string }[], copyAt?: string | null, fresh?: boolean }} CrmTeam */
-/** @typedef {Needs & { team?: CrmTeam, crm?: { available?: boolean }, teamRetry?(): void }} TeamNeeds */
+/** @typedef {{ id: string | number, name: string, roleL: string, teamName?: string | null, me?: boolean, teamId?: string | number | null }} RtPerson */
+/** @typedef {Needs} TeamNeeds */
 /** @typedef {{ html(K: App, o?: { page?: boolean }): string, rows(): RtRow[], filter(): boolean }} RteamApi */
 /** @typedef {RtPerson & { acc: { li?: boolean, ol?: boolean, bd: boolean }, nc: boolean }} RtRow */
 import { AppStore } from "./store.js";
@@ -212,7 +212,7 @@ export function start() {
       return {
         teams: [T.name],
         members: [{ ...T.partner, partner: true }, ...T.members]
-          .map((b, i) => ({
+          .map((/** @type {{ n: string, i: string, partner?: boolean, ind?: string[], none?: boolean }} */ b, i) => ({
             id: "m" + i,
             n: b.n,
             i: b.i,
@@ -418,11 +418,14 @@ export function start() {
       const X = data(K),
         T = K.T,
         kit = [{ ...T.partner, ind: [], rev: 0, rep: 0, int: 0, partner: true }, ...T.members];
-      const seq = O01SEQ && typeof O01SEQ.byMember === "function" ? O01SEQ : null;
+      /** @type {SeqApi & { byMember?(name: string): { contacted?: number | null, replied?: number | null } | null }} */
+      const sequences = O01SEQ;
+      const seq = sequences && typeof sequences.byMember === "function" ? sequences : null;
       const ON = X.openNeeds().map(
         o => o.n
       ); /* open-rule: the open needs, worked out once per draw (NOW: load figures) */
       return docMembers().map((d, i) => {
+        /** @type {Partial<Member>} */
         const kb = d.kit != null ? kit[d.kit] || {} : {},
           partner = W.roleKey(d.role) === "lead";
         const me = d.server ? d.me : !!meName(K) && (d.n === meName(K) || (!!kb.me && KITN.has(d.n)));
@@ -460,7 +463,7 @@ export function start() {
         const fromHome = () => K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
         const acc = (d.server && serverAcc(d.id)) || s.acc || fromHome();
         const needs = partner ? ON : ON.filter(n => n.own.some(o => o.n === d.n));
-        const sq = seq ? seq.byMember(d.n) : null;
+        const sq = seq?.byMember ? seq.byMember(d.n) : null;
         const c = sumCounts(K, needs),
           contacted = sq && sq.contacted != null ? sq.contacted : c[2];
         b.rep = sq && sq.replied != null ? sq.replied : c[3];
@@ -1536,6 +1539,7 @@ export function start() {
     const rows = X => {
       const T = X.team || { st: "off", people: [] },
         M = O01ME || { name: "You", role: null, team: null };
+      /** @type {RtPerson[]} */
       const list = T.st === "ok" ? T.people.slice() : [];
       if (!list.some(p => p.me))
         list.unshift({

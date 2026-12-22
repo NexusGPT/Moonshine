@@ -2,6 +2,8 @@
    A hint is the data-tip of the element under the pointer or under keyboard focus (data-tip-r: the icons of a folded side bar, drawn to their right).
    The layer is one element on document.body, fixed, in the top layer above every popup, so no box can cut or cover it.
    Cost: one set of listeners on document, no scan of the page, no layout read while nothing is hovered. */
+/** @typedef {HTMLElement | SVGElement} TipEl */
+/** @type {{ hide(keep?: boolean): void, layer(): HTMLDivElement }} */
 export let APPTIP;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -14,17 +16,18 @@ export function start() {
       GAP = 6,
       EDGE = 8;
     const POP = "showPopover" in HTMLElement.prototype;
-    let /** @type {HTMLDivElement | null} */ layer = null,
-      cur = null,
+    let layer = document.createElement("div"),
+      /** @type {TipEl | null} */ cur = null,
       side = false,
       how = "",
       timer = 0,
       hidAt = -1e9,
-      quiet = null,
+      /** @type {TipEl | null} */ quiet = null,
       /** @type {MutationObserver | null} */ mo = null,
-      desc = null,
-      named = null;
-    const tipOf = el => (side ? el.getAttribute("data-tip-r") : el.getAttribute("data-tip")) || "";
+      /** @type {TipEl | null} */ desc = null,
+      /** @type {TipEl | null} */ named = null;
+    const tipOf = (/** @type {Element} */ el) =>
+      (side ? el.getAttribute("data-tip-r") : el.getAttribute("data-tip")) || "";
     const make = () => {
       if (layer && layer.isConnected) return layer;
       layer = document.createElement("div");
@@ -36,7 +39,7 @@ export function start() {
       return layer;
     };
     /* under the element, centred, 6 px away; above it when there is no room under; always 8 px inside the window */
-    const place = el => {
+    const place = (/** @type {Element} */ el) => {
       const r = el.getBoundingClientRect(),
         w = layer.offsetWidth,
         h = layer.offsetHeight,
@@ -94,10 +97,10 @@ export function start() {
         named = null;
       }
     };
-    const name = el => {
+    const name = (/** @type {TipEl} */ el) => {
       if (el.hasAttribute("aria-labelledby") || (el.hasAttribute("aria-label") && !el.hasAttribute("data-tip-al")))
         return;
-      if (!el.textContent.trim() && !el.title && !el.querySelector("img[alt]:not([alt=''])")) {
+      if (!el.textContent.trim() && !el.getAttribute("title") && !el.querySelector("img[alt]:not([alt=''])")) {
         el.setAttribute("aria-label", tipOf(el));
         el.setAttribute("data-tip-al", "");
         named = el;
@@ -108,7 +111,7 @@ export function start() {
         desc = el;
       }
     };
-    function show(el, /** @type {string} */ by) {
+    function show(/** @type {TipEl} */ el, /** @type {string} */ by) {
       clearTimeout(timer);
       timer = 0;
       const t = tipOf(el);
@@ -137,6 +140,7 @@ export function start() {
       if (by === "key") name(el);
     }
     /* hide; "keep" holds a POINTER hint off on its element until the pointer leaves it (after a press, Escape or a scroll); a keyboard hint is never held */
+    /** @param {boolean} [keep] */
     function hide(keep) {
       clearTimeout(timer);
       timer = 0;
@@ -160,13 +164,13 @@ export function start() {
           /* already closed */
         }
     }
-    const find = t => {
-      if (!t || t.nodeType !== 1) return null;
-      const el = t.closest(SEL);
-      if (!el) return null;
+    const find = (/** @type {EventTarget | null} */ t) => {
+      const el = t instanceof Element ? t.closest(SEL) : null;
+      if (!(el instanceof HTMLElement || el instanceof SVGElement)) return null; /* a chart's bar is an SVG <g> */
       side = !el.hasAttribute("data-tip");
       return el;
     };
+    /** @type {((e: PointerEvent) => void) & { next?: TipEl | null }} */
     const over = e => {
       if (e.pointerType === "touch") return;
       const el = find(e.target);
@@ -185,7 +189,7 @@ export function start() {
       timer = 0;
       over.next = el;
       if (cur || performance.now() - hidAt < CHAIN) return show(el, "ptr");
-      timer = setTimeout(() => {
+      timer = window.setTimeout(() => {
         if (over.next === el && el.isConnected) show(el, "ptr");
       }, WAIT);
     };
@@ -193,14 +197,14 @@ export function start() {
       if (e.pointerType === "touch") return;
       const to = e.relatedTarget,
         el = cur || (timer ? over.next : null);
-      if (el && !(to && el.contains(to))) {
+      if (el && !(to instanceof Node && el.contains(to))) {
         if (cur && how === "ptr") hide();
         else if (timer && !cur) {
           clearTimeout(timer);
           timer = 0;
         }
       }
-      if (quiet && !(to && quiet.contains(to))) quiet = null;
+      if (quiet && !(to instanceof Node && quiet.contains(to))) quiet = null;
     };
     document.addEventListener("pointerover", over, true);
     document.addEventListener(
@@ -216,7 +220,7 @@ export function start() {
       "focusin",
       e => {
         const el = find(e.target);
-        if (el && e.target.matches(":focus-visible")) show(el, "key");
+        if (el && e.target instanceof Element && e.target.matches(":focus-visible")) show(el, "key");
         else if (cur && how === "key") hide();
       },
       true

@@ -7,8 +7,8 @@
  * @typedef {{
  *   fields: { [fieldId: string]: SearchFieldState }, kg: string[][] | null, kgl: (string | null)[], kgf: boolean[], kgo: KeywordOffer[],
  *   ui: { clAdd?: string | number | null, kwAdd?: number | null, kwAll?: Set<number>, offAll?: boolean },
- *   count?: { total?: number, rn?: boolean }, max?: number, maxOver?: boolean, _mxShown?: number | null, unreach?: boolean,
- *   aiRead?: (AiRead & { tooLong?: boolean, via?: string }) | null, ask?: boolean, text?: string, label?: string
+ *   count?: { total?: number, rn?: boolean, wait?: boolean, line?: string }, max?: number, maxOver?: boolean, _mxShown?: number | null, unreach?: boolean,
+ *   aiRead?: (AiRead & { tooLong?: { n: number, max: number }, via?: string }) | null, ask?: boolean, text?: string, label?: string
  * }} Writer
  */
 import { APPBRAND } from "./words.js";
@@ -82,7 +82,7 @@ export function start() {
         c = R.count;
       /* change 3: a run takes at most R.max people (100 by default); the sentence says how many match and how many this run takes */
       const mx = R.max || 100,
-        take = c && Number.isFinite(c.total) ? Math.min(c.total, mx) : mx,
+        take = c && typeof c.total === "number" && Number.isFinite(c.total) ? Math.min(c.total, mx) : mx,
         rn = !!(c && c.rn),
         cr = Math.ceil(mx / 50); /* renidly-run A2: renidly has no count; a call of up to 50 people costs one credit */
       const bump = R._mxShown != null && R._mxShown !== mx ? " o01s-bump" : "";
