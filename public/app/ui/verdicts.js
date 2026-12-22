@@ -9,7 +9,7 @@
 /** @typedef {{ status: Status, ev?: string }} Verdict */
 /** @typedef {{ sig: string, at: string, of: Record<string, Verdict> }} Reading */
 /** @typedef {{ id: string, name?: string, def?: string, must?: boolean }} Criterion */
-/** @typedef {import("../../../src/screen-types.ts").Person} Person */
+/** @typedef {Partial<import("../../../src/screen-types.ts").Person>} Person */
 /** @typedef {{ sample?: boolean, scores?: Array<{ status?: string, evidence?: string[] }> }} Answer */
 /** @typedef {import("../../../src/screen-types-answers.ts").ScorePersonBody} Ask */
 
