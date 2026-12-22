@@ -51,6 +51,36 @@ const connectorOwn = z
 const words = max => z.string().trim().min(1, "must not be empty").max(max, `at most ${max} characters`);
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour is # and six hex digits, for example #5b4bdb");
 
+/* The hours sequences send in, on the clock of one time zone. A file of before, with no such part, keeps these values. */
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time is "HH:MM" on 24 hours, for example "09:00"');
+/** Whether `v` is a time zone's name as the IANA list writes it: an offset ("+02:00") or a name in other capitals is not.
+    @param {string} v */
+function isZone(v) {
+  try {
+    const known = new Intl.DateTimeFormat("en-GB", { timeZone: v }).resolvedOptions().timeZone;
+    return /^[A-Z]/.test(v) && (known === v || known.toLowerCase() !== v.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+const sendingHours = z
+  .object({
+    start: clock.default("09:00"),
+    end: clock.default("17:00"),
+    time_zone: z
+      .string()
+      .refine(
+        isZone,
+        'not a time zone: use a name of the IANA list, for example "Europe/Brussels" or "America/New_York"'
+      )
+      .default("Europe/Brussels")
+  })
+  .strict()
+  .superRefine((h, ctx) => {
+    if (h.start >= h.end)
+      ctx.addIssue({ code: "custom", path: ["start"], message: `${h.start} is not before the end, ${h.end}` });
+  });
+
 export const settingsSchema = z
   .object({
     product: z
@@ -113,6 +143,7 @@ export const settingsSchema = z
       .partial()
       .strict(),
     timer: z.object({ every_minutes: z.number().int().min(1).max(1440) }).strict(),
+    sending_hours: sendingHours.prefault({}),
     /* defaultPlace: where a people search looks when neither it nor its need names a place; empty or unset: everywhere */
     search: z
       .object({ defaultPlace: z.string().trim().max(100, "at most 100 characters").optional() })

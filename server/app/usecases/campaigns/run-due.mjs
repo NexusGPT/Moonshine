@@ -2,7 +2,7 @@
    today's Brussels day and whose schedule time (the HH:MM in its schedule text; none = all day) has come.
    On a Saturday or a Sunday (Brussels) it starts nothing (signed choice 9). Out: { weekday, day, runs }. */
 
-import { brusselsDay, brusselsMinutes, isWeekday, scheduleMinutes } from "./clock.mjs";
+import { dayIn, minutesIn, isWeekday, scheduleMinutes } from "./clock.mjs";
 import { runCampaign } from "./run-campaign.mjs";
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 
@@ -15,9 +15,9 @@ const DUE_SQL = `select c.id, c.need_id, c.schedule,
   order by c.created_at, c.id`;
 
 export async function runDueCampaigns({ db, now, publish, steps }) {
-  const day = brusselsDay(now);
-  if (!isWeekday(now)) return { weekday: false, day, runs: [] };
-  const minutes = brusselsMinutes(now);
+  const day = dayIn(now, CAMPAIGN_TIME_ZONE);
+  if (!isWeekday(now, CAMPAIGN_TIME_ZONE)) return { weekday: false, day, runs: [] };
+  const minutes = minutesIn(now, CAMPAIGN_TIME_ZONE);
   const { rows } = await db.query(DUE_SQL, [day]);
   const runs = [];
   for (const c of rows) {

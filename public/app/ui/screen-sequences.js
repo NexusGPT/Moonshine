@@ -7,7 +7,7 @@
    REAL: the need of the data and its client, the ten people (names, photos, companies, stages), the members.
    SAMPLE: every other sequence, message text and ready sequence. The overview's figures are x.sequences' own (sequence-figures.js). */
 import { AppStore } from "./store.js";
-import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
+import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
 import { O01CLOCK, O01LOGO, O01X } from "./data.js";
 import { O01REASON } from "./reason.js";
@@ -114,13 +114,13 @@ export function start() {
     const VL = Object.fromEntries(VARS);
     /* A planned step agrees with it:
      inside the window now plus 10 minutes plus its gap; before the window "Today" from its start; past its end "Tomorrow" from its start. */
-    const WIN = ["09:00", "17:00"],
+    const WIN = [APPSENDING.start, APPSENDING.end],
       mOf = v => +v.slice(0, 2) * 60 + +v.slice(3, 5),
       hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-    /* the sending hours are Brussels time (server/app/schedule/when.mjs WINDOW): "today" and "from HH:MM" are read on Brussels' clock, not the browser's */
-    const brusselsNow = () => {
+    /* "today" and "from HH:MM" are read on the clock of the sending hours' time zone (words.js APPSENDING), not the browser's */
+    const zoneNow = () => {
       const p = new Intl.DateTimeFormat("en-GB", {
-          timeZone: "Europe/Brussels",
+          timeZone: APPSENDING.zone,
           hour: "2-digit",
           minute: "2-digit",
           hourCycle: "h23"
@@ -129,7 +129,7 @@ export function start() {
       return g("hour") * 60 + g("minute");
     };
     const plan = (gap = 0) => {
-      const now = brusselsNow(),
+      const now = zoneNow(),
         s0 = mOf(WIN[0]),
         e0 = mOf(WIN[1]);
       let m = Math.max(now + 10, s0) + gap,
@@ -662,7 +662,7 @@ export function start() {
         .filter(Boolean);
       return L.find(x => x.replace(/\{\w+\}/g, "").length > 30) || L[0] || "";
     };
-    /* the time a step goes, as its schedule says: step 1 when the person is added (today from 15:42, inside 09:00 to 17:00), every later step at 09:00 */
+    /* the time a step goes, as its schedule says: step 1 when the person is added (today from 15:42, inside the sending hours), every later step at their start */
     const slot = (K, i, p) => (i ? WIN[0] : plan(0).at);
     const dry = (K, ch, t) =>
       `<div class="o01sq-dry">${K.ic("flask-conical")}<span><b>Not sent: dry run.</b> Would go from your ${CH[ch].from} at ${t}</span></div>`;
@@ -694,7 +694,7 @@ export function start() {
     const ruleAt = (s, k) =>
       Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : [true, true, true, false][k];
     /* the sending hours of a sequence, as its rule "Weekdays only" has them */
-    const hoursOf = s => `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, Brussels time`;
+    const hoursOf = s => `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, ${APPSENDING.place} time`;
 
     /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
      written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
@@ -758,7 +758,7 @@ export function start() {
         sum = k => S.reduce((a, s) => a + s[k], 0),
         ppl = sum("people"),
         rep = S.reduce((a, s) => a + repl(s), 0);
-      const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }),
+      const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }, APPSENDING.zone),
         v = [...F.sent.slice(0, 7), ...F.due.slice(7)],
         mx = Math.max(1, ...v),
         lim = { ...LIMITS, ...(O01TEAM?.rules().lim ?? {}) },
@@ -1035,7 +1035,7 @@ export function start() {
           ${ro ? "" : `<button class="btn sm" data-sq-del ${s.steps.length < 2 ? "disabled" : ""} data-tip="Remove this step">${K.ic("trash-2")}</button>`}<button class="btn sm" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></header>
         <div class="o01sq-eb">
           ${ro ? `<p class="o01sq-note">${LOCKED}.</p>` : ""}<div class="o01sq-chs">${(ro ? [x.ch] : kindsAt(i)).map(k => `<button class="${x.ch === k ? "on" : ""}" data-sq-ch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div>
-          <div class="o01sq-time">${K.ic("hourglass")}${i ? `Wait <span class="o01sq-stp" data-tip="${APPSERVICE.networkCap} allows 3 to 28 days"><button data-sq-d="-1" ${x.d <= 3 || ro ? "disabled" : ""}>${K.ic("minus")}</button><b class="num" data-sq-days>${x.d} days</b><button data-sq-d="1" ${x.d >= 28 || ro ? "disabled" : ""}>${K.ic("plus")}</button></span> after step ${i}${x.cond ? `, ${K.esc(x.cond.toLowerCase())}` : ""}` : `Goes when a person is added`}<i></i>${K.ic("clock")}<b>${i ? WIN[0] : `${WIN[0]} to ${WIN[1]}`}</b> on weekdays, Brussels time</div>
+          <div class="o01sq-time">${K.ic("hourglass")}${i ? `Wait <span class="o01sq-stp" data-tip="${APPSERVICE.networkCap} allows 3 to 28 days"><button data-sq-d="-1" ${x.d <= 3 || ro ? "disabled" : ""}>${K.ic("minus")}</button><b class="num" data-sq-days>${x.d} days</b><button data-sq-d="1" ${x.d >= 28 || ro ? "disabled" : ""}>${K.ic("plus")}</button></span> after step ${i}${x.cond ? `, ${K.esc(x.cond.toLowerCase())}` : ""}` : `Goes when a person is added`}<i></i>${K.ic("clock")}<b>${i ? WIN[0] : `${WIN[0]} to ${WIN[1]}`}</b> on weekdays, ${APPSENDING.place} time</div>
           <div class="o01sq-fr"><small>From</small>${K.bav(me(K), 22)}${(() => {
             const a = accOf(c.from);
             return accOn(a)

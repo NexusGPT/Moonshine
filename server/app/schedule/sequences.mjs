@@ -1,5 +1,5 @@
 /* The sequences job: the due steps of the Sequences screen's document x.sequences (screen-sequences.js:92-105) go
-   through the messaging connector of the settings, from 09:00 to 17:00 Brussels time, as the screen says. The seed's
+   through the messaging connector of the settings, in the settings' sending_hours, as the screen says. The seed's
    sequence tick (routes/sequences/tick.mjs) reads the older tables sequence_* only; this job reads the screen's
    documents as the page stores them ({ v, d }), or bare.
 
@@ -48,7 +48,7 @@
      - "Skip people contacted in 90 days" (rules[2]) and another sequence sent to the same person (id or address) in that time.
    One step a person goes in a run, across every sequence: the earliest due; the others wait.
    At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
-   runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
+   runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (on the clock of the sending hours), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
    plans it again. Right before each send it is read again on fresh data: the person still enrolled, not stopped and not at
@@ -61,9 +61,10 @@
    campaign (sequence-campaigns.mjs). With another connector, the campaigns an earlier one made are paused first, through
    that one (pauseLeft); a sequence whose campaign could not be paused sends nothing here. */
 
-import { stepDue, awaitsAcceptance, WINDOW } from "./when.mjs";
+import { stepDue, awaitsAcceptance, inHours, zonePlace } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
-import { brusselsDay, brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
+import { dayIn, minutesIn, isWeekday } from "../usecases/campaigns/clock.mjs";
+import { loadSettings } from "../../settings/load.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
 import { safeKey, SENDS } from "../routes/v3/state.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
@@ -154,8 +155,8 @@ async function pauseLeft(db, now, name, load) {
   }
 }
 
-/** [{ seq, person, i }] of the document now, in this mode (countsIn). */
-export function dueSteps(D, now, live = false, which = stepDue) {
+/** [{ seq, person, i }] of the document now, in this mode (countsIn). @param {Date} now @param {import("./when.mjs").Hours} hours */
+export function dueSteps(D, now, live, hours, which = stepDue) {
   const out = [];
   if (!D || !Array.isArray(D.list)) return out;
   for (const s of D.list) {
@@ -164,14 +165,14 @@ export function dueSteps(D, now, live = false, which = stepDue) {
       !safeKey(String(s.id)) ||
       s.state !== "active" ||
       !Array.isArray(s.steps) ||
-      (ruleOn(s, 1) && !isWeekday(now))
+      (ruleOn(s, 1) && !isWeekday(now, hours.time_zone))
     )
       continue;
     const has = (o, k) => !!o && typeof o === "object" && Object.hasOwn(o, k),
       runs = has(D.runs, s.id) ? D.runs[s.id] : {};
     for (const person of has(D.enrolled, s.id) && Array.isArray(D.enrolled[s.id]) ? D.enrolled[s.id] : []) {
       if (!safeKey(String(person))) continue; /* every write of the job is keyed by a step dueSteps names */
-      const i = which(s, has(runs, String(person)) ? runs[String(person)] : undefined, now, countsIn(live));
+      const i = which(s, has(runs, String(person)) ? runs[String(person)] : undefined, now, hours, countsIn(live));
       if (i != null) out.push({ seq: s.id, person: String(person), i });
     }
   }
@@ -470,13 +471,15 @@ const dueOf = (D, p) => {
     s = D.list.find(x => x.id === p.seq);
   return p.i && prev ? Date.parse(prev.on) + (Number(s?.steps?.[p.i]?.d) || 0) * 864e5 : 0;
 };
-/** The real sends of this Brussels day, and the claims not answered yet, by the Team screen's limit key. */
-function usedOn(D, day) {
-  const used = Object.fromEntries(Object.keys(LIMITS).map(k => [k, 0]));
+/** The real sends of this day of the zone, and the claims not answered yet, by the Team screen's limit key.
+    @param {Date} now @param {string} zone */
+export function usedOn(D, now, zone) {
+  const day = dayIn(now, zone),
+    used = Object.fromEntries(Object.keys(LIMITS).map(k => [k, 0]));
   for (const runs of Object.values(D.runs ?? {}))
     for (const r of Object.values(runs ?? {}))
       for (const x of Object.values(r?.steps ?? {}))
-        if ((went(x) || inFlight(x)) && Number.isFinite(Date.parse(x.on)) && brusselsDay(new Date(x.on)) === day)
+        if ((went(x) || inFlight(x)) && Number.isFinite(Date.parse(x.on)) && dayIn(new Date(x.on), zone) === day)
           used[LIMIT_OF[x.ch] ?? x.ch] += 1;
   return used;
 }
@@ -484,27 +487,27 @@ const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
 export const sentOf = (D, seq) =>
   Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
-export async function runSequences({ db, messaging, now, clock = () => now, name = null, load = null }) {
+export async function runSequences({ db, messaging, now, clock = () => now, name = null, load = null, hours }) {
+  hours ??= loadSettings().sending_hours;
   if (typeof messaging.startCampaign === "function")
-    return runCampaigns({ db, messaging, now, name }); /* the service sends the steps itself */
+    return runCampaigns({ db, messaging, now, name, hours }); /* the service sends the steps itself */
   await pauseLeft(db, now, name, load);
-  const started = Date.now();
-  const [from, to] = WINDOW.map(v => +v.slice(0, 2) * 60 + +v.slice(3)),
-    m = brusselsMinutes(now);
-  const open = (t, s) => {
-    const x = brusselsMinutes(t);
-    return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t));
-  };
-  if (m < from || m > to)
-    return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
+  const started = Date.now(),
+    zone = hours.time_zone;
+  const m = minutesIn(now, zone),
+    open = (t, s) => inHours(t, hours) && (!ruleOn(s, 1) || isWeekday(t, zone));
+  if (!inHours(now, hours)) {
+    const words = `${hours.start} to ${hours.end}, ${zonePlace(zone)} time`;
+    return { ok: true, note: `outside the send window (${words}): nothing sent` };
+  }
   const live = typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
   const D0 = inner((await readDoc(db, KEY))?.value);
-  const asks = await acceptanceOf(messaging, D0, dueSteps(D0, now, live, awaitsAcceptance), now);
+  const asks = await acceptanceOf(messaging, D0, dueSteps(D0, now, live, hours, awaitsAcceptance), now);
   for (const a of asks.accepted) {
     D0.runs[a.seq][a.person].accepted = true;
     delete D0.runs[a.seq][a.person].wait;
   }
-  const due = dueSteps(D0, now, live);
+  const due = dueSteps(D0, now, live, hours);
   if (!due.length && !asks.waiting.length) return { ok: true, note: "0 steps due" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
   const ctx = {
@@ -563,7 +566,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
     Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v])
   );
   /* a later step about to go (inside the day's limits and this run's PER_SEND_MAX) asks once whether the person replied */
-  const used0 = usedOn(D0, brusselsDay(now));
+  const used0 = usedOn(D0, now, zone);
   let going = 0;
   const going1 = new Set();
   for (const p of plans) {
@@ -607,8 +610,8 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
         marked = true;
       }
     }
-    const still = new Set(dueSteps(D, now, live).map(key)),
-      used = usedOn(D, brusselsDay(now));
+    const still = new Set(dueSteps(D, now, live, hours).map(key)),
+      used = usedOn(D, now, zone);
     claimed = [];
     held = [];
     holding = asks.waiting.length;
