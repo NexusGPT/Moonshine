@@ -11,7 +11,7 @@ import {
   needPageReadSchema,
   clientReadSchema,
   NEEDS_SCOPES
-} from "../../../../src/contracts/screens/api-need.mjs";
+} from "../../../../src/contracts/screens/api-need.ts";
 import { readNeedScreen } from "../../usecases/need/read-need-screen.mjs";
 import { readNeedCriteriaScreen } from "../../usecases/need/read-need-criteria-screen.mjs";
 import { readNeedsScreen } from "../../usecases/need/read-needs-screen.mjs";

@@ -6,7 +6,7 @@
 
 import { at } from "../common.mjs";
 import { params } from "./common.mjs";
-import { text } from "../../../../src/contracts/crm-connector.mjs";
+import { text } from "../../../../src/contracts/crm-connector.ts";
 import { LINE_FROM, lineColumns, linesOf } from "./open-requests.mjs";
 
 /** The texts of a stored list, in order, trimmed, no blank, no repeat. `key` reads an object item (a tool is { tool, level }); any other item is left out.

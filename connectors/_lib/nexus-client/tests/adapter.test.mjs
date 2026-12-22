@@ -27,9 +27,9 @@ const NEED_TEXT = readFileSync(path.join(FIXTURES, NEED_FILE), "utf8");
 const PEOPLE = JSON.parse(readFileSync(path.join(FIXTURES, "people-search-contract-manager.json"), "utf8")).people;
 
 // The shapes of docs/ai-tasks/task-shapes.md, as the callers will pass them (the real
-// schemas land in src/contracts/envelopes.mjs; these mirror the ruling for the test).
+// schemas land in src/contracts/envelopes.ts; these mirror the ruling for the test).
 const factor = z.enum(MOCK_FACTORS);
-import { readNeedOutputSchema } from "../../../../src/contracts/ai-tasks.mjs";
+import { readNeedOutputSchema } from "../../../../src/contracts/ai-tasks.ts";
 const judgeProfileOutputSchema = z
   .object({
     marks: z.array(

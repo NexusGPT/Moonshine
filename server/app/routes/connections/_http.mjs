@@ -3,7 +3,7 @@
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @typedef {{ code: ErrorCode, message: string, field: string | null }} Refusal */
 import { requirePerson } from "../../identity/index.mjs";
-import { ERROR_STATUS, WORDS } from "../../../../src/contracts/index.mjs";
+import { ERROR_STATUS, WORDS } from "../../../../src/contracts/index.ts";
 import { apiErrorOf, CONNECTIONS } from "../../usecases/connections/index.mjs";
 import { productName } from "../../../settings/load.mjs";
 

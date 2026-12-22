@@ -1,6 +1,6 @@
 // Moonshine contracts: the screen payloads of the api lane `api-settings` (owned by that lane).
 // Screens: settings (My preferences), settings-alerts (What Moonshine tells me), onboarding (First sign-in), signin (Sign in).
-// Built from the shared schemas; after an edit run `node src/contracts/scripts/gen.mjs --file screens/api-settings.mjs`.
+// Built from the shared schemas.
 import { z } from "zod";
 import {
   idSchema,
@@ -15,15 +15,15 @@ import {
   PRODUCTS,
   CONNECTION_STATES,
   LANGUAGES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 /**
  * Who is calling, as the sign-in and first sign-in screens branch on it. `member` and `no access` are the
  * contract's words (TwinSignInResponse.access); `first sign-in` is the identity part's word (its question 1);
  * `signed out` is this lane's word for a request with no identity (the Sign in page itself).
  */
-export const ACCESS_STATES = /** @type {const} */ (["signed out", "no access", "first sign-in", "member"]);
+export const ACCESS_STATES = ["signed out", "no access", "first sign-in", "member"] as const;
 export const accessStateSchema = z.enum(ACCESS_STATES);
 
 const hoursSchema = z.object({ from: clockSchema, to: clockSchema }).strict();

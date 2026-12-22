@@ -8,7 +8,7 @@
 
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { ActionInput } from "../types.ts" */
-import { MERGE_UNDO_MINUTES } from "../../../../src/contracts/screens/api-pool.mjs";
+import { MERGE_UNDO_MINUTES } from "../../../../src/contracts/screens/api-pool.ts";
 import { PoolRefusal } from "./refusal.mjs";
 
 const READ_SQL = `select id, undone, at from person_merge where id = $1 for update`;

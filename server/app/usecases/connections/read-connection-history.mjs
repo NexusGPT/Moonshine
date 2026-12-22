@@ -6,7 +6,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Connection } from "../../../../src/contracts/types.ts" */
-import { connectionHistoryPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
+import { connectionHistoryPayloadSchema } from "../../../../src/contracts/screens/api-connections.ts";
 import { HISTORY_DAYS } from "./constants.mjs";
 
 export const HISTORY_SQL = `

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCvPerson } from "./person-cv.mjs";
-import { personKey } from "../../../src/contracts/crm-connector.mjs";
+import { personKey } from "../../../src/contracts/crm-connector.ts";
 
 const allowed = v => {
   try {

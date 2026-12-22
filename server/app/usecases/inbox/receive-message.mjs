@@ -12,7 +12,7 @@ import {
   personSchema,
   SOURCE_KINDS,
   CHANNELS
-} from "../../../../src/contracts/index.mjs";
+} from "../../../../src/contracts/index.ts";
 import { threadIdFor, messageIdFor, sourceIdFor } from "./ids.mjs";
 import { REPLY_SOURCE } from "./constants.mjs";
 

@@ -4,7 +4,7 @@
    Email `role` "sent" → direction out (send mode live); any other role → in. `body_plain` → text,
    `date` → at, `id` → id and Unipile id. */
 
-import { messageSchema } from "../../../../src/contracts/index.mjs";
+import { messageSchema } from "../../../../src/contracts/index.ts";
 import { Mail, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";

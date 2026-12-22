@@ -1,6 +1,6 @@
 // Moonshine contracts: the screen payloads of the api lane `api-sequences` (owned by that lane).
 // Screens: sequences (list), sequence (editor), sequence-people (people and stats), followups (Follow-ups due).
-// Built from the shared schemas; after an edit run `node src/contracts/scripts/gen.mjs --file screens/api-sequences.mjs`.
+// Built from the shared schemas.
 import { z } from "zod";
 import {
   idSchema,
@@ -17,8 +17,8 @@ import {
   LANGUAGES,
   PRODUCTS,
   CONNECTION_STATES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const channelSchema = z.enum(CHANNELS);
 const count = z.number().int().nonnegative();

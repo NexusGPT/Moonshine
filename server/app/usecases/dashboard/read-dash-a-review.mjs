@@ -10,11 +10,11 @@
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./scope-sql.mjs" */
 /** One person of the queue, before the team decision gets its label and the right to decide is read.
-    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashReviewItemSchema>} ReviewItem
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.ts").dashReviewItemSchema>} ReviewItem
     @typedef {Omit<ReviewItem, "teamDecision" | "canDecide" | "cannotDecideReason"> & { teamDecision: Omit<NonNullable<ReviewItem["teamDecision"]>, "label"> | null }} ReviewRow
-    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashAReviewPayloadSchema>["session"]} ReviewSession */
-import { TEAM_DECISION_OUTCOMES } from "../../../../src/contracts/base.mjs";
-import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.ts").dashAReviewPayloadSchema>["session"]} ReviewSession */
+import { TEAM_DECISION_OUTCOMES } from "../../../../src/contracts/base.ts";
+import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.ts";
 import { SCOPE_CTES, iso, needTitle, personName, scopeParams } from "./scope-sql.mjs";
 import { parseFigure } from "./read-dash-a-drill.mjs";
 import { decideRight } from "./decide-right.mjs";

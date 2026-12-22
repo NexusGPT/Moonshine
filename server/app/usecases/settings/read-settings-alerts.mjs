@@ -13,7 +13,7 @@ import { preferenceValues } from "./preference-values.mjs";
 /** @import { MeRow } from "./me.mjs" */
 /** @import { PreferenceRow } from "./preference-values.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.mjs").settingsAlertsReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.ts").settingsAlertsReadSchema>} Data */
 import { heldUntil } from "./alert-hold.mjs";
 import { AT_ONCE_KINDS, DEFAULT_QUIET_HOURS } from "./constants.mjs";
 

@@ -1,5 +1,5 @@
 // The member's pair answers, one per pair: a later answer on the same pair replaces the earlier one.
-import { PAIR_PICKS } from "../../../../src/contracts/index.mjs";
+import { PAIR_PICKS } from "../../../../src/contracts/index.ts";
 import { CalibrationInputError, compareIds } from "./vector.mjs";
 
 /**

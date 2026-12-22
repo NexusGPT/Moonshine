@@ -6,7 +6,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, call } from "./_harness.mjs";
-import { peopleReadSchema, peopleRowSchema } from "../../../../../src/contracts/screens/api-people.mjs";
+import { peopleReadSchema, peopleRowSchema } from "../../../../../src/contracts/screens/api-people.ts";
 
 const NOW = new Date("2026-12-03T10:00:00Z");
 const NEED = "need-hollisant";

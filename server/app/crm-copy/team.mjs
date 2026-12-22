@@ -11,7 +11,7 @@
    Order: directors, senior members, members; inside a role by last name, first name (case ignored, an empty name last), then id.
    at: the newest synced_at of those rows (ISO text), or null. ONE statement, no raw_ column. A log line holds a code and counts. */
 
-import { TEAM_TYPES, partnerOf } from "../../../src/contracts/crm-connector.mjs";
+import { TEAM_TYPES, partnerOf } from "../../../src/contracts/crm-connector.ts";
 
 /** @typedef {"director" | "senior_member" | "member"} TeamRole */
 /** The kinds of a team member: the CRM's number of each and its role. @type {{ type: number, role: TeamRole }[]} */

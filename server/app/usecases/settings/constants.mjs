@@ -1,6 +1,6 @@
 /* Every constant of the settings part, once, with where it comes from. */
 
-import { ALERT_KINDS } from "../../../../src/contracts/index.mjs";
+import { ALERT_KINDS } from "../../../../src/contracts/index.ts";
 
 /** The person's time zone. */
 export const DEFAULT_TIME_ZONE = "Europe/Brussels";

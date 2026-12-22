@@ -48,8 +48,8 @@ from n`;
  * @typedef {{ id: string, personAId: string, personBId: string, pick: 'a' | 'b' | 'unsure', memberId: string, at: string }} AnswerRow
  * @typedef {import('../../domain/calibration/map-levels.mjs').Level} Level  a level row before it is stored
  * @typedef {Level & { id: string }} LevelRow
- * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.mjs').calibrationPersonSchema>} PersonRow
- * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.mjs').calibrationCriterionSchema>} CriterionRow
+ * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.ts').calibrationPersonSchema>} PersonRow
+ * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.ts').calibrationCriterionSchema>} CriterionRow
  * @typedef {{ needId: string, ownerMemberId: string, needText: string | null, clientName: string | null, criteria: CriterionRow[],
  *   people: PersonRow[], answers: AnswerRow[], levels: LevelRow[], scores: { id: string, personId: string, value: number, calibratedAt: string | null }[] }} NeedData
  */

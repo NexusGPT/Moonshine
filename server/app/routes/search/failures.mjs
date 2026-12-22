@@ -3,8 +3,8 @@
    access request (usecases/search/read-failures.mjs). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { idSchema } from "../../../../src/contracts/index.mjs";
-import { failuresReadSchema } from "../../../../src/contracts/screens/api-search.mjs";
+import { idSchema } from "../../../../src/contracts/index.ts";
+import { failuresReadSchema } from "../../../../src/contracts/screens/api-search.ts";
 import { readFailures } from "../../usecases/search/read-failures.mjs";
 import { signedInMember, screenRead } from "./_screen.mjs";
 

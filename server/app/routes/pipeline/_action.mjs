@@ -5,15 +5,15 @@
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** What a pipeline use case answers: who to tell, the entry that moved, and what changed. @typedef {{ notify: string[], id: string, from?: string | null,
       entry?: { id: string, needId: string, personId: string, stage: unknown } | null, changes: unknown, undoId?: string | null }} Out */
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
-import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.mjs";
-import { actionApiFor } from "../../../../src/contracts/screens.mjs";
+import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.ts";
+import { actionApiFor } from "../../../../src/contracts/screens.ts";
 import { ActionRefusal } from "../../usecases/dashboard/action-error.mjs";
-import { createCrmPort } from "../../../../src/contracts/crm-connector.mjs";
+import { createCrmPort } from "../../../../src/contracts/crm-connector.ts";
 import { faultOf } from "../../db/database.mjs";
 import { nowIso } from "./_screen.mjs";
 

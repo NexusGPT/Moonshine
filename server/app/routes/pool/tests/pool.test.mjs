@@ -6,8 +6,8 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, call } from "./_harness.mjs";
-import { poolReadSchema, poolMergeReadSchema } from "../../../../../src/contracts/screens/api-pool.mjs";
-import { actionResultSchema } from "../../../../../src/contracts/index.mjs";
+import { poolReadSchema, poolMergeReadSchema } from "../../../../../src/contracts/screens/api-pool.ts";
+import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 
 const NOW = new Date("2026-12-03T10:00:00Z");
 const AURELIE = "person-pool-aurelie"; // "Aurelie Nguyen Lefevre" from a search

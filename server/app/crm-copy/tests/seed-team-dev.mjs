@@ -10,7 +10,7 @@
 
 import pg from "pg";
 import { pathToFileURL } from "node:url";
-import { TEAM_TYPES } from "../../../../src/contracts/crm-connector.mjs";
+import { TEAM_TYPES } from "../../../../src/contracts/crm-connector.ts";
 
 const LOG = "[seed-team-dev]";
 const FIRST = [

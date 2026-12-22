@@ -5,7 +5,7 @@ import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { startFake, useFake, loadRoutes, call, envelope } from "./_ai-fake-runner.mjs";
 import { mapReadNeed } from "./_ai-map.mjs";
-import { readNeedOutputSchema } from "../../../../src/contracts/ai-tasks.mjs";
+import { readNeedOutputSchema } from "../../../../src/contracts/ai-tasks.ts";
 
 const NAME = "read-need";
 const BODY = {

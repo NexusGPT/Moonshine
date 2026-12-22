@@ -22,7 +22,7 @@
       alreadyWritten: (a: { db: Database, job: SearchJob, ctx: NeedContext, profiles: Profile[] }) => Promise<Set<string>>,
       processProfile: (a: { db: Database, job: SearchJob, ctx: NeedContext, profile: Profile, publish: Publish }) => Promise<{ outcome: string }>
     }} Steps */
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 import { rankNeed } from "../../domain/ranking/rank-need.mjs";
 import { loadNeedContext } from "./need-context.mjs";
 import { samplePeople } from "./sources.mjs";

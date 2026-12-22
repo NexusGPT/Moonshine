@@ -4,7 +4,7 @@
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
 import { requireRole } from "../../identity/index.mjs";
-import { parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { publish } from "../../stream/index.mjs";
 import { NeedActionError } from "../../usecases/need/need-access.mjs";
 import { startSearchJob, resumeOpenJobs, defaultSteps } from "../../jobs/search-score/index.mjs";

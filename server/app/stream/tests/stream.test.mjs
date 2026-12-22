@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { streamEventSchema } from "../../../../src/contracts/index.mjs";
+import { streamEventSchema } from "../../../../src/contracts/index.ts";
 import { publish, streamStats, StreamEventError } from "../index.mjs";
 import { KEEP_EVENTS, RETRY_MS } from "../constants.mjs";
 import { serve, openStream, sleep, until } from "./_client.mjs";

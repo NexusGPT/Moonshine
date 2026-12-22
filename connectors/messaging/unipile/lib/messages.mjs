@@ -5,7 +5,7 @@
    Message `is_sender` 1 → direction out: it left from LinkedIn itself (send mode live, its Unipile id);
    0 → direction in (no send mode, its Unipile id). `text` null → "". `timestamp` → `at`. */
 
-import { messageSchema } from "../../../../src/contracts/index.mjs";
+import { messageSchema } from "../../../../src/contracts/index.ts";
 import { Message, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";

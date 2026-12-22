@@ -1,7 +1,7 @@
 // Test inputs: the invented people and clients of journeys/fixtures/app (read only), plus small builders.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { FACTORS } from "../../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../../src/contracts/index.ts";
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const readJson = (/** @type {string} */ rel) => JSON.parse(readFileSync(`${root}${rel}`, "utf8"));

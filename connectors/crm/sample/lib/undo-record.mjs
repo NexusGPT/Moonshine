@@ -8,7 +8,7 @@
      and last_interview go back to their values before the write → { ok: true }.
    A store failure returns { ok: false, error: unavailable | internal } (the real cause is logged). */
 
-import { crmUndoAllowed, CRM_UNDO_MINUTES } from "../../../../src/contracts/index.mjs";
+import { crmUndoAllowed, CRM_UNDO_MINUTES } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError, storeFailure } from "./errors.mjs";
 import { decodeRecordId } from "./record-id.mjs";
 

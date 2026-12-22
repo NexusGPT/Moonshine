@@ -44,7 +44,7 @@ import {
   storeBudget
 } from "../../found/hooks.mjs"; /* found-store W2: the permanent store gets the same profile */
 import { peopleDefault } from "../../adapters/providers/store.mjs";
-import { crmMode } from "../../../../src/contracts/crm-connector.mjs";
+import { crmMode } from "../../../../src/contracts/crm-connector.ts";
 import { copyReady } from "../../crm-copy/read/common.mjs";
 
 export const PATH = "/api/v3/person/full";

@@ -10,7 +10,7 @@
                     decision row for the campaign's need (a campaign with no need has no decision).
    RUN_STATE        the run screen's state of one campaign_run row `r`. */
 
-import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.ts";
 
 export const iso = (/** @type {string} */ expr) =>
   `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;

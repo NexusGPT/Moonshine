@@ -3,7 +3,7 @@
 
 /** @import { Row } from "./v3/map-common.mjs" */
 /** @import { CrmPerson } from "../../../../src/contracts/types.ts" */
-import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.mjs";
+import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError } from "../../sample/lib/errors.mjs";
 import { INTERVIEW_ACTION_TYPES, KINDS } from "./constants.mjs";
 import { productName } from "../../../../server/settings/load.mjs";

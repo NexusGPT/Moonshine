@@ -1,6 +1,6 @@
 /* Every constant of the outreach part, once. */
 
-import { WORDS } from "../../../../src/contracts/index.mjs";
+import { WORDS } from "../../../../src/contracts/index.ts";
 
 /** The person's time zone for the dry-run line. Preference has no zone field yet: every test member is in Brussels. */
 export const TIME_ZONE = "Europe/Brussels";

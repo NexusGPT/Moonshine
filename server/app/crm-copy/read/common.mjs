@@ -3,7 +3,7 @@
 
 import { COPY_TABLES, countOf } from "../schema.mjs";
 import { plain } from "../common.mjs";
-import { POSITIONING_STATE, POSITIONING_CLASS, POSITIONING_REASON } from "../../../../src/contracts/crm-connector.mjs";
+import { POSITIONING_STATE, POSITIONING_CLASS, POSITIONING_REASON } from "../../../../src/contracts/crm-connector.ts";
 
 /** @import { Rows } from "../../db/database.mjs" */
 /** @import { CountRow, PersonRow, Queryable } from "../schema.mjs" */

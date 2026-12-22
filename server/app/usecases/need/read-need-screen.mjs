@@ -6,7 +6,7 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
 /** @import { NeedHeadRow } from "./derive.mjs" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").needReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.ts").needReadSchema>} Data */
 import { NEED_FROM, IN_TEAM_SCOPE, ISO } from "./sql-fragments.mjs";
 import { titleOf, clientRef } from "./derive.mjs";
 

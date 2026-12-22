@@ -2,7 +2,7 @@
    One search over needs, people and chats, limited to what the caller may see (usecases/search/search-palette.mjs). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { paletteReadSchema, PALETTE_SCOPES } from "../../../../src/contracts/screens/api-search.mjs";
+import { paletteReadSchema, PALETTE_SCOPES } from "../../../../src/contracts/screens/api-search.ts";
 import { searchPalette, readQuery } from "../../usecases/search/search-palette.mjs";
 import { signedInMember, screenRead } from "./_screen.mjs";
 

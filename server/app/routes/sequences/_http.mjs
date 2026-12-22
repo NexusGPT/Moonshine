@@ -6,11 +6,11 @@
    action: the thin action wrapper (identity, contract input check, use case, events after the write). */
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** A refusal in the words of the action envelope. @typedef {{ code: ErrorCode, message: string, field: string | null }} Refusal */
 import { resolveCaller, requirePerson, requireRole, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
-import { ACTIONS, ERROR_STATUS, parseActionInput } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, ERROR_STATUS, parseActionInput } from "../../../../src/contracts/index.ts";
 import { faultOf } from "../../db/database.mjs";
 import { knownError, SAY } from "../../usecases/sequences/index.mjs";
 

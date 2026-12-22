@@ -10,7 +10,7 @@
 /** The columns read of a dashboard_tile row (owner is the json { kind: "member", memberId } or { kind: "team", teamId }).
     @typedef {{ id: string, owner: { kind?: string, memberId?: string, teamId?: string }, measure: string, split: string | null, chart: string, position: number }} TileRow */
 import { randomUUID } from "node:crypto";
-import { dashMeasureSchema } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { dashMeasureSchema } from "../../../../src/contracts/screens/api-dashboard.ts";
 import { splitAllowed } from "./measures.mjs";
 import { refuse, change } from "./action-error.mjs";
 import { productName } from "../../../settings/load.mjs";

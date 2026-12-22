@@ -13,8 +13,8 @@ import {
   CONNECTION_STATES,
   NEED_STATUSES,
   CAMPAIGN_STATES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const nullableText = z.string().nullable();
 const count = z.number().int().nonnegative();
@@ -280,7 +280,7 @@ export const removeMemberInputSchema = z.object({ memberId: idSchema }).strict()
 export const changeRoleInputSchema = z.object({ memberId: idSchema, role: roleSchema }).strict();
 
 /** The names of the lane's own actions, outside ACTIONS until the contracts part adds them. */
-export const TEAM_LANE_ACTIONS = /** @type {const} */ ({
+export const TEAM_LANE_ACTIONS = {
   "add-member": {
     record: "member",
     screens: ["team", "member"],
@@ -316,4 +316,4 @@ export const TEAM_LANE_ACTIONS = /** @type {const} */ ({
     permission: "edit-team",
     input: updateClientInputSchema
   }
-});
+} as const;

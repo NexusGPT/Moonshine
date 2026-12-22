@@ -5,7 +5,7 @@
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** What the use case is given beside the input: who asks, when, and the ports. @typedef {{ memberId: string, teamId: string | null, now: Date } & typeof ports} Who */
 /** @typedef {{ code: ErrorCode, message: string, field: string | null }} Refusal */
 import { requireRole } from "../../identity/index.mjs";
@@ -13,7 +13,7 @@ import { faultOf } from "../../db/database.mjs";
 import { publish } from "../../stream/index.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
-import { ACTIONS, ERROR_STATUS, parseActionInput } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, ERROR_STATUS, parseActionInput } from "../../../../src/contracts/index.ts";
 import { writeDrafts } from "../../usecases/outreach/write-drafts.mjs";
 import { approveDrafts } from "../../usecases/outreach/approve-drafts.mjs";
 import { sendDrafts } from "../../usecases/outreach/send-drafts.mjs";

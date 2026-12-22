@@ -11,8 +11,8 @@
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
-import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
+import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { faultOf } from "../../db/database.mjs";

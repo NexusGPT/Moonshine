@@ -7,7 +7,7 @@
 /** @typedef {{ name?: string, code?: string, field?: string | null, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseActionInput } from "../../../../../src/contracts/index.mjs";
+import { parseActionInput } from "../../../../../src/contracts/index.ts";
 import { callbackUnreachable } from "../config.mjs";
 import { requestSignIn } from "../index.mjs";
 

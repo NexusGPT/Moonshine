@@ -12,7 +12,7 @@ import { ensureCrmCopy } from "../../schema.mjs";
 import { plain } from "../../common.mjs";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } from "./_call.mjs";
-import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs";
+import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
@@ -292,7 +292,7 @@ test("R2 no call outside the database: a wired CRM is never called, every statem
         "./open-requests.mjs",
         "../../adapters/crm/v3/map-common.mjs",
         "../common.mjs",
-        "../../../../src/contracts/crm-connector.mjs"
+        "../../../../src/contracts/crm-connector.ts"
       ].includes(f)
     ),
     `one-request.mjs imports ${from.join(", ")}`

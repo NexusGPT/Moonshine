@@ -6,12 +6,12 @@
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** What a dashboard use case answers: who to tell, the record, and what changed. @typedef {{ notify: string[], id: string, changes: unknown }} Out */
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
-import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.mjs";
-import { actionApiFor } from "../../../../src/contracts/screens.mjs";
+import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.ts";
+import { actionApiFor } from "../../../../src/contracts/screens.ts";
 import { ActionRefusal } from "../../usecases/dashboard/action-error.mjs";
 import { faultOf } from "../../db/database.mjs";
 import { nowIso } from "./_screen.mjs";

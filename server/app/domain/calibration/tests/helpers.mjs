@@ -1,6 +1,6 @@
 // Test helpers: invented people, the ranking's score formula, answers generated from known weights.
 import { readFileSync } from "node:fs";
-import { FACTORS } from "../../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../../src/contracts/index.ts";
 
 /** The 12 invented scored people (ids of journeys/fixtures/app/people-search-contract-manager.json). */
 export function fixturePeople() {

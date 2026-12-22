@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needKey, personKey } from "../../../../../src/contracts/crm-connector.mjs";
+import { needKey, personKey } from "../../../../../src/contracts/crm-connector.ts";
 import { parseOpenRequests, parseRequestId, parsePersonId } from "../requests.mjs";
 
 test("request, exclude and person reads accept the connector's text identifiers", () => {

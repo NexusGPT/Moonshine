@@ -4,7 +4,7 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { faultOf } from "../../db/database.mjs";
-import { parseActionInput, ACTIONS, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { parseActionInput, ACTIONS, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { publish } from "../../stream/index.mjs";
 import { markAlertRead } from "../../usecases/search/mark-alert-read.mjs";
 import { signedInMember, nowIso } from "./_screen.mjs";

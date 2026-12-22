@@ -5,7 +5,7 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
 /** @import { NeedHeadRow } from "./derive.mjs" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").needsReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.ts").needsReadSchema>} Data */
 import { NEED_FROM, NEED_HEAD_COLUMNS, IN_TEAM_SCOPE, COUNTS } from "./sql-fragments.mjs";
 import { needHeadOf, stageCountsOf } from "./derive.mjs";
 

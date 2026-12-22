@@ -13,10 +13,10 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { HeadJson, PersonJson } from "./sql.mjs" */
 /** @import { RuleOfContact } from "../outreach/block-sql.mjs" */
-/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.mjs").followupsPayloadSchema>} Payload */
+/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.ts").followupsPayloadSchema>} Payload */
 /** One draft due, before the payload's own fields are added (head, person, rule and saidNo become label, facts and block).
     @typedef {Omit<Payload["rows"][number], "person" | "sequenceLabel" | "stepCount" | "block" | "needsClick"> & { head: HeadJson, person: PersonJson, rule: RuleOfContact | null, saidNo: string | null }} DueRow */
-import { WORDS } from "../../../../src/contracts/index.mjs";
+import { WORDS } from "../../../../src/contracts/index.ts";
 import { ME_CTE } from "../settings/me.mjs";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.mjs";
 import { SAY as OUTREACH_SAY } from "../outreach/constants.mjs";

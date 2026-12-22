@@ -3,9 +3,9 @@
    reply-message reads the messaging connector the settings name, as the server's start loaded it. */
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** What a use case is handed to reach the database and the stream. @typedef {{ db: Database, publish: typeof publish }} Ports */
-import { parseActionInput, ACTIONS } from "../../../../src/contracts/index.mjs";
+import { parseActionInput, ACTIONS } from "../../../../src/contracts/index.ts";
 import { publish } from "../../stream/index.mjs";
 import { takeApplication, takeThread, closeThread } from "../../usecases/inbox/index.mjs";
 import { replyMessage } from "../../usecases/inbox/reply-message.mjs";

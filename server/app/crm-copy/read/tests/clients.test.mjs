@@ -3,10 +3,10 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { captureConsole } from "../../tests/scratch-db.mjs";
-import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.mjs";
+import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, assertShape, allKeys, textOf, refused, SHAPES, RULE_SHAPE } from "./_call.mjs";
-import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs";
+import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */

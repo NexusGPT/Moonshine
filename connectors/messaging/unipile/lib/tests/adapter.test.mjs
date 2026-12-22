@@ -5,7 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
-import { messageSchema } from "../../../../../src/contracts/index.mjs";
+import { messageSchema } from "../../../../../src/contracts/index.ts";
 import {
   requestSignInLink,
   readAccountStates,

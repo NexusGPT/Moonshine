@@ -5,13 +5,13 @@
    OutreachError with a plain reason (never the input, never a setting's value). The tests swap the runner. */
 
 import { runStep as stepRunner } from "../../../ai/step.mjs";
-import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
+import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.ts";
 import { OutreachError } from "./errors.mjs";
 import { faultOf } from "../../db/database.mjs";
 import { WRITE_STEP } from "./constants.mjs";
 
 /** The port the outreach and sequences use cases write messages through.
-    @typedef {import("zod").input<typeof import("../../../../src/contracts/screens/api-outreach.mjs").writeMessageInputSchema>} WriteMessageInput
+    @typedef {import("zod").input<typeof import("../../../../src/contracts/screens/api-outreach.ts").writeMessageInputSchema>} WriteMessageInput
     @typedef {(input: WriteMessageInput) => Promise<{ language: string, subject: string | null, text: string, sample?: boolean }>} WriteMessage */
 
 const RUNNER = { run: stepRunner };

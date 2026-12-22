@@ -2,7 +2,7 @@
    Server-side only. It writes nothing to the database and nothing to disk; it returns data in
    the contract's shapes or throws UnipileAdapterError. Every send is gated (send-gate.mjs).
 
-   The core's connection record names the account the messaging service gave messagingAccountId (src/contracts/records.mjs).
+   The core's connection record names the account the messaging service gave messagingAccountId (src/contracts/records.ts).
    Inside this adapter the same id is called unipileAccountId: ownAccounts (ownership.mjs) reads the core's records and gives
    each its unipileAccountId. */
 

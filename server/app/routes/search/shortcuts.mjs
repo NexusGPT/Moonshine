@@ -2,8 +2,8 @@
    The keys of the screen the caller is on first, then the rest (usecases/search/read-shortcuts.mjs). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { screenIdSchema } from "../../../../src/contracts/index.mjs";
-import { shortcutsReadSchema } from "../../../../src/contracts/screens/api-search.mjs";
+import { screenIdSchema } from "../../../../src/contracts/index.ts";
+import { shortcutsReadSchema } from "../../../../src/contracts/screens/api-search.ts";
 import { readShortcuts } from "../../usecases/search/read-shortcuts.mjs";
 import { signedInMember, screenRead } from "./_screen.mjs";
 

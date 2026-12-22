@@ -4,10 +4,10 @@ import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
 import { routes } from "./crm.mjs";
-import { wireCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
-import { detailCache, readPerson, readNeed } from "../../../../src/contracts/crm-connector.mjs";
-import { yearsTotal, positionsOf, languageLevel, experienceOf } from "../../../../src/contracts/crm-connector.mjs";
-import { crmConnectorUrl } from "../../../../src/contracts/crm-connector.mjs";
+import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
+import { detailCache, readPerson, readNeed } from "../../../../src/contracts/crm-connector.ts";
+import { yearsTotal, positionsOf, languageLevel, experienceOf } from "../../../../src/contracts/crm-connector.ts";
+import { crmConnectorUrl } from "../../../../src/contracts/crm-connector.ts";
 const { startFakeV3, EMAIL, PHONE, FREE_TEXT } = await import(crmConnectorUrl("lib/v3/tests/fake-v3.mjs"));
 const { startFakeTeam } = await import(crmConnectorUrl("lib/v3/tests/fake-team.mjs"));
 

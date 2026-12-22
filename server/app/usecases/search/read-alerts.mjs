@@ -1,5 +1,5 @@
 /* Use case: the caller's alerts feed. In: { db, memberId }. One SQL statement.
-   Out: the alerts payload (screens/api-search.mjs).
+   Out: the alerts payload (screens/api-search.ts).
    - rows: every alert of the caller (alert.member_id = caller), unread first, then newest first, then id.
      Each row joins the thing its target names, to say who or what it is about:
        thread -> the person and the latest incoming message · need -> the need's title, client and the

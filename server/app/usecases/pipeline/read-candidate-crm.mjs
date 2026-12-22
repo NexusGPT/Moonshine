@@ -7,10 +7,10 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").candidateCrmReadSchema>} CrmData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.ts").candidateCrmReadSchema>} CrmData */
 import { iso, day, needTitle, personName } from "./sql-parts.mjs";
-import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../../src/contracts/index.mjs";
-import { PRESENTED_MAX } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../../src/contracts/index.ts";
+import { PRESENTED_MAX } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 const SQL = `
 select pe.id as entry_id, pe.stage, pe.stage_dates, ${iso("pe.interview_at")} as interview_at, pe.notes as app_notes,

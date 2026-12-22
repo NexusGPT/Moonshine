@@ -1,5 +1,5 @@
 /* Use case: the palette's one search over needs and people, limited to what the caller may see.
-   In: { db, memberId, text, scope }. One SQL statement. Out: the palette payload (screens/api-search.mjs).
+   In: { db, memberId, text, scope }. One SQL statement. Out: the palette payload (screens/api-search.ts).
    - needs: the needs the caller may see (VISIBLE_NEEDS_CTE) whose client name or client text holds the text.
    - people: the shared pool (every person, merged-away people left out) whose name or headline holds the
      text; each carries its best context among the caller's visible needs (Replied first, then score).
@@ -8,7 +8,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.mjs").paletteReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.ts").paletteReadSchema>} Data */
 import { VISIBLE_NEEDS_CTE, fold, foldSql, needTitleSql } from "./sql.mjs";
 import { GO_TO, IDLE_GO, IDLE_DO, LIMITS, commands, NO_RESULT_LINE, noResultChoices } from "./palette-catalogue.mjs";
 

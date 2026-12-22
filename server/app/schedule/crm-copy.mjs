@@ -2,7 +2,7 @@
    heartbeat stopped and starts the nightly run when none started in the last 20 hours. In sample mode, or with
    no CRM call wired in this server, it copies nothing and says so. */
 
-import { crmMode, wiredCrmExecute } from "../../../src/contracts/crm-connector.mjs";
+import { crmMode, wiredCrmExecute } from "../../../src/contracts/crm-connector.ts";
 import { createSyncEngine } from "../crm-copy/run.mjs";
 
 export const SAMPLE_NOTE = "the CRM is in sample mode: nothing is copied";

@@ -13,7 +13,7 @@
    (pool's link rule), else the row whose id is the Moonshine person id (the CRM sample adapter's key). */
 
 import { SCOPE_CTES, iso, needTitle, personName } from "../dashboard/scope-sql.mjs";
-import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 export { iso, needTitle, personName };
 
@@ -62,7 +62,7 @@ card_json as (
     from cards
 )`;
 
-/** @typedef {(typeof import("../../../../src/contracts/screens/api-pipeline.mjs").PIPELINE_SCOPES)[number]} Scope */
+/** @typedef {(typeof import("../../../../src/contracts/screens/api-pipeline.ts").PIPELINE_SCOPES)[number]} Scope */
 /** @import { Me } from "../types.ts" */
 
 /** Bind list of a card statement: the scope parameters, then the need filter.

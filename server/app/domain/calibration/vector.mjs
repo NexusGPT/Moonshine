@@ -1,5 +1,5 @@
 // A person as a vector of the 8 factor marks, and the distance of two people.
-import { FACTORS, factorMarksSchema } from "../../../../src/contracts/index.mjs";
+import { FACTORS, factorMarksSchema } from "../../../../src/contracts/index.ts";
 
 /** Raised when a caller hands the calibration rules a person or answer of the wrong shape. */
 export class CalibrationInputError extends Error {

@@ -7,8 +7,8 @@ import {
   ACTION_TYPE,
   POSITIONING_SENT,
   coded
-} from "../../../../src/contracts/crm-connector.mjs";
-import { text } from "../../../../src/contracts/crm-connector.mjs";
+} from "../../../../src/contracts/crm-connector.ts";
+import { text } from "../../../../src/contracts/crm-connector.ts";
 import { plain } from "../common.mjs";
 import {
   OUTCOME_CLASSES,

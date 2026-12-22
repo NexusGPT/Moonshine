@@ -2,7 +2,7 @@
    The caller's alerts, unread first, newest first (usecases/search/read-alerts.mjs). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { alertsReadSchema } from "../../../../src/contracts/screens/api-search.mjs";
+import { alertsReadSchema } from "../../../../src/contracts/screens/api-search.ts";
 import { readAlerts } from "../../usecases/search/read-alerts.mjs";
 import { signedInMember, screenRead } from "./_screen.mjs";
 

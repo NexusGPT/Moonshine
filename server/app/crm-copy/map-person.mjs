@@ -3,7 +3,7 @@
    managers, comments, summary, description, training and the complete lists of mails and phones.
    do_not_contact: the rule of adapters/crm/v3/map-person.mjs: a candidate whose state is DO_NOT_CONTACT_STATE. */
 
-import { DO_NOT_CONTACT_STATE } from "../../../src/contracts/crm-connector.mjs";
+import { DO_NOT_CONTACT_STATE } from "../../../src/contracts/crm-connector.ts";
 import { at, attrsOf, idOf, text, int, isoTs, relId, plain, arr, texts } from "./common.mjs";
 
 /** "first last" in lower case without accents. @param {string | null} first @param {string | null} last */

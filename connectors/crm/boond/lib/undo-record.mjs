@@ -9,7 +9,7 @@
    6. deleteAction { id } → { ok: true }.
    Every failure returns { ok: false, error: ApiError }; nothing is thrown. */
 
-import { crmUndoAllowed, CRM_UNDO_MINUTES } from "../../../../src/contracts/index.mjs";
+import { crmUndoAllowed, CRM_UNDO_MINUTES } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError, UNAVAILABLE_WORDS } from "../../sample/lib/errors.mjs";
 import { callCrm, getOrNull } from "./call.mjs";
 import { parseKey, momentOf, latestInterview } from "./map.mjs";

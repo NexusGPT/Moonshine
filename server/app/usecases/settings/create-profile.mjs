@@ -15,7 +15,7 @@
 
 /** @import { Queryable } from "../../db/database.mjs" */
 import { randomUUID } from "node:crypto";
-import { memberSchema, membershipSchema, ROLES } from "../../../../src/contracts/index.mjs";
+import { memberSchema, membershipSchema, ROLES } from "../../../../src/contracts/index.ts";
 import { SettingsRefusal } from "./refusal.mjs";
 import { IDENTITY_KIND } from "../../db/index.mjs";
 import { productName } from "../../../settings/load.mjs";

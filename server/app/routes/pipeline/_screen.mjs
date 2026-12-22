@@ -4,8 +4,8 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
-import { screenApiFor } from "../../../../src/contracts/screens.mjs";
-import { PIPELINE_SCOPES } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { screenApiFor } from "../../../../src/contracts/screens.ts";
+import { PIPELINE_SCOPES } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 /** Now as ISO UTC without milliseconds. */
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");

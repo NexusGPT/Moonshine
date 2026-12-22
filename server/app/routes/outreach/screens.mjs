@@ -5,7 +5,7 @@
 import { requireRole } from "../../identity/index.mjs";
 import { readOutreach } from "../../usecases/outreach/read-outreach.mjs";
 import { readOutreachSend } from "../../usecases/outreach/read-outreach-send.mjs";
-import { outreachReadSchema, outreachSendReadSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
+import { outreachReadSchema, outreachSendReadSchema } from "../../../../src/contracts/screens/api-outreach.ts";
 
 const list = (/** @type {string | null} */ value) =>
   value

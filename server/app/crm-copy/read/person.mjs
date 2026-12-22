@@ -1,8 +1,8 @@
 /* GET /api/v3/copy/person?id= (PLAN.md 1.3): one person for the panel, with the history of notes and proposals. */
 
-import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.mjs";
-import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.mjs";
-import { text } from "../../../../src/contracts/crm-connector.mjs";
+import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.ts";
+import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.ts";
+import { text } from "../../../../src/contracts/crm-connector.ts";
 import { at } from "../common.mjs";
 import { namesOf, personRef, outcomeOf, reasonOf, syncedAtOf } from "./common.mjs";
 import { personLine, LINE_COLUMNS } from "./person-line.mjs";

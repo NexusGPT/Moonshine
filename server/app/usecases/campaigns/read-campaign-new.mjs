@@ -5,8 +5,8 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignNewReadSchema>} Data */
-import { DEFAULT_CAMPAIGN_SCHEDULE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.ts").campaignNewReadSchema>} Data */
+import { DEFAULT_CAMPAIGN_SCHEDULE } from "../../../../src/contracts/screens/api-campaigns.ts";
 import { MY_TEAM_CTE, NEED_TITLE } from "./sql-parts.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
 

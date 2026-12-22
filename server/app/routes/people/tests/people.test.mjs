@@ -16,7 +16,7 @@ import {
   candidateExperienceReadSchema,
   candidateActivityReadSchema,
   candidateNotesReadSchema
-} from "../../../../../src/contracts/screens/api-people.mjs";
+} from "../../../../../src/contracts/screens/api-people.ts";
 
 const NOW = new Date("2026-12-03T10:00:00Z");
 const P = {

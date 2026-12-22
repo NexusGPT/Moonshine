@@ -11,7 +11,7 @@
    Hosted probe door (probe-door.mjs): an app-token caller that passes every condition is read as
    that sample member row, with the same access rule; one that fails any is no identity. */
 
-import { ROLES } from "../../../src/contracts/index.mjs";
+import { ROLES } from "../../../src/contracts/index.ts";
 import { ApiError, ERROR_STATUS } from "../router.mjs";
 import { resolveCaller } from "./caller.mjs";
 import { readPersonByIdentity, readPersonByMemberId } from "./person-query.mjs";

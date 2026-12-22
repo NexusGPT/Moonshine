@@ -13,8 +13,6 @@
       "!**/testfiles/**",
       "!scan/fixtures/**",
       "!public/app/ui/lists.js",
-      "!src/contracts/**/*.d.mts",
-      "!src/contracts/types.ts",
       "!**/*.html",
       "!pnpm-lock.yaml"
     ]

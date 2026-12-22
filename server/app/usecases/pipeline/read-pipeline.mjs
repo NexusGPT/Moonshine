@@ -5,8 +5,8 @@
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./sql-parts.mjs" */
 import { readBoard } from "./read-board.mjs";
-import { STAGES } from "../../../../src/contracts/base.mjs";
-import { STAGE_KEYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { STAGES } from "../../../../src/contracts/base.ts";
+import { STAGE_KEYS } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 /** @param {{ db: Database, me: Me, scope: Scope, now: string, needId: string | null }} args */
 export async function readPipeline({ db, me, scope, now, needId }) {

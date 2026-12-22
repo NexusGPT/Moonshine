@@ -2,7 +2,7 @@
    A first sign-in person reads it too (that is its purpose); a person outside the group gets 403. */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { onboardingReadSchema } from "../../../../src/contracts/screens/api-settings.mjs";
+import { onboardingReadSchema } from "../../../../src/contracts/screens/api-settings.ts";
 import { readOnboarding } from "../../usecases/settings/index.mjs";
 import { screenCaller, envelope, NO_ACCESS_MESSAGE } from "./_screen.mjs";
 

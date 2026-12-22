@@ -13,7 +13,7 @@
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { NeedArgs, ActionInput } from "../types.ts" */
 import { randomUUID } from "node:crypto";
-import { readNeedOutputSchema } from "../../../../src/contracts/index.mjs";
+import { readNeedOutputSchema } from "../../../../src/contracts/index.ts";
 import { writableNeed, NeedActionError } from "./need-access.mjs";
 import { actionDone, change, isoNow } from "./action-result.mjs";
 import { faultOf } from "../../db/database.mjs";

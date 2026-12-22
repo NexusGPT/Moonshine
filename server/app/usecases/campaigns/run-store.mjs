@@ -11,7 +11,7 @@
 /** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
 /** @import { Profile } from "../../jobs/search-score/sources.mjs" */
 import { randomUUID } from "node:crypto";
-import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.ts";
 
 const j = (/** @type {unknown} */ v) => JSON.stringify(v);
 

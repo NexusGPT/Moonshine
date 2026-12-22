@@ -11,7 +11,7 @@ import {
   campaignRunReadSchema,
   reviewQueueReadSchema,
   compareReadSchema
-} from "../../../../../src/contracts/screens/api-campaigns.mjs";
+} from "../../../../../src/contracts/screens/api-campaigns.ts";
 
 const THURSDAY_0900 = "2026-12-03T08:00:00Z"; // 09:00 in Brussels
 const SATURDAY_0900 = "2026-12-05T08:00:00Z";

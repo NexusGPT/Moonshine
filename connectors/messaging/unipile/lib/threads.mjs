@@ -5,7 +5,7 @@
    answer { object: "ChatList", items: Chat[], cursor }. Chat `content_type: "inmail"` → channel InMail. */
 
 import { z } from "zod";
-import { threadSchema } from "../../../../src/contracts/index.mjs";
+import { threadSchema } from "../../../../src/contracts/index.ts";
 import { Chat, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";

@@ -5,7 +5,7 @@
 
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { Connection } from "../../../../src/contracts/types.ts" */
-import { connectSigninPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
+import { connectSigninPayloadSchema } from "../../../../src/contracts/screens/api-connections.ts";
 import { LINE_OF, NEEDS_SIGN_IN } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 

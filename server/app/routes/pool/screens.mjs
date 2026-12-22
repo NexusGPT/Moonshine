@@ -6,13 +6,13 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
-import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
+import { SOURCE_KINDS } from "../../../../src/contracts/index.ts";
 import {
   poolReadSchema,
   poolMergeReadSchema,
   POOL_TABS,
   POOL_REF_KINDS
-} from "../../../../src/contracts/screens/api-pool.mjs";
+} from "../../../../src/contracts/screens/api-pool.ts";
 import { readPool } from "../../usecases/pool/read-pool.mjs";
 import { readPoolMerge } from "../../usecases/pool/read-pool-merge.mjs";
 

@@ -5,7 +5,7 @@
 /** @import { Database } from "../../db/database.mjs" */
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./scope-sql.mjs" */
-import { CHART_TYPES } from "../../../../src/contracts/base.mjs";
+import { CHART_TYPES } from "../../../../src/contracts/base.ts";
 import { readFlowFacts } from "./flow-facts.mjs";
 import { tileFigure, tilesWithFigures } from "./figures.mjs";
 import { measureOptions, MEASURE_RULES } from "./measures.mjs";

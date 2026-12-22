@@ -56,19 +56,7 @@
     "server/app/routes/v3/crm-copy.test.mjs": 97,
     "server/app/routes/v3/people-search.mjs": 837,
     "server/app/routes/v3/people-search.test.mjs": 1076,
-    "server/app/schedule/sequences.test.mjs": 1050,
-    "src/contracts/envelopes.d.mts": 715,
-    "src/contracts/records.d.mts": 1358,
-    "src/contracts/screens/api-calibration.d.mts": 24,
-    "src/contracts/screens/api-campaigns.d.mts": 27,
-    "src/contracts/screens/api-dashboard.d.mts": 759,
-    "src/contracts/screens/api-inbox.d.mts": 785,
-    "src/contracts/screens/api-outreach.d.mts": 89,
-    "src/contracts/screens/api-people.d.mts": 2977,
-    "src/contracts/screens/api-pipeline.d.mts": 186,
-    "src/contracts/screens/api-search.d.mts": 1017,
-    "src/contracts/screens/api-sequences.d.mts": 320,
-    "src/contracts/screens/api-team.d.mts": 265
+    "server/app/schedule/sequences.test.mjs": 1050
   },
   "no-any": {
     "connectors/crm/boond/lib/call.mjs": 3,
@@ -178,13 +166,10 @@
     "server/app/usecases/team/move-membership.mjs": 1,
     "server/app/usecases/team/remind-alert.mjs": 2,
     "server/app/usecases/team/save-member-industry.mjs": 1,
-    "src/contracts/screens/api-people.d.mts": 1,
-    "src/contracts/screens/api-people.mjs": 1,
-    "src/contracts/screens/api-pipeline.d.mts": 2,
-    "src/contracts/screens/api-pipeline.mjs": 2,
-    "src/contracts/screens/api-search.mjs": 1,
-    "src/contracts/screens/api-sequences.d.mts": 1,
-    "src/contracts/screens/api-sequences.mjs": 1
+    "src/contracts/screens/api-people.ts": 1,
+    "src/contracts/screens/api-pipeline.ts": 2,
+    "src/contracts/screens/api-search.ts": 1,
+    "src/contracts/screens/api-sequences.ts": 1
   },
   "raw-html": {
     "public/app/_kit/app.js": 13,

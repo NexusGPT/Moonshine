@@ -24,7 +24,7 @@ import { z } from "zod";
 import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
-import { crmMode } from "../../../../src/contracts/crm-connector.mjs";
+import { crmMode } from "../../../../src/contracts/crm-connector.ts";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 

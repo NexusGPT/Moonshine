@@ -5,7 +5,7 @@
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./sql-parts.mjs" */
 import { readBoard } from "./read-board.mjs";
-import { STAGES } from "../../../../src/contracts/base.mjs";
+import { STAGES } from "../../../../src/contracts/base.ts";
 
 /** @param {{ db: Database, me: Me, scope: Scope, now: string, needId: string | null, filter?: string | null }} args */
 export async function readPipelineList({ db, me, scope, now, needId, filter }) {

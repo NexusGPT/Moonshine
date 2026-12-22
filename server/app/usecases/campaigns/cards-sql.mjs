@@ -1,6 +1,6 @@
 /* The campaign card, as CTEs of one statement. Parameters: $1 = the caller's member id, $2 = now (ISO). */
 
-import { CAMPAIGN_STRIP_DAYS } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { CAMPAIGN_STRIP_DAYS } from "../../../../src/contracts/screens/api-campaigns.ts";
 import { iso, bxlDay, CAMPAIGN_NAME, NEW_SINCE_CTE, RUN_JSON, MY_TEAM_CTE, LATEST_DECISION_CTE } from "./sql-parts.mjs";
 
 export const CARDS_CTES = `${MY_TEAM_CTE}, ${NEW_SINCE_CTE}, ${LATEST_DECISION_CTE},

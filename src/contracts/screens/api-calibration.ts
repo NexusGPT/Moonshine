@@ -15,7 +15,7 @@ import {
   markSchema,
   factorMarkSchema,
   screenReadSchema
-} from "../index.mjs";
+} from "../index.ts";
 
 /** The need the screen calibrates. `clientName` is the client's name, or null when the need has no client. */
 export const calibrationNeedSchema = z

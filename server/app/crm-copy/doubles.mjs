@@ -29,7 +29,7 @@ import {
   ensureState,
   stateIsMade
 } from "./schema.mjs"; /* app_state: made at the server's start, once per database object */
-import { positionsOf } from "../../../src/contracts/crm-connector.mjs";
+import { positionsOf } from "../../../src/contracts/crm-connector.ts";
 import { z } from "zod";
 import { Invalid, namesOf, parseWith } from "./read/common.mjs";
 import { personLine, LINE_COLUMNS } from "./read/person-line.mjs";

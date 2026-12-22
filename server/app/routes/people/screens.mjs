@@ -8,7 +8,7 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
-import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import {
   peopleReadSchema,
   peopleBoardReadSchema,
@@ -20,7 +20,7 @@ import {
   candidateActivityReadSchema,
   candidateNotesReadSchema,
   BOARD_GROUPS
-} from "../../../../src/contracts/screens/api-people.mjs";
+} from "../../../../src/contracts/screens/api-people.ts";
 import { readPeople } from "../../usecases/people/read-people.mjs";
 import { readPeopleBoard } from "../../usecases/people/read-people-board.mjs";
 import { readPeopleViews } from "../../usecases/people/read-people-views.mjs";

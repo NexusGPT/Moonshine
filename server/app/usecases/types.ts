@@ -1,8 +1,8 @@
 /* The arguments the action routes hand to a use case. Types only: no code. A use case's file names the ones it uses in a
    JSDoc import of "../types.ts". */
 import type { z } from "zod";
-import type { ACTIONS } from "../../../src/contracts/index.mjs";
-import type { TEAM_LANE_ACTIONS } from "../../../src/contracts/screens/api-team.mjs";
+import type { ACTIONS } from "../../../src/contracts/index.ts";
+import type { TEAM_LANE_ACTIONS } from "../../../src/contracts/screens/api-team.ts";
 import type { Member, Team } from "../../../src/contracts/types.ts";
 import type { Database, Queryable } from "../db/database.mjs";
 import type { Person } from "../identity/person.mjs";
@@ -24,7 +24,7 @@ export type DbArgs<I> = { db: Database; me: Me; input: I; now: string };
 export type Payload<S extends z.ZodType<{ data: unknown }>> = z.output<S>["data"];
 
 /** The CRM port a use case writes to and reads from (createCrmPort of the contracts). */
-export type CrmPort = ReturnType<typeof import("../../../src/contracts/crm-connector.mjs").createCrmPort>;
+export type CrmPort = ReturnType<typeof import("../../../src/contracts/crm-connector.ts").createCrmPort>;
 
 /** What a use case hands the stream: the person's id and one event of the contract (stream/hub.mjs publish). */
 export type Publish = (personId: string, event: { event: string; payload: object }) => unknown;

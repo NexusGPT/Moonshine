@@ -1,6 +1,5 @@
 // Moonshine contracts: the screen payloads of the api-dashboard lane (Dashboard A "Flow").
 // Screens: dash-a, dash-a-drill, dash-a-build, dash-a-review. Owned by lane api-dashboard.
-// Regenerate the declarations after an edit: node src/contracts/scripts/gen.mjs --file screens/api-dashboard.mjs
 import { z } from "zod";
 import {
   idSchema,
@@ -14,17 +13,17 @@ import {
   REVIEW_SCOPES,
   MARKS,
   CRITERION_PRIORITIES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 /** The three views of the dashboard: the member alone, the member's team, every team. */
-export const DASH_SCOPES = /** @type {const} */ (["me", "team", "all"]);
+export const DASH_SCOPES = ["me", "team", "all"] as const;
 export const dashScopeSchema = z.enum(DASH_SCOPES);
 /** The words of the scope switch, in this order (keys 1, 2, 3). */
-export const DASH_SCOPE_LABELS = /** @type {const} */ ({ me: "Me", team: "My team", all: "All teams" });
+export const DASH_SCOPE_LABELS = { me: "Me", team: "My team", all: "All teams" } as const;
 
 /** The measures a person can put on a tile ("Add an insight"); one word each. */
-export const DASH_MEASURES = /** @type {const} */ ([
+export const DASH_MEASURES = [
   "Replies per need",
   "People per stage",
   "Waiting for a team decision",
@@ -32,17 +31,17 @@ export const DASH_MEASURES = /** @type {const} */ ([
   "Messages sent this week",
   "Reply rate",
   "Message credits left"
-]);
+] as const;
 export const dashMeasureSchema = z.enum(DASH_MEASURES);
 /** The splits a tile may take; null = no split. */
-export const DASH_SPLITS = /** @type {const} */ (["need", "Member", "stage"]);
+export const DASH_SPLITS = ["need", "Member", "stage"] as const;
 export const dashSplitSchema = z.enum(DASH_SPLITS);
 /** The words of a team decision as the review shows them. */
-export const TEAM_DECISION_LABELS = /** @type {const} */ ({
+export const TEAM_DECISION_LABELS = {
   keep: "Keep for the need",
   skip: "Skip",
   "ask a third place": "Ask the client for a third place"
-});
+} as const;
 /** The drawn floor of the reply rate (LinkedIn), in percent. */
 export const REPLY_RATE_FLOOR = 13;
 

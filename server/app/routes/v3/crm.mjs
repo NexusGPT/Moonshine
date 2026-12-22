@@ -35,9 +35,9 @@ import { z } from "zod";
 import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
-import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
+import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/errors.mjs";
-import { MAX_PAGE, SOON_DAYS } from "../../../../src/contracts/crm-connector.mjs";
+import { MAX_PAGE, SOON_DAYS } from "../../../../src/contracts/crm-connector.ts";
 import {
   readNeeds,
   readNeed,
@@ -46,8 +46,8 @@ import {
   readHistory,
   readClients,
   readTeam
-} from "../../../../src/contracts/crm-connector.mjs";
-import { needKey, personKey } from "../../../../src/contracts/crm-connector.mjs";
+} from "../../../../src/contracts/crm-connector.ts";
+import { needKey, personKey } from "../../../../src/contracts/crm-connector.ts";
 
 const MODE_REAL = "real";
 export const CRM_LIMITS = Object.freeze({ qChars: 200, maxPage: MAX_PAGE });
@@ -125,7 +125,7 @@ export const needsReadBodySchema = listBody("state", ["open", "all"]);
 export const clientsReadBodySchema = listBody();
 
 /** The mode (always "real") and the CRM tool call, or the not-available answer. A CRM call is wired only in the firm's real-CRM
-    start (CRM_MODE="real", src/contracts/crm-connector.mjs); any other start has none: available false, "no CRM is connected". */
+    start (CRM_MODE="real", src/contracts/crm-connector.ts); any other start has none: available false, "no CRM is connected". */
 function source() {
   const mode = MODE_REAL;
   const execute =

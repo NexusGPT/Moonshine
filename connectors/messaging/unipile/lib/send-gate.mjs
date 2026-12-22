@@ -6,7 +6,7 @@
                       confirm { confirmed: true, by: <person who clicked>, at: <ISO time> }, else refused.
    - any other mode → invalid. */
 
-import { sendConfirmSchema, SEND_MODES } from "../../../../src/contracts/index.mjs";
+import { sendConfirmSchema, SEND_MODES } from "../../../../src/contracts/index.ts";
 import { LIVE_SWITCH_ON, LIVE_SWITCH_VAR } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 

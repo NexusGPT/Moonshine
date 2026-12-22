@@ -19,7 +19,7 @@
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { ActionInput } from "../types.ts" */
 import { randomUUID } from "node:crypto";
-import { MERGE_FACTS, CRM_FACTS } from "../../../../src/contracts/screens/api-pool.mjs";
+import { MERGE_FACTS, CRM_FACTS } from "../../../../src/contracts/screens/api-pool.ts";
 import { resolvePoolPerson } from "./resolve-person.mjs";
 import { PoolRefusal } from "./refusal.mjs";
 

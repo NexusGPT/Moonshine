@@ -11,9 +11,9 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Me, Payload } from "../types.ts" */
 /** @import { Scope } from "./sql-parts.mjs" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").weeklyReviewReadSchema>} ReviewData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.ts").weeklyReviewReadSchema>} ReviewData */
 import { CARD_CTES, cardParams, iso, personName } from "./sql-parts.mjs";
-import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 const SQL = `with ${CARD_CTES},
 sess as (select rs.id, rs.started_at, rs.ended_at, rs.led_by, coalesce(lb.name, rs.led_by) as lead_name

@@ -1,8 +1,8 @@
 /* Pure computations over the flow facts (flow-facts.mjs): the funnel, the need rows, the figures
    under the funnel and a tile's figure. No I/O. */
 
-import { STAGES } from "../../../../src/contracts/base.mjs";
-import { REPLY_RATE_FLOOR } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { STAGES } from "../../../../src/contracts/base.ts";
+import { REPLY_RATE_FLOOR } from "../../../../src/contracts/screens/api-dashboard.ts";
 import { MEASURE_RULES, splitAllowed } from "./measures.mjs";
 
 /** @import { Facts } from "./flow-facts.mjs" */

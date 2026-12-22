@@ -10,12 +10,12 @@ import {
   CONNECTION_STATES,
   TEST_EVENT_KINDS,
   CONNECTION_EVENT_KINDS
-} from "../base.mjs";
-import { connectionTestDetailSchema } from "../records.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { connectionTestDetailSchema } from "../records.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 /** The lines of "My accounts": the three accounts, Sales Navigator as part of LinkedIn (signed choice 16). */
-export const CONNECTION_LINE_KEYS = /** @type {const} */ (["linkedin", "recruiter", "sales-navigator", "outlook"]);
+export const CONNECTION_LINE_KEYS = ["linkedin", "recruiter", "sales-navigator", "outlook"] as const;
 
 /** Is Unipile configured on this server: `missing` names each unset environment variable (never a value). */
 export const unipileConfigSchema = z.object({ ok: z.boolean(), missing: z.array(filledTextSchema) }).strict();

@@ -2,7 +2,7 @@
    Who the person is comes from `resolvePerson(ctx)`, injected: it returns a person id,
    or null for no identity (401 `unauthenticated`). */
 
-import { STREAM_API } from "../../../src/contracts/index.mjs";
+import { STREAM_API } from "../../../src/contracts/index.ts";
 import { SID_RE } from "./constants.mjs";
 
 const DIGITS = /^\d{1,16}$/;

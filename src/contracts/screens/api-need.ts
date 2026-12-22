@@ -15,8 +15,8 @@ import {
   CRITERION_ORIGINS,
   CAMPAIGN_STATES,
   STAGES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const nullableText = z.string().nullable();
 const memberRefSchema = z.object({ id: idSchema, name: z.string() }).strict();
@@ -144,7 +144,7 @@ const needCardSchema = z
   .strict();
 
 /** needs: the cards of one scope (`me`, `team`, `all`); the screen splits open (open, paused) and closed (won, lost). */
-export const NEEDS_SCOPES = /** @type {const} */ (["me", "team", "all"]);
+export const NEEDS_SCOPES = ["me", "team", "all"] as const;
 export const needsReadSchema = screenReadSchema(
   z
     .object({

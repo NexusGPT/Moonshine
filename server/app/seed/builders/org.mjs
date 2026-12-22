@@ -5,7 +5,7 @@
 /** @import { Moment } from "./time.mjs" */
 import { row } from "../rows.mjs";
 import { connectionsOf } from "./connections.mjs";
-import { ALERT_KINDS } from "../../../../src/contracts/base.mjs";
+import { ALERT_KINDS } from "../../../../src/contracts/base.ts";
 
 export const ENTITY_ID = "ent-main";
 /** The three units of the firm (docs/FIELD-FACTS.md A). */

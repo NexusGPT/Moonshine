@@ -5,8 +5,8 @@
    The one-request read (one-request.mjs) builds its line with lineColumns, LINE_FROM and linesOf: one computation for the list and the detail.
    `contact` is { id, name, role, department } of the request's contact when the copy holds it and has not removed it, else null; no email, no phone. */
 
-import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.mjs";
-import { text } from "../../../../src/contracts/crm-connector.mjs";
+import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.ts";
+import { text } from "../../../../src/contracts/crm-connector.ts";
 import { countOf, params, namesOf, fullName, NO_TEAM } from "./common.mjs";
 import { needColumns, NEED_CONTACT_JOIN, readOutcomes, outcomesByNeed, needLine } from "./client.mjs";
 

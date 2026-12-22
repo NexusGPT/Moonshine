@@ -4,8 +4,8 @@
    When Unipile is not configured only sample rows are read, unless the messaging connector signs the member in itself (`own`,
    request-sign-in.mjs signsInItself): its rows are real. Out: the `connections` payload. */
 
-import { connectionsPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
-import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+import { connectionsPayloadSchema } from "../../../../src/contracts/screens/api-connections.ts";
+import { PRODUCTS } from "../../../../src/contracts/index.ts";
 import { LINE_OF, LINE_ORDER, NEEDS_SIGN_IN, SALES_NAVIGATOR } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 

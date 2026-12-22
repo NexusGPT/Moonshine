@@ -4,7 +4,7 @@
    time-out, outside the schema, a mark missing) throws with the real reason: the job keeps that profile as
    "not scored" with this reason. The evaluation carries sample: true when the runner's answer is a sample. */
 
-import { judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.mjs";
+import { judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.ts";
 import { runStep as stepRunner } from "../../../ai/step.mjs";
 /** @import { NeedContext } from "./need-context.mjs" */
 /** @import { SearchPerson } from "./sources.mjs" */

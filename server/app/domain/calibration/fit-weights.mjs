@@ -1,5 +1,5 @@
 // Fit one weight per factor from the member's pair answers: a logistic fit on the mark differences.
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 import { MIN_ANSWERS_TO_FIT, MARK_MAX, FIT_STEPS, FIT_RATE, FIT_L2 } from "./constants.mjs";
 import { toVectors, compareIds } from "./vector.mjs";
 import { latestAnswers } from "./answers.mjs";

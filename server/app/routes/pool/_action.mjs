@@ -6,7 +6,7 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { Queryable } from "../../db/database.mjs" */
-import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { faultOf } from "../../db/database.mjs";

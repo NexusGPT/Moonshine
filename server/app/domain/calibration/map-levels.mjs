@@ -1,5 +1,5 @@
 // Map each factor's fitted weight to one of the four levels; a level set by the member stays.
-import { FACTORS, LEVELS } from "../../../../src/contracts/index.mjs";
+import { FACTORS, LEVELS } from "../../../../src/contracts/index.ts";
 import { CRITICAL_FROM, IMPORTANT_FROM, MINOR_FROM } from "./constants.mjs";
 import { CalibrationInputError } from "./vector.mjs";
 

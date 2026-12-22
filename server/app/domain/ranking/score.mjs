@@ -1,5 +1,5 @@
 // The score of one person for one need, from the AI's factor marks and the need's factor levels.
-import { FACTORS, LEVELS } from "../../../../src/contracts/index.mjs";
+import { FACTORS, LEVELS } from "../../../../src/contracts/index.ts";
 import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from "./constants.mjs";
 
 /**

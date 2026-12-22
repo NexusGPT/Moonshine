@@ -4,7 +4,7 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { STAGES } from "../../../../../src/contracts/base.mjs";
+import { STAGES } from "../../../../../src/contracts/base.ts";
 import {
   pipelineReadSchema,
   pipelineListReadSchema,
@@ -12,7 +12,7 @@ import {
   candidateCrmReadSchema,
   homeReadSchema,
   STAGE_KEYS
-} from "../../../../../src/contracts/screens/api-pipeline.mjs";
+} from "../../../../../src/contracts/screens/api-pipeline.ts";
 import { readPipeline } from "../../../usecases/pipeline/read-pipeline.mjs";
 import { readHome } from "../../../usecases/pipeline/read-home.mjs";
 import { undoCrmRecord } from "../../../usecases/pipeline/undo-crm-record.mjs";

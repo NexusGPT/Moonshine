@@ -25,8 +25,8 @@ import {
   needsReadSchema,
   needPageReadSchema,
   clientReadSchema
-} from "../../../../src/contracts/screens/api-need.mjs";
-import { actionResultSchema } from "../../../../src/contracts/index.mjs";
+} from "../../../../src/contracts/screens/api-need.ts";
+import { actionResultSchema } from "../../../../src/contracts/index.ts";
 import { portOf } from "../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");

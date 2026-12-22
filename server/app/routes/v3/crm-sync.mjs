@@ -27,7 +27,7 @@
 /** @import { CrmConnector } from "../../../connectors/contracts/crm.mjs" */
 /** The engine's clock, as a test gives it. @typedef {{ now: () => number, sleep: (ms: number) => Promise<unknown> }} Clock */
 import { resolveCaller } from "../../identity/caller.mjs";
-import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
+import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { createSyncEngine } from "../../crm-copy/run.mjs";
 import { createContractCopy } from "../../crm-copy/contract-copy.mjs";
 import { ensureCrmCopy } from "../../crm-copy/schema.mjs";

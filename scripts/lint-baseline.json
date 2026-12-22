@@ -378,8 +378,8 @@
     "server/app/identity/tests/twin.test.mjs": 1,
     "server/app/routes/v3/connections.mjs": 1,
     "server/server.mjs": 1,
-    "src/contracts/records.mjs": 1,
-    "src/contracts/screens/api-people.mjs": 1
+    "src/contracts/records.ts": 1,
+    "src/contracts/screens/api-people.ts": 1
   },
   "lint/correctness/noUnusedVariables": {
     "brand/tests/brand.test.mjs": 2,

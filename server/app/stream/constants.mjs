@@ -2,7 +2,7 @@
    The heartbeat period itself is the contract's (HEARTBEAT_SECONDS, docs/CONTRACT.md
    "Live event envelope"); this file derives the milliseconds from it. */
 
-import { HEARTBEAT_SECONDS } from "../../../src/contracts/index.mjs";
+import { HEARTBEAT_SECONDS } from "../../../src/contracts/index.ts";
 
 /** One heartbeat event per connection every 15 s. */
 export const HEARTBEAT_MS = HEARTBEAT_SECONDS * 1000;

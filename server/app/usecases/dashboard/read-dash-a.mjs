@@ -4,7 +4,7 @@
 /** @import { Database } from "../../db/database.mjs" */
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./scope-sql.mjs" */
-import { DASH_SCOPE_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { DASH_SCOPE_LABELS } from "../../../../src/contracts/screens/api-dashboard.ts";
 import { readFlowFacts } from "./flow-facts.mjs";
 import { funnel, needRows, kpis, tilesWithFigures } from "./figures.mjs";
 

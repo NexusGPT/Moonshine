@@ -25,8 +25,8 @@ import {
   sequenceReadSchema,
   sequencePeopleReadSchema,
   followupsReadSchema
-} from "../../../../../src/contracts/screens/api-sequences.mjs";
-import { writeMessageInputSchema } from "../../../../../src/contracts/screens/api-outreach.mjs";
+} from "../../../../../src/contracts/screens/api-sequences.ts";
+import { writeMessageInputSchema } from "../../../../../src/contracts/screens/api-outreach.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "../../../routes/sequences");

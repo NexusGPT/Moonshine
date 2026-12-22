@@ -9,12 +9,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const toTable = (/** @type {string} */ key) => key.replace(/-/g, "_");
+export const toTable = (key: string) => key.replace(/-/g, "_");
 
 /** The tables of the steps, in their last state. */
-export function stepTables(/** @type {string} */ migrationsDir) {
-  const tables = new Set();
-  const read = (/** @type {string} */ sql) => {
+export function stepTables(migrationsDir: string) {
+  const tables = new Set<string>();
+  const read = (sql: string) => {
     const text = sql.replace(/--.*$/gm, "");
     const re =
       /create\s+table\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?|drop\s+table\s+(?:if\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?|alter\s+table\s+(?:if\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?\s+rename\s+to\s+"?([a-z_][a-z0-9_]*)"?/gi;
@@ -113,9 +113,16 @@ export const EXCEPTIONS = [
   }
 ];
 
-/** The check: { tables, schemas, exceptions, open, problems: [...] }
-    @param {{ tables: Set<string>, schemaKeys: Iterable<string>, exceptions?: { table?: string, key?: string, kind: string, reason: string, tableOf?: string }[] }} args */
-export function recordCheck({ tables, schemaKeys, exceptions = EXCEPTIONS }) {
+/** The check: { tables, schemas, exceptions, open, problems: [...] } */
+export function recordCheck({
+  tables,
+  schemaKeys,
+  exceptions = EXCEPTIONS
+}: {
+  tables: Set<string>;
+  schemaKeys: Iterable<string>;
+  exceptions?: { table?: string; key?: string; kind: string; reason: string; tableOf?: string }[];
+}) {
   const problems = [];
   const keys = [...schemaKeys];
   const byKey = new Map(exceptions.filter(e => e.key).map(e => [e.key, e]));

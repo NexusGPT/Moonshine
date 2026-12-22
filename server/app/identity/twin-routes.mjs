@@ -12,7 +12,7 @@ import {
   twinSignInResponseSchema,
   twinResetRequestSchema,
   twinResetResponseSchema
-} from "../../../src/contracts/index.mjs";
+} from "../../../src/contracts/index.ts";
 import { ApiError } from "../router.mjs";
 import { faultOf } from "../db/database.mjs";
 import { TWIN_PATHS, ACCESS_MEMBER, ACCESS_NO_ACCESS, SEED_MODULE } from "./constants.mjs";
