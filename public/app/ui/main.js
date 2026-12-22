@@ -177,6 +177,8 @@ kitTip.start();
 logosIndex.start();
 decide.start();
 data.start();
+// what of the start read failed is said now that the page's mode is known (store.js badge)
+AppStore?.showLine();
 // the invented copy of the CRM, read only in the page's own sample mode
 if (O01MODE?.mode !== "real") (await import("./copy-sample.js")).start();
 copy.start();

@@ -928,11 +928,11 @@ export function start() {
         timer = setTimeout(flush, 400);
       }
     });
-    document.addEventListener("DOMContentLoaded", badge);
     AppStore = {
       startStatus: () => startStatus,
       listOf,
       unreadable: () => unreadable.slice(),
+      showLine: badge /* main.js, once the page's mode is known */,
       fromStore: key => fromStore.has(key),
       get,
       set,
