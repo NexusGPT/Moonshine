@@ -12,9 +12,13 @@ import { startDouble } from "./lib/tests/double.mjs";
 
 const KEY = "invented-unipile-test-key-4c2e";
 const VARS = ["APP_UNIPILE_DSN", "APP_UNIPILE_API_KEY", "APP_LIVE_SENDS", "APP_UNIPILE_KEY_FILE", "APP_UNIPILE_KEY"];
+/** @type {Record<string, string | undefined>} */
 const saved = {};
 const realFetch = globalThis.fetch;
-let double, dsn;
+/** @type {Awaited<ReturnType<typeof startDouble>>} */
+let double;
+/** @type {string} */
+let dsn;
 
 before(async () => {
   for (const k of VARS) saved[k] = process.env[k];

@@ -1,11 +1,11 @@
 /* The sign-in contract: start(), signIn(), personOf(). Guide: docs/connectors/sign-in.md. */
 
 import { z } from "zod";
-import { id } from "./_shapes.mjs";
+import { contract, id } from "./_shapes.mjs";
 
 export const signedPerson = z.object({ id, email: z.string().email(), name: z.string().min(1) }).strict();
 
-export default {
+const spec = contract({
   kind: "sign-in",
   functions: {
     start: {
@@ -36,4 +36,9 @@ export default {
       words: "the person of a session, or null"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {z.infer<typeof signedPerson>} SignedPerson */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} SignInConnector */

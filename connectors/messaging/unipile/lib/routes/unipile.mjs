@@ -25,6 +25,8 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { z } from "zod";
+import { faultWords, maybe, raw, str } from "../../../../_lib/outside.mjs";
 import { resolveCaller } from "../../../../../server/app/identity/caller.mjs";
 import { providerKey } from "../../../../../server/app/adapters/providers/store.mjs";
 
@@ -35,12 +37,17 @@ export const KEY_VAR = "APP_UNIPILE_KEY";
 export const REDIRECT_VAR = "APP_UNIPILE_REDIRECT";
 export const DEFAULT_KEY_FILE = "~/.app-secrets/unipile.key";
 export const KEY_HEADER = "X-API-KEY";
+/** @type {Readonly<Record<string, string | undefined>>} */
 export const PROVIDERS = Object.freeze({ LINKEDIN: "linkedin" });
 export const LINK_MINUTES = 30;
 const PAGE = 100,
   MAX_PAGES = 20,
   TIMEOUT_MS = 20000;
 const LOG = "[app:v3-unipile]";
+/** What these routes read of a request.
+    @typedef {{ db?: unknown, requestId?: string, url?: URL, req: { headers: Record<string, string | string[] | undefined> },
+      readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} Ctx */
+/** @type {Readonly<Record<string, string | undefined>>} */
 const STATUS = Object.freeze({
   running: "connected",
   disconnected: "stopped",
@@ -49,6 +56,7 @@ const STATUS = Object.freeze({
   partial: "out of date"
 });
 
+/** @param {Ctx} ctx */
 async function person(ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" || !c.userId) ctx.fail("unauthenticated", "sign in to connect your LinkedIn");
@@ -56,9 +64,11 @@ async function person(ctx) {
   return { id: String(c.userId) };
 }
 
+/** @param {string} p */
 const filePath = p => (p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p);
 
-/** The base address and the key, read at call time. 503 names the missing key; nothing is fetched before. */
+/** The base address and the key, read at call time. 503 names the missing key; nothing is fetched before.
+    @param {Ctx} ctx @param {Record<string, string | undefined>} [env] */
 export async function settings(ctx, env = process.env) {
   const rawBase = typeof env[BASE_VAR] === "string" && env[BASE_VAR].trim() ? env[BASE_VAR].trim() : DEFAULT_BASE;
   const base = rawBase.replace(/\/+$/, "");
@@ -80,7 +90,9 @@ export async function settings(ctx, env = process.env) {
     return k;
   };
   /* provider-keys V2: with the server's own settings, a key typed on the Connections page wins; else the file, else the setting, as before */
-  const typed = env === process.env ? await providerKey("unipile", today, ctx.db) : { key: await today() };
+  /** @type {Awaited<ReturnType<typeof providerKey>>} */
+  const typed =
+    env === process.env ? await providerKey("unipile", today, ctx.db) : { key: await today(), from: "setting" };
   if (typed.error) ctx.fail("unavailable", `LinkedIn through Unipile cannot use its key: ${typed.error}`);
   const key = typed.key;
   if (!key)
@@ -92,17 +104,20 @@ export async function settings(ctx, env = process.env) {
 }
 
 const LINK_RE = /https?:\/\/[^\s"']*unipile\.com\/[^\s"']*/gi;
+/** @param {string[]} secrets */
 function scrubber(secrets) {
   const live = secrets.filter(s => typeof s === "string" && s.length >= 4);
-  return text => {
+  return (/** @type {unknown} */ text) => {
     let out = String(text ?? "");
     for (const s of live) out = out.split(s).join("[hidden]");
     return out.replace(LINK_RE, "[unipile address]");
   };
 }
+const Refusal = z.object({ error: maybe(z.object({ message: raw })) }).catch({});
+/** @param {Record<string, unknown> | null} body @param {string} text */
 function reason(body, text) {
   if (body && typeof body === "object") {
-    const parts = [body.type, body.title, body.detail, body.message, body.error?.message].filter(
+    const parts = [body.type, body.title, body.detail, body.message, Refusal.parse(body).error?.message].filter(
       p => typeof p === "string" && p.trim()
     );
     if (parts.length) return parts.join(": ");
@@ -114,12 +129,16 @@ function reason(body, text) {
   );
 }
 
-/** One request to Unipile v2. Returns the parsed JSON object, or fails the request with a scrubbed reason. */
+/** One request to Unipile v2. Returns the parsed JSON object, or fails the request with a scrubbed reason.
+    @param {Ctx} ctx @param {{ base: string, key: string }} s @param {string} method @param {string} route
+    @param {{ query?: Record<string, string | number | undefined>, json?: unknown, label: string }} opts
+    @returns {Promise<Record<string, unknown>>} */
 async function v2(ctx, s, method, route, { query, json, label }) {
   const scrub = scrubber([s.key]);
   const url = new URL(s.base + route);
   for (const [k, v] of Object.entries(query ?? {}))
     if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  /** @type {Record<string, string>} */
   const headers = { [KEY_HEADER]: s.key, accept: "application/json" };
   if (json !== undefined) headers["content-type"] = "application/json";
   const ctrl = new AbortController();
@@ -135,14 +154,13 @@ async function v2(ctx, s, method, route, { query, json, label }) {
     });
     text = await res.text();
   } catch (err) {
-    const why = ctrl.signal.aborted
-      ? `no answer within ${TIMEOUT_MS} ms`
-      : scrub(err?.cause?.message ?? err?.message ?? err);
+    const why = ctrl.signal.aborted ? `no answer within ${TIMEOUT_MS} ms` : scrub(faultWords(err));
     console.error(`${LOG} req=${ctx.requestId} ${label}: Unipile unreachable: ${why}`);
-    ctx.fail("unavailable", `Unipile could not be reached for ${label}: ${why}`);
+    return ctx.fail("unavailable", `Unipile could not be reached for ${label}: ${why}`);
   } finally {
     clearTimeout(timer);
   }
+  /** @type {Record<string, unknown> | null} */
   let body = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -162,26 +180,30 @@ async function v2(ctx, s, method, route, { query, json, label }) {
   return body;
 }
 
+/** @param {unknown} v */
 const iso = v => {
   const ms = Date.parse(String(v ?? ""));
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 };
 
-/** One v2 Account -> what the screen shows. Nothing else of the account leaves this function. */
-export function mapAccount(a) {
-  const st = typeof a?.status === "string" ? a.status.toLowerCase() : "";
+const AccountV2 = z.object({ id: str, provider: str, name: str, status: str, created_at: raw }).catch({});
+/** One v2 Account -> what the screen shows. Nothing else of the account leaves this function. @param {unknown} v */
+export function mapAccount(v) {
+  const a = AccountV2.parse(v);
+  const st = a.status?.toLowerCase() ?? "";
   return {
-    id: typeof a?.id === "string" ? a.id : null,
-    provider: typeof a?.provider === "string" ? a.provider.toUpperCase() : null,
-    name: typeof a?.name === "string" ? a.name : null,
+    id: a.id ?? null,
+    provider: a.provider?.toUpperCase() ?? null,
+    name: a.name ?? null,
     status: STATUS[st] ?? "unknown",
-    since: iso(a?.created_at)
+    since: iso(a.created_at)
   };
 }
 
 /* A host that is not localhost or 127.0.0.1
    is answered https, with no setting; localhost and 127.0.0.1 keep the request's scheme; APP_UNIPILE_REDIRECT still wins. */
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/i;
+/** @param {Ctx} ctx @param {Record<string, string | undefined>} [env] */
 function redirectOf(ctx, env = process.env) {
   const set = typeof env[REDIRECT_VAR] === "string" ? env[REDIRECT_VAR].trim() : "";
   if (set) return set;
@@ -202,7 +224,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/unipile/accounts",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await person(ctx);
       const s = await settings(ctx);
       const out = [];
@@ -221,10 +243,13 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/unipile/connect",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await person(ctx);
-      const b = await ctx.readJson();
-      const provider = PROVIDERS[String(b?.provider ?? "")];
+      const b = z
+        .object({ provider: raw })
+        .catch({})
+        .parse(await ctx.readJson());
+      const provider = PROVIDERS[String(b.provider ?? "")];
       if (!provider) ctx.fail("invalid", `provider must be one of ${Object.keys(PROVIDERS).join(", ")}`, "provider");
       const s = await settings(ctx);
       const expiresAt = new Date(Date.now() + LINK_MINUTES * 60000).toISOString();

@@ -4,6 +4,7 @@
    runner's answer for an input that is not one of the step's cases). Guide: docs/ai-steps.md. */
 
 import { z } from "zod";
+import { contract } from "./_shapes.mjs";
 
 export const runInput = z
   .object({
@@ -27,7 +28,7 @@ export const runInput = z
 
 export const runOutput = z.object({ output: z.record(z.string(), z.unknown()), sample: z.boolean() }).strict();
 
-export default {
+const spec = contract({
   kind: "ai-steps",
   functions: {
     run: {
@@ -45,4 +46,10 @@ export default {
       words: "the output of one step for one input; sample true when the answer is not the model's own"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {z.infer<typeof runInput>} RunInput */
+/** @typedef {z.infer<typeof runOutput>} RunOutput */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} AiStepsConnector */

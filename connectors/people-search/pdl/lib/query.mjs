@@ -23,15 +23,20 @@ import { ConnectorError } from "../../../../server/connectors/errors.mjs";
 import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** @type {Record<"level" | "csize" | "ind", Record<string, string>> & { func: Record<string, { role?: string, subrole?: string }> }} */
 const MAP = JSON.parse(readFileSync(path.join(HERE, "list-map.json"), "utf8"));
 const LISTS_FILE = path.resolve(HERE, "../../../../public/app/ui/lists.js");
 export const KEY_FIELDS = ["job_title", "summary", "skills", "experience.title.name", "experience.summary"];
 export const NOTHING_LEFT = Object.freeze({ bool: { must: [{ exists: { field: "job_title" } }] } });
 
+/** @typedef {{ v: string, g?: string, k?: string, path?: string }} Entry */
+/** One clause of the vendor's query. @typedef {Record<string, unknown>} Clause */
+/** @type {Record<string, Entry[]> | null} */
 let lists = null;
 /** The entries of lists.js, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */
 function listsOf() {
   if (!lists) {
+    /** @type {{ window: { O01LISTS?: Record<string, { values?: Entry[] }> } }} */
     const ctx = { window: {} };
     vm.runInNewContext(readFileSync(LISTS_FILE, "utf8"), ctx, { filename: LISTS_FILE });
     lists = Object.fromEntries(SECTIONS.map(s => [s, ctx.window.O01LISTS?.[s]?.values ?? []]));
@@ -39,9 +44,11 @@ function listsOf() {
   return lists;
 }
 
+/** @param {string} field @param {string} v @returns {Clause} */
 const term = (field, v) => ({ term: { [field]: v } });
 
-/** The vendor clauses of one value of a section: [] when the vendor has none. */
+/** The vendor clauses of one value of a section: [] when the vendor has none.
+    @param {string} section @param {string} value @returns {Clause[]} */
 export function clausesOf(section, value) {
   if (section === "level") return MAP.level[value] ? [term("job_title_levels", MAP.level[value])] : [];
   if (section === "csize") return MAP.csize[value] ? [term("job_company_size", MAP.csize[value])] : [];
@@ -84,12 +91,16 @@ export function clausesOf(section, value) {
   return []; /* ctype */
 }
 
+/** @param {{ sections?: Record<string, string[] | undefined>, keywords?: string }} [asked] */
 export function planOf({ sections = {}, keywords } = {}) {
-  const must = [],
-    notSearched = [];
+  /** @type {Clause[]} */
+  const must = [];
+  /** @type {{ section: string, value: string }[]} */
+  const notSearched = [];
   for (const [section, values] of Object.entries(sections ?? {})) {
     if (!SECTIONS.includes(section))
       throw new ConnectorError("invalid", `no section ${section}: the sections are ${SECTIONS.join(", ")}`);
+    /** @type {Clause[]} */
     const should = [];
     for (const value of values ?? []) {
       const c = clausesOf(section, value);

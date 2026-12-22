@@ -68,7 +68,7 @@ test("private-part: the recorded record carries a gender, a birth date and an ag
 test("a redirect is refused: the key never follows it", async () => {
   S.calls.length = 0;
   const c = await live({ [BASE_VAR]: S.base.replace("/api/data/v1", "/moved") });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "refused");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "refused" });
   assert.deepEqual(
     S.calls.map(x => x.path),
     ["/moved/people/search"],
@@ -85,7 +85,7 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
   assert.deepEqual(await c.connect.test({ key: typed }), { state: "connected" });
   assert.equal(S.calls.at(-1).key, typed);
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
-  await assert.rejects(none.search({ sections: {}, keywords: "planner" }), e => e.code === "not-connected");
+  await assert.rejects(none.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
   const t = await none.connect.test({});
   assert.equal(t.state, "failed");
   assert.match(t.reason, /no key/);
@@ -103,11 +103,11 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
 test("the error words: 429 rate-limited, 5xx unavailable, an unknown id not-found", async () => {
   const c = await live();
   S.script.push({ status: 429, file: "error-429.json" });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "rate-limited");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "rate-limited" });
   S.script.push({ status: 503, body: "busy" });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "unavailable");
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
-  await assert.rejects(c.search({ sections: { nope: ["x"] } }), e => e.code === "invalid");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "unavailable" });
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
+  await assert.rejects(c.search({ sections: { nope: ["x"] } }), { code: "invalid" });
 });
 
 test("the live checks run only with a key: without one each says so, exits 0 and calls nobody", async () => {

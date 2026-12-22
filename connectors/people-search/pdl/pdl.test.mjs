@@ -197,10 +197,7 @@ test("planOf maps each of the seven sections to the vendor's fields, names what 
     JSON.stringify(k.query).includes("experience.title.name"),
     "keywords are looked for in the titles of the past too"
   );
-  assert.throws(
-    () => planOf({ sections: { size: ["x"] } }),
-    e => e.code === "invalid"
-  );
+  assert.throws(() => planOf({ sections: { size: ["x"] } }), { code: "invalid" });
 });
 
 test("live path on the stand-in (127.0.0.1): a POST with the key in the header only, the contract's people, the next page by the vendor's scroll token", async () => {
@@ -218,7 +215,7 @@ test("live path on the stand-in (127.0.0.1): a POST with the key in the header o
   assert.equal(typeof s.seen[1].body.scroll_token, "string", "page 2 sends the scroll token of page 1");
   assert.ok(p2.people.length >= 1);
   assert.ok(!p2.people.some(x => p1.people.some(y => y.id === x.id)), "page 2 holds other people");
-  await assert.rejects(c.search({ sections: {}, keywords: "planner", page: 9 }), e => e.code === "invalid");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner", page: 9 }), { code: "invalid" });
   /* a profile read by a search costs nothing more: no enrich call */
   const n = s.seen.length;
   assert.equal((await c.getProfile({ id: p1.people[0].id })).id, p1.people[0].id);
@@ -231,7 +228,7 @@ test("live path: a profile not read by a search is one GET of the vendor's enric
   assert.equal(p.id, RECORDS[1].id);
   assert.equal(s.seen.at(-1).method, "GET");
   assert.equal(s.seen.at(-1).path, "/v5/person/enrich");
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
 });
 
 test("run() takes the pages one after the other up to its maximum", async () => {
@@ -280,7 +277,7 @@ test("paid switch on and no key: not-connected, and nothing is called", async ()
   const s = await serve({ records: RECORDS, key: KEY });
   stands.push(s);
   const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_BASE: s.base } });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "not-connected");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
   assert.equal((await c.connect.test({})).state, "failed");
   assert.equal(s.seen.length, 0);
 });
@@ -311,10 +308,7 @@ test("paid switch off: the recorded replies answer, no address is called, and co
 
 test("an address other than the vendor's or 127.0.0.1 is refused before any call", async () => {
   const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: "http://example.test/v5" } });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    e => e.code === "invalid" && /APP_PDL_BASE/.test(e.message)
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "invalid", message: /APP_PDL_BASE/ });
 });
 
 test("cost answers credits: a search costs at most one page, a profile one credit", async () => {

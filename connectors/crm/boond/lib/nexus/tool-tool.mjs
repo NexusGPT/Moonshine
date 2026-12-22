@@ -10,6 +10,7 @@
    result is ever logged (the client runs quiet). Error texts carry the class, never a body.
    An action that names a send, an invitation or an InMail is refused before any call (every send is a dry run). */
 
+import { isRecord, records } from "../../../../_lib/outside.mjs";
 import { callFirmNexus } from "./tool-client.mjs";
 import { unwrap } from "../../../../_lib/nexus-client/client.mjs";
 import { NexusAdapterError } from "../../../../_lib/nexus-client/errors.mjs";
@@ -145,10 +146,10 @@ export async function executeFirmTool(
     throw fail(action, "unreachable");
   }
   const data = unwrap(body);
-  if (!data || typeof data !== "object" || data.success !== true) throw fail(action, "envelope-not-success");
+  if (!isRecord(data) || data.success !== true) throw fail(action, "envelope-not-success");
   const result = data.result;
   if (typeof result === "string") throw fail(action, "result-text");
   if (result === undefined || result === null) throw fail(action, "result-missing");
-  if (Array.isArray(result?.os) && result.os.some(o => o?.k === "error")) throw fail(action, "result-os-error");
+  if (isRecord(result) && records(result.os).some(o => o.k === "error")) throw fail(action, "result-os-error");
   return result;
 }

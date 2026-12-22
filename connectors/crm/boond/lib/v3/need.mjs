@@ -5,7 +5,7 @@ import { detailCache } from "./cache.mjs";
 import { needKey } from "./ids.mjs";
 import { toNeedLine, needText } from "./map-need.mjs";
 
-/** @param {{ execute: any, now: () => Date }} deps @param {string} id */
+/** @param {{ execute: import("../call.mjs").Execute, now: () => Date }} deps @param {string} id */
 export async function readNeed(deps, id) {
   const { crmId } = needKey(id);
   const at = deps.now().getTime();

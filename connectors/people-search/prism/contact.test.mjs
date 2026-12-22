@@ -69,7 +69,7 @@ test("contact: the paid switch off, or an id the service never gave, asks nothin
   const off = await create({ settings: {}, env: env({ [LIVE_VAR]: "0" }) });
   await assert.rejects(off.contact({ id: ID }), e => e.code === "not-connected" && e.message.includes(LIVE_VAR));
   const on = await create({ settings: {}, env: env() });
-  await assert.rejects(on.contact({ id: "pdl-42" }), e => e.code === "not-found");
+  await assert.rejects(on.contact({ id: "pdl-42" }), { code: "not-found" });
   assert.equal(S.calls.length, 0);
 });
 

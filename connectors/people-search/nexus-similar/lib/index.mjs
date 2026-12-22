@@ -14,7 +14,10 @@
    caller: the firm-tool function (the similar route), the connector's own call (tool-call.mjs), its recorded replies
    (recorded.mjs) or a fake in the tests. */
 
+import { isRecord, records } from "../../../_lib/outside.mjs";
 import { LinkdapiError, codeOfThrow, codeOfResult } from "./classify.mjs";
+
+/** The tool call. @typedef {(ask: { toolId: string, action: string, input: Record<string, unknown>, credentialId: string }) => Promise<unknown>} Execute */
 
 const LOG = "[app:linkdapi]";
 export const ACTIONS = Object.freeze({
@@ -31,9 +34,11 @@ export const PICTURE_FIELDS = Object.freeze([
   "backgroundImages"
 ]);
 
+/** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-/** The handle of a LinkedIn profile address ("https://www.linkedin.com/in/<handle>/", with or without scheme or "www."), or null. */
+/** The handle of a LinkedIn profile address ("https://www.linkedin.com/in/<handle>/", with or without scheme or "www."), or null.
+    @param {unknown} address */
 export function handleOf(address) {
   const a = text(address);
   if (!a) return null;
@@ -48,16 +53,20 @@ export function handleOf(address) {
   return /^[\p{L}\p{N}_.%-]{1,100}$/u.test(h) ? h : null;
 }
 
+/** @param {Record<string, unknown>} rec */
 const withoutPictures = rec => {
   const out = { ...rec };
   for (const k of PICTURE_FIELDS) delete out[k];
   return out;
 };
 
-export function createLinkdapi({ toolId, credentialId, execute } = {}) {
+/** @param {{ toolId: string, credentialId: string, execute: Execute }} tool */
+export function createLinkdapi({ toolId, credentialId, execute }) {
   if (typeof execute !== "function") throw new TypeError("createLinkdapi: execute (the tool call) is required");
+  /** @type {Map<string, string>} */
   const handles = new Map(); /* urn -> publicIdentifier, from the similar calls of this run */
 
+  /** @param {keyof typeof ACTIONS} kind @param {Record<string, unknown>} input */
   async function call(kind, input) {
     const action = ACTIONS[kind];
     let result;
@@ -73,14 +82,15 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
       console.error(`${LOG} ${action} code=${no.code} status=${no.status ?? "none"}`);
       throw new LinkdapiError(no.code, action, no.status);
     }
-    return result.data;
+    return isRecord(result) ? result.data : undefined;
   }
-  const bad = kind => {
+  const bad = (/** @type {keyof typeof ACTIONS} */ kind) => {
     console.error(`${LOG} ${ACTIONS[kind]} code=error status=shape`);
     return new LinkdapiError("error", ACTIONS[kind]);
   };
 
   return {
+    /** @param {string} address */
     async resolve(address) {
       const username = handleOf(address);
       if (!username) {
@@ -88,16 +98,17 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
         throw new LinkdapiError("error", ACTIONS.resolve);
       }
       const data = await call("resolve", { username });
-      const urn = text(data?.urn);
+      const urn = text(isRecord(data) ? data.urn : null);
       if (!urn) throw bad("resolve");
       return { entityId: urn };
     },
+    /** @param {string} urn */
     async similar(urn) {
       const data = await call("similar", { urn });
       if (!Array.isArray(data)) throw bad("similar");
       const people = [];
-      for (const p of data) {
-        const id = text(p?.urn);
+      for (const p of records(data)) {
+        const id = text(p.urn);
         if (!id) continue;
         const handle = text(p.publicIdentifier);
         if (handle) handles.set(id, handle);
@@ -111,18 +122,20 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
       }
       return { people };
     },
+    /** @param {string} urn @returns {Promise<Record<string, unknown> & { entityId: string, handle: string | null }>} */
     async enrich(urn) {
       const data = await call("enrich", { urn });
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw bad("enrich");
+      if (!isRecord(data)) throw bad("enrich");
       const handle = handles.get(urn) ?? text(data.publicIdentifier) ?? text(data.username);
       return { ...withoutPictures(data), entityId: urn, handle };
     },
+    /** @param {Record<string, unknown>} input */
     async search(input) {
       const data = await call("search", input);
-      if (!data || typeof data !== "object" || !Array.isArray(data.people)) throw bad("search");
+      if (!isRecord(data) || !Array.isArray(data.people)) throw bad("search");
       const people = [];
-      for (const p of data.people) {
-        const id = text(p?.urn);
+      for (const p of records(data.people)) {
+        const id = text(p.urn);
         if (!id) continue;
         const handle = text(p.publicIdentifier);
         if (handle) handles.set(id, handle);
@@ -135,7 +148,10 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
           location: text(p.location)
         });
       }
-      return { people, total: Number.isInteger(data.total) && data.total >= 0 ? data.total : null };
+      return {
+        people,
+        total: typeof data.total === "number" && Number.isInteger(data.total) && data.total >= 0 ? data.total : null
+      };
     }
   };
 }

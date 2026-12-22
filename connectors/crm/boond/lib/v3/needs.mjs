@@ -6,7 +6,7 @@ import { OPEN_OPPORTUNITY_STATES } from "./codes.mjs";
 import { listOf, totalOf } from "./map-common.mjs";
 import { toNeedLine } from "./map-need.mjs";
 
-/** @param {{ execute: any }} deps @param {{ state: 'open'|'all', q: string|null, page: number }} req */
+/** @param {{ execute: import("../call.mjs").Execute }} deps @param {{ state: 'open'|'all', q: string|null, page: number }} req */
 export async function readNeeds(deps, { state, q, page }) {
   const base = { sort: "creationDate", order: "desc", page, maxResults: MAX_ROWS, ...(q ? { keywords: q } : {}) };
   const asks = state === "open" ? OPEN_OPPORTUNITY_STATES.map(s => ({ ...base, opportunityStates: s })) : [base];

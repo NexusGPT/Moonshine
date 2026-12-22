@@ -1,5 +1,6 @@
 /* The Connect window of the fixture e-mail connector (invented test connector), built from the kit only
    (public/app/_kit/connect-kit.js). ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the e-mail",

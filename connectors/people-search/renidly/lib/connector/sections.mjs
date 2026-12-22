@@ -18,10 +18,12 @@ export const QUERIES_MAX = 6;
 export const WORD_MIN = 3;
 
 const NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+/** @type {Map<string, string>} */
 const COUNTRY = new Map();
 for (let a = 65; a <= 90; a++)
   for (let b = 65; b <= 90; b++) {
     const cc = String.fromCharCode(a, b);
+    /** @type {string | null | undefined} */
     let n;
     try {
       n = NAMES.of(cc);
@@ -30,7 +32,7 @@ for (let a = 65; a <= 90; a++)
     }
     if (n && n !== cc) COUNTRY.set(n.toLowerCase(), cc);
   }
-/** The two letters of a country's English name, or null. */
+/** The two letters of a country's English name, or null. @param {unknown} v */
 export const countryCode = v =>
   COUNTRY.get(
     String(v ?? "")
@@ -38,6 +40,8 @@ export const countryCode = v =>
       .toLowerCase()
   ) ?? null;
 
+/** The provider's filters of one query. @typedef {Record<string, string | number | boolean>} Params */
+/** @param {string} v @returns {Params} */
 export function placeParams(v) {
   const t = String(v).trim(),
     cc = countryCode(t);
@@ -50,6 +54,7 @@ export function placeParams(v) {
   return { geo_city: (parts[0] || t).replace(/\s+(Area|City)$/i, ""), ...(last ? { geo_country_code: last } : {}) };
 }
 
+/** @param {string} v @returns {Params} */
 export function sizeParams(v) {
   const t = String(v).replace(/,/g, "");
   if (/self-employed/i.test(t)) return { company_size_min: 1, company_size_max: 1 };
@@ -60,7 +65,9 @@ export function sizeParams(v) {
   throw new ConnectorError("invalid", `the company headcount "${short(v)}" is not a range the people search knows`);
 }
 
+/** @param {string} v */
 const short = v => String(v).slice(0, 60);
+/** @param {string} v @param {string} what */
 const word = (v, what) => {
   const w = String(v).trim();
   if (w.length < WORD_MIN)
@@ -70,6 +77,7 @@ const word = (v, what) => {
     );
   return w;
 };
+/** @type {Record<string, (v: string) => Params>} */
 const ONE = {
   loc: placeParams,
   lang: v => ({ speaks_language: String(v).trim() }),
@@ -80,14 +88,17 @@ const ONE = {
   ctype: v => ({ summary: word(v, "company type") })
 };
 
-/** [{ params }] of one search, or throws ConnectorError invalid (an unknown section, too many combinations, no filter at all). */
+/** [{ params }] of one search, or throws ConnectorError invalid (an unknown section, too many combinations, no filter at all).
+    @param {{ sections?: Record<string, string[] | undefined>, keywords?: string }} [asked] */
 export function queriesOf({ sections = {}, keywords } = {}) {
   for (const s of Object.keys(sections))
     if (!SECTIONS.includes(s)) throw new ConnectorError("invalid", `no section ${short(s)}`);
+  /** @type {Params[]} */
   let combos = [{}];
   for (const s of SECTIONS) {
     const vals = [...new Set((sections[s] || []).map(v => String(v).trim()).filter(Boolean))];
     if (!vals.length) continue;
+    /** @type {Params[]} */
     const next = [];
     for (const c of combos)
       for (const v of vals) {

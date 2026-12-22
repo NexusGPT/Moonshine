@@ -42,7 +42,8 @@ export async function undoRecord({ db, now }, recordId) {
       if (parts.created) {
         await tx.query("delete from crm_record where id = $1", [parts.id]);
       } else {
-        const p = /** @type {NonNullable<typeof parts.prev>} */ (parts.prev);
+        const p = parts.prev;
+        if (!p) throw new TypeError("a record id of a change holds the state before it");
         await tx.query(
           "update crm_record set interview_notes = $2, recorded_at = $3, last_interview = $4 where id = $1",
           [parts.id, p.interviewNotes, p.recordedAt, p.lastInterview]

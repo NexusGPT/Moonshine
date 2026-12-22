@@ -2,6 +2,8 @@
    A search row (mapSearchRow) knows no job, no company, no experience, no education and no skills: those stay null or [] and lite is true;
    nothing is guessed from the headline. A full record (mapFullRecord, people/profile) fills them and lite is false. Pure: no network, no database, no log. */
 
+import { isRecord, records } from "../../../_lib/outside.mjs";
+
 export const PROFILE_BASE = "https://www.linkedin.com/in/";
 /** S20: pictures by pattern. A key whose name holds one of these words (any case) is removed at any depth, and so is
     every string that is a picture address (PICTURE_ADDRESS). */
@@ -9,44 +11,54 @@ export const PICTURE_KEY = /picture|photo|avatar|logo|image|banner/i;
 export const PICTURE_ADDRESS =
   /^https?:\/\/(?:[^/?#]*licdn[^/?#]*(?:[/?#].*)?|[^?#]*\.(?:jpe?g|png|webp|gif)(?:[?#].*)?)$/i;
 
+/** @typedef {Record<string, unknown>} Fields */
+/** @param {unknown} v */
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
-const objs = v => (Array.isArray(v) ? v.filter(x => x && typeof x === "object" && !Array.isArray(x)) : []);
-const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+/** @param {unknown} v @param {number} lo @param {number} hi */
+const int = (v, lo, hi) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+/** @param {number} n */
 const pad = n => String(n).padStart(2, "0");
-/** A vendor date { year, month } -> "YYYY" or "YYYY-MM"; null with no year. */
+/** A vendor date { year, month } -> "YYYY" or "YYYY-MM"; null with no year. @param {unknown} d */
 export function dateOf(d) {
-  const y = d && typeof d === "object" ? int(d.year, 1900, 2100) : null;
+  if (!isRecord(d)) return null;
+  const y = int(d.year, 1900, 2100);
   if (y == null) return null;
   const m = int(d.month, 1, 12);
   return m == null ? String(y) : `${y}-${pad(m)}`;
 }
-/** The record without any picture address, at any depth (a copy; the vendor's object is not changed). */
+/** The record without any picture address, at any depth (a copy; the vendor's object is not changed).
+    @template T @overload @param {T} v @returns {T} */
+/** @param {unknown} v @returns {unknown} */
 export function withoutPictures(v) {
-  const pic = x => typeof x === "string" && PICTURE_ADDRESS.test(x.trim());
-  if (Array.isArray(v)) return v.filter(x => !pic(x)).map(withoutPictures);
+  const pic = (/** @type {unknown} */ x) => typeof x === "string" && PICTURE_ADDRESS.test(x.trim());
+  if (Array.isArray(v)) return v.filter(x => !pic(x)).map(x => withoutPictures(x));
   if (!v || typeof v !== "object") return v;
+  /** @type {Fields} */
   const out = {};
   for (const [k, x] of Object.entries(v)) if (!PICTURE_KEY.test(k) && !pic(x)) out[k] = withoutPictures(x);
   return out;
 }
-/** Whole years from the earliest start to `now`, as yearsSince of people-search.mjs counts them (months; a missing month is January). */
+/** Whole years from the earliest start to `now`, as yearsSince of people-search.mjs counts them (months; a missing month is January).
+    @param {unknown} positions */
 export function yearsOf(positions, now = new Date()) {
-  const starts = objs(positions)
-    .map(p => p.start)
-    .filter(d => d && int(d.year, 1900, 2100) != null)
-    .map(d => d.year * 12 + (int(d.month, 1, 12) ?? 1) - 1);
+  const starts = records(positions).flatMap(p => {
+    const y = isRecord(p.start) ? int(p.start.year, 1900, 2100) : null;
+    return isRecord(p.start) && y != null ? [y * 12 + (int(p.start.month, 1, 12) ?? 1) - 1] : [];
+  });
   if (!starts.length) return null;
   const months = now.getUTCFullYear() * 12 + now.getUTCMonth() - Math.min(...starts);
   return months >= 0 ? Math.floor(months / 12) : null;
 }
+/** @param {Fields} r */
 const linkOf = r => {
   const u = str(r.url);
   if (u && /^https?:\/\//i.test(u)) return u.replace(/^http:/i, "https:");
   const h = str(r.handle);
   return h ? PROFILE_BASE + h : null;
 };
+/** @param {Fields} r */
 const geoOf = r => {
-  const g = r.geo && typeof r.geo === "object" ? r.geo : {};
+  const g = isRecord(r.geo) ? r.geo : {};
   return {
     full: str(g.full) ?? str(r.geo_full),
     city: str(g.city) ?? str(r.geo_city),
@@ -54,12 +66,13 @@ const geoOf = r => {
     code: str(g.countryCode) ?? str(r.geo_country_code)
   };
 };
+/** @param {unknown} v */
 const openOf = v => (v === true ? true : v === false ? false : null);
 
-/** The fields every renidly person has, from a search row or a full record. */
+/** The fields every renidly person has, from a search row or a full record. @param {Fields} r @param {boolean} lite */
 function common(r, lite) {
   const g = geoOf(r),
-    langs = objs(r.languages).filter(l => str(l.name));
+    langs = records(r.languages).filter(l => str(l.name));
   const first = str(r.first_name),
     last = str(r.last_name);
   return {
@@ -122,50 +135,54 @@ function common(r, lite) {
     lite
   };
 }
-/** S6: one row of the database search -> a lite person. */
+/** S6: one row of the database search -> a lite person. @param {unknown} row */
 export function mapSearchRow(row) {
-  return withoutPictures(common(row && typeof row === "object" ? row : {}, true));
+  return withoutPictures(common(isRecord(row) ? row : {}, true));
 }
-/** The current position: the one with is_current, the latest start when several; null when none is current. */
+/** The current position: the one with is_current, the latest start when several; null when none is current. @param {unknown} positions */
 export function currentOf(positions) {
-  const cur = objs(positions).filter(p => p.is_current === true);
+  const cur = records(positions).filter(p => p.is_current === true);
   if (!cur.length) return null;
-  const key = p => (int(p.start?.year, 1900, 2100) ?? 0) * 12 + (int(p.start?.month, 1, 12) ?? 1);
+  const key = (/** @type {Fields} */ p) => {
+    const start = isRecord(p.start) ? p.start : {};
+    return (int(start.year, 1900, 2100) ?? 0) * 12 + (int(start.month, 1, 12) ?? 1);
+  };
   return cur.reduce((a, b) => (key(b) > key(a) ? b : a));
 }
-/** S7: one full record (people/profile data) -> a full person (lite false). */
+/** S7: one full record (people/profile data) -> a full person (lite false). @param {unknown} rec */
 export function mapFullRecord(rec, now = new Date()) {
-  const r = rec && typeof rec === "object" ? rec : {};
-  const pos = objs(r.full_positions),
+  const r = isRecord(rec) ? rec : {};
+  const pos = records(r.full_positions),
     cur = currentOf(pos);
-  const p = common(r, false);
-  p.title = cur ? str(cur.title) : null;
-  p.company = cur ? str(cur.organization_name) : null;
-  p.companySize = cur ? str(cur.organization_headcount_range) : null;
-  p.companyIndustry = cur ? str(cur.organization_industry) : null;
-  p.companyLinkedin =
-    cur && str(cur.organization_url) && /^https?:\/\//i.test(cur.organization_url) ? str(cur.organization_url) : null;
-  p.currentSince = cur ? dateOf(cur.start) : null;
-  p.years = yearsOf(pos, now);
-  p.experience = pos.map(e => ({
-    title: str(e.title),
-    company: str(e.organization_name),
-    from: dateOf(e.start),
-    to: dateOf(e.end),
-    summary: str(e.description),
-    location: str(e.location),
-    current: e.is_current === true,
-    level: null
-  }));
-  p.education = objs(r.education).map(e => ({
-    school: str(e.school_name),
-    degree: str(e.degree),
-    field: str(e.field_of_study),
-    from: dateOf(e.start),
-    to: dateOf(e.end)
-  }));
-  p.skills = objs(r.skills)
-    .map(s => str(s.name))
-    .filter(Boolean);
-  return withoutPictures(p);
+  const page = cur ? str(cur.organization_url) : null;
+  return withoutPictures({
+    ...common(r, false),
+    title: cur ? str(cur.title) : null,
+    company: cur ? str(cur.organization_name) : null,
+    companySize: cur ? str(cur.organization_headcount_range) : null,
+    companyIndustry: cur ? str(cur.organization_industry) : null,
+    companyLinkedin: page && /^https?:\/\//i.test(page) ? page : null,
+    currentSince: cur ? dateOf(cur.start) : null,
+    years: yearsOf(pos, now),
+    experience: pos.map(e => ({
+      title: str(e.title),
+      company: str(e.organization_name),
+      from: dateOf(e.start),
+      to: dateOf(e.end),
+      summary: str(e.description),
+      location: str(e.location),
+      current: e.is_current === true,
+      level: null
+    })),
+    education: records(r.education).map(e => ({
+      school: str(e.school_name),
+      degree: str(e.degree),
+      field: str(e.field_of_study),
+      from: dateOf(e.start),
+      to: dateOf(e.end)
+    })),
+    skills: records(r.skills)
+      .map(s => str(s.name))
+      .filter(x => x !== null)
+  });
 }
