@@ -1,4 +1,4 @@
-// Every route under /api/v3/state is answered from memory by this test (the store), as drive-need-close.mjs does; a request to a host that is not
+// Every route under /api/v3/state is answered from memory by this test (the store); a request to a host that is not
 // localhost is aborted; any other /api route is answered 404 and listed, except in real mode the read-only GET routes of the copy of CRM, which go to the
 // local front (the invented database), and its people query (POST /api/v3/copy/people, a read). Invented data only: three invented needs ("Invented Need Alpha", "Invented Need Beta", "Invented Need Gamma")
 // and three invented people ("Invented One", "Invented Two", "Invented Three"). Every address carries nopdl=1.

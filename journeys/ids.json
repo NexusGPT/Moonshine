@@ -166,6 +166,26 @@
       "from": 1330000,
       "to": 1339999,
       "owner": "journeys/specs/J33.spec.mjs"
+    },
+    "J34": {
+      "from": 1340000,
+      "to": 1349999,
+      "owner": "journeys/specs/J34.spec.mjs"
+    },
+    "J35": {
+      "from": 1350000,
+      "to": 1359999,
+      "owner": "journeys/specs/J35.spec.mjs"
+    },
+    "J36": {
+      "from": 1360000,
+      "to": 1369999,
+      "owner": "journeys/specs/J36.spec.mjs"
+    },
+    "J37": {
+      "from": 1370000,
+      "to": 1379999,
+      "owner": "journeys/specs/J37.spec.mjs"
     }
   },
   "seams": {}

@@ -1,6 +1,6 @@
 // save met a newer version (409) and store.js merge let the side that removed win: the new need was never stored, the page kept drawing it, and its
 // search ("Run search" with chips and an empty field) pointed at no stored need ("No search yet").
-// TWO pages on ONE store that this test answers inside the page (as drive-need-two-tabs.mjs): GET /api/v3/state gives every document with its
+// TWO pages on ONE store that this test answers inside the page: GET /api/v3/state gives every document with its
 // version; PUT with a base that is not the current version is answered 409 with { current: { value, at } }. Real mode. Every AI, CRM and
 // people-search route is answered here (no outside call, no AI call, no paid call); a request to another host is aborted and counted.
 // Part U: the merge rule itself (AppStore.merge, store.js) on lists merged by place. REAL_BASE (the app address), SIZES, SHOTS=<folder>.
