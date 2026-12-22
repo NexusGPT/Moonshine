@@ -49,7 +49,7 @@ drive-empty-view-l13-l15.mjs | green
 drive-empty-view.mjs | green
 drive-empty.mjs | green
 drive-file-viewer.mjs | dropped: it reads invented PowerPoint and Word files from journeys/seed-drives/fixtures/viewer/, a folder that is not in the repository; the viewer opened from a person's Files is checked by J26 step 2
-drive-found-once.mjs | green
+drive-found-once.mjs | dropped: the same checks run in found-once.test.mjs
 drive-found-twins.mjs | todo: drive-found-twins
 drive-home-first.mjs | green
 drive-icons.mjs | green
@@ -69,7 +69,7 @@ drive-need-criteria.mjs | dropped: the word rules and their formula editor are g
 drive-need-crm-fold.mjs | todo: drive-need-crm-fold
 drive-need-doc.mjs | dropped: checked by J21 step 2, J21 step 8, J21 step 9 and J21 step 10 (journeys/specs/J21.spec.mjs: the need document, its criteria with weights that total 100, signed notes, a file added and opened in the viewer, a recording block from the slash menu)
 drive-need-found.mjs | green
-drive-need-panel.mjs | green
+drive-need-panel.mjs | dropped: the panel is checked by J7 step 7, J14 steps 1 and 7, and J22 steps 4 and 5
 drive-need-people-identity.mjs | green
 drive-need-real-people.mjs | dropped: checked by J7 step 4 (journeys/specs/J7.spec.mjs: a need of the store that holds 10 people opens and its People table draws a line for each)
 drive-need-reasons.mjs | dropped: checked by J22 step 1 to J22 step 6 (the reason pop-up and its Save rule, Skip, a criterion as the reason, the side panel, the profile, the weights that keep 100)
