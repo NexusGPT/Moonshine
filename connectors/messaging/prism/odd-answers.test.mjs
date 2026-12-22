@@ -12,7 +12,7 @@ const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
 let answers = {};
 /** @type {string[]} */
 let asked = [];
-globalThis.fetch = async (url, init) => {
+globalThis.fetch = async (/** @type {string | URL | Request} */ url, /** @type {RequestInit | undefined} */ init) => {
   const at = `${init?.method} ${new URL(String(url)).pathname}`;
   asked.push(at);
   return new Response(JSON.stringify(answers[at] ?? { error: { code: "not_found" } }), {

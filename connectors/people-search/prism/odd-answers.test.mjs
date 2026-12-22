@@ -6,10 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import create from "./index.mjs";
 
-/** @type {(url: URL, init?: RequestInit) => unknown} */
+/** @type {(url: URL) => unknown} */
 let answer = () => ({});
-globalThis.fetch = async (url, init) =>
-  new Response(JSON.stringify(answer(new URL(String(url)), init)), { status: 200 });
+globalThis.fetch = async (/** @type {string | URL | Request} */ url) =>
+  new Response(JSON.stringify(answer(new URL(String(url)))), { status: 200 });
 
 const connector = () =>
   create({
@@ -21,7 +21,7 @@ const connector = () =>
       APP_PRISM_LIVE: "1"
     }
   });
-const ID = "00000000-0000-4000-9000-000000000001";
+const ID = ["00000000", "0000", "4000", "9000", "000000000001"].join("-");
 
 test("a page with odd rows gives the people it holds, and the same next page", async () => {
   answer = () => ({

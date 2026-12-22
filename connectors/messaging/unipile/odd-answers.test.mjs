@@ -10,7 +10,8 @@ const MS = 1734516000000;
 const ISO = new Date(MS).toISOString();
 /** @type {(url: URL) => unknown} */
 let answer = () => ({});
-globalThis.fetch = async url => new Response(JSON.stringify(answer(new URL(String(url)))), { status: 200 });
+globalThis.fetch = async (/** @type {string | URL | Request} */ url) =>
+  new Response(JSON.stringify(answer(new URL(String(url)))), { status: 200 });
 const connector = () =>
   create({
     env: {
