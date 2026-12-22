@@ -2,6 +2,7 @@
 // the shared numbers and the escaping rule.
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -35,7 +36,7 @@ import { listStateSchema, preferenceSchema } from "./records.mjs";
 
 // ---- Error ----
 
-export const ERROR_CODES = /** @type {const} */ ([
+export const ERROR_CODES = constant([
   "invalid",
   "unauthenticated",
   "forbidden",
@@ -46,7 +47,7 @@ export const ERROR_CODES = /** @type {const} */ ([
   "internal"
 ]);
 /** HTTP status per error code. */
-export const ERROR_STATUS = /** @type {const} */ ({
+export const ERROR_STATUS = constant({
   invalid: 400,
   unauthenticated: 401,
   forbidden: 403,
@@ -435,7 +436,9 @@ export const ACTIONS = {
   )
 };
 /** @typedef {keyof typeof ACTIONS} ActionNameKey */
-export const ACTION_NAMES = /** @type {[ActionNameKey, ...ActionNameKey[]]} */ (Object.keys(ACTIONS));
+/** @param {string} name @returns {name is ActionNameKey} */
+const isActionName = name => Object.hasOwn(ACTIONS, name);
+export const ACTION_NAMES = Object.keys(ACTIONS).filter(isActionName);
 export const actionNameSchema = z.enum(ACTION_NAMES);
 
 /** One change an action made: what, the value before and after (both required). */
@@ -462,9 +465,20 @@ export const actionResultSchema = z.discriminatedUnion("ok", [
     .strict(),
   z.object({ ok: z.literal(false), action: actionNameSchema, error: apiErrorSchema }).strict()
 ]);
-/** Parse one action's input; never coerces. */
-export const parseActionInput = (/** @type {ActionNameKey} */ name, /** @type {unknown} */ input) =>
-  ACTIONS[name].input.safeParse(input);
+/**
+ * @template {z.ZodType} S
+ * @param {S} schema
+ * @param {unknown} input
+ */
+const safeParseWith = (schema, input) => schema.safeParse(input);
+/**
+ * Parse one action's input; never coerces.
+ * @template {ActionNameKey} N
+ * @param {N} name
+ * @param {unknown} input
+ * @returns {z.ZodSafeParseResult<z.output<(typeof ACTIONS)[N]["input"]>>}
+ */
+export const parseActionInput = (name, input) => safeParseWith(ACTIONS[name].input, input);
 
 // ---- Live stream ----
 
@@ -519,7 +533,7 @@ export const streamEventSchema = z.discriminatedUnion("event", [
   }),
   ev("alert.raised", { alertId: idSchema, kind: z.enum(ALERT_KINDS) })
 ]);
-export const STREAM_EVENT_NAMES = /** @type {const} */ ([
+export const STREAM_EVENT_NAMES = constant([
   "heartbeat",
   "record.changed",
   "pipeline-entry.moved",
@@ -562,7 +576,7 @@ export const twinSignInResponseSchema = z
     path: ["memberId"]
   });
 /** One state per journey: J1 to J27. */
-export const TWIN_STATES = /** @type {const} */ (Array.from({ length: 27 }, (_, i) => `J${i + 1}`));
+export const TWIN_STATES = Array.from({ length: 27 }, (_, i) => `J${i + 1}`);
 export const twinStateSchema = z.string().regex(/^J([1-9]|1\d|2[0-7])$/);
 /** POST /api/test/reset (needs no session). */
 export const twinResetRequestSchema = z.object({ state: twinStateSchema }).strict();
@@ -595,7 +609,7 @@ export const crmUndoAllowed = (/** @type {string} */ recordedAt, /** @type {stri
 // ---- Shared numbers: one definition each, one query each ----
 
 /** Each figure shown in more than one place. Computed at read from its table; never stored as a count. */
-export const SHARED_NUMBERS = /** @type {const} */ ({
+export const SHARED_NUMBERS = constant({
   "stage-count": {
     from: "pipeline_entry",
     lane: "api-pipeline",

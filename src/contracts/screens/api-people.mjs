@@ -4,6 +4,7 @@
 // After an edit: node src/contracts/scripts/gen.mjs --file screens/api-people.mjs
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -31,11 +32,11 @@ import { screenReadSchema } from "../envelopes.mjs";
 const nullableText = z.string().nullable();
 
 /** The status of a person on the list of a need: no decision yet, kept, skipped. */
-export const PEOPLE_STATUSES = /** @type {const} */ (["To review", "Kept", "Skipped"]);
+export const PEOPLE_STATUSES = constant(["To review", "Kept", "Skipped"]);
 /** What the board groups by. */
-export const BOARD_GROUPS = /** @type {const} */ (["status", "stage"]);
+export const BOARD_GROUPS = constant(["status", "stage"]);
 /** The tabs of the People list. */
-export const PEOPLE_TABS = /** @type {const} */ (["all", "to review", "kept", "skipped", "ruled out"]);
+export const PEOPLE_TABS = constant(["all", "to review", "kept", "skipped", "ruled out"]);
 /** Brought back: the words a row shows (J16.3). */
 export const BROUGHT_BACK_WORDS = "Brought back by you";
 export const PEOPLE_TIME_ZONE = "Europe/Brussels";
@@ -273,15 +274,7 @@ export const candidateExperienceReadSchema = screenReadSchema(
     .strict()
 );
 
-const ACTIVITY_KINDS = /** @type {const} */ ([
-  "found",
-  "decision",
-  "stage",
-  "ruled out",
-  "brought back",
-  "note",
-  "message"
-]);
+const ACTIVITY_KINDS = constant(["found", "decision", "stage", "ruled out", "brought back", "note", "message"]);
 const activityItemSchema = z
   .object({
     at: isoTimeSchema,

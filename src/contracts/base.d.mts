@@ -14,7 +14,7 @@ export const clockSchema: z.ZodString;
 /** A JSON value. Required key: `undefined` is refused, `null` is a value. */
 /** @type {z.ZodType<JsonValue>} */
 export const jsonValueSchema: z.ZodType<JsonValue>;
-/** @typedef {string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }} JsonValue */
+export function constant<const T>(value: T): T;
 /** Moonshine's seven pipeline stages, in board order (signed choice 12). */
 export const STAGES: readonly ["Sourced", "Contacted", "Replied", "Interview", "In the CRM", "Presented", "Accepted"];
 export const stageSchema: z.ZodEnum<{

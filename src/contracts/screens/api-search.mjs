@@ -2,6 +2,7 @@
 // Owned by the api-search lane. After an edit: node src/contracts/scripts/gen.mjs --file screens/api-search.mjs
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -22,7 +23,7 @@ export const searchTargetSchema = z.object({ screen: screenIdSchema, id: idSchem
 
 // ---- palette: one search over needs and people ----
 
-export const PALETTE_SCOPES = /** @type {const} */ (["all", "people", "needs", "commands"]);
+export const PALETTE_SCOPES = constant(["all", "people", "needs", "commands"]);
 export const paletteGoSchema = z
   .object({ label: filledTextSchema, keys: z.string(), detail: z.string(), open: searchTargetSchema })
   .strict();
@@ -137,7 +138,7 @@ export const alertsReadSchema = screenReadSchema(
 
 // ---- feedback: toasts, the confirm box, the banner ----
 
-export const TOAST_KINDS = /** @type {const} */ (["done", "saved", "warning", "failure"]);
+export const TOAST_KINDS = constant(["done", "saved", "warning", "failure"]);
 export const toastRuleSchema = z
   .object({
     kind: z.enum(TOAST_KINDS),
@@ -201,7 +202,7 @@ export const feedbackReadSchema = screenReadSchema(
 
 // ---- failures: what still works and what to do ----
 
-export const FAILURE_KINDS = /** @type {const} */ (["offline", "session", "notfound", "noaccess", "crash", "update"]);
+export const FAILURE_KINDS = constant(["offline", "session", "notfound", "noaccess", "crash", "update"]);
 export const failureCardSchema = z
   .object({
     kind: z.enum(FAILURE_KINDS),

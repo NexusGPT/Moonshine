@@ -3,6 +3,7 @@
 // After an edit: node src/contracts/scripts/gen.mjs --file screens/api-campaigns.mjs
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -26,9 +27,9 @@ export const CAMPAIGN_STRIP_DAYS = 14;
 /** At most this many people side by side (drawing compare, state limit). */
 export const COMPARE_MAX = 3;
 /** The scope tabs of the campaigns list: mine, my team, every team (signed choice 9: everyone reads every team). */
-export const CAMPAIGN_SCOPES = /** @type {const} */ (["me", "team", "all"]);
+export const CAMPAIGN_SCOPES = constant(["me", "team", "all"]);
 /** The state of one run as the run screen draws it. */
-export const RUN_STATES = /** @type {const} */ (["running", "run", "runpartial", "runfailed", "runnone"]);
+export const RUN_STATES = constant(["running", "run", "runpartial", "runfailed", "runnone"]);
 
 const memberRefSchema = z.object({ memberId: idSchema, name: z.string(), isOwner: z.boolean() }).strict();
 

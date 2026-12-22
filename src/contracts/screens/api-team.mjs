@@ -3,6 +3,7 @@
 // Built from the shared schemas only; owned by lane api-team (docs/CONTRACT.md "Screen read envelope").
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -280,7 +281,7 @@ export const removeMemberInputSchema = z.object({ memberId: idSchema }).strict()
 export const changeRoleInputSchema = z.object({ memberId: idSchema, role: roleSchema }).strict();
 
 /** The names of the lane's own actions, outside ACTIONS until the contracts part adds them. */
-export const TEAM_LANE_ACTIONS = /** @type {const} */ ({
+export const TEAM_LANE_ACTIONS = constant({
   "add-member": {
     record: "member",
     screens: ["team", "member"],

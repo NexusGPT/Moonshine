@@ -30,30 +30,29 @@ export const jsonValueSchema = z.lazy(() =>
 );
 /** @typedef {string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }} JsonValue */
 
+/** A fixed list or table, given back as it is; the const type parameter types each word as itself, not as "string".
+ * @template const T
+ * @param {T} value
+ * @returns {T}
+ */
+export const constant = value => value;
+
 // ---- Closed word lists (one form each; docs/CONTRACT.md "Words") ----
 
 /** Moonshine's seven pipeline stages, in board order (signed choice 12). */
-export const STAGES = /** @type {const} */ ([
-  "Sourced",
-  "Contacted",
-  "Replied",
-  "Interview",
-  "In the CRM",
-  "Presented",
-  "Accepted"
-]);
+export const STAGES = constant(["Sourced", "Contacted", "Replied", "Interview", "In the CRM", "Presented", "Accepted"]);
 export const stageSchema = z.enum(STAGES);
 
-export const NEED_STATUSES = /** @type {const} */ (["open", "paused", "won", "lost"]);
-export const CRITERION_PRIORITIES = /** @type {const} */ (["must-have", "nice-to-have"]);
+export const NEED_STATUSES = constant(["open", "paused", "won", "lost"]);
+export const CRITERION_PRIORITIES = constant(["must-have", "nice-to-have"]);
 /**
  * The status of one criterion for one person (the mark), in this order (docs/ai-tasks/task-shapes.md).
  * met: the profile states it (line required) · likely: not stated outright, one line makes it probable
  * (line required) · not met: the profile states the contrary (line required) · not stated: nothing on it (line null).
  */
-export const MARKS = /** @type {const} */ (["met", "likely", "not met", "not stated"]);
+export const MARKS = constant(["met", "likely", "not met", "not stated"]);
 /** The 8 factors, in this order. */
-export const FACTORS = /** @type {const} */ ([
+export const FACTORS = constant([
   "experience",
   "studies",
   "languages",
@@ -65,16 +64,16 @@ export const FACTORS = /** @type {const} */ ([
 ]);
 export const factorSchema = z.enum(FACTORS);
 /** stated: the client's text says it · assumed: the task proposes it · added: a member typed it (never a task). */
-export const CRITERION_ORIGINS = /** @type {const} */ (["stated", "assumed", "added"]);
+export const CRITERION_ORIGINS = constant(["stated", "assumed", "added"]);
 /** The four levels of a factor. */
-export const LEVELS = /** @type {const} */ (["Critical", "Important", "Minor", "Ignored"]);
-export const LEVEL_SETTERS = /** @type {const} */ (["model", "member"]);
-export const PAIR_PICKS = /** @type {const} */ (["a", "b", "unsure"]);
-export const DECISION_KINDS = /** @type {const} */ (["keep", "skip"]);
-export const TEAM_DECISION_OUTCOMES = /** @type {const} */ (["keep", "skip", "ask a third place"]);
-export const CAMPAIGN_STATES = /** @type {const} */ (["running", "paused"]);
+export const LEVELS = constant(["Critical", "Important", "Minor", "Ignored"]);
+export const LEVEL_SETTERS = constant(["model", "member"]);
+export const PAIR_PICKS = constant(["a", "b", "unsure"]);
+export const DECISION_KINDS = constant(["keep", "skip"]);
+export const TEAM_DECISION_OUTCOMES = constant(["keep", "skip", "ask a third place"]);
+export const CAMPAIGN_STATES = constant(["running", "paused"]);
 /** Where a person or a thread came from. One person can carry several. */
-export const SOURCE_KINDS = /** @type {const} */ ([
+export const SOURCE_KINDS = constant([
   "campaign search",
   "proactive email",
   "website form",
@@ -83,50 +82,43 @@ export const SOURCE_KINDS = /** @type {const} */ ([
   "CRM",
   "reply"
 ]);
-export const APPLICATION_SOURCES = /** @type {const} */ (["website form", "LinkedIn job post"]);
+export const APPLICATION_SOURCES = constant(["website form", "LinkedIn job post"]);
 /** Senior from 10 years of experience, Medior from 5, else Junior (signed choice 6). */
-export const SENIORITIES = /** @type {const} */ (["Senior", "Medior", "Junior"]);
-export const CHANNELS = /** @type {const} */ (["LinkedIn", "InMail", "email"]);
-export const THREAD_STATUSES = /** @type {const} */ (["open", "waiting", "closed", "refused"]);
+export const SENIORITIES = constant(["Senior", "Medior", "Junior"]);
+export const CHANNELS = constant(["LinkedIn", "InMail", "email"]);
+export const THREAD_STATUSES = constant(["open", "waiting", "closed", "refused"]);
 /** The send mode of an outgoing message. Every send is a dry run unless the installation turns live sends on. */
-export const SEND_MODES = /** @type {const} */ (["dry run", "live"]);
+export const SEND_MODES = constant(["dry run", "live"]);
 export const sendModeSchema = z.enum(SEND_MODES);
-export const DRAFT_STATUSES = /** @type {const} */ (["draft", "approved", "sent"]);
-export const TEMPLATE_CASES = /** @type {const} */ (["specific mission", "young graduate", "open to work", "general"]);
-export const LANGUAGES = /** @type {const} */ (["nl", "en", "fr"]);
-export const SEQUENCE_STATUSES = /** @type {const} */ (["draft", "published", "paused"]);
-export const ENROLMENT_STOPS = /** @type {const} */ (["replied", "refused", "done"]);
-export const PROVIDERS = /** @type {const} */ (["linkedin", "microsoft"]);
-export const PRODUCTS = /** @type {const} */ (["LinkedIn", "LinkedIn Recruiter", "Outlook"]);
+export const DRAFT_STATUSES = constant(["draft", "approved", "sent"]);
+export const TEMPLATE_CASES = constant(["specific mission", "young graduate", "open to work", "general"]);
+export const LANGUAGES = constant(["nl", "en", "fr"]);
+export const SEQUENCE_STATUSES = constant(["draft", "published", "paused"]);
+export const ENROLMENT_STOPS = constant(["replied", "refused", "done"]);
+export const PROVIDERS = constant(["linkedin", "microsoft"]);
+export const PRODUCTS = constant(["LinkedIn", "LinkedIn Recruiter", "Outlook"]);
 /** "out of date": the app flags an account that is no longer up to date. */
-export const CONNECTION_STATES = /** @type {const} */ (["connected", "not connected", "stopped", "out of date"]);
-export const CONNECTION_EVENT_KINDS = /** @type {const} */ (["connected", "stopped", "test passed", "test failed"]);
-export const TEST_EVENT_KINDS = /** @type {const} */ (["test passed", "test failed"]);
-export const CRM_KINDS = /** @type {const} */ (["consultant", "past candidate"]);
-export const CHAT_AUTHORS = /** @type {const} */ (["member", "app"]);
-export const CHAT_STARTS = /** @type {const} */ (["home", "panel"]);
-export const CHAT_RESULT_KINDS = /** @type {const} */ (["people", "draft", "figure"]);
-export const CHART_TYPES = /** @type {const} */ (["number", "funnel", "bar", "line", "table"]);
-export const REVIEW_KINDS = /** @type {const} */ (["weekly", "team"]);
-export const REVIEW_SCOPES = /** @type {const} */ (["me", "team", "all teams"]);
-export const NOTE_SUBJECTS = /** @type {const} */ (["person", "client", "thread"]);
-export const CONTACT_SCOPES = /** @type {const} */ (["firm", "team"]);
-export const ALERT_KINDS = /** @type {const} */ ([
-  "reply",
-  "new people",
-  "account stopped",
-  "mention",
-  "follow-up due",
-  "remind"
-]);
-export const ONBOARDING_STATUSES = /** @type {const} */ (["done", "skipped", "open"]);
-export const SEARCH_JOB_STATUSES = /** @type {const} */ (["queued", "running", "done", "failed"]);
+export const CONNECTION_STATES = constant(["connected", "not connected", "stopped", "out of date"]);
+export const CONNECTION_EVENT_KINDS = constant(["connected", "stopped", "test passed", "test failed"]);
+export const TEST_EVENT_KINDS = constant(["test passed", "test failed"]);
+export const CRM_KINDS = constant(["consultant", "past candidate"]);
+export const CHAT_AUTHORS = constant(["member", "app"]);
+export const CHAT_STARTS = constant(["home", "panel"]);
+export const CHAT_RESULT_KINDS = constant(["people", "draft", "figure"]);
+export const CHART_TYPES = constant(["number", "funnel", "bar", "line", "table"]);
+export const REVIEW_KINDS = constant(["weekly", "team"]);
+export const REVIEW_SCOPES = constant(["me", "team", "all teams"]);
+export const NOTE_SUBJECTS = constant(["person", "client", "thread"]);
+export const CONTACT_SCOPES = constant(["firm", "team"]);
+export const ALERT_KINDS = constant(["reply", "new people", "account stopped", "mention", "follow-up due", "remind"]);
+export const ONBOARDING_STATUSES = constant(["done", "skipped", "open"]);
+export const SEARCH_JOB_STATUSES = constant(["queued", "running", "done", "failed"]);
 
 /** Roles: a partner is a member with extra rights. */
-export const ROLES = /** @type {const} */ (["member", "partner"]);
+export const ROLES = constant(["member", "partner"]);
 export const roleSchema = z.enum(ROLES);
 /** The four partner-only action groups; every other action is open to a member and a partner. */
-export const PARTNER_PERMISSIONS = /** @type {const} */ ([
+export const PARTNER_PERMISSIONS = constant([
   "lead-team-review",
   "edit-team",
   "manage-rules-of-contact",
@@ -135,7 +127,7 @@ export const PARTNER_PERMISSIONS = /** @type {const} */ ([
 export const permissionSchema = z.enum(PARTNER_PERMISSIONS);
 
 /** The fixed words of the app (one form each). */
-export const WORDS = /** @type {const} */ ({
+export const WORDS = constant({
   notSaved: "Not saved. Try again.",
   sample: "sample",
   dryRun: "dry run",

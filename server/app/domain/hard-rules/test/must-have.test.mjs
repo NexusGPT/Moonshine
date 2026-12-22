@@ -1,15 +1,17 @@
 // Done-when 2: a must-have excludes only when the profile states the opposite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { constant } from "../../../../../src/contracts/index.mjs";
 import { setAside } from "../set-aside.mjs";
 import { mark } from "./fixtures.mjs";
 
+/** @type {import("../must-have-contradicted.mjs").Criterion[]} */
 const criteria = [
   { id: "c-master", priority: "must-have" },
   { id: "c-five-years", priority: "must-have" },
   { id: "c-infra", priority: "nice-to-have" }
 ];
-const verdict = (/** @type {any[]} */ marks) =>
+const verdict = (/** @type {import("../must-have-contradicted.mjs").Mark[]} */ marks) =>
   setAside({
     person: { id: "p-1", experiences: [], marks },
     criteria,
@@ -29,7 +31,7 @@ test('T2 a must-have marked "not met" sets the person aside with its reason', ()
 });
 
 test('T2b "likely", "not stated" and "met" on every must-have never set a person aside', () => {
-  for (const status of ["likely", "not stated", "met"]) {
+  for (const status of constant(["likely", "not stated", "met"])) {
     const v = verdict([mark("c-master", status), mark("c-five-years", status), mark("c-infra", "met")]);
     assert.equal(v.setAside, false, `status ${status}`);
   }

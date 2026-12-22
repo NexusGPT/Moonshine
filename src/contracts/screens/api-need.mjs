@@ -4,6 +4,7 @@
 // `limit` is derived from the client's text ("Maximum two profiles ..." -> "Two profiles at most"), null when absent.
 import { z } from "zod";
 import {
+  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -144,7 +145,7 @@ const needCardSchema = z
   .strict();
 
 /** needs: the cards of one scope (`me`, `team`, `all`); the screen splits open (open, paused) and closed (won, lost). */
-export const NEEDS_SCOPES = /** @type {const} */ (["me", "team", "all"]);
+export const NEEDS_SCOPES = constant(["me", "team", "all"]);
 export const needsReadSchema = screenReadSchema(
   z
     .object({

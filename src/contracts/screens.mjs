@@ -1,8 +1,9 @@
 // Moonshine contracts: the screen ids and the naming grammars (route, API, test id, check id, journey id).
 import { z } from "zod";
+import { constant } from "./base.mjs";
 
 /** The 70 screens of the plan (contracts_spec.screen_reads), in the plan's order. */
-export const SCREEN_IDS = /** @type {const} */ ([
+export const SCREEN_IDS = constant([
   "need",
   "need-criteria",
   "needs",
@@ -88,7 +89,7 @@ export const testIdFor = (/** @type {string} */ screen, /** @type {string} */ pa
   return `${screen}-${part}`;
 };
 export const STREAM_API = "/api/stream";
-export const TWIN_API = /** @type {const} */ ({
+export const TWIN_API = constant({
   identities: "/api/test/identities",
   signIn: "/api/test/sign-in",
   reset: "/api/test/reset"

@@ -3,6 +3,11 @@ import { buildQueue, latestAnswers, pairKey } from "../../domain/calibration/ind
 import { MIN_PEOPLE_TO_CALIBRATE } from "./constants.mjs";
 
 /**
+ * @typedef {{ personAId: string, personBId: string }} Pair
+ * @typedef {Pair & { number: number, pick: 'a' | 'b' | 'unsure' | null, extra: boolean }} RoundPair
+ */
+
+/**
  * In: the people of the need (personId + factorMarks) and the need's answers.
  * Computation:
  * - fewer than MIN_PEOPLE_TO_CALIBRATE people: state `few`, no question.
@@ -18,12 +23,14 @@ import { MIN_PEOPLE_TO_CALIBRATE } from "./constants.mjs";
  * @param {{ people: { personId: string, factorMarks: unknown }[], answers: import('./read-need-data.mjs').AnswerRow[],
  *   queue?: { pairs: { personAId: string, personBId: string }[], baseCount: number } | null }} input
  *   `queue`: a fixed queue (the practice round's pairs) in place of the chosen pairs.
+ * @returns {{ state: 'few' | 'question' | 'done', peopleCount: number, needed: number, answered: number, asked: number, unsureCount: number,
+ *   total: number, number: number, current: Pair | null, pairs: RoundPair[] }}
  */
 export function roundOf({ people, answers, queue: fixed = null }) {
   const peopleCount = people.length;
   if (peopleCount < MIN_PEOPLE_TO_CALIBRATE) {
     return {
-      state: /** @type {const} */ ("few"),
+      state: "few",
       peopleCount,
       needed: 0,
       answered: 0,
@@ -38,7 +45,7 @@ export function roundOf({ people, answers, queue: fixed = null }) {
   const queue = fixed ?? buildQueue({ people, answers });
   const latest = latestAnswers(answers);
   const needed = queue.baseCount;
-  /** @type {{ number: number, personAId: string, personBId: string, pick: 'a' | 'b' | 'unsure' | null, extra: boolean }[]} */
+  /** @type {RoundPair[]} */
   const pairs = [];
   let answered = 0;
   let asked = 0;
@@ -76,7 +83,7 @@ export function roundOf({ people, answers, queue: fixed = null }) {
         queue.baseCount
     });
   return {
-    state: /** @type {const} */ (done ? "done" : "question"),
+    state: done ? "done" : "question",
     peopleCount,
     needed,
     answered,

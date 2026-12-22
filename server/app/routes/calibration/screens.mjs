@@ -4,8 +4,12 @@ import { readCalibrationResults } from "../../usecases/calibration/read-calibrat
 import { CAL_WORDS } from "../../usecases/calibration/constants.mjs";
 import { calibrationScope, needIdParam } from "./_scope.mjs";
 
-/** @param {'calibration' | 'calibration-results'} screen @param {Function} read */
-const screenRoute = (screen, read) => async (/** @type {any} */ ctx) => {
+/**
+ * @template T
+ * @param {'calibration' | 'calibration-results'} screen
+ * @param {(db: import("./_scope.mjs").Ctx["db"], scope: { memberId: string, role: string, teamId: string | null, needId: string | null }) => Promise<T | null>} read
+ */
+const screenRoute = (screen, read) => async (/** @type {import("./_scope.mjs").Ctx} */ ctx) => {
   const scope = await calibrationScope(ctx);
   if (!scope) return undefined;
   const data = await read(ctx.db, { ...scope, needId: needIdParam(ctx) });
