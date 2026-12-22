@@ -1,6 +1,7 @@
 /* The Connect window of the timer, built from the kit only (public/app/_kit/connect-kit.js).
    The timer needs no key: it runs inside this app's server and keeps its leases in the app's own database. The window
    says so and tests that the database answers. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Scheduled jobs: timer of this app",

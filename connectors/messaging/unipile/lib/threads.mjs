@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { threadSchema } from "../../../../src/contracts/index.mjs";
+import { Chat, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
@@ -27,7 +28,7 @@ export const threadDraftSchema = threadSchema
  * @param {{ memberId: string, accounts: object[], connectionId: string, cursor?: string|null }} input
  * @returns {Promise<{ threads: Array<z.infer<typeof threadDraftSchema>>, cursor: string|null }>}
  */
-export async function listThreads({ memberId, accounts, connectionId, cursor = null } = {}, env = process.env) {
+export async function listThreads({ memberId, accounts, connectionId, cursor = null }, env = process.env) {
   const account = accountById(memberId, accounts, connectionId);
   if (account.provider !== "linkedin")
     throw new UnipileAdapterError("invalid", "Chats are read from a LinkedIn account; mail is read with listEmails");
@@ -39,17 +40,17 @@ export async function listThreads({ memberId, accounts, connectionId, cursor = n
     },
     env
   );
-  if (!Array.isArray(answer.items))
-    throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
-  const threads = answer.items.map(chat => {
+  const items = itemsOf(answer, Chat);
+  if (!items) throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
+  const threads = items.map(chat => {
     if (chat.account_id !== account.unipileAccountId)
       throw new UnipileAdapterError("internal", "Unipile answered a chat of another account");
     return threadDraftSchema.parse({
       connectionId: account.id,
       channel: chat.content_type === "inmail" ? "InMail" : "LinkedIn",
       unipileChatId: chat.id,
-      attendeeProviderId: typeof chat.attendee_provider_id === "string" ? chat.attendee_provider_id : null,
-      title: typeof chat.name === "string" ? chat.name : null,
+      attendeeProviderId: chat.attendee_provider_id ?? null,
+      title: chat.name ?? null,
       lastAt: chat.timestamp ? toIsoTime(chat.timestamp) : null,
       unreadCount: Number.isInteger(chat.unread_count) ? chat.unread_count : 0
     });

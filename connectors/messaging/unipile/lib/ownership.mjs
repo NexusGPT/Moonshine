@@ -9,13 +9,14 @@ import { NO_RECRUITER_SEAT } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 
+/** @param {string} memberId */
 function requireMember(memberId) {
   if (typeof memberId !== "string" || memberId.trim() === "")
     throw new UnipileAdapterError("invalid", "A member id is required");
   return memberId;
 }
 
-/** The rows, parsed; any row of another member refuses the whole call. */
+/** The rows, parsed; any row of another member refuses the whole call. @param {string} memberId @param {object[]} accounts */
 export function ownAccounts(memberId, accounts) {
   requireMember(memberId);
   if (!Array.isArray(accounts)) throw new UnipileAdapterError("invalid", "The member's account rows are required");
@@ -37,7 +38,8 @@ export function ownAccounts(memberId, accounts) {
   });
 }
 
-/** The member's connected account of `product` that Unipile knows (has an account id). */
+/** The member's connected account of `product` that Unipile knows (has an account id).
+    @param {string} memberId @param {object[]} accounts @param {string} product */
 export function accountFor(memberId, accounts, product) {
   const own = ownAccounts(memberId, accounts).filter(a => a.product === product && a.unipileAccountId);
   if (own.length === 0) {
@@ -47,7 +49,8 @@ export function accountFor(memberId, accounts, product) {
   return own[0];
 }
 
-/** The member's own account with this connection id. */
+/** The member's own account with this connection id.
+    @param {string} memberId @param {object[]} accounts @param {string} connectionId */
 export function accountById(memberId, accounts, connectionId) {
   const own = ownAccounts(memberId, accounts);
   const hit = own.find(a => a.id === connectionId);

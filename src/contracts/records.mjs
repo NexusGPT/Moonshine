@@ -422,7 +422,7 @@ export const sequenceEnrolmentSchema = z.object({
 /** Invariant 8: no password, cookie or mailbox secret. Unipile holds the session. `.strict()` refuses extra keys. */
 /** messagingAccountId: the id of the account the messaging service gave. A connection document stored before carries it
     as unipileAccountId: readStoredConnection moves that name to messagingAccountId (the new name wins when both are there),
-    then parses; nothing writes the old name. */
+    then parses; nothing writes the old name. @param {unknown} v @returns {unknown} */
 export const accountIdOfOldName = v => {
   if (!v || typeof v !== "object" || Array.isArray(v) || !Object.hasOwn(v, "unipileAccountId")) return v;
   const { unipileAccountId, ...rest } = v;

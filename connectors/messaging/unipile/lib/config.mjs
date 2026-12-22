@@ -4,6 +4,7 @@
 import { ALL_VARS, LIVE_SWITCH_ON, LIVE_SWITCH_VAR } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 
+/** @param {string} name @param {Record<string, string | undefined>} [env] */
 export function requireEnv(name, env = process.env) {
   const value = env[name];
   if (typeof value !== "string" || value.trim() === "") {
@@ -23,7 +24,7 @@ export function configReport(env = process.env) {
   };
 }
 
-/** The DSN as a base address: `apiXXX.unipile.com:XXX` (the docs' form) gets `https://`; a given scheme is kept. */
+/** The DSN as a base address: `apiXXX.unipile.com:XXX` (the docs' form) gets `https://`; a given scheme is kept. @param {string} dsn */
 export function baseUrl(dsn) {
   const trimmed = dsn.replace(/\/+$/, "");
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;

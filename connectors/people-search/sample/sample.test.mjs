@@ -142,9 +142,9 @@ test("keywords match the headline, the titles and the skills; a section or a val
   assert.equal((await c.search({ sections: {}, keywords: "astronaut" })).people.length, 0);
   await assert.rejects(
     c.search({ sections: { loc: ["Nowhere Area, Invented"] } }),
-    e => e.code === "invalid" && /Locations/.test(e.message)
+    { code: "invalid", message: /Locations/ }
   );
-  await assert.rejects(c.search({ sections: { zip: ["1000"] } }), e => e.code === "invalid");
+  await assert.rejects(c.search({ sections: { zip: ["1000"] } }), { code: "invalid" });
 });
 
 test("pages: next is the next page number, or null on the last page", async () => {
@@ -159,8 +159,8 @@ test("pages: next is the next page number, or null on the last page", async () =
 
 test("getProfile and similar of an unknown id throw not-found; similar answers others, the closest first, never the person", async () => {
   const c = await load();
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
-  await assert.rejects(c.similar({ id: "no-such-profile" }), e => e.code === "not-found");
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
+  await assert.rejects(c.similar({ id: "no-such-profile" }), { code: "not-found" });
   const s = await c.similar({ id: "roster-1" });
   assert.ok(s.people.length >= 1 && s.people.length <= 5);
   assert.ok(!s.people.some(p => p.id === "roster-1"));
@@ -172,7 +172,7 @@ test("cost answers the cost per profile in the connector's own unit word; a sear
   assert.deepEqual(await c.cost({ action: "profile" }), { amount: 1, unit: "credits" });
   assert.deepEqual(await c.cost({ action: "similar" }), { amount: 1, unit: "credits" });
   assert.deepEqual(await c.cost({ action: "search" }), { amount: 0, unit: "credits" });
-  await assert.rejects(c.cost({ action: "everything" }), e => e.code === "invalid");
+  await assert.rejects(c.cost({ action: "everything" }), { code: "invalid" });
 });
 
 async function render(answer) {

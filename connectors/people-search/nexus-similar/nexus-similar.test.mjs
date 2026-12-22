@@ -52,8 +52,8 @@ test("recorded replies: with no tool ids set, search, getProfile, similar and co
   const sim = await c.similar({ id: s.people[0].id });
   assert.ok(sim.people.length >= 1 && sim.people.every(p => p.id !== s.people[0].id));
   assert.deepEqual(await c.cost({ action: "similar" }), { amount: 1, unit: "credits" });
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
-  await assert.rejects(c.similar({ id: "no-such-profile" }), e => e.code === "not-found");
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
+  await assert.rejects(c.similar({ id: "no-such-profile" }), { code: "not-found" });
 });
 
 test("connect.test with no tool ids: failed, with a reason that names the settings and no value", async () => {
@@ -64,7 +64,7 @@ test("connect.test with no tool ids: failed, with a reason that names the settin
   const h = await half.connect.test({});
   assert.equal(h.state, "failed");
   assert.ok(h.reason.includes(CREDENTIAL_VAR) && !h.reason.includes("tool-invented-1"), h.reason);
-  await assert.rejects(half.search({ sections: {}, keywords: "planner" }), e => e.code === "not-connected");
+  await assert.rejects(half.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
 });
 
 test("search input: the seven sections, the keywords and the page become the tool's input; an unknown section is invalid", async () => {
@@ -95,7 +95,7 @@ test("search input: the seven sections, the keywords and the page become the too
     }
   );
   assert.deepEqual(inputOfSearch({ sections: {} }), { start: 0 });
-  await assert.rejects(create({ env: {} }).search({ sections: { age: ["30"] } }), e => e.code === "invalid");
+  await assert.rejects(create({ env: {} }).search({ sections: { age: ["30"] } }), { code: "invalid" });
 });
 
 test("replay: an action and input with no recorded reply answers the tool's own not-found refusal", () => {
@@ -159,7 +159,7 @@ test("live path, against a stand-in on 127.0.0.1: the tool route, the ids and th
     const p = await c.getProfile({ id: found.people[0].id });
     assert.equal(p.name, found.people[0].name);
     assert.deepEqual(await c.connect.test({}), { state: "connected" });
-    await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
+    await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
   } finally {
     await s.close();
   }

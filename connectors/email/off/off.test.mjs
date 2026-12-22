@@ -35,7 +35,7 @@ test("off: send() opens no connection and throws not-connected", async () => {
   try {
     await assert.rejects(
       off.send({ to: "ines.vandaal@example.test", subject: "S", text: "T" }),
-      e => e.code === "not-connected"
+      { code: "not-connected" }
     );
     assert.deepEqual(await off.connect.test({}), { state: "connected" });
   } finally {

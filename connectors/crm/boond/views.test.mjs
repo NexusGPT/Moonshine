@@ -57,9 +57,9 @@ test("not-contacted: the candidates with no action in the last 90 days", async (
 
 test("viewPeople: an unknown view throws not-found, a bad cursor invalid, a page after the last is empty", async () => {
   const c = connector();
-  await assert.rejects(c.viewPeople({ id: "no-such-view" }), e => e.code === "not-found");
-  await assert.rejects(c.viewPeople({ id: "in-need" }), e => e.code === "not-found");
-  await assert.rejects(c.viewPeople({ id: "bench", after: "x" }), e => e.code === "invalid");
+  await assert.rejects(c.viewPeople({ id: "no-such-view" }), { code: "not-found" });
+  await assert.rejects(c.viewPeople({ id: "in-need" }), { code: "not-found" });
+  await assert.rejects(c.viewPeople({ id: "bench", after: "x" }), { code: "invalid" });
   assert.deepEqual(await c.viewPeople({ id: "bench", after: "2" }), { items: [], next: null });
 });
 

@@ -37,26 +37,35 @@ export const CHANNELS = Object.freeze(
 const WITH_SUBJECT = new Set(["paid", "email"]);
 const KEEP = 500;
 
+/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
+/** @param {unknown} v @returns {v is string} */
 const filled = v => typeof v === "string" && v.trim() !== "";
 
 export default function create() {
+  /** @type {{ id: string, state: "dry-run", sent: false, channel: string, to: string, text: string, subject: string | null,
+        at: string, words: string }[]} */
   const kept = [];
-  return {
+  /** @satisfies {MessagingConnector & { records: () => typeof kept }} */
+  const connector = {
     label: "Dry run (nothing is sent)",
     sample: true,
     /* nothing is sent, no outside account: nothing for a person to connect (the Connections card says connected) */
     noAccount: true,
     connect: { test: async () => ({ state: "connected" }) },
 
+    /** @param {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"send"> & { subject?: string }} input */
     async send(input) {
-      const { channel, to, text, subject } = input && typeof input === "object" ? input : {};
-      if (!CHANNELS.some(c => c.id === channel))
+      /** @type {Partial<typeof input>} */
+      const given = input && typeof input === "object" ? input : {};
+      const { channel, to, text, subject } = given;
+      if (!channel || !CHANNELS.some(c => c.id === channel))
         throw new ConnectorError(
           "invalid",
           `Not sent: the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`
         );
       if (!filled(to)) throw new ConnectorError("invalid", "Not sent: the address is empty");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
+      /** @type {(typeof kept)[number]} */
       const record = {
         id: `dry-run-${randomUUID()}`,
         state: "dry-run",
@@ -79,4 +88,5 @@ export default function create() {
     channels: async () => CHANNELS.map(c => ({ ...c })),
     records: () => kept.map(r => ({ ...r }))
   };
+  return connector;
 }

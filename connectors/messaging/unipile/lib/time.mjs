@@ -2,6 +2,7 @@
 
 import { UnipileAdapterError } from "./errors.mjs";
 
+/** @param {unknown} value */
 export function toIsoTime(value) {
   const ms = Date.parse(String(value));
   if (Number.isNaN(ms))

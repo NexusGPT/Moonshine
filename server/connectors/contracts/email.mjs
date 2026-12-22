@@ -4,7 +4,7 @@
    Guide: docs/connectors/email.md. */
 
 import { z } from "zod";
-import { id } from "./_shapes.mjs";
+import { contract, id } from "./_shapes.mjs";
 
 /* One address: a name, an at sign and a domain with a dot; no space, no angle bracket, no line break (a header cannot be cut in two). */
 const PART = '[^\\s@<>,;"]+';
@@ -13,7 +13,7 @@ export const address = z
   .max(254)
   .regex(new RegExp(`^${PART}@${PART}\\.${PART}$`), "an e-mail address");
 
-export default {
+const spec = contract({
   kind: "email",
   functions: {
     send: {
@@ -38,4 +38,7 @@ export default {
       words: "send one e-mail of plain text; answers its id; not-connected when the connector is off or has no password"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} EmailConnector */

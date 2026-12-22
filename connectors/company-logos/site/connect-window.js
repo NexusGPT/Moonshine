@@ -1,6 +1,7 @@
 /* The Connect window of the company-site logo connector, built from the kit only (public/app/_kit/connect-kit.js).
    The logos are read from each company's own web site: no key is needed. The window says so and tests the connector.
    ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Company logos: their own web sites",

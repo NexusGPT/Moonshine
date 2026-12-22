@@ -6,6 +6,7 @@
    0 → direction in (no send mode, its Unipile id). `text` null → "". `timestamp` → `at`. */
 
 import { messageSchema } from "../../../../src/contracts/index.mjs";
+import { Message, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
@@ -17,7 +18,7 @@ import { productName } from "../../../../server/settings/load.mjs";
  * @param {{ memberId: string, accounts: object[], connectionId: string, unipileChatId: string, threadId: string, cursor?: string|null }} input
  */
 export async function listMessages(
-  { memberId, accounts, connectionId, unipileChatId, threadId, cursor = null } = {},
+  { memberId, accounts, connectionId, unipileChatId, threadId, cursor = null },
   env = process.env
 ) {
   const account = accountById(memberId, accounts, connectionId);
@@ -33,9 +34,9 @@ export async function listMessages(
     },
     env
   );
-  if (!Array.isArray(answer.items))
-    throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
-  const messages = answer.items.map(m => {
+  const items = itemsOf(answer, Message);
+  if (!items) throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
+  const messages = items.map(m => {
     if (m.account_id !== account.unipileAccountId)
       throw new UnipileAdapterError("forbidden", "Unipile answered a message of another account; it is not shown");
     const out = m.is_sender === 1 || m.is_sender === true;
@@ -43,7 +44,7 @@ export async function listMessages(
       id: m.id,
       connectionId: account.id,
       threadId,
-      text: typeof m.text === "string" ? m.text : "",
+      text: m.text ?? "",
       at: toIsoTime(m.timestamp),
       sample: false,
       direction: out ? "out" : "in",

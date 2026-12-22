@@ -4,7 +4,9 @@
    their own LinkedIn account on the service's page. The key typed goes to the server only; a kept key shows its last 4
    characters. It answers once: connected after a test that works; failed with the reason when it is closed after a test
    that failed; closed when it is closed before any test. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
+  /** @type {string | null} */
   let failed = null;
   const frame = kit.frame({
     title: "Connect Prism",

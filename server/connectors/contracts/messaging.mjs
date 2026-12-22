@@ -5,7 +5,7 @@
    default send() answers state "dry-run". Guide: docs/connectors/messaging.md. */
 
 import { z } from "zod";
-import { id, isoTime } from "./_shapes.mjs";
+import { contract, id, isoTime } from "./_shapes.mjs";
 
 /* The dry-run text (docs/CONTRACT.md "Dry-run text"): the one copy of the words a screen shows for a message that
    was not sent because real sending is off. */
@@ -94,7 +94,7 @@ const KEY = z
   .regex(/^[\x21-\x7e]+$/);
 const GATED = "; it sends, so with real sending off it asks nothing and answers dry-run";
 
-export default {
+const spec = contract({
   kind: "messaging",
   functions: {
     send: {
@@ -378,4 +378,12 @@ export default {
       words: `optional: one person out of a campaign, with their waiting step cancelled${KEYLESS}`
     }
   }
-};
+});
+export default spec;
+
+/** What a function is asked: MessagingInput<"send">.
+    @template {keyof typeof spec.functions} K @typedef {z.infer<(typeof spec)["functions"][K]["input"]>} MessagingInput */
+/** @typedef {z.infer<typeof thread>} Thread */
+/** @typedef {z.infer<typeof event>} Event */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} MessagingConnector */

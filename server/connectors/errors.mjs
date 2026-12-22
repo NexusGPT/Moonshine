@@ -18,7 +18,10 @@ export const ERROR_CODES = Object.freeze({
   "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off"
 });
 
+/** @typedef {keyof typeof ERROR_CODES} ErrorCode */
+
 export class ConnectorError extends Error {
+  /** @param {ErrorCode} code @param {string} [message] */
   constructor(code, message) {
     if (!Object.hasOwn(ERROR_CODES, code))
       throw new TypeError(`ConnectorError: ${code} is not an error word of server/connectors/errors.mjs`);
@@ -28,8 +31,14 @@ export class ConnectorError extends Error {
   }
 }
 
+/** The error word a caught value carries, or undefined. @param {unknown} e */
+export const codeOf = e => (typeof e === "object" && e !== null && "code" in e ? e.code : undefined);
+/** The sentence of a caught value. @param {unknown} e */
+export const messageOf = e => (e instanceof Error ? e.message : String(e));
+
 /* The loader's error: one line, "connector <kind>/<name> did not load: <reason>". */
 export class ConnectorLoadError extends Error {
+  /** @param {string} kind @param {string} name @param {string} reason */
   constructor(kind, name, reason) {
     super(`connector ${kind}/${name} did not load: ${reason}`);
     this.name = "ConnectorLoadError";

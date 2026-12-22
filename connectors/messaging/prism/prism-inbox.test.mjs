@@ -11,6 +11,7 @@ import create, { LIVE_VAR } from "./index.mjs";
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "prism", "inbox", "k3y", "0042"].join("-");
 const NO_FILE = new URL("./no-such-prism-key-file", import.meta.url).pathname;
+/** @param {Record<string, string>} [extra] @returns {Record<string, string>} */
 const env = (extra = {}) => ({
   APP_PRISM_API_KEY: KEY,
   APP_PRISM_BASE: "http://127.0.0.1:9/api/v1",
@@ -18,7 +19,7 @@ const env = (extra = {}) => ({
   ...extra
 });
 const live = () => create({ settings: {}, env: env({ [LIVE_VAR]: "on" }) });
-const ACC = (id, status = "active") => ({
+const ACC = (/** @type {string} */ id, status = "active") => ({
   id,
   channel: "linkedin",
   name: "Invented Member",
@@ -27,20 +28,29 @@ const ACC = (id, status = "active") => ({
 });
 const ASK = { account: "acc_mine", threadId: "thr_1", text: "Invented answer.", key: "reply-invented-key-0001" };
 
+/** A request as the stand-in saw it: the body and the answers are JSON of any shape.
+    @typedef {{ method: string, path: string, body: ReturnType<typeof JSON.parse>, idem: string | null }} Asked */
+/** @typedef {(c: Asked) => [status: number, body: unknown]} Reply */
+/** An input no typed caller can write, as text from outside could bring it. @param {unknown} v */
+const fromOutside = v => JSON.parse(JSON.stringify(v));
+
+/** @type {Asked[]} */
 let calls = [];
+/** @type {Reply} */
 let reply = () => [404, { error: { code: "not_found", message: "no route" } }];
-globalThis.fetch = async (url, init) => {
-  const u = new URL(url);
-  calls.push({
-    method: init.method,
+globalThis.fetch = async (/** @type {string | URL | Request} */ url, /** @type {RequestInit | undefined} */ init) => {
+  const u = new URL(String(url));
+  const c = {
+    method: init?.method ?? "GET",
     path: u.pathname.replace("/api/v1", ""),
-    body: init.body ? JSON.parse(init.body) : undefined,
-    idem: init.headers["idempotency-key"]
-  });
-  const [status, body] = reply(calls.at(-1));
+    body: init?.body ? JSON.parse(String(init?.body)) : undefined,
+    idem: new Headers(init?.headers).get("idempotency-key")
+  };
+  calls.push(c);
+  const [status, body] = reply(c);
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 };
-const routes = table => {
+const routes = (/** @type {Record<string, Reply>} */ table) => {
   reply = c => table[`${c.method} ${c.path}`]?.(c) ?? [404, { error: { code: "not_found", message: "no route" } }];
 };
 beforeEach(() => {
@@ -67,6 +77,7 @@ test("reply: live, one message into the thread from the member's own account, wi
   assert.deepEqual(out, { id: "msg_1", state: "sent" });
   assert.ok(contract.functions.reply.output.safeParse(out).success);
   const post = calls.find(c => c.method === "POST");
+  assert.ok(post);
   assert.deepEqual(post.body, { account_id: "acc_mine", thread_id: "thr_1", text: "Invented answer." });
   assert.equal(post.idem, ASK.key, "asked again with the same key, the service answers the same send");
 });
@@ -76,9 +87,9 @@ test("reply: never from another account; an account gone or not active sends not
     "GET /accounts/acc_out": () => [200, ACC("acc_out", "needs_reconnect")],
     "POST /messages": () => [202, { id: "msg_1", status: "queued" }]
   });
-  await assert.rejects(live().reply({ ...ASK, account: undefined }), e => e.code === "invalid");
-  await assert.rejects(live().reply({ ...ASK, account: "acc_out" }), e => e.code === "not-connected");
-  await assert.rejects(live().reply({ ...ASK, account: "acc_gone" }), e => e.code === "not-connected");
+  await assert.rejects(live().reply(fromOutside({ ...ASK, account: undefined })), { code: "invalid" });
+  await assert.rejects(live().reply({ ...ASK, account: "acc_out" }), { code: "not-connected" });
+  await assert.rejects(live().reply({ ...ASK, account: "acc_gone" }), { code: "not-connected" });
   assert.equal(calls.filter(c => c.method === "POST").length, 0);
 });
 
@@ -90,16 +101,16 @@ test("reply: a thread not on the account, a refused send and a missing key are t
       { error: { code: "not_found", message: "No thread with this id on this LinkedIn account." } }
     ]
   });
-  await assert.rejects(live().reply(ASK), e => e.code === "not-found");
+  await assert.rejects(live().reply(ASK), { code: "not-found" });
   routes({
     "GET /accounts/acc_mine": () => [200, ACC("acc_mine")],
     "POST /messages": () => [202, { id: "msg_2", status: "failed", error: { code: "recipient_opted_out" } }]
   });
-  await assert.rejects(live().reply(ASK), e => e.code === "refused" && /recipient_opted_out/.test(e.message));
-  await assert.rejects(live().reply({ ...ASK, key: "" }), e => e.code === "invalid");
-  await assert.rejects(live().reply({ ...ASK, text: " " }), e => e.code === "invalid");
+  await assert.rejects(live().reply(ASK), { code: "refused", message: /recipient_opted_out/ });
+  await assert.rejects(live().reply({ ...ASK, key: "" }), { code: "invalid" });
+  await assert.rejects(live().reply({ ...ASK, text: " " }), { code: "invalid" });
   const keyless = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, [LIVE_VAR]: "on" } });
-  await assert.rejects(keyless.reply(ASK), e => e.code === "not-connected");
+  await assert.rejects(keyless.reply(ASK), { code: "not-connected" });
 });
 
 const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
@@ -132,15 +143,15 @@ test("optOut: the person on the team's own do-not-contact list by their profile 
 
 test("optOut: an address that is not a LinkedIn profile is refused with no request; the service's errors are the contract's words", async () => {
   for (const person of ["ines-vandaal-invented", "ines.vandaal@example.com", "https://example.com/in/ines", " "]) {
-    await assert.rejects(live().optOut({ person }), e => e.code === "invalid");
+    await assert.rejects(live().optOut({ person }), { code: "invalid" });
   }
   assert.equal(calls.length, 0);
   routes({ "POST /opt-outs": () => [429, { error: { code: "rate_limited", message: "slow down" } }] });
-  await assert.rejects(live().optOut({ person: TO }), e => e.code === "rate-limited");
+  await assert.rejects(live().optOut({ person: TO }), { code: "rate-limited" });
   routes({ "POST /opt-outs": () => [503, { error: { code: "internal_error", message: "down" } }] });
-  await assert.rejects(live().optOut({ person: TO }), e => e.code === "unavailable");
+  await assert.rejects(live().optOut({ person: TO }), { code: "unavailable" });
   const keyless = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } });
-  await assert.rejects(keyless.optOut({ person: TO }), e => e.code === "not-connected");
+  await assert.rejects(keyless.optOut({ person: TO }), { code: "not-connected" });
 });
 
 test("listOf: the list optOut() writes to now, as a short fingerprint of the key (never the key), with no request", async () => {
@@ -151,9 +162,8 @@ test("listOf: the list optOut() writes to now, as a short fingerprint of the key
   assert.ok(!a.id.includes(KEY) && !KEY.includes(a.id));
   const other = await create({ settings: {}, env: env({ APP_PRISM_API_KEY: KEY.replace("0042", "0043") }) }).listOf({});
   assert.notEqual(other.id, a.id, "another key, another list");
-  await assert.rejects(
-    create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } }).listOf({}),
-    e => e.code === "not-connected"
-  );
+  await assert.rejects(create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } }).listOf({}), {
+    code: "not-connected"
+  });
   assert.equal(calls.length, 0);
 });

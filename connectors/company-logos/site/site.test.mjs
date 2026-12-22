@@ -268,11 +268,11 @@ test("no site: no picture, no request; the answer is kept, a second find asks no
 test("a wrong input throws ConnectorError invalid; connect.test answers connected (no key needed)", async () => {
   await assert.rejects(
     () => c.find({ company: "" }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
   await assert.rejects(
     () => c.find({ company: "Brivane", site: 7 }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
   assert.deepEqual(await c.connect.test({}), { state: "connected" });
   assert.equal(typeof site.default, "function");

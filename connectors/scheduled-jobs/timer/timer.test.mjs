@@ -114,13 +114,13 @@ test("start refuses an input of a wrong shape with ConnectorError invalid", asyn
   const t = createTimer({ minuteMs: MIN, tickMs: 0, log: quiet });
   await assert.rejects(
     t.start({ jobs: [{ name: "Bad Name", everyMinutes: 1 }], run: async () => ({ ok: true }) }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
   await assert.rejects(
     t.start({ jobs: [{ name: "zero-invented", everyMinutes: 0 }], run: async () => ({ ok: true }) }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
-  await assert.rejects(t.start({ jobs: [], run: "not a function" }), e => e.code === "invalid");
+  await assert.rejects(t.start({ jobs: [], run: "not a function" }), { code: "invalid" });
 });
 
 test("the connector: label, start/stop of the contract, connect.test without a database answers failed with a reason", async () => {

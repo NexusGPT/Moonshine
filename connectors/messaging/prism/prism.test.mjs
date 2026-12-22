@@ -12,6 +12,7 @@ import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/co
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "prism", "msg", "k3y", "0042"].join("-");
 const NO_FILE = new URL("./no-such-prism-key-file", import.meta.url).pathname;
+/** @param {Record<string, string>} [extra] @returns {Record<string, string>} */
 const env = (extra = {}) => ({
   APP_PRISM_API_KEY: KEY,
   APP_PRISM_BASE: "http://127.0.0.1:9/api/v1",
@@ -20,7 +21,7 @@ const env = (extra = {}) => ({
 });
 const live = (extra = {}) => create({ settings: {}, env: env({ [LIVE_VAR]: "on", ...extra }) });
 const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
-const ACC = (id, status = "active") => ({
+const ACC = (/** @type {string} */ id, status = "active") => ({
   id,
   channel: "linkedin",
   name: "Invented Member",
@@ -28,24 +29,33 @@ const ACC = (id, status = "active") => ({
   status
 });
 
+/** A request as the stand-in saw it: the body and the answers are JSON of any shape.
+    @typedef {{ method: string, path: string, query: Record<string, string>, body: ReturnType<typeof JSON.parse>, auth: string, idem: string }} Asked */
+/** @typedef {(c: Asked) => [status: number, body: unknown]} Reply */
+/** An input no typed caller can write, as text from outside could bring it. @param {unknown} v */
+const fromOutside = v => JSON.parse(JSON.stringify(v));
+
+/** @type {Asked[]} */
 let calls = [];
+/** @type {Reply} */
 let reply = () => [404, { error: { code: "not_found", message: "no route" } }];
-globalThis.fetch = async (url, init) => {
-  const u = new URL(url);
+globalThis.fetch = async (/** @type {string | URL | Request} */ url, /** @type {RequestInit | undefined} */ init) => {
+  const u = new URL(String(url)),
+    headers = new Headers(init?.headers);
   const c = {
-    method: init.method,
+    method: init?.method ?? "GET",
     path: u.pathname.replace("/api/v1", ""),
     query: Object.fromEntries(u.searchParams),
-    body: init.body ? JSON.parse(init.body) : undefined,
-    auth: init.headers.authorization,
-    idem: init.headers["idempotency-key"]
+    body: init?.body ? JSON.parse(String(init?.body)) : undefined,
+    auth: headers.get("authorization") ?? "",
+    idem: headers.get("idempotency-key") ?? ""
   };
   calls.push(c);
   const [status, body] = reply(c);
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 };
 /** Answers by "<METHOD> <path>"; anything else is a 404. */
-const routes = table => {
+const routes = (/** @type {Record<string, Reply>} */ table) => {
   reply = c => table[`${c.method} ${c.path}`]?.(c) ?? [404, { error: { code: "not_found", message: "no route" } }];
 };
 beforeEach(() => {
@@ -113,24 +123,23 @@ test("live: a send never falls back to another member's account, even the only a
     "POST /messages": () => [202, { id: "msg_1", status: "queued" }]
   });
   const c = live();
+  await assert.rejects(c.send({ channel: "network", to: TO, text: "Invented hello." }), {
+    code: "invalid",
+    message: /own account/
+  });
   await assert.rejects(
-    c.send({ channel: "network", to: TO, text: "Invented hello." }),
-    e => e.code === "invalid" && /own account/.test(e.message)
-  );
-  await assert.rejects(
-    c.send({ channel: "network", to: TO, text: "Invented hello.", from: "acc_mine" }),
-    e => e.code === "invalid",
+    c.send(fromOutside({ channel: "network", to: TO, text: "Invented hello.", from: "acc_mine" })),
+    { code: "invalid" },
     "the account is named `account`, as for every messaging connector"
   );
   assert.equal(calls.length, 0, "no account named: nothing is asked, nothing is sent");
-  await assert.rejects(
-    c.send({ channel: "network", to: TO, text: "Invented hello.", account: "acc_out" }),
-    e => e.code === "not-connected" && /needs_reconnect/.test(e.message)
-  );
-  await assert.rejects(
-    c.send({ channel: "network", to: TO, text: "Invented hello.", account: "acc_gone" }),
-    e => e.code === "not-connected"
-  );
+  await assert.rejects(c.send({ channel: "network", to: TO, text: "Invented hello.", account: "acc_out" }), {
+    code: "not-connected",
+    message: /needs_reconnect/
+  });
+  await assert.rejects(c.send({ channel: "network", to: TO, text: "Invented hello.", account: "acc_gone" }), {
+    code: "not-connected"
+  });
   assert.equal(calls.filter(x => x.method === "POST").length, 0, "an account gone or not active sends nothing");
   calls = [];
   assert.deepEqual(await c.send({ channel: "network", to: TO, text: "Invented hello.", account: "acc_mine" }), {
@@ -151,9 +160,9 @@ test("live: a send never falls back to another member's account, even the only a
 
 test("live: an address that is not a LinkedIn profile, or another channel, is refused with no request", async () => {
   for (const to of ["ines-vandaal-invented", "person-42", "ines.vandaal@example.com", "https://example.com/in/ines"]) {
-    await assert.rejects(live().send({ channel: "network", to, text: "Invented hello." }), e => e.code === "invalid");
+    await assert.rejects(live().send({ channel: "network", to, text: "Invented hello." }), { code: "invalid" });
   }
-  await assert.rejects(live().send({ channel: "email", to: TO, text: "Invented hello." }), e => e.code === "invalid");
+  await assert.rejects(live().send({ channel: "email", to: TO, text: "Invented hello." }), { code: "invalid" });
   assert.equal(calls.length, 0);
 });
 
@@ -181,12 +190,11 @@ test("one Prism client for both connectors, in connectors/_lib: neither imports 
       fetch: refuse,
       who: "the messaging service"
     }),
-    e => e.code === "refused" && e.message === "the messaging service refused the key: it is wrong or revoked"
+    { code: "refused", message: "the messaging service refused the key: it is wrong or revoked" }
   );
-  await assert.rejects(
-    prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/balance", fetch: refuse }),
-    e => e.message === "the people search refused the key: it is wrong or revoked"
-  );
+  await assert.rejects(prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/balance", fetch: refuse }), {
+    message: "the people search refused the key: it is wrong or revoked"
+  });
 });
 
 test("addPeople: the service's reasons for not adding someone become the contract's words; a reason it adds later goes as it is", async () => {
@@ -206,6 +214,7 @@ test("addPeople: the service's reasons for not adding someone become the contrac
     ]
   });
   const out = await live().addPeople({ campaignId: "cmp_1", people: people.map(person => ({ person })) });
+  assert.ok("skipped" in out);
   assert.deepEqual(
     out.skipped.map(x => x.reason),
     ["said-no", "in-another-campaign", "missing-values", "text-refused", "not-a-profile", "brand_new_reason"]
@@ -217,23 +226,20 @@ test("errors: the service's refusals become the contract's words, naming the mes
   routes({
     "GET /accounts/acc_1": () => [401, { error: { code: "unauthorized", message: "bad key", request_id: "req_1" } }]
   });
-  await assert.rejects(
-    live().send(hello),
-    e =>
-      e.code === "refused" &&
-      /messaging service/.test(e.message) &&
-      !/people search/.test(e.message) &&
-      e.requestId === "req_1"
-  );
+  await assert.rejects(live().send(hello), {
+    code: "refused",
+    message: /^(?!.*people search).*messaging service/,
+    requestId: "req_1"
+  });
   routes({ "GET /accounts/acc_1": () => [429, { error: { code: "rate_limited", message: "slow down" } }] });
-  await assert.rejects(live().send(hello), e => e.code === "rate-limited");
+  await assert.rejects(live().send(hello), { code: "rate-limited" });
   routes({
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "POST /messages": () => [202, { id: "msg_9", status: "failed", error: { code: "recipient_opted_out" } }]
   });
-  await assert.rejects(live().send(hello), e => e.code === "refused" && /recipient_opted_out/.test(e.message));
+  await assert.rejects(live().send(hello), { code: "refused", message: /recipient_opted_out/ });
   const off = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, [LIVE_VAR]: "on" } });
-  await assert.rejects(off.send(hello), e => e.code === "not-connected");
+  await assert.rejects(off.send(hello), { code: "not-connected" });
   assert.deepEqual(await off.listThreads({}), { threads: [] });
 });
 
@@ -336,7 +342,7 @@ test("events: an account signed in through a sign-in link names that link (its c
   const out = await live().events({});
   assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
   assert.deepEqual(
-    out.events.map(e => [e.type, e.accountId, e.state, e.linkId ?? null]),
+    out.events.map(e => (e.type === "account" ? [e.type, e.accountId, e.state, e.linkId ?? null] : e)),
     [
       ["account", "acc_9", "connected", "cnl_4"],
       ["account", "acc_8", "connected", null]
@@ -345,6 +351,7 @@ test("events: an account signed in through a sign-in link names that link (its c
 });
 
 test("events: a reply with its sender's address, an account's state now, anything else as other; the cursor goes on", async () => {
+  /** @param {object} last @returns {ReturnType<Reply>} */
   const thread = last => [
     200,
     {
@@ -360,6 +367,7 @@ test("events: a reply with its sender's address, an account's state now, anythin
       updated_at: "2026-12-18T10:00:00.000Z"
     }
   ];
+  /** @type {object} */
   let last = {
     message_id: "tmg_2",
     at: "2026-12-18T10:00:00.000Z",
@@ -420,6 +428,7 @@ test("events: a reply with its sender's address, an account's state now, anythin
   assert.equal(calls[0].query.since, "evt_0");
   assert.deepEqual([out.after, out.more], ["evt_3", true]);
   const [said, account, other] = out.events;
+  assert.ok(said.type === "reply" && account.type === "account" && other.type === "other");
   assert.deepEqual(
     [said.type, said.from.profileUrl, said.text, said.optOut],
     ["reply", "https://www.linkedin.com/in/ines-vandaal-invented", "Please do not write again.", true]
@@ -440,8 +449,10 @@ test("events: a reply with its sender's address, an account's state now, anythin
     attachments: []
   };
   const again = await c.events({ after: "evt_0" });
+  const [older] = again.events;
+  assert.ok(older.type === "reply");
   assert.deepEqual(
-    [again.events[0].text, again.events[0].at, again.events[0].optOut],
+    [older.text, older.at, older.optOut],
     ["An older invented reply.", "2026-12-18T09:00:00.000Z", false]
   );
   reply = x =>
@@ -502,6 +513,7 @@ test("campaigns: one request each; a role or a campaign carries the caller's own
     mustHaves: ["Invented must-have"],
     key: "invented-role-key-n1"
   };
+  /** @type {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"startCampaign">["steps"]} */
   const steps = [{ type: "invitation" }, { type: "message", text: "Invented hello.", delayHours: 24 }];
   assert.deepEqual(await c.ensureClient({ name: "Invented Client" }), { id: "cli_1" });
   assert.deepEqual(await c.ensureRole(role), { id: "rol_1" });
@@ -591,18 +603,20 @@ test("campaigns: one request each; a role or a campaign carries the caller's own
       steps,
       key: "invented-campaign-key-s1"
     }),
-    e => e.code === "not-connected"
+    { code: "not-connected" }
   );
   await assert.rejects(
-    c.startCampaign({ roleId: "rol_1", name: "Invented campaign", steps, key: "invented-campaign-key-s1" }),
-    e => e.code === "invalid"
+    c.startCampaign(
+      fromOutside({ roleId: "rol_1", name: "Invented campaign", steps, key: "invented-campaign-key-s1" })
+    ),
+    { code: "invalid" }
   );
   await assert.rejects(
-    c.startCampaign({ roleId: "rol_1", accountId: "acc_1", name: "Invented campaign", steps }),
-    e => e.code === "invalid",
+    c.startCampaign(fromOutside({ roleId: "rol_1", accountId: "acc_1", name: "Invented campaign", steps })),
+    { code: "invalid" },
     "no key of the caller: refused"
   );
-  await assert.rejects(c.ensureRole({ ...role, key: undefined }), e => e.code === "invalid");
+  await assert.rejects(c.ensureRole(fromOutside({ ...role, key: undefined })), { code: "invalid" });
   assert.equal(
     calls.filter(x => x.method === "POST").length,
     0,
@@ -615,16 +629,18 @@ test("campaigns obey the live switch: off, a start, a fill and a resume ask noth
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "PATCH /campaigns/cmp_1": c => [200, { id: "cmp_1", status: c.body.status }]
   });
+  /** @type {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"startCampaign">["steps"]} */
   const steps = [{ type: "message", text: "Invented hello.", delayHours: 0 }];
   for (const v of [undefined, "", "1", "true"]) {
     const e = env();
     if (v !== undefined) e[LIVE_VAR] = v;
     const off = create({ settings: {}, env: e });
     for (const out of [
-      await off.startCampaign({ roleId: "rol_1", accountId: "acc_1", name: "Invented campaign", steps }),
+      await off.startCampaign(fromOutside({ roleId: "rol_1", accountId: "acc_1", name: "Invented campaign", steps })),
       await off.addPeople({ campaignId: "cmp_1", people: [{ person: TO }] }),
       await off.setCampaignStatus({ campaignId: "cmp_1", status: "active" })
     ]) {
+      assert.ok("state" in out);
       assert.equal(out.state, "dry-run");
       assert.match(out.id, /^dry-run-/);
       assert.ok(contract.functions.startCampaign.output.safeParse(out).success);
@@ -659,12 +675,18 @@ test("addPeople: only LinkedIn profile addresses reach the service; with none th
   routes({
     "POST /campaigns/cmp_1/people": c => [
       201,
-      { added: c.body.people.map((p, i) => ({ id: `enr_${i}`, person: p.person })), skipped: [] }
+      {
+        added: c.body.people.map((/** @type {{ person: string }} */ p, /** @type {number} */ i) => ({
+          id: `enr_${i}`,
+          person: p.person
+        })),
+        skipped: []
+      }
     ]
   });
   const out = await live().addPeople({
     campaignId: "cmp_1",
-    people: [{ person: "person-42" }, { person: TO }, { person: "ines.vandaal@example.com" }, {}]
+    people: fromOutside([{ person: "person-42" }, { person: TO }, { person: "ines.vandaal@example.com" }, {}])
   });
   assert.deepEqual(
     calls.map(x => x.body),
@@ -679,13 +701,12 @@ test("addPeople: only LinkedIn profile addresses reach the service; with none th
     ]
   });
   calls = [];
-  await assert.rejects(
-    live().addPeople({ campaignId: "cmp_1", people: [{ person: "ines-vandaal-invented" }] }),
-    e => e.code === "invalid"
-  );
+  await assert.rejects(live().addPeople({ campaignId: "cmp_1", people: [{ person: "ines-vandaal-invented" }] }), {
+    code: "invalid"
+  });
   await assert.rejects(
     create({ settings: {}, env: env() }).addPeople({ campaignId: "cmp_1", people: [{ person: "person-42" }] }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
   assert.equal(calls.length, 0);
 });
@@ -694,8 +715,8 @@ test("live() says whether real sending is on, and asks nothing; connectedWith an
   assert.deepEqual(await create({ settings: {}, env: env() }).live(), { live: false });
   assert.deepEqual(await live().live(), { live: true });
   assert.equal(calls.length, 0);
-  assert.equal(typeof live().connectedWith, "undefined");
-  assert.equal(typeof live().repliedSince, "undefined");
+  assert.equal("connectedWith" in live(), false);
+  assert.equal("repliedSince" in live(), false);
 });
 
 test("a campaign's steps keep their {variables} for each person, and its hours go as the sequence's own", async () => {
@@ -711,7 +732,7 @@ test("a campaign's steps keep their {variables} for each person, and its hours g
     steps: [{ type: "invitation" }, { type: "message", text: "Hello {first}, about {title}.", delayHours: 72 }],
     schedule: { timezone: "Europe/Brussels", days: ["mon", "tue", "wed", "thu", "fri"], start: "09:00", end: "17:00" }
   });
-  const body = calls.find(x => x.path === "/campaigns").body;
+  const body = calls.find(x => x.path === "/campaigns")?.body;
   assert.deepEqual(body.steps, [
     { type: "invitation" },
     { type: "message", text: "Hello {{first}}, about {{title}}.", delay_hours: 72 }
@@ -726,6 +747,7 @@ test("a campaign's steps keep their {variables} for each person, and its hours g
 });
 
 test("events: a person of a campaign moved reads where they stand: the steps done, replied, or ended with why", async () => {
+  /** @type {Record<string, object>} */
   const person = {
     enr_1: { step: 1, status: "active", current_send: { status: "sent", sent_at: "2026-12-18T10:05:00.000Z" } },
     enr_2: { step: 2, status: "replied", current_send: null },
@@ -757,7 +779,9 @@ test("events: a person of a campaign moved reads where they stand: the steps don
   assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
   assert.deepEqual(
     out.events.map(e =>
-      e.type === "campaign-person" ? [e.personId, e.done, e.state, e.reason, e.at] : [e.type, e.name]
+      e.type === "campaign-person"
+        ? [e.personId, e.done, e.state, e.reason, e.at]
+        : [e.type, "name" in e ? e.name : undefined]
     ),
     [
       ["enr_1", 2, "going", null, "2026-12-18T10:05:00.000Z"],
@@ -770,7 +794,7 @@ test("events: a person of a campaign moved reads where they stand: the steps don
 });
 
 test("a reply beyond the thread's first page is found page after page; one not found is reply-unread, never another event", async () => {
-  const page = (n, ids) => ({
+  const page = (/** @type {string | null} */ n, /** @type {string[]} */ ids) => ({
     data: ids.map(id => ({
       id: null,
       message_id: id,
@@ -821,7 +845,11 @@ test("a reply beyond the thread's first page is found page after page; one not f
   const out = await live().events({});
   assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
   assert.deepEqual(
-    out.events.map(e => [e.type, e.messageId, e.optOut]),
+    out.events.map(e =>
+      e.type === "reply"
+        ? [e.type, e.messageId, e.optOut]
+        : [e.type, "messageId" in e ? e.messageId : undefined, undefined]
+    ),
     [
       ["reply", "tmg_old", true],
       ["reply-unread", "tmg_none", undefined]
@@ -969,13 +997,13 @@ test("readCampaign reads a campaign's status now; listPeople lists every person,
   });
   await assert.rejects(
     live().listPeople({ campaignId: "cmp_1" }),
-    e => e.code === "unavailable",
+    { code: "unavailable" },
     "a list longer than it reads is never answered in part"
   );
 });
 
 test("the Connections card does not wait for a key the server's setting gives the connector; with none, it waits", async () => {
-  const cardWith = e =>
+  const cardWith = (/** @type {Record<string, string>} */ e) =>
     cardOf(
       {
         kind: "messaging",

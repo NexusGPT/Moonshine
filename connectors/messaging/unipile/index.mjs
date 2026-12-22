@@ -41,6 +41,7 @@ import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { providerKey } from "../../../server/app/adapters/providers/store.mjs";
 import { callUnipile, unipileSettingDsn, unipileSettingKey } from "./lib/client.mjs";
+import { Account, Chat, Mail, Message, Profile, itemsOf } from "./lib/answers.mjs";
 import { baseUrl } from "./lib/config.mjs";
 import { DSN_VAR, KEY_VAR, LINK_MINUTES, PAGE_SIZE } from "./lib/constants.mjs";
 import { UnipileAdapterError } from "./lib/errors.mjs";
@@ -57,9 +58,20 @@ export const CHANNELS = Object.freeze(
   ].map(([id, label]) => Object.freeze({ id, label }))
 );
 const MAIL_TYPES = new Set(["OUTLOOK", "GOOGLE_OAUTH", "GOOGLE", "MAIL", "IMAP"]);
+/** @typedef {"email" | "linkedin" | "invitation"} Channel */
+/** @type {Record<Channel, Set<string>>} */
 const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]), invitation: new Set(["LINKEDIN"]) };
+/** @param {unknown} channel @returns {channel is Channel} */
+const isChannel = channel => typeof channel === "string" && Object.hasOwn(TYPES, channel);
+/** An address and a key read now. @typedef {{ dsn: string, key: string, reason?: undefined }} Settings */
+/** An account the service lists, with its id. @typedef {import("./lib/answers.mjs").AccountRead & { id: string }} SignedIn */
+/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
+/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").Thread} Thread */
 /* the most pages of mails or chats a reply check reads before it gives up (unavailable): the caller then holds its step */
 const REPLY_PAGES = 10;
+/** @param {unknown} v @returns {v is string} */
+const filled = v => typeof v === "string" && v.trim() !== "";
+/** @param {unknown} at @param {string} since */
 const after = (at, since) => Date.parse(toIsoTime(at)) >= Date.parse(since);
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -67,7 +79,7 @@ const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const NO_DSN = `the address of the messaging service is not set on this server (${DSN_VAR})`;
 const NO_KEY = `no key: type it on Connections or set ${KEY_VAR} on the server`;
 
-/** An error of the adapter -> the connector's error words. */
+/** An error of the adapter -> the connector's error words. @param {unknown} e */
 function connectorError(e) {
   if (e instanceof ConnectorError) return e;
   if (!(e instanceof UnipileAdapterError))
@@ -82,36 +94,42 @@ function connectorError(e) {
 }
 
 export default function create({ env = process.env } = {}) {
-  /** { dsn, key } read now, or { reason }. A key typed on Connections wins over the server's setting. */
+  /** { dsn, key } read now, or { reason }. A key typed on Connections wins over the server's setting.
+      @param {string} [typedKey] @returns {Promise<Settings | { dsn?: undefined, key?: undefined, reason: string }>} */
   async function settings(typedKey) {
     const dsn = unipileSettingDsn(env);
     if (!dsn) return { reason: NO_DSN };
     if (typeof typedKey === "string" && typedKey.trim()) return { dsn, key: typedKey.trim() };
+    /** @type {Awaited<ReturnType<typeof providerKey>>} */
     const kept =
       env === process.env
         ? await providerKey("unipile", () => unipileSettingKey(env))
-        : { key: await unipileSettingKey(env) };
+        : { key: await unipileSettingKey(env), from: "setting" };
     if (kept?.error) return { reason: `the kept key cannot be used: ${kept.error}` };
     return kept?.key ? { dsn, key: kept.key } : { reason: NO_KEY };
   }
-  /** One call of lib/client.mjs with these settings only (never process.env again); `what` names the call in its messages. */
+  /** One call of lib/client.mjs with these settings only (never process.env again); `what` names the call in its messages.
+      @param {Settings} s @param {string} path
+      @param {{ what: string, method?: string, query?: Record<string, string | number | undefined>, json?: unknown, form?: Record<string, unknown> }} opts */
   const call = (s, path, { what, ...opts }) =>
     callUnipile(path, { ...opts, label: what }, { [DSN_VAR]: s.dsn, [KEY_VAR]: s.key });
 
   async function connected() {
     const s = await settings();
-    if (s.reason) throw new ConnectorError("not-connected", s.reason);
+    if (s.reason !== undefined) throw new ConnectorError("not-connected", s.reason);
     return s;
   }
 
+  /** @param {Settings} s @returns {Promise<SignedIn[]>} */
   async function accounts(s) {
     const answer = await call(s, "/api/v1/accounts", { query: { limit: PAGE_SIZE }, what: "the account list" });
-    if (!Array.isArray(answer.items))
-      throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
-    return answer.items.filter(a => a && typeof a.id === "string");
+    const items = itemsOf(answer, Account);
+    if (!items) throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
+    return items.flatMap(({ id, ...a }) => (id === undefined ? [] : [{ id, ...a }]));
   }
 
-  /** The account that sends on this channel: the one named, else the only one (those whose sources are all OK first). Never a guess. */
+  /** The account that sends on this channel: the one named, else the only one (those whose sources are all OK first). Never a guess.
+      @param {Settings} s @param {Channel} channel @param {string} [named] */
   async function senderFor(s, channel, named) {
     const fit = (await accounts(s)).filter(a => TYPES[channel].has(String(a.type ?? "").toUpperCase()));
     const what = channel === "email" ? "mail" : "LinkedIn";
@@ -120,9 +138,7 @@ export default function create({ env = process.env } = {}) {
       if (!a) throw new ConnectorError("invalid", `the account named is not a ${what} account signed in here`);
       return a;
     }
-    const ok = fit.filter(
-      a => Array.isArray(a.sources) && a.sources.length > 0 && a.sources.every(x => x?.status === "OK")
-    );
+    const ok = fit.filter(a => a.sources && a.sources.length > 0 && a.sources.every(x => x.status === "OK"));
     const pick = ok.length ? ok : fit;
     if (pick.length > 1)
       throw new ConnectorError(
@@ -134,23 +150,25 @@ export default function create({ env = process.env } = {}) {
   }
 
   /** Whether a chat holds a message from the other person since `since`: its messages newest first, page after page, until one
-      older than `since` or the last page; more than REPLY_PAGES pages throws unavailable (the caller holds its step). */
+      older than `since` or the last page; more than REPLY_PAGES pages throws unavailable (the caller holds its step).
+      @param {Settings} s @param {string} chatId @param {string} since */
   async function repliedIn(s, chatId, since) {
+    /** @type {string | undefined} */
     let cursor;
     for (let page = 0; page < REPLY_PAGES; page++) {
       const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chatId)}/messages`, {
         query: { limit: PAGE_SIZE, cursor },
         what: "the messages of one chat"
       });
-      if (!Array.isArray(msgs.items))
-        throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
-      for (const m of msgs.items) {
+      const items = itemsOf(msgs, Message.nullable());
+      if (!items) throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
+      for (const m of items) {
         if (!m) continue;
         if (!after(m.timestamp, since)) return false;
         if (!m.is_sender) return true;
       }
       if (!msgs.cursor) return false;
-      cursor = msgs.cursor;
+      cursor = String(msgs.cursor);
     }
     throw new UnipileAdapterError(
       "unavailable",
@@ -158,19 +176,22 @@ export default function create({ env = process.env } = {}) {
     );
   }
 
-  /** The person `to` names: a profile link is looked up with the account; anything else is the provider's id already. */
+  /** The person `to` names: a profile link is looked up with the account; anything else is the provider's id already.
+      @param {Settings} s @param {SignedIn} account @param {string} to
+      @returns {Promise<{ id: string, connected: boolean | null, invited?: boolean | null }>} */
   async function personFor(s, account, to) {
     const m = PROFILE_RE.exec(to);
     if (!m) return { id: to, connected: null };
-    const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, {
-      query: { account_id: account.id },
-      what: "a LinkedIn profile"
-    });
-    if (typeof p.provider_id !== "string" || !p.provider_id)
-      throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
+    const p = Profile.parse(
+      await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, {
+        query: { account_id: account.id },
+        what: "a LinkedIn profile"
+      })
+    );
+    if (!p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
     /* a profile that leaves out its relationship (network_distance, is_relationship): not known (null); one that states it and
        leaves out invitation has none waiting, as the provider's documented profile answer does */
-    const relation = typeof p.network_distance === "string" || typeof p.is_relationship === "boolean";
+    const relation = p.network_distance !== undefined || p.is_relationship !== undefined;
     return {
       id: p.provider_id,
       connected: relation ? p.network_distance === "FIRST_DEGREE" || p.is_relationship === true : null,
@@ -178,68 +199,74 @@ export default function create({ env = process.env } = {}) {
     };
   }
 
+  /** @param {Settings} s @param {SignedIn} account @returns {Promise<Thread[]>} */
   async function chatThreads(s, account) {
     const answer = await call(s, "/api/v1/chats", {
       query: { account_id: account.id, limit: PAGE_SIZE },
       what: "the chats"
     });
-    if (!Array.isArray(answer.items))
-      throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
+    const items = itemsOf(answer, Chat);
+    if (!items) throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
+    /** @type {Thread[]} */
     const out = [];
-    for (const chat of answer.items) {
-      if (!chat || typeof chat.id !== "string" || chat.account_id !== account.id) continue;
+    for (const chat of items) {
+      if (chat.id === undefined || chat.account_id !== account.id) continue;
       const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chat.id)}/messages`, {
         query: { limit: 1 },
         what: "the last message of a chat"
       });
-      const last = Array.isArray(msgs.items) ? msgs.items[0] : null;
+      const last = itemsOf(msgs, Message)?.[0];
       out.push({
         id: chat.id,
-        with: [chat.name, chat.attendee_provider_id].find(v => typeof v === "string" && v.trim()) ?? "someone",
+        with: [chat.name, chat.attendee_provider_id].find(filled) ?? "someone",
         channel: "linkedin",
         last: {
           at: toIsoTime(last?.timestamp ?? chat.timestamp),
           from: last?.is_sender ? "me" : "them",
-          text: typeof last?.text === "string" ? last.text : ""
+          text: last?.text ?? ""
         }
       });
     }
     return out;
   }
 
+  /** @param {Settings} s @param {SignedIn} account @returns {Promise<Thread[]>} */
   async function mailThreads(s, account) {
     const answer = await call(s, "/api/v1/emails", {
       query: { account_id: account.id, limit: PAGE_SIZE },
       what: "the mails"
     });
-    if (!Array.isArray(answer.items))
-      throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+    const items = itemsOf(answer, Mail);
+    if (!items) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+    /** @type {Map<string | undefined, { m: (typeof items)[number], at: string }>} */
     const newest = new Map();
-    for (const m of answer.items) {
-      if (!m || m.account_id !== account.id) continue;
-      const key = typeof m.thread_id === "string" && m.thread_id ? m.thread_id : m.id;
+    for (const m of items) {
+      if (m.account_id !== account.id) continue;
+      const key = m.thread_id || m.id;
       const at = toIsoTime(m.date);
-      if (!newest.has(key) || newest.get(key).at < at) newest.set(key, { m, at });
+      const held = newest.get(key);
+      if (!held || held.at < at) newest.set(key, { m, at });
     }
     return [...newest].map(([key, { m, at }]) => {
       const sent = m.role === "sent";
-      const other = sent ? (Array.isArray(m.to_attendees) ? m.to_attendees[0] : null) : m.from_attendee;
+      const other = sent ? m.to_attendees?.[0] : m.from_attendee;
       return {
         id: `mail:${key}`,
-        with: [other?.display_name, other?.identifier].find(v => typeof v === "string" && v.trim()) ?? "someone",
+        with: [other?.display_name, other?.identifier].find(filled) ?? "someone",
         channel: "email",
-        last: { at, from: sent ? "me" : "them", text: typeof m.body_plain === "string" ? m.body_plain : "" }
+        last: { at, from: sent ? "me" : "them", text: m.body_plain ?? "" }
       };
     });
   }
 
-  return {
+  /** @satisfies {MessagingConnector & { connect: { link: () => Promise<{ url: string, expiresAt: string }> } }} */
+  const connector = {
     label: "Unipile: LinkedIn and e-mail",
 
     connect: {
       async test({ key } = {}) {
         const s = await settings(key);
-        if (s.reason) return { state: "failed", reason: s.reason };
+        if (s.reason !== undefined) return { state: "failed", reason: s.reason };
         try {
           const list = await accounts(s);
           return list.length
@@ -275,7 +302,7 @@ export default function create({ env = process.env } = {}) {
 
     async send(input) {
       const { channel, to, text, account } = input ?? {};
-      if (!TYPES[channel])
+      if (!isChannel(channel))
         throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a send needs a person to send to");
       if (typeof text !== "string" || !text.trim()) throw new ConnectorError("invalid", "a send needs a text");
@@ -336,7 +363,7 @@ export default function create({ env = process.env } = {}) {
       if (since !== undefined && (typeof since !== "string" || !ISO_RE.test(since)))
         throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
       const s = await settings();
-      if (s.reason) return { threads: [] };
+      if (s.reason !== undefined) return { threads: [] };
       try {
         const threads = [];
         for (const a of await accounts(s)) {
@@ -381,7 +408,7 @@ export default function create({ env = process.env } = {}) {
 
     async repliedSince(input) {
       const { channel, to, since, account } = input ?? {};
-      if (!TYPES[channel])
+      if (!isChannel(channel))
         throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a reply check needs a person");
       if (typeof since !== "string" || !ISO_RE.test(since))
@@ -390,6 +417,7 @@ export default function create({ env = process.env } = {}) {
       try {
         const from = await senderFor(s, channel, account);
         const who = channel === "email" ? null : await personFor(s, from, to);
+        /** @type {string | undefined} */
         let cursor;
         for (let page = 0; page < REPLY_PAGES; page++) {
           const list =
@@ -403,22 +431,21 @@ export default function create({ env = process.env } = {}) {
                   what: "the chats since a time"
                 });
           if (!Array.isArray(list.items)) throw new UnipileAdapterError("internal", "Unipile answered without a list");
-          for (const x of list.items) {
-            if (channel === "email") {
-              if (
-                String(x?.from_attendee?.identifier ?? "")
+          if (who === null) {
+            const wrote = (itemsOf(list, Mail) ?? []).some(
+              x =>
+                String(x.from_attendee?.identifier ?? "")
                   .trim()
-                  .toLowerCase() === to.trim().toLowerCase() &&
-                after(x.date, since)
-              )
-                return { replied: true };
-              continue;
+                  .toLowerCase() === to.trim().toLowerCase() && after(x.date, since)
+            );
+            if (wrote) return { replied: true };
+          } else
+            for (const x of itemsOf(list, Chat) ?? []) {
+              if (x.attendee_provider_id !== who.id || x.id === undefined) continue;
+              if (await repliedIn(s, x.id, since)) return { replied: true };
             }
-            if (x?.attendee_provider_id !== who.id || typeof x.id !== "string") continue;
-            if (await repliedIn(s, x.id, since)) return { replied: true };
-          }
           if (!list.cursor) return { replied: false };
-          cursor = list.cursor;
+          cursor = String(list.cursor);
         }
         throw new UnipileAdapterError("unavailable", `more than ${REPLY_PAGES} pages to read for one reply check`);
       } catch (e) {
@@ -426,4 +453,5 @@ export default function create({ env = process.env } = {}) {
       }
     }
   };
+  return connector;
 }

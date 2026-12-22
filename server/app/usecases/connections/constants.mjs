@@ -53,7 +53,8 @@ export const TEST_MAILS = 5;
 /** The Moonshine thread id given to the mail read of a test (the mails are read, never stored). */
 export const TEST_THREAD_ID = "connection-test";
 
-/** Unipile account-status word → connection state. Sign-in and sync words mean connected. */
+/** Unipile account-status word → connection state. Sign-in and sync words mean connected.
+    @type {Readonly<Record<string, "connected" | "not connected" | "stopped" | "out of date" | undefined>>} */
 export const STATUS_WORDS = Object.freeze({
   ...Object.fromEntries(STATE_MAP),
   CREATION_SUCCESS: "connected",

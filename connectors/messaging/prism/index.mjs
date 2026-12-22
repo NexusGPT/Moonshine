@@ -65,9 +65,26 @@
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
 
 import { createHash, randomUUID } from "node:crypto";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
 import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
+import {
+  Account,
+  Added,
+  Campaign,
+  CampaignPerson,
+  Link,
+  Made,
+  Message,
+  Page,
+  ServiceEvent,
+  Started,
+  Thread
+} from "./lib/answers.mjs";
+
+/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
+/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").Event} Event */
+/** @typedef {import("./lib/answers.mjs").EventDataRead} EventDataRead */
 
 export const LIVE_VAR = "APP_LIVE_SENDS";
 /** Items asked a page (the service's most), and the pages read of one list to find one item. */
@@ -83,13 +100,15 @@ export const CHANNELS = Object.freeze(
     ["invitation", "an invitation"]
   ].map(([id, label]) => Object.freeze({ id, label }))
 );
+/** @type {Record<string, string | undefined>} */
 const ROUTE_OF = { network: "/messages", linkedin: "/messages", invitation: "/invitations" };
+/** @type {Set<unknown>} */
 const ACCEPTED = new Set(["queued", "sending", "sent", "held"]);
 const PROFILE = /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/in\/[^/?#\s]+\/?([?#]\S*)?$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-const LINK_STATES = new Set(["pending", "used", "expired"]);
 const ACCOUNT_EVENTS = new Set(["account.connected", "account.status_changed", "account.disconnected"]);
-/* the service's account status -> the core's connection state, and why */
+/** The service's account status -> the core's connection state, and why.
+    @type {Record<string, [Extract<Event, { type: "account" }>["state"], string | null] | undefined>} */
 const STATE_OF = {
   active: ["connected", null],
   needs_reconnect: ["stopped", "the account was signed out: its member signs in again"],
@@ -97,8 +116,9 @@ const STATE_OF = {
   disconnected: ["not connected", "the account was removed at the messaging service"]
 };
 const NO_KEY = `no key: type the key on Connections, or set ${KEY_VAR} on the server`;
-/* the service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
-   a reason it adds later goes as it is */
+/** The service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
+   a reason it adds later goes as it is
+   @type {Record<string, string | undefined>} */
 const SKIP_OF = {
   recipient_opted_out: "said-no",
   opted_out: "said-no",
@@ -108,8 +128,9 @@ const SKIP_OF = {
   invalid_person: "not-a-profile",
   already_in_campaign: "already-in"
 };
-/* a person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
-   or ended for another reason */
+/** A person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
+   or ended for another reason
+   @type {Record<string, [Extract<Event, { type: "campaign-person" }>["state"], string | null] | undefined>} */
 const PERSON_OF = {
   active: ["going", null],
   finished: ["going", null],
@@ -120,19 +141,23 @@ const PERSON_OF = {
   failed: ["ended", "the campaign could not reach them"]
 };
 
+/** @param {unknown} v @returns {v is string} */
 const filled = v => typeof v === "string" && v.trim() !== "";
-/** The do-not-contact list a key writes to: the first 12 hex characters of its sha256, never the key. */
+/** The do-not-contact list a key writes to: the first 12 hex characters of its sha256, never the key. @param {string} k */
 const listId = k => createHash("sha256").update(k).digest("hex").slice(0, 12);
 /** A send that did not go: real sending is off. */
+/** @returns {{ id: string, state: "dry-run" }} */
 const dryRun = () => ({ id: `dry-run-${randomUUID()}`, state: "dry-run" });
 const enc = encodeURIComponent;
-const list = r => (Array.isArray(r?.data) ? r.data : []);
-/** The address a reply is matched by: the one this app's first send named, else LinkedIn's own; a bare handle as an address. */
+/** The address a reply is matched by: the one this app's first send named, else LinkedIn's own; a bare handle as an address.
+    @param {import("./lib/answers.mjs").ThreadParticipant | undefined} p */
 const addressOf = p => {
   const v = [p?.person, p?.profile_url].find(filled) ?? null;
   return v && !/linkedin\.com\//i.test(v) ? `https://www.linkedin.com/in/${v.trim()}` : v;
 };
 
+/** @param {{ settings?: object | null, env?: import("../../../server/connectors/contracts/_shapes.mjs").Env,
+      db?: import("../../../server/connectors/contracts/_shapes.mjs").Db | null, key?: string | null }} [given] */
 export default function create({ settings = null, env = process.env, db = null, key = null } = {}) {
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   /* the live switch, read at each call: send(), and a campaign started, filled or resumed (each sends) */
@@ -148,6 +173,7 @@ export default function create({ settings = null, env = process.env, db = null, 
     return settingKey(env) || null;
   }
   /* one request; its sentences name the messaging service, and its busy is rate-limited (the messaging contract has no busy) */
+  /** @param {string} method @param {string} route @param {unknown} [body] @param {{ idem?: string, key?: string }} [with_] */
   async function call(method, route, body, { idem, key: k } = {}) {
     const use = k || (await keyNow());
     if (!use) throw new ConnectorError("not-connected", NO_KEY);
@@ -161,79 +187,88 @@ export default function create({ settings = null, env = process.env, db = null, 
 
   /* the sending member's own account, as the caller names it (a send's account, a campaign's accountId): it must be at the
      service and active. Never another account of the team in its place, not even the only one. */
-  /** Every item of a list, page after page; a list longer than READ_PAGES pages throws unavailable, never answers part of it. */
+  /** One page of a list, from its start or from the cursor the page before named. @param {string} route @param {string | null} cursor */
+  const pageOf = async (route, cursor) =>
+    Page.parse(
+      await call("GET", `${route}?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`)
+    );
+  /** Every item of a list, page after page; a list longer than READ_PAGES pages throws unavailable, never answers part of it.
+      @param {string} route */
   async function every(route) {
+    /** @type {unknown[]} */
     const out = [];
+    /** @type {string | null} */
     let cursor = null;
     for (let page = 0; page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await call(
-        "GET",
-        `${route}?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`
-      );
-      out.push(...list(r));
-      cursor = filled(r?.next_cursor) ? r.next_cursor : null;
+      const r = await pageOf(route, cursor);
+      out.push(...(r.data ?? []));
+      cursor = filled(r.next_cursor) ? r.next_cursor : null;
     }
     if (cursor) throw new ConnectorError("unavailable", "the list could not be read to its end");
     return out;
   }
 
+  /** @param {string | undefined} id */
   async function ownAccount(id) {
     if (!filled(id))
       throw new ConnectorError("invalid", "nothing was sent: name the member's own account to send from");
     let a;
     try {
-      a = await call("GET", `/accounts/${enc(id)}`);
+      a = Account.parse(await call("GET", `/accounts/${enc(id)}`));
     } catch (e) {
-      if (e.code === "not-found")
+      if (codeOf(e) === "not-found")
         throw new ConnectorError(
           "not-connected",
           "nothing was sent: the member's LinkedIn account is not at the messaging service: they sign in on Connections"
         );
       throw e;
     }
-    if (a?.id !== id || a.status !== "active")
+    if (a.id !== id || a.status !== "active")
       throw new ConnectorError(
         "not-connected",
-        `nothing was sent: the member's LinkedIn account is not active (${a?.status ?? "unknown"}): they sign in again on Connections`
+        `nothing was sent: the member's LinkedIn account is not active (${a.status ?? "unknown"}): they sign in again on Connections`
       );
     return id;
   }
 
+  /** @param {string} id @param {unknown} type */
   async function accountState(id, type) {
-    if (type === "account.disconnected") return STATE_OF.disconnected;
-    let a;
-    try {
-      a = await call("GET", `/accounts/${enc(id)}`);
-    } catch (e) {
-      if (e.code !== "not-found") throw e;
-      a = { status: "disconnected" };
-    }
-    return STATE_OF[a?.status] ?? ["out of date", "the messaging service names a state this app does not know"];
+    /** @type {string | undefined} */
+    let status = "disconnected";
+    if (type !== "account.disconnected")
+      try {
+        status = Account.parse(await call("GET", `/accounts/${enc(id)}`)).status;
+      } catch (e) {
+        if (codeOf(e) !== "not-found") throw e;
+      }
+    return STATE_OF[status ?? ""] ?? ["out of date", "the messaging service names a state this app does not know"];
   }
 
   /* a received message, read from its thread: the thread's last message when it is the one, else its messages, newest
      first, page after page (the event carries ids only) up to READ_PAGES pages; a thread gone is null (read as other); a
      message not found in them is reply-unread, so the core reads it again later and never takes it for another event */
+  /** @param {{ id: string, at: string }} head @param {EventDataRead & { thread_id: string, message_id: string }} d
+      @returns {Promise<Event | null>} */
   async function replyOf(head, d) {
-    const t = await call("GET", `/threads/${enc(d.thread_id)}`);
-    const last = t?.last_message,
+    const t = Thread.parse(await call("GET", `/threads/${enc(d.thread_id)}`));
+    const last = t.last_message,
       who = {
-        accountId: t.account_id ?? d.account_id,
+        accountId: t.account_id ?? d.account_id ?? "",
         threadId: d.thread_id,
         messageId: d.message_id,
         from: { name: filled(t.participant?.name) ? t.participant.name : null, profileUrl: addressOf(t.participant) }
       };
+    /** @type {typeof last | null} */
     let m =
       last?.message_id === d.message_id
         ? { ...last, direction: last.from === "them" ? "inbound" : "outbound", sent_at: last.at }
         : null;
-    for (let page = 0, cursor = null; !m && page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await call(
-        "GET",
-        `/threads/${enc(d.thread_id)}/messages?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`
-      );
-      m = list(r).find(x => x?.message_id === d.message_id) ?? null;
-      cursor = filled(r?.next_cursor) ? r.next_cursor : null;
+    /** @type {string | null} */
+    let cursor = null;
+    for (let page = 0; !m && page < READ_PAGES && (page === 0 || cursor); page++) {
+      const r = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor);
+      m = (r.data ?? []).map(x => Message.parse(x)).find(x => x.message_id === d.message_id) ?? null;
+      cursor = filled(r.next_cursor) ? r.next_cursor : null;
     }
     if (!m) return { ...head, type: "reply-unread", ...who };
     if (m.direction !== "inbound") return null;
@@ -242,23 +277,22 @@ export default function create({ settings = null, env = process.env, db = null, 
       at: filled(m.sent_at) ? m.sent_at : head.at,
       type: "reply",
       ...who,
-      text: typeof m.text === "string" ? m.text : "",
+      text: m.text ?? "",
       optOut: m.intent === "do_not_contact"
     };
   }
 
-  async function eventOf(e) {
-    const d = e.data && typeof e.data === "object" ? e.data : {};
-    const head = { id: e.id, at: e.created_at };
-    if (e.type === "message.received" && filled(d.thread_id) && filled(d.message_id)) {
-      const reply = await replyOf(head, d).catch(err => {
-        if (err?.code === "not-found") return null;
+  /** @param {{ id: string, at: string }} head @param {unknown} type @param {EventDataRead} d @returns {Promise<Event>} */
+  async function eventOf(head, type, d) {
+    if (type === "message.received" && filled(d.thread_id) && filled(d.message_id)) {
+      const reply = await replyOf(head, { ...d, thread_id: d.thread_id, message_id: d.message_id }).catch(err => {
+        if (codeOf(err) === "not-found") return null;
         throw err;
       });
       if (reply) return reply;
     }
-    if (ACCOUNT_EVENTS.has(e.type) && filled(d.id)) {
-      const [state, reason] = await accountState(d.id, e.type);
+    if (typeof type === "string" && ACCOUNT_EVENTS.has(type) && filled(d.id)) {
+      const [state, reason] = await accountState(d.id, type);
       /* signed in through a sign-in link: the link's id, so the core finds the member's row even after a restart */
       return {
         ...head,
@@ -269,17 +303,19 @@ export default function create({ settings = null, env = process.env, db = null, 
         ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {})
       };
     }
-    if (e.type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
-      const one = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch(err => {
-        if (err?.code === "not-found") return null;
+    if (type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
+      const got = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch(err => {
+        if (codeOf(err) === "not-found") return null;
         throw err;
       });
-      if (one && Number.isInteger(one.step)) {
+      const one = CampaignPerson.parse(got);
+      if (one.step !== undefined && Number.isInteger(one.step)) {
         const sent = one.current_send?.status === "sent",
-          [state, reason] = PERSON_OF[one.status] ?? ["going", null];
+          sentAt = one.current_send?.sent_at,
+          [state, reason] = PERSON_OF[one.status ?? ""] ?? ["going", null];
         return {
           ...head,
-          at: (sent && filled(one.current_send.sent_at) && one.current_send.sent_at) || head.at,
+          at: (sent && filled(sentAt) && sentAt) || head.at,
           type: "campaign-person",
           campaignId: d.campaign_id,
           personId: d.id,
@@ -289,15 +325,17 @@ export default function create({ settings = null, env = process.env, db = null, 
         };
       }
     }
-    return { ...head, type: "other", name: String(e.type) };
+    return { ...head, type: "other", name: String(type) };
   }
 
+  /** @param {import("./lib/answers.mjs").MadeRead} r */
   const done = r => {
-    if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered without an id");
+    if (!filled(r.id)) throw new ConnectorError("unavailable", "the messaging service answered without an id");
     return { id: r.id, status: String(r.status) };
   };
 
-  return {
+  /** @satisfies {MessagingConnector} */
+  const connector = {
     label: "Prism",
     connect: {
       needsKey: async () => !(await keyNow()),
@@ -314,6 +352,7 @@ export default function create({ settings = null, env = process.env, db = null, 
     },
 
     async send(input) {
+      /** @type {Partial<typeof input>} */
       const { channel, to, text, account } = input && typeof input === "object" ? input : {};
       if (!filled(to)) throw new ConnectorError("invalid", "Not sent: the address is empty");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
@@ -331,8 +370,8 @@ export default function create({ settings = null, env = process.env, db = null, 
         );
       const account_id = await ownAccount(account);
       const body = route === "/messages" ? { account_id, person: to.trim(), text } : { account_id, person: to.trim() };
-      const r = await call("POST", route, body, { idem: randomUUID() });
-      if (!filled(r?.id))
+      const r = Made.parse(await call("POST", route, body, { idem: randomUUID() }));
+      if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
       if (!ACCEPTED.has(r.status))
         throw new ConnectorError(
@@ -345,7 +384,7 @@ export default function create({ settings = null, env = process.env, db = null, 
     /* one message into a thread of the member's own account (POST /messages { account_id, thread_id, text }), the caller's key as
        its Idempotency-Key: asked again with it, the service answers the same send. Gated and checked as send() is: the account is
        read first, never another in its place, and the service refuses a thread that is not on that account. */
-    async reply({ account, threadId, text, key } = {}) {
+    async reply({ account, threadId, text, key }) {
       if (!filled(threadId)) throw new ConnectorError("invalid", "Not sent: name the conversation to answer");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
       if (!filled(key))
@@ -355,8 +394,8 @@ export default function create({ settings = null, env = process.env, db = null, 
         );
       if (!live()) return dryRun();
       const account_id = await ownAccount(account);
-      const r = await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key });
-      if (!filled(r?.id))
+      const r = Made.parse(await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key }));
+      if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
       if (!ACCEPTED.has(r.status))
         throw new ConnectorError(
@@ -368,7 +407,7 @@ export default function create({ settings = null, env = process.env, db = null, 
 
     /* the person on the team's own do-not-contact list (POST /opt-outs, kept per customer team): an entry already there answers as it
        is, so asking again is safe; it sends nothing, so it is not behind the live switch. Only a LinkedIn profile address is asked. */
-    async optOut({ person } = {}) {
+    async optOut({ person }) {
       if (!filled(person) || !PROFILE.test(person.trim()))
         throw new ConnectorError(
           "invalid",
@@ -377,8 +416,8 @@ export default function create({ settings = null, env = process.env, db = null, 
       /* the key is read once for this send, so the list it names is the one the entry went to, even if the key changes meanwhile */
       const k = await keyNow();
       if (!k) throw new ConnectorError("not-connected", NO_KEY);
-      const r = await call("POST", "/opt-outs", { person: person.trim() }, { key: k });
-      if (!filled(r?.id))
+      const r = Made.parse(await call("POST", "/opt-outs", { person: person.trim() }, { key: k }));
+      if (!filled(r.id))
         throw new ConnectorError(
           "unavailable",
           "the messaging service answered the do-not-contact entry without an id"
@@ -401,14 +440,16 @@ export default function create({ settings = null, env = process.env, db = null, 
         limit: String(PAGE),
         ...(since ? { since: new Date(since).toISOString() } : {})
       });
-      const threads = list(await call("GET", `/threads?${q}`))
-        .filter(t => filled(t?.id))
+      /** @type {import("../../../server/connectors/contracts/messaging.mjs").Thread[]} */
+      const threads = (Page.parse(await call("GET", `/threads?${q}`)).data ?? [])
+        .map(t => Thread.parse(t))
+        .flatMap(({ id, ...t }) => (filled(id) ? [{ id, ...t }] : []))
         .map(t => ({
           id: t.id,
           with: [t.participant?.name, t.participant?.person, t.participant?.profile_url].find(filled) ?? "someone",
           channel: "network",
           last: {
-            at: t.last_message?.at ?? t.updated_at,
+            at: t.last_message?.at ?? t.updated_at ?? "",
             from: t.last_message?.from === "them" ? "them" : "me",
             text: t.last_message?.text ?? ""
           }
@@ -424,56 +465,64 @@ export default function create({ settings = null, env = process.env, db = null, 
       return { live: live() };
     },
 
-    async signInLink({ member, accountId } = {}) {
+    async signInLink({ member, accountId }) {
       if (!filled(member)) throw new ConnectorError("invalid", "a sign-in link names its member");
-      const r = await call("POST", "/accounts/connect-links", {
-        name: member.trim().slice(0, 100),
-        ...(filled(accountId) ? { account_id: accountId } : {})
-      });
-      if (!filled(r?.id) || !/^https:\/\//.test(String(r.url)))
+      const r = Link.parse(
+        await call("POST", "/accounts/connect-links", {
+          name: member.trim().slice(0, 100),
+          ...(filled(accountId) ? { account_id: accountId } : {})
+        })
+      );
+      if (!filled(r.id) || !r.url || !/^https:\/\//.test(r.url))
         throw new ConnectorError("unavailable", "the messaging service answered the sign-in link without a link");
-      return { id: r.id, url: r.url, expiresAt: r.expires_at };
+      return { id: r.id, url: r.url, expiresAt: r.expires_at ?? "" };
     },
 
-    async readSignInLink({ id } = {}) {
+    async readSignInLink({ id }) {
       if (!filled(id)) throw new ConnectorError("invalid", "a sign-in link is read by its id");
-      const r = await call("GET", `/accounts/connect-links/${enc(id)}`);
+      const r = Link.parse(await call("GET", `/accounts/connect-links/${enc(id)}`));
       /* a state the service adds later reads as pending: the link still expires */
       return {
-        state: LINK_STATES.has(r?.status) ? r.status : "pending",
-        accountId: filled(r?.account_id) ? r.account_id : null
+        state: r.status === "used" || r.status === "expired" ? r.status : "pending",
+        accountId: filled(r.account_id) ? r.account_id : null
       };
     },
 
     async events({ after } = {}) {
       if (after !== undefined && !filled(after))
         throw new ConnectorError("invalid", "after is the id of the last event read");
-      const read = since =>
-        call("GET", `/events?${new URLSearchParams({ limit: String(PAGE), ...(since ? { since } : {}) })}`);
+      /** @param {string} [since] */
+      const read = async since =>
+        Page.parse(
+          await call("GET", `/events?${new URLSearchParams({ limit: String(PAGE), ...(since ? { since } : {}) })}`)
+        );
       /* the service keeps 30 days and refuses an event it no longer keeps as a cursor: read again from the oldest kept */
       const r = await read(after).catch(e => {
-        if (after && e.code === "refused") return read();
+        if (after && codeOf(e) === "refused") return read();
         throw e;
       });
-      const page = list(r).filter(e => filled(e?.id) && filled(e.created_at));
+      const page = (r.data ?? [])
+        .map(e => ServiceEvent.parse(e))
+        .flatMap(e => (filled(e.id) && filled(e.created_at) ? [{ ...e, id: e.id, at: e.created_at }] : []));
+      /** @type {Event[]} */
       const events = [];
-      for (const e of page) events.push(await eventOf(e));
-      return { events, after: page.at(-1)?.id ?? after ?? null, more: r?.has_more === true && page.length > 0 };
+      for (const { id, at, type, data } of page) events.push(await eventOf({ id, at }, type, data ?? {}));
+      return { events, after: page.at(-1)?.id ?? after ?? null, more: r.has_more === true && page.length > 0 };
     },
 
-    async ensureClient({ name } = {}) {
-      return { id: done(await call("POST", "/clients", { name })).id };
+    async ensureClient({ name }) {
+      return { id: done(Made.parse(await call("POST", "/clients", { name }))).id };
     },
-    async ensureRole({ clientId, title, description, mustHaves, key } = {}) {
+    async ensureRole({ clientId, title, description, mustHaves, key }) {
       if (!filled(key))
         throw new ConnectorError(
           "invalid",
           "a role is asked with the caller's own key, so asking again answers the same role"
         );
       const body = { client_id: clientId, title, description, must_haves: mustHaves };
-      return { id: done(await call("POST", "/roles", body, { idem: key })).id };
+      return { id: done(Made.parse(await call("POST", "/roles", body, { idem: key }))).id };
     },
-    async startCampaign({ roleId, accountId, name, steps, schedule, key, metadata } = {}) {
+    async startCampaign({ roleId, accountId, name, steps, schedule, key, metadata }) {
       if (!live()) return dryRun();
       if (!filled(key))
         throw new ConnectorError(
@@ -493,37 +542,39 @@ export default function create({ settings = null, env = process.env, db = null, 
         ...(schedule ? { schedule: { ...schedule, in_recipient_time: false } } : {}),
         ...(metadata ? { metadata } : {})
       };
-      return done((await call("POST", "/campaigns", body, { idem: key }))?.campaign);
+      return done(Started.parse(await call("POST", "/campaigns", body, { idem: key })).campaign);
     },
     /* the campaigns whose metadata holds every pair given (GET /campaigns, page after page up to READ_PAGES) */
-    async findCampaigns({ metadata } = {}) {
+    async findCampaigns({ metadata }) {
       const want = Object.entries(metadata && typeof metadata === "object" ? metadata : {});
+      /** @type {{ id: string, status: string, metadata: Record<string, string> }[]} */
       const campaigns = [];
-      for (const c of await every("/campaigns")) {
-        const m =
-          c?.metadata && typeof c.metadata === "object"
-            ? Object.fromEntries(Object.entries(c.metadata).filter(([, v]) => typeof v === "string"))
-            : {};
-        if (filled(c?.id) && want.every(([k, v]) => m[k] === v))
+      for (const x of await every("/campaigns")) {
+        const c = Campaign.parse(x);
+        const m = Object.fromEntries(
+          Object.entries(c.metadata ?? {}).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))
+        );
+        if (filled(c.id) && want.every(([k, v]) => m[k] === v))
           campaigns.push({ id: c.id, status: String(c.status), metadata: m });
       }
       return { campaigns };
     },
-    async readCampaign({ campaignId } = {}) {
-      return done(await call("GET", `/campaigns/${enc(campaignId)}`));
+    async readCampaign({ campaignId }) {
+      return done(Made.parse(await call("GET", `/campaigns/${enc(campaignId)}`)));
     },
     /* every person of the campaign, every page: where each stands, as a campaign-person event says it */
-    async listPeople({ campaignId } = {}) {
+    async listPeople({ campaignId }) {
       const people = (await every(`/campaigns/${enc(campaignId)}/people`))
-        .filter(x => filled(x?.id) && filled(x.person))
+        .map(x => CampaignPerson.parse(x))
+        .flatMap(({ id, person, ...x }) => (filled(id) && filled(person) ? [{ id, person, ...x }] : []))
         .map(x => {
           const sent = x.current_send?.status === "sent",
-            [state, reason] = PERSON_OF[x.status] ?? ["going", null];
+            [state, reason] = PERSON_OF[x.status ?? ""] ?? ["going", null];
           return {
             id: x.id,
             person: x.person,
             active: x.status === "active",
-            done: (Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
+            done: (x.step !== undefined && Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
             state,
             reason,
             joinedAt: filled(x.created_at) ? x.created_at : null
@@ -531,7 +582,7 @@ export default function create({ settings = null, env = process.env, db = null, 
         });
       return { people };
     },
-    async addPeople({ campaignId, people } = {}) {
+    async addPeople({ campaignId, people }) {
       const all = Array.isArray(people) ? people : [];
       const ok = all.filter(p => filled(p?.person) && PROFILE.test(p.person.trim()));
       const notProfile = all
@@ -543,16 +594,22 @@ export default function create({ settings = null, env = process.env, db = null, 
           "nobody was added: each person needs a LinkedIn profile address (linkedin.com/in/...)"
         );
       if (!live()) return dryRun();
-      const r = await call("POST", `/campaigns/${enc(campaignId)}/people`, {
-        people: ok.map(p => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) }))
-      });
-      const added = list({ data: r.added }).map(a => ({ id: a.id, person: a.person }));
-      const skipped = list({ data: r.skipped }).map(x => ({ person: x.person, reason: SKIP_OF[x.reason] ?? x.reason }));
+      const r = Added.parse(
+        await call("POST", `/campaigns/${enc(campaignId)}/people`, {
+          people: ok.map(p => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) }))
+        })
+      );
+      const added = (r.added ?? []).map(a => ({ id: a.id ?? "", person: a.person ?? "" }));
+      const skipped = (r.skipped ?? []).map(x => ({
+        person: x.person ?? "",
+        reason: SKIP_OF[x.reason ?? ""] ?? x.reason ?? ""
+      }));
       /* asked again after an answer that was lost: the people it took then are read back, with their ids */
       if (skipped.some(x => x.reason === "already-in")) {
-        for (const x of await every(`/campaigns/${enc(campaignId)}/people`)) {
-          const k = skipped.findIndex(y => y.reason === "already-in" && y.person === x?.person);
-          if (k >= 0 && filled(x.id)) {
+        for (const one of await every(`/campaigns/${enc(campaignId)}/people`)) {
+          const x = CampaignPerson.parse(one);
+          const k = skipped.findIndex(y => y.reason === "already-in" && y.person === x.person);
+          if (k >= 0 && filled(x.id) && x.person !== undefined) {
             added.push({ id: x.id, person: x.person });
             skipped.splice(k, 1);
           }
@@ -560,26 +617,39 @@ export default function create({ settings = null, env = process.env, db = null, 
       }
       return { added, skipped: [...skipped, ...notProfile] };
     },
-    async setCampaignStatus({ campaignId, status } = {}) {
+    async setCampaignStatus({ campaignId, status }) {
       /* a resume sends; a pause or a stop only sends less, so it always goes */
       if (status === "active" && !live()) return dryRun();
-      return done(await call("PATCH", `/campaigns/${enc(campaignId)}`, { status }));
+      return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, { status })));
     },
     /* the most the account sends a day, changed only where it differs from what the service says; the service's own most
        is the most asked; its answer is the one in force. It sends nothing, so it goes with real sending off. */
-    async setDailyLimits({ accountId, invitations, messages } = {}) {
+    async setDailyLimits({ accountId, invitations, messages }) {
       if (!filled(accountId)) throw new ConnectorError("invalid", "the daily limits are of one account");
-      const a = await call("GET", `/accounts/${enc(accountId)}`);
+      const a = Account.parse(await call("GET", `/accounts/${enc(accountId)}`));
       const want = {
         daily_limit: Math.max(1, Math.min(MOST.invitations, Math.floor(invitations))),
         message_daily_limit: Math.max(1, Math.min(MOST.messages, Math.floor(messages)))
       };
-      const change = Object.fromEntries(Object.entries(want).filter(([k, v]) => Number.isFinite(v) && a?.[k] !== v));
-      const now = Object.keys(change).length ? await call("PATCH", `/accounts/${enc(accountId)}`, change) : a;
-      return { invitations: now.daily_limit, messages: now.message_daily_limit };
+      const change = {
+        ...(Number.isFinite(want.daily_limit) && a.daily_limit !== want.daily_limit
+          ? { daily_limit: want.daily_limit }
+          : {}),
+        ...(Number.isFinite(want.message_daily_limit) && a.message_daily_limit !== want.message_daily_limit
+          ? { message_daily_limit: want.message_daily_limit }
+          : {})
+      };
+      const now = Object.keys(change).length
+        ? Account.parse(await call("PATCH", `/accounts/${enc(accountId)}`, change))
+        : a;
+      return {
+        invitations: now.daily_limit ?? want.daily_limit,
+        messages: now.message_daily_limit ?? want.message_daily_limit
+      };
     },
-    async removePerson({ campaignId, personId } = {}) {
-      return done(await call("DELETE", `/campaigns/${enc(campaignId)}/people/${enc(personId)}`));
+    async removePerson({ campaignId, personId }) {
+      return done(Made.parse(await call("DELETE", `/campaigns/${enc(campaignId)}/people/${enc(personId)}`)));
     }
   };
+  return connector;
 }

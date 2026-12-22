@@ -1,8 +1,9 @@
 /* The file-reading contract: read() turns a resume or a document into text. Guide: docs/connectors/file-reading.md. */
 
 import { z } from "zod";
+import { contract } from "./_shapes.mjs";
 
-export default {
+const spec = contract({
   kind: "file-reading",
   functions: {
     read: {
@@ -13,4 +14,7 @@ export default {
       words: "the text of one file; pages: the number of pages, or null when the type has none"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} FileReadingConnector */

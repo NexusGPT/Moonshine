@@ -5,6 +5,7 @@
    `date` → at, `id` → id and Unipile id. */
 
 import { messageSchema } from "../../../../src/contracts/index.mjs";
+import { Mail, itemsOf } from "./answers.mjs";
 import { callUnipile } from "./client.mjs";
 import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
@@ -16,7 +17,7 @@ import { productName } from "../../../../server/settings/load.mjs";
  * @param {{ memberId: string, accounts: object[], threadId: string, unipileThreadId?: string|null, cursor?: string|null }} input
  */
 export async function listEmails(
-  { memberId, accounts, threadId, unipileThreadId = null, cursor = null } = {},
+  { memberId, accounts, threadId, unipileThreadId = null, cursor = null },
   env = process.env
 ) {
   const account = accountFor(memberId, accounts, "Outlook");
@@ -35,9 +36,9 @@ export async function listEmails(
     },
     env
   );
-  if (!Array.isArray(answer.items))
-    throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
-  const messages = answer.items.map(m => {
+  const items = itemsOf(answer, Mail);
+  if (!items) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+  const messages = items.map(m => {
     if (m.account_id !== account.unipileAccountId)
       throw new UnipileAdapterError("forbidden", "Unipile answered a mail of another account; it is not shown");
     const out = m.role === "sent";
@@ -45,7 +46,7 @@ export async function listEmails(
       id: m.id,
       connectionId: account.id,
       threadId,
-      text: typeof m.body_plain === "string" ? m.body_plain : "",
+      text: m.body_plain ?? "",
       at: toIsoTime(m.date),
       sample: false,
       direction: out ? "out" : "in",

@@ -2,6 +2,7 @@
    The key is the Nexus key of the CRM tool; the tool id and the credential id stay on the server. Test posts the typed
    key (or nothing, to test the kept one) to the connector's own test; the window answers once: connected, failed with
    the reason, or closed. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the CRM",

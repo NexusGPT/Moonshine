@@ -453,7 +453,7 @@ test("what the service cannot search is named in notSearched with why, and never
     assert.equal(words.includes(w), false, w);
   assert.throws(
     () => criteriaBody(criteria({ zip: f(["9000 Ghent"]) })),
-    e => e.code === "invalid",
+    { code: "invalid" },
     "nothing the service can use"
   );
 });
@@ -556,7 +556,7 @@ test("years: whole years of 0 to 60, the first no more than the second, sent as 
   for (const [range, yearsMin] of [[[15, 5]], [[5, 70]], [[-1, 5]], [[2.5, 5]], [null, 61]]) {
     assert.throws(
       () => yrs(range, yearsMin),
-      e => e.code === "invalid",
+      { code: "invalid" },
       JSON.stringify([range, yearsMin])
     );
   }
@@ -570,6 +570,6 @@ test("the sentence: a clause too long is named and left out; a search whose sent
   assert.ok(QUERY_MAX < `with ${long.join(" or ")}`.length);
   assert.throws(
     () => criteriaBody(criteria({ key: f(long, { groups: [long] }) })),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
 });
