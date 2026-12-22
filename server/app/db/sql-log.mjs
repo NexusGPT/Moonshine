@@ -13,11 +13,17 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+/** @type {AsyncLocalStorage<{ requestId: string, statements: number }>} */
 const scope = new AsyncLocalStorage();
 const MAX_TEXT = 200;
 export const SLOW_MS = 500;
 
-/** Run `fn` with a fresh statement counter bound to `requestId`. */
+/**
+ * Run `fn` with a fresh statement counter bound to `requestId`.
+ * @template T
+ * @param {string} requestId
+ * @param {() => T} fn
+ */
 export function withRequestScope(requestId, fn) {
   return scope.run({ requestId, statements: 0 }, fn);
 }
@@ -27,12 +33,14 @@ export function statementCount() {
   return scope.getStore()?.statements ?? 0;
 }
 
+/** @param {string} text */
 const oneLine = text => {
   const flat = String(text).replace(/\s+/g, " ").trim();
   return flat.length > MAX_TEXT ? `${flat.slice(0, MAX_TEXT)}…` : flat;
 };
 
-/** Count one statement and write its log line, when it is due. `outcome` is "ok" or the error code. */
+/** Count one statement and write its log line, when it is due. `outcome` is "ok" or the error code.
+    @param {string} text @param {number} ms */
 export function noteStatement(text, ms, outcome = "ok") {
   const store = scope.getStore();
   if (store) store.statements += 1;

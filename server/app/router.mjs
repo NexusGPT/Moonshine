@@ -38,6 +38,7 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { faultOf } from "./db/database.mjs";
 import { readDatabaseHealth } from "./db/health.mjs";
 import { withRequestScope, statementCount } from "./db/sql-log.mjs";
 
@@ -51,6 +52,8 @@ const BODY_LIMIT = 1_048_576;
 const HEALTH_PATH = "/api/health";
 
 /** docs/CONTRACT.md "Error shape": code -> HTTP status. */
+/** @typedef {"invalid" | "unauthenticated" | "forbidden" | "not-found" | "conflict" | "refused" | "unavailable" | "internal"} ErrorCode */
+/** @type {Record<ErrorCode, number>} */
 export const ERROR_STATUS = {
   invalid: 400,
   unauthenticated: 401,
@@ -62,7 +65,30 @@ export const ERROR_STATUS = {
   internal: 500
 };
 
+/**
+ * What every handler, read and use case of a request receives (the header, "THE HANDLER").
+ * @typedef {{
+ *   req: import("node:http").IncomingMessage,
+ *   res: import("node:http").ServerResponse,
+ *   url: URL,
+ *   requestId: string,
+ *   twin: boolean,
+ *   db: import("./db/database.mjs").Database,
+ *   params: Record<string, string>,
+ *   query: URLSearchParams,
+ *   readJson: () => Promise<unknown>,
+ *   json: (status: number, body: unknown) => void,
+ *   fail: (code: ErrorCode, message: string, field?: string | null) => never
+ * }} Ctx
+ */
+/**
+ * One route of a route file, as it declares it.
+ * @typedef {{ method: string, path: string, handler: (ctx: Ctx) => unknown, twin?: boolean }} Route
+ */
+/** @typedef {{ method: string, path: string, segments: string[], handler: Route["handler"], file: string, statics: number }} TableRoute */
+
 export class ApiError extends Error {
+  /** @param {ErrorCode} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.name = "ApiError";
@@ -71,12 +97,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Every route file under `roots`, sorted, helpers and tests left out. */
+/** Every route file under `roots`, sorted, helpers and tests left out. @param {string[]} roots */
 function routeFiles(roots) {
   const files = [];
   for (const root of roots) {
     if (!existsSync(root)) continue;
-    for (const rel of readdirSync(root, { recursive: true })) {
+    for (const rel of readdirSync(root, { recursive: true, encoding: "utf8" })) {
       const name = path.basename(rel);
       if (!name.endsWith(".mjs") || name.startsWith("_") || name.endsWith(".test.mjs")) continue;
       files.push(path.join(root, rel));
@@ -85,13 +111,16 @@ function routeFiles(roots) {
   return files.sort();
 }
 
+/** @param {string} p */
 const segmentsOf = p => p.split("/").filter(Boolean);
 // Two paths collide when they match the same URLs: parameter names do not matter.
+/** @param {string} method @param {string} p */
 const shapeOf = (method, p) =>
   `${method} /${segmentsOf(p)
     .map(s => (s.startsWith(":") ? ":" : s))
     .join("/")}`;
 
+/** What is wrong with a declared route, or null: a route file is any module of the folder, checked here. @param {Route} r */
 function checkRoute(r) {
   if (!r || typeof r !== "object") return "a route is not an object";
   if (!METHODS.has(r.method)) return `method ${JSON.stringify(r.method)} is not one of ${[...METHODS].join(", ")}`;
@@ -104,8 +133,10 @@ function checkRoute(r) {
   return null;
 }
 
+/** @param {TableRoute} route @param {string[]} segs */
 function match(route, segs) {
   if (route.segments.length !== segs.length) return null;
+  /** @type {Record<string, string>} */
   const params = {};
   for (let i = 0; i < segs.length; i++) {
     const s = route.segments[i];
@@ -120,6 +151,7 @@ function match(route, segs) {
   return params;
 }
 
+/** @param {import("node:http").IncomingMessage} req @returns {Promise<unknown>} */
 async function readJson(req) {
   const chunks = [];
   let size = 0;
@@ -138,22 +170,26 @@ async function readJson(req) {
 }
 
 /**
- * @param {{ db: object, twin?: boolean, roots?: string[] }} options
+ * @param {{ db: import("./db/database.mjs").Database, twin?: boolean, roots?: string[] }} options
  */
 export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_ROOTS }) {
+  /** @type {TableRoute[]} */
   const table = [];
   const taken = new Map([[shapeOf("GET", HEALTH_PATH), "built-in health route"]]);
+  /** @type {{ file: string, reason: string }[]} */
   const failed = [];
   let twinSkipped = 0;
   const files = routeFiles(roots);
+  /** @param {string} f */
   const rel = f => path.relative(REPO, f);
 
   for (const file of files) {
+    /** @type {{ routes: Route[] }} */
     let mod;
     try {
       mod = await import(pathToFileURL(file).href);
     } catch (e) {
-      failed.push({ file: rel(file), reason: `import failed: ${e.message}` });
+      failed.push({ file: rel(file), reason: `import failed: ${faultOf(e).message}` });
       continue;
     }
     if (!Array.isArray(mod.routes)) {
@@ -211,6 +247,7 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     failed
   });
 
+  /** @param {Ctx["res"]} res @param {string} requestId @param {number} status @param {unknown} body */
   function sendJson(res, requestId, status, body) {
     if (res.headersSent) return;
     res.writeHead(status, {
@@ -222,23 +259,26 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     res.end(JSON.stringify(body));
   }
 
+  /** @param {Ctx["res"]} res @param {string} requestId @param {unknown} err */
   function sendError(res, requestId, err) {
+    const fault = faultOf(err);
     const code =
       err instanceof ApiError
         ? err.code
-        : err?.name === "DatabaseError"
-          ? err.code === "unavailable" || err.code === "not-configured"
+        : fault.name === "DatabaseError"
+          ? fault.code === "unavailable" || fault.code === "not-configured"
             ? "unavailable"
             : "internal"
           : "internal";
     const known = err instanceof ApiError || code === "unavailable";
-    if (!known) console.error(`[router] req=${requestId} internal: ${err?.stack ?? err}`);
-    const message = known ? err.message : `internal error (request ${requestId})`;
+    if (!known) console.error(`[router] req=${requestId} internal: ${fault.stack ?? err}`);
+    const message = known ? fault.message : `internal error (request ${requestId})`;
     sendJson(res, requestId, ERROR_STATUS[code], {
       error: { code, message, field: err instanceof ApiError ? err.field : null }
     });
   }
 
+  /** @param {Ctx} ctx */
   async function health(ctx) {
     const database = await readDatabaseHealth(db);
     const routes = report();
@@ -246,10 +286,11 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     return ctx.json(ok ? 200 : 503, { ok, database, routes });
   }
 
-  /** Answers every /api/* request. */
+  /** Answers every /api/* request. @param {Ctx["req"]} req @param {Ctx["res"]} res @param {URL} url */
   async function handle(req, res, url) {
     const requestId = randomUUID().slice(0, 8);
     return withRequestScope(requestId, async () => {
+      /** @type {Ctx} */
       const ctx = {
         req,
         res,
@@ -290,7 +331,7 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
         return sendJson(res, requestId, 200, value);
       } catch (err) {
         if (res.headersSent) {
-          console.error(`[router] req=${requestId} failed after answering: ${err?.message ?? err}`);
+          console.error(`[router] req=${requestId} failed after answering: ${faultOf(err).message ?? err}`);
           if (!res.writableEnded) res.end();
           return;
         }

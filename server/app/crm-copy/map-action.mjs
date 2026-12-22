@@ -6,10 +6,11 @@ import { attrsOf, idOf, text, int, isoTs, relId, relType } from "./common.mjs";
 
 const KINDS = new Set(["candidate", "resource", "company", "contact", "opportunity"]);
 
+/** @param {unknown} row a record of the CRM */
 export function mapActionList(row) {
   const a = attrsOf(row);
   const type = relType(row, "dependsOn");
-  const kind = KINDS.has(type) ? type : "other";
+  const kind = type !== null && KINDS.has(type) ? type : "other";
   const aboutId = relId(row, "dependsOn");
   return {
     crm_id: idOf(row),

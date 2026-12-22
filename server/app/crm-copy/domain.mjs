@@ -84,10 +84,11 @@ export const FREE_MAIL = Object.freeze([
 ]);
 const FREE = new Set(FREE_MAIL);
 
-/** Whether a domain is a free mail service. */
+/** Whether a domain is a free mail service. @param {string} domain */
 export const isFree = domain => FREE.has(domain);
 
-/** The domain of a web address ("HTTP://WWW.Acme.com:8080/a?x=1" -> "acme.com"), or null when it is not one. */
+/** The domain of a web address ("HTTP://WWW.Acme.com:8080/a?x=1" -> "acme.com"), or null when it is not one.
+    @param {unknown} url */
 export function domainOfWebsite(url) {
   if (typeof url !== "string") return null;
   let s = url.trim().toLowerCase();
@@ -102,7 +103,7 @@ export function domainOfWebsite(url) {
   return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) ? s : null;
 }
 
-/** The domain of a mail address, or null. */
+/** The domain of a mail address, or null. @param {unknown} mail */
 export function domainOfMail(mail) {
   if (typeof mail !== "string") return null;
   const at = mail.lastIndexOf("@");
@@ -115,7 +116,8 @@ export function domainOfMail(mail) {
   return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(d) ? d : null;
 }
 
-/** @returns {{ domain: string|null, source: "website"|"contacts"|null }} */
+/** @param {{ website: unknown, emails?: unknown[] | null }} client
+    @returns {{ domain: string|null, source: "website"|"contacts"|null }} */
 export function pickDomain({ website, emails }) {
   const w = domainOfWebsite(website);
   if (w) return { domain: w, source: "website" };

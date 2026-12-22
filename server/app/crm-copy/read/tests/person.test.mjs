@@ -14,7 +14,10 @@ const plainText = v => (personRead.plainText ? personRead.plainText(v) : assert.
 const STATEMENTS_67CA29F = { "candidate:990001": 4, "candidate:990004": 3, "candidate:777": 4 };
 
 const cap = captureConsole();
-let world, db;
+/** @type {Awaited<ReturnType<typeof enterWorld>>} */
+let world;
+/** @type {import("../../schema.mjs").Database} */
+let db;
 before(async () => {
   world = await enterWorld();
   db = world.db;

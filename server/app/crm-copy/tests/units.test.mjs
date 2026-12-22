@@ -16,6 +16,7 @@ const { mapContactList } = await loadEngine("map-contact.mjs");
 const { mapPositioningList } = await loadEngine("map-positioning.mjs");
 const { mapActionList } = await loadEngine("map-action.mjs");
 const cap = captureConsole();
+/** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
 before(async () => {
   scratch = await makeScratch();

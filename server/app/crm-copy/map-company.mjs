@@ -3,6 +3,7 @@
 
 import { attrsOf, idOf, text, int, isoTs, relId, plain } from "./common.mjs";
 
+/** @param {unknown} row a record of the CRM */
 export function mapCompanyList(row) {
   const a = attrsOf(row);
   const name = text(a.name) ?? "";
@@ -24,7 +25,7 @@ export function mapCompanyList(row) {
   };
 }
 
-/** The columns the full record adds or refreshes, with the whole answer under `information`. */
+/** The columns the full record adds or refreshes, with the whole answer under `information`. @param {unknown} info */
 export function mapCompanyDetail(info) {
   const a = attrsOf(info);
   return {

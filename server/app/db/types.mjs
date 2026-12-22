@@ -14,14 +14,17 @@
 import pg from "pg";
 
 const OID = { INT8: 20, DATE: 1082, TIMESTAMP: 1114, TIMESTAMPTZ: 1184 };
+/** @param {number} oid */
 const base = oid => pg.types.getTypeParser(oid, "text");
 const parseTimestamptz = base(OID.TIMESTAMPTZ);
 
+/** @param {string} text */
 const toIsoUtc = text => {
   const d = parseTimestamptz(text);
   return d instanceof Date && Number.isFinite(d.getTime()) ? d.toISOString() : text;
 };
 
+/** @type {Record<number, (text: string) => unknown>} */
 const PARSERS = {
   [OID.DATE]: text => text,
   [OID.TIMESTAMPTZ]: toIsoUtc,
@@ -32,7 +35,7 @@ const PARSERS = {
   }
 };
 
-/** The `types` option of the Moonshine pool. */
+/** The `types` option of the Moonshine pool. @type {{ getTypeParser: (oid: number, format?: string) => (text: string) => unknown }} */
 export const appTypes = {
   getTypeParser(oid, format) {
     if (format !== "binary" && PARSERS[oid]) return PARSERS[oid];

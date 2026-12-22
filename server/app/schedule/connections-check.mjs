@@ -51,7 +51,7 @@ export async function testAccount(connector) {
 }
 
 /**
- * @param {{ db: object, connectors: object, now?: Date }} o
+ * @param {{ db: import("../db/database.mjs").Queryable, connectors: object, now?: Date }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runConnectionsCheck({ db, connectors, now = new Date() }) {

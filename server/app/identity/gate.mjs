@@ -13,6 +13,7 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { faultOf } from "../db/database.mjs";
 import { DEFAULT_ROUTE_ROOTS } from "../router.mjs";
 import { loadSettings } from "../../settings/load.mjs";
 import { resolveCaller } from "./caller.mjs";
@@ -27,9 +28,13 @@ export const SCHEDULE_PREFIX = "/api/schedule/";
 /* The routes answered before a sign-in. Each connector assignment that needs an address an outside service calls (a timer,
    a webhook) adds it here with its own secret check and its own test; until then those addresses stay closed. */
 export const OPEN_ROUTES = new Set(["GET /api/health", "GET /api/v3/boot/app", "GET /api/welcome"]);
-/** The 401 words, with the product's name from the settings (a copy renamed by its settings says its own name). */
+/** The 401 words, with the product's name from the settings (a copy renamed by its settings says its own name). @param {string} productName */
 export const unauthenticatedWords = productName => `sign in to use ${productName}`;
 
+/** @typedef {import("../router.mjs").Ctx} Ctx */
+/** A connector's own handler of its addresses. @typedef {{ handler?: (req: Ctx["req"], res: Ctx["res"]) => unknown }} OwnHandler */
+
+/** @param {Ctx["res"]} res @param {number} status @param {unknown} body */
 function sendJson(res, status, body) {
   if (res.headersSent) return;
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -38,8 +43,11 @@ function sendJson(res, status, body) {
 
 /* The routes the router declares, read the way it reads them (route files of its roots), so an address no route
    declares keeps the router's own 404 even signed out (it shows nothing). Loaded once, on the first request. */
+/** @param {string} dir @returns {string[]} */
 function routeFiles(dir) {
+  /** @type {string[]} */
   const out = [];
+  /** @type {string[]} */
   let names = [];
   try {
     names = readdirSync(dir);
@@ -53,7 +61,10 @@ function routeFiles(dir) {
   }
   return out;
 }
+/** @typedef {{ method: string, segs: string[] }} Pattern */
+/** @param {string[]} roots */
 async function routePatterns(roots) {
+  /** @type {Pattern[]} */
   const list = [];
   for (const f of roots.flatMap(routeFiles)) {
     let mod;
@@ -68,6 +79,7 @@ async function routePatterns(roots) {
   }
   return list;
 }
+/** @param {Pattern} pattern @param {string[]} segs */
 const matches = (pattern, segs) =>
   pattern.segs.length === segs.length && pattern.segs.every((s, i) => s.startsWith(":") || s === segs[i]);
 
@@ -88,7 +100,8 @@ export function appOrigins(env = process.env) {
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const FOREIGN_WRITE = "a change is accepted only from this app's own pages";
 export const NOT_JSON = "a change is sent as JSON (content-type application/json)";
-/** Why a request that changes something is refused, or null: its Origin (else its Referer) must be the app's own address, its body JSON. */
+/** Why a request that changes something is refused, or null: its Origin (else its Referer) must be the app's own address, its body JSON.
+    @param {import("./signin.mjs").Asked} req @param {Set<string>} origins */
 export function writeRefusal(req, origins) {
   const origin = req.headers.origin;
   if (typeof origin === "string" && origin !== "") {
@@ -102,6 +115,14 @@ export function writeRefusal(req, origins) {
   return null;
 }
 
+/**
+ * @param {{
+ *   app: { handle: (req: Ctx["req"], res: Ctx["res"], url: URL) => unknown },
+ *   signIn?: (import("./signin.mjs").SignIn & OwnHandler) | null,
+ *   scheduledJobs?: OwnHandler | null, twin?: boolean, roots?: string[], productName?: string,
+ *   env?: Partial<NodeJS.ProcessEnv>
+ * }} deps
+ */
 export function createRequestHandler({
   app,
   signIn = null,
@@ -113,12 +134,15 @@ export function createRequestHandler({
 }) {
   const unauthenticated = unauthenticatedWords(productName);
   const origins = new Set(appOrigins(env));
+  /** @type {Promise<Pattern[]> | null} */
   let patterns = null;
+  /** @param {string | undefined} method @param {string} pathname */
   const known = async (method, pathname) => {
     patterns ??= routePatterns(roots);
     const segs = pathname.split("/").filter(Boolean);
     return (await patterns).some(p => p.method === method && matches(p, segs));
   };
+  /** @param {Ctx["req"]} req @param {Ctx["res"]} res @param {URL} url */
   return async function handleApi(req, res, url) {
     if (url.pathname.startsWith(AUTH_PREFIX)) {
       if (typeof signIn?.handler === "function") return signIn.handler(req, res);
@@ -146,7 +170,7 @@ export function createRequestHandler({
     // Never open by absence: holding no sign-in connector, every closed route answers 401 (caller.mjs would read an
     // in-process test's headers when none was handed over; the start's handler never lets it).
     // A change (every method but GET, HEAD and OPTIONS) to a closed route: only from the app's own pages, as JSON.
-    if (!SAFE_METHODS.has(req.method)) {
+    if (!SAFE_METHODS.has(req.method ?? "")) {
       const why = writeRefusal(req, origins);
       if (why) return sendJson(res, 403, { error: { code: "forbidden", message: why, field: null } });
     }
@@ -155,8 +179,9 @@ export function createRequestHandler({
     let caller;
     try {
       caller = await resolveCaller({ req, twin, requestId: "gate" });
-    } catch (e) {
-      console.error(`[identity] the sign-in did not answer: ${e?.code ?? e?.name ?? ""} ${e?.message ?? e}`);
+    } catch (thrown) {
+      const e = faultOf(thrown);
+      console.error(`[identity] the sign-in did not answer: ${e.code ?? e.name ?? ""} ${e.message ?? thrown}`);
       return sendJson(res, 503, {
         error: { code: "unavailable", message: "the sign-in did not answer: try again in a moment", field: null }
       });

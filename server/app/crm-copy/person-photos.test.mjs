@@ -25,7 +25,16 @@ const BASE = "/api/v3/copy";
 const DAY = "2026-12-06";
 const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
-let scratch, db, server, base, root;
+/** @type {import("./tests/scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("./schema.mjs").Database} */
+let db;
+/** @type {http.Server} */
+let server;
+/** @type {string} */
+let base;
+/** @type {string} */
+let root;
 
 /* ---- invented people: [id, first, last, removed] ---- */
 const PEOPLE = [

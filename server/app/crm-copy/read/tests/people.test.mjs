@@ -11,7 +11,10 @@ import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, assertShape, allKeys, textOf, SHAPES } from "./_call.mjs";
 
 const cap = captureConsole();
-let world, db;
+/** @type {Awaited<ReturnType<typeof enterWorld>>} */
+let world;
+/** @type {import("../../schema.mjs").Database} */
+let db;
 before(async () => {
   world = await enterWorld();
   db = world.db;

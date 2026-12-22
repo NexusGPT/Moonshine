@@ -2,6 +2,7 @@
 
 import { attrsOf, idOf, text, int, isoTs, relId } from "./common.mjs";
 
+/** @param {unknown} row a record of the CRM */
 export function mapContactList(row) {
   const a = attrsOf(row);
   return {

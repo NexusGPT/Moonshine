@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 import { captureConsole } from "../../tests/scratch-db.mjs";
 import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.mjs";
 import { enterWorld, WORLD } from "./_world.mjs";
-import { call, BASE, assertShape, allKeys, textOf, refused, SHAPES } from "./_call.mjs";
+import { call, BASE, assertShape, allKeys, textOf, refused, SHAPES, RULE_SHAPE } from "./_call.mjs";
 import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs";
 
 const cap = captureConsole();
-let world, db;
+/** @type {Awaited<ReturnType<typeof enterWorld>>} */
+let world;
+/** @type {import("../../schema.mjs").Database} */
+let db;
 before(async () => {
   world = await enterWorld();
   db = world.db;
@@ -421,7 +424,7 @@ test("7 ?name=: one client answers it; two of one name answer a pick; none answe
 });
 
 /* ---- the relationship level and the counts of proposals on a client (RELATIONSHIP.md "The rule as the lanes build it"; the numbers are in the shapes file) ---- */
-const ruleOf = () => SHAPES.relationshipRule;
+const ruleOf = () => RULE_SHAPE;
 const levelOf = z => ruleOf().levelFromZ.find(([, min]) => min === null || z >= min)[0];
 /** The relationship of every client by the rule, from the stored needs: an oracle that shares no code with the server. */
 async function relationshipOracle() {

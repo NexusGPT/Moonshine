@@ -7,7 +7,7 @@
 /**
  * The body of the request, as the schema answers it; a body the schema refuses fails `invalid`.
  * @template {import("zod").ZodType} S
- * @param {{ readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} ctx
+ * @param {Pick<import("../router.mjs").Ctx, "readJson" | "fail">} ctx
  * @param {S} schema
  * @returns {Promise<import("zod").output<S>>}
  */

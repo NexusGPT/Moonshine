@@ -46,6 +46,7 @@ const CUT = 0.6,
 /** Thrown when the calls of a run must end: reason "cap" (too many pauses in a row, code "rate-limited"), "refused-all" (code: the
     failure's code), "budget" (code "budget"), "stop" or "superseded" (no code). */
 export class PaceHalt extends Error {
+  /** @param {string} reason @param {string | null} [code] */
   constructor(reason, code = null) {
     super(reason);
     this.name = "PaceHalt";
@@ -54,6 +55,7 @@ export class PaceHalt extends Error {
   }
 }
 
+/** @param {unknown} v @param {number} lo @param {number} hi */
 const wholeIn = (v, lo, hi) => {
   if (v === undefined || v === null || String(v).trim() === "") return null;
   const n = Number(v);
@@ -68,8 +70,25 @@ export function budgetSettings(env = process.env) {
   };
 }
 
+/** @param {number} ms */
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
 
+/**
+ * @typedef {{ made: number, refused: number, failed: number }} CallCounts
+ * @typedef {ReturnType<typeof createCallGuard>} CallGuard
+ * @typedef {ReturnType<typeof createPace>} Pace
+ * @typedef {{ epoch: number }} Ticket
+ */
+/**
+ * @param {{
+ *   perRun?: number | null,
+ *   perDay?: number | null,
+ *   dayBase?: (day: string) => Promise<number> | number,
+ *   now?: () => number,
+ *   start?: { calls?: Partial<CallCounts>, byDay?: Record<string, number> } | null,
+ *   threshold?: number
+ * }} [options]
+ */
 export function createCallGuard({
   perRun = null,
   perDay = null,
@@ -83,10 +102,13 @@ export function createCallGuard({
     refused: Number(start?.calls?.refused) || 0,
     failed: Number(start?.calls?.failed) || 0
   };
+  /** @type {Record<string, number>} */
   const byDay = { ...(start?.byDay && typeof start.byDay === "object" ? start.byDay : {}) };
+  /** @type {Map<string, number>} */
   const bases = new Map(); /* day -> calls of the other runs that day, read once */
+  /** @type {string | null} */
+  let rowCode = null;
   let loopMade = 0,
-    rowCode = null,
     rowId = 0;
   const row = new Set();
 
@@ -94,14 +116,16 @@ export function createCallGuard({
     if (perRun !== null && loopMade >= perRun) throw new PaceHalt("budget", "budget");
     const day = dayOf(now());
     if (perDay !== null) {
-      if (!bases.has(day)) bases.set(day, Number(await dayBase(day)) || 0);
-      if (bases.get(day) + (byDay[day] ?? 0) >= perDay) throw new PaceHalt("budget", "budget");
+      const base = bases.get(day) ?? (Number(await dayBase(day)) || 0);
+      bases.set(day, base);
+      if (base + (byDay[day] ?? 0) >= perDay) throw new PaceHalt("budget", "budget");
     }
     loopMade += 1;
     calls.made += 1;
     byDay[day] = (byDay[day] ?? 0) + 1;
   }
 
+  /** @param {string} key @param {string | null} code */
   function after(key, code) {
     if (code === "rate-limited") {
       calls.refused += 1;
@@ -136,6 +160,18 @@ export function paceSettings(env = process.env) {
   return { perMinute: Math.min(perMinute, ceiling), ceiling };
 }
 
+/**
+ * @param {{
+ *   perMinute?: number,
+ *   floor?: number,
+ *   ceiling?: number,
+ *   pauseMs?: number,
+ *   maxPauses?: number,
+ *   now?: () => number,
+ *   sleep?: (ms: number) => Promise<unknown>,
+ *   log?: (code: string, counts: Record<string, number>) => void
+ * }} [options]
+ */
 export function createPace({
   perMinute = PACE_DEFAULTS.perMinute,
   floor = PACE_DEFAULTS.floor,
@@ -148,14 +184,16 @@ export function createPace({
 } = {}) {
   let top = Math.max(floor, ceiling);
   let pace = Math.min(top, Math.max(floor, perMinute));
+  /** @type {string | null} */
+  let halted = null;
+  /** @type {string | null} */
+  let haltCode = null;
   let nextAt = 0,
     pausedUntil = 0,
     epoch = 0,
     clean = 0,
     refusedCount = 0,
-    pausesInRow = 0,
-    halted = null,
-    haltCode = null;
+    pausesInRow = 0;
   const gap = () => Math.ceil(60000 / pace);
 
   async function slot() {
@@ -175,6 +213,7 @@ export function createPace({
     }
   }
 
+  /** @param {Ticket | null} [ticket] */
   function refused(ticket) {
     refusedCount += 1;
     if (ticket ? ticket.epoch !== epoch : pausedUntil > now())
@@ -198,6 +237,7 @@ export function createPace({
     log("paused", { perMinute: pace, ceiling: top, pauses: pausesInRow });
   }
 
+  /** @param {Ticket | null} [ticket] */
   function good(ticket) {
     pausesInRow = 0;
     if (ticket && ticket.epoch !== epoch) return; /* started before the last pause: not a clean call of this pace */
@@ -215,6 +255,7 @@ export function createPace({
     pausedUntil: pausedUntil > now() ? new Date(pausedUntil).toISOString() : null,
     refused: refusedCount
   });
+  /** @param {string} reason @param {string | null} [code] */
   const halt = (reason, code = null) => {
     if (!halted) {
       halted = reason;

@@ -7,11 +7,13 @@
 export const NEVER_STORED = Object.freeze(["dateOfBirth", "civility", "thumbnail"]);
 const FORBIDDEN = new Set(NEVER_STORED);
 
+/** @param {unknown} value @returns {unknown} */
 export function strip(value) {
   if (typeof value === "string")
     return value.includes("\u0000") ? value.replaceAll("\u0000", "").toWellFormed() : value.toWellFormed();
   if (Array.isArray(value)) return value.map(strip);
   if (value && typeof value === "object") {
+    /** @type {Record<string, unknown>} */
     const out = {};
     for (const [k, v] of Object.entries(value)) if (!FORBIDDEN.has(k)) out[k] = strip(v);
     return out;

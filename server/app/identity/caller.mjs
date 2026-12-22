@@ -30,17 +30,34 @@ import { testIdentityOn, fromThisMachine } from "./test-opening.mjs";
 import { bindInvitation } from "./invitations.mjs";
 import { forwarded } from "../test-hooks/hooks.mjs";
 
+/**
+ * What reading the caller needs of a request: a gate asks before any route, so with no database.
+ * @typedef {Pick<import("../router.mjs").Ctx, "requestId" | "twin"> & {
+ *   req: import("./signin.mjs").Asked & Parameters<typeof fromThisMachine>[0],
+ *   db?: import("../db/database.mjs").Queryable
+ * }} CallerCtx
+ */
+/**
+ * Who reached Moonshine (resolveCaller below says what each field means).
+ * @typedef {{
+ *   via: "session" | "app-token" | "public" | null, userId: string | null, email: string | null, inGroup: boolean,
+ *   probeMemberId: string | null, administrator?: boolean
+ * }} Caller
+ */
+
 const bound = new Set();
 
+/** @param {unknown} v */
 const one = v => (typeof v === "string" ? v.trim() : "");
 
-/** True on the twin when a request came through an edge: the test switch is on a hosted build. */
+/** True on the twin when a request came through an edge: the test switch is on a hosted build. @param {CallerCtx} ctx */
 export function twinOnHostedBuild(ctx) {
   return ctx.twin === true && ctx.req.headers[EDGE_AUTH_VIA_HEADER] !== undefined;
 }
 
 /**
- * @returns {Promise<{ via: 'session' | 'app-token' | 'public' | null, userId: string | null, email: string | null, inGroup: boolean, probeMemberId: string | null, administrator?: boolean }>}
+ * @param {CallerCtx} ctx
+ * @returns {Promise<Caller>}
  *   administrator: true only for a session of the sign-in connector whose account is the installation's administrator.
  *   via null = nothing usable arrived (no edge, no twin session). userId is set only for via "session".
  *   inGroup is false only for a twin fixture identity marked outside the group.
@@ -84,6 +101,7 @@ export async function resolveCaller(ctx) {
   return legacyCaller(ctx);
 }
 
+/** @param {CallerCtx} ctx @returns {Promise<Caller>} */
 async function twinCaller(ctx) {
   if (twinOnHostedBuild(ctx)) {
     console.error(
@@ -103,6 +121,7 @@ async function twinCaller(ctx) {
   };
 }
 
+/** @param {CallerCtx} ctx @returns {Promise<Caller>} */
 async function legacyCaller(ctx) {
   if (ctx.twin === true) {
     if (twinOnHostedBuild(ctx)) {
@@ -123,7 +142,7 @@ async function legacyCaller(ctx) {
     };
   }
   const viaRaw = one(ctx.req.headers[EDGE_AUTH_VIA_HEADER]);
-  const via = EDGE_VIA_VALUES.includes(viaRaw) ? viaRaw : null;
+  const via = EDGE_VIA_VALUES.find(v => v === viaRaw) ?? null;
   const userId = via === VIA_SESSION ? one(ctx.req.headers[EDGE_USER_ID_HEADER]) || null : null;
   const email = userId ? one(ctx.req.headers[EDGE_USER_EMAIL_HEADER]) || null : null;
   const probe = via === VIA_APP_TOKEN ? probeMemberId(ctx.req, ctx.requestId) : null;

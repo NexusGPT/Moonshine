@@ -13,5 +13,6 @@ export const TEST_IDENTITY_LINE =
   "[server] TEST IDENTITY IS ON (MOONSHINE_TEST_HOOKS=1): x-app-test-person and /api/test/sign-in give an identity to requests from this machine. Never on a real installation.";
 
 const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
-/** True when the request's socket comes from this machine's loopback. Headers are never read. */
+/** True when the request's socket comes from this machine's loopback. Headers are never read.
+    @param {{ socket?: { remoteAddress?: string } }} req */
 export const fromThisMachine = req => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));

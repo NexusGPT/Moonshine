@@ -4,35 +4,34 @@
 import http from "node:http";
 import { performance } from "node:perf_hooks";
 import { createAppRouter } from "../../router.mjs";
+import { fakeDatabase } from "../../db/fake-database.mjs";
 import { PERSON_SQL } from "../../identity/person-query.mjs";
 
 /* The stream route asks the identity part who is calling, and that part runs ONE statement.
    This test database answers that statement only: a member whose id is the test person's id, with
    no team (the stream needs the id and nothing else). Every other statement fails, as before. */
 const fakeDb = {
-  configured: false,
-  query: async (sql, params) => {
+  ...fakeDatabase((sql, params) => {
     if (sql === PERSON_SQL) {
-      return {
-        rows: [
-          {
-            id: params[0],
-            nexusIdentity: params[0],
-            name: "Test person",
-            unit: null,
-            sample: true,
-            membershipRole: null,
-            teamId: null,
-            teamName: null,
-            teamEntityId: null,
-            teamPartnerId: null,
-            teamSample: null
-          }
-        ]
-      };
+      return [
+        {
+          id: params[0],
+          nexusIdentity: params[0],
+          name: "Test person",
+          unit: null,
+          sample: true,
+          membershipRole: null,
+          teamId: null,
+          teamName: null,
+          teamEntityId: null,
+          teamPartnerId: null,
+          teamSample: null
+        }
+      ];
     }
     throw new Error("no database in stream tests");
-  }
+  }),
+  configured: false
 };
 
 /** Serves `roots` through createAppRouter on `port` (0 = any free port). */

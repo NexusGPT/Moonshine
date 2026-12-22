@@ -4,7 +4,7 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createFakeCrm, PLANT } from "./fake-crm.mjs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
-import { copyCounts, engineOf, fullRun, tableText, ALL_TABLES, OBJECTS } from "./_helpers.mjs";
+import { copyCounts, engineOf, fullRun, tableText, ALL_TABLES, OBJECTS, startRun } from "./_helpers.mjs";
 
 const { createSyncEngine } = await loadEngine("run.mjs");
 const { pickDomain, FREE_MAIL } =
@@ -21,7 +21,14 @@ const SMALL = {
   positionings: 60,
   actions: 100
 };
-let scratch, db, fake, engine;
+/** @type {import("./scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../schema.mjs").Database} */
+let db;
+/** @type {import("./fake-crm.mjs").FakeCrm} */
+let fake;
+/** @type {ReturnType<typeof createSyncEngine>} */
+let engine;
 
 before(async () => {
   scratch = await makeScratch();
@@ -39,7 +46,7 @@ beforeEach(async () => {
 });
 
 test("T3 stop after some steps, then resume: no page is read twice and no line is missing (stopped in the lists)", async () => {
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   const part = await engine.runLoop(s.id, { maxSteps: 5 });
   assert.equal(part.ended, false);
   assert.deepEqual(await engine.stop(), { stopped: true });
@@ -48,7 +55,7 @@ test("T3 stop after some steps, then resume: no page is read twice and no line i
   } = await db.query("select state, ended_at from crm_sync_run where id = $1", [s.id]);
   assert.equal(r1.state, "stopped");
   assert.ok(r1.endedAt);
-  const again = await engine.start({ kind: "first", by: "test", autorun: false });
+  const again = await startRun(engine);
   assert.equal(again.started, true);
   assert.equal(again.id, s.id, "the stopped run resumes, it does not begin again");
   const end = await engine.runLoop(s.id);
@@ -60,7 +67,7 @@ test("T3 stop after some steps, then resume: no page is read twice and no line i
 });
 
 test("T3 stop in the middle of the full records: no person is read twice", async () => {
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   const part = await engine.runLoop(s.id, { maxSteps: 25 });
   assert.equal(part.ended, false);
   const {
@@ -68,7 +75,7 @@ test("T3 stop in the middle of the full records: no person is read twice", async
   } = await db.query("select count(*) filter (where detail_synced_at is not null) as done from crm_person");
   assert.ok(mid.done > 0 && mid.done < 1120, `stopped with ${mid.done} full records`);
   await engine.stop();
-  assert.equal((await engine.start({ kind: "first", by: "test", autorun: false })).id, s.id);
+  assert.equal((await startRun(engine)).id, s.id);
   const end = await engine.runLoop(s.id);
   assert.equal(end.state, "done");
   assert.equal(fake.calls.getCandidateInformation, 1000, "each candidate's full record is read once");
@@ -77,7 +84,7 @@ test("T3 stop in the middle of the full records: no person is read twice", async
 });
 
 test("T3 a server restart: a run left running with an old heartbeat is resumed by tick, a fresh one is not", async () => {
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   await engine.runLoop(s.id, { maxSteps: 7 });
   const restarted = engineOf(createSyncEngine, db, fake); /* the old process is gone */
   assert.deepEqual(
@@ -241,7 +248,7 @@ test("T9 logs: no planted name, mail or phone appears in what the run printed, e
 });
 
 test("T10 one run at a time: a second start is not accepted, also when both start together", async () => {
-  const a = await engine.start({ kind: "first", by: "test", autorun: false });
+  const a = await startRun(engine);
   assert.equal(a.started, true);
   assert.deepEqual(await engine.start({ kind: "manual", by: "test", autorun: false }), {
     started: false,

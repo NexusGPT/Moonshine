@@ -45,8 +45,7 @@ const PAGE = 100,
   TIMEOUT_MS = 20000;
 const LOG = "[app:v3-unipile]";
 /** What these routes read of a request.
-    @typedef {{ db?: unknown, requestId?: string, url?: URL, req: { headers: Record<string, string | string[] | undefined> },
-      readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} Ctx */
+    @typedef {import("../../../../../server/app/router.mjs").Ctx} Ctx */
 /** @type {Readonly<Record<string, string | undefined>>} */
 const STATUS = Object.freeze({
   running: "connected",

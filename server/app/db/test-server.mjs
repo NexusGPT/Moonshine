@@ -10,5 +10,5 @@ export const TEST_SERVER = `${url.protocol}//${who}${url.host}`;
 /** The same server as "user@host:port", the form the scratch helpers build their addresses from. */
 export const TEST_HOST = `${who}${url.host}`;
 
-/** The address of one database on the test server. */
+/** The address of one database on the test server. @param {string} name */
 export const testDatabaseUrl = name => `${TEST_SERVER}/${name}`;

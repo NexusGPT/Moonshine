@@ -8,16 +8,29 @@
    updateDetail(tx, spec, rows)   writes the full record's columns onto lines that exist (see details.mjs).
    Returns the number of lines written (touched or inserted or updated). */
 
+/**
+ * A line on its way to the copy: the columns of its table (their database names) and their values.
+ * @typedef {Record<string, unknown>} CopyRow
+ * @typedef {{ table: string, key: string, insertOnly: string[], cols: string[], search?: boolean }} ListSpec
+ * @typedef {{
+ *   table: string, key: string, keep: string[][], replace: string[][], info?: boolean, search?: boolean
+ * }} DetailSpec
+ * @typedef {import("../db/database.mjs").Queryable} Queryable
+ */
+
+/** @param {string} c */
 const q = c => `"${c}"`;
 
-/** The tools' names of a jsonb list of { tool, level } or of texts, as one text, for the search column. */
+/** The tools' names of a jsonb list of { tool, level } or of texts, as one text, for the search column. @param {string} jsonExpr */
 const toolNames = jsonExpr =>
   `coalesce((select string_agg(coalesce(e ->> 'tool', e #>> '{}'), ' ') from jsonb_array_elements(${jsonExpr}) e), '')`;
 
-/** The search column: name, title, skills, tools, town and summary, lower case words without accents. */
+/** The search column: name, title, skills, tools, town and summary, lower case words without accents.
+    @param {Record<"first" | "last" | "title" | "skills" | "tools" | "town" | "summary", string>} columns */
 export const searchSql = ({ first, last, title, skills, tools, town, summary }) =>
   `to_tsvector('simple', unaccent(concat_ws(' ', ${first}, ${last}, ${title}, ${skills}, ${toolNames(tools)}, ${town}, ${summary})))`;
 
+/** @satisfies {Record<string, ListSpec>} */
 export const SPECS = {
   company: {
     table: "crm_company",
@@ -162,6 +175,7 @@ export const SPECS = {
   }
 };
 
+/** @param {string} src */
 const personSearch = src =>
   searchSql({
     first: `${src}.first_name`,
@@ -173,7 +187,7 @@ const personSearch = src =>
     summary: "null"
   });
 
-/** Statement of a list upsert: insert the lines, update them when the key exists. */
+/** Statement of a list upsert: insert the lines, update them when the key exists. @param {ListSpec} spec */
 export function upsertSql(spec) {
   const all = [...spec.insertOnly, ...spec.cols];
   const ins = [...all.map(q), "synced_at", ...(spec.search ? ["search"] : [])].join(", ");
@@ -191,10 +205,12 @@ export function upsertSql(spec) {
   return `insert into ${spec.table} (${ins}) select ${sel} from jsonb_populate_recordset(null::${spec.table}, $1::jsonb) x on conflict (${q(spec.key)}) do update set ${upd}`;
 }
 
-/** Lines with the same CRM update date as the copy's: touched only. Returns the keys touched. */
+/** Lines with the same CRM update date as the copy's: touched only. Returns the keys touched.
+    @param {Queryable} tx @param {ListSpec} spec @param {CopyRow[]} rows @returns {Promise<Set<unknown>>} */
 async function touchUnchanged(tx, spec, rows) {
   const probe = rows.filter(r => r.crm_updated_at).map(r => ({ k: r[spec.key], u: r.crm_updated_at }));
   if (!probe.length) return new Set();
+  /** @type {import("../db/database.mjs").Rows<{ k: string }>} */
   const { rows: hit } = await tx.query(
     `update ${spec.table} t set synced_at = now(), removed_at = null from jsonb_to_recordset($1::jsonb) as x(k text, u timestamptz)
      where t.${q(spec.key)} = x.k and t.crm_updated_at = x.u returning t.${q(spec.key)} as k`,
@@ -203,6 +219,7 @@ async function touchUnchanged(tx, spec, rows) {
   return new Set(hit.map(h => h.k));
 }
 
+/** @param {Queryable} tx @param {ListSpec} spec @param {CopyRow[]} rows */
 export async function upsertList(tx, spec, rows) {
   if (!rows.length) return 0;
   const touched = await touchUnchanged(tx, spec, rows);
@@ -211,7 +228,8 @@ export async function upsertList(tx, spec, rows) {
   return rows.length;
 }
 
-/** The full-record update of one kind of line: `keep` columns keep the list's value when the record gives none; `replace` columns are the record's. */
+/** The full-record update of one kind of line: `keep` columns keep the list's value when the record gives none; `replace` columns are the record's.
+    @satisfies {Record<string, DetailSpec>} */
 export const DETAIL = {
   opportunity: {
     table: "crm_opportunity",
@@ -291,6 +309,7 @@ export const DETAIL = {
   }
 };
 
+/** @param {DetailSpec} spec */
 export function detailSql(spec) {
   const defs = [
     `${q(spec.key)} text`,
@@ -298,6 +317,7 @@ export function detailSql(spec) {
     ...spec.replace.map(([c, t]) => `${q(c)} ${t}`),
     ...(spec.info ? ["information jsonb"] : [])
   ].join(", ");
+  /** @param {string} c */
   const pick = c => `coalesce(x.${q(c)}, t.${q(c)})`;
   const set = [
     ...spec.keep.map(([c]) => `${q(c)} = ${pick(c)}`),
@@ -313,6 +333,7 @@ export function detailSql(spec) {
   return `update ${spec.table} t set ${set} from jsonb_to_recordset($1::jsonb) as x(${defs}) where t.${q(spec.key)} = x.${q(spec.key)}`;
 }
 
+/** @param {Queryable} tx @param {DetailSpec} spec @param {CopyRow[]} rows */
 export async function updateDetail(tx, spec, rows) {
   if (!rows.length) return 0;
   const r = await tx.query(detailSql(spec), [JSON.stringify(rows)]);

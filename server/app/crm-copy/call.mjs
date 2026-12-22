@@ -16,6 +16,8 @@
 
 import { makeLog, codeOf } from "./log.mjs";
 import { PaceHalt } from "./pace.mjs";
+import { at } from "./common.mjs";
+import { faultOf } from "../db/database.mjs";
 
 export const MAX_PAGE_SIZE = 500;
 const SEARCH = /^search/;
@@ -29,26 +31,28 @@ export class CopyError extends Error {
   }
 }
 
+/** @param {unknown} errors */
 const statusOf = errors => {
-  const s = Array.isArray(errors) ? (errors[0]?.status ?? errors[0]?.code) : null;
+  const s = Array.isArray(errors) ? (at(errors[0], "status") ?? at(errors[0], "code")) : null;
   return /^\d{3}$/.test(String(s)) ? String(s) : "other";
 };
 
-/** The code of a thrown error of `execute`. */
+/** The code of a thrown error of `execute`. @param {unknown} e */
 const thrownCode = e =>
-  e && e.code === "not-found"
+  faultOf(e).code === "not-found"
     ? "not-found"
-    : e && (e.rateLimited === true || e.toolStatus === 429)
+    : at(e, "rateLimited") === true || at(e, "toolStatus") === 429
       ? "rate-limited"
-      : e && e.toolStatus === 422
+      : at(e, "toolStatus") === 422
         ? "refused"
         : "unavailable";
 
-/** The code of an answer of `execute`, or null when it is a good answer. */
+/** The code of an answer of `execute`, or null when it is a good answer. @param {unknown} result */
 function answerCode(result) {
   if (!result || typeof result !== "object") return "internal";
-  if (Array.isArray(result.errors) && result.errors.length) {
-    const s = statusOf(result.errors);
+  const errors = at(result, "errors");
+  if (Array.isArray(errors) && errors.length) {
+    const s = statusOf(errors);
     return s === "404"
       ? "not-found"
       : s === "429"
@@ -59,18 +63,35 @@ function answerCode(result) {
             ? "refused"
             : "internal";
   }
-  if (!("data" in result) || result.data === undefined) return "internal";
+  if (at(result, "data") === undefined) return "internal";
   return null;
 }
 
-/** @param {{ execute: Function, log?: Function, pace?: { slot: Function, refused: Function, good: Function, halt: Function } | null, guard?: { before: Function, after: Function } | null }} deps */
+/**
+ * The app's CRM tool call, handed over by the server: an action of the CRM and its input. Its answer is outside data.
+ * @typedef {{ id?: string, page?: number, maxResults?: number }} CallInput
+ * @typedef {(action: string, input: CallInput) => Promise<unknown>} Execute
+ * @typedef {{ data: unknown, included: unknown[], meta: unknown }} CallAnswer
+ * @typedef {{ call: (action: string, input?: CallInput) => Promise<CallAnswer> }} CopyCaller
+ */
+/**
+ * @param {{
+ *   execute?: Execute | null,
+ *   log?: import("./log.mjs").Sink,
+ *   pace?: Pick<import("./pace.mjs").Pace, "slot" | "refused" | "good" | "halt"> | null,
+ *   guard?: Pick<import("./pace.mjs").CallGuard, "before" | "after"> | null
+ * }} deps
+ * @returns {CopyCaller}
+ */
 export function createCopyCaller({ execute, log: sink, pace = null, guard = null }) {
   const log = makeLog(sink);
+  /** @type {(action: string, code: string) => never} */
   const fail = (action, code) => {
     log(action, code);
     throw new CopyError(codeOf(code));
   };
-  /** Runs a step of the guard; a PaceHalt it throws halts the pace too (every other call of the run stops). */
+  /** Runs a step of the guard; a PaceHalt it throws halts the pace too (every other call of the run stops).
+      @param {() => void | Promise<void>} fn */
   const guarded = async fn => {
     try {
       return await fn();
@@ -80,9 +101,8 @@ export function createCopyCaller({ execute, log: sink, pace = null, guard = null
     }
   };
   return {
-    /** @returns {Promise<{ data: any, included: any[], meta: any }>} */
     async call(action, input = {}) {
-      if (typeof execute !== "function") fail(action, "unavailable");
+      if (typeof execute !== "function") return fail(action, "unavailable");
       const sent =
         SEARCH.test(action) && input.maxResults !== undefined
           ? { ...input, maxResults: Math.max(1, Math.min(Number(input.maxResults) || MAX_PAGE_SIZE, MAX_PAGE_SIZE)) }
@@ -91,7 +111,10 @@ export function createCopyCaller({ execute, log: sink, pace = null, guard = null
       for (;;) {
         const ticket = pace ? await pace.slot() : null;
         if (guard) await guarded(() => guard.before());
-        let result, code;
+        /** @type {unknown} */
+        let result;
+        /** @type {string | null} */
+        let code;
         try {
           result = await execute(action, sent);
           code = answerCode(result);
@@ -113,10 +136,11 @@ export function createCopyCaller({ execute, log: sink, pace = null, guard = null
           if (guard) throw new CopyError(codeOf(code));
           return fail(action, code);
         }
+        const included = at(result, "included");
         return {
-          data: result.data,
-          included: Array.isArray(result.included) ? result.included : [],
-          meta: result.meta ?? null
+          data: at(result, "data"),
+          included: Array.isArray(included) ? included : [],
+          meta: at(result, "meta") ?? null
         };
       }
     }

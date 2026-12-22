@@ -4,6 +4,18 @@
 
 import { memberSchema, teamSchema, roleSchema } from "../../../src/contracts/index.mjs";
 
+/** @import { Member } from "../../../src/contracts/types.ts" */
+/** The person of an identity: role and team are null when no membership is in force, or its team row is missing.
+ * @typedef {{ member: Member | null, team: import("zod").output<typeof teamSchema> | null, role: "member" | "partner" | null }} PersonRead
+ * @typedef {{
+ *   id: string, nexusIdentity: string, name: string, unit: string | null, sample: boolean,
+ *   membershipRole: string | null, teamId: string | null, teamName: string | null, teamEntityId: string | null,
+ *   teamPartnerId: string | null, teamSample: boolean | null
+ * }} PersonQueryRow
+ * @typedef {import("../db/database.mjs").Queryable} Queryable
+ */
+
+/** @param {"identity" | "id"} keyColumn */
 const personSql = keyColumn => `
 select b.id, b.identity, b.name, b.unit, b.sample,
        m.role as membership_role,
@@ -26,21 +38,22 @@ export const PERSON_SQL = personSql("identity");
 export const PERSON_BY_MEMBER_ID_SQL = personSql("id");
 
 /**
- * @param {{ query: Function }} db
+ * @param {Queryable} db
  * @param {string} nexusIdentity
- * @returns {Promise<{ member: object | null, team: object | null, role: 'member' | 'partner' | null }>}
- *   role and team are null when no membership is in force, or its team row is missing.
+ * @returns {Promise<PersonRead>}
  */
 export async function readPersonByIdentity(db, nexusIdentity) {
   return readPerson(db, PERSON_SQL, nexusIdentity);
 }
 
-/** The same answer keyed on a member id, in one statement. */
+/** The same answer keyed on a member id, in one statement. @param {Queryable} db @param {string} memberId */
 export async function readPersonByMemberId(db, memberId) {
   return readPerson(db, PERSON_BY_MEMBER_ID_SQL, memberId);
 }
 
+/** @param {Queryable} db @param {string} sql @param {string} key @returns {Promise<PersonRead>} */
 async function readPerson(db, sql, key) {
+  /** @type {import("../db/database.mjs").Rows<PersonQueryRow>} */
   const { rows } = await db.query(sql, [key]);
   const r = rows[0];
   if (!r) return { member: null, team: null, role: null };

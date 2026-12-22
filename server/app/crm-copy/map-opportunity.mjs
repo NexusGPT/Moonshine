@@ -2,6 +2,7 @@
 
 import { attrsOf, idOf, text, int, isoTs, isoDay, relId, arr } from "./common.mjs";
 
+/** @param {unknown} row a record of the CRM */
 export function mapOpportunityList(row) {
   const a = attrsOf(row);
   return {
@@ -29,6 +30,7 @@ export function mapOpportunityList(row) {
   };
 }
 
+/** @param {unknown} info the full record */
 export function mapOpportunityDetail(info) {
   const a = attrsOf(info);
   return {

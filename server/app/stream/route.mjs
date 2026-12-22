@@ -8,12 +8,11 @@ import { SID_RE } from "./constants.mjs";
 const DIGITS = /^\d{1,16}$/;
 
 /**
- * What the route reads of a request.
- * @typedef {{ req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, query: URLSearchParams, requestId: string, twin?: boolean, fail: (code: string, message: string, field?: string | null) => never }} StreamCtx
- * @param {{ hub: ReturnType<typeof import('./hub.mjs').createStreamHub>, resolvePerson: (ctx: StreamCtx) => string | null | Promise<string | null> }} deps
+ * @typedef {import("../router.mjs").Ctx} Ctx
+ * @param {{ hub: ReturnType<typeof import('./hub.mjs').createStreamHub>, resolvePerson: (ctx: Ctx) => string | null | Promise<string | null> }} deps
  */
 export function createStreamRoutes({ hub, resolvePerson }) {
-  async function handler(/** @type {StreamCtx} */ ctx) {
+  async function handler(/** @type {Ctx} */ ctx) {
     const personId = await resolvePerson(ctx);
     if (!personId) ctx.fail("unauthenticated", "sign in to open the live stream");
 

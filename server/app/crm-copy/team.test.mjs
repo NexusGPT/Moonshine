@@ -25,7 +25,16 @@ const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-tea
 const ROUTE = "/api/v3/copy/team";
 const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
-let scratch, db, server, base, root;
+/** @type {import("./tests/scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("./schema.mjs").Database} */
+let db;
+/** @type {http.Server} */
+let server;
+/** @type {string} */
+let base;
+/** @type {string} */
+let root;
 const TYPE = Object.fromEntries(TEAM_TYPES.map(({ type, role }) => [role, type]));
 
 /* ---- invented people: [crm id, first, last, role or a type number, manager, emails, removed, kind] ---- */

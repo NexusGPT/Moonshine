@@ -17,7 +17,14 @@ import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs"
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
 const cap = captureConsole();
-let world, db, scratch, small;
+/** @type {Awaited<ReturnType<typeof enterWorld>>} */
+let world;
+/** @type {import("../../schema.mjs").Database} */
+let db;
+/** @type {import("../../tests/scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../../schema.mjs").Database} */
+let small;
 before(async () => {
   world = await enterWorld();
   db = world.db;

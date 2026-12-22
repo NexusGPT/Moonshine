@@ -58,6 +58,7 @@ describe("api-inbox", () => {
     srv = await serve(s.db);
     assert.deepEqual(srv.report.failed ?? [], [], "every inbox route file loads");
     for (const id of [LENA_MAIL, RUBEN_MAIL]) {
+      /** @type {import("../../../db/database.mjs").Rows} */
       const r = await s.db.query("select id from connection where id = $1", [id]);
       assert.equal(r.rows.length, 1, `the J13 state holds account ${id}`);
     }

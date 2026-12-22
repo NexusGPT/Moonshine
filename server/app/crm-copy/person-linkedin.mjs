@@ -32,12 +32,14 @@ const TABLES_SQL =
 const DRY_NO_STATE_SQL =
   "select exists (select 1 from crm_person where id = $1 and removed_at is null) as held, null::text as old";
 
-/** True when `s` is a real calendar day YYYY-MM-DD: "2026-02-31" is not (Date.parse rolls it over to 3 March). */
+/** True when `s` is a real calendar day YYYY-MM-DD: "2026-02-31" is not (Date.parse rolls it over to 3 March). @param {unknown} s */
 export const isRealDay = s => {
   if (typeof s !== "string" || !DAY.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
+
+/** @import { HeldRow, Saved } from "./schema.mjs" */
 
 /**
  * Keeps the LinkedIn link of `person` read from one of their files: { ok: true, stored: true } (the first), { ok: true, already: true } (the same
@@ -46,6 +48,10 @@ export const isRealDay = s => {
  * `dry`: every check, the person's one included, and no write, on any database: without app_state it answers as a first save (one more
  * statement reads which tables exist, only on a database object where app_state was not made). ONE statement (after the table's own check,
  * once per database object).
+ * @param {import("../db/database.mjs").Queryable} db
+ * @param {{ person?: unknown, url?: unknown, from?: unknown, name?: unknown, at?: unknown }} [link]
+ * @param {{ dry?: boolean }} [options]
+ * @returns {Promise<Saved>}
  */
 export async function savePersonLinkedin(db, { person, url, from, name, at } = {}, { dry = false } = {}) {
   if (typeof person !== "string" || !PERSON.test(person)) return { ok: false, reason: "no-person" };
@@ -58,12 +64,14 @@ export async function savePersonLinkedin(db, { person, url, from, name, at } = {
     let state = stateIsMade(db);
     if (!state) {
       /* never throws on a database without app_state (or without the copy): no table, no link kept */
+      /** @type {import("../db/database.mjs").Rows<{ copy: boolean, state: boolean }>} */
       const {
         rows: [t]
       } = await db.query(TABLES_SQL);
       if (!t.copy) return { ok: false, reason: "no-person" };
       state = t.state;
     }
+    /** @type {import("../db/database.mjs").Rows<HeldRow>} */
     const {
       rows: [r]
     } = await db.query(state ? DRY_SQL : DRY_NO_STATE_SQL, state ? [person, key] : [person]);
@@ -77,6 +85,7 @@ export async function savePersonLinkedin(db, { person, url, from, name, at } = {
   await ensureState(
     db
   ); /* the table, once per database object (the save is the loader's, which may run before any server start) */
+  /** @type {import("../db/database.mjs").Rows<HeldRow>} */
   const {
     rows: [r]
   } = await db.query(SAVE_SQL, [person, key, JSON.stringify({ url, from, name, at }), url]);
@@ -90,6 +99,8 @@ export async function savePersonLinkedin(db, { person, url, from, name, at } = {
  * `linkedin_file`: the stored file link of each row it answers, read by its key (app_state's primary key), AFTER the page is cut, so only
  * the lines answered are looked up and app_state is never scanned. The rows keep the order of `sql` (the outer select only projects).
  * `state` false (app_state not made on this database object, schema.mjs stateIsMade): `sql` unchanged, no lookup (a missing table would fail it).
+ * @param {string} sql
+ * @param {boolean} state
  */
 export function withFileLink(sql, state) {
   if (!state) return sql;
@@ -100,6 +111,8 @@ export function withFileLink(sql, state) {
  * subquery: evaluated only for a row with no CRM link, inside the caller's ONE statement. The caller's database must hold app_state.
  * Used by the doubles check (doubles.mjs) and the contact rule of the similar search (routes/v3/similar.mjs): a refusal or a match, never
  * the input of a score, a search or an AI task.
+ * @param {string} crmCol
+ * @param {string} idCol
  */
 export const matchLinkSql = (crmCol, idCol) =>
   `coalesce(nullif(btrim(${crmCol}), ''), (select lf.value->>'url' from app_state lf where lf.key = '${PREFIX}' || ${idCol}))`;
@@ -117,7 +130,8 @@ export const keptLinksSql =
   () => `select substr(lf.key, ${PREFIX.length + 1}) as id, lf.value->>'url' as url from app_state lf
   where lf.key >= '${KEY_FROM}' and lf.key < '${KEY_TO}' and left(lf.key, ${PREFIX.length}) = '${PREFIX}'`;
 
-/** The link a copy route answers: CRM's own when CRM has one, else the stored file link. { linkedin, linkedinFrom: "crm" | "file" | null }. */
+/** The link a copy route answers: CRM's own when CRM has one, else the stored file link. { linkedin, linkedinFrom: "crm" | "file" | null }.
+    @param {string | null} crmUrl @param {unknown} fileUrl @returns {{ linkedin: string | null, linkedinFrom: "crm" | "file" | null }} */
 export function linkedinOf(crmUrl, fileUrl) {
   if (crmUrl) return { linkedin: crmUrl, linkedinFrom: "crm" };
   if (typeof fileUrl === "string" && URL_RULE.test(fileUrl)) return { linkedin: fileUrl, linkedinFrom: "file" };

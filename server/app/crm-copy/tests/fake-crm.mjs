@@ -23,9 +23,11 @@
      markers  PLANT.dateOfBirth ("1888-" year), PLANT.thumbnail ("invented.invalid/pic"), PLANT.civilityKey ... */
 
 import { rateLimitedError, toolStatusFailure } from "../../../../src/contracts/crm-connector.mjs";
+import { virtualClock } from "./_helpers.mjs";
 import { FREE_MAIL } from "../domain.mjs";
 /* A contact at a free mail service: an invented name at a domain of the code's own list (the cut wrote these as example.com,
    which is no free mail service, so the domain rule had nothing to refuse). */
+/** @param {number} n */
 const freeMail = n => `person${n}@${FREE_MAIL[n % FREE_MAIL.length]}`;
 
 export const PLANT = Object.freeze({
@@ -75,6 +77,7 @@ const SKILLS = [
 ];
 const TITLES = ["Invented Engineer", "Sample Analyst", "Fictional Architect", "Made-up Consultant", "Pretend Manager"];
 const TOWNS = ["Invent City", "Fakeville", "Sampleton", "Nowhere Bay"];
+/** @param {number} n */
 const base26 = n => {
   let s = "";
   let x = n;
@@ -84,8 +87,10 @@ const base26 = n => {
   } while (x > 0);
   return s;
 };
+/** @param {string} s */
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** @param {number} seed */
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -97,11 +102,15 @@ function rng(seed) {
   };
 }
 
-/** A CRM time text: "YYYY-MM-DDTHH:MM:SS+0100" for a time in ms. */
+/** A CRM time text: "YYYY-MM-DDTHH:MM:SS+0100" for a time in ms. @param {number} ms */
 export const crmTime = ms => `${new Date(ms + 3600000).toISOString().slice(0, 19)}+0100`;
 const BASE_MS = Date.parse("2024-01-01T08:00:00Z");
 const UPDATE_BASE_MS = Date.parse("2026-03-01T08:00:00Z");
 
+/** A record of the fake as a list or a full record answers it.
+    @typedef {{ id: string, type: string, attributes: Record<string, unknown>, relationships: object, removed?: boolean }} FakeRecord */
+/** @typedef {import("../call.mjs").CallInput & { period?: string, startDate?: string, endDate?: string }} FakeInput */
+/** @typedef {ReturnType<typeof createFakeCrm>} FakeCrm */
 export function createFakeCrm({
   seed = 7,
   candidates = 24464,
@@ -113,35 +122,52 @@ export function createFakeCrm({
   actions = 7091
 } = {}) {
   const r = rng(seed);
+  /** @template T @param {T[]} a */
   const pick = a => a[Math.floor(r() * a.length)];
+  /** @typedef {ReturnType<typeof mkPerson>} FakePerson */
+  /** @type {Map<string, FakePerson>} */
   const people = new Map(); /* "candidate:1" -> { kind, id, list, info, tech, rel, infoRel, removed } */
+  /** @type {Record<import("../schema.mjs").PersonKind, FakePerson[]>} */
   const order = { candidate: [], resource: [] };
-  const companyRows = new Map(),
-    contactRows = new Map(),
-    needRows = new Map(),
-    positioningRows = new Map(),
-    actionRows = new Map();
+  /** @returns {Map<string, FakeRecord>} */
+  const records = () => new Map();
+  const companyRows = records(),
+    contactRows = records(),
+    needRows = records(),
+    positioningRows = records(),
+    actionRows = records();
   const failOnce = new Set(),
     failAlways = new Set(),
     failPeople = new Set(),
     failedOnce = new Set();
-  const calls = {},
-    pages = {};
+  /** @type {Record<string, number>} */
+  const calls = {};
+  /** @type {Record<string, number[]>} */
+  const pages = {};
   let inFlight = 0,
     maxInFlight = 0;
+  /** @type {{ now: () => number, sleep: (ms: number) => Promise<unknown> }} */
   let clock = { now: Date.now, sleep: ms => new Promise(r => setTimeout(r, ms)) };
-  let quota = null,
-    refuseCount = 0,
-    latencyMs = 0,
-    failAll = null;
-  const asked = [],
-    starts = [],
-    refusals = [],
-    answered = [],
-    failures = [];
+  /** @type {number | null} */
+  let quota = null;
+  /** @type {{ status: number, after: number } | null} */
+  let failAll = null;
+  let refuseCount = 0,
+    latencyMs = 0;
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {number[]} */
+  const starts = [];
+  /** @type {{ at: number, key: string }[]} */
+  const refusals = [];
+  /** @type {string[]} */
+  const answered = [];
+  /** @type {string[]} */
+  const failures = [];
   let nextCandidateId = candidates + 1;
 
-  const mkPerson = (kind, i, extra = {}) => {
+  /** @param {import("../schema.mjs").PersonKind} kind @param {number} i */
+  const mkPerson = (kind, i) => {
     const first = cap(pick(SYL) + pick(SYL) + "a"),
       last = cap(pick(SYL) + pick(SYL) + base26(i + (kind === "resource" ? 90000 : 0)));
     const mail = `p${kind[0]}${i}@${PLANT.mailDomain}`,
@@ -190,8 +216,7 @@ export function createFakeCrm({
       town: pick(TOWNS),
       country: "Inventland",
       source: { typeOf: 1, detail: "invented source" },
-      socialNetworks: [{ network: "linkedin", url: `https://invented.invalid/in/${kind[0]}${i}` }],
-      ...extra
+      socialNetworks: [{ network: "linkedin", url: `https://invented.invalid/in/${kind[0]}${i}` }]
     };
     const rel = {
       mainManager: { data: { id: String(1 + (i % 20)), type: "resource" } },
@@ -260,8 +285,8 @@ export function createFakeCrm({
     order.resource.push(p);
   }
   /* one planted person: found by a part of the name and by a skill word (T13) */
-  if (candidates >= 777) {
-    const p = people.get("candidate:777");
+  const p = people.get("candidate:777");
+  if (p) {
     p.list.firstName = PLANT.nameFirst;
     p.list.lastName = PLANT.nameLast;
     p.info.firstName = PLANT.nameFirst;
@@ -387,10 +412,15 @@ export function createFakeCrm({
   for (let i = 1; i <= actions; i++) {
     const kinds = ["candidate", "candidate", "resource", "company", "contact", "opportunity"],
       kind = kinds[i % kinds.length];
-    const bound =
-      { candidate: candidates, resource: resources, company: companies, contact: contacts, opportunity: opportunities }[
-        kind
-      ] || 1;
+    /** @type {Record<string, number>} */
+    const bounds = {
+      candidate: candidates,
+      resource: resources,
+      company: companies,
+      contact: contacts,
+      opportunity: opportunities
+    };
+    const bound = bounds[kind] || 1;
     const attrs = {
       startDate: crmTime(UPDATE_BASE_MS + i * 199000),
       creationDate: crmTime(UPDATE_BASE_MS + i * 199000),
@@ -409,12 +439,17 @@ export function createFakeCrm({
   }
 
   const included = [{ id: "1", type: "agency", attributes: { name: "Invented Agency" } }];
-  const ok = (rows, total, size) => ({ meta: { totals: { rows: total }, version: "invented" }, data: rows, included });
+  /** @param {unknown[]} rows @param {number} total */
+  const ok = (rows, total) => ({ meta: { totals: { rows: total }, version: "invented" }, data: rows, included });
+  /** @param {string} code @param {string} [fullName] */
   const err = (code, fullName) =>
     Object.assign(new Error(`invented upstream failure for ${fullName ?? "a record"}`), { code });
+  /** @param {{ list: Record<"firstName" | "lastName" | "email1" | "phone1", string> }} p */
   const nameOf = p => `${p.list.firstName} ${p.list.lastName} ${p.list.email1} ${p.list.phone1}`;
 
+  /** @template {{ removed?: boolean }} T @param {T[]} list */
   const live = list => list.filter(p => !p.removed);
+  /** @param {FakePerson} p @param {object} attrs @param {object} rel */
   const personRow = (p, attrs, rel) => ({
     id: p.id,
     type: p.kind,
@@ -422,22 +457,28 @@ export function createFakeCrm({
     relationships: rel
   });
 
+  /** @param {FakeRecord} row */
+  const cloned = row => ({ ...row, attributes: JSON.parse(JSON.stringify(row.attributes)) });
+  /** The list lines of the people of a kind. @param {import("../schema.mjs").PersonKind} kind */
+  const peopleOf = kind =>
+    live(order[kind]).map(p => ({ id: p.id, type: p.kind, attributes: p.list, relationships: p.rel }));
+  /** @param {string} action @returns {FakeRecord[] | null} */
   function listOf(action) {
     switch (action) {
       case "searchCandidates":
-        return live(order.candidate);
+        return peopleOf("candidate");
       case "searchResources":
-        return live(order.resource);
+        return peopleOf("resource");
       case "searchCompanies":
-        return [...companyRows.values()].filter(x => !x.removed);
+        return live([...companyRows.values()]);
       case "searchContacts":
-        return [...contactRows.values()].filter(x => !x.removed);
+        return live([...contactRows.values()]);
       case "searchOpportunities":
-        return [...needRows.values()].filter(x => !x.removed);
+        return live([...needRows.values()]);
       case "searchPositionings":
-        return [...positioningRows.values()].filter(x => !x.removed);
+        return live([...positioningRows.values()]);
       case "searchActions":
-        return [...actionRows.values()].filter(x => !x.removed);
+        return live([...actionRows.values()]);
       default:
         return null;
     }
@@ -457,6 +498,7 @@ export function createFakeCrm({
     return n > quota;
   }
 
+  /** @param {string} action @param {FakeInput} [input] */
   async function execute(action, input = {}) {
     calls[action] = (calls[action] ?? 0) + 1;
     const key = `${action}#${action.startsWith("search") ? (input.page ?? 1) : input.id}`;
@@ -480,7 +522,7 @@ export function createFakeCrm({
       if (action.startsWith("search")) {
         const all = listOf(action);
         if (!all) throw err("unavailable");
-        const page = Number.isInteger(input.page) && input.page >= 1 ? input.page : 1;
+        const page = Number.isInteger(input.page) ? Math.max(1, Number(input.page)) : 1;
         (pages[action] ??= []).push(page);
         const fk = `${action}#${page}`;
         if (failAlways.has(fk)) throw err("unavailable");
@@ -493,18 +535,15 @@ export function createFakeCrm({
           const from = Date.parse(input.startDate ?? "1970-01-01"),
             to = Date.parse(input.endDate ?? "2999-01-01");
           rows = all.filter(x => {
-            const t = Date.parse(x.list.updateDate);
+            const t = Date.parse(String(x.attributes.updateDate));
             return t >= from && t <= to;
           });
         }
         const size = action === "searchActions" ? 30 : Math.min(500, Math.max(1, Number(input.maxResults) || 30));
         const slice = rows.slice((page - 1) * size, page * size);
         return ok(
-          action === "searchCandidates" || action === "searchResources"
-            ? slice.map(p => personRow(p, p.list, p.rel))
-            : slice,
-          rows.length,
-          size
+          action === "searchCandidates" || action === "searchResources" ? slice.map(cloned) : slice,
+          rows.length
         );
       }
       const m = /^get(Candidate|Resource)(Information|TechnicalData)$/.exec(action);
@@ -539,8 +578,23 @@ export function createFakeCrm({
     }
   }
 
+  /** @param {{ removed?: boolean }[]} list */
   const total = list => list.filter(x => !x.removed).length;
+  /** A person of the fake; a test only names one that is there. @param {string} key */
+  const heldPerson = key => {
+    const p = people.get(key);
+    if (!p) throw new Error(`the fake holds no ${key}`);
+    return p;
+  };
+  /** @param {Map<string, FakeRecord>} rows @param {string | number} id */
+  const touch = (rows, id) => {
+    const row = rows.get(String(id));
+    if (!row) throw new Error(`the fake holds no record ${id}`);
+    row.attributes.updateDate = crmTime(Date.now() + 2000);
+  };
   const api = {
+    /** The clock of the run that reads this fake, kept by engineOf. @type {import("./_helpers.mjs").RunClock} */
+    clock: virtualClock(),
     execute,
     calls,
     pages,
@@ -549,18 +603,23 @@ export function createFakeCrm({
     refusals,
     answered,
     failures,
+    /** @param {number | null} status @param {{ after?: number }} [options] */
     failAllWith(status, { after = 0 } = {}) {
       failAll = status === null ? null : { status, after };
     },
+    /** @param {typeof clock} c */
     useClock(c) {
       clock = c;
     },
+    /** @param {number | null} n */
     setQuota(n) {
       quota = n;
     },
+    /** @param {number} n */
     refuseNext(n) {
       refuseCount = n;
     },
+    /** @param {number} ms */
     setLatency(ms) {
       latencyMs = ms;
     },
@@ -590,24 +649,25 @@ export function createFakeCrm({
       for (const k of Object.keys(pages)) delete pages[k];
       maxInFlight = 0;
     },
-    failPageOnce: (action, page) => failOnce.add(`${action}#${page}`),
-    failPageAlways: (action, page) => failAlways.add(`${action}#${page}`),
+    failPageOnce: (/** @type {string} */ action, /** @type {number} */ page) => failOnce.add(`${action}#${page}`),
+    failPageAlways: (/** @type {string} */ action, /** @type {number} */ page) => failAlways.add(`${action}#${page}`),
     clearFailures: () => {
       failOnce.clear();
       failAlways.clear();
       failPeople.clear();
       failedOnce.clear();
     },
-    failPersonAlways: key => failPeople.add(key),
-    person: key => people.get(key),
+    failPersonAlways: (/** @type {string} */ key) => failPeople.add(key),
+    person: heldPerson,
     personKeys: () => [...people.keys()],
     allPeople: () => [...people.values()],
     doNotContactKeys: () =>
       [...people.values()]
         .filter(p => !p.removed && p.kind === "candidate" && p.list.state === 5)
         .map(p => `${p.kind}:${p.id}`),
+    /** @param {string} key @param {Partial<FakePerson["list"]>} [patch] */
     changePerson(key, patch = {}) {
-      const p = people.get(key);
+      const p = heldPerson(key);
       const t = crmTime(Date.now() + 2000);
       Object.assign(p.list, patch, { updateDate: t });
       p.info.updateDate = t;
@@ -626,22 +686,21 @@ export function createFakeCrm({
       order.candidate.push(p);
       return `candidate:${i}`;
     },
+    /** @param {string} key */
     removePerson(key) {
-      people.get(key).removed = true;
+      heldPerson(key).removed = true;
       return key;
     },
+    /** @param {string} key */
     addPersonBack(key) {
-      people.get(key).removed = false;
+      heldPerson(key).removed = false;
       return key;
     },
-    changeCompany(id) {
-      companyRows.get(String(id)).attributes.updateDate = crmTime(Date.now() + 2000);
-    },
-    changeOpportunity(id) {
-      needRows.get(String(id)).attributes.updateDate = crmTime(Date.now() + 2000);
-    },
+    changeCompany: (/** @type {string | number} */ id) => touch(companyRows, id),
+    changeOpportunity: (/** @type {string | number} */ id) => touch(needRows, id),
     /* five clients for the web domain rule (T8); returns their ids by case */
     plantDomainScenario() {
+      /** @param {number} n @param {string} website */
       const addCompany = (n, website) => {
         const id = String(1000000 + n);
         companyRows.set(id, {
@@ -662,6 +721,7 @@ export function createFakeCrm({
         return id;
       };
       let c = 2000000;
+      /** @param {string} companyId @param {string[]} mails */
       const addContacts = (companyId, mails) => {
         for (const mail of mails) {
           const id = String(++c);

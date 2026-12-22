@@ -4,18 +4,24 @@
    do_not_contact: the rule of adapters/crm/v3/map-person.mjs: a candidate whose state is DO_NOT_CONTACT_STATE. */
 
 import { DO_NOT_CONTACT_STATE } from "../../../src/contracts/crm-connector.mjs";
-import { attrsOf, idOf, text, int, isoTs, relId, plain, arr, texts } from "./common.mjs";
+import { at, attrsOf, idOf, text, int, isoTs, relId, plain, arr, texts } from "./common.mjs";
 
-/** "first last" in lower case without accents. */
+/** "first last" in lower case without accents. @param {string | null} first @param {string | null} last */
 export const nameSearchOf = (first, last) => plain(`${first ?? ""} ${last ?? ""}`);
 
+/** @typedef {import("./schema.mjs").PersonKind} PersonKind */
+
+/** @param {Record<string, unknown>} a the attributes of a record */
 const mailsOf = a => texts([a.email1, a.email2, a.email3]);
+/** @param {Record<string, unknown>} a */
 const phonesOf = a => texts([a.phone1, a.phone2, a.phone3]);
+/** @param {Record<string, unknown>} a */
 const linkedinOf = a => {
-  const hit = arr(a.socialNetworks).find(s => /linkedin/i.test(String(s?.network ?? "")) && text(s?.url));
-  return hit ? text(hit.url) : null;
+  const hit = arr(a.socialNetworks).find(s => /linkedin/i.test(String(at(s, "network") ?? "")) && text(at(s, "url")));
+  return hit ? text(at(hit, "url")) : null;
 };
 
+/** @param {unknown} row a record of the CRM @param {PersonKind} kind */
 export function mapPersonList(row, kind) {
   const a = attrsOf(row);
   const crmId = idOf(row);
@@ -58,7 +64,8 @@ export function mapPersonList(row, kind) {
   };
 }
 
-/** What the full record adds or refreshes. A column the record does not give is null: the update keeps the list's value for it. */
+/** What the full record adds or refreshes. A column the record does not give is null: the update keeps the list's value for it.
+    @param {unknown} info @param {unknown} tech @param {PersonKind} kind */
 export function mapPersonDetail(info, tech, kind) {
   const a = attrsOf(info),
     t = attrsOf(tech);

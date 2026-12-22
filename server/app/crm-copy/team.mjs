@@ -13,19 +13,24 @@
 
 import { TEAM_TYPES, partnerOf } from "../../../src/contracts/crm-connector.mjs";
 
+/** @typedef {"director" | "senior_member" | "member"} TeamRole */
+/** The kinds of a team member: the CRM's number of each and its role. @type {{ type: number, role: TeamRole }[]} */
+const TYPES = TEAM_TYPES;
+
 const LOG = "[crm-copy-team]";
 
-/** A line of the log: a code and numbers, never a name or an email. */
+/** A line of the log: a code and numbers, never a name or an email. @param {string} code @param {Record<string, unknown>} [counts] */
 export function teamLog(code, counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
-    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .map(([k, v]) => ` ${k}=${Math.round(Number(v))}`)
     .join("");
   console.log(`${LOG} team: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`);
 }
 
-/** The caller's email made comparable: trimmed, lower case; anything else, or nothing left, is null. */
+/** The caller's email made comparable: trimmed, lower case; anything else, or nothing left, is null. @param {unknown} v */
 const emailKey = v => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null);
+/** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /* ONE statement: the columns the answer needs, and `mine` computed in the database (no email is selected). */
@@ -34,13 +39,14 @@ export const TEAM_SQL = `select p.id, p.first_name, p.last_name, p.type_of, p.ma
       where lower(btrim(e)) = $2::text)) as mine
   from crm_person p where p.kind = 'resource' and p.removed_at is null and p.type_of = any($1::int[])`;
 
-/** Ids in "first by id" order: both numbers after "resource:" compare as numbers, else as text (the live read's rule). */
+/** Ids in "first by id" order: both numbers after "resource:" compare as numbers, else as text (the live read's rule). @param {string} x @param {string} y */
 function byIdOrder(x, y) {
   const a = x.slice(x.indexOf(":") + 1),
     b = y.slice(y.indexOf(":") + 1);
   if (/^\d+$/.test(a) && /^\d+$/.test(b)) return Number(a) - Number(b) || (a < b ? -1 : a > b ? 1 : 0);
   return x < y ? -1 : x > y ? 1 : 0;
 }
+/** @param {string | null} x @param {string | null} y */
 const nameOrder = (x, y) => {
   if (x === y) return 0;
   if (x === null) return 1;
@@ -50,16 +56,20 @@ const nameOrder = (x, y) => {
   return a < b ? -1 : a > b ? 1 : 0;
 };
 
-/** { people, teams, total, at } of the copy for the caller's session email (or null). */
+/** { people, teams, total, at } of the copy for the caller's session email (or null).
+    @param {import("../db/database.mjs").Queryable} db @param {{ callerEmail?: string | null }} [caller] */
 export async function readCopyTeam(db, { callerEmail = null } = {}) {
-  const roleOf = new Map(TEAM_TYPES.map(({ type, role }) => [type, role]));
-  const rank = new Map(TEAM_TYPES.map(({ role }, i) => [role, i]));
-  const { rows } = await db.query(TEAM_SQL, [TEAM_TYPES.map(t => t.type), emailKey(callerEmail)]);
+  /** @type {Map<number, TeamRole>} */
+  const roleOf = new Map(TYPES.map(({ type, role }) => [type, role]));
+  /** @type {Map<TeamRole | undefined, number>} */
+  const rank = new Map(TYPES.map(({ role }, i) => [role, i]));
+  /** @type {import("../db/database.mjs").Rows<Pick<import("./schema.mjs").PersonRow, "id" | "firstName" | "lastName" | "typeOf" | "mainManagerId" | "syncedAt"> & { mine: boolean }>} */
+  const { rows } = await db.query(TEAM_SQL, [TYPES.map(t => t.type), emailKey(callerEmail)]);
+  /** @type {string | null} */
   let at = null;
   const people = rows
     .map(r => {
-      const stamp =
-        r.syncedAt instanceof Date ? r.syncedAt.toISOString() : r.syncedAt ? new Date(r.syncedAt).toISOString() : null;
+      const stamp = r.syncedAt ? new Date(r.syncedAt).toISOString() : null;
       if (stamp && (at === null || stamp > at)) at = stamp;
       const manager = text(r.mainManagerId) ? `resource:${text(r.mainManagerId)}` : null;
       return {
@@ -73,7 +83,7 @@ export async function readCopyTeam(db, { callerEmail = null } = {}) {
     })
     .sort(
       (x, y) =>
-        rank.get(x.role) - rank.get(y.role) ||
+        (rank.get(x.role) ?? NaN) - (rank.get(y.role) ?? NaN) ||
         nameOrder(x.lastName, y.lastName) ||
         nameOrder(x.firstName, y.firstName) ||
         byIdOrder(x.id, y.id)

@@ -11,7 +11,7 @@
 
 import { signInInUse } from "./signin.mjs";
 
-/** The sign-in connector's endAccount, when the connector in use offers one (the local sign-in): { ended }. */
+/** The sign-in connector's endAccount, when the connector in use offers one (the local sign-in): { ended }. @param {string} accountId */
 export async function endAccount(accountId) {
   const c = signInInUse()?.connector;
   if (!c || typeof c.endAccount !== "function") return { ended: 0 };

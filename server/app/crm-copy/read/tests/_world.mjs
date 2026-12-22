@@ -44,6 +44,7 @@ const worldName = () => {
   if (!/^app_crm_scratch_[0-9]+$/.test(name)) throw new Error("bad scratch name");
   return name;
 };
+/** @param {number} pid */
 const alive = pid => {
   try {
     process.kill(pid, 0);
@@ -53,6 +54,7 @@ const alive = pid => {
   }
 };
 
+/** @param {import("../../schema.mjs").Queryable} db */
 async function plant(db) {
   await db.query("update crm_person set removed_at = now() where id = any($1::text[])", [WORLD.removedPeople]);
   /* requests of the last 12 months of a few clients, for the relationship level (state 1 = GO): N and F of each below; one old, one removed, one with no date, two on each side of the window */
@@ -153,6 +155,7 @@ async function plant(db) {
   await db.query("analyze");
 }
 
+/** @param {string} name */
 async function build(name) {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -173,6 +176,13 @@ async function build(name) {
   return db;
 }
 
+/** @param {import("../../schema.mjs").Queryable} db */
+async function livingUsers(db) {
+  /** @type {import("../../../db/database.mjs").Rows<{ pid: number }>} */
+  const { rows } = await db.query("select pid from zz_world_users");
+  return rows.filter(u => alive(u.pid));
+}
+
 /** Enter the world: { db, name, leave() }. The first caller builds it; the others wait and use it. */
 export async function enterWorld() {
   const name = worldName();
@@ -180,14 +190,13 @@ export async function enterWorld() {
   await admin.connect();
   try {
     await admin.query("select pg_advisory_lock($1)", [LOCK]);
+    /** @type {import("../../schema.mjs").Database | null} */
     let db = null;
     const { rows } = await admin.query("select 1 from pg_database where datname = $1", [name]);
     if (rows.length) {
       db = createDatabase({ connectionString: `postgres://${HOST}/${name}`, applicationName: "crm-copy-read-test" });
       const ready = await db.query("select to_regclass('zz_world_ready') as t");
-      const users = ready.rows[0].t
-        ? (await db.query("select pid from zz_world_users")).rows.filter(u => alive(u.pid))
-        : [];
+      const users = ready.rows[0].t ? await livingUsers(db) : [];
       if (!ready.rows[0].t || !(await db.query("select 1 from zz_world_ready")).rows.length) {
         if (users.length === 0) {
           await db.close();
@@ -208,7 +217,7 @@ export async function enterWorld() {
         try {
           await a.query("select pg_advisory_lock($1)", [LOCK]);
           await db.query("delete from zz_world_users where pid = $1", [process.pid]);
-          const left = (await db.query("select pid from zz_world_users")).rows.filter(u => alive(u.pid));
+          const left = await livingUsers(db);
           await db.close();
           if (left.length === 0) await a.query(`drop database if exists ${name} with (force)`);
           await a.query("select pg_advisory_unlock($1)", [LOCK]);

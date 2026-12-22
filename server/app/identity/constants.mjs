@@ -11,6 +11,7 @@ export const EDGE_USER_EMAIL_HEADER = "x-vibe-user-email";
 export const VIA_SESSION = "session";
 export const VIA_APP_TOKEN = "app-token";
 export const VIA_PUBLIC = "public";
+/** @type {readonly ("session" | "app-token" | "public")[]} */
 export const EDGE_VIA_VALUES = Object.freeze([VIA_SESSION, VIA_APP_TOKEN, VIA_PUBLIC]);
 
 /* The test twin (APP_TWIN=1 only). */
