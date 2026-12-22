@@ -117,17 +117,14 @@ const modules = [
   crmWrite,
   emptyPopups
 ];
-window.moonshine = new Proxy(
-  {},
-  {
-    get: (_, name) => (name in shared ? shared[name] : modules.find(m => name in m)?.[name]),
-    // a test may set a shared value (a hand-off one screen leaves another); every other export belongs to its module
-    set: (_, name, value) => {
-      shared[name] = value;
-      return true;
-    }
+window.moonshine = new Proxy(Object.create(null), {
+  get: (_, name) => (name in shared ? shared[name] : modules.find(m => name in m)?.[name]),
+  // a test may set a shared value (a hand-off one screen leaves another); every other export belongs to its module
+  set: (_, name, value) => {
+    shared[name] = value;
+    return true;
   }
-);
+});
 
 /* the start read of store.js: v3/boot, else v3/state (read-ahead.js) */
 const [bootRead, stateRead] = store.startAddresses();

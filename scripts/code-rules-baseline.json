@@ -130,7 +130,7 @@
     "public/app/ui/screen-table.js": 1,
     "public/app/ui/screen-team.js": 1,
     "public/app/ui/screen.js": 5,
-    "public/app/ui/shell.js": 5,
+    "public/app/ui/shell.js": 4,
     "public/app/ui/store.js": 1,
     "scripts/check-code-rules.test.mjs": 1,
     "server/app/domain/ranking/constants.mjs": 1,

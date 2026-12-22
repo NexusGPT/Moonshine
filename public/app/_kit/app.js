@@ -133,8 +133,7 @@ export function start() {
           ? ["Good match", "info", "equal"]
           : ["Partial match", "warn", "circle-dashed"];
     /** @param {string | number | string[]} t @param {string} tone @param {string} [icon] */
-    const pill = (t, tone, icon) =>
-      `<span class="pill t-${tone}">${icon ? ic(icon) : ""}${esc(t)}</span>`;
+    const pill = (t, tone, icon) => `<span class="pill t-${tone}">${icon ? ic(icon) : ""}${esc(t)}</span>`;
     const marks = (/** @type {Person} */ p) =>
       `<span class="marks">${D.criteria
         .map(c => {
@@ -348,10 +347,7 @@ export function start() {
       : [
           {
             g: "",
-            items: [
-              ["home", "Home", "house", "G H"],
-              ...(A.dash ? [DASHITEM] : [])
-            ]
+            items: [["home", "Home", "house", "G H"], ...(A.dash ? [DASHITEM] : [])]
           },
           {
             g: "Sourcing",
@@ -570,7 +566,13 @@ export function start() {
       `<span class="av bd ${b.me ? "self" : ""}" style="--s:${s}px" data-tip="${esc(b.n)}">${esc(b.i)}</span>`;
     const bfaces = (/** @type {Member[]} */ bs, s = 22) =>
       `<span class="faces">${bs.map(b => bav(b, s)).join("")}</span>`;
-    const exc = (/** @type {Counts} */ c) => [c.new, c.kept - c.contacted, c.contacted - c.replied, c.replied - c.interview, c.interview];
+    const exc = (/** @type {Counts} */ c) => [
+      c.new,
+      c.kept - c.contacted,
+      c.contacted - c.replied,
+      c.replied - c.interview,
+      c.interview
+    ];
     const SEG = ["s-rev", "s-kept", "s-con", "s-rep", "s-int"],
       SEGL = ["to review", "kept", "contacted", "replied", "interview"];
     const sbar5 = (/** @type {Counts} */ c) =>
@@ -766,9 +768,9 @@ export function start() {
           )
           .join("")}</div>${
           full
-            ? `<div class="rates five">${RATES
-                .map(([k, l]) => `<div><b class="num">${tot(k)}</b><small>${l}</small></div>`)
-                .join("")}</div>`
+            ? `<div class="rates five">${RATES.map(
+                ([k, l]) => `<div><b class="num">${tot(k)}</b><small>${l}</small></div>`
+              ).join("")}</div>`
             : ""
         }</div>`;
       },
@@ -1763,7 +1765,11 @@ export function start() {
           const f = must(document, "#ff", HTMLSelectElement).value,
             fv = must(document, "#fv", HTMLSelectElement).value;
           closePop();
-          return addFilter({ f, op: must(document, "#fo", HTMLSelectElement).value, v: FF[f].type === "num" ? +fv : fv });
+          return addFilter({
+            f,
+            op: must(document, "#fo", HTMLSelectElement).value,
+            v: FF[f].type === "num" ? +fv : fv
+          });
         }
         if (a === "mustmet") {
           closePop();

@@ -321,8 +321,12 @@ declare global {
     __appPdlCountAsk?: boolean;
     /** set only by a test before the page loads: lifts the rule that asks no company icon */
     APP_ICON_TEST?: boolean;
-    /** the test hook of ui/main.js: every shared value and module export by name */
-    moonshine?: { [name: string]: unknown };
+    /** the test hook of ui/main.js: every shared value and module export by name; the ones a test reads */
+    moonshine: {
+      AppStore: typeof import("../public/app/ui/store.js").AppStore;
+      APPWORDS: typeof import("../public/app/ui/words.js").APPWORDS;
+      O01X: typeof import("../public/app/ui/data.js").O01X;
+    };
   }
   interface Node {
     /** the HTML a node was drawn from (screen.js morph) */
