@@ -34,11 +34,11 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
-import { WINDOW } from "./when.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
 import { safeKey, SENDS } from "../routes/v3/state.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
-import { brusselsMinutes } from "../usecases/campaigns/clock.mjs";
+import { minutesIn } from "../usecases/campaigns/clock.mjs";
+import { loadSettings } from "../../settings/load.mjs";
 import {
   KEY,
   LIMITS,
@@ -62,7 +62,6 @@ export const CAMPAIGN = "@campaign";
    a campaign that does not (another installation, or another tool, on the same key) */
 export const INSTALL_KEY = "@server/install";
 export const MESSAGES_MAX = 10;
-const ZONE = "Europe/Brussels";
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const NOT_TAKEN = { out: "an e-mail", inm: "a paid message" };
 const OFF = "real sending is off: the campaign starts once it is on";
@@ -217,10 +216,11 @@ async function freshOf(db, seq, plan) {
 }
 
 /** A person's place in a campaign shown on their run record (the screen's line): each step that went done, by the campaign and
-    not a dry run; replied stops them as replied; an end for another reason stops them with its words. */
-export function applyMove(s, r, { at, done, state, reason, guessed = false }) {
+    not a dry run; replied stops them as replied; an end for another reason stops them with its words. zone: the time zone of the settings' sending_hours, the clock of a record's "HH:MM".
+    @param {string} zone */
+export function applyMove(s, r, zone, { at, done, state, reason, guessed = false }) {
   const steps = own(r, "steps") ?? (r.steps = {}),
-    m = brusselsMinutes(new Date(at)),
+    m = minutesIn(new Date(at), zone),
     pad = v => String(v).padStart(2, "0");
   for (let i = 0; i < Math.min(done, Array.isArray(s?.steps) ? s.steps.length : 0); i++) {
     /* guessed: a time the people list gives (when the person joined), not the send's own; an event's real send time replaces it,
@@ -243,7 +243,14 @@ export function applyMove(s, r, { at, done, state, reason, guessed = false }) {
 
 /* Each run is level-triggered: it reads what the service holds now and puts it right, and never trusts what an earlier run
    asked of it. cleanup: a messaging connector the settings no longer name (runSequences): its campaigns are paused only. */
-export async function runCampaigns({ db, messaging, now, name = null, cleanup = false }) {
+export async function runCampaigns({
+  db,
+  messaging,
+  now,
+  name = null,
+  cleanup = false,
+  hours = loadSettings().sending_hours
+}) {
   const D0 = inner((await readDoc(db, KEY))?.value);
   const listed = new Map(
     (Array.isArray(D0?.list) ? D0.list : []).filter(s => s && safeKey(String(s.id))).map(s => [String(s.id), s])
@@ -488,7 +495,7 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
           m = k && present.get(k);
         if (!m || show.has(id)) continue;
         const r = structuredClone(runOf(id) ?? { steps: {} });
-        applyMove(s, r, {
+        applyMove(s, r, hours.time_zone, {
           at: m.joinedAt ?? now.toISOString(),
           done: m.done,
           state: m.state,
@@ -586,7 +593,12 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
         accountId: h.account,
         name: String(s.name || s.id).slice(0, 200),
         steps: h.steps,
-        schedule: { timezone: ZONE, days: ruleOn(s, 1) ? DAYS.slice(0, 5) : DAYS, start: WINDOW[0], end: WINDOW[1] }
+        schedule: {
+          timezone: hours.time_zone,
+          days: ruleOn(s, 1) ? DAYS.slice(0, 5) : DAYS,
+          start: hours.start,
+          end: hours.end
+        }
       };
       /* an earlier ask goes again only when it asks the same; one that asked otherwise is stopped by settle once found */
       const key = keyOf("campaign", seq, input);

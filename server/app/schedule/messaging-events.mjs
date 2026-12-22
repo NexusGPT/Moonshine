@@ -44,6 +44,7 @@ import { updateDoc } from "./docs.mjs";
 import { KEY, inner, sentOf, peopleOf, str } from "./sequences.mjs";
 import { CAMPAIGN, applyMove } from "./sequence-campaigns.mjs";
 import { safeKey } from "../routes/v3/state.mjs";
+import { loadSettings } from "../../settings/load.mjs";
 
 export const CURSOR_KEY = "@server/messaging-events";
 export const PAGES = 10;
@@ -173,8 +174,9 @@ async function saidNo(db, messaging, handle) {
     for (const x of out) await messaging.removePerson({ campaignId: x.campaign, personId: x.enrolment });
   return stopped;
 }
-/** The campaign's moves of one page on the run records of x.sequences, in one write: the number of people it named. */
-async function moved(db, events) {
+/** The campaign's moves of one page on the run records of x.sequences, in one write: the number of people it named.
+    @param {string} zone */
+async function moved(db, events, zone) {
   if (!events.length) return 0;
   let named = 0;
   await updateDoc(db, KEY, V => {
@@ -188,7 +190,7 @@ async function moved(db, events) {
       const s = person && (Array.isArray(D.list) ? D.list : []).find(x => x && x.id === seq);
       if (!s) continue;
       named++;
-      applyMove(s, own(people, person), e);
+      applyMove(s, own(people, person), zone, e);
       s.sent = sentOf(D, seq);
     }
     return named ? V : null;
@@ -197,12 +199,13 @@ async function moved(db, events) {
 }
 
 /**
- * @param {{ db: object, messaging: object, publish?: Function, now?: Date }} o
+ * @param {{ db: object, messaging: object, publish?: Function, now?: Date, hours?: { time_zone: string } }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
-export async function runMessagingEvents({ db, messaging, publish = streamPublish, now = new Date() }) {
+export async function runMessagingEvents({ db, messaging, publish = streamPublish, now = new Date(), hours }) {
   if (typeof messaging?.events !== "function")
     return { ok: true, note: "the messaging connector has no events to read" };
+  const zone = (hours ?? loadSettings().sending_hours).time_zone;
   const kept = await readDoc(db, CURSOR_KEY);
   let after = typeof kept?.value?.after === "string" ? kept.value.after : undefined;
   const tries = kept?.value?.tries && typeof kept.value.tries === "object" ? kept.value.tries : {};
@@ -226,7 +229,7 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
   for (let page = 0; page < PAGES; page++) {
     const got = await messaging.events(after ? { after } : {});
     const moves = got.events.filter(e => e.type === "campaign-person"),
-      named = await moved(db, moves);
+      named = await moved(db, moves, zone);
     n.people += named;
     n.other += moves.length - named;
     let stop = null;

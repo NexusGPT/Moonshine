@@ -13,7 +13,8 @@
    Out: { created, runId, done } (done resolves when the run's counts are written). */
 
 import { startSearchJob, launchJob } from "../../jobs/search-score/index.mjs";
-import { brusselsDay } from "./clock.mjs";
+import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { dayIn } from "./clock.mjs";
 import { openRun, failRun, takeNeedPeople, poolRun, campaignMemberIds } from "./run-store.mjs";
 
 const LOG = "[app:campaigns]";
@@ -56,7 +57,7 @@ async function finishNeedRun({ db, campaign, runId, jobId, publish }) {
  *   now: Date, manual: boolean, publish: Function, steps: object }} a
  */
 export async function runCampaign({ db, campaign, now, manual, publish, steps }) {
-  const day = brusselsDay(now);
+  const day = dayIn(now, CAMPAIGN_TIME_ZONE);
   const at = now.toISOString();
   if (!campaign.needId) {
     const profiles = await steps.findProfiles({ db, job: null, ctx: { unit: campaign.ownerUnit ?? null } });

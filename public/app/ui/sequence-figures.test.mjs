@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.mjs";
-import { brusselsDay, dayAfter, figuresOf, LIMITS } from "./sequence-figures.js";
+import { dayAfter, dayIn, figuresOf, LIMITS } from "./sequence-figures.js";
 
 /** @param {string} day @param {string} [ch] @param {object} [more] */
 const step = (day, ch = "msg", more = { dry: true }) => ({
@@ -13,14 +13,17 @@ const step = (day, ch = "msg", more = { dry: true }) => ({
   by: "timer",
   ...more
 });
+const ZONE = "Europe/Brussels";
 const NOW = new Date("2026-12-22T10:00:00Z"); /* 11:00 in Brussels, Tuesday 22 December */
 
 test("the screen's limits a day are the job's", () => {
   assert.deepEqual({ ...LIMITS }, JOB_LIMITS);
 });
 
-test("a day is Brussels' day", () => {
-  assert.equal(brusselsDay("2026-12-21T23:30:00Z"), "2026-12-22");
+test("a day is a day of the zone given", () => {
+  assert.equal(dayIn(ZONE)("2026-12-21T23:30:00Z"), "2026-12-22");
+  assert.equal(dayIn("America/New_York")("2026-12-22T04:30:00Z"), "2026-12-21");
+  assert.equal(dayIn("Asia/Tokyo")("2026-12-21T15:30:00Z"), "2026-12-22");
   assert.equal(dayAfter("2026-12-30", 3), "2027-01-02");
 });
 
@@ -42,7 +45,7 @@ test("sent: the steps that went on each of the 7 days before today; due: step 1 
       s2: { q1: { steps: { 0: step("2026-12-21") } } } /* step 2 waits for the invitation: no day */
     }
   };
-  const F = figuresOf(doc, NOW);
+  const F = figuresOf(doc, ZONE, NOW);
   assert.equal(F.days[0], "2026-12-15");
   assert.equal(F.days[7], "2026-12-22");
   assert.equal(F.days[13], "2026-12-28");
@@ -70,5 +73,5 @@ test("today's use of the limits: real sends and the timer's claims not answered 
       }
     }
   };
-  assert.deepEqual(figuresOf(doc, NOW).used, { inv: 1, msg: 1, inm: 0, mail: 1 });
+  assert.deepEqual(figuresOf(doc, ZONE, NOW).used, { inv: 1, msg: 1, inm: 0, mail: 1 });
 });

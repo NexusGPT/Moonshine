@@ -811,13 +811,8 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
     { defaultPlace: "", contact: false },
     "no default place in the settings: a search with no place looks everywhere; the fixture people search gives no contact details"
   );
-  const {
-    crm: _views,
-    messaging: _channels,
-    connectors: _connectors,
-    search: _search,
-    ...bare
-  } = app; /* round 2 (F3): no connectors' names either */
+  /* no connectors' names either */
+  const { crm: _crm, messaging: _messaging, connectors: _names, search: _search, sending: _sending, ...bare } = app;
   assert.deepEqual(alone.body, bare);
   const noOne = await get("/api/v3/boot?with=app");
   assert.deepEqual(noOne.body.app, bare, "boot?with=app with no session follows the same rule");
