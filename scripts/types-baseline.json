@@ -476,7 +476,7 @@
     "sample/state/seed-sample.test.mjs": 12,
     "scripts/cases.mjs": 6,
     "scripts/cases.test.mjs": 4,
-    "scripts/check-code-rules.mjs": 21,
+    "scripts/check-code-rules.mjs": 20,
     "scripts/check-code-rules.test.mjs": 7,
     "scripts/check-invented.mjs": 7,
     "scripts/check-invented.test.mjs": 1,

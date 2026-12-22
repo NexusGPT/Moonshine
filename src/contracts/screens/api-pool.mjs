@@ -2,32 +2,23 @@
 // (Two records of one person). Owned by api-pool; built from the shared schemas only.
 // After an edit: node src/contracts/scripts/gen.mjs --file screens/api-pool.mjs
 import { z } from "zod";
-import {
-  constant,
-  idSchema,
-  isoTimeSchema,
-  isoDateSchema,
-  stageSchema,
-  SOURCE_KINDS,
-  CRM_KINDS,
-  CHANNELS
-} from "../base.mjs";
+import { idSchema, isoTimeSchema, isoDateSchema, stageSchema, SOURCE_KINDS, CRM_KINDS, CHANNELS } from "../base.mjs";
 import { screenReadSchema } from "../envelopes.mjs";
 
 const nullableText = z.string().nullable();
 
 /** A pool line points at a person row, or at a CRM record no person row holds yet. */
-export const POOL_REF_KINDS = constant(["person", "crm"]);
+export const POOL_REF_KINDS = /** @type {const} */ (["person", "crm"]);
 export const poolRefSchema = z.object({ kind: z.enum(POOL_REF_KINDS), id: idSchema }).strict();
 
 /** The records joined into one pool line: a LinkedIn profile, a CRM record, or a record only Moonshine holds. */
-export const POOL_RECORD_KINDS = constant(["LinkedIn", "CRM", "Moonshine"]);
+export const POOL_RECORD_KINDS = /** @type {const} */ (["LinkedIn", "CRM", "Moonshine"]);
 
 /** The pool tabs: everyone, the CRM bench, people interviewed before (CRM past candidates), people a campaign search found. */
-export const POOL_TABS = constant(["all", "bench", "interviewed", "sourced"]);
+export const POOL_TABS = /** @type {const} */ (["all", "bench", "interviewed", "sourced"]);
 
 /** The facts the merge compares. CRM holds name, freeFrom, lastInterview and notes: when one record is a CRM record they win. */
-export const MERGE_FACTS = constant([
+export const MERGE_FACTS = /** @type {const} */ ([
   "name",
   "role",
   "since",
@@ -37,7 +28,7 @@ export const MERGE_FACTS = constant([
   "lastInterview",
   "notes"
 ]);
-export const CRM_FACTS = constant(["name", "freeFrom", "lastInterview", "notes"]);
+export const CRM_FACTS = /** @type {const} */ (["name", "freeFrom", "lastInterview", "notes"]);
 
 /** Undo of a merge is open this many minutes after it (drawing pool-merge, state merged: "Undo is open for 30 minutes"). */
 export const MERGE_UNDO_MINUTES = 30;

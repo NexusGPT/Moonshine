@@ -3,7 +3,6 @@
 // No field here can hold a password, a cookie, a key or a sign-in link: Unipile holds the session.
 import { z } from "zod";
 import {
-  constant,
   idSchema,
   isoTimeSchema,
   filledTextSchema,
@@ -16,7 +15,7 @@ import { connectionTestDetailSchema } from "../records.mjs";
 import { screenReadSchema } from "../envelopes.mjs";
 
 /** The lines of "My accounts": the three accounts, Sales Navigator as part of LinkedIn (signed choice 16). */
-export const CONNECTION_LINE_KEYS = constant(["linkedin", "recruiter", "sales-navigator", "outlook"]);
+export const CONNECTION_LINE_KEYS = /** @type {const} */ (["linkedin", "recruiter", "sales-navigator", "outlook"]);
 
 /** Is Unipile configured on this server: `missing` names each unset environment variable (never a value). */
 export const unipileConfigSchema = z.object({ ok: z.boolean(), missing: z.array(filledTextSchema) }).strict();

@@ -2,7 +2,6 @@
 // the shared numbers and the escaping rule.
 import { z } from "zod";
 import {
-  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -36,7 +35,7 @@ import { listStateSchema, preferenceSchema } from "./records.mjs";
 
 // ---- Error ----
 
-export const ERROR_CODES = constant([
+export const ERROR_CODES = /** @type {const} */ ([
   "invalid",
   "unauthenticated",
   "forbidden",
@@ -47,7 +46,7 @@ export const ERROR_CODES = constant([
   "internal"
 ]);
 /** HTTP status per error code. */
-export const ERROR_STATUS = constant({
+export const ERROR_STATUS = /** @type {const} */ ({
   invalid: 400,
   unauthenticated: 401,
   forbidden: 403,
@@ -533,7 +532,7 @@ export const streamEventSchema = z.discriminatedUnion("event", [
   }),
   ev("alert.raised", { alertId: idSchema, kind: z.enum(ALERT_KINDS) })
 ]);
-export const STREAM_EVENT_NAMES = constant([
+export const STREAM_EVENT_NAMES = /** @type {const} */ ([
   "heartbeat",
   "record.changed",
   "pipeline-entry.moved",
@@ -609,7 +608,7 @@ export const crmUndoAllowed = (/** @type {string} */ recordedAt, /** @type {stri
 // ---- Shared numbers: one definition each, one query each ----
 
 /** Each figure shown in more than one place. Computed at read from its table; never stored as a count. */
-export const SHARED_NUMBERS = constant({
+export const SHARED_NUMBERS = /** @type {const} */ ({
   "stage-count": {
     from: "pipeline_entry",
     lane: "api-pipeline",

@@ -3,7 +3,6 @@
 // Regenerate the declarations after an edit: node src/contracts/scripts/gen.mjs --file screens/api-dashboard.mjs
 import { z } from "zod";
 import {
-  constant,
   idSchema,
   isoTimeSchema,
   isoDateSchema,
@@ -19,13 +18,13 @@ import {
 import { screenReadSchema } from "../envelopes.mjs";
 
 /** The three views of the dashboard: the member alone, the member's team, every team. */
-export const DASH_SCOPES = constant(["me", "team", "all"]);
+export const DASH_SCOPES = /** @type {const} */ (["me", "team", "all"]);
 export const dashScopeSchema = z.enum(DASH_SCOPES);
 /** The words of the scope switch, in this order (keys 1, 2, 3). */
-export const DASH_SCOPE_LABELS = constant({ me: "Me", team: "My team", all: "All teams" });
+export const DASH_SCOPE_LABELS = /** @type {const} */ ({ me: "Me", team: "My team", all: "All teams" });
 
 /** The measures a person can put on a tile ("Add an insight"); one word each. */
-export const DASH_MEASURES = constant([
+export const DASH_MEASURES = /** @type {const} */ ([
   "Replies per need",
   "People per stage",
   "Waiting for a team decision",
@@ -36,10 +35,10 @@ export const DASH_MEASURES = constant([
 ]);
 export const dashMeasureSchema = z.enum(DASH_MEASURES);
 /** The splits a tile may take; null = no split. */
-export const DASH_SPLITS = constant(["need", "Member", "stage"]);
+export const DASH_SPLITS = /** @type {const} */ (["need", "Member", "stage"]);
 export const dashSplitSchema = z.enum(DASH_SPLITS);
 /** The words of a team decision as the review shows them. */
-export const TEAM_DECISION_LABELS = constant({
+export const TEAM_DECISION_LABELS = /** @type {const} */ ({
   keep: "Keep for the need",
   skip: "Skip",
   "ask a third place": "Ask the client for a third place"

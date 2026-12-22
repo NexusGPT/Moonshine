@@ -197,8 +197,10 @@ try {
   console.log(check ? `check: ${stale} stale of ${want.size}` : `wrote ${stale} of ${want.size}`);
   if (check && stale > 0) process.exitCode = 1;
 } catch (e) {
-  const err = /** @type {{ stdout?: Buffer, stderr?: Buffer, message: string }} */ (e);
-  console.error(String(err.stdout ?? ""), String(err.stderr ?? ""), err.message);
+  // a failed tsc carries its output on the error
+  if (e instanceof Error)
+    console.error(String(("stdout" in e && e.stdout) || ""), String(("stderr" in e && e.stderr) || ""), e.message);
+  else console.error(String(e));
   process.exitCode = 2;
 } finally {
   rmSync(work, { recursive: true, force: true });
