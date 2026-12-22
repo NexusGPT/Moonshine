@@ -2,6 +2,7 @@
    (public/app/_kit/connect-kit.js). It needs no key: its Test asks the connector's own test, which asks the messaging
    stand-in when one is named. ctx: { state, brand, call(path, body), done(answer) }; it answers connected, failed with
    a reason, or closed. */
+/** @type {import("../../contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the messaging",

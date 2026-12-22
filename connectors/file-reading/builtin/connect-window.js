@@ -1,6 +1,7 @@
 /* The Connect window of the built-in file reading, built from the kit only (public/app/_kit/connect-kit.js).
    The readers are inside the app: no key and no sign-in. The window says so and tests that both readers load.
    ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "File reading: built in",

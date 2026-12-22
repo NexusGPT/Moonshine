@@ -11,5 +11,6 @@ test("needs-ocr is an error word: a ConnectorError carries it with its words", (
 });
 
 test("a code that is not an error word is still refused", () => {
-  assert.throws(() => new ConnectorError("inv-no-such-word"), TypeError);
+  const unknown = JSON.parse('"inv-no-such-word"'); // as text from outside: the type of a code in our own code refuses it
+  assert.throws(() => new ConnectorError(unknown), TypeError);
 });

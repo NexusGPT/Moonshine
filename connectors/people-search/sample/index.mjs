@@ -31,13 +31,20 @@ const COST = { search: 0, profile: 1, similar: 1 };
 /** How many people the fixed rule gives a value nobody holds. */
 const SPREAD = 3;
 
+/** @param {string} p */
 const readJson = p => JSON.parse(readFileSync(p, "utf8"));
+/** @type {{ id: string, name: string, headline: string, location: string, company: string }[]} */
 const roster = readJson(path.join(ROOT, "sample/roster.json")).people;
+/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
+/** @typedef {{ title: string, company?: string, from?: string, to?: string }} Past */
+/** @type {Record<string, { country?: string, since?: string, past: Past[], education: { school: string, degree?: string, field?: string }[],
+      skills: string[], speaks: [string, string?][], facets: Record<string, string[]> }>} */
 const extra = readJson(path.join(HERE, "people.json")).people;
 
 /** The values of each of the seven sections in lists.js, lower case -> the value as the list writes it. */
 function sectionValues() {
   const file = path.join(ROOT, "public/app/ui/lists.js");
+  /** @type {{ window: { O01LISTS?: Record<string, { label?: string, values?: { v: string }[] }> } }} */
   const ctx = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx, { filename: file });
   return Object.fromEntries(
@@ -68,6 +75,7 @@ const townOf = place =>
 const PEOPLE = roster.map(r => {
   const x = extra[r.id];
   if (!x) throw new Error(`people.json has no profile for ${r.id}`);
+  /** @type {RawPerson} */
   const profile = {
     id: r.id,
     name: r.name,
@@ -82,6 +90,7 @@ const PEOPLE = roster.map(r => {
     skills: [...x.skills],
     languages: x.speaks.map(([name, level]) => ({ name, level: level ?? null }))
   };
+  /** @type {Record<string, string[]>} */
   const facets = {
     ...x.facets,
     lang: profile.languages.map(l => l.name),
@@ -98,18 +107,19 @@ const PEOPLE = roster.map(r => {
     .toLowerCase();
   return { profile, held, text };
 });
+/** @typedef {(typeof PEOPLE)[number]} Held */
 const BY_ID = new Map(PEOPLE.map(p => [p.profile.id, p]));
 
-/** A small stable hash (FNV-1a, 32 bits). */
+/** A small stable hash (FNV-1a, 32 bits). @param {string} s */
 function hash(s) {
   let h = 0x811c9dc5;
   for (const ch of s) {
-    h ^= ch.codePointAt(0);
+    h ^= ch.codePointAt(0) ?? 0;
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h;
 }
-/** The people the fixed rule gives a value nobody holds: SPREAD people, from a start the hash picks. */
+/** The people the fixed rule gives a value nobody holds: SPREAD people, from a start the hash picks. @param {string} section @param {string} value */
 function spread(section, value) {
   const start = hash(`${section}:${value}`) % PEOPLE.length;
   const step = Math.max(1, Math.floor(PEOPLE.length / SPREAD));
@@ -120,7 +130,9 @@ function spread(section, value) {
     )
   );
 }
+/** @type {Map<string, Set<string> | null>} */
 const nobodyHolds = new Map();
+/** @param {Held} person @param {string} section @param {string} value */
 function holds(person, section, value) {
   if (person.held[section].has(value)) return true;
   const key = `${section}:${value}`;
@@ -130,10 +142,12 @@ function holds(person, section, value) {
   return !!ids && ids.has(person.profile.id);
 }
 
-/** The sections, checked against lists.js: [[section, [value lower case]]]. */
+/** The sections, checked against lists.js: [[section, [value lower case]]].
+    @param {Record<string, string[] | undefined>} sections */
 function checked(sections) {
   if (sections == null || typeof sections !== "object" || Array.isArray(sections))
     throw new ConnectorError("invalid", "sections must be an object of the seven sections");
+  /** @type {[section: string, values: string[]][]} */
   const out = [];
   for (const [s, vals] of Object.entries(sections)) {
     if (!SECTIONS.includes(s))
@@ -153,14 +167,17 @@ function checked(sections) {
   return out;
 }
 
+/** @param {Held} p */
 const copy = p => structuredClone(p.profile);
+/** @param {string} id */
 const one = id => {
   const p = BY_ID.get(String(id ?? ""));
   if (!p) throw new ConnectorError("not-found");
   return p;
 };
 
-export default {
+/** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} */
+const connector = {
   label: "Sample people search (invented people)",
   sample: true,
   /* invented people, no outside account: nothing for a person to connect (the Connections card says connected) */
@@ -170,10 +187,10 @@ export default {
       PEOPLE.length ? { state: "connected" } : { state: "failed", reason: "the invented roster has no people" }
   },
 
-  async search({ sections = {}, keywords, page } = {}) {
+  async search({ sections = {}, keywords, page }) {
     const wanted = checked(sections);
     if (keywords != null && typeof keywords !== "string") throw new ConnectorError("invalid", "keywords must be text");
-    if (page != null && !(Number.isInteger(page) && page >= 1))
+    if (page != null && !(typeof page === "number" && Number.isInteger(page) && page >= 1))
       throw new ConnectorError("invalid", "page must be a whole number from 1");
     const words = String(keywords ?? "")
       .toLowerCase()
@@ -187,14 +204,14 @@ export default {
     return { people, total: found.length, next: n * PAGE_SIZE < found.length ? n + 1 : null };
   },
 
-  async getProfile({ id } = {}) {
+  async getProfile({ id }) {
     return copy(one(id));
   },
 
-  async similar({ id } = {}) {
+  async similar({ id }) {
     const me = one(id);
     const skills = new Set(me.profile.skills);
-    const score = p =>
+    const score = (/** @type {Held} */ p) =>
       p.profile.skills.filter(s => skills.has(s)).length * 2 + [...p.held.ind].filter(v => me.held.ind.has(v)).length;
     const people = PEOPLE.filter(p => p !== me)
       .map((p, i) => ({ p, i, s: score(p) }))
@@ -205,7 +222,7 @@ export default {
     return { people };
   },
 
-  async cost({ action } = {}) {
+  async cost({ action }) {
     if (!Object.hasOwn(COST, action))
       throw new ConnectorError(
         "invalid",
@@ -214,3 +231,4 @@ export default {
     return { amount: COST[action], unit: UNIT };
   }
 };
+export default connector;

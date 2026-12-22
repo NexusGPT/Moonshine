@@ -1,4 +1,4 @@
-/* node scripts/cases.mjs --check-folder <step>: each of the twelve step folders holds (fails by the step's name when
+/* node scripts/cases.mjs --check-folder <step>: each of the nine step folders holds (fails by the step's name when
    one breaks), and a planted fault in a scratch copy of a step is caught and names its case. Invented data only. */
 
 import { test } from "node:test";

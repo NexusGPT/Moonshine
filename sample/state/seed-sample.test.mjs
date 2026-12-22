@@ -185,6 +185,8 @@ test("the sample's dates move from its own day to the day of the write, each in 
   assert.equal(days, 14);
   assert.equal(daysFrom(new Date(`${SAMPLE_DAY}T12:00:00Z`)), 0);
   assert.equal(daysFrom(new Date("2026-12-21T23:30:00Z")), 14, "00:30 in Brussels is the next day there");
+  assert.equal(daysFrom(new Date("2026-12-22T04:30:00Z"), "America/New_York"), 13, "23:30 the day before there");
+  assert.equal(daysFrom(new Date("2026-12-21T15:30:00Z"), "Asia/Tokyo"), 14, "00:30 the day after there");
   for (const [was, now] of [
     ["2026-12-07T07:00:00.000Z", "2026-12-21T07:00:00.000Z"],
     ["2026-12-01T07:00:00Z", "2026-12-15T07:00:00Z"],

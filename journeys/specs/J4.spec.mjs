@@ -98,7 +98,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const steps = readdirSync(path.join(copy, "ai-steps"), { withFileTypes: true })
       .filter(d => d.isDirectory())
       .map(d => d.name);
-    expect(steps.length, msg).toBe(12);
+    expect(steps.length, msg).toBe(9);
     expect(
       steps.every(n => where.includes(n) || where.toLowerCase().includes(n.replace(/-/g, " "))),
       msg

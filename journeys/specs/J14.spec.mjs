@@ -99,29 +99,9 @@ async function plantHead({ plant, ids }) {
   const n1 = ids.next(),
     seq = ids.next(),
     thread = ids.next();
-  /* The criteria as the page stores them (plant.criteria), confirmed, each with a computed rule on the profile's words: the
-     page computes every score from these rules (data.js computed, decide.js calc), so the words of each profile give its score:
-     P01 to P03 all three scored criteria (100), P04 "Data pipelines" and "Cloud platforms" (50 + 30 = 80), the others less. */
-  const found = words => ({
-    kind: "calc",
-    measure: "found",
-    groups: [{ words }],
-    steps: [
-      { at: 0, s: 0 },
-      { at: 1, s: 10 }
-    ]
-  });
-  const crit = (id, name, w, must, words) => ({
-    id,
-    name,
-    must: !!must,
-    w,
-    def: `${name} (invented definition)`,
-    assess: [`Read ${name} (invented rule)`],
-    keys: [],
-    scale: Array.from({ length: 11 }, (_, n) => [n, `${name}: level ${n} (invented text)`, ""]), // the levels as the sample's stored criteria carry them (sample/state/x.spec.json)
-    rule: { parts: [{ ...found(words), ...(must ? { min: 1 } : {}) }], gate: "all", mix: "avg", rules: [] }
-  });
+  /* The criteria as the page stores them (plant.criteria), confirmed. What the AI found is planted with each person (plant.found), with the
+     line it quotes: P01 to P03 meet all three scored criteria (100), P04 "Data pipelines" and "Cloud platforms" (50 + 30 = 80), the others less. */
+  const crit = (id, name, w, must) => ({ id, name, must: !!must, w, def: `${name} (invented definition)` });
   const need = {
     id: n1,
     need: NEED,
@@ -132,11 +112,11 @@ async function plantHead({ plant, ids }) {
     own: [{ n: "Ilse Marvent", i: "IM", me: true }],
     critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
     crit: [
-      crit("m1", "Python in production", 0, true, ["python"]),
-      crit("m2", "Works in Dutch", 0, true, ["dutch"]),
-      crit("c1", "Data pipelines", 50, false, ["pipeline", "pipelines"]),
-      crit("c2", "Cloud platforms", 30, false, ["cloud"]),
-      crit("c3", "Mentoring", 20, false, ["mentor", "mentoring"])
+      crit("m1", "Python in production", 0, true),
+      crit("m2", "Works in Dutch", 0, true),
+      crit("c1", "Data pipelines", 50, false),
+      crit("c2", "Cloud platforms", 30, false),
+      crit("c3", "Mentoring", 20, false)
     ]
   };
   const p4 = people[3];
@@ -193,14 +173,16 @@ async function plantHead({ plant, ids }) {
             }
           }
         : {}),
-      judged: {
-        [n1]: {
-          c1: {
-            v: i === 3 ? 7 : 5,
-            passages: i === 3 ? ["Built data pipelines for two teams", "Moved a data pipeline to production"] : []
-          }
-        }
-      }
+      evaluation: plant.found(
+        {
+          m1: "met",
+          m2: "met",
+          c1: "met",
+          c2: i < 4 ? "met" : "not_met",
+          c3: i !== 3 && i < 6 ? "met" : "not_met"
+        },
+        i === 3 ? { c1: "Built data pipelines for two teams; Moved a data pipeline to production" } : {}
+      )
     }))
   });
   await plant.doc("x.inbox", {

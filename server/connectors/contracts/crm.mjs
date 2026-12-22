@@ -5,7 +5,7 @@
    writeCandidate is the CRM's write: a connector that has it can write; a connector without it only reads. */
 
 import { z } from "zod";
-import { id, maybeText, isoDay, isoTime, page } from "./_shapes.mjs";
+import { contract, id, maybeText, isoDay, isoTime, page } from "./_shapes.mjs";
 
 export const need = z
   .object({
@@ -38,7 +38,7 @@ export const view = z.object({ id, label: z.string().min(1) }).strict();
 
 export const client = z.object({ id, name: z.string().min(1), site: maybeText, own: z.boolean() }).strict();
 
-export default {
+const spec = contract({
   kind: "crm",
   functions: {
     listNeeds: {
@@ -53,7 +53,7 @@ export default {
       input: z.object({ id }).strict(),
       output: need,
       from: "listNeeds",
-      example: async c => ({ id: (await c.listNeeds({ state: "all" })).items[0].id }),
+      example: async (/** @type {Lists} */ c) => ({ id: (await c.listNeeds({ state: "all" })).items[0].id }),
       missing: { id: "no-such-need" },
       words: "one need by its id; an unknown id throws ConnectorError not-found"
     },
@@ -69,7 +69,7 @@ export default {
       input: z.object({ id }).strict(),
       output: person,
       from: "listPeople",
-      example: async c => ({ id: (await c.listPeople({})).items[0].id }),
+      example: async (/** @type {Lists} */ c) => ({ id: (await c.listPeople({})).items[0].id }),
       missing: { id: "no-such-person" },
       words: "one person by id, with the history of the CRM; an unknown id throws ConnectorError not-found"
     },
@@ -93,7 +93,7 @@ export default {
       input: z.object({ id, after: z.string().optional() }).strict(),
       output: page(person),
       from: "views",
-      example: async c => {
+      example: async (/** @type {Lists} */ c) => {
         if (typeof c.views !== "function") throw new Error("viewPeople() comes with views(), which is missing");
         const list = await c.views({});
         if (!Array.isArray(list) || !list.length) throw new Error("views() answered no view to ask viewPeople() for");
@@ -118,4 +118,15 @@ export default {
         "optional: writes one candidate record for a person of Moonshine; created false when the CRM already holds that person (crmId is then the record held). getPerson({ id: crmId }) reads it back"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {z.infer<typeof need>} Need */
+/** @typedef {z.infer<typeof person>} Person */
+/** @typedef {z.infer<typeof view>} View */
+/** @typedef {z.infer<typeof client>} Client */
+/** What an example is built from: the lists of the connector the contract runs on.
+    @typedef {{ listNeeds: (input: { state: "all" }) => Promise<{ items: { id: string }[] }>,
+      listPeople: (input: {}) => Promise<{ items: { id: string }[] }>, views?: (input: {}) => Promise<{ id: string }[]> }} Lists */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} CrmConnector */

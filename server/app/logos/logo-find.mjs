@@ -102,6 +102,7 @@ export async function findClientLogos(
   await ensureState(db);
   const today = now().toISOString().slice(0, 10);
   const due = await clientsToAsk(db, today, limit);
+  /** @type {{ clients: number, asked: number, kept: number, none: number, failed: number, stopped: string | null }} */
   const out = { clients: due.length, asked: 0, kept: 0, none: 0, failed: 0, stopped: null };
   logoFindLog("start", { clients: due.length });
   const via = name === "site" ? "site" : "page";

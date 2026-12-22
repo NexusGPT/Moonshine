@@ -8,14 +8,19 @@
    endpoint's status in `toolStatus` (429 also `rateLimited`); any other Nexus status as "(http-error <status>)" in
    the message; no answer at all: "(unreachable)". No message carries the key, the input or the vendor's words. */
 
+import { isRecord } from "../../../_lib/outside.mjs";
+import { NexusAdapterError } from "../../../_lib/nexus-client/errors.mjs";
 import { callNexusWith, unwrap } from "../../../_lib/nexus-client/client.mjs";
 
 const LOG = "[people-search/nexus-similar]";
 const TOOL_FAILED = /Tool endpoint responded with HTTP (\d{3})\b/;
 
+/** @param {string} action @param {string} what @param {{ toolStatus?: number, rateLimited?: boolean }} [extra] */
 const failure = (action, what, extra = {}) =>
   Object.assign(new Error(`The firm's tool did not answer the action ${action} (${what})`), extra);
 
+/** @param {{ key: string, base: string, env?: Record<string, string | undefined>, timeoutMs?: number }} server
+    @returns {import("./index.mjs").Execute} */
 export function toolCall({ key, base, env = process.env, timeoutMs = 60000 }) {
   return async function execute({ toolId, action, input = {}, credentialId }) {
     let body;
@@ -28,9 +33,12 @@ export function toolCall({ key, base, env = process.env, timeoutMs = 60000 }) {
         quiet: true
       });
     } catch (e) {
-      const err = e?.nexusBody && typeof e.nexusBody === "object" ? e.nexusBody.error : null;
+      const nexus = e instanceof NexusAdapterError ? e : null;
+      const err = isRecord(nexus?.nexusBody) ? nexus.nexusBody.error : null;
       const m =
-        err && err.code === "EXTERNAL_TOOL_EXECUTION_FAILED" ? TOOL_FAILED.exec(String(err.message ?? "")) : null;
+        isRecord(err) && err.code === "EXTERNAL_TOOL_EXECUTION_FAILED"
+          ? TOOL_FAILED.exec(String(err.message ?? ""))
+          : null;
       if (m) {
         const toolStatus = Number(m[1]);
         console.error(`${LOG} ${action}: tool status ${toolStatus}`);
@@ -39,21 +47,15 @@ export function toolCall({ key, base, env = process.env, timeoutMs = 60000 }) {
           ...(toolStatus === 429 ? { rateLimited: true } : {})
         });
       }
-      if (e?.nexusStatus) {
-        console.error(`${LOG} ${action}: http-error ${e.nexusStatus}`);
-        throw failure(action, `http-error ${e.nexusStatus}`);
+      if (nexus?.nexusStatus) {
+        console.error(`${LOG} ${action}: http-error ${nexus.nexusStatus}`);
+        throw failure(action, `http-error ${nexus.nexusStatus}`);
       }
       console.error(`${LOG} ${action}: unreachable`);
       throw failure(action, "unreachable");
     }
     const data = unwrap(body);
-    if (
-      !data ||
-      typeof data !== "object" ||
-      data.success !== true ||
-      data.result == null ||
-      typeof data.result !== "object"
-    ) {
+    if (!isRecord(data) || data.success !== true || data.result == null || typeof data.result !== "object") {
       console.error(`${LOG} ${action}: envelope-not-success`);
       throw failure(action, "envelope-not-success");
     }

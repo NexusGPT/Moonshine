@@ -1,8 +1,9 @@
 /* The company-logos contract: find() answers a company's picture, or null. Guide: docs/connectors/company-logos.md. */
 
 import { z } from "zod";
+import { contract } from "./_shapes.mjs";
 
-export default {
+const spec = contract({
   kind: "company-logos",
   functions: {
     find: {
@@ -21,4 +22,7 @@ export default {
       words: "the logo of one company (picture null when none is found); via: where it came from, in words"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} CompanyLogosConnector */

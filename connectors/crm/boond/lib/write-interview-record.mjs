@@ -22,7 +22,7 @@ const GET = { candidate: "getCandidate", resource: "getResource" };
 const NOT_IN_CRM = `This person is not in CRM. ${productName()} records an interview only on a person CRM holds.`;
 
 /**
- * @param {{ execute: any, now: () => Date, writes: boolean, findNeed?: (needId: string) => Promise<object|null> }} deps
+ * @param {{ execute: import("./call.mjs").Execute, now: () => Date, writes: boolean, findNeed?: (needId: string) => Promise<object|null> }} deps
  * @param {{ personId: string, needId: string, notes: string }} args
  */
 export async function writeInterviewRecord(deps, args) {

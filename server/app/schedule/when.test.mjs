@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDue, stepDue, awaitsAcceptance } from "./when.mjs";
+import { searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.mjs";
 
 const at = s => new Date(s); /* local time: the screens draw the schedule in the server's local time too */
 
@@ -117,27 +117,67 @@ const seq = {
   ]
 };
 
+const HOURS = { start: "09:00", end: "17:00", time_zone: "Europe/Brussels" };
+const bxl = (/** @type {string} */ s) => new Date(`${s}+01:00`); /* Brussels in winter */
+
 test("a step is due its d days after the day of the step before, from 09:00", () => {
-  const run = { steps: { 0: { ch: "out", at: "15:42", on: at("2026-12-05T15:42").toISOString(), dry: true } } };
-  assert.equal(stepDue(seq, run, at("2026-12-09T08:59")), null);
-  assert.equal(stepDue(seq, run, at("2026-12-09T09:00")), 1);
-  assert.equal(stepDue(seq, run, at("2026-12-08T16:00")), null);
+  const run = { steps: { 0: { ch: "out", at: "15:42", on: bxl("2026-12-05T15:42").toISOString(), dry: true } } };
+  assert.equal(stepDue(seq, run, bxl("2026-12-09T08:59"), HOURS), null);
+  assert.equal(stepDue(seq, run, bxl("2026-12-09T09:00"), HOURS), 1);
+  assert.equal(stepDue(seq, run, bxl("2026-12-08T16:00"), HOURS), null);
 });
 
 test("a person with no step recorded is due step 1 now; stopped, every step done or a condition not met: nothing", () => {
-  assert.equal(stepDue(seq, undefined, at("2026-12-09T10:00")), 0);
-  assert.equal(stepDue(seq, { steps: {} }, at("2026-12-09T10:00")), 0);
-  assert.equal(stepDue(seq, { steps: {}, stopped: true }, at("2026-12-09T10:00")), null);
+  assert.equal(stepDue(seq, undefined, bxl("2026-12-09T10:00"), HOURS), 0);
+  assert.equal(stepDue(seq, { steps: {} }, bxl("2026-12-09T10:00"), HOURS), 0);
+  assert.equal(stepDue(seq, { steps: {}, stopped: true }, bxl("2026-12-09T10:00"), HOURS), null);
   const two = {
-    steps: { 0: { on: at("2026-11-01T10:00").toISOString() }, 1: { on: at("2026-11-05T10:00").toISOString() } }
+    steps: { 0: { on: bxl("2026-11-01T10:00").toISOString() }, 1: { on: bxl("2026-11-05T10:00").toISOString() } }
   };
-  assert.equal(stepDue(seq, two, at("2026-12-09T10:00")), null, "step 3 waits for an accepted invitation");
+  assert.equal(stepDue(seq, two, bxl("2026-12-09T10:00"), HOURS), null, "step 3 waits for an accepted invitation");
   assert.equal(
-    awaitsAcceptance(seq, two, at("2026-12-09T10:00")),
+    awaitsAcceptance(seq, two, bxl("2026-12-09T10:00"), HOURS),
     2,
     "its day has come: the job asks whether it was accepted"
   );
-  assert.equal(awaitsAcceptance(seq, two, at("2026-11-07T10:00")), null, "not before its day");
-  assert.equal(stepDue(seq, { ...two, accepted: true }, at("2026-12-09T10:00")), 2, "accepted: it is due");
-  assert.equal(stepDue({ ...seq, steps: seq.steps.slice(0, 2) }, two, at("2026-12-09T10:00")), null, "every step done");
+  assert.equal(awaitsAcceptance(seq, two, bxl("2026-11-07T10:00"), HOURS), null, "not before its day");
+  assert.equal(stepDue(seq, { ...two, accepted: true }, bxl("2026-12-09T10:00"), HOURS), 2, "accepted: it is due");
+  assert.equal(
+    stepDue({ ...seq, steps: seq.steps.slice(0, 2) }, two, bxl("2026-12-09T10:00"), HOURS),
+    null,
+    "every step done"
+  );
+});
+
+/* step 2 of an e-mail sequence 4 days after step 1: when it is due, on the clock of a zone */
+/** @param {string} zone @param {string} sent @param {string} now */
+const dueAt = (zone, sent, now, start = "09:00") =>
+  stepDue(seq, { steps: { 0: { on: sent } } }, new Date(now), { start, end: "17:00", time_zone: zone });
+
+test("the days are counted in the zone of the sending hours: behind UTC, the evening of the 4th there is the 5th in UTC", () => {
+  const sent = "2026-12-05T04:30:00Z"; /* 4 December, 23:30 in New York; the 5th in Brussels */
+  assert.equal(dueAt("America/New_York", sent, "2026-12-08T13:59:00Z"), null, "08:59 on the 8th");
+  assert.equal(dueAt("America/New_York", sent, "2026-12-08T14:00:00Z"), 1, "09:00 on the 8th");
+  assert.equal(dueAt("Europe/Brussels", sent, "2026-12-08T14:00:00Z"), null, "in Brussels its day is the 9th");
+});
+
+test("ahead of UTC: 15:30 UTC on the 4th is the 5th in Tokyo", () => {
+  const sent = "2026-12-04T15:30:00Z";
+  assert.equal(dueAt("Asia/Tokyo", sent, "2026-12-08T23:59:00Z"), null, "08:59 on the 9th");
+  assert.equal(dueAt("Asia/Tokyo", sent, "2026-12-09T00:00:00Z"), 1, "09:00 on the 9th");
+  assert.equal(dueAt("Asia/Tokyo", sent, "2026-12-08T22:00:00Z", "07:00"), 1, "from the start the settings name");
+});
+
+test("across a change to summer or winter time a step is still due at the start of the sending hours on the zone's clock", () => {
+  /* Brussels goes to summer time on 29 March 2026 and back on 25 October 2026 */
+  assert.equal(dueAt("Europe/Brussels", "2026-03-26T09:00:00Z", "2026-03-30T06:59:00Z"), null);
+  assert.equal(dueAt("Europe/Brussels", "2026-03-26T09:00:00Z", "2026-03-30T07:00:00Z"), 1, "09:00 is 07:00 UTC");
+  assert.equal(dueAt("Europe/Brussels", "2026-10-22T09:00:00Z", "2026-10-26T07:59:00Z"), null);
+  assert.equal(dueAt("Europe/Brussels", "2026-10-22T09:00:00Z", "2026-10-26T08:00:00Z"), 1, "09:00 is 08:00 UTC");
+});
+
+test("a zone in words is its place", () => {
+  assert.equal(zonePlace("Europe/Brussels"), "Brussels");
+  assert.equal(zonePlace("America/Argentina/Buenos_Aires"), "Buenos Aires");
+  assert.equal(zonePlace("UTC"), "UTC");
 });

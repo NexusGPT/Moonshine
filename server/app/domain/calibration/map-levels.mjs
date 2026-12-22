@@ -34,7 +34,8 @@ export function levelForWeight(scaled) {
  * Output: `{ status, levels, changedFactors }`; `levels` in FACTORS order (after a fit: every
  * informed factor plus every factor with a current row),
  * `changedFactors` the factors whose importance differs from the current row (or had no row).
- * @param {{ fit: ReturnType<typeof import('./fit-weights.mjs').fitWeights>, currentLevels: Level[] }} input
+ * @param {{ fit: import('./fit-weights.mjs').Fit, currentLevels: Level[] }} input
+ * @returns {{ status: import('./fit-weights.mjs').Fit["status"] | 'no-signal', levels: Level[], changedFactors: Level["factor"][] }}
  */
 export function mapLevels({ fit, currentLevels }) {
   if (!Array.isArray(currentLevels)) throw new CalibrationInputError("currentLevels must be an array");
@@ -45,23 +46,25 @@ export function mapLevels({ fit, currentLevels }) {
     if (current.has(row.factor)) throw new CalibrationInputError(`factor ${row.factor} has two level rows`);
     current.set(row.factor, row);
   }
-  const unchanged = FACTORS.filter(f => current.has(f)).map(f => /** @type {Level} */ (current.get(f)));
+  const unchanged = FACTORS.map(f => current.get(f)).filter(l => l !== undefined);
 
-  if (fit.status !== "fitted" || !fit.weights) {
+  if (fit.status !== "fitted") {
     return { status: fit.status, levels: unchanged, changedFactors: [] };
   }
-  const largest = Math.max(...fit.weights);
+  const { weights, informedFactors } = fit;
+  const largest = Math.max(...weights);
   if (!(largest > 0)) {
-    return { status: /** @type {const} */ ("no-signal"), levels: unchanged, changedFactors: [] };
+    return { status: "no-signal", levels: unchanged, changedFactors: [] };
   }
-  /** @type {Level[]} */
-  const levels = FACTORS.map((factor, f) => {
+  /** @param {typeof FACTORS[number]} factor @param {number} f @returns {Level | null} */
+  const levelOf = (factor, f) => {
     const row = current.get(factor);
     if (row && row.setBy === "member") return row;
-    if (!fit.informedFactors.includes(factor)) return row ?? null;
-    const scaled = /** @type {number[]} */ (fit.weights)[f] / largest;
-    return { factor, importance: levelForWeight(scaled), weight: scaled, setBy: /** @type {const} */ ("model") };
-  }).filter(l => l !== null);
+    if (!informedFactors.includes(factor)) return row ?? null;
+    const scaled = weights[f] / largest;
+    return { factor, importance: levelForWeight(scaled), weight: scaled, setBy: "model" };
+  };
+  const levels = FACTORS.map(levelOf).filter(l => l !== null);
   const changedFactors = levels.filter(l => current.get(l.factor)?.importance !== l.importance).map(l => l.factor);
-  return { status: /** @type {const} */ ("fitted"), levels, changedFactors };
+  return { status: "fitted", levels, changedFactors };
 }

@@ -122,4 +122,5 @@ test("with a session, the views and the channels are there, and 5 requests make 
     ["crm.views", "messaging.channels"],
     JSON.stringify(calls)
   );
+  assert.deepEqual(last?.body.sending, { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" });
 });

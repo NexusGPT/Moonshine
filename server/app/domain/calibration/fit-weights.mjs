@@ -28,7 +28,12 @@ function sigmoid(z) {
  * Output: `{ status: 'fitted', weights, informedFactors, agreement, usableAnswers, ... }`,
  * `weights` one number >= 0 per factor in FACTORS order. A factor is informed when some usable
  * answer has a non-zero difference on it; an uninformed factor keeps weight 0.
+ * @typedef {{ usableAnswers: number, unsureAnswers: number, unknownPersonAnswers: number }} Counts
+ * @typedef {Counts & { status: 'fitted', weights: number[], informedFactors: typeof FACTORS[number][], agreement: number }} Fitted
+ * @typedef {Counts & { status: 'not-enough-answers', weights: null, informedFactors: never[], agreement: null }} NotFitted
+ * @typedef {Fitted | NotFitted} Fit
  * @param {{ people: { personId: string, factorMarks: unknown }[], answers: import('./answers.mjs').Answer[] }} input
+ * @returns {Fit}
  */
 export function fitWeights({ people, answers }) {
   const vectors = new Map(toVectors(people).map(v => [v.personId, v.vector]));
@@ -55,7 +60,7 @@ export function fitWeights({ people, answers }) {
   const counts = { usableAnswers: rows.length, unsureAnswers, unknownPersonAnswers };
   if (rows.length < MIN_ANSWERS_TO_FIT) {
     return {
-      status: /** @type {const} */ ("not-enough-answers"),
+      status: "not-enough-answers",
       ...counts,
       weights: null,
       informedFactors: [],
@@ -83,5 +88,5 @@ export function fitWeights({ people, answers }) {
     if ((row.y === 1 && z > 0) || (row.y === 0 && z < 0)) agreement += 1;
   }
   const informedFactors = FACTORS.filter((_, f) => rows.some(row => row.d[f] !== 0));
-  return { status: /** @type {const} */ ("fitted"), ...counts, weights: w, informedFactors, agreement };
+  return { status: "fitted", ...counts, weights: w, informedFactors, agreement };
 }

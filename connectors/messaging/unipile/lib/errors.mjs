@@ -5,11 +5,13 @@
    `message` carries the real reason and never a key, a DSN or a sign-in link. */
 
 export class UnipileAdapterError extends Error {
-  /** @param {'unavailable'|'refused'|'forbidden'|'invalid'|'internal'} code */
+  /** @param {'unavailable'|'refused'|'forbidden'|'invalid'|'internal'} code @param {string} message
+      @param {{ vendorStatus?: number | null, vendorType?: string | null }} [vendor] */
   constructor(code, message, { vendorStatus = null, vendorType = null } = {}) {
     super(message);
     this.name = "UnipileAdapterError";
     this.code = code;
+    /** @type {string | null} */
     this.field = null;
     this.vendorStatus = vendorStatus;
     this.vendorType = vendorType;
@@ -21,7 +23,8 @@ export class UnipileAdapterError extends Error {
   }
 }
 
-/** The reason in a Unipile error body (`{ title, detail, type, status }`, documented for 400/401/422), or null. */
+/** The reason in a Unipile error body (`{ title, detail, type, status }`, documented for 400/401/422), or null.
+    @param {Record<string, unknown> | string} body */
 export function vendorReason(body) {
   if (typeof body === "string") return body.trim() || null;
   if (!body || typeof body !== "object") return null;

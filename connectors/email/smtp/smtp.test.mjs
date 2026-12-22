@@ -119,12 +119,12 @@ test("smtp: TLS at once signs in; a wrong password and a refused recipient fail 
   }
   await assert.rejects(
     create({ own: own(direct, { security: "tls" }), key: null }).send({ to: TO, subject: "S", text: "T" }),
-    e => e.code === "not-connected"
+    { code: "not-connected" }
   );
   /* an untrusted certificate (no ca given) is refused: the connector never sends past a certificate it cannot check */
   await assert.rejects(
     create({ own: own(direct, { security: "tls" }), key: PASSWORD }).send({ to: TO, subject: "S", text: "T" }),
-    e => e.code === "refused"
+    { code: "refused" }
   );
   await assert.rejects(
     create({ own: own(direct, { security: "tls" }), key: PASSWORD, ca: direct.ca }).send({
@@ -132,7 +132,7 @@ test("smtp: TLS at once signs in; a wrong password and a refused recipient fail 
       subject: "S",
       text: "T"
     }),
-    e => e.code === "invalid"
+    { code: "invalid" }
   );
 });
 

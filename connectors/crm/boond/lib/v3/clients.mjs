@@ -5,7 +5,7 @@ import { MAX_ROWS } from "../constants.mjs";
 import { listOf, totalOf } from "./map-common.mjs";
 import { toClientLine } from "./map-other.mjs";
 
-/** @param {{ execute: any }} deps @param {{ q: string|null, page: number }} req */
+/** @param {{ execute: import("../call.mjs").Execute }} deps @param {{ q: string|null, page: number }} req */
 export async function readClients(deps, { q, page }) {
   const a = await callCrm(deps, "searchCompanies", {
     sort: "creationDate",

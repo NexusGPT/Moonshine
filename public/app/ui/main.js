@@ -11,11 +11,9 @@ import * as kitAlts from "../_kit/alts.js";
 import * as kitRoutes from "../_kit/routes.js";
 import * as kitTip from "../_kit/tip.js";
 import * as logosIndex from "./logos/index.js";
-import * as decide from "./decide.js";
 import * as data from "./data.js";
 import * as copy from "./copy.js";
 import * as flow from "./flow.js";
-import * as linker from "./linker.js";
 import * as writerWait from "./writer-wait.js";
 import * as screen from "./screen.js";
 import * as screenTable from "./screen-table.js";
@@ -75,11 +73,9 @@ const modules = [
   kitRoutes,
   kitTip,
   logosIndex,
-  decide,
   data,
   copy,
   flow,
-  linker,
   writerWait,
   screen,
   screenTable,
@@ -175,7 +171,6 @@ kitAlts.start();
 kitRoutes.start();
 kitTip.start();
 logosIndex.start();
-decide.start();
 data.start();
 // what of the start read failed is said now that the page's mode is known (store.js badge)
 AppStore?.showLine();
@@ -183,7 +178,6 @@ AppStore?.showLine();
 if (O01MODE?.mode !== "real") (await import("./copy-sample.js")).start();
 copy.start();
 flow.start();
-linker.start();
 writerWait.start();
 screen.start();
 screenTable.start();

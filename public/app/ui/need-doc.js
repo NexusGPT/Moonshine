@@ -27,8 +27,7 @@ export let O01NEEDDOC;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
-    "use strict";
+  (() => {
     const SRC = (document.currentScript && document.currentScript.src) || location.href;
     const VENDOR = new URL("../_vendor/pdfjs/", SRC).href;
     const ST = AppStore || null;
@@ -1674,7 +1673,7 @@ export function start() {
         const place = () => {
           const cr = caretRect(menu.t),
             w = 288;
-          let left = clamp(cr.left, 8, innerWidth - w - 8);
+          const left = clamp(cr.left, 8, innerWidth - w - 8);
           const below = innerHeight - cr.bottom - 14,
             above = cr.top - 14;
           sl.style.maxHeight = "";
@@ -2573,7 +2572,6 @@ export function start() {
               name: String(c.name).trim(),
               source: String(c.assess || c.name),
               must: c.type === "hard",
-              parts: [],
               drafted: true,
               what: String(c.what || "").trim(),
               quote: String(c.quote || "").trim(),
@@ -2598,7 +2596,6 @@ export function start() {
           if (X.save) X.save("needs");
         }
         ed = false;
-        checkMsg = null;
         rd = null;
         fire("criteria");
         redrawCrit();
@@ -2651,15 +2648,10 @@ export function start() {
           .join("");
         cb.innerHTML = `${musts ? `<div class="ned-musts">${musts}</div>` : ""}<div class="ned-bars${ed ? " edit" : ""}">${rowsH}</div>${ed ? addCritHTML() : `<div class="ned-act">${ro ? "" : `<button class="ned-btn${calOK() && !(need && (need.state === "filled" || (O01NEEDSHUT && O01NEEDSHUT.shut(need)))) ? " pri" : ""}" data-ned-cal ${calOK() ? "" : "disabled"}>${ic("sliders")}Calibrate</button><button class="ned-btn" data-ned-edit>${ic("pen")}Edit</button>`}${calOK() || ro ? "" : `<span class="ned-hint">Calibrate after the first search finds people</span>`}</div>`}`;
       }
-      let checkMsg = null,
-        writingTxt = null,
-        addSample = false; /* addSample: the last criterion added was written from a sample answer */
       const caHTML = () =>
-        writingTxt != null
-          ? `<div class="ned-ca ned-writing" data-ned-ca><span class="ned-ico">${ic("sparkles")}</span><span class="ned-wt">${esc(writingTxt)}</span><span class="ned-wr">${esc(APPBRAND.name)} writes the rule</span><i class="ned-spin" aria-hidden="true"></i></div>`
-          : `<div class="ned-ca" data-ned-ca><span class="ned-ico">${ic("pen")}</span><input class="ned-in bare" data-ned-newc placeholder="Describe a criterion in your words" aria-label="Describe a criterion in your words"><span class="ned-wr" data-ned-wr></span></div>`;
+        `<div class="ned-ca" data-ned-ca><span class="ned-ico">${ic("pen")}</span><input class="ned-in bare" data-ned-newc placeholder="Describe a criterion in your words" aria-label="Describe a criterion in your words"><span class="ned-wr" data-ned-wr></span></div>`;
       const addCritHTML = bare =>
-        `<div class="ned-addc">${bare ? "" : caHTML()}${!bare && checkMsg ? `<p class="ned-checked">${ic("check")}${esc(checkMsg)}</p>${addSample && AiSampleLine ? AiSampleLine.html(true) : ""}` : ""}<div class="ned-act">${bare ? `<button class="ned-btn" data-ned-first>${ic("plus")}Add a criterion</button>` : `<button class="ned-btn pri" data-ned-done>${ic("check")}Done</button><button class="ned-btn" data-ned-addc>${ic("plus")}Add a criterion</button>${canRedraft() ? `<button class="ned-btn" data-o01cc-redraft${rd === "busy" ? " disabled" : ""}>${ic("sparkles")}Draft again from the job text</button>` : ""}<span class="ned-hint">Weights always add up to 100%</span>`}</div>${bare ? "" : rd === "busy" ? `<p class="o01cc-line" data-o01cc-wait role="status"><i class="ned-spin" aria-hidden="true"></i>${esc(APPBRAND.name)} reads the job text again</p>` : rd === "fail" ? `<p class="o01cc-line o01cc-bad" data-o01cc-fail role="status">${esc(APPBRAND.name)} could not read the job text now. Your criteria are unchanged.</p>` : ""}</div>`;
+        `<div class="ned-addc">${bare ? "" : caHTML()}<div class="ned-act">${bare ? `<button class="ned-btn" data-ned-first>${ic("plus")}Add a criterion</button>` : `<button class="ned-btn pri" data-ned-done>${ic("check")}Done</button><button class="ned-btn" data-ned-addc>${ic("plus")}Add a criterion</button>${canRedraft() ? `<button class="ned-btn" data-o01cc-redraft${rd === "busy" ? " disabled" : ""}>${ic("sparkles")}Draft again from the job text</button>` : ""}<span class="ned-hint">Weights always add up to 100%</span>`}</div>${bare ? "" : rd === "busy" ? `<p class="o01cc-line" data-o01cc-wait role="status"><i class="ned-spin" aria-hidden="true"></i>${esc(APPBRAND.name)} reads the job text again</p>` : rd === "fail" ? `<p class="o01cc-line o01cc-bad" data-o01cc-fail role="status">${esc(APPBRAND.name)} could not read the job text now. Your criteria are unchanged.</p>` : ""}</div>`;
       /* the field in the place of the first criterion: Enter adds and keeps it open, Escape or leaving it empty closes it */
       const firstHTML = () =>
         `<div class="ned-addc ned-first">${caHTML()}<p class="ned-hint ned-fh">Enter adds it. Esc closes.</p></div>`;
@@ -2761,60 +2753,11 @@ export function start() {
         redrawCrit();
         fire("criteria");
       }
-      async function addCrit(text, must) {
+      function addCrit(text, must) {
         const t = String(text || "").trim();
         if (!t || !M()) return;
-        let list = null;
-        checkMsg = null;
-        addSample = false;
-        if (!must) {
-          writingTxt = t;
-          redrawCrit();
-        }
-        if (ST && !ST.off && !must && typeof ST.ai === "function") {
-          try {
-            const a = await ST.ai("write-formula", { text: t, kind: null });
-            addSample = !!a && a.sample === true;
-            if (a && a.available && Array.isArray(a.proposals))
-              list = a.proposals
-                .filter(p => p && p.formula && Array.isArray(p.formula.parts) && p.formula.parts.length)
-                .map(p => ({
-                  name: String(p.name || p.source || t).slice(0, 120),
-                  source: String(p.source || t),
-                  must: p.formula.type === "must",
-                  parts: p.formula.parts,
-                  mix: p.formula.mix,
-                  gate: p.formula.gate,
-                  rules: p.formula.rules
-                }));
-          } catch (e) {
-            list = null;
-          }
-        }
-        if (!list || !list.length) {
-          list = [{ name: t, source: t, must: !!must }];
-          addSample = false;
-        } /* typed by the person: no answer to mark */
-        const made = X.addCrit(list) || [];
-        writingTxt = null;
+        const made = X.addCrit([{ name: t, source: t, must: !!must }]) || [];
         ed = true;
-        const c = made[0];
-        if (c) {
-          const P = (K && K.P) || [],
-            m = M();
-          let bad = 0;
-          P.forEach(p => {
-            try {
-              const r = m.read(p, c);
-              if (!r || typeof r.v !== "number") bad++;
-            } catch (e) {
-              bad++;
-            }
-          });
-          checkMsg = !P.length
-            ? `${c.name}: no person to check on yet`
-            : `${c.name}: checked on ${P.length} profile${P.length === 1 ? "" : "s"}, ${bad ? bad + " could not be read" : "all read as expected"}`;
-        }
         fire("criteria"); /* first: the page then counts this need as one with criteria of its own */
         redrawCrit();
         const r = rows.get("crit");
@@ -2848,7 +2791,6 @@ export function start() {
         }
         if (e.target.closest("[data-ned-done]")) {
           ed = false;
-          checkMsg = null;
           rd = null;
           redrawCrit();
           return;
@@ -2885,7 +2827,7 @@ export function start() {
       });
       on(list, "focusout", e => {
         const i = e.target.closest && e.target.closest("[data-ned-newc]");
-        if (i && first && none() && writingTxt == null && !i.value.trim() && i.isConnected) closeFirst();
+        if (i && first && none() && !i.value.trim() && i.isConnected) closeFirst();
       });
       on(list, "keydown", e => {
         const i = e.target.closest("[data-ned-newc]");

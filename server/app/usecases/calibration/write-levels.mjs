@@ -13,16 +13,17 @@ returning id`;
  * Computation: each wanted row that differs from its current row (importance, weight or setBy) is upserted
  * on the key (need, factor); an equal row is not written.
  * Out: the contract changes, one per field that moved (`importance`, `setBy`), with before and after.
- * @param {{ query: Function }} tx
- * @param {{ needId: string, current: import('./read-need-data.mjs').LevelRow[], wanted: { factor: string, importance: string, weight: number, setBy: string }[], now: Date }} input
+ * @param {import('./read-need-data.mjs').Db} tx
+ * @param {{ needId: string, current: import('./read-need-data.mjs').LevelRow[], wanted: import('./read-need-data.mjs').Level[], now: Date }} input
  */
 export async function writeLevels(tx, { needId, current, wanted, now }) {
   const byFactor = new Map(current.map(r => [r.factor, r]));
-  /** @type {{ record: string, id: string, field: string, before: any, after: any }[]} */
+  /** @type {import('../../../../src/contracts/types.ts').Change[]} */
   const changes = [];
   for (const w of wanted) {
     const was = byFactor.get(w.factor);
     if (was && was.importance === w.importance && was.weight === w.weight && was.setBy === w.setBy) continue;
+    /** @type {{ rows: { id: string }[] }} */
     const { rows } = await tx.query(UPSERT_LEVEL_SQL, [
       was?.id ?? newId(ID_PREFIX.level, now),
       needId,

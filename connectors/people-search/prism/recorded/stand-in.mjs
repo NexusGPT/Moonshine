@@ -20,19 +20,38 @@
 import http from "node:http";
 import { reply, recorded } from "./replay.mjs";
 
+/** The service's JSON, of any shape. @typedef {ReturnType<typeof JSON.parse>} Json */
+/** @typedef {{ status?: number, file?: string, body?: Json, headers?: Record<string, string>, delayMs?: number, drop?: boolean,
+      truncate?: boolean, reply?: (body: Json) => Json }} Scripted */
+/** @typedef {{ method: string, path: string, body: Json, auth: string | null, idem: string | string[] | null }} Asked */
 export async function startStandIn({ port = 0 } = {}) {
-  const S = { calls: [], script: [], recorded, pool: null, charged: [], byPlace: false, byLanguage: false };
+  const S = {
+    /** @type {Asked[]} */
+    calls: [],
+    /** @type {Scripted[]} */
+    script: [],
+    recorded,
+    /** @type {Json[] | null} */
+    pool: null,
+    /** @type {string[]} */
+    charged: [],
+    byPlace: false,
+    byLanguage: false,
+    base: "",
+    stop: () => Promise.resolve()
+  };
+  /** @type {Map<string, { held: Set<string>, max: number }>} */
   const searches =
     new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
   /* one search of S.pool: the first page (from null) or the next of the chain of search `from` */
-  const poolSearch = (from, body) => {
+  const poolSearch = (/** @type {string | null} */ from, /** @type {Json} */ body) => {
     const before = from ? searches.get(from) : null;
     if (from && !before) return { status: 404, body: recorded("error-404.json") };
     const chain = before || { held: new Set(body?.exclude_person_ids || []), max: body?.max_results ?? 25 };
     const places = S.byPlace && Array.isArray(body?.requirements?.locations) ? body.requirements.locations : null;
-    const at = p =>
+    const at = (/** @type {Json} */ p) =>
       !places ||
-      places.some(x =>
+      places.some((/** @type {unknown} */ x) =>
         String(x)
           .split(",")
           .every(part =>
@@ -43,10 +62,14 @@ export async function startStandIn({ port = 0 } = {}) {
       );
     const langs =
       S.byLanguage && Array.isArray(body?.requirements?.languages)
-        ? body.requirements.languages.map(l => String(l.language).toLowerCase())
+        ? body.requirements.languages.map((/** @type {Json} */ l) => String(l.language).toLowerCase())
         : null;
-    const speaks = p => !langs || langs.every(l => (p.languages || []).some(x => String(x).toLowerCase() === l));
-    const results = S.pool
+    const speaks = (/** @type {Json} */ p) =>
+      !langs ||
+      langs.every((/** @type {string} */ l) =>
+        (p.languages || []).some((/** @type {unknown} */ x) => String(x).toLowerCase() === l)
+      );
+    const results = (S.pool ?? [])
       .filter(p => !chain.held.has(p.id) && at(p) && speaks(p))
       .slice(0, body?.max_results ?? chain.max);
     for (const p of results) {
@@ -60,6 +83,7 @@ export async function startStandIn({ port = 0 } = {}) {
       body: { ...recorded("search-page1.json"), id, parent_id: from, credits_charged: results.length, results }
     };
   };
+  /** @param {http.ServerResponse} res @param {number} status @param {Json} body @param {Record<string, string>} [headers] */
   const send = (res, status, body, headers = {}) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(typeof body === "string" ? body : JSON.stringify(body));
@@ -70,7 +94,7 @@ export async function startStandIn({ port = 0 } = {}) {
       raw += c;
     });
     req.on("end", () => {
-      const u = new URL(req.url, "http://127.0.0.1");
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
       let body = null;
       try {
         body = raw ? JSON.parse(raw) : null;
@@ -78,7 +102,7 @@ export async function startStandIn({ port = 0 } = {}) {
         body = null;
       }
       S.calls.push({
-        method: req.method,
+        method: req.method ?? "GET",
         path: u.pathname,
         body,
         auth: req.headers.authorization || null,
@@ -89,27 +113,29 @@ export async function startStandIn({ port = 0 } = {}) {
       const s = S.script.shift();
       if (s?.drop) return req.socket.destroy();
       if (s?.truncate) {
-        res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" });
+        res.writeHead(s.status ?? 200, { "content-type": "application/json", "content-length": "4000" });
         return res.write('{"error":{"co', () => req.socket.destroy());
       }
       if (s) {
-        const go = () => send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
+        const go = () =>
+          send(res, s.status ?? 200, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
         return s.delayMs ? void setTimeout(go, s.delayMs) : go();
       }
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
       const m =
         S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));
-      const r = m ? poolSearch(m[1] ?? null, body) : reply(req.method, u.pathname.slice(PREFIX.length), body);
+      const r = m ? poolSearch(m[1] ?? null, body) : reply(req.method ?? "GET", u.pathname.slice(PREFIX.length), body);
       return send(res, r.status, r.body);
     });
   });
-  await new Promise(ok => server.listen(port, "127.0.0.1", ok));
-  S.base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  await new Promise(ok => server.listen(port, "127.0.0.1", () => ok(null)));
+  const at = server.address();
+  S.base = `http://127.0.0.1:${typeof at === "object" && at ? at.port : port}/api/v1`;
   S.stop = () =>
     new Promise(ok => {
       server.closeAllConnections();
-      server.close(ok);
+      server.close(() => ok());
     });
   return S;
 }

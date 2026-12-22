@@ -12,7 +12,6 @@ import { createCrmAdapter } from "./index.mjs";
 import { decodeRealRecordId } from "./record-id.mjs";
 
 export const CRM_MODE_VAR = "CRM_MODE";
-const MODES = ["sample", "real"];
 const warned = new Set();
 let wiredExecute = null;
 
@@ -30,7 +29,7 @@ export function crmMode(env = process.env) {
     .trim()
     .toLowerCase();
   if (raw === "") return "sample";
-  if (MODES.includes(raw)) return /** @type {'sample'|'real'} */ (raw);
+  if (raw === "sample" || raw === "real") return raw;
   if (!warned.has(raw)) {
     warned.add(raw);
     console.error(
@@ -68,7 +67,7 @@ export function createCrmPort({ db, env = process.env, now, execute } = {}) {
         : undefined
     });
   }
-  return createCrmSampleAdapter({ db: /** @type {any} */ (db), now });
+  return createCrmSampleAdapter({ db, now });
 }
 
 /** { id: the person key, at: recordedAt } of a sample or a real record id, or null. */

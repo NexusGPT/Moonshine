@@ -17,24 +17,29 @@
    may still run at the service); a 402 never.
    No error text holds the key, the body or a person. */
 
+import { z } from "zod";
+import { maybe, raw, str } from "../outside.mjs";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
 export const TIMEOUT_MS = 25000;
 /** The answers of a brief outage, sent once more with the same key. */
 export const AGAIN = Object.freeze([500, 502, 503, 504]);
 
-/** Retry-After in whole seconds, or null. */
+/** Retry-After in whole seconds, or null. @param {Response} res */
 export function retryAfter(res) {
   const v = res?.headers?.get?.("retry-after");
   const n = Number(v);
   return v != null && v !== "" && Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
 }
+/** @param {number | null} s */
 const waitWords = s =>
   s == null ? "wait a moment and try again" : `wait ${s} second${s === 1 ? "" : "s"} and try again`;
 
+/** @typedef {import("../../../server/connectors/errors.mjs").ErrorCode} ErrorCode */
 /** The service's error codes (its developer page, "Errors and retries") -> the contract's error word and a plain sentence.
     Only insufficient_credits names credits: the core shows its out-of-credits sentence for a refusal that does
-    (server/app/found/people-connector.mjs failOf), and the two monthly limits are not fixed by adding credits. */
+    (server/app/found/people-connector.mjs failOf), and the two monthly limits are not fixed by adding credits.
+    @type {Readonly<Record<string, [word: ErrorCode, says: (wait: number | null, who: string) => string, status?: number]>>} */
 export const CODES = Object.freeze({
   invalid_json: ["refused", (s, who) => `${who} could not read this request`],
   invalid_request: ["refused", (s, who) => `${who} refused this search: a field of it is missing or invalid`],
@@ -73,6 +78,7 @@ export const CODES = Object.freeze({
   internal_error: ["unavailable", (s, who) => `${who} failed on its side: try again later`]
 });
 
+/** @param {number} status @returns {ErrorCode} */
 function byStatus(status) {
   if (status === 401 || status === 403 || status === 402 || status === 400 || status === 409) return "refused";
   if (status === 404) return "not-found";
@@ -80,6 +86,20 @@ function byStatus(status) {
   return "unavailable";
 }
 
+/** The parts of an answer this file reads; the caller reads the rest. */
+const Failure = z.object({ code: raw, message: raw });
+const Parts = z
+  .object({
+    status: raw,
+    failure: maybe(Failure),
+    error: maybe(
+      z.object({ code: str, request_id: raw, param: raw, details: maybe(z.record(z.string(), z.unknown())) })
+    )
+  })
+  .catch({});
+/** @typedef {z.infer<typeof Parts>} AnswerParts */
+
+/** @param {string | null} text @returns {unknown} */
 const parse = text => {
   try {
     return text ? JSON.parse(text) : null;
@@ -87,6 +107,7 @@ const parse = text => {
     return null;
   }
 };
+/** @param {unknown} v @param {number} n */
 const plain = (v, n) =>
   typeof v === "string" && v.trim()
     ? v
@@ -95,24 +116,28 @@ const plain = (v, n) =>
         .slice(0, n) || null
     : null;
 
-/** The id the service gave this answer: its Request-Id header, else the error's request_id; null when neither. */
-export function requestIdOf(res, parsed) {
-  const v = res?.headers?.get?.("request-id") || parsed?.error?.request_id;
+/** The id the service gave this answer: its Request-Id header, else the error's request_id; null when neither.
+    @param {Response} res @param {AnswerParts} parts */
+export function requestIdOf(res, parts) {
+  const v = res?.headers?.get?.("request-id") || parts.error?.request_id;
   return typeof v === "string" && /^[\w-]{1,100}$/.test(v) ? v : null;
 }
 
-/** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence. */
+/** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence.
+    @param {ErrorCode} word @param {string} sentence
+    @param {{ requestId: string | null, param?: unknown, details?: Record<string, unknown>, failure?: AnswerParts["failure"], wait?: number | null }} refs */
 function errorOf(word, sentence, { requestId, param, details, failure, wait }) {
+  /** @type {{ failure?: { code: string | null, message: string | null }, param?: string | null, details?: Record<string, unknown>,
+        requestId?: string, retryAfter?: number }} */
   const keep = {};
-  if (failure && typeof failure === "object" && plain(failure.code, 40))
+  if (failure && plain(failure.code, 40))
     keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
   if (plain(param, 200)) keep.param = plain(param, 200);
-  const nums =
-    details && typeof details === "object"
-      ? Object.entries(details)
-          .filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v))
-          .slice(0, 10)
-      : [];
+  const nums = details
+    ? Object.entries(details)
+        .filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v))
+        .slice(0, 10)
+    : [];
   if (nums.length) keep.details = Object.fromEntries(nums);
   if (requestId) keep.requestId = requestId;
   if (word === "busy" && wait != null)
@@ -120,6 +145,9 @@ function errorOf(word, sentence, { requestId, param, details, failure, wait }) {
   return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
 }
 
+/** @param {{ base: string, key: string | null | undefined, method?: string, route: string, body?: unknown, idem?: string,
+      fetch?: typeof globalThis.fetch, timeoutMs?: number, who?: string }} ask
+    @returns {Promise<object>} the parsed answer: the caller reads it with its own schema */
 export async function prismCall({
   base,
   key,
@@ -138,10 +166,11 @@ export async function prismCall({
   } catch {
     throw new ConnectorError("unavailable", `the address of ${who} on this server is not a web address`);
   }
+  /** @type {Record<string, string>} */
   const headers = { authorization: `Bearer ${key}`, accept: "application/json" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (idem) headers["idempotency-key"] = idem;
-  /* { res, parsed }, or { dropped: true } when the connection ended before any status came */
+  /* the answer, or null when the connection ended before any status came */
   const once = async () => {
     const ctrl = new AbortController(),
       timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -158,7 +187,7 @@ export async function prismCall({
       } catch {
         if (ctrl.signal.aborted)
           throw new ConnectorError("unavailable", `${who} did not answer within ${timeoutMs / 1000} seconds`);
-        return { dropped: true };
+        return null;
       }
       if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
         throw new ConnectorError(
@@ -173,28 +202,28 @@ export async function prismCall({
       } catch {
         text = null;
       }
-      return { res, parsed: parse(text) };
+      const parsed = parse(text);
+      return { res, parsed, parts: Parts.parse(parsed) };
     } finally {
       clearTimeout(timer);
     }
   };
-  const brief = g =>
-    g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");
+  /** @param {Awaited<ReturnType<typeof once>>} g */
+  const brief = g => !g || AGAIN.includes(g.res.status) || (g.res.ok && g.parts.failure?.code === "search_unavailable");
   let got = await once();
   if (brief(got)) got = await once();
-  if (got.dropped) throw new ConnectorError("unavailable", `${who} could not be reached`);
-  const { res, parsed } = got,
-    requestId = requestIdOf(res, parsed);
+  if (!got) throw new ConnectorError("unavailable", `${who} could not be reached`);
+  const { res, parsed, parts } = got,
+    requestId = requestIdOf(res, parts);
   if (res.ok) {
     if (!parsed || typeof parsed !== "object")
       throw errorOf("unavailable", `${who} answered something that is not JSON`, { requestId });
     /* a search's failure only: the messaging connector's sends answer their own status, read by that connector */
-    if (parsed.status === "failed" && route.startsWith("/searches"))
-      throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parsed.failure });
+    if (parts.status === "failed" && route.startsWith("/searches"))
+      throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parts.failure });
     return parsed;
   }
-  const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};
-  const code = typeof err.code === "string" ? err.code : null;
+  const { code, param, details } = parts.error ?? {};
   const known =
     code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
   const word = known ? known[0] : byStatus(res.status);
@@ -203,5 +232,5 @@ export async function prismCall({
     : word === "rate-limited"
       ? `${who} asks to ${waitWords(retryAfter(res))}`
       : `${who} answered ${res.status}`;
-  throw errorOf(word, sentence, { requestId, param: err.param, details: err.details, wait: retryAfter(res) });
+  throw errorOf(word, sentence, { requestId, param, details, wait: retryAfter(res) });
 }

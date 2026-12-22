@@ -52,46 +52,17 @@ const WORDS = {
   "crit:confirmedOn": "confirmed on" // row J9#6
 };
 const sel = (page, key) => page.locator(LOC[key]);
-const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47]; // P01 to P10 (their scores in N1)
 
 test("J9: from a sentence to a ranked table of people", async ({ page, app, ids, plant }) => {
   // ---- plant at the head: N1, N3 with one planted search, x.ui, the CRM request, the invented file
   const roster = plant.roster().people.map(p => p.name); // P01 to P10 in the roster's order
   const [n1, n3, s3, crmId] = [ids.next(), ids.next(), ids.next(), ids.next()];
-  const n1People = roster.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", invented: true }));
+  const n1People = roster.map(name => ({ name, stage: "Sourced", invented: true }));
   const n3People = roster.slice(6, 10).map(name => ({ name, stage: "Sourced", invented: true })); // 4 people, no score
-  // N1 has two assessment criteria, confirmed: each counts its words in a profile, so the people found score apart
-  const calc = (words, steps) => ({
-    kind: "calc",
-    measure: "found",
-    groups: words.map(w => ({ words: [w] })),
-    steps: steps.map(([at, s]) => ({ at, s }))
-  });
-  const crit = (id, name, w, words) => ({
-    id,
-    name,
-    must: false,
-    w,
-    def: `${name} (invented definition)`,
-    assess: [`Read ${name} (invented rule)`],
-    keys: [],
-    rule: {
-      parts: [
-        calc(words, [
-          [0, 0],
-          [1, 5],
-          [2, 8],
-          [3, 10]
-        ])
-      ],
-      gate: "all",
-      mix: "avg",
-      rules: []
-    }
-  });
+  // N1 has two assessment criteria, confirmed. No AI is connected in this journey, so nobody has a score (J12 has the scores).
   const n1Crit = [
-    crit("c1", "Planning", 60, ["planning", "scheduling", "critical path"]),
-    crit("c2", "Site work", 40, ["site", "safety", "concrete"])
+    { id: "c1", name: "Planning", must: false, w: 60, def: "Planning (invented definition)" },
+    { id: "c2", name: "Site work", must: false, w: 40, def: "Site work (invented definition)" }
   ];
   await plant.doc(
     "x.needs",
@@ -110,7 +81,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
       },
       { id: n3, need: "Product analyst", client: "Ibervane NV", critOK: null, people: n3People, invented: true }
     ])
-  ); // the criteria where the page's writer stores them (x.spec, x.rules, n.cr)
+  ); // the criteria where the page's writer stores them (x.spec, n.cr)
   await plant.doc("x.ui", { open: 0 });
   // N3's search as the page's writer stores a search that ran (as J11 plants its searches): its people found (pdlPeople, found = their count),
   // its runs [when, new, total], and the run's own document @server/people-run.<run> (v 2, done), which real mode reads
@@ -187,7 +158,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key");
   let runsBefore = 0;
   let usageBefore = [];
-  let newPeople = []; // [{ name, score }] read from the search table at J9#8
+  let newPeople = []; // [{ name }] read from the search table at J9#8
   const closeSheet = async M => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".o01sheet"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
@@ -364,23 +335,12 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await expect(rows.first(), M).toBeVisible();
     newPeople = [];
     for (const r of await rows.all()) {
-      const cells = (await r.innerText())
-        .split(/\t|\n/)
-        .map(c => c.trim())
-        .filter(Boolean);
-      const score = cells.map(c => /^\d{1,3}$/.exec(c)).find(Boolean);
-      newPeople.push({
-        name: (await r.locator("b.nm .e").first().innerText()).trim(),
-        score: score ? Number(score[0]) : null
-      }); // the name cell (the row's first line is the avatar's initials)
+      newPeople.push({ name: (await r.locator("b.nm .e").first().innerText()).trim() }); // the name cell (the row's first line is the avatar's initials)
+      await expect(r.locator("[data-noscore]").first(), M + " (no AI connected: no score, and why)").toHaveAttribute(
+        "data-tip",
+        /Connect one/
+      );
     }
-    expect(
-      newPeople.every(p => p.score != null),
-      M
-    ).toBe(true);
-    const scores = newPeople.map(p => p.score);
-    expect(new Set(scores).size, M + " (N1's criteria score the people apart)").toBeGreaterThan(1);
-    expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // ranked by score (N1 confirmed)
     // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page.
     // The Searches list shows the searches of the open need only (screen-searches.js ofNeed): a person opens N3 by its line of the
     // side menu, then its "Next run" line (shell.js info), which shows N3's Searches list
@@ -426,24 +386,12 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const rows = sel(page, "need:row");
     await expect(rows.first(), M).toBeVisible();
     await expect(rows.filter({ hasText: /\bNew\b/ }), M).toHaveCount(total);
-    const scores = (await rows.allInnerTexts()).map(t =>
-      Number(
-        t
-          .split(/\t|\n/)
-          .map(x => x.trim())
-          .filter(Boolean)
-          .slice(1)
-          .find(x => /^\d{1,3}$/.test(x))
-      )
-    ); // the score cell (the row's first cell is its rank)
-    expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // the table is ranked by score
     for (const p of newPeople) {
       const row = rows.filter({ hasText: p.name });
       await expect(row, M).toHaveCount(1);
-      await expect(
-        row.getByText(String(p.score), { exact: true }),
-        `${M} (the score of ${p.name} equals the search table's)`
-      ).toBeVisible(); // compare M2
+      await expect(row.locator("[data-noscore]"), `${M} (no score for ${p.name}, as in the search table)`).toHaveCount(
+        1
+      );
     }
   });
 });

@@ -16,5 +16,5 @@ export const levelsNow = levels =>
   });
 
 /** Agreement of a fit: `{ agrees, of }`, or null when there is no fit. */
-export const agreementOf = (/** @type {any} */ fit) =>
+export const agreementOf = (/** @type {import('../../domain/calibration/fit-weights.mjs').Fit} */ fit) =>
   fit.status === "fitted" ? { agrees: fit.agreement, of: fit.usableAnswers } : null;

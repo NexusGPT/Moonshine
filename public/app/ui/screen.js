@@ -17,12 +17,13 @@ import { O01FIG } from "./screen-dash.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { mountSetupCard, setupCard } from "./setup-card.js";
+import { nameOf } from "./verdicts.js";
 
 export let O01CW, O01DET, O01READOF, O01REG, O01SEARCHFOR, O01SHEET, __o01selch;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     const reg = (id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
@@ -530,7 +531,7 @@ export function start() {
     const nw = t =>
       String(t || "")
         .toLowerCase()
-        .replace(/[_\-]+/g, " ")
+        .replace(/[_-]+/g, " ")
         .replace(/\s+/g, " ")
         .trim();
     /* a type name from Intent-1 (or a field name of the route) -> a registry key; unknown -> "key" (Keywords), never dropped */
@@ -702,7 +703,7 @@ export function start() {
     const B = { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], box: null };
     const resetB = () => {
       Object.assign(B, { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], av: false });
-      if (typeof CW !== "undefined") Object.assign(CW.search, { open: false, st: "edit", props: [], reason: "" });
+      if (typeof CW !== "undefined") Object.assign(CW.search, { open: false, st: "edit", props: [] });
     };
     /* what the person changed on a piece is kept in ui.search (by the words of the piece): field, left out, mark removed, kept; and picked values */
     const OV = () => {
@@ -996,14 +997,12 @@ export function start() {
       return `<div class="o01sl-mn${wide || mo.view === "add" || mo.view === "find" ? " wide" : ""}" data-s-menu role="menu" data-view="${mo.view}">${body}</div>`;
     }
 
-    /* One writer for two places:
-     New search (the row "Scored by", drawing 16 alternative B) and the page of a need (one line above the people, drawing 17 alternative C,
-     drawn by screen-need.js through O01CW). One sentence goes to POST ai/write-formula { text, kind: null }, the path of the window
-     "Add criteria" of the Criteria screen (with nostore=1 it is not asked, as there). The proposals are shown for review in place; they score
-     nobody until the confirm click, which adds them to the one model (X.addCrit, data.js) and confirms the criteria of the need. ---- */
+    /* One writer for three places: New search (the row "Scored by"), the page of a need (one line above the people, screen-need.js) and the
+     list of a search (screen-searches-score.js). The sentence becomes one criterion in the person's own words; it scores nobody until the
+     confirm click, which adds it to the need (X.addCrit, data.js) and confirms the criteria. ---- */
     const CW = {
-      search: { open: false, st: "edit", text: "", props: [], reason: "" },
-      need: { open: false, st: "edit", text: "", props: [], reason: "" }
+      search: { open: false, st: "edit", text: "", props: [] },
+      need: { open: false, st: "edit", text: "", props: [] }
     };
     const CWCORE = ["titles", "years", "lang"];
     const lst = a => (a.length < 2 ? a[0] || "" : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
@@ -1022,85 +1021,37 @@ export function start() {
       text = String(text || "")
         .trim()
         .slice(0, 6000);
-      if (!text || S.st === "working") return;
-      S.text = text;
-      if (AppStore.off) {
-        S.st = "notsetup";
-        return repaint();
-      } /* nostore=1: no call, as on the Criteria screen */
-      S.st = "working";
+      if (!text) return;
+      Object.assign(S, { text, st: "proposed", props: [{ name: nameOf(text), source: text, must: false }] });
       repaint();
-      AppStore.ai("write-formula", { text, kind: null })
-        .then(a => {
-          if (!a || a.available === false) {
-            S.st = "notsetup";
-            return;
-          }
-          S.sample = a.sample === true;
-          S.props = (Array.isArray(a.proposals) ? a.proposals : [])
-            .filter(p => p && p.formula && Array.isArray(p.formula.parts) && p.formula.parts.length)
-            .map(p => ({
-              name: String(p.name || p.source || "New criterion").slice(0, 120),
-              source: String(p.source || ""),
-              must: p.formula.type === "must",
-              type: p.formula.type === "must" ? "must" : "nice",
-              parts: JSON.parse(JSON.stringify(p.formula.parts)),
-              mix: p.formula.mix || "avg",
-              gate: p.formula.gate || "all",
-              rules: Array.isArray(p.formula.rules) ? JSON.parse(JSON.stringify(p.formula.rules)) : []
-            }));
-          S.reason = String(a.reason || "");
-          S.st = S.props.length ? "proposed" : "nothing";
-        })
-        .catch(() => {
-          S.st = "notsetup";
-        })
-        .then(() => {
-          if (CW[where] === S) repaint();
-        });
     };
     const cwConfirm = (X, where) => {
       const S = CW[where];
       if (!S.props.length) return 0;
       const n = X.addCrit(S.props).length;
       X.confirmCrit();
-      Object.assign(S, { open: false, st: "edit", props: [], reason: "" });
+      Object.assign(S, { open: false, st: "edit", props: [] });
       return n;
     };
-    /* the proposals for review: must-haves (a gate) and nice-to-haves (their weight once added), the confirm button */
+    /* the criterion for review, with the weight it gets, and the confirm button */
     const cwReview = (K, X, where) => {
       const S = CW[where],
-        mu = S.props.filter(p => p.must),
-        ni = S.props.filter(p => !p.must),
-        share = ni.length ? Math.round(100 / (X.model.scored.length + ni.length)) : 0;
-      const row = (p, r) => `<div class="o01sl-cr-pr"><span>${K.esc(p.name)}</span>${r}</div>`;
-      return `<div class="o01sl-cr-rv" data-s-cwrv="${where}"><div class="o01sl-cr-rh"><b>Proposed from your sentence</b><button class="o01sl-cr-x" data-s-cwx="${where}" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>${S.sample && AiSampleLine ? AiSampleLine.html(true) : ""}
-      ${mu.length ? `<small class="o01sl-cr-sh">Must-haves</small>${mu.map(p => row(p, `<span class="o01sl-cr-gate">gate</span>`)).join("")}` : ""}
-      ${ni.length ? `<small class="o01sl-cr-sh">Nice-to-haves</small>${ni.map(p => row(p, `<em class="num">${share}%</em>`)).join("")}` : ""}
-      <div class="o01sl-cr-ft"><a class="lnk" data-go="o01-criteria">Edit on the Criteria screen</a><span class="sp"></span><button class="btn pri sm" data-s-cwok="${where}">${K.ic("check")}Confirm ${S.props.length} ${S.props.length === 1 ? "criterion" : "criteria"}</button></div></div>`;
+        share = Math.round(100 / (X.model.scored.length + 1));
+      return `<div class="o01sl-cr-rv" data-s-cwrv="${where}"><div class="o01sl-cr-rh"><b>From your sentence</b><button class="o01sl-cr-x" data-s-cwx="${where}" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>
+      ${S.props.map(p => `<div class="o01sl-cr-pr"><span data-tip="${K.esc(p.source)}">${K.esc(p.name)}</span><em class="num">${share}%</em></div>`).join("")}
+      <div class="o01sl-cr-ft"><a class="lnk" data-go="o01-criteria">Edit on the Criteria screen</a><span class="sp"></span><button class="btn pri sm" data-s-cwok="${where}">${K.ic("check")}Confirm the criterion</button></div></div>`;
     };
-    const cwMsg = (K, where) => {
-      const S = CW[where];
-      return S.st === "working"
-        ? `<div class="o01sl-cr-msg" data-s-cwmsg>${K.ic("loader-circle")}<span>${K.esc(APPBRAND.name)} is reading your sentence.</span></div>`
-        : S.st === "nothing"
-          ? `<div class="o01sl-cr-msg" data-s-cwmsg>${K.ic("info")}<span>${K.esc(S.reason || `${APPBRAND.name} found no requirement in this sentence.`)} Say what a person must have, or what would be a plus.</span></div>`
-          : S.st === "notsetup"
-            ? `<div class="o01sl-cr-msg" data-s-cwmsg>${K.ic("circle-alert")}<span>${K.esc(APPBRAND.name)} could not propose criteria: it is not set up, or it gave no answer. Your sentence is kept.</span></div>`
-            : "";
-    };
-    O01CW = { CW, propose: cwPropose, confirm: cwConfirm, review: cwReview, msg: cwMsg };
+    O01CW = { CW, propose: cwPropose, confirm: cwConfirm, review: cwReview };
     /* New search: under the box, "Scored by" and one pill per criterion (must-haves dark with a shield, nice-to-haves with their weight);
      no confirmed criteria: one dashed pill "+ Assessment criteria". A click on it opens the writer in the place of the row. */
     const critRow = (K, X) => {
       const S = CW.search;
       if (S.open) {
-        const busy = S.st === "working";
         return `<div class="o01sl-cr-wr" data-s-cwwr><div class="o01sl-cr-wh">${K.ic("list-checks")}<b>Write the assessment criteria</b><span class="sp"></span><button class="o01sl-cr-x" data-s-cwx="search" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>
         <small class="o01sl-cr-q">Who should score highest? Say it in one sentence.</small>
-        <textarea class="o01sl-cr-t" data-s-cwq rows="2" spellcheck="false" ${busy ? "readonly" : ""}>${K.esc(S.text)}</textarea>
+        <textarea class="o01sl-cr-t" data-s-cwq rows="2" spellcheck="false">${K.esc(S.text)}</textarea>
         <small class="o01sl-cr-from">${K.ic("corner-left-up")}Started from your search sentence, which stays as it is in the box.</small>
-        ${cwMsg(K, "search")}${S.st === "proposed" ? cwReview(K, X, "search") : `<div class="o01sl-cr-act"><small>${K.esc(APPBRAND.name)} writes must-haves and weighted nice-to-haves; you check them before they score.</small><span class="sp"></span><button class="btn sm" data-s-cwx="search">Cancel</button><button class="btn pri sm" data-s-cwgo="search" ${busy ? "disabled" : ""}>${K.ic(busy ? "loader-circle" : "sparkles")}${S.st === "notsetup" ? "Try again" : "Write criteria"}</button></div>`}</div>`;
+        ${S.st === "proposed" ? cwReview(K, X, "search") : `<div class="o01sl-cr-act"><small>The AI reads each person on your words. You check them before they score.</small><span class="sp"></span><button class="btn sm" data-s-cwx="search">Cancel</button><button class="btn pri sm" data-s-cwgo="search">Add as a criterion</button></div>`}</div>`;
       }
       if (!X.critOK())
         return `<div class="o01sl-cr" data-s-crit><span class="o01sl-cr-l">Scored by</span><button class="o01sl-cr-p add" data-s-cwopen>${K.ic("plus")}Assessment criteria</button><span class="muted" data-s-critok>Not confirmed</span></div>`;
@@ -1214,8 +1165,8 @@ export function start() {
           X.groups.reduce(
             (a, g) =>
               a *
-              Math.pow(1.07, Math.max(0, g.inc.length - (g.base ?? (g.base = g.inc.length)))) *
-              Math.pow(0.94, Math.max(0, g.exc.length - (g.bexc ?? (g.bexc = g.exc.length)))),
+              1.07 ** Math.max(0, g.inc.length - (g.base ?? (g.base = g.inc.length))) *
+              0.94 ** Math.max(0, g.exc.length - (g.bexc ?? (g.bexc = g.exc.length))),
             1
           )
       );
@@ -4096,13 +4047,12 @@ export function start() {
               st: "edit",
               text: cwSentence(M.q),
               props: [],
-              reason: "",
               focus: true
             });
             return cwPaint();
           }
           if (d.sCwx === "search") {
-            Object.assign(CW.search, { open: false, st: "edit", props: [], reason: "" });
+            Object.assign(CW.search, { open: false, st: "edit", props: [] });
             return cwPaint();
           }
           if (d.sCwgo === "search") {
@@ -4113,7 +4063,7 @@ export function start() {
             const n = cwConfirm(X, "search");
             if (n)
               K.toast(
-                `${n} assessment ${n === 1 ? "criterion is" : "criteria are"} confirmed. The people of this need now have a score.`
+                `${n} assessment ${n === 1 ? "criterion is" : "criteria are"} confirmed. The AI now reads the people of this need.`
               );
             return cwPaint();
           }

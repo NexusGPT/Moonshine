@@ -46,6 +46,9 @@ const schema = z.object({
       .regex(/\.ya?ml$/, "a .yaml file")
       .optional()
   ),
+  // "1" writes one [sql] log line per statement (server/app/db/sql-log.mjs: the text, never the values). Unset = only the
+  // statements that fail or are slow.
+  MOONSHINE_SQL_LOG: z.preprocess(emptyAsUnset, z.enum(["0", "1"]).optional()),
   // Auth seam (both or neither): "email:password,email2:pass2" + a cookie-signing secret
   AUTH_USERS: z.string().optional(),
   // Full accounts mode: self-serve signup + verification/reset/deletion flows

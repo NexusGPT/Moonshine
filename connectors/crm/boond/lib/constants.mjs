@@ -25,4 +25,6 @@ export const INTERVIEW_ACTION_TYPES = { candidate: [12, 40, 45], resource: [4] }
 export const WRITE_ACTION_TYPE = { candidate: 12, resource: 4 };
 
 /** A record id names its kind, so a resource and a candidate with the same CRM number never collide. */
-export const KINDS = /** @type {const} */ (["candidate", "resource"]);
+/** @typedef {"candidate" | "resource"} Kind */
+/** @type {readonly Kind[]} */
+export const KINDS = ["candidate", "resource"];

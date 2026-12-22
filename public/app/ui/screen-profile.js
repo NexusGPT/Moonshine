@@ -10,17 +10,17 @@ import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
 import { TEAM } from "../_kit/alts.js";
 import { O01CLOCK, O01LOGO, O01SNAME } from "./data.js";
-import { AppLink } from "./linker.js";
 import { O01REASON } from "./reason.js";
 import { O01INBOX } from "./screen-inbox.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { saidOf } from "./verdicts.js";
 
 export let O01PFFIT, O01SCOREALT;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     const reg = (id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
@@ -43,14 +43,7 @@ export function start() {
       LIMITED_WORKING: "Limited working proficiency",
       ELEMENTARY: "Elementary proficiency"
     };
-    const COL = [
-        "var(--chart)",
-        "color-mix(in srgb, var(--chart) 72%, #fff)",
-        "color-mix(in srgb, var(--chart) 40%, #fff)",
-        "color-mix(in srgb, var(--chart) 22%, #fff)"
-      ],
-      YEAR = 2026,
-      DEF = 3;
+    const YEAR = 2026;
     const TABS = [
       ["score", "Score", "target"],
       ["activity", "Activity", "history"],
@@ -76,112 +69,18 @@ export function start() {
         .replace(/&nbsp;/g, " ");
     const pc = v => Math.round(v * 100),
       yn = r => (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes");
-    /* The passages a criterion looks at, when its rule names no word. SAMPLE rule of this drawing. */
-    const HITS0 = {
-      c1: {
-        sec: ["edu"],
-        words: [
-          "master",
-          "postgraduate",
-          "engineer",
-          "ingénieur",
-          "msc",
-          "bachelor",
-          "licence",
-          "degree",
-          "diploma",
-          "mba",
-          "law",
-          "droit"
-        ]
-      },
-      c2: {
-        sec: ["exp"],
-        words: [
-          "contract",
-          "claim",
-          "procurement",
-          "purchasing",
-          "commercial",
-          "tender",
-          "buyer",
-          "acquisti",
-          "contratti"
-        ]
-      },
-      c3: {
-        sec: ["exp", "about"],
-        words: [
-          "infrastructure",
-          "rail",
-          "grid",
-          "epc",
-          "civil",
-          "fidic",
-          "construction",
-          "energy",
-          "power",
-          "tunnel",
-          "road",
-          "water",
-          "renewable",
-          "substation",
-          "building"
-        ]
-      },
-      c4: {
-        sec: ["lang", "about"],
-        words: [
-          "french",
-          "dutch",
-          "français",
-          "francais",
-          "nederlands",
-          "néerlandais",
-          "francese",
-          "olandese",
-          "bilingual",
-          "flemish"
-        ]
-      },
-      i1: {
-        sec: ["exp", "about"],
-        words: ["negotiat", "settle", "dispute", "claim", "variation", "arbitration", "procurement", "commercial"]
-      }
-    };
-    /* The passages of a criterion from its rule (X.model.ruleOf): the sections its parts read (none named: every section; "cur" is the
-     current role, in Experience) and the words of its groups, leaving out a "not" group; "=" and a stem's "*" are dropped. */
+    /* The passages of a criterion: the line the AI quoted for this person, wherever it stands on the profile. */
     const SECS = ["about", "exp", "edu", "cert", "skills", "lang"];
     const hitsOf = (K, cid) => {
-      const M = cid && data(K).model,
-        c = M?.crit.find(x => x.id === cid),
-        rule = c && M.ruleOf ? M.ruleOf(c) : null,
-        parts = (rule?.parts || []).filter(pt => pt && pt.kind !== "read");
-      const words = [
-        ...new Set(
-          parts
-            .flatMap(pt => (pt.groups || []).filter(g => g && !g.not).flatMap(g => g.words || []))
-            .map(w =>
-              String(w)
-                .replace(/^=|\s*\*\s*$/g, "")
-                .trim()
-                .toLowerCase()
-            )
-            .filter(Boolean)
-        )
-      ];
-      if (!words.length) return HITS0[cid] || null;
-      const named = parts.flatMap(pt => pt.secs || []).map(k => (k === "cur" ? "exp" : k)),
-        sec = parts.some(pt => !(pt.secs || []).length) || !named.length ? SECS : [...new Set(named)];
-      return { sec, words };
-    };
-    /* What to check with the person, per criterion. SAMPLE wording of this drawing. */
-    const ASK = {
-      c1: "Ask for the exact degree and the year",
-      c2: "Ask how many of those years were on claims",
-      c3: "Ask which projects were rail, grid or civil works",
-      c4: "Switch to Dutch for part of the first call",
-      i1: "Ask for one claim settled alone, and its amount"
+      const M = data(K).model,
+        c = cid && M.crit.find(x => x.id === cid),
+        r = c && M.read(cur(K), c);
+      if (!r || r.pending || r.status === "not_stated") return null;
+      const words = dec(r.ev)
+        .split(/["“”«»;…\n]+|\.{3}/)
+        .map(w => w.trim().replace(/[.,:]+$/, ""))
+        .filter(w => w.length > 2);
+      return words.length ? { sec: SECS, words } : null;
     };
     const SEQS = [
       [
@@ -460,8 +359,8 @@ export function start() {
     function mustLine(K, X, p, s) {
       const M = X.model,
         rs = M.musts.map(c => M.read(p, c)),
-        out = rs.filter(r => !pend(how0(r)) && r.status === "not_met" && r.sure >= 0.8).length,
-        doubt = rs.filter(r => pend(how0(r)) || r.status !== "met").length;
+        out = rs.filter(r => !r.pending && r.status === "not_met" && r.sure >= 0.8).length,
+        doubt = rs.filter(r => r.pending || r.status !== "met").length;
       return s < 0
         ? `<em class="bad">${K.ic("ban")}Out of this need</em>`
         : out
@@ -607,21 +506,6 @@ export function start() {
     };
 
     /* ---------------- the right column ---------------- */
-    /* A criterion with no read part is "computed"; one with a read part is "judged by the decision model"
-     when its answer is there, "not judged yet" before. No language model reads or scores a person, and this screen never invents a level. */
-    const how0 = r => {
-      const ps = r?.r && Array.isArray(r.r.parts) ? r.r.parts.filter(o => o && o.kind === "read" && !o.skipped) : [];
-      return !ps.length ? "computed" : ps.some(o => o.pending) ? "not judged yet" : "judged by the decision model";
-    };
-    const how = r => how0(r);
-    const pend = w => w !== "computed" && w !== "judged by the decision model";
-    const TIP = {
-      computed: "Computed by the rules of this need",
-      "not judged yet": "Its read part waits for the decision model",
-      "judged by the decision model": "Its read part was answered by the decision model",
-      "not stated": "The profile has no line for the decision model to read",
-      "AI not reached": "The decision model did not answer: the part stays unread"
-    };
     /* The judge answers come from data.js (v3-data, 4 Dec 16:48): it asks in the background and sends the window event "app:readings" { id }.
      This screen only listens: for the person shown it redraws the score button of the head and, on the Score tab, the cards, in place:
      no full redraw, no entrance animation, the page and the column keep their scroll, an open card stays open (its state lives in the alt-11 script). */
@@ -653,40 +537,7 @@ export function start() {
     window.addEventListener("app:readings", onReadings);
     function scoreTab(K, X, p) {
       if (X.scoreOf(p) == null) return `<div class="o01pf-empty o01pf-nosc">${X.critLine()}</div>`;
-      if (O01SCOREALT)
-        return O01SCOREALT(K, X, p, { S, EV, ASK, COL, yn, pc, dec, how, pend, again: o => again(K, o) });
-      const M = X.model,
-        i = K.idx(p),
-        sc = M.scored,
-        tw = sc.reduce((a, c) => a + M.S.w[c.id], 0) || 1,
-        pts = sc.map(c => (M.pts(p, c) * 100) / tw),
-        got = pts.reduce((a, v) => a + v, 0);
-      const row = (c, j) => {
-        const r = M.read(p, c),
-          v = EV[r.status] || EV.not_stated,
-          on = S.pick === c.id,
-          w = M.S.w[c.id],
-          pt = c.must ? 0 : pts[sc.indexOf(c)],
-          ask = r.status === "met" && r.sure >= 0.9 ? "" : ASK[c.id] || "Ask the person";
-        const tp = c.must ? ["Must-have", "ink"] : c.type === "Intrinsic" ? ["Intrinsic", "info"] : ["Scored", "mute"],
-          lvt = !c.must && c.scale ? (c.scale[r.v] || [])[1] : "";
-        return `<div class="o01pf-cr ${on ? "on" : ""} ${c.must ? "must" : ""}" data-pf-pick="${c.id}" style="--i:${j}">
-        <div class="o01pf-h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b class="e" data-tip="${K.esc(c.def || c.name)}">${K.esc(c.name)}</b>${c.must ? "" : `<span class="pill t-${tp[1]}">${tp[0]}</span>`}<span class="sp"></span>${c.must ? `<span class="o01pf-yn t-${v[1]}">${yn(r)}</span>` : `<span class="o01pf-lv num">${r.v}<small>/10</small></span>`}</div>
-        <div class="o01pf-nm"><span class="sure" data-tip="${TIP[how(r, c)]}" data-pf-how>${how(r, c)}</span>${c.must ? `<span>${r.status === "not_met" && r.sure >= 0.8 ? "A no: out" : "Stays in the need"}</span>` : `<span>Weight <b class="num">${w}%</b></span><span><b class="num">+${pt.toFixed(1)}</b> points, <b class="num">${got ? Math.round((pt * 100) / got) : 0}%</b> of the score</span>`}</div>
-        ${lvt && !pend(how0(r)) ? `<div class="o01pf-lt"><span class="num">${r.v}</span>${K.esc(lvt)}</div>` : ""}
-        <blockquote class="o01pf-q">${K.ic("quote")}<span>${K.esc(dec(r.ev))}</span></blockquote>
-        ${on && !c.must && c.scale ? `<div class="o01pf-lad" data-tip="Where the reading sits on the scale of this need">${c.scale.map(l => `<i class="${l[0] === r.v ? "at" : l[0] < r.v ? "lo" : ""}" data-tip="${l[0]}: ${K.esc(l[1])}"></i>`).join("")}</div>` : ""}
-        <div class="o01pf-ck">${ask ? `${K.ic("circle-help")}<span>${K.esc(ask)}</span>` : `${K.ic("check")}<span class="muted">Nothing to check</span>`}<span class="sp"></span><span class="o01pf-see">${K.ic(on ? "highlighter" : "scan-search")}${on ? `<span data-pf-hits>passages</span>` : "Show in the profile"}</span></div></div>`;
-      };
-      const musts = M.musts,
-        unsure = musts.filter(c => M.read(p, c).status !== "met").length;
-      return `<div class="o01pf-sum"><div class="o01pf-big"><b class="num">${p.score}</b><small>of 100</small></div><div class="o01pf-sbw"><div class="o01pf-sbar">${sc.map((c, j) => `<i style="flex:${pts[j].toFixed(2)};background:${COL[j % COL.length]}" data-tip="${K.esc(c.name)}: +${pts[j].toFixed(1)} points"></i>`).join("")}<i class="lost" style="flex:${Math.max(0, 100 - got).toFixed(2)}" data-tip="Points not reached: ${(100 - got).toFixed(1)}"></i></div>
-        <div class="o01pf-leg">${sc.map((c, j) => `<span><i style="background:${COL[j % COL.length]}"></i><span class="e">${K.esc(c.name)}</span><b class="num">${pts[j].toFixed(0)}<small> of ${Math.round((M.S.w[c.id] * 100) / tw)}</small></b></span>`).join("")}</div></div></div>
-      <p class="o01pf-how">${K.ic("calculator")}<span>Points = weight × result ÷ 10.</span></p>
-      <div class="o01pf-lab"><b>Must-haves</b><span class="cntb">${musts.length}</span><span class="sp"></span><span class="chip sm">${K.ic("shield-check")}Out only on a no</span></div>
-      ${musts.map(row).join("")}${unsure ? "" : ""}
-      <div class="o01pf-lab"><b>Scored criteria</b><span class="cntb">${sc.length}</span><span class="sp"></span><a class="lnk" data-go="o01-criteria">Weights and scales${K.ic("arrow-right")}</a></div>
-      ${sc.map((c, j) => row(c, j + musts.length)).join("")}`;
+      return O01SCOREALT(K, X, p, { EV, yn, dec });
     }
     function activity(K, X, p) {
       const i = K.idx(p),
@@ -1737,13 +1588,13 @@ export function start() {
     });
   })();
 
-  /* Score tab, alternative 11: the scale ladder of 04, with a weights bar that unfolds into the waterfall of 01.
-   At rest: the score, one weights bar, then one card per scored criterion (its 0 to 10 strip and the text of the person's level).
+  /* The Score tab: a weights bar that unfolds into a waterfall.
+   At rest: the score, one weights bar, then one card per scored criterion (what the AI found and the line it quotes).
    The weights bar is one object: its blocks slide down into the steps of the waterfall and back. A step opens its criterion card.
    Every part folds the same way: the whole head line is the control, one chevron, a height that slides. A fold never redraws the tab.
    Every number is computed from X.model when the page draws. */
-  (function () {
-    const ST = { who: null, wf: false, open: {}, scale: {}, must: {} };
+  (() => {
+    const ST = { who: null, wf: false, open: {}, must: {} };
     const COLS = [
         "var(--blue)",
         "color-mix(in srgb, var(--chart) 72%, #fff)",
@@ -1752,7 +1603,7 @@ export function start() {
       ],
       ROW = 36;
     const f2 = v => String(Math.round(v * 100) / 100);
-    O01SCOREALT = function (K, X, p, H) {
+    O01SCOREALT = (K, X, p, H) => {
       const M = X.model,
         sc = M.scored,
         nt = M.S.neutral,
@@ -1761,7 +1612,6 @@ export function start() {
       if (ST.who !== who) {
         ST.who = who;
         ST.open = {};
-        ST.scale = {};
         ST.must = {};
       }
       const tw = sc.reduce((a, c) => a + M.S.w[c.id], 0) || 1;
@@ -1812,35 +1662,17 @@ export function start() {
 
       /* one scored criterion */
       const crit = x => {
-        const c = Array.isArray(x.c.scale) ? x.c : { ...x.c, scale: [] },
+        const c = x.c,
           r = x.r,
           on = !!ST.open[c.id],
-          son = !!ST.scale[c.id]; /* a criterion with no scale reads as an empty one */
-        const lv = c.scale.find(l => l[0] === r.v) || [r.v, ""],
-          up = c.scale.filter(l => l[0] > r.v)[0];
-        const hw = r.computed && H.how ? H.how(r, c) : "computed",
-          nj = H.pend ? H.pend(hw) : hw === "not judged yet",
-          v = nj ? H.EV.not_stated : H.EV[r.status] || H.EV.not_stated,
-          unsure = r.sure < 0.9;
-        const strip = `<div class="sb-strip" style="grid-template-columns:repeat(${c.scale.length},minmax(0,1fr))" role="img" aria-label="Level ${r.v} of 10">${c.scale.map(l => `<span class="sb-sq ${!nj && l[0] === r.v ? "at" : l[0] < r.v ? "lo" : ""}" title="${l[0]}: ${E(l[1])}"><i></i><small class="num">${l[0]}</small></span>`).join("")}</div>`;
-        return `<div class="sb-cr ${on ? "on" : ""}" data-sb-cr="${c.id}">
-        <button class="sb-h" data-sb-open="${c.id}" aria-expanded="${on}"><b title="${E(c.def || c.name)}">${E(c.name)}</b><span class="sb-wt">weight <b class="num">${x.w}</b></span><span class="sp"></span><span class="sb-pt"><b class="num">${f2(x.pt)}</b> of ${x.w} points</span>${chev}</button>
-        ${strip}
-        ${nj ? `<p class="sb-lv"><span>${E(hw[0].toUpperCase() + hw.slice(1))}: no level until the decision model answers</span></p>` : `<p class="sb-lv"><span class="sb-n num">${r.v}</span><span>${E(lv[1])}</span></p>`}
+          v = H.EV[r.status] || H.EV.not_stated;
+        return `<div class="sb-cr ${on ? "on" : ""}" data-sb-cr="${E(c.id)}">
+        <button class="sb-h" data-sb-open="${E(c.id)}" aria-expanded="${on}"><b title="${E(c.def || c.name)}">${E(c.name)}</b><span class="sb-wt">weight <b class="num">${x.w}</b></span><span class="sp"></span><span class="sb-pt"><b class="num">${f2(x.pt)}</b> of ${x.w} points</span>${chev}</button>
+        <p class="sb-sure"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><span data-pf-how>${saidOf(r)}</span></p>
+        <p class="sb-ev">${K.ic("quote")}<span>${E(H.dec(r.ev))}</span></p>
         <div class="sb-fold"><div class="sb-in"><div class="sb-b">
-          <p class="sb-up">${up ? `<span class="sb-n num">${up[0]}</span><span>Next level up: ${E(up[1])}</span>` : `<span>Top of the scale: no level above</span>`}</p>
-          <p class="sb-sure"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><span><span data-pf-how>${hw}</span></span></p>
-          <p class="sb-ev">${K.ic("quote")}<span>${E(H.dec(r.ev))}</span></p>${AppLink ? AppLink.html(c, p) : ""}
-          <div class="sb-sum"><div><span>Level counted</span><b class="num">${nj ? E(hw) : r.v}</b></div>
-            <div><span>Points</span><b class="num">${nj ? "counted from the rules only until the decision model answers" : `${f2(x.cnt)} × weight ${x.w} ÷ 10 = ${f2(x.pt)}`}</b></div></div>
-          <div class="sb-sub ${son ? "on" : ""}"><button class="sb-subh" data-sb-scale="${c.id}" aria-expanded="${son}">${K.ic("list-ordered")}<span>Whole scale</span><span class="sb-muted">${c.scale.length} levels</span><span class="sp"></span>${chev}</button>
-            <div class="sb-fold"><div class="sb-in"><ol class="sb-lad">${[...c.scale]
-              .reverse()
-              .map(
-                l =>
-                  `<li class="${l[0] === r.v ? "at" : ""}"><span class="sb-n num">${l[0]}</span><span class="sb-t">${E(l[1])}${l[2] ? `<small>${E(l[2])}</small>` : ""}</span>${l[0] === r.v ? `<span class="sb-here">This person</span>` : ""}</li>`
-              )
-              .join("")}</ol></div></div></div>
+          <p class="muted">${E(c.def || c.name)}</p>
+          <div class="sb-sum"><div><span>Points</span><b class="num">${f2(x.cnt)} × weight ${x.w} ÷ 10 = ${f2(x.pt)}</b></div></div>
           <div class="sb-ctl"><span class="sp"></span>${see(c.id)}</div>
         </div></div></div></div>`;
       };
@@ -1848,29 +1680,29 @@ export function start() {
       /* one must-have */
       const must = c => {
         const r = M.read(p, c),
-          hw = r.computed && H.how ? H.how(r, c) : "computed",
-          nj = H.pend ? H.pend(hw) : hw === "not judged yet",
+          nj = !!r.pending,
+          hw = !nj && r.status === "not_stated" ? "To check" : saidOf(r),
           v = nj ? H.EV.not_stated : H.EV[r.status] || H.EV.not_stated,
           out = !nj && r.status === "not_met" && r.sure >= 0.8,
           on = !!ST.must[c.id];
         return `<div class="sb-mu ${on ? "on" : ""}">
         <button class="sb-h" data-sb-must="${c.id}" aria-expanded="${on}"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b title="${E(c.def || c.name)}">${E(c.name)}</b><span class="sp"></span>${nj ? "" : `<span class="sb-yn t-${v[1]}">${H.yn(r)}</span>`}<span class="sb-pt"><span data-pf-how>${hw}</span></span>${chev}</button>
         <div class="sb-fold"><div class="sb-in"><div class="sb-b">
-          <p class="sb-mo">${nj ? `${E(hw[0].toUpperCase() + hw.slice(1))}: no yes or no until the decision model answers.` : out ? "A no: out of the need." : "Stays in the need. A must-have gives no points."}</p>
-          <p class="sb-ev">${K.ic("quote")}<span>${E(H.dec(r.ev))}</span></p>${AppLink ? AppLink.html(c, p) : ""}
+          <p class="sb-mo">${nj ? "No yes or no until the AI has read this person." : out ? "A no: out of the need." : "Stays in the need. A must-have gives no points."}</p>
+          <p class="sb-ev">${K.ic("quote")}<span>${E(H.dec(r.ev))}</span></p>
           <div class="sb-ctl"><span class="sp"></span>${see(c.id)}</div>
         </div></div></div></div>`;
       };
       const all = rows.length && rows.every(x => ST.open[x.c.id]);
       return `<div class="sb-top"><div class="sb-big"><b class="num">${p.score}</b><small>of 100</small></div>
-        <p class="sb-rule">Each criterion sits on its agreed scale of 0 to 10. Points = weight × result ÷ 10.</p></div>
+        <p class="sb-rule">The AI reads each criterion. Met counts as 10, likely as 7, not stated as ${nt}, not met as 0. Points = weight × that number ÷ 10.</p></div>
       ${wf}
       <div class="sb-lab"><b>Scored criteria</b><span class="cntb">${sc.length}</span><span class="sp"></span><button class="sb-all" data-sb-all>${all ? "Close all" : "Open all"}</button></div>
       ${rows.map(crit).join("")}
       <div class="sb-totl"><span>Sum of the points</span><b class="num">${rows.map(x => f2(x.pt)).join(" + ")} = ${f2(sum)}</b>${tw !== 100 ? `<span class="num">× 100 ÷ ${tw}</span>` : ""}<span>shown as <b class="num">${p.score}</b> of 100</span></div>
       <div class="sb-lab"><b>Must-haves</b><span class="cntb">${M.musts.length}</span><span class="sp"></span><span class="chip sm">${K.ic("shield-check")}Out only on a no</span></div>
       ${M.musts.map(must).join("")}
-      <div class="sb-lab"><span class="sb-muted">A must-have gives no points. It is a yes or a no.</span><span class="sp"></span><a class="lnk" data-go="o01-criteria">Weights and scales${K.ic("arrow-right")}</a></div>`;
+      <div class="sb-lab"><span class="sb-muted">A must-have gives no points. It is a yes or a no.</span><span class="sp"></span><a class="lnk" data-go="o01-criteria">Criteria and weights${K.ic("arrow-right")}</a></div>`;
     };
 
     /* folds change the page in place: no redraw, the open parts stay still */
@@ -1918,12 +1750,6 @@ export function start() {
         ST.open[id] = !ST.open[id];
         set(t.closest(".sb-cr"), ST.open[id]);
         allBtn();
-        return;
-      }
-      if ((t = q("[data-sb-scale]"))) {
-        const id = t.getAttribute("data-sb-scale");
-        ST.scale[id] = !ST.scale[id];
-        set(t.closest(".sb-sub"), ST.scale[id]);
         return;
       }
       if ((t = q("[data-sb-must]"))) {

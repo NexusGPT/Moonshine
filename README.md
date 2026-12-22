@@ -48,7 +48,7 @@ createdb moonshine
 DATABASE_URL=postgres://localhost:5432/moonshine pnpm start
 ```
 
-The first start applies the database steps, writes the sample agency into the empty database and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C.
+The first start applies the database steps, writes the sample agency into the empty database and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C. Its log names only the database statements that fail or are slow; `MOONSHINE_SQL_LOG=1` writes them all.
 
 Then open `http://127.0.0.1:4000` (or the port you set). The Welcome screen opens. Create the first account (a password of 10 characters or more), name your team, and the app opens. If you leave in between, sign in with that account and the team step comes back. The sample agency holds one client, one need and ten invented people.
 
@@ -152,7 +152,7 @@ Every kind also has an invented test connector, `fixture`, in `server/connectors
 
 ### The AI steps
 
-Twelve folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`, its two formats `ai-steps/<step>/input.schema.json` and `ai-steps/<step>/output.schema.json`, and its cases in `ai-steps/<step>/cases/`.
+Nine folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`, its two formats `ai-steps/<step>/input.schema.json` and `ai-steps/<step>/output.schema.json`, and its cases in `ai-steps/<step>/cases/`.
 
 | Step | What goes in | What comes out |
 |---|---|---|
@@ -160,12 +160,9 @@ Twelve folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`
 | `write-keywords` | a job title and text | the first people search: place, languages, keyword groups, companies, schools, years |
 | `check-keywords` | a job text and the terms of a search | keep or drop for each term, with one reason |
 | `judge-profile` | one profile, as lines, and the criteria of a need | a status for each criterion with the line behind it, traits, factor marks, a reason line |
-| `judge-criterion` | one profile and one question | yes or no, and a level from 1 to 10 |
 | `write-message` | a base text, the person's public facts, the channel, the language | the message and, for a mail, its subject |
 | `read-search` | a search sentence as typed | the search criteria, what is set aside, what to evaluate |
 | `write-reasons` | the reasons recruiters gave on their choices for one need | at most three additions to criteria and three new criteria |
-| `write-rule` | a recruiter's criterion text | proposed rules in the rule engine's grammar, and what no rule can show |
-| `check-rule` | a recruiter's criterion text | invented test profiles a correct rule must pass and must reject |
 | `read-reply` | a reply to a message, its thread, the open needs | the kind of reply, the need it concerns, the next step, the language |
 | `fit-application` | an applicant's CV lines and the open needs | the one need it fits, with a mark on each criterion |
 
@@ -209,7 +206,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## What it deliberately does NOT do
 
-- It sends no message until the server's environment turns real sending on (`APP_LIVE_SENDS=on`). With the default `messaging: dry-run` nothing ever leaves the app. With `messaging: unipile` the switch lets the sequences job send the due steps, from 09:00 to 17:00 Brussels time, from each owner's own accounts. With `messaging: prism` it lets each sequence's campaign start and the Inbox's Send answer for real. With it off, every send is a dry run and the screens say so. A paid people search calls nothing until its own paid switch is on (`APP_PRISM_LIVE=1` for `prism`). It sends no e-mail unless you switch the e-mail connector on, and then only an invitation's one-time code. See [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
+- It sends no message until the server's environment turns real sending on (`APP_LIVE_SENDS=on`). With the default `messaging: dry-run` nothing ever leaves the app. With `messaging: unipile` the switch lets the sequences job send the due steps, in the sending hours of the settings file (09:00 to 17:00 Brussels time by default), from each owner's own accounts. With `messaging: prism` it lets each sequence's campaign start and the Inbox's Send answer for real. With it off, every send is a dry run and the screens say so. A paid people search calls nothing until its own paid switch is on (`APP_PRISM_LIVE=1` for `prism`). It sends no e-mail unless you switch the e-mail connector on, and then only an invitation's one-time code. See [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
 - It stores no gender, birth date or age. No score, search or AI input uses age, gender, origin, religion, health or family situation.
 - The core names no vendor. The screens say "CRM"; a product's name stays inside its connector folder.
 - An AI answer with no connected runner is a sample answer, and the screen labels it as one.

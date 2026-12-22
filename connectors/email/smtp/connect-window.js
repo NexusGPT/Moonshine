@@ -1,6 +1,7 @@
 /* The Connect window of the "smtp" e-mail connector, built from the kit only (public/app/_kit/connect-kit.js): the mail
    server's password (kept as the connector's key, shown by its last 4 characters) and a Test that signs in to the server.
    The server, its port and the from address are in the settings file. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the e-mail",

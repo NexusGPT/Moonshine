@@ -14,7 +14,7 @@ import { UnipileAdapterError } from "./errors.mjs";
 export const liveSendsOn = (env = process.env) => env[LIVE_SWITCH_VAR] === LIVE_SWITCH_ON;
 
 /**
- * @param {{ mode: unknown, confirm: unknown }} gate
+ * @param {{ mode: 'dry run' | 'live', confirm: unknown }} gate
  * @param {{ channel: string, connectionId: string, target: string, text: string, subject?: string|null }} wouldSend
  * @param {Record<string, string|undefined>} env
  * @returns {null | { sent: false, mode: 'dry run', channel: string, connectionId: string, target: string, text: string, subject: string|null }}
@@ -39,6 +39,7 @@ export function gateSend({ mode, confirm }, wouldSend, env = process.env) {
   return null;
 }
 
+/** @param {unknown} value @param {string} what */
 export function requireText(value, what) {
   if (typeof value !== "string" || value.trim() === "")
     throw new UnipileAdapterError("invalid", `Not sent: ${what} is empty`);

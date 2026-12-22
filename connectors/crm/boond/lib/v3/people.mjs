@@ -21,7 +21,7 @@ import {
 import { listOf, totalOf, isoDay } from "./map-common.mjs";
 import { toPersonLine } from "./map-person.mjs";
 
-/** @param {{ execute: any, now?: () => Date }} deps @param {{ kind: 'candidates'|'bench'|'soon'|'bench-soon', q: string|null, page: number, withinDays?: number }} req */
+/** @param {{ execute: import("../call.mjs").Execute, now?: () => Date }} deps @param {{ kind: 'candidates'|'bench'|'soon'|'bench-soon', q: string|null, page: number, withinDays?: number }} req */
 export async function readPeople(deps, { kind, q, page, withinDays }) {
   if (kind === "soon" || kind === "bench-soon") return readSoon(deps, { kind, q, page, withinDays });
   const base = { sort: "creationDate", order: "desc", page, maxResults: MAX_ROWS, ...(q ? { keywords: q } : {}) };

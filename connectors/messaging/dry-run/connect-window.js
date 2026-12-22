@@ -1,6 +1,7 @@
 /* The Connect window of the dry-run messaging, built from the kit (public/app/_kit/connect-kit.js). A dry run needs
    no key and sends nothing: the window says so, and its Test asks the connector's own test.
    ctx: { state, brand, call(path, body), done(answer) }; it answers connected, failed with a reason, or closed. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Messaging: dry run",

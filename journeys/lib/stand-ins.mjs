@@ -114,7 +114,7 @@ async function makeStandIn(kind, handle) {
   };
 }
 
-/** L4: a local AI provider speaking the common chat interface, answering from fixed invented answers. */
+/** L4: a local AI provider speaking the common chat interface, answering from invented answers: per step an answer, or a function of the step's input. */
 export async function aiStandIn({ key = null, model = "invented-model", answers = {} } = {}) {
   const names = Object.keys(answers);
   const s = await makeStandIn("ai", ({ req, url, json }) => {
@@ -139,7 +139,10 @@ export async function aiStandIn({ key = null, model = "invented-model", answers 
         body: { error: { message: `the stand-in has no invented answer for step ${step ?? "(none named)"}` } },
         note
       };
-    const content = JSON.stringify(answers[step]);
+    const answer = answers[step];
+    const content = JSON.stringify(
+      typeof answer === "function" ? answer(JSON.parse(json.messages.at(-1).content).input) : answer
+    );
     return {
       status: 200,
       note,

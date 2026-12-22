@@ -190,7 +190,7 @@ try {
     await p.screenshot({ path: path.join(PICS, `newneed-criteria-${RUNNER}-1440x900.png`) });
   }
   /* the need is created (the last step's "Create the need and run the search"); then three more places of the line:
-     the need document's "Add a criterion" (write-formula), the reasons of five choices (ai-reasons), Criteria's rule builder (write-formula) */
+     and the reasons of five choices (ai-reasons) */
   for (let i = 0; i < 4 && !(await p.$("#view [data-s-jd]")) && /o01-newneed/.test(p.url()); i++) {
     await p.click("[data-s-next]:not([disabled])").catch(() => {});
     await p.waitForTimeout(1500);
@@ -219,8 +219,6 @@ try {
       await p.click("[data-ned-addc]").catch(() => {});
       await p.waitForTimeout(3000);
     }
-    /* this text is one of write-rule's own cases: the canned runner answers it with sample: false, so no line */
-    more.needDocAdd = await lineIn(".ned-addc");
     await p.click("[data-ned-done]").catch(() => {});
     await p.waitForTimeout(500);
   }
@@ -271,41 +269,14 @@ try {
   if (PICS) await p.screenshot({ path: path.join(PICS, `needdoc-${RUNNER}-1440x900.png`) });
   await p.click("[data-o01cc-keep]").catch(() => {});
   await p.waitForTimeout(300);
-  /* Criteria's rule builder, sent a text no case of write-rule holds */
-  await p.goto(
-    BASE +
-      "/app/ui/index.html?view=o01-criteria&cwq=" +
-      encodeURIComponent("Invented ask: has led bridge works near a river"),
-    { waitUntil: "load" }
-  );
-  await p.waitForTimeout(2000);
-  await p.click("[data-rb-propose]").catch(() => {});
-  await p.waitForTimeout(3500);
-  more.criteria = await lineIn("[data-rb-win]");
-  more.rbState = await p.evaluate(() =>
-    (document.querySelector("[data-rb-win]") || {}).dataset
-      ? document.querySelector("[data-rb-win]").dataset.state
-      : null
-  );
-  if (PICS) await p.screenshot({ path: path.join(PICS, `criteria-rules-${RUNNER}-1440x900.png`) });
   console.log("MORE " + JSON.stringify(more) + " AI " + JSON.stringify(allAi));
   if (RUNNER === "canned") {
     say(
-      more.needDoc === 1 && more.criteria === 1 && (more.reasonState.aiLines ? more.reasons === 1 : !more.reasons),
-      "the need document and Criteria show the line once; the reasons show it once only when a line of the AI shows",
+      more.needDoc === 1 && (more.reasonState.aiLines ? more.reasons === 1 : !more.reasons),
+      "the need document shows the line once; the reasons show it once only when a line of the AI shows",
       more
     );
-    say(
-      more.needDocAdd === 0 && allAi.includes("ai/write-formula 200 sample=false"),
-      "a criterion added from an answer with sample: false shows no line",
-      more
-    );
-  } else
-    say(
-      !more.needDoc && !more.reasons && !more.criteria && !more.needDocAdd,
-      "with the direct runner none of these places shows the line",
-      more
-    );
+  } else say(!more.needDoc && !more.reasons, "with the direct runner none of these places shows the line", more);
   say(!errs.filter(e => !/data\.js/.test(e)).length, "no page error from the changed files", errs);
   say(outside === 0, "no request left this machine", outside);
   await c.close();

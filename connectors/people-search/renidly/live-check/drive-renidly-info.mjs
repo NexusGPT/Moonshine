@@ -13,7 +13,9 @@ const wrong = ["invented", "wrong", "key", String(Date.now())].join("-");
 const w = await c.connect.test({ key: wrong });
 check("a wrong key answers failed with a reason", w.state === "failed" && typeof w.reason === "string", w.state);
 check("the reason does not hold the key", !String(w.reason).includes(wrong));
-for (const action of ["search", "profile"]) {
+/** @type {("search" | "profile")[]} */
+const actions = ["search", "profile"];
+for (const action of actions) {
   const k = await c.cost({ action });
   check(`cost(${action}) answers an amount in credits`, typeof k.amount === "number" && k.unit === "credits");
 }

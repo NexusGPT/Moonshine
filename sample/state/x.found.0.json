@@ -85,7 +85,29 @@
         "source": "Invented sample person",
         "years_total": 9,
         "current": "Planning data engineer at Brivane",
-        "score": 99
+        "score": 100,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "met",
+            "evidence": "Six years building the pipelines that bring the plant's schedules, costs and site reports together"
+          },
+          {
+            "criterion": "c2",
+            "status": "met",
+            "evidence": "moved the project schedules into one database and wrote the SQL and Python loads"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "load the plant's schedules, costs and site reports into the warehouse"
+          },
+          {
+            "criterion": "c5",
+            "status": "met",
+            "evidence": "keeps the nightly and scheduled loads and their monitoring"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -169,7 +191,29 @@
         "source": "Invented sample person",
         "years_total": 11,
         "current": "Site data engineer at Lumenhal",
-        "score": 88
+        "score": 97,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "met",
+            "evidence": "Builds the pipelines and the scheduled loads that fill the sites' warehouse"
+          },
+          {
+            "criterion": "c2",
+            "status": "met",
+            "evidence": "wrote the SQL and Python loads that bring the site reports into one database"
+          },
+          {
+            "criterion": "c3",
+            "status": "probable",
+            "evidence": "the sites' cost and progress reports"
+          },
+          {
+            "criterion": "c5",
+            "status": "met",
+            "evidence": "the scheduled loads that fill the sites' warehouse"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -248,7 +292,29 @@
         "source": "Invented sample person",
         "years_total": 10,
         "current": "Cost data engineer at Ostrelle",
-        "score": 90
+        "score": 100,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "met",
+            "evidence": "Six years loading the cost figures of every project into one warehouse"
+          },
+          {
+            "criterion": "c2",
+            "status": "not_met",
+            "evidence": "Builds the pipelines that load the project costs into the warehouse, in SQL"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "Cost control of the projects"
+          },
+          {
+            "criterion": "c5",
+            "status": "met",
+            "evidence": "runs the weekly scheduled loads of the project data and their monitoring"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -327,7 +393,29 @@
         "source": "Invented sample person",
         "years_total": 14,
         "current": "Project data lead at Talmerei",
-        "score": 82
+        "score": 73,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "probable",
+            "evidence": "the scheduled data jobs and nightly loads that refresh the site reports"
+          },
+          {
+            "criterion": "c2",
+            "status": "met",
+            "evidence": "wrote the SQL and the Python scripts behind the monthly reports"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "Ran road and building projects"
+          },
+          {
+            "criterion": "c5",
+            "status": "probable",
+            "evidence": "schedules the jobs that refresh them"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -402,7 +490,29 @@
         "source": "Invented sample person",
         "years_total": 10,
         "current": "Contract data analyst at Sorrelune",
-        "score": 64
+        "score": 73,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "probable",
+            "evidence": "a few scheduled jobs refresh them"
+          },
+          {
+            "criterion": "c2",
+            "status": "not_met",
+            "evidence": "Reports on the contracts and claims of the building projects from SQL queries"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "kept their figures in one database"
+          },
+          {
+            "criterion": "c5",
+            "status": "probable",
+            "evidence": "a few scheduled jobs refresh them"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -481,7 +591,29 @@
         "source": "Invented sample person",
         "years_total": 9,
         "current": "Scheduling data analyst at Kadenwyck",
-        "score": 61
+        "score": 70,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "probable",
+            "evidence": "a few of the scripts are scheduled"
+          },
+          {
+            "criterion": "c2",
+            "status": "met",
+            "evidence": "wrote SQL and Python to report on the schedules"
+          },
+          {
+            "criterion": "c3",
+            "status": "probable",
+            "evidence": "Some of the work is on construction projects"
+          },
+          {
+            "criterion": "c5",
+            "status": "probable",
+            "evidence": "a few of the scripts are scheduled"
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -556,7 +688,29 @@
         "source": "Invented sample person",
         "years_total": 10,
         "current": "Reporting analyst at Ibervane",
-        "score": 46
+        "score": 37,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "not_met",
+            "evidence": "Builds the cost reports of the projects in spreadsheets and SQL queries"
+          },
+          {
+            "criterion": "c2",
+            "status": "not_met",
+            "evidence": "in spreadsheets and SQL"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "Measured and priced the works of office buildings"
+          },
+          {
+            "criterion": "c5",
+            "status": "not_stated",
+            "evidence": "No scheduled jobs or warehouse named."
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -635,7 +789,29 @@
         "source": "Invented sample person",
         "years_total": 8,
         "current": "BIM data coordinator at Brivane",
-        "score": 43
+        "score": 34,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "not_met",
+            "evidence": "Keeps the data of the building models in order"
+          },
+          {
+            "criterion": "c2",
+            "status": "met",
+            "evidence": "wrote Python scripts and SQL queries for the calculations"
+          },
+          {
+            "criterion": "c3",
+            "status": "probable",
+            "evidence": "Structural design of bridges"
+          },
+          {
+            "criterion": "c5",
+            "status": "not_stated",
+            "evidence": "No scheduled jobs or warehouse named."
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -714,7 +890,29 @@
         "source": "Invented sample person",
         "years_total": 14,
         "current": "Tender data analyst at Lumenhal",
-        "score": 45
+        "score": 37,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "not_met",
+            "evidence": "Since this year, loads the tender figures into a database with SQL"
+          },
+          {
+            "criterion": "c2",
+            "status": "not_met",
+            "evidence": "loads the figures into a database with SQL"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "Priced and won the tenders of the building projects"
+          },
+          {
+            "criterion": "c5",
+            "status": "not_stated",
+            "evidence": "No scheduled jobs or warehouse named."
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",
@@ -789,7 +987,29 @@
         "source": "Invented sample person",
         "years_total": 11,
         "current": "Safety data analyst at Ostrelle",
-        "score": 45
+        "score": 37,
+        "evaluation": [
+          {
+            "criterion": "c1",
+            "status": "not_met",
+            "evidence": "Less than a year of data work"
+          },
+          {
+            "criterion": "c2",
+            "status": "not_met",
+            "evidence": "kept the safety figures in spreadsheets"
+          },
+          {
+            "criterion": "c3",
+            "status": "met",
+            "evidence": "Safety of the building sites"
+          },
+          {
+            "criterion": "c5",
+            "status": "not_stated",
+            "evidence": "No scheduled jobs or warehouse named."
+          }
+        ]
       },
       "search": "Sample people search, exact title",
       "at": "2026-12-07T07:00:00.000Z",

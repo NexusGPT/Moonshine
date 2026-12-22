@@ -41,7 +41,10 @@ export const factorLevels = (levels, setBy = "member", weights = {}) =>
   }));
 
 /** A mark with an invented profile line (null for `not stated`). */
-export const mark = (/** @type {string} */ criterionId, /** @type {string} */ status) => ({
+export const mark = (
+  /** @type {string} */ criterionId,
+  /** @type {import("../must-have-contradicted.mjs").Mark["status"]} */ status
+) => ({
   criterionId,
   status,
   profileLine: status === "not stated" ? null : `experience: invented line for ${criterionId}`

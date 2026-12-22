@@ -12,12 +12,16 @@
    APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
    APPSEARCH   { defaultPlace }: where a people search looks when neither it nor its need names a place (the settings'
                       search.defaultPlace); "" when the settings name none, or with no session: such a search looks everywhere
+   APPSENDING  { start, end, zone, place }: the hours sequences send in, "HH:MM", the time zone they and the sending day are read in,
+                      and that zone in words ("Brussels"): the settings' sending_hours, as the server's jobs read them
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */
 import { APPBOOT } from "./store.js";
 import { answerOf } from "./read-ahead.js";
 
 export let APPBRAND, APPSEARCH, APPSERVICE, APPWORDS;
+/** @type {{ start: string, end: string, zone: string, place: string }} */
+export let APPSENDING;
 
 /** A count with its word: "1 need", "3 needs"; `words` for a plural that is not the word and an s.
     @param {number} n @param {string} word @param {string} [words] */
@@ -39,7 +43,8 @@ export function start() {
         "Interviewed",
         "Submitted"
       ] /* the funnel's six steps (screen-need.js STEPS) */,
-      brand: { name: "Moonshine", logo: null, colour: "#141414", accent: "#F2B33D", chart: "#0078d7" }
+      brand: { name: "Moonshine", logo: null, colour: "#141414", accent: "#F2B33D", chart: "#0078d7" },
+      sending: { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" }
     };
     function read() {
       const b = APPBOOT && APPBOOT.app;
@@ -116,6 +121,7 @@ export function start() {
     APPSEARCH = {
       defaultPlace: app.search && typeof app.search.defaultPlace === "string" ? app.search.defaultPlace.trim() : ""
     };
+    APPSENDING = { ...BASE.sending, ...app.sending };
     /* The names of the outside services a screen draws, from the connectors of the boot answer: app.connectors[kind].label
      and app.messaging.channels [{ id, label }]. A screen never writes a service's name itself; it draws:
        APPSERVICE.search    the people-search connector's label (where people are found, its fields, its profile pages)

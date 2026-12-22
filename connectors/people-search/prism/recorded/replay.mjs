@@ -9,12 +9,15 @@
 
 import { readFileSync } from "node:fs";
 
+/** @type {Map<string, ReturnType<typeof JSON.parse>>} */
 const cache = new Map();
+/** @param {string} file */
 export function recorded(file) {
   if (!cache.has(file)) cache.set(file, JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")));
   return structuredClone(cache.get(file));
 }
 
+/** @param {string} method @param {string} route @param {ReturnType<typeof JSON.parse>} [body] */
 export function reply(method, route, body = null) {
   if (method === "POST" && route === "/searches") {
     return {
@@ -46,12 +49,13 @@ export function reply(method, route, body = null) {
   return { status: 404, body: recorded("error-404.json") };
 }
 
-/** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests). */
+/** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests).
+    @param {string} base @returns {(url: string | URL | Request, init?: RequestInit) => Promise<Response>} */
 export function replayFetch(base) {
   return async (url, init = {}) => {
-    const u = new URL(url),
+    const u = new URL(String(url)),
       route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
-    const { status, body } = reply(init.method || "GET", route, init.body ? JSON.parse(init.body) : null);
+    const { status, body } = reply(init.method || "GET", route, init.body ? JSON.parse(String(init.body)) : null);
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   };
 }

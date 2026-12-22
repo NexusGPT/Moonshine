@@ -42,6 +42,7 @@ const CONNECT_HANDLE = "moonshine-connect-test-invented";
 const LOG = "[people-search/nexus-similar]";
 
 /* the section of "Select manually" -> the field of the tool's search input */
+/** @type {Readonly<Record<string, string>>} */
 export const SECTION_FIELDS = Object.freeze({
   ind: "industries",
   func: "functions",
@@ -52,8 +53,11 @@ export const SECTION_FIELDS = Object.freeze({
   lang: "languages"
 });
 
-/** The tool's search input of the contract's search input; an unknown section is the error invalid. */
+/** The tool's search input of the contract's search input; an unknown section is the error invalid.
+    @param {{ sections?: Record<string, string[] | undefined>, keywords?: string, page?: number | string }} [asked]
+    @returns {Record<string, unknown> & { start: number }} */
 export function inputOfSearch({ sections = {}, keywords, page } = {}) {
+  /** @type {Record<string, string | string[]>} */
   const out = {};
   const k = typeof keywords === "string" ? keywords.trim() : "";
   if (k) out.keyword = k;
@@ -62,15 +66,15 @@ export function inputOfSearch({ sections = {}, keywords, page } = {}) {
     const v = (Array.isArray(values) ? values : []).filter(x => typeof x === "string" && x.trim()).map(x => x.trim());
     if (v.length) out[SECTION_FIELDS[s]] = v;
   }
-  if (page != null && !(Number.isInteger(page) && page >= 1))
+  if (page != null && !(typeof page === "number" && Number.isInteger(page) && page >= 1))
     throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
-  out.start = page > 1 ? (page - 1) * PAGE_SIZE : 0;
-  return out;
+  return { ...out, start: page != null && page > 1 ? (page - 1) * PAGE_SIZE : 0 };
 }
 
+/** @param {unknown} v @returns {v is string} */
 const filled = v => typeof v === "string" && v.trim() !== "";
 
-/** A LinkdapiError (classify.mjs) as a ConnectorError word. */
+/** A LinkdapiError (classify.mjs) as a ConnectorError word. @param {unknown} e */
 function connectorErrorOf(e) {
   if (e instanceof ConnectorError) return e;
   if (!(e instanceof LinkdapiError)) return new ConnectorError("unavailable");
@@ -82,15 +86,22 @@ function connectorErrorOf(e) {
   return new ConnectorError("unavailable");
 }
 
+/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
 export default function create({ env = process.env } = {}) {
+  /** @type {string | null} */
   let typedKey = null; /* the key typed in the Connect window, kept in this process only after a connected test */
 
-  /** { recorded: true } | { tool } (a createLinkdapi) | { missing: [setting names] } */
+  /** { recorded: true } | { tool } (a createLinkdapi) | { missing: [setting names] }
+      @returns {{ recorded: true, missing?: undefined, tool?: undefined } | { recorded?: undefined, missing: string[], tool?: undefined }
+        | { recorded?: undefined, missing?: undefined, tool: ReturnType<typeof createLinkdapi> }} */
   function setup(typed = typedKey) {
-    if (!filled(env[TOOL_VAR]) && !filled(env[CREDENTIAL_VAR])) return { recorded: true };
+    const toolId = env[TOOL_VAR],
+      credentialId = env[CREDENTIAL_VAR];
+    if (!filled(toolId) && !filled(credentialId)) return { recorded: true };
+    /** @type {string[]} */
     const missing = [];
-    if (!filled(env[TOOL_VAR])) missing.push(TOOL_VAR);
-    if (!filled(env[CREDENTIAL_VAR])) missing.push(CREDENTIAL_VAR);
+    if (!filled(toolId)) missing.push(TOOL_VAR);
+    if (!filled(credentialId)) missing.push(CREDENTIAL_VAR);
     let envKey = null,
       base = null;
     try {
@@ -105,16 +116,17 @@ export default function create({ env = process.env } = {}) {
     } catch {
       missing.push(`${FIRM_BASE_URL_VAR} (or ${BASE_URL_VAR})`);
     }
-    if (missing.length) return { missing };
+    if (missing.length || !filled(toolId) || !filled(credentialId) || !key || base === null) return { missing };
     return {
       tool: createLinkdapi({
-        toolId: env[TOOL_VAR].trim(),
-        credentialId: env[CREDENTIAL_VAR].trim(),
+        toolId: toolId.trim(),
+        credentialId: credentialId.trim(),
         execute: toolCall({ key, base, env })
       })
     };
   }
 
+  /** @type {ReturnType<typeof createLinkdapi> | null} */
   let recordedTool = null;
   function tool() {
     const s = setup();
@@ -128,6 +140,7 @@ export default function create({ env = process.env } = {}) {
       throw new ConnectorError("not-connected", `the similar-people tool is not set up: set ${s.missing.join(", ")}`);
     return s.tool;
   }
+  /** @template T @param {() => Promise<T>} fn */
   const quietly = async fn => {
     const e = console.error;
     console.error = () => {};
@@ -137,6 +150,7 @@ export default function create({ env = process.env } = {}) {
       console.error = e;
     }
   };
+  /** @template T @param {(t: ReturnType<typeof createLinkdapi>) => Promise<T>} fn */
   const run = async fn => {
     const t = tool();
     try {
@@ -145,13 +159,14 @@ export default function create({ env = process.env } = {}) {
       throw connectorErrorOf(e);
     }
   };
-  const idOf = input => {
+  const idOf = (/** @type {{ id: string }} */ input) => {
     const id = typeof input?.id === "string" ? input.id.trim() : "";
     if (!id) throw new ConnectorError("invalid", "id is required");
     return id;
   };
 
-  return {
+  /** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} */
+  const connector = {
     label: "Similar people through the Nexus tool",
     connect: {
       async test({ key } = {}) {
@@ -172,7 +187,7 @@ export default function create({ env = process.env } = {}) {
             return {
               state: "failed",
               reason:
-                e.code === "payment"
+                e instanceof LinkdapiError && e.code === "payment"
                   ? "the tool's account has no credit left"
                   : "the key or the tool's sign-in was refused"
             };
@@ -185,10 +200,10 @@ export default function create({ env = process.env } = {}) {
         return { state: "connected" };
       }
     },
-    async search(input = {}) {
+    async search(input) {
       const ask = inputOfSearch(input);
       const r = await run(t => t.search(ask));
-      const people = r.people.map(personOfLight).filter(Boolean);
+      const people = r.people.map(personOfLight).filter(p => p !== null);
       const total = r.total;
       const next =
         total !== null && ask.start + r.people.length < total && r.people.length > 0
@@ -203,12 +218,18 @@ export default function create({ env = process.env } = {}) {
     async similar(input) {
       const id = idOf(input);
       const r = await run(t => t.similar(id));
-      return { people: r.people.map(personOfLight).filter(p => p && p.id !== id) };
+      return {
+        people: r.people
+          .map(personOfLight)
+          .filter(p => p !== null)
+          .filter(p => p.id !== id)
+      };
     },
-    async cost({ action } = {}) {
+    async cost({ action }) {
       if (!["search", "profile", "similar"].includes(action))
         throw new ConnectorError("invalid", "action is search, profile or similar");
       return { amount: 1, unit: UNIT };
     }
   };
+  return connector;
 }

@@ -1,6 +1,7 @@
 /* The Connect window of the HubSpot CRM, built from the kit only (public/app/_kit/connect-kit.js).
    With no key the connector answers from its recorded invented replies; a key is the access token of a HubSpot private app,
    tested with one read of a contact. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect HubSpot",

@@ -1,6 +1,7 @@
 /* The Connect window of the People Data Labs people search, built from the kit only (public/app/_kit/connect-kit.js).
    A key box (a kept key shows its last 4 characters only), words on the paid switch, one Test button, the state line.
    ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect People Data Labs",

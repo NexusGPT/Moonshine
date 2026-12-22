@@ -8,20 +8,24 @@
    screens show (LEVEL below); null when the profile declares none.
    Pure: no network, no log. */
 
+import { isRecord, records } from "../../../_lib/outside.mjs";
 import { protectedPaths } from "../../../../server/connectors/protected.mjs";
-import { LIMITS, VERDICTS, rawPerson } from "../../../../server/connectors/contracts/people-search.mjs";
+import { LIMITS, VERDICTS, fit, rawPerson } from "../../../../server/connectors/contracts/people-search.mjs";
 
+/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").FitCheck} FitCheck */
+/** @param {unknown} v */
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
-const objs = v => (Array.isArray(v) ? v.filter(x => x && typeof x === "object" && !Array.isArray(x)) : []);
 
-/** The service's date "YYYY-MM" or "YYYY" -> the contract's day "YYYY-MM-01" ("YYYY-01-01" with no month); else null. */
+/** The service's date "YYYY-MM" or "YYYY" -> the contract's day "YYYY-MM-01" ("YYYY-01-01" with no month); else null. @param {unknown} v */
 export function dateOf(v) {
   const m = /^(\d{4})(?:-(\d{2}))?$/.exec(str(v) ?? "");
   if (!m) return null;
   const month = m[2] && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? m[2] : "01";
   return `${m[1]}-${month}-01`;
 }
-/** The service's language levels -> the level words of the person screens (public/app/ui/screen-person.js and screen-profile.js LV). */
+/** The service's language levels -> the level words of the person screens (public/app/ui/screen-person.js and screen-profile.js LV).
+    @type {Readonly<Record<string, string>>} */
 export const LEVEL = Object.freeze({
   elementary: "ELEMENTARY",
   limited_working: "LIMITED_WORKING",
@@ -29,20 +33,24 @@ export const LEVEL = Object.freeze({
   full_professional: "FULL_PROFESSIONAL",
   native: "NATIVE_OR_BILINGUAL"
 });
+/** @param {unknown} v */
 const linkOf = v => {
   const u = str(v);
   return u && /^https?:\/\//i.test(u) ? u.replace(/^http:/i, "https:") : null;
 };
+/** @param {unknown} v @param {number} n */
 const upTo = (v, n) => {
   const t = str(v);
   return t && t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
-/** v when it holds in the contract's own shape of the person's part k, else null. */
-const held = (k, v) => (v != null && rawPerson.shape[k].safeParse(v).success ? v : null);
+/** v when it holds in the contract's own shape of a person's part, else null.
+    @template T @param {import("zod").ZodType<T>} shape @param {unknown} v */
+const held = (shape, v) => (v != null ? (shape.safeParse(v).data ?? null) : null);
 /** The picture of photo_url, only where the service keeps its photos: https on LinkedIn's image host (PHOTO_HOST, no other port), or
     on the host of the connector's base address (APP_PRISM_BASE, so a self-hosted base works) under its /photos/. Any other host, a
     look-alike, plain http or a user part in the address gives no picture. */
 export const PHOTO_HOST = "media.licdn.com";
+/** @param {unknown} v @param {string} base */
 export function photoOf(v, base) {
   let u, b;
   try {
@@ -53,21 +61,20 @@ export function photoOf(v, base) {
   }
   if (u.protocol !== "https:" || u.username || u.password) return null;
   const own = u.host === b.host && u.pathname.startsWith(`${b.pathname.replace(/\/+$/, "")}/photos/`);
-  return (u.hostname === PHOTO_HOST && !u.port) || own ? held("picture", u.href) : null;
+  return (u.hostname === PHOTO_HOST && !u.port) || own ? held(rawPerson.shape.picture, u.href) : null;
 }
 /** The service's requirements and preferences, each judged on the profile ({ requirement | preference, verdict, evidence }), as the
-    contract's checks; a verdict word the contract does not know is left out. */
+    contract's checks; a verdict word the contract does not know is left out.
+    @param {unknown} rows @param {FitCheck["field"]} field @returns {FitCheck[]} */
 const checksOf = (rows, field) =>
-  objs(rows)
-    .filter(c => str(c[field]) && VERDICTS.includes(c.verdict))
-    .map(c => ({
-      field,
-      label: upTo(c[field], LIMITS.label),
-      verdict: c.verdict,
-      evidence: upTo(c.evidence, LIMITS.evidence)
-    }));
+  records(rows).flatMap(c => {
+    const label = upTo(c[field], LIMITS.label),
+      verdict = VERDICTS.find(x => x === c.verdict);
+    return label && verdict ? [{ field, label, verdict, evidence: upTo(c.evidence, LIMITS.evidence) }] : [];
+  });
+/** @param {Record<string, unknown>} r */
 function fitOf(r) {
-  const score = Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 100 ? r.match_score : null,
+  const score = held(fit.shape.score, r.match_score),
     reason = upTo(r.match_reason, LIMITS.reason);
   const checks = [...checksOf(r.requirements, "requirement"), ...checksOf(r.preferences, "preference")].slice(
     0,
@@ -76,42 +83,48 @@ function fitOf(r) {
   return score == null && reason == null && !checks.length ? null : { score, reason, checks };
 }
 
-/** base: the service's address the connector calls (index.mjs base), whose host may hold the photos. */
+/** base: the service's address the connector calls (index.mjs base), whose host may hold the photos.
+    @param {unknown} raw @param {string} base @returns {RawPerson} */
 export function toPerson(raw, base) {
-  const r = raw && typeof raw === "object" ? raw : {};
+  const r = isRecord(raw) ? raw : {};
   const levels = new Map(
-    objs(r.language_details)
-      .filter(l => l.declared === true && str(l.language) && Object.hasOwn(LEVEL, l.level))
-      .map(l => [str(l.language).toLowerCase(), LEVEL[l.level]])
+    records(r.language_details)
+      .filter(l => l.declared === true && typeof l.level === "string" && Object.hasOwn(LEVEL, l.level))
+      .flatMap(l => {
+        const language = str(l.language);
+        return language ? [[language.toLowerCase(), LEVEL[String(l.level)]]] : [];
+      })
   );
-  const fit = fitOf(r);
+  const judged = fitOf(r),
+    picture = photoOf(r.photo_url, base),
+    years = held(rawPerson.shape.totalYears, r.total_experience_years);
   const p = {
-    id: str(r.id),
+    id: str(r.id) ?? "",
     name: str(r.name) || "(no name)",
     headline: str(r.headline),
     location: str(r.location),
     url: linkOf(r.linkedin_url),
-    positions: objs(r.experience)
+    positions: records(r.experience)
       .filter(e => str(e.title))
       .map(e => ({
-        title: str(e.title),
+        title: str(e.title) ?? "",
         company: str(e.company),
         from: dateOf(e.start_date),
         to: dateOf(e.end_date),
         ...(str(e.description) ? { description: upTo(e.description, LIMITS.description) } : {})
       })),
-    education: objs(r.education)
+    education: records(r.education)
       .filter(e => str(e.school))
-      .map(e => ({ school: str(e.school), degree: str(e.degree), field: str(e.field) })),
-    skills: (Array.isArray(r.skills) ? r.skills : []).map(str).filter(Boolean),
+      .map(e => ({ school: str(e.school) ?? "", degree: str(e.degree), field: str(e.field) })),
+    skills: (Array.isArray(r.skills) ? r.skills : []).map(str).filter(x => x !== null),
     languages: (Array.isArray(r.languages) ? r.languages : [])
       .map(str)
-      .filter(Boolean)
+      .filter(x => x !== null)
       .map(name => ({ name, level: levels.get(name.toLowerCase()) ?? null })),
-    ...(photoOf(r.photo_url, base) ? { picture: photoOf(r.photo_url, base) } : {}),
+    ...(picture ? { picture } : {}),
     ...(str(r.summary) ? { summary: upTo(r.summary, LIMITS.summary) } : {}),
-    ...(held("totalYears", r.total_experience_years) != null ? { totalYears: r.total_experience_years } : {}),
-    ...(fit ? { fit } : {})
+    ...(years != null ? { totalYears: years } : {}),
+    ...(judged ? { fit: judged } : {})
   };
   /* the allow-list above reads no protected field; this line keeps it so if a later edit adds one */
   if (protectedPaths(p).length) throw new Error("toPerson kept a protected field");
