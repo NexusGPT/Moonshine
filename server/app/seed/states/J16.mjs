@@ -2,6 +2,7 @@
    partner of Team Harbour, and a batch in Outreach with drafts for Mathéo and for the invented
    person Odile Vermeersch, who is NOT on the rules list. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED } from "../builders/judged.mjs";
 import { invented, personRows, P } from "../builders/people.mjs";
@@ -10,7 +11,7 @@ import { daysAgo } from "../builders/time.mjs";
 
 export const ODILE = "person-odile";
 
-export const build = now => [
+export const build = (/** @type {Moment} */ now) => [
   ...journeyBase(now),
   ...eliaJudged(now),
   ...personRows([

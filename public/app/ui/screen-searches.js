@@ -5,6 +5,29 @@
    A record opens "first with a side panel then expanded if needed".
    REAL: the two searches of data.js (name, source, schedule, found, new), the ten people, the criteria of the need and the readings.
    SAMPLE: the run history, the chat texts, the new search with no result and its "what to loosen" counts, every date and hour. */
+/** @import { App, Criterion, LzChange, Need, NeedAdded, Needs, NotSearchedField, Person, PersonPrivate, RunAnswer, RunProgress, RunToken, Screen, Search, SearchCrit, SearchFieldState, SearchMiss, SearchRec, Sched, ServicePerson } from "../../../src/screen-types.ts" */
+/** @typedef {{ L: SearchRec[], top: Person[], inB: (p: Person) => boolean, n: number, real: boolean }} Model */
+/** @typedef {{ s: number, read: number, tot: number, wait?: boolean }} RunNow */
+/** @typedef {{ all: Person[], q: Person[], fail: Set<Person>, busy: Set<Person>, busy2: boolean, fly: number, stop: boolean, out: boolean, end: boolean, pause: boolean, ord: Map<Person, number>, fresh: Person[] }} RdState */
+/**
+ * The state of the page: what is open, picked and typed. The fields from `last` to `panel` start the page; the others are set
+ * by what the person does.
+ * @typedef {{
+ *   last: string, sel: number | null, person: number | null, sched: number | null, draft: Sched | null, chg: number,
+ *   ask: string, more: never[], tick: Set<number>, added: Set<number>, sort: { k: string, d: number },
+ *   run: RunNow | null, busy: Set<number>, wdRun: Set<string>, wdMore: boolean, wdSim: { [key: string]: string },
+ *   loosen: Set<number>, find: string, sl: number, top: number, keep: boolean, quiet: boolean, panel: string,
+ *   init?: number, inner?: (number | null)[] | null, clOpen?: boolean, clAdd?: string | number | null, kwAdd?: number | null,
+ *   kwAll?: Set<number>, offAll?: boolean, critPan?: boolean, seg?: string, tg?: Set<string>, colsOpen?: boolean,
+ *   fillRings?: boolean, outOpen?: boolean, askAdd?: number | null, askSel?: boolean, full?: boolean, conf?: boolean,
+ *   fd?: { src: string, f: { [fieldId: string]: { inc: string[], exc: string[], range?: number[] | null } } } | null,
+ *   ren?: boolean, allc?: boolean, go?: number | null, goAt?: number | null, focusRow?: string | null,
+ *   whenMenu?: string | null, aiMenu?: number | null, o01skNm?: boolean, o01skPanel?: boolean,
+ *   runGo?: boolean, runTok?: RunToken, rnSeen?: Map<string, unknown>, pvSeq?: number, pvTop?: boolean, pvLast?: string | number | null,
+ *   bErr?: string, bAsk?: boolean, bRetry?: number, clFrom?: number | null,
+ *   _shown?: string[], _all?: string[], _nIn?: number, _mk?: () => string, _tkt?: ReturnType<typeof setTimeout>
+ * }} RState
+ */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSEARCH, APPSERVICE, APPWORDS } from "./words.js";
 import { O01CLOCK, O01LOGO, O01ME, O01MODE, O01SNAME, O01X } from "./data.js";
@@ -23,41 +46,68 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
 
-export let O01DFLTPLACE,
-  O01LISTOUT,
-  O01LISTVAL,
-  O01NEEDADD,
-  O01PDL,
-  O01PSVEND,
-  O01READ,
-  O01RUNWHY,
-  O01SIM,
-  O01SRGO,
-  O01SRHOST,
-  O01SRNEXT,
-  O01SRT,
-  O01SRTAKE,
-  __o01srCols,
-  __o01srFit,
-  __o01srJudge,
-  __o01srKeys,
-  __o01srOff;
+/** @typedef {{ place: string | null, unlisted?: string, why: string }} DfltPlace */
+/** @typedef {{ s?: number, search?: string | null, run?: string, sx?: number }} AddMeta */
+/** @typedef {{ v: string | null, p: Promise<string | null> | null, fail: boolean }} VendorState */
+/** @typedef {{ t: string, url?: string, id?: string | number }} SimSeed */
+/** @typedef {{ seeds: SimSeed[], parts?: { [part: string]: { off?: boolean, inc?: string[] } } }} SimWindow */
+/** @typedef {{ criteria: { [part: string]: unknown } }} PeopleBody */
+
+/** The default place of a search, when it names none. @type {(S: SearchRec) => DfltPlace | null} */
+export let O01DFLTPLACE;
+/** The values of the list-checked fields that are in no list. @type {(crit: SearchCrit[]) => string[]} */
+export let O01LISTOUT;
+/** A value as the list of its field writes it, or null when the list has not got it. @type {(id: string, v: unknown) => string | null} */
+export let O01LISTVAL;
+/** The people join the need at a step. @type {(n: Need, qs: Person[], meta?: AddMeta) => { need: Need, added: number, had: number }} */
+export let O01NEEDADD;
+/** @type {{ apply: (j: RunAnswer) => boolean | void, people: () => Person[], person: (x: ServicePerson) => Person, body: (crit: SearchCrit[], kg: string[][] | null, at?: number, needPlace?: string) => PeopleBody, bodyOf: (S: SearchRec) => PeopleBody, selBody: () => PeopleBody | null }} */
+export let O01PDL;
+/** The vendor of the people search, asked once a page; `st` is what it knows. @type {{ (): Promise<string | null>, st: VendorState }} */
+export let O01PSVEND;
+/** The sentence of a new search, read by rules. @type {(X: Needs, text: unknown) => SearchCrit[]} */
+export let O01READ;
+/** @type {{ run: (j: RunAnswer | null | undefined) => RunProgress, zero: (p: RunProgress | null | undefined) => SearchMiss | null, text: (m: SearchMiss) => string, notes: (K: App, S: SearchRec) => string, used: (K: App, S: SearchRec) => string, words: (list: NotSearchedField[] | undefined, loose: boolean) => string[], strip: (K: App, X: Needs, S: SearchRec) => string, page: (S: SearchRec, j: RunAnswer | null | undefined, n: number) => boolean }} */
+export let O01RUNWHY;
+/** @type {{ seeds: (K: App, sim: SimWindow) => { id?: string, address?: string }[], exclude: (S: SearchRec, others: { people?: Person[] }[] | undefined, kept: Person[]) => string[], held: (K: App, S: SearchRec) => string[], filter: (sim: SimWindow) => { countries?: string[], towns?: string[], languages?: string[] } | null, id: (p: Person) => string }} */
+export let O01SIM;
+/** Opens search `at` on the Searches page and starts its run. @type {(at: number) => void} */
+export let O01SRGO;
+/** @type {{ on: boolean, open: () => void }} */
+export let O01SRHOST;
+/** The next run of a need, in the few words of a row. @type {(X: Needs, need: Need) => string} */
+export let O01SRNEXT;
+/** @type {{ all: () => (string | null)[], shown: () => string[] }} */
+export let O01SRT;
+/** @type {(K: App) => void} */
+export let O01SRTAKE;
+/** @type {boolean | undefined} */
+export let __o01srCols;
+/** @type {boolean | undefined} */
+export let __o01srFit;
+/** @type {boolean | undefined} */
+export let __o01srJudge;
+/** @type {boolean | undefined} */
+export let __o01srKeys;
+/** @type {boolean | undefined} */
+export let __o01srOff;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
     /* a stored search's runs, sound (store.js listOf): a list of [label, count] pairs; any other value is read as no run (round 3) */
-    const RUNS = v =>
+    const RUNS = (/** @type {unknown} */ v) =>
       AppStore && typeof AppStore.listOf === "function"
         ? AppStore.listOf(v, "x.searches", Array.isArray)
         : Array.isArray(v)
           ? v.filter(Array.isArray)
           : [];
-    const reg = (id, def) => {
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
     const AW = APPWORDS,
       STEPS = AW.stages; /* the six stage names of the settings (ui/words.js); a step is kept as its number 0 to 5 */
     const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"],
@@ -68,10 +118,11 @@ export function start() {
       not_stated: ["To check", "warn", "circle-help"],
       not_met: ["Not met", "bad", "x"]
     };
-    const yn = r => (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes"),
-      pc = v => Math.round(v * 100);
-    const sub = K => K.P.find(p => K.stage(p) === "Interview");
-    const pst = (K, p) => {
+    const yn = (/** @type {{ status: string }} */ r) =>
+        r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes",
+      pc = (/** @type {number} */ v) => Math.round(v * 100);
+    const sub = (/** @type {App} */ K) => K.P.find(p => K.stage(p) === "Interview");
+    const pst = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const s = K.stage(p);
       return p === sub(K)
         ? 5
@@ -104,13 +155,26 @@ export function start() {
     /* the clock the next runs count from: the time of this machine for a signed-in person, a fixed hour for the sample pages */
     const NOW0 = new Date(2026, 11, 4, 10, 0),
       clockNow = () => (O01MODE && O01MODE.mode === "real" ? new Date() : new Date(NOW0));
-    const wd = d => (d.getDay() + 6) % 7;
+    const wd = (/** @type {Date} */ d) => (d.getDay() + 6) % 7;
+    /* the first HTML element under `r` that the selector names, or null; all of them */
+    const q1 = (/** @type {ParentNode} */ r, /** @type {string} */ sel) => {
+      const m = r.querySelector(sel);
+      return m instanceof HTMLElement ? m : null;
+    };
+    const qa = (/** @type {ParentNode} */ r, /** @type {string} */ sel) =>
+      [...r.querySelectorAll(sel)].filter(m => m instanceof HTMLElement);
+    /* the element of the page an event came from (or one around it) that the selector names, or null */
+    const evHit = (/** @type {Event} */ e, /** @type {string} */ sel) => {
+      const m = e.target instanceof Element ? e.target.closest(sel) : null;
+      return m instanceof HTMLElement ? m : null;
+    };
 
     /* ---------------- the schedule of a search ---------------- */
+    /** @type {{ [rep: string]: string[] }} */
     const UNIT = { hour: ["hour", "hours"], day: ["day", "days"], week: ["week", "weeks"], month: ["month", "months"] };
-    const ord = n =>
+    const ord = (/** @type {number} */ n) =>
       n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
-    function schedText(f) {
+    function schedText(/** @type {Sched} */ f) {
       if (f.rep === "once") return `Once, ${f.date}`;
       const ev = f.n > 1 ? `Every ${f.n} ${UNIT[f.rep][1]}` : `Every ${UNIT[f.rep][0]}`;
       if (f.rep === "hour") return `${ev}, ${f.at} to 18:00`;
@@ -127,7 +191,7 @@ export function start() {
     /* A schedule read from its stored words, for a search stored with words and no schedule: "Every weekday at 07:00", "Once, 2 December",
      "Weekly Monday 09:00", "Every 2 weeks on Mon, Thu at 07:00", "Every day at 07:00", "Every 3 months on the 1st at 12:00". null when the words
      name no time to run at. */
-    function readSched(text) {
+    function readSched(/** @type {unknown} */ text) {
       const t = String(text || "").trim(),
         lo = t.toLowerCase();
       if (!t) return null;
@@ -157,7 +221,7 @@ export function start() {
       return null;
     }
     /* The next runs, counted from the clock. A week or a month count starts at the week or the month of the clock. */
-    function nextDates(f, k = 3) {
+    function nextDates(/** @type {Sched} */ f, k = 3) {
       if (f.rep === "once") return [];
       const NOW = clockNow(),
         out = [],
@@ -173,7 +237,8 @@ export function start() {
             : [hh];
         let ok = true;
         if (f.rep === "day") ok = d % f.n === 0;
-        if (f.rep === "week") ok = f.days.includes(wd(day)) && Math.floor((day - mon0) / (7 * 864e5)) % f.n === 0;
+        if (f.rep === "week")
+          ok = f.days.includes(wd(day)) && Math.floor((day.getTime() - mon0.getTime()) / (7 * 864e5)) % f.n === 0;
         if (f.rep === "month")
           ok =
             day.getDate() === f.dom &&
@@ -187,10 +252,10 @@ export function start() {
       }
       return out;
     }
-    function nextRuns(f, k = 3) {
+    function nextRuns(/** @type {Sched} */ f, k = 3) {
       return f.rep === "once" ? [f.date] : nextDates(f, k).map(whenText);
     }
-    function whenText(t) {
+    function whenText(/** @type {Date} */ t) {
       const NOW = clockNow();
       {
         const dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5),
@@ -205,26 +270,26 @@ export function start() {
       }
     }
     /* The next run in the few words of a row, the tile and the side bar: "Thu 07:00" within six days, "14 Dec" later; "None" for no next run */
-    function shortText(t) {
+    function shortText(/** @type {Date} */ t) {
       const NOW = clockNow(),
         dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5);
       return dd < 7
         ? `${DAY[wd(t)]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`
         : `${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}`;
     }
-    const nextOf = f => {
+    const nextOf = (/** @type {Sched | null | undefined} */ f) => {
       const t = f && f.rep !== "once" ? nextDates(f, 1)[0] : null;
       return t ? shortText(t) : "None";
     };
     /* The schedule of a stored search: its own, else the one its words read as (readSched), else every Monday at 07:00 */
-    const schedOf = it =>
+    const schedOf = (/** @type {Search | null | undefined} */ it) =>
       it && it.f && typeof it.f === "object"
         ? it.f
         : readSched(it && it.sched) || { rep: "week", n: 1, days: [0], at: "07:00" };
     /* The next run of the searches of need n (its place in the list of needs; all searches when n is null): the earliest of the searches
      that run again (not paused, archived, a draft or run once), as the rows write it; "None" when none runs again. The Searches tile
      "Next run" and the side bar's line "Next run" of the open need both read it. */
-    function nextOfNeed(items, n) {
+    function nextOfNeed(/** @type {Search[]} */ items, /** @type {number | null} */ n) {
       const ts = (Array.isArray(items) ? items : [])
         .filter(
           it =>
@@ -239,22 +304,23 @@ export function start() {
         .filter(f => f.rep !== "once")
         .map(f => nextDates(f, 1)[0])
         .filter(Boolean)
-        .sort((a, b) => a - b);
+        .sort((a, b) => a.getTime() - b.getTime());
       return ts.length ? shortText(ts[0]) : "None";
     }
-    O01SRNEXT = (X, need) => {
+    O01SRNEXT = (/** @type {Needs} */ X, /** @type {Need} */ need) => {
       const i = X && need && Array.isArray(X.needs) ? X.needs.indexOf(need) : -1;
       return nextOfNeed(X && X.searches, i >= 0 ? i : null);
     };
 
     /* ---------------- the searches ---------------- */
+    /** @type {Model | undefined} */
     let SS;
-    function model(K) {
+    function model(/** @type {App} */ K) {
       if (SS && SS.n === data(K).count(data(K).searches)) return SS;
       const X = data(K),
         RL = !!X.real,
         top = RL ? [] : [...K.P].sort((a, b) => (X.scoreOf(b) || 0) - (X.scoreOf(a) || 0)),
-        inB = RL ? p => !!(p && p.bo) : p => top.indexOf(p) % 3 === 1,
+        inB = RL ? (/** @type {Person} */ p) => !!(p && p.bo) : (/** @type {Person} */ p) => top.indexOf(p) % 3 === 1,
         li = top.filter(p => !inB(p));
       const crit = X.groups
         .filter(g => g.inc.length || g.exc.length)
@@ -264,12 +330,13 @@ export function start() {
         b = RL ? { found: 0, fresh: 0 } : X.searches[1],
         base = RL ? 0 : 2;
       /* SAMPLE: when each person of the people search was found. The runs add up to the 10 people found. */
-      const when = p => {
+      const when = (/** @type {Person} */ p) => {
         const i = li.indexOf(p);
         return i > -1 && i < a.fresh ? 0 : i > -1 && i < a.fresh + 2 ? 1 : 2;
       };
       const T0 = "Today " + O01CLOCK.todayAt(240),
         WHEN = [T0, "Yesterday 07:00", "Monday 07:00"];
+      /** @type {SearchRec} */
       const A = {
         k: "a",
         name: a.name,
@@ -294,6 +361,7 @@ export function start() {
         ],
         pool: 212
       };
+      /** @type {SearchRec} */
       const B = {
         k: "b",
         name: b.name,
@@ -319,6 +387,7 @@ export function start() {
         pool: b.found
       };
       /* SAMPLE: a search made a minute ago from the start of a search. It found no one, so it is not saved to the need yet. */
+      /** @type {SearchRec} */
       const E = {
         k: "e",
         name: `${APPSERVICE.searchHead}, NEC contracts in Ghent`,
@@ -354,6 +423,7 @@ export function start() {
       A.at = 0;
       B.at = 1;
       /* The searches added to the need (New search, Duplicate): every item of X.searches after the first two, a draft (a search being set) aside. */
+      /** @type {SearchRec[]} */
       const XS = X.searches
         .slice(base)
         .map((it, j) =>
@@ -408,9 +478,10 @@ export function start() {
                 pool: 0
               }
         )
-        .filter(Boolean);
+        .filter(x => x !== null);
       const SEEDS = RL ? [] : [A, B];
       [...SEEDS, ...XS].forEach(s => {
+        /** @type {Partial<Search>} */
         const it = X.searches[s.at] || {};
         if (it.f) s.f = JSON.parse(JSON.stringify(it.f));
         s.hasF =
@@ -449,6 +520,7 @@ export function start() {
                 .filter(g => g.length)
                 .slice(0, 8)
             : null;
+          /** @type {Partial<SearchFieldState>} */
           const fk = (it.fields && it.fields.key) || {};
           s.kgl = Array.isArray(it.kgl) ? it.kgl.slice() : Array.isArray(fk.labels) ? fk.labels.slice() : [];
           s.kgf = Array.isArray(it.kgf) ? it.kgf.slice() : [];
@@ -656,7 +728,7 @@ export function start() {
     /* The people of a run of the timer, once: put in the search's need at the first step with that run (runToNeed), kept as the search's own
      lines (savePdl), then run is written back without its people. Called by the model, and by the Need page (O01SRTAKE) opened first. */
     const TAKING = new Set();
-    function takeRuns(K) {
+    function takeRuns(/** @type {App} */ K) {
       const M = model(K);
       M.L.forEach((S, i) => {
         if (!S || !S.takeRun || !S.runId || TAKING.has(S.runId)) return;
@@ -674,11 +746,11 @@ export function start() {
             delete S.run.people;
             put(K, S, ["run"]);
             if (document.querySelector("#view .scr.v-o01-searches")) again(K);
-            else if (document.querySelector("#view .scr.v-o01-need")) K.redraw();
+            else if (q1(document, "#view .scr.v-o01-need")) K.redraw();
           });
       });
     }
-    O01SRTAKE = K => {
+    O01SRTAKE = (/** @type {App} */ K) => {
       if (K && data(K).real) model(K);
     };
 
@@ -686,9 +758,9 @@ export function start() {
     const ST = () => AppStore;
     /* The score of a person in the open need, or null while its assessment criteria are not confirmed (data.js). */
     /* A person from People Data Labs: their score in the open need, once the AI has read them (X.model.decide). */
-    const sc = (K, p) =>
+    const sc = (/** @type {App} */ K, /** @type {Person} */ p) =>
       p.pdl ? (p.computed && Number.isFinite(p.score) && data(K).critOK() ? p.score : null) : data(K).scoreOf(p);
-    const decideAll = (K, list) =>
+    const decideAll = (/** @type {App} */ K, /** @type {Person[]} */ list) =>
       list.forEach(p => {
         if (p.lite) return;
         delete p.scored;
@@ -701,13 +773,15 @@ export function start() {
           p.computed = false;
         }
       });
-    const ring = (K, p, n) =>
+    const ring = (/** @type {App} */ K, /** @type {Person} */ p, /** @type {number | undefined} */ n) =>
       p.pdl && sc(K, p) != null
         ? `<span class="o01sr-cmp" data-computed data-tip="Read by the AI on the criteria of this need">${K.ring(p, n)}</span>`
         : data(K).ringOf(p, n);
     /* ---- real profiles from People Data Labs, asked by the server (POST /api/v3/people-search) after "Confirm and search" ----
      Kept in memory on the search only (never in data.js, never saved). A person from it has a negative number on this page. */
+    /** @type {Person[]} */
     const PDL = [];
+    /** @type {Map<string, PersonPrivate>} */
     const PRIV = new Map();
     /*
      people: the full people of the search (what the scoring and the full profile read); priv: by person id, { raw, gender, birthYear,
@@ -717,9 +791,9 @@ export function start() {
      moved to its own document once (moveOut). */
     const RAWV = 1;
     const newRawKey = () => "x.people-raw." + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const privOf = p => (p && p.id && PRIV.get(p.id)) || null;
+    const privOf = (/** @type {Person} */ p) => (p && p.id && PRIV.get(p.id)) || null;
     /* A short signature of the assessment criteria and weights: a list line keeps its saved score only while it is unchanged. */
-    const critSig = X => {
+    const critSig = (/** @type {Needs} */ X) => {
       const M2 = X && X.model;
       if (!M2) return "";
       const t = JSON.stringify([
@@ -732,7 +806,7 @@ export function start() {
       return (h >>> 0).toString(36) + "." + t.length;
     };
     /* what the list of a search needs of a person when its own document is missing: name, role, company and its site, place, years, languages */
-    const listLine = p => {
+    const listLine = (/** @type {Person} */ p) => {
       const p0 = (p.positions || [])[0] || {};
       return {
         id: p.id,
@@ -775,8 +849,9 @@ export function start() {
      The lite people are completed in place (the list and the open panel keep their references), then decided again. */
     /* renidly-info B1: a lite renidly person reads its full record ONCE (POST people-search/person { runId, id }); the person is completed in place
      (the list and the panel keep their reference) and decided again. RNF: id -> "wait" | "fail"; a failure is asked again by "Try again". */
+    /** @type {Map<string, string>} */
     const RNF = new Map();
-    function fillRn(K, p, x) {
+    function fillRn(/** @type {App} */ K, /** @type {Person} */ p, /** @type {ServicePerson} */ x) {
       const id = p.id,
         runId = p.runId,
         verdicts = p.verdicts,
@@ -788,7 +863,7 @@ export function start() {
       Object.assign(p, q, { runId, verdicts });
       decideAll(K, [p]);
     }
-    function loadRn(K, S, p) {
+    function loadRn(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Person} */ p) {
       if (!p.lite || RNF.has(p.id)) return;
       const runId = p.runId || (S && S.runId);
       if (!runId) {
@@ -803,7 +878,7 @@ export function start() {
         body: JSON.stringify({ runId, id: svcId(p) })
       })
         .then(r => (r.ok ? r.json() : null))
-        .then(j => {
+        .then((/** @type {RunAnswer | null} */ j) => {
           const x = j && Array.isArray(j.people) ? j.people.find(y => y && str(y.id) === svcId(p)) : null;
           if (x && x.lite !== true) {
             fillRn(K, p, x);
@@ -818,8 +893,8 @@ export function start() {
         });
     }
     if (O01SRP) {
-      O01SRP.RN.fill = (p, x) => fillRn(APP, p, x);
-      O01SRP.RN.refull = id => {
+      O01SRP.RN.fill = (/** @type {Person} */ p, /** @type {ServicePerson} */ x) => fillRn(APP, p, x);
+      O01SRP.RN.refull = (/** @type {string} */ id) => {
         RNF.delete(id);
         if (document.querySelector("#view .scr.v-o01-searches")) again(APP);
       };
@@ -842,14 +917,17 @@ export function start() {
     /* RD: search -> its reads.
      A person read, or in flight (RNF "wait", the panel's own read too), is never in a new chunk. The rows keep their order while the reads go
      on (st.ord); the new order is applied once at the end. One redraw per answered chunk. */
-    const RD = new WeakMap(),
-      RD_CHUNK = 10,
+    /** @type {WeakMap<SearchRec, RdState>} */
+    const RD = new WeakMap();
+    const RD_CHUNK = 10,
       RD_FLY = 2,
+      /** @type {Set<Person>} */
       RDH = new Set(); /* RDH: people read in a round still going: kept in the list until the end */
-    const rdLite = (S, p) => !!(p && p.lite && p.vendor === "renidly" && (p.runId || (S && S.runId)));
-    const rdOpen = (K, S) =>
+    const rdLite = (/** @type {SearchRec} */ S, /** @type {Person} */ p) =>
+      !!(p && p.lite && p.vendor === "renidly" && (p.runId || (S && S.runId)));
+    const rdOpen = (/** @type {App} */ K, /** @type {SearchRec} */ S) =>
       !!document.querySelector("#view .scr.v-o01-searches") && R.sel != null && model(K).L[R.sel] === S;
-    function rdStart(K, S, ids) {
+    function rdStart(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Set<string> | undefined} */ ids) {
       const all = rowsOf(K, S),
         list = all.filter(p => (!ids || ids.has(p.id)) && rdLite(S, p) && RNF.get(p.id) !== "wait");
       if (!list.length) return;
@@ -871,14 +949,17 @@ export function start() {
       rdPump(K, S, st);
       if (rdOpen(K, S)) again(K);
     }
-    function rdPump(K, S, st) {
+    function rdPump(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {RdState} */ st) {
       while (st.fly < RD_FLY && !st.stop && !st.out && st.q.length) {
         if (!rdOpen(K, S)) {
           st.pause = true;
           return;
         }
-        const ch = [],
-          rest = [];
+        /** @type {Person[]} */
+        const ch = [];
+        /** @type {Person[]} */
+        const rest = [];
+        /** @type {string | null} */
         let rid = null;
         while (st.q.length && ch.length < RD_CHUNK) {
           const p = st.q.shift();
@@ -949,7 +1030,7 @@ export function start() {
           });
       }
     }
-    function rdNext(K, S, st) {
+    function rdNext(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {RdState} */ st) {
       if (RD.get(S) !== st) return;
       if (!st.q.length && !st.fly && st.busy.size && !st.busy2 && !st.stop && !st.out) {
         st.busy2 = true;
@@ -978,10 +1059,10 @@ export function start() {
       }
     }
     /* the score of a row read just now enters with the list's ring motion (o01srRing); the new order at the end moves each row from its old place */
-    const rdRings = (K, ps) => {
+    const rdRings = (/** @type {App} */ K, /** @type {Person[]} */ ps) => {
       if (still() || !ps.length) return;
       ps.forEach(p => {
-        const r = document.querySelector(`#view [data-sr-person="${pid(K, p)}"] .ring`);
+        const r = q1(document, `#view [data-sr-person="${pid(K, p)}"] .ring`);
         if (r && r.animate)
           r.animate(
             [
@@ -999,9 +1080,9 @@ export function start() {
           e.getBoundingClientRect().top
         ])
       );
-    const rdFlip = tops => {
+    const rdFlip = (/** @type {Map<string | null, number>} */ tops) => {
       if (still()) return;
-      document.querySelectorAll("#view .o01tb.ppl [data-sr-person]").forEach(e => {
+      qa(document, "#view .o01tb.ppl [data-sr-person]").forEach(e => {
         const t0 = tops.get(e.getAttribute("data-sr-person"));
         if (t0 == null || !e.animate) return;
         const d = t0 - e.getBoundingClientRect().top;
@@ -1013,7 +1094,7 @@ export function start() {
       });
     };
     /* the start: a renidly run that has ended (or a search opened) with short lines and no reads yet on this page; a paused round goes on */
-    const rdAuto = (K, S, running) => {
+    const rdAuto = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {boolean} */ running) => {
       if (!S || running || (S.runP && S.runP.status === "running" && !S.runP.done) || (noPDL() && !window.__appPdlAsk))
         return;
       const st = RD.get(S);
@@ -1034,7 +1115,7 @@ export function start() {
         }
       }, 0);
     };
-    function loadFull(K, S, p) {
+    function loadFull(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Person} */ p) {
       if (p && p.vendor === "renidly") return loadRn(K, S, p);
       if (!S || !S.pdlRawKey || S.fullState === "wait" || S.fullState === "done" || S.fullState === "fail")
         return; /* a failure is asked again on the next open only */
@@ -1054,6 +1135,7 @@ export function start() {
           Object.entries(doc.priv || {}).forEach(([id, v]) => {
             if (v) PRIV.set(id, v);
           });
+          /** @type {Person[]} */
           const done = [];
           (S.people || []).forEach(p => {
             if (!p || !p.lite) return;
@@ -1080,7 +1162,7 @@ export function start() {
         });
     }
     /* writes the search's own document (full people and records) and its list lines in the shared document */
-    function savePdl(K, S) {
+    function savePdl(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const st = ST(),
         list = (S.people || []).filter(x => x && x.pdl);
       if (!st || typeof st.set !== "function") return;
@@ -1103,7 +1185,7 @@ export function start() {
       S.pdlRaw = null;
       put(K, S, ["pdlPeople", "pdlRawKey", "pdlRaw"]);
     }
-    function moveOut(X, it, s, list) {
+    function moveOut(/** @type {Needs} */ X, it, s, list) {
       const st = ST();
       s.pdlRawKey = newRawKey();
       list.forEach(p => {
@@ -1133,15 +1215,15 @@ export function start() {
     }
     /* The sentence of a new search, read by rules (no AI). Only what the sentence says: a place, "N years" as the minimum,
      the languages named, the job title words before "in" or "with", every other part as a skill (when the skills list knows it) or a keyword. */
-    function readSentence(X, text) {
+    function readSentence(/** @type {Needs} */ X, /** @type {unknown} */ text) {
       const LS = window.O01LISTS || {},
-        G = id => X.groups.find(g => g.id === id) || { id, l: id, ic: "list-checks" };
+        G = (/** @type {string} */ id) => X.groups.find(g => g.id === id) || { id, l: id, ic: "list-checks" };
       const t = str(text).replace(/\s+/g, " "),
         lo = t.toLowerCase(),
         wd = w =>
           new RegExp("(^|[^\\p{L}])" + w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "iu");
       const out = {},
-        add = (id, v) => {
+        add = (/** @type {number | string} */ id, v) => {
           v = str(v);
           if (!v) return;
           out[id] = out[id] || [];
@@ -1314,7 +1396,7 @@ export function start() {
     /* Part C: a person's place comes from a map of the list (PDL for the people of a paid search, K.P for the others), made again when the
      list changes or a person is not where the map says; the old form searched the list from the start for every call */
     const PXC = new WeakMap();
-    const at = (L, p) => {
+    const at = (L, /** @type {Person} */ p) => {
       let e = PXC.get(L);
       if (!e || e.n !== L.length) {
         e = { n: L.length, m: new Map(L.map((q, i) => [q, i])) };
@@ -1327,11 +1409,11 @@ export function start() {
       i = e.m.get(p);
       return i === undefined ? -1 : i;
     };
-    const pid = (K, p) => (p && p.pdl ? -1 - at(PDL, p) : at(K.P, p));
-    const per = (K, i) => (i < 0 ? PDL[-1 - i] : K.P[i]);
+    const pid = (/** @type {App} */ K, /** @type {Person} */ p) => (p && p.pdl ? -1 - at(PDL, p) : at(K.P, p));
+    const per = (/** @type {App} */ K, /** @type {number} */ i) => (i < 0 ? PDL[-1 - i] : K.P[i]);
     const noPDL = () => !!(AppStore && AppStore.off) || new URLSearchParams(location.search).get("nopdl") === "1";
-    const str = v => (v == null ? "" : String(v).trim());
-    const yr = v => {
+    const str = (/** @type {unknown} */ v) => (v == null ? "" : String(v).trim());
+    const yr = (/** @type {unknown} */ v) => {
       const m = str(v).match(/\d{4}/);
       return m ? +m[0] : null;
     };
@@ -1340,7 +1422,7 @@ export function start() {
      neither holds is left out of the search (listOut names it). With no list loaded the value goes as it is. New need's count reads
      this rule too (O01LISTVAL). */
     const LISTED = ["loc", "lang"];
-    const listVal = (id, v) => {
+    const listVal = (/** @type {string} */ id, /** @type {unknown} */ v) => {
       const L = window.O01LISTS && window.O01LISTS[id],
         l = str(v).toLowerCase();
       if (!L || !Array.isArray(L.values)) return str(v);
@@ -1360,9 +1442,9 @@ export function start() {
     O01LISTVAL = listVal;
     /** Whether the run put the person in the need. @param {{ needs: Array<{ added?: Array<{ id: unknown, run?: string }> }> }} X @param {number} i @param {string} run @param {{ id: unknown }} p */
     const inRun = (X, i, run, p) => !!X.needs[i]?.added?.some(a => a?.run === run && str(a.id) === str(p.id));
-    const listIn = (id, inc) =>
+    const listIn = (/** @type {string} */ id, /** @type {string[]} */ inc) =>
       LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
-    const listOut = crit =>
+    const listOut = (/** @type {SearchCrit[]} */ crit) =>
       (Array.isArray(crit) ? crit : [])
         .filter(c => c && LISTED.includes(c.id))
         .flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
@@ -1374,9 +1456,9 @@ export function start() {
      The default goes to the people search as a typed place does, as a value of its own list (listIn: "Lyon" is "Lyon Area, France"); one
      the list does not hold is sent nowhere and named as not used (unlisted), as a typed one is. { place, why } or { place: null,
      unlisted, why } or null. */
-    const namesPlace = S =>
+    const namesPlace = (/** @type {SearchRec} */ S) =>
       (S.crit || []).some(c => c && (c.id === "loc" || c.id === "zip") && (c.inc || []).some(v => str(v)));
-    const dfltPlace = S => {
+    const dfltPlace = (/** @type {SearchRec} */ S) => {
       if (!S || S.noPlace || namesPlace(S)) return null;
       const n = S.at != null && APP ? needOfS(APP, S) : null,
         np =
@@ -1389,8 +1471,8 @@ export function start() {
       return place ? { place, why } : { place: null, unlisted: raw, why };
     };
     O01DFLTPLACE = dfltPlace;
-    function pdlBody(S) {
-      const v = id => {
+    function pdlBody(/** @type {SearchRec} */ S) {
+      const v = (/** @type {string} */ id) => {
         const c = S.crit.find(x => x.id === id);
         return c ? listIn(id, c.inc.map(str).filter(Boolean)) : [];
       };
@@ -1412,7 +1494,7 @@ export function start() {
       }; /* search-all: no size of 5; the run route takes every match */
     }
     /* The rules of contact are not a search field: Moonshine applies them itself. */
-    function fieldsBody(S) {
+    function fieldsBody(/** @type {SearchRec} */ S) {
       const G = (O01X && O01X.groups) || [],
         out = {};
       (S.crit || []).forEach(c => {
@@ -1446,7 +1528,7 @@ export function start() {
     /* The fields the paid search could not use (the answer's notSearched): one quiet line above the people, at rest too (as the page of
      e8c3666 showed it; part F, F4). Nothing when it named none. */
     /* an answer's notSearched in words: the fields not used (loose false), or those asked only loosely (loose true: approximate) */
-    const nsWords = (list, loose) =>
+    const nsWords = (/** @type {NotSearchedField[] | undefined} */ list, /** @type {boolean} */ loose) =>
       (Array.isArray(list) ? list : [])
         .filter(x => x && (x.approximate === true) === loose)
         .map(x => {
@@ -1455,7 +1537,7 @@ export function start() {
           return l && vs.length ? `${l} (${vs.join(", ")})` : l;
         })
         .filter(Boolean);
-    const notUsed = (K, S) => {
+    const notUsed = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const d = S ? dfltPlace(S) : null,
         ns = [
           ...new Set([
@@ -1467,7 +1549,7 @@ export function start() {
       const lo = S && Array.isArray(S.loose) ? S.loose : [];
       return `${ns.length ? `<p class="muted o01sr-fx o01sr-nsu" data-not-searched>Not used by this search: ${K.esc(ns.join(", "))}.</p>` : ""}${lo.length ? `<p class="muted o01sr-fx o01sr-nsu" data-asked-loosely>Asked loosely, not as a filter: ${K.esc(lo.join(", "))}.</p>` : ""}`;
     };
-    function pdlPerson(x, k) {
+    function pdlPerson(/** @type {ServicePerson} */ x, /** @type {number} */ k) {
       const name = str(x.name) || "Name not given",
         ini =
           name
@@ -1537,7 +1619,7 @@ export function start() {
       const u = str(v);
       return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : "";
     };
-    function contactOf(x) {
+    function contactOf(/** @type {ServicePerson} */ x) {
       const pl = x.place && typeof x.place === "object" ? x.place : {};
       /* the contact details kept for this person ("Get contact details", people-run.mjs readPeople): drawn at once, nothing asked again */
       const kept =
@@ -1581,7 +1663,7 @@ export function start() {
         }
       };
     }
-    function keepPriv(x, p) {
+    function keepPriv(/** @type {ServicePerson} */ x, /** @type {Person} */ p) {
       PRIV.set(p.id, {
         raw: x.raw && typeof x.raw === "object" ? x.raw : null,
         gender: str(x.gender) || null,
@@ -1604,18 +1686,19 @@ export function start() {
     const RUN_STILL =
       "No answer from the server yet: this search may still be running. Open it again later to see its people.";
     /* an answer that counts: a list of people, and a run's id and progress when it names progress (a cut or broken body is no answer) */
-    const valid = j =>
+    /** @returns {j is RunAnswer} */
+    const valid = (/** @type {RunAnswer | null | undefined} */ j) =>
       !!j &&
       typeof j === "object" &&
       Array.isArray(j.people) &&
       (!j.progress ||
         (typeof j.runId === "string" && typeof j.progress === "object" && Number.isFinite(+j.progress.taken)));
-    const waitOf = j => {
+    const waitOf = (/** @type {RunAnswer | null | undefined} */ j) => {
       const t = Date.parse((j && j.retryAt) || "") - Date.now();
       return Number.isFinite(t) ? Math.min(Math.max(t + 250, 1000), 120000) : RUN_WAIT_MS;
     };
     /* the line of a search: stored with its run (pdlMiss), or, for a recruiter's search on a page opened without the paid search, "off" */
-    const missOf = S =>
+    const missOf = (/** @type {SearchRec} */ S) =>
       S &&
       (S.pdlMiss ||
         (S.mine &&
@@ -1635,6 +1718,7 @@ export function start() {
      S.runP.src and it.run.src). Not read (a refused route, an older server, a page opened with nopdl=1): "" and the screens stay as they were. */
     /* fix-batch S1: v is null while the vendor is not known; a failed status call (not ok, or no answer) leaves it null, sets fail and
      forgets its promise, so the next caller asks again; the failure is not kept for the life of the page */
+    /** @type {VendorState} */
     const PSV = { v: null, p: null, fail: false };
     const psVendor = () => {
       if (PSV.p) return PSV.p;
@@ -1645,7 +1729,7 @@ export function start() {
       const p = (PSV.p = fetch("/api/v3/people-search/status")
         .then(r => (r.ok ? r.json() : null))
         .catch(() => null)
-        .then(j => {
+        .then((/** @type {RunAnswer | null} */ j) => {
           if (!j) {
             if (PSV.p === p) PSV.p = null;
             PSV.fail = true;
@@ -1658,15 +1742,16 @@ export function start() {
     };
     psVendor.st = PSV;
     O01PSVEND = psVendor;
-    const rnOf = S => {
+    const rnOf = (/** @type {SearchRec} */ S) => {
       const s = S ? str((S.runP && S.runP.src) || (S.run && S.run.src) || S.vend) : "";
       return s ? s === "renidly" : PSV.v === "renidly";
     };
     const RNFULL = "renidly, the paid people search";
     const NOCREDIT_RN =
       "renidly, the paid people search, has no credits left. Add credits on that account, then run the search again.";
-    const isCredit = m => !!m && (m.t === "credits" || (m.t === "run" && /no credits left/i.test(str(m.msg))));
-    const missText = m =>
+    const isCredit = (/** @type {SearchMiss | null | undefined} */ m) =>
+      !!m && (m.t === "credits" || (m.t === "run" && /no credits left/i.test(str(m.msg))));
+    const missText = (/** @type {SearchMiss} */ m) =>
       m && m.t === "still"
         ? RUN_STILL
         : isCredit(m)
@@ -1684,9 +1769,10 @@ export function start() {
                   : `The people search did not run: ${m.t === "late" ? "no answer after 25 seconds" : m.msg}`;
     /* search-keep K5: a run that kept nobody says why, with its numbers; the list it held stays. "found nobody" only when the
      vendor answered no line. */
-    const nf = v => Number(v || 0).toLocaleString("en-US"),
-      pl = (v, a, b) => `${nf(v)} ${+v === 1 ? a : b}`;
-    const zeroOf = p => {
+    const nf = (/** @type {unknown} */ v) => Number(v || 0).toLocaleString("en-US"),
+      pl = (/** @type {unknown} */ v, /** @type {string} */ a, /** @type {string} */ b) =>
+        `${nf(v)} ${+v === 1 ? a : b}`;
+    const zeroOf = (/** @type {RunProgress | null | undefined} */ p) => {
       if (!p || !p.src || +p.taken > 0) return null;
       return {
         t: "zero",
@@ -1702,7 +1788,7 @@ export function start() {
         max: +p.max || 0
       };
     };
-    const byRule = m =>
+    const byRule = (/** @type {SearchMiss} */ m) =>
       [
         m.fk ? `${nf(m.fk)} by your keywords` : "",
         m.fl ? `${nf(m.fl)} by your languages` : "",
@@ -1710,9 +1796,9 @@ export function start() {
       ]
         .filter(Boolean)
         .join(", ");
-    const budgetText = m =>
+    const budgetText = (/** @type {SearchMiss} */ m) =>
       `${APPBRAND.name} stopped after ${pl(m.calls, "call", "calls")}, before 'Take at most' (${nf(m.max)}): loosen your keywords or languages, or raise 'Take at most' to allow more calls.`;
-    const zeroText = m => {
+    const zeroText = (/** @type {SearchMiss} */ m) => {
       let t;
       if (!m.read && !m.excl && !m.filt && !(m.lb || []).length)
         t = "The people search found nobody with these criteria.";
@@ -1728,17 +1814,17 @@ export function start() {
       return m.bs ? `${t} ${budgetText(m)}` : t;
     };
     /* K5: the sentence of a run that kept nobody stands above the list (the list it held stays under it) */
-    const above = S => {
+    const above = (/** @type {SearchRec} */ S) => {
       const m = missOf(S);
       return !!m && (m.t === "zero" || (m.t !== "none" && m.t !== "off" && !!(S.people || []).length));
     };
-    const zeroLine = (K, S) => {
+    const zeroLine = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const m = missOf(S);
       return above(S)
         ? `<p class="o01sk-zero" data-pdl-miss="${isCredit(m) ? "credits" : m.t}">${K.ic("info")}<span class="t" title="${K.esc(missText(m))}">${K.esc(missText(m))}</span>${m.t === "zero" && S.runP && S.runP.src ? `<button type="button" class="lnk" data-o01sk-details>Details</button>` : ""}${m.t === "still" ? NEWRUN : ""}</p>`
         : "";
     };
-    const missLine = (K, S) => {
+    const missLine = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const m = missOf(S);
       if (!m) return "";
       return `<span class="o01sr-miss" data-pdl-miss="${isCredit(m) ? "credits" : m.t}">${K.ic("circle-alert")}${K.esc(missText(m))}${m.t === "still" ? NEWRUN : ""}</span>`;
@@ -1750,7 +1836,7 @@ export function start() {
     /* need-found (W6): the stored state of a search follows the end of its run. Before, a run wrote its run, people and count but never "state",
      so a search made "Running" (screen-newneed.js, "Now, once") kept reading "Running" after its run ended. done: "Done" (or "Scheduled" for a
      search that repeats), failed: "Failed", stopped: "Stopped". */
-    const endState = (S, st) => {
+    const endState = (/** @type {SearchRec} */ S, /** @type {string} */ st) => {
       if (!S) return;
       S.state =
         st === "failed"
@@ -1763,7 +1849,7 @@ export function start() {
     };
     /* The run is kept on the search (run.kind "similar"): a page opened again reads the same run.
      available false: the route's own reason in the usual error line, and nothing else runs. */
-    const simOf = (K, S) => {
+    const simOf = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const it = itemOf(K, S);
       return it && it.sim && Array.isArray(it.sim.seeds) ? it.sim : null;
     };
@@ -1783,11 +1869,12 @@ export function start() {
         "portugal",
         "poland"
       ]);
-    const simHandle = u => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
+    const simHandle = (/** @type {unknown} */ u) =>
+      (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
     /* the seeds the route takes: a person as { id } (with the person's own profile address when there is one), as the window sends them
      (screen.js spOut); a pasted address as { address }; a resume cannot start it. The id is the people search's own (svcId: the page's
      "pdl-" mark taken off), as a person read asks it: each connector knows only its own ids */
-    const simSeeds = (K, sim) =>
+    const simSeeds = (/** @type {App} */ K, /** @type {SimWindow} */ sim) =>
       sim.seeds
         .map(z =>
           z && z.t === "li" && simHandle(z.url)
@@ -1806,8 +1893,12 @@ export function start() {
      of the run's list, so the most recently found go last: they are the ones the service leaves out, and the run's own check of who it
      has seen drops any older one that comes back */
     const SIM_HELD = 10000;
-    const simExclude = (S, others, kept) => {
-      const at = p => Date.parse(p.foundAt || "") || 0;
+    const simExclude = (
+      /** @type {SearchRec} */ S,
+      /** @type {{ people?: Person[] }[] | undefined} */ others,
+      /** @type {Person[]} */ kept
+    ) => {
+      const at = (/** @type {Person} */ p) => Date.parse(p.foundAt || "") || 0;
       const ps = [kept, ...(others || []).map(T => T && T.people), S && S.people]
         .flatMap(l => (Array.isArray(l) ? l : []))
         .filter(p => p && p.pdl);
@@ -1820,27 +1911,27 @@ export function start() {
     };
     /* the searches of S's need besides S, each with every line it stored (the page shows its first 60), and the need's own list (the found
      people it shows) */
-    const simHeld = (K, S) => {
+    const simHeld = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const X = data(K),
         n = needOfS(K, S),
         L = n ? model(K).L.filter(T => T && T !== S && needOfS(K, T) === n) : [];
-      const lines = T => {
+      const lines = (/** @type {SearchRec} */ T) => {
         const it = T && T.at != null ? X.searches[T.at] : null;
         return { people: it && Array.isArray(it.pdlPeople) ? it.pdlPeople : [] };
       };
       return simExclude(S, [...L.flatMap(T => [lines(T), T]), lines(S)], n && O01NEEDPPL ? O01NEEDPPL.of(n).all : []);
     };
     O01SIM = {
-      seeds: (K, sim) => simSeeds(K, sim),
-      exclude: (S, others, kept) => simExclude(S, others, kept),
-      held: (K, S) => simHeld(K, S),
+      seeds: (/** @type {App} */ K, sim) => simSeeds(K, sim),
+      exclude: (/** @type {SearchRec} */ S, others, kept) => simExclude(S, others, kept),
+      held: (/** @type {App} */ K, /** @type {SearchRec} */ S) => simHeld(K, S),
       filter: sim => simFilter(sim),
-      id: p => svcId(p)
+      id: (/** @type {Person} */ p) => svcId(p)
     };
     /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
-    const simFilter = sim => {
+    const simFilter = (/** @type {SimWindow} */ sim) => {
       const P = sim.parts || {},
-        on = k => (P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : []),
+        on = (/** @type {string} */ k) => (P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : []),
         loc = on("loc"),
         f = {};
       const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()),
@@ -1853,7 +1944,7 @@ export function start() {
       if (on("lang").length) f.languages = on("lang");
       return Object.keys(f).length ? f : null;
     };
-    const simNeed = (K, S) => {
+    const simNeed = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const it = itemOf(K, S),
         n = needOfS(K, S),
         id = n && (n.id || n.bid);
@@ -1861,7 +1952,8 @@ export function start() {
         ? id
         : "need-" + (it && it.need != null ? it.need : "none");
     };
-    function simEnd(K, i, msg, st) {
+    /** @param {string} [st] */
+    function simEnd(/** @type {App} */ K, /** @type {number} */ i, /** @type {string | null} */ msg, st) {
       const S = model(K).L[i];
       if (!S) return;
       S.o01skGo = false;
@@ -1876,7 +1968,7 @@ export function start() {
       }
       if (document.querySelector("#view .scr.v-o01-searches")) again(K);
     }
-    function askSim(K, i) {
+    function askSim(/** @type {App} */ K, /** @type {number} */ i) {
       const S = model(K).L[i],
         sim = simOf(K, S),
         seeds = simSeeds(K, sim);
@@ -1932,13 +2024,18 @@ export function start() {
         .catch(() => simEnd(K, i, "The similar search did not run: the server could not be reached"));
     }
     /* S1, S4: read the run by its id, from place `from`, again while it runs; a run the server no longer knows says so */
-    function simRead(K, i, id, from) {
+    function simRead(
+      /** @type {App} */ K,
+      /** @type {number} */ i,
+      /** @type {string} */ id,
+      /** @type {number} */ from
+    ) {
       const S = model(K).L[i];
       if (!S || S.o01skStop) return;
       fetch(`/api/v3/similar/run/${encodeURIComponent(id)}?from=${from}&count=1000`)
         .then(r => (r.status === 404 ? { gone: true } : r.ok ? r.json() : null))
         .catch(() => null)
-        .then(j => {
+        .then((/** @type {RunAnswer | null} */ j) => {
           if (!j) return simEnd(K, i, "The similar search could not be read: the server did not answer");
           if (j.gone)
             return simEnd(K, i, "This similar search is no longer known on the server: Run now to start it again");
@@ -1972,7 +2069,13 @@ export function start() {
           simEnd(K, i, null, "done");
         });
     }
-    function askPDL(K, i, more, key) {
+    /** @param {boolean} [more] */
+    function askPDL(
+      /** @type {App} */ K,
+      /** @type {number} */ i,
+      /** @type {boolean | undefined} */ more,
+      /** @type {string | undefined} */ key
+    ) {
       const M = model(K),
         S = M.L[i];
       if ((noPDL() && !window.__appPdlAsk) || !R.run || R.run.s !== i)
@@ -2047,7 +2150,11 @@ export function start() {
         wait = null,
         end = null; /* the request in flight, the ask waiting to be made, the deadline */
       const live = () => S.o01skTok === tok;
-      const later = (f, id, ms) => {
+      const later = (
+        /** @type {(id: string | null | undefined) => void} */ f,
+        /** @type {string | null | undefined} */ id,
+        /** @type {number} */ ms
+      ) => {
         wait = setTimeout(() => {
           wait = null;
           if (live()) f(id);
@@ -2076,8 +2183,9 @@ export function start() {
           gone();
         }, RUN_FOLLOW_MS);
       };
-      const unsure = runId => later(runId ? follow : step, runId, RUN_POLL_MS);
-      const follow = runId => {
+      const unsure = (/** @type {string | null | undefined} */ runId) =>
+        later(runId ? follow : step, runId, RUN_POLL_MS);
+      const follow = (/** @type {string} */ runId) => {
         const ac = (cur = new AbortController()),
           to = setTimeout(() => ac.abort(), PDL_MS);
         fetch(`/api/v3/people-search/run/${encodeURIComponent(runId)}?from=${+((S.runP || {}).taken) || 0}`, {
@@ -2085,7 +2193,7 @@ export function start() {
         })
           .then(r => (r.ok ? r.json() : null))
           .catch(() => null)
-          .then(j => {
+          .then((/** @type {RunAnswer | null} */ j) => {
             clearTimeout(to);
             if (!live()) return;
             if (!valid(j) || !j.progress || (j.status === "running" && j.at === S.runAt))
@@ -2094,7 +2202,7 @@ export function start() {
             answer(j, runId);
           });
       };
-      const step = runId => {
+      const step = (/** @type {string | null | undefined} */ runId) => {
         const ac = (cur = new AbortController()),
           to = setTimeout(() => ac.abort(), PDL_MS);
         fetch("/api/v3/people-search/run", {
@@ -2142,7 +2250,7 @@ export function start() {
             unsure(runId || (more ? S.runId : null));
           });
       }; /* no answer: a lost connection or none in time */
-      const answer = (j, runId) => {
+      const answer = (/** @type {RunAnswer} */ j, /** @type {string | null | undefined} */ runId) => {
         if (!j.progress)
           j = {
             ...j,
@@ -2234,6 +2342,7 @@ export function start() {
           R.run = null; /* the run is done: its read-out reads the listed rows to the end, then marks the new people */
         if (document.querySelector("#view .scr.v-o01-searches")) again(K);
       };
+      /** @type {RunToken} */
       const tok = {};
       R.runTok = tok;
       S.o01skTok = tok;
@@ -2249,7 +2358,7 @@ export function start() {
       step(null);
     }
     /* go on with a run kept on the server (after a reload): the same loop as a first run, from its id */
-    function askMore(K, i, runId) {
+    function askMore(/** @type {App} */ K, /** @type {number} */ i, /** @type {string} */ runId) {
       const M = model(K),
         S = M.L[i];
       if (!S) return;
@@ -2259,7 +2368,7 @@ export function start() {
         body: JSON.stringify({ runId })
       })
         .then(r => (r.ok ? r.json() : null))
-        .then(j => {
+        .then((/** @type {RunAnswer | null} */ j) => {
           if (!j) return;
           S.runAt = j.at;
           S.runP = { ...j.progress, status: j.status, ...rnRun(j) };
@@ -2278,7 +2387,7 @@ export function start() {
     }
     /* Stop: the run's next ask is never made (its retry dropped, its answers no longer read, its press's key let go: no draw or reload asks
      it again), the server is told, the people that arrived stay */
-    function runStop(K, S) {
+    function runStop(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       R.runGo = false;
       S.o01skStop = true;
       if (S.o01skCancel) S.o01skCancel();
@@ -2303,7 +2412,13 @@ export function start() {
       if (R.run && R.run.s === R.sel) R.run = null;
     }
     /* search-all: one page of a run joins the list of search i (the first page replaces the empty list); none twice; the run is marked running */
-    function addRunPeople(K, i, ps, first, rid) {
+    function addRunPeople(
+      /** @type {App} */ K,
+      /** @type {number} */ i,
+      /** @type {ServicePerson[]} */ ps,
+      /** @type {boolean} */ first,
+      /** @type {string | undefined} */ rid
+    ) {
       const M = model(K),
         S = M.L[i];
       if (!S) return;
@@ -2345,7 +2460,7 @@ export function start() {
     /* renidly-run: what a run answer adds to the run's progress: its source, the rows the connector's checks left out (progress.filtered), by
      check (progress.leftOutBy, lbOf) and the fields not searched with the server's reason, kept small ({ label, reason }). Every connector
      that answers its checks or its fields not searched (people-run.mjs), renidly always; none of them: nothing (the screens as before) */
-    const rnRun = j =>
+    const rnRun = (/** @type {RunAnswer | null | undefined} */ j) =>
       j &&
       (Number.isFinite(+(j.progress || {}).filtered) ||
         Array.isArray((j.progress || {}).leftOutBy) ||
@@ -2388,7 +2503,7 @@ export function start() {
       calls: +q.calls || 0,
       budget: +q.budget || 0
     });
-    const nmWhy = x =>
+    const nmWhy = (/** @type {{ rule?: string, language?: string, words?: string[] } | null | undefined} */ x) =>
       !x
         ? ""
         : x.rule === "languages"
@@ -2396,10 +2511,10 @@ export function start() {
           : x.rule === "keywords"
             ? `none of: ${(Array.isArray(x.words) ? x.words : []).map(str).filter(Boolean).join(", ")}`
             : "";
-    const nm = p => !!(p && Array.isArray(p.nomatch) && p.nomatch.length);
+    const nm = (/** @type {Person} */ p) => !!(p && Array.isArray(p.nomatch) && p.nomatch.length);
     /* renidly-run A4: a lite row of renidly holds a headline and no title or company: the headline stands where they stood (list line, table
      cell, panel head) until the full record replaces the person */
-    const rnHead = (x, p) => {
+    const rnHead = (/** @type {ServicePerson} */ x, /** @type {Person} */ p) => {
       if (!p) return p;
       const raw = !!x && x.source === "renidly";
       if (raw && !p.vendor) p.vendor = "renidly"; /* renidly-info's pdlPerson sets it too: the same value */
@@ -2414,7 +2529,7 @@ export function start() {
     };
     /* renidly-run A3: renidly gives no total before the end. While reading: "Reading people: N so far" (a bar with no end); once done: "N people
      read" in the same place, then the rows the keywords and languages left out and one line per reason the server gave for a field not searched */
-    const runLine = (K, S) => {
+    const runLine = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const p = S && S.runP;
       if (!p || p.done || p.status !== "running") return "";
       if (rnOf(S) && p.total == null)
@@ -2425,14 +2540,14 @@ export function start() {
     };
     /* each new line enters once (o01in through .o01sr-rnin): the class is drawn only in the first 300 ms of a line (a screen drawn twice in a row keeps
      it), so a later redraw of the same line does not play it again */
-    const rnIn = k => {
+    const rnIn = (/** @type {string} */ k) => {
       const Z = R.rnSeen || (R.rnSeen = new Map()),
         t = Z.get(k),
         now = Date.now();
       if (t == null) Z.set(k, now);
       return t == null || now - t < 300 ? " o01sr-rnin" : "";
     };
-    const rnDone = (K, S, running) => {
+    const rnDone = (/** @type {App} */ K, /** @type {SearchRec} */ S, running) => {
       const p = S && S.runP;
       if (running || !p || !p.done || !rnOf(S) || !(S.runP.src || (S.run && S.run.src))) return "";
       const t = Number(p.taken || 0);
@@ -2442,7 +2557,7 @@ export function start() {
     /* Its lines:
      lines read; new people kept; already in this search; left out by the filter, by rule; the call budget; the words and fields not searched
      with why. The page keeps it in the markup, hidden, so nothing of it stands on the page until it is opened. */
-    const rnNotes = (K, S) => {
+    const rnNotes = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const p = S && S.runP;
       if (!p || !p.src) return "";
       const f = +p.filtered || 0,
@@ -2455,8 +2570,8 @@ export function start() {
         by.get(k).push(x.label);
       });
       const byRule = (+p.fk || 0) + (+p.fl || 0) + (+p.fw || 0) === f && f > 0,
-        pl = (n, a, b2) => `${nf(n)} ${+n === 1 ? a : b2}`;
-      const L = (k, ic, t, cls) =>
+        pl = (n, /** @type {string} */ a, /** @type {string} */ b2) => `${nf(n)} ${+n === 1 ? a : b2}`;
+      const L = (/** @type {string} */ k, /** @type {string} */ ic, /** @type {string} */ t, cls) =>
         `<p class="o01sk-pl${cls || ""}" data-o01sk-l="${k}">${K.ic(ic)}<span>${t}</span></p>`;
       const done =
         p.done &&
@@ -2494,14 +2609,14 @@ export function start() {
       run: j => rnRun(j),
       zero: p => zeroOf(p),
       text: m => missText(m),
-      notes: (K, S) => rnNotes(K, S),
-      used: (K, S) => notUsed(K, S),
+      notes: (/** @type {App} */ K, /** @type {SearchRec} */ S) => rnNotes(K, S),
+      used: (/** @type {App} */ K, /** @type {SearchRec} */ S) => notUsed(K, S),
       words: (list, loose) => nsWords(list, loose),
-      strip: (K, X, S) => stripOf(K, X, S, false),
-      page: (S, j, n) => pageWhy(S, j, n)
+      strip: (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {SearchRec} */ S) => stripOf(K, X, S, false),
+      page: (/** @type {SearchRec} */ S, j, n) => pageWhy(S, j, n)
     };
     /* the panel: the run's lines, the limits' words (change 2's sentence) and the reading's failures; hidden unless opened */
-    const panelOf = (K, S) => {
+    const panelOf = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const c = S && S.kwCut,
         cut =
           c && (c.groups || c.words || c.long)
@@ -2512,12 +2627,22 @@ export function start() {
       return `<div class="o01sk-panel" data-o01sk-panel data-o01sk-counts role="dialog" aria-label="What this run did"${R.o01skPanel ? "" : " hidden"}>${body}</div>`;
     };
     /* D2: the strip under the bar: small counters (icon, number, short label), "Details", and "Assessment criteria" at its right end */
-    const stripOf = (K, X, S, running) => {
+    const stripOf = (
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {SearchRec} */ S,
+      /** @type {boolean} */ running
+    ) => {
       const p = S && S.runP,
         rn = !!(p && p.src && p.done && !running),
         c = S && S.kwCut,
         cw = c ? (+c.words || 0) + (+c.long || 0) : 0;
-      const C = (k, ic, t, tip) =>
+      const C = (
+          /** @type {string} */ k,
+          /** @type {string} */ ic,
+          /** @type {string} */ t,
+          /** @type {string} */ tip
+        ) =>
           `<button type="button" class="o01sk-c" data-o01sk-c="${k}"${R.o01skPanel ? "" : ` data-tip="${K.esc(tip || "What this run did")}"`}>${K.ic(ic)}<span>${t}</span></button>`,
         out = [];
       if (O01SO)
@@ -2580,7 +2705,11 @@ export function start() {
     /* A 200 answer of people-search shown on search i. Also O01PDL.apply(answer) for the headless checks (no call is made by it). */
     /* one page's own checks (filtered, leftOutBy, notSearched) are kept as a run's are, a page with nobody included: it says why. true when
      the answer carried them */
-    function pageWhy(S, j, n) {
+    function pageWhy(
+      /** @type {SearchRec} */ S,
+      /** @type {RunAnswer | null | undefined} */ j,
+      /** @type {number} */ n
+    ) {
       const why = j
         ? rnRun({
             source: j.source,
@@ -2593,7 +2722,7 @@ export function start() {
       if (!n) S.pdlMiss = zeroOf(S.runP);
       return true;
     }
-    function applyPDL(K, i, j) {
+    function applyPDL(/** @type {App} */ K, /** @type {number} */ i, /** @type {RunAnswer} */ j) {
       const M = model(K),
         S = M.L[i],
         ps =
@@ -2649,7 +2778,7 @@ export function start() {
     }
     /* body(crit): the people-search body these criteria give (no call; for the checks). "up to N years" has no minimum: yearsMin null. */
     O01PDL = {
-      apply: j => R.sel != null && applyPDL(APP, R.sel, j),
+      apply: (/** @type {RunAnswer} */ j) => R.sel != null && applyPDL(APP, R.sel, j),
       people: () => PDL.slice(),
       person: x => pdlPerson(x, 0),
       body: (crit, kg, at, needPlace) =>
@@ -2659,7 +2788,7 @@ export function start() {
           ...(Number.isInteger(at) ? { at } : {}),
           ...(typeof needPlace === "string" ? { needPlace } : {})
         }),
-      bodyOf: S => pdlBody(S) /* what a run of search S sends (headless checks) */,
+      bodyOf: (/** @type {SearchRec} */ S) => pdlBody(S) /* what a run of search S sends (headless checks) */,
       selBody: () => (R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null)
     };
 
@@ -2675,8 +2804,8 @@ export function start() {
       title: ["briefcase", "Job title", "Job titles"],
       similar: ["users-round", "Similar", "Similar"]
     };
-    const svcId = p => str(p && p.id).replace(/^pdl-/, "");
-    const liKey = p =>
+    const svcId = (/** @type {Person} */ p) => str(p && p.id).replace(/^pdl-/, "");
+    const liKey = (/** @type {Person} */ p) =>
       str(p && p.linkedin)
         .toLowerCase()
         .replace(/^https?:\/\//, "")
@@ -2686,7 +2815,7 @@ export function start() {
       v = str(v);
       return v ? v[0].toUpperCase() + v.slice(1) : "";
     };
-    const shortName = p => {
+    const shortName = (/** @type {Person} */ p) => {
       const w = str(p && (p.name || p.short))
         .split(/\s+/)
         .filter(Boolean);
@@ -2694,27 +2823,29 @@ export function start() {
     };
     /* Guard: until the server knows widen, a click would repeat the first paid search. Every widen control renders only when the
      last people-search answer of the search said widenSupported: true (S.wdOK, kept with the search). */
-    const isWd = S => !!(S && S.wdOK === true && S.pdl && (S.people || []).some(p => p && p.pdl));
-    const wdOf = S => {
+    const isWd = (/** @type {SearchRec} */ S) =>
+      !!(S && S.wdOK === true && S.pdl && (S.people || []).some(p => p && p.pdl));
+    const wdOf = (/** @type {SearchRec} */ S) => {
       const W = S.wd && typeof S.wd === "object" ? S.wd : (S.wd = {});
       W.runs = Array.isArray(W.runs) ? W.runs : [];
       W.by = W.by && typeof W.by === "object" ? W.by : {};
       return W;
     };
     const FIRSTL = "First search";
-    const labelsOf = (S, p) =>
+    const labelsOf = (/** @type {SearchRec} */ S, /** @type {Person} */ p) =>
       S.wd && S.wd.by && Array.isArray(S.wd.by[p.id]) && S.wd.by[p.id].length ? S.wd.by[p.id] : [FIRSTL];
     const wkey = (k, v) => k + "|" + low(v);
     /* the actions: companies and schools from the people of the first search; industries, places and titles from the criteria and those people */
-    function actsOf(K, S) {
+    function actsOf(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const W = wdOf(S);
       if (Array.isArray(W.acts) && W.acts.length)
         return rnOf(S) ? W.acts.filter(a => a.kind === "place" || a.kind === "title") : W.acts;
       const ppl = (S.people || []).filter(p => p && p.pdl && labelsOf(S, p)[0] === FIRSTL),
-        cv = id => ((S.crit.find(c => c.id === id) || {}).inc || []).map(str);
-      const out = [],
-        seen = new Set(),
-        add = (kind, v, max) => {
+        cv = (/** @type {string} */ id) => ((S.crit.find(c => c.id === id) || {}).inc || []).map(str);
+      /** @type {{ kind: string, value: string }[]} */
+      const out = [];
+      const seen = new Set(),
+        add = (/** @type {string} */ kind, v, /** @type {number} */ max) => {
           v = cap(v);
           if (!v || out.filter(a => a.kind === kind).length >= max || seen.has(wkey(kind, v))) return;
           seen.add(wkey(kind, v));
@@ -2730,7 +2861,7 @@ export function start() {
         ? out.filter(a => a.kind === "place" || a.kind === "title")
         : out; /* renidly-run A5: renidly widens by place or title only (the server answers 422 to the others) */
     }
-    const profileOf = p => {
+    const profileOf = (/** @type {Person} */ p) => {
       const p0 = (p.positions || [])[0] || {},
         pl = p.place || {},
         w = p.wdp || {};
@@ -2744,7 +2875,7 @@ export function start() {
         skills: (p.skills || []).map(str).filter(Boolean).slice(0, 5)
       };
     };
-    function widen(K, S, kind, value, p) {
+    function widen(/** @type {App} */ K, /** @type {SearchRec} */ S, kind, value, /** @type {Person} */ p) {
       const key = wkey(kind, value);
       if (R.wdRun.has(key) || !isWd(S)) return;
       if (noPDL() && !window.__appPdlFake) {
@@ -2806,7 +2937,7 @@ export function start() {
             );
           if (document.querySelector("#view .scr.v-o01-searches")) again(K);
         };
-      const step = runId => {
+      const step = (/** @type {string | null | undefined} */ runId) => {
         const ac = new AbortController(),
           to = setTimeout(() => ac.abort(), PDL_MS);
         fetch("/api/v3/people-search/run", {
@@ -2819,7 +2950,7 @@ export function start() {
         })
           .then(r => (r.status === 200 ? r.json() : null))
           .catch(() => null)
-          .then(j => {
+          .then((/** @type {RunAnswer | null} */ j) => {
             clearTimeout(to);
             if (!j || !Array.isArray(j.people)) return end(null);
             got.push(...j.people);
@@ -2829,12 +2960,14 @@ export function start() {
       };
       step(null);
     }
-    function addWiden(K, S, kind, value, j, src) {
+    function addWiden(/** @type {App} */ K, /** @type {SearchRec} */ S, kind, value, j, src) {
       const W = wdOf(S),
         label = kind === "similar" ? "Similar to " + shortName(src || { name: value }) : value,
         ps = j.people.filter(x => x && typeof x === "object"); /* search-all: no cap of 5 */
-      const add = [],
-        same = (a, q) => (svcId(a) && svcId(a) === svcId(q)) || (liKey(a) && liKey(a) === liKey(q));
+      /** @type {Person[]} */
+      const add = [];
+      const same = (a, /** @type {Person} */ q) =>
+        (svcId(a) && svcId(a) === svcId(q)) || (liKey(a) && liKey(a) === liKey(q));
       ps.forEach((x, k) => {
         const p = rnHead(x, pdlPerson(x, "w" + W.runs.length + "-" + k)),
           dup = S.people.find(q => q && same(q, p)) || add.find(q => same(q, p));
@@ -2857,21 +2990,21 @@ export function start() {
       savePdl(K, S);
       put(K, S, ["wd", "found", "wdOK"]);
     }
-    const wdTot = S => {
+    const wdTot = (/** @type {SearchRec} */ S) => {
       const W = wdOf(S),
         runs = W.runs,
         n1 = S.people.filter(p => p && p.pdl && labelsOf(S, p)[0] === FIRSTL).length,
         fetched = n1 + runs.reduce((a, r) => a + (+r.found || 0), 0);
       return { n: 1 + runs.length, fetched, twice: Math.max(0, fetched - S.people.filter(p => p && p.pdl).length) };
     };
-    function wdTotals(K, M, S) {
+    function wdTotals(/** @type {App} */ K, /** @type {Model} */ M, /** @type {SearchRec} */ S) {
       const t = wdTot(S),
         run = R.wdRun.size;
       const ns = `<b class="num">${t.n + run}</b> ${t.n + run === 1 ? "search" : "searches"}${run ? `, ${run} running` : ""}`;
       const full = `${t.n + run} ${t.n + run === 1 ? "search" : "searches"}${run ? `, ${run} running` : ""} · ${t.fetched} people fetched${t.twice ? ` · ${t.twice} found twice, shown once` : ""}`;
       return `${M.real ? "" : `<span class="o01sr-smp">sample</span>`}<span data-wd-tot data-fit="full" data-tip="${K.esc(full)}"><span class="o01wd-tf">${ns} · <b class="num">${t.fetched}</b> people fetched${t.twice ? ` · <b class="num">${t.twice}</b> found twice, shown once` : ""}</span><span class="o01wd-ts">${ns} · <b class="num">${t.fetched}</b> fetched${t.twice ? ` · <b class="num">${t.twice}</b> doubles` : ""}</span></span>`;
     }
-    const wdChip = (K, S, a, W) => {
+    const wdChip = (/** @type {App} */ K, /** @type {SearchRec} */ S, a, W) => {
       const key = wkey(a.kind, a.value),
         r = W.runs.find(x => wkey(x.kind, x.value) === key),
         ic = K.ic(WK[a.kind][0]),
@@ -2882,7 +3015,7 @@ export function start() {
         return `<span class="chip o01wd-w ${r.fresh ? "done" : "zero"}" data-wd-w="${K.esc(a.value)}" data-kind="${a.kind}" data-wd-done data-tip="${K.esc(r.kind === "similar" ? r.label : WK[r.kind][1] + " " + r.value)}: found ${r.found}, ${r.fresh ? r.fresh + " new in the list" : "already in the list"}">${ic}<span>${K.esc(r.kind === "similar" ? r.label : lab)}</span>${r.fresh ? `<b class="num">+${r.fresh}</b>` : `<b class="num z">0 new</b>`}</span>`;
       return `<button class="chip o01wd-w" data-wd-w="${K.esc(a.value)}" data-kind="${a.kind}" data-tip="${K.esc(WK[a.kind][1])}: ${K.esc(a.value)}. One click runs one search of every match">${ic}<span>${K.esc(lab)}</span></button>`;
     };
-    function widenRow(K, S) {
+    function widenRow(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const W = wdOf(S),
         acts = actsOf(K, S),
         done = W.runs
@@ -2917,8 +3050,8 @@ export function start() {
       <span class="o01wd-mw"><button class="chip o01wd-more" data-wd-more data-tip="The other widen searches, in a small list">+<span data-wd-n>0</span> more${K.ic(R.wdMore ? "chevron-up" : "chevron-down")}</button>${dd}</span><span class="o01wd-hint">One click, one search of every match</span></section>`;
     }
     /* the totals read whole: the full sentence, else the short words, else the totals on their own line (full, then short) */
-    function fitTot(root) {
-      const t = root.querySelector("[data-wd-tot]");
+    function fitTot(/** @type {HTMLElement} */ root) {
+      const t = q1(root, "[data-wd-tot]");
       if (!t) return;
       const mh = t.closest(".mh,.o01sr-foot"),
         mt = t.closest(".o01sr-meta") || t;
@@ -2934,15 +3067,16 @@ export function start() {
       t.dataset.fit = "short";
     }
     /* the row shows whole chips only; the rest go behind "+N more", whose list then holds only them */
-    function fitWiden(root) {
-      const row = root.querySelector("[data-wd-row]");
+    function fitWiden(/** @type {HTMLElement} */ root) {
+      const row = q1(root, "[data-wd-row]");
       if (!row) return;
-      const cs = row.querySelector(".o01wd-cs"),
+      const cs = q1(row, ".o01wd-cs"),
         chips = [...cs.children];
       chips.forEach(c => {
         c.hidden = false;
       });
       const lim = cs.getBoundingClientRect().right + 0.5;
+      /** @type {HTMLElement[]} */
       const hid = [];
       chips.forEach(c => {
         if (c.getBoundingClientRect().right > lim) {
@@ -2951,33 +3085,33 @@ export function start() {
         }
       });
       const shown = new Set(chips.filter(c => !c.hidden).map(c => wkey(c.dataset.kind, c.dataset.wdW)));
-      row.querySelectorAll("[data-wd-dd] [data-wd-w]").forEach(c => {
+      qa(row, "[data-wd-dd] [data-wd-w]").forEach(c => {
         if (shown.has(wkey(c.dataset.kind, c.dataset.wdW))) c.remove();
       });
-      row.querySelectorAll("[data-wd-kg]").forEach(g => {
-        if (!g.querySelector("[data-wd-w]")) g.remove();
+      qa(row, "[data-wd-kg]").forEach(g => {
+        if (!q1(g, "[data-wd-w]")) g.remove();
       });
-      const n = row.querySelector("[data-wd-n]");
+      const n = q1(row, "[data-wd-n]");
       if (n)
         n.textContent =
           hid.filter(c => !c.hasAttribute("data-wd-done")).length +
           hid.filter(c => c.hasAttribute("data-wd-done")).length;
-      const more = row.querySelector("[data-wd-more]");
+      const more = q1(row, "[data-wd-more]");
       if (more) more.hidden = !hid.length && !R.wdMore;
     }
-    const fbLabel = (K, S, p) => {
+    const fbLabel = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Person} */ p) => {
       const l = labelsOf(S, p),
         r = wdOf(S).runs.find(x => x.label === l[0]) || {},
         ic = l[0] === FIRSTL ? "search" : WK[r.kind] ? WK[r.kind][0] : "search";
       return `<span class="o01wd-fb" data-wd-fb data-tip="${K.esc("Found by " + l.map(x => (x === FIRSTL ? "the first search: " + (O01SNAME ? O01SNAME(S) : S.name) : x.startsWith("Similar to ") ? x : (WK[(wdOf(S).runs.find(y => y.label === x) || {}).kind] || ["", "a widen"])[1].toLowerCase() + " search: " + x)).join(". Found by "))}">${K.ic(ic)}<span>${K.esc(l[0])}</span>${l.length > 1 ? `<em class="num">+${l.length - 1}</em>` : ""}</span>`;
     };
     /* renidly: no Find similar (the server answers 422 to a widen by similar on renidly) */
-    const noSim = p => !!p && p.vendor === "renidly";
-    const simIcon = (K, p, i) =>
+    const noSim = (/** @type {Person} */ p) => !!p && p.vendor === "renidly";
+    const simIcon = (/** @type {App} */ K, /** @type {Person} */ p, /** @type {number} */ i) =>
       noSim(p)
         ? ""
         : `<button class="o01wd-sim" data-wd-sim="${i}" data-tip="Find similar: one search of every person like ${K.esc(p.name || p.short || "")}">${K.ic("users-round")}</button>`;
-    function simBox(K, p, i) {
+    function simBox(/** @type {App} */ K, /** @type {Person} */ p, /** @type {number} */ i) {
       if (noSim(p)) return ""; /* renidly: no Find similar */
       const pr = profileOf(p),
         lv = pr.level ? (/level$/i.test(pr.level) ? cap(pr.level) : cap(pr.level) + " level") : "";
@@ -2991,14 +3125,16 @@ export function start() {
       return `<div class="o01wd-simb" data-wd-simb><div class="h"><b>${K.ic("users-round")}Find similar</b><span class="sp"></span><button class="btn sm" data-wd-simgo="${i}" data-tip="Runs one search of every match. Nothing runs before this click">${K.ic("play")}Find similar</button></div><small>One search of every match, made from this profile:</small><div class="o01wd-sv">${vs.map(([ic, v]) => `<span class="chip sm">${K.ic(ic)}${K.esc(v)}</span>`).join("")}</div></div>`;
     }
     /* A search lists people only after its criteria are confirmed. The sample search with no item (E) counts as confirmed. */
-    const itemOf = (K, S) => (S && S.at != null ? data(K).searches[S.at] : null);
-    const okOf = (K, S) => {
+    const itemOf = (/** @type {App} */ K, /** @type {SearchRec} */ S) =>
+      S && S.at != null ? data(K).searches[S.at] : null;
+    const okOf = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const it = itemOf(K, S);
       return !it || !!data(K).searchOK(it);
     };
-    const MY = () => ST().get("ui.searches", { added: [] }, 1);
+    /** @typedef {{ added: string[], hide?: string[] }} UiSearches */
+    const MY = () => ST().get("ui.searches", /** @returns {UiSearches} */ () => ({ added: [] }), 1);
     /* The fields kept in a search: { <field id>: { inc: [], exc: [], range: [lo, hi] } }. Criteria of the drawing that are no field of the people search (for example "In the CRM") stay. */
-    function critFrom(X, fields, old) {
+    function critFrom(/** @type {Needs} */ X, fields, old) {
       const ids = new Set(X.groups.map(g => g.id));
       return [
         ...X.groups
@@ -3026,18 +3162,23 @@ export function start() {
       ["past", "Past"],
       ["any", "Current or past"]
     ];
-    const whenOf = (S, id) => {
+    const whenOf = (/** @type {SearchRec} */ S, /** @type {string} */ id) => {
       const v = (S && S.when && S.when[id]) || (S && S.aiRead && S.aiRead.when && S.aiRead.when[id]) || "current";
       return WHEN.some(w => w[0] === v) ? v : "current";
     };
-    const whenLabel = (K, S, id) => {
+    const whenLabel = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {string} */ id) => {
       if (id !== "titles" && id !== "comp") return "";
       const v = whenOf(S, id),
         open = R.whenMenu === id;
       return `<span class="o01sr-ww"><button class="o01sr-when${open ? " on" : ""}" data-sr-when="${id}" title="Search the ${id === "titles" ? "job title" : "company"} as current, past, or current or past" aria-expanded="${open}">${(WHEN.find(w => w[0] === v) || WHEN[0])[1].toLowerCase()}${K.ic("chevron-down")}</button>${open ? `<span class="o01sl-mn o01sr-whm" role="menu" data-sr-whenm>${WHEN.map(([k, l]) => `<button class="o01sl-mo${k === v ? " cur" : ""}" role="menuitemradio" aria-checked="${k === v}" data-sr-whenv="${k}"><span class="tk">${k === v ? K.ic("check") : ""}</span><span>${l}</span></button>`).join("")}</span>` : ""}</span>`;
     };
     const AIK = [["protected_trait", "Never used"]];
-    const empChip = (K, S, id, x) =>
+    const empChip = (
+      /** @type {App} */ K,
+      /** @type {SearchRec} */ S,
+      /** @type {string} */ id,
+      /** @type {boolean} */ x
+    ) =>
       id !== "titles" || !S || !S.employer || !S.employer.titles
         ? ""
         : `<b data-ai-employer title="${K.esc(S.employer.titles.why || S.employer.titles.label)}">${K.esc(S.employer.titles.label)}<i class="o01sr-ait" data-ai-added>added</i>${x ? `<button class="o01sr-cx2" data-c-delemp data-tip="Remove">${K.ic("x")}</button>` : ""}</b>`;
@@ -3051,26 +3192,26 @@ export function start() {
       lang: "their languages",
       level: "their level"
     };
-    const aiShare = (K, S, id) => {
+    const aiShare = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {string} */ id) => {
       const v = S && S.aiRead && S.aiRead.shares ? S.aiRead.shares[id] : null;
       return Number.isFinite(v)
         ? `<span class="o01sr-sh" data-ai-share="${id}">${v} of 100 profiles state ${SHW[id] || "this field"}</span>`
         : "";
     };
-    const aiRs = S =>
+    const aiRs = (/** @type {SearchRec} */ S) =>
       S && S.aiRead && Array.isArray(S.aiRead.research) ? S.aiRead.research.filter(r => r && r.term) : [];
-    const aiResearch = (K, S) =>
+    const aiResearch = (/** @type {App} */ K, /** @type {SearchRec} */ S) =>
       aiRs(S)
         .map(
           r =>
             `<span class="o01sr-aiw"><span class="o01sr-aiu o01sr-rs" data-ai-research title="${K.esc(r.question || `${APPBRAND.name} would look this term up`)}">${K.esc(r.term)}</span></span>`
         )
         .join("");
-    const aiResearchGroup = (K, S, crit) =>
+    const aiResearchGroup = (/** @type {App} */ K, /** @type {SearchRec} */ S, crit) =>
       aiRs(S).length && !crit.some(c => c.id === "titles")
         ? `<span class="o01sr-cg"><em>${K.ic("search")}To look up</em>${aiResearch(K, S)}</span>`
         : "";
-    const aiReasons = (K, S) => {
+    const aiReasons = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const L =
         S && S.aiRead && Array.isArray(S.aiRead.reasons)
           ? S.aiRead.reasons.filter(r => r && r.why && !(S.empGone && r.why === S.empGone))
@@ -3081,8 +3222,9 @@ export function start() {
     /* One dashed
      chip per item, each with "Add as criterion": the Criteria screen of the need opens with "Write criteria with AI" filled with the item's
      words from the sentence (nothing is sent before the recruiter clicks there), and a link back to this search. Protected traits never get it. */
-    const backArg = (S, st) => encodeURIComponent(`state=${st}&s=${S.at}`);
-    const aiEval = (K, S, st) => {
+    const backArg = (/** @type {SearchRec} */ S, /** @type {string} */ st) =>
+      encodeURIComponent(`state=${st}&s=${S.at}`);
+    const aiEval = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {string} */ st) => {
       const a = S && S.aiRead;
       if (!a || a.ok === false || S.at == null) return "";
       const L = (Array.isArray(a.aside) ? a.aside : []).filter(
@@ -3097,14 +3239,15 @@ export function start() {
         }
       ).join("")}</div></section>`;
     };
-    const aiAdded = (S, id, v) =>
+    const aiAdded = (/** @type {SearchRec} */ S, /** @type {string} */ id, v) =>
       !!(S && S.aiRead && S.aiRead.added && Array.isArray(S.aiRead.added[id]) && S.aiRead.added[id].includes(v));
-    const aiTag = (S, id, v) =>
+    const aiTag = (/** @type {SearchRec} */ S, /** @type {string} */ id, v) =>
       aiAdded(S, id, v)
         ? `<i class="o01sr-ait" data-ai-added data-tip="Added by the AI reading: a close term, searched too">added</i>`
         : "";
-    const aiUns = S => (S && S.aiRead && Array.isArray(S.aiRead.unsure) ? S.aiRead.unsure : []);
-    const aiChips = (K, S, id) =>
+    const aiUns = (/** @type {SearchRec} */ S) =>
+      S && S.aiRead && Array.isArray(S.aiRead.unsure) ? S.aiRead.unsure : [];
+    const aiChips = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {string} */ id) =>
       aiUns(S)
         .map((u, i) => [u, i])
         .filter(([u]) => u && u.field === id)
@@ -3114,7 +3257,7 @@ export function start() {
         )
         .join("");
     /* the fields that hold only unsure values: a group of their own, so the dashed chip still shows */
-    const aiOnly = (K, X, S, crit) =>
+    const aiOnly = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {SearchRec} */ S, crit) =>
       [...new Set(aiUns(S).map(u => u && u.field))]
         .filter(id => id && !crit.some(c => c.id === id))
         .map(id => {
@@ -3122,7 +3265,7 @@ export function start() {
           return `<span class="o01sr-cg"><em>${K.ic(g.ic)}${K.esc(g.l)}</em>${aiChips(K, S, id)}${aiShare(K, S, id)}</span>`;
         })
         .join("");
-    const aiLine = (K, S) => {
+    const aiLine = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const a = S && S.aiRead;
       if (!a) return "";
       if (a.ok === false)
@@ -3143,7 +3286,7 @@ export function start() {
       const txt = [wait, ...parts.map(([l, v]) => `${l}: ${K.esc(v.join(", "))}`)].filter(Boolean);
       return txt.length ? `<p class="muted o01sr-fx o01sr-ail" data-ai-line="aside">${txt.join(". ")}</p>` : "";
     };
-    function fieldsOf(X, crit) {
+    function fieldsOf(/** @type {Needs} */ X, crit) {
       const o = {};
       crit.forEach(c => {
         if (X.groups.some(g => g.id === c.id)) o[c.id] = { inc: [...c.inc], exc: [...c.exc], range: c.range || null };
@@ -3153,39 +3296,40 @@ export function start() {
     /* The fields Moonshine can read on a profile of a person already in Moonshine. The other fields need the people search. */
     const low = s => String(s == null ? "" : s).toLowerCase();
     const has = (s, v) => low(s).includes(low(v).replace(/"/g, "").trim());
-    const pos = p => p.positions || [];
+    const pos = (/** @type {Person} */ p) => p.positions || [];
     const rng = (c, v) => {
       const r = c.range || (String(c.inc[0] || "").match(/\d+/g) || []).map(Number);
       return r.length < 2 || (v != null && v >= r[0] && v <= r[1]);
     };
     const TEST = {
-      titles: (p, v) => pos(p).some(x => has(x.title, v)) || has(p.headline, v),
-      loc: (p, v, K) => has(p.location, v) || has(K.city(p), v),
-      zip: (p, v, K) => has(p.location, v.replace(/^\d+\s*/, "")) || has(K.city(p), v.replace(/^\d+\s*/, "")),
-      skills: (p, v) => (p.skills || []).some(s => has(s, v)) || has(p.summary, v),
-      comp: (p, v) => has((pos(p)[0] || {}).company, v),
-      pastco: (p, v) =>
+      titles: (/** @type {Person} */ p, v) => pos(p).some(x => has(x.title, v)) || has(p.headline, v),
+      loc: (/** @type {Person} */ p, v, /** @type {App} */ K) => has(p.location, v) || has(K.city(p), v),
+      zip: (/** @type {Person} */ p, v, /** @type {App} */ K) =>
+        has(p.location, v.replace(/^\d+\s*/, "")) || has(K.city(p), v.replace(/^\d+\s*/, "")),
+      skills: (/** @type {Person} */ p, v) => (p.skills || []).some(s => has(s, v)) || has(p.summary, v),
+      comp: (/** @type {Person} */ p, v) => has((pos(p)[0] || {}).company, v),
+      pastco: (/** @type {Person} */ p, v) =>
         pos(p)
           .slice(1)
           .some(x => has(x.company, v)),
-      ind: (p, v) => pos(p).some(x => has(x.industry, v)),
-      key: (p, v) =>
+      ind: (/** @type {Person} */ p, v) => pos(p).some(x => has(x.industry, v)),
+      key: (/** @type {Person} */ p, v) =>
         v
           .split(/\s+OR\s+/i)
           .some(w => has([p.headline, p.summary, ...pos(p).map(x => [x.title, x.description].join(" "))].join(" "), w)),
-      lang: (p, v) => (p.languages || []).some(l => has(l.name, v)),
-      school: (p, v) => (p.education || []).some(x => has(x.school, v)),
-      degree: (p, v) => (p.education || []).some(x => has(x.degree, v)),
-      field: (p, v) => (p.education || []).some(x => has(x.field, v))
+      lang: (/** @type {Person} */ p, v) => (p.languages || []).some(l => has(l.name, v)),
+      school: (/** @type {Person} */ p, v) => (p.education || []).some(x => has(x.school, v)),
+      degree: (/** @type {Person} */ p, v) => (p.education || []).some(x => has(x.degree, v)),
+      field: (/** @type {Person} */ p, v) => (p.education || []).some(x => has(x.field, v))
     };
     const RANGE = {
-      years: p => p.years_total,
-      yrsco: p => ((pos(p)[0] || {}).from ? 2026 - pos(p)[0].from : null),
-      yrspos: p => ((pos(p)[0] || {}).from ? 2026 - pos(p)[0].from : null),
-      grad: p => Math.max(0, ...(p.education || []).map(x => +x.to || 0)) || null
+      years: (/** @type {Person} */ p) => p.years_total,
+      yrsco: (/** @type {Person} */ p) => ((pos(p)[0] || {}).from ? 2026 - pos(p)[0].from : null),
+      yrspos: (/** @type {Person} */ p) => ((pos(p)[0] || {}).from ? 2026 - pos(p)[0].from : null),
+      grad: (/** @type {Person} */ p) => Math.max(0, ...(p.education || []).map(x => +x.to || 0)) || null
     };
     const readable = c => !!(TEST[c.id] || RANGE[c.id]);
-    function matchApp(K, X, crit) {
+    function matchApp(/** @type {App} */ K, /** @type {Needs} */ X, crit) {
       const use = crit.filter(readable);
       return K.P.filter(p =>
         use.every(c => {
@@ -3196,7 +3340,7 @@ export function start() {
       ).sort((a, b) => (X.scoreOf(b) || 0) - (X.scoreOf(a) || 0));
     }
     /* Write the changed keys of a search into its item of X.searches. Plain JSON only. */
-    function put(K, S, keys) {
+    function put(/** @type {App} */ K, /** @type {SearchRec} */ S, keys) {
       const X = data(K),
         it = X.searches[S.at];
       if (!it) return;
@@ -3210,23 +3354,24 @@ export function start() {
     /* ---- a search on CRM in real mode (REAL-MODE.md, N10): after the criteria are confirmed, X.crm.people({ kind, q }) lists at most 50
      people a page; each listed person is read in full in the background (X.crm.person, then X.crm.add: 2 CRM calls each, at most 10 at
      a time) and read by the AI like any profile. "Show more" asks the next page. No write to CRM. ---- */
-    const BREAD = new Set(),
-      BQ = [];
+    const BREAD = new Set();
+    /** @type {{ K: App, S: SearchRec, id: string }[]} */
+    const BQ = [];
     let BRUN = 0,
       BTIMER = null;
-    const crmQ = S => {
+    const crmQ = (/** @type {SearchRec} */ S) => {
       if (S.bq != null) return S.bq;
-      const pick = id => (S.crit.find(c => c.id === id) || { inc: [] }).inc;
+      const pick = (/** @type {string} */ id) => (S.crit.find(c => c.id === id) || { inc: [] }).inc;
       return [...pick("titles"), ...pick("skills").slice(0, 3)].join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
     };
     /* own-match r1 (W): Best matches of the firm's own database (screen-search-own.js) writes through this screen's put and redraw */
     if (O01SO)
       O01SO.hook({
-        put: (K, S, keys) => put(K, S, keys),
-        redraw: K => bredraw(K),
-        words: (K, S) => crmRun(K, S, 1),
+        put: (/** @type {App} */ K, /** @type {SearchRec} */ S, keys) => put(K, S, keys),
+        redraw: (/** @type {App} */ K) => bredraw(K),
+        words: (/** @type {App} */ K, /** @type {SearchRec} */ S) => crmRun(K, S, 1),
         clock: () => clock(),
-        read: (K, S) => {
+        read: (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
           S.people.forEach(p => {
             if (p && p.bo && p.bo.id && !p.bfull && !BREAD.has(p.bo.id)) {
               BREAD.add(p.bo.id);
@@ -3241,13 +3386,13 @@ export function start() {
           return M && R.sel != null ? M.L[R.sel] : null;
         }
       });
-    const bredraw = K => {
+    const bredraw = (/** @type {App} */ K) => {
       clearTimeout(BTIMER);
       BTIMER = setTimeout(() => {
         if (document.querySelector("#view .scr.v-o01-searches")) again(K);
       }, 80);
     };
-    async function crmRun(K, S, page) {
+    async function crmRun(/** @type {App} */ K, /** @type {SearchRec} */ S, page) {
       const X = data(K);
       R.bErr = "";
       R.bAsk = true;
@@ -3313,7 +3458,7 @@ export function start() {
           });
       }
     }
-    const crmBar = (K, S) =>
+    const crmBar = (/** @type {App} */ K, /** @type {SearchRec} */ S) =>
       R.bErr
         ? `<div class="o01sr-berr" data-crm-err>${K.ic("circle-alert")}<span>The CRM did not answer: ${K.esc(R.bErr)}</span><button class="btn sm" data-sr-bretry>${K.ic("rotate-cw")}Try again</button></div>`
         : R.bAsk
@@ -3323,12 +3468,12 @@ export function start() {
             : S.btotal > (S.blines || []).length
               ? `<div class="o01sr-berr" data-crm-more><span>${(S.blines || []).length} of ${S.btotal} listed</span><button class="btn sm" data-sr-bmore>${K.ic("chevron-down")}Show more</button></div>`
               : "";
-    const reading = p => !!(p && p.bo && p.bo.id && BREAD.has(p.bo.id));
-    const dnc = (K, p) => {
+    const reading = (/** @type {Person} */ p) => !!(p && p.bo && p.bo.id && BREAD.has(p.bo.id));
+    const dnc = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const X = data(K);
       return typeof X.canContact === "function" && X.canContact(p) === false;
     };
-    function askJudge(K, root) {
+    function askJudge(/** @type {App} */ K, /** @type {HTMLElement} */ root) {
       const X = data(K);
       if (!AppStore || AppStore.off || typeof X.judge !== "function" || !X.critOK() || R.sel == null || R.conf || R.run)
         return;
@@ -3351,15 +3496,15 @@ export function start() {
      or when it was added from this screen; every other person of the run is new to the need. */
     /* need-found (W2, W5): in real mode a search's need is its own (the stored search's "need", its place in the list of needs). A person is "in the need"
      when that need holds it by identity (O01NEEDPPL.who: "bo:<CRM id>", else "id:<id>"), whichever search brought it; read again after a reload. */
-    const needOfS = (K, S) => {
+    const needOfS = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const X = data(K),
         it = S && S.at != null ? X.searches[S.at] : null,
         v = it ? it.need : null;
       return v != null && v !== "" && Number.isInteger(+v) ? X.needs[+v] || null : null;
     };
-    const whoP = p => (O01NEEDPPL && p ? O01NEEDPPL.who(p) : null);
+    const whoP = (/** @type {Person} */ p) => (O01NEEDPPL && p ? O01NEEDPPL.who(p) : null);
     let NW = { k: null, set: new Set() };
-    const needWho = (K, n) => {
+    const needWho = (/** @type {App} */ K, n) => {
       if (!n) return NW.set.clear(), NW.set;
       const k = [
         data(K).needs.indexOf(n),
@@ -3387,14 +3532,14 @@ export function start() {
     };
     /* the person of Moonshine for a person of a search: the person of the page with its id, else the sample agency's person whose roster id the
      sample people search answers (one person, never a second record of it); null when the page holds neither */
-    const ownOf = (K, p) => {
+    const ownOf = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const id = svcId(p);
       return id ? K.P.find(q => q && !q.pdl && (String(q.id) === id || q.roster === id)) || null : null;
     };
-    const heldOf = (K, p) =>
+    const heldOf = (/** @type {App} */ K, /** @type {Person} */ p) =>
       ownOf(K, p) || (p && p.id != null ? K.P.find(q => q && q.xf && String(q.id) === String(p.id)) : null) || p;
     /* "In the need": the need holds the person (any search brought it) at the step after found or further; a person a run found stands at the first step */
-    const inNeedW = (K, p) => {
+    const inNeedW = (/** @type {App} */ K, /** @type {Person} */ p) => {
       if (!SS || !SS.real || R.sel == null || !p) return false;
       const n = needOfS(K, model(K).L[R.sel]);
       if (!n) return false;
@@ -3402,15 +3547,16 @@ export function start() {
         q = heldOf(K, p);
       return (w.has(whoP(q)) || (q.id != null && w.has("id:" + q.id))) && (!O01NEEDPPL || O01NEEDPPL.step(n, q) >= 1);
     };
-    const inNeed = (K, p) => pst(K, p) >= 1 || R.added.has(pid(K, p)) || inNeedW(K, p);
+    const inNeed = (/** @type {App} */ K, /** @type {Person} */ p) =>
+      pst(K, p) >= 1 || R.added.has(pid(K, p)) || inNeedW(K, p);
     /* need n holds person p (any step), and: p is in the need of search S (held at the step after found or further), for the list of searches */
-    const heldIn = (K, n, p) => {
+    const heldIn = (/** @type {App} */ K, n, /** @type {Person} */ p) => {
       if (!n || !p || !O01NEEDPPL) return false;
       const w = needWho(K, n),
         q = heldOf(K, p);
       return w.has(whoP(q)) || (q.id != null && w.has("id:" + q.id));
     };
-    const inNeedOf = (K, S, p) => {
+    const inNeedOf = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Person} */ p) => {
       const n = SS && SS.real ? needOfS(K, S) : null;
       return !!n && heldIn(K, n, p) && O01NEEDPPL.step(n, heldOf(K, p)) >= 1;
     };
@@ -3422,10 +3568,10 @@ export function start() {
         : `${d.getDate()} ${MONTH[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
     /* Such a person sits in one folded group at the bottom, greyed, with no rank and a grey ring. */
-    const askLine = (K, i) =>
+    const askLine = (/** @type {App} */ K, /** @type {number} */ i) =>
       `<span class="o01sr-ask" data-ask-add>Fails a must-have. Add anyway?<button class="o01lk" data-sr-add-yes="${i}">Add anyway</button><button class="o01lk" data-sr-add-no>Cancel</button></span>`;
     /* The order before the score: 0 every must-have is met, 1 one is to check, 2 one is failed */
-    const mustRankOf = (K, p) => {
+    const mustRankOf = (/** @type {App} */ K, /** @type {Person} */ p) => {
       if (p && p.lite && p.vendor === "renidly") return 0;
       if (p && RDH.has(p))
         return 0; /* renidly-full F2: a person read during a round still going stays in its place until the end */
@@ -3436,7 +3582,7 @@ export function start() {
     const isOut = (K, p) => mustRankOf(K, p) === 2;
     /* Add to the need: a person of Moonshine still "To review" becomes kept in the need (K.D, saved as "data"), so the need and its pipeline show it.
      A person further on (contacted, replied) keeps the stage. A person from People Data Labs stays on this screen only. */
-    const keepInNeed = K => {
+    const keepInNeed = (/** @type {App} */ K) => {
       let ch = false;
       R.added.forEach(i => {
         const p = i >= 0 ? K.P[i] : null;
@@ -3447,7 +3593,7 @@ export function start() {
       });
       if (ch) data(K).save("data");
     };
-    const keepAdded0 = K => {
+    const keepAdded0 = (/** @type {App} */ K) => {
       keepInNeed(K);
       const m = MY();
       m.added = [...new Set([...(m.added || []), ...[...R.added].map(i => K.P[i] && K.P[i].id).filter(Boolean)])];
@@ -3463,7 +3609,12 @@ export function start() {
     /* meta.s: the step the people take (default 1, "Add to the need"; a run's people 0, found); meta.run, meta.sx: the run and the place of the search that
      found them (the need page marks them New while that run is the search's last). A person the need holds at a lower step is moved up to meta.s
      (counted as added); never down. */
-    function addPeople(K, n, qs, meta) {
+    function addPeople(
+      /** @type {App} */ K,
+      /** @type {Need} */ n,
+      /** @type {Person[]} */ qs,
+      /** @type {AddMeta | undefined} */ meta
+    ) {
       meta = meta || {};
       n.added = Array.isArray(n.added) ? n.added : [];
       let added = 0,
@@ -3532,7 +3683,7 @@ export function start() {
     }
     /* The people of a run of a search are found people of its need (the first step), written by the run: each page of every run comes here (addRunPeople),
      a run read again after a reload too (a person the need holds already is not added twice). Real mode, a search with a need. */
-    function runToNeed(K, i, ps) {
+    function runToNeed(/** @type {App} */ K, /** @type {number} */ i, ps) {
       const S = model(K).L[i],
         X = data(K),
         n = SS && SS.real && S ? needOfS(K, S) : null;
@@ -3559,23 +3710,26 @@ export function start() {
     /* need-found (W1, W2): real mode, a search with a need. Each person added (places of this page, a found person's place is negative) joins the need through
      addPeople. A CRM person not yet among the people of Moonshine joins them (saved with "data").
      Returns a Promise of { need, added, had, failed }. Sample mode, or a search with no need: today's behaviour, need null. */
-    const keepAdded = (K, places) => {
+    const keepAdded = (/** @type {App} */ K, places) => {
       keepAdded0(K);
       const X = data(K),
         S = R.sel != null ? model(K).L[R.sel] : null,
         n = SS && SS.real ? needOfS(K, S) : null;
       if (!n) return Promise.resolve({ need: null, added: 0, had: 0, failed: [] });
       let dataCh = false;
-      const failed = [],
-        short = [];
+      /** @type {Person[]} */
+      const failed = [];
+      /** @type {Person[]} */
+      const short = [];
       /* renidly-info B2: a lite renidly person is read in full first (POST people-search/person { runId, ids }, at most 50 ids a call); the found
        record keeps the run's id (runId) for the person page's "Get full info"; one whose record could not be read is added with what its line holds */
       const rnAll = places.map(i => per(K, i)).filter(p => p && p.vendor === "renidly");
       rnAll.forEach(p => {
         if (!p.runId && S && S.runId) p.runId = S.runId;
       });
-      const lite = rnAll.filter(p => p.lite && p.runId),
-        calls = [];
+      const lite = rnAll.filter(p => p.lite && p.runId);
+      /** @type {[string, Person[]][]} */
+      const calls = [];
       [...new Set(lite.map(p => p.runId))].forEach(rid => {
         const ps = lite.filter(p => p.runId === rid);
         for (let k = 0; k < ps.length; k += 50) calls.push([rid, ps.slice(k, k + 50)]);
@@ -3591,7 +3745,7 @@ export function start() {
             body: JSON.stringify({ runId: rid, ids: ps.map(svcId) })
           })
             .then(r => (r.ok ? r.json() : null))
-            .then(j => {
+            .then((/** @type {RunAnswer | null} */ j) => {
               const got = new Map(
                 (j && Array.isArray(j.people) ? j.people : [])
                   .filter(x => x && x.lite !== true)
@@ -3663,14 +3817,14 @@ export function start() {
     /* After Save, go() adds them as before (keepAdded, unchanged, a Promise);
      then one choice a person is stored (O01REASON.save), none for a person keepAdded reports as failed. A person already in the need is not asked; a search with no need asks nothing. Cancel or Escape: nothing changes.
      The need of a search: its stored need; in sample mode the two seed searches (no need written) are the sample need's (screen-need.js searchesOf). */
-    const needAsk = (K, S) => {
+    const needAsk = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const n = needOfS(K, S);
       if (n || !S || S.at == null) return n;
       const X = data(K),
         it = X.searches[S.at];
       return !X.real && it && it.need == null ? X.needs.find(x => x && x.i === 0) || null : null;
     };
-    const askYes = (K, places, go) => {
+    const askYes = (/** @type {App} */ K, places, go) => {
       const RS = O01REASON,
         S = R.sel != null ? model(K).L[R.sel] : null,
         n = RS ? needAsk(K, S) : null;
@@ -3694,7 +3848,7 @@ export function start() {
         Promise.resolve(go()).then(ka => {
           const bad = new Set((ka && ka.failed) || []),
             after = real && ka && ka.need;
-          const got = p => {
+          const got = (/** @type {Person} */ p) => {
             if (bad.has(p)) return false;
             if (!after) return true;
             NW.k = null;
@@ -3708,7 +3862,8 @@ export function start() {
       });
     };
     /* the message of an add: "added to the need" only when a need got the person */
-    const addMsg = (K, r, one, k, tail) =>
+    /** @param {string} [tail] */
+    const addMsg = (/** @type {App} */ K, r, one, /** @type {number} */ k, tail) =>
       r.failed && r.failed.length
         ? `${r.failed.map(p => p.short || p.name || "This person").join(", ")} could not be saved. Try again.`
         : !r.need
@@ -3723,7 +3878,7 @@ export function start() {
               ? `${one} added to the need${tail || ""}`
               : `${r.added} people added to the need${r.had ? `, ${r.had} already in it` : ""}`;
     /* A real run over the people already in Moonshine: the chosen fields filter K.P. The result, the new people and the run are kept in the search. */
-    function runApp(K, S) {
+    function runApp(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const X = data(K),
         prev = new Set(S.people.map(p => p.id)),
         hits = matchApp(K, X, S.crit),
@@ -3738,7 +3893,7 @@ export function start() {
         ids: hits.map(p => p.id),
         newIds: [...nw]
       });
-      S.isNew = p => nw.has(p.id);
+      S.isNew = (/** @type {Person} */ p) => nw.has(p.id);
       S.foundAt = () => S.last;
       S.runs = [...RUNS(S.runs), [S.last, nw.size, hits.length]].slice(-12);
       put(K, S, ["found", "fresh", "last", "runs", "ids", "newIds", "state"]);
@@ -3762,6 +3917,7 @@ export function start() {
     const valsOf = g => [...new Set([...g.inc, ...g.exc, ...(g.sug || []), ...(g.opts || []).map(o => o[0])])];
 
     /* ---------------- the state of the page ---------------- */
+    /** @type {RState} */
     const R = {
       last: "",
       sel: null,
@@ -3789,13 +3945,13 @@ export function start() {
     };
     let TIMER = null;
     const INNER = ["aside.o01sr-pp .o01pb", "[data-sr-fullbox] .o01sr-fb"];
-    const again = K => {
-      const r = document.querySelector("#view .scr"),
-        w = r && r.querySelector(".o01bw");
+    const again = (/** @type {App} */ K) => {
+      const r = q1(document, "#view .scr"),
+        w = r && q1(r, ".o01bw");
       R.top = r ? r.scrollTop : 0;
       R.sl = w ? w.scrollLeft : 0;
       R.inner = INNER.map(q => {
-        const e = r && r.querySelector(q);
+        const e = r && q1(r, q);
         return e ? e.scrollTop : null;
       });
       R.keep = true;
@@ -3803,10 +3959,11 @@ export function start() {
       K.redraw();
     };
     const still = () => document.documentElement.classList.contains("still");
-    const near = K => p => /brussel|antwerp|anvers|bruxelles/i.test(K.city(p) + " " + (p.location || ""));
+    const near = (/** @type {App} */ K) => p =>
+      /brussel|antwerp|anvers|bruxelles/i.test(K.city(p) + " " + (p.location || ""));
 
     /* The criteria of the open search, with the change of the chat applied or not. */
-    function critOf(K, S) {
+    function critOf(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       if (S.k !== "a" || R.chg !== 1) return S.crit;
       return S.crit.map(g =>
         g.id === "loc" ? { ...g, inc: ["Brussels", "Antwerp"], add: ["Brussels", "Antwerp"], del: g.inc } : g
@@ -3815,7 +3972,7 @@ export function start() {
     /* A CRM person's availability on their row, and the mark "date passed" when the server says the date is past (overdue); such a person
      comes first in the list (the server's order, kept by the table's sort) */
     const DATE_PASSED_TIP = "Their availability date in the CRM is past. The CRM may not be up to date.";
-    const avail = (K, p) => {
+    const avail = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const b = p && p.bo;
       if (!b || !b.availability) return "";
       const d = String(b.availability).slice(0, 10),
@@ -3827,12 +3984,15 @@ export function start() {
           : "Free on " + new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
       return `<i class="o01sr-avl ${Number.isFinite(t) && t > now ? "later" : ""}" data-avail="${K.esc(d)}" data-tip="${K.esc("Availability in the CRM: " + d)}">${K.esc(l)}</i>${b.overdue ? `<span class="o01sr-od" data-date-passed data-tip="${DATE_PASSED_TIP}" title="${DATE_PASSED_TIP}">date passed</span>` : ""}`;
     };
-    const od = p => !!(p && p.bo && p.bo.overdue);
-    function rowsOf(K, S) {
+    const od = (/** @type {Person} */ p) => !!(p && p.bo && p.bo.overdue);
+    function rowsOf(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       let rows = S.people.slice();
       if (S.k === "a" && R.chg === 1) rows = rows.filter(near(K));
       const f =
-        { score: p => sc(K, p) || 0, name: p => String(p.short || "").toLowerCase() }[R.sort.k] || (p => sc(K, p) || 0);
+        {
+          score: (/** @type {Person} */ p) => sc(K, p) || 0,
+          name: (/** @type {Person} */ p) => String(p.short || "").toLowerCase()
+        }[R.sort.k] || (p => sc(K, p) || 0);
       {
         const st = RD.get(S);
         if (st && !st.end && st.ord) {
@@ -3860,7 +4020,7 @@ export function start() {
     }
 
     /* ---------------- small parts ---------------- */
-    const stPill = (K, S, i) =>
+    const stPill = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {number} */ i) =>
       R.busy.has(i) || (R.run && R.sel === i)
         ? `<span class="pill t-info o01sr-runp"><i class="o01sr-spin"></i>Running</span>`
         : S.paused
@@ -3872,9 +4032,9 @@ export function start() {
               : S.state === "Running"
                 ? `<span class="pill t-good"><i class="live"></i>Running</span>`
                 : `<span class="pill t-good"><i class="live"></i>Scheduled</span>`; /* "Running": a search kept running (not paused), as stored */
-    const dots = (K, f) =>
+    const dots = (/** @type {App} */ K, f) =>
       `<span class="o01sr-wk" data-tip="${f.rep === "week" ? "Days of the week it runs" : "It runs " + (f.rep === "once" ? "once" : "every " + UNIT[f.rep][0])}">${DAY.map((d, i) => `<i class="${f.rep === "week" ? (f.days.includes(i) ? "on" : "") : f.rep === "day" || f.rep === "hour" ? "on" : ""}">${d[0]}</i>`).join("")}</span>`;
-    const spark = (K, S) => {
+    const spark = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const R = RUNS(S.runs),
         m = Math.max(1, ...R.map(r => r[1]));
       return `<span class="o01sr-sp">${R.map(r => `<i style="--h:${Math.max(0.08, r[1] / m)}" class="${r[1] ? "" : "z"}" data-tip="${K.esc(r[0])}: ${r[1]} new"></i>`).join("")}</span>`;
@@ -3882,9 +4042,9 @@ export function start() {
 
     /* ---------------- the list of searches ---------------- */
     /* ---- the list in real mode (REAL-MODE.md): the searches the store holds, no seed, no invented figure; a calm empty state ---- */
-    function listReal(K, X, M) {
+    function listReal(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Model} */ M) {
       const n = X.open,
-        LS = M.L.map((S, i) => [S, i]).filter(([S]) => !S.archived),
+        LS = M.L.map(/** @returns {[SearchRec, number]} */ (S, i) => [S, i]).filter(([S]) => !S.archived),
         ppl = new Set();
       LS.forEach(([S]) => S.people.forEach(p => ppl.add(p)));
       const all = [...ppl],
@@ -3914,7 +4074,10 @@ export function start() {
         ["Put in the need", inN, "bookmark", `of ${all.length} found`],
         ["Next run", nx, "clock", "Every search of this need"]
       ];
-      const row = (S, i) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
+      const row = (
+        /** @type {SearchRec} */ S,
+        i
+      ) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
         <span class="tile t-soft o01sr-src ${S.cls || S.k}">${K.ic(S.ic)}</span>
         <span class="o01sr-nm"><span class="o01sr-nmr"><b title="${K.esc(O01SNAME ? O01SNAME(S) : S.name)}">${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</b>${latestOf(M) === S ? `<i class="o01sr-ait o01sr-latest" data-sr-latest>latest</i>` : ""}</span><small>${S.sentence && !S.named ? "From a sentence · " : ""}${S.crit
           .slice(0, 4)
@@ -3948,27 +4111,27 @@ export function start() {
     /* part G (G2): the list holds every search the store keeps (drive-empty-view L2 lists them all), so its title says what it holds: "Searches
      of this need" while each belongs to the open need (the rule of state=confirm: a search with no need belongs to the first need), else
      "Searches of every need"; one quiet line counts those of other needs */
-    const ofNeed = (X, S) => {
+    const ofNeed = (/** @type {Needs} */ X, /** @type {SearchRec} */ S) => {
       if (!X.open || S.at == null) return true;
       const it = X.searches[S.at] || {},
         nd = X.openPlace();
       return it.need == null ? nd === 0 : it.need === nd;
     };
-    const lstTitle = (X, M) =>
+    const lstTitle = (/** @type {Needs} */ X, /** @type {Model} */ M) =>
       M.L.some(S => !S.archived && !S.draft && S.at != null && !ofNeed(X, S))
         ? "Searches of every need"
         : "Searches of this need";
-    const others = (K, X, M) => {
+    const others = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Model} */ M) => {
       const k = M.L.filter(S => !S.archived && !S.draft && S.at != null && !ofNeed(X, S)).length;
       return k
         ? `<p class="muted o01sr-oth" data-sr-others>${K.ic("info")}${k} ${k === 1 ? "search belongs" : "searches belong"} to other needs: each is named in this list.</p>`
         : "";
     };
     /* part H (H3): the criteria line, opened or closed, grows or shrinks from its last height in 180 ms (height and opacity), with no jump at the end */
-    function critAnim(root) {
+    function critAnim(/** @type {HTMLElement} */ root) {
       const from = R.clFrom;
       R.clFrom = null;
-      const l = root.querySelector("[data-crit-line]");
+      const l = q1(root, "[data-crit-line]");
       if (
         from == null ||
         !l ||
@@ -3986,13 +4149,13 @@ export function start() {
         ],
         { duration: 180, easing: ease }
       );
-      const rows = l.querySelector(".o01sr-crl-rows, .o01sr-crl-gs");
+      const rows = q1(l, ".o01sr-crl-rows, .o01sr-crl-gs");
       if (rows) rows.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: ease });
     }
     /* part H (H11): "Lines a to b of N": the lines of the table seen in the window (the drawn foot), counted on each scroll */
     function linesSeen() {
-      const el = document.querySelector("#view .o01sr-res [data-sr-lines]"),
-        sc = document.querySelector("#view .scr");
+      const el = q1(document, "#view .o01sr-res [data-sr-lines]"),
+        sc = q1(document, "#view .scr");
       if (!el || !sc) return;
       const rs = [...document.querySelectorAll("#view .o01sr-res .o01tb.ppl [data-sr-person]")].filter(
           r => !r.hidden && r.offsetHeight
@@ -4015,10 +4178,10 @@ export function start() {
     }
     /* part H (H1): the table's own mark "N more columns" (screen-table.js) would float over a cell; on this page it is hidden (lane-searches.css)
      and its count is told in the People card's head line, beside Columns. It follows the mark each time the table sets it. */
-    function colsOut(root) {
-      const card = root.querySelector(".o01sr-res"),
-        mc = card && card.querySelector(".o01nt-mc"),
-        out = card && card.querySelector("[data-sr-colsout]");
+    function colsOut(/** @type {HTMLElement} */ root) {
+      const card = q1(root, ".o01sr-res"),
+        mc = card && q1(card, ".o01nt-mc"),
+        out = card && q1(card, "[data-sr-colsout]");
       if (card && O01SO) O01SO.findFit(card); /* own-match r4 (R6b): no room: Find a person folds to its icon */
       if (!out) return;
       const put = () => {
@@ -4042,7 +4205,7 @@ export function start() {
       if (!mc && !card.__o01sr) {
         card.__o01sr = true;
         const ob = new MutationObserver(() => {
-          if (card.querySelector(":scope > .o01nt-mc")) {
+          if (q1(card, ":scope > .o01nt-mc")) {
             ob.disconnect();
             colsOut(root);
           }
@@ -4052,17 +4215,19 @@ export function start() {
     } /* the mark is added by the table after the first frame */
     /* F5: the list newest first by creation time; rows with none (the sample ones) keep their order after the dated ones */
     const byNew = LS => [...LS].sort((a, b) => (b[0].created || 0) - (a[0].created || 0) || a[1] - b[1]);
-    const latestOf = M => {
+    const latestOf = (/** @type {Model} */ M) => {
       const d = M.L.filter(S => !S.archived && S.created).sort((a, b) => b.created - a.created)[0];
       return d && Date.now() - d.created < 864e5 ? d : null;
     };
-    function list(K, X, M) {
+    function list(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Model} */ M) {
       if (M.real) return listReal(K, X, M);
       const L = M.L.slice(0, 2),
         n = X.open,
         nw = M.top.filter(L[0].isNew),
         sel = M.top.filter(p => pst(K, p) >= 1).length;
-      const LS = M.L.map((S, i) => [S, i]).filter(([S]) => !S.draft && S.at != null && !S.archived),
+      const LS = M.L.map(/** @returns {[SearchRec, number]} */ (S, i) => [S, i]).filter(
+          ([S]) => !S.draft && S.at != null && !S.archived
+        ),
         narc = M.L.filter(S => S.archived).length;
       const nx = nextOf(L[0].f);
       const kp = [
@@ -4071,7 +4236,10 @@ export function start() {
         ["Put in the need", sel, "bookmark", `of ${M.top.length} found`],
         ["Next run", L[0].paused ? "Paused" : nx, "clock", K.esc(L[0].name)]
       ];
-      const row = (S, i) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
+      const row = (
+        /** @type {SearchRec} */ S,
+        i
+      ) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
         <span class="tile t-soft o01sr-src ${S.cls || S.k}">${K.ic(S.ic)}</span>
         <span class="o01sr-nm"><span class="o01sr-nmr"><b title="${K.esc(O01SNAME ? O01SNAME(S) : S.name)}">${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</b>${latestOf(M) === S ? `<i class="o01sr-ait o01sr-latest" data-sr-latest>latest</i>` : ""}</span><small>${S.sentence && !S.named ? "From a sentence · " : ""}${S.crit
           .slice(0, 4)
@@ -4114,7 +4282,7 @@ export function start() {
     }
 
     /* ---------------- the schedule sheet ---------------- */
-    function schedSheet(K, S) {
+    function schedSheet(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const f = R.draft,
         reps = [
           ["once", "Once"],
@@ -4132,10 +4300,11 @@ export function start() {
         ["Every 3 months", { rep: "month", n: 3 }],
         ["Every 4 months", { rep: "month", n: 4 }]
       ];
-      const isPre = p =>
+      const isPre = (/** @type {Person} */ p) =>
         Object.keys(p).every(k => (k === "days" ? (f.days || []).join() === p.days.join() : f[k] === p[k]));
       const nx = nextRuns(f, 3);
-      const line = (l, body) => `<div class="o01sr-sr"><span>${l}</span><div>${body}</div></div>`;
+      const line = (/** @type {string} */ l, /** @type {string} */ body) =>
+        `<div class="o01sr-sr"><span>${l}</span><div>${body}</div></div>`;
       return `<div class="o01ov" data-sr-shut><div class="o01sheet o01sr-sh" data-sr-in>
       <header><span class="tile sm t-soft">${K.ic("calendar-clock")}</span><h2>Schedule</h2><span class="muted o01sr-shn" data-tip="${K.esc(O01SNAME ? O01SNAME(S) : S.name)}">${K.ic(S.ic)}${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</span><span class="sp"></span><button class="btn icon sm" data-sr-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb">
@@ -4161,7 +4330,7 @@ export function start() {
     }
 
     /* ---------------- the people-search fields of a search (X.groups), kept in the search ---------------- */
-    function fieldSheet(K, X, S) {
+    function fieldSheet(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {SearchRec} */ S) {
       const D = R.fd,
         crit = critFrom(X, D.f, []),
         hits = matchApp(K, X, crit).length,
@@ -4208,9 +4377,11 @@ export function start() {
     /*
      The find field, tick-all, the arrows and the judge work on the list of people shown (R._shown), never on the drawn rows. */
     const SWMIN = 150,
-      SWOVER = 800,
-      SW = { HT: new Map(), est: 61, wy: 0, wvh: 0, w: null, sc: null, on: null };
-    function swHtml(list) {
+      SWOVER = 800;
+    /** @type {{ HT: Map<string, number>, est: number, wy: number, wvh: number, w: { list: SwRow[], off: Float64Array, i0: number, i1: number, all?: number } | null, sc: HTMLElement | null, on: (() => void) | null }} */
+    const SW = { HT: new Map(), est: 61, wy: 0, wvh: 0, w: null, sc: null, on: null };
+    /** @typedef {{ k: string, h?: number, f: () => string }} SwRow */
+    function swHtml(/** @type {SwRow[]} */ list) {
       const n = list.length,
         off = new Float64Array(n + 1);
       for (let i = 0; i < n; i++) off[i + 1] = off[i] + (SW.HT.get(list[i].k) || list[i].h || SW.est);
@@ -4225,7 +4396,7 @@ export function start() {
       let i1 = i0;
       while (i1 < n && off[i1] < y1 + SWOVER) i1++;
       SW.w = { list, off, i0, i1 };
-      const sp = (w, h) =>
+      const sp = (/** @type {string} */ w, /** @type {number} */ h) =>
         `<div class="o01nt-sp" data-sr-sp="${w}" style="height:${Math.round(h)}px;flex:none" aria-hidden="true"></div>`;
       return (
         sp("t", off[i0]) +
@@ -4238,7 +4409,7 @@ export function start() {
     }
     function swMeasure(b) {
       let plain = 0;
-      b.querySelectorAll(":scope > [data-sr-person], :scope > [data-out-group]").forEach(e => {
+      qa(b, ":scope > [data-sr-person], :scope > [data-out-group]").forEach(e => {
         const h = e.offsetHeight;
         if (!h) return;
         const k = e.dataset.srPerson != null ? "r" + e.dataset.srPerson : "og";
@@ -4250,12 +4421,13 @@ export function start() {
       });
       if (plain) SW.est = plain;
     }
+    /** @param {boolean} [force] */
     function swSlide(force) {
-      const b = document.querySelector("#view [data-sr-body]"),
+      const b = q1(document, "#view [data-sr-body]"),
         w = SW.w;
       if (!b || !w) return;
-      const sp = b.querySelector('[data-sr-sp="t"]'),
-        sc = document.querySelector("#view .scr");
+      const sp = q1(b, '[data-sr-sp="t"]'),
+        sc = q1(document, "#view .scr");
       swMeasure(b);
       if (!sp || !sc || w.all) return;
       const y0 = sc.getBoundingClientRect().top - sp.getBoundingClientRect().top,
@@ -4276,7 +4448,7 @@ export function start() {
       swMeasure(b);
       const K = APP;
       if (K && K.icons) K.icons();
-      const a2 = aid != null && b.querySelector(`:scope > [data-sr-person="${aid}"]`);
+      const a2 = aid != null && q1(b, `:scope > [data-sr-person="${aid}"]`);
       if (a2) {
         const d = a2.getBoundingClientRect().top - ay;
         if (Math.abs(d) >= 1) sc.scrollTop += d;
@@ -4285,13 +4457,13 @@ export function start() {
       if (bw && O01TABLE && O01TABLE.edge) O01TABLE.edge(bw);
     }
     /* the arrows: a person not drawn yet is scrolled to first */
-    function swReveal(i) {
+    function swReveal(/** @type {number} */ i) {
       const w = SW.w,
-        sc = document.querySelector("#view .scr");
+        sc = q1(document, "#view .scr");
       if (!w || w.all || !sc) return;
       const j = w.list.findIndex(it => it.k === "r" + i);
       if (j < 0) return; /* drawn or not: brought into view */
-      const sp = document.querySelector('#view [data-sr-sp="t"]');
+      const sp = q1(document, '#view [data-sr-sp="t"]');
       if (!sp) return;
       const y0 = sc.getBoundingClientRect().top - sp.getBoundingClientRect().top;
       const dy =
@@ -4313,7 +4485,7 @@ export function start() {
       shown: () => (R._shown || []).slice()
     };
     const QS = new WeakMap(); /* the text the find field reads, per person, kept while the four fields are the same */
-    const qOf = (K, p) => {
+    const qOf = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const c = K.city(p),
         e = QS.get(p);
       if (e && e.n === p.name && e.s === p.short && e.c === p.current && e.y === c) return e.q;
@@ -4324,12 +4496,18 @@ export function start() {
     /* Education hides at 1340 px
      and less, Skills and Education while a panel is docked beside the list; "Columns" hides or shows any of them (kept in ui.searches). */
     const COLW = 1340;
-    const colsOf = (K, X, M, S, dock) => {
+    const colsOf = (
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {Model} */ M,
+      /** @type {SearchRec} */ S,
+      /** @type {boolean} */ dock
+    ) => {
       const hid = new Set((MY().hide || []).filter(x => typeof x === "string")),
         narrow = innerWidth <= COLW || dock;
       const h = {
-        avail: p => avail(K, p),
-        score: p =>
+        avail: (/** @type {Person} */ p) => avail(K, p),
+        score: (/** @type {Person} */ p) =>
           isOut(K, p)
             ? `<span class="o01sr-outring" data-out-ring data-tip="Out of the list: fails a must-have">${ring(K, p, 32)}</span>`
             : sc(K, p) == null && !X.critOK()
@@ -4352,19 +4530,28 @@ export function start() {
       ["edu", "Education"],
       ["contact", "Contact"]
     ];
-    const colsMenu = K => {
+    const colsMenu = () => {
       const hid = new Set(MY().hide || []);
       return `<span class="o01sr-cm" data-cols-menu role="menu">${COLN.map(([id, l]) => `<label class="o01sr-cmi"><input type="checkbox" data-sr-colt="${id}" ${hid.has(id) ? "" : "checked"}><span>${l}</span></label>`).join("")}<small>Education hides in a small window; Skills and Education while a panel is open.</small></span>`;
     };
-    function table(K, X, M, S, rows, sel, skel, dock) {
+    function table(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      M,
+      S,
+      rows,
+      sel,
+      /** @type {number} */ skel,
+      /** @type {boolean} */ dock
+    ) {
       const wd = isWd(S),
         all = colsOf(K, X, M, S, dock),
         gt = ["38px", dock ? "minmax(180px,1.2fr)" : "minmax(200px,1.25fr)", ...all.map(c => c.w)].join(" ");
       const arrow = k => (R.sort.k === k ? K.ic(R.sort.d < 0 ? "arrow-down" : "arrow-up") : "");
-      const sorth = (k, inner) =>
+      const sorth = (k, /** @type {string} */ inner) =>
         `<button class="o01sh ${R.sort.k === k ? "on" : ""}" data-sr-sort="${k}" data-tip="Sort the table by this column">${inner}${arrow(k)}</button>`;
       const sim = !!simOf(K, S);
-      const row = p => {
+      const row = (/** @type {Person} */ p) => {
         const i = pid(K, p),
           tk = R.tick.has(i),
           q = qOf(K, p),
@@ -4381,7 +4568,7 @@ export function start() {
       return `<div class="o01bw o01sr-bw" data-cols="${all.map(c => c.id).join(" ")}"><div class="o01tb ppl big o01sr-tb" style="--gt:${gt}">
         <div class="o01tr th"><span class="bc bs0"><label class="o01ck" data-tip="Tick every person"><input type="checkbox" data-sr-tickall ${rows.length && rows.every(p => R.tick.has(pid(K, p))) ? "checked" : ""}></label></span><span class="bc bs1">${sorth("name", "Person")}</span>${all.map(c => `<span class="bc ${c.cl || ""} c-${c.id}" data-col="${c.id}">${c.sort ? sorth(c.sort, K.esc(c.l)) : K.esc(c.l)}</span>`).join("")}</div>
         <div class="o01sr-body" data-sr-body style="display:contents">${(R._mk = () => {
-          const hit = p => !R.find || qOf(K, p).includes(R.find),
+          const hit = (/** @type {Person} */ p) => !R.find || qOf(K, p).includes(R.find),
             inL = rows.filter(p => !isOut(K, p) && hit(p)),
             o = rows.filter(p => isOut(K, p)),
             oV = R.outOpen ? o.filter(hit) : [];
@@ -4411,14 +4598,14 @@ export function start() {
      a person from People Data Labs. A second click on the control or Escape returns to the panel beside the list. */
     /* The match part: each must-have with its mark and a word, each nice-to-have with its value, weight and points (the value counted
      with how sure the reading is, times the weight: data.js model.pts), then the sum of the points that makes the score. */
-    function matchParts(K, X, p, v) {
+    function matchParts(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person} */ p, v) {
       /* The numbers of the Score table of Criteria, from the same functions (X.model.read, pts, score). One row per criterion; the sum
        line holds the match number, shown once with the ring. */
       const MD = X.model,
         W = MD.scored.reduce((a, c) => a + (MD.S.w[c.id] || 0), 0);
       let sum = 0;
       const word = r => `<span class="o01sr-mw" data-mark>${saidOf(r)}</span>`;
-      const link = c =>
+      const link = (/** @type {Criterion} */ c) =>
         `<a class="lnk o01sr-hl" data-go="o01-criteria" data-arg="crit=${K.esc(encodeURIComponent(c.id))}&p=${K.esc(encodeURIComponent(p.id))}">How this is computed</a>`;
       const rows = MD.crit
         .map(c => {
@@ -4445,7 +4632,7 @@ export function start() {
 
     /* The Contact block of a person found by People Data Labs: work email, personal emails, phone numbers, other profile links; each only
      when the record holds it, and no block when it holds none. */
-    function contactRows(K, p, liOnly) {
+    function contactRows(/** @type {App} */ K, /** @type {Person} */ p, /** @type {boolean} */ liOnly) {
       const c = p.contact || {},
         E = K.esc;
       const mails = [
@@ -4460,7 +4647,7 @@ export function start() {
             .filter(Boolean)
         )
       ];
-      const kind = a =>
+      const kind = (/** @type {string} */ a) =>
         a === str(c.workEmail)
           ? "Work"
           : (c.personalEmails || []).includes(a) || a === str(c.recommendedPersonalEmail)
@@ -4480,7 +4667,7 @@ export function start() {
               ? [{ network: "linkedin", url: str(p.linkedin) }]
               : [])
           ].slice(0, 1);
-      const row = (ic, label, html) =>
+      const row = (/** @type {string} */ ic, label, /** @type {string} */ html) =>
         `<div class="o01sr-fr"><small>${K.ic(ic)}${E(label)}</small><b>${html}</b></div>`;
       return [
         ...mails.map(a => row("mail", kind(a), `<a href="mailto:${E(a)}">${E(a)}</a>`)),
@@ -4505,7 +4692,7 @@ export function start() {
       ];
     }
     const spanOf = (a, b) => [str(a), str(b) || (a ? "now" : "")].filter(Boolean).join(" to ");
-    function profOf(p) {
+    function profOf(/** @type {Person} */ p) {
       const ps = Array.isArray(p.positions) ? p.positions.filter(x => x && (x.title || x.company)) : [],
         ed = Array.isArray(p.education) ? p.education.filter(x => x && (x.school || x.degree)) : [];
       const sk = (Array.isArray(p.skills) ? p.skills : [])
@@ -4516,11 +4703,11 @@ export function start() {
         .filter(l => l && str(l.name));
       return { ps, ed, sk, lg, about: str(p.summary) };
     }
-    const expRow = (K, x, desc) =>
+    const expRow = (/** @type {App} */ K, x, /** @type {boolean} */ desc) =>
       `<div class="o01sr-fr"><b>${K.esc(x.title || "Role not stated")}</b><small>${K.esc([x.company, spanOf(x.from, x.to), x.location].filter(Boolean).join(" · "))}</small>${desc && str(x.description) ? `<p class="o01sr-ft">${K.esc(x.description)}</p>` : ""}</div>`;
-    const eduRow = (K, x) =>
+    const eduRow = (/** @type {App} */ K, x) =>
       `<div class="o01sr-fr"><b>${K.esc(x.school || "School not stated")}</b><small>${K.esc([x.degree, x.field, spanOf(x.from, x.to)].filter(Boolean).join(" · "))}</small></div>`;
-    const langChip = (K, l) =>
+    const langChip = (/** @type {App} */ K, l) =>
       `<span class="chip sm">${K.esc(l.name)}${l.level ? `<small>${K.esc(String(l.level).toLowerCase().replace(/_/g, " "))}</small>` : ""}</span>`;
     /* most recent first: an open end (now) before an end year, then the later end, then the later start; the order given stays for a tie */
     const recent = L =>
@@ -4532,7 +4719,7 @@ export function start() {
         })
         .map(([x]) => x);
     /* The blocks of the side panel under "Found by": About, Experience, Education, Skills, Languages, Contact; a block with nothing shows nothing. */
-    function panelBlocks(K, S, p) {
+    function panelBlocks(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {Person} */ p) {
       const f = profOf(p),
         lite = !!(p && p.lite),
         E = K.esc;
@@ -4542,7 +4729,7 @@ export function start() {
       const ed = recent(f.ed).slice(0, 2),
         sk = f.sk,
         lg = f.lg;
-      const sec = (id, l, ic, body) =>
+      const sec = (/** @type {string} */ id, /** @type {string} */ l, /** @type {string} */ ic, body) =>
         `<section class="o01sr-ps" data-psec="${id}"><div class="o01lab">${K.ic(ic)}${l}</div>${body}</section>`;
       const out = [
         f.about
@@ -4603,7 +4790,12 @@ export function start() {
             : "";
       return `${wait}${out.length ? `${out.join("")}<a class="lnk o01sr-pfl" data-sr-full>${K.ic("maximize-2")}Full profile</a>` : lite ? "" : `<p class="muted o01sr-pno" data-pempty>The search gave no more than this for this person.</p>`}`;
     }
-    function fullProfile(K, X, S, p) {
+    function fullProfile(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {SearchRec} */ S,
+      /** @type {Person} */ p
+    ) {
       if (p && p.vendor === "renidly" && !p.runId && S && S.runId) p.runId = S.runId;
       if (p && p.lite) loadFull(K, S, p);
       const v = sc(K, p),
@@ -4622,7 +4814,14 @@ export function start() {
         parts: q => matchParts(K, X, q, v)
       });
     }
-    function personPanel(K, X, M, S, p, rows) {
+    function personPanel(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {Model} */ M,
+      /** @type {SearchRec} */ S,
+      /** @type {Person} */ p,
+      rows
+    ) {
       const s = pst(K, p),
         MD = X.model,
         i = pid(K, p);
@@ -4658,7 +4857,7 @@ export function start() {
 
     /* search-all: before the click, what the run will take, from the smallest request the vendor allows (POST people-search/count, size 1; it
      costs one credit when anything matches). Asked once per set of criteria, on a page with the paid search (or a check's hook). */
-    function countLine(K, S) {
+    function countLine(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const sig = JSON.stringify(pdlBody(S).criteria),
         c = S.count && S.count.sig === sig ? S.count : null,
         n = v => Number(v || 0).toLocaleString("en-US");
@@ -4691,7 +4890,7 @@ export function start() {
                   body: JSON.stringify({ criteria: pdlBody(S).criteria })
                 }).then(r => (r.ok ? r.json() : null))
           )
-          .then(j => {
+          .then((/** @type {RunAnswer | null} */ j) => {
             if (!j || j.unknown || j.total == null || !Number.isFinite(+j.total)) return;
             S.count = { sig, total: +j.total, line: j.line || "" };
             put(K, S, ["count"]);
@@ -4702,7 +4901,12 @@ export function start() {
       if (!c) return "";
       return `<span class="o01sr-cn" data-c-count2>${c.total ? (c.total > 100 ? `${n(c.total)} people match. A run takes the first 100: 100 credits.` : `${n(c.total)} people match. A run takes all of them: ${n(c.total)} credits.`) : "Nobody matches these criteria."}${c.line ? `<small data-run-place>${K.esc(c.line)}</small>` : ""}</span>`;
     }
-    function confirmView(K, X, M, S) {
+    function confirmView(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {Model} */ M,
+      /** @type {SearchRec} */ S
+    ) {
       const MD = X.model,
         ok = X.critOK(),
         app = S.src === "Moonshine",
@@ -4750,7 +4954,7 @@ export function start() {
     }
     /* search-all: a search whose run is kept on the server (it.run) reads its people back after a reload, 1,000 at a time (GET run/:id?from=N
      &count=1000), and a run still marked running goes on while the page is open. Only on a page with the paid search, or with the check hook. */
-    function loadRun(K, i) {
+    function loadRun(/** @type {App} */ K, /** @type {number} */ i) {
       const M = model(K),
         S = M.L[i];
       if (!S || !S.run || !S.run.id || S.runLoad || (noPDL() && !window.__appPdlAsk)) return;
@@ -4762,7 +4966,7 @@ export function start() {
       const page = from =>
         fetch(`/api/v3/people-search/run/${encodeURIComponent(S.run.id)}?from=${from}&count=1000`)
           .then(r => (r.ok ? r.json() : null))
-          .then(j => {
+          .then((/** @type {RunAnswer | null} */ j) => {
             if (!j || !Array.isArray(j.people)) return;
             S.runId = j.runId;
             S.runAt = j.at;
@@ -4794,7 +4998,7 @@ export function start() {
     /* Their ids: the ones this page kept (run.prev) and, when the latest run kept nobody, the ones the server finds
      for it (GET people-search/runs/:id: the same caller, criteria and widen, started before it; a search saved before this change has no run.prev). Each
      earlier run is read back by GET run/:id (stored documents, no vendor call); a person already listed is not added twice. */
-    function earlier(K, i, runId, ask) {
+    function earlier(/** @type {App} */ K, /** @type {number} */ i, runId, /** @type {boolean} */ ask) {
       /* ask: the server is asked only when the latest run kept nobody (the case of K10); otherwise run.prev alone */
       const M = model(K),
         S = M.L[i];
@@ -4833,7 +5037,7 @@ export function start() {
         });
     }
     /* J30.5: a Find similar search says what it is: its seeds by name, its depth, its cap, and the step its run is at (the First search) */
-    const simFact = (K, S) => {
+    const simFact = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const sim = simOf(K, S);
       if (!sim) return "";
       const names = sim.seeds
@@ -4854,13 +5058,13 @@ export function start() {
           : "not run yet";
       return `<span data-sr-sim>Similar search from ${K.esc(names.join(", ") || "no profile")}, depth ${+sim.depth || 4}, at most ${fmtN(+sim.max || +S.max || 100)} people</span><i class="o01sr-dt">·</i><span data-sr-simstep>First search ${st}</span>`;
     };
-    const fmtN = n => Number(n).toLocaleString("en-GB");
+    const fmtN = (/** @type {number} */ n) => Number(n).toLocaleString("en-GB");
     /* a person of a similar search: the whole place and the languages, the two things each level of its run checks */
-    const simPlace = (K, p) => {
+    const simPlace = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const L = (p.languages || []).map(l => str(l && typeof l === "object" ? l.name : l)).filter(Boolean);
       return K.esc([str(p.location) || "Place not stated", L.length ? L.join(", ") : ""].filter(Boolean).join(" · "));
     };
-    function one(K, X, M, st) {
+    function one(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Model} */ M, st) {
       {
         const S0 = R.sel != null ? M.L[R.sel] : null;
         if (S0 && S0.runLost) {
@@ -4939,10 +5143,10 @@ export function start() {
       const cbar = R.clOpen
         ? O01SRL.rows(K, X, S2, {
             R,
-            tag: (id, v) => aiTag(S, id, v),
-            share: id => aiShare(K, S, id),
-            when: id => whenLabel(K, S, id),
-            extra: id => (id === "titles" ? empChip(K, S, id, true) + aiResearch(K, S) : ""),
+            tag: (/** @type {string} */ id, v) => aiTag(S, id, v),
+            share: (/** @type {string} */ id) => aiShare(K, S, id),
+            when: (/** @type {string} */ id) => whenLabel(K, S, id),
+            extra: (/** @type {string} */ id) => (id === "titles" ? empChip(K, S, id, true) + aiResearch(K, S) : ""),
             sug: sugRow,
             notes: `${aiEval(K, S, "one")}${aiReasons(K, S)}${aiLine(K, S)}`
           })
@@ -4977,7 +5181,7 @@ export function start() {
                     return q && q.vendor === "renidly";
                   }).length
                 )}<button class="btn icon sm" data-sr-untick data-tip="Clear the selection">${K.ic("x")}</button></span>`
-              : `<label class="o01in o01pf">${K.ic("search")}<input data-sr-find placeholder="Find a person" value="${K.esc(R.find)}"></label><span class="o01sr-cmw"><span class="muted o01sr-cout" data-sr-colsout hidden></span><button class="btn sm" data-sr-cols aria-expanded="${!!R.colsOpen}">${K.ic("columns-3")}Columns</button>${R.colsOpen ? colsMenu(K) : ""}</span><button class="btn sm" data-sr-export>${K.ic("download")}Export</button>`
+              : `<label class="o01in o01pf">${K.ic("search")}<input data-sr-find placeholder="Find a person" value="${K.esc(R.find)}"></label><span class="o01sr-cmw"><span class="muted o01sr-cout" data-sr-colsout hidden></span><button class="btn sm" data-sr-cols aria-expanded="${!!R.colsOpen}">${K.ic("columns-3")}Columns</button>${R.colsOpen ? colsMenu() : ""}</span><button class="btn sm" data-sr-export>${K.ic("download")}Export</button>`
           }</div>
         ${M.real && S.src === "CRM" ? (O01SO && O01SO.best(K, S) ? O01SO.bar(K, S) : crmBar(K, S)) : ""}${stripOf(K, X, S, running)}${notScored && !later && !running && !R.critPan ? O01SRS.bar(K, nIn) : ""}${running ? `<div class="o01sr-steps"><span class="ok">${K.ic("circle-check")}<b>Search ${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</b><small>${rows.length} ${rows.length === 1 ? "person" : "people"} found</small></span><i></i><span class="on"><i class="o01sr-spin"></i><b>Read the new profiles</b><small>${R.run.read} of ${R.run.tot}</small></span><i></i><span>${K.ic("circle-dashed")}<b>Score on ${X.model.crit.length} criteria</b><small>Then mark the new people</small></span></div>` : ""}
         ${notUsed(K, S)}${zeroLine(K, S)}${table(K, X, M, S, shown, sel, skel, dock)}
@@ -4993,19 +5197,19 @@ export function start() {
       <div class="o01sr-split ${side ? "dock" : ""}"><div class="o01sr-main">${body}</div>${side ? `<div class="o01sr-side ${R.critPan && !sel ? "o01sr-cps" : ""}">${side}</div>` : ""}</div></div>${R.fd ? fieldSheet(K, X, S) : ""}`;
     }
     /* search-keep K7: "N not matching" right after "In the need" (the end of the All, New, In the need group); a click shows them alone, again shows all */
-    const outTab = (K, bar, n) => {
+    const outTab = (/** @type {App} */ K, bar, n) => {
       const k = bar.indexOf("</span>"),
         b2 = `<button class="${R.seg === "out" ? "on" : ""}" data-sr-seg="out" aria-pressed="${R.seg === "out"}">Out <small class="num">${n}</small></button>`;
       return k < 0 ? bar + b2 : bar.slice(0, k) + b2 + bar.slice(k);
     };
-    const nmChip = (K, bar, n) => {
+    const nmChip = (/** @type {App} */ K, /** @type {string} */ bar, n) => {
       if (!n) return bar;
       const c = `<button class="o01sk-nm ${R.o01skNm ? "on" : ""}" data-o01sk-nm aria-pressed="${!!R.o01skNm}" data-tip="Their full record misses a required keyword group or language: kept, ranked last">${K.ic("circle-alert")}${nf(n)} not matching</button>`;
       const k = bar.indexOf("</span>");
       return k < 0 ? bar + c : bar.slice(0, k + 7) + c + bar.slice(k + 7);
     };
     /* change 3: "100 of 3,995 people read" and "Read 100 more" when the search found more than the run took */
-    const moreLine = (K, S, running) => {
+    const moreLine = (/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {boolean} */ running) => {
       const p = S.runP || {},
         f = +p.found,
         t = +p.taken;
@@ -5017,27 +5221,27 @@ export function start() {
         running
       )
         return "";
-      const n = v => v.toLocaleString("en-US");
+      const n = (/** @type {number} */ v) => v.toLocaleString("en-US");
       return `<span class="o01sr-rm" data-run-read>${n(t)} of ${n(f)} people read</span>${f > t && t < O01RUNMAX && S.runId ? /* G4 */ `<button class="btn sm" data-sr-more>${K.ic("plus")}Read ${Math.min(100, f - t, 1000 - t)} more</button>` : ""}`;
     };
     /* change 2: what the limits of the people search left out of the keywords */
     const cutText = c => {
-      const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+      const pl = (n, /** @type {string} */ a, /** @type {string} */ b) => `${n} ${n === 1 ? a : b}`;
       return `Left out by the limits of the people search (8 groups, 40 words a group, 60 characters a word): ${[c.groups ? pl(c.groups, "group", "groups") : "", c.words ? pl(c.words, "word", "words") : "", c.long ? pl(c.long, "word too long", "words too long") : ""].filter(Boolean).join(", ")}.`;
     };
-    const nIn0 = (K, S) => rowsOf(K, S).filter(p => !isOut(K, p)).length;
+    const nIn0 = (/** @type {App} */ K, /** @type {SearchRec} */ S) => rowsOf(K, S).filter(p => !isOut(K, p)).length;
 
     /* the panel docked beside the list ends at the bottom of the window, wherever the list starts (it sits under the head and the criteria) */
     function fitSide() {
-      const sd = document.querySelector("#view .o01sr-v2 .o01sr-side"),
-        sc = document.querySelector("#view .scr");
+      const sd = q1(document, "#view .o01sr-v2 .o01sr-side"),
+        sc = q1(document, "#view .scr");
       if (!sd || !sc) return;
       const top = Math.max(sd.getBoundingClientRect().top, sc.getBoundingClientRect().top);
       sd.style.setProperty("--sh", Math.max(300, Math.round(innerHeight - top - 16)) + "px");
     }
     /* the criteria line at rest shows whole chips only; the others are counted on Edit ("Edit, 2 more") */
-    function fitLine(root) {
-      const gs = root.querySelector(".o01sr-crl-gs");
+    function fitLine(/** @type {HTMLElement} */ root) {
+      const gs = q1(root, ".o01sr-crl-gs");
       if (!gs) return;
       const ch = [...gs.children];
       ch.forEach(c => {
@@ -5048,7 +5252,7 @@ export function start() {
       hid.forEach(c => {
         c.hidden = true;
       });
-      const e = root.querySelector(".o01sr-crl:not(.open) .o01sr-crl-e");
+      const e = q1(root, ".o01sr-crl:not(.open) .o01sr-crl-e");
       if (e) e.textContent = hid.length ? `Edit, ${hid.length} more` : "Edit";
     }
     /* ---------------- what to loosen, for a search whose run found nobody ----------------
@@ -5063,10 +5267,11 @@ export function start() {
       comp: "Any company",
       lang: "Any language"
     };
-    function lzChanges(X, S) {
-      const G = id => X.groups.find(g => g.id === id) || { l: id, ic: "list-checks" },
-        out = [],
-        txt = a => a.map(str).filter(Boolean).join(", ");
+    function lzChanges(/** @type {Needs} */ X, /** @type {SearchRec} */ S) {
+      /** @type {LzChange[]} */
+      const out = [];
+      const G = (/** @type {string} */ id) => X.groups.find(g => g.id === id) || { l: id, ic: "list-checks" },
+        txt = (/** @type {unknown[]} */ a) => a.map(str).filter(Boolean).join(", ");
       S.crit.forEach(c => {
         if (!c || !c.id || c.id === "rules" || !(c.inc || []).length) return;
         const g = G(c.id),
@@ -5113,21 +5318,23 @@ export function start() {
         crit
       );
     /* the free count of the search with these changes: a number, or null when the people search gives none */
-    const lzCount = (S, chs) =>
+    const lzCount = (/** @type {SearchRec} */ S, chs) =>
       fetch("/api/v3/people-search/count", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ criteria: pdlBody({ ...S, crit: lzApply(S.crit, chs) }).criteria })
       })
         .then(r => (r.ok ? r.json() : null))
-        .then(j => (j && Number.isFinite(+j.total) && j.total !== null ? +j.total : null))
+        .then((/** @type {RunAnswer | null} */ j) =>
+          j && Number.isFinite(+j.total) && j.total !== null ? +j.total : null
+        )
         .catch(() => null);
-    const lzEmpty = (S, running) =>
+    const lzEmpty = (/** @type {SearchRec} */ S, /** @type {boolean} */ running) =>
       S && S.k !== "e" && S.mine && !running && !(S.people || []).length && !!S.pdlMiss && S.pdlMiss.t === "none";
-    const lzRedraw = K => {
+    const lzRedraw = (/** @type {App} */ K) => {
       if (document.querySelector("#view .scr.v-o01-searches")) again(K);
     };
-    function lzStart(K, X, S) {
+    function lzStart(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {SearchRec} */ S) {
       const all = lzChanges(X, S),
         z = (S.lz = { list: [], tick: new Set(), tot: null, busy: true });
       if (!all.length) {
@@ -5157,7 +5364,7 @@ export function start() {
         lzRedraw(K);
       });
     }
-    function lzTotal(K, S) {
+    function lzTotal(/** @type {App} */ K, /** @type {SearchRec} */ S) {
       const z = S.lz,
         chs = z.list.filter((_, k) => z.tick.has(k));
       z.tot = null;
@@ -5170,7 +5377,7 @@ export function start() {
         lzRedraw(K);
       });
     }
-    function lzBlock(K, X, S) {
+    function lzBlock(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {SearchRec} */ S) {
       if (!S.lz) lzStart(K, X, S);
       const z = S.lz,
         mx = Math.max(1, ...z.list.map(l => l.n || 0)),
@@ -5182,7 +5389,7 @@ export function start() {
         ${z.list.length ? `<div class="o01sr-emf"><span class="muted">${K.ic("info")}Too few people: turn a narrow search criterion into an assessment criterion</span><span class="sp"></span><span class="o01sr-tot">About <b class="num" data-sr-tot>${z.tot == null ? "?" : z.tot}</b> people</span><button class="btn pri" data-sr-loosego ${nt && !z.busy ? "" : "disabled"}>${K.ic("play")}Loosen ${nt} and run</button></div>` : ""}</section>`;
     }
     /* "Loosen n and run": the ticked changes go into the search's criteria, are kept with it (loosened), and the search runs */
-    function lzGo(K, X, i) {
+    function lzGo(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {number} */ i) {
       const S = model(K).L[i],
         z = S && S.lz;
       if (!z || z.busy || !z.tick.size) return;
@@ -5209,7 +5416,7 @@ export function start() {
         TIMER = null;
       }
     }
-    function startRun(K, i, read) {
+    function startRun(/** @type {App} */ K, /** @type {number} */ i, read) {
       const M = model(K),
         S = M.L[i];
       stopTimer();
@@ -5259,7 +5466,7 @@ export function start() {
       }, READ_MS);
     }
     /* a read-out that was going when the page was opened again: it goes on from the row it had reached, then ends by itself */
-    function readOn(K, i) {
+    function readOn(/** @type {App} */ K, /** @type {number} */ i) {
       const S = model(K).L[i];
       if (!S || !S.readAt || S.o01skGo || (R.run && R.run.s === i) || !S.people.length) return;
       const n = Math.floor((Date.now() - S.readAt) / READ_MS);
@@ -5284,15 +5491,15 @@ export function start() {
         ["empty", "No result, what to loosen"],
         ["confirm", "The criteria of a new search"]
       ],
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const n = data(K).open,
           M = model(K),
           S = R.sel != null ? M.L[R.sel] : null;
         return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}${n ? `<a data-go="o01-need">${K.esc(n.need || "Need")}</a>${K.ic("chevron-right")}` : ""}${!S ? `<b>Searches</b>` : `<a data-sr-back>Searches</a>${K.ic("chevron-right")}<b class="o01sr-crn" title="${K.esc(O01SNAME ? O01SNAME(S) : S.name)}">${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</b>`}`;
       },
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `<button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         const X = data(K),
           M = model(K);
         if (!R.init) {
@@ -5409,11 +5616,11 @@ export function start() {
         if (R.sched != null && !M.L[R.sched]) R.sched = null;
         return R.sel == null ? list(K, X, M) : one(K, X, M, st) + (R.sched != null ? schedSheet(K, M.L[R.sched]) : "");
       },
-      mount(root, K) {
+      mount(/** @type {HTMLElement} */ root, /** @type {App} */ K) {
         const M = model(K),
           X = data(K);
         {
-          const sc = root.querySelector(".scr") || document.querySelector("#view .scr");
+          const sc = q1(root, ".scr") || q1(document, "#view .scr");
           if (sc && SW.sc !== sc) {
             if (SW.sc && SW.on) SW.sc.removeEventListener("scroll", SW.on);
             SW.sc = sc;
@@ -5475,7 +5682,7 @@ export function start() {
           __o01srOff = true;
           /* the crumb "Searches" and a line of the side menu that opens Searches (the open need's "Next run") show the list */
           document.addEventListener("click", e => {
-            const b = e.target.closest("[data-sr-back], .side [data-go='o01-searches'], nav [data-go='o01-searches']");
+            const b = evHit(e, "[data-sr-back], .side [data-go='o01-searches'], nav [data-go='o01-searches']");
             if (!b || !document.querySelector("#view .scr.v-o01-searches")) return;
             stopTimer();
             R.run = null;
@@ -5486,7 +5693,7 @@ export function start() {
             return K.redraw();
           });
         }
-        const bw = root.querySelector(".o01bw");
+        const bw = q1(root, ".o01bw");
         if (bw) {
           bw.scrollLeft = R.sl;
           const sc = () => bw.classList.toggle("o01scd", bw.scrollLeft > 2);
@@ -5496,13 +5703,13 @@ export function start() {
         if (R.keep) {
           root.scrollTop = R.top;
           (R.inner || []).forEach((t, k) => {
-            const e = t == null ? null : root.querySelector(INNER[k]);
+            const e = t == null ? null : q1(root, INNER[k]);
             if (e) e.scrollTop = t;
           });
         }
         if (R.pvTop) {
           R.pvTop = false;
-          const pb = root.querySelector("aside.o01sr-pp .o01pb");
+          const pb = q1(root, "aside.o01sr-pp .o01pb");
           if (pb) pb.scrollTop = 0;
         }
         R.keep = false;
@@ -5527,20 +5734,20 @@ export function start() {
             if (!row || (a !== row && !a.matches(".o01sr-ci"))) return;
             e.preventDefault();
             R.focusRow = row.dataset.srPerson;
-            const tt = row.querySelector(".who .t");
+            const tt = q1(row, ".who .t");
             if (tt) tt.click();
           });
         }
         if (R.focusRow != null && R.person == null) {
-          const r0 = root.querySelector(`.o01sr-res [data-sr-person="${R.focusRow}"]`);
+          const r0 = q1(root, `.o01sr-res [data-sr-person="${R.focusRow}"]`);
           R.focusRow = null;
           if (r0) r0.focus({ preventScroll: true });
         }
         root.addEventListener("click", e => {
-          const t = e.target.closest("[data-wd-w],[data-wd-more],[data-wd-sim],[data-wd-simgo]"),
+          const t = evHit(e, "[data-wd-w],[data-wd-more],[data-wd-sim],[data-wd-simgo]"),
             S = R.sel != null ? M.L[R.sel] : null;
           if (!t) {
-            if (R.wdMore && !e.target.closest("[data-wd-dd]")) {
+            if (R.wdMore && !evHit(e, "[data-wd-dd]")) {
               R.wdMore = false;
               again(K);
             }
@@ -5591,9 +5798,9 @@ export function start() {
             }
           });
         }
-        const nm = root.querySelector("[data-sr-name]");
+        const nm = q1(root, "[data-sr-name]");
         if (nm) {
-          const done = ok => {
+          const done = (/** @type {boolean} */ ok) => {
             if (!R.ren) return;
             R.ren = false;
             const S = M.L[R.sel],
@@ -5615,7 +5822,7 @@ export function start() {
           });
           nm.addEventListener("blur", () => done(true));
         }
-        root.querySelectorAll("[data-sr-fadd]").forEach(inp =>
+        qa(root, "[data-sr-fadd]").forEach(inp =>
           inp.addEventListener("keydown", e => {
             e.stopPropagation();
             if (e.key !== "Enter") return;
@@ -5628,7 +5835,7 @@ export function start() {
           })
         );
         const SN = () => (R.sel != null ? M.L[R.sel] : null);
-        const saveCrit = S => {
+        const saveCrit = (/** @type {SearchRec} */ S) => {
           S.crit = S.crit.filter(x => x.inc.length || x.exc.length || x.range);
           S.fields = fieldsOf(X, S.crit);
           const kg = O01SRC.groups(S);
@@ -5639,7 +5846,7 @@ export function start() {
           if (S.fields.key && (S.kgo || []).length) S.fields.key.more = S.kgo;
           put(K, S, ["fields", "kg", "kgl", "kgf", "kgo"]);
         };
-        const slot = (S, id) => {
+        const slot = (/** @type {SearchRec} */ S, /** @type {string} */ id) => {
           let c = S.crit.find(x => x.id === id);
           if (!c) {
             const g = X.groups.find(x => x.id === id) || { id, l: id, ic: "list-checks" };
@@ -5648,7 +5855,7 @@ export function start() {
           }
           return c;
         };
-        const applyK = (S, st) => {
+        const applyK = (/** @type {SearchRec} */ S, st) => {
           O01SRL.norm(st);
           S.kg = st.kg;
           S.kgl = st.kgl;
@@ -5658,24 +5865,25 @@ export function start() {
           c.inc = [...new Set(S.kg.flat())];
           saveCrit(S);
         };
-        const setKg = (S, kg) => {
+        const setKg = (/** @type {SearchRec} */ S, kg) => {
           const st = O01SRL.kst(S);
           st.kg = kg;
           applyK(S, st);
         };
-        const focusIn = q =>
+        const focusIn = (/** @type {string} */ q) =>
           setTimeout(() => {
-            const f = document.querySelector(q);
+            const f = q1(document, q);
             if (f) f.focus();
           });
         root.addEventListener("click", e => {
           const S = SN();
           if (!S) return;
-          const t = e.target.closest(
+          const t = evHit(
+            e,
             "[data-cl-tog],[data-cl-del],[data-cl-add],[data-kw-del],[data-kw-add],[data-kw-newg],[data-kw-more],[data-kw-offer],[data-kw-gdel],[data-kw-offall],[data-sr-setcrit],[data-sr-later],[data-sr-more],[data-sr-critx],[data-sr-critok],[data-sr-seg],[data-sr-tg],[data-sr-cols],[data-sr-copy],[data-sr-skall]"
           );
           if (!t) {
-            if (R.colsOpen && !e.target.closest("[data-cols-menu]")) {
+            if (R.colsOpen && !evHit(e, "[data-cols-menu]")) {
               R.colsOpen = false;
               again(K);
             }
@@ -5686,7 +5894,7 @@ export function start() {
           const d = t.dataset;
           if (t.hasAttribute("data-cl-tog")) {
             {
-              const l0 = document.querySelector("#view [data-crit-line]");
+              const l0 = q1(document, "#view [data-crit-line]");
               R.clFrom = l0 ? l0.getBoundingClientRect().height : null;
             }
             R.clOpen = !R.clOpen;
@@ -5694,7 +5902,7 @@ export function start() {
             R.kwAdd = null;
             again(K);
             if (R.clOpen && t.hasAttribute("data-cl-key")) {
-              const k = document.querySelector('#view [data-crit-open] [data-cl-row="key"]');
+              const k = q1(document, '#view [data-crit-open] [data-cl-row="key"]');
               if (k) k.scrollIntoView({ block: "nearest" });
             }
             return;
@@ -5831,8 +6039,8 @@ export function start() {
           }
         });
         root.addEventListener("keydown", e => {
-          const t = e.target;
-          if (!t.matches || !t.matches("[data-cl-in],[data-kw-in]")) return;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t || !t.matches("[data-cl-in],[data-kw-in]")) return;
           e.stopPropagation();
           const S = SN();
           if (!S) return;
@@ -5869,8 +6077,8 @@ export function start() {
           return focusIn("[data-cl-in]");
         });
         root.addEventListener("change", e => {
-          const t = e.target;
-          if (!t.matches || !t.matches("[data-sr-colt]")) return;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t || !t.matches("[data-sr-colt]")) return;
           const m = MY(),
             h = new Set(m.hide || []);
           if (t.checked) h.delete(t.dataset.srColt);
@@ -5886,7 +6094,7 @@ export function start() {
           const S = R.sel != null ? M.L[R.sel] : null;
           if (!S) return;
           /* renidly-full F7, F4: Stop ends the reads (the chunks in flight are kept); Try again and the rest start a new round with those people */
-          if (e.target.closest("[data-rd-stop]")) {
+          if (evHit(e, "[data-rd-stop]")) {
             e.preventDefault();
             e.stopPropagation();
             const st = RD.get(S);
@@ -5897,11 +6105,11 @@ export function start() {
             }
             return again(K);
           }
-          if (e.target.closest("[data-rd-again],[data-rd-rest]")) {
+          if (evHit(e, "[data-rd-again],[data-rd-rest]")) {
             e.preventDefault();
             e.stopPropagation();
             const st = RD.get(S),
-              again1 = !!e.target.closest("[data-rd-again]");
+              again1 = !!evHit(e, "[data-rd-again]");
             const ids = again1 && st ? new Set([...st.fail].map(p => p.id)) : null;
             if (ids)
               ids.forEach(id => {
@@ -5915,36 +6123,36 @@ export function start() {
             rdStart(K, S, ids);
             return again(K);
           }
-          if (e.target.closest("[data-o01sk-nm]")) {
+          if (evHit(e, "[data-o01sk-nm]")) {
             e.preventDefault();
             e.stopPropagation();
             R.o01skNm = !R.o01skNm;
             return again(K);
           } /* K7 */
-          if (e.target.closest("[data-o01sk-c],[data-o01sk-details]") && !e.target.closest("button.btn")) {
+          if (evHit(e, "[data-o01sk-c],[data-o01sk-details]") && !evHit(e, "button.btn")) {
             e.preventDefault();
             e.stopPropagation();
             R.o01skPanel = !R.o01skPanel;
             return again(K);
           }
-          if (R.o01skPanel && !e.target.closest("[data-o01sk-panel]")) {
+          if (R.o01skPanel && !evHit(e, "[data-o01sk-panel]")) {
             R.o01skPanel = false;
             again(K);
           } /* D3: a click outside closes it */
-          if (e.target.closest("[data-o01sk-noplace]")) {
+          if (evHit(e, "[data-o01sk-noplace]")) {
             e.preventDefault();
             e.stopPropagation();
             S.noPlace = true;
             put(K, S, ["noPlace"]);
             return again(K);
           } /* D6: no place, by choice, kept with the search */
-          if (e.target.closest("[data-run-stop]")) {
+          if (evHit(e, "[data-run-stop]")) {
             e.preventDefault();
             e.stopPropagation();
             runStop(K, S);
             return again(K);
           }
-          if (e.target.closest("[data-run-new]")) {
+          if (evHit(e, "[data-run-new]")) {
             e.preventDefault();
             e.stopPropagation();
             if (S.o01skGo) return;
@@ -5955,7 +6163,7 @@ export function start() {
             askPDL(K, R.sel);
             return again(K);
           } /* a new run: a new click key, only by this press */ /* search-all: Stop: the people that arrived are all listed; the read-out ends and is not taken up again (readOn) */
-          if (e.target.closest("[data-c-delemp]")) {
+          if (evHit(e, "[data-c-delemp]")) {
             e.preventDefault();
             e.stopPropagation();
             S.empGone = (S.employer && S.employer.titles && S.employer.titles.why) || "";
@@ -5963,7 +6171,7 @@ export function start() {
             put(K, S, ["employer", "empGone"]);
             return again(K);
           }
-          const wn = e.target.closest("[data-sr-when],[data-sr-whenv]");
+          const wn = evHit(e, "[data-sr-when],[data-sr-whenv]");
           if (wn) {
             e.preventDefault();
             e.stopPropagation();
@@ -5980,11 +6188,11 @@ export function start() {
             }
             return again(K);
           }
-          const u = e.target.closest("[data-ai-u],[data-ai-keep],[data-ai-not]");
+          const u = evHit(e, "[data-ai-u],[data-ai-keep],[data-ai-not]");
           if (!u) {
             if (
-              (R.aiMenu != null && !e.target.closest("[data-ai-menu]")) ||
-              (R.whenMenu != null && !e.target.closest("[data-sr-whenm]"))
+              (R.aiMenu != null && !evHit(e, "[data-ai-menu]")) ||
+              (R.whenMenu != null && !evHit(e, "[data-sr-whenm]"))
             ) {
               R.aiMenu = null;
               R.whenMenu = null;
@@ -6022,20 +6230,21 @@ export function start() {
           return again(K);
         });
         root.addEventListener("click", e => {
-          if (e.target.closest(".o01ck,a[href]")) return;
-          const t = e.target.closest(
+          if (evHit(e, ".o01ck,a[href]")) return;
+          const t = evHit(
+            e,
             "[data-sr-open],[data-sr-pick],[data-sr-runnow],[data-sr-pause],[data-sr-sched],[data-sr-shut],[data-sr-in],[data-sr-rep],[data-sr-n],[data-sr-pre],[data-sr-day],[data-sr-dom],[data-sr-at],[data-sr-date],[data-sr-save],[data-sr-sort],[data-sr-person],[data-sr-close],[data-sr-nav],[data-sr-add],[data-sr-addsel],[data-sr-untick],[data-sr-undo],[data-sr-allc],[data-sr-stop],[data-sr-loosego],[data-sr-skip],[data-sr-ren],[data-sr-dup],[data-sr-arch],[data-sr-unarch],[data-sr-fields],[data-sr-fshut],[data-sr-fsrc],[data-sr-fv],[data-sr-fsave],[data-sr-seq],[data-sr-export],[data-c-run],[data-c-kind],[data-sr-bmore],[data-sr-bretry],[data-c-del],[data-sr-full],[data-sr-add-yes],[data-sr-add-no],[data-out-group],[data-sr-addsel-yes]"
           );
           if (!t) return;
           const d = t.dataset;
-          if (t.hasAttribute("data-sr-in") && !e.target.closest("button")) return;
+          if (t.hasAttribute("data-sr-in") && !evHit(e, "button")) return;
           if (t.hasAttribute("data-sr-shut")) {
-            if (e.target !== t && !e.target.closest("button[data-sr-shut]")) return;
+            if (e.target !== t && !evHit(e, "button[data-sr-shut]")) return;
             R.sched = null;
             return again(K);
           }
           if (t.hasAttribute("data-sr-fshut")) {
-            if (e.target !== t && !e.target.closest("button[data-sr-fshut]")) return;
+            if (e.target !== t && !evHit(e, "button[data-sr-fshut]")) return;
             R.fd = null;
             return again(K);
           }
@@ -6050,10 +6259,7 @@ export function start() {
           if (d.cKind) {
             const S = M.L[R.sel];
             S.bkind = d.cKind;
-            S.bq =
-              (root.querySelector("[data-c-q]") || {}).value != null
-                ? root.querySelector("[data-c-q]").value.slice(0, 200)
-                : S.bq;
+            S.bq = (q1(root, "[data-c-q]") || {}).value != null ? q1(root, "[data-c-q]").value.slice(0, 200) : S.bq;
             put(K, S, ["bkind", "bq"]);
             return again(K);
           }
@@ -6069,7 +6275,7 @@ export function start() {
           }
           if (t.hasAttribute("data-c-run") && M.real) {
             const S = M.L[R.sel],
-              qi = root.querySelector("[data-c-q]");
+              qi = q1(root, "[data-c-q]");
             if (S && qi) {
               S.bq = qi.value.replace(/\s+/g, " ").trim().slice(0, 200);
               put(K, S, ["bq", "bkind"]);
@@ -6149,7 +6355,7 @@ export function start() {
           if (t.hasAttribute("data-sr-ren")) {
             R.ren = true;
             again(K);
-            const inp = document.querySelector("[data-sr-name]");
+            const inp = q1(document, "[data-sr-name]");
             if (inp) {
               inp.focus();
               inp.select();
@@ -6237,7 +6443,7 @@ export function start() {
             K.toast(`${rs.length} people exported to a CSV file`);
             return;
           }
-          if (d.srOpen != null && !e.target.closest("button")) {
+          if (d.srOpen != null && !evHit(e, "button")) {
             R.sel = +d.srOpen;
             R.person = null;
             R.find = "";
@@ -6514,20 +6720,21 @@ export function start() {
             return again(K);
           }
           if (d.srPerson != null) {
-            if (e.target.closest("button,[data-act]")) return;
+            if (evHit(e, "button,[data-act]")) return;
             R.person = R.person === +d.srPerson ? null : +d.srPerson;
             return again(K);
           }
         });
         root.addEventListener("change", e => {
-          const t = e.target;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t) return;
           if (t.matches("[data-sr-tick]")) {
             const i = +t.dataset.srTick;
             if (!R.tick.delete(i)) R.tick.add(i);
             /* Part C: the tick shows at once on the row and in the count; the page's own redraw (the bar of the ticked people) follows after that frame */
             const row = t.closest("[data-sr-person]");
             if (row) row.classList.toggle("tk", R.tick.has(i));
-            const c = root.querySelector(".o01selb b");
+            const c = q1(root, ".o01selb b");
             if (c) c.textContent = R.tick.size;
             clearTimeout(R._tkt);
             R._tkt = setTimeout(() => requestAnimationFrame(() => setTimeout(() => again(K), 0)), 0);
@@ -6548,11 +6755,11 @@ export function start() {
           }
         });
         root.addEventListener("input", e => {
-          const t = e.target;
-          if (!t.matches("[data-sr-find]")) return;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t || !t.matches("[data-sr-find]")) return;
           R.find = t.value.trim().toLowerCase();
           SW.wy = 0;
-          const b = root.querySelector("[data-sr-body]");
+          const b = q1(root, "[data-sr-body]");
           if (b && R._mk) {
             b.innerHTML = R._mk();
             swMeasure(b);
@@ -6560,11 +6767,11 @@ export function start() {
             const bw = b.closest(".o01bw");
             if (bw && O01TABLE) O01TABLE.edge(bw);
           }
-          const c = root.querySelector("[data-sr-count]");
+          const c = q1(root, "[data-sr-count]");
           if (c && !R.run) c.textContent = R._nIn != null ? R._nIn : 0;
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (R.colsOpen) {
           R.colsOpen = false;
           again(K);
@@ -6626,9 +6833,9 @@ export function start() {
           return true;
         }
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         if (R.person != null && (k === "j" || k === "k")) {
-          const b = document.querySelector(`aside.o01sr-pp [data-sr-nav="${k === "j" ? 1 : -1}"]`);
+          const b = q1(document, `aside.o01sr-pp [data-sr-nav="${k === "j" ? 1 : -1}"]`);
           if (b) {
             if (e && e.preventDefault) e.preventDefault();
             b.click();
@@ -6636,7 +6843,7 @@ export function start() {
           }
         }
         if (R.person != null && k === "s") {
-          const b = document.querySelector("aside.o01sr-pp footer [data-sr-add]");
+          const b = q1(document, "aside.o01sr-pp footer [data-sr-add]");
           if (b) {
             if (e && e.preventDefault) e.preventDefault();
             b.click();
@@ -6644,7 +6851,7 @@ export function start() {
           }
         }
         if (R.person != null && k === "x") {
-          const b = document.querySelector("aside.o01sr-pp [data-sr-skip]");
+          const b = q1(document, "aside.o01sr-pp [data-sr-skip]");
           if (b) {
             if (e && e.preventDefault) e.preventDefault();
             b.click();

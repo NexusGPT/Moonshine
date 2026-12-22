@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 export const CANNED_SENTENCE =
   "the canned runner replays the cases' own answers; set the Nexus or the direct runner to test a prompt";
 
+/** @param {{ input: unknown, cases?: import("../../../server/connectors/contracts/ai-steps.mjs").RunInput["cases"] }} given */
 export function cannedAnswer({ input, cases = [] }) {
   const hit = cases.find(c => isDeepStrictEqual(c.input, input));
   if (hit) return { output: hit.expected, sample: false };
@@ -18,5 +19,6 @@ export default {
   label: "Canned answers (no AI)",
   sample: true,
   connect: { test: async () => ({ state: "connected" }) },
-  run: async req => cannedAnswer(req)
+  run: async (/** @type {import("../../../server/connectors/contracts/ai-steps.mjs").RunInput} */ req) =>
+    cannedAnswer(req)
 };

@@ -22,6 +22,7 @@
    Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { randomUUID, createHash } from "node:crypto";
 import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
 import { personOf } from "../found/people-connector.mjs";
@@ -44,7 +45,7 @@ const chainKey = item =>
     .digest("hex")
     .slice(0, 40);
 /** Writes the run document of one scheduled run and its people; answers the run's id. */
-async function saveRun(db, { source, item, input, got, now }) {
+async function saveRun(/** @type {Database} */ db, { source, item, input, got, now }) {
   const id = randomUUID(),
     people = got.people.map(p => personOf(p, source)),
     at = now.toISOString();
@@ -94,14 +95,14 @@ function runOf(prev, r) {
 const KEYWORD_FIELDS = ["titles", "skills", "key", "comp", "pastco"];
 const CRITERIA_WORDS = ["titles", "skills", "keywords", "companies"];
 
-const valid = d => d instanceof Date && !Number.isNaN(d.getTime());
+const valid = (/** @type {Date} */ d) => d instanceof Date && !Number.isNaN(d.getTime());
 const words = v =>
   (Array.isArray(v) ? v : [])
     .map(x => (typeof x === "string" ? x : x && typeof x === "object" ? (x.label ?? x.value ?? x.name) : null))
     .filter(x => typeof x === "string" && x.trim())
     .map(x => x.trim());
-const pad = n => String(n).padStart(2, "0");
-const stamp = d =>
+const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
+const stamp = (/** @type {Date} */ d) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** The connector's input of a search: its fields (the screens' groups: inc lists) or its criteria. Null when nothing to search. */
@@ -129,6 +130,7 @@ export function dueOf(item, now, periodMinutes) {
   return searchDue(item.f, { since, now, anchor: valid(made) ? made : undefined });
 }
 
+/** @param {{ db: Database, peopleSearch: import("../../connectors/contracts/people-search.mjs").PeopleSearchConnector, now: Date, periodMinutes: number }} args */
 export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
   const doc = await readDoc(db, KEY);
   const list = (doc && listOf(doc.value)) || [];
@@ -176,7 +178,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
         found: got.total ?? got.people.length
       });
     } catch (e) {
-      failed.push(`search ${i + 1}: ${String(e?.message ?? e).split("\n")[0]}`);
+      failed.push(`search ${i + 1}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
       /* the connector refused the cursor for good: the next time of the schedule starts a new chain, never this cursor again */
       if (goOn && e?.name === "ConnectorError" && (e.code === "not-found" || e.code === "invalid")) {
         await keep(null, []);

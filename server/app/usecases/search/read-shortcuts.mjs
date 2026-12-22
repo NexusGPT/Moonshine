@@ -3,7 +3,7 @@
    Out: the shortcuts payload. The area of the screen the person is on comes first, marked `here`;
    then Everywhere and Go to; then the other areas in the drawing's order. */
 
-const k = (keys, does) => ({ keys, does });
+const k = (/** @type {string} */ keys, /** @type {string} */ does) => ({ keys, does });
 
 export const AREAS = [
   {
@@ -100,6 +100,7 @@ export const AREAS = [
 ];
 
 /** Which area holds the keys of a screen. A screen with no own keys has no `here` area. */
+/** @type {[RegExp, string][]} */
 const AREA_OF = [
   [/^(people|people-board|people-split|people-views|pool|review-queue|compare)$/, "People table"],
   [/^palette$/, "Search and commands"],
@@ -115,6 +116,7 @@ export const FOOTER = [
   "Esc close"
 ];
 
+/** @param {{ on?: string | null }} args */
 export function readShortcuts({ on }) {
   const hereArea = on ? ((AREA_OF.find(([re]) => re.test(on)) ?? [])[1] ?? null) : null;
   const here = AREAS.filter(a => a.area === hereArea).map(a => ({ ...a, here: true }));

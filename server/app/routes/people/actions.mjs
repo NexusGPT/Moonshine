@@ -2,6 +2,7 @@
    save-decision: keep or skip (keep also writes the 'Sourced' pipeline row) · bring-back-ruled-out ·
    save-saved-view · delete-saved-view. Events go to the caller after the commit. */
 
+/** @import { Database } from "../../db/database.mjs" */
 import { actionRoute, recordChanged } from "./_action.mjs";
 import { saveDecision } from "../../usecases/people/save-decision.mjs";
 import { bringBackRuledOut } from "../../usecases/people/bring-back-ruled-out.mjs";

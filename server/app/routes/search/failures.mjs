@@ -2,6 +2,7 @@
    The six failure cards, quick links, the closest need to a broken link, the locked need and its
    access request (usecases/search/read-failures.mjs). */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { idSchema } from "../../../../src/contracts/index.mjs";
 import { failuresReadSchema } from "../../../../src/contracts/screens/api-search.mjs";
 import { readFailures } from "../../usecases/search/read-failures.mjs";
@@ -9,7 +10,7 @@ import { signedInMember, screenRead } from "./_screen.mjs";
 
 export const MAX_PATH = 500;
 
-async function handler(ctx) {
+async function handler(/** @type {Ctx} */ ctx) {
   const memberId = await signedInMember(ctx);
   if (!memberId) return undefined;
   const path = ctx.query.get("path");

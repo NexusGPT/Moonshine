@@ -16,13 +16,20 @@ export const G1 = [
 ];
 const DAY = 86400000,
   NONE = 3650;
-export const ms = v => (v === null || v === undefined || v === "" ? NaN : new Date(v).getTime());
+export const ms = (/** @type {string | number | Date | null | undefined} */ v) =>
+  v === null || v === undefined || v === "" ? NaN : new Date(v).getTime();
 
 /** The dated rows by person: people [{ id, created }], actions [{ person, at }], proposals [{ person, need, at, company }]. */
+/** The dated context of every person (contextOf).
+    @typedef {{ n: number, kind: Uint8Array, created: Float64Array, acts: Map<number, number[]>, props: Map<number, { t: number, need: string | null, company: string | null }[]> }} FactCtx */
+
+/** @param {string[]} ids @param {{ id: string, created?: string | null }[]} people @param {{ person: string, at: string | null }[]} actions
+    @param {{ person: string, need: string | null, at: string | null, company?: string | null }[]} proposals @returns {FactCtx} */
 export function contextOf(ids, people, actions, proposals) {
   const pos = new Map(ids.map((id, i) => [id, i])),
     n = ids.length,
     P = new Map(people.map(p => [p.id, p]));
+  /** @type {FactCtx} */
   const ctx = {
     n,
     kind: Uint8Array.from(ids, id => (id.startsWith("resource:") ? 1 : 0)),
@@ -48,6 +55,7 @@ export function contextOf(ids, people, actions, proposals) {
 }
 
 /** G1 of one need over every person: Float32Array(n * 10). need = { id (or null), at, company }. */
+/** @param {FactCtx} ctx @param {{ id: string | null, at: string | number | Date, company?: string | null }} need */
 export function factsOf(ctx, need) {
   const n = ctx.n,
     D = ms(need.at),

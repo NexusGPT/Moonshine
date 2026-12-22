@@ -14,10 +14,15 @@
    step 503 `unavailable` with a plain reason. A sample that names a need or a criterion this request does not hold is
    mapped onto the request (shapeSampleReading, shapeSampleFit) and answers 200 with sample true. No request body is logged. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { z } from "zod";
 import { bodyOf } from "../_body.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
+
+/** What a step answered: the fields are read one by one. @typedef {{ [key: string]: unknown }} Raw */
+/** @typedef {ReturnType<typeof readReplyInput>} ReplyInput */
+/** @typedef {ReturnType<typeof fitApplicationInput>} FitInput */
 
 export const INBOX_LIMITS = Object.freeze({
   textChars: 20000,
@@ -35,6 +40,7 @@ export const INBOX_LIMITS = Object.freeze({
 });
 const TIMEOUT_MS = 45000; /* writer-wait W6: docs/CONSTANTS.md row 28 */
 const LOG = "[app:v3-ai] inbox";
+/** @type {readonly unknown[]} */
 const KINDS = [
   "stop",
   "auto_reply",
@@ -46,6 +52,7 @@ const KINDS = [
   "not_interested",
   "unclear"
 ];
+/** @type {readonly unknown[]} */
 const ACTIONS = [
   "answer",
   "propose_call",
@@ -60,10 +67,12 @@ const ACTIONS = [
   "read_yourself"
 ];
 const today = () => new Date().toISOString().slice(0, 10);
+/** @param {unknown} v */
 const str = v => (typeof v === "string" ? v.trim() : "");
-const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v @returns {v is Raw} */
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the AI");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -73,7 +82,7 @@ async function caller(ctx) {
 
 /** The request of a reply, checked: null or { field, message }. */
 const IL = INBOX_LIMITS;
-const filledText = error => z.string({ error }).refine(v => v.trim() !== "", { error });
+const filledText = (/** @type {string} */ error) => z.string({ error }).refine(v => v.trim() !== "", { error });
 const NEED = "each need has an id and a title";
 const THREAD_LIST = `thread is a list of at most ${IL.thread} messages`;
 const THREAD_ITEM = 'each message of thread has from ("us" or "them") and a text';
@@ -179,7 +188,7 @@ export const inboxBodySchema = z.custom(isObj, { error: "the body is an object" 
 /** @typedef {z.infer<typeof inboxBodySchema>} InboxBody */
 
 /** The step's input: only these six fields. */
-export function readReplyInput(b, day) {
+export function readReplyInput(/** @type {z.infer<typeof replyBodySchema>} */ b, /** @type {string} */ day) {
   return {
     reply: b.reply,
     thread: (b.thread ?? []).map(m => ({ from: m.from, text: m.text, at: typeof m.at === "string" ? m.at : null })),
@@ -196,7 +205,7 @@ export function readReplyInput(b, day) {
 }
 
 /** The step's reading, checked: { reading } or { fault }. */
-export function mapReading(out, input) {
+export function mapReading(/** @type {Raw} */ out, /** @type {ReplyInput} */ input) {
   if (!KINDS.includes(out.kind)) return { fault: "kind is not one of the nine kinds" };
   const ns = out.next_step;
   if (!isObj(ns) || !ACTIONS.includes(ns.action)) return { fault: "next_step.action is not one of the eleven actions" };
@@ -213,7 +222,7 @@ export function mapReading(out, input) {
 /** The request of an application, checked: null or { field, message }. */
 
 /** The step's input: only lines (numbered "1. ..."), needs and today. */
-export function fitApplicationInput(b, day) {
+export function fitApplicationInput(/** @type {z.infer<typeof applicationBodySchema>} */ b, /** @type {string} */ day) {
   return {
     lines: b.lines
       .map(x => x.trim())
@@ -234,7 +243,7 @@ export function fitApplicationInput(b, day) {
 }
 
 /** The step's fit, checked and scored: { answer } or { fault }. */
-export function mapFit(out, input) {
+export function mapFit(/** @type {Raw} */ out, /** @type {FitInput} */ input) {
   const reason = str(out.reason);
   if (out.need_id == null) return { answer: { need: null, marks: [], score: null, reason } };
   const need = input.needs.find(n => n.id === out.need_id);
@@ -266,7 +275,7 @@ export function mapFit(out, input) {
 
 /** A sample reading (the canned runner's case) mapped onto this request: a need_id the request does not hold becomes
     the first need asked, or null when none was asked. */
-export function shapeSampleReading(out, input) {
+export function shapeSampleReading(/** @type {unknown} */ out, /** @type {ReplyInput} */ input) {
   const o = isObj(out) ? out : {};
   const named = input.needs.some(n => n.id === o.need_id);
   return { ...o, need_id: o.need_id == null || named ? (o.need_id ?? null) : (input.needs[0]?.id ?? null) };
@@ -275,7 +284,7 @@ export function shapeSampleReading(out, input) {
 /** A sample fit (the canned runner's case) mapped onto this request: the first need asked, its criteria in order,
     each with the sample's mark at the same place (taken again from the first when the need has more criteria);
     no need when none was asked. A line outside this application's lines reads as none. */
-export function shapeSampleFit(out, input) {
+export function shapeSampleFit(/** @type {unknown} */ out, /** @type {FitInput} */ input) {
   const o = isObj(out) ? out : {};
   const need = input.needs[0];
   if (!need) return { need_id: null, marks: [], reason: str(o.reason) };
@@ -294,7 +303,7 @@ export function shapeSampleFit(out, input) {
   return { need_id: need.id, marks, reason: str(o.reason) };
 }
 
-async function ask(ctx, step, input) {
+async function ask(/** @type {Ctx} */ ctx, /** @type {string} */ step, /** @type {Raw} */ input) {
   try {
     return await askStep(step, input, TIMEOUT_MS);
   } catch (err) {
@@ -304,7 +313,7 @@ async function ask(ctx, step, input) {
   }
 }
 
-function refuse(ctx, step, fault) {
+function refuse(/** @type {Ctx} */ ctx, /** @type {string} */ step, /** @type {string} */ fault) {
   console.error(`${LOG} req=${ctx.requestId} ${step}: refused, ${fault}`);
   ctx.fail("unavailable", `the AI step ${step} answered outside its form: ${fault}`);
 }
@@ -313,7 +322,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/inbox",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const b = await bodyOf(ctx, inboxBodySchema);
       if (b.kind === "reply") {

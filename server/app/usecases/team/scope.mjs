@@ -2,6 +2,7 @@
    the partner's own team, and only the client list of the partner's own unit. The scope always comes
    from the authenticated person (`me`), never from the request body. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 import { refuse } from "./write.mjs";
 import { productName } from "../../../settings/load.mjs";
 
@@ -18,10 +19,11 @@ select b.id, b.name, b.unit, m.team_id, m.role
 
 /**
  * The member `memberId` with its team in force, refused unless it is in the caller's team.
- * @param {{ query: Function }} tx @param {{ team: { id: string } }} me @param {string} memberId
+ * @param {Queryable} tx @param {{ team: { id: string } }} me @param {string} memberId
  * @returns {Promise<{ id: string, name: string, unit: string | null, teamId: string, role: string }>}
  */
 export async function memberOfMyTeam(tx, me, memberId) {
+  /** @type {Rows<{ id: string, name: string, unit: string | null, teamId: string, role: string }>} */
   const { rows } = await tx.query(IN_FORCE_SQL, [memberId]);
   const b = rows[0];
   if (!b) throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
@@ -35,8 +37,9 @@ export function myUnit(me) {
   return me.member.unit;
 }
 
-/** A client of the caller's unit, refused otherwise. @param {{ query: Function }} tx */
+/** A client of the caller's unit, refused otherwise. @param {Queryable} tx @param {{ member: { unit: string | null } }} me @param {string} clientId */
 export async function clientOfMyUnit(tx, me, clientId) {
+  /** @type {Rows<{ id: string, name: string, unit: string, decider: string | null, ownClient: boolean }>} */
   const { rows } = await tx.query("select id, name, unit, decider, own_client from client where id = $1 for update", [
     clientId
   ]);

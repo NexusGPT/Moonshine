@@ -3,7 +3,8 @@
    Parameters common to every read: $1 the caller's member id, $2 now (ISO), $3 silenceCount, $4 noBlockMonths. */
 
 /** A timestamptz as ISO UTC with Z (the contract's moment). */
-export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const iso = (/** @type {string} */ expr) =>
+  `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 /** The person object of a row or pane, from alias `p`. */
 export const personJson = (
@@ -30,7 +31,7 @@ export const VISIBLE_THREADS = `
 
 /** The end of a refusal's block: the "no" plus $4 months, counted in UTC as contact-rule.mjs addMonths does (the send
     rule is the reference), so a summer or winter time change between the two never moves the end by an hour. */
-export const blockEnd = noAt =>
+export const blockEnd = (/** @type {string} */ noAt) =>
   `(((${noAt}) at time zone 'UTC') + make_interval(months => $4::int)) at time zone 'UTC'`;
 
 /** The contact state of thread alias `vt` with stats alias `s` (same rule as contact-rule.mjs). */
@@ -41,7 +42,7 @@ export const contactJson = `json_build_object('unanswered', coalesce(s.unanswere
                        then ${iso(blockEnd("s.last_in_at"))} end)`;
 
 /** A taker object for member alias `b` and a time expression. */
-export const takerJson = (b, at = "null") =>
+export const takerJson = (/** @type {string} */ b, at = "null") =>
   `case when ${b}.id is null then null else json_build_object('memberId', ${b}.id, 'name', ${b}.name, 'at', ${at}) end`;
 
 /** One message row json, message alias `m`, its thread `mt`, account `mc`, author member `mb`. */

@@ -18,10 +18,14 @@ import contract from "../../../server/connectors/contracts/email.mjs";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { sendMail, session } from "./lib/smtp.mjs";
 
+/** @import { Given, Own } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @typedef {{ host: string, port: number, from: string, user: string, security: string, password: string }} Connection */
+
 const NO_PASSWORD = "no password: type the mail server's password on Connections";
 const SECURITY = ["tls", "starttls"];
 
 /** The connection of the settings, or { reason } in words. */
+/** @param {Own} [own] @param {string | null} [password] @returns {{ reason: string } | Connection} */
 export function connectionOf(own = {}, password = null) {
   const host = typeof own.host === "string" ? own.host.trim() : "";
   const port = Number(own.port);
@@ -39,14 +43,15 @@ export function connectionOf(own = {}, password = null) {
 }
 
 /** ca: certificates to trust instead of the system's (the tests' stand-in only; the registry never passes it). */
+/** @param {Given & { ca?: string | Buffer | null }} [given] */
 export default function create({ own = {}, key = null, ca = null } = {}) {
-  const conn = typed => connectionOf(own, (typeof typed === "string" && typed.trim()) || key);
+  const conn = (/** @type {unknown} */ typed) => connectionOf(own, (typeof typed === "string" && typed.trim()) || key);
   return {
     label: "E-mail through a mail server",
     connect: {
-      async test({ key: typed } = {}) {
+      async test(/** @type {{ key?: string }} */ { key: typed } = {}) {
         const c = conn(typed);
-        if (c.reason) return { state: "failed", reason: c.reason };
+        if ("reason" in c) return { state: "failed", reason: c.reason };
         try {
           await session({ ...c, ca }, async () => {});
           return { state: "connected" };
@@ -58,7 +63,7 @@ export default function create({ own = {}, key = null, ca = null } = {}) {
         }
       }
     },
-    async send(input) {
+    async send(/** @type {unknown} */ input) {
       const p = contract.functions.send.input.safeParse(input);
       if (!p.success)
         throw new ConnectorError(
@@ -66,7 +71,7 @@ export default function create({ own = {}, key = null, ca = null } = {}) {
           `send(): ${p.error.issues[0].path.join(".") || "input"} does not have the contract's shape`
         );
       const c = conn(null);
-      if (c.reason) throw new ConnectorError("not-connected", c.reason);
+      if ("reason" in c) throw new ConnectorError("not-connected", c.reason);
       const id = await sendMail({ ...c, ca }, { from: c.from, ...p.data });
       return { id };
     }

@@ -28,7 +28,7 @@ export function start() {
     const MARK =
       "m110.5 223.8-60.32 38.34v-14.11l50.01-31.41c0.1249-0.1873 0.06244-0.4371-0.1249-0.562l-39.4-21.6-57.13 31.78v60l54.51 31.53 53.57-34.65v-58.88c0-0.3746-0.6868-0.6244-1.124-0.4371zm-66.37 78.74-34.22-19.67v-52.95l50.64-29.6 29.72 16.61-46.14 28.35v57.26z";
     const BOX = "-6.42 192.115 128 128";
-    const form = (n, fill) =>
+    const form = (/** @type {number} */ n, fill) =>
       `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="${BOX}" aria-hidden="true"><path d="${MARK}" fill="${fill || INK}"/></svg>`;
     const svg = (size, fill) => form(Number(size) < 24 ? 16 : 24, fill);
     const LOCKUP =
@@ -56,7 +56,7 @@ export function start() {
 
     /* a #rrggbb colour mixed toward white (t > 0) or black (t < 0) */
     const HEX = /^#[0-9a-fA-F]{6}$/;
-    function mix(hex, t) {
+    function mix(hex, /** @type {number} */ t) {
       const to = t > 0 ? 255 : 0,
         k = Math.abs(t);
       return (

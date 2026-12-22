@@ -16,6 +16,7 @@ export async function listPastCandidates(deps, args) {
     throw new CrmAdapterError("invalid", "text must be a text (empty for the latest past candidates).", {
       field: "text"
     });
+  /** @type {Record<string, unknown>} */
   const input = {
     keywordsType: "fullName",
     returnMoreData: "previousAction",

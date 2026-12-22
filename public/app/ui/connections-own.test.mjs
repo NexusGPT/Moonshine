@@ -53,7 +53,12 @@ function screen(answers, saved = null) {
       console,
       setTimeout: fn => timers.push(fn),
       clearTimeout() {},
-      CSS: { escape: v => v }
+      CSS: { escape: v => v },
+      /* the elements of this fake page are plain objects */
+      Element: Object,
+      HTMLElement: Object,
+      HTMLButtonElement: Object,
+      HTMLInputElement: Object
     })
   );
   const s = win.SCREENS["o01-connections"];

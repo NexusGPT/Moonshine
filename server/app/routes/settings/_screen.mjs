@@ -9,10 +9,11 @@
    envelope(screen, payload, schema): the screen read answer { screen, at, data }, checked against the lane's
    read schema so a payload that drifts from the contract fails here, not in the screen. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { resolveCaller, requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
 import { productName } from "../../../settings/load.mjs";
 
-export async function screenCaller(ctx) {
+export async function screenCaller(/** @type {Ctx} */ ctx) {
   const caller = await resolveCaller(ctx);
   if (caller.userId && caller.inGroup) return { identity: caller.userId, noAccess: false };
   const me = await requirePerson(ctx);
@@ -21,6 +22,7 @@ export async function screenCaller(ctx) {
   return { identity: me.member?.nexusIdentity ?? caller.userId, noAccess: false };
 }
 
+/** @param {string} screen @param {unknown} payload @param {import("zod").ZodType} schema */
 export function envelope(screen, payload, schema) {
   const body = { screen, at: new Date().toISOString(), data: payload };
   const checked = schema.safeParse(body);

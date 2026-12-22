@@ -6,16 +6,22 @@
    - history: the client's other needs (count); presented = pipeline_entry rows of the client's needs whose stage dates
      hold Presented; accepted = rows whose stage dates hold Accepted; the team notes on the client, newest first. */
 
+/** @import { NeedHeadRow } from "./derive.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").needCriteriaReadSchema>} Data */
 import { NEED_FROM, NEED_HEAD_COLUMNS, ISO, TARGET_NEED, VISIBLE_NEEDS } from "./sql-fragments.mjs";
 import { needHeadOf, titleOf } from "./derive.mjs";
 
-export const CLIENT_NOTES_JSON = clientIdExpr => `(select coalesce(json_agg(json_build_object('id', nt.id,
+export const CLIENT_NOTES_JSON = (
+  /** @type {string} */ clientIdExpr
+) => `(select coalesce(json_agg(json_build_object('id', nt.id,
      'author', json_build_object('id', nt.author_id, 'name', coalesce(au.name, nt.author_id)), 'text', nt.text,
      'mentions', nt.mentions, 'at', ${ISO("nt.at")}, 'sample', nt.sample) order by nt.at desc, nt.id), '[]'::json)
      from note nt left join member au on au.id = nt.author_id
      where nt.subject->>'kind' = 'client' and nt.subject->>'id' = ${clientIdExpr})`;
 
-export const CLIENT_PIPELINE = clientIdExpr =>
+export const CLIENT_PIPELINE = (/** @type {string} */ clientIdExpr) =>
   `pipeline_entry p join need cn on cn.id = p.need_id where cn.client_id = ${clientIdExpr}`;
 
 export const NEED_CRITERIA_SQL = `with ${VISIBLE_NEEDS} select ${NEED_HEAD_COLUMNS},
@@ -32,7 +38,9 @@ export const NEED_CRITERIA_SQL = `with ${VISIBLE_NEEDS} select ${NEED_HEAD_COLUM
   from ${NEED_FROM}
   where ${TARGET_NEED}`;
 
+/** @param {{ db: Database, needId: string | null, memberId: string }} args */
 export async function readNeedCriteriaScreen({ db, needId, memberId }) {
+  /** @type {Rows<NeedHeadRow & { criteria: Data["criteria"], pastCriteria: (Omit<Data["pastCriteria"][number], "needTitle"> & { needText: string })[], pastNeeds: number, presented: number, accepted: number, notes: (Data["history"]["notes"][number] & { mentions: unknown })[] }>} */
   const { rows } = await db.query(NEED_CRITERIA_SQL, [memberId, needId ?? null]);
   const r = rows[0];
   if (!r) return null;

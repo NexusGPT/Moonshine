@@ -6,6 +6,13 @@
    hold) is named by its key ("need-x-crit-languages" -> "Languages"), never by its raw id.
    In: { db, me, scope, now, sessionId | null, figure | null }. Out: contract dashAReviewPayloadSchema. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Me } from "../types.ts" */
+/** @import { Scope } from "./scope-sql.mjs" */
+/** One person of the queue, before the team decision gets its label and the right to decide is read.
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashReviewItemSchema>} ReviewItem
+    @typedef {Omit<ReviewItem, "teamDecision" | "canDecide" | "cannotDecideReason"> & { teamDecision: Omit<NonNullable<ReviewItem["teamDecision"]>, "label"> | null }} ReviewRow
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashAReviewPayloadSchema>["session"]} ReviewSession */
 import { TEAM_DECISION_OUTCOMES } from "../../../../src/contracts/base.mjs";
 import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { SCOPE_CTES, iso, needTitle, personName, scopeParams } from "./scope-sql.mjs";
@@ -60,8 +67,10 @@ select
       where t.need_id = q.need_id and t.person_id = q.person_id order by t.at desc, t.id desc limit 1
     ) td on true), '[]') as items`;
 
+/** @param {{ db: Database, me: Me, scope: Scope, now: string, sessionId: string | null, figure: string | null }} args */
 export async function readDashAReview({ db, me, scope, now, sessionId, figure }) {
   const f = figure ? parseFigure(figure) : null;
+  /** @type {Rows<{ session: ReviewSession, items: ReviewRow[] }>} */
   const { rows } = await db.query(REVIEW_SQL, [
     ...scopeParams({ me, scope, now }),
     sessionId ?? null,

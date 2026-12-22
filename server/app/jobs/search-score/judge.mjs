@@ -6,6 +6,8 @@
 
 import { judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.mjs";
 import { runStep as stepRunner } from "../../../ai/step.mjs";
+/** @import { NeedContext } from "./need-context.mjs" */
+/** @import { SearchPerson } from "./sources.mjs" */
 import { profileLines } from "./profile-lines.mjs";
 import { JUDGE_TIMEOUT_MS } from "./constants.mjs";
 
@@ -13,14 +15,21 @@ import { JUDGE_TIMEOUT_MS } from "./constants.mjs";
 export const JUDGE_STEP = "judge-profile";
 
 export class JudgeError extends Error {
+  /** @param {string} message */
   constructor(message) {
     super(message);
     this.name = "JudgeError";
   }
 }
 
-/** runStep(step, input) within `timeoutMs`: { output, sample }, or throws when late. */
-async function within(runStep, input, timeoutMs) {
+/** The runner of a step: answers { output, sample }, with `checked` when the output was already checked against its schema.
+    @typedef {(name: string, input: JudgeInput) => Promise<{ output: unknown, sample?: boolean, checked?: boolean }>} RunStep
+    What the judge step is asked.
+    @typedef {{ asOf: string, needTitle: string, criteria: { id: string, text: string, priority: string, factor: string | null }[], profileLines: string[] }} JudgeInput */
+
+/** runStep(step, input) within `timeoutMs`: { output, sample }, or throws when late.
+    @param {RunStep} runStep @param {JudgeInput} input */
+async function within(runStep, input, /** @type {number} */ timeoutMs) {
   let timer;
   const late = new Promise((_, reject) => {
     timer = setTimeout(
@@ -36,7 +45,9 @@ async function within(runStep, input, timeoutMs) {
   }
 }
 
-/** @returns {Promise<{ marks: object[], traits: object[], factorMarks: object[], reasonLine: string, sample: boolean }>} */
+/** @param {{ runStep?: RunStep, runTask?: (step: string, input: JudgeInput, options: { schema: unknown, timeoutMs: number }) => Promise<unknown>,
+      ctx: NeedContext, person: SearchPerson, asOf: string }} args
+    @returns {Promise<{ marks: object[], traits: object[], factorMarks: object[], reasonLine: string, sample: boolean }>} */
 export async function judgeProfile({ runStep = stepRunner, runTask, ctx, person, asOf }) {
   /* A port runTask(step, input, { schema, timeoutMs }) answers the output itself, checked against the schema it is given. */
   if (runTask)
@@ -63,7 +74,9 @@ export async function judgeProfile({ runStep = stepRunner, runTask, ctx, person,
     }
     sample = got.sample === true;
   } catch (e) {
-    throw new JudgeError(e?.message ? `the judge step failed: ${e.message}` : "the judge step failed");
+    throw new JudgeError(
+      e instanceof Error && e.message ? `the judge step failed: ${e.message}` : "the judge step failed"
+    );
   }
   if (!marksCoverCriteria(input, out)) throw new JudgeError("the judge step did not mark every criterion exactly once");
   return { ...out, sample };

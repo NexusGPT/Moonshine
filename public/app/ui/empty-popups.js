@@ -8,6 +8,8 @@
    Every popup is an .o01ov layer: shell.js lifts it into the browser's top layer, whose ::backdrop darkens and blurs the WHOLE window (screen.css).
    It rises with the app's popup motion (o01pop); Escape, the cross, Cancel and a click outside close it; Tab stays inside; the focus goes back
    to the button that opened it. Reads only the app's copy of CRM (POST /api/v3/copy/requests and /copy/clients); no live call. */
+/** @typedef {{ id?: string, title?: string, client?: { name?: string, id?: string }, received?: string, place?: string, manager?: { id?: string | number } }} CopyLine */
+/** @typedef {{ w: number, icon: string, title: string, sub: string, foot: string, go: string, goIc: string, body: string }} PopupSpec */
 import { APPBRAND } from "./words.js";
 import { O01X } from "./data.js";
 import { O01SEQNEW } from "./screen-sequences.js";
@@ -21,11 +23,15 @@ export function start() {
   (function () {
     "use strict";
     const K = () => APP,
-      esc = s =>
+      esc = (/** @type {unknown} */ s) =>
         String(s == null ? "" : s).replace(
           /[&<>"]/g,
           c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
         );
+    /**
+     * @param {string} n
+     * @param {string} [c]
+     */
     const ic = (n, c) => (K() ? K().ic(n, c) : "");
     const MONS = [
       "January",
@@ -41,11 +47,11 @@ export function start() {
       "November",
       "December"
     ];
-    const day = v => {
+    const day = (/** @type {string | undefined} */ v) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? `${+m[3]} ${MONS[+m[2] - 1]}${+m[1] === new Date().getFullYear() ? "" : " " + m[1]}` : "";
     };
-    const copy = async (route, body) => {
+    const copy = async (/** @type {string} */ route, /** @type {unknown} */ body) => {
       try {
         const r = await fetch("/api/v3/copy/" + route, {
           method: "POST",
@@ -59,6 +65,7 @@ export function start() {
         return null;
       }
     };
+    /** @type {{ el: HTMLElement, from: HTMLElement | null, onKey: (e: KeyboardEvent) => void } | null} */
     let OPEN = null; /* { el, from, onKey } */
     const FOC = 'button:not([disabled]),input:not([disabled]),textarea,select,[tabindex="0"]';
     function close() {
@@ -75,7 +82,7 @@ export function start() {
       if (o.from && o.from.isConnected) o.from.focus({ preventScroll: true });
     }
     /* one shell for the three popups: the drawn head (black tile, title, one line, the cross), a body, a foot (a line, Cancel, the main button) */
-    function open(kind, from, d) {
+    function open(/** @type {string} */ kind, /** @type {HTMLElement | null} */ from, /** @type {PopupSpec} */ d) {
       close();
       const el = document.createElement("div");
       el.className = "o01ov e29-ov";
@@ -84,7 +91,7 @@ export function start() {
       <div class="e29-pb">${d.body}</div><div class="e29-pf"><small>${esc(d.foot)}</small><button class="btn" data-ep-x>Cancel</button><button class="btn pri" data-ep-go disabled>${ic(d.goIc)}${esc(d.go)}</button></div></div>`;
       document.body.appendChild(el);
       if (K()) K().icons();
-      const onKey = e => {
+      const onKey = (/** @type {KeyboardEvent} */ e) => {
         if (!OPEN || OPEN.el !== el) return;
         if (e.key === "Escape") {
           e.preventDefault();
@@ -118,13 +125,13 @@ export function start() {
       OPEN = { el, from, onKey };
       return el;
     }
-    const goOn = (el, on) => {
+    const goOn = (/** @type {HTMLElement} */ el, /** @type {boolean} */ on) => {
       const b = el.querySelector("[data-ep-go]");
       if (b) b.disabled = !on;
     };
 
     /* ---------------- Start from a request in CRM ---------------- */
-    function crm(from) {
+    function crm(/** @type {HTMLElement | null} */ from) {
       if (O01X) void O01X.team; /* starts the team read once (data.js), so "Mine only" knows the signed-in person */
       const el = open("crm", from, {
         w: 700,
@@ -138,13 +145,15 @@ export function start() {
         <label class="e29-sel"><span data-ep-cname>All clients</span><select data-ep-client aria-label="Client"><option value="">All clients</option></select>${ic("chevron-down")}</label><button class="btn sm e29-chip" data-ep-mine aria-pressed="false">${ic("user")}Mine only</button></div>
         <div class="e29-rows" role="radiogroup" aria-label="Open requests" data-ep-rows><p class="e29-wait">${ic("loader")}Reading the open requests of the copy</p></div><span class="e29-more" data-ep-more></span>`
       });
+      /** @typedef {ReturnType<typeof line>} ReqRow */
+      /** @type {{ q: string, client: string, mine: boolean, rows: ReqRow[], total: number, pick: string | null | undefined, tok: number, all: ReqRow[] | null }} */
       const S = { q: "", client: "", mine: false, rows: [], total: 0, pick: null, tok: 0, all: null };
       const me = () => {
         const X = O01X,
           m = X && X.teamMe ? X.teamMe() : null;
         return m ? String(m.id) : null;
       };
-      const line = l => ({
+      const line = (/** @type {CopyLine} */ l) => ({
         id: l.id,
         t: l.title || "Untitled request",
         c: (l.client && l.client.name) || "",
@@ -250,7 +259,7 @@ export function start() {
         e.currentTarget.classList.toggle("on", S.mine);
         ask();
       });
-      const pick = id => {
+      const pick = (/** @type {string | undefined} */ id) => {
         S.pick = id;
         el.querySelectorAll(".e29-rq").forEach(r => {
           const on = r.dataset.epRow === id;
@@ -303,7 +312,7 @@ export function start() {
     const MAXB = 20 * 1024 * 1024,
       KINDS = /\.(pdf|docx?|pptx?)$/i,
       TEXTS = /\.(txt|md|text)$/i;
-    function jd(from) {
+    function jd(/** @type {HTMLElement | null} */ from) {
       const el = open("jd", from, {
         w: 620,
         icon: "file-text",
@@ -316,11 +325,12 @@ export function start() {
         <div class="e29-fld"><label class="e29-lab" for="e29-ta">Job description</label><textarea id="e29-ta" class="e29-ta" data-ep-ta placeholder="Paste the job description here, in French, Dutch or English."></textarea></div>
         <div class="e29-drop" data-ep-drop>${ic("paperclip")}<span class="t"><b>Or drop a file here</b><small data-ep-fs>PDF, Word or PowerPoint, up to 20 MB</small></span><span class="sp"></span><button class="btn sm" data-ep-file>Choose a file</button><input type="file" data-ep-inp accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md" hidden></div>`
       });
+      /** @type {{ client: string | null, text: string, file: { name: string, size: number, text: boolean } | null, list: { name: string, id: string, town: string }[], tok: number, i: number, ftext?: string }} */
       const S = { client: null, text: "", file: null, list: [], tok: 0, i: -1 };
       const ok = () => goOn(el, !!S.client && (!!S.text.trim() || !!S.file));
       const ci = el.querySelector("[data-ep-cl]"),
         lb = el.querySelector("[data-ep-cll]");
-      const show = on => {
+      const show = (/** @type {boolean} */ on) => {
         lb.hidden = !on;
         ci.setAttribute("aria-expanded", String(on));
       };
@@ -345,7 +355,7 @@ export function start() {
         drawL();
         show(true);
       };
-      const choose = i => {
+      const choose = (/** @type {number} */ i) => {
         const c = S.list[i];
         if (!c) return;
         S.client = c.name;
@@ -403,7 +413,7 @@ export function start() {
       const fs = el.querySelector("[data-ep-fs]"),
         drop = el.querySelector("[data-ep-drop]"),
         inp = el.querySelector("[data-ep-inp]");
-      const take = f => {
+      const take = (/** @type {File | null | undefined} */ f) => {
         if (!f) return;
         if (!KINDS.test(f.name) && !TEXTS.test(f.name)) {
           S.file = null;
@@ -465,7 +475,7 @@ export function start() {
     }
 
     /* ---------------- New sequence ---------------- */
-    function seq(from, pick) {
+    function seq(/** @type {HTMLElement | null} */ from, /** @type {string | null} */ pick) {
       const R = O01SEQNEW ? O01SEQNEW.ready() : [],
         cards = [...R, { id: "blank", name: "Blank", line: "Write every step yourself" }],
         first = pick && cards.some(c => c.id === pick) ? pick : (cards[0] || {}).id;
@@ -480,9 +490,10 @@ export function start() {
         body: `<div class="e29-fld"><label class="e29-lab" for="e29-sn">Name</label><label class="e29-in"><input id="e29-sn" data-ep-name autocomplete="off" placeholder="Name the sequence"></label></div>
         <div class="e29-fld"><span class="e29-lab" id="e29-sf">Start from</span><div class="e29-cards" role="radiogroup" aria-labelledby="e29-sf">${cards.map(c => `<button class="e29-card ${c.id === first ? "on" : ""}" role="radio" aria-checked="${c.id === first}" data-ep-tpl="${esc(c.id)}"><b>${esc(c.name)}</b><small>${esc(c.line)}</small></button>`).join("")}</div></div>`
       });
+      /** @type {{ pick: string | null | undefined, named: boolean }} */
       const S = { pick: first, named: false },
         ni = el.querySelector("[data-ep-name]");
-      const nameOf = id => {
+      const nameOf = (/** @type {string | null | undefined} */ id) => {
         const c = cards.find(x => x.id === id);
         return c && c.id !== "blank" ? c.name : "";
       };

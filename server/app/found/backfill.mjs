@@ -14,24 +14,37 @@
    idempotent and carry the documents' own times). A dry run on a database without the tables leaves no table. The host must be 127.0.0.1 or localhost
    unless APP_BACKFILL_ALLOW_REMOTE=1. Exit codes: 0 done, 1 refused or failed (rolled back), 2 bad usage. */
 
+/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Json, FoundRecord, Part } from "./store.mjs" */
+/** What the app_state documents read here hold: each source has some of these fields (a run's document, a page's, a full profile's).
+    @typedef {{ [k: string]: Json | undefined, people?: FoundRecord[], person?: FoundRecord, email?: Part, phone?: Part, readAt?: string,
+      vendor?: string, userId?: string | number | null, startedAt?: string, docs?: { k: number, n?: number }[] }} Doc */
+/** The x.found document: a record per id, of which only `person` and `at` are read.
+    @typedef {{ [id: string]: { person?: FoundRecord, at?: string } | null | undefined }} FoundDoc */
+/** An app_state row: its document and when it was written. @typedef {{ value: Doc | null, updated_at: string | Date }} StateRow */
 import pg from "pg";
 import { fileURLToPath } from "node:url";
 import { savePage, saveFull, RUN_ID } from "./store.mjs";
 import { applyFoundSchema } from "./schema.mjs";
 import { handleOfValue, VENDOR } from "./identity.mjs";
-import { checkTarget } from "../migrations/runner.mjs";
+import { checkTarget, MigrationError } from "../migrations/runner.mjs";
+import { faultOf } from "../db/database.mjs";
 
 const RUN_PREFIX = "@server/people-run.";
 const STORE_PREFIX = "@server/people-full.";
 const CHUNK = 500;
+/** @param {Doc | null | undefined} run */
 const vendorOfRun = run => (run && run.vendor === "renidly" ? "renidly" : "pdl");
 /** F8 c: the vendor a page person's own record names (its `vendor`, else its `source`); null when it names none: then no id is filed under
     any vendor, the person is kept by its handle only, and a person with no handle either is skipped and counted ("no-vendor"). */
+/** @param {FoundRecord | null | undefined} p */
 const vendorOfPerson = p => {
   for (const v of [p && p.vendor, p && p.source]) if (typeof v === "string" && VENDOR.test(v)) return v;
   return null;
 };
+/** @param {FoundRecord | null | undefined} p */
 const handleOfPerson = p => handleOfValue(p && p.handle) ?? handleOfValue(p && p.linkedin) ?? null;
+/** @param {(string | number | Date | null | undefined)[]} xs */
 const timeOf = (...xs) => {
   for (const x of xs) {
     if (!x) continue;
@@ -40,6 +53,7 @@ const timeOf = (...xs) => {
   }
   return null;
 };
+/** @param {Doc | null | undefined} d */
 const partsOf = d => ({
   ...(d && d.email && d.email.at ? { email: d.email } : {}),
   ...(d && d.phone && d.phone.at ? { phone: d.phone } : {})
@@ -48,7 +62,9 @@ const partsOf = d => ({
 export const SOURCES = ["pages", "runfull", "store", "found", "pdlraw"];
 
 /** The backfill on an open client (pg.Client: one connection, so the transaction holds every statement). -> the counts. */
-export async function backfill(db, { dryRun = false } = {}) {
+export async function backfill(/** @type {Database} */ db, { dryRun = false } = {}) {
+  /** @type {{ read: { [source: string]: { documents: number, rows: number } }, inserted: number, updated: number, sources: number,
+      skipped: { [code: string]: number } }} */
   const c = {
     read: Object.fromEntries(SOURCES.map(s => [s, { documents: 0, rows: 0 }])),
     inserted: 0,
@@ -56,20 +72,32 @@ export async function backfill(db, { dryRun = false } = {}) {
     sources: 0,
     skipped: {}
   };
-  const skip = (code, n = 1) => {
+  const skip = (/** @type {string} */ code, n = 1) => {
     if (n > 0) c.skipped[code] = (c.skipped[code] || 0) + n;
   };
-  const add = r => {
+  const add = (
+    /** @type {{ inserted?: number, updated?: number, sources?: number, skipped?: { [code: string]: number } }} */ r
+  ) => {
     c.inserted += r.inserted || 0;
     c.updated += r.updated || 0;
     c.sources += r.sources || 0;
     for (const [k, n] of Object.entries(r.skipped || {})) skip(k, n);
   };
-  const get = async key => {
-    const { rows } = await db.query("select value, updated_at from app_state where key = $1", [key]);
-    return rows[0] || null;
+  const get = async (/** @type {string} */ key) => {
+    /** @type {Rows<StateRow>} */
+    const answer = await db.query("select value, updated_at from app_state where key = $1", [key]);
+    return answer.rows[0] || null;
   };
-  const page = async (args, people, places) => {
+  const getFound = async (/** @type {string} */ key) => {
+    /** @type {Rows<{ value: FoundDoc | null, updated_at: string | Date }>} */
+    const answer = await db.query("select value, updated_at from app_state where key = $1", [key]);
+    return answer.rows[0] || null;
+  };
+  const page = async (
+    /** @type {{ runId: string, vendor: string | null, userId: string | number | null, searchKey: string | null, at: string | null, sighting?: string }} */ args,
+    /** @type {FoundRecord[]} */ people,
+    /** @type {(number | null)[]} */ places
+  ) => {
     for (let i = 0; i < people.length; i += CHUNK)
       add(
         await savePage(db, {
@@ -85,13 +113,13 @@ export async function backfill(db, { dryRun = false } = {}) {
   await db.query("begin");
   try {
     await applyFoundSchema(db); /* inside the transaction: a dry run keeps no table either */
-    const keys = (
-      await db.query(
-        `select key from app_state where left(key, ${RUN_PREFIX.length}) = $1 or left(key, ${STORE_PREFIX.length}) = $2
+    /** @type {Rows<{ key: string }>} */
+    const keyRows = await db.query(
+      `select key from app_state where left(key, ${RUN_PREFIX.length}) = $1 or left(key, ${STORE_PREFIX.length}) = $2
       or key = 'x.found' or key ~ '^x\\.found\\.[0-9]+$' or key ~ '^x\\.people-raw\\.' order by key`,
-        [RUN_PREFIX, STORE_PREFIX]
-      )
-    ).rows.map(r => r.key);
+      [RUN_PREFIX, STORE_PREFIX]
+    );
+    const keys = keyRows.rows.map(r => r.key);
     const runs = new Map(),
       pages = [],
       fulls = [],
@@ -111,7 +139,7 @@ export async function backfill(db, { dryRun = false } = {}) {
       } else if (k === "x.found" || k.startsWith("x.found.")) founds.push(k);
       else if (k.startsWith("x.people-raw.")) raws.push(k);
     }
-    const runOf = async id => {
+    const runOf = async (/** @type {string} */ id) => {
       if (!runs.has(id)) {
         const d = await get(RUN_PREFIX + id);
         runs.set(id, d && d.value && typeof d.value === "object" ? d.value : null);
@@ -209,9 +237,10 @@ export async function backfill(db, { dryRun = false } = {}) {
     }
     /* 4 x.found records: { "<id>": { person, search, at, by, gender?, birthYear? } }; only `person` and `at` are read */
     for (const k of founds) {
-      const d = await get(k);
+      const d = await getFound(k);
       c.read.found.documents += 1;
       const v = d && d.value && typeof d.value === "object" && !Array.isArray(d.value) ? d.value : {};
+      /** @type {Map<string, { runId: string, vendor: string | null, at: string | null, people: FoundRecord[] }>} */
       const groups = new Map();
       for (const [id, r] of Object.entries(v)) {
         c.read.found.rows += 1;
@@ -219,6 +248,7 @@ export async function backfill(db, { dryRun = false } = {}) {
           skip("found-without-person");
           continue;
         }
+        /** @type {FoundRecord} */
         const p = {
           ...r.person,
           id: String(id).replace(/^pdl-/, "")
@@ -230,8 +260,9 @@ export async function backfill(db, { dryRun = false } = {}) {
           skip("no-vendor");
           continue;
         }
-        if (!groups.has(gk)) groups.set(gk, { runId, vendor, at: timeOf(r.at, d.updated_at), people: [] });
-        groups.get(gk).people.push(p);
+        const group = groups.get(gk) ?? { runId, vendor, at: timeOf(r.at, d.updated_at), people: [] };
+        groups.set(gk, group);
+        group.people.push(p);
       }
       /* F8 d: a need add is not a second sighting: a source row only for a person that has none */
       for (const g of groups.values())
@@ -258,6 +289,7 @@ export async function backfill(db, { dryRun = false } = {}) {
       const byVendor = new Map();
       /* G4: an x.pdlraw document is the old People Data Labs path: its kind names the vendor, so a person with no vendor field is pdl's */
       people.forEach((p0, i) => {
+        /** @type {FoundRecord} */
         const p =
           p0 && typeof p0 === "object" && typeof p0.id === "string" ? { ...p0, id: p0.id.replace(/^pdl-/, "") } : p0;
         const v = vendorOfPerson(p) ?? "pdl";
@@ -277,7 +309,7 @@ export async function backfill(db, { dryRun = false } = {}) {
 }
 
 /** The printed lines: counts only. */
-export function linesOf(c, dryRun) {
+export function linesOf(/** @type {Awaited<ReturnType<typeof backfill>>} */ c, /** @type {boolean} */ dryRun) {
   const out = [dryRun ? "dry run: nothing is kept" : "backfill: kept"];
   for (const s of SOURCES) out.push(`read ${s}: documents ${c.read[s].documents}, rows ${c.read[s].rows}`);
   out.push(`people inserted ${c.inserted}, people updated ${c.updated}, source rows ${c.sources}`);
@@ -298,8 +330,8 @@ async function main() {
   try {
     checkTarget(process.env.DATABASE_URL, { allowRemote: process.env.APP_BACKFILL_ALLOW_REMOTE === "1" });
   } catch (e) {
-    console.error(String(e.message).replace(/APP_MIGRATE_ALLOW_REMOTE/g, "APP_BACKFILL_ALLOW_REMOTE"));
-    process.exit(e.exitCode || 2);
+    console.error(String(faultOf(e).message).replace(/APP_MIGRATE_ALLOW_REMOTE/g, "APP_BACKFILL_ALLOW_REMOTE"));
+    process.exit(e instanceof MigrationError ? e.exitCode : 2);
   }
   const db = new pg.Client({
     connectionString: process.env.DATABASE_URL,
@@ -313,11 +345,12 @@ async function main() {
     for (const l of linesOf(c, dryRun)) console.log(l);
     console.log(`took ${Date.now() - t0} ms`);
   } catch (e) {
-    console.error(
-      e && e.refused
-        ? e.message
-        : `failed, rolled back: code=${(e && typeof e.code === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(e.code) && e.code) || (e && e.name) || "error"}`
-    );
+    const f = faultOf(e);
+    if ("refused" in f && f.refused) console.error(f.message);
+    else
+      console.error(
+        `failed, rolled back: code=${(typeof f.code === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(f.code) && f.code) || f.name || "error"}`
+      );
     process.exitCode = 1;
   } finally {
     try {

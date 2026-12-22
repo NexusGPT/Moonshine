@@ -13,14 +13,17 @@ export const WRITES_VAR = "CRM_WRITES";
 export const READ_ACTION_RE = /^(search|get)[A-Z]/;
 /** A change that sends: SEND_ACTION_RE reads words between separators; this one also reads camelCase ("sendEmail"). */
 const SENDS_RE = /send|invit|inmail/i;
-const sends = action => SEND_ACTION_RE.test(action) || (!READ_ACTION_RE.test(action) && SENDS_RE.test(action));
+const sends = (/** @type {string} */ action) =>
+  SEND_ACTION_RE.test(action) || (!READ_ACTION_RE.test(action) && SENDS_RE.test(action));
 
 /** true when the environment turns the writes on: CRM_WRITES is exactly "1". */
-export const writesOn = (env = {}) => String(env[WRITES_VAR] ?? "").trim() === "1";
+export const writesOn = (/** @type {{ [name: string]: string | undefined }} */ env = {}) =>
+  String(env[WRITES_VAR] ?? "").trim() === "1";
 
 /** execute wrapped by the switch. */
+/** @param {(action: string, input: { [name: string]: unknown }) => Promise<unknown>} execute @param {{ writes?: boolean }} [options] */
 export function guardExecute(execute, { writes = false } = {}) {
-  return async (action, input = {}) => {
+  return async (/** @type {string} */ action, input = {}) => {
     if (sends(String(action)))
       throw new NexusAdapterError("refused", `Not sent: dry run. The action "${action}" sends to a person`);
     if (!READ_ACTION_RE.test(String(action)) && writes !== true) {

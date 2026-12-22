@@ -23,6 +23,61 @@
  */
 import { APPBRAND } from "./words.js";
 
+/** @typedef {{ [id: string]: number }} CalibWeights  a number for each criterion id */
+/** @typedef {{ [id: string]: [number, number] }} CalibBands  the middle 80 percent of each weight */
+/** @typedef {{ id: string, name: string, w0: number, w?: number, check?: boolean, fromMust?: boolean, isNew?: boolean, saidDone?: string }} CalibCriterion */
+/** @typedef {{ id: string, name: string }} CalibMust */
+/** @typedef {{ id: string, scores: CalibWeights, musts?: { [mustId: string]: boolean } }} CalibPerson  a person as the engine reads it */
+/** @typedef {{ ids?: string[], best?: string, worst?: string, order?: string[], ties?: [string, string][], yes?: string[], no?: string[],
+ *   equal?: boolean, cannotTell?: boolean, reasons?: string[], worstReasons?: string[], other?: string, noReason?: boolean }} CalibAnswer */
+/** @typedef {{ X: number[][], c: number, w: number }} CalibTerm  one choice: the mixes shown, the index chosen, its weight */
+/** @typedef {{ kind: string, side: string, words: string, criterion?: string }} CalibFlag */
+/** @typedef {{ kind: string, side: string, words: string, criterion: string }} CalibReading  a flag about how a ticked criterion reads */
+/** @typedef {{ b0: number, L: number, reasonWeight: number, seed: number, rounds: number, maxRounds: number, floor: number, K: number, draws: number, mustRounds: number[], randomSims: number }} CalibOptions */
+/** @typedef {{ criteria: CalibCriterion[], musts?: CalibMust[], people: CalibPerson[], options?: Partial<CalibOptions> }} CalibConfig */
+/** @typedef {{ agree: number, of: number }} CalibHit */
+/** @typedef {{ value: number, word: string, gainOfLast: number }} CalibQuality */
+/** @typedef {{ weights: CalibWeights, bands: CalibBands, sure: { [id: string]: string }, changed: { id: string, from: number, to: number, words: string }[],
+ *   push: CalibWeights, flags: CalibFlag[], hitRate: CalibHit, round: number, rounds: number, canStopEarly: boolean, suggestMore: boolean, quality: CalibQuality }} CalibResult */
+/** @typedef {{ ids: string[], gain?: number, differs: string[], withMustDoubt: boolean, held?: boolean }} CalibSet */
+/** @typedef {{ a: CalibAnswer, shown: { [id: string]: CalibWeights }, before: CalibWeights, after: CalibWeights }} CalibRecord */
+/** @typedef {{ id: string, text: string } & (
+ *   { kind: "weight", detail: { criterion: string, from: number, to: number } }
+ *   | { kind: "must", detail: { must: string, times: number } }
+ *   | { kind: "reading", detail: { criterion: string, times: number } }
+ *   | { kind: "unused", detail: { criterion: string } }
+ *   | { kind: "new", detail: { reason: string, times: number } }
+ *   | { kind: "said-done", detail: { said: string, done: string } }
+ * )} CalibProposal */
+/** @typedef {{ kind: string, text: string, detail?: { a: string, b: string, corr: number } }} CalibCheck */
+/** @typedef {{ before: CalibWeights, after: CalibWeights, bands: CalibBands, sure: { [id: string]: string }, hitRate: CalibHit, quality: CalibQuality,
+ *   suggestMore: boolean, proposals: CalibProposal[], checks: CalibCheck[] }} CalibSummary */
+/** @typedef {{ size?: number, id?: string, ids?: string[], answer?: number }} CalibErrorDetail */
+/** @typedef {{ round: number, rounds: number, maxRounds: number, shown: string[], answers: CalibRecord[], weights: CalibWeights, bands: CalibBands,
+ *   sure: { [id: string]: string }, hitRate: CalibHit, canStopEarly: boolean, suggestMore: boolean, quality: CalibQuality, poolLeft: number }} CalibState */
+/** @typedef {{
+ *   nextSet(size?: number, o?: { hold?: boolean, from?: string[], mustDoubt?: boolean, another?: boolean }): CalibSet | null,
+ *   answer(a: CalibAnswer): CalibResult,
+ *   undo(): CalibResult,
+ *   release(ids?: string | string[] | null): { held: string[][], shown: string[] },
+ *   preview(a: CalibAnswer): CalibResult,
+ *   state(): CalibState,
+ *   summary(): CalibSummary,
+ *   apply(accepted?: string[]): { weights: CalibWeights, musts: CalibMust[], criteria: CalibCriterion[] },
+ *   _internal: { fit: (terms: CalibTerm[], t0: number[], L: number, zero?: number) => number[], terms: (list: CalibAnswer[], noReasons?: boolean) => CalibTerm[],
+ *     t0: number[], X: (id: string) => number[], fixedPairs: [string, string][] },
+ *   replayRefused?: { a: string, b: string, code: string }[]
+ * }} CalibSession */
+/** @typedef {{
+ *   create(cfg: CalibConfig): CalibSession,
+ *   score(person: { scores?: CalibWeights }, weights: CalibWeights): number,
+ *   rank<P extends { id: string, scores?: CalibWeights }>(people: P[], weights: CalibWeights): P[],
+ *   words(result: { changed?: { words: string }[], flags?: { words: string }[] }): string[],
+ *   CalibError: new (code: string, message: string, detail?: CalibErrorDetail) => Error & { code: string, detail: CalibErrorDetail },
+ *   version: string
+ * }} CalibEngineApi */
+
+/** @type {CalibEngineApi} */
 let engine;
 export { engine as CalibEngine };
 
@@ -33,7 +88,7 @@ export function start() {
     /* the product's name of the settings (ui/words.js), in the words a person reads; the product's own name where no page set one */
     const PN = () => (APPBRAND && APPBRAND.name) || "Moonshine";
 
-    function rng(seed) {
+    function rng(/** @type {number} */ seed) {
       let a = seed >>> 0 || 1;
       return function () {
         a = (a + 0x6d2b79f5) | 0;
@@ -42,25 +97,25 @@ export function start() {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
-    function normal(r) {
+    function normal(/** @type {() => number} */ r) {
       let u = 0;
       while (u === 0) u = r();
       return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
     }
-    function dot(a, b) {
+    function dot(/** @type {number[]} */ a, /** @type {number[]} */ b) {
       let s = 0;
       for (let i = 0; i < a.length; i++) s += a[i] * b[i];
       return s;
     }
-    function sig(z) {
+    function sig(/** @type {number} */ z) {
       return 1 / (1 + Math.exp(-z));
     }
-    function round1(v) {
+    function round1(/** @type {number} */ v) {
       return Math.round(v * 10) / 10;
     }
 
     // softmax probabilities of the rows of X under t
-    function probs(X, t) {
+    function probs(/** @type {number[][]} */ X, /** @type {number[]} */ t) {
       const u = X.map(x => dot(x, t));
       const m = Math.max.apply(null, u);
       const e = u.map(v => Math.exp(v - m));
@@ -68,7 +123,7 @@ export function start() {
       return e.map(v => v / s);
     }
     // a term: { X: [mix, ...], c: index chosen, w: weight of the choice }
-    function loglik(terms, t) {
+    function loglik(/** @type {CalibTerm[]} */ terms, /** @type {number[]} */ t) {
       let s = 0;
       for (const T of terms) {
         const p = probs(T.X, t);
@@ -76,6 +131,12 @@ export function start() {
       }
       return s;
     }
+    /**
+     * @param {CalibTerm[]} terms
+     * @param {number[]} t0
+     * @param {number} L
+     * @param {number} [zero]
+     */
     function fit(terms, t0, L, zero) {
       const k = t0.length;
       const t = t0.slice();
@@ -104,8 +165,9 @@ export function start() {
       }
       return t;
     }
-    function info(terms, t, L) {
+    function info(/** @type {CalibTerm[]} */ terms, /** @type {number[]} */ t, /** @type {number} */ L) {
       const k = t.length;
+      /** @type {number[][]} */
       const H = [];
       for (let i = 0; i < k; i++) {
         H.push(new Array(k).fill(0));
@@ -123,7 +185,7 @@ export function start() {
       }
       return H;
     }
-    function inverse(A) {
+    function inverse(/** @type {number[][]} */ A) {
       const n = A.length;
       const M = A.map((r, i) => r.concat(A.map((_, j) => (i === j ? 1 : 0))));
       for (let i = 0; i < n; i++) {
@@ -142,7 +204,7 @@ export function start() {
       }
       return M.map(r => r.slice(n));
     }
-    function cholesky(A) {
+    function cholesky(/** @type {number[][]} */ A) {
       const n = A.length;
       const Lw = A.map(() => new Array(n).fill(0));
       for (let i = 0; i < n; i++)
@@ -153,8 +215,9 @@ export function start() {
         }
       return Lw;
     }
-    function toWeights(t, ids) {
+    function toWeights(/** @type {number[]} */ t, /** @type {string[]} */ ids) {
       const s = t.reduce((a, b) => a + b, 0);
+      /** @type {CalibWeights} */
       const out = {};
       if (!(s > 0)) {
         ids.forEach((id, i) => {
@@ -190,17 +253,18 @@ export function start() {
       }
       return out;
     }
-    function sureWord(band) {
+    function sureWord(/** @type {[number, number]} */ band) {
       const h = (band[1] - band[0]) / 2;
       return h <= 5 ? "sure" : h <= 10 ? "fairly sure" : "not sure yet";
     }
-    function pct(sorted, q) {
+    function pct(/** @type {number[]} */ sorted, /** @type {number} */ q) {
       const i = (sorted.length - 1) * q;
       const lo = Math.floor(i);
       const hi = Math.ceil(i);
       return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
     }
 
+    /** @type {CalibEngineApi["score"]} */
     function score(person, weights) {
       let s = 0,
         w = 0;
@@ -210,6 +274,7 @@ export function start() {
       }
       return w > 0 ? round1((10 * s) / w) : 0;
     }
+    /** @type {CalibEngineApi["rank"]} */
     function rank(people, weights) {
       return people
         .slice()
@@ -218,18 +283,24 @@ export function start() {
     // the engine's own error: a plain sentence and a code per kind of refused input.
     // codes: "unknown-person", "not-in-set", "bad-size", "pair-again". Nothing of the session changes when it is thrown.
     class CalibError extends Error {
-      constructor(code, message, detail) {
+      constructor(
+        /** @type {string} */ code,
+        /** @type {string} */ message,
+        /** @type {CalibErrorDetail | undefined} */ detail
+      ) {
         super(message);
         this.name = "CalibError";
         this.code = code;
         this.detail = detail || {};
       }
     }
+    /** @type {CalibEngineApi["words"]} */
     function words(result) {
       const out = (result.changed || []).map(c => c.words).concat((result.flags || []).map(f => f.words));
       return out.length ? out : ["Nothing moved: this answer agrees with the weights you have."];
     }
 
+    /** @type {CalibEngineApi["create"]} */
     function create(cfg) {
       const opt = Object.assign(
         {
@@ -252,29 +323,36 @@ export function start() {
       const k = cids.length;
       const musts = cfg.musts || [];
       const people = cfg.people;
+      /** @type {{ [id: string]: CalibPerson }} */
       const byId = {};
       people.forEach(p => {
         byId[p.id] = p;
       });
-      const X = id => cids.map(c => (byId[id].scores[c] || 0) / 10);
+      const X = (/** @type {string} */ id) => cids.map(c => (byId[id].scores[c] || 0) / 10);
+      /** @type {CalibWeights} */
       const w0 = {};
       criteria.forEach(c => {
         w0[c.id] = c.w0;
       });
       const wsum = criteria.reduce((a, c) => a + c.w0, 0);
       const t0 = criteria.map(c => (opt.b0 * c.w0) / wsum);
-      const cname = id => {
+      const cname = (/** @type {string} */ id) => {
         const c = criteria.find(q => q.id === id);
         return c ? c.name : id;
       };
-      const hasAll = id => musts.every(m => !byId[id].musts || byId[id].musts[m.id] !== false);
-      const missOne = id => musts.filter(m => byId[id].musts && byId[id].musts[m.id] === false).length === 1;
+      const hasAll = (/** @type {string} */ id) => musts.every(m => !byId[id].musts || byId[id].musts[m.id] !== false);
+      const missOne = (/** @type {string} */ id) =>
+        musts.filter(m => byId[id].musts && byId[id].musts[m.id] === false).length === 1;
+      /** @type {CalibRecord[]} */
       const answers = [];
+      /** @type {(string[] & { _gain?: number, _doubt?: boolean, _hold?: boolean })[]} */
       let held = [];
+      /** @type {string[]} */
       const passed = []; // held: sets handed out by nextSet, not yet answered or released
       // fixed set of 30 pairs for the stop test (C4)
       const fixedPairs = (function () {
         const r = rng(opt.seed * 7919 + 13);
+        /** @type {[string, string][]} */
         const out = [];
         let guard = 0;
         while (out.length < 30 && guard++ < 5000 && people.length > 1) {
@@ -285,7 +363,7 @@ export function start() {
         return out;
       })();
 
-      function tradeOff(a, b) {
+      function tradeOff(/** @type {number[]} */ a, /** @type {number[]} */ b) {
         let up = false,
           down = false;
         for (let c = 0; c < a.length; c++) {
@@ -294,7 +372,7 @@ export function start() {
         }
         return up && down;
       }
-      function norm(s) {
+      function norm(/** @type {string | undefined} */ s) {
         return String(s || "")
           .trim()
           .toLowerCase()
@@ -302,7 +380,8 @@ export function start() {
       }
 
       // turn one answer into terms (part 3, C2, C6)
-      function termsOf(a) {
+      function termsOf(/** @type {CalibAnswer | null | undefined} */ a) {
+        /** @type {{ choice: CalibTerm[], reason: CalibTerm[], flags: CalibReading[], pairs: [string, string][], others: string[], ticks: string[] }} */
         const out = { choice: [], reason: [], flags: [], pairs: [], others: [], ticks: [] };
         if (!a || a.cannotTell) return out;
         const ticks = (a.reasons || []).filter(r => cids.indexOf(r) >= 0);
@@ -315,8 +394,11 @@ export function start() {
         out.others = others;
         out.ticks = ticks.concat(wTicks);
         const mult = others.length ? 0.5 : 1;
+        /** @type {[string[], number, number, boolean][]} */
         const raw = []; // [ids list, chosen index, weight, negate]
+        /** @type {[string, string][]} */
         let pairs = []; // (winner, loser)
+        /** @type {[string, string][]} */
         let wPairs = []; // (other, worst): for the reasons against the worst person
         if (a.yes || a.no) {
           (a.yes || []).forEach(y =>
@@ -326,7 +408,7 @@ export function start() {
             })
           );
         } else if (a.equal) {
-          const ids = a.ids;
+          const ids = a.ids || [];
           for (let i = 0; i < ids.length; i++)
             for (let j = i + 1; j < ids.length; j++) {
               raw.push([[ids[i], ids[j]], 0, 0.5 * mult, false]);
@@ -335,8 +417,10 @@ export function start() {
         } else if (a.order) {
           // ties: people of a tie are neighbours; every order of each tied group counts, with equal shares (half each side for two)
           const groups = groupsOf(a.order, a.ties);
+          /** @type {string[][]} */
           let orders = [[]];
           groups.forEach(g => {
+            /** @type {string[][]} */
             const next = [];
             perms(g).forEach(p => orders.forEach(o => next.push(o.concat(p))));
             orders = next;
@@ -349,24 +433,33 @@ export function start() {
             }
           });
           const top = groups[0],
-            bottom = groups[groups.length - 1];
+            bottom = groups[groups.length - 1],
+            order = a.order;
           if (groups.length > 1) {
-            top.forEach(w => a.order.filter(l => top.indexOf(l) < 0).forEach(l => pairs.push([w, l])));
-            bottom.forEach(w => a.order.filter(o => bottom.indexOf(o) < 0).forEach(o => wPairs.push([o, w])));
+            top.forEach(w => order.filter(l => top.indexOf(l) < 0).forEach(l => pairs.push([w, l])));
+            bottom.forEach(w => order.filter(o => bottom.indexOf(o) < 0).forEach(o => wPairs.push([o, w])));
           }
         } else if (a.best != null) {
-          raw.push([a.ids.slice(), a.ids.indexOf(a.best), mult, false]);
-          a.ids.filter(i => i !== a.best).forEach(l => pairs.push([a.best, l]));
-          if (a.worst != null && a.ids.length > 2) {
-            const rest = a.ids.filter(i => i !== a.best);
-            raw.push([rest, rest.indexOf(a.worst), mult, true]);
+          const bids = a.ids || [],
+            best = a.best,
+            worst = a.worst;
+          raw.push([bids.slice(), bids.indexOf(best), mult, false]);
+          bids.filter(i => i !== best).forEach(l => pairs.push([best, l]));
+          if (worst != null && bids.length > 2) {
+            const rest = bids.filter(i => i !== best);
+            raw.push([rest, rest.indexOf(worst), mult, true]);
           }
-          if (a.worst != null) a.ids.filter(i => i !== a.worst).forEach(o => wPairs.push([o, a.worst]));
+          if (worst != null) bids.filter(i => i !== worst).forEach(o => wPairs.push([o, worst]));
         }
         out.pairs = pairs;
+        /** @type {boolean[]} */
         const drop = new Array(k).fill(false);
         // a tick is consistent when the side it explains is strictly higher on it than every person of the other side
-        const tick = (r, prs, worstSide) => {
+        const tick = (
+          /** @type {string} */ r,
+          /** @type {[string, string][]} */ prs,
+          /** @type {boolean} */ worstSide
+        ) => {
           const c = cids.indexOf(r);
           if (!prs.length) return;
           const contra = prs.some(([wn, ls]) => byId[wn].scores[r] <= byId[ls].scores[r]);
@@ -402,15 +495,18 @@ export function start() {
         });
         return out;
       }
-      function groupsOf(order, ties) {
+      function groupsOf(/** @type {string[]} */ order, /** @type {[string, string][] | undefined} */ ties) {
+        /** @type {{ [id: string]: string }} */
         const root = {};
         order.forEach(id => {
           root[id] = id;
         });
+        /** @type {(x: string) => string} */
         const find = x => (root[x] === x ? x : (root[x] = find(root[x])));
         (ties || []).forEach(([p, q]) => {
           if (p in root && q in root) root[find(p)] = find(q);
         });
+        /** @type {string[][]} */
         const groups = [];
         order.forEach((id, i) => {
           if (i && find(id) === find(order[i - 1])) groups[groups.length - 1].push(id);
@@ -418,13 +514,19 @@ export function start() {
         });
         return groups;
       }
-      function perms(arr) {
+      function perms(/** @type {string[]} */ arr) {
         if (arr.length < 2) return [arr.slice()];
+        /** @type {string[][]} */
         const out = [];
         arr.forEach((x, i) => perms(arr.filter((_, j) => j !== i)).forEach(p => out.push([x].concat(p))));
         return out;
       }
+      /**
+       * @param {CalibAnswer[]} list
+       * @param {boolean} [noReasons]
+       */
       function allTerms(list, noReasons) {
+        /** @type {CalibTerm[]} */
         let T = [];
         list.forEach(a => {
           const q = termsOf(a);
@@ -433,12 +535,13 @@ export function start() {
         });
         return T;
       }
-      function fitOf(list) {
+      function fitOf(/** @type {CalibAnswer[]} */ list) {
         return fit(allTerms(list), t0, opt.L);
       }
-      function bandsOf(t, H) {
+      function bandsOf(/** @type {number[]} */ t, /** @type {number[][]} */ H) {
         const C = cholesky(inverse(H));
         const r = rng(opt.seed * 104729 + 1);
+        /** @type {number[][]} */
         const draws = cids.map(() => []);
         for (let n = 0; n < opt.draws; n++) {
           const z = cids.map(() => normal(r));
@@ -450,6 +553,7 @@ export function start() {
           const s = tt.reduce((a, b) => a + b, 0);
           tt.forEach((v, i) => draws[i].push(s > 0 ? (100 * v) / s : 100 / k));
         }
+        /** @type {CalibBands} */
         const bands = {};
         cids.forEach((id, i) => {
           const d = draws[i].sort((a, b) => a - b);
@@ -457,20 +561,22 @@ export function start() {
         });
         return bands;
       }
-      function agrees(a, t) {
-        const u = id => dot(X(id), t);
+      function agrees(/** @type {CalibAnswer} */ a, /** @type {number[]} */ t) {
+        const u = (/** @type {string} */ id) => dot(X(id), t);
         if (a.cannotTell || a.equal) return null;
         if (a.yes || a.no) {
-          if (!(a.yes || []).length || !(a.no || []).length) return null;
-          return Math.min.apply(null, a.yes.map(u)) > Math.max.apply(null, a.no.map(u));
+          const yes = a.yes || [],
+            no = a.no || [];
+          if (!yes.length || !no.length) return null;
+          return Math.min.apply(null, yes.map(u)) > Math.max.apply(null, no.map(u));
         }
-        const top = a.order ? groupsOf(a.order, a.ties)[0] : [a.best];
+        const top = a.order ? groupsOf(a.order, a.ties)[0] : a.best == null ? [] : [a.best];
         if (top[0] == null) return null;
-        const ids = a.order || a.ids;
+        const ids = a.order || a.ids || [];
         const ub = Math.max.apply(null, top.map(u));
         return ids.every(i => u(i) <= ub + 1e-12);
       }
-      function hitOf(list, t) {
+      function hitOf(/** @type {CalibAnswer[]} */ list, /** @type {number[]} */ t) {
         let agree = 0,
           of = 0;
         list.forEach(a => {
@@ -481,39 +587,43 @@ export function start() {
         });
         return { agree, of };
       }
-      function rankKey(t) {
+      function rankKey(/** @type {number[]} */ t) {
         return cids
           .map((_, i) => i)
           .sort((a, b) => t[b] - t[a] || a - b)
           .join(",");
       }
-      function predict(t) {
+      function predict(/** @type {number[]} */ t) {
         return fixedPairs.map(([a, b]) => (dot(X(a), t) >= dot(X(b), t) ? "a" : "b")).join("");
       }
 
       // quality bar: 100 * (1 - m / m0), m = mean half-width of the bands now, m0 = the same with no answer
-      const halfMean = b => cids.reduce((q, c) => q + (b[c][1] - b[c][0]) / 2, 0) / k;
+      const halfMean = (/** @type {CalibBands} */ b) => cids.reduce((q, c) => q + (b[c][1] - b[c][0]) / 2, 0) / k;
+      /** @type {number | null} */
       let m0 = null;
-      function qualityValue(bands) {
+      function qualityValue(/** @type {CalibBands} */ bands) {
         if (m0 === null) {
           const H0 = cids.map((_, i) => cids.map((__, j) => (i === j ? opt.L : 0)));
           m0 = halfMean(bandsOf(t0, H0));
         }
         return m0 > 0 ? Math.max(0, Math.round(100 * (1 - halfMean(bands) / m0))) : 0;
       }
-      function resultOf(list) {
+      /** @returns {CalibResult & { _t: number[] }} */
+      function resultOf(/** @type {CalibAnswer[]} */ list) {
         const n = list.length;
         const t = fitOf(list);
         const terms = allTerms(list);
         const weights = toWeights(t, cids);
         const H = info(terms, t, opt.L);
         const bands = bandsOf(t, H);
+        /** @type {{ [id: string]: string }} */
         const sure = {};
         cids.forEach(c => {
           sure[c] = sureWord(bands[c]);
         });
         const tPrev = n ? fitOf(list.slice(0, n - 1)) : t;
         const wPrev = toWeights(tPrev, cids);
+        /** @type {CalibResult["changed"]} */
         const changed = [];
         cids.forEach(c => {
           if (weights[c] !== wPrev[c])
@@ -531,10 +641,12 @@ export function start() {
                 weights[c]
             });
         });
+        /** @type {CalibWeights} */
         const push = {};
         cids.forEach(c => {
           push[c] = 0;
         });
+        /** @type {CalibFlag[]} */
         let flags = [];
         if (n) {
           const last = list[n - 1];
@@ -551,10 +663,11 @@ export function start() {
                 words: "These people have the same scores on every criterion: this answer cannot change the weights."
               }
             ]);
+          /** @type {[string, string, number][]} */
           let pr = q.pairs.map(p => [p[0], p[1], 1]);
           if (last.equal) {
             pr = [];
-            const ids = last.ids;
+            const ids = last.ids || [];
             for (let i = 0; i < ids.length; i++)
               for (let j = i + 1; j < ids.length; j++) pr.push([ids[i], ids[j], 0.5]);
           }
@@ -602,15 +715,18 @@ export function start() {
           _t: t
         };
       }
-      function pub(r) {
+      /** @returns {CalibResult} */
+      function pub(/** @type {CalibResult & { _t: number[] }} */ r) {
+        /** @type {CalibResult & { _t?: number[] }} */
         const o = Object.assign({}, r);
         delete o._t;
         return o;
       }
 
       function shownIds() {
+        /** @type {string[]} */
         const s = [];
-        const add = id => {
+        const add = (/** @type {string} */ id) => {
           if (s.indexOf(id) < 0) s.push(id);
         };
         answers.forEach(rec => idsOf(rec.a).forEach(add));
@@ -618,10 +734,11 @@ export function start() {
         held.forEach(h => h.forEach(add));
         return s;
       }
-      function idsOf(a) {
+      function idsOf(/** @type {CalibAnswer} */ a) {
         return (a.ids || []).concat(a.yes || [], a.no || [], a.order || []).filter((v, i, arr) => arr.indexOf(v) === i);
       }
 
+      /** @type {CalibSession["nextSet"]} */
       function nextSet(size, o) {
         if (size != null && size !== 2 && size !== 3 && size !== 4)
           throw new CalibError("bad-size", "A set holds 2, 3 or 4 people; " + String(size) + " was asked.", { size });
@@ -656,8 +773,9 @@ export function start() {
           )
           .map(p => p.id);
         const full = pool.filter(hasAll);
+        /** @type {{ [key: string]: number }} */
         const gainMemo = {};
-        const pg = (a, b) => {
+        const pg = (/** @type {string} */ a, /** @type {string} */ b) => {
           const key = a < b ? a + "|" + b : b + "|" + a;
           if (key in gainMemo) return gainMemo[key];
           const d = X(a).map((v, c) => v - X(b)[c]);
@@ -677,7 +795,7 @@ export function start() {
             });
           });
         }
-        const bonus = (a, b) => {
+        const bonus = (/** @type {string} */ a, /** @type {string} */ b) => {
           if (shown.length >= 2 * k) return 1;
           let n = 0;
           cids.forEach((c, i) => {
@@ -686,7 +804,9 @@ export function start() {
           return 1 + n;
         };
         const doubt = o.mustDoubt !== false && opt.mustRounds.indexOf(answers.length) >= 0;
-        function bestPair(A, B) {
+        /** @returns {{ ids: string[], g: number } | null} */
+        function bestPair(/** @type {string[]} */ A, /** @type {string[]} */ B) {
+          /** @type {{ ids: string[], g: number } | null} */
           let best = null;
           A.forEach(a =>
             B.forEach(b => {
@@ -697,7 +817,7 @@ export function start() {
           );
           return best;
         }
-        let pick = null,
+        let /** @type {{ ids: string[], g: number } | null} */ pick = null,
           withMustDoubt = false;
         if (doubt) {
           const miss = pool.filter(missOne);
@@ -720,6 +840,7 @@ export function start() {
         if (!pick) return null;
         const ids = pick.ids.slice();
         while (ids.length < size) {
+          /** @type {string | null} */
           let add = null,
             ag = -1;
           addFrom.forEach(c => {
@@ -739,6 +860,7 @@ export function start() {
           const v = ids.map(id => byId[id].scores[c]);
           return Math.max.apply(null, v) - Math.min.apply(null, v) >= 2;
         });
+        /** @type {(typeof held)[number]} */
         const h = ids.slice();
         h._gain = gain;
         h._doubt = withMustDoubt;
@@ -747,10 +869,11 @@ export function start() {
         return { ids, gain, differs, withMustDoubt };
       }
 
-      function record(a) {
+      function record(/** @type {CalibAnswer} */ a) {
         const before = resultOf(answers.map(r => r.a)).weights;
         const list = answers.map(r => r.a).concat([a]);
         const res = resultOf(list);
+        /** @type {{ [id: string]: CalibWeights }} */
         const shownScores = {};
         idsOf(a).forEach(id => {
           shownScores[id] = Object.assign({}, byId[id].scores);
@@ -758,7 +881,7 @@ export function start() {
         return { res, rec: { a: JSON.parse(JSON.stringify(a)), shown: shownScores, before, after: res.weights } };
       }
       // refuse an answer the engine cannot read, before anything is computed or kept: an unknown person, a best or worst person outside the set, a pair answered before
-      function check(a) {
+      function check(/** @type {CalibAnswer} */ a) {
         const named = idsOf(a).concat(a.best != null ? [a.best] : [], a.worst != null ? [a.worst] : []);
         named.forEach(id => {
           if (!Object.prototype.hasOwnProperty.call(byId, id))
@@ -810,7 +933,7 @@ export function start() {
             }
         }
       }
-      function answer(a) {
+      function answer(/** @type {CalibAnswer} */ a) {
         check(a);
         const r = record(a);
         answers.push(r.rec);
@@ -818,7 +941,7 @@ export function start() {
         held = held.filter(h => !h.some(id => ai.indexOf(id) >= 0));
         return pub(r.res);
       }
-      function preview(a) {
+      function preview(/** @type {CalibAnswer} */ a) {
         check(a);
         return pub(resultOf(answers.map(r => r.a).concat([a])));
       }
@@ -829,8 +952,10 @@ export function start() {
       }
       // release(ids): put back people handed out by nextSet and never answered; no ids: every held set.
       // A held set that loses a person is dropped; its other people stay counted as shown.
+      /** @type {CalibSession["release"]} */
       function release(ids) {
-        const back = ids == null ? null : [].concat(ids);
+        const back = ids == null ? null : [ids].flat();
+        /** @type {typeof held} */
         const keep = [];
         held.forEach(h => {
           if (back && !h.some(id => back.indexOf(id) >= 0)) {
@@ -845,6 +970,7 @@ export function start() {
         return { held: held.map(h => h.slice()), shown: shownIds() };
       }
 
+      /** @returns {CalibState} */
       function state() {
         const r = resultOf(answers.map(q => q.a));
         const shown = shownIds();
@@ -865,7 +991,7 @@ export function start() {
         };
       }
 
-      function corr(a, b) {
+      function corr(/** @type {string} */ a, /** @type {string} */ b) {
         const n = people.length;
         const ma = people.reduce((s, p) => s + p.scores[a], 0) / n,
           mb = people.reduce((s, p) => s + p.scores[b], 0) / n;
@@ -881,9 +1007,10 @@ export function start() {
         });
         return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0;
       }
-      function randomAnswer(a, r) {
+      /** @returns {CalibAnswer} */
+      function randomAnswer(/** @type {CalibAnswer} */ a, /** @type {() => number} */ r) {
         if (a.cannotTell || a.equal) return a;
-        const shuffle = arr => {
+        const shuffle = (/** @type {string[]} */ arr) => {
           const x = arr.slice();
           for (let i = x.length - 1; i > 0; i--) {
             const j = Math.floor(r() * (i + 1));
@@ -898,17 +1025,21 @@ export function start() {
           return { yes: all.slice(0, (a.yes || []).length), no: all.slice((a.yes || []).length) };
         }
         if (a.order) return { ids: a.ids, order: shuffle(a.order) };
-        const s = shuffle(a.ids);
+        const s = shuffle(a.ids || []);
+        /** @type {CalibAnswer} */
         const o = { ids: a.ids, best: s[0] };
         if (a.worst != null) o.worst = s[1];
         return o;
       }
 
+      /** @returns {CalibSummary} */
       function summary() {
         const list = answers.map(q => q.a);
         const r = resultOf(list);
         const t = r._t;
+        /** @type {CalibProposal[]} */
         const proposals = [];
+        /** @type {CalibCheck[]} */
         const checks = [];
         cids.forEach(c => {
           if (Math.abs(r.weights[c] - w0[c]) >= 2)
@@ -941,8 +1072,11 @@ export function start() {
               detail: { must: m.id, times: n }
             });
         });
+        /** @type {{ [id: string]: number }} */
         const flagN = {};
+        /** @type {{ [id: string]: number }} */
         const tickN = {};
+        /** @type {{ [id: string]: number }} */
         const otherN = {};
         list.forEach(a => {
           const q = termsOf(a);
@@ -1072,12 +1206,14 @@ export function start() {
         };
       }
 
+      /** @type {CalibSession["apply"]} */
       function apply(accepted) {
         accepted = accepted || [];
         const sm = summary();
         const acc = sm.proposals.filter(p => accepted.indexOf(p.id) >= 0);
         let crit = criteria.map(c => Object.assign({}, c));
         let mus = musts.map(m => Object.assign({}, m));
+        /** @type {CalibWeights} */
         const fixed = {};
         acc
           .filter(p => p.kind === "weight")
@@ -1106,6 +1242,7 @@ export function start() {
             });
         });
         // weights: accepted ones take the learned value, the others keep their start value, scaled to fill 100
+        /** @type {CalibWeights} */
         const weights = {};
         const fixedSum = Object.keys(fixed).reduce((s, c) => s + fixed[c], 0);
         const free = crit.filter(c => !(c.id in fixed));

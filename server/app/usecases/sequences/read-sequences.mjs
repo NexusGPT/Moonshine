@@ -7,6 +7,9 @@
    it), the templates by case with their languages, the wait rule.
    Out: the payload, or null when the caller has no member row. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { HeadJson, PersonJson } from "./sql.mjs" */
+/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.mjs").sequencesPayloadSchema>} Payload */
 import { ME_CTE } from "../settings/me.mjs";
 import { TIME_ZONE } from "./constants.mjs";
 import { ISO, WAIT, endOfDaySql, head, headSql, personFacts, personJsonSql } from "./sql.mjs";
@@ -37,7 +40,13 @@ select me.id as member_id, me.name, me.team_id,
     from (select "case" as tcase, json_agg(distinct language order by language) as languages from template group by "case") t) as templates
 from me`;
 
+/** @param {Database} db @param {{ userId: string | null, now: Date }} args */
 export async function readSequences(db, { userId, now }) {
+  /** @type {Rows<{ memberId: string, name: string, teamId: string | null,
+        rows: { head: HeadJson, steps: Payload["rows"][number]["steps"], peopleIn: number, active: number, replied: number, nextDue: { at: string, personName: string, count: number } | null }[],
+        peopleIn: number,
+        dueToday: { person: PersonJson, sequenceId: string, head: HeadJson, step: number, channel: string, dueAt: string, draftId: string | null }[],
+        templates: Payload["templates"] }>} */
   const {
     rows: [r]
   } = await db.query(SQL, [userId, now.toISOString(), TIME_ZONE]);
@@ -50,7 +59,7 @@ export async function readSequences(db, { userId, now }) {
     replyRate: { replied: Number(x.replied), of: Number(x.peopleIn) },
     nextDue: x.nextDue ? { at: x.nextDue.at, personName: x.nextDue.personName, count: Number(x.nextDue.count) } : null
   }));
-  const by = st => rows.filter(x => x.status === st).length;
+  const by = (/** @type {string} */ st) => rows.filter(x => x.status === st).length;
   return {
     teamId: r.teamId,
     payload: {

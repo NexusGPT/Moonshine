@@ -7,6 +7,8 @@
    invited again (a new member row). The last administrator of the installation cannot be removed (409).
    A recruiter is refused by the action's own role check (partner); a team lead of another team by memberOfMyTeam. */
 
+/** @import { TeamArgs, TeamLaneInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
 import { change, refuse } from "./write.mjs";
 import { memberOfMyTeam } from "./scope.mjs";
 import { IDENTITY_KIND } from "../../db/index.mjs";
@@ -19,11 +21,14 @@ export const LAST_ADMINISTRATOR = "The last administrator of this installation c
 export const SESSIONS_NOT_ENDED = "The member is removed, but their open sessions could not be ended: try again.";
 export const STILL_PENDING = "This person has not signed up yet: withdraw the invitation instead.";
 
+/** @param {TeamArgs<TeamLaneInput<"remove-member">>} args */
 export async function removeMember({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
-  const row = (
-    await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [b.id])
-  ).rows[0];
+  /** @type {Rows<{ keyValue: string, identityKind: string }>} */
+  const found = await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [
+    b.id
+  ]);
+  const row = found.rows[0];
   if (row.identityKind === PENDING_KIND) throw refuse("conflict", STILL_PENDING, "memberId");
   /* Asked again after the step after the commit failed (the row is closed, the sessions were not ended): only that step again. */
   if (row.identityKind === REMOVED_KIND && !String(row.keyValue).startsWith("withdrawn:")) {
@@ -38,14 +43,14 @@ export async function removeMember({ tx, me, input }) {
   if (row.identityKind !== IDENTITY_KIND)
     throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
   /* The administrators of the installation: the accounts of the sign-in library (step 0008) marked administrator. */
-  const admin = (
-    await tx.query(
-      `select coalesce((select administrator from "user" where id = $1), false) as me_admin,
+  /** @type {Rows<{ meAdmin: boolean, admins: number }>} */
+  const admins = await tx.query(
+    `select coalesce((select administrator from "user" where id = $1), false) as me_admin,
             (select count(*)::int from "user" u where u.administrator
                and not exists (select 1 from member x where x.identity = u.id and x.identity_kind = $2)) as admins`,
-      [row.keyValue, REMOVED_KIND]
-    )
-  ).rows[0];
+    [row.keyValue, REMOVED_KIND]
+  );
+  const admin = admins.rows[0];
   if (admin.meAdmin && admin.admins <= 1) throw refuse("conflict", LAST_ADMINISTRATOR, "memberId");
   await tx.query("update member set identity_kind = $1 where id = $2", [REMOVED_KIND, b.id]);
   return {

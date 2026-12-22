@@ -5,5 +5,9 @@ import base from "../../people-search/index.mjs";
 export default {
   ...base,
   label: "Planted people-search (people-search-private-part)",
-  getProfile: async q => ({ ...(await base.getProfile(q)), gender: "invented", birthDate: "1990-01-01" })
+  getProfile: async (/** @type {Parameters<typeof base.getProfile>[0]} */ q) => ({
+    ...(await base.getProfile(q)),
+    gender: "invented",
+    birthDate: "1990-01-01"
+  })
 };

@@ -12,10 +12,16 @@ import { ACCESS_MEMBER, ACCESS_FIRST_SIGN_IN } from "../../identity/index.mjs";
     no member row. */
 export const ME_CTE = `with me as (${PERSON_SQL})`;
 
-/** Access of the caller from the `me` columns of a read row (null row or null member id: no member row). */
+/** The `me` columns every read selects (PERSON_COLUMNS).
+    @typedef {{ memberId: string | null, name: string, unit: string | null, memberSample: boolean, role: "member" | "partner" | null,
+      teamId: string | null, teamName: string | null, partnerId: string | null, partnerName: string | null,
+      industries: { id: string, industry: string, focus: string | null, sample: boolean }[] }} MeRow */
+
+/** Access of the caller from the `me` columns of a read row (null row or null member id: no member row).
+    @param {{ memberId: string | null, teamId: string | null } | null | undefined} row */
 export const accessOf = row => (row && row.memberId && row.teamId !== null ? ACCESS_MEMBER : ACCESS_FIRST_SIGN_IN);
 
-/** The person block (contract personBlockSchema) from the columns every read selects. */
+/** The person block (contract personBlockSchema) from the columns every read selects. @param {MeRow} row */
 export function personBlock(row) {
   return {
     memberId: row.memberId,

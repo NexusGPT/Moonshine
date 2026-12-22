@@ -8,6 +8,17 @@
    3. ONE transaction: an open step-1 draft is rewritten (status back to draft), else a new one.
    Out: { changes, written: [{ draftId, personId }], blocked: [{ personId, label }] }. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { WriteMessage, WriteMessageInput } from "./write-step.mjs" */
+/** @import { Change, Preference } from "../../../../src/contracts/types.ts" */
+/** @import { RuleOfContact } from "./block-sql.mjs" */
+/** The one row of SQL: the need, the criteria texts, the caller's preference, the templates and the people.
+    @typedef {{ id: string, case: WriteMessageInput["template"]["case"], language: WriteMessageInput["language"], text: string }} Template
+    @typedef {{ id: string, firstName: string, lastName: string, headline: string | null, languages: { name: string, level: string | null }[],
+      currentRole: string | null, currentCompany: string | null, rule: RuleOfContact | null, saidNo: string | null,
+      draft: { id: string, text: string, status: string, templateId: string | null, channel: string } | null }} Candidate
+    @typedef {{ need: { id: string } | null, criteria: string[], preference: { signature: string | null, language: Preference["language"] } | null,
+      templates: Template[], people: Candidate[] }} Read */
 import { randomUUID } from "node:crypto";
 import { DEFAULT_CASE_WITH_NEED, SAY, SAID_NO_MONTHS } from "./constants.mjs";
 import { ruleSql, saidNoSql, blockOf } from "./block-sql.mjs";
@@ -29,13 +40,14 @@ const SQL = `select
     from person p where p.id = any($3::text[])) as people`;
 
 /**
- * @param {{ query: Function, transaction: Function }} db
- * @param {{ personIds: string[], needId: string|null, templateId: string|null, channel: string }} input
- * @param {{ memberId: string, teamId: string|null, now: Date, writeMessage: (input: object) => Promise<{ language: string, subject: string|null, text: string, sample?: boolean }> }} deps
+ * @param {Database} db
+ * @param {{ personIds: string[], needId: string|null, templateId: string|null, channel: WriteMessageInput["channel"] }} input
+ * @param {{ memberId: string, teamId: string|null, now: Date, writeMessage: WriteMessage }} deps
  */
 export async function writeDrafts(db, input, { memberId, teamId, now, writeMessage }) {
   if (input.needId === null)
     throw new OutreachError("invalid", "Outreach writes drafts for one of your needs: the need is required", "needId");
+  /** @type {Rows<Read>} */
   const {
     rows: [read]
   } = await db.query(SQL, [memberId, input.needId, input.personIds, teamId, monthsBefore(now, SAID_NO_MONTHS)]);
@@ -48,7 +60,9 @@ export async function writeDrafts(db, input, { memberId, teamId, now, writeMessa
 
   const signature = read.preference?.signature ?? "";
   const fallback = read.preference?.language ?? "en";
+  /** @type {{ personId: string, label: string }[]} */
   const blocked = [];
+  /** @type {{ person: Candidate, template: Template }[]} */
   const jobs = [];
   for (const p of read.people) {
     const block = blockOf(p.rule, p.saidNo, SAY);
@@ -101,9 +115,11 @@ export async function writeDrafts(db, input, { memberId, teamId, now, writeMessa
     }
   });
 
+  /** @type {Change[]} */
   const changes = [];
+  /** @type {{ draftId: string, personId: string }[]} */
   const written = [];
-  await db.transaction(async tx => {
+  await db.transaction(async (/** @type {Queryable} */ tx) => {
     for (const [i, { person, template }] of jobs.entries()) {
       const text = withSignature(answers[i].text, signature);
       const old = person.draft;
@@ -129,7 +145,7 @@ export async function writeDrafts(db, input, { memberId, teamId, now, writeMessa
 }
 
 /** The draft ends with the member's signature: appended on its own paragraph when the task left it out. */
-export function withSignature(text, signature) {
+export function withSignature(/** @type {string} */ text, /** @type {string} */ signature) {
   const body = text.trimEnd();
   const sig = signature.trim();
   if (!sig || body.endsWith(sig)) return body;

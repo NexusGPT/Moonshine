@@ -67,6 +67,7 @@ export const PRIVATE_DOCS = [
 ];
 const SCAN_OWN = ["scan/fixtures/"];
 // class name in this scan -> key in the firm file
+/** @type {{ [cls: string]: string }} */
 const FIRM_KEYS = {
   "brand word": "brand word",
   "real person names": "real person names",
@@ -78,6 +79,7 @@ const FIRM_KEYS = {
   "judge name": "judge name"
 };
 // [class, zero at, sources]
+/** @type {[string, string, string[]][]} */
 export const CLASSES = [
   ["brand word", "cut", ["firm"]],
   ["real person names", "cut", ["firm"]],
@@ -118,7 +120,8 @@ const BUILD_RECORD = [
 ];
 const LICENCE = /(^|\/)(LICEN[CS]E|COPYING|NOTICE)[^/]*$|-LICEN[CS]E[^/]*$|(^|\/)OFL[^/]*$/i;
 
-function parseArgs(argv) {
+function parseArgs(/** @type {string[]} */ argv) {
+  /** @type {{ classes: string, list: boolean, tree: string | null }} */
   const a = { classes: "all", list: false, tree: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--classes") a.classes = argv[++i];
@@ -129,7 +132,7 @@ function parseArgs(argv) {
   if (!["cut", "firm", "all"].includes(a.classes)) throw new Error("--classes takes cut, firm or all");
   return a;
 }
-function isGitTop(dir) {
+function isGitTop(/** @type {string} */ dir) {
   try {
     const top = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], {
       encoding: "utf8",
@@ -140,11 +143,17 @@ function isGitTop(dir) {
     return false;
   }
 }
-function gitFiles(dir) {
+function gitFiles(/** @type {string} */ dir) {
   return execFileSync("git", ["-C", dir, "ls-files", "--cached", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
     .split("\0")
     .filter(Boolean);
 }
+/**
+ * @param {string} dir
+ * @param {string} base
+ * @param {string[]} out
+ * @returns {string[]}
+ */
 function walk(dir, base = dir, out = []) {
   for (const name of readdirSync(dir)) {
     if (name === ".git" || name === "node_modules") continue;
@@ -156,8 +165,9 @@ function walk(dir, base = dir, out = []) {
   }
   return out;
 }
-const under = (f, list) => list.some(p => (p.endsWith("/") ? f.startsWith(p) : f === p));
-const globRe = g =>
+const under = (/** @type {string} */ f, /** @type {string[]} */ list) =>
+  list.some(p => (p.endsWith("/") ? f.startsWith(p) : f === p));
+const globRe = (/** @type {string} */ g) =>
   new RegExp(
     "^" +
       g
@@ -167,8 +177,16 @@ const globRe = g =>
         .replace(/\u0000/g, ".*") +
       "$"
   );
+/**
+ * @template T
+ * @param {string} p
+ * @param {NoInfer<T>} fallback
+ * @returns {T}
+ */
 const loadJson = (p, fallback) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback);
 
+/** @typedef {{ patterns: string[], caseSensitive?: boolean, caseSensitiveIndexes?: number[], reservedDomains?: string[], reservedSuffixes?: string[], reservedPatterns?: string[] }} PatternSet */
+/** @param {{ classes?: string, tree?: string | null, env?: NodeJS.ProcessEnv }} [options] */
 export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   const repoMode = !tree;
   const root = repoMode ? REPO : resolve(tree);
@@ -176,10 +194,17 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   if (repoMode) files = files.filter(f => !under(f, PRIVATE_DOCS) && !under(f, SCAN_OWN));
   files = files.filter(f => existsSync(join(root, f)) && !lstatSync(join(root, f)).isSymbolicLink());
 
+  /** @type {{ [cls: string]: PatternSet }} */
   const pub = loadJson(join(REPO, "scan/public-patterns.json"), {});
-  const allowIds = new Set(loadJson(join(REPO, "scan/allow-ids.json"), { ids: [] }).ids);
-  const allowPics = loadJson(join(REPO, "scan/allow-pictures.json"), { pictures: [] }).pictures.map(globRe);
-  const allowFiles = loadJson(env.MS_ALLOW_FILES || join(REPO, "scan/allow-files.json"), { files: [] }).files;
+  /** @type {{ ids: string[] }} */
+  const idsFile = loadJson(join(REPO, "scan/allow-ids.json"), { ids: [] });
+  const allowIds = new Set(idsFile.ids);
+  /** @type {{ pictures: string[] }} */
+  const picsFile = loadJson(join(REPO, "scan/allow-pictures.json"), { pictures: [] });
+  const allowPics = picsFile.pictures.map(globRe);
+  /** @type {{ files: { file: string, classes: string[] }[] }} */
+  const allowFile = loadJson(env.MS_ALLOW_FILES || join(REPO, "scan/allow-files.json"), { files: [] });
+  const allowFiles = allowFile.files;
   /* the one picture the settings name as the product's logo (product.logo, a file under brand/) is the copy's own picture: allowed */
   const settingsLogo = (() => {
     try {
@@ -191,15 +216,21 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
       return null;
     }
   })();
+  /** @type {string[] | { names?: string[] } | null} */
   const invented = loadJson(join(REPO, "sample/invented-names.json"), null);
+  /** @type {Set<string>} */
   const inventedNames = new Set(invented ? (Array.isArray(invented) ? invented : invented.names || []) : []);
-  for (const n of loadJson(join(REPO, "scan/invented-names-used.json"), { names: [] }).names) inventedNames.add(n);
+  /** @type {{ names: string[] }} */
+  const usedFile = loadJson(join(REPO, "scan/invented-names-used.json"), { names: [] });
+  for (const n of usedFile.names) inventedNames.add(n);
 
   const want = CLASSES.filter(([, zero, kinds]) =>
     classes === "all" ? true : classes === "cut" ? zero === "cut" : kinds.includes("firm")
   );
-  let firm = null,
-    firmProblem = null;
+  /** @type {{ [key: string]: PatternSet } | null} */
+  let firm = null;
+  /** @type {string | null} */
+  let firmProblem = null;
   if (want.some(([, , k]) => k.includes("firm"))) {
     const fp = env.MS_FIRM_PATTERNS;
     if (!fp) firmProblem = "MS_FIRM_PATTERNS is not set";
@@ -207,31 +238,34 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
       try {
         firm = JSON.parse(readFileSync(fp, "utf8"));
       } catch (e) {
-        firmProblem = `MS_FIRM_PATTERNS file unreadable (${e.code || e.name})`;
+        firmProblem = `MS_FIRM_PATTERNS file unreadable (${Reflect.get(Object(e), "code") || Reflect.get(Object(e), "name")})`;
       }
     }
   }
-  const firmRes = cls => {
+  const firmRes = (/** @type {string} */ cls) => {
     const v = firm && firm[FIRM_KEYS[cls]];
     return v ? v.patterns.map(p => new RegExp(p, v.caseSensitive ? "g" : "gi")) : [];
   };
-  const pubRes = cls => {
+  const pubRes = (/** @type {string} */ cls) => {
     const v = pub[cls];
     if (!v) return [];
     const cs = new Set(v.caseSensitiveIndexes || []);
     return v.patterns.map((p, i) => new RegExp(p, v.caseSensitive || cs.has(i) ? "g" : "gi"));
   };
-  const allowedIn = (f, cls) => allowFiles.some(e => e.file === f && e.classes.includes(cls));
+  const allowedIn = (/** @type {string} */ f, /** @type {string} */ cls) =>
+    allowFiles.some(e => e.file === f && e.classes.includes(cls));
   const CRM = crmNames();
 
   const counts = new Map(want.map(([c]) => [c, 0]));
+  /** @type {Map<string, Set<string>>} */
   const hitFiles = new Map(want.map(([c]) => [c, new Set()]));
-  const add = (cls, f, n = 1) => {
-    counts.set(cls, counts.get(cls) + n);
-    hitFiles.get(cls).add(f);
+  const add = (/** @type {string} */ cls, /** @type {string} */ f, n = 1) => {
+    counts.set(cls, (counts.get(cls) ?? 0) + n);
+    hitFiles.get(cls)?.add(f);
   };
 
   // classes counted by file
+  /** @type {Map<string, boolean>} */
   const vendorTops = new Map();
   for (const f of files) {
     const b = basename(f);
@@ -281,9 +315,11 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   const contentClasses = want
     .filter(([, , k]) => k.some(x => x === "public" || x === "firm" || x === "crm"))
     .map(([c]) => c);
+  /** @type {Map<string, { r: RegExp, kind: string, folder?: string }[]>} */
   const regexes = new Map();
   for (const c of contentClasses) {
-    const kinds = CLASSES.find(([n]) => n === c)[2];
+    const kinds = CLASSES.find(([n]) => n === c)?.[2] ?? [];
+    /** @type {{ r: RegExp, kind: string, folder?: string }[]} */
     const list = [];
     if (kinds.includes("public")) for (const r of pubRes(c)) list.push({ r, kind: "public" });
     if (kinds.includes("firm")) for (const r of firmRes(c)) list.push({ r, kind: "firm" });
@@ -297,10 +333,12 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     regexes.set(c, list);
   }
   const emailCfg = pub["e-mail addresses (non-reserved domains)"] || {};
-  const reservedDomain = d =>
-    (emailCfg.reservedDomains || []).includes(d) || (emailCfg.reservedSuffixes || []).some(s => d.endsWith(s));
+  const reservedDomain = (/** @type {string} */ d) =>
+    (emailCfg.reservedDomains || []).includes(d) ||
+    (emailCfg.reservedSuffixes || []).some((/** @type {string} */ s) => d.endsWith(s));
   const phoneCfg = pub["phone numbers (outside reserved ranges)"] || {};
-  const phoneOk = p => (phoneCfg.reservedPatterns || []).some(r => new RegExp(r).test(p.trim()));
+  const phoneOk = (/** @type {string} */ p) =>
+    (phoneCfg.reservedPatterns || []).some((/** @type {string} */ r) => new RegExp(r).test(p.trim()));
 
   for (const f of files) {
     let text;
@@ -314,11 +352,12 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     const lines = text.split("\n");
     for (const c of contentClasses) {
       if (allowedIn(f, c)) continue;
-      const crmHome = folder => folder && f.startsWith(folder); /* a CRM connector's own folder may name it */
+      const crmHome = (/** @type {string | undefined} */ folder) =>
+        folder && f.startsWith(folder); /* a CRM connector's own folder may name it */
       let n = 0;
       for (const line of lines) {
         let hit = false;
-        for (const { r, kind, folder } of regexes.get(c)) {
+        for (const { r, kind, folder } of regexes.get(c) ?? []) {
           if (crmHome(folder)) continue;
           r.lastIndex = 0;
           let m;
@@ -353,8 +392,11 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     }
   }
 
-  let mappedRead = null,
-    mappedTotal = null;
+  /** @type {number | null} */
+  let mappedRead = null;
+  /** @type {number | null} */
+  let mappedTotal = null;
+  /** @type {string[]} */
   const notChecked = [];
   if (counts.has("CRM product word outside connectors/crm/<crm>") && !CRM.length)
     notChecked.push("not checked: the CRM product word (no CRM connector folder)");
@@ -363,7 +405,7 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     const set = new Set(files);
     const mapped = cutMapped.effectiveMapped(REPO);
     mappedTotal = mapped.length;
-    mappedRead = mapped.filter(m => set.has(m)).length;
+    mappedRead = mapped.filter((/** @type {string} */ m) => set.has(m)).length;
   }
   return {
     repoMode,
@@ -388,6 +430,7 @@ function main() {
   );
   let bad = false;
   for (const [c, zero, kinds] of r.want) {
+    /** @type {number | string | undefined} */
     let v = r.counts.get(c);
     let note = "";
     if (kinds.includes("firm") && r.firmProblem) {
@@ -397,12 +440,13 @@ function main() {
     }
     if (typeof v === "number" && v > 0) bad = true;
     console.log(`${c.padEnd(w)}  ${String(v).padStart(5)}  zero at ${zero}${note}`);
-    if (args.list) for (const f of [...r.hitFiles.get(c)].sort()) console.log(`    ${f}`);
+    if (args.list) for (const f of [...(r.hitFiles.get(c) ?? [])].sort()) console.log(`    ${f}`);
   }
+  /** @type {string[]} */
   const last = [`files read ${r.files}`];
   if (r.mappedTotal !== null) {
     last.push(`mapped files read ${r.mappedRead} of ${r.mappedTotal}`);
-    if (r.mappedRead < r.mappedTotal) bad = true;
+    if ((r.mappedRead ?? 0) < r.mappedTotal) bad = true;
   }
   console.log([...last, ...r.notChecked].join("; "));
   process.exitCode = bad ? 1 : 0;
@@ -412,7 +456,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     main();
   } catch (e) {
-    console.error(`scan-markers: ${e.message}`);
+    console.error(`scan-markers: ${e instanceof Error ? e.message : String(e)}`);
     process.exitCode = 2;
   }
 }

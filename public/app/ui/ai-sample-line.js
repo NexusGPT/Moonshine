@@ -10,16 +10,19 @@
    This file holds no test data: no person, no company, nothing invented or real; "sample" in its name is the sample answer. */
 import { AiBadge } from "./ai-badge.js";
 
+/** @typedef {{ sample?: boolean } | boolean | null | undefined} Answer */
+/** @type {{ html(answer: Answer): string, place(el: Element | null | undefined, answer: Answer): void }} */
 export let AiSampleLine;
+/** @type {{ [c: string]: string }} */
+const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function (root) {
     "use strict";
     const doc = root.document;
-    const esc = s =>
-      String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const isSample = a => a === true || !!(a && typeof a === "object" && a.sample === true);
+    const esc = (/** @type {string} */ s) => String(s ?? "").replace(/[&<>"]/g, c => ENT[c]);
+    const isSample = (/** @type {Answer} */ a) => a === true || !!(a && typeof a === "object" && a.sample === true);
     const words = () => (AiBadge && AiBadge.SAMPLE_LINE) || "";
     if (doc && !doc.getElementById("ai-sample-line-style")) {
       const st = doc.createElement("style");
@@ -30,10 +33,14 @@ export function start() {
         ".ai-sample-line a:hover{border-color:currentColor}.ai-sample-line a:focus-visible{outline:2px solid var(--ink,#141414);outline-offset:2px;border-radius:3px}";
       (doc.head || doc.documentElement).appendChild(st);
     }
-    function html(answer) {
+    function html(/** @type {Answer} */ answer) {
       if (!isSample(answer) || !words()) return "";
       return `<p class="ai-sample-line" data-ai-sample role="note"><span>${esc(words())}</span><a href="?view=o01-connections" data-go="o01-connections">Open Connections</a></p>`;
     }
+    /**
+     * @param {Element | null | undefined} el
+     * @param {Answer} answer
+     */
     function place(el, answer) {
       if (!el || !el.insertAdjacentHTML) return;
       const next = el.nextElementSibling;

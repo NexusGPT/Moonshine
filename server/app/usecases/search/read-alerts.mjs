@@ -10,11 +10,18 @@
    - empty-state facts: the caller's connections connected of total, the schedule of the caller's
      running campaigns, the weekly interview target (preference, default 5). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** One alert with the facts joined to it (ALERTS_SQL); the joined columns are null when the alert has no such target.
+    @typedef {{ alertId: string, kind: string, read: boolean, at: string, target: { record: string, id: string }, sample: boolean,
+      threadPerson: string | null, threadText: string | null, needTitle: string | null, needClient: string | null, toReview: number | null,
+      bestName: string | null, bestScore: number, needId: string | null, product: string | null, connectionState: string | null,
+      stopReason: string | null, connectionId: string | null, noteAuthor: string | null, notePerson: string | null, noteText: string | null,
+      notePersonId: string | null, otherPerson: string | null, otherMember: string | null }} AlertJoin */
 import { isoSql, needTitleSql } from "./sql.mjs";
 
 export const EMPTY_LINE = "Nothing happened while you were away.";
 export const DEFAULT_WEEKLY_INTERVIEWS = 5;
-const PERSON_NAME = a => `btrim(${a}.first_name || ' ' || ${a}.last_name)`;
+const PERSON_NAME = (/** @type {string} */ a) => `btrim(${a}.first_name || ' ' || ${a}.last_name)`;
 
 export const ALERTS_SQL = `
 with mine as (select a.* from alert a where a.member_id = $1),
@@ -73,6 +80,7 @@ select
   (select (p.weekly_targets->>'interviews')::int from preference p where p.member_id = $1) as weekly_interviews`;
 
 /** Builds the row a person reads from the joined facts. */
+/** @param {AlertJoin} r */
 export function alertRow(r) {
   const base = { alertId: r.alertId, kind: r.kind, read: r.read, at: r.at, target: r.target, sample: r.sample };
   const targetOpen = { screen: "home", id: null };
@@ -133,7 +141,9 @@ export function alertRow(r) {
   }
 }
 
+/** @param {{ db: Database, memberId: string }} args */
 export async function readAlerts({ db, memberId }) {
+  /** @type {Rows<{ rows: AlertJoin[], nextRun: string | null, connected: number, accounts: number, weeklyInterviews: number | null }>} */
   const { rows } = await db.query(ALERTS_SQL, [memberId]);
   const r = rows[0];
   const list = r.rows.map(alertRow);

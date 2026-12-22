@@ -3,9 +3,10 @@
    the weekday and same-day rules are testable; everywhere else it is the real time.
    checked(): an answer outside its contract is a 500, never sent. */
 
+/** @import { Ctx } from "../../router.mjs" */
 export const TEST_NOW_HEADER = "x-app-test-now";
 
-export function nowOf(ctx) {
+export function nowOf(/** @type {Ctx} */ ctx) {
   const raw = ctx.twin ? ctx.req.headers[TEST_NOW_HEADER] : undefined;
   if (typeof raw === "string" && raw.trim() !== "") {
     const d = new Date(raw.trim());
@@ -15,8 +16,9 @@ export function nowOf(ctx) {
   return new Date();
 }
 
-export const isoSecond = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+export const isoSecond = (/** @type {Date} */ d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
+/** @param {Ctx} ctx @param {import("zod").ZodType} schema @param {{ screen: string, at: string, data: unknown }} envelope */
 export function checked(ctx, schema, envelope) {
   const r = schema.safeParse(envelope);
   if (!r.success) {

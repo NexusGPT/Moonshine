@@ -13,6 +13,7 @@
    4. one membership { team: step 2, role: member (always the lowest role), effective_from: today }.
    Out: { memberId, changes }. */
 
+/** @import { Queryable } from "../../db/database.mjs" */
 import { randomUUID } from "node:crypto";
 import { memberSchema, membershipSchema, ROLES } from "../../../../src/contracts/index.mjs";
 import { SettingsRefusal } from "./refusal.mjs";
@@ -41,6 +42,7 @@ insert into membership (id, member_id, team_id, role, effective_from, sample)
 values ($1, $2, $3, $4, current_date, $5)
 returning to_char(effective_from, 'YYYY-MM-DD') as effective_from`;
 
+/** @param {Queryable} tx @param {string | null} nexusIdentity @param {{ name: string, unit: string }} input */
 export async function createProfile(tx, nexusIdentity, input) {
   const units = (await tx.query(FIRM_UNITS_SQL)).rows.map(r => r.unit);
   if (!units.includes(input.unit))

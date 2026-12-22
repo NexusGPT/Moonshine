@@ -25,6 +25,7 @@
    bindInvitation(db, { accountId, email }) -> the member id bound, or null: at the first sign-in of an account with
    that e-mail, the pending row becomes the account's member row (identity = the account id, kind IDENTITY_KIND). */
 
+/** @import { Database, Queryable } from "../db/database.mjs" */
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { IDENTITY_KIND } from "../db/index.mjs";
 import { listenPlan } from "./listen.mjs";
@@ -40,16 +41,16 @@ export const MAX_WRONG = 10;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* no 0/O, 1/I/L: read aloud or typed from a screen */
 export const CODE_LENGTH = 12; /* 31^12, about 2^59 */
 
-const norm = email =>
+const norm = (/** @type {unknown} */ email) =>
   String(email ?? "")
     .trim()
     .toLowerCase();
 /** The code as typed: upper case, without spaces or dashes. */
-export const normCode = code =>
+export const normCode = (/** @type {unknown} */ code) =>
   String(code ?? "")
     .toUpperCase()
     .replace(/[\s-]+/g, "");
-export const hashCode = code => createHash("sha256").update(normCode(code)).digest("hex");
+export const hashCode = (/** @type {unknown} */ code) => createHash("sha256").update(normCode(code)).digest("hex");
 
 /** A new code, shown as three groups of four (XXXX-XXXX-XXXX). */
 export function newCode() {
@@ -59,7 +60,7 @@ export function newCode() {
 }
 
 /** The code of an invitation (issued, or replaced when the e-mail is invited again): answered once, kept hashed. */
-export async function issueInvitationCode(tx, email) {
+export async function issueInvitationCode(/** @type {Queryable} */ tx, /** @type {unknown} */ email) {
   const e = norm(email);
   const code = newCode();
   await tx.query("delete from verification where identifier = $1", [INVITE_PREFIX + e]);
@@ -71,7 +72,7 @@ export async function issueInvitationCode(tx, email) {
 }
 
 /** The invitation withdrawn: its code no longer works. */
-export async function deleteInvitationCode(tx, email) {
+export async function deleteInvitationCode(/** @type {Queryable} */ tx, /** @type {unknown} */ email) {
   await tx.query("delete from verification where identifier = $1", [INVITE_PREFIX + norm(email)]);
 }
 
@@ -86,14 +87,21 @@ const WRONG_SQL = `update verification set value = regexp_replace(value, ';t=[0-
   where identifier = $1 and value like '%;u=0'`;
 
 export function invitationCheck(
-  db,
-  { env = process.env, print = line => console.log(line), port, announce = true } = {}
+  /** @type {Queryable} */ db,
+  /** @type {{ env?: NodeJS.ProcessEnv, print?: (line: string) => void, port?: number, announce?: boolean }} */ {
+    env = process.env,
+    print = line => console.log(line),
+    port,
+    announce = true
+  } = {}
 ) {
   /* The setup code of this start: made now when the start listens beyond this machine; printed once when no account exists.
      announce: false (the real start, server/server.mjs): the question "is there an account" waits for mayJoin.announce(),
      which the start calls AFTER its database steps (round 3: on a fresh database the table "user" did not exist yet). */
   const wide = listenPlan(env, port ?? 0).wide;
+  /** @type {string | null} */
   let setup = null;
+  /** @type {string | null} */
   let code = null;
   if (wide) {
     code = newCode();
@@ -120,7 +128,7 @@ export function invitationCheck(
           });
   if (announce) ask();
 
-  const mayJoin = async (email, { code } = {}) => {
+  const mayJoin = async (/** @type {unknown} */ email, /** @type {{ code?: unknown }} */ { code } = {}) => {
     const e = norm(email);
     if (!e) return false;
     const given = normCode(code);
@@ -137,19 +145,19 @@ export function invitationCheck(
     await db.query(WRONG_SQL, [INVITE_PREFIX + e]);
     return false;
   };
-  mayJoin.first = async ({ code } = {}) => {
+  mayJoin.first = async (/** @type {{ code?: unknown }} */ { code } = {}) => {
     if (!wide) return true;
     if (!setup || !normCode(code)) return false;
     const a = Buffer.from(setup, "hex");
     const b = Buffer.from(hashCode(code), "hex");
     return a.length === b.length && timingSafeEqual(a, b);
   };
-  mayJoin.release = async email => {
+  mayJoin.release = async (/** @type {unknown} */ email) => {
     await db.query("update verification set value = regexp_replace(value, ';u=1$', ';u=0') where identifier = $1", [
       INVITE_PREFIX + norm(email)
     ]);
   };
-  mayJoin.done = async (email, kind) => {
+  mayJoin.done = async (/** @type {unknown} */ email, /** @type {string} */ kind) => {
     if (kind === "first") {
       setup = null;
       return;
@@ -165,7 +173,10 @@ export function invitationCheck(
   return mayJoin;
 }
 
-export async function bindInvitation(db, { accountId, email }) {
+export async function bindInvitation(
+  /** @type {Queryable} */ db,
+  /** @type {{ accountId?: unknown, email?: unknown }} */ { accountId, email }
+) {
   const e = norm(email);
   if (!e || !accountId) return null;
   const r = await db.query(

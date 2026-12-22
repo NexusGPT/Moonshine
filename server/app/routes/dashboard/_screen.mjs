@@ -2,6 +2,7 @@
    Each read: the caller (requireRole member: a partner passes), the scope from ?scope= (default team),
    the use case, the payload checked against its contract schema, the envelope { screen, at, data }. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
 import { screenApiFor } from "../../../../src/contracts/screens.mjs";
 import { DASH_SCOPES } from "../../../../src/contracts/screens/api-dashboard.mjs";
@@ -9,15 +10,18 @@ import { DASH_SCOPES } from "../../../../src/contracts/screens/api-dashboard.mjs
 /** Now as ISO UTC without milliseconds. */
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
+/** @param {string} screen @param {import("zod").ZodType} readSchema
+    @param {(given: { ctx: Ctx, db: Ctx["db"], me: import("../../identity/person.mjs").MemberPerson, now: string, scope: string }) => unknown} read */
 export function screenRoute(screen, readSchema, read) {
   return {
     method: "GET",
     path: screenApiFor(screen),
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const scope = ctx.query.get("scope") ?? "team";
-      if (!DASH_SCOPES.includes(scope)) ctx.fail("invalid", `scope must be one of ${DASH_SCOPES.join(", ")}`, "scope");
+      if (!DASH_SCOPES.some(s => s === scope))
+        ctx.fail("invalid", `scope must be one of ${DASH_SCOPES.join(", ")}`, "scope");
       if (scope === "team" && !me.team) ctx.fail("refused", "You have no team yet: choose Me.", "scope");
       const at = nowIso();
       const data = await read({ ctx, db: ctx.db, me, scope, now: at });

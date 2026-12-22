@@ -7,6 +7,7 @@
    After the commit, one `connection.changed` per changed row goes to its member.
    Out: `{ changed: [{ connectionId, memberId, before, after, eventId }], rows }`. */
 
+/** @import { Queryable } from "../../db/database.mjs" */
 import { randomUUID } from "node:crypto";
 
 const LOCK_BY_ID = "select * from connection where id = $1 for update";
@@ -32,7 +33,7 @@ export async function applyStateReport(db, report, { publish }) {
     at,
     expectMemberId = null
   } = report;
-  const result = await db.transaction(async tx => {
+  const result = await db.transaction(async (/** @type {Queryable} */ tx) => {
     const rows = connectionId
       ? (await tx.query(LOCK_BY_ID, [connectionId])).rows
       : (await tx.query(LOCK_BY_ACCOUNT, [messagingAccountId])).rows;

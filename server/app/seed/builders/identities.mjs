@@ -2,6 +2,7 @@
    in-group person with identity = the fixture id (the twin sign-in relies on it), their team
    and membership. The outsider gets no row. Teams: Team Harbour (partner Hélène) and Team Delta. */
 
+/** @import { Moment } from "./time.mjs" */
 import { row } from "../rows.mjs";
 import { teamRow, memberRows } from "./org.mjs";
 import { fixture } from "./fixtures.mjs";
@@ -34,9 +35,10 @@ export const nameOf = id => testPeople().find(p => p.id === id).name;
  * Teams, member rows, memberships, preferences, onboarding and accounts of the test identities.
  * `per` overrides the options of one identity (see memberRows in org.mjs).
  */
-export function identities(now, per = {}) {
+export function identities(/** @type {Moment} */ now, per = {}) {
   const people = testPeople();
-  const partnerOf = team => people.find(p => p.team === team && p.role === "partner")?.id ?? null;
+  const partnerOf = (/** @type {string} */ team) =>
+    people.find(p => p.team === team && p.role === "partner")?.id ?? null;
   return [
     ...Object.entries(TEAM_IDS).map(([name, id]) => teamRow({ id, name, partnerId: partnerOf(name) })),
     ...people.flatMap(p => memberRows(now, p, { nexusIdentity: p.id, ...(per[p.id] ?? {}) }))

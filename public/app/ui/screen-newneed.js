@@ -3,6 +3,13 @@
    REAL: the clients and teams of data.js, the members, the CRM request of need 0 and its text, the four criteria of that need, the people.
    SAMPLE: the weight sources and their dates, the texts of the three other CRM requests, the ready-made descriptions, every count,
    the run times, the progress of the first search. */
+/** @typedef {{ title?: string, client?: string | null, jd?: string, reqObj?: NewNeedRequest | null, boId?: string | null, ac?: NewNeedCriterion[], made?: { at: number | null, frun: NewNeedState["frun"] | null } }} NewNeedDraft */
+/** @typedef {{ [field: string]: NewNeedFieldValue }} NNFields */
+/** @typedef {{ id?: string, title?: string, client?: { name?: string }, received?: string, place?: string, team?: string, hasText?: boolean, text?: string | null }} CopyRequest */
+/** @typedef {{ name: string, needs?: number | string, openNeeds?: number | string, logo?: string | { [size: string]: string } | null, sector?: string }} CopyClient */
+/** @typedef {{ available?: boolean, reason?: string, empty?: boolean, requests?: CopyRequest[], total?: number, clients?: CopyClient[], request?: CopyRequest }} CopyReply */
+/** @typedef {CopyClient & { o: number, isClient: boolean, picture: string | null }} ClientLine */
+/** @import { App, Need, Needs, Member, NewNeedCriterion, NewNeedFieldValue, NewNeedKeywordGroup, NewNeedRequest, NewNeedSearch, NewNeedSearchGroup, NewNeedState, Person, ReadNeedAnswer, ReadNeedBody, ReadNeedCriterion, RawSearch, Screen, Search } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -18,16 +25,28 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 
-export let O01NNADDKEY, O01NNASK, O01NNCAL, O01NNCALGO, O01NNREQTEXT;
+/** @typedef {{ k: string, ic: string, t: string, s: string, list?: { name: string, w: number }[] }} NewNeedWeights */
+/** @type {number | undefined} */
+export let O01NNADDKEY;
+export let O01NNASK;
+/** @type {((client: string | null, team: string | null) => NewNeedWeights) | undefined} */
+export let O01NNCAL;
+/** @type {number | undefined} */
+export let O01NNCALGO;
+/** @type {((K: App, i: number) => string) | undefined} */
+export let O01NNREQTEXT;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
+      const screens = shared.SCREENS || {};
+      shared.SCREENS = screens;
+      screens[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
     const STEPS = [
       ["start", "Client", "building-2"],
       ["jd", "Job description", "file-text"],
@@ -36,15 +55,16 @@ export function start() {
       ["schedule", "Schedule", "calendar-clock"],
       ["done", "First search", "play"]
     ];
-    const at = st =>
+    const at = (/** @type {string} */ st) =>
       Math.max(
         0,
         STEPS.findIndex(s => s[0] === st)
       );
-    const fmt = n => Number(n).toLocaleString("en-US");
+    const fmt = (/** @type {number | string} */ n) => Number(n).toLocaleString("en-US");
     /* "Always left out" of a signed-in person: the team's rules of contact in words. The first values are the server's reader (GET
      /api/v3/rules/contact: the settings start, the stored x.team wins), asked once; the Team screen's rules (O01TEAM, the same
      x.team d.rules object: wait, cliEdited, clients) count over them as the Team screen changes them. */
+    /** @type {{ daysBetweenContacts: number, contactOwnClientsPeople: boolean } | null} */
     let TRC = null;
     const teamRules = () => {
       if (!TRC)
@@ -91,7 +111,9 @@ export function start() {
       ];
 
     /* SAMPLE: the team whose weights were calibrated, and when. */
+    /** @type {{ [team: string]: string }} */
     const TW = { "Team North": "12 November", "Team South": "3 November", "Team Central": "20 October" };
+    /** @type {{ [source: string]: { [criterionId: string]: number } }} */
     const WSET = {
       team: { c3: 40, c4: 25, i1: 35 },
       client: { c3: 45, c4: 30, i1: 25 },
@@ -139,6 +161,7 @@ export function start() {
     ];
 
     const NUM = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)";
+    /** @type {{ id: string, l: string, ic: string, to: string, re?: RegExp, max?: number, add?: string[] }[]} */
     const DET = [
       {
         id: "title",
@@ -200,8 +223,9 @@ export function start() {
       }
     ];
     const DMAP = { title: "titles", loc: "loc", years: "years", ind: "ind", key: "key", lang: "lang" };
-    const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+    /** @type {NewNeedState} */
     const S = {
       init: false,
       max: 0,
@@ -222,8 +246,8 @@ export function start() {
       sc: null,
       scFor: null,
       open: null,
-      ac: null,
-      w: null,
+      ac: [],
+      w: {},
       wby: null,
       cal: "now",
       src: new Set(["LinkedIn", "CRM"]),
@@ -248,10 +272,26 @@ export function start() {
       reqNoText: false,
       reqErr: null,
       reqBusy: false,
-      closes: ""
+      closes: "",
+      srch: null,
+      sv: "manual",
+      smore: false,
+      tw: null,
+      boolTxt: null,
+      pop: null,
+      hand: false,
+      sq: "",
+      sanim: false,
+      carry: null,
+      calls: [],
+      followUps: [],
+      extra: "",
+      aiSample: false,
+      drafted: false
     };
 
     /* The draft of the form, kept in the database while the person types (AppStore "ui.newneed"); cleared once the need is created. */
+    /** @type {(keyof NewNeedState)[]} */
     const KEEP = [
       "followUps",
       "calls",
@@ -302,24 +342,26 @@ export function start() {
       "boolTxt",
       "smore"
     ];
+    /** @returns {{ d: NewNeedDraft | null }} */
     const DR = () => (AppStore ? AppStore.get("ui.newneed", { d: null }, 1) : { d: null });
     function persist() {
       if (S.created || S.offer || !AppStore)
         return; /* review-fix-a N2: an offered draft is kept as it is until Continue or Discard */
       const dr = DR(),
-        d = {};
-      KEEP.forEach(k => {
-        const v = S[k];
-        d[k] = v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v;
-      });
+        d = Object.fromEntries(
+          KEEP.map(k => {
+            const v = S[k];
+            return [k, v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v];
+          })
+        );
       dr.d = JSON.parse(JSON.stringify(d));
       AppStore.save("ui.newneed");
     }
     /* The search of the flow, kept in x.searches while it is written (signed-in only): one item marked draft: true, way "newneed", of no need;
      written again only when the search or its Boolean changes. Create puts the need's search in its place. */
-    const draftAt = X =>
+    const draftAt = (/** @type {Needs} */ X) =>
       Array.isArray(X.searches) ? X.searches.findIndex(x => x && x.draft === true && x.way === "newneed") : -1;
-    function keepDraft(X) {
+    function keepDraft(/** @type {Needs} */ X) {
       if (!XR || S.created || S.offer || !S.srch || !Array.isArray(X.searches)) return;
       const sig = JSON.stringify([S.srch, S.boolTxt]);
       if (sig === S.dsig) return;
@@ -360,12 +402,15 @@ export function start() {
      any other opening of New need clears it (offerOf offers no made draft) */
     function keepMade() {
       if (!AppStore) return;
-      const d = {};
-      KEEP.forEach(k => {
-        const v = S[k];
-        d[k] = v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v;
-      });
-      d.made = { at: S.madeAt != null ? S.madeAt : null, frun: S.frun || null };
+      const d = {
+        ...Object.fromEntries(
+          KEEP.map(k => {
+            const v = S[k];
+            return [k, v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v];
+          })
+        ),
+        made: { at: S.madeAt != null ? S.madeAt : null, frun: S.frun || null }
+      };
       DR().d = JSON.parse(JSON.stringify(d));
       AppStore.save("ui.newneed");
     }
@@ -398,7 +443,7 @@ export function start() {
     }
 
     /* "Create the need": one more need in X.needs, with exactly the keys of the needs already there; every count starts at 0. */
-    function create(K, X) {
+    function create(/** @type {App} */ K, /** @type {Needs} */ X) {
       const tpl = X.needs.find(Boolean) || O01NEEDTPL.keys,
         c = S.pool ? null : cOf(X, S.client),
         i = X.needs.length,
@@ -409,7 +454,7 @@ export function start() {
         clientTeam: S.pool ? "" : S.team || "",
         closes: XR ? cdate(S.closes) : S.rep && S.until === "close" ? "11 December" : "",
         state: "running",
-        own: JSON.parse(JSON.stringify((tpl.own || []).filter(o => o && o.me).slice(0, 1))),
+        own: JSON.parse(JSON.stringify((tpl.own || []).filter((/** @type {Member} */ o) => o && o.me).slice(0, 1))),
         team: tpl.team || "",
         mine: true,
         last_run: S.first === "now" ? "today " + hm(new Date()) : "",
@@ -433,11 +478,12 @@ export function start() {
         n.started = true;
       }
       n.people = [];
-      if (S.pick && Array.isArray(S.pick.list) && S.pick.list.some(e => e.k !== "cannot") && !S.pick.skipped)
+      const pk = S.pick;
+      if (pk && Array.isArray(pk.list) && pk.list.some(e => e.k !== "cannot") && !pk.skipped)
         n.calib = {
-          picks: S.pick.list.filter(e => e.k !== "cannot").map(e => ({ a: e.a, b: e.b, k: e.k })),
+          picks: pk.list.filter(e => e.k !== "cannot").map(e => ({ a: e.a, b: e.b, k: e.k })),
           w0: Object.fromEntries(
-            S.ac.filter(c => !c.must && S.pick.w0 && S.pick.w0[c.id] != null).map(c => [c.name, S.pick.w0[c.id]])
+            S.ac.filter(c => !c.must && pk.w0 && pk.w0[c.id] != null).map(c => [c.name, pk.w0?.[c.id] ?? 0])
           ),
           at: new Date().toISOString()
         };
@@ -541,7 +587,7 @@ export function start() {
      card only when no hand edit exists (handEd: the card differs from what the last read gave) or when the person chose "Replace my changes" (force). */
     /* crit-clear C2: a drafted criterion keeps the AI's sentence (what), the text's own words (quote) and where it comes from (origin).
      An answer of before C1 has no quote or origin: they are read from its fixed sentence, which is never shown as the description. */
-    function ccDraft(c) {
+    function ccDraft(/** @type {ReadNeedCriterion} */ c) {
       const a = String(c.assess || ""),
         q = typeof c.quote === "string" ? c.quote.trim() : (/^Stated in the need: "([\s\S]*)"$/.exec(a) || [])[1] || "";
       return {
@@ -551,7 +597,8 @@ export function start() {
         origin: c.origin === "assumed" || (!c.origin && /^Assumed/.test(a)) ? "assumed" : "stated"
       };
     }
-    function readJd(K, X, force) {
+    /** @param {boolean} [force] */
+    function readJd(/** @type {App} */ K, /** @type {Needs} */ X, force) {
       if (S.ai === "busy") return;
       if (!S.jd.trim()) return K.toast("Paste the job description first");
       S.ai = "busy";
@@ -577,11 +624,13 @@ export function start() {
           S.title = String(r.title); /* a sample answer's title is not read from this text */
         /* the fields a real reading found replace the local reader's; a sample answer (no AI model set) read no text: the local reader's stay */
         const f = r.fields || {};
-        S.fpres = sample ? null : {};
-        if (S.fpres)
+        /** @type {{ [fieldId: string]: boolean } | null} */
+        const fp = sample ? null : {};
+        S.fpres = fp;
+        if (fp)
           Object.entries(AIF).forEach(([id, k]) => {
             const v = f[k];
-            S.fpres[id] = Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0;
+            fp[id] = Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0;
           });
         const hand = S.ac.filter(c => c.isNew),
           hw = Object.fromEntries(
@@ -672,63 +721,72 @@ export function start() {
       const c = document.querySelector("#view [data-s-scard]");
       return c ? c.getBoundingClientRect().height : 0;
     };
-    const wwWords = s => ({
+    const wwWords = (/** @type {NewNeedSearch} */ s) => ({
       place: s.location.map(x => x.value),
       lang: s.languages.map(x => x.value),
       kw: (reqGroups(s).length ? reqGroups(s) : s.keywords).flatMap(g => kwOf(g).map(x => x.w))
     });
 
-    const clients = X => {
+    const clients = (/** @type {Needs} */ X) => {
+      /** @type {Map<string, { name: string, domain?: string, tone?: string, needs: Need[], teams: string[] }>} */
       const m = new Map();
       X.needs.forEach(n => {
-        if (!m.has(n.client)) m.set(n.client, { name: n.client, domain: n.domain, tone: n.tone, needs: [], teams: [] });
-        const c = m.get(n.client);
+        let c = m.get(n.client);
+        if (!c) {
+          c = { name: n.client, domain: n.domain, tone: n.tone, needs: [], teams: [] };
+          m.set(n.client, c);
+        }
         c.needs.push(n);
         if (!c.teams.includes(n.clientTeam)) c.teams.push(n.clientTeam);
       });
       return [...m.values()];
     };
-    const cOf = (X, name) => clients(X).find(c => c.name === name);
+    const cOf = (/** @type {Needs} */ X, /** @type {string | null} */ name) => clients(X).find(c => c.name === name);
     /* the teams of a client: those of its needs in the app, the ones typed on this page, and the team of the picked CRM request (its contact's department) */
-    const teamsOf = (X, name) => {
+    const teamsOf = (/** @type {Needs} */ X, /** @type {string | null} */ name) => {
       const c = cOf(X, name),
         rt = S.reqObj && S.reqObj.c === name && S.reqObj.team ? [S.reqObj.team] : [];
-      return [...new Set([...(c ? c.teams : []), ...(S.teams[name] || []), ...rt])];
+      return [...new Set([...(c ? c.teams : []), ...(S.teams[String(name)] || []), ...rt])];
     };
-    const logo = (K, X, name, size) => {
+    const logo = (
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {string | null} */ name,
+      /** @type {string} */ size
+    ) => {
       const bc = XR && name ? RC.list.find(x => x.name === name && x.picture) : null;
       if (bc && /^(https?:|data:image\/)/.test(String(bc.picture)))
         return `<span class="o01lgo ${size}"><img src="${K.esc(bc.picture)}" alt=""></span>`;
       const c = cOf(X, name);
       return O01LOGO(K, { client: name || "?", domain: c ? c.domain : "", tone: c ? c.tone : "soft" }, size);
     };
-    const sdate = d =>
+    const sdate = (/** @type {string | null | undefined} */ d) =>
       String(d || "")
         .replace(/^Received /, "")
         .replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/, m =>
           m.slice(0, 3)
         ); /* "24 Nov": fits the narrow request list */
-    const reqText = (K, i) => (i === 0 ? String((K.D.need || {}).text || "") : REQTXT[i] || "");
+    const reqText = (/** @type {App} */ K, /** @type {number} */ i) =>
+      i === 0 ? String((K.D.need || {}).text || "") : REQTXT[i] || "";
     /* 6 Dec (need page, "Use" on a sample request): the text of a sample request of CRM, by its place in X.crm; "" when there is none */
-    O01NNREQTEXT = (K, i) => reqText(K, i);
+    O01NNREQTEXT = (/** @type {App} */ K, i) => reqText(K, i);
     /* the headless checks: the request of the count (it is asked, with fetch) and of the first run, for fields f and the need's place */
     O01NNASK = {
-      count: (f, place) => psCount(f, place),
-      run: (f, at, place) => reqOf(f, at, place),
-      fields: s => lcFields(s)
+      count: (/** @type {NNFields} */ f, /** @type {string} */ place) => psCount(f, place),
+      run: (/** @type {NNFields} */ f, /** @type {number | null} */ at, /** @type {string} */ place) =>
+        reqOf(f, at, place),
+      fields: (/** @type {NewNeedSearch} */ s) => lcFields(s)
     };
     /* A pair
      client and team counts only when a need of the invented data holds it, never a need made in Moonshine (its CRM id, or made on this page: O01NEEDMADE). */
-    const sampleNeed = n => n && !n.boId && !(O01NEEDMADE && O01NEEDMADE.has(n));
+    const sampleNeed = (/** @type {Need} */ n) => n && !n.boId && !(O01NEEDMADE && O01NEEDMADE.has(n));
     /* the weights of a client team in the app's own data: the scored criteria of the team's newest need (the last one of X.needs for that client and
      team), with that need's weights, as the client page's Teams tab shows them; null when that need holds no weighted criterion */
-    const teamW = (X, client, team) => {
+    const teamW = (/** @type {Needs} */ X, /** @type {string | null} */ client, /** @type {string | null} */ team) => {
       if (!X || !client || !team || typeof X.critOf !== "function" || !Array.isArray(X.needs)) return null;
-      let n = null;
-      X.needs.forEach(x => {
-        if (x && x.client === client && x.clientTeam === team) n = x;
-      });
+      const n = X.needs.findLast(x => x && x.client === client && x.clientTeam === team);
       if (!n) return null;
+      /** @type {{ name: string, w: number }[]} */
       let list = [];
       try {
         const w = n === X.open && X.model && X.model.S ? X.model.S.w || {} : (n.cr && n.cr.S && n.cr.S.w) || {};
@@ -740,8 +798,9 @@ export function start() {
       }
       return list.length ? { need: n, list } : null;
     };
-    const twText = tw => tw.list.map(x => `${x.name} ${x.w}%`).join(" · ");
-    const calOf = (X, client, team) => {
+    const twText = (/** @type {{ list: { name: string, w: number }[] }} */ tw) =>
+      tw.list.map(x => `${x.name} ${x.w}%`).join(" · ");
+    const calOf = (/** @type {Needs} */ X, /** @type {string | null} */ client, /** @type {string | null} */ team) => {
       if ((XR || (X && X.real === true)) && client) {
         const tw = teamW(X, client, team);
         if (tw)
@@ -791,8 +850,8 @@ export function start() {
       document.addEventListener(
         "click",
         e => {
-          const b = e.target.closest && e.target.closest('[data-s-calgo][data-go="o01-criteria"]');
-          if (b && !b.disabled && b.closest("#view")) shared.O01CRGO = Date.now();
+          const b = e.target instanceof Element ? e.target.closest('[data-s-calgo][data-go="o01-criteria"]') : null;
+          if (b && !("disabled" in b && b.disabled) && b.closest("#view")) shared.O01CRGO = Date.now();
         },
         true
       );
@@ -813,19 +872,21 @@ export function start() {
       }
     })();
     let XR = false;
+    /** @type {{ list: NewNeedRequest[], total: number, page: number, q: string, busy: boolean, err: string | null, done: boolean, empty?: boolean }} */
     const RB = { list: [], total: 0, page: 1, q: "", busy: false, err: null, done: false };
+    /** @type {{ list: ClientLine[], q: string | null, busy: boolean, err: string | null, done: boolean, empty?: boolean }} */
     const RC = { list: [], q: null, busy: false, err: null, done: false };
-    const redraw = K => {
+    const redraw = (/** @type {App} */ K) => {
       if (document.querySelector("#view .o01nn")) again(K);
     };
     /* The requests that are a need already are left out (`exclude`). An empty copy says so in one quiet line. */
     const NOTEAM = /^no team stated$/i,
       CPYEMPTY = "The CRM copy is empty. Run the first import from the clients page.";
-    const cday = v => {
+    const cday = (/** @type {string | undefined} */ v) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? `${+m[3]} ${MN[+m[2] - 1]} ${m[1]}` : "";
     };
-    const reqLine = l => {
+    const reqLine = (/** @type {CopyRequest | undefined} */ l) => {
       l = l || {};
       const d = cday(l.received);
       return {
@@ -839,6 +900,12 @@ export function start() {
         noText: l.hasText === false
       };
     }; /* newneed-fixes N1: the list answer says when CRM holds no job text */
+    /**
+     * @param {string} method
+     * @param {string} route
+     * @param {unknown} [body]
+     * @returns {Promise<CopyReply>}
+     */
     async function copyAsk(method, route, body) {
       try {
         const r = await fetch(
@@ -868,7 +935,8 @@ export function start() {
         return { available: false, reason: "The copy could not be reached" };
       }
     }
-    async function loadReqs(K, X, more) {
+    /** @param {boolean} [more] */
+    async function loadReqs(/** @type {App} */ K, /** @type {Needs} */ X, more) {
       if (RB.busy) return;
       RB.busy = true;
       RB.err = null;
@@ -878,9 +946,12 @@ export function start() {
       redraw(K);
       const held = [
           ...new Set(
-            X.needs.map(n => n.boId).filter(b => typeof b === "string" && /^opportunity:[A-Za-z0-9_-]{1,40}$/.test(b))
+            X.needs.flatMap(n =>
+              typeof n.boId === "string" && /^opportunity:[A-Za-z0-9_-]{1,40}$/.test(n.boId) ? [n.boId] : []
+            )
           )
         ].slice(0, 500),
+        /** @type {{ open: boolean, limit: number, offset: number, q?: string, exclude?: string[] }} */
         body = { open: true, limit: 20, offset };
       if (q) body.q = q;
       if (held.length) body.exclude = held;
@@ -900,13 +971,13 @@ export function start() {
       RB.total = Number(r.total) || RB.list.length;
       if (!(document.querySelector("#view .o01nn") && pickFirst(K, X))) redraw(K);
     }
-    const logoOf = v =>
+    const logoOf = (/** @type {CopyClient["logo"]} */ v) =>
       typeof v === "string"
         ? v
         : v && typeof v === "object"
           ? Object.values(v).find(x => typeof x === "string" && /^(https?:|data:image\/)/.test(x)) || null
           : null;
-    async function loadClients(K, X) {
+    async function loadClients(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (RC.busy) return;
       RC.busy = true;
       RC.err = null;
@@ -932,13 +1003,13 @@ export function start() {
           isClient: (+c.needs || 0) > 0 || (+c.openNeeds || 0) > 0,
           picture: logoOf(c.logo)
         }))
-        .sort((a, b) => (b.isClient === true) - (a.isClient === true) || a.o - b.o);
+        .sort((a, b) => Number(b.isClient === true) - Number(a.isClient === true) || a.o - b.o);
       redraw(K);
     }
     /* the client's first open CRM request is picked, as a click on it does, when the client is picked or when the list arrives after it;
      its team (the contact's department) becomes the team. true when a request was picked (the page is drawn again).
      A job text already pasted or read from a file is kept: no request is picked over it. */
-    function pickFirst(K, X) {
+    function pickFirst(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (!XR || S.req != null || S.pool || !S.client || S.picked1 === S.client || String(S.jd || "").trim() || S.file)
         return false;
       const held = new Set(X.needs.map(n => n.boId).filter(Boolean)),
@@ -968,7 +1039,7 @@ export function start() {
       readReq(K, X, b.id);
       return true;
     }
-    async function readReq(K, X, id) {
+    async function readReq(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ id) {
       S.reqBusy = true;
       S.reqErr = null;
       redraw(K);
@@ -985,7 +1056,7 @@ export function start() {
       if (!S.titled) S.title = n.title || S.title;
       S.place = n.place || null;
       if (ln.team && S.team == null) {
-        const l = (S.teams[S.client] = S.teams[S.client] || []);
+        const l = (S.teams[String(S.client)] = S.teams[String(S.client)] || []);
         if (!teamsOf(X, S.client).includes(ln.team) && !l.includes(ln.team)) l.push(ln.team);
         S.team = ln.team;
       }
@@ -1000,11 +1071,24 @@ export function start() {
       redraw(K);
       if (XR && tx.trim()) readJd(K, X); /* the criteria are drafted from this request's own text */
     }
-    const curReq = X => (X.real ? S.reqObj : S.req != null ? X.crm[S.req] : null);
+    const curReq = (/** @type {Needs} */ X) => (X.real ? S.reqObj : S.req != null ? X.crm[S.req] : null);
+    /**
+     * @param {App} K
+     * @param {string} ic
+     * @param {string} t
+     * @param {string} [btn]
+     */
     const bmsg = (K, ic, t, btn) => `<div class="o01nn-bnone">${K.ic(ic)}<span>${t}</span>${btn || ""}</div>`;
     /* real mode, CRM not connected (data.js X.crm.available false): the place says so, with no "did not answer" and no Try again */
     /* The server's reason (it may name a setting) goes to the console only. short: the narrow column, one line. */
     const BWHY = new Set();
+    /**
+     * @param {App} K
+     * @param {Needs} X
+     * @param {string | null | undefined} err
+     * @param {string} [btn]
+     * @param {boolean} [short]
+     */
     const bfail = (K, X, err, btn, short) => {
       const why = String(err || "");
       if (why && !BWHY.has(why)) {
@@ -1023,7 +1107,7 @@ export function start() {
         ? `<p class="o01nn-bline" data-nn-bfail>${K.ic(off ? "plug" : "cloud-off")}<span>${t}</span>${off ? "" : btn || ""}</p>`
         : `<div class="o01nn-bnone" data-nn-bfail>${K.ic(off ? "plug" : "cloud-off")}<span>${t}</span>${off ? "" : btn || ""}</div>`;
     };
-    function reqRows(K, X, size) {
+    function reqRows(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ size) {
       if (RB.err) {
         if (!BWHY.has(RB.err)) {
           BWHY.add(RB.err);
@@ -1055,7 +1139,8 @@ export function start() {
           : "")
       );
     }
-    function reqNote(K, inJd) {
+    /** @param {boolean} [inJd] */
+    function reqNote(/** @type {App} */ K, inJd) {
       if (!S.reqObj) return "";
       if (S.reqBusy) return bmsg(K, "loader", "Reading the request in the CRM copy");
       if (S.reqErr)
@@ -1072,28 +1157,28 @@ export function start() {
     }
     const noTextNow = () =>
       XR && S.tab === "crm" && !!S.reqObj && S.reqNoText && !S.reqBusy && !S.reqErr && !S.jd.trim();
-    const ntBox = K =>
+    const ntBox = (/** @type {App} */ K) =>
       `<div class="o01nn-ntx${S.ntxAnim ? " o01nn-ntx-in" : ""}" data-s-notext role="status"><span class="tile sm t-soft">${K.ic("file-question")}</span><b>The CRM holds no job description for this request.</b><small>Paste it or upload the file. You can also go on: ${K.esc(APPBRAND.name)} then starts the search from the request's title.</small><div class="a"><button class="btn sm pri" data-s-ntpaste>${K.ic("clipboard")}Paste the text</button><button class="btn sm" data-s-upload>${K.ic("upload")}Upload a file</button></div></div>`;
-    function reqFold(K, X) {
+    function reqFold(/** @type {App} */ K, /** @type {Needs} */ X) {
       const i = RB.list.findIndex(b => S.reqObj && b.id === S.reqObj.id),
         b = RB.list[i] || S.reqObj;
       return `<div class="o01nn-rfold"><div class="o01nn-rl sm"><div class="o01nn-rq on" data-s-req="${i}"><i class="o01nn-rd"></i>${logo(K, X, b.c, "xs")}<span class="t"><b>${K.esc(b.t || "Untitled request")}</b><small>${K.esc([b.c || "No client in the CRM", b.place, sdate(b.d)].filter(Boolean).join(" · "))}</small></span>${b.noText ? `<span class="o01nn-notx">No text in the CRM</span>` : ""}</div></div><button class="o01nn-rchg" data-s-rchg>Change</button></div>`;
     }
     /* newneed-fixes N4: the first search of a request with no text starts from what CRM holds: its title, its place, its client's sector */
     const ntSentence = () => {
-      const r = S.reqObj || {},
-        c = RC.list.find(x => x.name === (r.c || S.client)),
+      const r = S.reqObj,
+        c = RC.list.find(x => x.name === (r?.c || S.client)),
         sec = c && typeof c.sector === "string" ? c.sector.trim() : "";
-      return [String(r.t || S.title || "").trim(), String(S.place || r.place || "").trim(), sec]
+      return [String(r?.t || S.title || "").trim(), String(S.place || r?.place || "").trim(), sec]
         .filter(Boolean)
         .join(", ");
     };
-    const cdate = v => {
+    const cdate = (/** @type {string} */ v) => {
       const d = v ? new Date(v + "T12:00") : null;
-      return d && !isNaN(d) ? `${d.getDate()} ${MN[d.getMonth()]}` : "";
+      return d && !isNaN(d.getTime()) ? `${d.getDate()} ${MN[d.getMonth()]}` : "";
     };
 
-    function wsrc(X) {
+    function wsrc(/** @type {Needs} */ X) {
       if (XR) Object.keys(TW).forEach(k => delete TW[k]); /* the calibration dates of TW are invented */
       if (S.wby === "review")
         return { k: "hand", ic: "scale", t: "Weights from your reviews", s: "Approved during calibration" };
@@ -1112,13 +1197,14 @@ export function start() {
         return { k: "none", ic: "circle-dashed", t: "No weights yet", s: "No client: calibrate or set them by hand" };
       return calOf(X, S.client, S.team);
     }
-    function loadWeights(X) {
+    function loadWeights(/** @type {Needs} */ X) {
       const s = wsrc({ ...X }),
         k = s.k === "hand" ? "team" : s.k,
         base = WSET[k];
       S.w = {};
       const sc = S.ac.filter(c => !c.must);
       /* the weights of the app's own data (s.list: the team's newest need) go to the criteria of the same name; the others start at 0 */
+      /** @type {Map<string, number> | null} */
       const byName = s.list ? new Map(s.list.map(x => [String(x.name).trim().toLowerCase(), x.w])) : null;
       sc.forEach(c => {
         const v = byName ? byName.get(String(c.name).trim().toLowerCase()) : base[c.id];
@@ -1128,10 +1214,10 @@ export function start() {
     }
     /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js O01CRPOP), shared; create()
      hands what it adds to X.addCrit. */
-    function winHost(K) {
+    function winHost(/** @type {App} */ K) {
       return {
         redraw: () => again(K),
-        add: o => {
+        add: (/** @type {{ name?: string, type?: string, desc?: string, w?: number, lib?: boolean }} */ o) => {
           const nm = String(o.name || "").trim();
           if (S.ac.some(c => c.name.trim().toLowerCase() === nm.toLowerCase())) return `Already in the list: ${nm}.`;
           let k = 1;
@@ -1156,7 +1242,7 @@ export function start() {
           (S.winAdded = S.winAdded || []).push(id);
           if (o.lib) {
             S.libNote = id;
-            clearTimeout(S.libT);
+            if (S.libT) clearTimeout(S.libT);
             S.libT = setTimeout(() => {
               if (S.libNote === id) {
                 S.libNote = null;
@@ -1169,7 +1255,7 @@ export function start() {
         }
       };
     }
-    function undoRm(K) {
+    function undoRm(/** @type {App} */ K) {
       const u = S.undo;
       if (!u) return;
       S.undo = null;
@@ -1180,12 +1266,12 @@ export function start() {
       again(K);
       K.toast(`${u.c.name} is back`);
     }
-    function showAdded(root) {
+    function showAdded(/** @type {HTMLElement} */ root) {
       const ids = S.winAdded || [];
       S.winAdded = null;
-      const rows = ids.map(id => root.querySelector(`[data-s-row="${id}"]`)).filter(Boolean);
+      const rows = ids.map(id => root.querySelector(`[data-s-row="${id}"]`)).filter(r => r !== null);
       if (!rows.length) return;
-      const sc = root.scrollHeight > root.clientHeight ? root : document.scrollingElement,
+      const sc = root.scrollHeight > root.clientHeight ? root : (document.scrollingElement ?? document.documentElement),
         nx = root.querySelector("[data-s-next]"),
         bar = nx ? nx.closest(".o01nn-foot") || nx.parentElement : null;
       const box = sc === root ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight },
@@ -1200,7 +1286,9 @@ export function start() {
         return;
       }
       sc.scrollTop += lo - bot;
-      const head = [...root.querySelectorAll("section.card .mh")].find(h => /Assessment criteria/.test(h.textContent));
+      const head = [...root.querySelectorAll("section.card .mh")].find(h =>
+        /Assessment criteria/.test(h.textContent ?? "")
+      );
       if (!head || rows.length < 2) return;
       const n = document.createElement("span");
       n.className = "muted o01nn-addn";
@@ -1210,7 +1298,7 @@ export function start() {
       head.insertBefore(n, sp || null);
       setTimeout(() => n.remove(), 4000);
     }
-    const openWin = (K, X) => {
+    const openWin = (/** @type {App} */ K, /** @type {Needs} */ X) => {
       S.winAdded = [];
       if (O01CRPOP) O01CRPOP.open(K, X, winHost(K));
     };
@@ -1231,7 +1319,7 @@ export function start() {
         acc += S.w[c.id];
       });
     }
-    function setW(id, v) {
+    function setW(/** @type {string} */ id, /** @type {number} */ v) {
       const sc = S.ac.filter(c => !c.must),
         rest = sc.filter(c => c.id !== id);
       if (!rest.length) {
@@ -1253,7 +1341,7 @@ export function start() {
         acc += S.w[c.id];
       });
     }
-    function init(K, X) {
+    function init(/** @type {App} */ K, /** @type {Needs} */ X) {
       const n = XR ? null : X.needs[0] || null,
         m = X.model;
       Object.assign(S, {
@@ -1322,21 +1410,24 @@ export function start() {
     }
 
     /* the text and its marks */
-    function dets(X) {
+    function dets(/** @type {Needs} */ X) {
       const names = [...new Set([...clients(X).map(c => c.name), ...X.crm.map(b => b.c)])];
       return DET.map(d =>
         d.id === "client" ? { ...d, re: new RegExp(`\\b(${names.map(rx).join("|")})\\b`, "g") } : d
       );
     }
-    const spans = (X, s) => {
+    const spans = (/** @type {Needs} */ X, /** @type {string} */ s) => {
+      /** @type {{ f: string, a: number, b: number, v: string }[]} */
       const out = [];
       dets(X).forEach(d => {
-        d.re.lastIndex = 0;
+        const re = d.re;
+        if (!re) return;
+        re.lastIndex = 0;
         let mm,
           k = 0;
-        while ((mm = d.re.exec(s)) && (!d.max || k < d.max)) {
+        while ((mm = re.exec(s)) && (!d.max || k < d.max)) {
           if (!mm[0]) {
-            d.re.lastIndex++;
+            re.lastIndex++;
             continue;
           }
           out.push({ f: d.id, a: mm.index, b: mm.index + mm[0].length, v: mm[0].trim() });
@@ -1344,6 +1435,7 @@ export function start() {
         }
       });
       out.sort((x, y) => x.a - y.a || y.b - x.b);
+      /** @type {typeof out} */
       const keep = [];
       let end = 0;
       for (const x of out)
@@ -1353,14 +1445,14 @@ export function start() {
         }
       return keep;
     };
-    const found = (X, s) => {
+    const found = (/** @type {Needs} */ X, /** @type {string} */ s) => {
       const sp = spans(X, s);
       return dets(X).map(d => ({
         ...d,
         vals: [...new Set(sp.filter(x => x.f === d.id).map(x => x.v.replace(/^\w/, c => c.toUpperCase())))].slice(0, 4)
       }));
     };
-    const mirror = (K, X, s) => {
+    const mirror = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ s) => {
       let o = "",
         a = 0;
       for (const x of spans(X, s)) {
@@ -1369,14 +1461,14 @@ export function start() {
       }
       return o + K.esc(s.slice(a)) + "​";
     };
-    const guessTitle = (X, s) => {
+    const guessTitle = (/** @type {Needs} */ X, /** @type {string} */ s) => {
       const f = found(X, s).find(d => d.id === "title");
       return f && f.vals[0] ? f.vals[0] : "";
     };
 
     /* the search criteria drafted from the text: the fields of the people search */
     const SCIDS = ["titles", "loc", "years", "ind", "key", "lang", "skills", "rules"];
-    function draftSearch(K, X) {
+    function draftSearch(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (S.sc && S.scFor === S.jd) return;
       const f = found(X, S.jd),
         real = !XR && S.jd === reqText(K, 0);
@@ -1408,8 +1500,9 @@ export function start() {
     /* The live counts of a signed-in person's search: the people search's count (POST people-search/count: a number only, nothing spent; a
      people search whose search costs answers no number) and the CRM's total for the words of the required groups (X.crm.people). Asked
      again 400 ms after the search changes; the answer of an older search is dropped. */
+    /** @type {{ sig: string | null, ps: number | null, crm: number | null, busy: boolean, why: string, timer: ReturnType<typeof setTimeout> | null, out?: string[] }} */
     const LC = { sig: null, ps: null, crm: null, busy: false, why: "", timer: null };
-    const lcWords = s =>
+    const lcWords = (/** @type {NewNeedSearch} */ s) =>
       reqGroups(s)
         .map(g => (kwOf(g)[0] || {}).w)
         .filter(Boolean)
@@ -1419,11 +1512,13 @@ export function start() {
      own list ("Antwerp" is "Antwerp Area, Belgium") or a place the picker offers, as written; any other value is left out of the count
      and named in the count's tip. */
     const lcList = (/** @type {string} */ sec, /** @type {string} */ v) => O01LISTVAL(sec, v);
-    const lcFields = s => {
+    const lcFields = (/** @type {NewNeedSearch} */ s) => {
       const f = sFields(s),
+        /** @type {string[]} */
         out = [];
       ["loc", "lang"].forEach(id => {
         if (!f[id]) return;
+        /** @type {string[]} */
         const inc = [];
         f[id].inc.forEach(v => {
           const m = lcList(id, v);
@@ -1437,7 +1532,7 @@ export function start() {
     };
     /* The one request of these fields, for the count and the first run alike: the Searches screen's body (O01PDL.body), so the default place
      (the need's place, here the place of the request it is made from, else the settings' default place) comes in the same way in both */
-    const reqOf = (f, at, place) => {
+    const reqOf = (/** @type {NNFields} */ f, /** @type {number | null} */ at, /** @type {string} */ place) => {
       const crit = Object.entries(f).map(([id, v]) => ({
         id,
         inc: v.inc || [],
@@ -1449,7 +1544,7 @@ export function start() {
         : { criteria: { fields: f } };
     };
     /* the people search's count of these fields: { n } or { n: null, why } */
-    const psCount = (f, place = S.place || "") =>
+    const psCount = (/** @type {NNFields} */ f, place = S.place || "") =>
       fetch("/api/v3/people-search/count", {
         method: "POST",
         credentials: "same-origin",
@@ -1463,7 +1558,7 @@ export function start() {
             : { n: null, why: (j && j.why) || "The people search gave no count" }
         )
         .catch(() => ({ n: null, why: "The people search did not answer" }));
-    function liveCounts(K, X) {
+    function liveCounts(/** @type {App} */ K, /** @type {Needs} */ X) {
       const { f, out } = S.srch ? lcFields(S.srch) : { f: {}, out: [] },
         q = S.srch ? lcWords(S.srch) : "",
         sig = JSON.stringify([f, q]);
@@ -1491,26 +1586,27 @@ export function start() {
         });
       }, 400);
     }
-    const cntHtml = (K, X) => {
+    const cntHtml = (/** @type {App} */ K, /** @type {Needs} */ X) => {
       const sv = APPSERVICE.search;
       if (!XR)
         return `<span class="o01nn-cnt" data-s-counts data-tip="People who match in ${sv}, then in the CRM"><b class="num">${S.srch ? fmt(count()) : "0"}</b><small>in ${sv}</small><i></i><b class="num">${S.srch ? fmt(bcount()) : "0"}</b><small>in the CRM</small></span>`;
       liveCounts(K, X);
-      const n = v => (LC.busy && v == null ? "…" : v == null ? "–" : fmt(v));
+      const n = (/** @type {number | null} */ v) => (LC.busy && v == null ? "…" : v == null ? "–" : fmt(v));
       return `<span class="o01nn-cnt" data-s-counts${LC.busy ? ` aria-busy="true"` : ""} data-tip="${K.esc(LC.why || `People who match in ${sv}, then in the CRM. A count spends nothing.${LC.out && LC.out.length ? ` Not a place or language of ${sv}, so not counted: ${LC.out.join(", ")}.` : ""}`)}"><b class="num" data-s-count-ps>${n(LC.ps)}</b><small>in ${sv}</small><i></i><b class="num" data-s-count-crm>${n(LC.crm)}</b><small>in the CRM</small></span>`;
     };
 
     /* the runs of the search */
-    const day = d => {
+    const day = (/** @type {Date} */ d) => {
       const a = new Date(d);
       a.setHours(0, 0, 0, 0);
       return a;
     };
-    const dlab = d => {
-      const k = Math.round((day(d) - day(NOW)) / 864e5);
+    const dlab = (/** @type {Date} */ d) => {
+      const k = Math.round((day(d).getTime() - day(NOW).getTime()) / 864e5);
       return k === 0 ? `Today, ${DN[d.getDay()]}` : k === 1 ? `Tomorrow, ${DN[d.getDay()]}` : DN[d.getDay()];
     }; /* the tile's calendar mark holds the month and the date */
-    const hm = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const hm = (/** @type {Date} */ d) =>
+      `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     function runs() {
       const [hh, mm] = S.time.split(":").map(Number),
         end =
@@ -1534,7 +1630,7 @@ export function start() {
             d.setHours(hh, mm, 0, 0);
             t = d;
             const k = i + 1,
-              wk = Math.floor((day(d) - mon) / (7 * 864e5));
+              wk = Math.floor((day(d).getTime() - mon.getTime()) / (7 * 864e5));
             if (S.unit === "day" && k % S.n) continue;
             if (S.unit === "week" && wk % S.n) continue;
             if (
@@ -1551,7 +1647,9 @@ export function start() {
       }
       return { list, more: list.length };
     }
-    const unitL = (u, n) => ({ hour: "hour", day: "day", week: "week", month: "month" })[u] + (n > 1 ? "s" : "");
+    /** @type {{ [unit: string]: string }} */
+    const UNITL = { hour: "hour", day: "day", week: "week", month: "month" };
+    const unitL = (/** @type {string} */ u, /** @type {number} */ n) => UNITL[u] + (n > 1 ? "s" : "");
     function sentence() {
       const f = S.first === "now" ? "Now" : "Tomorrow 07:00";
       if (!S.rep) return `${f}, once`;
@@ -1585,34 +1683,29 @@ export function start() {
     }
 
     /* ---------------- pieces ---------------- */
-    const again = K => {
+    const again = (/** @type {App} */ K) => {
       const r = document.querySelector("#view .scr");
       S.top = r ? r.scrollTop : 0;
       S.keep = true;
       S.quiet = true;
       K.redraw();
     };
-    function head(K, X, st) {
+    function head(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ st) {
       const done = st === "done",
+        rq = curReq(X),
+        n0 = X.needs.find(Boolean),
         t = S.title.trim() || "New need",
         sub = S.pool ? "No client · people for the pool" : [S.client, S.team].filter(Boolean).join(" · ");
       return `<header class="o01nh o01nn-hd">${S.pool ? `<span class="tile lg t-soft">${K.ic("users")}</span>` : logo(K, X, S.client, "lg")}<div class="tt"><h1 data-s-htitle>${K.esc(t)}</h1><small>${K.esc(sub || "Pick a client")}${
-        !done && curReq(X)
+        !done && rq
           ? ` · ${S.place ? K.esc(S.place) + " · " : ""}from the CRM${
-              curReq(X).d
-                ? ", " +
-                  K.esc(
-                    curReq(X)
-                      .d.replace(/^Received /, "received ")
-                      .replace(/, by.*$/, "")
-                  )
-                : ""
+              rq.d ? ", " + K.esc(rq.d.replace(/^Received /, "received ").replace(/, by.*$/, "")) : ""
             }`
           : ""
       }</small></div><span class="sp"></span>
-      ${X.needs.find(Boolean) ? K.bfaces(X.needs.find(Boolean).own, 26) : ""}${done ? (S.first === "now" ? (O01NEED && typeof O01NEED.running === "function" && O01NEED.running(X.open) ? `<span class="pill t-good"><i class="live"></i>Searching</span>` : K.pill("Open", "good", "briefcase") /* yes-reason (Y8): "Searching" only while a search of the need runs */) : `<span class="pill t-mute">${K.ic("clock")}Scheduled</span>`) : `<span class="pill t-mute">${K.ic("pencil-line")}Draft</span>`}</header>`;
+      ${n0 ? K.bfaces(n0.own, 26) : ""}${done ? (S.first === "now" ? (O01NEED && typeof O01NEED.running === "function" && O01NEED.running(X.open) ? `<span class="pill t-good"><i class="live"></i>Searching</span>` : K.pill("Open", "good", "briefcase") /* yes-reason (Y8): "Searching" only while a search of the need runs */) : `<span class="pill t-mute">${K.ic("clock")}Scheduled</span>`) : `<span class="pill t-mute">${K.ic("pencil-line")}Draft</span>`}</header>`;
     }
-    function stepper(K, st) {
+    function stepper(/** @type {App} */ K, /** @type {string} */ st) {
       const i = at(st);
       /* the sections of the flow as the product's tabs: named, no number; a filled section shows a check and opens on a click */
       return `<nav class="o01nn-steps" data-nn-n="${i + 1}" data-nn-m="${STEPS.length}" style="--nn-p:${(i + 1) / STEPS.length}">${STEPS.map(
@@ -1623,16 +1716,16 @@ export function start() {
         }
       ).join("")}</nav>`;
     }
-    const jdOk = X => !!(S.title.trim() || curReq(X) || S.carry);
-    const syncNext = X => {
+    const jdOk = (/** @type {Needs} */ X) => !!(S.title.trim() || curReq(X) || S.carry);
+    const syncNext = (/** @type {Needs} */ X) => {
       const nb = document.querySelector("#view .o01nn-ft [data-s-next]"),
         w = document.querySelector("#view [data-s-why]");
-      if (!nb || !w) return;
+      if (!(nb instanceof HTMLButtonElement) || !(w instanceof HTMLElement)) return;
       const ok = !!(S.client || S.pool) && jdOk(X);
       nb.disabled = !ok;
       w.hidden = ok;
     };
-    function foot(K, X, st) {
+    function foot(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ st) {
       if (st === "done") return "";
       const i = at(st),
         nx = STEPS[i + 1],
@@ -1644,12 +1737,14 @@ export function start() {
     }
 
     /* step 1: the client and its team, or an open request of CRM */
-    function start(K, X) {
+    function start(/** @type {App} */ K, /** @type {Needs} */ X) {
       const cs = XR ? RC.list : clients(X),
         q = S.q.trim().toLowerCase(),
         list = XR
           ? RC.list
-          : cs.filter(c => !q || c.name.toLowerCase().includes(q) || c.teams.some(t => t.toLowerCase().includes(q)));
+          : clients(X).filter(
+              c => !q || c.name.toLowerCase().includes(q) || c.teams.some(t => t.toLowerCase().includes(q))
+            );
       const card = c =>
         `<div class="o01nn-cl ${S.client === c.name && !S.pool ? "on" : ""}" data-s-client="${K.esc(c.name)}">${logo(K, X, c.name, "lg")}<span class="t"><b>${K.esc(c.name)}</b><small>${XR ? K.esc([c.isClient ? "Client in the CRM" : (c.state && c.state.label) || "Company in the CRM", c.town].filter(Boolean).join(" · ")) : `${c.needs.length} need${c.needs.length > 1 ? "s" : ""} · ${c.teams.length} team${c.teams.length > 1 ? "s" : ""}`}</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
       const pool = `<div class="o01nn-cl pool ${S.pool ? "on" : ""}" data-s-pool><span class="tile lg t-soft">${K.ic("users")}</span><span class="t"><b>No client</b><small>People for the pool</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
@@ -1659,7 +1754,7 @@ export function start() {
           : "";
       const tms = S.client && !S.pool ? teamsOf(X, S.client) : [],
         c = cOf(X, S.client);
-      const trow = t => {
+      const trow = (/** @type {string} */ t) => {
         const tw = XR ? teamW(X, S.client, t) : null,
           cw = XR && !tw && tms.some(x => teamW(X, S.client, x));
         const nn = c ? c.needs.filter(n => n.clientTeam === t && X.needOpen(n)) : [],
@@ -1723,7 +1818,7 @@ export function start() {
     }
 
     /* step 2: the job description, pasted, uploaded, from CRM or ready-made; the fields the local model found are marked in the text */
-    function foundPanel(K, X) {
+    function foundPanel(/** @type {App} */ K, /** @type {Needs} */ X) {
       /* newneed-fixes N3: real mode never offers the sample chips; with no text there is nothing to read, and the button says why it is off */
       if (XR && !S.jd.trim())
         return `<div class="mh"><h3>Found in the text</h3></div><div class="o01nn-fe" data-s-fempty><b>Nothing to read yet</b><small>Paste or upload the job description: ${K.esc(APPBRAND.name)} marks here what it finds in it.</small></div>
@@ -1734,7 +1829,7 @@ export function start() {
         ),
         miss = f.filter(d => !d.vals.length && d.add),
         missRows = XR ? [] : miss;
-      const row = d =>
+      const row = (/** @type {ReturnType<typeof found>[number]} */ d) =>
         d.vals.length
           ? `<div class="o01nn-fr" data-hf="${d.id}"><span class="o01nn-fk">${K.ic(d.id === "deg" ? "shield-check" : "check")}</span><span class="t"><b>${d.l}</b><span class="o01nn-fv"><span class="chip sm">${K.ic("check")}Found</span></span></span><small class="o01nn-to">${K.ic(d.id === "client" ? "database" : d.id === "deg" ? "shield-check" : "search")}${d.to}</small></div>`
           : d.add && !XR
@@ -1750,7 +1845,7 @@ export function start() {
         .join("")}${missRows.map(row).join("")}</div>
       <div class="o01nn-fo ${miss.length ? "" : "ok"}">${K.ic(miss.length ? "corner-down-right" : "check-check")}${miss.length ? `${miss.length} field${miss.length > 1 ? "s" : ""} to add, or leave for the criteria` : "Enough for a first draft of the criteria"}</div>`;
     }
-    function jd(K, X) {
+    function jd(/** @type {App} */ K, /** @type {Needs} */ X) {
       const words = S.jd.trim() ? S.jd.trim().split(/\s+/).length : 0;
       const top =
         S.tab === "crm"
@@ -1790,20 +1885,22 @@ export function start() {
      you can use app text box at the bottom to tweak it or you can edit the boolean"; "it is from the Job description"; "When a new need the
      search is obviously empty".
      With a text and no search answered, the card of today stays. ---- */
+    /** @type {["pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy", string, string, string][]} */
     const SMORE = [
       ["pastCompanies", "history", "Past companies", "Add a company"],
       ["currentCompanies", "building-2", "Current companies", "Add a company"],
       ["schools", "graduation-cap", "Schools", "Add a school"],
       ["fieldsOfStudy", "book-open", "Fields of study", "Add a field of study"]
     ];
+    /** @type {("fr" | "nl" | "en")[]} */
     const KL = ["fr", "nl", "en"];
     /* One row per REQUIRED group (a person needs one word of each); the OPTIONAL groups (offered: true, the mark the
      search screen reads) sit under "Narrow with". The one rule of what is searched: reqGroups (the Boolean and the need's first search). ---- */
-    const reqGroups = s => s.keywords.filter(g => !g.offered);
+    const reqGroups = (/** @type {NewNeedSearch} */ s) => s.keywords.filter(g => !g.offered);
     /* K4: the required groups of the writer, read as the search screen reads them: the read-need answer's searchFields.key holds key.groups (the
      required ones, server rule NEED_REQUIRED_GROUPS) and key.more (the offered ones); a group already marked offered stays offered. With no
      searchFields in the answer (an older server): the first group is required, as that rule says. */
-    const markReq = (r, s) => {
+    const markReq = (/** @type {ReadNeedAnswer | null} */ r, /** @type {NewNeedSearch} */ s) => {
       const k = r && r.searchFields && r.searchFields.key,
         n = k && Array.isArray(k.groups) ? k.groups.length : 1;
       let seen = 0;
@@ -1817,8 +1914,8 @@ export function start() {
     };
     /* K12: a range of years in words. No maximum (missing, null, 0, below the minimum, or the top of the scale, 30, which sNorm
      writes for a missing one): "5 or more"; no minimum: "up to 10"; both: "5 to 15"; neither: "any number of". The unit is added by the caller. */
-    const yrText = y => {
-      const lo = Number(y && y.min) > 0 ? Number(y.min) : 0,
+    const yrText = (/** @type {{ min?: number | string, max?: number | string } | null | undefined} */ y) => {
+      const lo = Number(y?.min) > 0 ? Number(y?.min) : 0,
         hi = Number(y && y.max),
         hasHi = Number.isFinite(hi) && hi > 0 && hi >= lo && hi < 30;
       return lo && hasHi
@@ -1831,12 +1928,14 @@ export function start() {
             ? `up to ${hi}`
             : "any number of";
     };
+    /** @type {{ [lang: string]: string }} */
     const KLN = { fr: "French", nl: "Dutch", en: "English" },
       KSHOW = 8,
       KG_ALL = 20; /* K3: 8 chips a row; at most 20 groups in all (the writer answers up to 8) */
-    const lw = w => String(w).trim().toLowerCase();
+    const lw = (/** @type {string | undefined} */ w) => String(w).trim().toLowerCase();
     /* K2: one word once, whatever its languages (letter case ignored); the first form is shown, with the languages that hold it */
-    const kwOf = g => {
+    const kwOf = (/** @type {NewNeedKeywordGroup} */ g) => {
+      /** @type {{ w: string, l: ("fr" | "nl" | "en")[] }[]} */
       const out = [];
       KL.forEach(l =>
         g[l].forEach(t => {
@@ -1850,24 +1949,25 @@ export function start() {
       );
       return out;
     };
-    const kwWhere = l =>
+    const kwWhere = (/** @type {string[]} */ l) =>
       "Searched in " + (l.length === 3 ? "French, Dutch and English" : l.map(x => KLN[x]).join(" and ")) + " profiles";
-    const kwName = g => g.concept.trim() || (kwOf(g)[0] || {}).w || "Unnamed group";
-    const kwAdd = (g, vs) =>
+    const kwName = (/** @type {NewNeedKeywordGroup} */ g) => g.concept.trim() || kwOf(g)[0]?.w || "Unnamed group";
+    const kwAdd = (/** @type {NewNeedKeywordGroup} */ g, /** @type {string[]} */ vs) =>
       vs.forEach(v =>
         KL.forEach(l => {
           if (!g[l].some(x => lw(x) === lw(v))) g[l].push(v);
         })
       );
-    const kwDel = (g, v) =>
+    const kwDel = (/** @type {NewNeedKeywordGroup} */ g, /** @type {string | undefined} */ v) =>
       KL.forEach(l => {
         g[l] = g[l].filter(x => lw(x) !== lw(v));
       });
-    const kwSplit = t =>
+    const kwSplit = (/** @type {string | null | undefined} */ t) =>
       String(t || "")
         .split(/[,\n;]/)
         .map(x => x.replace(/\s+/g, " ").trim())
         .filter(Boolean);
+    /** @type {{ name: number | null, add: number | null, edit: string | null, all: Set<number>, open: Set<number>, fresh: number | null, newg: number | null, undo: { i: number, g: NewNeedKeywordGroup } | null }} */
     const KU = {
       name: null,
       add: null,
@@ -1888,12 +1988,14 @@ export function start() {
         fresh: null,
         newg: null
       });
-    function kwBlock(K, s) {
+    function kwBlock(/** @type {App} */ K, /** @type {NewNeedSearch} */ s) {
       const E = K.esc,
+        /** @type {number[]} */
         req = [],
+        /** @type {number[]} */
         opt = [];
       s.keywords.forEach((g, i) => (g.offered ? opt : req).push(i));
-      const row = (i, isOpt, nth) => {
+      const row = (/** @type {number} */ i, /** @type {boolean} */ isOpt, /** @type {number} */ nth) => {
         const g = s.keywords[i],
           ws = kwOf(g),
           all = KU.all.has(i),
@@ -1903,7 +2005,7 @@ export function start() {
           KU.name === i
             ? `<input class="o01sr-v in o01nn-kni" data-kname="${i}" value="${E(g.concept)}" placeholder="Name of the group" aria-label="Name of the group">`
             : `<button class="o01nn-kn" data-krn="${i}" data-tip="${E(g.from ? "From the job description: " + g.from : "Rename the group")}" aria-label="${E(nm)}: rename the group">${E(nm)}</button>`;
-        const chip = x =>
+        const chip = (/** @type {{ w: string, l: ("fr" | "nl" | "en")[] }} */ x) =>
           KU.edit === i + "|" + lw(x.w)
             ? `<input class="o01sr-v in" data-kedit="${i}" data-v="${E(x.w)}" value="${E(x.w)}" aria-label="Edit ${E(x.w)}">`
             : `<span class="o01sr-v o01nn-kw" tabindex="0" role="button" data-kw="${i}" data-v="${E(x.w)}" data-tip="${E(kwWhere(x.l))}" aria-label="${E(x.w)}. ${kwWhere(x.l)}. Enter to edit"><span class="t">${E(x.w)}</span><button class="o01sr-v-x" data-kwx="${i}" data-v="${E(x.w)}" tabindex="-1" aria-label="Remove ${E(x.w)}">${K.ic("x")}</button></span>`;
@@ -1943,16 +2045,21 @@ export function start() {
         .join("");
       return `<div class="o01nn-kb" data-kblock>${req.length ? req.map((i, n) => row(i, false, n)).join("") + from : `<span class="o01nn-nonejd">Not in the job description</span>`}<div class="o01nn-kfoot">${newg}</div>${nar}</div>`;
     }
-    const sNorm = o => {
-      const a = v => (Array.isArray(v) ? v.filter(x => x != null && x !== "") : []),
-        vals = v =>
-          a(v)
-            .map(x =>
-              typeof x === "string"
-                ? { value: x, from: "" }
-                : { value: String(x.value || ""), from: String(x.from || "") }
-            )
-            .filter(x => x.value);
+    const sNorm = (/** @type {RawSearch} */ o) => {
+      /**
+       * @template T
+       * @param {T[] | null | undefined} v
+       * @returns {T[]}
+       */
+      const a = v => (Array.isArray(v) ? v.filter(x => x != null && x !== "") : []);
+      const vals = (/** @type {(string | { value?: string, from?: string })[] | null | undefined} */ v) =>
+        a(v)
+          .map(x =>
+            typeof x === "string"
+              ? { value: x, from: "" }
+              : { value: String(x.value || ""), from: String(x.from || "") }
+          )
+          .filter(x => x.value);
       const y = o && o.years;
       return {
         location: vals(o && o.location),
@@ -1978,16 +2085,21 @@ export function start() {
         schools: vals(o && o.schools),
         fieldsOfStudy: vals(o && o.fieldsOfStudy),
         years:
-          y && Number.isFinite(+y.min)
-            ? { min: Math.max(0, +y.min), max: Number.isFinite(+y.max) ? +y.max : 30, from: String(y.from || "") }
+          y && Number.isFinite(Number(y.min))
+            ? {
+                min: Math.max(0, Number(y.min)),
+                max: Number.isFinite(Number(y.max)) ? Number(y.max) : 30,
+                from: String(y.from || "")
+              }
             : null,
         notes: a(o && o.notes).map(String)
       };
     };
     const handEd = () => !!S.srch && JSON.stringify(S.srch) !== (S.rsnap || JSON.stringify(sNorm({})));
-    const sFields = s => {
+    const sFields = (/** @type {NewNeedSearch} */ s) => {
+      /** @type {NNFields} */
       const f = {},
-        put = (id, xs) => {
+        put = (/** @type {string} */ id, /** @type {{ value: string }[]} */ xs) => {
           const inc = [...new Set(xs.map(x => x.value).filter(Boolean))];
           if (inc.length) f[id] = { inc };
         };
@@ -2018,7 +2130,7 @@ export function start() {
         };
       return f;
     };
-    const boolOf = s =>
+    const boolOf = (/** @type {NewNeedSearch} */ s) =>
       reqGroups(s)
         .map(
           g =>
@@ -2030,17 +2142,19 @@ export function start() {
         )
         .join(" AND "); /* newneed-kw K2 and K8: each word once, the required groups only */
     /* the lines a change would make, read before it is applied: + added, − removed, ~ changed, per field */
-    const sDiff = (a, b) => {
+    const sDiff = (/** @type {NewNeedSearch} */ a, /** @type {NewNeedSearch} */ b) => {
+      /** @type {string[][]} */
       const out = [],
-        L = {
-          location: "Location",
-          languages: "Languages",
-          pastCompanies: "Past companies",
-          currentCompanies: "Current companies",
-          schools: "Schools",
-          fieldsOfStudy: "Fields of study"
-        };
-      Object.entries(L).forEach(([k, l]) => {
+        /** @type {["location" | "languages" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy", string][]} */
+        L = [
+          ["location", "Location"],
+          ["languages", "Languages"],
+          ["pastCompanies", "Past companies"],
+          ["currentCompanies", "Current companies"],
+          ["schools", "Schools"],
+          ["fieldsOfStudy", "Fields of study"]
+        ];
+      L.forEach(([k, l]) => {
         const A = a[k].map(x => x.value),
           B = b[k].map(x => x.value);
         B.filter(v => !A.includes(v)).forEach(v => out.push(["+", l, v]));
@@ -2050,33 +2164,37 @@ export function start() {
         tB = b.keywords.flatMap(g => [...g.fr, ...g.nl, ...g.en]);
       tB.filter(v => !tA.includes(v)).forEach(v => out.push(["+", "Keywords", v]));
       tA.filter(v => !tB.includes(v)).forEach(v => out.push(["−", "Keywords", v]));
-      const yr = y => (y ? `${yrText(y)} years` : "no range"); /* K12 */
+      const yr = (/** @type {NewNeedSearch["years"]} */ y) => (y ? `${yrText(y)} years` : "no range"); /* K12 */
       if (yr(a.years) !== yr(b.years)) out.push(["~", "Years of experience", `${yr(a.years)} → ${yr(b.years)}`]);
       return out;
     };
     /* today's search with the values of another added: each list keeps its values and takes the new ones; a keyword group of a new name
      is added; a range of years replaces today's */
-    const sAdd = (a, b) => {
+    /** @returns {NewNeedSearch} */
+    const sAdd = (/** @type {NewNeedSearch} */ a, /** @type {NewNeedSearch} */ b) => {
       const n = JSON.parse(JSON.stringify(a)),
-        has = (L, v) => L.some(x => lw(x.value) === lw(v));
-      ["location", "languages", "pastCompanies", "currentCompanies", "schools", "fieldsOfStudy"].forEach(k =>
+        has = (/** @type {{ value: string }[]} */ L, /** @type {string} */ v) => L.some(x => lw(x.value) === lw(v));
+      /** @type {("location" | "languages" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy")[]} */
+      const keys = ["location", "languages", "pastCompanies", "currentCompanies", "schools", "fieldsOfStudy"];
+      keys.forEach(k =>
         b[k].forEach(x => {
           if (!has(n[k], x.value)) n[k].push(x);
         })
       );
       b.keywords.forEach(g => {
-        if (!n.keywords.some(h => lw(kwName(h)) === lw(kwName(g)))) n.keywords.push(g);
+        if (!n.keywords.some((/** @type {NewNeedKeywordGroup} */ h) => lw(kwName(h)) === lw(kwName(g))))
+          n.keywords.push(g);
       });
       if (b.years) n.years = b.years;
       return n;
     };
     const YMAX = 30,
-      yClamp = v => Math.max(0, Math.min(YMAX, Math.round(Number(v) || 0)));
-    function yrLine(K, y) {
+      yClamp = (/** @type {number | string} */ v) => Math.max(0, Math.min(YMAX, Math.round(Number(v) || 0)));
+    function yrLine(/** @type {App} */ K, /** @type {NewNeedSearch["years"]} */ y) {
       const E = K.esc,
         an = S.yanim ? " o01nn-fi" : "",
         note = `<small class="o01nn-ynote">${y && y.from ? `“${E(y.from)}”` : y ? "Set by you" : "Not in the job description"}</small>`;
-      const box = (k, v, l) =>
+      const box = (/** @type {string} */ k, /** @type {number | string} */ v, /** @type {string} */ l) =>
         `<span class="o01nn-ys"><button data-s-yr="${k}|-1" aria-label="Fewer years ${l}">−</button><input class="num" type="number" min="0" max="${YMAX}" step="1" data-s-y${k} value="${v}"${y ? "" : ` placeholder="any"`} aria-label="Years of experience ${l}"><button data-s-yr="${k}|1" aria-label="More years ${l}">+</button></span>`;
       /* no range: the same two controls, empty; a number typed or a step of either starts the range; "Add a range" starts it at 5 to 15 */
       if (!y)
@@ -2088,7 +2206,7 @@ export function start() {
       <button class="btn xs o01nn-yb" data-s-yclr data-tip="Back to any number of years">Clear</button></div>${note}</div>`;
     }
     /* the line follows a value in place (no redraw: the focus and the drag stay); the lower value never passes the upper */
-    function yrSet(root, k, v) {
+    function yrSet(/** @type {HTMLElement} */ root, /** @type {string} */ k, /** @type {number} */ v) {
       const y = S.srch && S.srch.years;
       if (!y) return;
       v = yClamp(v);
@@ -2096,35 +2214,46 @@ export function start() {
       else y.max = Math.max(v, yClamp(y.min));
       const r = root.querySelector("[data-s-yrs]");
       if (!r) return;
-      const set = (sel, val) => {
+      const set = (/** @type {string} */ sel, /** @type {number} */ val) => {
         const e = r.querySelector(sel);
-        if (e && String(e.value) !== String(val)) e.value = val;
+        if (e instanceof HTMLInputElement && String(e.value) !== String(val)) e.value = String(val);
       };
       set("[data-s-ymin]", y.min);
       set("[data-s-ymax]", y.max);
       set('[data-s-yh="min"]', y.min);
       set('[data-s-yh="max"]', y.max);
       const sl = r.querySelector(".o01nn-ysl");
-      if (sl) {
-        sl.style.setProperty("--a", y.min / YMAX);
-        sl.style.setProperty("--b", y.max / YMAX);
+      if (sl instanceof HTMLElement) {
+        sl.style.setProperty("--a", String(y.min / YMAX));
+        sl.style.setProperty("--b", String(y.max / YMAX));
       }
       S.boolTxt = null;
     }
-    function searchCard(K, X, headMh) {
+    function searchCard(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ headMh) {
       const txt = !!S.jd.trim(),
         s = S.srch || (txt ? sNorm({}) : null),
         E = K.esc,
         an = S.sanim ? " o01nn-fi" : "",
-        q = list => [...new Set(list.filter(Boolean))].map(t => `<small class="o01nn-q">“${E(t)}”</small>`).join("");
-      const row = (i, l, v, k, la = "") =>
+        q = (/** @type {string[]} */ list) =>
+          [...new Set(list.filter(Boolean))].map(t => `<small class="o01nn-q">“${E(t)}”</small>`).join("");
+      const row = (
+        /** @type {string} */ i,
+        /** @type {string} */ l,
+        /** @type {string} */ v,
+        /** @type {string} */ k,
+        la = ""
+      ) =>
         `<div class="o01nn-sr o01nn-sr2"${k ? ` data-s-row="${k}"` : ""}><span class="l">${K.ic(i)}${l}${la}</span><div class="v">${v}</div></div>`;
-      const chip = (k, j, t, extra = "") =>
+      const chip = (/** @type {string} */ k, /** @type {number} */ j, /** @type {string} */ t, extra = "") =>
         `<span class="chip sm${an}">${E(t)}${extra}<button data-s-xdel="${k}|${j}" data-tip="Remove">${K.ic("x")}</button></span>`;
-      const add = (k, ph) =>
+      const add = (/** @type {string} */ k, /** @type {string} */ ph) =>
         `<label class="o01nn-ai o01nn-ai2">${K.ic("plus")}<input data-s-xadd="${k}"${k === "location" ? ' data-o01pk autocomplete="off"' : ""} placeholder="${ph}"></label>`; /* place-pick L2: Location offers the places of the people search */
-      const none = (k, ph) => `<span class="o01nn-nonejd">Not in the job description</span>${add(k, ph)}`;
-      const vals = (k, ph) =>
+      const none = (/** @type {string} */ k, /** @type {string} */ ph) =>
+        `<span class="o01nn-nonejd">Not in the job description</span>${add(k, ph)}`;
+      const vals = (
+        /** @type {"location" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy"} */ k,
+        /** @type {string} */ ph
+      ) =>
         s[k].length
           ? s[k].map((x, j) => chip(k, j, x.value)).join("") + q(s[k].map(x => x.from)) + add(k, ph)
           : none(k, ph);
@@ -2132,9 +2261,9 @@ export function start() {
       const ww =
         !!O01WW &&
         (S.reading || S.sgo); /* writer-wait W2: while the writer works the card's place shows the card scene */
-      const card = (st, inner) =>
+      const card = (/** @type {string} */ st, /** @type {string} */ inner) =>
         `<section class="card o01nn-c o01nn-in o01nn-scard${ww ? " ww-on" : ""}" style="--i:1${ww && S.wwH ? `;min-height:${S.wwH}px` : ""}" data-s-scard="${st}"${S.reading || ww ? ` inert aria-busy="true"` : ""}>${headMh}${!ww && S.sSample && S.srch ? sline() : ""}${ww ? O01WW.card("nn") : inner}</section>`;
-      const wayA = ([w, i, t, d]) =>
+      const wayA = (/** @type {string[]} */ [w, i, t, d]) =>
         `<a class="card hov o01way" ${w === "hand" ? "data-s-hand" : `data-s-pop="${w}"`} role="button" tabindex="0"><span class="tile t-soft">${K.ic(i)}</span><span class="t"><b>${t}</b><small>${d}</small></span></a>`;
       const WP = [
           "jd",
@@ -2182,14 +2311,14 @@ export function start() {
       const notes = s.notes.length
         ? `<div class="o01nn-notes" data-s-notes>${K.ic("info")}<span>${s.notes.map(E).join(" ")}</span></div>`
         : "";
-      const tw = S.tw || {},
+      const tw = S.tw || { q: "" },
         twBox = tw.diff
           ? `<div class="o01nn-twd" data-s-twd><div class="h">${K.ic("sparkles")}<b>${K.esc(APPBRAND.name)} would change</b><small>“${E(tw.q)}”</small><span class="sp"></span><span class="o01nn-twn" data-s-twn${tw.nwhy ? ` data-tip="${E(tw.nwhy)}"` : ""}>${tw.n != null ? `<b class="num">${fmt(tw.n)}</b> people in ${APPSERVICE.search} after the change` : "No new count"}</span></div>${tw.diff.length ? `<ul>${tw.diff.map(([m, l, v]) => `<li class="${m === "+" ? "add" : m === "−" ? "rm" : "ch"}"><i>${m}</i><span>${E(l)}</span><b>${E(v)}</b></li>`).join("")}</ul>` : `<p class="muted">Nothing would change.</p>`}<div class="a"><button class="btn sm" data-s-twno>Cancel</button><button class="btn pri sm" data-s-twok ${tw.diff.length ? "" : "disabled"}>${K.ic("check")}Apply</button></div></div>`
           : tw.err
             ? `<p class="o01nn-twe" data-s-twe>${K.ic("info")}${E(tw.err)}</p>`
             : "";
       const twLine = `${twBox}<label class="o01nn-tw">${K.ic("sparkles")}<input data-s-twq placeholder="Tweak this search in your words: “also Luxembourg”, “no freelancers”" ${tw.busy ? "disabled" : ""}><span class="kbds">${tw.busy ? `<i class="o01nn-spin"></i>` : K.kbd("↵")}</span></label>`;
-      const top = t =>
+      const top = (/** @type {string} */ t) =>
         `<div class="o01nn-stop"><span class="o01nn-by">${K.ic("sparkles")}<span>${t}</span></span><span class="sp"></span><div class="o01nn-seg" role="tablist">${[
           ["manual", "sliders-horizontal", "Manual"],
           ["bool", "braces", "Boolean"]
@@ -2244,16 +2373,19 @@ export function start() {
     const sline = () => (AiSampleLine ? AiSampleLine.html(true) : "");
     let readSample = false;
     /* the local reader's search of a sentence: the places, languages and keywords it marks, each with its own words; null when it marks none */
-    const localSearch = text => {
+    const localSearch = (/** @type {string} */ text) => {
       const t = String(text || ""),
+        /** @type {{ f: string, v: string, from: string }[]} */
         sp = [];
       DET.filter(d => ["loc", "lang", "key"].includes(d.id)).forEach(d => {
-        d.re.lastIndex = 0;
+        const re = d.re;
+        if (!re) return;
+        re.lastIndex = 0;
         let mm;
-        while ((mm = d.re.exec(t)))
+        while ((mm = re.exec(t)))
           sp.push({ f: d.id, v: mm[0].trim().replace(/^\w/, c => c.toUpperCase()), from: mm[0].trim() });
       });
-      const of = id => {
+      const of = (/** @type {string} */ id) => {
         const seen = new Set();
         return sp.filter(x => x.f === id && !seen.has(lw(x.v)) && seen.add(lw(x.v)));
       };
@@ -2264,7 +2396,7 @@ export function start() {
       });
       return s.location.length + s.languages.length + s.keywords.length ? s : null;
     };
-    const sEmpty = s =>
+    const sEmpty = (/** @type {NewNeedSearch | null} */ s) =>
       !s ||
       (!(
         s.location.length +
@@ -2277,7 +2409,7 @@ export function start() {
       ) &&
         !s.years);
     /* a sample answer (no AI model set) that reads nothing from these words gives way to the local reader's search of the sentence (sample still) */
-    function readSearch(body) {
+    function readSearch(/** @type {ReadNeedBody} */ body) {
       let p;
       try {
         p = AppStore.ai("read-need", body);
@@ -2295,18 +2427,21 @@ export function start() {
     /* the pop-ups of "Or start over from". A prompt: the sentence, an attached client brief, the filters Moonshine detects in them (read
      600 ms after the typing stops), "Use this search" puts that search in place of today's. A Boolean: the Boolean window of Search start,
      whose "Use this search" makes its expression the search. A similar profile: the window of Search start as it is. */
-    const useBtn = K => `<button class="btn pri" data-s-puse>${K.ic("check")}Use this search</button>`;
+    const useBtn = (/** @type {App} */ K) =>
+      `<button class="btn pri" data-s-puse>${K.ic("check")}Use this search</button>`;
+    /** @type {{ t: ReturnType<typeof setTimeout> | null, key: string | null, busy: boolean, r: NewNeedSearch | null, smp: boolean }} */
     const PQ = { t: null, key: null, busy: false, r: null, smp: false };
     const pqText = () =>
       [String(S.pq || "").trim(), S.pbrief && S.pbrief.text ? S.pbrief.text.trim() : ""].filter(Boolean).join("\n\n");
-    function pqDet(K) {
+    function pqDet(/** @type {App} */ K) {
       const E = K.esc,
         r = PQ.key === pqText() ? PQ.r : null;
       if (!pqText()) return `<span class="muted">Type a sentence or attach a brief: the filters show here</span>`;
       if (PQ.busy || PQ.key !== pqText())
         return `<span class="muted"><i class="o01nn-spin"></i>${K.esc(APPBRAND.name)} reads it…</span>`;
       if (!r) return `<span class="muted">No filter detected in these words</span>`;
-      const ch = (i, l, v) => `<span class="chip sm">${K.ic(i)}<b>${l}</b>${E(v)}</span>`;
+      const ch = (/** @type {string} */ i, /** @type {string} */ l, /** @type {string} */ v) =>
+        `<span class="chip sm">${K.ic(i)}<b>${l}</b>${E(v)}</span>`;
       const out = [
         ...r.location.map(x => ch("map-pin", "Location", x.value)),
         ...r.languages.map(x => ch("languages", "Language", x.value)),
@@ -2316,9 +2451,9 @@ export function start() {
       ];
       return (out.join("") || `<span class="muted">No filter detected in these words</span>`) + (PQ.smp ? sline() : "");
     }
-    function pqRead(K) {
+    function pqRead(/** @type {App} */ K) {
       const tx = pqText();
-      clearTimeout(PQ.t);
+      if (PQ.t) clearTimeout(PQ.t);
       if (!tx) {
         PQ.key = null;
         PQ.r = null;
@@ -2346,13 +2481,13 @@ export function start() {
       }, 600);
       pqPaint(K);
     }
-    const pqPaint = K => {
+    const pqPaint = (/** @type {App} */ K) => {
       const d = document.querySelector("#view [data-s-pdet]");
       if (d) d.innerHTML = pqDet(K);
       const b = document.querySelector("#view [data-s-puse]");
-      if (b) b.disabled = !pqText();
+      if (b instanceof HTMLButtonElement) b.disabled = !pqText();
     };
-    function promptPop(K) {
+    function promptPop(/** @type {App} */ K) {
       const E = K.esc;
       return `<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov><div class="o01sheet w-jd o01nn-pw" role="dialog" aria-modal="true" aria-labelledby="o01nn-pwh"><header><span class="tile sm t-soft">${K.ic("sparkles")}</span><h2 id="o01nn-pwh">A prompt</h2><span class="muted">${K.esc(APPBRAND.name)} detects the filters. A client brief can be attached.</span><span class="sp"></span><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb"><textarea class="o01ta" data-s-npq rows="3" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.pq || "")}</textarea>
@@ -2360,7 +2495,7 @@ export function start() {
         <div class="o01lab">The filters detected</div><div class="o01sg" data-s-pdet>${pqDet(K)}</div></div>
       <footer><span class="sp"></span><button class="btn" data-s-close>Cancel</button>${useBtn(K).replace("data-s-puse", `data-s-puse${pqText() ? "" : " disabled"}`)}</footer></div></div>`;
     }
-    function popHtml(K, X) {
+    function popHtml(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (!S.pop) return "";
       if (S.pop === "jd") return promptPop(K);
       if (typeof O01SHEET !== "function") return "";
@@ -2373,7 +2508,7 @@ export function start() {
       return h;
     }
     /* "Use this search" of a pop-up: the search of the prompt (read again when its answer is not there yet), or the Boolean as written */
-    function popUse(K, X) {
+    function popUse(/** @type {App} */ K, /** @type {Needs} */ X) {
       const w = S.pop,
         done = (sv = "manual") => {
           S.pop = null;
@@ -2382,11 +2517,11 @@ export function start() {
           S.sanim = true;
           again(K);
           const f = document.querySelector(`#view [data-s-sv="${sv}"]`);
-          if (f) f.focus({ preventScroll: true });
+          if (f instanceof HTMLElement) f.focus({ preventScroll: true });
         };
       if (w === "boolean") {
         const ta = document.querySelector("#view .o01sheet [data-s-bool]"),
-          v = ta ? ta.value.trim() : "";
+          v = ta instanceof HTMLTextAreaElement ? ta.value.trim() : "";
         if (!v) return K.toast("Write the Boolean first");
         S.srch = sNorm({});
         S.snull = false;
@@ -2396,7 +2531,7 @@ export function start() {
       }
       const tx = pqText();
       if (!tx) return;
-      const put = r => {
+      const put = (/** @type {NewNeedSearch | null} */ r) => {
         if (!r) return K.toast(`${APPBRAND.name} wrote no search from these words`);
         S.srch = r;
         S.snull = false;
@@ -2409,7 +2544,7 @@ export function start() {
         done();
       };
       if (PQ.key === tx && !PQ.busy) return put(PQ.r);
-      clearTimeout(PQ.t);
+      if (PQ.t) clearTimeout(PQ.t);
       PQ.key = tx;
       PQ.busy = true;
       pqPaint(K);
@@ -2427,24 +2562,24 @@ export function start() {
         });
     }
 
-    const askHtml = K =>
+    const askHtml = (/** @type {App} */ K) =>
       S.ask
         ? `<div class="o01ov" data-s-askov><div class="o01sheet o01nn-askw" role="alertdialog" aria-modal="true" aria-labelledby="o01nn-askh" aria-describedby="o01nn-askd"><header><span class="tile sm t-soft">${K.ic("rotate-ccw")}</span><h2 id="o01nn-askh">Read the text again?</h2></header>
     <p class="o01nn-askb" id="o01nn-askd">This replaces your changes.</p><footer><span class="sp"></span><button class="btn sm" data-s-askno>Keep mine</button><button class="btn sm pri" data-s-askok>Replace my changes</button></footer></div></div>`
         : "";
-    function closePop(K) {
+    function closePop(/** @type {App} */ K) {
       const w = S.pop;
       S.pop = null;
       again(K);
       const b = document.querySelector(`#view [data-s-pop="${w}"]`);
-      if (b) b.focus({ preventScroll: true });
+      if (b instanceof HTMLElement) b.focus({ preventScroll: true });
     }
     /* the card's own handlers: one listener per kind, on the step's root (a redraw gives a new root) */
-    function mountSearch(root, K, X) {
+    function mountSearch(/** @type {HTMLElement} */ root, /** @type {App} */ K, /** @type {Needs} */ X) {
       if (S.sqSel) {
         S.sqSel = false;
         const f = root.querySelector("[data-s-sq]");
-        if (f) {
+        if (f instanceof HTMLTextAreaElement) {
           f.focus({ preventScroll: true });
           f.select();
         }
@@ -2452,23 +2587,23 @@ export function start() {
       S.sanim = false;
       S.yanim = false; /* the entrance plays once, on the draw that brought the search (or the years line's new state) */
       const pv = root.querySelector("[data-s-popov]");
-      if (pv && typeof pv.showPopover === "function") {
+      if (pv instanceof HTMLElement && typeof pv.showPopover === "function") {
         try {
           pv.showPopover();
         } catch (e) {
           /* already open */
         }
         const f = pv.querySelector("textarea, .btn[data-s-close]");
-        if (f) f.focus({ preventScroll: true });
+        if (f instanceof HTMLElement) f.focus({ preventScroll: true });
       }
-      const back = sel => {
+      const back = (/** @type {string} */ sel) => {
         again(K);
         const f = document.querySelector("#view " + sel);
-        if (f) f.focus({ preventScroll: true });
+        if (f instanceof HTMLElement) f.focus({ preventScroll: true });
       };
       const s = () => S.srch || (S.srch = sNorm({}));
       /* Y3: a control of the empty range starts it at 5 to 15, with the number typed in that control when there is one */
-      const yStart = (k, v) => {
+      const yStart = (/** @type {string} */ k, /** @type {number | null} */ v) => {
         const y = (s().years = { min: 5, max: 15, from: "" });
         if (v != null) {
           v = yClamp(v);
@@ -2485,30 +2620,31 @@ export function start() {
         back(`[data-s-y${k}]`);
       };
       root.addEventListener("click", e => {
-        if (S.pop && (e.target.matches("[data-s-popov]") || e.target.closest("[data-s-popov] button[data-s-close]"))) {
+        const tg = e.target instanceof Element ? e.target : null;
+        if (S.pop && (tg?.matches("[data-s-popov]") || tg?.closest("[data-s-popov] button[data-s-close]"))) {
           e.preventDefault();
           return closePop(K);
         }
-        if (S.ask && (e.target.matches("[data-s-askov]") || e.target.closest("[data-s-askno]"))) {
+        if (S.ask && (tg?.matches("[data-s-askov]") || tg?.closest("[data-s-askno]"))) {
           e.preventDefault();
           S.ask = false;
           return back("[data-s-reread]");
         }
-        if (S.pop && e.target.closest("[data-s-popov] [data-s-puse]")) {
+        if (S.pop && tg?.closest("[data-s-popov] [data-s-puse]")) {
           e.preventDefault();
-          const b = e.target.closest("[data-s-puse]");
-          if (!b.disabled) popUse(K, X);
+          const b = tg.closest("[data-s-puse]");
+          if (!(b instanceof HTMLButtonElement && b.disabled)) popUse(K, X);
           return;
         }
-        if (S.ask && e.target.closest("[data-s-askok]")) {
+        if (S.ask && tg?.closest("[data-s-askok]")) {
           e.preventDefault();
           S.ask = false;
           return readJd(K, X, true);
         }
-        const t = e.target.closest(
+        const t = tg?.closest(
           "[data-s-sv],[data-s-smore],[data-s-xdel],[data-s-yr],[data-s-yset],[data-s-yclr],[data-s-pop],[data-s-hand],[data-s-twok],[data-s-twno],[data-s-sgo],[data-s-reread]"
         );
-        if (!t || t.disabled) return;
+        if (!(t instanceof HTMLElement) || ("disabled" in t && t.disabled)) return;
         const d = t.dataset;
         e.preventDefault();
         if (d.sSv) {
@@ -2630,7 +2766,7 @@ export function start() {
         "keydown",
         e => {
           const t = e.target;
-          if (e.key !== "Enter" || !t.matches || !t.matches("[data-s-xadd],[data-s-twq]")) return;
+          if (e.key !== "Enter" || !(t instanceof HTMLInputElement) || !t.matches("[data-s-xadd],[data-s-twq]")) return;
           e.preventDefault();
           e.stopPropagation();
           const v = t.value.trim(),
@@ -2674,32 +2810,34 @@ export function start() {
       );
       root.addEventListener("input", e => {
         const t = e.target;
-        if (t.matches && t.matches("[data-s-sq]")) S.sq = t.value;
-        else if (t.matches && t.matches("[data-s-npq]")) {
+        if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement)) return;
+        if (t.matches("[data-s-sq]")) S.sq = t.value;
+        else if (t.matches("[data-s-npq]")) {
           S.pq = t.value;
           pqRead(K);
-        } else if (t.matches && t.matches("[data-s-bool2]")) {
+        } else if (t.matches("[data-s-bool2]")) {
           S.boolTxt = t.value;
           persist();
           keepDraft(X);
-        } else if (t.matches && t.matches("[data-s-yh]")) yrSet(root, t.dataset.sYh, t.value);
+        } else if (t.matches("[data-s-yh]")) yrSet(root, t.dataset.sYh ?? "", Number(t.value));
       }); /* Y2: a handle, by mouse or arrow keys, moves the range and the boxes */
       /* Y2: the slider by mouse: the handle nearest the pointer follows it; on two handles at one value, the first move decides (left: the lower one).
        The keyboard stays the inputs' own (arrow keys, Home, End); the handle used keeps the focus. */
       root.addEventListener("pointerdown", e => {
-        const sl = e.target.closest && e.target.closest(".o01nn-ysl"),
+        const sl = e.target instanceof Element ? e.target.closest(".o01nn-ysl") : null,
           y = S.srch && S.srch.years;
         if (!sl || !y || e.button !== 0) return;
         e.preventDefault();
         const q = sl.getBoundingClientRect(),
-          val = x => yClamp(((x - q.left - 8) / Math.max(1, q.width - 16)) * YMAX),
+          val = (/** @type {number} */ x) => yClamp(((x - q.left - 8) / Math.max(1, q.width - 16)) * YMAX),
           v0 = val(e.clientX),
           x0 = e.clientX,
           dl = Math.abs(v0 - y.min),
           dh = Math.abs(v0 - y.max);
+        /** @type {string | null} */
         let k = dl < dh ? "min" : dh < dl ? "max" : y.min === y.max ? null : v0 < y.min ? "min" : "max";
         if (k) yrSet(root, k, v0);
-        const mv = ev => {
+        const mv = (/** @type {PointerEvent} */ ev) => {
           if (!k) {
             if (Math.abs(ev.clientX - x0) < 2) return;
             k = ev.clientX < x0 ? "min" : "max";
@@ -2712,7 +2850,7 @@ export function start() {
           sl.removeEventListener("pointercancel", up);
           sl.classList.remove("drag");
           const h = sl.querySelector(`[data-s-yh="${k || "max"}"]`);
-          if (h) h.focus({ preventScroll: true });
+          if (h instanceof HTMLElement) h.focus({ preventScroll: true });
         };
         try {
           sl.setPointerCapture(e.pointerId);
@@ -2725,7 +2863,7 @@ export function start() {
         sl.addEventListener("pointercancel", up);
       });
       /* Y2: a box takes a typed number on Enter or when it is left; the arrow keys step it */
-      const yBox = t => {
+      const yBox = (/** @type {HTMLInputElement} */ t) => {
         const k = t.hasAttribute("data-s-ymin") ? "min" : "max",
           y = S.srch && S.srch.years,
           v = String(t.value).trim();
@@ -2735,13 +2873,14 @@ export function start() {
           return;
         }
         if (/^\d{1,2}$/.test(v)) yrSet(root, k, +v);
-        else t.value = k === "min" ? y.min : y.max;
+        else t.value = String(k === "min" ? y.min : y.max);
       };
       root.addEventListener("change", e => {
         const t = e.target;
-        if (t.matches && t.matches("[data-s-ymin],[data-s-ymax]")) yBox(t);
+        if (!(t instanceof HTMLInputElement)) return;
+        if (t.matches("[data-s-ymin],[data-s-ymax]")) yBox(t);
         /* a client brief on the empty search: a text file is read on this computer and sent with the words; another file is kept by its name */
-        if (t.matches && t.matches("[data-s-sbrief]") && t.files && t.files[0]) {
+        if (t.matches("[data-s-sbrief]") && t.files && t.files[0]) {
           const fl = t.files[0];
           if (/^text\//.test(fl.type) || /\.(txt|md|text)$/i.test(fl.name))
             fl.text()
@@ -2759,9 +2898,9 @@ export function start() {
           }
         }
         /* the brief of the prompt pop-up, read the same way; the filters are read again with it */
-        if (t.matches && t.matches("[data-s-pbrief]") && t.files && t.files[0]) {
+        if (t.matches("[data-s-pbrief]") && t.files && t.files[0]) {
           const fl = t.files[0],
-            keep = tx => {
+            keep = (/** @type {string} */ tx) => {
               S.pbrief = { name: fl.name, text: tx };
               again(K);
               pqRead(K);
@@ -2775,7 +2914,7 @@ export function start() {
       });
       root.addEventListener("keydown", e => {
         const t = e.target;
-        if (!t.matches || !t.matches("[data-s-ymin],[data-s-ymax]")) return;
+        if (!(t instanceof HTMLInputElement) || !t.matches("[data-s-ymin],[data-s-ymax]")) return;
         const y = S.srch && S.srch.years;
         if (!y) {
           if (e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -2798,7 +2937,7 @@ export function start() {
       mountKw(root, K, s, back);
     }
     /* the keyword block's own handlers (K1 to K9): one field open at a time; Enter keeps, Escape gives up; the field to type in keeps the focus */
-    function kwToast(K) {
+    function kwToast(/** @type {App} */ K) {
       const t = document.getElementById("toast");
       if (!t) return;
       clearTimeout(kwToast.t);
@@ -2811,7 +2950,7 @@ export function start() {
       if (!kwToast.on) {
         kwToast.on = 1;
         document.addEventListener("click", e => {
-          if (!e.target.closest || !e.target.closest("#toast [data-kundo]") || !KU.undo) return;
+          if (!(e.target instanceof Element) || !e.target.closest("#toast [data-kundo]") || !KU.undo) return;
           e.preventDefault();
           const u = KU.undo;
           KU.undo = null;
@@ -2823,16 +2962,21 @@ export function start() {
             KU.fresh = u.i;
             again(kwToast.K);
             const f = document.querySelector(`#view [data-krn="${u.i}"]`);
-            if (f) f.focus({ preventScroll: true });
+            if (f instanceof HTMLElement) f.focus({ preventScroll: true });
           }
         });
       }
       kwToast.K = K;
     }
-    function mountKw(root, K, s, back) {
+    function mountKw(
+      /** @type {HTMLElement} */ root,
+      /** @type {App} */ K,
+      /** @type {() => NewNeedSearch} */ s,
+      /** @type {(sel: string) => void} */ back
+    ) {
       const box = root.querySelector("[data-kblock]");
-      if (!box) return;
-      const G = i => s().keywords[+i],
+      if (!(box instanceof HTMLElement)) return;
+      const G = (/** @type {string | number | undefined} */ i) => s().keywords[Number(i)],
         shut = () => Object.assign(KU, { name: null, add: null, edit: null }),
         reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       /* K4: a group made required comes in as a row, its height from 0 (the lines under it slide, never jump) */
@@ -2843,17 +2987,19 @@ export function start() {
           return t && t.scrollWidth > t.clientWidth + 1;
         });
         box.querySelectorAll("[data-kw]").forEach(ch => {
+          if (!(ch instanceof HTMLElement)) return;
           const pre = ch.dataset.v + ". ",
-            has = ch.dataset.tip.startsWith(pre),
+            tip = String(ch.dataset.tip),
+            has = tip.startsWith(pre),
             on = cut.includes(ch);
-          if (on && !has) ch.dataset.tip = pre + ch.dataset.tip;
-          else if (!on && has) ch.dataset.tip = ch.dataset.tip.slice(pre.length);
+          if (on && !has) ch.dataset.tip = pre + tip;
+          else if (!on && has) ch.dataset.tip = tip.slice(pre.length);
         });
       };
       cutTip();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(cutTip);
       const fr = box.querySelector("[data-kfresh]");
-      if (fr) {
+      if (fr instanceof HTMLElement) {
         KU.fresh = null;
         if (!reduce && fr.animate) {
           const h = fr.getBoundingClientRect().height;
@@ -2869,7 +3015,7 @@ export function start() {
           };
         }
       }
-      const addAll = (i, text) => {
+      const addAll = (/** @type {string | undefined} */ i, /** @type {string} */ text) => {
         const vs = kwSplit(text);
         if (!vs.length) return;
         kwAdd(G(i), vs);
@@ -2877,10 +3023,10 @@ export function start() {
         back(`[data-kin="${i}"]`);
       };
       box.addEventListener("click", e => {
-        const t = e.target.closest(
+        const t = (e.target instanceof Element ? e.target : null)?.closest(
           "[data-krn],[data-kwx],[data-kmore],[data-kadd],[data-kopt],[data-kdel],[data-kreq],[data-kopen],[data-kclose],[data-knew]"
         );
-        if (!t || !box.contains(t)) return;
+        if (!(t instanceof HTMLElement) || !box.contains(t)) return;
         const d = t.dataset;
         e.preventDefault();
         e.stopPropagation();
@@ -2921,7 +3067,7 @@ export function start() {
           again(K);
           kwToast(K);
           const f = document.querySelector("#view [data-knew]");
-          if (f) f.focus({ preventScroll: true });
+          if (f instanceof HTMLElement) f.focus({ preventScroll: true });
           return;
         }
         if (d.kreq != null) {
@@ -2954,8 +3100,9 @@ export function start() {
       });
       /* K2: a double click on a chip edits its text in place */
       box.addEventListener("dblclick", e => {
-        const c = e.target.closest("[data-kw]");
-        if (!c || e.target.closest("[data-kwx]")) return;
+        const tg = e.target instanceof Element ? e.target : null,
+          c = tg?.closest("[data-kw]");
+        if (!(c instanceof HTMLElement) || tg?.closest("[data-kwx]")) return;
         e.preventDefault();
         shut();
         KU.edit = c.dataset.kw + "|" + lw(c.dataset.v);
@@ -2964,8 +3111,9 @@ export function start() {
       box.addEventListener(
         "keydown",
         e => {
-          const t = e.target,
-            d = t.dataset || {};
+          const t = e.target;
+          if (!(t instanceof HTMLElement)) return;
+          const d = t.dataset;
           /* K9: Enter and Space act on a chip (edit), Delete or Backspace removes it */
           if (d.kw != null && t.matches("[data-kw]")) {
             if (e.key === "Enter" || e.key === " ") {
@@ -2981,7 +3129,7 @@ export function start() {
             }
             return;
           }
-          if (!t.matches("input")) return;
+          if (!(t instanceof HTMLInputElement)) return;
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -3000,7 +3148,7 @@ export function start() {
                 ? `[data-krn="${i}"]`
                 : d.kin != null
                   ? `[data-kadd="${i}"]`
-                  : `[data-kw="${i}"][data-v="${CSS.escape(d.v)}"]`
+                  : `[data-kw="${i}"][data-v="${CSS.escape(String(d.v))}"]`
             );
           }
           if (e.key !== "Enter") return;
@@ -3022,7 +3170,7 @@ export function start() {
           if (d.kin != null) return addAll(d.kin, v);
           if (d.kedit != null) {
             const g = G(d.kedit),
-              old = d.v;
+              old = String(d.v);
             shut();
             if (!v) kwDel(g, old);
             else if (lw(v) !== lw(old) || v !== old)
@@ -3034,7 +3182,7 @@ export function start() {
               });
             return back(
               v
-                ? `[data-kw="${d.kedit}"][data-v="${CSS.escape(kwOf(g).find(x => lw(x.w) === lw(v)) ? kwOf(g).find(x => lw(x.w) === lw(v)).w : v)}"]`
+                ? `[data-kw="${d.kedit}"][data-v="${CSS.escape(kwOf(g).find(x => lw(x.w) === lw(v))?.w ?? v)}"]`
                 : `[data-kadd="${d.kedit}"]`
             );
           }
@@ -3044,20 +3192,20 @@ export function start() {
       /* K1: a comma in a typed text adds the words before it; a pasted text with commas or new lines adds every word */
       box.addEventListener("input", e => {
         const t = e.target;
-        if (!t.matches("[data-kin]") || !/[,;]/.test(t.value)) return;
+        if (!(t instanceof HTMLInputElement) || !t.matches("[data-kin]") || !/[,;]/.test(t.value)) return;
         const parts = t.value.split(/[,;]/),
-          last = parts.pop();
+          last = parts.pop() ?? "";
         const i = t.dataset.kin;
         kwAdd(G(i), kwSplit(parts.join(",")));
         KU.add = +i;
         back(`[data-kin="${i}"]`);
         const f = document.querySelector(`#view [data-kin="${i}"]`);
-        if (f) f.value = last.trimStart();
+        if (f instanceof HTMLInputElement) f.value = last.trimStart();
       });
       box.addEventListener("paste", e => {
         const t = e.target;
-        if (!t.matches("[data-kin]")) return;
-        const x = (e.clipboardData || window.clipboardData).getData("text");
+        if (!(t instanceof HTMLInputElement) || !t.matches("[data-kin]")) return;
+        const x = e.clipboardData?.getData("text") ?? "";
         if (!/[,;\n]/.test(x)) return;
         e.preventDefault();
         addAll(t.dataset.kin, t.value + "," + x);
@@ -3066,18 +3214,18 @@ export function start() {
 
     /* step 3: the search criteria (the fields of the people search, no weight) and the assessment criteria (with weights) */
     /* crit-add F1: a criterion added by hand: the focus in its name with the placeholder selected, so what the recruiter types replaces it */
-    const selName = f => {
-      if (!f) return;
+    const selName = (/** @type {Element | null} */ f) => {
+      if (!(f instanceof HTMLElement)) return;
       f.focus();
       const r = document.createRange();
       r.selectNodeContents(f);
       const g = window.getSelection();
-      g.removeAllRanges();
-      g.addRange(r);
+      g?.removeAllRanges();
+      g?.addRange(r);
     };
     /* crit-add r2 (b): the line shows when the text differs from the one last read, nothing is being read, the list holds criteria, and Moonshine will not read
      by itself (a drafted row was changed, a hand row is there, or sample mode, which never reads by itself) */
-    const staleTxt = X => {
+    const staleTxt = (/** @type {Needs} */ X) => {
       const txt = String(S.jd || "").trim();
       if (!txt || S.srchFor == null || String(S.srchFor).trim() === txt || S.ai === "busy" || !S.ac.length)
         return false;
@@ -3092,11 +3240,11 @@ export function start() {
       "#4b5563",
       "#9aa3ae"
     ];
-    function wstack(K) {
+    function wstack(/** @type {App} */ K) {
       const sc = S.ac.filter(c => !c.must);
       return `<div class="o01nn-ws" data-s-wstack>${sc.map((c, i) => `<i style="flex:${Math.max(0.001, S.w[c.id])};background:${SHADES[i % SHADES.length]}" data-tip="${K.esc(c.name)}: ${S.w[c.id]}%"></i>`).join("")}</div>`;
     }
-    function criteria(K, X) {
+    function criteria(/** @type {App} */ K, /** @type {Needs} */ X) {
       draftSearch(K, X);
       if (!S.sv) S.sv = "manual";
       const useNew = true;
@@ -3110,8 +3258,9 @@ export function start() {
         musts = S.ac.filter(c => c.must),
         sc = S.ac.filter(c => !c.must),
         src = wsrc(X);
-      const grow =
-        g => `<div class="o01nn-sr ${S.open === g.id ? "on" : ""}"><span class="l">${K.ic(g.ic)}${K.esc(g.l)}</span><div class="v">${g.inc.map(v => `<span class="chip sm">${K.esc(v)}<button data-s-sdel="${g.id}|inc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}${g.exc.map(v => `<span class="chip sm x">${K.ic("ban")}${K.esc(v)}<button data-s-sdel="${g.id}|exc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}
+      const grow = (
+        /** @type {NewNeedSearchGroup} */ g
+      ) => `<div class="o01nn-sr ${S.open === g.id ? "on" : ""}"><span class="l">${K.ic(g.ic)}${K.esc(g.l)}</span><div class="v">${g.inc.map(v => `<span class="chip sm">${K.esc(v)}<button data-s-sdel="${g.id}|inc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}${g.exc.map(v => `<span class="chip sm x">${K.ic("ban")}${K.esc(v)}<button data-s-sdel="${g.id}|exc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}
         ${
           S.open === g.id
             ? `<label class="o01nn-ai">${K.ic("plus")}<input data-s-sadd="${g.id}" placeholder="Add a value"></label>${g.sug
@@ -3126,23 +3275,24 @@ export function start() {
       const more = S.sc.filter(g => !g.inc.length && !g.exc.length && g.id !== S.open);
       /* crit-clear C2: a drafted criterion = its label, under it ONE description line (what, when the answer has it) and one quiet source line; a criterion
        added by hand keeps its one line as before */
-      const ccLines = c =>
+      const ccLines = (/** @type {NewNeedCriterion} */ c) =>
         !c.drafted
           ? `<small data-tip="${K.esc(c.def)}">${K.esc(c.def)}</small>`
           : `${c.what ? `<small class="o01cc-what" data-o01cc-what data-tip="${K.esc(c.what)}">${K.esc(c.what)}</small>` : ""}${c.origin === "assumed" ? `<span class="o01cc-src" data-o01cc-src>Suggested by ${K.esc(APPBRAND.name)}, not in the text</span>` : c.quote ? `<span class="o01cc-src" data-o01cc-src data-tip="${K.esc(c.quote)}">From the job text: "${K.esc(c.quote)}"</span>` : `<span class="o01cc-src" data-o01cc-src>From the job text</span>`}`;
-      const mrow = c =>
+      const mrow = (/** @type {NewNeedCriterion} */ c) =>
         `<div class="o01nn-ar must" data-s-row="${c.id}"><span class="tile sm t-ink">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span><span class="pill t-ink">${K.ic("shield-check")}Yes or no</span><button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a scored criterion">${K.ic("gauge")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
-      const lib = c =>
+      const lib = (/** @type {NewNeedCriterion} */ c) =>
         S.libNote === c.id
           ? `<span class="o01nn-lib" data-s-libnote>Added as scored.<button class="btn xs" data-s-libmust="${c.id}">Make it a must-have</button></span>`
           : "";
-      const body = c => {
+      const body = (/** @type {NewNeedCriterion} */ c) => {
         if (S.rowOpen !== c.id || !O01CRPOP) return "";
         return `<div class="o01nn-rb" data-s-rbody="${c.id}"><label class="o01nn-rf"><span>Name</span><input data-s-rname value="${K.esc(c.name)}"></label><label class="o01nn-rf"><span>What it means</span><textarea data-s-rdef rows="3">${K.esc(c.what || c.def || "")}</textarea></label>
         <div class="o01nn-rf"><span>Kind</span><span class="o01seg"><button class="${c.must ? "on" : ""}" data-s-rkind="must">Must-have</button><button class="${c.must ? "" : "on"}" data-s-rkind="nice">Scored</button></span></div></div>`;
       };
-      const srow =
-        c => `<div class="o01nn-ar" data-s-row="${c.id}"><span class="tile sm ${c.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.type === "Intrinsic" ? `<span class="pill t-info">Intrinsic</span>` : ""}${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span>
+      const srow = (
+        /** @type {NewNeedCriterion} */ c
+      ) => `<div class="o01nn-ar" data-s-row="${c.id}"><span class="tile sm ${c.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.type === "Intrinsic" ? `<span class="pill t-info">Intrinsic</span>` : ""}${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span>
       <label class="o01nn-wr" data-tip="Weight in the score"><input type="range" min="0" max="100" step="1" value="${S.w[c.id]}" data-s-w="${c.id}"><b class="num" data-s-wv="${c.id}">${S.w[c.id]}%</b></label>${lib(c)}<button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a must-have">${K.ic("shield-check")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
       const have = new Set(S.ac.map(c => c.name));
       return `${window.NeedClarification.card(K, S)}${useNew ? searchCard(K, X, `<div class="mh"><h3>Search criteria</h3><span class="chip sm">No weight</span><span class="chip sm">${K.ic("search")}${APPSERVICE.searchHead} filters</span><span class="sp"></span>${cntHtml(K, X)}</div>`) : ""}<div class="o01nn-body">
@@ -3234,7 +3384,7 @@ export function start() {
           ? String(v.name || v.language || v.label || v.title || "").trim()
           : "";
     /* one shape for a person of the step: what the card shows (no picture, no birth date, no age, no gender) and `prof`, what the score reads */
-    function calSample(K, p) {
+    function calSample(/** @type {App} */ K, /** @type {Person} */ p) {
       const roles = (p.positions || [])
         .slice(0, 3)
         .map(x => ({
@@ -3331,7 +3481,7 @@ export function start() {
         }
       };
     }
-    function calPeople(K) {
+    function calPeople(/** @type {App} */ K) {
       if (!XR) return [...K.P].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b)).map(p => calSample(K, p));
       return CL.wide ? CL.list : CL.list.filter(p => p.cv);
     }
@@ -3340,6 +3490,12 @@ export function start() {
       return c && c.id ? String(c.id) : null;
     };
     const calKey = () => JSON.stringify([S.title.trim(), S.jd.trim(), S.srch, S.client, CL.wide]);
+    /** @param {boolean} [force] */
+    /**
+     * @param {App} K
+     * @param {Needs} X
+     * @param {boolean} [force]
+     */
     async function calStart(K, X, force) {
       if (!XR) return;
       const key = calKey();
@@ -3435,8 +3591,8 @@ export function start() {
       CL.dl = 0;
     };
 
-    function calCard(K, p, side, kw) {
-      const sec = (l, body) =>
+    function calCard(/** @type {App} */ K, p, side, kw) {
+      const sec = (/** @type {string} */ l, body) =>
         body ? `<div class="o01cal-sec" data-cal-sec><div class="o01lab">${l}</div>${body}</div>` : "";
       const mk = s =>
         kw.some(w => {
@@ -3472,7 +3628,7 @@ export function start() {
           : ""
       )}</article>`;
     }
-    function calWeights(K, sc) {
+    function calWeights(/** @type {App} */ K, sc) {
       const fresh = CL.prev && Date.now() - CL.dl < 2000;
       return `<section class="card o01nn-c o01nn-in" style="--i:2" data-cal-weights><div class="mh"><h3>Weights</h3><span class="sp"></span><span class="muted num" data-cal-total>Total ${sc.reduce((a, c) => a + (S.w[c.id] || 0), 0)}</span></div><p class="o01cal-wsrc muted" data-cal-wsrc>${K.esc(wsrc(XX).t)}</p>
       ${wstack(K)}<div class="o01wl o01nn-wl o01cal-wl">${sc
@@ -3482,7 +3638,7 @@ export function start() {
         })
         .join("")}</div></section>`;
     }
-    function calSide(K, ppl) {
+    function calSide(/** @type {App} */ K, ppl) {
       const n = ppl.length,
         db = XR
           ? `<b class="num">${CL.wide ? n : CL.total}</b> best matches${CL.wide ? "" : " with a CV"}`
@@ -3534,7 +3690,7 @@ export function start() {
         };
       });
     }
-    function calDock(K) {
+    function calDock(/** @type {App} */ K) {
       const sc = calSc(),
         ppl = calPeople(K),
         R = calR(),
@@ -3613,14 +3769,14 @@ export function start() {
       });
       return CL.dock;
     }
-    function calibrate(K, X) {
+    function calibrate(/** @type {App} */ K, /** @type {Needs} */ X) {
       CL.K = K;
       const R = calR(),
         sc = calSc(),
         ppl = calPeople(K);
       const hand = `<button class="btn sm" data-cal-hand>${K.ic("sliders-horizontal")}Set the weights by hand</button>`;
       /* with no choices on screen the step still offers "Calibrate later": the weights as they are, then the schedule */
-      const line = (ic, t, btn) =>
+      const line = (/** @type {string} */ ic, /** @type {string} */ t, /** @type {string} */ btn) =>
         `<div class="o01nn-bnone o01cal-state" data-cal-state>${K.ic(ic)}<span>${t}</span>${btn}<button class="o01cal-later" data-cal-later>Calibrate later</button></div>`;
       let main;
       if (!S.ac.length) main = line("scale", "Add a criterion before reviewing people.", hand);
@@ -3645,7 +3801,12 @@ export function start() {
       return `<div class="o01nn-body o01cal o01cal-one"><div class="o01nn-col">${skipped}${intro}<div data-cal-dock></div></div></div>`;
     }
     /* the step's own clicks (mount, step calibrate); the dock's keys are its own (calib-dock.js) */
-    function calMount(root, K, X, go) {
+    function calMount(
+      /** @type {HTMLElement} */ root,
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {(to: string) => void} */ go
+    ) {
       CL.go = go;
       if (XR && S.ac.length && CL.key !== calKey() && !CL.busy) calStart(K, X);
       const h = root.querySelector("[data-cal-dock]");
@@ -3653,8 +3814,11 @@ export function start() {
       if (root.__cal) return;
       root.__cal = 1;
       root.addEventListener("click", e => {
-        const t = e.target.closest("[data-cal-hand],[data-cal-wide],[data-cal-state] [data-cal-later]");
-        if (!t || t.disabled) return;
+        const t =
+          e.target instanceof Element
+            ? e.target.closest("[data-cal-hand],[data-cal-wide],[data-cal-state] [data-cal-later]")
+            : null;
+        if (!(t instanceof HTMLElement) || ("disabled" in t && t.disabled)) return;
         if (t.hasAttribute("data-cal-hand")) return go("criteria");
         if (t.hasAttribute("data-cal-later")) {
           calReset();
@@ -3675,14 +3839,19 @@ export function start() {
     }
 
     /* step 5: the sources and when the search runs */
-    function schedule(K, X) {
+    function schedule(/** @type {App} */ K, /** @type {Needs} */ X) {
       draftSearch(K, X);
       const r = runs(),
         li = count(),
         bo = bcount();
-      const srcC = (l, i, n, s) =>
+      const srcC = (
+        /** @type {string} */ l,
+        /** @type {string} */ i,
+        /** @type {number} */ n,
+        /** @type {string} */ s
+      ) =>
         `<div class="o01nn-sc ${S.src.has(l) ? "on" : ""}" data-s-src="${l}"><span class="tile ${S.src.has(l) ? "t-ink" : "t-soft"}">${K.ic(i)}</span><span class="t"><b>${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</b><small>${s}</small></span><span class="n"><b class="num">${S.src.has(l) ? (XR ? "on" : fmt(n)) : "off"}</b><small>${S.src.has(l) && !XR ? "match now" : ""}</small></span><i class="o01sw"></i></div>`;
-      const seg = (k, opts) =>
+      const seg = (/** @type {string} */ k, /** @type {(string | number | boolean)[][]} */ opts) =>
         `<div class="o01seg">${opts.map(([v, l]) => `<button class="${String(S[k]) === String(v) ? "on" : ""}" data-s-set="${k}|${v}">${l}</button>`).join("")}</div>`;
       return `<div class="o01nn-body">
       <div class="o01nn-col">
@@ -3750,7 +3919,7 @@ export function start() {
     /* First run "Now": the created need's search starts on the people search at once (POST /api/v3/people-search/run, people-run.mjs).
      The run's id is kept with the search, so the Searches screen goes on with it; the people of its first pages join the need (O01NEEDADD).
      S.frun: { busy, source, found, err } for the done step. Sample mode (no session): nothing is asked. */
-    function firstRun(K, X, n) {
+    function firstRun(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Need} */ n) {
       const at = S.madeAt,
         s = at != null ? X.searches[at] : null;
       if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
@@ -3814,7 +3983,7 @@ export function start() {
     /* runAdd: the people of the first run join the need (O01NEEDADD); once the store has written them, the search is marked runIn so
      they are added once (a page left before that write reads the run again: runBack; a person added twice is one person).
      The open need page or New need is drawn again with them. */
-    function runAdd(K, X, n, s, at, ppl) {
+    function runAdd(/** @type {App} */ K, /** @type {Needs} */ X, n, /** @type {Search} */ s, at, ppl) {
       return Promise.all(ppl.map(p => runPerson(K, X, p, s.name)))
         .then(qs => {
           qs = qs.filter(Boolean);
@@ -3834,7 +4003,7 @@ export function start() {
     /* runBack: a page that was left (a reload) before the first run answered reads that run and adds its people to the need, once:
      by the run id kept on the search (GET /api/v3/people-search/run/:id), else by the click key of the start, which answers the
      same run (POST /api/v3/people-search/run with the same criteria and key: no second run). */
-    function runBack(K, X) {
+    function runBack(/** @type {App} */ K, /** @type {Needs} */ X) {
       const at = S.madeAt,
         s = at != null && Array.isArray(X.searches) ? X.searches[at] : null;
       if (!XR || !s || !(s.runId || s.runKey) || s.runIn || S.back) return;
@@ -3879,7 +4048,7 @@ export function start() {
     /* runPerson: one person of a run (the server's shape, people-connector.mjs personOf) as a person of the page, a Promise of it or null.
      A person the page already holds is that person: the same id, or the sample person whose roster id the sample people search answers.
      Anyone else is kept as a found record (X.keepFound), with the run's fields in the page's shape. */
-    function runPerson(K, X, p, search) {
+    function runPerson(/** @type {App} */ K, /** @type {Needs} */ X, p, /** @type {string} */ search) {
       if (!p || p.id == null) return Promise.resolve(null);
       const id = String(p.id),
         had = K.P.find(q => q && (String(q.id) === id || (p.source === "sample" && q.roster === id)));
@@ -3914,21 +4083,21 @@ export function start() {
       return X.keepFound(q, { search }).catch(() => null);
     }
     /* "the sample people search", "the people search": the run's connector named in the screens' word */
-    const onSearch = src => {
+    const onSearch = (/** @type {string} */ src) => {
       const nm = APPSERVICE.searchName;
       return `the ${src && !/\s/.test(src) && src === src.toLowerCase() && !nm.toLowerCase().includes(src) ? src + " " : ""}${nm}`;
     };
-    const srcWord = s =>
+    const srcWord = (/** @type {string} */ s) =>
       s === "CRM" ? "CRM" : APPSERVICE.searchName; /* the two sources: the CRM and the people search */
 
     /* firstFive: the first 5 people of the created need in the order of its page (O01NEEDPPL: the need's ranking, best score
      first, a person who fails a must-have after the others), each with the score ring of the need */
-    const needTop = X => {
+    const needTop = (/** @type {Needs} */ X) => {
       const n = X.open,
         P = O01NEEDPPL;
       return n && P && typeof P.of === "function" ? (P.of(n).people || []).slice(0, 5) : [];
     };
-    function firstFive(K, X) {
+    function firstFive(/** @type {App} */ K, /** @type {Needs} */ X) {
       const n = X.open,
         top = needTop(X);
       if (!top.length) return "";
@@ -3937,7 +4106,7 @@ export function start() {
     }
 
     /* the end: the need exists and its first search runs */
-    function done(K, X) {
+    function done(/** @type {App} */ K, /** @type {Needs} */ X) {
       draftSearch(K, X);
       const own = X.open && Array.isArray(X.open.people) ? X.open.people : [],
         top = XR
@@ -4021,7 +4190,7 @@ export function start() {
      closes it. The button is drawn only at that width; it carries the hidden attribute, which lane-newneed.css undoes on a phone only */
     const PHONE = window.matchMedia ? window.matchMedia("(max-width:760px)") : null;
     let sumOpen = false;
-    function phoneSum(root) {
+    function phoneSum(/** @type {HTMLElement} */ root) {
       if (!PHONE || !PHONE.matches) return;
       root.querySelectorAll(".o01nn-body>aside.o01nn-col").forEach(a => {
         if (a.querySelector(":scope>[data-nn-sum]")) return;
@@ -4056,13 +4225,13 @@ export function start() {
         ["schedule", "5 Schedule"],
         ["done", "The first search runs"]
       ],
-      crumbs: (K, st) =>
+      crumbs: (/** @type {App} */ K, st) =>
         `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<b>New need</b>${K.ic("chevron-right")}<span class="o01nn-cr">${STEPS[at(st)][1]}</span>`,
-      acts: (K, st) =>
+      acts: (/** @type {App} */ K, st) =>
         st === "done"
           ? `<button class="btn" data-go="o01-needs">${K.ic("briefcase")}<span class="lbl">All needs</span></button>`
           : `<button class="btn" data-go="o01-needs">${K.ic("x")}<span class="lbl">Cancel</span></button>`,
-      html(K, st) {
+      html(/** @type {App} */ K, st) {
         const X = data(K);
         XR = X.real === true;
         /* A request or a client is carried only when the person arrives from that request's or client's own button
@@ -4267,16 +4436,16 @@ export function start() {
         }
         return out;
       },
-      mount(root, K, st) {
+      mount(root, /** @type {App} */ K, st) {
         const X = data(K),
-          $ = s => root.querySelector(s);
+          $ = (/** @type {string} */ s) => root.querySelector(s);
         if (S.keep) root.scrollTop = S.top;
         S.keep = false;
         S.quiet = false;
         S.swap = false;
         if (S.ntxAnim && root.querySelector("[data-s-notext]")) S.ntxAnim = false; /* N2: the box enters once */
         phoneSum(root);
-        const go = to => {
+        const go = (/** @type {string} */ to) => {
           S.open = null;
           S.nt = false;
           S.swap = true;
@@ -4616,7 +4785,7 @@ export function start() {
           }
           const d = t.dataset,
             i = at(st),
-            split = s => s.split("|");
+            split = (/** @type {string} */ s) => s.split("|");
           if (st === "calibrate" && t.matches("[data-s-next],[data-s-step],[data-s-back]") && CL.dock?.pending()) {
             return K.toast("Save or clear your decision before moving on");
           }
@@ -5086,7 +5255,7 @@ export function start() {
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (O01CRPOP && O01CRPOP.on()) {
           O01CRPOP.key({ key: "Escape", preventDefault() {}, target: document.body }, K, data(K));
           return true;

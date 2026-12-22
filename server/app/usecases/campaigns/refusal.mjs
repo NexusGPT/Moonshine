@@ -1,5 +1,6 @@
 /* A refusal of a campaign read or action, turned into the contract's error shape by the route. */
 export class CampaignRefusal extends Error {
+  /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.name = "CampaignRefusal";

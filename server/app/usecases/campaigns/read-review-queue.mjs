@@ -4,6 +4,9 @@
    the criteria, reason line and sources; reviewed = people of the same intake (taken at or after the last
    run that took people) who already hold a decision; total = new + reviewed. No campaign: campaign null. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").reviewQueueReadSchema>} Data */
 import { CAMPAIGN_NAME, NEW_SINCE_CTE, iso } from "./sql-parts.mjs";
 import { MARKS_JSON } from "./marks-sql.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
@@ -33,7 +36,9 @@ const SQL = `with ${NEW_SINCE_CTE},
   from the_c c
   left join need n on n.id = c.need_id left join client cl on cl.id = n.client_id left join team t on t.id = c.team_id`;
 
+/** @param {Database} db @param {{ memberId: string, campaignId: string | null }} args */
 export async function readReviewQueue(db, { memberId, campaignId }) {
+  /** @type {Rows<{ campaign: Data["campaign"], people: Data["people"], reviewed: number }>} */
   const { rows } = await db.query(SQL, [memberId, campaignId]);
   const r = rows[0];
   if (!r) {

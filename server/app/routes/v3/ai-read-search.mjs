@@ -22,10 +22,12 @@
    runStep and the runner the settings name). No log line and no error text holds the sentence (a recruiter can type a
    person's name): one line per call, with counts and reasons only. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Field } from "./_ai-read-search.mjs" */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveCaller } from "../../identity/caller.mjs";
-import { askStep, stepReason } from "./_ai-map.mjs";
+import { askStep, failureOf, stepReason } from "./_ai-map.mjs";
 import { loadFields, checkAnswer, lostParts, IDS } from "./_ai-read-search.mjs";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.mjs";
@@ -43,17 +45,19 @@ const LOG = "[app:v3-ai]";
 const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/lists.js");
 
 /* Built once at load. A lists file that cannot be read does not stop the server: the route answers available false. */
+/** @type {Field[] | null} */
 let FIELDS = null;
+/** @type {string | null} */
 let FIELDS_FAULT = null;
 /* Through JSON: plain lists of this realm, not of the lists file's context (a runner compares the input to its cases). */
 try {
   FIELDS = JSON.parse(JSON.stringify(loadFields(LISTS_FILE)));
 } catch (err) {
-  FIELDS_FAULT = `the search fields could not be built from the app's lists file (${err?.code ?? err?.name ?? "error"})`;
+  FIELDS_FAULT = `the search fields could not be built from the app's lists file (${failureOf(err).code ?? failureOf(err).name ?? "error"})`;
   console.error(`${LOG} read-search: ${FIELDS_FAULT}`);
 }
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the AI");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -73,7 +77,7 @@ export const readSearchBodySchema = z.preprocess(
 /** @typedef {z.infer<typeof readSearchBodySchema>} ReadSearchBody */
 
 /** A text with every copy of the sentence (as typed, trimmed, and JSON-escaped) cut out. */
-function cutSentence(text, sentence) {
+function cutSentence(/** @type {string} */ text, /** @type {string} */ sentence) {
   let t = String(text ?? "");
   const forms = [
     sentence,
@@ -87,7 +91,10 @@ function cutSentence(text, sentence) {
 }
 
 /** { out, sample } or { reason }, within `limitMs`, through the step runner. Never throws; the reason never holds the sentence. */
-async function runReadSearch(input, limitMs) {
+async function runReadSearch(
+  /** @type {{ sentence: string, today: string, fields: Field[] }} */ input,
+  /** @type {number} */ limitMs
+) {
   try {
     const { output, sample } = await askStep(READ_SEARCH_STEP, input, limitMs);
     return { out: output, sample };
@@ -96,13 +103,13 @@ async function runReadSearch(input, limitMs) {
   }
 }
 
-const off = reason => ({ available: false, reason });
+const off = (/** @type {string | null} */ reason) => ({ available: false, reason });
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/read-search",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const { sentence } = await bodyOf(ctx, readSearchBodySchema);
       if (!FIELDS) return off(FIELDS_FAULT);
@@ -146,7 +153,9 @@ export const routes = [
       const ms = Date.now() - t0;
       if (v.dropped.length) {
         /* A field id the task invented is not echoed: it is text of the task, maybe of the sentence. */
-        const whys = v.dropped.map(d => `${IDS.includes(d.field) ? d.field : "unknown field"}: ${d.why}`);
+        const whys = v.dropped.map(
+          d => `${d.field !== null && IDS.includes(d.field) ? d.field : "unknown field"}: ${d.why}`
+        );
         console.error(
           `${LOG} req=${ctx.requestId} read-search: ${v.criteria.length} criteria kept, ${v.dropped.length} dropped (${whys.join("; ")}), ${v.demoted.length} demoted, ${calls} call(s), ${ms} ms`
         );

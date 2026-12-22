@@ -2,9 +2,11 @@
    deleted: ownClient turns false, so the hard rule stops setting its people aside; add-client or
    update-client turns it back (the owner's standing rule: a removal is a state change that can be undone). */
 
+/** @import { TeamArgs, ActionInput } from "../types.ts" */
 import { change, refuse } from "./write.mjs";
 import { clientOfMyUnit } from "./scope.mjs";
 
+/** @param {TeamArgs<ActionInput<"remove-client">>} args */
 export async function removeClient({ tx, me, input }) {
   const c = await clientOfMyUnit(tx, me, input.clientId);
   if (!c.ownClient) throw refuse("conflict", "This client is already off the list.", "clientId");

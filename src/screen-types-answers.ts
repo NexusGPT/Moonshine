@@ -1,0 +1,542 @@
+/* The shapes of the answers a screen reads: the people search, the CRM copy, the New need flow. Types only;
+   screen-types.ts hands them on. */
+import type { Criterion, EvaluationStatus, Person, ServicePerson } from "./screen-types.ts";
+import type { CrmLine, LeftOut } from "./screen-types-search.ts";
+
+/* ---------- what the people search of the server answers (ui/screen-searches.js) ---------- */
+/** One field the search could not use, as the server tells it. */
+export interface NotSearchedField {
+  id?: string;
+  label?: string;
+  values?: string[];
+  reason?: string;
+  approximate?: boolean;
+}
+
+/** The progress of a run, as the server tells it. */
+export interface RunAnswerProgress {
+  taken?: number;
+  total?: number | null;
+  kept?: number;
+  done?: boolean;
+  filtered?: number;
+  leftOutBy?: LeftOut[];
+  filteredBy?: { keywords?: number; languages?: number; words?: number };
+  read?: number;
+  excluded?: number;
+  budgetStop?: boolean;
+  calls?: number;
+  budget?: number;
+}
+
+/** The answer of a run route of the people search. */
+export interface RunAnswer {
+  people?: ServicePerson[];
+  status?: string;
+  progress?: RunAnswerProgress;
+  total?: number | null;
+  runId?: string;
+  error?: { message?: string };
+  source?: string;
+  notSearched?: NotSearchedField[];
+  line?: string;
+  at?: string;
+  widenSupported?: boolean;
+  waiting?: boolean;
+  outOfCredits?: boolean;
+  keywordsCut?: { groups?: number; words?: number; long?: number };
+  retryAt?: string;
+  gone?: boolean;
+  reason?: string;
+  unknown?: boolean;
+  available?: boolean;
+  filtered?: number;
+  leftOutBy?: LeftOut[];
+}
+
+/** A CRM request a need or a person comes from. */
+export interface BoRef {
+  id?: string | number | null;
+  since?: string | number | null;
+  reference?: string | null;
+  start?: string | null;
+  startText?: string | null;
+  owner?: { name?: string } | null;
+}
+
+/** What the CRM copy said about the request of a need (kept on the need as `bq`). */
+export interface RequestSnapshot {
+  contact: { name: string | null; role: string | null; department: string | null } | null;
+  place: string | null;
+  reference: string | null;
+  start: string | null;
+  end: string | null;
+  due: string | null;
+  expertise: string | null;
+  team: string | null;
+  /** where the Job text comes from: "criteria" or "description", "none" when the CRM holds none, or null */
+  job: string | null;
+}
+
+export type PersonMark = string | number | boolean | { reason: string; at: number } | null;
+
+/** One person judged alone in the calibration (calib-review.js). */
+export interface CalibReview {
+  id: string;
+  label: string;
+  verdict: string;
+  reasons: string[];
+  note: string;
+}
+
+/** A criterion kept to be reused on another need. */
+export interface SavedCriterion {
+  id: string;
+  name: string;
+  def: string;
+  mine?: boolean;
+  must?: boolean;
+}
+
+/** What a criterion keeps of its edits (data.js spec): `my` is what a person changed. */
+export type CritSpecEntry = Partial<Criterion> & { my?: { name: string; must: boolean; def: string; edited: boolean } };
+
+/** The document "spec": the texts of each criterion by its id, and three lists whose names start with an underscore. */
+export interface CritSpec {
+  /** the criteria a person added */
+  _add?: Criterion[];
+  /** the ids of the need's criteria a person removed */
+  _rm?: string[];
+  /** the team's own saved criteria */
+  _mine?: SavedCriterion[];
+  [criterionId: string]: CritSpecEntry | Criterion[] | string[] | SavedCriterion[] | undefined;
+}
+
+/** How one criterion reads for one person (data.js model.read): v is 0 to 10, sure is 1 once the AI has read the person, else 0. */
+export interface ScoreRead {
+  v: number;
+  sure: number;
+  status: EvaluationStatus;
+  /** the sentence the reading rests on */
+  ev: string;
+  computed: boolean;
+  /** true when the AI has not read this person yet */
+  pending?: boolean;
+  r?: { parts: { kind: string; why?: string }[] };
+  pts?: number;
+  why?: string;
+}
+
+/* ---------- the copy of the CRM (copy.js, copy-sample.js) ---------- */
+/** What a question to the copy may hold; each call reads the fields it needs. */
+export interface CopyQuery {
+  q?: string;
+  slot?: string;
+  removed?: string;
+  kind?: string;
+  view?: string;
+  withinDays?: number;
+  states?: number[];
+  skills?: string[];
+  towns?: string[];
+  owners?: string[];
+  ids?: string[];
+  clients?: string[];
+  exceptIds?: string[];
+  minYears?: number | null;
+  maxYears?: number | null;
+  sort?: string;
+  dir?: string;
+  facets?: string[];
+  facetQ?: string;
+  counts?: boolean;
+  offset?: number;
+  limit?: number | null;
+  withOpenNeeds?: boolean;
+  levels?: string[];
+  rest?: boolean;
+}
+
+/** The fields every answer of the copy carries; each route adds its own. */
+export interface CopyAnswer {
+  mode?: string;
+  available?: boolean;
+  reason?: string;
+  stale?: boolean;
+}
+
+/** The invented copy (copy-sample.js), as copy.js calls it. */
+export interface CopySample {
+  state: string;
+  delay: number;
+  set(state: string): boolean;
+  start(): void;
+  status(): CopyAnswer;
+  people(q: CopyQuery): CopyAnswer;
+  person(id: string): CopyAnswer;
+  clients(q: CopyQuery): CopyAnswer;
+  client(key: { id?: string; name?: string }): CopyAnswer;
+  proposals(id: string, offset: number): CopyAnswer;
+  activity(id: string, offset: number): CopyAnswer;
+}
+
+/* ---------- the New need flow (screen-newneed.js, clarify.js) ---------- */
+/** A criterion drafted or added in the flow (the list S.ac, or a call question in S.calls). */
+export interface NewNeedCriterion {
+  id: string;
+  name: string;
+  def?: string;
+  must?: boolean;
+  type?: string;
+  ic?: string;
+  /** "must", "important", "nice" or "scored", as the clarify card sets it */
+  priority?: string;
+  callMust?: boolean;
+  isNew?: boolean;
+  /** drafted by the reader: its own sentence, the text's words and where it comes from */
+  drafted?: boolean;
+  what?: string;
+  quote?: string;
+  origin?: string;
+  /** the weight a criterion had before it became a must-have */
+  w0?: number;
+  suggestion?: undefined;
+}
+
+/** A line of the clarify card the person has not yet put in a list. */
+export interface NewNeedSuggestion {
+  name: string;
+  suggestion: true;
+  id?: undefined;
+  must?: undefined;
+  priority?: undefined;
+  origin?: undefined;
+  callMust?: undefined;
+}
+
+export interface NewNeedPair {
+  a: string;
+  b: string;
+  k: string;
+}
+
+/** The calibration of the flow: the pairs chosen and the weights they start from. */
+export interface NewNeedPick {
+  list: NewNeedPair[];
+  /** the fields below are absent on a pick kept only for its reviews */
+  at?: number;
+  skip?: number;
+  w0?: { [criterionId: string]: number } | null;
+  done?: boolean;
+  skipped?: boolean;
+  wby0?: string | null;
+  /** the person's reviews, kept as the calibration panel gives them */
+  reviews?: unknown[];
+  applied?: number;
+}
+
+export interface NewNeedFollowUp {
+  text: string;
+  answer: string;
+}
+
+/** An open request of the CRM as the flow lists it (a line of the copy, or a sample request). */
+export interface NewNeedRequest {
+  t: string;
+  c: string;
+  d: string;
+  on: boolean;
+  id: string | null;
+  place: string | null;
+  team: string;
+  noText: boolean;
+}
+
+/** One row of the search criteria drafted from the text (the fields of the people search). */
+export interface NewNeedSearchGroup {
+  id: string;
+  l: string;
+  ic: string;
+  inc: string[];
+  exc: string[];
+  sug: string[];
+  /** how many values it held when the text was read */
+  b: number;
+  be: number;
+}
+
+/** The state of the New need flow, one object for its six steps. */
+export interface NewNeedState {
+  init: boolean;
+  max: number;
+  client: string | null;
+  team: string | null;
+  pool: boolean;
+  req: number | null;
+  q: string;
+  nt: boolean;
+  ntv: string;
+  teams: { [client: string]: string[] };
+  tab: string;
+  jd: string;
+  file: boolean;
+  tpl: string | null;
+  title: string;
+  titled: boolean;
+  sc: NewNeedSearchGroup[] | null;
+  scFor: string | null;
+  open: string | null;
+  ac: NewNeedCriterion[];
+  w: { [criterionId: string]: number };
+  wby: string | null;
+  cal: string;
+  src: Set<string>;
+  first: string;
+  rep: boolean;
+  n: number;
+  unit: string;
+  days: Set<number>;
+  time: string;
+  until: string;
+  top: number;
+  keep: boolean;
+  quiet: boolean;
+  ai: string | null;
+  fpres: { [fieldId: string]: boolean } | null;
+  created: boolean;
+  allf: boolean;
+  pick: NewNeedPick | null;
+  reqObj: NewNeedRequest | null;
+  boId: string | null;
+  place: string | null;
+  reqNoText: boolean;
+  reqErr: string | null;
+  reqBusy: boolean;
+  closes: string;
+  calls: NewNeedCriterion[];
+  followUps: NewNeedFollowUp[];
+  extra: string;
+  aiSample: boolean;
+  drafted: boolean;
+  undo?: { c: NewNeedCriterion; at: number; w: { [criterionId: string]: number } } | null;
+  dtouch?: boolean;
+  /** the search written from the text, and the way the person edits it (manual or Boolean) */
+  srch: NewNeedSearch | null;
+  /** the text the search was last read from */
+  srchFor?: string;
+  sv: string;
+  smore: boolean;
+  tw: NewNeedTweak | null;
+  boolTxt: string | null;
+  pop: string | null;
+  hand: boolean;
+  sq: string;
+  sqFor?: string | null;
+  sqSel?: boolean;
+  pq?: string;
+  sbrief?: NewNeedBrief | null;
+  pbrief?: NewNeedBrief | null;
+  /** the search as the last reading wrote it, to tell a hand edit */
+  rsnap?: string | null;
+  snull?: boolean;
+  sSample?: boolean;
+  sanim: boolean;
+  yanim?: boolean;
+  ask?: boolean;
+  sgo?: boolean;
+  /** the request carried over from the client page */
+  carry: { t: string; c: string } | null;
+  offer?: { title: string } | null;
+  dsig?: string | null;
+  madeAt?: number | null;
+  frun?: { busy: boolean; source: string; found: number; err: string | null } | null;
+  reopen?: boolean;
+  back?: boolean;
+  kept?: boolean;
+  reading?: boolean;
+  wwH?: number;
+  wline?: string;
+  winAdded?: string[] | null;
+  libNote?: string | null;
+  libT?: ReturnType<typeof setTimeout> | null;
+  undoT?: ReturnType<typeof setTimeout> | null;
+  rqT?: ReturnType<typeof setTimeout> | null;
+  cqT?: ReturnType<typeof setTimeout> | null;
+  swap?: boolean;
+  rowOpen?: string | null;
+  picked1?: string | null;
+  ntxAnim?: boolean;
+  rfold?: boolean;
+  autoRead?: string | null;
+  saving?: boolean;
+}
+
+export interface NewNeedValue {
+  value: string;
+  from: string;
+}
+
+export interface NewNeedLanguage extends NewNeedValue {
+  level: string | null;
+}
+
+/** One group of words that stand for the same thing, in the three languages of the search. */
+export interface NewNeedKeywordGroup {
+  concept: string;
+  fr: string[];
+  nl: string[];
+  en: string[];
+  from: string;
+  offered?: boolean;
+}
+
+/** The people search written from the job text (the form of the search card). */
+export interface NewNeedSearch {
+  location: NewNeedValue[];
+  languages: NewNeedLanguage[];
+  keywords: NewNeedKeywordGroup[];
+  pastCompanies: NewNeedValue[];
+  currentCompanies: NewNeedValue[];
+  schools: NewNeedValue[];
+  fieldsOfStudy: NewNeedValue[];
+  years: { min: number; max: number; from: string } | null;
+  notes: string[];
+}
+
+/** A brief file's name and text. */
+export interface NewNeedBrief {
+  name: string;
+  text: string;
+}
+
+/** The window that tweaks the search: busy, then a proposed change or a failure. */
+export interface NewNeedTweak {
+  q: string;
+  busy?: true;
+  diff?: string[][];
+  next?: NewNeedSearch;
+  n?: number | null;
+  nwhy?: string;
+  err?: string;
+}
+
+/** A search as the reader or a file may give it: every part optional, values as text or as objects. */
+export interface RawSearch {
+  location?: (string | { value?: string; from?: string })[] | null;
+  languages?: (string | { value?: string; level?: string | null; from?: string })[] | null;
+  keywords?:
+    | {
+        concept?: string;
+        fr?: (string | number)[] | null;
+        nl?: (string | number)[] | null;
+        en?: (string | number)[] | null;
+        from?: string;
+        offered?: boolean;
+      }[]
+    | null;
+  pastCompanies?: (string | { value?: string; from?: string })[] | null;
+  currentCompanies?: (string | { value?: string; from?: string })[] | null;
+  schools?: (string | { value?: string; from?: string })[] | null;
+  fieldsOfStudy?: (string | { value?: string; from?: string })[] | null;
+  years?: { min?: number | string; max?: number | string; from?: string } | null;
+  notes?: (string | number)[] | null;
+}
+
+/** What the New need flow sends to POST /api/v3/ai/read-need. */
+export interface ReadNeedBody {
+  text: string;
+  /** a sentence that changes the search given in `search` */
+  tweak?: string;
+  search?: NewNeedSearch;
+}
+
+/** A criterion the reader drafted from the text. */
+export interface ReadNeedCriterion {
+  name?: string;
+  type?: string;
+  assess?: string;
+  weight?: number | string;
+  quote?: string;
+  what?: string;
+  origin?: string;
+}
+
+/** The answer of POST /api/v3/ai/read-need, as the flow reads it. */
+export interface ReadNeedAnswer {
+  title?: string;
+  fields?: { [field: string]: string | number | string[] | null | undefined };
+  criteria?: ReadNeedCriterion[];
+  questions?: unknown;
+  search?: RawSearch | null;
+  searchFields?: { key?: { groups?: unknown[] } };
+  /** true when the canned runner answered: nothing was read from the text */
+  sample?: boolean;
+  criteriaSample?: boolean;
+  writerSample?: boolean;
+  searchSample?: boolean;
+}
+
+/** The values of one field of the people search. */
+export interface NewNeedFieldValue {
+  inc: string[];
+  exc?: string[];
+  range?: { min: number | null; max: number | null } | null;
+  groups?: string[][];
+  labels?: string[];
+  more?: { label: string; words: string[] }[];
+}
+
+export interface PersonNeedRecord {
+  st: number | null;
+  out: boolean;
+  seq: number | null;
+  bo: boolean;
+  draft: string | null;
+  notes: { t: string; at: string; by?: { name?: string; email?: string } }[];
+  sent: (string | { t: string; at?: string })[];
+  /** [icon, tone, what, detail, at] */
+  act: string[][];
+}
+
+export interface PersonBo {
+  id: string | null;
+  kind: string | null;
+  /** the CRM's own words, or a record with a label */
+  state: { label?: string } | null;
+  since: string | null;
+  owner: { name?: string } | null;
+  availability: string | null;
+  overdue: boolean;
+  doNotContact: boolean;
+}
+
+export interface PersonContact {
+  workEmail?: string;
+  personalEmails?: string[];
+  recommendedPersonalEmail?: string;
+  emails?: { address?: string }[];
+  mobilePhone?: string;
+  phones?: string[];
+  profiles?: { url: string; network?: string }[];
+}
+
+export interface CrmApi {
+  available: boolean;
+  mode: string;
+  reason: string | null;
+  people(a?: {
+    kind?: string;
+    q?: string;
+    page?: number;
+  }): Promise<{ available?: boolean; reason?: string; people?: CrmLine[] } | null>;
+  /** a line of the CRM as a person of Moonshine */
+  toPerson(b: CrmLine): Person & { bo: PersonBo };
+  /** adds the person to Moonshine, saved with the people; the same CRM id twice gives one person */
+  add(b: CrmLine): Person | null;
+  /** the actions and messages of one CRM person, newest first */
+  history(id: string): Promise<{
+    available?: boolean;
+    reason?: string;
+    history?: { type?: { label?: string }; text?: string; date?: string; at?: string }[];
+  } | null>;
+}

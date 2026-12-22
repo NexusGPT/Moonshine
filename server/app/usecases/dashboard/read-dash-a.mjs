@@ -1,10 +1,14 @@
 /* Use case: read Dashboard A "Flow" (screen dash-a) for one person and one scope, in one SQL statement.
    In: { db, me, scope, now }. Out: the dash-a payload (contract dashAPayloadSchema). */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { Me } from "../types.ts" */
+/** @import { Scope } from "./scope-sql.mjs" */
 import { DASH_SCOPE_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { readFlowFacts } from "./flow-facts.mjs";
 import { funnel, needRows, kpis, tilesWithFigures } from "./figures.mjs";
 
+/** @param {{ db: Database, me: Me, scope: Scope, now: string }} args */
 export async function readDashA({ db, me, scope, now }) {
   const facts = await readFlowFacts(db, { me, scope, now });
   const columns = funnel(facts);
@@ -38,4 +42,4 @@ export async function readDashA({ db, me, scope, now }) {
   };
 }
 
-export const scopeLabel = scope => DASH_SCOPE_LABELS[scope];
+export const scopeLabel = (/** @type {Scope} */ scope) => DASH_SCOPE_LABELS[scope];

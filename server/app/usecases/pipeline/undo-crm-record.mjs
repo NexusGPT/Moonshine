@@ -8,10 +8,14 @@
       date is removed and the stage becomes the stage of the latest remaining date. The notes stay in Moonshine.
    Out: { id, entry, from, changes, notify } (id = the first row moved back, or the record id). */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Me, ActionInput, CrmPort } from "../types.ts" */
+/** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
 import { refuse, change } from "../dashboard/action-error.mjs";
 import { decodeCrmRecordId as decodeRecordId } from "../../../../src/contracts/crm-connector.mjs";
 import { IN_CRM } from "./write-crm-record.mjs";
 
+/** @param {{ db: Database, crm: CrmPort, me: Me, input: ActionInput<"undo-crm-record">, log?: Pick<Console, "error"> }} args */
 export async function undoCrmRecord({ db, crm, me, input, log = console }) {
   const parts = decodeRecordId(input.recordId);
   if (!parts) refuse("not-found", "This CRM record cannot be found.", "recordId");
@@ -20,7 +24,8 @@ export async function undoCrmRecord({ db, crm, me, input, log = console }) {
     log.error(`[pipeline] undo-crm-record: CRM refused ${undone.error.code}: ${undone.error.message}`);
     refuse(undone.error.code, undone.error.message, "recordId");
   }
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<Pick<PipelineEntry, "id" | "personId" | "needId" | "memberId" | "stage" | "stageDates">>} */
     const { rows } = await tx.query(
       `select id, person_id, need_id, member_id, stage, stage_dates from pipeline_entry
         where stage = $3 and (stage_dates->>$3)::timestamptz = $2::timestamptz

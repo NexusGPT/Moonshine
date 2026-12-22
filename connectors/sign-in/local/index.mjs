@@ -36,6 +36,14 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { authOptions, addressOf, foreignWords, INVITE_REASON, INVITE_CODE, PEER_HEADER } from "./lib/auth.mjs";
 import { sessionSecret } from "./lib/secret.mjs";
 
+/** @import { Given, Env, Json, Settings } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** What state() answers: why the sign-in cannot start, or the library and its pools.
+    @typedef {{ reason: string } | { auth: ReturnType<typeof betterAuth>, pool: { query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<{ [column: string]: unknown }> }> },
+      endBoth: () => Promise<unknown>, cookie: string, node: ReturnType<typeof toNodeHandler>, telemetry: boolean }} State */
+
+/** The value of a field of a caught value, or undefined. @param {unknown} e @param {string} k @returns {unknown} */
+const prop = (e, k) => (typeof e === "object" && e !== null ? Reflect.get(e, k) : undefined);
+
 export const WRONG = "the e-mail or the password is wrong";
 const NO_DATABASE =
   "the sign-in has no database: set DATABASE_URL, then run the app's database steps (node server/app/migrations/run.mjs up)";
@@ -49,34 +57,36 @@ export const BUSY = "the sign-in is busy: no database connection came in time, t
 export const CONNECT_WAIT_MS = 15_000;
 
 /** A reason in words for a failure of the database or the library; never a connection string, a secret or a password. */
-function reasonOf(e) {
-  const code = e?.code ?? e?.cause?.code;
+function reasonOf(/** @type {unknown} */ e) {
+  const code = prop(e, "code") ?? prop(prop(e, "cause"), "code");
   if (code === "42P01") return NO_TABLES;
   if (code === "ECONNREFUSED" || code === "ENOTFOUND" || code === "3D000" || code === "28P01" || code === "28000")
     return `the database did not answer (${code}): check DATABASE_URL`;
   /* pg-pool's own words when no connection came within connectionTimeoutMillis (many sign-ups at once on a busy machine) */
-  if (/timeout exceeded when trying to connect/i.test(String(e?.message ?? ""))) return BUSY;
-  return `the sign-in failed (${code ?? e?.name ?? "error"})`;
+  if (/timeout exceeded when trying to connect/i.test(String(prop(e, "message") ?? ""))) return BUSY;
+  return `the sign-in failed (${code ?? prop(e, "name") ?? "error"})`;
 }
 
-const personFrom = u => ({
+const personFrom = (/** @type {{ id: unknown, email: unknown, name?: unknown }} */ u) => ({
   id: String(u.id),
   email: String(u.email),
   name: String(u.name || "").trim() || String(u.email).split("@")[0]
 });
-const accountFrom = u => ({ ...personFrom(u), role: u.role, administrator: u.administrator === true });
+const accountFrom = (
+  /** @type {{ id: unknown, email: unknown, name?: unknown, role?: unknown, administrator?: unknown }} */ u
+) => ({ ...personFrom(u), role: u.role, administrator: u.administrator === true });
 
 /* The address of the person behind a request (round 3). By default the socket's address, and nothing a client sends changes
    it. MOONSHINE_TRUSTED_PROXIES (off by default): a comma-separated list of the IP addresses of this installation's own
    reverse proxies. Only a request whose socket address is one of them has its X-Forwarded-For read, from the right: the
    last hop that is not a trusted proxy is the person. A forwarded header from any other caller is ignored. See README.md. */
 export const TRUSTED_PROXIES_VAR = "MOONSHINE_TRUSTED_PROXIES";
-const bareIp = v =>
+const bareIp = (/** @type {unknown} */ v) =>
   String(v ?? "")
     .trim()
     .replace(/^::ffff:/i, "")
     .toLowerCase();
-export function trustedProxies(env = {}) {
+export function trustedProxies(/** @type {Env} */ env = {}) {
   const list = String(env[TRUSTED_PROXIES_VAR] ?? "")
     .split(",")
     .map(bareIp)
@@ -88,6 +98,7 @@ export function trustedProxies(env = {}) {
     );
   return new Set(list.filter(ip => isIP(ip)));
 }
+/** @param {import("node:http").IncomingMessage} req @param {Set<string>} [trusted] */
 export function clientAddress(req, trusted = new Set()) {
   const peer = bareIp(req.socket?.remoteAddress) || "unknown";
   if (!trusted.size || !trusted.has(peer)) return peer;
@@ -102,6 +113,7 @@ export function clientAddress(req, trusted = new Set()) {
 }
 
 /** Every "token" field of a JSON answer removed, at any depth (H5). */
+/** @param {Json} v @returns {Json} */
 export function withoutTokens(v) {
   if (Array.isArray(v)) return v.map(withoutTokens);
   if (v && typeof v === "object")
@@ -160,6 +172,7 @@ function strippingTokens(res) {
   return res;
 }
 
+/** @param {Omit<Given, "settings"> & { settings?: Settings | null, limits?: boolean, now?: () => number }} [given] */
 export default function create({
   settings = null,
   env = process.env,
@@ -167,6 +180,7 @@ export default function create({
   limits = true,
   now = Date.now
 } = {}) {
+  /** @type {Promise<State> | null} */
   let ready = null;
   const where = addressOf(env);
   const trusted = trustedProxies(env);
@@ -176,7 +190,7 @@ export default function create({
     if (!ready)
       ready = build().then(
         s => {
-          if (s.reason) ready = null;
+          if ("reason" in s) ready = null;
           return s;
         },
         e => {
@@ -187,6 +201,7 @@ export default function create({
     return ready;
   };
 
+  /** @returns {Promise<State>} */
   async function build() {
     const url = typeof env.DATABASE_URL === "string" ? env.DATABASE_URL.trim() : "";
     if (where.reason) return { reason: where.reason };
@@ -198,7 +213,9 @@ export default function create({
       connectionTimeoutMillis: CONNECT_WAIT_MS,
       allowExitOnIdle: true
     });
-    pool.on("error", e => console.error(`${LOG} idle database connection lost: ${e.code ?? e.name}`));
+    pool.on("error", (/** @type {unknown} */ e) =>
+      console.error(`${LOG} idle database connection lost: ${prop(e, "code") ?? prop(e, "name")}`)
+    );
     // The questions "is there an account yet" of the sign-up hooks run on their own pool: a sign-up waiting inside its
     // transaction holds a connection of `pool`, so asking `pool` again could wait for itself when many sign up at once.
     const checkPool = new pg.Pool({
@@ -208,7 +225,9 @@ export default function create({
       connectionTimeoutMillis: CONNECT_WAIT_MS,
       allowExitOnIdle: true
     });
-    checkPool.on("error", e => console.error(`${LOG} idle database connection lost: ${e.code ?? e.name}`));
+    checkPool.on("error", (/** @type {unknown} */ e) =>
+      console.error(`${LOG} idle database connection lost: ${prop(e, "code") ?? prop(e, "name")}`)
+    );
     const endBoth = () => Promise.all([pool.end().catch(() => {}), checkPool.end().catch(() => {})]);
     let s;
     try {
@@ -217,7 +236,7 @@ export default function create({
       await endBoth();
       throw e;
     }
-    if (s.reason) {
+    if ("reason" in s) {
       await endBoth();
       return { reason: s.reason };
     }
@@ -246,19 +265,19 @@ export default function create({
   }
 
   /** The request headers that carry a session cookie, built by the library's own cookie helper. */
-  const withSession = (cookie, session) => {
+  const withSession = (/** @type {string} */ cookie, /** @type {string} */ session) => {
     const h = new Headers();
     setRequestCookie(h, cookie, String(session));
     return h;
   };
   /** The session cookie the library set on a response, or null. */
-  const sessionSet = (res, cookie) =>
+  const sessionSet = (/** @type {Response} */ res, /** @type {string} */ cookie) =>
     parseSetCookieHeader(res.headers.get("set-cookie") ?? "").get(cookie)?.value ?? null;
 
-  async function userOf(session) {
+  async function userOf(/** @type {unknown} */ session) {
     if (typeof session !== "string" || !session) return null;
     const s = await state();
-    if (s.reason) return null;
+    if ("reason" in s) return null;
     try {
       const r = await s.auth.api.getSession({
         headers: withSession(s.cookie, session),
@@ -266,7 +285,7 @@ export default function create({
       });
       return r?.user ?? null;
     } catch (e) {
-      if (e?.statusCode === 401 || e?.status === "UNAUTHORIZED") return null;
+      if (prop(e, "statusCode") === 401 || prop(e, "status") === "UNAUTHORIZED") return null;
       throw new ConnectorError("unavailable", reasonOf(e));
     }
   }
@@ -276,7 +295,7 @@ export default function create({
     connect: {
       async test() {
         const s = await state();
-        if (s.reason) return { state: "failed", reason: s.reason };
+        if ("reason" in s) return { state: "failed", reason: s.reason };
         try {
           await s.pool.query('select 1 from "user" limit 1');
           await s.pool.query("select 1 from session limit 1");
@@ -291,9 +310,9 @@ export default function create({
       return { kind: "form" };
     },
 
-    async signIn({ email, password }) {
+    async signIn(/** @type {{ email: unknown, password: unknown }} */ { email, password }) {
       const s = await state();
-      if (s.reason) return { ok: false, reason: s.reason };
+      if ("reason" in s) return { ok: false, reason: s.reason };
       let res;
       try {
         res = await s.auth.api.signInEmail({
@@ -311,19 +330,26 @@ export default function create({
       return { ok: true, person: personFrom(body.user), session };
     },
 
-    async personOf({ session }) {
+    async personOf(/** @type {{ session: unknown }} */ { session }) {
       const u = await userOf(session);
       return u ? personFrom(u) : null;
     },
 
-    async accountOf({ session }) {
+    async accountOf(/** @type {{ session: unknown }} */ { session }) {
       const u = await userOf(session);
       return u ? accountFrom(u) : null;
     },
 
-    async signUp({ email, password, name, code }) {
+    async signUp(
+      /** @type {{ email?: unknown, password?: unknown, name?: unknown, code?: unknown }} */ {
+        email,
+        password,
+        name,
+        code
+      }
+    ) {
       const s = await state();
-      if (s.reason) return { ok: false, reason: s.reason };
+      if ("reason" in s) return { ok: false, reason: s.reason };
       const mail = String(email ?? "");
       let res;
       try {
@@ -338,7 +364,7 @@ export default function create({
         });
       } catch (e) {
         // A refusal of the connector's own sign-up hooks (lib/auth.mjs) arrives thrown, even with asResponse.
-        if (e?.body?.code === INVITE_CODE) return { ok: false, reason: INVITE_REASON };
+        if (prop(prop(e, "body"), "code") === INVITE_CODE) return { ok: false, reason: INVITE_REASON };
         return { ok: false, reason: reasonOf(e) };
       }
       if (!res.ok) {
@@ -364,34 +390,39 @@ export default function create({
       };
     },
 
-    async signOut({ session }) {
+    async signOut(/** @type {{ session: unknown }} */ { session }) {
       const s = await state();
-      if (s.reason || typeof session !== "string" || !session) return { ok: true };
+      if ("reason" in s || typeof session !== "string" || !session) return { ok: true };
       try {
         await s.auth.api.signOut({ headers: withSession(s.cookie, session) });
       } catch (e) {
-        if (!(e?.statusCode >= 400 && e?.statusCode < 500)) throw new ConnectorError("unavailable", reasonOf(e));
+        const status = prop(e, "statusCode");
+        if (!(typeof status === "number" && status >= 400 && status < 500))
+          throw new ConnectorError("unavailable", reasonOf(e));
       }
       return { ok: true };
     },
 
-    async sessionOf(nodeHeaders) {
+    async sessionOf(/** @type {import("node:http").IncomingHttpHeaders | undefined} */ nodeHeaders) {
       const s = await state();
-      if (s.reason) return null;
+      if ("reason" in s) return null;
       const r = await s.auth.api.getSession({ headers: fromNodeHeaders(nodeHeaders ?? {}) });
       return r?.user ? accountFrom(r.user) : null;
     },
 
-    async handler(req, res) {
+    async handler(
+      /** @type {import("node:http").IncomingMessage} */ req,
+      /** @type {import("node:http").ServerResponse} */ res
+    ) {
       const host = String(req.headers.host ?? "").toLowerCase();
-      if (!where.reason && !where.hosts.has(host)) {
+      if (!where.reason && !where.hosts?.has(host)) {
         res.statusCode = 403;
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify({ error: { code: "forbidden", message: foreignWords(where) } }));
         return;
       }
       const s = await state();
-      if (s.reason) {
+      if ("reason" in s) {
         res.statusCode = 503;
         res.setHeader("content-type", "application/json");
         res.end(JSON.stringify({ error: { code: "unavailable", message: s.reason } }));
@@ -404,9 +435,9 @@ export default function create({
     },
 
     /** A removed person (H6): every session of the account ended at once, then the account deleted, by the library. */
-    async endAccount({ accountId }) {
+    async endAccount(/** @type {{ accountId?: unknown }} */ { accountId }) {
       const s = await state();
-      if (s.reason) throw new ConnectorError("unavailable", s.reason);
+      if ("reason" in s) throw new ConnectorError("unavailable", s.reason);
       const id = String(accountId ?? "");
       if (!id) return { ok: false, ended: 0 };
       const ctx = await s.auth.$context;
@@ -420,24 +451,24 @@ export default function create({
     async accepts() {
       return where.reason
         ? where.reason
-        : `sign-in accepts ${where.origins.join(" and ")}${where.typed ? "" : " (set BETTER_AUTH_URL to sign in from another address)"}`;
+        : `sign-in accepts ${where.origins?.join(" and ")}${where.typed ? "" : " (set BETTER_AUTH_URL to sign in from another address)"}`;
     },
 
     /** Whether the library reports usage to its makers (off unless BETTER_AUTH_TELEMETRY is 1 or true). */
     async usageReporting() {
       const s = await state();
-      return s.reason ? null : s.telemetry;
+      return "reason" in s ? null : s.telemetry;
     },
 
     async sessionCookie() {
       const s = await state();
-      return s.reason ? null : s.cookie;
+      return "reason" in s ? null : s.cookie;
     },
 
     async close() {
       const s = ready ? await ready : null;
       ready = null;
-      if (s?.endBoth) await s.endBoth();
+      if (s && "endBoth" in s) await s.endBoth();
     }
   };
 }

@@ -9,6 +9,13 @@ import { PRODUCTS } from "../../../../src/contracts/index.mjs";
 import { LINE_OF, LINE_ORDER, NEEDS_SIGN_IN, SALES_NAVIGATOR } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Connection } from "../../../../src/contracts/types.ts" */
+/** One connection row with its latest test and stop (CONNECTIONS_SQL).
+    @typedef {Pick<Connection, "id" | "product" | "state" | "lastSyncAt" | "lastTestAt" | "recruiterContract" | "inmailCreditsLeft" | "sample"> & {
+      testKind: string | null, testAt: string | null, testReason: string | null, testDetail: string | null,
+      stopAt: string | null, stopReason: string | null, sentToday: number }} ConnectionRow */
+
 export const CONNECTIONS_SQL = `
 select l.*, (select count(*)::int from crm_record) as crm_records, me.name as member_name
 from member me
@@ -29,6 +36,7 @@ where me.id = $1
 order by l.id`;
 
 /** One drawn line from a connection row (or none). */
+/** @param {string} product @param {Partial<ConnectionRow> | undefined} row @param {string} memberName */
 export function lineOf(product, row, memberName) {
   const meta = LINE_OF[product];
   const live = row && row.state !== "not connected";
@@ -56,11 +64,12 @@ export function lineOf(product, row, memberName) {
 }
 
 /**
- * @param {{ query: Function }} db
- * @param {{ memberId: string, env?: object, own?: boolean }} input
+ * @param {Database} db
+ * @param {{ memberId: string, env?: NodeJS.Dict<string>, own?: boolean }} input
  */
 export async function readConnections(db, { memberId, env = process.env, own = false }) {
   const unipile = unipileStatus(env);
+  /** @type {Rows<Partial<ConnectionRow> & { crmRecords: number, memberName: string }>} */
   const { rows } = await db.query(CONNECTIONS_SQL, [memberId, unipile.ok || own]);
   const head = rows[0] ?? { memberName: memberId, crmRecords: 0 };
   const byProduct = new Map();

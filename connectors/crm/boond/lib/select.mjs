@@ -13,9 +13,11 @@ import { decodeRealRecordId } from "./record-id.mjs";
 
 export const CRM_MODE_VAR = "CRM_MODE";
 const warned = new Set();
+/** @type {import("./call.mjs").Execute} */
 let wiredExecute = null;
 
 /** The server sets the CRM tool call once at boot (or never: then the real adapter is unavailable). */
+/** @param {import("./call.mjs").Execute} fn */
 export function wireCrmExecute(fn) {
   wiredExecute = typeof fn === "function" ? fn : null;
 }
@@ -24,6 +26,7 @@ export function wireCrmExecute(fn) {
 export const wiredCrmExecute = () => wiredExecute;
 
 /** "sample" | "real". */
+/** @param {{ [name: string]: string | undefined }} [env] */
 export function crmMode(env = process.env) {
   const raw = String(env[CRM_MODE_VAR] ?? "")
     .trim()
@@ -39,7 +42,7 @@ export function crmMode(env = process.env) {
   return "sample";
 }
 
-function unitsFrom(env) {
+function unitsFrom(/** @type {{ [name: string]: string | undefined }} */ env) {
   const raw = env.CRM_UNITS;
   if (!raw) return {};
   try {
@@ -53,7 +56,7 @@ function unitsFrom(env) {
 
 /**
  * The CRM port for one request or job.
- * @param {{ db?: { query: Function, transaction: Function }, env?: Record<string, string|undefined>, now?: () => Date, execute?: Function|null }} options
+ * @param {{ db?: { query: Function, transaction: Function }, env?: Record<string, string|undefined>, now?: () => Date, execute?: import("./call.mjs").Execute }} options
  */
 export function createCrmPort({ db, env = process.env, now, execute } = {}) {
   if (crmMode(env) === "real") {
@@ -71,7 +74,7 @@ export function createCrmPort({ db, env = process.env, now, execute } = {}) {
 }
 
 /** { id: the person key, at: recordedAt } of a sample or a real record id, or null. */
-export function decodeCrmRecordId(recordId) {
+export function decodeCrmRecordId(/** @type {string} */ recordId) {
   const real = decodeRealRecordId(recordId);
   if (real) return { id: real.id, at: real.at };
   const sample = decodeSampleRecordId(recordId);

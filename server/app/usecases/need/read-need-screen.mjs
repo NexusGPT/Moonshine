@@ -3,6 +3,10 @@
    Out: needReadSchema payload. `client` = that client, or null. `pastNeeds` = needs in the caller's team scope
    (IN_TEAM_SCOPE), the chosen client's first, then newest first, at most PAST_NEEDS_MAX. `clients` = every client, by name. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @import { NeedHeadRow } from "./derive.mjs" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").needReadSchema>} Data */
 import { NEED_FROM, IN_TEAM_SCOPE, ISO } from "./sql-fragments.mjs";
 import { titleOf, clientRef } from "./derive.mjs";
 
@@ -21,7 +25,9 @@ export const NEED_SCREEN_SQL = `select
   (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'unit', c.unit) order by c.name, c.id), '[]'::json)
      from client c) as clients`;
 
+/** @param {{ db: Database, memberId: string, clientId: string | null }} args */
 export async function readNeedScreen({ db, memberId, clientId }) {
+  /** @type {Rows<{ client: Data["client"], pastNeeds: { id: string, clientText: string, clientId: string | null, clientName: string | null, clientUnit: string | null, status: Data["pastNeeds"][number]["status"], createdAt: string, sample: boolean }[], clients: Data["clients"] }>} */
   const { rows } = await db.query(NEED_SCREEN_SQL, [memberId, clientId ?? null]);
   const r = rows[0];
   return {

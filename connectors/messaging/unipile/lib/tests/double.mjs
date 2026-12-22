@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const rec = name => JSON.parse(readFileSync(path.join(HERE, "recorded", name), "utf8"));
+const rec = (/** @type {string} */ name) => JSON.parse(readFileSync(path.join(HERE, "recorded", name), "utf8"));
 
 export const SEND_PATHS = [
   /^POST \/api\/v1\/chats$/,
@@ -20,17 +20,19 @@ export const SEND_PATHS = [
   /^POST \/api\/v1\/emails$/
 ];
 
+/** @param {{ port?: number, apiKey: string }} given */
 export async function startDouble({ port = 0, apiKey }) {
+  /** @type {{ line: string, query: { [name: string]: string }, keyOk: boolean, body: unknown }[]} */
   const requests = [];
   const accounts = rec("accounts.json");
   let accepting = false;
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", c => {
+    req.on("data", (/** @type {Buffer} */ c) => {
       raw += c;
     });
     req.on("end", () => {
-      const url = new URL(req.url, "http://127.0.0.1");
+      const url = new URL(req.url ?? "", "http://127.0.0.1");
       const line = `${req.method} ${url.pathname}`;
       let body = null;
       try {
@@ -44,7 +46,7 @@ export async function startDouble({ port = 0, apiKey }) {
         keyOk: req.headers["x-api-key"] === apiKey,
         body
       });
-      const send = (status, obj) => {
+      const send = (/** @type {number} */ status, /** @type {unknown} */ obj) => {
         res.writeHead(status, { "content-type": "application/json" });
         res.end(JSON.stringify(obj));
       };
@@ -104,15 +106,18 @@ export async function startDouble({ port = 0, apiKey }) {
       return send(404, { title: "Not found", type: "errors/resource_not_found", status: 404 });
     });
   });
-  await new Promise((resolve, reject) => {
+  /** @type {Promise<void>} */
+  const listening = new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", resolve);
   });
+  await listening;
+  const address = server.address();
   return {
-    port: server.address().port,
+    port: address && typeof address === "object" ? address.port : 0,
     requests,
     sendHits: () => requests.filter(r => SEND_PATHS.some(re => re.test(r.line))).length,
-    acceptSends: on => {
+    acceptSends: (/** @type {unknown} */ on) => {
       accepting = on === true;
     },
     close: () => new Promise(resolve => server.close(resolve))

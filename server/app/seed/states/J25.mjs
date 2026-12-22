@@ -1,12 +1,13 @@
 /* J25: J1's state and one draft in Outreach for Mathéo written before the save (the journey saves a
    new signature and a weekly target of 6; the next draft must carry the saved signature). */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED } from "../builders/judged.mjs";
 import { draft } from "../builders/outreach.mjs";
 import { P } from "../builders/people.mjs";
 
-export const build = now => [
+export const build = (/** @type {Moment} */ now) => [
   ...journeyBase(now),
   ...eliaJudged(now),
   draft({

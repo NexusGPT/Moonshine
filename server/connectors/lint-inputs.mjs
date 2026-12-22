@@ -12,12 +12,14 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+/** @import { JsonNode } from "./protected.mjs" */
+/** @import { z } from "zod" */
 import { isProtectedKey, isPictureKey } from "./protected.mjs";
 import { KINDS } from "./kinds.mjs";
 
 /* A closed list of fixed words (enum or const of strings only): such a field cannot carry a person's age, birth date,
    picture or any free value; in an output format it names a kind of thing ("origin": "stated" | "assumed"). */
-const closedWords = s => {
+const closedWords = (/** @type {JsonNode} */ s) => {
   if (!s || typeof s !== "object" || Array.isArray(s)) return false;
   if (s.type !== undefined && s.type !== "string") return false;
   const vals = "const" in s ? [s.const] : s.enum;
@@ -32,10 +34,12 @@ const closedWords = s => {
 /* Protected property names of a JSON schema, as dotted paths. An input format ({ output: false }, the default) may not
    name one at all. An output format ({ output: true }) may name one only as a closed list of fixed words; an open
    field (a string, a number, a date, an object) of that name is still flagged, as is a required name with no closed list. */
+/** @param {JsonNode} schema @param {string[]} [at] @returns {string[]} */
 export function lintJsonSchema(schema, at = [], { output = false, pictures = false } = {}) {
+  /** @type {string[]} */
   const out = [];
   const opts = { output, pictures };
-  const hit = p => isProtectedKey(p) || (pictures && isPictureKey(p));
+  const hit = (/** @type {string} */ p) => isProtectedKey(p) || (pictures && isPictureKey(p));
   if (Array.isArray(schema)) schema.forEach((s, i) => out.push(...lintJsonSchema(s, [...at, String(i)], opts)));
   else if (schema && typeof schema === "object") {
     const allowed = new Set(
@@ -61,6 +65,7 @@ export function lintJsonSchema(schema, at = [], { output = false, pictures = fal
 }
 
 /* Protected field names of a zod shape (objects, arrays, unions, optionals), as dotted paths. */
+/** @param {z.core.$ZodType} schema @param {string[]} [at] @returns {string[]} */
 export function lintZod(schema, at = []) {
   const d = schema?._zod?.def;
   if (!d) return [];
@@ -88,14 +93,19 @@ export function lintZod(schema, at = []) {
 }
 
 /** The protected fields of a contract's input and output shapes, as "<kind>.<fn> input|output: <path>". */
-export function lintContractInputs(kind, contract) {
+export function lintContractInputs(
+  /** @type {string} */ kind,
+  /** @type {{ functions: { [fn: string]: { input: z.core.$ZodType, output: z.core.$ZodType } } }} */ contract
+) {
   return Object.entries(contract.functions).flatMap(([fn, spec]) => [
     ...lintZod(spec.input).map(p => `${kind}.${fn} input: ${p}`),
     ...lintZod(spec.output).map(p => `${kind}.${fn} output: ${p}`)
   ]);
 }
 
-function schemaFiles(dir) {
+/** @returns {string[]} */
+function schemaFiles(/** @type {string} */ dir) {
+  /** @type {string[]} */
   const out = [];
   for (const n of readdirSync(dir)) {
     if (n === "node_modules" || n.startsWith(".")) continue;
@@ -108,7 +118,7 @@ function schemaFiles(dir) {
   return out;
 }
 
-export async function lintFolders(folders) {
+export async function lintFolders(/** @type {string[]} */ folders) {
   const problems = [];
   let files = 0;
   for (const f of folders) {
@@ -118,7 +128,7 @@ export async function lintFolders(folders) {
       try {
         json = JSON.parse(readFileSync(file, "utf8"));
       } catch (e) {
-        problems.push(`${path.relative(process.cwd(), file)}: not JSON (${e.message})`);
+        problems.push(`${path.relative(process.cwd(), file)}: not JSON (${e instanceof Error ? e.message : e})`);
         continue;
       }
       for (const p of lintJsonSchema(json, [], {

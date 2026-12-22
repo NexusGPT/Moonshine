@@ -5,6 +5,9 @@
    Out: null when Moonshine holds no member row for the caller; else the payload of settingsPayloadSchema, the
    preference being the stored row (saved: true) or the defaults (saved: false). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { MeRow } from "./me.mjs" */
+/** @import { PreferenceRow } from "./preference-values.mjs" */
 import { ME_CTE, PERSON_COLUMNS, PARTNER_JOIN, personBlock, accessOf } from "./me.mjs";
 import { preferenceValues } from "./preference-values.mjs";
 import { SIGNATURE_MAX, DEFAULT_SEQUENCE, DEFAULT_TIME_ZONE } from "./constants.mjs";
@@ -18,7 +21,9 @@ select ${PERSON_COLUMNS},
   ${PARTNER_JOIN}
   left join preference pr on pr.member_id = me.id`;
 
+/** @param {Database} db @param {string | null} nexusIdentity */
 export async function readSettings(db, nexusIdentity) {
+  /** @type {Rows<MeRow & PreferenceRow & { outlookState: string | null }>} */
   const { rows } = await db.query(SETTINGS_SQL, [nexusIdentity]);
   const row = rows[0];
   if (!row) return null;

@@ -2,9 +2,11 @@
    Entities are read only (signed choices 2 and 4: set once by the seed): an unknown entity is refused,
    never created. No membership is written: the partner keeps their own team; the new team has 0 members. */
 
+/** @import { TeamArgs, ActionInput } from "../types.ts" */
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { productName } from "../../../settings/load.mjs";
 
+/** @param {TeamArgs<ActionInput<"create-team">>} args */
 export async function createTeam({ tx, input }) {
   const entity = await tx.query("select id from entity where id = $1", [input.entityId]);
   if (!entity.rows.length)

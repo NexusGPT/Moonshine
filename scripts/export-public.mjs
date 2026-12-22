@@ -88,10 +88,11 @@ const RECORD = [
 ];
 const PLANTED = "scan/fixtures/planted/";
 
-const match = (glob, f) => (glob.endsWith("/**") ? f.startsWith(glob.slice(0, -2)) : f === glob);
+const match = (/** @type {string} */ glob, /** @type {string} */ f) =>
+  glob.endsWith("/**") ? f.startsWith(glob.slice(0, -2)) : f === glob;
 
 /** The files of `all` (repository paths) the export keeps, sorted. */
-export function selectFiles(all) {
+export function selectFiles(/** @type {string[]} */ all) {
   return all
     .filter(
       f =>
@@ -102,7 +103,7 @@ export function selectFiles(all) {
     .sort();
 }
 
-function run(cmd, args, opts = {}) {
+function run(/** @type {string} */ cmd, /** @type {string[]} */ args, opts = {}) {
   const r = spawnSync(cmd, args, { maxBuffer: 1 << 30, ...opts });
   if (r.status !== 0) {
     console.error(`export: ${cmd} ${args.slice(0, 3).join(" ")} failed: ${String(r.stderr || r.error || "").trim()}`);
@@ -111,8 +112,8 @@ function run(cmd, args, opts = {}) {
   return r.stdout;
 }
 
-function main(argv) {
-  const opt = n => {
+function main(/** @type {string[]} */ argv) {
+  const opt = (/** @type {string} */ n) => {
     const i = argv.indexOf(n);
     return i >= 0 ? argv[i + 1] : undefined;
   };
@@ -135,7 +136,7 @@ function main(argv) {
     return;
   }
 
-  const dest = path.resolve(out);
+  const dest = path.resolve(out ?? "");
   if (existsSync(dest) && readdirSync(dest).length) {
     console.error(`export: ${dest} is not empty; give a new or empty folder`);
     process.exit(2);

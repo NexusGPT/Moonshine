@@ -28,8 +28,9 @@ const TEXTS = {
   }
 };
 
-const slug = c => c.replaceAll(" ", "-");
-export const templateId = (kase, language) => `tpl-${slug(kase)}-${language}`;
+const slug = (/** @type {string} */ c) => c.replaceAll(" ", "-");
+export const templateId = (/** @type {string} */ kase, /** @type {string} */ language) =>
+  `tpl-${slug(kase)}-${language}`;
 
 export function starterTemplates() {
   return Object.entries(TEXTS).flatMap(([kase, byLang]) =>

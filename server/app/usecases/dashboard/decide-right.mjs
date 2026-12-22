@@ -5,6 +5,8 @@
 
 import { ROLE_PARTNER } from "../../identity/index.mjs";
 
+/** @param {import("../types.ts").Me} me @param {{ id: string, name: string }} owner
+    @returns {{ allowed: true } | { allowed: false, reason: string }} */
 export function decideRight(me, owner) {
   if (me.role === ROLE_PARTNER) return { allowed: true };
   if (owner.id === me.member.id) return { allowed: true };

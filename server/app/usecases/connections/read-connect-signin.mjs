@@ -3,6 +3,8 @@
    Out: whether it is a first sign-in (`create`) or a sign-in again (`reconnect`), and why it stopped.
    The sign-in link itself comes from the action `connect-connection`, never from a read. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Connection } from "../../../../src/contracts/types.ts" */
 import { connectSigninPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
 import { LINE_OF, NEEDS_SIGN_IN } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
@@ -17,8 +19,10 @@ order by c.id limit 1`;
 
 /* `own`: the messaging connector signs the member in with its own link (request-sign-in.mjs signsInItself), so the
    member's real row is read without the configuration of Unipile */
+/** @param {Database} db @param {{ memberId: string, product: "LinkedIn" | "LinkedIn Recruiter" | "Outlook", env?: NodeJS.Dict<string>, own?: boolean }} args */
 export async function readConnectSignin(db, { memberId, product, env = process.env, own = false }) {
   const unipile = unipileStatus(env);
+  /** @type {Rows<Pick<Connection, "id" | "state" | "sample"> & { messagingAccountId: string | null, stopAt: string | null, stopReason: string | null }>} */
   const { rows } = await db.query(SIGNIN_SQL, [memberId, product, unipile.ok || own]);
   const row = rows[0] ?? null;
   const waiting = row && NEEDS_SIGN_IN.includes(row.state);

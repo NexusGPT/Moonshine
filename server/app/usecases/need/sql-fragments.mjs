@@ -5,10 +5,11 @@
 
 import { VISIBLE_NEEDS_CTE } from "../search/sql.mjs";
 
-export const ISO = x => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const ISO = (/** @type {string} */ x) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
-export const TEAM_OF =
-  member => `(select m.team_id from membership m where m.member_id = ${member} and m.effective_from <= current_date
+export const TEAM_OF = (
+  /** @type {string} */ member
+) => `(select m.team_id from membership m where m.member_id = ${member} and m.effective_from <= current_date
   order by m.effective_from desc, m.id desc limit 1)`;
 
 export const NEED_FROM = `need n
@@ -31,7 +32,7 @@ export const NEED_HEAD_COLUMNS = `n.id, n.client_text, n.client_id, c.name as cl
 export const IN_TEAM_SCOPE = `(n.owner_member_id = $1 or t.team_id = ${TEAM_OF("$1")}
   or exists (select 1 from campaign cp join campaign_member cb on cb.campaign_id = cp.id where cp.need_id = n.id and cb.member_id = $1))`;
 
-export const COUNTS = n => `
+export const COUNTS = (/** @type {string} */ n) => `
   (select count(*)::int from evaluation e where e.need_id = ${n}.id) as found,
   (select count(*)::int from (select distinct on (d.person_id) d.kind from decision d where d.need_id = ${n}.id
      order by d.person_id, d.at desc, d.id desc) k where k.kind = 'keep') as kept,

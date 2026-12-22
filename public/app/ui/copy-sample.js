@@ -4,23 +4,34 @@
    contacts) and their open requests (sample/crm/requests.json). Every name is one of sample/invented-names.json; every mail is on example.test.
    Each call answers the shape of the server's route of the same name (server/app/routes/v3/crm-copy.mjs), with mode "sample".
    States of the drawings: "synced" (the default), "importing" (a run is reading), "noanswer" (the copy does not answer), "empty" (no import yet). */
+/** @import { CopyQuery } from "../../../src/screen-types.ts" */
 import { shared } from "./shared.js";
+
+/** @typedef {[title: string, company: string, from: string, to: string | null]} SampleJob */
+/** @typedef {[rid: string, first: string, last: string, title: string, town: string, kind: string, skills: string[], free: string | null, code: number, jobs: SampleJob[]]} SamplePersonRow */
+/** @typedef {[id: string, first: string, last: string, role: string, team: string | null, mail: string]} SampleContactRow */
+/** @typedef {[id: string, reference: string | null, title: string, contact: string | null, place: string | null, received: string]} SampleRequestRow */
+/** @typedef {[cid: string, name: string, town: string | null, country: string | null, website: string | null, sector: string | null, contacts: SampleContactRow[], needs: SampleRequestRow[]]} SampleClientRow */
+/** @typedef {{ code: number, kind: string, label: string, n: number }[] | { v: string, n: number }[]} FacetRows */
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
     "use strict";
     const DAY = 86400000,
-      iso = t => new Date(t).toISOString().slice(0, 10),
+      iso = (/** @type {number} */ t) => new Date(t).toISOString().slice(0, 10),
       today = () => iso(Date.now());
     const SYNCED = new Date(
       Date.now() - 42 * 60000
     ).toISOString(); /* the last import ended 42 minutes before the page opened */
+    /** @type {{ [code: string]: string }} */
     const CAND = { 0: "To qualify", 1: "Qualified", 2: "In process" },
+      /** @type {{ [code: string]: string }} */
       RES = { 0: "Not available", 1: "On the bench", 2: "On a mission" };
 
     /* the people: [roster id, first, last, title, town, kind, skills, free from (a consultant), state code, jobs [title, company, from, to]] */
-    const PEOPLE = [
+    /** @type {SamplePersonRow[]} */
+    const PEOPLE_ROWS = [
       [
         "roster-1",
         "Ysolde",
@@ -181,7 +192,8 @@ export function start() {
           ["Prevention adviser", "Ibervane", "2015-03-01", "2020-04-01"]
         ]
       ]
-    ].map(([rid, first, last, title, town, kind, skills, free, code, jobs], i) => ({
+    ];
+    const PEOPLE = PEOPLE_ROWS.map(([rid, first, last, title, town, kind, skills, free, code, jobs], i) => ({
       id: kind + ":" + rid,
       kind: kind === "candidate" ? "candidate" : "consultant",
       name: first + " " + last,
@@ -207,16 +219,12 @@ export function start() {
       _rid: rid,
       _jobs: jobs
     }));
-    const line = p => {
-      const o = {};
-      Object.keys(p).forEach(k => {
-        if (k[0] !== "_") o[k] = p[k];
-      });
-      return o;
-    };
+    /** @typedef {(typeof PEOPLE)[number]} SamplePerson */
+    const line = (/** @type {SamplePerson} */ p) => Object.fromEntries(Object.entries(p).filter(([k]) => k[0] !== "_"));
 
     /* the clients: [crm id, name, town, country, website, sector, contacts [crm id, first, last, role, team, mail], requests [crm id, reference, title, contact, place, received]] */
-    const CLIENTS = [
+    /** @type {SampleClientRow[]} */
+    const CLIENTS_ROWS = [
       [
         "client-brivane",
         "Brivane Group",
@@ -284,7 +292,8 @@ export function start() {
         [],
         [["need-kadenwyck-1", null, "Safety engineer for a food plant", null, null, "2026-10-28"]]
       ]
-    ].map(([cid, name, town, country, website, sector, contacts, needs], i) => ({
+    ];
+    const CLIENTS = CLIENTS_ROWS.map(([cid, name, town, country, website, sector, contacts, needs], i) => ({
       cid,
       name,
       town,
@@ -306,7 +315,8 @@ export function start() {
       "declined-person": 0,
       unknown: 0
     });
-    const domainOf = w =>
+    /** @typedef {(typeof CLIENTS)[number]} SampleClient */
+    const domainOf = (/** @type {string | null} */ w) =>
       w
         ? String(w)
             .replace(/^https?:\/\//, "")
@@ -314,7 +324,7 @@ export function start() {
         : null;
 
     const S = { state: "synced", delay: 0, at: SYNCED };
-    const fail = reason => ({ mode: "sample", available: false, reason });
+    const fail = (/** @type {string} */ reason) => ({ mode: "sample", available: false, reason });
     const EMPTY = "The copy is empty: no import has run yet",
       NOANSWER = "The copy did not answer",
       NOT_HELD = "The copy does not hold this record";
@@ -324,37 +334,50 @@ export function start() {
         : S.state === "empty"
           ? Object.assign(fail(EMPTY), { empty: true })
           : null;
-    const plain = s =>
+    const plain = (/** @type {string | null | undefined} */ s) =>
       String(s == null ? "" : s)
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
+    /**
+     * @template T
+     * @param {T[]} list
+     * @param {CopyQuery} q
+     * @param {number} dflt
+     */
     const page = (list, q, dflt) => {
-      const o = Math.max(0, +q.offset || 0),
+      const o = Math.max(0, Number(q.offset) || 0),
         l = q.limit === 0 ? 0 : Math.max(0, Math.min(200, q.limit == null ? dflt : +q.limit));
       return { offset: o, limit: l, rows: list.slice(o, o + l) };
     };
 
     /* the people of the copy a question keeps: the rules of server/app/crm-copy/read/people-sql.mjs over this small list */
-    const freeWithin = (p, days) =>
+    const freeWithin = (/** @type {SamplePerson} */ p, /** @type {number} */ days) =>
       p.kind === "consultant" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(p.availability || "") &&
+      p.availability != null &&
+      /^\d{4}-\d{2}-\d{2}$/.test(p.availability) &&
       p.availability >= today() &&
       p.availability <= iso(Date.parse(today()) + days * DAY);
+    /** @type {{ [view: string]: (p: SamplePerson) => boolean }} */
     const VIEWS = {
       all: () => true,
       consultants: p => p.kind === "consultant",
       bench: p => p.kind === "consultant" && p.state.code === 1
     };
+    /**
+     * @param {CopyQuery} q
+     * @param {boolean} [skipView]
+     */
     function keep(q, skipView) {
       const words = plain(q.q).split(/\s+/).filter(Boolean),
-        days = +q.withinDays || 60;
+        days = Number(q.withinDays) || 60,
+        view = q.view ? VIEWS[q.view] : undefined;
       return PEOPLE.filter(p => {
         if (q.removed === "only") return false;
         if (q.kind && p.kind !== q.kind) return false;
         if (!skipView && q.view === "free60" && !freeWithin(p, days)) return false;
-        if (!skipView && VIEWS[q.view] && !VIEWS[q.view](p)) return false;
+        if (!skipView && view && !view(p)) return false;
         if (Array.isArray(q.states) && q.states.length && !q.states.includes(p.state.code)) return false;
         if (Array.isArray(q.skills) && !q.skills.every(s => p.skills.some(k => plain(k) === plain(s)))) return false;
         if (Array.isArray(q.towns) && q.towns.length && !q.towns.includes(p.city)) return false;
@@ -367,6 +390,7 @@ export function start() {
         return words.every(w => hay.includes(w));
       });
     }
+    /** @type {{ [sort: string]: (p: SamplePerson) => string | number | null }} */
     const SORT = {
       name: p => plain(p.name),
       state: p => p.state.code,
@@ -376,6 +400,10 @@ export function start() {
       availability: p => p.availability,
       updated: p => p.updatedAt
     };
+    /**
+     * @param {SamplePerson[]} list
+     * @param {CopyQuery} q
+     */
     function order(list, q) {
       const words = plain(q.q).split(/\s+/).filter(Boolean),
         sort = q.sort || (words.length ? "relevance" : "updated"),
@@ -398,13 +426,16 @@ export function start() {
         return (x < y ? -1 : 1) * d;
       });
     }
-    const count = (list, f) => {
+    const count = (/** @type {SamplePerson[]} */ list, /** @type {(p: SamplePerson) => string[]} */ f) => {
+      /** @type {Map<string, number>} */
       const m = new Map();
       list.forEach(p => f(p).forEach(v => m.set(v, (m.get(v) || 0) + 1)));
       return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, 30);
     };
+    /** @type {{ [facet: string]: (L: SamplePerson[], fq?: string) => FacetRows }} */
     const FACETS = {
       state: L => {
+        /** @type {Map<string, number>} */
         const m = new Map();
         L.forEach(p => {
           const k = p.kind + "|" + p.state.code;
@@ -430,7 +461,7 @@ export function start() {
     };
 
     /* the open requests and contacts of a client, as the server's client route answers them */
-    const contactOf = (c, k) => ({
+    const contactOf = (/** @type {SampleClient} */ c, /** @type {SampleContactRow} */ k) => ({
       id: "contact:" + k[0],
       name: k[1] + " " + k[2],
       role: k[3],
@@ -442,7 +473,7 @@ export function start() {
       lastContact: null,
       removedAt: null
     });
-    const needOf = (c, n) => {
+    const needOf = (/** @type {SampleClient} */ c, /** @type {SampleRequestRow} */ n) => {
       const k = c.contacts.find(x => x[0] === n[3]);
       return {
         id: "opportunity:" + n[0],
@@ -463,7 +494,7 @@ export function start() {
         byOutcome: byOutcome()
       };
     };
-    const clientLine = c => ({
+    const clientLine = (/** @type {SampleClient} */ c) => ({
       id: "company:" + c.cid,
       crmNumber: c.cid,
       name: c.name,
@@ -485,8 +516,9 @@ export function start() {
       relationship: NONE_REL(),
       logo: null
     });
-    function clientRecord(c) {
+    function clientRecord(/** @type {SampleClient} */ c) {
       const needs = c.needs.map(n => needOf(c, n)),
+        /** @type {Map<string, { name: string, contacts: number, needs: number, openNeeds: number, proposals: number, byOutcome: ReturnType<typeof byOutcome> }>} */
         teams = new Map();
       c.contacts.forEach(k => {
         const t = k[4] || NO_TEAM;
@@ -544,7 +576,7 @@ export function start() {
         },
         contacts: c.contacts.map(k => contactOf(c, k)),
         teams: [...teams.values()].sort(
-          (a, b) => (a.name === NO_TEAM) - (b.name === NO_TEAM) || a.name.localeCompare(b.name)
+          (a, b) => Number(a.name === NO_TEAM) - Number(b.name === NO_TEAM) || a.name.localeCompare(b.name)
         ),
         needs,
         proposals: { total: 0, offset: 0, limit: 200, rows: [] },
@@ -552,7 +584,7 @@ export function start() {
         activity: { total: 0, offset: 0, limit: 100, rows: [] }
       };
     }
-    const findClient = kk => {
+    const findClient = (/** @type {{ id?: string, name?: string }} */ kk) => {
       if (kk && kk.id) {
         const id = String(kk.id).replace(/^company:/, "");
         return CLIENTS.filter(c => c.cid === id);
@@ -594,7 +626,7 @@ export function start() {
       set delay(ms) {
         S.delay = Math.max(0, +ms || 0);
       },
-      set(state) {
+      set(/** @type {string} */ state) {
         if (!["synced", "importing", "noanswer", "empty"].includes(state)) return false;
         S.state = state;
         if (state === "synced") S.at = new Date().toISOString();
@@ -634,12 +666,13 @@ export function start() {
           counts: c
         };
       },
-      people(q) {
+      people(/** @type {CopyQuery} */ q) {
         const o = off();
         if (o) return o;
         const t0 = performance.now(),
           L = order(keep(q || {}), q || {}),
           pg = page(L, q || {}, 50);
+        /** @type {{ mode: string, available: boolean, total: number, offset: number, limit: number, tookMs: number, people: ReturnType<typeof line>[], facets?: { [facet: string]: FacetRows }, views?: { [view: string]: number } }} */
         const out = {
           mode: "sample",
           available: true,
@@ -651,9 +684,11 @@ export function start() {
         };
         if (Array.isArray(q.facets) && q.facets.length) {
           const F = keep({ ...q, removed: "without" });
-          out.facets = {};
+          /** @type {{ [facet: string]: FacetRows }} */
+          const facets = {};
+          out.facets = facets;
           q.facets.forEach(f => {
-            if (FACETS[f]) out.facets[f] = FACETS[f](F, q.facetQ);
+            if (FACETS[f]) facets[f] = FACETS[f](F, q.facetQ);
           });
         }
         if (q.counts) {
@@ -663,14 +698,14 @@ export function start() {
             all: B.length,
             consultants: B.filter(VIEWS.consultants).length,
             bench: B.filter(VIEWS.bench).length,
-            free60: B.filter(p => freeWithin(p, +q.withinDays || 60)).length,
+            free60: B.filter(p => freeWithin(p, Number(q.withinDays) || 60)).length,
             notcontacted: B.filter(p => !ex.has(p.id)).length
           };
         }
         out.tookMs = Math.round((performance.now() - t0) * 10) / 10;
         return out;
       },
-      person(id) {
+      person(/** @type {string} */ id) {
         const o = off();
         if (o) return o;
         const p = PEOPLE.find(x => x.id === id);
@@ -702,7 +737,7 @@ export function start() {
           detailSyncedAt: S.at
         };
       },
-      clients(q) {
+      clients(/** @type {CopyQuery} */ q) {
         const o = off();
         if (o) return o;
         q = q || {};
@@ -716,12 +751,14 @@ export function start() {
             (!Array.isArray(q.levels) || !q.levels.length || q.levels.includes("none")) &&
             (!Array.isArray(q.states) || !q.states.length || q.states.includes(1))
         ).map(clientLine);
-        const key = {
+        /** @type {{ [sort: string]: (c: ReturnType<typeof clientLine>) => number }} */
+        const keys = {
           openNeeds: c => c.openNeeds,
           proposals: c => c.proposals,
           lastContact: () => 0,
           relationship: () => 0
-        }[q.sort];
+        };
+        const key = q.sort ? keys[q.sort] : undefined;
         L.sort(
           (a, b) => (key ? (key(a) - key(b)) * d : 0) || plain(a.name).localeCompare(plain(b.name)) * (key ? 1 : d)
         );
@@ -735,21 +772,21 @@ export function start() {
           clients: pg.rows
         };
       },
-      client(kk) {
+      client(/** @type {{ id?: string, name?: string }} */ kk) {
         const o = off();
         if (o) return o;
         const hit = findClient(kk);
         if (!hit.length) return fail(NOT_HELD);
         return clientRecord(hit[0]);
       },
-      proposals(id, offset) {
+      proposals(/** @type {string} */ id, /** @type {number} */ offset) {
         const o = off();
         if (o) return o;
         return findClient({ id }).length
           ? { mode: "sample", available: true, total: 0, offset: offset || 0, limit: 200, rows: [] }
           : fail(NOT_HELD);
       },
-      activity(id, offset) {
+      activity(/** @type {string} */ id, /** @type {number} */ offset) {
         const o = off();
         if (o) return o;
         return findClient({ id }).length

@@ -4,6 +4,9 @@
    kept = latest decision keep, contacted / replied / interview = pipeline stage dates holding that stage),
    the need's criteria (must-have first), the campaign's people newest first (at most 50). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignReadSchema>} Data */
 import { CARDS_CTES } from "./cards-sql.mjs";
 import { RUN_JSON, iso } from "./sql-parts.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
@@ -36,7 +39,9 @@ const SQL = `with ${CARDS_CTES},
       where cp.campaign_id = the_c.id order by cp.at desc, cp.person_id limit ${CAMPAIGN_PEOPLE_MAX}) x), '[]'::jsonb) as people
   from the_c`;
 
+/** @param {Database} db @param {{ memberId: string, campaignId: string | null, now: string }} args */
 export async function readCampaign(db, { memberId, campaignId, now }) {
+  /** @type {Rows<{ card: Data["campaign"], runs: Data["runs"], contacted: number, replied: number, interview: number, criteria: Data["criteria"], people: Data["people"] }>} */
   const { rows } = await db.query(SQL, [memberId, now, campaignId]);
   const r = rows[0];
   if (!r || (campaignId && r.card.id !== campaignId)) {

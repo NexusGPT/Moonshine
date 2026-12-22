@@ -6,14 +6,14 @@ import { KINDS } from "../constants.mjs";
 const RE = { need: /^opportunity:([A-Za-z0-9_-]{1,40})$/, person: /^(candidate|resource):([A-Za-z0-9_-]{1,40})$/ };
 
 /** { crmId } of a NeedLine id, else `invalid` (field id). */
-export function needKey(id) {
+export function needKey(/** @type {string} */ id) {
   const m = RE.need.exec(String(id ?? ""));
   if (!m) throw new CrmAdapterError("invalid", 'id is a need id of the form "opportunity:<number>"', { field: "id" });
   return { crmId: m[1] };
 }
 
 /** { kind, crmId } of a PersonLine id, else `invalid` (field id). */
-export function personKey(id) {
+export function personKey(/** @type {string} */ id) {
   const m = RE.person.exec(String(id ?? ""));
   const kind = m && KINDS.find(k => k === m[1]);
   if (!kind)

@@ -240,7 +240,8 @@ export function renidlyPlan(c) {
   const F = c && c.fields && typeof c.fields === "object" ? c.fields : {};
   const inc = (/** @type {string} */ id) => (F[id] ? F[id].inc : []),
     exc = (/** @type {string} */ id) => (F[id] ? F[id].exc : []);
-  const arr = (/** @type {string[] | undefined} */ v) => (Array.isArray(v) ? v : []);
+  /** @param {string[]} [v] */
+  const arr = v => (Array.isArray(v) ? v : []);
   /** @type {{ id: string, label: string, values?: string[], reason: string }[]} */
   const notSearched = [];
   const ns = (/** @type {string} */ id, /** @type {string[] | null} */ values, /** @type {string} */ reason) =>

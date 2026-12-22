@@ -5,6 +5,7 @@ import { row } from "../rows.mjs";
 import { connectionId } from "./connections.mjs";
 import { templateId } from "./templates.mjs";
 
+/** @param {{ id: string, personId: string, needId: string, text: string, step?: number, channel?: string, status?: string, kase?: string, language?: string }} args */
 export const draft = ({
   id,
   personId,
@@ -29,6 +30,7 @@ export const draft = ({
   });
 
 /** A thread on a member's LinkedIn line with its messages: [{ direction, text, at }]. */
+/** @param {{ id: string, memberId: string, personId: string, status?: string, sourceKind?: string, messages: { direction: string, text: string, at: string }[], channel?: string, key?: string }} args */
 export function thread({
   id,
   memberId,
@@ -83,6 +85,7 @@ export function thread({
 }
 
 /** A firm rule of contact on one person. */
+/** @param {{ id: string, personId: string, reason: string, setBy: string, at: string }} args */
 export const doNotContact = ({ id, personId, reason, setBy, at }) =>
   row("rule-of-contact", {
     id,

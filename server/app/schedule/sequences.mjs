@@ -138,7 +138,9 @@ async function pauseLeft(db, now, name, load) {
     try {
       c = typeof load === "function" ? await load(left) : null;
     } catch (e) {
-      console.log(`${LOG} the connector ${left} did not load: ${String(e?.message ?? e).split("\n")[0]}`);
+      console.log(
+        `${LOG} the connector ${left} did not load: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`
+      );
     }
     if (c?.connector?.setCampaignStatus) {
       await runCampaigns({ db, messaging: c.connector, now, name: left, cleanup: true });
@@ -387,7 +389,7 @@ async function replyOf(messaging, run, { offered }) {
       if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true)
         return { why: "the person replied", stop: true };
     } catch (e) {
-      return { why: `could not check for a reply: ${String(e?.message ?? e).split("\n")[0]}` };
+      return { why: `could not check for a reply: ${String(e instanceof Error ? e.message : e).split("\n")[0]}` };
     }
   }
   return null;
@@ -406,7 +408,7 @@ async function relationOf(messaging, p) {
       return { why: "this connection can't confirm whether they are already invited" };
     return { relationChecked: true, ...(a.invited ? { already: "invited" } : {}) };
   } catch (e) {
-    return { why: `could not check the invitation: ${String(e?.message ?? e).split("\n")[0]}` };
+    return { why: `could not check the invitation: ${String(e instanceof Error ? e.message : e).split("\n")[0]}` };
   }
 }
 /** The people whose next step waits only for an accepted invitation, asked of the connector once a day with the address and
@@ -431,7 +433,7 @@ async function acceptanceOf(messaging, D, waits, now) {
         continue;
       }
     } catch (e) {
-      why = `could not check the invitation: ${String(e?.message ?? e).split("\n")[0]}`;
+      why = `could not check the invitation: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`;
     }
     waiting.push({ ...d, why });
   }
@@ -754,7 +756,8 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
       ).push(p);
     } catch (e) {
       if (e?.code === "not-yet") waiting.push({ ...p, why: String(e.message).split("\n")[0] });
-      else failed.push({ ...p, failed: String(e?.message ?? e).split("\n")[0] || "the send failed" });
+      else
+        failed.push({ ...p, failed: String(e instanceof Error ? e.message : e).split("\n")[0] || "the send failed" });
     }
   }
   for (const p of waiting)

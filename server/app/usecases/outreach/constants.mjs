@@ -17,6 +17,7 @@ export const DEFAULT_CASE_WITH_NEED = "specific mission";
 /** The stages in which a kept person still shows in Outreach. */
 export const OUTREACH_STAGES = ["Sourced", "Contacted", "Replied"];
 
+/** @type {Record<string, string>} */
 export const LANGUAGE_NAMES = { en: "English", fr: "French", nl: "Dutch" };
 export const STEP_LABELS = [
   { number: 1, label: "first message", day: 1 },
@@ -26,15 +27,15 @@ export const STEP_LABELS = [
 
 export const SAY = {
   colleague: "a colleague wrote this calendar month",
-  doNotContact: reason => `Do not contact: ${reason}`,
-  saidNo: day => `Said no on ${day}: no message for ${SAID_NO_MONTHS} months`,
+  doNotContact: (/** @type {string} */ reason) => `Do not contact: ${reason}`,
+  saidNo: (/** @type {string} */ day) => `Said no on ${day}: no message for ${SAID_NO_MONTHS} months`,
   connectFirst: "Connect your LinkedIn first",
   expired: "Your LinkedIn connection has expired. Sign in again.",
   liveOff: "Not sent: every send is a dry run. Live sends are off until the installation switches them on",
   confirmNotYours: "Not sent: the confirm must come from the person who clicked",
   approveFirst: "Not sent: approve the draft first",
   alreadySent: "This draft was already sent",
-  creditsLeft: n => `${n} message credits left.`,
+  creditsLeft: (/** @type {number} */ n) => `${n} message credits left.`,
   perSend: `${PER_SEND_MAX} at most per send`,
   onlyLinkedIn: "Not sent: Outreach sends LinkedIn messages only for now",
   needYours: "This need is not one of yours",
@@ -43,4 +44,4 @@ export const SAY = {
 };
 
 /** SQL: a timestamptz as ISO UTC with Z, inside json_build_object (the db layer converts top-level columns only). */
-export const ISO = x => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const ISO = (/** @type {string} */ x) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;

@@ -9,6 +9,9 @@
      5. A skip changes no pipeline row.
    Out: { decisionId, changes, entry: { id, created } | null, previous }. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
 import { randomUUID } from "node:crypto";
 import { VISIBLE_NEEDS_CTE } from "../search/sql.mjs";
 import { resolvePoolPerson } from "../pool/resolve-person.mjs";
@@ -26,12 +29,17 @@ const INSERT_DECISION = `insert into decision (id, need_id, person_id, member_id
 const INSERT_ENTRY = `insert into pipeline_entry (id, person_id, need_id, member_id, stage, stage_dates, interview_at, notes, sample)
   values ($1, $2, $3, $4, 'Sourced', $5, null, null, $6) on conflict (person_id, need_id) do nothing returning id`;
 
+/** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"save-decision">, now: string }} args */
 export async function saveDecision(tx, { memberId, input, now }) {
-  const need = (await tx.query(NEED_SQL, [memberId, input.needId])).rows[0];
+  /** @type {Rows<{ id: string, unit: string | null, sample: boolean }>} */
+  const needs = await tx.query(NEED_SQL, [memberId, input.needId]);
+  const need = needs.rows[0];
   if (!need) throw new PeopleRefusal("not-found", "No need with this id that you may see", "needId");
   const who = await resolvePoolPerson(tx, input.personId, now);
   if (!who) throw new PeopleRefusal("not-found", `Nobody in ${productName()} has the id ${input.personId}`, "personId");
-  const on = (await tx.query(ON_LIST_SQL, [need.id, who.personId, need.unit])).rows[0];
+  /** @type {Rows<{ listed: boolean, ruledOutId: string | null, crmOfUnit: boolean }>} */
+  const onList = await tx.query(ON_LIST_SQL, [need.id, who.personId, need.unit]);
+  const on = onList.rows[0];
   if (!on.listed && !on.crmOfUnit)
     throw new PeopleRefusal("refused", "This person is not on the list of this need", "personId");
   if (on.ruledOutId)
@@ -41,7 +49,9 @@ export async function saveDecision(tx, { memberId, input, now }) {
       "personId"
     );
 
-  const previous = (await tx.query(LAST_SQL, [need.id, who.personId])).rows[0]?.kind ?? null;
+  /** @type {Rows<{ kind: string }>} */
+  const lasts = await tx.query(LAST_SQL, [need.id, who.personId]);
+  const previous = lasts.rows[0]?.kind ?? null;
   const decisionId = `dec-${randomUUID()}`;
   await tx.query(INSERT_DECISION, [
     decisionId,

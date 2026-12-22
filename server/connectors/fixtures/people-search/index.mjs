@@ -1,5 +1,6 @@
 /* The fixture people-search connector: invented people, held in memory. It accepts one value of each of the
    seven sections of "Select manually" (public/app/ui/lists.js) and answers the invented people for it. */
+/** @import { PeopleSearchConnector } from "../../contracts/people-search.mjs" */
 
 import { ConnectorError } from "../../errors.mjs";
 import { SECTIONS } from "../../contracts/people-search.mjs";
@@ -28,13 +29,14 @@ const PEOPLE = [
     languages: []
   }
 ];
-const one = id => {
+const one = (/** @type {string} */ id) => {
   const p = PEOPLE.find(x => x.id === id);
   if (!p) throw new ConnectorError("not-found");
   return p;
 };
 
-export default {
+/** @type {PeopleSearchConnector} */
+const connector = {
   label: "Fixture people search",
   connect: { test: async () => ({ state: "connected" }) },
   search: async ({ sections = {}, keywords, page } = {}) => {
@@ -51,3 +53,4 @@ export default {
   cost: async ({ action }) => ({ amount: action === "search" ? 0 : 1, unit: "credits" }),
   similar: async ({ id }) => ({ people: PEOPLE.filter(p => p.id !== one(id).id) })
 };
+export default connector;

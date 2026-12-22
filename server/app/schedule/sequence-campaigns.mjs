@@ -32,6 +32,7 @@
    adopted, paused or stopped: another installation's, or another tool's, on the same key are left alone.
    Only ids the state route keeps (safeKey) are read or written. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { createHash, randomUUID } from "node:crypto";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
@@ -115,7 +116,7 @@ export function stepsOf(s) {
 }
 
 /** The need's client: by the ids of its request in the copy of the CRM, else the one the need names; "" when none. */
-async function clientOf(db, need) {
+async function clientOf(/** @type {Database} */ db, need) {
   const id = /^opportunity:(.+)$/.exec(str(need?.boId))?.[1];
   if (id) {
     try {
@@ -169,7 +170,7 @@ const reachedBy = r =>
   Object.values(own(r, "steps") ?? {}).some(x => x && x.dry === false && !x.failed && x.by !== "campaign");
 
 /** This installation's id: made once, kept in app_state, never taken from a page. */
-async function installOf(db) {
+async function installOf(/** @type {Database} */ db) {
   const kept = (await readDoc(db, INSTALL_KEY))?.value?.id;
   if (typeof kept === "string" && kept) return kept;
   await db.query(
@@ -181,7 +182,7 @@ async function installOf(db) {
 
 /** One version-checked write of one sequence's records, now: recs is a Map of a person id (or CAMPAIGN) to its fields; a
     field null is taken away. Only ids the state route keeps are written. */
-async function save(db, seq, recs) {
+async function save(/** @type {Database} */ db, seq, recs) {
   if (!safeKey(seq) || !recs.size) return;
   await updateDoc(db, KEY, V => {
     const D = inner(V),
@@ -198,11 +199,11 @@ async function save(db, seq, recs) {
     return V;
   });
 }
-const one = (person, v) => new Map([[person, v]]);
+const one = (/** @type {string} */ person, v) => new Map([[person, v]]);
 
 /** The sequence, its need and its owner's account read again, right before a call that starts, fills or resumes sending:
     { D, s, h } when it still goes as planned (from, account), else { why }. */
-async function freshOf(db, seq, plan) {
+async function freshOf(/** @type {Database} */ db, seq, plan) {
   const D = inner((await readDoc(db, KEY))?.value),
     s = (Array.isArray(D?.list) ? D.list : []).find(x => x && x.id === seq);
   if (!s || s.state !== "active" || madeFrom(s) !== plan.from)
@@ -221,7 +222,7 @@ async function freshOf(db, seq, plan) {
 export function applyMove(s, r, zone, { at, done, state, reason, guessed = false }) {
   const steps = own(r, "steps") ?? (r.steps = {}),
     m = minutesIn(new Date(at), zone),
-    pad = v => String(v).padStart(2, "0");
+    pad = (/** @type {number} */ v) => String(v).padStart(2, "0");
   for (let i = 0; i < Math.min(done, Array.isArray(s?.steps) ? s.steps.length : 0); i++) {
     /* guessed: a time the people list gives (when the person joined), not the send's own; an event's real send time replaces it,
        and a guess never replaces a known time */
@@ -270,7 +271,7 @@ export async function runCampaigns({
       if (safeKey(seq ?? "")) (tagged.get(seq) ?? tagged.set(seq, []).get(seq)).push(c);
     }
   } catch (e) {
-    failed.push(`the campaigns could not be listed: ${String(e?.message ?? e).split("\n")[0]}`);
+    failed.push(`the campaigns could not be listed: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
   }
   const recorded = Object.keys(own(D0, "runs") ?? {}).filter(k => safeKey(k) && own(own(D0.runs, k), CAMPAIGN));
   const seqs = [...new Set([...(cleanup ? [] : listed.keys()), ...recorded, ...tagged.keys()])];
@@ -288,8 +289,8 @@ export async function runCampaigns({
   };
   const rules = await contactRules(db, now);
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {},
-    lim = k => (Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : LIMITS[k]);
-  const why = e => String(e?.message ?? e).split("\n")[0];
+    lim = (/** @type {string} */ k) => (Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : LIMITS[k]);
+  const why = e => String(e instanceof Error ? e.message : e).split("\n")[0];
   /* 1. safety first, every sequence before any other work: each campaign goes to the status wanted now */
   const plans = new Map();
   for (const seq of seqs) {
@@ -366,7 +367,7 @@ export async function runCampaigns({
     return { wanted, refused };
   }
 
-  async function setStatus(seq, id, to) {
+  async function setStatus(seq, id, /** @type {string} */ to) {
     await messaging.setCampaignStatus({ campaignId: id, status: to });
     n.moved++;
     return to;

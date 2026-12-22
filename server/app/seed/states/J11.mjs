@@ -3,6 +3,7 @@
    (the figure "waiting for a team decision"), and one Keep already decided by last week's team
    review (Marthe), so the 6 is not simply "every Keep". Other stages: Casper Contacted, Noor Sourced. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { row } from "../rows.mjs";
 import { journeyBase } from "./common.mjs";
 import { castClients, judgedRows, keep, pipelineRow, ELIA_NEED } from "../builders/judged.mjs";
@@ -13,7 +14,7 @@ import { LENA, RUBEN, HELENE } from "../builders/identities.mjs";
 
 export const NORDHAVEN_NEED = "need-nordhaven";
 
-export function teamPipeline(now) {
+export function teamPipeline(/** @type {Moment} */ now) {
   const people = castPeople();
   const pick = (...ids) => ids.map(id => people.find(p => p.id === id));
   const lenaReplied = [P.matheo, P.ines, P.pieterJan, P.marthe];
@@ -68,4 +69,4 @@ export function teamPipeline(now) {
   ];
 }
 
-export const build = now => [...journeyBase(now), ...teamPipeline(now)];
+export const build = (/** @type {Moment} */ now) => [...journeyBase(now), ...teamPipeline(now)];

@@ -17,7 +17,8 @@
      client   name, site <- website · own <- the company's state is Client (1), not Prospect or Former Client
    A person's civility, birth date or age is never read into an answer. */
 
-import { ConnectorError } from "../../../../../server/connectors/errors.mjs";
+/** @import { Execute } from "../call.mjs" */
+import { ConnectorError, codeOf } from "../../../../../server/connectors/errors.mjs";
 import { callCrm } from "../call.mjs";
 import { MAX_ROWS, MAX_PAGE } from "../constants.mjs";
 import { readNeeds, readNeed, readPerson } from "../v3/index.mjs";
@@ -25,38 +26,51 @@ import { ACTION_TYPE, OPPORTUNITY_STATE, CLIENT_COMPANY_STATE } from "../v3/code
 import { listOf, totalOf, text, checked } from "../v3/map-common.mjs";
 import { toPersonLine } from "../v3/map-person.mjs";
 
+/** What a pace refusal or a missing setting of one call leaves behind. @typedef {{ rateLimited?: boolean, notSetUp?: boolean }} Signal */
+/** What every read takes: the tool, the clock, the signal of the call. @typedef {{ execute: Execute, now: () => Date, signal?: Signal }} Deps */
+/** @typedef {ReturnType<typeof import("../v3/map-need.mjs").toNeedLine>} NeedLine */
+/** @typedef {ReturnType<typeof toPersonLine>} PersonLine */
+/** A line of a person's history. @typedef {{ at: string | null, kind: string, text: string }} HistoryEntry */
+
 const NEED_ID = /^opportunity:[A-Za-z0-9_-]{1,40}$/;
 const PERSON_ID = /^(candidate|resource):([A-Za-z0-9_-]{1,40})$/;
+/** @type {{ [code: number]: string }} */
 const STATE = { 0: "open", 5: "open", 1: "won", 2: "lost" };
+/** @type {{ [kind: string]: string }} */
 const ACTIONS_OF = { candidate: "getCandidateActions", resource: "getResourceActions" };
 const MAX_HISTORY = 50;
 
 /** The page asked by `after`: 1 without it; a whole number 1 to MAX_PAGE as text, else invalid. */
+/** @param {string | null | undefined} after */
 export function pageOf(after) {
   if (after === undefined || after === null) return 1;
   if (!/^[1-9]\d{0,3}$/.test(String(after)) || Number(after) > MAX_PAGE)
     throw new ConnectorError("invalid", "after is the next of the page before");
   return Number(after);
 }
-const nextOf = (page, total) => (page * MAX_ROWS < total && page < MAX_PAGE ? String(page + 1) : null);
+const nextOf = (/** @type {number} */ page, /** @type {number} */ total) =>
+  page * MAX_ROWS < total && page < MAX_PAGE ? String(page + 1) : null;
 
 /** The contract's error of any failure of a read. deps.signal tells a pace refusal and a missing setting apart. */
+/** @param {unknown} e @param {Signal} [signal] */
 export function connectorError(e, signal = {}) {
   if (e instanceof ConnectorError) return e;
   if (signal.rateLimited) return new ConnectorError("rate-limited");
   if (signal.notSetUp) return new ConnectorError("not-connected");
-  const code = e?.code;
+  const code = codeOf(e);
   if (code === "not-found" || code === "invalid" || code === "refused") return new ConnectorError(code);
   return new ConnectorError("unavailable");
 }
 
-const day = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const day = (/** @type {unknown} */ v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 /** "YYYY-MM-DDThh:mm" from a CRM time ("2026-11-20T10:30:00+0100" or "2026-10-03 14:00:00"), a day at 00:00, else null. */
+/** @param {unknown} v */
 export function isoTimeOf(v) {
   const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(typeof v === "string" ? v : "");
   return m ? `${m[1]}T${m[2] ?? "00:00"}` : null;
 }
 
+/** @param {NeedLine} line @param {string | null} [description] */
 function toNeed(line, description = null) {
   return {
     id: line.id,
@@ -70,6 +84,7 @@ function toNeed(line, description = null) {
   };
 }
 
+/** @param {Pick<PersonLine, "id" | "name" | "title" | "city" | "country" | "skills">} line @param {{ email?: string | null, positions?: { title: string, company: string | null, from: string | null, to: string | null }[], history?: HistoryEntry[] }} [more] */
 export function toPerson(line, { email = null, positions = [], history = [] } = {}) {
   const location = [line.city, line.country].filter(Boolean).join(", ");
   return {
@@ -84,6 +99,7 @@ export function toPerson(line, { email = null, positions = [], history = [] } = 
   };
 }
 
+/** @param {Deps} deps @param {{ state?: string, after?: string }} [req] */
 export async function listNeeds(deps, { state = "open", after } = {}) {
   try {
     const page = pageOf(after);
@@ -94,7 +110,8 @@ export async function listNeeds(deps, { state = "open", after } = {}) {
   }
 }
 
-export async function getNeed(deps, { id } = {}) {
+/** @param {Deps} deps @param {{ id?: string }} [req] */
+export async function getNeed(deps, { id = "" } = {}) {
   if (!NEED_ID.test(String(id ?? ""))) throw new ConnectorError("not-found");
   try {
     const need = await readNeed(deps, id);
@@ -104,6 +121,7 @@ export async function getNeed(deps, { id } = {}) {
   }
 }
 
+/** @param {Deps} deps @param {{ query?: string, after?: string }} [req] */
 export async function listPeople(deps, { query, after } = {}) {
   try {
     const page = pageOf(after);
@@ -128,6 +146,7 @@ export async function listPeople(deps, { query, after } = {}) {
 }
 
 /** The history of one person, newest first, at most 50 lines. */
+/** @param {Deps} deps @param {string} kind @param {string} crmId */
 export async function historyOf(deps, kind, crmId) {
   const a = await callCrm(deps, ACTIONS_OF[kind], { id: crmId });
   return listOf(a.data, "history")
@@ -139,12 +158,13 @@ export async function historyOf(deps, kind, crmId) {
         text: text(r.text) ?? ""
       };
     })
-    .filter(h => h.at)
+    .filter(/** @param {HistoryEntry} h @returns {h is HistoryEntry & { at: string }} */ h => !!h.at)
     .sort((x, y) => y.at.localeCompare(x.at))
     .slice(0, MAX_HISTORY);
 }
 
-export async function getPerson(deps, { id } = {}) {
+/** @param {Deps} deps @param {{ id?: string }} [req] */
+export async function getPerson(deps, { id = "" } = {}) {
   const m = PERSON_ID.exec(String(id ?? ""));
   if (!m) throw new ConnectorError("not-found");
   try {
@@ -162,6 +182,7 @@ export async function getPerson(deps, { id } = {}) {
   }
 }
 
+/** @param {Deps} deps @param {{ after?: string }} [req] */
 export async function listClients(deps, { after } = {}) {
   try {
     const page = pageOf(after);

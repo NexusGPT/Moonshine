@@ -15,6 +15,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
 import { useStepRunner } from "./_ai-map.mjs";
 
+/** @import { Route } from "../../router.mjs" */
+/** One call the fake saw. @typedef {{ step: string, input: { [key: string]: unknown }, body: { input: { [key: string]: unknown } } }} Seen */
+/** What a test makes the fake answer. @typedef {{ delayMs?: number, throws?: unknown, output?: unknown, sample?: boolean, status?: number,
+      body?: string | { data?: { output?: unknown }, output?: unknown, sample?: boolean } }} Reply */
+/** @typedef {{ seen: Seen[], reply: (seen: Seen) => Reply | null | undefined | Promise<Reply | null | undefined>, close?: () => Promise<void> }} Fake */
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** The step each route of ai.mjs runs. */
@@ -23,9 +29,10 @@ export const SEARCH_STEP = "write-keywords";
 export const CORE_CHECK_STEP = "check-keywords";
 
 // a held timer: the test waits on this answer, and askStep's own time limit is unref'd, so nothing else keeps node running
-const wait = ms => new Promise(ok => setTimeout(ok, ms));
+const wait = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
 
-async function answer(fake, step, input) {
+async function answer(/** @type {Fake} */ fake, /** @type {string} */ step, /** @type {Seen["input"]} */ input) {
+  /** @type {Seen} */
   const seen = { step, input, body: { input } };
   fake.seen.push(seen);
   const r = (await fake.reply(seen)) ?? {};
@@ -56,6 +63,7 @@ async function answer(fake, step, input) {
 
 /** Start the fake and put it in place of the step runner. Every call is kept in `seen`. */
 export async function startFake() {
+  /** @type {Fake} */
   const fake = {
     seen: [],
     reply: () => ({ throws: Object.assign(new Error("no reply set"), { code: "unavailable" }) })
@@ -68,12 +76,12 @@ export async function startFake() {
 }
 
 /** Put the fake in place of the step runner (again). */
-export function useFake(fake) {
+export function useFake(/** @type {Fake} */ fake) {
   useStepRunner((step, input) => answer(fake, step, input));
 }
 
 /** The calls of one step. */
-export const callsOf = (fake, step) => fake.seen.filter(s => s.step === step);
+export const callsOf = (/** @type {Fake} */ fake, /** @type {string} */ step) => fake.seen.filter(s => s.step === step);
 
 export async function loadRoutes(file = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.mjs")) {
   const { routes } = await import(pathToFileURL(file).href);
@@ -81,7 +89,12 @@ export async function loadRoutes(file = process.env.AI_ROUTE_FILE || path.join(H
 }
 
 /** One call of a route's handler the way the router makes it; { status, body, logs }. */
-export async function call(routes, name, body, { signedIn = true } = {}) {
+export async function call(
+  /** @type {Route[]} */ routes,
+  /** @type {string} */ name,
+  /** @type {unknown} */ body,
+  { signedIn = true } = {}
+) {
   const route = routes.find(r => r.method === "POST" && r.path === `/api/v3/ai/${name}`);
   if (!route) return { status: 404, body: { error: { code: "not-found", message: `no route ${name}` } }, logs: [] };
   const ctx = {
@@ -90,10 +103,11 @@ export async function call(routes, name, body, { signedIn = true } = {}) {
     params: {},
     req: { headers: signedIn ? { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } : {} },
     readJson: async () => body,
-    fail: (code, message, field = null) => {
+    fail: (/** @type {import("../../router.mjs").ErrorCode} */ code, /** @type {string} */ message, field = null) => {
       throw new ApiError(code, message, field);
     }
   };
+  /** @type {string[]} */
   const logs = [];
   const keep = { error: console.error, log: console.log, warn: console.warn, info: console.info };
   for (const k of Object.keys(keep))
@@ -117,7 +131,8 @@ export async function call(routes, name, body, { signedIn = true } = {}) {
 }
 
 /** The step's answer in the older form of the fake. */
-export const envelope = output => ({ data: { output } });
+export const envelope = (/** @type {unknown} */ output) => ({ data: { output } });
 
 /** True when `text` shows anywhere in the answer or the log lines (an echo of the request). */
-export const echoes = (r, text) => JSON.stringify(r.body).includes(text) || r.logs.some(l => l.includes(text));
+export const echoes = (r, /** @type {string} */ text) =>
+  JSON.stringify(r.body).includes(text) || r.logs.some(l => l.includes(text));

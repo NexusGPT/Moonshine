@@ -8,17 +8,25 @@
    people of the need not enrolled yet (latest decision keep), and per step: drafts sent and replies that
    came after it (an enrolment stopped 'replied' at step N+1 replied to step N). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { HeadJson, PersonJson } from "./sql.mjs" */
+/** One step of the editor, with the people at it (a count comes as a number).
+    @typedef {{ id: string, number: number, channel: string, daysAfterPrevious: number, text: string, stopRule: string, sample: boolean, peopleHere: number }} StepJson
+    @typedef {{ peopleIn: number, active: number, replied: number, refused: number, done: number }} CountsJson */
 import { ME_CTE } from "../settings/me.mjs";
 import { ISO, WAIT, head, headSql, personFacts, personJsonSql } from "./sql.mjs";
 import { SAY } from "./constants.mjs";
 import { publishProblems, waitDays } from "./problems.mjs";
 
-const STEPS = s => `(select coalesce(json_agg(json_build_object('id', x.id, 'number', x.number, 'channel', x.channel,
+const STEPS = (
+  /** @type {string} */ s
+) => `(select coalesce(json_agg(json_build_object('id', x.id, 'number', x.number, 'channel', x.channel,
     'daysAfterPrevious', x.days_after_previous, 'text', x.text, 'stopRule', x.stop_rule, 'sample', x.sample,
     'peopleHere', (select count(*) from sequence_enrolment e where e.sequence_id = ${s}.id and e.stopped is null and e.current_step = x.number))
     order by x.number, x.id), '[]'::json) from sequence_step x where x.sequence_id = ${s}.id)`;
-const COUNTS =
-  s => `(select json_build_object('peopleIn', count(*), 'active', count(*) filter (where e.stopped is null),
+const COUNTS = (
+  /** @type {string} */ s
+) => `(select json_build_object('peopleIn', count(*), 'active', count(*) filter (where e.stopped is null),
     'replied', count(*) filter (where e.stopped = 'replied'), 'refused', count(*) filter (where e.stopped = 'refused'),
     'done', count(*) filter (where e.stopped = 'done')) from sequence_enrolment e where e.sequence_id = ${s}.id)`;
 
@@ -48,10 +56,12 @@ select me.id as member_id, ${headSql("s")} as head, ${STEPS("s")} as steps, ${CO
       where e.sequence_id = s.id and e.stopped = 'replied' and e.current_step > 1 group by e.current_step) x) as replied_after
 from me join sequence s on s.id = $2 and s.owner_member_id = me.id`;
 
-const stepRows = (steps, defaultDelayDays) =>
+const stepRows = (/** @type {StepJson[]} */ steps, /** @type {number} */ defaultDelayDays) =>
   steps.map(x => ({ ...x, peopleHere: Number(x.peopleHere), waitDays: waitDays(x, defaultDelayDays) }));
 
+/** @param {Database} db @param {{ userId: string | null, sequenceId: string }} args */
 export async function readSequence(db, { userId, sequenceId }) {
+  /** @type {Rows<{ memberId: string, head: HeadJson, steps: StepJson[], counts: CountsJson }>} */
   const {
     rows: [r]
   } = await db.query(EDITOR_SQL, [userId, sequenceId]);
@@ -69,7 +79,12 @@ export async function readSequence(db, { userId, sequenceId }) {
   };
 }
 
+/** @param {Database} db @param {{ userId: string | null, sequenceId: string, now: Date }} args */
 export async function readSequencePeople(db, { userId, sequenceId, now }) {
+  /** @type {Rows<{ memberId: string, head: HeadJson, steps: StepJson[], counts: CountsJson,
+        rows: { enrolmentId: string, person: PersonJson, currentStep: number, stepChannel: string | null, nextDueAt: string | null, due: boolean,
+          stopped: string | null, sample: boolean, stage: string | null, followUp: { draftId: string, status: string, text: string } | null }[],
+        waiting: PersonJson[], sent: { [step: string]: number }, repliedAfter: { [step: string]: number } }>} */
   const {
     rows: [r]
   } = await db.query(PEOPLE_SQL, [userId, sequenceId, now.toISOString()]);

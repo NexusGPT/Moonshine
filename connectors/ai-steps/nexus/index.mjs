@@ -8,17 +8,21 @@
    A step folder is never read here. */
 
 import { isDeepStrictEqual } from "node:util";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { runInput } from "../../../server/connectors/contracts/ai-steps.mjs";
-import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap } from "./client.mjs";
+import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap, statusOf } from "./client.mjs";
+
+/** @import { Given, Own, Json } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { RunInput } from "../../../server/connectors/contracts/ai-steps.mjs" */
 
 export { taskVar };
 
+/** @param {Json | undefined} v @returns {v is { [key: string]: Json }} */
 const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** The task's answer as a map: `data.output` (or `output`), a JSON text of an object read as that object. */
-export function outputOf(body) {
+export function outputOf(/** @type {Json} */ body) {
   const data = unwrap(body);
   let out = isMap(data) && data.output != null ? data.output : isMap(body) ? body.output : undefined;
   if (typeof out === "string") {
@@ -34,13 +38,13 @@ export function outputOf(body) {
 
 /** Loaded with no settings (the kind's contract tests: pnpm run test:connector ai-steps <name>), the runner answers
     from the request's own cases, the first one when none has this input, and no call leaves the machine. */
-function recordedAnswer({ input, cases }) {
+function recordedAnswer(/** @type {RunInput} */ { input, cases }) {
   const hit = cases.find(c => isDeepStrictEqual(c.input, input)) ?? cases[0];
   return { output: hit ? hit.expected : {}, sample: true };
 }
 
 /** The modelOverride of one run: the step's model and the provider of the connector's settings. */
-export function modelOverrideOf(model, own = {}) {
+export function modelOverrideOf(/** @type {string} */ model, /** @type {Own} */ own = {}) {
   const provider = typeof own?.model_provider === "string" ? own.model_provider.trim() : "";
   if (!provider)
     throw new ConnectorError(
@@ -52,9 +56,10 @@ export function modelOverrideOf(model, own = {}) {
   return { modelName: model, modelProvider: provider };
 }
 
+/** @param {Given} [given] */
 export default function create({ settings, own = {}, env = process.env } = {}) {
   const recorded = settings === null;
-  const need = name => {
+  const need = (/** @type {string} */ name) => {
     const v = settingOf(env, name);
     if (!v)
       throw new ConnectorError(
@@ -66,7 +71,7 @@ export default function create({ settings, own = {}, env = process.env } = {}) {
   return {
     label: "Nexus AI tasks",
     connect: {
-      test: async ({ key } = {}) => {
+      test: async (/** @type {{ key?: string }} */ { key } = {}) => {
         const k = keyFor({ typed: key, env: env?.[KEY_VAR] }).key;
         if (!k) return { state: "failed", reason: `no key: type it here or set ${KEY_VAR}` };
         const base = settingOf(env, BASE_VAR);
@@ -77,22 +82,22 @@ export default function create({ settings, own = {}, env = process.env } = {}) {
             what: "the test"
           });
         } catch (e) {
-          if (e?.status === 401 || e?.status === 403)
+          if (statusOf(e) === 401 || statusOf(e) === 403)
             return {
               state: "failed",
               reason: "the task API refused the key: check that it is the organisation's key, whole"
             };
-          if (e?.code === "not-found")
+          if (codeOf(e) === "not-found")
             return { state: "failed", reason: `the task API was not found at this address: check ${BASE_VAR}` };
-          if (e?.code === "refused") return { state: "failed", reason: "the task API refused the test" };
-          if (e?.code === "rate-limited")
+          if (codeOf(e) === "refused") return { state: "failed", reason: "the task API refused the test" };
+          if (codeOf(e) === "rate-limited")
             return { state: "failed", reason: "the task API asks to wait before the next call" };
           return { state: "failed", reason: "the task API did not answer" };
         }
         return { state: "connected" };
       }
     },
-    run: async req => {
+    run: async (/** @type {RunInput} */ req) => {
       const p = runInput.safeParse(req);
       if (!p.success)
         throw new ConnectorError(

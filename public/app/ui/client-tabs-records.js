@@ -4,6 +4,8 @@
    Notes: CRM's notes (the client's activity of type Note) and Moonshine's own, each signed; a new note is kept in Moonshine (ctx.doc().notes), never sent to CRM.
    Files: kept in Moonshine, up to 5 MB each, the bytes cut into pieces under "clientdoc-f.<client>.<file>.<n>" (as need-doc.js does for a need); a click on a file opens the viewer of need-doc.js (O01NEEDDOC.openFiles, ONE viewer) beside the tab: the right column gives way, previous and next walk the files, Escape steps back.
    A tab switch makes no call: everything is read from the one answer of the client. Listeners sit on the tab's root, never on the document. */
+/** @import { Need } from "../../../src/screen-types.ts" */
+/** @import { ClientDoc, Ctx, OkCtx } from "./screen-client.js" */
 import { AppStore } from "./store.js";
 import { APPBRAND, plural } from "./words.js";
 import { O01NEEDDOC } from "./need-doc.js";
@@ -38,35 +40,35 @@ export function start() {
     };
     const bytes = new Map(),
       reading = new Map();
-    const esc = s =>
+    const esc = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s).replace(
         /[&<>"']/g,
         ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]
       );
-    const norm = s =>
+    const norm = (/** @type {unknown} */ s) =>
       String(s || "")
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
     const uid = () => Math.random().toString(36).slice(2, 9);
-    const ic = (c, n) => c.K.ic(n);
-    const dayOf = v => {
+    const ic = (/** @type {Ctx} */ c, /** @type {string} */ n) => c.K.ic(n);
+    const dayOf = (/** @type {unknown} */ v) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
     };
-    const shortDay = v => {
+    const shortDay = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
       return d
         ? `${d.getDate()} ${MON[d.getMonth()]}${d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()}`
         : "";
     };
-    const when = iso => {
+    const when = (/** @type {string | null | undefined} */ iso) => {
       const d = new Date(iso);
       if (isNaN(d)) return "";
       const n = new Date(),
-        p = x => String(x).padStart(2, "0"),
-        day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
+        p = (/** @type {number} */ x) => String(x).padStart(2, "0"),
+        day = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
         diff = Math.round((day(n) - day(d)) / 864e5);
       return diff === 0
         ? "Today " + p(d.getHours()) + ":" + p(d.getMinutes())
@@ -74,9 +76,9 @@ export function start() {
           ? "Yesterday " + p(d.getHours()) + ":" + p(d.getMinutes())
           : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
     };
-    const fmtSize = k =>
+    const fmtSize = (/** @type {number} */ k) =>
       k < 1024 ? k + " B" : k < 1048576 ? Math.round(k / 1024) + " KB" : (k / 1048576).toFixed(1) + " MB";
-    const who = c => {
+    const who = (/** @type {OkCtx} */ c) => {
       const K = c.K;
       if (K && K.H && K.H.member) return String(K.H.member);
       const m = AppStore && AppStore.me && AppStore.me();
@@ -87,9 +89,9 @@ export function start() {
           .replace(/\b\w/g, x => x.toUpperCase());
       return "You";
     };
-    const teamOf = x => x.department || "No team stated";
-    const live = c => c.rec.contacts.filter(x => !x.removedAt);
-    const sync = c => {
+    const teamOf = (/** @type {{ department?: string | null }} */ x) => x.department || "No team stated";
+    const live = (/** @type {OkCtx} */ c) => c.rec.contacts.filter(x => !x.removedAt);
+    const sync = (/** @type {OkCtx} */ c) => {
       const id = c.rec && c.rec.client && c.rec.client.id;
       if (S.cid !== id)
         Object.assign(S, {
@@ -105,18 +107,30 @@ export function start() {
           focus: ""
         });
     };
-    const idp = c =>
+    const idp = (/** @type {OkCtx} */ c) =>
       String(c.rec.client.id)
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 40);
-    const pkey = (c, fid, k) => `clientdoc-f.${idp(c)}.${fid}.${k}`;
-    const chipsHtml = (list, on, attr) =>
+    const pkey = (/** @type {OkCtx} */ c, /** @type {string} */ fid, /** @type {number} */ k) =>
+      `clientdoc-f.${idp(c)}.${fid}.${k}`;
+    const chipsHtml = (
+      /** @type {{ id: string, label: string, n?: number }[]} */ list,
+      /** @type {string} */ on,
+      /** @type {string} */ attr
+    ) =>
       `<div class="o01cl2-chips">${list.map(o => `<button class="btn sm ${o.id === on ? "pri" : ""}" ${attr}="${esc(o.id)}" aria-pressed="${o.id === on}">${esc(o.label)} <span class="n">${o.n}</span></button>`).join("")}</div>`;
-    const noneBox = (c, icon, title, sub, btn) =>
+    /** @param {string} [btn] */
+    const noneBox = (
+      /** @type {Ctx} */ c,
+      /** @type {string} */ icon,
+      /** @type {string} */ title,
+      /** @type {string} */ sub,
+      btn
+    ) =>
       `<div class="o01nt-none"><span class="o">${ic(c, icon)}</span><b>${title}</b><small>${sub}</small>${btn || ""}</div>`;
-    const setChips = (root, attr, on) =>
+    const setChips = (/** @type {Element} */ root, /** @type {string} */ attr, /** @type {string} */ on) =>
       root.querySelectorAll(`[${attr}]`).forEach(b => {
         const x = b.getAttribute(attr) === on;
         b.classList.toggle("pri", x);
@@ -125,7 +139,7 @@ export function start() {
 
     /* ================= Teams ================= */
     /* the needs of Moonshine by the team they were made for: the team of the CRM request when it is matched, else the team named in Moonshine; the newest = the last one made in Moonshine */
-    function needsByTeam(c) {
+    function needsByTeam(/** @type {OkCtx} */ c) {
       const out = new Map();
       c.needs.forEach(n => {
         const bid = String(n.boId || (n.bo && n.bo.id) || n.crmId || ""),
@@ -143,7 +157,7 @@ export function start() {
       return out;
     }
     /* the criteria of a need: the live weights when it is the open need of the app, else those kept with its latest choice; null when neither exists */
-    function criteriaOf(c, n) {
+    function criteriaOf(/** @type {OkCtx} */ c, /** @type {Need} */ n) {
       try {
         const m = c.X.model;
         if (c.X.open === n && m && m.crit && m.crit.length)
@@ -161,8 +175,9 @@ export function start() {
       }
       return null;
     }
-    function weightsHtml(c, found) {
-      const sec = body => `<div class="o01cl2r-sec"><h4>What this team values</h4>${body}</div>`;
+    function weightsHtml(/** @type {OkCtx} */ c, found) {
+      const sec = (/** @type {string} */ body) =>
+        `<div class="o01cl2r-sec"><h4>What this team values</h4>${body}</div>`;
       if (!found)
         return sec(
           `<div class="o01cl2r-none">No need of ${esc(APPBRAND.name)} for this team yet, so there are no criteria and no weights to show.</div>`
@@ -192,7 +207,7 @@ export function start() {
         `<div class="o01cl2r-from">From ${nm}, the newest need of this team in ${esc(APPBRAND.name)}</div>${bars}${mu.length ? `<div class="o01cl2r-must">Must-have ${mu.map(x => `<span class="pill t-ink">${esc(x.name)}</span>`).join("")}</div>` : ""}${!sc.length && !mu.length ? `<div class="o01cl2r-none">No criteria are kept for this need yet.</div>` : ""}`
       );
     }
-    function teamCard(c, t, found, noWhen) {
+    function teamCard(/** @type {OkCtx} */ c, t, found, noWhen) {
       const cs = live(c).filter(x => teamOf(x) === t.name),
         d = c.doc().decides,
         go = (t.byOutcome && t.byOutcome.go) || 0;
@@ -217,7 +232,7 @@ export function start() {
       <div class="o01cl2r-sec"><h4>They say no when</h4>${nos.length ? `<div class="o01cl2r-no">${nos.map(([r, k2]) => `<span class="pill t-bad" data-cl2r-no="${esc(r)}" data-tip="${esc(r)}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r)}</span>${k2 > 1 ? `<i>${k2}</i>` : ""}</span>`).join("")}</div>` : `<div class="o01cl2r-none">No refusal with a reason from this team yet.</div>`}</div>
     </section>`;
     }
-    function teamsHtml(c) {
+    function teamsHtml(/** @type {OkCtx} */ c) {
       sync(c);
       const by = needsByTeam(c),
         noWhen = new Map(),
@@ -247,7 +262,7 @@ export function start() {
     /* ================= Contacts ================= */
     const COLS =
       "minmax(170px,1.3fr) minmax(80px,1fr) minmax(80px,1fr) 78px 82px"; /* the columns share the full width; Role and Team wrap at a word, never cut; the e-mail has its own line under the name (.o01cl2r-emc) */
-    function contactRow(c, x, d) {
+    function contactRow(/** @type {OkCtx} */ c, x, d) {
       const dec = !!d[x.id],
         tag = dec ? `<span class="o01cl2-dec">decides</span>` : "",
         lead = x.lastContact ? shortDay(x.lastContact) : "never",
@@ -257,7 +272,7 @@ export function start() {
       <span class="o01cl2r-role">${esc(x.role || "")}</span><span class="o01cl2r-tm">${esc(tm)}</span><span>${esc(lead)}</span>
       <span class="o01cl2r-ca"><button class="o01cl2-db" data-cl2r-decide="${esc(x.id)}" aria-pressed="${dec}" data-tip="${dec ? "Remove the mark: decides" : "Mark as the one who decides"}" aria-label="${dec ? "Remove the mark: decides for " : "Mark as the one who decides: "}${esc(x.name)}">${ic(c, "user-check")}</button>${x.email ? `<a class="o01cl2-db" href="mailto:${esc(x.email)}" data-tip="Write to ${esc(x.name)}" aria-label="Write to ${esc(x.name)}">${ic(c, "mail")}</a>` : ""}${x.phone ? `<a class="o01cl2-db" href="tel:${esc(String(x.phone).replace(/[^+\d]/g, ""))}" data-tip="Call ${esc(x.name)}" aria-label="Call ${esc(x.name)}">${ic(c, "phone")}</a>` : ""}</span></div>`;
     }
-    function contactsHtml(c) {
+    function contactsHtml(/** @type {OkCtx} */ c) {
       sync(c);
       const d = c.doc().decides,
         list = live(c),
@@ -280,7 +295,7 @@ export function start() {
         : noneBox(c, "contact", "No contact in the CRM yet", "The CRM lists no contact for this client.");
       return `<div class="o01cl2r">${list.length ? bar : ""}${P.card(head, `<div class="o01cl2r-notice" data-cl2r-addnote role="status" aria-live="polite" hidden></div>${body}<div class="o01cl2r-foot">From the CRM${gone ? `. ${plural(gone, "contact")} gone from the CRM ${gone === 1 ? "is" : "are"} left out` : ""}.</div>`, 'data-cl2-card="contacts-tab"')}</div>`;
     }
-    function applyContacts(root) {
+    function applyContacts(/** @type {Element} */ root) {
       const t = norm(S.cq);
       let k = 0;
       root.querySelectorAll("[data-cl2r-crow]").forEach(r => {
@@ -304,8 +319,9 @@ export function start() {
     }
 
     /* ================= Notes ================= */
-    const crmNotes = c => c.rec.activity.rows.filter(a => a.type && /^note$/i.test(a.type.label) && a.text);
-    const allNotes = c =>
+    const crmNotes = (/** @type {OkCtx} */ c) =>
+      c.rec.activity.rows.filter(a => a.type && /^note$/i.test(a.type.label) && a.text);
+    const allNotes = (/** @type {OkCtx} */ c) =>
       crmNotes(c)
         .map(a => ({
           src: "crm",
@@ -329,12 +345,12 @@ export function start() {
             text: n.text || ""
           }))
         );
-    function noteCard(c, n, fresh) {
+    function noteCard(/** @type {OkCtx} */ c, n, /** @type {boolean} */ fresh) {
       return `<article class="card o01nt-cd o01cl2r-note ${n.src}${fresh ? " o01cl2r-rise" : ""}" data-cl2r-note="${n.src}" data-id="${esc(n.id)}"><header><b>${esc(n.title)}</b>${n.src === "app" ? `<button class="o01cl2-db" data-cl2r-nrm="${esc(n.id)}" data-tip="Remove this note" aria-label="Remove this note">${ic(c, "trash-2")}</button>` : ""}</header>
       <p class="o01cl2r-nbody">${esc(n.text)}</p>${n.text.length > 260 ? `<button class="o01cl2r-nmore" data-cl2r-nmore aria-expanded="false">Show more</button>` : ""}
       <footer>${P.av(n.who, 18)}<span class="who">${esc(n.who)}</span><span class="o01cl2r-src">${n.src === "crm" ? "CRM" : `Kept in ${esc(APPBRAND.name)}`}</span><span class="sp"></span><time>${esc(when(n.at))}</time></footer></article>`;
     }
-    function notesHtml(c) {
+    function notesHtml(/** @type {OkCtx} */ c) {
       sync(c);
       const all = allNotes(c).sort((a, b) => String(b.at).localeCompare(String(a.at))),
         nb = all.filter(x => x.src === "crm").length,
@@ -361,7 +377,7 @@ export function start() {
           );
       return `<div class="o01cl2r"><div class="o01cl2r-bar">${chipsHtml(chips, S.nchip, "data-cl2r-nchip")}<span class="sp"></span><button class="btn sm" data-cl2r-newnote>${ic(c, "plus")}New note</button></div>${comp}${list}<div class="o01cl2r-none" data-cl2r-nnone hidden>No note in this list.</div>${lim ? `<div class="o01cl2r-foot">The CRM's notes are read in the latest ${c.rec.activity.rows.length} of ${c.rec.activity.total} lines of its activity.</div>` : ""}</div>`;
     }
-    function applyNotes(root) {
+    function applyNotes(/** @type {Element} */ root) {
       let k = 0;
       root.querySelectorAll("[data-cl2r-note]").forEach(r => {
         const ok = S.nchip === "all" || r.dataset.cl2rNote === S.nchip;
@@ -372,7 +388,7 @@ export function start() {
       const e = root.querySelector("[data-cl2r-nnone]");
       if (e) e.hidden = k > 0 || !root.querySelector("[data-cl2r-note]");
     }
-    function openComposer(root, on) {
+    function openComposer(/** @type {Element} */ root, /** @type {boolean} */ on) {
       const box = root.querySelector("[data-cl2r-comp]");
       if (!box) return;
       S.compose = on;
@@ -388,7 +404,7 @@ export function start() {
         box.querySelector("[data-cl2r-nsave]").disabled = true;
       }
     }
-    function saveNote(c, root) {
+    function saveNote(/** @type {OkCtx} */ c, /** @type {Element} */ root) {
       const text = S.ntext.trim().slice(0, NOTE_MAX);
       if (!text) return;
       const m = AppStore && AppStore.me && AppStore.me();
@@ -408,18 +424,18 @@ export function start() {
     }
 
     /* ================= Files ================= */
-    const b64 = u => {
+    const b64 = (/** @type {Uint8Array} */ u) => {
       let s = "";
       for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
       return btoa(s);
     };
-    const unb64 = s => {
+    const unb64 = (/** @type {string} */ s) => {
       const bin = atob(s),
         u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       return u;
     };
-    function bytesOf(c, f) {
+    function bytesOf(/** @type {OkCtx} */ c, f) {
       if (bytes.has(f.id)) return Promise.resolve(bytes.get(f.id));
       if (reading.has(f.id)) return reading.get(f.id);
       const ST = AppStore;
@@ -443,14 +459,18 @@ export function start() {
       reading.set(f.id, p);
       return p;
     }
-    const setFileNote = (root, text) => {
+    const setFileNote = (root, /** @type {string} */ text) => {
       S.fnote = text;
       const e = root.querySelector("[data-cl2r-fnotice]");
       if (!e) return;
       e.hidden = !text;
       e.querySelector("span").textContent = text;
     };
-    async function addFiles(c, root, files) {
+    async function addFiles(
+      /** @type {OkCtx} */ c,
+      /** @type {Element} */ root,
+      /** @type {FileList | File[]} */ files
+    ) {
       const ST = AppStore,
         d = c.doc(),
         msgs = [];
@@ -491,7 +511,7 @@ export function start() {
         c.redraw();
       } else setFileNote(root, S.fnote);
     }
-    async function download(c, root, id) {
+    async function download(/** @type {OkCtx} */ c, /** @type {Element} */ root, /** @type {string} */ id) {
       const f = c.doc().files.find(x => x.id === id);
       if (!f) return;
       try {
@@ -508,7 +528,7 @@ export function start() {
         setFileNote(root, `“${f.name}” could not be read from ${APPBRAND.name}. Try again in a moment.`);
       }
     }
-    function removeFile(c, id) {
+    function removeFile(/** @type {OkCtx} */ c, /** @type {string} */ id) {
       const d = c.doc(),
         i = d.files.findIndex(x => x.id === id);
       if (i < 0) return;
@@ -522,7 +542,7 @@ export function start() {
     }
     /* the viewer: need-doc.js draws it for this client's files (the bytes are read from the store only when a file is opened) */
     const VW = { h: null, cid: null, key: null, mo: null };
-    const markFile = key => {
+    const markFile = (/** @type {string} */ key) => {
       VW.key = key;
       document.querySelectorAll("[data-cl2r-file]").forEach(r => {
         const on = r.dataset.cl2rFile === key;
@@ -550,7 +570,12 @@ export function start() {
       }
       if (h) h.destroy();
     }
-    function openView(c, root, id, quiet) {
+    function openView(
+      /** @type {OkCtx} */ c,
+      /** @type {Element} */ root,
+      /** @type {string} */ id,
+      /** @type {boolean} */ quiet
+    ) {
       const OD = O01NEEDDOC,
         grid = root.closest(".o01cl2-grid");
       if (!OD || typeof OD.openFiles !== "function" || !grid) {
@@ -596,7 +621,7 @@ export function start() {
       }
       void quiet;
     }
-    function filesHtml(c) {
+    function filesHtml(/** @type {OkCtx} */ c) {
       sync(c);
       const fs = c
         .doc()
@@ -626,7 +651,7 @@ export function start() {
     }
 
     /* ================= the mount: every listener sits on the tab's root ================= */
-    function mount(root, c0) {
+    function mount(/** @type {HTMLElement} */ root, /** @type {OkCtx} */ c0) {
       if (root.__cl2r) return;
       root.__cl2r = 1;
       const cur = () => O.ctx(),

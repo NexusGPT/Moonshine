@@ -6,6 +6,7 @@
 export const LISTEN_VAR = "MOONSHINE_LISTEN";
 export const LOOPBACK = "127.0.0.1";
 
+/** @param {NodeJS.ProcessEnv} [env] @param {number} [port] */
 export function listenPlan(env = process.env, port) {
   const wide =
     String(env[LISTEN_VAR] ?? "")
@@ -15,7 +16,7 @@ export function listenPlan(env = process.env, port) {
   return { wide: false, host: LOOPBACK, ports: [Number(port)] };
 }
 
-export const wideLine = plan =>
+export const wideLine = (/** @type {{ ports: number[] }} */ plan) =>
   `[server] LISTENING ON EVERY INTERFACE (${LISTEN_VAR}=all), ports ${plan.ports.join(", ")}: anyone who reaches this machine reaches this app. Unset ${LISTEN_VAR} to listen on ${LOOPBACK} only.`;
-export const narrowLine = plan =>
+export const narrowLine = (/** @type {{ ports: number[] }} */ plan) =>
   `[server] listening on ${LOOPBACK}:${plan.ports[0]} only (set ${LISTEN_VAR}=all for every interface)`;

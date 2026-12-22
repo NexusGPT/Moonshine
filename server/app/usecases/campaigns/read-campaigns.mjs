@@ -3,6 +3,9 @@
    figures: new to review (sum of new people of the listed campaigns), running, paused, count.
    todayRuns: the runs of the listed campaigns on today's day (Europe/Brussels), newest first. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignsReadSchema>} Data */
 import { CARDS_CTES } from "./cards-sql.mjs";
 import { RUN_JSON, bxlDay } from "./sql-parts.mjs";
 
@@ -22,7 +25,9 @@ const SQL = `with ${CARDS_CTES},
       where ${bxlDay("r.at")} = (select d from today)), '[]'::jsonb) as today_runs,
     (select jsonb_build_object('id', t.id, 'name', t.name) from team t where t.id = (select team_id from my_team)) as my_team`;
 
+/** @param {Database} db @param {{ memberId: string, scope: Data["scope"], now: string }} args */
 export async function readCampaigns(db, { memberId, scope, now }) {
+  /** @type {Rows<{ campaigns: Data["campaigns"], newToReview: number, running: number, paused: number, total: number, todayRuns: Data["todayRuns"], myTeam: Data["myTeam"] }>} */
   const { rows } = await db.query(SQL, [memberId, now, scope]);
   const r = rows[0];
   return {

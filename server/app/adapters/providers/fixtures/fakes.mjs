@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Key files that do not exist: no test reads a real key. */
-export const NO_FILE = name => path.join(here, "no-such-" + name);
+export const NO_FILE = (/** @type {string} */ name) => path.join(here, "no-such-" + name);
 export const INVENTED = Object.freeze({
   renidlyRedirect: "inv-renidly-redirect-key-7070",
   pdlRedirect: "inv-pdl-redirect-key-7070",
@@ -31,8 +31,9 @@ export const SECRET_B = randomBytes(32).toString("base64");
 
 /** A connection by a unix socket path (no host) is let through. */
 export function guardFetch() {
-  const real = globalThis.fetch,
-    outside = [];
+  const real = globalThis.fetch;
+  /** @type {string[]} */
+  const outside = [];
   const realConnect = net.Socket.prototype.connect;
   net.Socket.prototype.connect = function guarded(...args) {
     const a = Array.isArray(args[0]) ? args[0] : args;
@@ -79,25 +80,27 @@ export function guardFetch() {
 }
 
 /** A fake database over one shared Map (two objects over the same Map = two servers, one database). */
-export function fakeDb(rows = new Map()) {
+export function fakeDb(/** @type {Map<string, unknown>} */ rows = new Map()) {
+  /** @type {string[]} */
+  const statements = [];
+  /** @type {{ sql: string, params: unknown[] }[]} */
+  const calls = [];
   const db = {
     rows,
-    statements: [],
-    calls: [],
+    statements,
+    calls,
     configured: true,
     broken: false,
-    async query(sql, params = []) {
+    async query(/** @type {string} */ sql, /** @type {unknown[]} */ params = []) {
       const s = String(sql).replace(/\s+/g, " ").trim();
       db.statements.push(s);
       db.calls.push({ sql: s, params: [...(params || [])] });
       if (db.broken) {
-        const e = new Error("the invented database is down");
-        e.code = "ECONNREFUSED";
-        throw e;
+        throw Object.assign(new Error("the invented database is down"), { code: "ECONNREFUSED" });
       }
       if (/^create table if not exists app_state/.test(s)) return { rows: [], rowCount: 0 };
       if (/^select value from app_state where key = \$1$/.test(s)) {
-        const v = rows.get(params[0]);
+        const v = rows.get(String(params[0]));
         return { rows: v === undefined ? [] : [{ value: structuredClone(v) }], rowCount: v === undefined ? 0 : 1 };
       }
       if (
@@ -105,16 +108,16 @@ export function fakeDb(rows = new Map()) {
           s
         )
       ) {
-        const cur = rows.get(params[0]) || {},
-          add = JSON.parse(params[1]),
+        const cur = rows.get(String(params[0])) || {},
+          add = JSON.parse(String(params[1])),
           next = { ...cur, ...add };
-        for (const k of params[2]) delete next[k];
-        rows.set(params[0], next);
+        for (const k of Array.isArray(params[2]) ? params[2] : []) delete next[k];
+        rows.set(String(params[0]), next);
         return { rows: [], rowCount: 1 };
       }
       return { rows: [], rowCount: 0 };
     },
-    async transaction(fn) {
+    async transaction(/** @type {(tx: typeof db) => unknown} */ fn) {
       return fn(db);
     }
   };
@@ -122,7 +125,11 @@ export function fakeDb(rows = new Map()) {
 }
 
 /** AES-256-GCM, the provider's name as additional data: the shape of a stored box { n, t, c }. */
-export function sealForTest(secretB64, provider, key) {
+export function sealForTest(
+  /** @type {string} */ secretB64,
+  /** @type {string} */ provider,
+  /** @type {string} */ key
+) {
   const n = randomBytes(12),
     c = createCipheriv("aes-256-gcm", Buffer.from(secretB64, "base64"), n);
   c.setAAD(Buffer.from(provider));
@@ -130,8 +137,15 @@ export function sealForTest(secretB64, provider, key) {
   return { n: n.toString("base64"), t: c.getAuthTag().toString("base64"), c: body.toString("base64") };
 }
 
+/** The port a listening server holds. @param {import("node:http").Server} server */
+const portOf = server => {
+  const a = server.address();
+  return typeof a === "object" && a ? a.port : 0;
+};
+
 /** A fake of renidly, People Data Labs and Unipile in one server. Good keys answer 200 (PDL: 404, nobody found); others 401. */
 export async function startProviders() {
+  /** @type {{ provider: string | null, method: string | undefined, path: string, query: { [name: string]: string }, key: string, body: string }[]} */
   const calls = [];
   const good = {
     renidly: [INVENTED.renidly, INVENTED.renidlySetting],
@@ -144,7 +158,7 @@ export async function startProviders() {
       body += c;
     });
     req.on("end", () => {
-      const u = new URL(req.url, "http://127.0.0.1");
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
       const who = u.pathname.endsWith("/people/search")
         ? "renidly"
         : u.pathname.endsWith("/person/search")
@@ -152,7 +166,8 @@ export async function startProviders() {
           : /\/accounts\/?$/.test(u.pathname)
             ? "unipile"
             : null; /* v1 (adapter, key test) and v2 (route) */
-      const key = req.headers["x-renidly-apikey"] || req.headers["x-api-key"] || "";
+      const sent = req.headers["x-renidly-apikey"] || req.headers["x-api-key"] || "";
+      const key = Array.isArray(sent) ? (sent[0] ?? "") : sent;
       calls.push({
         provider: who,
         method: req.method,
@@ -161,14 +176,14 @@ export async function startProviders() {
         key,
         body
       });
-      const send = (s, b) => {
+      const send = (/** @type {number} */ s, /** @type {unknown} */ b) => {
         res.writeHead(s, { "content-type": "application/json" });
         res.end(JSON.stringify(b));
       };
       if (!who) return send(404, { error: "no route" });
       /* a redirect to another path of this same fake ("the other host"): a client that follows it shows up in calls as /elsewhere-host */
       if (/-redirect-key-/.test(key)) {
-        res.writeHead(302, { location: `http://127.0.0.1:${server.address().port}/elsewhere-host` });
+        res.writeHead(302, { location: `http://127.0.0.1:${portOf(server)}/elsewhere-host` });
         return res.end();
       }
       if (/-error-key-/.test(key)) return send(500, { message: "invented provider fault" });
@@ -183,14 +198,14 @@ export async function startProviders() {
       return send(200, { object: "AccountList", items: [], cursor: null });
     });
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  const port = server.address().port;
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  const port = portOf(server);
   return {
     calls,
     port,
     renidlyBase: `http://127.0.0.1:${port}/api/data/v1`,
     pdlBase: `http://127.0.0.1:${port}/v5`,
     unipileDsn: `http://127.0.0.1:${port}`,
-    stop: () => new Promise(ok => server.close(ok))
+    stop: () => new Promise(ok => server.close(() => ok(undefined)))
   };
 }

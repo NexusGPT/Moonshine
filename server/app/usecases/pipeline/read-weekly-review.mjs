@@ -8,6 +8,10 @@
      (stage after the move), else 'note' (the note's text).
    Out: the weeklyReviewReadSchema payload, or null when the session id is unknown. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Me, Payload } from "../types.ts" */
+/** @import { Scope } from "./sql-parts.mjs" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").weeklyReviewReadSchema>} ReviewData */
 import { CARD_CTES, cardParams, iso, personName } from "./sql-parts.mjs";
 import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
 
@@ -44,7 +48,9 @@ select
                  else ${iso("(note_after->>'at')::timestamptz")} end) order by move_before asc, id)
     from queue where reviewed), '[]'::jsonb) as summary`;
 
+/** @param {{ db: Database, me: Me, scope: Scope, now: string, sessionId: string | null }} args */
 export async function readWeeklyReview({ db, me, scope, now, sessionId }) {
+  /** @type {Rows<Pick<ReviewData, "session" | "queue" | "summary"> & { unknownSession: boolean }>} */
   const { rows } = await db.query(SQL, [...cardParams({ me, scope, now, needId: null }), sessionId ?? null]);
   const r = rows[0];
   if (r.unknownSession) return null;

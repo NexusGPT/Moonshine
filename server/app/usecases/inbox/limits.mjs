@@ -4,7 +4,9 @@
    statement as parameters, so swapping this port changes no read. */
 import { DEFAULT_LIMITS } from "./constants.mjs";
 
-/** @returns {{ silenceCount: number, noBlockMonths: number }} */
+/** @typedef {{ silenceCount: number, noBlockMonths: number }} Limits */
+
+/** @returns {Limits} */
 export function readLimits() {
   return { ...DEFAULT_LIMITS };
 }

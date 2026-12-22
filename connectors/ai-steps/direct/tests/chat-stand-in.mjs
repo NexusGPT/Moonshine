@@ -16,12 +16,16 @@ import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { createChatStub } from "../../../../server/ai/fixtures/chat-stub.mjs";
 
+/** @typedef {{ method?: string, path: string, body: unknown }} StandInRequest */
+/** @param {{ port?: number, chat?: import("../lib/chat-http.mjs").Chat }} [given] */
 export async function startChatStandIn({ port = 0, chat = createChatStub() } = {}) {
+  /** @type {{ method: string | undefined, path: string, auth: boolean, last4: string | null, body: unknown }[]} */
   const calls = [];
+  /** @type {((req: StandInRequest) => Promise<{ status: number, body: unknown } | null> | { status: number, body: unknown } | null) | null} */
   let override = null;
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", c => {
+    req.on("data", (/** @type {Buffer} */ c) => {
       raw += c;
     });
     req.on("end", async () => {
@@ -33,8 +37,14 @@ export async function startChatStandIn({ port = 0, chat = createChatStub() } = {
       }
       const auth = /^Bearer \S+/.test(req.headers.authorization || "");
       const path = (req.url || "").replace(/^\/v1/, "");
-      calls.push({ method: req.method, path, auth, last4: auth ? req.headers.authorization.slice(-4) : null, body });
-      const send = (code, obj) => {
+      calls.push({
+        method: req.method,
+        path,
+        auth,
+        last4: auth ? (req.headers.authorization?.slice(-4) ?? null) : null,
+        body
+      });
+      const send = (/** @type {number} */ code, /** @type {unknown} */ obj) => {
         res.writeHead(code, { "content-type": "application/json" });
         res.end(JSON.stringify(obj));
       };
@@ -49,12 +59,15 @@ export async function startChatStandIn({ port = 0, chat = createChatStub() } = {
       return send(404, { error: { message: "invented: no such path" } });
     });
   });
-  await new Promise(r => server.listen(port, "127.0.0.1", r));
+  /** @type {Promise<void>} */
+  const listening = new Promise(r => server.listen(port, "127.0.0.1", r));
+  await listening;
+  const address = server.address();
   return {
-    url: `http://127.0.0.1:${server.address().port}/v1`,
+    url: `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}/v1`,
     calls,
     chat,
-    answerWith: fn => {
+    answerWith: (/** @type {NonNullable<typeof override>} */ fn) => {
       override = fn;
     },
     close: () =>

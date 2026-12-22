@@ -1,9 +1,21 @@
 /* Keywords are groups: a person matches with at least one word of each group (any of, and any of).
    The order: location, languages, keywords, experience, then the rest. O01SRL: line(K, X, S, o), rows(K, X, S, o), KG_MAX, KW_MAX. */
+/** @import { App, KeywordOffer, Needs, SearchCrit, SearchField, SearchLike, SearchRec } from "../../../src/screen-types.ts" */
+/** @typedef {{ kg: string[][], kgl: (string | null)[], kgf: boolean[], kgo: KeywordOffer[] }} KwState */
+/** @typedef {{ clAdd?: string | number | null, kwAdd?: number | null, kwAll?: Set<number>, offAll?: boolean }} CritUi */
+/** @typedef {{ R: CritUi, bare?: boolean, nSug?: number, tag?: (id: string, v: string) => string, share?: (id: string) => string, extra?: (id: string) => string, when?: (id: string) => string, sug?: string, notes?: string }} RowsOpts */
 import { APPSERVICE } from "./words.js";
 import { O01SRC } from "./screen-searches-cols.js";
 import { O01DFLTPLACE } from "./screen-searches.js";
 
+/**
+ * @type {{
+ *   line: (K: App, X: Needs, S: SearchRec, o: { nSug?: number }) => string, rows: (K: App, X: Needs, S: SearchLike, o: RowsOpts) => string,
+ *   order: (S: SearchLike) => SearchCrit[], nOf: (S: SearchLike) => number, KG_MAX: number, KW_MAX: number,
+ *   kst: (S: SearchLike) => KwState, norm: (st: KwState) => KwState, offer: (st: KwState, j: number) => KwState,
+ *   gdel: (st: KwState, i: number) => KwState, offOf: (more: unknown) => KeywordOffer[]
+ * }}
+ */
 export let O01SRL;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -13,6 +25,7 @@ export function start() {
       KW_MAX = 40,
       SHOW = 9;
     const FIRST = ["loc", "lang", "key", "years"];
+    /** @type {{ [id: string]: string[] }} */
     const LAB = {
       loc: ["map-pin", "Location"],
       lang: ["globe", "Languages"],
@@ -22,34 +35,35 @@ export function start() {
     };
     /* part G (G3): a field's label, never its key: the line's own label (a database search writes src "In the CRM", yrs "Last placement"), then
      the field list, then the names of the fields Moonshine itself adds; a field with none of them reads "Other criterion" */
+    /** @type {{ [id: string]: string[] }} */
     const KNOWN = {
       src: ["database", "In CRM"],
       yrs: ["calendar", "Last placement"],
       rules: ["shield", "Rules of contact"]
     };
-    const labOf = (X, id, c) =>
+    const labOf = (/** @type {Needs} */ X, /** @type {string} */ id, /** @type {SearchCrit | undefined} */ c) =>
       LAB[id] ||
-      (g => [
+      ((/** @type {Partial<SearchField>} */ g) => [
         (c && c.ic) || g.ic || (KNOWN[id] || [])[0] || "list-checks",
         (c && c.l && c.l !== id ? c.l : "") || g.l || (KNOWN[id] || [])[1] || "Other criterion"
       ])((X.groups || []).find(g => g.id === id) || {});
-    const order = S => {
+    const order = (/** @type {SearchLike} */ S) => {
       const C = (S.crit || []).filter(c => c && (c.inc.length || c.exc.length));
       return [...FIRST.map(id => C.find(c => c.id === id)).filter(Boolean), ...C.filter(c => !FIRST.includes(c.id))];
     };
-    const gs = S => O01SRC.groups(S);
-    const nOf = S => order(S).length;
+    const gs = (/** @type {SearchLike} */ S) => O01SRC.groups(S);
+    const nOf = (/** @type {SearchLike} */ S) => order(S).length;
     /* The read answers key.groups (required, with key.labels) and
      key.more (offered: [{ label, words }]). A click on an offered chip makes it a required group; removing a group that came from the offer
      puts it back. One shape for the page of a search and the New search box: { kg, kgl (labels), kgf (came from the offer), kgo (offered) } ---- */
     const OFF_SHOW = 6;
-    const kst = S => ({
+    const kst = (/** @type {SearchLike} */ S) => ({
       kg: gs(S).map(g => g.slice()),
       kgl: (S.kgl || []).slice(),
       kgf: (S.kgf || []).slice(),
       kgo: (S.kgo || []).map(o => ({ label: o.label, words: o.words.slice() }))
     });
-    const norm = st => {
+    const norm = (/** @type {KwState} */ st) => {
       const n = st.kg.length;
       while (st.kgl.length < n) st.kgl.push(null);
       while (st.kgf.length < n) st.kgf.push(false);
@@ -62,7 +76,7 @@ export function start() {
       st.kgf = keep.map(i => !!st.kgf[i]);
       return st;
     };
-    const offer = (st, j) => {
+    const offer = (/** @type {KwState} */ st, /** @type {number} */ j) => {
       const o = st.kgo[j];
       if (!o || st.kg.length >= KG_MAX) return st;
       st.kgo.splice(j, 1);
@@ -72,7 +86,7 @@ export function start() {
       st.kgf.push(true);
       return st;
     };
-    const gdel = (st, i) => {
+    const gdel = (/** @type {KwState} */ st, /** @type {number} */ i) => {
       norm(st);
       if (!st.kg[i]) return st;
       const w = st.kg.splice(i, 1)[0],
@@ -82,7 +96,7 @@ export function start() {
       return st;
     };
     /* the offered groups of an answer's key.more, cleaned: each { label, words } with at least one word */
-    const offOf = more =>
+    const offOf = (/** @type {unknown} */ more) =>
       (Array.isArray(more) ? more : [])
         .map(o =>
           o && Array.isArray(o.words)
@@ -98,7 +112,7 @@ export function start() {
             : null
         )
         .filter(o => o && o.words.length && o.label);
-    const narrow = (K, S, R) => {
+    const narrow = (/** @type {App} */ K, /** @type {SearchLike} */ S, /** @type {CritUi} */ R) => {
       const L = S.kgo || [];
       if (!L.length) return "";
       const all = R.offAll,
@@ -106,13 +120,23 @@ export function start() {
       return `<div class="o01sr-nar" data-kw-narrow><small>Narrow with</small>${shown.map((o, j) => `<button class="o01sr-v add o01sr-ofr" data-kw-offer="${j}" data-tip="${K.esc(o.words.join(", "))}">${K.ic("plus")}${K.esc(o.label)} <em class="num">· ${o.words.length}</em></button>`).join("")}${L.length > OFF_SHOW && !all ? `<button class="o01sr-v add" data-kw-offall>+${L.length - OFF_SHOW}</button>` : ""}</div>`;
     };
     /* the line at rest: one chip per field, a suggestion as a dashed chip */
-    function line(K, X, S, o) {
+    function line(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {SearchRec} */ S,
+      /** @type {{ nSug?: number }} */ o
+    ) {
       const E = K.esc,
         C = order(S),
         g = gs(S),
-        has = id => C.some(c => c.id === id);
+        has = (/** @type {string} */ id) => C.some(c => c.id === id);
       /* part D (the hint lane's T1): each chip of the line carries the whole value as its hint, since the line shows only the first one and "+N" */
-      const chip = (id, val, cls, tip) => {
+      const chip = (
+        /** @type {string} */ id,
+        /** @type {string} */ val,
+        /** @type {string | undefined} */ cls,
+        /** @type {string | undefined} */ tip
+      ) => {
         const [ic, l] = labOf(
           X,
           id,
@@ -164,7 +188,12 @@ export function start() {
       return `<section class="card o01sr-crl" data-crit-line><button class="o01sr-crl-t" data-cl-tog aria-expanded="false">${K.ic("chevron-down")}Criteria <span class="cntb">${C.length}</span></button><span class="o01sr-crl-gs">${parts.join("") || `<span class="o01na">No search criterion yet</span>`}</span>${(S.kgo || []).length ? `<button class="o01sr-crl-g sug" data-cl-tog data-cl-key data-kw-narrow-n data-tip="Keyword groups offered to narrow the search: open the criteria to add one">${K.ic("tag")}${S.kgo.length} to narrow</button>` : ""}<a class="lnk o01sr-crl-e" data-cl-tog>Edit</a></section>`;
     }
     /* opened in place: one row per field; values can be removed and added; keywords as groups */
-    function rows(K, X, S, o) {
+    function rows(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {SearchLike} */ S,
+      /** @type {RowsOpts} */ o
+    ) {
       const E = K.esc,
         C = order(S),
         g = gs(S),
@@ -175,9 +204,10 @@ export function start() {
         R.clAdd === id
           ? `<input class="o01sr-v in" data-cl-in="${E(id)}"${id === "loc" ? ` data-o01pk autocomplete="off" placeholder="Type a place, then Enter"` : ` placeholder="Type, then Enter"`} aria-label="Add a value">`
           : /* place-pick L2: the Location field offers the places of the people search (place-pick.js) */ `<button class="o01sr-v add" data-cl-add="${E(id)}">${K.ic("plus")}${l || "Add"}</button>`;
+      /** @param {boolean} [ex] */
       const val = (id, v, ex) =>
         `<span class="o01sr-v ${ex ? "x" : ""}">${ex ? K.ic("ban") : ""}${E(v)}${o.tag ? o.tag(id, v) : ""}${x(id, v)}</span>`;
-      const row = (id, body, extra) => {
+      const row = (id, /** @type {string} */ body, extra) => {
         const [ic, l] = labOf(
           X,
           id,

@@ -34,6 +34,7 @@ export const CRM_PAST = [
   { id: "crm-c03", name: "Fenna Kuppens", unit: "Finance unit", benchEnd: null, lastInterview: "2026-06-30" }
 ];
 
+/** @param {{ id: string, name: string, unit: string | null, benchEnd: string | null, lastInterview: string | null, interviewNotes?: string | null, recordedAt?: string | null }} r @param {string} kind */
 export const crmRow = (r, kind) =>
   row("crm-record", {
     id: r.id,

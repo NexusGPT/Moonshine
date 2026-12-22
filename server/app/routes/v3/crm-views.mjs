@@ -15,6 +15,9 @@
    Both are GET: they read only, so the origin rule of identity/gate.mjs (a change only from the app's own pages) has nothing to refuse.
    Log lines: the route, a code and counts; never a name or a view's label. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { CrmConnector, Person, View } from "../../../connectors/contracts/crm.mjs" */
+import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
@@ -27,27 +30,35 @@ export const LIMITS = Object.freeze({ id: 200, after: 500 });
 
 /** The CRM connector of the installation, as the server's start loaded it (server/connectors/registry.mjs). */
 const fromSettings = async () => (await currentConnectors(loadSettings())).crm.connector;
+/** @type {() => Promise<CrmConnector | null | undefined>} */
 let connectorOf = fromSettings;
 /** Tests: the connector the routes use (a function answering it); null puts back the installation's. */
-export function wireCrmViews(fn) {
+export function wireCrmViews(/** @type {(() => Promise<CrmConnector | null | undefined>) | null | undefined} */ fn) {
   connectorOf = typeof fn === "function" ? fn : fromSettings;
 }
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the views of the CRM");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
-const log = (ctx, route, code, counts = {}) =>
+const log = (
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ route,
+  /** @type {string} */ code,
+  /** @type {{ [name: string]: number }} */ counts = {}
+) =>
   console.info(
     `${LOG} req=${ctx.requestId} ${route}: ${code}${Object.entries(counts)
       .map(([k, v]) => ` ${k}=${v}`)
       .join("")}`
   );
 
-/** The views of the connector checked by the contract: { connector, views } or { connector?, views: [], error }. */
-async function viewsOf(ctx, route) {
+/** The views of the connector checked by the contract: { connector, views } or { connector?, views: [], error }.
+    @returns {Promise<{ connector?: CrmConnector | null, views: View[], error?: string }>} */
+async function viewsOf(/** @type {Ctx} */ ctx, /** @type {string} */ route) {
+  /** @type {CrmConnector | null | undefined} */
   let c;
   try {
     c = await connectorOf();
@@ -60,8 +71,8 @@ async function viewsOf(ctx, route) {
   try {
     out = await c.views({});
   } catch (e) {
-    log(ctx, route, `views-${e?.code ?? "error"}`);
-    return { connector: c, views: [], error: e?.code ?? "unavailable" };
+    log(ctx, route, `views-${faultOf(e).code ?? "error"}`);
+    return { connector: c, views: [], error: faultOf(e).code ?? "unavailable" };
   }
   const p = F.views.output.safeParse(out);
   if (!p.success) {
@@ -72,7 +83,7 @@ async function viewsOf(ctx, route) {
 }
 
 /** The query checked: { id, after } or ctx.fail("invalid"). */
-function viewQuery(ctx) {
+function viewQuery(/** @type {Ctx} */ ctx) {
   const id = ctx.query?.get?.("id");
   if (typeof id !== "string" || !id.trim()) ctx.fail("invalid", "id is the id of a view", "id");
   if (id.length > LIMITS.id) ctx.fail("invalid", `id is at most ${LIMITS.id} characters`, "id");
@@ -83,7 +94,7 @@ function viewQuery(ctx) {
 }
 
 /** A person of a view as a list line: the contract's person with no mail and no history. */
-const lineOf = ({ id, name, headline, location, skills, positions }) => ({
+const lineOf = (/** @type {Person} */ { id, name, headline, location, skills, positions }) => ({
   id,
   name,
   headline,
@@ -96,7 +107,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/views`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const r = await viewsOf(ctx, "views");
       if (!r.error) log(ctx, "views", "ok", { views: r.views.length });
@@ -106,7 +117,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/view`,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const q = viewQuery(ctx);
       const r = await viewsOf(ctx, "view");
@@ -120,9 +131,9 @@ export const routes = [
       try {
         out = await r.connector.viewPeople(q.after === undefined ? { id: view.id } : { id: view.id, after: q.after });
       } catch (e) {
-        log(ctx, "view", e?.code ?? "error");
-        if (e?.code === "not-found") ctx.fail("not-found", "the CRM offers no view of this id", "id");
-        if (e?.code === "invalid") ctx.fail("invalid", "the CRM did not take this page cursor", "after");
+        log(ctx, "view", faultOf(e).code ?? "error");
+        if (faultOf(e).code === "not-found") ctx.fail("not-found", "the CRM offers no view of this id", "id");
+        if (faultOf(e).code === "invalid") ctx.fail("invalid", "the CRM did not take this page cursor", "after");
         ctx.fail("unavailable", "the CRM did not answer: try again in a moment");
       }
       const p = F.viewPeople.output.safeParse(out);

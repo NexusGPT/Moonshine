@@ -5,6 +5,7 @@
    A missing or empty setting, or anything else, answers the router's own 404 word for word.
    The secret is compared in constant time and never logged. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { timingSafeEqual } from "node:crypto";
 
 export const TICK_SECRET_VAR = "APP_TICK_SECRET";
@@ -13,6 +14,7 @@ export const EDGE_VIA_HEADER = "x-vibe-auth-via";
 export const EDGE_VIA_APP_TOKEN = "app-token";
 export const TICK_PATH = "/api/campaigns/run-due";
 
+/** @param {import("node:http").IncomingMessage} req @param {{ [name: string]: string | undefined }} [env] */
 export function tickAllowed(req, env = process.env) {
   const want = typeof env[TICK_SECRET_VAR] === "string" ? env[TICK_SECRET_VAR].trim() : "";
   if (want === "") return false;
@@ -24,6 +26,6 @@ export function tickAllowed(req, env = process.env) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function guard(ctx) {
+export function guard(/** @type {Ctx} */ ctx) {
   if (!tickAllowed(ctx.req)) ctx.fail("not-found", `no route for ${ctx.req.method} ${ctx.url.pathname}`);
 }

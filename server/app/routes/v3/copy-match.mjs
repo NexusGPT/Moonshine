@@ -13,6 +13,8 @@
    its mark (doNotContact of the line). No birth date, gender, age or picture is read or answered. Nothing is written; the log lines hold a
    route, a code and counts. managerId is accepted and not used by the APP model (it has no manager feature). */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { z } from "zod";
 import { copyReady, Invalid, EMPTY_COPY, namesOf, parseWith } from "../../crm-copy/read/common.mjs";
@@ -26,7 +28,7 @@ import { matchNeed } from "../../match/match.mjs";
 const PATH = "/api/v3/copy/match";
 const CODES = new Set(["ok", "invalid", "empty", "building", "memory"]);
 /** `[app:match] match: ok ms=34 total=12 returned=12`: a code from a fixed list and numbers only. */
-function readLog(_route, code, counts = {}) {
+function readLog(/** @type {string} */ _route, /** @type {string} */ code, counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -39,7 +41,7 @@ export const TOO_LITTLE_MEMORY = "The server has too little memory for this sear
 
 /* ---- the body ---- */
 /** A text of the body, trimmed (null when empty); a required one refuses none and an empty text. */
-const str = (f, max, required = false) => {
+const str = (/** @type {string} */ f, /** @type {number} */ max, required = false) => {
   const trimmed = z
     .string({ error: `${f} is a text` })
     .transform(v => v.trim())
@@ -54,7 +56,8 @@ const str = (f, max, required = false) => {
     .pipe(trimmed);
 };
 /** A CRM id of the body, its prefix taken off ("opportunity:12" -> "12"). */
-const id = (f, prefix) => str(f, 60).transform(t => (t ? t.replace(prefix, "") : null));
+const id = (/** @type {string} */ f, /** @type {RegExp} */ prefix) =>
+  str(f, 60).transform(t => (t ? t.replace(prefix, "") : null));
 const EXCEPT = "exceptIds is a list of at most 500 ids";
 
 /** The body of POST /copy/match: the need to match people to (title and text, or its CRM ids) and the search's limits. */
@@ -106,14 +109,17 @@ export const matchBodySchema = z
   }));
 /** @typedef {z.infer<typeof matchBodySchema>} MatchBody */
 /** The checked body of POST /copy/match; throws Invalid with the field's name. */
-export const parseMatch = body => parseWith(matchBodySchema, body);
+export const parseMatch = (/** @type {unknown} */ body) => parseWith(matchBodySchema, body);
 
 /* ---- who may call, the mode, the copy: as crm-copy.mjs caller and gate ---- */
+/** @template T @param {Ctx} ctx @param {() => Promise<T>} input
+    @returns {Promise<{ stop: { mode: string, available: boolean, empty: boolean, reason: string }, value?: undefined } | { value: T, stop?: undefined }>} */
 async function gate(ctx, input) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
   if (!person && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the CRM copy");
   if (person && c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
+  /** @type {T} */
   let value;
   try {
     value = await input();
@@ -131,17 +137,19 @@ async function gate(ctx, input) {
   return { value };
 }
 
+/** @type {ReturnType<typeof loadModel> | null} */
 let MODEL = null;
 const modelOf = () => (MODEL ??= loadModel());
 /** Tests: use another model file. */
-export const useModel = m => {
+export const useModel = (/** @type {ReturnType<typeof loadModel>} */ m) => {
   MODEL = m;
 };
 
 /** The lines of copy/people for the answered ids, in their rank order; a removed person is never answered. */
-async function linesOf(db, ids) {
+async function linesOf(/** @type {Database} */ db, /** @type {string[]} */ ids) {
   if (!ids.length) return new Map();
   const sql = `select ${LINE_COLUMNS} from crm_person p where p.id = any($1::text[]) and p.removed_at is null`;
+  /** @type {Rows<Parameters<typeof personLine>[0]>} */
   const { rows } = await db.query(withFileLink(sql, stateIsMade(db)), [ids]);
   const names = await namesOf(
     db,
@@ -154,7 +162,7 @@ export const routes = [
   {
     method: "POST",
     path: PATH,
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const g = await gate(ctx, async () => parseWith(matchBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const t0 = performance.now(),

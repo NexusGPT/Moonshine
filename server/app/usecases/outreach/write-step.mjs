@@ -9,12 +9,18 @@ import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-
 import { OutreachError } from "./errors.mjs";
 import { WRITE_STEP } from "./constants.mjs";
 
+/** The port the outreach and sequences use cases write messages through.
+    @typedef {import("zod").input<typeof import("../../../../src/contracts/screens/api-outreach.mjs").writeMessageInputSchema>} WriteMessageInput
+    @typedef {(input: WriteMessageInput) => Promise<{ language: string, subject: string | null, text: string, sample?: boolean }>} WriteMessage */
+
 const RUNNER = { run: stepRunner };
 /** Tests only: answer every step through `fn(step, input)` -> { output, sample }; no argument puts runStep back. */
+/** @param {typeof stepRunner} [fn] */
 export function useStepRunner(fn) {
   RUNNER.run = fn || stepRunner;
 }
 
+/** @param {Parameters<typeof stepRunner>[1]} input */
 export async function writeMessageStep(input) {
   let got;
   try {

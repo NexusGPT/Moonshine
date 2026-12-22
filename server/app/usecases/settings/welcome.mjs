@@ -8,6 +8,7 @@
      of its own, or this identity already has a member row (a second click). The caller checks first that the
      sign-in connector says this account is the administrator (routes/settings/welcome.mjs). */
 
+/** @import { Database, Queryable } from "../../db/database.mjs" */
 import { randomUUID } from "node:crypto";
 import { memberSchema, membershipSchema, teamSchema, ROLES } from "../../../../src/contracts/index.mjs";
 import { IDENTITY_KIND } from "../../db/index.mjs";
@@ -19,14 +20,15 @@ export const LEAD_ROLE = ROLES[1];
 export const FIRST_TEAM_TAKEN =
   "The first team of this installation exists already: ask your team lead for an invitation.";
 /** The words of a second click, with the product's name from the settings. */
-export const alreadyIn = productName => `You already have a ${productName} profile.`;
+export const alreadyIn = (/** @type {string} */ productName) => `You already have a ${productName} profile.`;
 
 const ANY_PERSON_SQL = "select exists (select 1 from member where not sample) as taken";
 
-export async function firstAccountOpen(db) {
+export async function firstAccountOpen(/** @type {Database} */ db) {
   return !(await db.query(ANY_PERSON_SQL)).rows[0].taken;
 }
 
+/** @param {Queryable} tx @param {{ identity: string, name: string, teamName: string }} args */
 export async function createFirstTeam(tx, { identity, name, teamName }) {
   await tx.query("lock table member in share row exclusive mode");
   if ((await tx.query(ANY_PERSON_SQL)).rows[0].taken) {

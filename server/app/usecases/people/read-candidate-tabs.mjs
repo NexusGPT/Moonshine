@@ -8,6 +8,8 @@
    candidate-notes       the notes on the person, newest first, with author and mentioned names; the people
                          the @ picker offers; the empty line of the drawing. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { PeopleArgs, RecordRaw } from "./read-statement.mjs" */
 import { readPeopleData } from "./read-statement.mjs";
 import { recordOf } from "./record.mjs";
 import { ruleText } from "./shape-list.mjs";
@@ -15,11 +17,11 @@ import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.m
 
 export const NOTES_EMPTY_LINE = "No note yet. Write what the team should know about this person.";
 
-const yearOf = text => {
+const yearOf = (/** @type {string | null | undefined} */ text) => {
   const m = /(\d{4})/.exec(text ?? "");
   return m ? Number(m[1]) : null;
 };
-const zoned = iso => {
+const zoned = (/** @type {string} */ iso) => {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {
       timeZone: PEOPLE_TIME_ZONE,
@@ -36,11 +38,13 @@ const zoned = iso => {
   return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 };
 
+/** @param {Database} db @param {PeopleArgs} args */
 async function load(db, args) {
   const raw = await readPeopleData(db, { ...args, withRecord: true });
   return { raw, ...recordOf(raw, args.needId) };
 }
 
+/** @param {Database} db @param {PeopleArgs} args @param {Date} [now] */
 export async function readCandidateExperience(db, args, now = new Date()) {
   const { record } = await load(db, args);
   const thisYear = Number(zoned(now.toISOString()).day.slice(0, 4));
@@ -67,9 +71,16 @@ export async function readCandidateExperience(db, args, now = new Date()) {
   };
 }
 
+/** @param {RecordRaw} raw @param {ReturnType<typeof recordOf>["record"]} record */
 function activityItems(raw, record) {
+  /** @type {{ at: string, day: string, time: string, kind: string, by: { id: string, name: string } | null, text: string }[]} */
   const out = [];
-  const add = (at, kind, by, text) => {
+  const add = (
+    /** @type {string | null} */ at,
+    /** @type {string} */ kind,
+    /** @type {{ id: string, name: string } | null} */ by,
+    /** @type {string} */ text
+  ) => {
     if (at) out.push({ at, ...zoned(at), kind, by, text });
   };
   for (const s of record.sources) add(s.at, "found", null, `Found by ${s.kind}`);
@@ -101,6 +112,7 @@ function activityItems(raw, record) {
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
 }
 
+/** @param {Database} db @param {PeopleArgs} args */
 export async function readCandidateActivity(db, args) {
   const { raw, record } = await load(db, args);
   const items = activityItems(raw, record);
@@ -108,6 +120,7 @@ export async function readCandidateActivity(db, args) {
   return { ...record, items, days: dayKeys.map(day => ({ day, items: items.filter(i => i.day === day) })) };
 }
 
+/** @param {Database} db @param {PeopleArgs} args */
 export async function readCandidateNotes(db, args) {
   const { raw, record } = await load(db, args);
   return { ...record, notes: raw.notes, mentionable: raw.mentionable, emptyLine: NOTES_EMPTY_LINE };

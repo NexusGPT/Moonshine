@@ -8,6 +8,7 @@
      GET  /api/test-hooks/journal?kind=&since=&outside=1   -> { seq, calls: [{ seq, kind, name, fn, outside, args, at }] }
                                              (outside=1: only the calls that reach an outside service) */
 
+/** @import { Ctx } from "../../router.mjs" */
 import {
   hooksOn,
   mayAnswer,
@@ -29,13 +30,13 @@ export const clockBodySchema = z.preprocess(
     now: z
       .unknown()
       .optional()
-      .refine(v => v == null || !Number.isNaN(Date.parse(v)), {
+      .refine(v => v == null || !Number.isNaN(Date.parse(String(v))), {
         error: iss => `the test clock: ${iss.input} is not a time`
       })
   })
 );
 
-const local = handler => async ctx => {
+const local = (/** @type {(ctx: Ctx) => unknown} */ handler) => async (/** @type {Ctx} */ ctx) => {
   if (!mayAnswer(ctx.req))
     return ctx.fail("forbidden", "the test opening answers only this machine, never a forwarded request");
   return handler(ctx);
@@ -57,7 +58,7 @@ export const routes = hooksOn()
       {
         method: "POST",
         path: "/api/test-hooks/clock",
-        handler: local(async ctx => {
+        handler: local(async (/** @type {Ctx} */ ctx) => {
           const body = await bodyOf(ctx, clockBodySchema);
           return { now: setNow(body.now ?? null).toISOString() };
         })
@@ -65,7 +66,7 @@ export const routes = hooksOn()
       {
         method: "POST",
         path: "/api/test-hooks/jobs/:name/run",
-        handler: local(async ctx => {
+        handler: local(async (/** @type {Ctx} */ ctx) => {
           try {
             return await runJob(ctx.params.name);
           } catch (e) {
@@ -77,7 +78,7 @@ export const routes = hooksOn()
       {
         method: "GET",
         path: "/api/test-hooks/journal",
-        handler: local(async ctx => ({
+        handler: local(async (/** @type {Ctx} */ ctx) => ({
           seq: journalSeq(),
           calls: journalCalls({
             kind: ctx.query.get("kind"),

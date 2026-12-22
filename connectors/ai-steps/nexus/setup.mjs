@@ -17,10 +17,19 @@
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.mjs";
 import { readStep, promptText } from "../../../server/ai/step.mjs";
 import { readSettings } from "../../../server/settings/load.mjs";
 import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap } from "./client.mjs";
+
+/** @import { Json, JsonObject } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @typedef {JsonObject} Schema */
+/** One task to make. @typedef {{ step: string, name: string, variable: string, folder: string, prompt: string,
+      inputSchema: Schema | null, outputSchema: Schema | null, cases: number, missing: string[] }} Task */
+/** The model of the tasks. @typedef {{ modelName?: string, modelProvider?: string }} Model */
+/** @typedef {{ before: number, after: number, simplified: boolean }} Counted */
+/** What formatsOf answers, or the two formats alone when it stopped. @typedef {{ input: Schema, output: Schema, refs: number, lists: number,
+      simplified: { input: Counted, output: Counted } } | { input: Schema, output: Schema, stopped: string }} Formats */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const STEPS = path.join(ROOT, "ai-steps");
@@ -29,6 +38,7 @@ const FILES = ["prompt.md", "input.schema.json", "output.schema.json"];
 
 /** One task per step folder of ai-steps/ (a folder with a prompt.md), in name order. A folder without its two schemas
     is listed with missing: [the files]; its task is not made (makeTasks stops before any call). */
+/** @returns {Task[]} */
 export function planTasks() {
   return readdirSync(STEPS, { withFileTypes: true })
     .filter(d => d.isDirectory() && existsSync(path.join(STEPS, d.name, "prompt.md")))
@@ -59,7 +69,7 @@ export function planTasks() {
 }
 
 /** The lines to set: the environment's, then the settings file's. made: [{ step, variable, id }] */
-export function settingLines(made) {
+export function settingLines(/** @type {{ step: string, variable: string, id: string }[]} */ made) {
   return [
     "# in the environment of the server:",
     ...made.map(t => `${t.variable}=${t.id}`),
@@ -69,11 +79,13 @@ export function settingLines(made) {
   ];
 }
 
+/** @param {Json | undefined} v @returns {v is Schema} */
 const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const filled = v => (typeof v === "string" ? v.trim() : "");
+const filled = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
 
 /** The field map the service takes for a schema: its "properties", every nested level kept; {} when it has none. */
-export const fieldMap = schema => (isMap(schema?.properties) ? structuredClone(schema.properties) : {});
+export const fieldMap = (/** @type {Json | undefined} */ schema) =>
+  isMap(schema) && isMap(schema.properties) ? structuredClone(schema.properties) : {};
 
 const REF = /^#\/(\$defs|definitions)\/(.+)$/;
 const DEFS = ["$defs", "definitions"];
@@ -85,12 +97,13 @@ const DEFS = ["$defs", "definitions"];
     them), with "minItems" and "maxItems" equal to the count when "items" is false. A reference that names no
     definition, or a definition that refers to itself in a circle, throws ConnectorError invalid naming the step.
     -> { schema, refs: references written out, lists: lists rewritten } */
-export function writeOut(schema, step) {
+export function writeOut(/** @type {Json} */ schema, /** @type {string} */ step) {
   const counts = { refs: 0, lists: 0 };
-  const defOf = ref => {
+  const defOf = (/** @type {string} */ ref) => {
     const m = REF.exec(ref);
     const name = m && decodeURIComponent(m[2]).replace(/~1/g, "/").replace(/~0/g, "~");
-    const def = m ? schema?.[m[1]]?.[name] : undefined;
+    const defs = m && isMap(schema) ? schema[m[1]] : undefined;
+    const def = name !== null && isMap(defs) ? defs[name] : undefined;
     if (!isMap(def))
       throw new ConnectorError(
         "invalid",
@@ -98,6 +111,7 @@ export function writeOut(schema, step) {
       );
     return def;
   };
+  /** @type {(node: Json, path: string[]) => Json} */
   const walk = (node, path) => {
     if (Array.isArray(node)) return node.map(n => walk(n, path));
     if (!isMap(node)) return node;
@@ -112,6 +126,7 @@ export function writeOut(schema, step) {
       const { $ref, ...own } = node;
       return { ...walk(defOf(ref), [...path, ref]), ...walk(own, path) };
     }
+    /** @type {Schema} */
     const out = {};
     for (const [k, v] of Object.entries(node)) {
       if (DEFS.includes(k) || k === "prefixItems") continue;
@@ -142,11 +157,12 @@ export const MAX_ALTERNATIVES = 12;
 const NOTES = ["enum", "const", "default", "examples"];
 const NAMED = ["properties", "patternProperties"];
 const GROUPS = ["anyOf", "oneOf"];
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const distinct = list => list.filter((v, i) => list.findIndex(w => same(w, v)) === i);
+const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
+const distinct = (/** @type {Json[]} */ list) => list.filter((v, i) => list.findIndex(w => same(w, v)) === i);
 
 /** The alternative forms of a schema's field map: the branches of every anyOf and oneOf, added up. */
-export function alternativesOf(schema) {
+export function alternativesOf(/** @type {Json} */ schema) {
+  /** @type {(node: Json) => number} */
   const visit = node => {
     if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
     if (!isMap(node)) return 0;
@@ -161,10 +177,11 @@ export function alternativesOf(schema) {
   return visit(Object.values(fieldMap(schema)));
 }
 
-const valueType = v => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
-const fixedOf = f => ("const" in f ? [f.const] : Array.isArray(f.enum) ? f.enum : null);
+const valueType = (/** @type {Json} */ v) =>
+  v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
+const fixedOf = (/** @type {Schema} */ f) => ("const" in f ? [f.const] : Array.isArray(f.enum) ? f.enum : null);
 /** The types a form allows: its "type", else the types of its fixed values, else object or array by its keywords; null when any. */
-const typesOf = f => {
+const typesOf = (/** @type {Json} */ f) => {
   if (!isMap(f)) return null;
   if (typeof f.type === "string") return [f.type];
   if (Array.isArray(f.type)) return f.type;
@@ -174,11 +191,12 @@ const typesOf = f => {
   if (isMap(f.items)) return ["array"];
   return null;
 };
-const isObjectForm = f => same(typesOf(f), ["object"]);
+const isObjectForm = (/** @type {Json} */ f) => same(typesOf(f), ["object"]);
 
 /** One form for a list of alternative forms: equal forms are that form; fixed values become the list of them all (enum);
     object forms become one object holding every property (merged the same way), required only when every one requires
     it, closed when every one is closed; array forms keep their items merged; other forms become their types only. */
+/** @param {Json[]} forms @returns {Json} */
 function mergeForms(forms) {
   const unique = distinct(forms);
   if (unique.length === 1) return unique[0];
@@ -192,9 +210,11 @@ function mergeForms(forms) {
   if (types.some(t => !t)) return {};
   let all = distinct(types.flat());
   if (all.includes("number")) all = all.filter(t => t !== "integer");
+  /** @type {Schema} */
   const out = { type: all.length === 1 ? all[0] : all };
   const objects = unique.filter((f, i) => types[i].includes("object") && isMap(f.properties));
   if (objects.length) {
+    /** @type {{ [name: string]: Json[] }} */
     const props = {};
     for (const f of objects) for (const [k, v] of Object.entries(f.properties)) (props[k] ??= []).push(v);
     if (objects.every(f => f.additionalProperties === false)) out.additionalProperties = false;
@@ -211,13 +231,15 @@ function mergeForms(forms) {
     anyOf or oneOf whose forms are all objects becomes one object form (mergeForms), the deepest groups first, so nested
     groups merge too; when that is not enough, every group is merged. No property name is lost; the schema given is not
     changed. Within the limit the schema is kept. -> { schema, before, after, simplified } */
-export function simplify(schema) {
+export function simplify(/** @type {Json} */ schema) {
   const before = alternativesOf(schema);
   if (before <= MAX_ALTERNATIVES) return { schema, before, after: before, simplified: false };
-  const pass = every => {
+  const pass = (/** @type {boolean} */ every) => {
+    /** @type {(node: Json) => Json} */
     const walk = node => {
       if (Array.isArray(node)) return node.map(walk);
       if (!isMap(node)) return node;
+      /** @type {Schema} */
       const out = {};
       for (const [k, v] of Object.entries(node)) {
         out[k] = NOTES.includes(k)
@@ -242,12 +264,12 @@ export function simplify(schema) {
 
 /** The two formats of a task, written out (writeOut) and simplified past the limit (simplify):
     { input, output, refs, lists, simplified: { input, output } (each { before, after, simplified }) }. */
-export function formatsOf(t) {
+export function formatsOf(/** @type {Task} */ t) {
   const i = writeOut(t.inputSchema, t.step);
   const o = writeOut(t.outputSchema, t.step);
   const si = simplify(i.schema);
   const so = simplify(o.schema);
-  const count = ({ before, after, simplified }) => ({ before, after, simplified });
+  const count = (/** @type {Counted} */ { before, after, simplified }) => ({ before, after, simplified });
   return {
     input: fieldMap(si.schema),
     output: fieldMap(so.schema),
@@ -258,7 +280,11 @@ export function formatsOf(t) {
 }
 
 /** The creation body of one task. model: { modelName, modelProvider }. */
-export function bodyOf(t, model, formats = formatsOf(t)) {
+export function bodyOf(
+  /** @type {Task} */ t,
+  /** @type {Model} */ model,
+  /** @type {{ input: Schema, output: Schema }} */ formats = formatsOf(t)
+) {
   return {
     name: t.name,
     kind: "GENERATIVE",
@@ -273,7 +299,7 @@ export function bodyOf(t, model, formats = formatsOf(t)) {
 }
 
 /** The value of a flag: "--flag value" or "--flag=value"; "" when it is absent. */
-function flagOf(argv, flag) {
+function flagOf(/** @type {string[]} */ argv, /** @type {string} */ flag) {
   const i = argv.findIndex(a => a === flag || a.startsWith(flag + "="));
   if (i < 0) return "";
   return filled(argv[i] === flag ? argv[i + 1] : argv[i].slice(flag.length + 1));
@@ -283,6 +309,7 @@ const MODEL_SENTENCE = `the model of the tasks is not set: give --model-name <na
 
 /** The model of the tasks: the two flags, else the settings file's connector_settings.ai-steps.nexus. Never a name of the
     code. -> { modelName, modelProvider } with "" for a part that is not set. */
+/** @param {{ argv?: string[], settings?: import("../../../server/connectors/contracts/_shapes.mjs").Settings | null }} [given] */
 export function modelOf({ argv = [], settings = null } = {}) {
   const own = settings?.connector_settings?.["ai-steps"]?.nexus ?? {};
   return {
@@ -292,15 +319,15 @@ export function modelOf({ argv = [], settings = null } = {}) {
 }
 
 /** Throws ConnectorError invalid, in words, when a part of the model is missing or the provider is not one the service takes. */
-export function checkModel(model) {
+export function checkModel(/** @type {Model} */ model) {
   if (!model?.modelName || !model?.modelProvider) throw new ConnectorError("invalid", MODEL_SENTENCE);
   if (!PROVIDERS.includes(model.modelProvider))
     throw new ConnectorError("invalid", `the model provider must be one of ${PROVIDERS.join(", ")}`);
 }
 
 /** One line per field of a body: its name and its size (characters of a text, fields and characters of a map). */
-export function bodyLines(body) {
-  const size = v =>
+export function bodyLines(/** @type {{ [key: string]: Json | undefined }} */ body) {
+  const size = (/** @type {Json | undefined} */ v) =>
     typeof v === "string"
       ? `${v.length} characters`
       : isMap(v)
@@ -316,16 +343,20 @@ export function bodyLines(body) {
 
 /** The dry run's words on the formats of formatsOf(): rewritten or kept, the counts of writeOut, which format was
     simplified and the alternative forms of each before and after. */
-export function formatsLine(f) {
+export function formatsLine(/** @type {Exclude<Formats, { stopped: string }>} */ f) {
   const { input: i, output: o } = f.simplified;
   const which = [i.simplified && "input", o.simplified && "output"].filter(Boolean).join(" and ");
   return `${f.refs || f.lists || which ? "rewritten" : "kept as written"} (references written out: ${f.refs}; lists rewritten: ${f.lists}; ${which ? `simplified: ${which}` : "not simplified"}; alternatives: input ${i.before} to ${i.after}, output ${o.before} to ${o.after})`;
 }
 
-const idOf = b =>
-  [b?.id, b?.task?.id, unwrap(b)?.id, unwrap(b)?.task?.id].find(v => typeof v === "string" && v.trim()) ?? null;
+const at = (/** @type {Json | undefined} */ v, /** @type {string} */ k) => (isMap(v) ? v[k] : undefined);
+const idOf = (/** @type {Json} */ b) =>
+  [at(b, "id"), at(at(b, "task"), "id"), at(unwrap(b), "id"), at(at(unwrap(b), "task"), "id")].find(
+    v => typeof v === "string" && v.trim() !== ""
+  ) ?? null;
 
 /** Makes the tasks not set yet; answers [{ step, variable, id, kept }]. model: { modelName, modelProvider }. */
+/** @param {{ env?: import("../../../server/connectors/contracts/_shapes.mjs").Env, plan?: Task[], model?: { modelName?: string, modelProvider?: string }, log?: (line: string) => void }} [given] */
 export async function makeTasks({ env = process.env, plan = planTasks(), model = {}, log = () => {} } = {}) {
   const key = settingOf(env, KEY_VAR);
   const base = settingOf(env, BASE_VAR);
@@ -362,7 +393,10 @@ export async function makeTasks({ env = process.env, plan = planTasks(), model =
   return made;
 }
 
-export async function main(argv = process.argv.slice(2), env = process.env) {
+export async function main(
+  argv = process.argv.slice(2),
+  /** @type {import("../../../server/connectors/contracts/_shapes.mjs").Env} */ env = process.env
+) {
   const plan = planTasks();
   const model = modelOf({ argv, settings: readSettings().settings });
   if (argv.includes("--dry-run")) {
@@ -370,14 +404,15 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       console.log(
         `would make task ${t.name} from ${t.folder} (${t.missing.length ? `not ready: no ${t.missing.join(", ")}` : `prompt ${t.prompt.length} characters, ${t.cases} cases`})`
       );
+      /** @type {Formats} */
       let f;
       try {
         f = formatsOf(t);
       } catch (e) {
-        f = { input: fieldMap(t.inputSchema), output: fieldMap(t.outputSchema), stopped: e.message };
+        f = { input: fieldMap(t.inputSchema), output: fieldMap(t.outputSchema), stopped: messageOf(e) };
       }
       console.log(`  body: ${bodyLines(bodyOf(t, model, f)).join(", ")}`);
-      console.log(f.stopped ? `  formats: stopped: ${f.stopped}` : `  formats: ${formatsLine(f)}`);
+      console.log("stopped" in f ? `  formats: stopped: ${f.stopped}` : `  formats: ${formatsLine(f)}`);
     }
     console.log(
       `${plan.length} tasks, one per step folder; nothing sent (dry run). The lines to set after the real run:`
@@ -386,17 +421,17 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     try {
       checkModel(model);
     } catch (e) {
-      console.log(`before the real run: ${e.message}`);
+      console.log(`before the real run: ${messageOf(e)}`);
     }
     return 0;
   }
   try {
-    const made = await makeTasks({ env, plan, model, log: l => console.log(l) });
+    const made = await makeTasks({ env, plan, model, log: (/** @type {string} */ l) => console.log(l) });
     console.log(`${made.length} tasks, one per step folder. Set these lines, then restart:`);
     for (const l of settingLines(made)) console.log(l);
     return 0;
   } catch (e) {
-    console.log(`set-up stopped: ${e?.code ? e.code + ": " : ""}${e?.message ?? e}`);
+    console.log(`set-up stopped: ${codeOf(e) ? codeOf(e) + ": " : ""}${messageOf(e)}`);
     return 1;
   }
 }

@@ -1,3 +1,10 @@
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Criterion } from "../../domain/hard-rules/must-have-contradicted.mjs" */
+/** @import { Client } from "../../domain/hard-rules/works-at-client.mjs" */
+/** @import { FactorLevel } from "../../domain/ranking/score.mjs" */
+/** What every step of a search needs of the need, read once per job.
+    @typedef {{ needId: string, unit: string | null, needTitle: string, criteria: (Criterion & { text: string, factor: string | null })[],
+      factorLevels: FactorLevel[], clients: Client[], broughtBack: string[] }} NeedContext */
 const NEED_CONTEXT_SQL = `select n.id, n.client_text, n.unit,
   coalesce((select json_agg(json_build_object('id', c.id, 'text', c.text, 'priority', c.priority, 'factor', c.factor) order by c.id)
     from criterion c where c.need_id = n.id), '[]'::json) as criteria,
@@ -9,6 +16,7 @@ const NEED_CONTEXT_SQL = `select n.id, n.client_text, n.unit,
   from need n where n.id = $1`;
 
 /** The need's title for the judge task: the first non-empty line of the client's text, at most 120 characters. */
+/** @param {string | null | undefined} clientText */
 export function needTitleOf(clientText) {
   const line = String(clientText ?? "")
     .split(/\r?\n/)
@@ -17,7 +25,9 @@ export function needTitleOf(clientText) {
   return line ? line.slice(0, 120) : "Need";
 }
 
+/** @param {Database} db @param {string} needId @returns {Promise<NeedContext>} */
 export async function loadNeedContext(db, needId) {
+  /** @type {Rows<{ id: string, clientText: string, unit: string | null, criteria: NeedContext["criteria"], factorLevels: FactorLevel[], clients: Client[], broughtBack: string[] }>} */
   const { rows } = await db.query(NEED_CONTEXT_SQL, [needId]);
   const r = rows[0];
   if (!r) throw new Error(`the need ${needId} of this search no longer exists`);

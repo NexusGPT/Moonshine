@@ -7,7 +7,7 @@ import http from "node:http";
 export const INVENTED_KEY = "invented-renidly-key-7731";
 
 /** An invented search row: every field of shapes.json search_answer.data[0], invented values; a picture address to prove it is dropped. */
-export function row(i, extra = {}) {
+export function row(/** @type {number} */ i, extra = {}) {
   return {
     id: "rn-inv-" + i,
     entity_id: "ent-inv-" + i,
@@ -41,7 +41,7 @@ export function row(i, extra = {}) {
   };
 }
 /** An invented full record: every field of shapes.json profile_answer_data, invented values. */
-export function record(i, extra = {}) {
+export function record(/** @type {number} */ i, extra = {}) {
   return {
     ...row(i),
     background_image: [{ url: "https://pics.invalid/bg-" + i + ".jpg", width: 800, height: 200 }],
@@ -134,14 +134,24 @@ export function record(i, extra = {}) {
   };
 }
 
+/** @typedef {{ path: string, q: { [name: string]: string }, key: string | string[] | null }} Call */
+/** @typedef {{ status: number, body: unknown, headers?: { [name: string]: string } }} Scripted */
+/** @typedef {{ calls: Call[], script: (Scripted | null)[], records: Map<string, unknown>, emails: Map<string, { email: string, catchAll?: boolean, confidence?: string }>, phones: Map<string, unknown>,
+      listFor: (q: { [name: string]: string }) => unknown[], server?: http.Server, base?: string, stop?: () => Promise<void> }} Fake */
 export async function startFake() {
+  /** @type {Fake} */
   const F = { calls: [], script: [], records: new Map(), emails: new Map(), phones: new Map(), listFor: () => [] };
-  const send = (res, status, body, headers = {}) => {
+  const send = (
+    /** @type {http.ServerResponse} */ res,
+    /** @type {number} */ status,
+    /** @type {unknown} */ body,
+    /** @type {{ [name: string]: string }} */ headers = {}
+  ) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(typeof body === "string" ? body : JSON.stringify(body));
   };
-  F.server = http.createServer((req, res) => {
-    const u = new URL(req.url, "http://127.0.0.1"),
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url ?? "", "http://127.0.0.1"),
       q = Object.fromEntries(u.searchParams);
     F.calls.push({ path: u.pathname, q, key: req.headers["x-renidly-apikey"] || null });
     const s = F.script.length ? F.script.shift() : null;
@@ -250,12 +260,16 @@ export async function startFake() {
     }
     return send(res, 404, { success: false, message: "no route" });
   });
-  await new Promise(ok => F.server.listen(0, "127.0.0.1", ok));
-  F.base = `http://127.0.0.1:${F.server.address().port}/api/data/v1`;
+  F.server = server;
+  /** @type {Promise<void>} */
+  const listening = new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  await listening;
+  const address = server.address();
+  F.base = `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}/api/data/v1`;
   F.stop = () =>
     new Promise(ok => {
-      F.server.closeAllConnections();
-      F.server.close(ok);
+      server.closeAllConnections();
+      server.close(() => ok());
     });
   return F;
 }

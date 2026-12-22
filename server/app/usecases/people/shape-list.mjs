@@ -6,6 +6,8 @@
    main list and, separately, on the ruled-out list (its own ranks).
    Out: { rows, ruledOut, crm, counts }. */
 
+/** @import { PeopleArgs, ListRaw, RecordRaw, RawPerson } from "./read-statement.mjs" */
+/** @import { ListData } from "./read-statement.mjs" */
 import { markCounts, orderPeople } from "../../domain/ranking/order.mjs";
 import { thinProfile } from "../../domain/ranking/thin-profile.mjs";
 import { RULE_REASONS, RULES } from "../../domain/ranking/constants.mjs";
@@ -14,14 +16,17 @@ import { RULE_REASONS, RULES } from "../../domain/ranking/constants.mjs";
 const AT_CLIENT_RULES = new Set([RULES.atClient, "works at a client"]);
 const MUST_HAVE_RULES = new Set([RULES.mustHave, "must-have contradicted"]);
 
+/** @param {string} rule @param {string} reason */
 export function ruleText(rule, reason) {
   if (AT_CLIENT_RULES.has(rule)) return RULE_REASONS.atClient;
   if (MUST_HAVE_RULES.has(rule)) return RULE_REASONS.mustHave;
   return reason;
 }
 
-export const statusOf = decision => (decision === "keep" ? "Kept" : decision === "skip" ? "Skipped" : "To review");
+export const statusOf = (/** @type {string | null} */ decision) =>
+  decision === "keep" ? "Kept" : decision === "skip" ? "Skipped" : "To review";
 
+/** @param {RawPerson} raw @param {NonNullable<ListData["need"]>} need */
 function shapeOne(raw, need) {
   const criteria = need ? need.criteria : [];
   const { mustHavesMet, likely } = markCounts({ criteria, marks: raw.marks });
@@ -65,8 +70,10 @@ function shapeOne(raw, need) {
   };
 }
 
+/** @param {ReturnType<typeof shapeOne>[]} items */
 const ranked = items => orderPeople(items).map(it => ({ ...it.row, rank: it.rank }));
 
+/** @param {{ need: ListData["need"], people: RawPerson[], crm: ListData["crm"] }} args */
 export function shapeList({ need, people, crm }) {
   if (!need)
     return {
@@ -92,7 +99,7 @@ export function shapeList({ need, people, crm }) {
       toReview: rows.filter(r => r.status === "To review").length,
       kept: rows.filter(r => r.status === "Kept").length,
       skipped: rows.filter(r => r.status === "Skipped").length,
-      ruledOut: out.filter(it => !it.row.ruledOut.broughtBack).length,
+      ruledOut: out.filter(it => !it.row.ruledOut?.broughtBack).length,
       crm: crm.length
     },
     extras

@@ -2,6 +2,7 @@
    Every row is parsed with its record schema BEFORE any insert; a row the schema refuses, a key the
    schema does not know and an id given twice all stop the load before the database is touched. */
 
+/** @import { Queryable } from "../db/database.mjs" */
 import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.mjs";
 import { snakeKey, needsIdentityKind, IDENTITY_KIND } from "../db/index.mjs";
 
@@ -19,7 +20,7 @@ export class SeedError extends Error {
 }
 
 /** One row: a shorthand for the state files. */
-export const row = (record, value) => [record, value];
+export const row = (/** @type {string} */ record, value) => [record, value];
 
 /**
  * Parses every row with its schema and groups them per table, parents first (the order the rows
@@ -55,7 +56,7 @@ export function prepareRows(rows) {
 }
 
 /** The Moonshine tables of the database: every table of schema public except the migrations ledger. */
-export async function appTables(tx) {
+export async function appTables(/** @type {Queryable} */ tx) {
   const r = await tx.query(
     "select tablename from pg_tables where schemaname = 'public' and tablename <> 'app_migration' order by 1"
   );
@@ -63,7 +64,7 @@ export async function appTables(tx) {
 }
 
 /** jsonb columns per table, read from the live schema (a JS array must reach jsonb as JSON text). */
-async function jsonbColumns(tx) {
+async function jsonbColumns(/** @type {Queryable} */ tx) {
   const r = await tx.query(
     "select table_name, column_name from information_schema.columns where table_schema = 'public' and data_type = 'jsonb'"
   );
@@ -78,7 +79,7 @@ const CHUNK = 200;
  * Keeps only the rows whose id is absent from their table (read inside the caller's transaction).
  * Never changes an existing row: a present id is skipped, whatever its content.
  */
-export async function onlyMissing(tx, prepared) {
+export async function onlyMissing(/** @type {Queryable} */ tx, prepared) {
   const tables = [];
   for (const { table, rows } of prepared.tables) {
     const r = await tx.query(`select id from "${table}" where id = any($1::text[])`, [rows.map(x => x.id)]);
@@ -90,7 +91,7 @@ export async function onlyMissing(tx, prepared) {
 }
 
 /** Inserts the prepared tables in order, a few multi-row statements per table. */
-export async function insertPrepared(tx, prepared) {
+export async function insertPrepared(/** @type {Queryable} */ tx, prepared) {
   const known = new Set(await appTables(tx));
   const jsonb = await jsonbColumns(tx);
   for (const { table, rows } of prepared.tables) {

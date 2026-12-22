@@ -9,7 +9,7 @@ import { productName } from "../../../../server/settings/load.mjs";
 /** The columns every read selects, in one place. */
 export const COLUMNS = "id, kind, name, unit, bench_end, last_interview, interview_notes, recorded_at, sample";
 
-/** @param {import('zod').ZodTypeAny} schema @param {Record<string, unknown>} value @param {string} what */
+/** @template {import('zod').ZodType} S @param {S} schema @param {Record<string, unknown>} value @param {string} what @returns {import('zod').output<S>} */
 const parseOut = (schema, value, what) => {
   const r = schema.safeParse(value);
   if (r.success) return r.data;

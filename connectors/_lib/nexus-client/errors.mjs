@@ -8,7 +8,7 @@
 import { isRecord } from "../outside.mjs";
 
 export class NexusAdapterError extends Error {
-  /** @param {'unavailable'|'refused'|'internal'|'invalid'} code @param {string} message
+  /** @param {'unavailable'|'refused'|'internal'|'invalid'|'not-found'} code @param {string} message
       @param {{ nexusStatus?: number | null, nexusBody?: unknown }} [nexus] */
   constructor(code, message, { nexusStatus = null, nexusBody = null } = {}) {
     super(message);

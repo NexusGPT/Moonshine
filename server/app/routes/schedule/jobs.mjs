@@ -5,23 +5,25 @@
    constant time, read at call time, never logged or answered. Unset: 503 unavailable naming the variable; missing or
    wrong: 401 unauthenticated. An unknown job: 404 not-found. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { TICK_SECRET_HEADER, TICK_SECRET_VAR } from "../campaigns/_tick-guard.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { JOB_NAMES, createRunner } from "../../schedule/index.mjs";
 
-const digest = v => createHash("sha256").update(String(v)).digest();
-const matches = (given, expected) =>
+const digest = (/** @type {string} */ v) => createHash("sha256").update(String(v)).digest();
+const matches = (/** @type {unknown} */ given, /** @type {string} */ expected) =>
   typeof given === "string" && given.trim() !== "" && timingSafeEqual(digest(given.trim()), digest(expected));
 
 /** The clock of the jobs: null in the server (the real clock); a test gives one. */
+/** @type {(() => Date) | null} */
 let clock = null;
-export const setScheduleClockForTests = now => {
+export const setScheduleClockForTests = (/** @type {(() => Date) | null} */ now) => {
   clock = now;
 };
 
-async function handler(ctx) {
+async function handler(/** @type {Ctx} */ ctx) {
   const expected = typeof process.env[TICK_SECRET_VAR] === "string" ? process.env[TICK_SECRET_VAR].trim() : "";
   if (!expected)
     ctx.fail("unavailable", `the outside caller is not set up: the environment variable ${TICK_SECRET_VAR} is not set`);

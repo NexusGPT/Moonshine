@@ -12,13 +12,19 @@
 
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 
-export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-export const bxlDay = expr => `((${expr}) at time zone '${CAMPAIGN_TIME_ZONE}')::date`;
+export const iso = (/** @type {string} */ expr) =>
+  `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const bxlDay = (/** @type {string} */ expr) => `((${expr}) at time zone '${CAMPAIGN_TIME_ZONE}')::date`;
 
-export const NEED_TITLE = (n, cl) =>
+export const NEED_TITLE = (/** @type {string} */ n, /** @type {string} */ cl) =>
   `left(btrim(substring(btrim(${n}.client_text) from '^[^\\n]*')), 120) || coalesce(', ' || ${cl}.name, '')`;
 
-export const CAMPAIGN_NAME = (c, n, cl, t) =>
+export const CAMPAIGN_NAME = (
+  /** @type {string} */ c,
+  /** @type {string} */ n,
+  /** @type {string} */ cl,
+  /** @type {string} */ t
+) =>
   `case when ${c}.need_id is null then 'Pool, ' || coalesce(${t}.name, ${c}.team_id) else coalesce(${NEED_TITLE(n, cl)}, ${c}.need_id) end`;
 
 export const NEW_SINCE_CTE = `
@@ -36,7 +42,7 @@ export const NEW_SINCE_CTE = `
   )`;
 
 /** A run is running while its campaign's need holds an open search job started at or after the run. */
-export const RUN_STATE = (r, c) => `case
+export const RUN_STATE = (/** @type {string} */ r, /** @type {string} */ c) => `case
     when ${r}.failure_reason is not null then 'runfailed'
     when ${c}.need_id is not null and ${r}.people_found = 0 and exists (
       select 1 from search_job sj where sj.need_id = ${c}.need_id and sj.status in ('queued', 'running') and sj.started_at >= ${r}.at
@@ -45,7 +51,7 @@ export const RUN_STATE = (r, c) => `case
     when ${r}.missed is not null then 'runpartial'
     else 'run' end`;
 
-export const RUN_JSON = (r, c) => `jsonb_build_object(
+export const RUN_JSON = (/** @type {string} */ r, /** @type {string} */ c) => `jsonb_build_object(
     'id', ${r}.id, 'campaignId', ${r}.campaign_id, 'at', ${iso(`${r}.at`)}, 'peopleFound', ${r}.people_found,
     'newPeople', ${r}.new_people, 'known', ${r}.people_found - ${r}.new_people, 'asked', ${r}.asked, 'missed', ${r}.missed,
     'failureReason', ${r}.failure_reason, 'state', ${RUN_STATE(r, c)}, 'sample', ${r}.sample)`;

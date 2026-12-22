@@ -7,10 +7,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { twinIdentitiesResponseSchema } from "../../../src/contracts/index.mjs";
 import { ApiError } from "../router.mjs";
+import { faultOf } from "../db/database.mjs";
 import { TWIN_IDENTITIES_FILE } from "./constants.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
+/** @type {import('zod').infer<typeof twinIdentitiesResponseSchema> | null} */
 let cached = null;
 
 /**
@@ -24,15 +26,18 @@ export async function loadTwinIdentities() {
   try {
     parsed = twinIdentitiesResponseSchema.parse(JSON.parse(await readFile(file, "utf8")));
   } catch (e) {
-    console.error(`[identity] test identities unreadable: ${e.message}`);
-    throw new ApiError("unavailable", `the test identities ${TWIN_IDENTITIES_FILE} cannot be read: ${e.message}`);
+    console.error(`[identity] test identities unreadable: ${faultOf(e).message}`);
+    throw new ApiError(
+      "unavailable",
+      `the test identities ${TWIN_IDENTITIES_FILE} cannot be read: ${faultOf(e).message}`
+    );
   }
   cached = parsed;
   return cached;
 }
 
 /** The fixture person with this id, or null. */
-export async function findTwinIdentity(id) {
+export async function findTwinIdentity(/** @type {string} */ id) {
   const { people } = await loadTwinIdentities();
   return people.find(p => p.id === id) ?? null;
 }

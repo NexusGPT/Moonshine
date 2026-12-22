@@ -6,6 +6,8 @@
    back -> conflict; set `brought_back` = { by: caller, at: now, why } (who, when and why together).
    Out: { needId, personId, changes }. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
 import { VISIBLE_NEEDS_CTE } from "../search/sql.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
 
@@ -15,9 +17,12 @@ const ROW_SQL = `with ${VISIBLE_NEEDS_CTE.trim()}
 const LOCK_SQL = `select id from ruled_out where id = $1 for update`;
 const UPDATE_SQL = `update ruled_out set brought_back = $2 where id = $1 and brought_back is null`;
 
+/** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"bring-back-ruled-out">, now: string }} args */
 export async function bringBackRuledOut(tx, { memberId, input, now }) {
   await tx.query(LOCK_SQL, [input.ruledOutId]);
-  const row = (await tx.query(ROW_SQL, [memberId, input.ruledOutId])).rows[0];
+  /** @type {Rows<{ id: string, needId: string, personId: string, broughtBack: object | null }>} */
+  const found = await tx.query(ROW_SQL, [memberId, input.ruledOutId]);
+  const row = found.rows[0];
   if (!row) throw new PeopleRefusal("not-found", "No ruled-out person with this id that you may see", "ruledOutId");
   if (row.broughtBack) throw new PeopleRefusal("conflict", "This person is already brought back", "ruledOutId");
   const broughtBack = { by: memberId, at: now, why: input.why.trim() };

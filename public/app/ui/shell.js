@@ -1,6 +1,7 @@
 /*
    The kit draws its own menu. This file replaces the items after the kit has started. It changes no kit file.
    An item whose screen is not drawn yet answers "soon". */
+/** @import { Need } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPWORDS } from "./words.js";
 import { APPMARK } from "../_kit/brand.js";
@@ -11,7 +12,9 @@ import { O01INBOX } from "./screen-inbox.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
-export let APPSIDEBAR, O01AUTOTIP, O01SIDEBAR;
+export let APPSIDEBAR,
+  /** @type {boolean} */ O01AUTOTIP,
+  /** @type {{ drawMs: number | null; lastDrawMs: number | null; sig: string; refresh?: () => void; sync?: () => void; openClient?: (name: string) => void; st?: ReturnType<typeof setTimeout> }} */ O01SIDEBAR;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -25,7 +28,8 @@ export function start() {
     const to = go => (SC[go] ? `data-go="${go}"` : `data-act="soon"`);
     const it = ([go, label, icon, cnt, cls]) =>
       `<a class="ni ${cls || ""}" ${to(go)} data-tip-r="${label}">${K.ic(icon)}<span class="t">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</a>`;
-    const grp = (g, items) => `${g ? `<div class="glabel">${g}</div>` : ""}${items.map(it).join("")}`;
+    const grp = (/** @type {string} */ g, /** @type {string[][] | (string | number)[][]} */ items) =>
+      `${g ? `<div class="glabel">${g}</div>` : ""}${items.map(it).join("")}`;
     nav.innerHTML =
       grp("", [
         ["o01-home", "Home", "house"],
@@ -130,24 +134,25 @@ export function start() {
     const X = shared.O01(K),
       esc = K.esc,
       SB = (O01SIDEBAR = { drawMs: null, lastDrawMs: null, sig: "" });
-    const svg = (p, c) =>
+    /** @param {string} [c] */
+    const svg = (/** @type {string} */ p, c) =>
       `<svg class="${c || ""}" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-    const IC = {
-      chv: svg('<path d="m9 18 6-6-6-6"/>', "chv"),
-      plus: svg('<path d="M5 12h14M12 5v14"/>'),
-      bld: svg(
-        '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>',
-        "ic"
-      ),
-      review: svg(
-        '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
-      ),
-      replies: svg('<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>'),
-      people: svg(
-        '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
-      ),
-      run: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>')
-    };
+    const /** @type {{ [key: string]: string }} */ IC = {
+        chv: svg('<path d="m9 18 6-6-6-6"/>', "chv"),
+        plus: svg('<path d="M5 12h14M12 5v14"/>'),
+        bld: svg(
+          '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+          "ic"
+        ),
+        review: svg(
+          '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
+        ),
+        replies: svg('<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>'),
+        people: svg(
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+        ),
+        run: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>')
+      };
     /* ---- kept for the person ---- */
     const keep = {
       get() {
@@ -214,16 +219,16 @@ export function start() {
      (APP.NEEDS(), the kit's invented needs) is left out unless it was made in this app (O01NEEDMADE) or from a CRM request (boId): a
      database saved while the app ran on the sample data keeps those needs. Clients stand most recent need first (a need made later stands later in
      X.needs). SAMPLE mode: unchanged (by name, every need). */
-    const normC = s =>
+    const normC = (/** @type {string} */ s) =>
       String(s || "")
         .trim()
         .toLowerCase();
     const SAMPLEC =
       null; /* empty-states r3: a sample need a store kept is hidden by O01X itself (data.js, hideList); a real need of a client the sample also names shows */
-    const trueNeed = n =>
+    const trueNeed = (/** @type {Need} */ n) =>
       !SAMPLEC || !SAMPLEC.has(normC(n.client)) || !!n.boId || !!(O01NEEDMADE && O01NEEDMADE.has(n));
     /* need-close r1 (C7, C10): the side bar lists the open needs only; a closed need is under Closed on the Needs page */
-    const openNeed = n => X.needOpen(n);
+    const openNeed = (/** @type {Need} */ n) => X.needOpen(n);
     const openCount = () => (X.needs || []).filter((n, i) => openNeed(n) && !X.isHidden(X.needs, i)).length;
     const model = () => {
       const rm = repliesByNeed(),
@@ -272,9 +277,18 @@ export function start() {
     /* the next run of the searches of need n, as the Searches screen writes it in its tile "Next run" (screen-searches.js O01SRNEXT) */
     const run = n => (O01SRNEXT ? O01SRNEXT(X, n) : "None");
     /* ---- drawing ---- */
-    const tag = (v, k) => (v ? `<span class="sbt ${k}">${v}</span>` : "");
+    const tag = (v, /** @type {string} */ k) => (v ? `<span class="sbt ${k}">${v}</span>` : "");
     const cTag = c => (c.w ? tag(c.w, "b") : c.needs.length ? tag(c.needs.length, "q") : "");
-    const kline = (id, go, ic, label, v, cls, arg) =>
+    /** @param {string} [cls] @param {string} [arg] */
+    const kline = (
+      /** @type {string} */ id,
+      /** @type {string} */ go,
+      /** @type {string} */ ic,
+      /** @type {string} */ label,
+      v,
+      cls,
+      arg
+    ) =>
       `<a class="o01cl-k" data-sb-k="${id}" ${arg ? `data-sb-go="${go}" data-sb-arg="${arg}"` : `data-go="${go}"`}>${IC[ic]} ${label} <b class="${cls || ""}">${v}</b></a>`;
     const info = e =>
       `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", O01NEED ? O01NEED.count(e.n) : 0, "", "tab=people")}${kline("run", "o01-searches", "run", "Next run", esc(run(e.n)))}</div>`;
@@ -283,7 +297,7 @@ export function start() {
       O01NEEDCLOSE
         ? `<button type="button" class="o01cl-dots" data-sb-dots aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${esc(e.n.need)}">${svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</button>`
         : "";
-    const nline = (e, on) =>
+    const nline = (e, /** @type {boolean} */ on) =>
       `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t" data-tip="${esc(e.n.need)}">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;
     const openNeedOf = () => X.open && M.flatMap(c => c.needs).find(e => e.n === X.open);
     const ctxEmpty = () => `<div class="o01cl-e"><b>No need yet</b><a data-sb-new>New need for this client</a></div>`;
@@ -349,7 +363,7 @@ export function start() {
       const head = () =>
         `<div class="me-mh" role="presentation"><b>${K.esc(nameOf())}</b><small title="${K.esc(mailOf())}">${K.esc(mailOf())}</small></div><hr role="separator">`;
       const items = () => [...pop().querySelectorAll("[role=menuitem]")];
-      function show(focusFirst) {
+      function show(/** @type {boolean} */ focusFirst) {
         const c = chip();
         if (!c) return;
         K.popUp(
@@ -363,7 +377,7 @@ export function start() {
           if (f) f.focus();
         }
       }
-      function hide(back) {
+      function hide(/** @type {boolean} */ back) {
         if (busy) return;
         if (pop()) pop().classList.remove("on");
         const c = chip();
@@ -379,7 +393,7 @@ export function start() {
         if (chip()) K.popUpAt(chip()); /* the menu grows upward: its bottom edge stays 6 px above the chip */
         m.querySelector("[data-me-stay]").focus();
       }
-      async function signOut(force) {
+      async function signOut(/** @type {boolean} */ force) {
         if (busy) return;
         busy = true;
         const m = pop().querySelector(".me-menu");
@@ -527,7 +541,7 @@ export function start() {
       SB.lastDrawMs = ms;
       if (SB.drawMs == null) SB.drawMs = ms;
     };
-    const fade = sc =>
+    const fade = (/** @type {Element | null | EventTarget} */ sc) =>
       sc.classList.toggle(
         "more",
         sc.scrollHeight > sc.clientHeight + 2 && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2
@@ -589,7 +603,7 @@ export function start() {
       const total = M.reduce((a, c) => a + c.w, 0);
       mini.innerHTML = `${IC.bld}<span class="t">Clients</span>${tag(total, "b")}`;
     };
-    const setExp = (c, on) => {
+    const setExp = (c, /** @type {boolean} */ on) => {
       c.dataset.exp = String(on);
       c.querySelectorAll("[aria-expanded]").forEach(b => b.setAttribute("aria-expanded", String(on)));
     };
@@ -719,12 +733,12 @@ export function start() {
     drawGroup();
     /* ---- the search at the top: needs first, then clients, then people, then what can be run (Enter opens the first line) ---- */
     const cl = () => document.getElementById("cl"),
-      esx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      esx = (/** @type {string} */ s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const mark = (t, q) => esc(t).replace(new RegExp("(" + esx(esc(q)) + ")", "ig"), "<mark>$1</mark>");
-    const row = (id, t, sub, extra) =>
+    const row = (/** @type {string} */ id, /** @type {string} */ t, /** @type {string} */ sub, extra) =>
       `<div class="co o01sx-r" data-sx="${esc(id)}"><span class="o01cl-d ${extra || ""}"></span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="sp"></span></div>`;
     let sxI = 0;
-    const sxOn = i => {
+    const sxOn = (/** @type {number} */ i) => {
       const rs = [...cl().querySelectorAll(".co")];
       sxI = Math.max(0, Math.min(rs.length - 1, i));
       rs.forEach((r, k) => r.classList.toggle("on", k === sxI));
@@ -836,7 +850,7 @@ export function start() {
    (the Inbox), "Open the full profile" shows the person panel as a popup, with a button that expands it to the full window. */
   (function () {
     if (!("showPopover" in HTMLElement.prototype)) return; /* older browsers keep the layer inside the page */
-    const show = el => {
+    const show = (/** @type {Element | HTMLElement} */ el) => {
       try {
         if (!el.matches(":popover-open")) el.showPopover();
         return true;
@@ -844,7 +858,7 @@ export function start() {
         return false;
       }
     };
-    const hide = el => {
+    const hide = (/** @type {HTMLElement} */ el) => {
       try {
         if (el.matches(":popover-open")) el.hidePopover();
       } catch (e) {
@@ -957,7 +971,7 @@ export function start() {
     const MQ = window.matchMedia("(max-width:760px)"),
       esc = K.esc;
     const BAR = ["o01-home", "o01-needs", "o01-people", "o01-inbox"];
-    const show = el => {
+    const show = (/** @type {null | Element | HTMLDivElement | HTMLElement} */ el) => {
       try {
         if (!el.matches(":popover-open")) el.showPopover();
         return true;
@@ -965,26 +979,26 @@ export function start() {
         return false;
       }
     };
-    const hide = el => {
+    const hide = (/** @type {HTMLDivElement | HTMLElement | Element | null} */ el) => {
       try {
         if (el.matches(":popover-open")) el.hidePopover();
       } catch (e) {
         /* already closed */
       }
     };
-    const lift = el => {
+    const lift = (/** @type {null | Element | HTMLDivElement | HTMLElement} */ el) => {
       if (!el.hasAttribute("popover")) el.setAttribute("popover", "manual");
       return show(el);
     };
-    const drop = el => {
+    const drop = (/** @type {HTMLDivElement | HTMLElement | Element} */ el) => {
       hide(el);
       el.removeAttribute("popover");
     };
-    let bar = null,
+    let /** @type {HTMLElement | null} */ bar = null,
       sheet = null,
       sig = "";
     /* ---- the bottom bar ---- */
-    const sideItem = go => side.querySelector(`.nav .ni[data-go="${go}"]`);
+    const sideItem = (/** @type {string} */ go) => side.querySelector(`.nav .ni[data-go="${go}"]`);
     function drawBar() {
       if (!bar) return;
       const cur =
@@ -1016,7 +1030,7 @@ export function start() {
       sig = "";
       drawBar();
     }
-    function closeMore(back) {
+    function closeMore(/** @type {boolean} */ back) {
       if (!sheetOpen()) return;
       side.style.transform = "";
       hide(side);
@@ -1027,13 +1041,13 @@ export function start() {
       if (back && m) m.focus();
     }
     /* ---- the top bar ---- */
-    const lastCrumb = c => {
+    const lastCrumb = (/** @type {Element} */ c) => {
       const els = [...c.children].filter(
         e => !e.classList.contains("ic") && e.tagName !== "svg" && e.textContent.trim()
       );
       return els[els.length - 1];
     };
-    const actLabel = b =>
+    const actLabel = (/** @type {Element} */ b) =>
       (b.getAttribute("aria-label") || b.dataset.tip || b.textContent || "").replace(/\s+/g, " ").trim();
     const others = () =>
       [...top.querySelectorAll(".tacts > :is(button,a)")].filter(
@@ -1081,7 +1095,7 @@ export function start() {
       if (n.clientWidth < 96 && n.scrollWidth > n.clientWidth) p.classList.add("o01tb-io");
     }
     /* ---- a sheet of this file: the other actions of the top bar ---- */
-    let acts = null;
+    let /** @type {HTMLDivElement | null} */ acts = null;
     function openActs(from) {
       const list = others();
       if (!list.length) return;
@@ -1098,7 +1112,7 @@ export function start() {
       const f = acts.querySelector("button");
       if (f) f.focus();
     }
-    function closeActs(back) {
+    function closeActs(/** @type {boolean} */ back) {
       if (!acts) return;
       const a = acts;
       acts = null;
@@ -1181,7 +1195,10 @@ export function start() {
       if (MQ.matches) fit();
     });
     /* the clicks: More, the bottom bar, the top bar's own buttons, and a tap on a backdrop (the click lands on the lifted box, outside its content) */
-    const outside = (el, e) => {
+    const outside = (
+      /** @type {Element | HTMLDivElement | EventTarget | HTMLElement} */ el,
+      /** @type {PointerEvent} */ e
+    ) => {
       const r = el.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };

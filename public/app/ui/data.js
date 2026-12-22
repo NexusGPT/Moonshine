@@ -3,6 +3,7 @@
    REAL: need 0 (the need of data.js), its four criteria, its ten people.
    Sources of a search: the people search and the CRM. Earlier searches are always included.
    SAMPLE: every other need, every team of a client, every search, week figure, task, CRM record and filter value. */
+/** @import { App, EvaluationStatus, Need, Needs, Person, ScoreSettings } from "../../../src/screen-types.ts" */
 import { DATA_VERSION } from "../_data/data.js";
 import { APPBOOT, AppStore } from "./store.js";
 import { APPSERVICE, APPWORDS } from "./words.js";
@@ -15,20 +16,44 @@ import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.js";
 
-export let O01CLOCK,
-  O01CO,
-  O01FOUNDRAW,
-  O01FOUNDRAWS,
-  O01ICON,
-  O01KEPT,
-  O01LOGO,
-  O01M,
-  O01ME,
-  O01MODE,
-  O01NEEDSHUT,
-  O01SAMPLEN,
-  O01SNAME,
-  O01X;
+/**
+ * @typedef {{ mode: string, available: boolean, reason: string | null, unread?: boolean, part?: string }} ModeAnswer
+ * @typedef {{ name: string, named: boolean, email: string | null, role: string | null, team: string | null, id: string | null }} SignedIn
+ * @typedef {{ nm(s: unknown): string, pk(t: unknown, c: unknown): string, pairs: Set<string>, crm: Set<string>, fresh: number }} SampleNeeds
+ * @typedef {{ todayAt(ago?: number | string, rank?: number): string, todayIn(ahead?: number | string): string }} Clock
+ * @typedef {{ host(d: unknown): string, src(d: unknown): string, img(d: unknown, edge?: number): string, box(d: unknown): string }} CompanyIcon
+ * @typedef {{ id: string, at: string, name: string }} KeptLogo
+ * @typedef {{ find(id: unknown, name: unknown): KeptLogo | null, img(e: KeptLogo): string, attrs(id: unknown, name: unknown): string, url(e: KeptLogo): string, state(): string, size(): number }} KeptLogos
+ * @typedef {{ open(n: Need | null | undefined): boolean, shut(n: Need | null | undefined): boolean, label(n: Need | null | undefined): string, tone(n: Need | null | undefined): string }} NeedShut
+ */
+/** @type {Clock} */
+export let O01CLOCK;
+/** @type {(K: App, name?: string | null, site?: string | null) => string} */
+export let O01CO;
+/** @type {Map<string, string>} */
+export let O01FOUNDRAW;
+/** @type {Map<string, string[]>} */
+export let O01FOUNDRAWS;
+/** @type {CompanyIcon} */
+export let O01ICON;
+/** @type {KeptLogos} */
+export let O01KEPT;
+/** @type {(K: App, n: Need | null | undefined, size?: string) => string} */
+export let O01LOGO;
+/** @type {ScoreSettings} */
+export let O01M;
+/** @type {SignedIn} */
+export let O01ME;
+/** @type {ModeAnswer} */
+export let O01MODE;
+/** @type {NeedShut} */
+export let O01NEEDSHUT;
+/** @type {SampleNeeds} */
+export let O01SAMPLEN;
+/** @type {(s: unknown) => unknown} */
+export let O01SNAME;
+/** @type {Needs} */
+export let O01X;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -50,6 +75,7 @@ export function start() {
     const ST = AppStore;
     if (!ST || ST.off) return { mode: "sample", available: false, reason: "store off" };
     const start = typeof ST.startStatus === "function" ? ST.startStatus() : 0;
+    /** @param {boolean} [unread] */
     const real = (available, reason, unread) => ({
       mode: "real",
       available: available === true,
@@ -66,7 +92,7 @@ export function start() {
         true
       );
     /* from here the app's own documents were read (start 200): a failing mode answer is the CRM's part only (part "crm": the line says so) */
-    const crm = reason => Object.assign(real(false, reason, true), { part: "crm" });
+    const crm = (/** @type {string} */ reason) => Object.assign(real(false, reason, true), { part: "crm" });
     try {
       const B = APPBOOT && APPBOOT.crm; /* the answer came with the start read of store.js (v3/boot): no request here */
       const x = B ? null : answerOf("/api/v3/crm");
@@ -215,8 +241,9 @@ export function start() {
    order of several times that fall before midnight). todayIn(minutesAhead) "HH:MM" of now plus minutesAhead, at most 23:59 of today.
    A global like O01ICON: the kit object (K) is made later, by the kit's app.js, and screen files read these at their own load. */
   O01CLOCK = (() => {
-    const hm = t => `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-    const todayAt = (ago, rank = 0) => {
+    const hm = (/** @type {Date} */ t) =>
+      `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+    const todayAt = (/** @type {string | number | undefined} */ ago, rank = 0) => {
       const now = new Date(),
         m = new Date(now);
       m.setHours(0, 0, 0, 0);
@@ -224,7 +251,7 @@ export function start() {
       if (t < m) t = new Date(m.getTime() + (+rank || 0) * 6e4);
       return hm(t > now ? now : t);
     };
-    const todayIn = ahead => {
+    const todayIn = (/** @type {string | number | undefined} */ ahead) => {
       const now = new Date(),
         e = new Date(now);
       e.setHours(23, 59, 0, 0);
@@ -240,7 +267,7 @@ export function start() {
      A screen changes one of them in place, then calls X.save("<name>"), for example X.save("needs"). People live in K.D: X.save("data"). */
     const ST = AppStore,
       XV = "1." + (DATA_VERSION || 1),
-      keep = (k, v) => ST.get("x." + k, v, XV);
+      keep = (/** @type {string} */ k, v) => ST.get("x." + k, v, XV);
     const CT = [
       "Team North",
       "Team South",
@@ -267,10 +294,11 @@ export function start() {
     /* The sample agency's own people (the seed's lines of "data": id "sample-<n>" with a roster id) and its need (marked seed "sample" by
      scripts/seed-sample.mjs) show only while the settings name the sample CRM connector. Under another CRM they are kept aside: shown in
      no list, the people written back as read at every save of "data" (SASIDE, added by the people list's toJSON), never deleted. */
-    const sampleP = p => !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string",
+    const sampleP = (/** @type {Person} */ p) =>
+        !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string",
       sampleN = n => !!n && n.seed === "sample";
-    let otherCrm =
-      null; /* asked once, only when a sample line is held: the settings' CRM connector (the app part of the start read of store.js, else GET /api/v3/boot/app, with the session) */
+    let /** @type {boolean | null} */ otherCrm =
+        null; /* asked once, only when a sample line is held: the settings' CRM connector (the app part of the start read of store.js, else GET /api/v3/boot/app, with the session) */
     const OTHERCRM = () => {
       if (otherCrm === null)
         otherCrm = (() => {
@@ -308,8 +336,8 @@ export function start() {
             : n.last_run)(/^today (\d{1,2}):(\d{2})$/i.exec(n.last_run || ""))
     })); /* SAMPLE: a need without a last run gets one */
     /* SAMPLE: the first and the third client get two needs each. */
-    const byT = t => needs.find(n => n.need === t),
-      put = (t, client, team) => {
+    const byT = (/** @type {string} */ t) => needs.find(n => n.need === t),
+      put = (/** @type {string} */ t, /** @type {string} */ client, /** @type {string} */ team) => {
         const n = byT(t);
         if (n && client) {
           n.client = client;
@@ -373,7 +401,7 @@ export function start() {
       VDENSE = new Set(["toSorted", "toReversed", "toSpliced", "with"]);
     const hideList = (raw, hid) => {
       if (!HIDE_SAMPLE || !Array.isArray(raw)) return raw;
-      const num = k => typeof k === "string" && /^\d+$/.test(k),
+      const num = (/** @type {string | symbol} */ k) => typeof k === "string" && /^\d+$/.test(k),
         H = i => hid(raw[i], i);
       {
         let any = false;
@@ -489,15 +517,18 @@ export function start() {
         state: "Done"
       }
     ];
-    const sameAs = (r, o) => {
+    const sameAs = (
+      r,
+      /** @type {{ name: string; src: string; ic: string; sched: string; found: number; fresh: number; state: string; }} */ o
+    ) => {
       const a = Object.keys(r).sort(),
         b = Object.keys(o).sort();
       return JSON.stringify(a) === JSON.stringify(b) && a.every(k => JSON.stringify(r[k]) === JSON.stringify(o[k]));
     };
     const atPlace = v => (v != null && v !== "" && Number.isInteger(+v) ? +v : null);
-    const pairNeed = n => !!n && !n.boId && SN.pairs.has(SN.pk(n.need, n.client));
+    const pairNeed = (/** @type {Need} */ n) => !!n && !n.boId && SN.pairs.has(SN.pk(n.need, n.client));
     const sampleSearch0 = s => !!s && atPlace(s.need) == null && SSR.some(o => sameAs(s, o));
-    const changed = (n, i) =>
+    const changed = (/** @type {Need} */ n, /** @type {number} */ i) =>
       (Array.isArray(n.people) && n.people.length > 0) ||
       (Array.isArray(n.added) && n.added.length > 0) ||
       !!(n.critOK && n.critOK.at) ||
@@ -532,7 +563,7 @@ export function start() {
       ? { labels: weeks0.labels, linkedin: weeks0.labels.map(() => 0), app: weeks0.labels.map(() => 0), recent: 0 }
       : weeks0;
     const P = K.P,
-      by = s => P.filter(p => K.stage(p) === s);
+      by = (/** @type {string} */ s) => P.filter(p => K.stage(p) === s);
     const N0 = needs[0] || {};
     const tasks = REAL
       ? []
@@ -1089,13 +1120,13 @@ export function start() {
         return MS;
       }
     };
-    const legacyCrit = n =>
+    const legacyCrit = (/** @type {Need} */ n) =>
       !REAL &&
       !!n &&
       n.i < SEED0 &&
       (n.i === 0 || (+n.found || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
     const NOST = { ids: [], so: [], S: { w: {}, neutral: 3, from: "hand" } }; /* real mode with no need: nothing */
-    const stateOf = n => {
+    const stateOf = (/** @type {Need} */ n) => {
       if (!n) return REAL ? NOST : SAM;
       if (legacyCrit(n) && !n.cr) return SAM;
       if (!n.cr || typeof n.cr !== "object")
@@ -1105,7 +1136,8 @@ export function start() {
       if (!n.cr.S.w) n.cr.S.w = {};
       return n.cr;
     };
-    let CUR = null,
+    let /** @type {{ ids: string[] | undefined; so: string[] | undefined; readonly S: ScoreSettings; } | null} */ CUR =
+        null,
       SS = MS;
     const critBack = () => {
       if (!CUR) return;
@@ -1114,7 +1146,9 @@ export function start() {
       CUR.ids = [...crit.map(c => c.id), ...wait];
       CUR.so = scored.map(c => c.id);
     };
-    const critFill = st => {
+    const critFill = (
+      /** @type {{ ids: string[] | undefined; so: string[] | undefined; readonly S: ScoreSettings; }} */ st
+    ) => {
       const cs = (st.ids || []).filter(id => POOL.has(id)).map(id => POOL.get(id)),
         so = Array.isArray(st.so) ? st.so : [],
         at = c => {
@@ -1130,10 +1164,10 @@ export function start() {
      The sample need's invented people carry their verdicts in their own record (evaluation) and are never read. A person of the need
      with no reading of these criteria yet is asked for in the background once the criteria are confirmed (askFor): never everyone the page
      holds, only who is in the need, or whom a screen names (X.judge). A screen learns of a new reading by "app:readings" ({ id }). */
-    const needKey = n => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
+    const needKey = (/** @type {Need} */ n) => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
     const noAi = APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
-    const verdict = (p, c) => {
+    const verdict = (/** @type {Person} */ p, c) => {
       const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
       return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);
     };
@@ -1249,7 +1283,7 @@ export function start() {
             get: (t, k, r) =>
               k === "linkedin" || k === "app" ? t[k].map(() => 0) : k === "recent" ? 0 : Reflect.get(t, k, r)
           });
-    const X = (O01X = {
+    O01X = {
       needs,
       open: needs[UI.open] || needs.find(() => true),
       ui: UI,
@@ -1272,8 +1306,9 @@ export function start() {
       },
       /* X.judge(people, need): the AI reads these people against the need's criteria (default: the open need); resolves when it is done */
       judge: (ps, n) => readPeople(ps || [], n)
-    });
-    const critUse = n => {
+    };
+    const X = O01X;
+    const critUse = (/** @type {Need} */ n) => {
       const st = stateOf(n);
       if (st === CUR) return;
       critBack();
@@ -1300,9 +1335,9 @@ export function start() {
     const GA = X.groups,
       GV = ["inc", "exc", "range", "expr", "pin", "oi", "prof"],
       GC = new WeakMap();
-    const sgShared = n => !n || (!REAL && n.i === 0);
-    const sgOwn = n => !!n && !sgShared(n);
-    const sgOf = n => {
+    const sgShared = (/** @type {Need} */ n) => !n || (!REAL && n.i === 0);
+    const sgOwn = (/** @type {null | Need} */ n) => !!n && !sgShared(n);
+    const sgOf = (/** @type {null | Need} */ n) => {
       if (n.sg && typeof n.sg === "object" && !Array.isArray(n.sg)) return n.sg;
       const seed = !REAL && n.i < SEED0 && ((+n.found || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
       n.sg = {};
@@ -1316,7 +1351,7 @@ export function start() {
         });
       return n.sg;
     };
-    const groupsOf = n => {
+    const groupsOf = (/** @type {null | Need} */ n) => {
       if (!sgOwn(n)) return GA;
       let a = GC.get(n);
       if (a) return a;
@@ -1416,13 +1451,13 @@ export function start() {
       const o = ((n && n.own) || []).find(b => b && b.me) || ((n && n.own) || [])[0] || {};
       return o.n || o.name || o.short || "the member of the need";
     };
-    const critOK = n => {
+    const critOK = (/** @type {Need} */ n) => {
       n = n || X.open;
       if (!n) return null;
       if (n.critOK && n.critOK.at) return n.critOK;
       return n.critOK === undefined && n.i < SEEDN ? { at: SAMPLE_AT, by: meName(n), sample: true } : null;
     };
-    const confirmCrit = n => {
+    const confirmCrit = (/** @type {Need} */ n) => {
       n = n || X.open;
       if (!n) return null;
       n.critOK = { at: new Date().toISOString(), by: meName(n) };
@@ -1466,8 +1501,8 @@ export function start() {
      never an invented value. In sample mode and with nostore=1 no helper calls: it resolves { available: false, reason }. */
     const bo =
       X.crm; /* stays the list of open CRM requests the screens read (empty in real mode); the helpers hang on it */
-    const off = why => Promise.resolve({ available: false, reason: why });
-    const call = async (method, route, body) => {
+    const off = (/** @type {string | null} */ why) => Promise.resolve({ available: false, reason: why });
+    const call = async (/** @type {string} */ method, /** @type {string} */ route, body) => {
       if (!ST || ST.off) return off("store off");
       if (!REAL) return off("sample mode: the CRM is not read");
       if (!CRM) return off(noCrmWhy());
@@ -1675,7 +1710,8 @@ export function start() {
       "runId",
       "lite"
     ]; /* renidly-info (B5, B6): the source "renidly", the run that found the person (its "Get full info" asks that run), and lite (record not read) */
-    const mkFound = (id, r, marks) => {
+    /** @param {Partial<Person>} [marks] */
+    const mkFound = (/** @type {string} */ id, r, marks) => {
       const q = {
         ...JSON.parse(JSON.stringify(r.person || {})),
         id,
@@ -1739,7 +1775,7 @@ export function start() {
     if (REAL && FOUND) {
       /* the j-th line of an id from the end takes the j-th text of that id from the end (each line its own text) */
       const rawFrom = new Map(),
-        rawOf = id => {
+        rawOf = (/** @type {string} */ id) => {
           const L = O01FOUNDRAWS && O01FOUNDRAWS.get(id);
           const j = rawFrom.get(id) || 0;
           rawFrom.set(id, j + 1);
@@ -1768,7 +1804,7 @@ export function start() {
        (a key per need) merged key by key; a line whose marks differ from the first's is also written back as read (FKEEP) */
       {
         const nth = new Map(),
-          rawOfX = id => {
+          rawOfX = (/** @type {string} */ id) => {
             const L = O01FOUNDRAWS && O01FOUNDRAWS.get(id),
               j = nth.get(id) || 0;
             nth.set(id, j + 1);
@@ -1825,7 +1861,7 @@ export function start() {
     /* one save of document key, told: true once the store wrote it, false when the save failed (the store's error changed, or none after 15 s) */
     /* The page going away while the write still waits: true at once, so the change that waits on it (a found person put in the need) is made
      and leaves with the page's last writes, the document among them (AppStore.onLeave) */
-    const saveTold = key =>
+    const saveTold = (/** @type {string} */ key) =>
       new Promise(res => {
         let end = false;
         const e0 = ST.error ? ST.error() : null,
@@ -1914,6 +1950,7 @@ export function start() {
        of this id pushed meanwhile (two adds that overlapped the record's save), or an older People Data Labs line of it (pdl, no xf; the load leaves
        it too, see above), is the person: no second line of one id */
       const show = () => {
+        /** @type {Partial<Person>} */
         const marks = {};
         for (let i = FASIDE.length - 1; i >= 0; i--) {
           const l = FASIDE[i];
@@ -1977,7 +2014,7 @@ export function start() {
     /*
      Read once, only when CRM can be read. Roles: the CRM's director is the lead role of the settings, every other role the recruiter role (ui/words.js, APPWORDS).
      The signed-in person is the line the server flagged with me: true (the answer holds no email); then O01ME gets the name, role and team. The event "app:team" fires. */
-    const RW = k => (APPWORDS ? APPWORDS.role(k) : ""),
+    const RW = (/** @type {string} */ k) => (APPWORDS ? APPWORDS.role(k) : ""),
       ROLEL = {
         get director() {
           return RW("lead");
@@ -2167,7 +2204,7 @@ export function start() {
     ];
     X.needOpen = n => !!n && n.state !== "closed";
     X.openNeeds = () => {
-      const o = [];
+      const /** @type {{ n: Need; i: number; }[]} */ o = [];
       (X.needs || []).forEach((n, i) => {
         if (X.needOpen(n) && !X.isHidden(X.needs, i)) o.push({ n, i });
       });
@@ -2196,7 +2233,7 @@ export function start() {
      its id is one of the six AND its name and its ready sequence are the sample's (s1: "<a sample need title>, first touch", marked real by build).
      A sequence a person made or copied gets the id "d<number>", and a sample one the person renamed keeps showing. Sequences are found by id, never
      by place, so a new one may go first in the stored list (the screen puts it there itself). */
-    const SEQ0 = {
+    const /** @type {{ [key: string]: string[] }} */ SEQ0 = {
         s2: ["Bid managers, paid message first", "Paid message first"],
         s3: ["Young engineers, February start", "Young graduate"],
         s4: [`Validation engineers, ${APPSERVICE.email} only`, `${APPSERVICE.emailHead} only`],
@@ -2257,7 +2294,7 @@ export function start() {
     return { host, src, img, box: d => (src(d) ? ' style="position:relative"' : "") };
   })();
   /* The tile of a company: its first letter, with the icon of its website over it when there is one. */
-  O01CO = (K, name, site) => {
+  O01CO = (/** @type {App} */ K, name, site) => {
     const c = String(name || "").trim();
     return `<i class="o01ct"${O01ICON.box(site)}>${K.esc((c[0] || "?").toUpperCase())}${O01ICON.img(site, 1)}</i>`;
   }; /* edge 1: the icon covers the 1 px border of .o01ct */
@@ -2293,7 +2330,7 @@ export function start() {
     /* the tile's marks: the client's id and name, so the list arriving later finds the tile */
     const attrs = (id, name) =>
       K.state === "off" ? "" : ` data-o01lg="${esc(nk(name))}"${id ? ` data-o01lg-id="${esc(id)}"` : ""}`;
-    let io = null;
+    let /** @type {IntersectionObserver | null} */ io = null;
     const arm = el => {
       const u = el.getAttribute("data-o01lg-src");
       if (!u) return;
@@ -2325,7 +2362,7 @@ export function start() {
       );
       el.setAttribute("src", u);
     };
-    const scan = root => {
+    const scan = (/** @type {Element | Node | HTMLElement} */ root) => {
       if (root.matches && root.matches("img[data-o01lg-src]")) arm(root);
       if (root.querySelectorAll) root.querySelectorAll("img[data-o01lg-src]").forEach(arm);
     };
@@ -2406,7 +2443,7 @@ export function start() {
     }
     return { find, img, attrs, url, state: () => K.state, size: () => byId.size };
   })();
-  O01LOGO = (K, n, size = "") => {
+  O01LOGO = (/** @type {App} */ K, n, size = "") => {
     if (!n) return ""; /* real mode on the first day: no need yet */
     const L = O01KEPT,
       id = n.clientId != null ? String(n.clientId) : "",
@@ -2552,7 +2589,7 @@ export function start() {
    open(n): X.needOpen(n). shut(n): a need that exists and is not open. label(n), tone(n): the text and the tone of X.needClosed(n). */
   O01NEEDSHUT = (() => {
     const DX = () => O01X || (shared.O01 && APP ? shared.O01(APP) : null),
-      cl = n => {
+      cl = (/** @type {null | Need | undefined} */ n) => {
         const X = DX();
         return X && X.needClosed ? X.needClosed(n) : null;
       };

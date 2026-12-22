@@ -7,8 +7,19 @@
 
 import { rawWords, stem } from "./text.mjs";
 
+/** The four text fields of a person. @typedef {"t" | "s" | "o" | "c"} Field
+    The postings of a word: the people (by place) it is in, and how often in each.
+    @typedef {{ ids: number[], tf: number[] }} Posting
+    One field's index: the words, the joined neighbours, the words as one spaced string per person, each person's length.
+    @typedef {{ post: Map<string, Posting>, joined: Map<string, Posting>, spaced: string[], len: Float64Array, avg: number }} FieldIndex
+    The postings of one query word per field, and its df over every field.
+    @typedef {{ [F in Field]: { ids: Int32Array, tf: Float64Array } } & { df: number }} Found
+    The index of the copy's people. @typedef {{ n: number, ids: string[], kind: Uint8Array, F: { [F in Field]: FieldIndex }, cache: Map<string, Found>, joinedFields: Field[] }} Index
+    A person's text. @typedef {{ id: string } & { [F in Field]?: string | null }} PersonText */
+
+/** @type {Field[]} */
 export const FIELDS = ["t", "s", "o", "c"];
-const add = (m, k, i) => {
+const add = (/** @type {Map<string, Posting>} */ m, /** @type {string} */ k, /** @type {number} */ i) => {
   let e = m.get(k);
   if (!e) {
     e = { ids: [], tf: [] };
@@ -24,6 +35,7 @@ const add = (m, k, i) => {
 
 /** people: [{ id, t, s, o, c }] -> the index { n, ids, kind (1 = consultant), F }. joinedFields: the fields whose neighbour words are also
     indexed written as one (default all four; M2's smaller way leaves the CV out: ["t", "s", "o"]). */
+/** @param {PersonText[]} people @param {{ joinedFields?: readonly Field[] }} [options] @returns {Index} */
 export function buildIndex(people, { joinedFields = FIELDS } = {}) {
   const J = new Set(joinedFields);
   const n = people.length,
@@ -60,7 +72,7 @@ export function buildIndex(people, { joinedFields = FIELDS } = {}) {
   };
 }
 
-const countIn = (hay, needle) => {
+const countIn = (/** @type {string} */ hay, /** @type {string} */ needle) => {
   let c = 0,
     k = hay.indexOf(needle);
   while (k >= 0) {
@@ -70,6 +82,7 @@ const countIn = (hay, needle) => {
   return c;
 };
 /** The postings of one query word or phrase per field, and its df over every field; kept on the index (at most 20,000 terms). */
+/** @param {Index} I @param {string} q @returns {Found | null | undefined} */
 export function postingsOf(I, q) {
   const raw = rawWords(q),
     key = raw.map(stem).join(" ");
@@ -80,7 +93,7 @@ export function postingsOf(I, q) {
   for (const f of FIELDS) {
     const x = I.F[f],
       m = new Map();
-    const put = e => {
+    const put = (/** @type {Posting | undefined} */ e) => {
       if (e) e.ids.forEach((i, k) => m.set(i, (m.get(i) ?? 0) + e.tf[k]));
     };
     if (raw.length === 1) {
@@ -104,10 +117,11 @@ export function postingsOf(I, q) {
   I.cache.set(key, out);
   return out;
 }
-export const idfOf = (N, df) => Math.log(1 + (N - df + 0.5) / (df + 0.5));
+export const idfOf = (/** @type {number} */ N, /** @type {number} */ df) => Math.log(1 + (N - df + 0.5) / (df + 0.5));
 
 /** Scores every person for groups of words: Float64Array(n). w = { t, s, o, c } field weights; mode "count" or "bm25f".
     count: per person, the number of groups hit (the best field's weight); bm25f: the sum of the groups' best word scores. */
+/** @param {Index} I @param {string[][]} groups @param {{ [F in Field]: number }} w @param {"count" | "bm25f"} mode @param {{ k1?: number, b?: number }} [options] */
 export function scoreGroups(I, groups, w, mode, { k1 = 1.2, b = 0.75 } = {}) {
   const n = I.n,
     score = new Float64Array(n),

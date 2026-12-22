@@ -24,13 +24,36 @@
    the server refuses (409) and sends the current document; this page then merges (AppStore.merge: records of a list
    by their id or key, the rest by place; what this page changed wins, what the other page changed stays) into its own
    copy, in place, and saves once more. */
+/** @import { Store } from "../../../src/screen-types.ts" */
 import { DATA_VERSION } from "../_data/data.js";
 import { APPBRAND } from "./words.js";
 import { O01MODE } from "./data.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 
-export let APPBOOT, AppStore;
+/**
+ * @typedef {{ available?: boolean, reason?: string }} CrmBody
+ * @typedef {{ access?: string }} SigninData
+ * @typedef {{ name: string, label?: string }} BootConnector
+ * @typedef {{ id: string, label?: string }} BootChannel
+ * @typedef {{ words?: { roles?: { recruiter?: string, lead?: string }, stages?: string[] },
+ *   brand?: { name?: string, logo?: string | null, colour?: string, accent?: string, chart?: string },
+ *   connectors?: { [kind: string]: BootConnector },
+ *   crm?: { views?: { id: string, label: string }[] },
+ *   messaging?: { channels?: BootChannel[], live?: boolean, campaigns?: boolean, replies?: boolean },
+ *   search?: { defaultPlace?: string, contact?: boolean },
+ *   sending?: { start?: string, end?: string, zone?: string, place?: string } }} BootApp
+ * @typedef {{ crm: { status: number, body: CrmBody }, signin: { status: number, body: SigninData & { data?: SigninData } }, app?: BootApp }} Boot
+ */
+/**
+ * @typedef {string | number | boolean | null | undefined | StoreList | StoreRecord} StoreDoc
+ * @typedef {Array<StoreDoc>} StoreList
+ * @typedef {{ [key: string]: StoreDoc }} StoreRecord
+ */
+/** @type {Boot | undefined} */
+export let APPBOOT;
+/** @type {Store} */
+export let AppStore;
 
 /* LAZY: asked one by one (AppStore.load); ?store=<name>: a test scope; ?nostore=1 (or a bad name): nothing read or written */
 const LAZY = ["x.people-raw.", "needdoc-f.", "clientdoc-f.", "copy-logo."];
@@ -51,18 +74,19 @@ export function start() {
     "use strict";
     const { SCOPE, OFF, SQ } = placeOf();
     const API = "/api/v3/",
-      docs = {},
-      ver = {},
-      stored = {},
+      /** @type {{ [key: string]: StoreDoc }} */ docs = {},
+      /** @type {{ [key: string]: number }} */ ver = {},
+      /** @type {{ [key: string]: StoreDoc }} */ stored = {},
       dirty = new Set(),
-      at = {},
-      seen = {},
+      /** @type {{ [key: string]: string }} */ at = {},
+      /** @type {{ [key: string]: string }} */ seen = {},
       rules = {};
+    /** @type {{ [key: string]: Promise<StoreDoc> }} */
     const loading =
       {}; /* "copy-logo.": the server's kept logo answers, one per client domain; no screen reads them, so they never ride along at start */
     let online = false,
       me = null,
-      timer = null,
+      /** @type {ReturnType<typeof setTimeout> | null} */ timer = null,
       lastError = OFF ? "store off" : null,
       waiters = [],
       inflight = 0;
@@ -112,9 +136,10 @@ export function start() {
      out: the seed is used, the console names the key, and the page shows one plain line (badge below). */
     const unreadable = [],
       fromStore = new Set(); /* fromStore: the keys whose document came from the database, not from the page's seed */
+    /** @type {(o: unknown) => o is { [key: string]: StoreDoc }} */
     const plain = o => !!o && typeof o === "object" && !Array.isArray(o);
     const kindOf = o => (o === null ? "null" : Array.isArray(o) ? "list" : plain(o) ? "object" : typeof o);
-    function readStored(key, s, v, seedOf) {
+    function readStored(/** @type {string} */ key, s, v, seedOf) {
       if (s == null) return seedOf();
       if (!plain(s)) {
         cannot(key, "the stored value is not an object");
@@ -138,7 +163,7 @@ export function start() {
      - an item part of another kind than the same part of the seed's first item (a list stored as a number) is treated as absent;
      - an object document's list parts (in the seed) get the same treatment; a list part stored as something else is read as empty.
      Whatever is dropped is said once, for the document's key (console and the page's one plain line). */
-    function soundList(key, list, tpl) {
+    function soundList(/** @type {string} */ key, list, tpl) {
       const texts =
         !tpl &&
         list.length &&
@@ -161,7 +186,7 @@ export function start() {
       if (bad) cannot(key, bad + " part" + (bad > 1 ? "s" : "") + " of another kind than the page reads were left out");
       return out;
     }
-    function sound(key, d, seed) {
+    function sound(/** @type {string} */ key, d, seed) {
       if (Array.isArray(d)) return soundList(key, d, Array.isArray(seed) && seed.length ? seed[0] : undefined);
       if (plain(d) && plain(seed))
         for (const k of Object.keys(seed)) {
@@ -192,7 +217,7 @@ export function start() {
         );
       return out;
     }
-    function cannot(key, why) {
+    function cannot(key, /** @type {string} */ why) {
       if (unreadable.includes(key)) return; /* said once per document */
       unreadable.push(key);
       try {
@@ -227,6 +252,7 @@ export function start() {
       adopt = {}; /* adopt: key -> the entry read at start, until its write again starts */
     let wseq = 0,
       outOff = false; /* wseq: the number of this page's last write; outOff: the person signed out, the page keeps no more entry */
+    /** @param {string} [name] */
     const outRead = name => {
       try {
         const o = JSON.parse(localStorage.getItem(name || OUTBOX) || "{}");
@@ -235,6 +261,7 @@ export function start() {
         return {};
       }
     };
+    /** @param {string} [name] */
     const outWrite = (o, name) => {
       try {
         if (Object.keys(o).length) localStorage.setItem(name || OUTBOX, JSON.stringify(o));
@@ -265,7 +292,7 @@ export function start() {
       }
       outWrite(o);
     };
-    const outDone = (key, n) => {
+    const outDone = (key, /** @type {number} */ n) => {
       const o = outRead(),
         e = o[key];
       if (plain(e) && e.n === n && e.tab === TAB) {
@@ -310,6 +337,7 @@ export function start() {
           : me.email
             ? "e:" + String(me.email).trim().toLowerCase()
             : "";
+    /** @param {string | null} [via] */
     const entry = (value, base, n, via) => ({
       n,
       tab: TAB,
@@ -319,12 +347,12 @@ export function start() {
       value,
       ...(via ? { via } : {})
     });
-    const outKeep = (key, value, s, n) => {
+    const outKeep = (key, value, s, /** @type {number} */ n) => {
       if (!who() || outOff) return;
       kept.add(key);
       outPut([[key, entry(value, s ? s.base : key in at ? at[key] : null, n, s ? fp(JSON.parse(s.value)) : null)]]);
     };
-    function outApply(key) {
+    function outApply(/** @type {string} */ key) {
       const o = outRead(),
         e = o[key];
       if (!(key in o)) return;
@@ -379,7 +407,7 @@ export function start() {
       Object.keys(outRead()).forEach(k => {
         if (k in stored || !LAZY.some(p => k.startsWith(p))) outApply(k);
       }); /* a lazy key: at its load */
-    function get(key, seed, version) {
+    function get(/** @type {string} */ key, seed, /** @type {number | undefined} */ version) {
       if (key in docs) return docs[key];
       const v = version == null ? 1 : version,
         s = stored[key];
@@ -392,7 +420,7 @@ export function start() {
         ); /* an outbox entry read in place of the stored document: that entry, as read, saved again */
       return docs[key];
     }
-    function load(key, version) {
+    function load(/** @type {string} */ key, /** @type {number | undefined} */ version) {
       if (docs[key] != null) return Promise.resolve(docs[key]);
       if (key in stored) {
         delete docs[key];
@@ -427,13 +455,13 @@ export function start() {
       loading[key] = p;
       return p;
     }
-    function set(key, value, version) {
+    function set(/** @type {string} */ key, value, /** @type {number | undefined} */ version) {
       docs[key] = value;
       if (version != null || !(key in ver)) ver[key] = version == null ? 1 : version;
       save(key);
       return value;
     }
-    function save(key) {
+    function save(/** @type {string} */ key) {
       if (OFF || OLDER || !(key in docs)) return;
       delete OVR[key]; /* a save of the page's own list supersedes a body waiting (saveBody) */
       dirty.add(key);
@@ -501,6 +529,7 @@ export function start() {
       } /* nothing dirty AND no write in flight */
     }
     /* One PUT with the version this page read; on success the page holds the new version. */
+    /** @param {boolean} [last] */
     async function put(key, last) {
       /* run-chips (fourth read): for a key whose rule asks for it (rule.ids: x.needs), every item leaves with a uid: an item made without one (a need
        pushed by any path, a list read before uids) gets it here, before its first write; FRESH holds the uids given this way and at load */
@@ -567,7 +596,7 @@ export function start() {
       return r;
     }
     /* The answer 409 carries the current document: merge it into this page's copy, in place, then take its version. */
-    async function mergeIn(key, r) {
+    async function mergeIn(key, /** @type {Response} */ r) {
       let j = null;
       try {
         j = await r.json();
@@ -635,7 +664,15 @@ export function start() {
       if (base !== undefined && same(mine, base)) return theirs;
       if (base !== undefined && same(theirs, base)) return mine;
       if (same(mine, theirs)) return mine;
-      const field = (k, b, m, t, inB, inM, inT) => {
+      const field = (
+        /** @type {string | null} */ k,
+        b,
+        m,
+        t,
+        /** @type {boolean} */ inB,
+        /** @type {boolean} */ inM,
+        /** @type {boolean} */ inT
+      ) => {
         if (!inM)
           return inB && !same(t, b)
             ? [true, t]
@@ -703,6 +740,7 @@ export function start() {
      flush, put, base version, generation, 426 and retry as any save of the key; a 409 drops the body and the save goes on as any save (merge, then the
      page's list); a save(key) of the page supersedes it. readCopy(key): the document of that key AS READ at load (before any code of the page touched
      it), or null when none was read or its version is not the page's. The one-time uid step of data.js uses both: it saves the list as read plus uids. */
+    /** @type {{ [key: string]: StoreDoc }} */
     const OVR = {};
     function saveBody(key, value) {
       if (OFF || OLDER || !(key in docs) || !value || typeof value !== "object") return;
@@ -850,7 +888,7 @@ export function start() {
             ? "The app's data could not be read."
             : "Shown from the sample data: the database did not answer.";
     }
-    async function ai(name, body) {
+    async function ai(/** @type {string} */ name, body) {
       const r = await fetch(API + "ai/" + encodeURIComponent(name), {
         method: "POST",
         headers: { "content-type": "application/json" },

@@ -19,6 +19,9 @@
      under the day's pace = the team part's member_rows `week.underPace` rule; accounts stopped = lines of
      the team's members in state stopped. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Me, Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").homeReadSchema>} HomeData */
 import { SCOPE_CTES, iso, needTitle } from "../dashboard/scope-sql.mjs";
 import { WEEK_CTE, INFORCE_CTE, MOVES_CTE, memberRowsCte, DEFAULT_INTERVIEW_TARGET } from "../team/sql-parts.mjs";
 import { STAGES, PRODUCTS } from "../../../../src/contracts/base.mjs";
@@ -102,10 +105,21 @@ select
      from member_rows mr where (mr.row->'week'->>'underPace')::boolean), '[]'::jsonb) as under_pace,
   (select count(*)::int from connection c where c.state = 'stopped' and c.member_id in (select id from sb)) as team_stopped`;
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (/** @type {number} */ n, /** @type {string} */ one, /** @type {string} */ many) =>
+  `${n} ${n === 1 ? one : many}`;
 
+/** @param {{ db: Database, me: Me, now: string }} args */
 export async function readHome({ db, me, now }) {
   const teamId = me.team?.id ?? null;
+  /** @type {Rows<{
+   *   me: { memberId: string, name: string }, campaigns: HomeData["newPeople"]["campaigns"], repliesWaiting: number,
+   *   replyFirst: HomeData["replyFirst"], keptNames: string[], interviews: number, target: number,
+   *   stageCounts: { [stage: string]: number }, stuck: number, openNeeds: number, keptNotContacted: number,
+   *   lastContactAt: string | null, accConnected: number, accTotal: number, accLastTest: string | null,
+   *   warnings: HomeData["warnings"], steps: { [step: string]: string }, productsConnected: string[],
+   *   notices: HomeData["notices"], unreadAlerts: number, decisionsWaiting: number,
+   *   underPace: { id: string, name: string }[], teamStopped: number
+   * }>} */
   const { rows } = await db.query(SQL, [me.member.id, teamId ? "team" : "me", teamId, now]);
   const r = rows[0];
   const steps = [1, 2, 3].map(step => ({ step, status: r.steps[String(step)] ?? "open" }));

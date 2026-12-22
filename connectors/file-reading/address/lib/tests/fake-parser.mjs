@@ -23,7 +23,7 @@ export const SERVICE_ERRORS = Object.freeze({
 });
 
 /** A good answer of the service for `markdown`: its ParseResult. */
-export const resultOf = (markdown, format = "pdf") => ({
+export const resultOf = (/** @type {string} */ markdown, format = "pdf") => ({
   markdown,
   format,
   characters: [...markdown].length,
@@ -35,14 +35,19 @@ export const resultOf = (markdown, format = "pdf") => ({
  * Starts the fake. `reply(req)` gives { status, json } or { status, raw, type } or { delayMs, ... }; the default answers "Invented text.".
  * Returns { url, requests, setReply, close }.
  */
+/** @typedef {{ method: string | undefined, path: string, query: [string, string][], headers: import("node:http").IncomingHttpHeaders, body: Buffer }} Got */
+/** @typedef {{ status: number, json?: unknown, raw?: string, type?: string, delayMs?: number }} Reply */
 export async function startFakeParser() {
+  /** @type {Got[]} */
   const requests = [];
+  /** @type {(got: Got) => Reply | Promise<Reply>} */
   let reply = () => ({ status: 200, json: resultOf("Invented text.") });
   const server = http.createServer((req, res) => {
+    /** @type {Buffer[]} */
     const chunks = [];
-    req.on("data", c => chunks.push(c));
+    req.on("data", (/** @type {Buffer} */ c) => chunks.push(c));
     req.on("end", async () => {
-      const u = new URL(req.url, "http://fake");
+      const u = new URL(req.url ?? "", "http://fake");
       const got = {
         method: req.method,
         path: u.pathname,
@@ -68,11 +73,14 @@ export async function startFakeParser() {
       res.end(JSON.stringify(r.json));
     });
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  /** @type {Promise<void>} */
+  const listening = new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  await listening;
+  const address = server.address();
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`,
     requests,
-    setReply(fn) {
+    setReply(/** @type {(got: Got) => Reply | Promise<Reply>} */ fn) {
       reply = fn;
     },
     close: () =>
@@ -86,8 +94,11 @@ export async function startFakeParser() {
 /** An address where nothing listens: a port taken and freed at once. */
 export async function deadAddress() {
   const s = http.createServer();
-  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
-  const port = s.address().port;
+  /** @type {Promise<void>} */
+  const listening = new Promise(ok => s.listen(0, "127.0.0.1", ok));
+  await listening;
+  const address = s.address();
+  const port = address && typeof address === "object" ? address.port : 0;
   await new Promise(ok => s.close(ok));
   return `http://127.0.0.1:${port}`;
 }

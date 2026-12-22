@@ -1,11 +1,14 @@
 /* A zod shape written in plain words, for the failure line of a contract test:
    "{ items: array of { id: text, title: text, ... }, next: text or null }". */
 
+/** @import { z } from "zod" */
+
+/** @param {z.core.$ZodType} schema @param {number} [depth] @returns {string} */
 export function shapeText(schema, depth = 0) {
   const d = schema?._zod?.def;
   if (!d) return "anything";
   const t = d.type;
-  const inner = s => shapeText(s, depth + 1);
+  const inner = (/** @type {z.core.$ZodType} */ s) => shapeText(s, depth + 1);
   switch (t) {
     case "string":
       return "text";
@@ -55,7 +58,7 @@ export function shapeText(schema, depth = 0) {
 }
 
 /** The first problem of a failed parse, as "path: message". */
-export function firstIssue(error) {
+export function firstIssue(/** @type {z.ZodError} */ error) {
   const i = error.issues[0];
   return `${i.path.length ? i.path.join(".") : "(the answer)"}: ${i.message}`;
 }

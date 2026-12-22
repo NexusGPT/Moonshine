@@ -12,12 +12,13 @@
    A rule the team never saved keeps the settings' value. from: "team" when the team's document holds rules, else "settings".
    One reader for the Team screen (through route.mjs, GET /api/v3/rules/contact) and the similar search. */
 
+/** @import { Database } from "../db/database.mjs" */
 import { loadSettings } from "../../settings/load.mjs";
 
 const NO_TABLE = "42P01";
 
 /** The team's rules of the stored x.team document, or null. */
-async function teamRules(db) {
+async function teamRules(/** @type {Database} */ db) {
   if (!db || typeof db.query !== "function") return null;
   let rows;
   try {

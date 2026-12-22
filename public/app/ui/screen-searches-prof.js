@@ -4,6 +4,7 @@
    and one compact Contact box (each email and phone on one line with a copy button, then the links as chips, each address once).
    While the person is only the list line (lite: loading, or its record could not load) no Contact box is drawn: the list holds no contact
    (part F, F3). Gender and birth date come from the page's PRIV store only, never from the person object the score reads. O01SRP: full, contact. */
+/** @import { App, Needs, Person, SearchRec, ServicePerson } from "../../../src/screen-types.ts" */
 import { APPSERVICE } from "./words.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
@@ -13,7 +14,7 @@ export let O01RNPOP, O01SRP;
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const str = v => (v == null ? "" : String(v).trim());
+    const str = (/** @type {unknown} */ v) => (v == null ? "" : String(v).trim());
     const MONTHS = [
       "January",
       "February",
@@ -28,14 +29,14 @@ export function start() {
       "November",
       "December"
     ];
-    const linkKey = u =>
+    const linkKey = (/** @type {unknown} */ u) =>
       str(u)
         .toLowerCase()
         .replace(/^https?:\/\//, "")
         .replace(/^www\./, "")
         .replace(/[?#].*$/, "")
         .replace(/\/+$/, "");
-    const netName = (n, u) => {
+    const netName = (/** @type {unknown} */ n, /** @type {unknown} */ u) => {
       const v = str(n).toLowerCase() || (str(u).match(/^https?:\/\/(?:www\.)?([^./]+)\./i) || [])[1] || "";
       const M = {
         linkedin: APPSERVICE.searchHead,
@@ -51,7 +52,7 @@ export function start() {
       return M[v.replace(/[\s_-]/g, "")] || (v ? v[0].toUpperCase() + v.slice(1) : "Profile");
     };
     /* each email and phone once, with its kind; each link once (the person's address in the people search counts) */
-    function contact(K, p, notAsked) {
+    function contact(/** @type {App} */ K, /** @type {Person} */ p, /** @type {boolean | undefined} */ notAsked) {
       const c = p.contact || {},
         E = K.esc;
       const mails = [
@@ -67,7 +68,7 @@ export function start() {
             .filter(Boolean)
         )
       ];
-      const kind = a =>
+      const kind = (/** @type {string} */ a) =>
         a === str(c.recommendedPersonalEmail)
           ? "Personal, recommended"
           : (c.personalEmails || []).map(str).includes(a)
@@ -85,7 +86,12 @@ export function start() {
             seen.add(k);
             return true;
           });
-      const line = (ic, v, l, href) =>
+      const line = (
+        /** @type {string} */ ic,
+        /** @type {string} */ v,
+        /** @type {string} */ l,
+        /** @type {string} */ href
+      ) =>
         `<div class="o01sr-ct" data-ct="${ic}">${K.ic(ic)}<a class="e" href="${E(href)}" data-tip="${E(v)}">${E(v)}</a><small>${E(l)}</small><button class="btn icon xs" data-sr-copy="${E(v)}" aria-label="Copy ${E(v)}" data-tip="Copy">${K.ic("copy")}</button></div>`;
       const body = [
         ...mails.map(a => line("mail", a, kind(a), "mailto:" + a)),
@@ -104,14 +110,14 @@ export function start() {
         (ch ? `<div class="o01sr-cl">${ch}</div>` : "")
       ); /* notAsked: the e-mail and phone can still be asked (ctBox) */
     }
-    const born = v => {
+    const born = (/** @type {unknown} */ v) => {
       if (!v) return "";
       const d = str(v.birthDate),
         m = d.match(/^(\d{4})/);
       return m ? m[1] : v.birthYear ? String(v.birthYear) : "";
     };
     /* the whole birth date as the record gives it ("14 March 1979"), for the chip's tip: the chip shows the year as drawn, nothing is lost */
-    const dob = v => {
+    const dob = (/** @type {unknown} */ v) => {
       const m = v ? str(v.birthDate).match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/) : null;
       return m && m[2] ? (m[3] ? `${+m[3]} ` : "") + `${MONTHS[+m[2] - 1]} ${m[1]}` : "";
     };
@@ -123,7 +129,7 @@ export function start() {
       not_met: ["Not met", "bad", "x"],
       not_shown: ["Not shown", "warn", "circle-help"]
     };
-    function fit(K, p) {
+    function fit(/** @type {App} */ K, /** @type {Person} */ p) {
       const f = p && p.fit && typeof p.fit === "object" ? p.fit : null;
       if (!f) return "";
       const E = K.esc,
@@ -142,7 +148,13 @@ export function start() {
           : ""
       }</div>`;
     }
-    function full(K, X, S, p, h) {
+    function full(
+      /** @type {App} */ K,
+      /** @type {Needs} */ X,
+      /** @type {SearchRec} */ S,
+      /** @type {Person} */ p,
+      h
+    ) {
       const E = K.esc,
         f = h.prof(p),
         lite = !!p.lite,
@@ -153,10 +165,12 @@ export function start() {
         role =
           [p0.title || p.headline, p0.company].map(str).filter(Boolean).join(" at ") ||
           str(p.current); /* drawing: "Software Developer at Brightmoor Systems" */
-      const sec = (id, l, ic, body, n) =>
+      const sec = (/** @type {string} */ id, /** @type {string} */ l, /** @type {string} */ ic, body, n) =>
         `<section class="card o01sr-ps2" data-sec="${id}"><h3>${K.ic(ic)}${l}${n ? `<span class="cntb">${n}</span>` : ""}</h3>${body}</section>`;
-      const none = t => `<p class="o01na">${t || "Not stated"}</p>`;
-      const chip = (ic, t, a) => `<span class="chip sm" ${a || ""}>${ic ? K.ic(ic) : ""}${E(t)}</span>`;
+      const none = (/** @type {string | undefined} */ t) => `<p class="o01na">${t || "Not stated"}</p>`;
+      /** @param {string} [a] */
+      const chip = (/** @type {string} */ ic, /** @type {unknown} */ t, /** @type {string | undefined} */ a) =>
+        `<span class="chip sm" ${a || ""}>${ic ? K.ic(ic) : ""}${E(t)}</span>`;
       const marks = `${p.open_to_work === true ? `<span class="o01sr-otw lg" data-otw>Open to work</span>` : ""}${h.avail ? h.avail(p) : ""}`,
         facts = [
           chip("map-pin", p.location || K.city(p) || "Place not stated"),
@@ -239,9 +253,9 @@ export function start() {
      partly failed, busy, out of credits. What a press returned goes on the person (contact) and, for a found person kept in a need, into its
      found record (X.foundContact). The block is drawn by rnBlock and redrawn in place (data-rn-box), so nothing else of the page moves. */
     const RN = { st: new Map(), cost: null, costAsk: false, fresh: new Set(), hooks: [] };
-    const isRn = p => !!(p && p.vendor === "renidly");
-    const rnId = p => str(p && p.id).replace(/^pdl-/, "");
-    const ATT = v =>
+    const isRn = (/** @type {Person} */ p) => !!(p && p.vendor === "renidly");
+    const rnId = (/** @type {Person} */ p) => str(p && p.id).replace(/^pdl-/, "");
+    const ATT = (/** @type {unknown} */ v) =>
       String(v == null ? "" : v).replace(
         /[&<>"]/g,
         c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
@@ -249,7 +263,7 @@ export function start() {
     const KK = () => APP;
     /* the person's contact as renidly answered it: the UI keeps phones as numbers (every reader of contact.phones reads strings); the server's
      phone list (number, type, line type, country, shared) is kept whole as phoneDetails */
-    function rnContact(x, base) {
+    function rnContact(/** @type {ServicePerson} */ x, /** @type {Person["contact"]} */ base) {
       const c = { ...(base || {}) },
         ar = v => (Array.isArray(v) ? v : []);
       c.workEmail = str(x.workEmail) || null;
@@ -290,7 +304,7 @@ export function start() {
         });
       return null;
     }
-    const dm = iso => {
+    const dm = (/** @type {unknown} */ iso) => {
       const d = new Date(str(iso));
       return Number.isFinite(d.getTime()) ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : "";
     };
@@ -300,7 +314,7 @@ export function start() {
         .replace(/_/g, " ");
       return k ? k[0].toUpperCase() + k.slice(1) : "Phone";
     };
-    const OUTNAME = s =>
+    const OUTNAME = (/** @type {unknown} */ s) =>
       str(s)
         .replace(/^The people search\b/, `${APPSERVICE.searchHead}, the paid people search,`)
         .replace(/ The people already read are kept\./, "")
@@ -308,7 +322,7 @@ export function start() {
           / Add credits, then press Continue\./,
           ` Add credits in ${APPSERVICE.search}, then press Get full info again.`
         );
-    function rnBlock(K, p) {
+    function rnBlock(/** @type {App} */ K, /** @type {Person} */ p) {
       const E = K.esc,
         c = p.contact || {},
         a = c.contactAsked || {},
@@ -322,7 +336,7 @@ export function start() {
             : (c.phones || []).map(n => ({ number: str(n) })).filter(q => q.number);
       const done = !!c.contactAskedAt || (!!a.email && !!a.phone),
         fr = RN.fresh.has(id) ? " o01sr-pvin" : "";
-      const copy = v =>
+      const copy = (/** @type {string} */ v) =>
         `<button class="btn icon xs" data-rn-copy="${E(v)}" aria-label="Copy ${E(v)}" data-tip="Copy">${K.ic("copy")}</button>`;
       const cf = str(c.emailConfidence),
         cn = cf.replace(/%$/, ""),
@@ -380,11 +394,11 @@ export function start() {
     }
     /* the people drawn with a block, by id (the click finds its person here); in place: every block of that person is drawn again */
     const SEEN = new Map();
-    const seen = p => {
+    const seen = (/** @type {Person} */ p) => {
       if (p && p.id != null) SEEN.set(str(p.id), p);
       return p;
     };
-    function redrawOne(id) {
+    function redrawOne(/** @type {string} */ id) {
       const K = KK(),
         p = SEEN.get(id);
       if (!K || !p) return;
@@ -403,7 +417,7 @@ export function start() {
     }
     /* a person of the answer laid on the person drawn: the search screen replaces the whole person (hook "fill", it knows its own person shape);
      any other page takes the contact only. A found person kept in a need gets its found record updated (data.js X.foundContact). */
-    function take(p, x) {
+    function take(/** @type {Person} */ p, /** @type {ServicePerson} */ x) {
       const fill = RN.fill;
       if (fill && !p.xf) fill(p, x);
       else p.contact = rnContact(x, p.contact);
@@ -420,8 +434,8 @@ export function start() {
       }
       return { st: r.status, j, msg: str(j && j.error && (j.error.message || j.error)) };
     };
-    const isOut = m => /no credits left/i.test(str(m));
-    async function ask(p) {
+    const isOut = (/** @type {unknown} */ m) => /no credits left/i.test(str(m));
+    async function ask(/** @type {Person} */ p) {
       const id = str(p.id);
       if (!isRn(p) || !p.runId || (RN.st.get(id) || {}).k === "ask") return;
       RN.st.set(id, { k: "ask" });
@@ -475,7 +489,7 @@ export function start() {
     /* B4: the bulk press of the ticked people of a search: one confirm popup (an .o01ov layer: the whole window darkens and blurs), then ONE request
      of at most 50 ids; the answer's people are laid on their persons, the busy ones are named busy; one toast counts the emails and phones read */
     const BULK_MAX = 50;
-    function bulk(K, people, from) {
+    function bulk(/** @type {App} */ K, /** @type {Person[]} */ people, from) {
       const ps = people.filter(p => isRn(p) && p.runId),
         n = ps.length;
       if (!n) return;
@@ -532,7 +546,7 @@ export function start() {
         if (b) b.focus({ preventScroll: true });
       }, 30);
     }
-    async function go(K, now) {
+    async function go(/** @type {App} */ K, /** @type {Person[]} */ now) {
       const runId = now[0].runId,
         list = now.filter(p => p.runId === runId);
       list.forEach(p => {
@@ -618,8 +632,9 @@ export function start() {
      found, or contact()'s "No email or phone found". A refusal is said in the server's words, with Try again. */
     const CT = new Map(),
       CTP = new Map(); /* person id -> { k: "ask" } | { k: "fail", msg }; person id -> [person, run id] */
-    const canAsk = (p, runId) => !!(APPSERVICE.searchContact && p && p.pdl && !p.vendor && !p.lite && runId);
-    function ctBox(K, p, runId) {
+    const canAsk = (/** @type {Person} */ p, /** @type {string | undefined} */ runId) =>
+      !!(APPSERVICE.searchContact && p && p.pdl && !p.vendor && !p.lite && runId);
+    function ctBox(/** @type {App} */ K, /** @type {Person} */ p, /** @type {string | undefined} */ runId) {
       const id = str(p.id),
         E = K.esc,
         s = CT.get(id) || {},
@@ -633,7 +648,7 @@ export function start() {
           : `<button class="btn pri o01rn-b" data-ct-ask="${E(id)}">${K.ic(s.k === "fail" ? "rotate-cw" : "mail")}${s.k === "fail" ? "Try again" : "Get contact details"}</button>${s.k === "fail" ? `<p class="o01rn-ln o01rn-warn" data-ct-fail>${E(s.msg)}</p>` : `<p class="muted o01rn-ln">Email and phone from ${APPSERVICE.search}, paid with its credits once a person</p>`}`;
       return `<div class="o01rn" data-ct-box="${E(id)}">${contact(K, p, !done)}${btn}</div>`;
     }
-    function ctRedraw(id) {
+    function ctRedraw(/** @type {string} */ id) {
       const K = KK(),
         [p, runId] = CTP.get(id) || [];
       if (!K || !p) return;
@@ -647,7 +662,7 @@ export function start() {
         }
       });
     }
-    async function ctAsk(id) {
+    async function ctAsk(/** @type {string} */ id) {
       const [p, runId] = CTP.get(id) || [];
       if (!p || (CT.get(id) || {}).k === "ask") return;
       CT.set(id, { k: "ask" });
@@ -730,7 +745,7 @@ export function start() {
       },
       true
     );
-    const block = (K, p) => rnBlock(K, seen(p));
+    const block = (/** @type {App} */ K, /** @type {Person} */ p) => rnBlock(K, seen(p));
     O01SRP = {
       full,
       contact,

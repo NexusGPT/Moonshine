@@ -20,12 +20,23 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+/** @import { z } from "zod" */
+import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
 import contract from "../../../server/connectors/contracts/crm.mjs";
 
 /* The Salesforce objects and fields read, by role. A setting <role>_object names another object (person_object:
    Candidate__c); a setting <role>_<field> names another field (person_title: Job_Title__c). A dotted name reads a field
    of a related record (Account.Name). Nothing else is read: no phone, no birth date, no gender, no age. */
+/** A value of a Salesforce record: a field, or the related record a dotted name walks into.
+    @typedef {string | number | boolean | null | { [field: string]: SfValue }} SfValue */
+/** @typedef {{ [field: string]: SfValue }} SfRecord */
+/** One error of an error body. @typedef {{ errorCode?: string, error?: string }} SfError */
+/** A body: a query page, a token, or an error. @typedef {{ errorCode?: string, error?: string, access_token?: string,
+      records?: SfRecord[], done?: boolean, nextRecordsUrl?: string }} SfBodyObj */
+/** @typedef {SfBodyObj | SfError[] | null} SfBody */
+/** The connector's settings, by setting name. @typedef {{ [name: string]: string | number | boolean | undefined }} Own */
+/** What a role reads: its object and, by field role, the field. @typedef {{ object: string, fields: { [role: string]: string } }} Read */
+/** @type {{ [role: string]: Read }} */
 export const OBJECTS = {
   person: {
     object: "Contact",
@@ -84,8 +95,9 @@ const LOCATOR_RE = /^[A-Za-z0-9-]{1,80}$/;
 const VERSION_RE = /^v\d{2,3}\.\d$/;
 
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
-function input(fn, value) {
-  const r = F[fn].input.safeParse(value ?? {});
+/** @template {z.ZodType} S @param {string} fn @param {S} schema @param {unknown} value @returns {z.output<S>} */
+function input(fn, schema, value) {
+  const r = schema.safeParse(value ?? {});
   if (!r.success)
     throw new ConnectorError(
       "invalid",
@@ -96,28 +108,28 @@ function input(fn, value) {
 
 /** OBJECTS with the overrides of the settings; a name that is not a plain object or field name, or that names a
     protected part of a person, stops the connector from loading. */
+/** @param {Own} [own] */
 export function objectsOf(own = {}) {
+  /** @type {{ [role: string]: Read }} */
   const out = {};
+  /** The value of a setting when it is a plain name that is not protected, else the error. */
+  const checked = (/** @type {string} */ name, /** @type {unknown} */ value) => {
+    if (typeof value !== "string" || !NAME_RE.test(value))
+      throw new Error(`the setting ${name} is not a Salesforce object or field name`);
+    if (PROTECTED_RE.test(value))
+      throw new Error(`the setting ${name} names a field the connector never reads (a birth date, a gender or an age)`);
+    return value;
+  };
   for (const [role, { object, fields }] of Object.entries(OBJECTS)) {
-    const o = { object: own[`${role}_object`] ?? object, fields: { ...fields } };
-    for (const f of Object.keys(fields)) if (own[`${role}_${f}`] != null) o.fields[f] = own[`${role}_${f}`];
-    for (const [name, value] of [
-      [`${role}_object`, o.object],
-      ...Object.entries(o.fields).map(([f, v]) => [`${role}_${f}`, v])
-    ]) {
-      if (typeof value !== "string" || !NAME_RE.test(value))
-        throw new Error(`the setting ${name} is not a Salesforce object or field name`);
-      if (PROTECTED_RE.test(value))
-        throw new Error(
-          `the setting ${name} names a field the connector never reads (a birth date, a gender or an age)`
-        );
-    }
+    const o = { object: checked(`${role}_object`, own[`${role}_object`] ?? object), fields: { ...fields } };
+    for (const f of Object.keys(fields)) o.fields[f] = checked(`${role}_${f}`, own[`${role}_${f}`] ?? fields[f]);
     out[role] = o;
   }
   return out;
 }
 
 /** The key -> { address, clientId, clientSecret }, or null when it is not "[address|]client id|client secret". */
+/** @param {unknown} key */
 export function splitKey(key) {
   const parts = typeof key === "string" ? key.trim().split("|") : [];
   if (parts.length === 2 && parts.every(Boolean)) return { address: null, clientId: parts[0], clientSecret: parts[1] };
@@ -127,7 +139,8 @@ export function splitKey(key) {
 }
 
 /** An https address -> its origin, or null. */
-function originOf(address) {
+function originOf(/** @type {string | null | undefined} */ address) {
+  if (!address) return null;
   try {
     const u = new URL(address);
     return u.protocol === "https:" ? u.origin : null;
@@ -137,25 +150,30 @@ function originOf(address) {
 }
 
 /** A Salesforce date-time (2025-03-04T09:15:00.000+0000) -> YYYY-MM-DDThh:mm in UTC, or null. */
+/** @param {unknown} value */
 export function isoTime(value) {
   if (typeof value !== "string") return null;
   const t = Date.parse(value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 16);
 }
-const isoDay = value =>
+const isoDay = (/** @type {unknown} */ value) =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : (isoTime(value)?.slice(0, 10) ?? null);
 
 /** A field of a record by its name; a dotted name walks the related records (Account.Name). */
-const read = (record, name) => name.split(".").reduce((r, k) => (r == null ? null : (r[k] ?? null)), record);
-const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+const read = (/** @type {SfRecord} */ record, /** @type {string} */ name) =>
+  name
+    .split(".")
+    .reduce((/** @type {SfValue} */ r, k) => (r == null || typeof r !== "object" ? null : (r[k] ?? null)), record);
+const text = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /** A text put inside a SOQL string literal: backslash and quote escaped; for LIKE, % and _ too. */
-const soqlText = (v, like = false) => String(v).replace(like ? /[\\'%_]/g : /[\\']/g, "\\$&");
+const soqlText = (/** @type {unknown} */ v, like = false) => String(v).replace(like ? /[\\'%_]/g : /[\\']/g, "\\$&");
 
 /** A REST API answer's status and body -> the error code of the contract, or null for a 2xx. Only what the REST API
     guide documents decides (Status Codes and Error Responses): the status, and the errorCode REQUEST_LIMIT_EXCEEDED
     with a 403. Any other errorCode changes nothing; a status not named here is the catch-all "unavailable". A 429 is
     not in the guide: it is read as rate-limited too. */
+/** @param {number} status @param {SfBody} body */
 export function errorOf(status, body) {
   if (status >= 200 && status < 300) return null;
   const codes = Array.isArray(body) ? body.map(e => e?.errorCode) : [body?.errorCode];
@@ -170,17 +188,21 @@ export function errorOf(status, body) {
 /** The token address's status -> the error code of the contract, or null for a 2xx. Its body is never read for this
     (the token errors are not in the readable guides): any other status is a refusal of the client, except 429
     (rate-limited) and a 5xx (unavailable). */
-export function tokenErrorOf(status) {
+export function tokenErrorOf(/** @type {number} */ status) {
   if (status >= 200 && status < 300) return null;
   if (status === 429) return "rate-limited";
   if (status >= 500) return "unavailable";
   return "refused";
 }
 /** The first errorCode of a Salesforce error body (never its message: a message may quote a record). */
-const codeOf = body => (Array.isArray(body) ? body[0]?.errorCode : (body?.errorCode ?? body?.error)) || null;
+const codeOf = (/** @type {SfBody} */ body) =>
+  (Array.isArray(body) ? body[0]?.errorCode : (body?.errorCode ?? body?.error)) || null;
 
+/** @returns {{ [route: string]: { status: number, body: SfBody } }} */
 const loadReplies = () => JSON.parse(readFileSync(path.join(HERE, "recorded/replies.json"), "utf8")).replies;
 
+/** @param {{ address?: string | null, key?: string | null, own?: Own, fetch?: typeof globalThis.fetch,
+      replies?: { [route: string]: { status: number, body: SfBody } } | null }} [given] */
 export function createSalesforce({
   address = null,
   key = null,
@@ -188,6 +210,7 @@ export function createSalesforce({
   fetch = globalThis.fetch,
   replies = null
 } = {}) {
+  /** @type {Own} */
   const set = { ...DEFAULTS, ...own };
   if (!VERSION_RE.test(String(set.api_version)))
     throw new Error("the setting api_version is not a Salesforce API version (v62.0)");
@@ -197,7 +220,9 @@ export function createSalesforce({
   const history = !(set.history === false || set.history === "no");
   const ownAccount = text(set.own_account_id);
 
+  /** @type {string | null} */
   let typedKey = null;
+  /** @type {string | null} */
   let token = null;
   let recorded = replies;
   const creds = () => {
@@ -207,6 +232,7 @@ export function createSalesforce({
     return origin ? { ...k, origin } : null;
   };
 
+  /** @param {string} url @param {RequestInit} init @returns {Promise<{ status: number, body: SfBody }>} */
   async function call(url, init) {
     let res;
     try {
@@ -214,6 +240,7 @@ export function createSalesforce({
     } catch {
       throw new ConnectorError("unavailable", "Salesforce did not answer");
     }
+    /** @type {SfBody} */
     let body = null;
     try {
       body = await res.json();
@@ -224,7 +251,7 @@ export function createSalesforce({
   }
 
   /** A new access token from the token address of the instance; kept in memory only. */
-  async function signIn(c) {
+  async function signIn(/** @type {{ origin: string, clientId: string, clientSecret: string }} */ c) {
     const form = new URLSearchParams({
       grant_type: "client_credentials",
       client_id: c.clientId,
@@ -241,13 +268,14 @@ export function createSalesforce({
         code,
         `the token address answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`
       );
-    if (typeof r.body?.access_token !== "string" || !r.body.access_token)
+    if (Array.isArray(r.body) || typeof r.body?.access_token !== "string" || !r.body.access_token)
       throw new ConnectorError("unavailable", "the token address answered no access token");
     return r.body.access_token;
   }
 
   /** One GET of the REST API (or its recorded reply): the body of a 2xx, else ConnectorError. An answer 401 (the token
       ended; told by the status alone, whatever the body) signs in again once. */
+  /** @param {string} route @param {ReturnType<typeof creds>} [c] @returns {Promise<SfBodyObj>} */
   async function get(route, c = creds()) {
     if (!c) {
       recorded ??= loadReplies();
@@ -256,6 +284,8 @@ export function createSalesforce({
       const code = errorOf(r.status, r.body);
       if (code)
         throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
+      if (!r.body || Array.isArray(r.body))
+        throw new ConnectorError("unavailable", "no recorded reply for this request");
       return r.body;
     }
     for (let tries = 0; ; tries++) {
@@ -270,28 +300,28 @@ export function createSalesforce({
       const code = errorOf(r.status, r.body);
       if (code)
         throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
-      if (!r.body || !Array.isArray(r.body.records))
+      if (!r.body || Array.isArray(r.body) || !Array.isArray(r.body.records))
         throw new ConnectorError("unavailable", "Salesforce answered a body that is not a query result");
       return r.body;
     }
   }
 
   /** One page of a SOQL query (after: the locator of nextRecordsUrl) -> { records, next }. */
-  async function query(soql, after = null) {
+  async function query(/** @type {string} */ soql, /** @type {string | null} */ after = null) {
     const body = await get(after ? `${DATA}/query/${after}` : queryRoute(soql));
     const m = /\/query\/([A-Za-z0-9-]+)$/.exec(body.done === false ? (body.nextRecordsUrl ?? "") : "");
-    return { records: body.records, next: m ? m[1] : null };
+    return { records: body.records ?? [], next: m ? m[1] : null };
   }
-  const queryRoute = soql => `${DATA}/query?q=${encodeURIComponent(soql)}`;
+  const queryRoute = (/** @type {string} */ soql) => `${DATA}/query?q=${encodeURIComponent(soql)}`;
   /** SELECT <every field of the role, once> FROM <its object><extra>. */
-  const select = (role, extra = "") =>
+  const select = (/** @type {string} */ role, extra = "") =>
     `SELECT ${[...new Set(Object.values(O[role].fields))].join(", ")} FROM ${O[role].object}${extra}`;
-  const locator = after => {
+  const locator = (/** @type {string} */ after) => {
     if (!LOCATOR_RE.test(after)) throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     return after;
   };
 
-  const personOf = role => r => {
+  const personOf = (/** @type {string} */ role) => (/** @type {SfRecord} */ r) => {
     const f = O[role].fields;
     const title = text(read(r, f.title)),
       company = text(read(r, f.company));
@@ -306,7 +336,7 @@ export function createSalesforce({
       history: []
     };
   };
-  const clientOf = r => {
+  const clientOf = (/** @type {SfRecord} */ r) => {
     const f = O.client.fields;
     return {
       id: read(r, f.id),
@@ -315,7 +345,7 @@ export function createSalesforce({
       own: Boolean(ownAccount) && read(r, f.id) === ownAccount
     };
   };
-  const needOf = r => {
+  const needOf = (/** @type {SfRecord} */ r) => {
     const f = O.need.fields,
       clientId = text(read(r, f.client_id));
     return {
@@ -330,8 +360,9 @@ export function createSalesforce({
   };
 
   /** The Task and Event records of one person, newest first. */
-  async function historyOf(id) {
+  async function historyOf(/** @type {string} */ id) {
     if (!history) return [];
+    /** @type {{ at: string, kind: string, text: string }[]} */
     const out = [];
     for (const role of ["task", "event"]) {
       const f = O[role].fields;
@@ -348,14 +379,17 @@ export function createSalesforce({
 
   /* People cursors: "contact:<locator>" (the next page of the person object), "lead:" (the first page of leads),
      "lead:<locator>" (the next page of leads). */
-  async function peoplePage(query_, after) {
+  async function peoplePage(
+    /** @type {string | null | undefined} */ query_,
+    /** @type {string | null | undefined} */ after
+  ) {
     const words = (query_ ?? "")
       .toLowerCase()
       .split(/\s+/)
       .map(w => w.replace(/[^\p{L}\p{N}'.-]/gu, ""))
       .filter(Boolean);
     /* the recorded replies hold whole lists: there the names are filtered below only */
-    const where = role =>
+    const where = (/** @type {string} */ role) =>
       words.length && creds()
         ? ` WHERE ${words.map(w => `${O[role].fields.name} LIKE '%${soqlText(w, true)}%'`).join(" AND ")}`
         : "";
@@ -369,7 +403,7 @@ export function createSalesforce({
     return { items, next };
   }
 
-  async function onePerson(id) {
+  async function onePerson(/** @type {string} */ id) {
     if (!RECORD_ID_RE.test(id)) throw new ConnectorError("not-found", "no person with this id");
     for (const role of leadPeople ? ["person", "lead"] : ["person"]) {
       const { records } = await query(select(role, ` WHERE ${O[role].fields.id} = '${soqlText(id)}' LIMIT 1`));
@@ -384,7 +418,8 @@ export function createSalesforce({
       needsKey: false,
       /* With a key: a new access token and one query of the person object; an accepted key is kept in memory for the
          calls that follow. With no key: the key of the environment when the address is set, else the recorded replies. */
-      async test({ key: given } = {}) {
+      async test(/** @type {{ key?: string }} */ { key: given } = {}) {
+        /** @type {ReturnType<typeof creds>} */
         let c = null;
         if (given) {
           const k = splitKey(given);
@@ -410,38 +445,38 @@ export function createSalesforce({
           return { state: "connected" };
         } catch (e) {
           if (c) token = before;
-          return { state: "failed", reason: e.message };
+          return { state: "failed", reason: messageOf(e) };
         }
       }
     },
 
-    async listNeeds(args) {
-      const { state = set.needs_state === "all" ? "all" : "open", after } = input("listNeeds", args);
+    async listNeeds(/** @type {unknown} */ args) {
+      const { state = set.needs_state === "all" ? "all" : "open", after } = input("listNeeds", F.listNeeds.input, args);
       const where = state === "open" ? ` WHERE ${O.need.fields.closed} = false` : "";
       const page = await query(select("need", where), after ? locator(after) : null);
       return { items: page.records.map(needOf), next: page.next };
     },
 
-    async getNeed(args) {
-      const { id } = input("getNeed", args);
+    async getNeed(/** @type {unknown} */ args) {
+      const { id } = input("getNeed", F.getNeed.input, args);
       if (!RECORD_ID_RE.test(id)) throw new ConnectorError("not-found", "no need with this id");
       const { records } = await query(select("need", ` WHERE ${O.need.fields.id} = '${soqlText(id)}' LIMIT 1`));
       if (!records.length) throw new ConnectorError("not-found", "no need with this id");
       return needOf(records[0]);
     },
 
-    async listPeople(args) {
-      const { query: q, after } = input("listPeople", args);
+    async listPeople(/** @type {unknown} */ args) {
+      const { query: q, after } = input("listPeople", F.listPeople.input, args);
       return peoplePage(q, after);
     },
 
-    async getPerson(args) {
-      const { id } = input("getPerson", args);
+    async getPerson(/** @type {unknown} */ args) {
+      const { id } = input("getPerson", F.getPerson.input, args);
       return onePerson(id);
     },
 
-    async listClients(args) {
-      const { after } = input("listClients", args);
+    async listClients(/** @type {unknown} */ args) {
+      const { after } = input("listClients", F.listClients.input, args);
       const page = await query(select("client"), after ? locator(after) : null);
       return { items: page.records.map(clientOf), next: page.next };
     },
@@ -451,6 +486,7 @@ export function createSalesforce({
   };
 }
 
+/** @param {{ own?: Own | null, env?: { [name: string]: string | undefined }, key?: string | null }} [given] */
 export default function create({ own = {}, env = process.env, key = null } = {}) {
   const { address = null, ...rest } = own ?? {};
   return createSalesforce({

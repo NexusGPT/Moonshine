@@ -17,7 +17,7 @@ import { ROOT } from "../../../settings/load.mjs";
 import { keepDefault, PEOPLE } from "../../adapters/providers/store.mjs";
 import { ConnectionRefusal } from "./connector-keys.mjs";
 
-/** @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, any>> }> }} Db */
+/** @typedef {import("../../db/database.mjs").Database} Db */
 /** @typedef {{ connectors: Record<string, string | undefined>, ai_steps?: Record<string, { runner: string, model?: string } | undefined> }} Settings */
 /** @typedef {{ name: string, by: string, at: string }} Choice */
 

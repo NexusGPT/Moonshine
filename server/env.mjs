@@ -20,7 +20,7 @@ if (existsSync(LOCAL_ENV)) {
 }
 
 // An empty value ("DATABASE_URL=") means unset, never "connect to nothing".
-const emptyAsUnset = v => (v === "" ? undefined : v);
+const emptyAsUnset = (/** @type {unknown} */ v) => (v === "" ? undefined : v);
 
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),

@@ -11,6 +11,28 @@
    No picture address and no search's fit is kept (clean). search_text from searchTextOf: never a birth date, a birth year, a gender or a picture address.
    Nothing is logged here; a failure is thrown to the caller (hooks.mjs counts it). */
 
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
+/** What a record holds: a value read from JSON.
+    @typedef {string | number | boolean | null | JsonArray | { [k: string]: Json | undefined }} Json */
+/** @typedef {(Json | undefined)[]} JsonArray */
+/** A kept person's record (the mapped person of a connector, or an older shape): the fields this file reads, and any other.
+    @typedef {{ [k: string]: Json | undefined, id?: string, handle?: string | null, name?: string, headline?: string | null, title?: string,
+      company?: string, location?: string | null, place?: { name?: string }, linkedin?: string | null, summary?: string | null,
+      skills?: (string | { name?: string })[], experience?: { title?: string, company?: string, summary?: string }[],
+      positions?: { title?: string, company?: string, description?: string }[] }} FoundRecord */
+/** An email or a phone part: its time `at` and what was asked. @typedef {{ [k: string]: Json | undefined }} Part */
+/** @typedef {{ email?: Part, phone?: Part }} Contact */
+/** A found_person row as the store holds it while it works (a new row has only its key, handle, vendor_ids and seen_count).
+    @typedef {{ key: string, handle?: string | null, linkedin_url?: string | null, vendor_ids: { [vendor: string]: Json | undefined },
+      short?: FoundRecord | null, short_at?: string | null, full?: FoundRecord | null, full_at?: string | null, full_vendor?: string | null,
+      contact?: Contact | null, first_seen_at?: string | null, last_seen_at?: string | null, seen_count?: number,
+      crm_person_id?: string | null, crm_link_basis?: string | null, crm_do_not_contact?: boolean | null,
+      gone?: Row, fresh?: boolean }} Row */
+/** Where a find came from (a run's page). @typedef {{ runId: string, searchKey?: string | null, needId?: string | null,
+      byUser?: string | null, place?: number | null, ifNone?: boolean }} Source */
+/** One person found: ids, a short and/or full record, contact parts, the time.
+    @typedef {{ vendor: string | null, vendorId: string | null, handle: string | null, linkedin?: string | null, short?: FoundRecord | null,
+      full?: FoundRecord | null, parts?: Contact, at: string | null, source?: Source | null }} Find */
 import { withoutPictures } from "../../../connectors/people-search/renidly/lib/map.mjs";
 import { identityOf, handleOfValue, VENDOR } from "./identity.mjs";
 import { ensureFoundSchema } from "./schema.mjs";
@@ -20,6 +42,7 @@ export const TABLES = ["found_person", "found_person_source"];
 /** G3: whether a found person may be contacted, by the CRM's mark. EVERY reader uses this, never the column alone: false when a CRM person
     with the handle is marked do not contact (true), and false when the row was never checked by a link run (crm_checked_at null): not
     checked yet. True when the mark is false, or when a link run checked the row and no CRM person holds its handle (mark null, checked). */
+/** @param {{ handle?: string | null, crm_do_not_contact?: boolean | null, crm_checked_at?: string | Date | null } | null | undefined} row */
 export function mayContact(row) {
   if (!row || typeof row !== "object") return false;
   if (!row.handle) return false;
@@ -34,7 +57,10 @@ export const LOCK_WAIT_MS = 2000;
 export const PICTURE_IN_TEXT = /https?:\/\/(?:[^\s/?#]*licdn[^\s]*|[^\s?#]*\.(?:jpe?g|png|webp|gif)(?:[?#][^\s]*)?)/gi;
 /** The record as stored: withoutPictures (keys and whole values), then every picture address inside a text removed. A search's fit
     (people-search contract) is not kept: it judges the person against that one search, and a record holds the person across searches. */
+/** @overload @param {FoundRecord} v @returns {FoundRecord} */
+/** @param {Json | undefined} v @returns {Json | undefined} */
 export function clean(v) {
+  /** @param {Json | undefined} x @returns {Json | undefined} */
   const inner = x =>
     typeof x === "string"
       ? x.replace(PICTURE_IN_TEXT, "")
@@ -49,11 +75,18 @@ export function clean(v) {
       : v;
   return inner(withoutPictures(top));
 }
+/** @param {unknown} v */
 const s = v => (typeof v === "string" && v.trim() ? v.trim() : null);
-const list = v => (Array.isArray(v) ? v : []);
+/** @overload @param {T[] | null | undefined} v @returns {T[]} @template T */
+/** @overload @param {Json | undefined} v @returns {Json[]} */
+/** @param {Json[] | Json | undefined} v */
+function list(v) {
+  return Array.isArray(v) ? v : [];
+}
 
 /** The words a person is searched by (D1): name, headline, job title, company, skills, summary, the experience's titles, companies and texts.
     Read from named fields only: a birth date, a birth year, a gender or a picture address is never read. */
+/** @param {FoundRecord | null | undefined} p */
 export function searchTextOf(p) {
   if (!p || typeof p !== "object") return "";
   const out = [
@@ -74,20 +107,27 @@ export function searchTextOf(p) {
     .replace(/\bhttps?:\/\/\S+/gi, " ")
     .slice(0, 200000);
 }
+/** @param {FoundRecord | null | undefined} p */
 const placeOf = p => s(p && p.location) ?? s(p && p.place && p.place.name) ?? null;
+/** @param {FoundRecord | null | undefined} p */
 const headlineOf = p => s(p && p.headline) ?? s(p && p.title) ?? null;
+/** @param {FoundRecord | null | undefined} p */
 const linkOf = p => {
   const l = s(p && p.linkedin);
   return l && /^https:\/\/[^/]*linkedin\.com\/in\//i.test(l) ? l : null;
 };
+/** @param {string | number | Date | null | undefined} at */
 const iso = at => {
   const d = at ? new Date(at) : new Date();
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 };
+/** @param {string | number | Date | null | undefined} v */
 const isoOrNull = v => (v == null ? null : new Date(v).toISOString());
 
+/** @param {unknown} v @returns {v is { [k: string]: Json | undefined }} */
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 /** An empty value never replaces a kept one. */
+/** @param {Json | undefined} v @returns {boolean} */
 export const isEmpty = v =>
   v == null ||
   (typeof v === "string" && !v.trim()) ||
@@ -95,6 +135,7 @@ export const isEmpty = v =>
   (isObj(v) && Object.values(v).every(isEmpty));
 /** G1: an object laid over another field by field, at every depth: a nested object is merged, never replaced whole; a list or a text is
     replaced by a non-empty value when `newer`, else only where nothing is kept. */
+/** @param {Json | undefined} base @param {{ [k: string]: Json | undefined }} add @param {boolean} newer @returns {{ [k: string]: Json | undefined }} */
 function mergeObject(base, add, newer) {
   const out = isObj(base) ? { ...base } : {};
   for (const [k, v] of Object.entries(add)) {
@@ -106,15 +147,19 @@ function mergeObject(base, add, newer) {
 }
 /** F1, F2: `add` laid over `base` field by field. A non-empty value replaces when it is NEWER (a later time), or where base holds nothing;
     at the same time it only fills (so two records of one moment never take turns). */
+/** @param {FoundRecord | null | undefined} base @param {string | null | undefined} baseAt @param {FoundRecord | null | undefined} add @param {string | null | undefined} addAt @returns {FoundRecord | null} */
 export function mergeRecord(base, baseAt, add, addAt) {
   if (!add || typeof add !== "object") return base || null;
   const newer = !baseAt || !addAt || addAt > baseAt;
   const out = mergeObject(base, add, newer);
   return Object.keys(out).length ? out : base || null;
 }
+/** @type {("email" | "phone")[]} */
 const PARTS = ["email", "phone"];
-const partHasValue = (k, p) => (k === "email" ? !isEmpty(p.workEmail) : !isEmpty(p.phoneNumbers) || !isEmpty(p.phones));
+const partHasValue = (/** @type {"email" | "phone"} */ k, /** @type {Part} */ p) =>
+  k === "email" ? !isEmpty(p.workEmail) : !isEmpty(p.phoneNumbers) || !isEmpty(p.phones);
 /** F3: a part replaces the kept one only when it is at least as new AND holds an address or a number (or nothing was kept). */
+/** @param {Contact | null | undefined} base @param {Contact | null | undefined} add @returns {Contact | null} */
 export function mergeContact(base, add) {
   const out = base && typeof base === "object" ? { ...base } : {};
   for (const k of PARTS) {
@@ -131,7 +176,9 @@ export function mergeContact(base, add) {
   return Object.keys(out).length ? out : base || null;
 }
 /** The email and phone parts as stored: { email?, phone? }, each an object with its time `at`; another key is not kept. */
+/** @param {Contact | null | undefined} parts @returns {Contact} */
 export function partsOf(parts) {
+  /** @type {Contact} */
   const out = {};
   if (parts && typeof parts === "object")
     for (const k of PARTS)
@@ -142,6 +189,7 @@ export function partsOf(parts) {
 export const RUN_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 /* ---- the rows ---- */
+/** @type {Exclude<keyof Row, "gone" | "fresh">[]} */
 const COLS = [
   "key",
   "handle",
@@ -160,6 +208,7 @@ const COLS = [
   "crm_link_basis",
   "crm_do_not_contact"
 ];
+/** @param {Json | undefined} v @returns {string} */
 const stable = v =>
   Array.isArray(v)
     ? `[${v.map(stable).join(",")}]`
@@ -172,36 +221,60 @@ const stable = v =>
 /* A column of a row read back, by its own name: a plain client keeps it (first_seen_at), the app's database gives it in camelCase
    (firstSeenAt, server/app/db/names.mjs). Read by the snake name alone, a row the store already held came back with no first_seen_at, and
    saving that person again (any vendor, the second time they were found) broke on the column's not-null rule. */
+/** @param {Record<string, unknown>} r @param {string} k @returns {unknown} */
 const col = (r, k) => (r[k] !== undefined ? r[k] : r[camelKey(k)]);
+/** The column as text, or null. @param {Record<string, unknown>} r @param {string} k */
+const colText = (r, k) => {
+  const v = col(r, k);
+  return typeof v === "string" ? v : null;
+};
+/** The column as an ISO time, or null. @param {Record<string, unknown>} r @param {string} k */
+const colTime = (r, k) => {
+  const v = col(r, k);
+  return typeof v === "string" || typeof v === "number" || v instanceof Date ? isoOrNull(v) : null;
+};
+/** The column as a JSON object, or null. @param {Record<string, unknown>} r @param {string} k */
+const colObj = (r, k) => {
+  const v = col(r, k);
+  return isObj(v) ? v : null;
+};
+/** @param {Record<string, unknown>} r @returns {Row} */
 const fromDb = r => ({
-  key: col(r, "key"),
-  handle: col(r, "handle"),
-  linkedin_url: col(r, "linkedin_url"),
-  vendor_ids: col(r, "vendor_ids") || {},
-  short: col(r, "short"),
-  short_at: isoOrNull(col(r, "short_at")),
-  full: col(r, "full"),
-  full_at: isoOrNull(col(r, "full_at")),
-  full_vendor: col(r, "full_vendor"),
-  contact: col(r, "contact"),
-  first_seen_at: isoOrNull(col(r, "first_seen_at")),
-  last_seen_at: isoOrNull(col(r, "last_seen_at")),
-  seen_count: col(r, "seen_count"),
-  crm_person_id: col(r, "crm_person_id"),
-  crm_link_basis: col(r, "crm_link_basis"),
-  crm_do_not_contact: col(r, "crm_do_not_contact") ?? null
+  key: colText(r, "key") ?? "",
+  handle: colText(r, "handle"),
+  linkedin_url: colText(r, "linkedin_url"),
+  vendor_ids: colObj(r, "vendor_ids") || {},
+  short: colObj(r, "short"),
+  short_at: colTime(r, "short_at"),
+  full: colObj(r, "full"),
+  full_at: colTime(r, "full_at"),
+  full_vendor: colText(r, "full_vendor"),
+  contact: colObj(r, "contact"),
+  first_seen_at: colTime(r, "first_seen_at"),
+  last_seen_at: colTime(r, "last_seen_at"),
+  seen_count: typeof col(r, "seen_count") === "number" ? Number(col(r, "seen_count")) : 0,
+  crm_person_id: colText(r, "crm_person_id"),
+  crm_link_basis: colText(r, "crm_link_basis"),
+  crm_do_not_contact:
+    col(r, "crm_do_not_contact") === true ? true : col(r, "crm_do_not_contact") === false ? false : null
 });
+/** @param {Row} r */
 const sig = r => stable(COLS.map(c => r[c]));
+/** @param {Row} r @param {string} v */
 const idsOf = (r, v) => list(r.vendor_ids && r.vendor_ids[v]);
+/** @param {Row} r @param {string | null | undefined} v @param {Json} id */
 const addId = (r, v, id) => {
   if (!v || !id) return;
   const cur = idsOf(r, v);
   if (!cur.includes(id)) r.vendor_ids = { ...r.vendor_ids, [v]: [...cur, id] };
 };
+/** @param {string | null | undefined} a @param {string | null | undefined} b */
 const minIso = (a, b) => (!a ? b : !b ? a : a < b ? a : b);
+/** @param {string | null | undefined} a @param {string | null | undefined} b */
 const maxIso = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 
 /** Joins row `b` into row `a` (F4): ids, records and parts by the rules above, seen dates, CRM link. */
+/** @param {Row} a @param {Row} b */
 function join(a, b) {
   for (const [v, ids] of Object.entries(b.vendor_ids || {})) for (const id of list(ids)) addId(a, v, id);
   a.linkedin_url = a.linkedin_url || b.linkedin_url;
@@ -254,8 +327,9 @@ const RECOUNT_SQL = `update found_person f set seen_count = c.n, first_seen_at =
   where f.key = c.person_key and (f.seen_count, f.first_seen_at, f.last_seen_at) is distinct from (c.n, c.fa, c.la) returning f.key`;
 
 /** Runs fn(tx) under the store's lock: in its own transaction, or in the caller's (inTransaction). */
+/** @template T @param {Database} db @param {boolean} inTransaction @param {(tx: Queryable) => Promise<T>} fn @returns {Promise<T>} */
 async function locked(db, inTransaction, fn) {
-  const take = async tx => {
+  const take = async (/** @type {Queryable} */ tx) => {
     await tx.query("select set_config('lock_timeout', $1, true), pg_advisory_xact_lock($2)", [
       `${LOCK_WAIT_MS}ms`,
       STORE_LOCK
@@ -280,6 +354,7 @@ async function locked(db, inTransaction, fn) {
 }
 
 /** finds: [{ vendor|null, vendorId|null, handle|null, linkedin|null, short?, full?, parts?, at, source?: { runId, searchKey, needId, byUser, place, ifNone } }]. */
+/** @param {Database} db @param {Find[]} finds @param {{ inTransaction?: boolean }} opts */
 async function writeFinds(db, finds, opts) {
   return locked(db, opts.inTransaction === true, async tx => {
     const keys = new Set(),
@@ -299,14 +374,17 @@ async function writeFinds(db, finds, opts) {
     const rows = new Map(loaded.map(r => [r.key, r])),
       before = new Map(loaded.map(r => [r.key, sig(r)]));
     const alive = () => [...rows.values()].filter(r => !r.gone);
-    const moves = [],
-      pending = [];
+    /** @type {[string, Row][]} */
+    const moves = [];
+    /** @type {(Source & { row: Row, vendor: string, at: string | null })[]} */
+    const pending = [];
+    /** @param {Row} r @returns {Row} */
     const resolve = r => {
       while (r.gone) r = r.gone;
       return r;
     };
     /* a run that already brought the person: its own time stands (the same run twice is the same sighting, not a newer one) */
-    const runs = [...new Set(finds.filter(f => f.source).map(f => f.source.runId))];
+    const runs = [...new Set(finds.flatMap(f => (f.source ? [f.source.runId] : [])))];
     const seenRun = new Map(
       runs.length && rows.size
         ? (
@@ -314,15 +392,16 @@ async function writeFinds(db, finds, opts) {
               "select person_key, run_id, found_at from found_person_source where person_key = any($1::text[]) and run_id = any($2::text[])",
               [[...rows.keys()], runs]
             )
-          ).rows.map(x => [`${col(x, "person_key")} ${col(x, "run_id")}`, isoOrNull(col(x, "found_at"))])
+          ).rows.map(x => [`${col(x, "person_key")} ${col(x, "run_id")}`, colTime(x, "found_at")])
         : []
     );
     for (const f0 of finds) {
       let f = f0;
+      const { vendor, vendorId } = f;
       const byId =
-        f.vendor && f.vendorId
+        vendor && vendorId
           ? alive()
-              .filter(r => idsOf(r, f.vendor).includes(f.vendorId))
+              .filter(r => idsOf(r, vendor).includes(vendorId))
               .sort((a, b) => (a.key < b.key ? -1 : 1))
           : [];
       let t;
@@ -359,7 +438,7 @@ async function writeFinds(db, finds, opts) {
         const was = stable(t.full);
         t.full = mergeRecord(t.full, t.full_at, f.full, f.at);
         if (stable(t.full) !== was) {
-          if (!t.full_at || f.at >= t.full_at) t.full_vendor = f.vendor || t.full_vendor;
+          if (!t.full_at || (f.at != null && f.at >= t.full_at)) t.full_vendor = f.vendor || t.full_vendor;
           t.full_at = maxIso(t.full_at, f.at);
         }
       }
@@ -411,9 +490,11 @@ async function writeFinds(db, finds, opts) {
       }));
       const r = await tx.query(SOURCE_SQL, [JSON.stringify(src)]);
       sources = r.rows.length;
-      for (const x of r.rows) touched.add(col(x, "person_key"));
+      for (const x of r.rows) touched.add(colText(x, "person_key") ?? "");
     }
-    const recounted = touched.size ? (await tx.query(RECOUNT_SQL, [[...touched]])).rows.map(x => x.key) : [];
+    /** @type {Rows<{ key: string }>} */
+    const recountAnswer = touched.size ? await tx.query(RECOUNT_SQL, [[...touched]]) : { rows: [], rowCount: 0 };
+    const recounted = recountAnswer.rows.map(x => x.key);
     const inserted = out.filter(r => r.fresh).map(r => r.key);
     const updated = new Set([
       ...out.filter(r => !r.fresh).map(r => r.key),
@@ -430,6 +511,12 @@ async function writeFinds(db, finds, opts) {
   });
 }
 
+/** What savePage is given: the run's page. @typedef {{ runId: string, vendor: string | null, people: Json[], places?: (number | null)[] | null,
+      at?: string | number | Date | null, searchKey?: string | null, needId?: string | null, userId?: string | number | null,
+      sighting?: string, schemaReady?: boolean, inTransaction?: boolean }} PageArgs */
+/** What saveFull is given: a full profile and/or its parts. @typedef {{ vendor: string, personId?: string | null, handle?: string | null,
+      record?: FoundRecord | null, parts?: Contact | null, at?: string | number | Date | null, schemaReady?: boolean, inTransaction?: boolean }} FullArgs */
+/** @param {PageArgs} a */
 function checkPage(a) {
   if (!a || typeof a !== "object") throw new TypeError("savePage needs { runId, vendor, people }");
   if (typeof a.runId !== "string" || !RUN_ID.test(a.runId))
@@ -439,9 +526,11 @@ function checkPage(a) {
 }
 
 /** The finds of a page, and the people left out (no identity). vendor null: a person kept by its handle only, no vendor id filed (F8 c). */
+/** @param {string | null} vendor @param {Json[]} people @param {(number | null)[] | null} [places] @param {string | null} [at] @param {Omit<Source, "place"> | null} [source] */
 export function pageFinds(vendor, people, places = null, at = null, source = null) {
-  const finds = [],
-    skipped = { "no-identity": 0, "not-a-person": 0 };
+  /** @type {Find[]} */
+  const finds = [];
+  const skipped = { "no-identity": 0, "not-a-person": 0 };
   list(people).forEach((p, i) => {
     if (!p || typeof p !== "object" || Array.isArray(p)) {
       skipped["not-a-person"] += 1;
@@ -470,6 +559,7 @@ export function pageFinds(vendor, people, places = null, at = null, source = nul
 
 /** A page of found people. -> { people, inserted, updated, sources, skipped: { code: n } }. Throws on a database failure.
     a.sighting: "always" (default: a source row per person and run) or "if-none" (a source row only for a person with none: a need add). */
+/** @param {Database} db @param {PageArgs} a */
 export async function savePage(db, a) {
   checkPage(a);
   const at = iso(a.at);
@@ -487,6 +577,7 @@ export async function savePage(db, a) {
 }
 
 /** A full profile (record: the mapped full person) and/or its parts. -> { saved, inserted, updated } or { saved: 0, skipped: <code> }. */
+/** @param {Database} db @param {FullArgs} a */
 export async function saveFull(db, a) {
   if (!a || typeof a !== "object") throw new TypeError("saveFull needs { vendor, personId, record?, parts? }");
   if (typeof a.vendor !== "string" || !VENDOR.test(a.vendor))
@@ -516,8 +607,8 @@ export async function saveFull(db, a) {
 }
 
 /** Throws on a failure (55P03 when the wait gave up). */
-export async function holdsFull(db, key) {
-  const read = async tx => {
+export async function holdsFull(/** @type {Database} */ db, /** @type {string} */ key) {
+  const read = async (/** @type {Queryable} */ tx) => {
     await tx.query("select set_config('lock_timeout', $1, true)", [`${LOCK_WAIT_MS}ms`]);
     const t = await tx.query("select to_regclass('public.found_person') is not null as t");
     if (!t.rows[0].t) return false;
@@ -540,7 +631,7 @@ export async function holdsFull(db, key) {
 }
 
 /** Whether both tables of the found store exist on this database. */
-export async function tablesExist(db) {
+export async function tablesExist(/** @type {Database} */ db) {
   const r = await db.query(
     "select to_regclass('public.found_person') is not null as a, to_regclass('public.found_person_source') is not null as b"
   );

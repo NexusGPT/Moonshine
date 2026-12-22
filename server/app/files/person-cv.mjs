@@ -11,6 +11,8 @@
    file name, then the file id. No other score, search or AI task reads it; a person's birth date, age, gender and picture
    are never read by any of them. This file is imported by the copy's routes only. A log line holds a route, a code and counts: never a name, an employer or a file name. */
 
+/** @import { Database, Rows } from "../db/database.mjs" */
+import { faultOf } from "../db/database.mjs";
 export const PREFIX = "@server/person-cv.";
 export const LIST_PREFIX = "@server/person-cvs.";
 const FILE_PREFIX = "@server/person-file.";
@@ -30,7 +32,7 @@ const NO_TABLE = "42P01";
 const LOG = "[person-cv]";
 
 /** A line of the log: a route, a code and numbers. */
-export function cvLog(code, counts = {}) {
+export function cvLog(/** @type {string} */ code, /** @type {{ [name: string]: number }} */ counts = {}) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -39,7 +41,7 @@ export function cvLog(code, counts = {}) {
 }
 
 /** "<kind>:<crmId>" of a request, or null. */
-export const parseCvPerson = v => (typeof v === "string" && PERSON.test(v) ? v : null);
+export const parseCvPerson = (/** @type {unknown} */ v) => (typeof v === "string" && PERSON.test(v) ? v : null);
 
 /* ONE statement, by keys only. $1 the list's key, $2 the person. */
 export const CV_SQL = `with list as (select value->'files' as files from app_state where key = $1),
@@ -50,12 +52,17 @@ export const CV_SQL = `with list as (select value->'files' as files from app_sta
     join app_state r on r.key = '${PREFIX}' || ids.id
   where fr.value->>'person' = $2 and r.value->>'person' = $2`;
 
-const str = (v, max = Infinity) => {
+const str = (/** @type {unknown} */ v, max = Infinity) => {
   const t = typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
   return t.length > max ? t.slice(0, max).trimEnd() : t;
 };
 /** The items of a list as objects with the named texts; an item with no text at all is left out; at most `max`. */
-const listOf = (v, keys, max, cut = {}) =>
+const listOf = (
+  /** @type {unknown} */ v,
+  /** @type {string[]} */ keys,
+  /** @type {number} */ max,
+  /** @type {{ [key: string]: number }} */ cut = {}
+) =>
   (Array.isArray(v) ? v : [])
     .filter(x => x && typeof x === "object" && !Array.isArray(x))
     .map(x => Object.fromEntries(keys.map(k => [k, str(x[k], cut[k])])))
@@ -63,6 +70,7 @@ const listOf = (v, keys, max, cut = {}) =>
     .slice(0, max);
 
 /** One stored record in the CvRecord shape. */
+/** @param {string} file @param {unknown} fileName @param {{ [k: string]: unknown } | null | undefined} r */
 export function toCvRecord(file, fileName, r) {
   const v = r && typeof r === "object" && !Array.isArray(r) ? r : {};
   return {
@@ -80,13 +88,16 @@ export function toCvRecord(file, fileName, r) {
   };
 }
 
-const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = (/** @type {unknown} */ e) => faultOf(e).pgCode === NO_TABLE || faultOf(e).code === NO_TABLE;
 
 /** The CV records of a person, best first: [CvRecord]; [] when none or no table. ONE statement. */
-export async function readPersonCv(db, person) {
+export async function readPersonCv(/** @type {Database} */ db, /** @type {string | null} */ person) {
+  /** @type {Rows<{ file: string, fileName: string | null, cv: { [k: string]: unknown } }>["rows"]} */
   let rows;
   try {
-    rows = (await db.query(CV_SQL, [LIST_PREFIX + person, person])).rows;
+    /** @type {Rows<{ file: string, fileName: string | null, cv: { [k: string]: unknown } }>} */
+    const answer = await db.query(CV_SQL, [LIST_PREFIX + person, person]);
+    rows = answer.rows;
   } catch (e) {
     if (noTable(e)) return [];
     throw e;

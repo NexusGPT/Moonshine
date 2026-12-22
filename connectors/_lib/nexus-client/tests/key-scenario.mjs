@@ -4,16 +4,21 @@
    The adapter's own log lines go to stderr. The parent reads both streams. */
 
 import { executeTool, runTask } from "../index.mjs";
+import { NexusAdapterError } from "../errors.mjs";
 
+/** @type {{ label: string, ok: boolean, value?: unknown, error?: unknown }[]} */
 const out = [];
-const keep = async (label, fn) => {
+const keep = async (/** @type {string} */ label, /** @type {() => Promise<unknown>} */ fn) => {
   try {
     out.push({ label, ok: true, value: await fn() });
   } catch (err) {
     out.push({
       label,
       ok: false,
-      error: typeof err?.toApiError === "function" ? err.toApiError() : { message: String(err?.message ?? err) }
+      error:
+        err instanceof NexusAdapterError
+          ? err.toApiError()
+          : { message: String(err instanceof Error ? err.message : err) }
     });
   }
 };

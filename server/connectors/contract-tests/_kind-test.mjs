@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "./run.mjs";
 
-export function kindTests(kind, planted = []) {
+export function kindTests(/** @type {string} */ kind, planted = []) {
   const name = process.env.CONNECTOR || "fixture";
   test(`${kind}/${name}: every contract test passes`, async () => {
     const results = await runContract(kind, name);

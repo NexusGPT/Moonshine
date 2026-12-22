@@ -3,6 +3,7 @@
 import path from "node:path";
 
 export const FALLBACK_TYPE = "application/octet-stream";
+/** @type {{ [extension: string]: string }} */
 export const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -17,4 +18,4 @@ export const MIME = {
   ".mjs": "text/javascript",
   ".txt": "text/plain; charset=utf-8"
 };
-export const typeOf = file => MIME[path.extname(String(file)).toLowerCase()] || FALLBACK_TYPE;
+export const typeOf = (/** @type {string} */ file) => MIME[path.extname(String(file)).toLowerCase()] || FALLBACK_TYPE;

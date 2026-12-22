@@ -23,5 +23,7 @@ export function publishProblems(steps, defaultDelayDays) {
 }
 
 /** The days a step waits: its own, or the sequence default when it says 0; step 1 never waits. */
-export const waitDays = (s, defaultDelayDays) =>
-  s.number === 1 ? 0 : s.daysAfterPrevious > 0 ? s.daysAfterPrevious : defaultDelayDays;
+export const waitDays = (
+  /** @type {{ number: number, daysAfterPrevious: number }} */ s,
+  /** @type {number} */ defaultDelayDays
+) => (s.number === 1 ? 0 : s.daysAfterPrevious > 0 ? s.daysAfterPrevious : defaultDelayDays);

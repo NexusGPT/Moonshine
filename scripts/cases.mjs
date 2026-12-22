@@ -30,7 +30,7 @@ const args = process.argv.slice(2);
 const fi = args.indexOf("--check-folder");
 if (fi >= 0) process.exit(checkFolder(args[fi + 1]));
 
-function checkFolder(which) {
+function checkFolder(/** @type {string} */ which) {
   if (!which || which.startsWith("--")) {
     console.log("usage: node scripts/cases.mjs --check-folder <step>");
     return 2;
@@ -61,7 +61,7 @@ function checkFolder(which) {
       continue;
     }
     const faults = [
-      ...protectedPaths(c.input).map(p => `input: ${p} is a protected field`),
+      ...protectedPaths(c.input).map((/** @type {string} */ p) => `input: ${p} is a protected field`),
       ...validate(c.input, step.inputSchema).map(f => `input: ${f}`),
       ...validate(c.expected, step.outputSchema).map(f => `expected: ${f}`)
     ];
@@ -121,7 +121,7 @@ let connector;
 try {
   connector = (await loadConnector("ai-steps", runner, { settings })).connector;
 } catch (e) {
-  console.log(e.message);
+  console.log(e instanceof Error ? e.message : String(e));
   process.exit(1);
 }
 let passed = 0;
@@ -144,7 +144,7 @@ for (const c of step.cases) {
         `FAIL  case ${c.name}: expected ${JSON.stringify(c.expected)}, the runner answered ${JSON.stringify(r?.output)}`
       );
   } catch (e) {
-    console.log(`FAIL  case ${c.name}: the runner threw ${e?.message ?? e}`);
+    console.log(`FAIL  case ${c.name}: the runner threw ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 console.log(`${passed} of ${step.cases.length} pass`);

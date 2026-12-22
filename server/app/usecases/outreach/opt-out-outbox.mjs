@@ -10,6 +10,9 @@
    never overwrite each other's entries.
    shortcut: one row holds every entry (about 200 bytes each); move it to a table of its own past some thousands of people said no. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** One "no" of the outbox, by LinkedIn handle.
+    @typedef {{ at: string, why: string, state: string, tries: number, nextAt: string | null, list?: string, sentAt?: string, parkedAt?: string, reason?: string }} Entry */
 import { handleOfValue } from "../../found/identity.mjs";
 
 export const OUTBOX_KEY = "@server/opt-outs";
@@ -20,10 +23,11 @@ const ADD = `update app_state set value = jsonb_set(${ENTRIES}, array['entries',
   where key = $1 and not coalesce(value->'entries' ? $2::text, false)`;
 const SET = `update app_state set value = jsonb_set(${ENTRIES}, array['entries', $2::text], $3::jsonb, true), updated_at = now(), updated_by = $4
   where key = $1`;
-const iso = d => new Date(d).toISOString();
+const iso = (/** @type {Date} */ d) => new Date(d).toISOString();
 
 /** Record one "no" at the person's LinkedIn address: true when it is new, false when the outbox has it already or the address has no
     handle. `db` may be a transaction. */
+/** @param {Queryable} db @param {{ url: string | null | undefined, why: string, at?: Date, by?: string }} args */
 export async function recordSaidNo(db, { url, why, at = new Date(), by = "app" }) {
   const h = handleOfValue(url);
   if (!h) return false;
@@ -38,13 +42,19 @@ export async function recordSaidNo(db, { url, why, at = new Date(), by = "app" }
 }
 
 /** Every entry, by handle ({} when there is none). */
-export async function readOutbox(db) {
+export async function readOutbox(/** @type {Database} */ db) {
+  /** @type {Rows<{ value: { entries?: { [handle: string]: Entry } } }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [OUTBOX_KEY]);
   const e = rows[0]?.value?.entries;
   return e && typeof e === "object" ? e : {};
 }
 
 /** Write one entry as given (its delivery moved). */
-export async function setEntry(db, handle, entry, by = "app") {
+export async function setEntry(
+  /** @type {Database} */ db,
+  /** @type {string} */ handle,
+  /** @type {Entry} */ entry,
+  by = "app"
+) {
   await db.query(SET, [OUTBOX_KEY, handle, JSON.stringify(entry), by]);
 }

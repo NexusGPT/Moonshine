@@ -36,6 +36,7 @@ function rows({
       const th = t.threads.get(p[0]);
       if (!th) return { rows: [] };
       const c = t.connections.get(th.connectionId);
+      assert.ok(c, "the thread's connection");
       return {
         rows: [
           {

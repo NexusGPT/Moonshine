@@ -4,28 +4,37 @@
    error status with { ok: false, action, error }. `tx: false` runs the use case outside one transaction (a run
    manages its own transactions). */
 
+/** @import { Ctx, ErrorCode } from "../../router.mjs" */
+/** @import { Queryable } from "../../db/database.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** What a campaign use case is given. @template {ActionNameKey} N
+    @typedef {{ memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string, nowDate: Date }} Args */
+/** What it answers: the changes, and the record event to publish. @typedef {{ changes: unknown, event?: { record: string, id: string } }} Out */
 import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { CampaignRefusal } from "../../usecases/campaigns/refusal.mjs";
 import { NeedActionError } from "../../usecases/need/need-access.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { nowOf, isoSecond } from "./_http.mjs";
 
+/** @param {Ctx} ctx @param {string} action @param {ErrorCode} code @param {string} message @param {string | null | undefined} field */
 function refuse(ctx, action, code, message, field) {
   ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
 }
 
+/** @template {ActionNameKey} N @param {N} action @param {(db: Queryable, args: Args<N>) => Promise<Out>} run @param {{ tx?: boolean }} [options] */
 export const actionRoute = (action, run, { tx = true } = {}) => ({
   method: "POST",
   path: `/api/actions/${action}`,
-  async handler(ctx) {
+  async handler(/** @type {Ctx} */ ctx) {
     const me = await requireRole(ctx, "member");
     if (!me) return;
     let body;
     try {
       body = await ctx.readJson();
     } catch (e) {
-      return refuse(ctx, action, "invalid", e.message, null);
+      return refuse(ctx, action, "invalid", faultOf(e).message ?? "", null);
     }
     const parsed = parseActionInput(action, body);
     if (!parsed.success) {
@@ -57,7 +66,7 @@ export const actionRoute = (action, run, { tx = true } = {}) => ({
           payload: { ...out.event, screens: [...ACTIONS[action].screens] }
         });
       } catch (e) {
-        console.error(`[app:campaigns] ${action}: the stream event was not published: ${e.message}`);
+        console.error(`[app:campaigns] ${action}: the stream event was not published: ${faultOf(e).message}`);
       }
     }
     return result;

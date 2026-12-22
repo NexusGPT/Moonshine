@@ -1,4 +1,5 @@
 /* The profile of a person, above the needs (view o01-person). Written by the helper v3-person. */
+/** @import { App, Need, Needs, Person, Screen } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { O01CLOCK, O01ICON, O01LOGO } from "./data.js";
@@ -12,7 +13,40 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
 
-export let O01PCOPY, O01PFULL;
+/** @typedef {{ id: string, name?: string, type?: string, label?: string, size?: number, at?: string }} PFile */
+/** @typedef {{ st: string, files: PFile[], fresh?: boolean }} FileSlot */
+/** one CV record of the copy's answer: text read from a person's CV */
+/** @typedef {{ language?: string, level?: string }} CvLang */
+/** @typedef {{ role?: string, org?: string, start?: string, end?: string, place?: string, text?: string }} CvJob */
+/** @typedef {{ name?: string, file?: string, role?: string, languages?: CvLang[], tools?: { tool?: string }[], experiences?: CvJob[], degrees?: { title?: string, school?: string, year?: string }[], certifications?: { title?: string }[] } & CvJob} CvRec */
+/** @typedef {{ st: string, recs: CvRec[], slow?: boolean }} CvSlot */
+/** a job or a school of a person from the copy */
+/** @typedef {{ title?: string, company?: string, from?: unknown, to?: unknown, location?: string, description?: string }} PcJob */
+/** @typedef {{ email?: string | null, phone?: string | null, inNeeds?: number | null, off?: string }} CrmRaw */
+/** What this screen keeps by the place of a person: the needs left and the notes written here. */
+/** @typedef {{ add: Record<string, never>, out: { [place: string]: number[] }, sc: Record<string, never>, notes: { [place: string]: { t: string, at: string }[] }, ch: string }} PnMine */
+/** @typedef {{ n: number, s: number, sc: number | null, at: string, real?: boolean, added?: boolean }} NeedMember */
+/** @typedef {NeedMember & { need: Need, cl: { why?: string, at?: string } | null, ok: boolean, how: string }} NeedRow */
+/** the person the panel of People hands over: a person of the copy, with its CRM id */
+/** @typedef {{ bo?: { id: string | null }, linkedin?: string | null, linkedinFrom?: string | null, id?: undefined, vendor?: undefined }} FxPanelPerson */
+/** @typedef {{ key: string, li: string | null, lf: string | null, vendorId: string | null }} FxWho */
+/** what the server answered of a person (outside data): the text is read with txt() */
+/** @typedef {{ title?: unknown, company?: unknown, headline?: unknown, location?: unknown, experience?: unknown, education?: unknown, skills?: unknown, languagesLevel?: unknown, languages?: unknown }} FxPerson */
+/** @typedef {{ k: string, person?: FxPerson, readAt?: unknown, fresh?: boolean, msg?: string }} FxState */
+
+/** @typedef {{ at?: string, date?: string | null, text?: string | null, type?: { label?: string } }} CrmEvent */
+/** @typedef {CrmEvent[] | { off: string }} CrmHist */
+/** @typedef {{ summary?: string, training?: string, diplomas?: unknown, languageLevels?: { name: string, level?: string }[], languages?: (string | { name: string, level?: string })[], positions?: PcJob[], cvs?: number, emails?: string[], phones?: string[], email?: string, phone?: string, inNeeds?: number, skills?: (string | { name?: string })[], photo?: string, linkedin?: string, linkedinFrom?: string | null }} CrmPerson */
+/** @typedef {{ available?: boolean, reason?: string, person?: CrmPerson, history?: CrmEvent[], syncedAt?: string, detailSyncedAt?: string }} CrmCopy */
+/** The parts shared with the People page (see PC, FL, CV and PH below). */
+/** @typedef {{ when(f: unknown, t: unknown): string, newest(xs: PcJob[] | PcJob | null | undefined): PcJob[], clip(K: App, text: string, n: number, key?: string, cap?: boolean): string, job(K: App, x: PcJob, cut?: number, key?: string): string, mount(root: HTMLElement | null): void, list(v: unknown): PcJob[], files?: FilesApi, cv?: CvApi, photo?: PhotoApi }} PcApi */
+/** @typedef {{ block(person: string, max?: number, extra?: string): string, mount(root: HTMLElement | null): void, count(person: string): number, esc(): boolean, state: { [person: string]: FileSlot }, open(person: string, fid: string): void, dl(fid: string, name?: string, cls?: string): string }} FilesApi */
+/** @typedef {{ slot(person: string, mode?: string): string, mount(root: HTMLElement | null): void, focus(person: string): void, state: { [person: string]: CvSlot } }} CvApi */
+/** @typedef {{ circle(person: string, photo: string | null, size: number, letters: string, cls: string, lazy?: boolean): string, scan(root: ParentNode | null): void }} PhotoApi */
+/** @type {PcApi} */
+export let O01PCOPY;
+/** @type {{ panel(K: App, p: Person | { bo: { id: string | null }, linkedin: string | null, linkedinFrom: string | null | undefined }): string, state: object }} */
+export let O01PFULL;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -28,15 +62,22 @@ export function start() {
    SAMPLE (marked "sample"): the CRM record, the messages, the team's earlier notes, the dates of the activity, the score in a need whose
    criteria are not in Moonshine. */
   (() => {
-    const reg = (id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("the need view is not loaded");
+      return (XX = shared.O01(K));
+    };
     const AW = APPWORDS,
       STEPS = AW.stages; /* the six stage names of the settings (ui/words.js); a step is kept as its number 0 to 5 */
     const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"],
       STONE = ["mute", "ink", "sky", "warn", "good", "info"];
+    /** @type {{ [level: string]: string }} */
     const LV = {
       NATIVE_OR_BILINGUAL: "Native or bilingual",
       FULL_PROFESSIONAL: "Full professional",
@@ -58,7 +99,7 @@ export function start() {
       ["mail", "Email", "mail"],
       ["phone", "Phone", "phone"]
     ];
-    const dec = s =>
+    const dec = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
@@ -66,10 +107,12 @@ export function start() {
         .replace(/&quot;/g, '"')
         .replace(/&#0?39;|&apos;/g, "'")
         .replace(/&nbsp;/g, " ");
-    const plural = (n, w, ws) => `${n} ${n === 1 ? w : ws || w + "s"}`;
+    /** @param {string} [ws] */
+    const plural = (/** @type {number} */ n, /** @type {string} */ w, ws) => `${n} ${n === 1 ? w : ws || w + "s"}`;
     const SMP = `<em class="o01pn-smp">sample</em>`;
     /* The saved state of this screen. out: needs left; notes: notes written here; ch: the channel picked in Conversations. Keys: place in K.P. */
     const my = () => {
+      /** @type {PnMine} */
       const d = AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
       d.out = d.out || {};
       d.notes = d.notes || {};
@@ -78,30 +121,34 @@ export function start() {
     };
     const save = () => AppStore.save("ui.person");
     /* Page memory: the tab, the open card, the open sheet, the person they belong to, the place of the scroll. */
+    /** @type {{ tab: string, open: number, sheet: boolean, to: number, st: number, pi: null, last: string | null, top: number, keep: boolean, stop?: number, rsOk?: boolean }} */
     const S = { tab: "profile", open: -1, sheet: false, to: -1, st: 1, pi: null, last: null, top: 0, keep: false };
     /* a phone: a window of 760 px or less */
     const PHONE = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
     /* an action of the top bar on a phone clicks the head's own button; the window crossing 760 px draws the page again */
     document.addEventListener("click", e => {
-      const b = e.target.closest && e.target.closest("[data-pn-px]");
+      /** @type {HTMLElement | null} */
+      const b = e.target instanceof Element ? e.target.closest("[data-pn-px]") : null;
       if (!b) return;
+      /** @type {HTMLElement | null} */
       const t = document.querySelector(`#view .o01pn-acts ${b.dataset.pnPx}`);
       if (t) {
         e.stopPropagation();
         t.click();
       }
     });
-    if (window.matchMedia)
+    if (typeof window.matchMedia === "function")
       matchMedia("(max-width:760px)").addEventListener("change", () => {
         if (document.querySelector("#view .scr.v-o01-person") && APP) APP.redraw();
       });
     /* On open, a person from CRM is read again (X.crm.person) and refreshed with X.crm.add, which keeps
      what Moonshine added (status, judged readings); notes and needs live in Moonshine documents. The email, the phone and the number of needs in CRM
      stay in page memory only (B.raw), shown on this page only. The history (X.crm.history) is read on open, newest first, "from CRM". */
+    /** @type {{ ask: { [id: string]: string }, raw: { [id: string]: CrmRaw }, hist: { [id: string]: CrmHist }, copy: { [id: string]: CrmCopy }, fade: { [id: string]: number } }} */
     const B = { ask: {}, raw: {}, hist: {}, copy: {}, fade: {} };
-    const REAL = K => !!data(K).real;
+    const REAL = (/** @type {App} */ K) => !!data(K).real;
     /* Sample mode as before. */
-    const nkey = (K, p) =>
+    const nkey = (/** @type {App} */ K, /** @type {Person} */ p) =>
       !REAL(K)
         ? K.idx(p)
         : p.bo && p.bo.id
@@ -109,13 +156,15 @@ export function start() {
           : p.id != null && p.id !== ""
             ? "id:" + p.id
             : "place:" + K.idx(p);
-    const bday = d => {
+    const bday = (/** @type {string | number | null | undefined} */ d) => {
       const t = d ? new Date(d) : null;
-      return t && !isNaN(t) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
+      return t && !isNaN(t.getTime())
+        ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+        : null;
     };
     /* person from the copy (lane person-copy-screen, 6 Dec): a person of CRM is read from Moonshine's copy (GET /api/v3/copy/person), never live
      from CRM: { person: { summary, training, diplomas, languageLevels, positions, cvs, emails, phones }, history }. The answer is kept in B.copy. */
-    function readCrm(K, p) {
+    function readCrm(/** @type {App} */ K, /** @type {Person} */ p) {
       const X = data(K),
         C = O01COPY,
         id = p && p.bo && p.bo.id;
@@ -134,7 +183,7 @@ export function start() {
               phone: (q.phones || [])[0] || q.phone || null,
               inNeeds: q.inNeeds != null ? q.inNeeds : null
             };
-            B.hist[id] = (Array.isArray(a.history) ? a.history : []).map(h =>
+            B.hist[id] = (Array.isArray(a.history) ? a.history : []).map((/** @type {CrmEvent} */ h) =>
               Object.assign({}, h, { date: h.at || h.date || null, text: plainText(h.text) })
             );
             if (X.crm && X.crm.add) X.crm.add(q);
@@ -156,7 +205,7 @@ export function start() {
       );
     }
     /* person-files r1: a CRM action's text can hold HTML (<p>, <br>, entities): the page shows it as plain text, lines kept, no tag. DOMParser runs no script and no handler. */
-    const plainText = t => {
+    const plainText = (/** @type {unknown} */ t) => {
       if (t == null) return null;
       const x = String(t);
       if (!/[<&]/.test(x)) return x;
@@ -173,10 +222,11 @@ export function start() {
         return x.replace(/<[^>]*>/g, "");
       }
     };
-    const offLine = (K, why) =>
+    const offLine = (/** @type {App} */ K, /** @type {string} */ why) =>
       `<div class="o01pn-off">${K.ic("cloud-off")}<span>The CRM copy did not answer: ${K.esc(why)}</span><span class="sp"></span><button class="btn sm" data-pn-retry>${K.ic("rotate-cw")}Try again</button></div>`;
     /* the shared parts of a person from the copy, used here and by the panel of People (screen-people.js): the dates of a job, the row of a job,
      a text cut at N lines with "more" (its open state survives a redraw), and mount() that shows "more" only where the text is cut */
+    /** @type {PcApi} */
     const PC = (() => {
       const MON = [
           "January",
@@ -193,28 +243,28 @@ export function start() {
           "December"
         ],
         OPEN = new Set();
-      const pd = v => {
+      const pd = (/** @type {unknown} */ v) => {
         const m = String(v == null ? "" : v).match(/^(\d{4})(?:-(\d{1,2}))?/);
         return m ? { y: +m[1], m: m[2] && +m[2] >= 1 && +m[2] <= 12 ? +m[2] : 0 } : null;
       };
-      const pt = d => (d.m ? MON[d.m - 1] + " " : "") + d.y;
-      const when = (f, t) => {
+      const pt = (/** @type {{ y: number, m: number }} */ d) => (d.m ? MON[d.m - 1] + " " : "") + d.y;
+      const when = (/** @type {unknown} */ f, /** @type {unknown} */ t) => {
         const a = pd(f),
           b = pd(t);
         return a && b ? pt(a) + " to " + pt(b) : a ? "Since " + pt(a) : b ? "Until " + pt(b) : "";
       };
-      const rank = x => {
+      const rank = (/** @type {{ from?: unknown, to?: unknown }} */ x) => {
         const d = pd(x.from) || pd(x.to);
         return d ? d.y * 100 + d.m : -1;
       };
-      const list = v =>
+      const list = (/** @type {unknown} */ v) =>
         (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean); /* the sample copy gives one diploma as a text */
-      const newest = xs =>
+      const newest = (/** @type {PcJob[] | PcJob | null | undefined} */ xs) =>
         list(xs)
           .map((x, i) => [x, i])
           .sort((a, b) => rank(b[0]) - rank(a[0]) || a[1] - b[1])
           .map(a => a[0]);
-      const words = (cap, on) =>
+      const words = (/** @type {boolean | undefined} */ cap, /** @type {boolean} */ on) =>
         cap
           ? on
             ? "Less"
@@ -222,9 +272,17 @@ export function start() {
           : on
             ? "less"
             : "more"; /* person-cv r1: the CV block writes "More" / "Less" (cap) */
-      const clip = (K, text, n, key, cap) =>
+      /** @param {boolean} [cap] */
+      const clip = (
+        /** @type {App} */ K,
+        /** @type {string} */ text,
+        /** @type {number} */ n,
+        /** @type {string | undefined} */ key,
+        cap
+      ) =>
         `<div class="o01pc-cl ${OPEN.has(key) ? "on" : ""}" style="--l:${n}" data-pc-key="${K.esc(key)}"${cap ? " data-cap" : ""}><p class="o01pc-tx">${K.esc(String(text).trim())}</p><button class="lnk o01pc-more" data-pc-more hidden>${words(cap, OPEN.has(key))}</button></div>`;
-      const job = (K, x, cut, key) =>
+      /** @param {string} [key] */
+      const job = (/** @type {App} */ K, /** @type {PcJob} */ x, /** @type {number | undefined} */ cut, key) =>
         `<div class="o01pc-job"><b>${K.esc(x.title || "Not stated")}</b><small>${[
           x.company,
           when(x.from, x.to),
@@ -235,11 +293,14 @@ export function start() {
           .join(" · ")}</small>${cut && x.description ? clip(K, x.description, cut, key) : ""}</div>`;
       const still = () =>
         document.documentElement.classList.contains("still") ||
-        !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-      function toggle(c) {
-        const p = c.querySelector(".o01pc-tx"),
-          b = c.querySelector("[data-pc-more]"),
-          h0 = p.getBoundingClientRect().height,
+        !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      function toggle(/** @type {HTMLElement} */ c) {
+        /** @type {HTMLElement | null} */
+        const p = c.querySelector(".o01pc-tx");
+        /** @type {HTMLElement | null} */
+        const b = c.querySelector("[data-pc-more]");
+        if (!p || !b) return;
+        const h0 = p.getBoundingClientRect().height,
           on = !c.classList.contains("on"),
           k = c.dataset.pcKey;
         c.classList.toggle("on", on);
@@ -253,22 +314,27 @@ export function start() {
             easing: getComputedStyle(document.documentElement).getPropertyValue("--ease").trim() || "ease-out"
           });
       }
-      function mount(root) {
+      function mount(/** @type {(HTMLElement & { __pc?: number }) | null} */ root) {
         if (!root) return;
         if (PC.files) PC.files.mount(root);
         if (PC.cv) PC.cv.mount(root);
         if (!root.__pc) {
           root.__pc = 1;
-          root.addEventListener("click", e => {
-            const b = e.target.closest && e.target.closest("[data-pc-more]");
+          root.addEventListener("click", (/** @type {MouseEvent} */ e) => {
+            const b = e.target instanceof Element ? e.target.closest("[data-pc-more]") : null;
             if (!b) return;
             e.stopPropagation();
-            toggle(b.closest(".o01pc-cl"));
+            const c = b.closest(".o01pc-cl");
+            if (c instanceof HTMLElement) toggle(c);
           });
         }
         root.querySelectorAll(".o01pc-cl").forEach(c => {
-          const p = c.querySelector(".o01pc-tx"),
-            b = c.querySelector("[data-pc-more]");
+          if (!(c instanceof HTMLElement)) return;
+          /** @type {HTMLElement | null} */
+          const p = c.querySelector(".o01pc-tx");
+          /** @type {HTMLElement | null} */
+          const b = c.querySelector("[data-pc-more]");
+          if (!p || !b) return;
           b.hidden = !(c.classList.contains("on") || p.scrollHeight > p.clientHeight + 1);
         });
       }
@@ -281,16 +347,16 @@ export function start() {
      The block is drawn at render (two skeleton lines while the list comes); the answer fills the block in place, so nothing under it moves.
      A click opens the viewer of need-doc.js (O01NEEDDOC.openFiles) in a pop-up over the darkened, blurred window; Escape closes, the focus comes back. */
     const FL = (() => {
-      const st = {},
+      const /** @type {{ [person: string]: FileSlot }} */ st = {},
         open = new Set(),
         API = "/api/v3/copy/person/";
-      const esc = s =>
+      const esc = (/** @type {unknown} */ s) =>
         String(s == null ? "" : s).replace(
           /[&<>"']/g,
           c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
         );
-      const ic = n => `<i data-lucide="${n}" class="ic"></i>`;
-      const kind = f => {
+      const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
+      const kind = (/** @type {PFile} */ f) => {
         const t = String(f.type || (/\.([a-z0-9]+)$/i.exec(f.name || "") || [])[1] || "").toLowerCase();
         return t === "pdf" ? "pdf" : t === "pptx" || t === "ppt" ? "slides" : "doc";
       };
@@ -301,27 +367,27 @@ export function start() {
         doc: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         slides: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
       };
-      const size = n => {
+      const size = (/** @type {number} */ n) => {
         n = +n || 0;
         return n >= 1048576
           ? (Math.round(n / 104857.6) / 10).toLocaleString("en-GB") + " MB"
           : Math.max(1, Math.round(n / 1024)) + " KB";
       };
-      const day = d => {
+      const day = (/** @type {unknown} */ d) => {
         const t = /^\d{4}-\d\d-\d\d/.test(String(d || "")) ? new Date(String(d).slice(0, 10) + "T12:00:00Z") : null;
-        return t && !isNaN(t)
+        return t && !isNaN(t.getTime())
           ? t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
           : "";
       };
       const real = () => !!(O01COPY && O01COPY.mode === "real");
-      function load(person) {
+      function load(/** @type {string} */ person) {
         if (st[person]) return; /* a failed read stays failed until Try again (a redraw does not ask again) */
         st[person] = { st: "wait", files: [] };
         fetch(API + "files?person=" + encodeURIComponent(person), { credentials: "same-origin" })
           .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
           .then(j => {
             if (!j || !Array.isArray(j.files)) throw new Error("no list");
-            st[person] = { st: "ok", files: order(j.files.filter(f => f && f.id)), fresh: true };
+            st[person] = { st: "ok", files: order(j.files.filter((/** @type {PFile} */ f) => f && f.id)), fresh: true };
           })
           .catch(() => {
             st[person] = { st: "fail", files: [], fresh: true };
@@ -330,12 +396,13 @@ export function start() {
       }
       /* person-files r1, addition 2: the line's main text is the file's label ("CV", "Competence file", "File"; a second one of a label is "CV 2"); the file name (a code) shows after it, small and muted, on hover or focus */
       const ORD = { slides: 0, pdf: 1, doc: 2 };
-      const order = fs =>
+      const order = (/** @type {PFile[]} */ fs) =>
         fs
           .map((f, i) => [f, i])
           .sort((a, b) => ORD[kind(a[0])] - ORD[kind(b[0])] || a[1] - b[1])
           .map(x => x[0]);
-      const labels = fs => {
+      const labels = (/** @type {PFile[]} */ fs) => {
+        /** @type {{ [label: string]: number }} */
         const seen = {};
         return fs.map(f => {
           const l = kind(f) === "slides" ? "Competence file" : String(f.label || "File").trim() || "File";
@@ -346,17 +413,19 @@ export function start() {
       /* person-download r1: the small Download button (a Files line, the CV block's head). A click fetches the file's bytes and hands them to the
        browser under the file's own name; the viewer does not open. While it is on its way: the spinner, a second click starts nothing (busy). */
       const busy = new Set();
-      const dlBtn = (fid, name, cls) =>
+      /** @param {string} [cls] */
+      const dlBtn = (/** @type {string} */ fid, /** @type {string | undefined} */ name, cls) =>
         `<button type="button" class="ib o01dl${cls ? " " + cls : ""}${busy.has(fid) ? " on" : ""}" data-fl-dl="${esc(fid)}" data-fl-name="${esc(name)}" data-tip="Download" aria-label="${esc("Download " + name)}"${busy.has(fid) ? ' aria-busy="true"' : ""}><span class="o01dl-a">${ic("download")}</span><span class="o01dl-s" aria-hidden="true">${ic("loader-circle")}</span></button>`;
-      const mark = fid =>
+      const mark = (/** @type {string} */ fid) =>
         document.querySelectorAll("[data-fl-dl]").forEach(b => {
+          if (!(b instanceof HTMLElement)) return;
           if (b.dataset.flDl !== fid) return;
           const on = busy.has(fid);
           b.classList.toggle("on", on);
           if (on) b.setAttribute("aria-busy", "true");
           else b.removeAttribute("aria-busy");
         });
-      function download(fid, name) {
+      function download(/** @type {string} */ fid, /** @type {string | undefined} */ name) {
         if (!fid || busy.has(fid)) return;
         busy.add(fid);
         mark(fid);
@@ -386,14 +455,14 @@ export function start() {
             mark(fid);
           });
       }
-      const line = (f, person, lab) => {
+      const line = (/** @type {PFile} */ f, /** @type {string} */ person, /** @type {string} */ lab) => {
         const nm = String(f.name || "File"),
           cut = Math.max(0, nm.length - 12),
           k = kind(f);
         return `<div class="o01fl-row"><button type="button" class="o01fl-ln" data-fl-open="${esc(f.id)}" data-fl-person="${esc(person)}" title="${esc(nm)}" aria-label="${esc(lab + ", " + KW[k] + ", " + nm)}"><span class="o01fl-ic k-${k}">${ic(KI[k])}</span><span class="o01fl-t"><span class="o01fl-hd"><b class="o01fl-lb">${esc(lab)}</b><span class="o01fl-nm"><span class="a">${esc(nm.slice(0, cut))}</span><span class="b">${esc(nm.slice(cut))}</span></span></span><small>${[KW[k], size(f.size), day(f.at)].filter(Boolean).join(" · ")}</small></span></button>${dlBtn(f.id, nm, "o01fl-dl")}</div>`;
       };
       /* the body of the block: max = how many lines show before "Show all N" (0: all) */
-      function body(person, max) {
+      function body(/** @type {string} */ person, /** @type {number | undefined} */ max) {
         const s = st[person] || { st: "wait" },
           fd = s.fresh ? " o01fl-in" : "";
         if (s.st === "wait")
@@ -405,32 +474,36 @@ export function start() {
           fs = all ? s.files : s.files.slice(0, max);
         return `<div class="o01fl-list${fd}">${(L => fs.map((f, i) => line(f, person, L[i])).join(""))(labels(s.files))}</div>${all ? "" : `<button type="button" class="lnk o01fl-all" data-fl-all="${esc(person)}">Show all ${s.files.length}${ic("chevron-down")}</button>`}`;
       }
-      const block = (person, max, extra) => {
+      /** @param {number} [max] @param {string} [extra] */
+      const block = (/** @type {string} */ person, max, extra) => {
         if (!real() || !person) return "";
         load(person);
         return `<div class="o01fl" data-fl="${esc(person)}" data-fl-max="${max || 0}">${body(person, max)}${extra || ""}</div>`;
       };
-      const count = person => {
+      const count = (/** @type {string} */ person) => {
         const s = st[person];
         return s && s.st === "ok" ? s.files.length : 0;
       };
-      function paint(person) {
+      function paint(/** @type {string} */ person) {
         document.querySelectorAll(".o01fl[data-fl]").forEach(el => {
+          if (!(el instanceof HTMLElement)) return;
           if (el.dataset.fl !== person) return;
           const ex = el.querySelector(":scope > .o01fl-extra");
-          el.innerHTML = body(person, +el.dataset.flMax) + (ex ? ex.outerHTML : "");
+          el.innerHTML = body(person, +(el.dataset.flMax || 0)) + (ex ? ex.outerHTML : "");
         });
         document.querySelectorAll("[data-fl-n]").forEach(cb => {
+          if (!(cb instanceof HTMLElement)) return;
           if (cb.dataset.flN !== person) return;
-          cb.textContent = count(person) || "";
+          cb.textContent = String(count(person) || "");
           cb.hidden = !count(person);
         });
         if (st[person]) st[person].fresh = false;
         if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
       }
       /* the viewer: one pop-up over the whole window, the viewer of need-doc.js drawn in it */
+      /** @type {{ ov: HTMLElement, person: string, fid: string, h: { destroy(): void, close(): void } | null, key: ((e: KeyboardEvent) => void) | null } | null} */
       let VW = null;
-      function shut(back) {
+      function shut(/** @type {boolean} */ back) {
         const v = VW;
         VW = null;
         if (!v) return;
@@ -445,16 +518,16 @@ export function start() {
           /* closed */
         }
         v.ov.remove();
-        document.removeEventListener("keydown", v.key, true);
+        if (v.key) document.removeEventListener("keydown", v.key, true);
         if (back) {
           const ln =
             [...document.querySelectorAll("[data-fl-open]")].find(
-              x => x.dataset.flOpen === v.fid && x.dataset.flPerson === v.person
+              x => x instanceof HTMLElement && x.dataset.flOpen === v.fid && x.dataset.flPerson === v.person
             ) || null;
-          if (ln) ln.focus();
+          if (ln instanceof HTMLElement) ln.focus();
         }
       }
-      function view(person, fid) {
+      function view(/** @type {string} */ person, /** @type {string} */ fid) {
         const s = st[person],
           OD = O01NEEDDOC;
         if (!s || !s.files.length) return;
@@ -473,7 +546,7 @@ export function start() {
         } catch (e) {
           ov.classList.add("o01fl-ovf");
         }
-        const files = s.files.map(f => ({
+        const files = s.files.map((/** @type {PFile} */ f) => ({
           id: f.id,
           name: f.name,
           mime: MIME[kind(f)],
@@ -485,7 +558,7 @@ export function start() {
         }));
         const v = (VW = { ov, person, fid, h: null, key: null });
         /* Escape: the viewer closes itself (need-doc.js listens first); the pop-up then goes with it. A click on the darkened part closes too. */
-        v.key = e => {
+        v.key = (/** @type {KeyboardEvent} */ e) => {
           if (e.key === "Escape" && VW === v && !v.h) shut(true);
         };
         document.addEventListener("keydown", v.key, true);
@@ -498,22 +571,26 @@ export function start() {
           key: fid,
           slot: ov.firstElementChild,
           K: APP,
-          onChange: (k, d) => {
+          onChange: (/** @type {string} */ k, /** @type {{ key?: string } | undefined} */ d) => {
             if (k === "viewer-open" && d && d.key) v.fid = d.key;
             if (k === "viewer-close" && VW === v) setTimeout(() => shut(true), 0);
           }
         });
         if (!v.h) shut(true);
       }
-      function mount(root) {
+      function mount(/** @type {(HTMLElement & { __fl?: number }) | null} */ root) {
         if (!root || root.__fl) return;
         root.__fl = 1;
-        root.addEventListener("click", e => {
-          const t = e.target.closest && e.target.closest("[data-fl-open],[data-fl-all],[data-fl-retry],[data-fl-dl]");
+        root.addEventListener("click", (/** @type {MouseEvent} */ e) => {
+          /** @type {HTMLElement | null} */
+          const t =
+            e.target instanceof Element
+              ? e.target.closest("[data-fl-open],[data-fl-all],[data-fl-retry],[data-fl-dl]")
+              : null;
           if (!t) return;
           e.stopPropagation();
           if (t.dataset.flDl) download(t.dataset.flDl, t.dataset.flName);
-          else if (t.dataset.flOpen) view(t.dataset.flPerson, t.dataset.flOpen);
+          else if (t.dataset.flOpen) view(t.dataset.flPerson || "", t.dataset.flOpen);
           else if (t.dataset.flAll) {
             open.add(t.dataset.flAll);
             paint(t.dataset.flAll);
@@ -534,7 +611,7 @@ export function start() {
         return true;
       };
       /* person-cv r1: "Read from <file>" opens a file of the person the way a Files line does (the list is read first when it is not yet) */
-      const openFile = (person, fid) => {
+      const openFile = (/** @type {string} */ person, /** @type {string} */ fid) => {
         if (st[person] && st[person].st === "ok") return view(person, fid);
         delete st[person];
         load(person);
@@ -553,22 +630,24 @@ export function start() {
      the People side panel a short form above its files. No record (or no answer): nothing is drawn. Skeleton lines only past 150 ms.
      The block is filled in place (data-cv slots, display: contents), so a redraw never asks again. Shown to a recruiter only: nothing else reads it. */
     const CV = (() => {
-      const st = {},
+      const /** @type {{ [person: string]: CvSlot }} */ st = {},
+        /** @type {{ [person: string]: { i: number, tools: boolean, jobs: boolean, fresh: boolean } }} */
         ui = {},
         API = "/api/v3/copy/person/cv?person=",
         SLOW = 150,
         SHOWN = { tools: 12, jobs: 5, short: 3 };
-      const esc = x =>
+      const esc = (/** @type {unknown} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
           c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
         );
-      const ic = n => `<i data-lucide="${n}" class="ic"></i>`;
+      const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
       const real = () => !!(O01COPY && O01COPY.mode === "real");
-      const txt = v => (typeof v === "string" ? v.trim() : "");
-      const arr = v => (Array.isArray(v) ? v.filter(x => x && typeof x === "object") : []);
-      const U = person => ui[person] || (ui[person] = { i: 0, tools: false, jobs: false, fresh: true });
-      function load(person) {
+      const txt = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
+      const arr = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.filter(x => x && typeof x === "object") : []);
+      const U = (/** @type {string} */ person) =>
+        ui[person] || (ui[person] = { i: 0, tools: false, jobs: false, fresh: true });
+      function load(/** @type {string} */ person) {
         if (st[person]) return;
         st[person] = { st: "wait", recs: [], slow: false };
         setTimeout(() => {
@@ -582,21 +661,26 @@ export function start() {
           .then(r => (r.ok ? r.json() : null))
           .catch(() => null)
           .then(j => {
-            const recs = j && Array.isArray(j.records) ? j.records.filter(r => r && typeof r === "object") : [];
+            const recs =
+              j && Array.isArray(j.records)
+                ? j.records.filter((/** @type {CvRec} */ r) => r && typeof r === "object")
+                : [];
             st[person] = { st: recs.length ? "ok" : "none", recs };
             paint(person);
           });
       }
-      const KEYK = person => esc(person);
-      const lab = (t, n) => `<h4 class="o01cv-h">${esc(t)}${n ? `<span class="cntb">${n}</span>` : ""}</h4>`;
-      const when = x => {
+      const KEYK = (/** @type {string} */ person) => esc(person);
+      /** @param {number} [n] */
+      const lab = (/** @type {string} */ t, n) =>
+        `<h4 class="o01cv-h">${esc(t)}${n ? `<span class="cntb">${n}</span>` : ""}</h4>`;
+      const when = (/** @type {CvRec} */ x) => {
         const a = txt(x.start),
           b = txt(x.end);
         return [a && b ? a + " to " + b : a || b, txt(x.place)].filter(Boolean).join(" · ");
       };
-      const jobLine = x => [txt(x.role), txt(x.org)].filter(Boolean).join(" · ") || "Not stated";
+      const jobLine = (/** @type {CvRec} */ x) => [txt(x.role), txt(x.org)].filter(Boolean).join(" · ") || "Not stated";
       /* the whole block of the main page */
-      function full(person) {
+      function full(/** @type {string} */ person) {
         const s = st[person],
           u = U(person),
           n = s.recs.length,
@@ -641,7 +725,7 @@ export function start() {
         return `<section class="card o01pn-s o01cv${u.fresh ? " o01cv-in" : ""}" data-cv-sec="${KEYK(person)}"><h3>CV${sw}<span class="sp"></span>${fromW}</h3><div class="o01cv-body" data-cv-rec="${i}">${parts}</div></section>`;
       }
       /* the short form of the side panel */
-      function short(person) {
+      function short(/** @type {string} */ person) {
         const s = st[person],
           r = s.recs[0],
           u = U(person),
@@ -650,42 +734,45 @@ export function start() {
         return `<div class="o01pc-b o01cv-s${u.fresh ? " o01cv-in" : ""}" data-cv-short="${KEYK(person)}"><div class="o01lab">CV${s.recs.length > 1 ? `<span class="cntb">${s.recs.length}</span>` : ""}</div>${txt(r.role) ? `<p class="o01cv-role">${esc(txt(r.role))}</p>` : ""}${langs.length ? `<div class="o01cv-chips">${langs.map(l => `<span class="chip sm">${esc(txt(l.language))}${txt(l.level) ? ` · ${esc(txt(l.level))}` : ""}</span>`).join("")}</div>` : ""}${jobs.length ? `<div class="o01cv-sj">${jobs.map(x => `<p><b>${esc(jobLine(x))}</b>${txt(x.start) || txt(x.end) ? `<small>${esc([txt(x.start), txt(x.end)].filter(Boolean).join(" to "))}</small>` : ""}</p>`).join("")}</div>` : ""}<button type="button" class="lnk o01cv-open" data-pp-full="${KEYK(person)}" data-cv-go="${KEYK(person)}">Open the full CV${ic("arrow-right")}</button></div>`;
       }
       const skel = () => `<div class="o01cv-sk" aria-busy="true"><i></i><i></i><i></i></div>`;
-      const inner = (person, mode) => {
+      const inner = (/** @type {string} */ person, /** @type {string | undefined} */ mode) => {
         const s = st[person];
         if (!s || s.st === "none") return "";
         if (s.st === "wait") return s.slow ? skel() : "";
         return mode === "short" ? short(person) : full(person);
       };
       /* the slot: display: contents, so an empty slot takes no place and adds no gap */
-      const slot = (person, mode) => {
+      const slot = (/** @type {string} */ person, /** @type {string | undefined} */ mode) => {
         if (!real() || !person || !/^(candidate|resource):[A-Za-z0-9_-]{1,40}$/.test(person)) return "";
         load(person);
         return `<div class="o01cv-slot" data-cv="${KEYK(person)}" data-cv-mode="${mode}">${inner(person, mode)}</div>`;
       };
-      function paint(person) {
+      function paint(/** @type {string} */ person) {
         document.querySelectorAll(".o01cv-slot[data-cv]").forEach(el => {
+          if (!(el instanceof HTMLElement)) return;
           if (el.dataset.cv === person) el.innerHTML = inner(person, el.dataset.cvMode);
         });
         const u = U(person);
         if (st[person] && st[person].st === "ok") u.fresh = false;
         if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
         document.querySelectorAll(`.o01cv-slot[data-cv]`).forEach(el => {
+          if (!(el instanceof HTMLElement)) return;
           if (el.dataset.cv === person) PC.mount(el);
         });
         focusIf(person);
       }
+      /** @type {string | null} */
       let FOCUS = null;
-      function focusIf(person) {
+      function focusIf(/** @type {string} */ person) {
         if (!FOCUS || FOCUS !== person) return;
         const sec = [...document.querySelectorAll(".o01pn-main .o01cv[data-cv-sec]")].find(
-          e => e.dataset.cvSec === person
+          e => e instanceof HTMLElement && e.dataset.cvSec === person
         );
         if (!sec) return;
         FOCUS = null;
         sec.scrollIntoView({ block: "start", behavior: "auto" });
       }
       /* a redraw of the block in place, the clicked element kept at the same height on the screen */
-      function repaint(person, keep) {
+      function repaint(/** @type {string} */ person, /** @type {HTMLElement | undefined} */ keep) {
         const y0 = keep ? keep.getBoundingClientRect().top : 0,
           sel = keep && keep.dataset.cvJob != null ? `[data-cv-job="${keep.dataset.cvJob}"]` : null;
         paint(person);
@@ -695,20 +782,22 @@ export function start() {
           if (sc && el) sc.scrollTop += el.getBoundingClientRect().top - y0;
         }
       }
-      function mount(root) {
+      function mount(/** @type {(HTMLElement & { __cv?: number }) | null} */ root) {
         if (!root || root.__cv) return;
         root.__cv = 1;
-        root.addEventListener("click", e => {
+        root.addEventListener("click", (/** @type {MouseEvent} */ e) => {
+          /** @type {HTMLElement | null} */
           const t =
-            e.target.closest &&
-            e.target.closest("[data-cv-step],[data-cv-tools],[data-cv-jobs],[data-cv-file],[data-cv-go]");
+            e.target instanceof Element
+              ? e.target.closest("[data-cv-step],[data-cv-tools],[data-cv-jobs],[data-cv-file],[data-cv-go]")
+              : null;
           if (!t) return;
           if (t.dataset.cvGo) {
             FOCUS = t.dataset.cvGo;
             return;
           } /* the People panel's own handler opens the main page (data-pp-full) */
           e.stopPropagation();
-          const person = t.dataset.cvP || t.dataset.cvTools || t.dataset.cvJobs,
+          const person = t.dataset.cvP || t.dataset.cvTools || t.dataset.cvJobs || "",
             u = U(person),
             s = st[person];
           if (!s || s.st !== "ok") return;
@@ -720,7 +809,7 @@ export function start() {
             const b =
               document.querySelector(`.o01cv[data-cv-sec] [data-cv-step="${t.dataset.cvStep}"]:not([disabled])`) ||
               document.querySelector(".o01cv [data-cv-of]");
-            if (b && b.focus) b.focus();
+            if (b instanceof HTMLElement) b.focus();
             return;
           }
           if (t.dataset.cvTools) {
@@ -731,13 +820,14 @@ export function start() {
           if (t.dataset.cvJobs) {
             const jobs = [...document.querySelectorAll(".o01pn-main .o01cv .o01cv-job")];
             u.jobs = true;
-            repaint(person, jobs[jobs.length - 1]);
+            const last = jobs[jobs.length - 1];
+            repaint(person, last instanceof HTMLElement ? last : undefined);
             return;
           }
           if (t.dataset.cvFile) FL.open(person, t.dataset.cvFile);
         });
       }
-      return { slot, mount, focus: p => focusIf(p), state: st };
+      return { slot, mount, focus: (/** @type {string} */ p) => focusIf(p), state: st };
     })();
     PC.cv = CV;
     /* person-photos r1 (lane person-photos, 6 Dec): the person's picture in the circle of their letters (the list line, the side panel, the main page).
@@ -749,15 +839,23 @@ export function start() {
         bad = new Set(),
         ios = new WeakMap();
       const real = () => !!(O01COPY && O01COPY.mode === "real");
-      const url = (person, v) =>
+      const url = (/** @type {string} */ person, /** @type {string} */ v) =>
         "/api/v3/copy/person/photo?person=" + encodeURIComponent(person) + "&v=" + encodeURIComponent(v);
-      const esc = x =>
+      const esc = (/** @type {string} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
           c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
         );
       /* the circle: cls = the circle's own classes ("av o01pp-avb"), letters = its escaped letters, lazy = the list (asked in view only) */
-      function circle(person, photo, size, letters, cls, lazy) {
+      /** @param {boolean} [lazy] */
+      function circle(
+        /** @type {string} */ person,
+        /** @type {string | null} */ photo,
+        /** @type {number} */ size,
+        /** @type {string} */ letters,
+        /** @type {string} */ cls,
+        lazy
+      ) {
         const u = real() && person && photo ? url(person, photo) : "",
           show = u && !bad.has(u);
         const im = show
@@ -765,17 +863,17 @@ export function start() {
           : "";
         return `<span class="${cls || "av"}${show ? " o01ph" : ""}" style="--s:${size}px">${letters}${im}</span>`;
       }
-      const src = i => i.getAttribute("src") || i.dataset.phSrc || "";
-      function loaded(i) {
+      const src = (/** @type {HTMLImageElement} */ i) => i.getAttribute("src") || i.dataset.phSrc || "";
+      function loaded(/** @type {HTMLImageElement} */ i) {
         ok.add(src(i));
         i.classList.add("on");
       }
-      function failed(i) {
+      function failed(/** @type {HTMLImageElement} */ i) {
         bad.add(src(i));
         i.remove();
       }
       /* the list: each picture is asked when its line comes into the list's view */
-      function scan(root) {
+      function scan(/** @type {ParentNode | null} */ root) {
         if (!root) return;
         const imgs = root.querySelectorAll("img.o01ph-i[data-ph-src]");
         if (!imgs.length) return;
@@ -789,6 +887,7 @@ export function start() {
                   if (!e.isIntersecting) return;
                   const t = e.target;
                   io.unobserve(t);
+                  if (!(t instanceof HTMLImageElement)) return;
                   if (t.dataset.phSrc) {
                     t.src = t.dataset.phSrc;
                     delete t.dataset.phSrc;
@@ -814,12 +913,12 @@ export function start() {
       const API = "/api/v3/person/full",
         st = new Map(),
         SEEN = new Map();
-      const esc = x =>
+      const esc = (/** @type {unknown} */ x) =>
         String(x == null ? "" : x).replace(
           /[&<>"']/g,
           c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
         );
-      const ic = n => `<i data-lucide="${n}" class="ic"></i>`;
+      const ic = (/** @type {string} */ n) => `<i data-lucide="${n}" class="ic"></i>`;
       const MON = [
         "January",
         "February",
@@ -834,11 +933,11 @@ export function start() {
         "November",
         "December"
       ];
-      const day = iso => {
+      const day = (/** @type {unknown} */ iso) => {
         const d = new Date(String(iso || ""));
-        return isNaN(d) ? "" : `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+        return isNaN(d.getTime()) ? "" : `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
       };
-      const txt = v => (typeof v === "string" ? v.trim() : "");
+      const txt = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
       /* the price of the profile: the search list's own price list (record), 1 while it is not read */
       /* no request of its own: the price list the search list already read (O01SRP.RN.cost), else its record price, 1 */
       const price = () => {
@@ -846,9 +945,9 @@ export function start() {
           c = S && S.RN && S.RN.cost ? S.RN.cost : null;
         return c && Number.isFinite(+c.record) && +c.record > 0 ? +c.record : 1;
       };
-      const credits = n => `${n} ${n === 1 ? "credit" : "credits"}`;
+      const credits = (/** @type {number} */ n) => `${n} ${n === 1 ? "credit" : "credits"}`;
       /* who: { key, li, lf, vendorId, name } of a person of the page or of the panel */
-      function who(K, p) {
+      function who(/** @type {App} */ K, /** @type {Person | FxPanelPerson} */ p) {
         const bid = p && p.bo && p.bo.id,
           cp = (bid && B.copy[bid] && B.copy[bid].person) || null;
         const li = txt((cp && cp.linkedin) || (p && p.linkedin)) || null,
@@ -859,8 +958,8 @@ export function start() {
         SEEN.set(key, w);
         return w;
       }
-      const usable = w => !!w.li && w.lf !== "file";
-      async function get(w) {
+      const usable = (/** @type {FxWho} */ w) => !!w.li && w.lf !== "file";
+      async function get(/** @type {FxWho} */ w) {
         const s0 = st.get(w.key);
         if (!usable(w) || (s0 && (s0.k === "ask" || s0.k === "ok"))) return;
         st.set(w.key, { k: "ask" });
@@ -903,7 +1002,7 @@ export function start() {
         paint(w.key);
       }
       /* the button with its cost line (the page's header, or the panel's button row) */
-      function btn(K, w, where) {
+      function btn(/** @type {App} */ K, /** @type {FxWho} */ w, /** @type {string | undefined} */ where) {
         if (!usable(w)) return "";
         const s = st.get(w.key) || {},
           sm = where === "panel" ? " sm" : "",
@@ -918,11 +1017,12 @@ export function start() {
               : `<button type="button" class="btn${sm}" data-pfx-get="${esc(w.key)}" ${tip}>${ic(s.k === "fail" ? "rotate-cw" : "linkedin")}Get full info${pr}</button>`;
         return `<span class="o01pf-fxw o01pf-fx${where}" data-pfx-w="${esc(w.key)}" data-pfx-where="${where}">${inner}</span>`;
       }
-      const sec = (body, extra) =>
+      /** @param {string} [extra] */
+      const sec = (/** @type {string} */ body, extra) =>
         `<h3>${ic("linkedin")}From ${APPSERVICE.search}<span class="sp"></span>${extra || ""}</h3>${body}`;
-      const when = (f, t) =>
+      const when = (/** @type {unknown} */ f, /** @type {unknown} */ t) =>
         PC.when(f, t); /* the page's own dates: "September 2015 to February 2022", "Since March 2022" */
-      function filled(s) {
+      function filled(/** @type {FxState} */ s) {
         const p = s.person || {},
           role = [txt(p.title), txt(p.company)].filter(Boolean).join(" at "),
           xs = Array.isArray(p.experience) ? p.experience.filter(x => x && typeof x === "object") : [];
@@ -933,7 +1033,7 @@ export function start() {
             ? p.languagesLevel
             : (Array.isArray(p.languages) ? p.languages : []).map(n => ({ name: n }));
         const lg = lv.filter(l => l && txt(l.name));
-        const lab = (t, n) =>
+        const lab = (/** @type {string} */ t, /** @type {number} */ n) =>
           `<div class="o01pn-lab o01pf-fxlab"><b>${t}</b>${n ? `<span class="cntb">${n}</span>` : ""}</div>`;
         return [
           txt(p.headline) ? `<p class="o01pn-tx o01pf-fxhl">${esc(p.headline)}</p>` : "",
@@ -968,7 +1068,7 @@ export function start() {
             : ""
         ].join("");
       }
-      function inner(K, w) {
+      function inner(/** @type {App} */ K, /** @type {FxWho} */ w) {
         if (!w.li)
           return sec(`<p class="o01pn-none" data-pfx-none>No ${APPSERVICE.searchName} address on this person.</p>`);
         if (w.lf === "file")
@@ -993,13 +1093,13 @@ export function start() {
           `<p class="o01pn-none" data-pfx-wait>Not read yet. Get full info reads it once (${credits(price())}); it is then kept for everyone.</p>`
         );
       }
-      const block = (K, p) => {
+      const block = (/** @type {App} */ K, /** @type {Person | FxPanelPerson} */ p) => {
         const w = who(K, p);
         return `<section class="card o01pn-s o01pf-fxs" data-pfx-block="${esc(w.key)}">${inner(K, w)}</section>`;
       };
-      const head = (K, p) => btn(K, who(K, p), "page");
+      const head = (/** @type {App} */ K, /** @type {Person | FxPanelPerson} */ p) => btn(K, who(K, p), "page");
       /* the panel of People: its person, or { bo: { id }, linkedin, linkedinFrom } of a person of the copy */
-      const panel = (K, p) => {
+      const panel = (/** @type {App} */ K, /** @type {Person | FxPanelPerson} */ p) => {
         try {
           const b = btn(K, who(K, p), "panel");
           return b ? `<div class="o01pf-fxrow">${b}</div>` : "";
@@ -1007,13 +1107,13 @@ export function start() {
           return "";
         }
       }; /* its own row under the panel's button row */
-      const same = (a, k) => a.getAttribute(k);
-      function paint(key) {
+      const same = (/** @type {Element} */ a, /** @type {string} */ k) => a.getAttribute(k);
+      function paint(/** @type {string} */ key) {
         const K = APP,
           w = SEEN.get(key);
         if (!K || !w) return;
         document.querySelectorAll("[data-pfx-w]").forEach(el => {
-          if (same(el, "data-pfx-w") !== key) return;
+          if (!(el instanceof HTMLElement) || same(el, "data-pfx-w") !== key) return;
           const t = document.createElement("div");
           t.innerHTML = btn(K, w, el.dataset.pfxWhere);
           if (t.firstElementChild) el.replaceWith(t.firstElementChild);
@@ -1028,7 +1128,8 @@ export function start() {
       document.addEventListener(
         "click",
         e => {
-          const b = e.target.closest && e.target.closest("[data-pfx-get]");
+          /** @type {HTMLButtonElement | null} */
+          const b = e.target instanceof Element ? e.target.closest("[data-pfx-get]") : null;
           if (!b) return;
           e.preventDefault();
           e.stopPropagation();
@@ -1045,20 +1146,20 @@ export function start() {
      drawn and redrawn in place inside [data-pn-rn]) asks the email and the phone: its button is named "Get email and phone" here (label only;
      its price line, its route and its behaviour stay; the search screen keeps its own label) */
     const RNLAB = "Get email and phone";
-    const relabel = root =>
+    const relabel = (/** @type {ParentNode | null} */ root = null) =>
       (root || document).querySelectorAll("[data-pn-rn] button[data-rn-ask]").forEach(b => {
         for (const n of b.childNodes)
-          if (n.nodeType === 3 && n.nodeValue.trim() === "Get full info") n.nodeValue = RNLAB;
+          if (n.nodeType === 3 && (n.nodeValue || "").trim() === "Get full info") n.nodeValue = RNLAB;
       });
     if (window.MutationObserver)
       new MutationObserver(ms => {
         if (
           ms.some(
             m =>
-              (m.target.closest && m.target.closest("[data-pn-rn]")) ||
+              (m.target instanceof Element && m.target.closest("[data-pn-rn]")) ||
               [...m.addedNodes].some(
                 x =>
-                  x.nodeType === 1 &&
+                  x instanceof Element &&
                   (x.matches("[data-pn-rn], [data-rn-box]") || (x.querySelector && x.querySelector("[data-pn-rn]")))
               )
           )
@@ -1068,8 +1169,8 @@ export function start() {
     let NS = "Not on this profile";
 
     /* ---------------- which needs: the rule of People's "In needs" column ---------------- */
-    const ranked = K => [...K.P].sort((a, b) => b.score - a.score);
-    const stage0 = (K, p) => {
+    const ranked = (/** @type {App} */ K) => [...K.P].sort((a, b) => (b.score || 0) - (a.score || 0));
+    const stage0 = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const s = K.stage(p),
         sub = K.P.find(x => K.stage(x) === "Interview");
       return p === sub
@@ -1084,13 +1185,14 @@ export function start() {
                 ? 1
                 : 0;
     };
-    function base(K) {
+    function base(/** @type {App} */ K) {
       const X = data(K),
-        N = t => X.needs.findIndex(n => n.need === t),
+        N = (/** @type {string} */ t) => X.needs.findIndex(n => n.need === t),
         R = ranked(K),
         tm = N("Bid Manager"),
         hse = N("HSE Advisor");
       let k = 0;
+      /** @type {Map<number, NeedMember[]>} */
       const M = new Map(
         K.P.map(p => {
           if (X.real)
@@ -1098,6 +1200,7 @@ export function start() {
           const i = K.idx(p),
             t = String(((p.positions || [])[0] || {}).title || "").toLowerCase(),
             r = R.indexOf(p);
+          /** @type {NeedMember[]} */
           const m = [
             {
               n: 0,
@@ -1109,7 +1212,7 @@ export function start() {
           ];
           if (hse > -1 && /safety|hse|prevention/.test(t)) m.push({ n: hse, s: 2, sc: 86, at: "28 November" });
           else if (tm > -1 && /contract manager/.test(t) && k < 3) {
-            m.push({ n: tm, s: k === 0 ? 1 : 0, sc: Math.min(94, p.score + 9 - k * 4), at: "26 November" });
+            m.push({ n: tm, s: k === 0 ? 1 : 0, sc: Math.min(94, (p.score ?? 0) + 9 - k * 4), at: "26 November" });
             k++;
           }
           return [i, m];
@@ -1118,7 +1221,7 @@ export function start() {
       /* SAVED: the people added to a need on People or here (X.needs[i].added, the source People reads). */
       /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, O01NEEDPPL.who) is not in it */
       const aid = a => (a && typeof a === "object" ? a.id : a),
-        outOf = (n, p) => {
+        outOf = (/** @type {Need} */ n, /** @type {Person} */ p) => {
           const W = O01NEEDPPL;
           return !!(W && p && Array.isArray(n.gone) && n.gone.includes(W.who(p)));
         };
@@ -1143,7 +1246,7 @@ export function start() {
       );
       return M;
     }
-    function needsOf(K, p) {
+    function needsOf(/** @type {App} */ K, /** @type {Person} */ p) {
       const X = data(K),
         i = K.idx(p),
         out = my().out[nkey(K, p)] || [];
@@ -1163,7 +1266,7 @@ export function start() {
       return L.filter(x => !x.cl).concat(L.filter(x => x.cl));
     }
     /* data(K) first: in real mode data.js empties the invented people of K.P when it starts */
-    const person = K => {
+    const person = (/** @type {App} */ K) => {
       data(K);
       const a = K.arg("p"),
         st = K.state();
@@ -1173,19 +1276,21 @@ export function start() {
     };
 
     /* ---------------- the top block ---------------- */
-    const ini = (K, t) => K.esc(((dec(t) || "?").trim()[0] || "?").toUpperCase());
+    const ini = (/** @type {App} */ K, /** @type {unknown} */ t) =>
+      K.esc(((dec(t) || "?").trim()[0] || "?").toUpperCase());
+    /** @param {number | string | null} [f] @param {number | string | null} [t] */
     const span = (f, t) => {
-      const a = +f || 0,
+      const a = +(f || 0) || 0,
         now = t === "now",
-        b = now ? YEAR : +t || 0;
+        b = now ? YEAR : +(t || 0) || 0;
       if (!a && !b) return "";
       if (!a) return String(b);
       if (!b) return String(a);
       const n = b - a;
       return `${a} to ${now ? "today" : b} · ${n < 1 ? "under 1 year" : plural(n, "year")}`;
     };
-    function head(K, p) {
-      const E = v => K.esc(dec(v)),
+    function head(/** @type {App} */ K, /** @type {Person} */ p) {
+      const E = (/** @type {unknown} */ v) => K.esc(dec(v)),
         pos = (p.positions || [])[0] || {};
       /* person-download r1: the profile link says where it comes from (the copy's linkedinFrom: "crm" | "file" | null; no hint when absent) */
       const cp = (REAL(K) && p.bo && p.bo.id && B.copy[p.bo.id] && B.copy[p.bo.id].person) || null,
@@ -1199,13 +1304,13 @@ export function start() {
     }
 
     /* ---------------- the main column ---------------- */
-    const sec = (t, n, body, extra = "", cls = "") =>
+    const sec = (/** @type {string} */ t, /** @type {number} */ n, /** @type {string} */ body, extra = "", cls = "") =>
       `<section class="card o01pn-s ${cls}"><h3>${t}${n ? `<span class="cntb">${n}</span>` : ""}<span class="sp"></span>${extra}</h3>${body || `<p class="o01pn-none">${NS}</p>`}</section>`;
     /* the profile of a person of the copy: every job newest first (its text cut at four lines), the diplomas and the training, the CV files */
-    function profileCopy(K, p, a) {
+    function profileCopy(/** @type {App} */ K, /** @type {Person} */ p, /** @type {CrmCopy} */ a) {
       const q = a.person || {},
         id = p.bo.id,
-        E = v => K.esc(String(v)),
+        E = (/** @type {unknown} */ v) => K.esc(String(v)),
         jobs = PC.newest(q.positions),
         dip = PC.list(q.diplomas),
         tr = q.training && String(q.training).trim(),
@@ -1244,8 +1349,8 @@ export function start() {
         `<div class="o01pn-two">${sec("Skills", sk.length, sk.length ? `<div class="o01pn-sk">${sk.map(s => `<span class="chip">${E(typeof s === "string" ? s : s && s.name)}</span>`).join("")}</div>` : "")}${sec("Languages", lg.length, lg.length ? `<div class="o01pn-lg">${lg.map(l => `<div><b>${E(l.name)}</b><small>${E(LV[l.level] || l.level || "")}</small></div>`).join("")}</div>` : "")}</div>`
       );
     }
-    function profile(K, p) {
-      const E = v => K.esc(dec(v)),
+    function profile(/** @type {App} */ K, /** @type {Person} */ p) {
+      const E = (/** @type {unknown} */ v) => K.esc(dec(v)),
         bid = p.bo && p.bo.id;
       if (REAL(K) && bid) {
         if (B.copy[bid]) return profileCopy(K, p, B.copy[bid]);
@@ -1278,8 +1383,8 @@ export function start() {
     }
     /* need-found (W4): a person found by a search and kept in a need (data.js x.found): what the search gave of its contact, and, on this page only,
      the gender and the birth year when the search gave them (kept in the record, never on the person the rules, filters, sorts or the AI read). */
-    function foundPart(K, p) {
-      const E = v => K.esc(dec(v)),
+    function foundPart(/** @type {App} */ K, /** @type {Person} */ p) {
+      const E = (/** @type {unknown} */ v) => K.esc(dec(v)),
         c = p.contact || {},
         rec = (data(K).foundOf && data(K).foundOf(p.id)) || {};
       const mails = [c.workEmail, ...(c.personalEmails || []), ...(c.emails || []).map(e => e && e.address)]
@@ -1338,9 +1443,11 @@ export function start() {
      (syncedAt of the person's answer, else of the copy's status); in sample mode the sample copy's time. No time known: no line. A person not in the
      CRM (found by a search only) has no line. "Sync now" starts the read the client's page starts (O01COPY.sync.start("manual")); while it runs the
      line says so and the link is off; in sample mode no call is made: the running state shows for a moment, then "just now". */
+    /** @type {{ on: boolean, fail: boolean, at: number, t: ReturnType<typeof setTimeout> | null, st: CrmCopy | null, ask: boolean }} */
     const SY = { on: false, fail: false, at: 0, t: null, st: null, ask: false };
-    const inCrm = (K, p) => !!p && (REAL(K) ? !!(p.bo && p.bo.id) : !(p.xf || p.pdl || p.src === "found"));
-    const agoOf = iso => {
+    const inCrm = (/** @type {App} */ K, /** @type {Person} */ p) =>
+      !!p && (REAL(K) ? !!(p.bo && p.bo.id) : !(p.xf || p.pdl || p.src === "found"));
+    const agoOf = (/** @type {string | null | undefined} */ iso) => {
       const t = iso ? Date.parse(iso) : NaN;
       if (!isFinite(t)) return "";
       const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
@@ -1352,7 +1459,7 @@ export function start() {
             ? `${Math.round(m / 60)} h ago`
             : `${Math.round(m / 1440)} days ago`;
     };
-    function syncIso(K, p) {
+    function syncIso(/** @type {App} */ K, /** @type {Person} */ p) {
       if (SY.at) return new Date(SY.at).toISOString();
       const a = REAL(K) && p.bo && p.bo.id ? B.copy[p.bo.id] : null,
         C = O01COPY;
@@ -1378,7 +1485,7 @@ export function start() {
       }
       return SY.st && SY.st.syncedAt ? SY.st.syncedAt : null;
     }
-    const syncLine = (K, p) => {
+    const syncLine = (/** @type {App} */ K, /** @type {Person} */ p) => {
       if (!inCrm(K, p)) return "";
       const iso = syncIso(K, p),
         when = iso ? agoOf(iso) : "";
@@ -1386,7 +1493,7 @@ export function start() {
       return `<div class="o01pn-sync" data-pn-syncline>${K.ic(SY.on ? "loader" : "refresh-cw")}<span>${SY.on ? "Syncing with the CRM" : SY.fail ? "The sync did not start" : `Synced with the CRM ${K.esc(when)}`}</span><span class="sp"></span>${SY.on ? "" : `<button class="o01pn-syncnow" data-pn-syncnow>${SY.fail ? "Try again" : "Sync now"}</button>`}</div>`;
     };
     const syncHere = () => !!document.querySelector("#view .scr.v-o01-person");
-    const paintSync = K => {
+    const paintSync = (/** @type {App} */ K) => {
       const el = document.querySelector("#view [data-pn-syncline]"),
         p = syncHere() && person(K);
       if (el && p) {
@@ -1394,7 +1501,7 @@ export function start() {
         if (K.icons) K.icons();
       }
     };
-    function syncDone(K, ok) {
+    function syncDone(/** @type {App} */ K, /** @type {boolean} */ ok) {
       clearTimeout(SY.t);
       SY.on = false;
       SY.fail = !ok;
@@ -1414,7 +1521,7 @@ export function start() {
         again(K);
       } else paintSync(K);
     }
-    function syncPoll(K, n) {
+    function syncPoll(/** @type {App} */ K, /** @type {number} */ n) {
       SY.t = setTimeout(() => {
         const C = O01COPY;
         if (!syncHere()) {
@@ -1430,7 +1537,7 @@ export function start() {
           .catch(() => syncDone(K, false));
       }, 4000);
     }
-    function syncNow(K) {
+    function syncNow(/** @type {App} */ K) {
       const C = O01COPY;
       if (!C || !C.sync || SY.on) return;
       SY.on = true;
@@ -1447,14 +1554,14 @@ export function start() {
         })
         .catch(() => syncDone(K, false));
     }
-    function recordReal(K, p) {
+    function recordReal(/** @type {App} */ K, /** @type {Person} */ p) {
       if (!p.bo || !p.bo.id)
         return sec("CRM record", 0, `<p class="o01pn-none">Not in the CRM. This person was found outside the CRM.</p>`);
       const b = p.bo,
         raw = B.raw[b.id] || {},
         st = B.ask[b.id],
-        E = v => K.esc(dec(v)),
-        ns = v => (v == null || v === "" ? "Not stated" : v),
+        E = (/** @type {unknown} */ v) => K.esc(dec(v)),
+        ns = (/** @type {unknown} */ v) => (v == null || v === "" ? "Not stated" : v),
         wait = st === "loading" ? "Reading the CRM" : null;
       const f = [
         ["Record", String(b.id).split(":").pop()],
@@ -1474,11 +1581,11 @@ export function start() {
         `${raw.off ? offLine(K, raw.off) : ""}<div class="o01pn-rec">${f.map(([l, v]) => `<div><small>${l}</small><b class="e">${E(ns(v))}</b></div>`).join("")}</div>${syncLine(K, p)}`
       );
     }
-    function record(K, p) {
+    function record(/** @type {App} */ K, /** @type {Person} */ p) {
       if (REAL(K)) return recordReal(K, p);
       const i = K.idx(p),
         pos = (p.positions || [])[0] || {},
-        E = v => K.esc(dec(v));
+        E = (/** @type {string} */ v) => K.esc(dec(v));
       const f = [
         ["Record", "BND-" + (40210 + i * 137)],
         ["Status in the CRM", "Candidate"],
@@ -1497,7 +1604,7 @@ export function start() {
       );
     }
     /* Messages: SAMPLE, made from the status in each need (the product has no message store per person yet). Newest first. */
-    function msgs(K, p, L) {
+    function msgs(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       const f = K.esc(K.first(p)),
         out = [];
       L.forEach(x => {
@@ -1552,7 +1659,8 @@ export function start() {
       });
       return out.sort((a, b) => b[4] - a[4]);
     }
-    const histOf = (K, p) => {
+    /** @returns {{ none?: boolean, wait?: boolean, off?: string, lines?: CrmEvent[] }} */
+    const histOf = (/** @type {App} */ K, /** @type {Person} */ p) => {
       const id = p.bo && p.bo.id;
       if (!id) return { none: true };
       const h = B.hist[id];
@@ -1560,8 +1668,8 @@ export function start() {
       if (h.off) return { off: h.off };
       return { lines: [...h].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) };
     };
-    const tl = x => (x.type && x.type.label) || "Action";
-    function convReal(K, p) {
+    const tl = (/** @type {CrmEvent} */ x) => (x.type && x.type.label) || "Action";
+    function convReal(/** @type {App} */ K, /** @type {Person} */ p) {
       const H = histOf(K, p),
         ch = my().ch,
         labs = H.lines ? [...new Set(H.lines.map(tl))] : [];
@@ -1583,12 +1691,13 @@ export function start() {
         : `<p class="o01pn-none">No history in the CRM for this person</p>`;
       return sec("Conversations", H.lines.length, bar + body);
     }
-    function conv(K, p, L) {
+    function conv(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       if (REAL(K)) return convReal(K, p);
       const all = msgs(K, p, L),
         ch = my().ch,
         M = ch === "all" ? all : all.filter(m => m[0] === ch),
-        cnt = id => (id === "all" ? all.length : all.filter(m => m[0] === id).length);
+        cnt = (/** @type {string} */ id) => (id === "all" ? all.length : all.filter(m => m[0] === id).length);
+      /** @type {{ [channel: string]: string }} */
       const NAME = { linkedin: APPSERVICE.networkHead, mail: "Email", phone: "Phone call" };
       const bar = `<div class="o01seg o01pn-chf">${CH.map(([id, l, i]) => `<button class="${ch === id ? "on" : ""}" data-pn-ch="${id}">${K.ic(i)}${l}<span class="num">${cnt(id)}</span></button>`).join("")}</div>`;
       const body = M.length
@@ -1600,7 +1709,7 @@ export function start() {
       ["IK", "Ines K.", "Ask the notice period in writing before we present.", "2 December, 11:20"],
       ["TR", "Tomas R.", "Check for a conflict with the client's main contractor.", "1 December, 16:40"]
     ];
-    function notes(K, p) {
+    function notes(/** @type {App} */ K, /** @type {Person} */ p) {
       const mine = my().notes[nkey(K, p)] || [];
       const all = [...mine.map(n => ["YO", "You", n.t, n.at, true]), ...(REAL(K) ? [] : NOTES0)];
       return sec(
@@ -1610,7 +1719,7 @@ export function start() {
       ${all.length ? "" : `<p class="o01pn-none">No note yet. Write the first one above.</p>`}<div class="o01pn-notes">${all.map(([i, w, t, d, nw]) => `<div class="o01pn-note"><span class="av" style="--s:26px">${i}</span><div><div class="o01pn-nh"><b>${K.esc(w)}</b><time>${K.esc(d)}</time>${nw ? "" : SMP}</div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`
       );
     }
-    function activity(K, p, L) {
+    function activity(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       const mine = my().notes[nkey(K, p)] || [],
         H = REAL(K) ? histOf(K, p) : {};
       const ev = [
@@ -1639,7 +1748,7 @@ export function start() {
         REAL(K) ? "" : SMP
       );
     }
-    function mainCol(K, p, L) {
+    function mainCol(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       const R0 = REAL(K),
         H = R0 ? histOf(K, p) : null,
         nn = (my().notes[nkey(K, p)] || []).length + (R0 ? 0 : NOTES0.length),
@@ -1661,13 +1770,15 @@ export function start() {
     }
 
     /* ---------------- the side column: scores by need ---------------- */
-    function detail(K, p, x) {
+    function detail(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow} */ x) {
       const X = data(K),
         M = X.model;
       if (!x.ok) return `<div class="o01pn-cb"><div class="o01pn-cl">${X.critLine(x.need)}</div></div>`;
       if (!x.real)
         return `<div class="o01pn-cb"><p class="o01pn-none o01pn-pad">The criteria of this need are not in ${K.esc(APPBRAND.name)} yet: its score is a sample.</p></div>`;
-      const wd = r => `<small class="o01pn-hw" data-tip="${K.esc(r.ev)}">${saidOf(r)}</small>`;
+      const wd = (
+        /** @type {{ ev?: string, status: import("../../../src/screen-types.ts").EvaluationStatus, pending?: boolean }} */ r
+      ) => `<small class="o01pn-hw" data-tip="${K.esc(r.ev)}">${saidOf(r)}</small>`;
       const must = M.musts
         .map(c => {
           const r = M.read(p, c),
@@ -1691,7 +1802,7 @@ export function start() {
       <div class="o01pn-sum"><span>Sum of the points</span><span class="sp"></span><span class="num">${pts.map(v => v.toFixed(1)).join(" + ")}${tw === 100 ? "" : ` × 100 ÷ ${tw}`} = </span><b class="num">${x.sc}</b></div>
       <div class="o01pn-how"><button class="o01pn-hl" data-pn-how data-tip="Each result out of 10 times its weight, divided by 10; the points are added into the score of 100.">${K.ic("calculator")}How this is computed</button></div></div>`;
     }
-    function card(K, p, x, j) {
+    function card(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow} */ x, /** @type {number} */ j) {
       const on = S.open === j,
         X = data(K);
       const scH = !x.ok
@@ -1702,14 +1813,19 @@ export function start() {
       return `<div class="card o01pn-card ${on ? "on" : ""}"><button class="o01pn-ch2" data-pn-card="${j}" aria-expanded="${on}">${O01LOGO(K, x.need, "sm")}<span class="o01pn-nt"><b>${K.esc(x.need.need)}</b><small class="e">${K.esc(x.need.client)}</small>${x.cl ? `<span class="pill t-${x.cl.tone === "ink" ? "ink" : "mute"}" data-pn-closed>${K.esc(x.cl.text)}</span>` : `<span class="pill t-${STONE[x.s]}">${K.ic(SIC[x.s])}${STEPS[x.s]}</span>`}</span><span class="o01pn-sc">${scH}</span>${K.ic(on ? "chevron-up" : "chevron-down", "o01pn-chev")}</button>${on ? detail(K, p, x) : ""}</div>`;
     }
     /* open-rule: the count beside "Scores by need" is a present fact (the open needs); the cards keep a closed need after the open ones */
-    const side = (K, p, L, forced) => {
+    const side = (
+      /** @type {App} */ K,
+      /** @type {Person} */ p,
+      /** @type {NeedRow[]} */ L,
+      /** @type {boolean} */ forced
+    ) => {
       const on = L.filter(x => !x.cl).length;
       return `<aside class="o01pn-side"><div class="o01pn-sh"><b>Scores by need</b><span class="cntb">${on}</span></div>
     ${L.length ? L.map((x, j) => card(K, p, x, j)).join("") : `<div class="o01pn-empty">${K.ic("briefcase")}<span>Not in a need yet</span>${forced ? SMP : ""}</div>`}
     <button class="btn ${on ? "" : "pri"} o01pn-addb" data-pn-add>${K.ic("plus")}Add to a need</button></aside>`;
     };
 
-    function sheet(K, p, L) {
+    function sheet(/** @type {App} */ K, /** @type {Person} */ p, /** @type {NeedRow[]} */ L) {
       if (!S.sheet) return "";
       const X = data(K),
         have = new Set(L.map(x => x.n)),
@@ -1723,7 +1839,7 @@ export function start() {
         <div class="o01pn-sto"><span class="muted">Status in the need</span><div class="o01seg">${[0, 1].map(j => `<button class="${S.st === j ? "on" : ""}" data-pn-st="${j}">${K.ic(SIC[j])}${STEPS[j]}</button>`).join("")}</div></div></div>
       <footer><span class="muted">${K.ic("info")}Keeps the other needs</span><span class="sp"></span><button class="btn" data-pn-shut>Cancel</button><button class="btn pri" data-pn-ok ${to ? "" : "disabled"}>${K.ic("plus")}Add${to ? " to " + K.esc(to.need) : ""}</button></footer></div></div>`;
     }
-    const again = K => {
+    const again = (/** @type {App} */ K) => {
       const r = document.querySelector("#view .scr"),
         sd = r && r.querySelector(".o01pn-side");
       S.top = r ? r.scrollTop : 0;
@@ -1745,12 +1861,12 @@ export function start() {
         ["none", "A person in no need"],
         ["missing", "A person not found"]
       ],
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const p = person(K);
         return `<a data-go="o01-people">People</a>${K.ic("chevron-right")}<b>${p ? K.esc(p.short || K.first(p)) : "Not found"}</b>`;
       },
       /* on a phone the head's actions are the top bar's: "Add to a need" its main action, the others in its "more actions" sheet; each clicks the head's own button */
-      acts: K => {
+      acts: (/** @type {App} */ K) => {
         const p = PHONE() && person(K);
         if (!p)
           return `<button class="btn" data-go="o01-people">${K.ic("arrow-left")}<span class="lbl">People</span></button>`;
@@ -1758,7 +1874,7 @@ export function start() {
           fx = /data-pfx-get/.test(FX.head(K, p));
         return `<button class="btn pri" data-pn-px="[data-pn-add]">${K.ic("plus")}<span class="lbl">Add to a need</span></button>${fx ? `<button class="btn" data-pn-px="[data-pfx-get]">${K.ic("linkedin")}<span class="lbl">Get full info</span></button>` : ""}<button class="btn" data-pn-px="[data-crm-write]">${K.ic(crm ? "sticky-note" : "database")}<span class="lbl">${crm ? "Note in the CRM" : "Add to the CRM"}</span></button><button class="btn" data-go="o01-people">${K.ic("users")}<span class="lbl">All people</span></button>`;
       },
-      html(K, st0) {
+      html(/** @type {App} */ K, st0) {
         const st = st0 || "loaded",
           p = person(K);
         NS = REAL(K) ? "Not stated" : "Not on this profile";
@@ -1781,7 +1897,7 @@ export function start() {
           L = st === "none" ? [] : all;
         return `<div class="o01 o01pn-page">${head(K, p)}<div class="o01pn-grid">${mainCol(K, p, L)}${side(K, p, L, st === "none" && all.length > 0)}</div>${sheet(K, p, L)}</div>`;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         PC.mount(root);
         PH.scan(root);
         CV.mount(root);
@@ -1797,10 +1913,12 @@ export function start() {
         } /* person-cv r1: "Open the full CV" lands with the block in view (after the kept scroll is put back) */
         if (S.sheet) {
           const o = root.querySelector(".o01ov");
-          if (o) o.style.top = root.scrollTop + "px";
+          if (o instanceof HTMLElement) o.style.top = root.scrollTop + "px";
         }
         root.addEventListener("click", e => {
+          if (!(e.target instanceof Element)) return;
           if (e.target.closest("a[href]")) return;
+          /** @type {HTMLElement | null} */
           const t = e.target.closest(
             "[data-pn-syncnow],[data-pn-retry],[data-pn-add],[data-pn-tab],[data-pn-card],[data-pn-ch],[data-pn-addnote],[data-pn-to],[data-pn-st],[data-pn-ok],[data-pn-shut],[data-pn-ov]"
           );
@@ -1874,7 +1992,7 @@ export function start() {
             return;
           }
           if (t.hasAttribute("data-pn-addnote")) {
-            const ta = root.querySelector("[data-pn-note]"),
+            const /** @type {HTMLTextAreaElement | null} */ ta = root.querySelector("[data-pn-note]"),
               v = ta ? ta.value.trim() : "";
             if (!v) {
               if (ta) ta.focus();
@@ -1902,17 +2020,19 @@ export function start() {
             /* reason-b (R3): the need is named: "Why Selected?" first ("1 person, into the need <name>"); Save stores the reason, then this same add runs (one add function); Cancel adds nobody */
             const RS = O01REASON,
               n = X.needs[S.to];
-            RS.ask(K, X, n, [p], "yes", { sub: `1 person, into the need ${n.need}` }).then(res => {
-              if (!res) return again(K);
-              res.forEach(r => RS.save(n, r.person, "yes", r.reason));
-              S.rsOk = true;
-              try {
-                const b = root.querySelector("[data-pn-ok]") || document.querySelector("[data-pn-ok]");
-                if (b) b.click();
-              } finally {
-                S.rsOk = false;
+            RS.ask(K, X, n, [p], "yes", { sub: `1 person, into the need ${n.need}` }).then(
+              (/** @type {{ person: Person, reason: string | null }[]} */ res) => {
+                if (!res) return again(K);
+                res.forEach(r => RS.save(n, r.person, "yes", r.reason));
+                S.rsOk = true;
+                try {
+                  const b = root.querySelector("[data-pn-ok]") || document.querySelector("[data-pn-ok]");
+                  if (b instanceof HTMLElement) b.click();
+                } finally {
+                  S.rsOk = false;
+                }
               }
-            });
+            );
             return;
           }
           if (t.hasAttribute("data-pn-ok")) {
@@ -1935,7 +2055,7 @@ export function start() {
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (FL.esc()) return true;
         if (S.sheet) {
           S.sheet = false;

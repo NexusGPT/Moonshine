@@ -15,6 +15,13 @@
       no provider id, or 'live' and the connector's id; draft sent; pipeline Sourced/none → Contacted.
       Out: { changes, events, sentAt }; after a send error, the error is thrown once the answered ones are written. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Connection, Change, PipelineEntry } from "../../../../src/contracts/types.ts" */
+/** @import { RuleOfContact } from "./block-sql.mjs" */
+/** A draft with its person, block, thread and pipeline row (DRAFTS_SQL).
+    @typedef {{ id: string, needId: string, personId: string, channel: string, text: string, status: string, firstName: string,
+      lastName: string, profileUrl: string | null, rule: RuleOfContact | null, saidNo: string | null, threadId: string | null,
+      sourceKind: string | null, entryId: string | null, stage: PipelineEntry["stage"] | null, stageDates: PipelineEntry["stageDates"] | null }} DraftRow */
 import { randomUUID } from "node:crypto";
 import { PER_SEND_MAX, SAY, SAID_NO_MONTHS } from "./constants.mjs";
 import { ruleSql, saidNoSql, blockOf } from "./block-sql.mjs";
@@ -35,7 +42,7 @@ const DRAFTS_SQL = `select d.id, d.need_id, d.person_id, d.channel, d.text, d.st
 const ACCOUNTS_SQL = "select * from connection where member_id = $1 order by id";
 
 /**
- * @param {{ query: Function, transaction: Function }} db
+ * @param {Database} db
  * @param {{ draftIds: string[], confirm: { confirmed: true, by: string, at: string }, sendMode: 'dry run'|'live' }} input
  * @param {{ memberId: string, teamId: string|null, now: Date, send: (input: { channel: string, to: string, text: string }) => Promise<{ id: string, state: 'sent'|'dry-run' }> }} deps
  */
@@ -45,6 +52,7 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   const ids = [...new Set(input.draftIds)];
   if (ids.length > PER_SEND_MAX) throw new OutreachError("refused", SAY.perSend, "draftIds");
 
+  /** @type {Rows<Connection>} */
   const { rows: accounts } = await db.query(ACCOUNTS_SQL, [memberId]);
   const line = accounts.find(a => a.product === "LinkedIn") ?? null;
   const problem = accountProblem(line, SAY);
@@ -54,6 +62,7 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   if (credits !== null && credits < ids.length)
     throw new OutreachError("refused", SAY.creditsLeft(credits), "draftIds");
 
+  /** @type {Rows<DraftRow>} */
   const { rows } = await db.query(DRAFTS_SQL, [memberId, ids, teamId, monthsBefore(now, SAID_NO_MONTHS), line.id]);
   const missing = ids.find(id => !rows.some(r => r.id === id));
   if (missing) throw new OutreachError("not-found", `${SAY.noDraft}: ${missing}`, "draftIds");
@@ -66,6 +75,7 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
     if (r.channel !== "LinkedIn") throw new OutreachError("refused", `${who}: ${SAY.onlyLinkedIn}`, "draftIds");
   }
 
+  /** @type {{ r: DraftRow, mode: "live" | "dry run", ref: string | null }[]} */
   const answered = [];
   let failure = null;
   for (const r of rows) {
@@ -83,10 +93,12 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   }
 
   const at = now.toISOString();
+  /** @type {Change[]} */
   const changes = [];
+  /** @type {{ event: string, payload: { [key: string]: string | null } }[]} */
   const events = [];
   if (answered.length)
-    await db.transaction(async tx => {
+    await db.transaction(async (/** @type {Queryable} */ tx) => {
       for (const { r, mode, ref } of answered) {
         let threadId = r.threadId;
         if (!threadId) {
@@ -134,7 +146,12 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
 }
 
 /** Sourced or no row → Contacted, with the stage date. A later stage is left as it is. */
-async function moveToContacted(tx, r, memberId, at) {
+async function moveToContacted(
+  /** @type {Queryable} */ tx,
+  /** @type {DraftRow} */ r,
+  /** @type {string} */ memberId,
+  /** @type {string} */ at
+) {
   if (r.entryId && r.stage !== "Sourced") return null;
   if (r.entryId) {
     await tx.query(

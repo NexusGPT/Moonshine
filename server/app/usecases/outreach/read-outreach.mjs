@@ -5,6 +5,17 @@
    Per person: facts, language, source, stage, reason line and marks, block, colleague warning, draft.
    Page: the templates, the caller's LinkedIn line, the Recruiter credits, the signature. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Preference, PipelineEntry } from "../../../../src/contracts/types.ts" */
+/** @import { RuleOfContact, Colleague } from "./block-sql.mjs" */
+/** A draft of one person with its template (the keys written in the SQL).
+    @typedef {{ id: string, step: number, channel: string, text: string, status: string, templateId: string | null,
+      templateCase: string | null, templateLanguage: string | null, sample: boolean }} DraftJson
+    One person of the batch (row_to_json keeps the columns' own snake_case names).
+    @typedef {{ need_id: string, id: string, first_name: string, last_name: string, headline: string | null,
+      location: { city?: string | null, country?: string | null } | null, languages: { name: string, level: string | null }[], sample: boolean,
+      stage: PipelineEntry["stage"] | null, draft: DraftJson | null, rule: RuleOfContact | null, said_no: string | null, colleague: Colleague | null,
+      source_kind: string | null, evaluation: { reasonLine: string | null, marks: object[] } | null, replied: boolean }} OutreachRow */
 import { OUTREACH_STAGES, PER_SEND_MAX, STEP_LABELS, SAY, SAID_NO_MONTHS } from "./constants.mjs";
 import { ruleSql, saidNoSql, colleagueSql, blockOf } from "./block-sql.mjs";
 import { personLanguage, languageName, monthStartOf, monthsBefore } from "./language.mjs";
@@ -42,7 +53,7 @@ select
   (select pr.signature from preference pr where pr.member_id = $1) as signature,
   (select pr.language from preference pr where pr.member_id = $1) as member_language`;
 
-/** @param {{ query: Function }} db @param {{ memberId: string, teamId: string|null, personIds: string[]|null, needId: string|null, now: Date }} input */
+/** @param {Database} db @param {{ memberId: string, teamId: string|null, personIds: string[]|null, needId: string|null, now: Date }} input */
 export async function readOutreach(db, { memberId, teamId, personIds, needId, now }) {
   const params = [
     memberId,
@@ -53,6 +64,8 @@ export async function readOutreach(db, { memberId, teamId, personIds, needId, no
     monthsBefore(now, SAID_NO_MONTHS),
     OUTREACH_STAGES
   ];
+  /** @type {Rows<{ rows: OutreachRow[], templates: { id: string, case: string, language: string }[], account: { connectionId: string, product: string, state: string } | null,
+      creditsLeft: number | null, signature: string | null, memberLanguage: Preference["language"] | null }>} */
   const {
     rows: [page]
   } = await db.query(SQL, params);
@@ -95,7 +108,7 @@ export async function readOutreach(db, { memberId, teamId, personIds, needId, no
   };
 }
 
-function draftOf(d) {
+function draftOf(/** @type {DraftJson} */ d) {
   const template = d.templateId ? { id: d.templateId, case: d.templateCase, language: d.templateLanguage } : null;
   const language = template?.language ?? null;
   return {

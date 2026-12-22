@@ -6,6 +6,8 @@
    signed choice 7). A colleague's message this month never blocks (signed choice 5).
    ONE statement writes status approved. Out: { changes }. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { RuleOfContact } from "./block-sql.mjs" */
 import { SAY, SAID_NO_MONTHS } from "./constants.mjs";
 import { ruleSql, saidNoSql, blockOf } from "./block-sql.mjs";
 import { monthsBefore } from "./language.mjs";
@@ -17,9 +19,10 @@ const SQL = `select d.id, d.status, p.first_name, p.last_name,
   join person p on p.id = d.person_id
   where d.id = any($2::text[])`;
 
-/** @param {{ query: Function }} db @param {{ draftIds: string[] }} input @param {{ memberId: string, teamId: string|null, now: Date }} who */
+/** @param {Database} db @param {{ draftIds: string[] }} input @param {{ memberId: string, teamId: string|null, now: Date }} who */
 export async function approveDrafts(db, { draftIds }, { memberId, teamId, now }) {
   const ids = [...new Set(draftIds)];
+  /** @type {Rows<{ id: string, status: string, firstName: string, lastName: string, rule: RuleOfContact | null, saidNo: string | null }>} */
   const { rows } = await db.query(SQL, [memberId, ids, teamId, monthsBefore(now, SAID_NO_MONTHS)]);
   const missing = ids.find(id => !rows.some(r => r.id === id));
   if (missing) throw new OutreachError("not-found", `${SAY.noDraft}: ${missing}`, "draftIds");

@@ -2,6 +2,7 @@
    (no statement for a group member), the ONE-statement read, the payload checked against its schema.
    No member row or no team in force → 403; a sequence that is not the caller's → 404. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import {
   readSequences,
   readSequence,
@@ -17,16 +18,17 @@ import {
 } from "../../../../src/contracts/screens/api-sequences.mjs";
 import { screenCaller, envelope } from "./_http.mjs";
 
-const sequenceId = ctx => ctx.query.get("id") || ctx.fail("invalid", SAY.noSequence, "id");
+const sequenceId = (/** @type {Ctx} */ ctx) => ctx.query.get("id") || ctx.fail("invalid", SAY.noSequence, "id");
 
 /** A page read: null (no member row) or a person with no team in force → 403 first sign-in. */
-const page = (ctx, read) => (read && read.teamId !== null ? read.payload : ctx.fail("forbidden", SAY.firstSignIn));
+const page = (/** @type {Ctx} */ ctx, /** @type {{ teamId: unknown, payload: unknown } | null | undefined} */ read) =>
+  read && read.teamId !== null ? read.payload : ctx.fail("forbidden", SAY.firstSignIn);
 
 export const routes = [
   {
     method: "GET",
     path: "/api/screens/sequences",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const userId = await screenCaller(ctx);
       if (!userId) return undefined;
       return envelope(
@@ -40,7 +42,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/sequence",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const userId = await screenCaller(ctx);
       if (!userId) return undefined;
       const data = await readSequence(ctx.db, { userId, sequenceId: sequenceId(ctx) });
@@ -50,7 +52,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/sequence-people",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const userId = await screenCaller(ctx);
       if (!userId) return undefined;
       const data = await readSequencePeople(ctx.db, { userId, sequenceId: sequenceId(ctx), now: new Date() });
@@ -65,7 +67,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/followups",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const userId = await screenCaller(ctx);
       if (!userId) return undefined;
       return envelope(

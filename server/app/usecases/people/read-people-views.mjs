@@ -5,6 +5,8 @@
    criterion of the need (its text, must-have or nice-to-have). The caller's own saved views.
    Out: { need, views, fields, sortFields, groupFields, statuses, stages, defaultList }. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { PeopleArgs } from "./read-statement.mjs" */
 import { readPeopleData } from "./read-statement.mjs";
 import { listPayload } from "./read-people.mjs";
 import { PEOPLE_STATUSES, PEOPLE_STAGES } from "../../../../src/contracts/screens/api-people.mjs";
@@ -30,6 +32,7 @@ export const DEFAULT_LIST = {
   selection: []
 };
 
+/** @param {Database} db @param {PeopleArgs} args */
 export async function readPeopleViews(db, { memberId, needId }) {
   const raw = await readPeopleData(db, { memberId, needId });
   const { payload } = listPayload(raw, needId);

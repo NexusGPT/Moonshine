@@ -16,7 +16,11 @@
    reader's, answered here too for the core's other callers.
    Memory: at most CACHE_MAX domains, misses included, for CACHE_MS; the oldest leaves first. No file is written. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { CompanyLogosConnector } from "../../../connectors/contracts/company-logos.mjs" */
+/** One picture of a company: its type word and its bytes. @typedef {{ type: string, body: Buffer }} Picture */
 import { resolveCaller } from "../../identity/caller.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors, contractOf } from "../../../connectors/registry.mjs";
 import { cleanHost, sniff } from "../../../../connectors/company-logos/site/lib/reader.mjs";
@@ -28,13 +32,15 @@ const IMAGE_MAX = 150 * 1024;
 const MISS = "no icon for this domain";
 const LOG = "[app:v3-icon]";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to see company icons");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
+/** @type {Map<string, { at: number, hit: Picture | null }>} */
 const cache = new Map(); // host and name -> { at, hit: { type, body } | null } ; insertion order = age
+/** @type {Map<string, Promise<Picture | null>>} */
 const pending = new Map();
 export function clearIconCache() {
   cache.clear();
@@ -42,9 +48,10 @@ export function clearIconCache() {
 }
 export const cacheSize = () => cache.size;
 
+/** @type {Pick<CompanyLogosConnector, "find"> | undefined} */
 let connectorOverride;
 /** For the tests: the company-logos connector the route asks (an object with find), or undefined for the one of the settings. */
-export function setLogoConnector(c) {
+export function setLogoConnector(/** @type {Pick<CompanyLogosConnector, "find"> | undefined} */ c) {
   connectorOverride = c;
   clearIconCache();
 }
@@ -61,12 +68,14 @@ export const PICTURE_TYPES = Object.freeze({
   webp: "image/webp",
   svg: "image/svg+xml"
 });
-const isSvg = b => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.toString("utf8").replace(/^﻿/, ""));
+const isSvg = (/** @type {Buffer} */ b) =>
+  /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.toString("utf8").replace(/^﻿/, ""));
 
 /** A connector's answer as { type, body }, or null: none, outside the contract, over IMAGE_MAX, or bytes not of the type said. */
-export async function pictureOf(answer) {
+export async function pictureOf(/** @type {unknown} */ answer) {
   const out = (await contractOf("company-logos")).functions.find.output.safeParse(answer);
   if (!out.success || !out.data.picture) return null;
+  /** @type {{ type: "png" | "svg" | "webp" | "jpg", base64: string }} */
   const { type, base64 } = out.data.picture;
   const body = Buffer.from(base64, "base64");
   if (!body.length || body.length > IMAGE_MAX) return null;
@@ -77,7 +86,7 @@ export async function pictureOf(answer) {
 /** The picture of a company through the company-logos connector, from memory when asked in the last CACHE_MS:
     { type, body } or null. `company` is the company's name (the host when none is given). A connector that throws is
     not kept: it is asked again next time. */
-export async function iconOf(host, { company } = {}) {
+export async function iconOf(/** @type {string} */ host, /** @type {{ company?: unknown }} */ { company } = {}) {
   const name = typeof company === "string" && company.trim() ? company.trim().slice(0, 200) : host;
   const key = `${host}\n${name}`;
   const now = Date.now();
@@ -96,7 +105,7 @@ export async function iconOf(host, { company } = {}) {
       },
       e => {
         console.error(
-          `${LOG} find failed: ${typeof e?.code === "string" && /^[a-z-]{1,24}$/.test(e.code) ? e.code : "error"}`
+          `${LOG} find failed: ${typeof faultOf(e).code === "string" && /^[a-z-]{1,24}$/.test(faultOf(e).code ?? "") ? faultOf(e).code : "error"}`
         );
         return null;
       }
@@ -110,7 +119,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/icon",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const host = cleanHost(ctx.query.get("domain"));
       if (!host) ctx.fail("not-found", MISS);

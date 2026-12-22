@@ -6,6 +6,7 @@
    Run: node connectors/people-search/renidly/live-check/drive-renidly-run.mjs */
 
 import { liveConnector, check, shaped, end } from "./_live.mjs";
+import { codeOf, messageOf } from "../../../../server/connectors/errors.mjs";
 import { sectionFirstValues } from "../../../../server/connectors/contract-tests/run.mjs";
 import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
 
@@ -31,7 +32,7 @@ if (process.env.SECTIONS !== "0") {
       const r = await c.search({ sections: { [s]: [firsts[s].value] } });
       check(`section ${s} (${firsts[s].label}): "${firsts[s].value}" answers people`, r.people.length > 0, "nobody");
     } catch (e) {
-      check(`section ${s} (${firsts[s].label})`, false, `${e.code}: ${e.message}`);
+      check(`section ${s} (${firsts[s].label})`, false, `${codeOf(e)}: ${messageOf(e)}`);
     }
   }
 }

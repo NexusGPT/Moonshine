@@ -11,6 +11,7 @@
    Paging: `after` is the next page of the CRM's own list as text; a page holds the rows of that CRM page the rule
    keeps, so a page may hold fewer rows than MAX_ROWS, or none, with a next page still to read. */
 
+/** @import { Deps, PersonLine } from "./reads.mjs" */
 import { ConnectorError } from "../../../../../server/connectors/errors.mjs";
 import { callCrm } from "../call.mjs";
 import { MAX_ROWS, MAX_PAGE, RESOURCE_STATE_BENCH, RESOURCE_STATE_MISSION, FIRM_TIME_ZONE } from "../constants.mjs";
@@ -24,7 +25,7 @@ const FREE_WITHIN_DAYS = 60;
 const NOT_CONTACTED_DAYS = 90;
 
 /** "YYYY-MM-DD" of a moment in the firm's time zone. */
-const firmDay = d =>
+const firmDay = (/** @type {Date} */ d) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: FIRM_TIME_ZONE,
     year: "numeric",
@@ -32,50 +33,58 @@ const firmDay = d =>
     day: "2-digit"
   }).format(d);
 /** The day `n` days after an ISO day. */
-const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const plusDays = (/** @type {string} */ day, /** @type {number} */ n) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-const isConsultant = line =>
+const isConsultant = (/** @type {PersonLine} */ line) =>
   line.state === null || (line.state.code !== RESOURCE_STATE_LEFT && line.state.code !== RESOURCE_STATE_STAFF);
-const stateIs = (line, code) => line.state !== null && line.state.code === code;
-const freeDay = line => isoDay(line.availability);
+const stateIs = (/** @type {PersonLine} */ line, /** @type {number} */ code) =>
+  line.state !== null && line.state.code === code;
+const freeDay = (/** @type {PersonLine} */ line) => isoDay(line.availability);
 
-/** Each view: the CRM list it reads (resources or candidates) and its rule on one person line. */
-export const VIEWS = Object.freeze(
-  [
-    { id: "consultants", label: "Consultants", kind: "resource", keep: line => isConsultant(line) },
-    {
-      id: "bench",
-      label: "On the bench",
-      kind: "resource",
-      keep: (line, today) =>
-        stateIs(line, RESOURCE_STATE_BENCH) ||
-        (stateIs(line, RESOURCE_STATE_MISSION) && freeDay(line) !== null && freeDay(line) <= today)
-    },
-    {
-      id: "free-60",
-      label: "Free within 60 days",
-      kind: "resource",
-      keep: (line, today) =>
-        stateIs(line, RESOURCE_STATE_MISSION) &&
-        freeDay(line) !== null &&
-        freeDay(line) > today &&
-        freeDay(line) <= plusDays(today, FREE_WITHIN_DAYS)
-    },
-    {
-      id: "not-contacted",
-      label: "Not contacted",
-      kind: "candidate",
-      keep: (line, today, history) => !history.some(h => h.at.slice(0, 10) > plusDays(today, -NOT_CONTACTED_DAYS))
-    }
-  ].map(Object.freeze)
-);
+/** One view: the CRM list it reads (resources or candidates) and its rule on one person line.
+    @typedef {{ id: string, label: string, kind: "resource" | "candidate",
+      keep: (line: PersonLine, today: string, history: { at: string }[]) => boolean }} View */
 
+/** Each view: the CRM list it reads (resources or candidates) and its rule on one person line.
+    @type {View[]} */
+const DEFS = [
+  { id: "consultants", label: "Consultants", kind: "resource", keep: line => isConsultant(line) },
+  {
+    id: "bench",
+    label: "On the bench",
+    kind: "resource",
+    keep: (line, today) =>
+      stateIs(line, RESOURCE_STATE_BENCH) ||
+      (stateIs(line, RESOURCE_STATE_MISSION) && freeDay(line) !== null && (freeDay(line) ?? "") <= today)
+  },
+  {
+    id: "free-60",
+    label: "Free within 60 days",
+    kind: "resource",
+    keep: (line, today) =>
+      stateIs(line, RESOURCE_STATE_MISSION) &&
+      freeDay(line) !== null &&
+      (freeDay(line) ?? "") > today &&
+      (freeDay(line) ?? "") <= plusDays(today, FREE_WITHIN_DAYS)
+  },
+  {
+    id: "not-contacted",
+    label: "Not contacted",
+    kind: "candidate",
+    keep: (line, today, history) => !history.some(h => h.at.slice(0, 10) > plusDays(today, -NOT_CONTACTED_DAYS))
+  }
+];
+export const VIEWS = Object.freeze(DEFS.map(v => Object.freeze(v)));
+
+/** @type {{ [kind: string]: string }} */
 const SEARCH = { resource: "searchResources", candidate: "searchCandidates" };
 
 export function views() {
   return VIEWS.map(({ id, label }) => ({ id, label }));
 }
 
+/** @param {Deps} deps @param {{ id?: string, after?: string }} [req] */
 export async function viewPeople(deps, { id, after } = {}) {
   const view = VIEWS.find(v => v.id === id);
   if (!view) throw new ConnectorError("not-found", "no view with this id");
@@ -88,6 +97,7 @@ export async function viewPeople(deps, { id, after } = {}) {
       .slice(0, MAX_ROWS)
       .map(r => toPersonLine(r, view.kind, a.included))
       .filter(l => l.name);
+    /** @type {ReturnType<typeof toPerson>[]} */
     const items = [];
     for (const line of lines) {
       const history =

@@ -40,6 +40,7 @@ const MONTHS = [
 ];
 const EPOCH_MONDAY = new Date(1970, 0, 5);
 
+/** @param {unknown} v @returns {[number, number] | null} */
 const hm = v => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? ""));
   if (!m) return null;
@@ -47,17 +48,19 @@ const hm = v => {
     mi = +m[2];
   return h < 24 && mi < 60 ? [h, mi] : null;
 };
-const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const mondayOf = d => {
+const dayOf = (/** @type {Date} */ d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const mondayOf = (/** @type {Date} */ d) => {
   const x = dayOf(d);
   x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
   return x;
 };
-const daysBetween = (a, b) => Math.round((dayOf(b) - dayOf(a)) / DAY_MS);
-const mod = (a, n) => ((a % n) + n) % n;
-const valid = d => d instanceof Date && !Number.isNaN(d.getTime());
+const daysBetween = (/** @type {Date} */ a, /** @type {Date} */ b) =>
+  Math.round((dayOf(b).getTime() - dayOf(a).getTime()) / DAY_MS);
+const mod = (/** @type {number} */ a, /** @type {number} */ n) => ((a % n) + n) % n;
+const valid = (/** @type {unknown} */ d) => d instanceof Date && !Number.isNaN(d.getTime());
 
 /** The day of a "once" schedule: "2026-12-09", or the screen's "9 December" (this year of now). */
+/** @param {unknown} date @param {Date} now */
 function onceDay(date, now) {
   const s = String(date ?? "").trim();
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
@@ -73,12 +76,12 @@ export function searchDue(f, { since, now, anchor } = {}) {
   const t = hm(f.at);
   if (!t) return null;
   const from = valid(since) ? since : new Date(now.getTime() - DAY_MS);
-  const at = (day, h = t[0]) => {
+  const at = (/** @type {Date} */ day, h = t[0]) => {
     const x = new Date(day);
     x.setHours(h, t[1], 0, 0);
     return x;
   };
-  const inside = x => x > from && x <= now;
+  const inside = (/** @type {Date} */ x) => x > from && x <= now;
   if (f.rep === "once") {
     const d = onceDay(f.date, now);
     const x = d && at(d);
@@ -128,8 +131,15 @@ export const inHours = (t, hours) => {
 /** @param {string} zone */
 export const zonePlace = zone => zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
 
+/** The record of one step of a person's run (sequences.mjs writes it).
+    @typedef {{ ch?: string, at?: string, on?: string, by?: string, dry?: boolean, failed?: string | boolean, already?: string, ref?: string }} StepRecord
+    One person's run of a sequence: the records of the steps taken so far, and whether they stopped or accepted the invitation.
+    @typedef {{ stopped?: unknown, accepted?: boolean, wait?: string, held?: string, steps?: { [step: number]: StepRecord | undefined } }} Run
+    A sequence as the Sequences screen stores it (an item of x.sequences.list); only the steps are read here.
+    @typedef {{ steps?: { d?: number | string, cond?: boolean }[] }} SequenceShape */
+
 /* The next step of a run once its day has come, { i, cond }, else null. */
-/** @param {Hours} hours */
+/** @param {SequenceShape | null | undefined} sequence @param {Run | undefined} run @param {Date} now @param {Hours} hours @param {(record: StepRecord | undefined) => boolean} counts */
 function nextStep(sequence, run, now, hours, counts) {
   const steps = Array.isArray(sequence?.steps) ? sequence.steps : [];
   if (run && run.stopped) return null;
@@ -150,13 +160,13 @@ function nextStep(sequence, run, now, hours, counts) {
     : null;
 }
 
-/** @param {Hours} hours */
+/** @param {SequenceShape | null | undefined} sequence @param {Run | undefined} run @param {Date} now @param {Hours} hours @param {(record: StepRecord | undefined) => boolean} [counts] */
 export function stepDue(sequence, run, now, hours, counts = Boolean) {
   const n = nextStep(sequence, run, now, hours, counts);
   return n && (!n.cond || run?.accepted === true) ? n.i : null;
 }
 
-/** @param {Hours} hours */
+/** @param {SequenceShape | null | undefined} sequence @param {Run | undefined} run @param {Date} now @param {Hours} hours @param {(record: StepRecord | undefined) => boolean} [counts] */
 export function awaitsAcceptance(sequence, run, now, hours, counts = Boolean) {
   const n = nextStep(sequence, run, now, hours, counts);
   return n && n.cond && run?.accepted !== true ? n.i : null;

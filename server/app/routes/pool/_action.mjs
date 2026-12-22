@@ -4,33 +4,42 @@
    `{ ok: true, action, at, changes, undoId, screens }`. A refusal or a bad input answers its error
    status with `{ ok: false, action, error }`. Identity answers 401/403 itself (identity part). */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Queryable } from "../../db/database.mjs" */
 import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { PoolRefusal } from "../../usecases/pool/refusal.mjs";
 
 const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
-function refuse(ctx, action, code, message, field) {
+function refuse(
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ action,
+  /** @type {import("../../router.mjs").ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null} */ field
+) {
   ctx.json(ERROR_STATUS[code], { ok: false, action, error: { code, message, field } });
 }
 
 /**
  * @template {keyof typeof ACTIONS} N
  * @param {N} action
- * @param {(tx: object, args: { memberId: string, input: import("../../../../src/contracts/types.ts").ActionInput<N>, now: string }) => Promise<{ changes: object[], undoId?: string | null, event?: { record: string, id: string } }>} run
+ * @param {(tx: Queryable, args: { memberId: string, input: import("../../../../src/contracts/types.ts").ActionInput<N>, now: string }) => Promise<{ changes: object[], undoId?: string | null, event?: { record: string, id: string } }>} run
  */
 export const actionRoute = (action, run) => ({
   method: "POST",
   path: `/api/actions/${action}`,
-  async handler(ctx) {
+  async handler(/** @type {Ctx} */ ctx) {
     const me = await requireRole(ctx, "member");
     if (!me) return;
     let body;
     try {
       body = await ctx.readJson();
     } catch (e) {
-      return refuse(ctx, action, "invalid", e.message, null);
+      return refuse(ctx, action, "invalid", faultOf(e).message ?? "", null);
     }
     const parsed = parseActionInput(action, body);
     if (!parsed.success) {
@@ -60,7 +69,7 @@ export const actionRoute = (action, run) => ({
           payload: { ...out.event, screens: [...ACTIONS[action].screens] }
         });
       } catch (e) {
-        console.error(`[pool] ${action}: the stream event was not published: ${e.message}`);
+        console.error(`[pool] ${action}: the stream event was not published: ${faultOf(e).message}`);
       }
     }
     return result;

@@ -4,6 +4,8 @@
    today is the one in force, identity/person-query.mjs). The last team lead of a team keeps the role (409, in words).
    A recruiter is refused by the action's own role check; a team lead of another team by memberOfMyTeam (403). */
 
+/** @import { TeamArgs, TeamLaneInput } from "../types.ts" */
+/** @import { Rows } from "../../db/database.mjs" */
 import { memberOfMyTeam } from "./scope.mjs";
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 
@@ -20,19 +22,22 @@ select count(*)::int as n from (
    order by m.member_id, m.effective_from desc, m.id desc) i
  where i.team_id = $1 and i.role = 'partner'`;
 
+/** @param {TeamArgs<TeamLaneInput<"change-role">>} args */
 export async function changeRole({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
   if (b.role === input.role) throw refuse("conflict", SAME_ROLE, "role");
   if (b.role === "partner" && (await tx.query(LEADS_SQL, [b.teamId])).rows[0].n <= 1)
     throw refuse("conflict", LAST_LEAD, "role");
-  const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;
-  const current = (
-    await tx.query(
-      `select id, effective_from::text as from_day from membership where member_id = $1 and effective_from <= current_date
+  /** @type {Rows<{ d: string }>} */
+  const day = await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d");
+  const today = day.rows[0].d;
+  /** @type {Rows<{ id: string, fromDay: string }>} */
+  const found = await tx.query(
+    `select id, effective_from::text as from_day from membership where member_id = $1 and effective_from <= current_date
       order by effective_from desc, id desc limit 1 for update`,
-      [b.id]
-    )
-  ).rows[0];
+    [b.id]
+  );
+  const current = found.rows[0];
   let id;
   if (current && current.fromDay === today) {
     await tx.query("update membership set role = $1 where id = $2", [input.role, current.id]);

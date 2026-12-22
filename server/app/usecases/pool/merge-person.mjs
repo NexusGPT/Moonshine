@@ -16,6 +16,8 @@
         undo restores the exact state.
    Out: { mergeId, changes }. */
 
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
+/** @import { ActionInput } from "../types.ts" */
 import { randomUUID } from "node:crypto";
 import { MERGE_FACTS, CRM_FACTS } from "../../../../src/contracts/screens/api-pool.mjs";
 import { resolvePoolPerson } from "./resolve-person.mjs";
@@ -26,13 +28,16 @@ const SAMPLE_SQL = `select bool_or(sample) as sample from person where id = any(
 const INSERT_SQL = `insert into person_merge (id, winner_person_id, merged_person_id, facts_kept, "by", at, undone, sample)
   values ($1, $2, $3, $4, $5, $6, false, $7)`;
 
+/** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"merge-person">, now: string }} args */
 export async function mergePerson(tx, { memberId, input, now }) {
   const bad = input.factsKept.filter(f => !MERGE_FACTS.includes(f));
   if (bad.length) throw new PoolRefusal("invalid", `unknown fact: ${bad.join(", ")}`, "factsKept");
   if (input.winnerPersonId === input.mergedPersonId)
     throw new PoolRefusal("invalid", "a merge needs two different records", "mergedPersonId");
 
-  const already = (await tx.query(TAKEN_SQL, [input.mergedPersonId, input.winnerPersonId])).rows[0];
+  /** @type {Rows<{ id: string }>} */
+  const alreadyRows = await tx.query(TAKEN_SQL, [input.mergedPersonId, input.winnerPersonId]);
+  const already = alreadyRows.rows[0];
   if (already)
     throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
   const winner = await resolvePoolPerson(tx, input.winnerPersonId, now);
@@ -58,11 +63,15 @@ export async function mergePerson(tx, { memberId, input, now }) {
       throw new PoolRefusal("refused", `CRM wins for ${locked.join(", ")}: this fact comes from CRM`, "factsKept");
   }
 
-  const taken = (await tx.query(TAKEN_SQL, [merged.personId, winner.personId])).rows[0];
+  /** @type {Rows<{ id: string }>} */
+  const takenRows = await tx.query(TAKEN_SQL, [merged.personId, winner.personId]);
+  const taken = takenRows.rows[0];
   if (taken)
     throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
 
-  const sample = (await tx.query(SAMPLE_SQL, [[winner.personId, merged.personId]])).rows[0].sample ?? true;
+  /** @type {Rows<{ sample: boolean | null }>} */
+  const samples = await tx.query(SAMPLE_SQL, [[winner.personId, merged.personId]]);
+  const sample = samples.rows[0].sample ?? true;
   const mergeId = `merge-${randomUUID()}`;
   const factsKept = [...new Set(input.factsKept)];
   await tx.query(INSERT_SQL, [

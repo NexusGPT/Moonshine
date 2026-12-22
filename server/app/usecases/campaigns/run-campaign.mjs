@@ -12,17 +12,23 @@
    A send: none. Every step that fails is logged at error level with the real reason and written on the run.
    Out: { created, runId, done } (done resolves when the run's counts are written). */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { Publish } from "../types.ts" */
+/** @import { Steps } from "../../jobs/search-score/steps.mjs" */
 import { startSearchJob, launchJob } from "../../jobs/search-score/index.mjs";
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 import { dayIn } from "./clock.mjs";
+/** @import { Rows } from "../../db/database.mjs" */
 import { openRun, failRun, takeNeedPeople, poolRun, campaignMemberIds } from "./run-store.mjs";
 
 const LOG = "[app:campaigns]";
 export const ASKED_NEED = "The need's criteria, on the LinkedIn sample and the CRM sample";
 export const ASKED_POOL = "Everyone the LinkedIn sample and the CRM sample hold, for the pool";
 
+/** @param {{ db: Database, publish: Publish, campaignId: string, runId: string }} args */
 async function announce({ db, publish, campaignId, runId }) {
   try {
+    /** @type {Rows<{ newPeople: number, failureReason: string | null }>} */
     const { rows } = await db.query("select new_people, failure_reason from campaign_run where id = $1", [runId]);
     const r = rows[0];
     for (const memberId of await campaignMemberIds(db, campaignId)) {
@@ -32,29 +38,32 @@ async function announce({ db, publish, campaignId, runId }) {
       });
     }
   } catch (e) {
-    console.error(`${LOG} run ${runId}: the finished event was not published: ${e?.message ?? e}`);
+    console.error(`${LOG} run ${runId}: the finished event was not published: ${e instanceof Error ? e.message : e}`);
   }
 }
 
+/** @param {{ db: Database, campaign: { id: string, needId: string | null }, runId: string, jobId: string, publish: Publish }} args */
 async function finishNeedRun({ db, campaign, runId, jobId, publish }) {
   try {
-    const job = (await db.query("select status, failure_reason from search_job where id = $1", [jobId])).rows[0];
+    /** @type {Rows<{ status: string, failureReason: string | null }>} */
+    const jobs = await db.query("select status, failure_reason from search_job where id = $1", [jobId]);
+    const job = jobs.rows[0];
     if (job?.status === "failed") await failRun(db, runId, `The search failed: ${job.failureReason}`);
     await takeNeedPeople(db, { campaignId: campaign.id, needId: campaign.needId, runId });
   } catch (e) {
-    console.error(`${LOG} run ${runId}: the people were not taken in: ${e?.stack ?? e}`);
+    console.error(`${LOG} run ${runId}: the people were not taken in: ${e instanceof Error ? e.stack : e}`);
     try {
-      await failRun(db, runId, e?.message);
+      await failRun(db, runId, e instanceof Error ? e.message : undefined);
     } catch (e2) {
-      console.error(`${LOG} run ${runId}: the failure was not written: ${e2?.message ?? e2}`);
+      console.error(`${LOG} run ${runId}: the failure was not written: ${e2 instanceof Error ? e2.message : e2}`);
     }
   }
   await announce({ db, publish, campaignId: campaign.id, runId });
 }
 
 /**
- * @param {{ db: object, campaign: { id: string, needId: string|null, ownerMemberId: string, ownerUnit?: string|null },
- *   now: Date, manual: boolean, publish: Function, steps: object }} a
+ * @param {{ db: Database, campaign: { id: string, needId: string|null, ownerMemberId: string, ownerUnit?: string|null },
+ *   now: Date, manual: boolean, publish: Publish, steps: Steps }} a
  */
 export async function runCampaign({ db, campaign, now, manual, publish, steps }) {
   const day = dayIn(now, CAMPAIGN_TIME_ZONE);
@@ -87,8 +96,8 @@ export async function runCampaign({ db, campaign, now, manual, publish, steps })
     });
     jobId = result.changes[0].id;
   } catch (e) {
-    console.error(`${LOG} run ${runId}: the search did not start: ${e?.message ?? e}`);
-    await failRun(db, runId, `The search did not start: ${e?.message ?? e}`);
+    console.error(`${LOG} run ${runId}: the search did not start: ${e instanceof Error ? e.message : e}`);
+    await failRun(db, runId, `The search did not start: ${e instanceof Error ? e.message : e}`);
     await announce({ db, publish, campaignId: campaign.id, runId });
     return { created: true, runId, done: Promise.resolve() };
   }

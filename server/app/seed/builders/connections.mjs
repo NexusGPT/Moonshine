@@ -10,7 +10,7 @@ export const LINES = [
   { key: "out", provider: "microsoft", product: "Outlook" }
 ];
 
-export const connectionId = (memberId, key) => `conn-${memberId}-${key}`;
+export const connectionId = (/** @type {string} */ memberId, /** @type {string} */ key) => `conn-${memberId}-${key}`;
 
 /**
  * @param {Date} now

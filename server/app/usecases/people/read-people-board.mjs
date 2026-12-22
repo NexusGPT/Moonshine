@@ -6,12 +6,15 @@
    list's order and its count. A column with no row is kept (count 0), so the board has a fixed shape.
    Out: { need, group, columns, counts, views }. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { PeopleArgs } from "./read-statement.mjs" */
 import { readPeopleData } from "./read-statement.mjs";
 import { listPayload } from "./read-people.mjs";
 import { PEOPLE_STATUSES, PEOPLE_STAGES } from "../../../../src/contracts/screens/api-people.mjs";
 
 const NO_STAGE = "No stage";
 
+/** @param {ReturnType<typeof listPayload>["payload"]["rows"]} rows @param {"status" | "stage"} group */
 export function columnsOf(rows, group) {
   const keys = group === "status" ? [...PEOPLE_STATUSES] : [...PEOPLE_STAGES, NO_STAGE];
   const keyOf = r => (group === "status" ? r.status : (r.stage ?? NO_STAGE));
@@ -21,6 +24,7 @@ export function columnsOf(rows, group) {
   });
 }
 
+/** @param {Database} db @param {PeopleArgs & { group: "status" | "stage" }} args */
 export async function readPeopleBoard(db, { memberId, needId, group }) {
   const raw = await readPeopleData(db, { memberId, needId });
   const { payload } = listPayload(raw, needId);

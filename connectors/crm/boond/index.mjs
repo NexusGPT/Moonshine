@@ -12,9 +12,12 @@
    Every call goes through the writes switch: a read passes, a change of the CRM only with the switch on, a send never.
    The product's name stays in this folder: the label says "CRM". */
 
+/** @import { Signal, Deps } from "./lib/connector/reads.mjs" */
 import { crmExecuteFromEnv } from "./lib/nexus/crm-wiring.mjs";
 import { FIRM_KEY_VAR } from "../../_lib/nexus-client/config.mjs";
 import { callCrm } from "./lib/call.mjs";
+import { isRecord } from "../../_lib/outside.mjs";
+import { codeOf } from "../../../server/connectors/errors.mjs";
 import { guardExecute, writesOn } from "./lib/connector/guard.mjs";
 import { recordedExecute } from "./lib/connector/recorded.mjs";
 import { listNeeds, getNeed, listPeople, getPerson, listClients } from "./lib/connector/reads.mjs";
@@ -25,31 +28,35 @@ export const LABEL = "CRM (example connector, through a Nexus tool)";
 const NOT_SET_UP_RE = /not set up/i;
 
 /** execute that notes, for the call it serves, a pace refusal and a missing setting (so the error word is right). */
+/** @param {(action: string, input: { [name: string]: unknown }) => Promise<unknown>} execute @param {Signal} signal */
 function noting(execute, signal) {
-  return async (action, input) => {
+  return async (/** @type {string} */ action, /** @type {{ [name: string]: unknown }} */ input) => {
     try {
       return await execute(action, input);
     } catch (e) {
-      if (e?.rateLimited || e?.toolStatus === 429) signal.rateLimited = true;
-      if (e?.code === "unavailable" && NOT_SET_UP_RE.test(String(e?.message ?? ""))) signal.notSetUp = true;
+      if (isRecord(e) && (e.rateLimited || e.toolStatus === 429)) signal.rateLimited = true;
+      if (codeOf(e) === "unavailable" && NOT_SET_UP_RE.test(isRecord(e) ? String(e.message ?? "") : ""))
+        signal.notSetUp = true;
       throw e;
     }
   };
 }
 
+/** @param {{ env?: { [name: string]: string | undefined }, now?: () => Date }} [given] */
 export default function create({ env = process.env, now = () => new Date() } = {}) {
   const writes = writesOn(env);
-  const toolFor = e => crmExecuteFromEnv(e);
+  const toolFor = (/** @type {{ [name: string]: string | undefined }} */ e) => crmExecuteFromEnv(e);
   const { missing, execute: liveExecute } = toolFor(env);
   const mode = missing.length ? "recorded" : "live";
   const execute = guardExecute(mode === "live" ? liveExecute : recordedExecute, { writes });
   /** deps of one function call: its own signal. */
   const deps = (run = execute) => {
+    /** @type {Signal} */
     const signal = {};
     return { execute: noting(run, signal), now, signal };
   };
 
-  async function test({ key } = {}) {
+  async function test(/** @type {{ key?: string }} */ { key } = {}) {
     if (missing.length) {
       return {
         state: "failed",
@@ -84,28 +91,28 @@ export default function create({ env = process.env, now = () => new Date() } = {
     execute,
     copy: { lists: LIST_CALLS, details: DETAIL_CALLS },
     connect: { test },
-    listNeeds: input => {
+    listNeeds: (/** @type {Parameters<typeof listNeeds>[1]} */ input) => {
       const d = deps();
       return listNeeds(d, input);
     },
-    getNeed: input => {
+    getNeed: (/** @type {Parameters<typeof getNeed>[1]} */ input) => {
       const d = deps();
       return getNeed(d, input);
     },
-    listPeople: input => {
+    listPeople: (/** @type {Parameters<typeof listPeople>[1]} */ input) => {
       const d = deps();
       return listPeople(d, input);
     },
-    getPerson: input => {
+    getPerson: (/** @type {Parameters<typeof getPerson>[1]} */ input) => {
       const d = deps();
       return getPerson(d, input);
     },
-    listClients: input => {
+    listClients: (/** @type {Parameters<typeof listClients>[1]} */ input) => {
       const d = deps();
       return listClients(d, input);
     },
     views: async () => views(),
-    viewPeople: input => {
+    viewPeople: (/** @type {Parameters<typeof viewPeople>[1]} */ input) => {
       const d = deps();
       return viewPeople(d, input);
     }

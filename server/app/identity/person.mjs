@@ -25,6 +25,7 @@ const UNAUTHENTICATED_MESSAGE = `sign in with Nexus to use ${productName()}`;
 /** What a person may do here, beside who they are (person-query.mjs PersonRead).
  * @typedef {import("./person-query.mjs").PersonRead & { access: string }} Person
  * @typedef {Person & { caller: import("./caller.mjs").Caller }} PersonOfCaller
+ * A person with a membership in force: member, team and role are there. @typedef {Person & { member: NonNullable<Person["member"]>, team: NonNullable<Person["team"]>, role: NonNullable<Person["role"]> }} MemberPerson
  */
 
 /** @param {Ctx} ctx @returns {Promise<null | PersonOfCaller>} */
@@ -66,6 +67,9 @@ export async function requirePerson(ctx) {
   return { member: p.member, team: p.team, role: p.role, access: p.access };
 }
 
+/** @param {Person} p @returns {p is MemberPerson} */
+const inTeam = p => !!p.member && !!p.team && !!p.role;
+
 /** @param {Person["role"]} held @param {string} needed */
 const passes = (held, needed) => held === needed || (held === ROLE_PARTNER && needed === ROLE_MEMBER);
 
@@ -73,6 +77,7 @@ const passes = (held, needed) => held === needed || (held === ROLE_PARTNER && ne
  * @param {Ctx} ctx
  * @param {"member" | "partner"} role
  * @param {string} [reason] the 403 message for a holder of the wrong role (shown to the person as is)
+ * @returns {Promise<null | MemberPerson>}
  */
 export async function requireRole(ctx, role, reason = `only a ${role} can do this`) {
   if (!ROLES.includes(role)) throw new ApiError("internal", `requireRole: unknown role ${JSON.stringify(role)}`);
@@ -80,7 +85,8 @@ export async function requireRole(ctx, role, reason = `only a ${role} can do thi
   if (!me) return null;
   if (me.access === ACCESS_NO_ACCESS)
     return answer(ctx, "forbidden", `no access: you are not in the ${productName()} group`);
-  if (me.access !== ACCESS_MEMBER) return answer(ctx, "forbidden", "finish your first sign-in: you have no team yet");
+  if (me.access !== ACCESS_MEMBER || !inTeam(me))
+    return answer(ctx, "forbidden", "finish your first sign-in: you have no team yet");
   if (!passes(me.role, role)) return answer(ctx, "forbidden", reason);
   return me;
 }

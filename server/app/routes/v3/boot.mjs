@@ -19,6 +19,10 @@
        messaging, search and sending only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
      part alone. */
 
+/** @import { Ctx, Route } from "../../router.mjs" */
+/** @import { Rows } from "../../db/database.mjs" */
+/** @import { StateRow, Own } from "./state.mjs" */
+import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { readPersonByIdentity } from "../../identity/person-query.mjs";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
@@ -33,17 +37,21 @@ import { zonePlace } from "../../schedule/when.mjs";
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
 const NO_TABLE = "42P01";
-const handlerOf = (list, method, p) => list.find(r => r.method === method && r.path === p).handler;
+const handlerOf = (/** @type {Route[]} */ list, /** @type {string} */ method, /** @type {string} */ p) => {
+  const route = list.find(r => r.method === method && r.path === p);
+  if (!route) throw new Error("no route");
+  return route.handler;
+};
 const modeHandler = handlerOf(crmRoutes, "GET", "/api/v3/crm");
 const signinHandler = handlerOf(signinRoutes, "GET", "/api/screens/signin");
 
 /* The query of the state part, checked as the state route checks it. */
-function stateQuery(ctx) {
+function stateQuery(/** @type {Ctx} */ ctx) {
   const s = ctx.query ? ctx.query.get("scope") : null,
     k = ctx.query ? ctx.query.get("skip") : null;
   if (s != null && s !== "" && !SCOPE.test(s))
     ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
-  if (SERVER_SCOPES.includes(s))
+  if (s != null && SERVER_SCOPES.includes(s))
     ctx.fail(
       "invalid",
       "the scope server holds the server's own documents: use another scope name",
@@ -60,18 +68,22 @@ function stateQuery(ctx) {
 }
 
 /* The state route's answer, with no "create table". */
-async function readState(ctx, { pre, skip }) {
+async function readState(/** @type {Ctx} */ ctx, /** @type {{ pre: string, skip: string[] }} */ { pre, skip }) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   const me = { userId: c.userId ?? null, email: c.email ?? null };
-  let rows = [],
-    own = {};
+  /** @type {StateRow[]} */
+  let rows = [];
+  /** @type {Own} */
+  let own = {};
   try {
-    rows = (pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL)).rows;
+    /** @type {Rows<StateRow>} */
+    const read = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
+    rows = read.rows;
     own = await readOwn(ctx.db, pre, ownerOf(c)); /* the caller's own documents, as the state route answers them */
   } catch (e) {
-    if (e?.pgCode !== NO_TABLE) throw e; /* no table yet: no document */
+    if (faultOf(e).pgCode !== NO_TABLE) throw e; /* no table yet: no document */
   }
   const { docs, at } = listDocs(rows, pre, skip, own);
   return { docs, at, me };
@@ -79,7 +91,7 @@ async function readState(ctx, { pre, skip }) {
 
 /* The person part: the caller's own name (typed at sign-up), team name and role in that team ("member" or "partner", the team lead), read by the caller's own identity; nulls when
    there is no member row or no team (and with no session: the state part's refusal) */
-async function personPart(ctx) {
+async function personPart(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the person");
   if (!c.userId || !ctx.db) return { name: null, team: null, role: null };
@@ -87,30 +99,32 @@ async function personPart(ctx) {
     const p = await readPersonByIdentity(ctx.db, String(c.userId));
     return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null, role: p.role };
   } catch (e) {
-    if (e?.pgCode === NO_TABLE) return { name: null, team: null, role: null };
+    if (faultOf(e).pgCode === NO_TABLE) return { name: null, team: null, role: null };
     throw e;
   }
 }
 
 /* One part: { status, body } as its own route would answer it (the router's error shape on a refusal). */
+/** @template T @param {Ctx} ctx @param {() => T} run */
 async function part(ctx, run) {
   try {
     return { status: 200, body: await run() };
   } catch (e) {
+    const fault = faultOf(e);
     const code =
       e instanceof ApiError
         ? e.code
-        : e?.name === "DatabaseError" && (e.code === "unavailable" || e.code === "not-configured")
+        : fault.name === "DatabaseError" && (fault.code === "unavailable" || fault.code === "not-configured")
           ? "unavailable"
           : "internal";
     const known = e instanceof ApiError || code === "unavailable";
-    if (!known) console.error(`[app:v3-boot] req=${ctx.requestId} internal: ${e?.stack ?? e}`);
+    if (!known) console.error(`[app:v3-boot] req=${ctx.requestId} internal: ${fault.stack ?? e}`);
     return {
       status: ERROR_STATUS[code],
       body: {
         error: {
           code,
-          message: known ? e.message : `internal error (request ${ctx.requestId})`,
+          message: known ? fault.message : `internal error (request ${ctx.requestId})`,
           field: e instanceof ApiError ? e.field : null
         }
       }
@@ -125,7 +139,7 @@ async function part(ctx, run) {
    server/settings/load.mjs and server/connectors/registry.mjs, as the server's start loaded them. */
 export const DESCRIBE_KEEP_MS = 60_000;
 const DESCRIBED = new Map(); /* "<kind>/<name>.<fn>" -> { at, value: Promise<{ list, error? }> } */
-async function described(c, fn) {
+async function described(/** @type {import("../../../connectors/registry.mjs").Loaded} */ c, /** @type {string} */ fn) {
   const key = `${c.kind}/${c.name}.${fn}`,
     held = DESCRIBED.get(key);
   if (held && Date.now() - held.at < DESCRIBE_KEEP_MS) return held.value;
@@ -134,7 +148,7 @@ async function described(c, fn) {
     try {
       return { list: await c.connector[fn]({}) };
     } catch (e) {
-      return { list: [], error: e?.code ?? "unavailable" };
+      return { list: [], error: faultOf(e).code ?? "unavailable" };
     }
   })();
   DESCRIBED.set(key, { at: Date.now(), value });
@@ -195,7 +209,7 @@ export async function appPart({ withSession = false } = {}) {
 }
 
 /** Whether the caller holds a session (or is the app's own token): only then the views and the channels. */
-async function hasSession(ctx) {
+async function hasSession(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   return (c.via === "session" && Boolean(c.userId)) || c.via === "app-token";
 }
@@ -204,7 +218,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/boot",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const q = stateQuery(ctx);
       const withApp = ctx.query && ctx.query.get("with") === "app";
       const [state, crm, signin, app, person] = await Promise.all([
@@ -230,6 +244,6 @@ export const routes = [
        call; the connectors' names and labels, the views and the channels only with a session. Never a document or a key. */
     method: "GET",
     path: "/api/v3/boot/app",
-    handler: async ctx => appPart({ withSession: await hasSession(ctx) })
+    handler: async (/** @type {Ctx} */ ctx) => appPart({ withSession: await hasSession(ctx) })
   }
 ];

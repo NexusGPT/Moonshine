@@ -16,12 +16,13 @@ export const CACHE_MAX = 500;
 export const CACHE_MS = 86_400_000;
 const INPUT = z.object({ company: z.string().min(1), site: z.string().nullable().optional() }).strict();
 
+/** @param {{ get?: import("./lib/reader.mjs").Get, lookup?: import("./lib/reader.mjs").Lookup, now?: () => number }} [given] */
 export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
   const reader = makeReader({ get, lookup });
   const cache = new Map(); // host -> { at, answer }; insertion order = age
   const pending = new Map();
 
-  async function answerFor(host) {
+  async function answerFor(/** @type {string} */ host) {
     const hit = await reader.read(host).catch(() => null);
     if (hit === "not-public") return { picture: null, via: `the web site ${host} is not a public address: not read` };
     if (!hit) return { picture: null, via: `no icon found on the web site ${host}` };
@@ -31,7 +32,7 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
     };
   }
 
-  function kept(host) {
+  function kept(/** @type {string} */ host) {
     const k = cache.get(host);
     if (k && now() - k.at < CACHE_MS) return k.answer;
     if (k) cache.delete(host);
@@ -49,7 +50,7 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
   return {
     label: "Company web sites",
     connect: { test: async () => ({ state: "connected" }) },
-    async find(input) {
+    async find(/** @type {unknown} */ input) {
       const p = INPUT.safeParse(input);
       if (!p.success) throw new ConnectorError("invalid");
       const { site } = p.data;

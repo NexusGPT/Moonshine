@@ -2,7 +2,8 @@
    people; Mathéo and Inès are Kept and stand under Sourced; Zoë is ruled out; Lucien is skipped.
    Lena's interviews this week: 0 of 5 (J5). CRM is the sample of base (C6). */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged } from "../builders/judged.mjs";
 
-export const build = now => [...journeyBase(now), ...eliaJudged(now)];
+export const build = (/** @type {Moment} */ now) => [...journeyBase(now), ...eliaJudged(now)];

@@ -7,6 +7,7 @@
    JOINED IN THE BROWSER (PLAN 1.7): the needs of Moonshine of a client, by the name of the client with no accent and in lower case.
    NOT IN THE LINES: the time to answer of a proposal (the copy keeps one date per proposal), who decides at the client, CRM's answer dates:
    the panel shows the last contact in the place of the first; "answers due" counts the closing dates of the needs of Moonshine. */
+/** @import { App } from "../../../src/screen-types.ts" */
 import { AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
 import { TEAM } from "../_kit/alts.js";
@@ -23,11 +24,11 @@ export let O01CLIENTS, O01CLSDOC, O01CLSRZ;
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (id, def) => {
+    const reg = (/** @type {string} */ id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     let XX;
-    const data = K => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
     const C = () => O01COPY;
     const norm = s =>
       String(s == null ? "" : s)
@@ -35,7 +36,8 @@ export function start() {
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase();
     const fmt = n => (+n || 0).toLocaleString("en-US");
-    const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : ws || w + "s"}`;
+    /** @param {string} [ws] */
+    const plural = (n, /** @type {string} */ w, ws) => `${fmt(n)} ${n === 1 ? w : ws || w + "s"}`;
     const LV = ["top", "strong", "average", "low", "none"];
     const WORD = { top: "Top", strong: "Strong", average: "Average", low: "Low", none: "No request in 12 months" };
     const WORDS = LV.map(
@@ -80,7 +82,7 @@ export function start() {
             ? `${Math.round(m / 60)} h ago`
             : `${Math.round(m / 1440)} days ago`;
     };
-    const has = (l, k) => l && l[k] !== undefined && l[k] !== null;
+    const has = (l, /** @type {string} */ k) => l && l[k] !== undefined && l[k] !== null;
 
     /* ---------------- the memory of this page ---------------- */
     const Q = {
@@ -129,7 +131,7 @@ export function start() {
       return o.map(norm);
     };
     /* the needs of Moonshine still alive, by client (name, no accent, lower case) */
-    function app(K) {
+    function app(/** @type {App} */ K) {
       /* open-rule (data.js X.openNeeds, worked out once per call): NOW, the open needs of a client are its open needs only; a paused need stays out
        of this list as before (its searches do not run) */
       const X = data(K),
@@ -180,7 +182,7 @@ export function start() {
       };
     }
     /* the mark of a client: its letter, with its logo over it when the line says a logo was found (the app's own route, through O01ICON; a logo that fails is removed and the letter stays) */
-    const markOf = (K, r, size) =>
+    const markOf = (/** @type {App} */ K, r, /** @type {string} */ size) =>
       O01LOGO(
         K,
         { client: r.name, clientId: r.id, domain: r.l.logo === true ? r.l.domain : "", tone: "ink" },
@@ -199,10 +201,10 @@ export function start() {
     const byId = id => Q.rows.find(r => r.id === id) || null;
 
     /* ---------------- the loading of the lines ---------------- */
-    const redraw = K => {
+    const redraw = (/** @type {App} */ K) => {
       if (document.querySelector(".o01cls-page")) again(K);
     };
-    function load(K) {
+    function load(/** @type {App} */ K) {
       if (Q.phase !== "idle") return;
       if (Q.forceEmpty) {
         Q.phase = "empty";
@@ -268,7 +270,7 @@ export function start() {
     }
     /* the reading of the logos starts by itself, once per opening of the page, when some are still to read and no import runs (real mode only: the sample answers none) */
     let LT = 0;
-    function logosStart(K) {
+    function logosStart(/** @type {App} */ K) {
       const s = Q.status,
         g = s && s.logos;
       if (Q.logoAsked || !g || g.unknown <= 0 || s.run || C().mode !== "real") return;
@@ -292,7 +294,7 @@ export function start() {
           /* the page goes on without logos */
         });
     }
-    function pollLogos(K) {
+    function pollLogos(/** @type {App} */ K) {
       clearTimeout(LT);
       LT = setTimeout(() => {
         if (!document.querySelector(".o01cls-page")) return;
@@ -314,7 +316,7 @@ export function start() {
           });
       }, 4000); /* the count goes down: follow it; two polls with no change, or none left: read the lines again */
     }
-    const reload = K => {
+    const reload = (/** @type {App} */ K) => {
       Q.phase = "idle";
       Q.gen++;
       C().forget();
@@ -376,7 +378,7 @@ export function start() {
       });
       return t ? Math.round((100 * r) / t) : null;
     };
-    function crmTile(K) {
+    function crmTile(/** @type {App} */ K) {
       const s = Q.status,
         run = s && s.run,
         p = pct(s),
@@ -422,7 +424,7 @@ export function start() {
         K.icons();
       }
     };
-    function strip(K) {
+    function strip(/** @type {App} */ K) {
       const e = Q.phase === "empty" || Q.phase === "off" || Q.phase === "loading",
         s = stats(),
         n = e ? 0 : Q.total;
@@ -463,7 +465,7 @@ export function start() {
       }
       return o + K.esc(t.slice(i));
     };
-    const none = t => `<span class="o01cls-none">${t}</span>`;
+    const none = (/** @type {string} */ t) => `<span class="o01cls-none">${t}</span>`;
     const meter = k =>
       `<span class="o01cls-meter">${[0, 1, 2, 3].map(i => `<i class="${i < BARS[k] ? "on" : ""}"></i>`).join("")}</span>`;
     const relTip = (r, rl) =>
@@ -474,11 +476,11 @@ export function start() {
       r.lvl
         ? `<span class="o01cls-rel ${r.lvl === "none" ? "q" : ""}" data-tip="${APP.esc(relTip(r, r.l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>`
         : "";
-    const ndChip = (K, n) => {
+    const ndChip = (/** @type {App} */ K, n) => {
       const p = people(n);
       return `<span class="o01pp-nd">${O01LOGO ? O01LOGO(K, n, "xs") : ""}<span class="e">${K.esc(n.need)}</span>${p == null ? "" : `<b class="num">${p}</b>`}</span>`;
     };
-    const ndHtml = (K, r) => {
+    const ndHtml = (/** @type {App} */ K, r) => {
       const a = AT.get(r.nn) || [],
         o = r.l.openNeeds || 0,
         only = Math.max(0, o - a.length),
@@ -503,13 +505,13 @@ export function start() {
       const t = l.lastContactType;
       return t ? (typeof t === "object" ? t.label || "" : String(t)) : "";
     };
-    const lastHtml = (K, r, q) => {
+    const lastHtml = (/** @type {App} */ K, r, q) => {
       const t = typeOf(r.l);
       return r.days == null
         ? `<span class="o01cls-last late"><b>Never</b><small>No action in the CRM</small></span>`
         : `<span class="o01cls-last ${r.days >= 28 ? "late" : ""}"><b>${ago(r.days)}</b><small>${t ? `<span class="k">${K.esc(t)}</span><span class="s"> · </span>` : ""}<span class="d">${dayTxt(r.l.lastContact)}</span></small></span>`;
     };
-    const ownHtml = (K, r, q) =>
+    const ownHtml = (/** @type {App} */ K, r, q) =>
       r.owner
         ? `<span class="o01pp-own"><span class="faces"><span class="av bd" style="--s:22px">${K.esc(r.owner[0].toUpperCase())}</span></span><span class="e" data-tip="${K.esc(r.owner)}">${mark(r.owner, q)}</span></span>`
         : none("Not assigned");
@@ -517,9 +519,17 @@ export function start() {
     const SEC = () => [...new Set(Q.rows.map(r => r.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const TWN = () => [...new Set(Q.rows.map(r => r.town).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const HIDE = ["sector", "town", "contacts", "lastdays", "proposals", "req12", "fil12", "needs", "mine"];
-    function columns(K) {
+    function columns(/** @type {App} */ K) {
       const q = () => T.state.q,
-        num = (id, g, l, w, f, td, x) => ({
+        num = (
+          /** @type {string} */ id,
+          /** @type {string} */ g,
+          /** @type {string} */ l,
+          /** @type {number} */ w,
+          f,
+          td,
+          x
+        ) => ({
           id,
           g,
           l,
@@ -690,7 +700,7 @@ export function start() {
     }
 
     /* ---------------- the table ---------------- */
-    const again = K => {
+    const again = (/** @type {App} */ K) => {
       const r = document.querySelector("#view .scr");
       Q.top = r ? r.scrollTop : 0;
       T.keep();
@@ -766,7 +776,7 @@ export function start() {
     });
 
     /* ---------------- the client beside the list ---------------- */
-    function loadRec(K, id) {
+    function loadRec(/** @type {App} */ K, id) {
       if (Q.rec.has(id)) return;
       Q.rec.set(id, null);
       C()
@@ -776,7 +786,7 @@ export function start() {
           if (Q.openKey === id) patchPanel(K);
         });
     }
-    const sk = n =>
+    const sk = (/** @type {number} */ n) =>
       Array.from(
         { length: n },
         () =>
@@ -795,7 +805,7 @@ export function start() {
      exports that count, so this mirrors events() on the same record (O01COPY.client): the CRM actions, the proposals (one line per need and day),
      the answers to proposals, the needs opened and closed, the answers due from today, and the Inbox's conversations waiting for the client's
      owner. Not mirrored: the lines a person adds on the page during the session (client-tabs.js:19 ST, kept in that file's memory only). */
-    const actCount = (K, rec) => {
+    const actCount = (/** @type {App} */ K, rec) => {
       const uniq = xs => {
         const s = new Set();
         return (xs || []).filter(x => !s.has(x.id) && s.add(x.id));
@@ -925,11 +935,20 @@ export function start() {
         .map(o => o.x)
         .slice(0, 3);
     };
-    const actRow = (K, face, title, line, at) =>
+    const actRow = (/** @type {App} */ K, /** @type {string} */ face, title, line, at) =>
       `<div class="o01cls-row" data-cls-act>${face}<span class="t"><b>${K.esc(title)}</b>${line ? `<small>${K.esc(line)}</small>` : ""}</span><span class="w">${K.esc(dayTxt(String(at || "").slice(0, 10)))}</span></div>`;
-    const sec = (K, key, ic, title, cnt, link, rows, arg) =>
+    const sec = (
+      /** @type {App} */ K,
+      /** @type {string} */ key,
+      /** @type {string} */ ic,
+      /** @type {string} */ title,
+      /** @type {string} */ cnt,
+      /** @type {string} */ link,
+      rows,
+      /** @type {string} */ arg
+    ) =>
       `<div class="o01cls-sec" data-cls-sec="${key}">${K.ic(ic)}${title}<span class="cnt">${cnt}</span>${link ? `<a data-go="o01-client" data-arg="${arg}">${link}</a>` : ""}</div><div data-cls-list="${key}">${rows}</div>`;
-    function needsRows(K, r, rec) {
+    function needsRows(/** @type {App} */ K, r, rec) {
       const a = AT.get(r.nn) || [],
         bo = n => {
           const b = n.bo && typeof n.bo === "object" ? n.bo : n.crmId ? { id: n.crmId } : null;
@@ -962,7 +981,7 @@ export function start() {
         more: all.length > 4
       };
     }
-    function body(K, r) {
+    function body(/** @type {App} */ K, r) {
       const rec = Q.rec.get(r.id);
       /* no record and none asked for (a reading of the lines again cleared it): the panel asks for its record again and fills when it comes */
       if (rec === undefined) loadRec(K, r.id);
@@ -1061,18 +1080,19 @@ export function start() {
         )
       );
     }
-    function panel(K, r) {
+    function panel(/** @type {App} */ K, r) {
       const l = r.l,
         arg = "client=" + encodeURIComponent(r.name),
         acc = has(l, "sent") ? (l.sent > 0 ? share(r) + "%" : "No proposal yet") : "";
-      const fig = (t, v) => `<div class="o01cls-fig"><small>${t}</small><b class="num">${v}</b></div>`;
+      const fig = (/** @type {string} */ t, v) =>
+        `<div class="o01cls-fig"><small>${t}</small><b class="num">${v}</b></div>`;
       return `<aside class="o01pn o01cls-pn ${Q.slide ? "o01cls-in" : ""}"><header>${markOf(K, r, "")}<div class="tt"><b>${K.esc(r.name)}</b><small>${K.esc([r.sector, r.town].filter(Boolean).join(" · "))}</small></div><button class="btn icon sm" data-cls-expand data-go="o01-client" data-arg="${arg}" data-tip="Open the page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-cls-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01cls-pa"><button class="btn pri sm" data-cls-newneed="${K.esc(r.name)}">${K.ic("plus")}New need</button><button class="btn sm" data-cls-page data-go="o01-client" data-arg="${arg}">${K.ic("arrow-up-right")}Open the page</button></div>
       <div class="o01cls-four">${fig("Relationship", r.lvl ? `<span class="o01cls-rel${r.lvl === "none" ? " long" : ""}" data-tip="${K.esc(relTip(r, l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>` : "")}${fig("Accepted", acc)}${fig("Last contact", ago(r.days))}${fig("Placed now", has(l, "placedNow") ? l.placedNow : "")}</div>
       <div class="o01pb o01cls-pb" data-cls-body>${body(K, r)}</div>
       <footer><span class="muted">${K.ic("database")}<span data-cls-sy>${Q.status && Q.status.syncedAt ? "Synced with the CRM " + agoIso(Q.status.syncedAt) : "CRM"}</span></span></footer></aside>`;
     }
-    function patchPanel(K) {
+    function patchPanel(/** @type {App} */ K) {
       const r = Q.openKey != null && byId(Q.openKey),
         b = document.querySelector("aside.o01cls-pn [data-cls-body]");
       if (!r || !b) return;
@@ -1081,7 +1101,7 @@ export function start() {
     }
 
     /* ---------------- the empty and the error body, the line under the table, words that said "people" ---------------- */
-    const emptyBody = K =>
+    const emptyBody = (/** @type {App} */ K) =>
       Q.phase === "off"
         ? `<div class="o01cls-empty" data-cls-off><span class="tile t-soft">${K.ic("cloud-off")}</span><b>The copy did not answer</b><p>${K.esc(Q.reason || `${APPBRAND.name} could not read its CRM copy.`)}</p><button class="btn sm" data-cls-retry>${K.ic("rotate-cw")}Try again</button></div>`
         : `<div class="o01cls-empty"><span class="tile t-soft">${K.ic("building-2")}</span><b>No client yet</b><p>Clients, their contacts and their requests arrive with the first import from the CRM. Nothing is typed by hand.</p><button class="btn pri sm" data-cls-import ${Q.status && Q.status.run ? "disabled" : ""}>${K.ic("database")}${Q.status && Q.status.run ? "Importing" : "Start the import"}</button></div>`;
@@ -1096,7 +1116,7 @@ export function start() {
       sector: "sector",
       town: "town"
     };
-    const foot = (K, shown) => {
+    const foot = (/** @type {App} */ K, shown) => {
       const s = T.state,
         q = s.q;
       if (Q.phase === "part")
@@ -1193,7 +1213,7 @@ export function start() {
     }
 
     /* ---------------- the states ---------------- */
-    function setState(K, st) {
+    function setState(/** @type {App} */ K, st) {
       Object.assign(Q, {
         openKey: null,
         top: 0,
@@ -1210,7 +1230,7 @@ export function start() {
       ); /* the drawn state 2 lists the strongest relationships first, so the client it opens stands in the first lines */
     }
     /* once the lines are here: the drawn states that name a line or a filter */
-    function ready(K) {
+    function ready(/** @type {App} */ K) {
       if (Q.phase !== "ready" && Q.phase !== "part") return;
       if (Q.pendingOpen) {
         const r = Q.rows.find(x => x.nn === Q.pendingOpen);
@@ -1229,7 +1249,7 @@ export function start() {
         if (sec.length) T.state.f = [{ c: "sector", op: "in", v: sec }];
       }
     }
-    const loadingCard = K =>
+    const loadingCard = () =>
       `<section class="card o01cls-load" data-cls-loading><div class="o01cls-sk l"></div><div class="o01cls-sk m"></div>${sk(6)}</section>`;
 
     reg("o01-clients", {
@@ -1242,11 +1262,11 @@ export function start() {
         ["find", "A find with a filter"],
         ["empty", "Before the first import"]
       ],
-      crumbs: K => `<b>Clients</b>`,
+      crumbs: () => `<b>Clients</b>`,
       /* a phone (a window of 760 px or less) shows no export */
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `${matchMedia("(max-width:760px)").matches ? "" : `<button class="btn" data-cls-export>${K.ic("download")}<span class="lbl">Export</span></button>`}<button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,
-      html(K, st0) {
+      html(/** @type {App} */ K, st0) {
         const st = st0 || "loaded";
         if (st !== Q.last) {
           Q.last = st;
@@ -1270,7 +1290,7 @@ export function start() {
         ready(K);
         const r = Q.openKey != null ? byId(Q.openKey) : null,
           live = Q.phase === "ready" || Q.phase === "part" || Q.phase === "empty" || Q.phase === "off";
-        let card = loadingCard(K);
+        let card = loadingCard();
         if (live) {
           const t0 = performance.now();
           card = T.html(K);
@@ -1286,7 +1306,7 @@ export function start() {
         Q.slide = false;
         return out;
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         if (Q.phase === "ready" || Q.phase === "part" || Q.phase === "empty" || Q.phase === "off") {
           T.mount(root, K);
           order(root);
@@ -1446,7 +1466,7 @@ export function start() {
           }
         });
       },
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (T.esc1()) return true;
         if (Q.openKey != null) {
           Q.openKey = null;
@@ -1455,14 +1475,14 @@ export function start() {
         }
         return T.esc2();
       },
-      key(k, e, K) {
+      key(k, e, /** @type {App} */ K) {
         return T.key(k, e, K);
       }
     });
     /* while a sync runs the tile follows it (real mode: the server moves on; sample: it stays until it is stopped) */
     let PT = 0,
       PHCX = null;
-    function poll(K) {
+    function poll(/** @type {App} */ K) {
       clearTimeout(PT);
       const run = Q.status && Q.status.run;
       if (!run) {
@@ -1519,7 +1539,7 @@ export function start() {
       }
     }
     /* on a phone the one Filter sheet also leads to each quick filter and to Sort (their own buttons are not shown there) */
-    function phoneFilter(root, K) {
+    function phoneFilter(root, /** @type {App} */ K) {
       if (!matchMedia("(max-width:760px)").matches) return;
       const f = root.querySelector(".o01nt-bar .o01nt-pw>.o01nt-pop.o01nt-fp:not(.s)>footer");
       if (!f || f.querySelector("[data-cls-phf]")) return;

@@ -19,7 +19,27 @@
 import { APPBOOT } from "./store.js";
 import { answerOf } from "./read-ahead.js";
 
-export let APPBRAND, APPSEARCH, APPSERVICE, APPWORDS;
+/**
+ * @typedef {{ name: string, logo: string | null, colour: string, accent: string, chart: string }} Brand
+ * @typedef {{ defaultPlace: string }} SearchWords
+ * @typedef {{ search: string, searchName: string, searchCap: string, searchHead: string, network: string, networkName: string,
+ *   networkCap: string, networkHead: string, email: string, emailName: string, emailCap: string, emailHead: string, messaging: string,
+ *   messagingName: string, messagingCap: string, messagingHead: string, live: boolean | null, campaigns: boolean, replies: boolean,
+ *   searchContact: boolean }} Service
+ * @typedef {{ sourced: string, selected: string, contacted: string, replied: string, interviewed: string, submitted: string }} StageKeys
+ * @typedef {{ roles: { recruiter: string, lead: string }, stages: string[], role(k: string): string, stage(i: number): string,
+ *   short(i: number): string, setRoles(r: { recruiter?: unknown, lead?: unknown } | null | undefined): void, KEYS: readonly string[],
+ *   KEY: Readonly<StageKeys>, step(v: unknown): number, key<T>(v: T): string | T, stageOf<T>(v: T): string | T,
+ *   roleKey(v: unknown): "lead" | "recruiter", roleOf(v: unknown): string }} Words
+ */
+/** @type {Brand} */
+export let APPBRAND;
+/** @type {SearchWords} */
+export let APPSEARCH;
+/** @type {Service} */
+export let APPSERVICE;
+/** @type {Words} */
+export let APPWORDS;
 /** @type {{ start: string, end: string, zone: string, place: string }} */
 export let APPSENDING;
 
@@ -129,28 +149,38 @@ export function start() {
        APPSERVICE.email     the label of the messaging channel "email" (the mailbox the emails go from)
        APPSERVICE.messaging the messaging connector's label (the service the accounts connect through)
      With no answer, or an answer with no label, neutral words: never an outside service's name. */
-    const SBASE = { search: "the people search", network: "the network", email: "e-mail", messaging: "messaging" };
+    const /** @type {{ [key: string]: string }} */ SBASE = {
+        search: "the people search",
+        network: "the network",
+        email: "e-mail",
+        messaging: "messaging"
+      };
     const con = app.connectors || {},
       chans = app.messaging && Array.isArray(app.messaging.channels) ? app.messaging.channels : [];
     /* a channel label written as a phrase ("a mail", "an invitation") is a plain word, not a name: the neutral words are used */
-    const chan = id => {
+    const chan = (/** @type {string} */ id) => {
       const c = chans.find(x => x && x.id === id);
       return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null;
     };
-    const lab = k => (con[k] && con[k].label ? String(con[k].label) : null);
+    const lab = (/** @type {string} */ k) => (con[k] && con[k].label ? String(con[k].label) : null);
     /* Four forms of each, so a sentence reads with a name and with the neutral word:
        search      "Scoutbase" | "the people search"   (after a preposition: "from", "in", "with")
        searchName  "Scoutbase" | "people search"       (after "a", "the", "your", "no", "every", or before a noun)
        searchCap   "Scoutbase" | "The people search"   (a sentence's subject)
        searchHead  "Scoutbase" | "People search"       (a label on its own, a title, a column head) */
-    const SBARE = { search: "people search", network: "network", email: "e-mail", messaging: "messaging" };
+    const /** @type {{ [key: string]: string }} */ SBARE = {
+        search: "people search",
+        network: "network",
+        email: "e-mail",
+        messaging: "messaging"
+      };
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-    const given = {
-      search: lab("people-search"),
-      network: chan("network"),
-      email: chan("email"),
-      messaging: lab("messaging")
-    };
+    const /** @type {{ [key: string]: string | null }} */ given = {
+        search: lab("people-search"),
+        network: chan("network"),
+        email: chan("email"),
+        messaging: lab("messaging")
+      };
     APPSERVICE = {};
     /* whether the messaging connection sends for real now (its live(), boot.mjs app.messaging.live); null when not known */
     const live = app.messaging && typeof app.messaging.live === "boolean" ? app.messaging.live : null;

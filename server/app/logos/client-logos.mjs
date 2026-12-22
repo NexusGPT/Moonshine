@@ -13,6 +13,8 @@
    A client's name goes only in the kept answer. A log line holds a route, a code and numbers: never a name, an id or bytes.
    This file reaches no network: its only import is the statement counter of the database layer. */
 
+/** @import { Ctx } from "../router.mjs" */
+/** @import { Database, Rows } from "../db/database.mjs" */
 import { statementCount } from "../db/sql-log.mjs";
 
 export const PREFIX = "client-logo.";
@@ -20,6 +22,7 @@ export const MAX_BYTES = 60000;
 export const MIN_WIDTH = 32;
 export const CACHE = "private, max-age=2592000, immutable";
 /** The kept types and the content type each is answered with. */
+/** @type {Readonly<{ [type: string]: string }>} */
 export const TYPES = Object.freeze({
   png: "image/png",
   jpg: "image/jpeg",
@@ -41,12 +44,17 @@ export const REASONS = Object.freeze([
 ]);
 const ID = /^[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** @type {Set<unknown>} */
 const VIA = new Set(["page", "site", "renidly"]);
 const NO_TABLE = "42P01";
 const LOG = "[client-logos]";
 
 /** A line of the log: a route, a code and numbers. */
-export function logoLog(route, code, counts = {}) {
+export function logoLog(
+  /** @type {string} */ route,
+  /** @type {string} */ code,
+  /** @type {{ [name: string]: number }} */ counts = {}
+) {
   const extra = Object.entries(counts)
     .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
     .map(([k, v]) => ` ${k}=${Math.round(v)}`)
@@ -56,9 +64,10 @@ export function logoLog(route, code, counts = {}) {
   );
 }
 
-const latin = (b, from, to) => b.toString("latin1", from, to);
+const latin = (/** @type {Buffer} */ b, /** @type {number} */ from, /** @type {number} */ to) =>
+  b.toString("latin1", from, to);
 /** True when the bytes start with the signature of `type`. */
-export function hasSignature(type, b) {
+export function hasSignature(/** @type {string} */ type, /** @type {Buffer} */ b) {
   switch (type) {
     case "png":
       return b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
@@ -76,6 +85,7 @@ export function hasSignature(type, b) {
 }
 
 /* The width of a JPEG: the first start-of-frame segment (SOF0 to SOF15, not DHT C4, JPG C8, DAC CC). */
+/** @param {Buffer} b */
 function jpegWidth(b) {
   let i = 2;
   while (i + 3 < b.length) {
@@ -100,6 +110,7 @@ function jpegWidth(b) {
 }
 
 /** The width in pixels read from the picture's own header (ico: its widest image; 0 there means 256), or null when the header does not say. */
+/** @param {string} type @param {Buffer} b */
 export function widthOf(type, b) {
   switch (type) {
     case "png":
@@ -120,6 +131,7 @@ export function widthOf(type, b) {
     case "ico": {
       if (b.length < 6) return null;
       const n = Math.min(b.readUInt16LE(4), Math.floor((b.length - 6) / 16));
+      /** @type {number | null} */
       let w = null;
       for (let k = 0; k < n; k++) {
         const x = b[6 + 16 * k] || 256;
@@ -133,6 +145,9 @@ export function widthOf(type, b) {
 }
 
 /** The checks of a picture before any statement: { reason } or { key, value }. `clientId` is crm_company.crm_id. */
+/** @param {unknown} clientId @param {{ type?: unknown, bytes?: unknown, via?: unknown, at?: unknown }} [picture]
+    @returns {{ reason: "bad-id" | "type" | "via" | "at" | "too-big" | "signature" | "no-width" | "too-narrow" }
+      | { reason?: undefined, key: string, value: { t: string, b: string, w: number, via: unknown, at: string } }} */
 export function checkClientLogo(clientId, { type, bytes, via, at } = {}) {
   if (typeof clientId !== "string" || !ID.test(clientId)) return { reason: "bad-id" };
   if (typeof type !== "string" || !Object.hasOwn(TYPES, type)) return { reason: "type" };
@@ -160,36 +175,50 @@ const HELD_SQL = "select exists (select 1 from crm_company where crm_id = $1 and
  * Keeps one picture for the client `clientId` (crm_company.crm_id): { ok: true, changed } or { ok: false, reason } (reason: REASONS).
  * A refused picture writes nothing. `dry`: every check, the client's one included, and no write (changed is then null).
  */
-export async function saveClientLogo(db, clientId, picture, { dry = false } = {}) {
+/** @returns {Promise<{ ok: true, changed: boolean | null } | { ok: false, reason: string }>} */
+export async function saveClientLogo(
+  /** @type {Database} */ db,
+  /** @type {unknown} */ clientId,
+  /** @type {{ type?: unknown, bytes?: unknown, via?: unknown, at?: unknown }} */ picture,
+  { dry = false } = {}
+) {
   const c = checkClientLogo(clientId, picture);
   if (c.reason) return { ok: false, reason: c.reason };
   if (dry) {
-    const {
-      rows: [r]
-    } = await db.query(HELD_SQL, [clientId]);
+    /** @type {Rows<{ held: boolean }>} */
+    const heldAnswer = await db.query(HELD_SQL, [clientId]);
+    const [r] = heldAnswer.rows;
     return r.held ? { ok: true, changed: null } : { ok: false, reason: "no-client" };
   }
-  const {
-    rows: [r]
-  } = await db.query(SAVE_SQL, [c.key, JSON.stringify(c.value), clientId]);
+  /** @type {Rows<{ held: number, written: number }>} */
+  const saveAnswer = await db.query(SAVE_SQL, [c.key, JSON.stringify(c.value), clientId]);
+  const [r] = saveAnswer.rows;
   if (!r.held) return { ok: false, reason: "no-client" };
   return { ok: true, changed: r.written > 0 };
 }
 
-const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = (/** @type {unknown} */ e) =>
+  typeof e === "object" &&
+  e !== null &&
+  (("pgCode" in e && e.pgCode === NO_TABLE) || ("code" in e && e.code === NO_TABLE));
 
 /** `company:<n>` (the id of a client line of the clients list) -> "<n>" (crm_company.crm_id), or null. */
+/** @param {unknown} v */
 export function parseClientId(v) {
   const m = typeof v === "string" ? /^company:([0-9]{1,18})$/.exec(v) : null;
   return m ? m[1] : null;
 }
 
 /** The kept picture of a client: { type, body } or null (none, or no table yet). ONE statement, by the primary key, no join. */
-export async function readClientLogo(db, crmId) {
+export async function readClientLogo(/** @type {Database} */ db, /** @type {string | null} */ crmId) {
+  /** @type {{ t: string, b: string | null } | undefined} */
   let row;
   try {
-    row = (await db.query("select value->>'t' as t, value->>'b' as b from app_state where key = $1", [PREFIX + crmId]))
-      .rows[0];
+    /** @type {Rows<{ t: string, b: string | null }>} */
+    const answer = await db.query("select value->>'t' as t, value->>'b' as b from app_state where key = $1", [
+      PREFIX + crmId
+    ]);
+    row = answer.rows[0];
   } catch (e) {
     if (noTable(e)) return null;
     throw e;
@@ -199,11 +228,12 @@ export async function readClientLogo(db, crmId) {
 }
 
 /** [["company:<n>", at, name], ...] for every client not removed that has a kept picture; [] while a table does not exist. ONE statement. */
-export async function readKeptLogos(db) {
+export async function readKeptLogos(/** @type {Database} */ db) {
   try {
-    const { rows } = await db.query(`select c.crm_id as id, s.value->>'at' as at, c.name from crm_company c
+    /** @type {Rows<{ id: string, at: string, name: string }>} */
+    const answer = await db.query(`select c.crm_id as id, s.value->>'at' as at, c.name from crm_company c
       join app_state s on s.key = '${PREFIX}' || c.crm_id where c.removed_at is null order by length(c.crm_id), c.crm_id`);
-    return rows.map(r => [`company:${r.id}`, r.at, r.name]);
+    return answer.rows.map(r => [`company:${r.id}`, r.at, r.name]);
   } catch (e) {
     if (noTable(e)) return [];
     throw e;
@@ -211,7 +241,7 @@ export async function readKeptLogos(db) {
 }
 
 /** Answers the picture: its bytes with their content type and the long cache line. */
-export function sendLogo(ctx, pic) {
+export function sendLogo(/** @type {Ctx} */ ctx, /** @type {{ type: string, body: Buffer }} */ pic) {
   ctx.res.writeHead(200, {
     "content-type": pic.type,
     "content-length": String(pic.body.length),

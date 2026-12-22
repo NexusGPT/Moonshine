@@ -15,6 +15,15 @@
    noAccount: true on a card whose connector declares it (the sample people search, the dry run): it reaches no outside
    account, so a person has none of their own to connect on the page. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** What is kept of one connector's key and its last test (the row's value, one entry per "<kind>/<name>").
+    @typedef {{ box?: { n: string, t: string, c: string }, last4?: string | null, by?: string | null, at?: string,
+      test?: { state: string, reason?: string, at?: string } }} Entry
+    @typedef {{ [id: string]: Entry }} Doc
+    A loaded connector as the window and the cards use it (registry.mjs loadConnector's answer).
+    @typedef {{ connect?: { needsKey?: boolean | (() => Promise<boolean>) } & { [fn: string]: unknown }, noAccount?: boolean, off?: boolean }} ConnectorObject
+    @typedef {{ kind: string, name: string, dir: string, label: string, connector: ConnectorObject }} Connector
+    @typedef {{ [kind: string]: Connector | undefined }} Connectors */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { KINDS, KIND_WORDS } from "../../../connectors/kinds.mjs";
@@ -44,14 +53,18 @@ export class ConnectionRefusal extends Error {
   }
 }
 
-const idOf = (kind, name) => `${kind}/${name}`;
+const idOf = (/** @type {string} */ kind, /** @type {string} */ name) => `${kind}/${name}`;
 /** The name of the environment's copy of a connector's key. */
-export const envName = (kind, name) => ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+export const envName = (/** @type {string} */ kind, /** @type {string} */ name) =>
+  ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 
+/** @param {Database} db @returns {Promise<Doc>} */
 export async function readDoc(db) {
+  /** @type {Rows<{ value: Doc | null }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [KEYS_DOC]);
   return rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
 }
+/** @param {Database} db @param {string} id @param {Entry} entry @param {string | null | undefined} by */
 async function writeEntry(db, id, entry, by) {
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $4)
@@ -62,6 +75,7 @@ async function writeEntry(db, id, entry, by) {
 
 /** Does the connector wait for a key: it says so (connect.needsKey: true or false, or a function that answers it with no outside
     call, for a connector that also reads a key of its own), else its window draws a key box. A function that throws: it waits. */
+/** @param {Connector} c */
 export async function needsKey(c) {
   const said = c.connector && c.connector.connect && c.connector.connect.needsKey;
   if (typeof said === "function") {
@@ -77,6 +91,7 @@ export async function needsKey(c) {
 }
 
 /** The typed key of a connector: { key } | { key: null } | { error } (the box does not open with this server's secret). */
+/** @param {Entry | undefined} entry @param {string} id @param {NodeJS.Dict<string>} env */
 function typedOf(entry, id, env) {
   if (!entry || !entry.box) return { key: null };
   const m = masterSecret(env);
@@ -91,6 +106,7 @@ function typedOf(entry, id, env) {
 }
 
 /** The key the server uses for a connector now: { key, source: "typed" | "environment" | null } or { error }. */
+/** @param {Database | null} db @param {string} kind @param {string} name @param {{ env?: NodeJS.Dict<string>, doc?: Doc }} [options] */
 export async function connectorKey(db, kind, name, { env = process.env, doc } = {}) {
   const id = idOf(kind, name);
   const d = doc ?? (db ? await readDoc(db) : {});
@@ -102,6 +118,7 @@ export async function connectorKey(db, kind, name, { env = process.env, doc } = 
 
 /** The key typed on Connections for a connector, opened, or null (none typed, no database yet, no keys secret, a box that does
     not open). For the registry, which hands it to the connector's create() at start and after a new key is typed. Never logged. */
+/** @param {Database | null} db @param {string} kind @param {string} name @param {{ env?: NodeJS.Dict<string> }} [options] */
 export async function typedKeyOf(db, kind, name, { env = process.env } = {}) {
   if (!db) return null;
   try {
@@ -117,6 +134,7 @@ export async function typedKeyOf(db, kind, name, { env = process.env } = {}) {
 }
 
 /** One card of a loaded connector (registry.mjs loadConnector's answer), never a key. */
+/** @param {Connector} c @param {Doc} doc @param {{ env?: NodeJS.Dict<string>, can?: string[] }} [options] */
 export async function cardOf(c, doc, { env = process.env, can = [] } = {}) {
   const id = idOf(c.kind, c.name),
     e = doc[id] || {};
@@ -149,14 +167,17 @@ export async function cardOf(c, doc, { env = process.env, can = [] } = {}) {
 }
 
 /** The cards of the nine connectors of the settings, in the order of KINDS. */
+/** @param {{ db: Database | null, connectors: Connectors, env?: NodeJS.Dict<string>, can?: string[] }} args */
 export async function readCards({ db, connectors, env = process.env, can = [] }) {
   const doc = db ? await readDoc(db) : {};
+  /** @type {Awaited<ReturnType<typeof cardOf>>[]} */
   const out = [];
   for (const kind of KINDS) if (connectors[kind]) out.push(await cardOf(connectors[kind], doc, { env, can }));
   return out;
 }
 
 /** The loaded connector a window may call: the one of the settings for that kind, named so; else a refusal (forbidden). */
+/** @param {Connectors} connectors @param {string} kind @param {string} name @param {string} fn @param {string | null | undefined} from */
 export function windowTarget(connectors, kind, name, fn, from) {
   const c = KINDS.includes(kind) ? connectors[kind] : null;
   if (!c || c.name !== name)
@@ -179,6 +200,7 @@ export function windowTarget(connectors, kind, name, fn, from) {
  * test without a key: the key the server uses now (typed, else the environment's copy).
  * The test's state is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
  */
+/** @param {{ db: Database, connectors: Connectors, kind: string, name: string, fn: string, body: unknown, by?: string | null, from?: string | null, env?: NodeJS.Dict<string>, now?: () => Date }} args */
 export async function windowCall({
   db,
   connectors,
@@ -238,6 +260,7 @@ export async function windowCall({
     : { source: k.source, last4: k.source === "typed" ? (doc[id]?.last4 ?? null) : null };
   return { state, ...(reason ? { reason } : {}), ...kept };
 }
+/** @param {Database} db @param {string} kind @param {string} name @param {NodeJS.Dict<string>} env */
 async function shownKey(db, kind, name, env) {
   const doc = await readDoc(db),
     k = await connectorKey(db, kind, name, { env, doc });

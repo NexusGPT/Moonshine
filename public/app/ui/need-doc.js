@@ -14,6 +14,118 @@
    are not in that document (a stored document stays under 1 MB): each file is cut into pieces of 600 000 characters kept under
    "needdoc-f.<need id>.<file id>.<n>". Sample mode (nostore=1) keeps everything in memory and writes nothing.
    Motion: transform and opacity only, one easing, nothing re-animates on a redraw (only the element that changed plays). */
+/** @import { App, Criterion, Need, Needs } from "../../../src/screen-types.ts" */
+/** @typedef {{ x: string, s: number, o: number }} DocLine one line of a job text: the line, the paragraph it came from, where it starts in it */
+/** @typedef {{ x: string, m: string, s: number, o: number }} DocItem one entry of a list found in a job text (m: its mark) */
+/** @typedef {{ k: "title" | "intro" | "p", x: string, s: number, o: number } | { k: "list", items: DocItem[] }} DocShape */
+/** @typedef {{ id: string, text: string, done: boolean }} DocAction an action point of a recording */
+/** @typedef {{ x: string, c: boolean, id?: string }} DocTodo a to-do of a note (and the older form of an action point) */
+/** @typedef {{
+ *   id: string, t: string, x?: string, c?: boolean, fid?: string,
+ *   link?: string, source?: string, externalId?: string | null, title?: string, startedAt?: string, durationSec?: number,
+ *   summary?: string, actions?: DocAction[], syncedAt?: string | number | null,
+ *   todos?: DocTodo[], date?: string, len?: string
+ * }} DocBlock one block of the document (t: its kind) */
+/** @typedef {{
+ *   id: string, who: string, at: string, text: string, tag: string, by?: string, uid?: string | null, title?: string,
+ *   recorder?: boolean, link?: string, todos?: DocTodo[]
+ * }} DocNote */
+/** @typedef {{
+ *   id: string, name: string, kind: string, size: number, mime?: string, n?: number, at?: string, by?: string, ready?: boolean,
+ *   read?: () => Promise<Uint8Array>
+ * }} DocFile */
+/** @typedef {{ blocks: DocBlock[], notes: DocNote[], files: DocFile[], start?: string }} Doc the document of one need, as stored */
+/** @typedef {{ [key: string]: unknown }} Detail what an onChange call carries */
+/** @typedef {{
+ *   K?: App, X: Needs | null, need: Partial<Need>, readOnly?: boolean, onChange?: (kind: string, detail?: Detail) => void,
+ *   viewerOnly?: { files: DocFile[], slot: HTMLElement | null }, jobNote?: () => string, noCriteria?: () => boolean
+ * }} Ctx what the page hands to mount */
+/** @typedef {{ name: string, what?: string, def?: string, type?: string, assess?: string, quote?: string, origin?: string, weight?: number }} AiCriterion a criterion drafted by the read-need answer */
+/** @typedef {HTMLElement & { __ro?: ResizeObserver, __h?: string }} BtView the drawn view of the job text */
+/** @typedef {{ name: string, must?: boolean, what?: string, def?: string }} CcRow a criterion as the draft dialog lists it */
+/** @typedef {{ k: string, l: string, h: string, g: string, kw: string }} SlashItem */
+/** @typedef {{
+ *   el: HTMLElement, t: HTMLElement, b: DocBlock, pos: number, q: string, sel: number, items: SlashItem[],
+ *   update(t2: HTMLElement, b2: DocBlock, p2: number, q2: string): void,
+ *   moveHl?: (instant?: boolean) => void, place?: () => void, off?: () => void
+ * }} Menu the open slash menu */
+/** @typedef {{ zoom?: number | "fit", tx?: number, ty?: number, thumbs?: boolean, page?: number, rate?: number }} ViewPlace what the viewer keeps of a file between two openings */
+/** @typedef {{ rec?: DocBlock, file?: DocFile, name: string, kind: string, size: number | null, link?: string, pseudo?: boolean }} ViewItem what the viewer shows: a file or a recording */
+/** @typedef {{
+ *   key: string, el: HTMLElement, mode: string, rec: string | null, it: ViewItem, slot: HTMLElement | null,
+ *   pop?: HTMLElement | null, relayout?: () => void, cleanup?: () => void, noArrows?: boolean, big?: boolean,
+ *   pdf?: { go: (n: number, smooth: boolean) => void, setZ: (z: number, fit: boolean) => void, find: (term: string) => Promise<void>, pages: () => number },
+ *   slides?: { go: (n: number, smooth: boolean) => void, setZ: (z: number, fit: boolean) => void, count: () => number },
+ *   docx?: { go: (n: number, smooth: boolean) => void, setZ: (z: number, fit: boolean) => void, pages: () => number }
+ * }} Viewer the open file viewer */
+/** @typedef {{ width: number, height: number, transform: number[] }} PdfViewport */
+/** @typedef {{ promise: Promise<unknown>, cancel(): void }} PdfRender */
+/** @typedef {{ str: string, transform: number[], width: number, height: number }} PdfTextItem */
+/** @typedef {{
+ *   getViewport(o: { scale: number }): PdfViewport,
+ *   render(o: { canvasContext: CanvasRenderingContext2D | null, viewport: PdfViewport }): PdfRender,
+ *   getTextContent(): Promise<{ items: PdfTextItem[] }>
+ * }} PdfPage */
+/** @typedef {{ numPages: number, getPage(n: number): Promise<PdfPage>, destroy(): void }} PdfDoc */
+/** @typedef {{
+ *   GlobalWorkerOptions: { workerSrc: string }, getDocument(o: { data: Uint8Array }): { promise: Promise<PdfDoc> },
+ *   Util: { transform(a: number[], b: number[]): number[] }
+ * }} PdfLib the PDF reader of _vendor/pdfjs, the part used here */
+/** @typedef {{ [key: string]: unknown }} PptxZip */
+/** @typedef {{ slides: { [key: string]: unknown }[], width: number, height: number }} PptxPres */
+/** @typedef {{ dispose(): void }} Disposable */
+/** @typedef {{
+ *   buildPresentation(zip: PptxZip, o: { lazySlides: boolean }): PptxPres,
+ *   parseZipLazyMedia(buf: ArrayBufferLike, limits: PptxZip): Promise<PptxZip>,
+ *   RECOMMENDED_ZIP_LIMITS: PptxZip,
+ *   materializeSlideNodes?: (pres: PptxPres, slide: PptxPres["slides"][number]) => void,
+ *   renderSlide(pres: PptxPres, slide: PptxPres["slides"][number], o: {
+ *     externalMedia: string, pdfjs: boolean, mediaUrlCache: Map<string, string>, chartInstances: Set<Disposable>,
+ *     onNavigate: (target: { slideIndex?: number } | null) => void
+ *   }): { element: HTMLElement, dispose(): void }
+ * }} PptxLib the PowerPoint reader of _vendor/pptx-renderer, the part used here */
+/** @typedef {{ loadDocumentImage?: (...a: string[]) => Promise<string | null>, loadNumberingImage?: (...a: string[]) => Promise<string | null> }} DocxDoc */
+/** @typedef {{ className: string, inWrapper: boolean, breakPages: boolean, ignoreLastRenderedPageBreak: boolean, renderHeaders: boolean, renderFooters: boolean, renderFootnotes: boolean, renderEndnotes: boolean, useBase64URL: boolean, experimental: boolean }} DocxOptions */
+/** @typedef {{ parseAsync(buf: ArrayBufferLike, o: DocxOptions): Promise<DocxDoc>, renderDocument(wd: DocxDoc, o: DocxOptions): Promise<Node[]> }} DocxLib the Word reader of _vendor/docx-preview, the part used here */
+/** @typedef {{ key: string, name: string, from: number, to: number, why?: string, level?: undefined }} SugWeight a weight the choices propose */
+/** @typedef {{ key: string, name: string, add?: string, level?: string | number, from?: string[], why?: string }} SugText a sentence the choices propose to add */
+/** @typedef {{ key: string, name: string, text?: string, kind?: string, from?: string[], why?: string, level?: undefined }} SugAdded a criterion the choices propose */
+/** @typedef {({ k: "weights" } & SugWeight) | ({ k: "texts" } & SugText) | ({ k: "added" } & SugAdded)} SugLine */
+/** @typedef {{ n: number, reasons: number, state: string, sample?: boolean, weights?: SugWeight[], texts?: SugText[], added?: SugAdded[] }} Proposals */
+/** @typedef {{ s: string, l: number, t: number, w: number, h: number }} PdfTextBox */
+/** @typedef {{
+ *   n: number, el: HTMLElement, w: number, h: number, rz: number, task: PdfRender | null, text: PdfTextBox[] | null,
+ *   hits: unknown[]
+ * }} PdfPageBox */
+/** @typedef {{
+ *   el: HTMLElement, ctx: Ctx, id: string | number, openKey(key: string): void, closeViewer(): void, viewerMode(): string,
+ *   tickNote(nid: string, i: number): boolean | null, openNoteRec(nid: string, slot?: HTMLElement | null): void,
+ *   noteAdded(n: DocNote): void, stale(): void, destroy(): void, redrawCrit(): void, refresh(): void,
+ *   recChanged(bid: string, fresh?: boolean): void
+ * }} NeedInst one mounted copy of a document */
+/** @typedef {HTMLElement & { __ned?: NeedInst }} NedHost an element a document is mounted in */
+/** @typedef {{ id: string, text: string, done?: boolean }} RecAction */
+/** @typedef {{
+ *   id?: string, externalId?: string | null, source?: string, link?: string, title?: string, startedAt?: string,
+ *   durationSec?: number, summary?: string, syncedAt?: string | number | null, actions?: RecAction[]
+ * }} RecInput a recording given by the meeting recorder */
+/** @typedef {{
+ *   documentId(need: Partial<Need>): string | number,
+ *   openFiles(o: { id?: string, files: DocFile[], key?: string, slot: HTMLElement, K?: App, onChange?: (kind: string, detail?: Detail) => void }): { open(key: string): void, close(): void, mode(): string, destroy(): void } | null,
+ *   mount(el: NedHost, ctx: Ctx): NeedInst | undefined,
+ *   unmount(el: NedHost): void,
+ *   addNote(needId: unknown, text: unknown, tag?: string): DocNote | null,
+ *   notes(needId: unknown): (DocNote & { when: string })[],
+ *   count(needId: unknown): number,
+ *   upsertRecording(needId: unknown, rec: RecInput | null): DocBlock | null,
+ *   noteHTML(needId: unknown, note: DocNote): string,
+ *   tickNote(needId: unknown, noteId: string, i: number): boolean | null,
+ *   openRecording(needId: unknown, noteId: string, slot?: HTMLElement | null): boolean,
+ *   state(needId: unknown): string,
+ *   refresh(el: NedHost): void,
+ *   shape(t: string): { k: string, items?: string[], x?: string }[]
+ * }} NeedDoc the page's door to the document (O01NEEDDOC) */
+/** @typedef {GlobalEventHandlersEventMap & WindowEventHandlersEventMap & DocumentEventMap} EvMap */
 import { AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -23,31 +135,74 @@ import { O01NEED } from "./screen-need.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
+/** @type {NeedDoc} */
 export let O01NEEDDOC;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const SRC = (document.currentScript && document.currentScript.src) || location.href;
+    const SRC = (document.currentScript instanceof HTMLScriptElement && document.currentScript.src) || location.href;
     const VENDOR = new URL("../_vendor/pdfjs/", SRC).href;
     const ST = AppStore || null;
     const MAXB = 5 * 1024 * 1024,
       CHUNK = 600000,
       SAVE_MS = 300;
     const uid = () => Math.random().toString(36).slice(2, 9);
-    const esc = s =>
-      String(s == null ? "" : s).replace(
-        /[&<>"']/g,
-        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
-      );
-    const el$ = html => {
+    /** @type {{ [c: string]: string }} */
+    const ESC_OF = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const esc = (/** @type {unknown} */ s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ESC_OF[c]);
+    const el$ = (/** @type {string} */ html) => {
       const t = document.createElement("template");
       t.innerHTML = html.trim();
-      return t.content.firstElementChild;
+      const e = t.content.firstElementChild;
+      if (!(e instanceof HTMLElement)) throw new Error("no element");
+      return e;
     };
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const REDUCED = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    /* the same, for an input */
+    const closestIn = (/** @type {Event} */ e, /** @type {string} */ sel) => {
+      const m = closest(e, sel);
+      return m instanceof HTMLInputElement ? m : null;
+    };
+    /* the nearest matching element of an event the code reads into without a check: it fails the same way when there is none */
+    const must = (/** @type {Event} */ e, /** @type {string} */ sel) => {
+      const m = closest(e, sel);
+      if (!m) throw new TypeError(`no ${sel}`);
+      return m;
+    };
+    /* true when the event happened inside the element */
+    const inside = (/** @type {Element} */ el, /** @type {Event} */ e) =>
+      e.target instanceof Node && el.contains(e.target);
+    /* the nearest ancestor a built element is known to have */
+    const ancestor = (/** @type {Element} */ el, /** @type {string} */ sel) => {
+      const e = el.closest(sel);
+      if (!(e instanceof HTMLElement)) throw new Error(`missing ${sel}`);
+      return e;
+    };
+    /* the nearest element of the event's target that matches (null when the target is no element) */
+    const closest = (/** @type {Event} */ e, /** @type {string} */ sel) => {
+      const m = e.target instanceof Element ? e.target.closest(sel) : null;
+      return m instanceof HTMLElement ? m : null;
+    };
+    /* the element a built document is known to hold */
+    /**
+     * @template {HTMLElement} T
+     * @param {ParentNode} r
+     * @param {string} sel
+     * @param {new () => T} C
+     * @returns {T}
+     */
+    const holdOf = (r, sel, C) => {
+      const e = r.querySelector(sel);
+      if (!(e instanceof C)) throw new Error(`missing ${sel}`);
+      return e;
+    };
+    const hold = (/** @type {ParentNode} */ r, /** @type {string} */ sel) => holdOf(r, sel, HTMLElement);
+    const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) =>
+      Math.max(a, Math.min(b, v));
+    const REDUCED = () =>
+      !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     /* ---------- icons (24 px grid, lucide shapes, drawn inline: nothing to scan or replace on a redraw) ---------- */
+    /** @type {{ [name: string]: string }} */
     const IC = {
       doc: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
       file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
@@ -94,9 +249,14 @@ export function start() {
       al: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
       ar: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
     };
+    /**
+     * @param {string} n
+     * @param {string} [c]
+     */
     const ic = (n, c) =>
       `<svg class="ned-i${c ? " " + c : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
     /* ---------- file kinds and sizes ---------- */
+    /** @type {{ [extension: string]: string }} */
     const EXT = {
       pdf: "pdf",
       png: "image",
@@ -126,6 +286,7 @@ export function start() {
       pptx: "slides",
       ppt: "slides"
     };
+    /** @type {{ [kind: string]: string }} */
     const KIND = {
       pdf: "PDF",
       image: "Picture",
@@ -137,6 +298,7 @@ export function start() {
       slides: "PowerPoint",
       other: "File"
     };
+    /** @type {{ [kind: string]: string }} */
     const KIC = {
       pdf: "doc",
       image: "image",
@@ -148,7 +310,7 @@ export function start() {
       slides: "file",
       other: "file"
     };
-    const kindOf = (name, mime) => {
+    const kindOf = (/** @type {string | null | undefined} */ name, /** @type {string | null | undefined} */ mime) => {
       const e = (/\.([a-z0-9]+)$/i.exec(name || "") || [])[1];
       if (e && EXT[e.toLowerCase()]) return EXT[e.toLowerCase()];
       const m = String(mime || "");
@@ -164,7 +326,7 @@ export function start() {
                 ? "text"
                 : "other";
     };
-    const fmtSize = n =>
+    const fmtSize = (/** @type {number} */ n) =>
       n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
     const MON = [
       "January",
@@ -180,13 +342,13 @@ export function start() {
       "November",
       "December"
     ];
-    const when = iso => {
+    const when = (/** @type {string | number | Date} */ iso) => {
       const d = new Date(iso);
-      if (isNaN(d)) return "";
+      if (isNaN(d.getTime())) return "";
       const n = new Date(),
-        p = v => String(v).padStart(2, "0"),
+        p = (/** @type {number} */ v) => String(v).padStart(2, "0"),
         hm = p(d.getHours()) + ":" + p(d.getMinutes()),
-        day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
+        day = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
         diff = Math.round((day(n) - day(d)) / 864e5);
       return diff === 0
         ? "Today " + hm
@@ -194,7 +356,7 @@ export function start() {
           ? "Yesterday " + hm
           : d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? " " + d.getFullYear() : "");
     };
-    const initials = s =>
+    const initials = (/** @type {unknown} */ s) =>
       String(s || "?")
         .trim()
         .split(/\s+/)
@@ -202,8 +364,8 @@ export function start() {
         .join("")
         .slice(0, 2)
         .toUpperCase() || "?";
-    const isMedia = k => k === "audio" || k === "video";
-    const needKey = n =>
+    const isMedia = (/** @type {string} */ k) => k === "audio" || k === "video";
+    const needKey = (/** @type {Partial<Need>} */ n) =>
       n
         ? n.id != null
           ? n.id
@@ -213,12 +375,12 @@ export function start() {
               ? n.i
               : "x"
         : "x"; /* the same name as the page gives a need: its id, else client and title */
-    const hash = s => {
+    const hash = (/** @type {string} */ s) => {
       let h = 5381;
       for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
       return (h >>> 0).toString(36);
     };
-    const san = s => {
+    const san = (/** @type {unknown} */ s) => {
       const t = String(s),
         c = t
           .toLowerCase()
@@ -226,31 +388,39 @@ export function start() {
           .replace(/^-+|-+$/g, "");
       return (c.length > 24 || /[^a-z0-9_-]/.test(t) ? c.slice(0, 20) + "-" + hash(t) : c) || "x";
     };
-    const keyOf = id => "needdoc." + san(id),
-      chunkKey = (id, fid, k) => "needdoc-f." + san(id) + "." + fid + "." + k;
-    const hasDoc = id => ST?.has?.(keyOf(id)) || mem.has(keyOf(id));
-    function documentId(need) {
+    const keyOf = (/** @type {unknown} */ id) => "needdoc." + san(id),
+      chunkKey = (/** @type {unknown} */ id, /** @type {string} */ fid, /** @type {number} */ k) =>
+        "needdoc-f." + san(id) + "." + fid + "." + k;
+    const hasDoc = (/** @type {unknown} */ id) => ST?.has?.(keyOf(id)) || mem.has(keyOf(id));
+    function documentId(/** @type {Partial<Need>} */ need) {
       const key = needKey(need);
       if (!need?.uid || need.id != null) return key;
       const own = "uid:" + need.uid;
       if (hasDoc(own)) return own;
       const list = O01X?.needs;
-      if (!list?.some(n => n && n.uid !== need.uid && needKey(n) === key)) return key;
+      if (!list?.some((/** @type {Need} */ n) => n && n.uid !== need.uid && needKey(n) === key)) return key;
       // Preserve an existing shared document once. New documents use the individual uid.
       if (!hasDoc(key)) return own;
-      const original = list.find(n => n && needKey(n) === key && !hasDoc("uid:" + n.uid));
+      const original = list.find((/** @type {Need} */ n) => n && needKey(n) === key && !hasDoc("uid:" + n.uid));
       return original?.uid === need.uid ? key : own;
     }
     /* ---------- the store layer: one live document per need, shared by every mounted copy of it ---------- */
+    /** @type {Map<string, Doc>} */
     const mem = new Map(),
+      /** @type {Map<string, Set<NeedInst>>} */
       mounted = new Map(),
+      /** @type {Map<string, Uint8Array>} */
       bytesC = new Map(),
+      /** @type {Map<string, string>} */
       saveMark = new Map(),
+      /** @type {Map<string, ViewPlace>} */
       places = new Map(),
       timers = new Map();
+    /** @type {{ [t: string]: number }} */
     const TEXTT = { p: 1, h1: 1, h2: 1, h3: 1, ul: 1, ol: 1, quote: 1, todo: 1 },
+      /** @type {{ [t: string]: number }} */
       FIXED = { job: 1, crit: 1, notes: 1 };
-    const JOB = c =>
+    const JOB = (/** @type {string} */ c) =>
       `${c} needs a contract and claims manager for its grid projects in Belgium. The person runs the contracts of two substation work packages, prepares and defends the claims, and coaches two junior contract engineers.\n\nStart in January, four days a week on site in Antwerp. The client wants someone who has already defended a claim above one million euro.`;
     /* a small invented recording made in code: three seconds of silence (8 kHz, 8 bit, mono), so the sample call note has something to open */
     const silentWav = () => {
@@ -258,7 +428,7 @@ export function start() {
         const n = 24000,
           b = new Uint8Array(44 + n),
           v = new DataView(b.buffer),
-          w = (o, t) => {
+          w = (/** @type {number} */ o, /** @type {string} */ t) => {
             for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i);
           };
         w(0, "RIFF");
@@ -280,7 +450,7 @@ export function start() {
       }
     };
     /* the job text in paragraphs: the first stays in the Job block, the others are free paragraph blocks right under it (a small gap, as drawn, not an empty line) */
-    const splitJob = t =>
+    const splitJob = (/** @type {unknown} */ t) =>
       String(t || "")
         .split(/\n\s*\n/)
         .map(x => x.trim())
@@ -292,41 +462,44 @@ export function start() {
      line) by a blank line then more text. list: two or more lines that start with a dash, a bullet sign or a number, or two or more one-sentence lines
      under a line ending with a colon (that line is the list's intro). The mark of a marked line is kept apart (m), never shown twice. Everything else: paragraphs. */
     const BT_MARK = /^(\s*)([-–—•*·▪●◦‣]|\d{1,2}[.)])\s+/;
+    /** @param {string[]} texts */
     function shapeRun(texts) {
+      /** @type {DocLine[]} */
       const L = [];
+      const NOLINE = { x: "", s: 0, o: 0 }; /* a blank line */
       (texts || []).forEach((t, s) => {
-        if (s) L.push(null);
+        if (s) L.push(NOLINE);
         let o = 0;
         String(t == null ? "" : t)
           .split("\n")
           .forEach(x => {
-            L.push(x.trim() ? { x, s, o } : null);
+            L.push(x.trim() ? { x, s, o } : NOLINE);
             o += x.length + 1;
           });
       });
-      const blank = i => !L[i],
-        mk = i => !blank(i) && BT_MARK.test(L[i].x),
-        colon = i => !blank(i) && /:\s*$/.test(L[i].x);
-      const one = i => !blank(i) && !/[.!?]["»”)]?\s+\S/.test(L[i].x.trim());
-      const runMk = i => {
+      const blank = (/** @type {number} */ i) => !L[i] || L[i] === NOLINE,
+        mk = (/** @type {number} */ i) => !blank(i) && BT_MARK.test(L[i].x),
+        colon = (/** @type {number} */ i) => !blank(i) && /:\s*$/.test(L[i].x);
+      const one = (/** @type {number} */ i) => !blank(i) && !/[.!?]["»”)]?\s+\S/.test(L[i].x.trim());
+      const runMk = (/** @type {number} */ i) => {
         let n = 0;
         while (mk(i + n)) n++;
         return n;
       };
-      const lead = l => l.x.length - l.x.trimStart().length;
-      const titleLike = i => {
+      const lead = (/** @type {DocLine} */ l) => l.x.length - l.x.trimStart().length;
+      const titleLike = (/** @type {number} */ i) => {
         if (blank(i) || mk(i)) return false;
         const t = L[i].x.trim();
         return t.length <= 60 && !/[.:;,]$/.test(t) && /\p{L}/u.test(t);
       };
-      const nextFull = i => {
+      const nextFull = (/** @type {number} */ i) => {
         while (i < L.length && blank(i)) i++;
         return i < L.length ? i : -1;
       };
-      const isTitle = i =>
+      const isTitle = (/** @type {number} */ i) =>
         titleLike(i) &&
         (colon(i + 1) || runMk(i + 1) >= 2 || (blank(i + 1) && (i === 0 || blank(i - 1)) && nextFull(i + 1) >= 0));
-      const introItems = j => {
+      const introItems = (/** @type {number} */ j) => {
         let n = 0,
           long = false;
         while (!blank(j + n) && !mk(j + n) && !colon(j + n) && !(titleLike(j + n) && colon(j + n + 1))) {
@@ -335,8 +508,8 @@ export function start() {
         }
         return long ? 0 : n;
       };
-      const endMark = i => /[.!?;,]["»”)]?$/.test(L[i].x.trim());
-      const glued = (j, n) => {
+      const endMark = (/** @type {number} */ i) => /[.!?;,]["»”)]?$/.test(L[i].x.trim());
+      const glued = (/** @type {number} */ j, /** @type {number} */ n) => {
         const k = j + n - 1;
         if (n < 3 || !titleLike(k) || /[!?]$/.test(L[k].x.trim()) || (!blank(k + 1) && k + 1 < L.length)) return false;
         for (let q = j; q < k; q++) if (!endMark(q)) return false;
@@ -345,19 +518,19 @@ export function start() {
       };
       /* ! ? or ; and none a title, are a list without
        a colon line. A phrase list with no end mark and no colon line stays text: a postal address or a signature has the same look (the guards of T1). */
-      const sent = i =>
+      const sent = (/** @type {number} */ i) =>
         one(i) &&
         !mk(i) &&
         !colon(i) &&
         L[i].x.trim().length <= 160 &&
         /[.!?;]["»”)]?$/.test(L[i].x.trim()) &&
         !isTitle(i);
-      const runSent = i => {
+      const runSent = (/** @type {number} */ i) => {
         let n = 0;
         while (sent(i + n)) n++;
         return n;
       };
-      const secTitle = i => {
+      const secTitle = (/** @type {number} */ i) => {
         if (blank(i)) return false;
         const t = L[i].x.trim();
         return (
@@ -366,20 +539,26 @@ export function start() {
             (/\p{Lu}/u.test(t) && t === t.toLocaleUpperCase() && t.replace(/[^\p{L}]/gu, "").length >= 3))
         );
       };
-      const secItems = j => {
+      const secItems = (/** @type {number} */ j) => {
         let n = 0;
         while (!blank(j + n) && !mk(j + n) && !colon(j + n) && !secTitle(j + n) && L[j + n].x.trim().length <= 200) n++;
         return n;
       };
+      /** @type {DocShape[]} */
       const out = [];
       let i = 0;
-      const item = l => {
+      const item = (/** @type {DocLine} */ l) => {
         const m = BT_MARK.exec(l.x);
         return m
           ? { x: l.x.slice(m[0].length).trimEnd(), m: m[2], s: l.s, o: l.o + m[0].length }
           : { x: l.x.trim(), m: "", s: l.s, o: l.o + lead(l) };
       };
-      const line = (k, l) => ({ k, x: l.x.trim(), s: l.s, o: l.o + lead(l) });
+      const line = (/** @type {"title" | "intro"} */ k, /** @type {DocLine} */ l) => ({
+        k,
+        x: l.x.trim(),
+        s: l.s,
+        o: l.o + lead(l)
+      });
       while (i < L.length) {
         if (blank(i)) {
           i++;
@@ -463,10 +642,11 @@ export function start() {
       }
       return out;
     }
-    const shapeJob = t =>
+    const shapeJob = (/** @type {string} */ t) =>
       shapeRun([t]).map(b => (b.k === "list" ? { k: "list", items: b.items.map(x => x.x) } : { k: b.k, x: b.x }));
     const SAMPLE_NEED = /contract\s*&\s*claims?\s*manager/i;
-    function seedDoc(sample, need) {
+    function seedDoc(/** @type {boolean} */ sample, /** @type {Partial<Need> | undefined} */ need) {
+      /** @type {Doc} */
       const d = {
         blocks: [
           { id: "job", t: "job", x: "" },
@@ -478,7 +658,7 @@ export function start() {
       };
       if (sample && need && SAMPLE_NEED.test(String(need.need || ""))) {
         const now = Date.now(),
-          ago = h => new Date(now - h * 36e5).toISOString();
+          ago = (/** @type {number} */ h) => new Date(now - h * 36e5).toISOString();
         {
           const ps = splitJob(JOB(need.client || "The client"));
           d.blocks[0].x = ps[0];
@@ -518,12 +698,13 @@ export function start() {
       }
       return d;
     }
-    function repair(d) {
+    function repair(/** @type {Doc} */ d) {
       if (!Array.isArray(d.blocks)) d.blocks = [];
       if (!Array.isArray(d.notes)) d.notes = [];
       if (!Array.isArray(d.files)) d.files = [];
       ["job", "crit", "notes"].forEach(t => {
         if (!d.blocks.some(b => b.t === t)) {
+          /** @type {DocBlock} */
           const b = { id: t, t };
           if (t === "job") b.x = "";
           if (t === "job") d.blocks.unshift(b);
@@ -556,22 +737,30 @@ export function start() {
     }
     /* A need is asked about (count, notes) before its document is mounted: the sample need is then known from its name, and the mode from the app. */
     const sampleNow = () => !(O01X && O01X.real);
-    const needOf = (id, need) =>
+    const needOf = (/** @type {unknown} */ id, /** @type {Partial<Need> | null | undefined} */ need) =>
       need ||
       (typeof id === "string" && id.includes("|")
         ? { client: id.split("|")[0], need: id.split("|").slice(1).join("|") }
         : undefined);
     /* Two tabs on one document (AppStore.rule, run when a save meets a newer one): a block changed by this tab AND by the newer save keeps
      the newer save's version; every other block merges as the store merges. The tabs that show the document are told. */
+    /**
+     * @param {unknown} x
+     * @returns {x is Doc}
+     */
+    const hasBlocks = x => typeof x === "object" && x !== null && "blocks" in x && Array.isArray(x.blocks);
+    /**
+     * @param {unknown} c
+     * @returns {c is { d: string }}
+     */
+    const isPiece = c => typeof c === "object" && c !== null && "d" in c && typeof c.d === "string";
     const ruled = new Set();
-    function staleRule(id, key) {
+    function staleRule(/** @type {unknown} */ id, /** @type {string} */ key) {
       if (ruled.has(key) || typeof ST.rule !== "function") return;
       ruled.add(key);
       ST.rule(key, (base, mine, theirs) => {
-        if (!mine || !theirs || !Array.isArray(mine.blocks) || !Array.isArray(theirs.blocks)) return;
-        const was = new Map(
-            (base && Array.isArray(base.blocks) ? base.blocks : []).map(b => [b && b.id, JSON.stringify(b)])
-          ),
+        if (!hasBlocks(mine) || !hasBlocks(theirs)) return;
+        const was = new Map((hasBlocks(base) ? base.blocks : []).map(b => [b && b.id, JSON.stringify(b)])),
           T = new Map(theirs.blocks.map(b => [b && b.id, b]));
         let lost = 0;
         mine.blocks.forEach((b, i) => {
@@ -586,7 +775,11 @@ export function start() {
         if (lost) return () => (mounted.get(san(id)) || []).forEach(i => i.stale());
       });
     }
-    function docFor(id, need, sample) {
+    function docFor(
+      /** @type {unknown} */ id,
+      /** @type {Partial<Need> | null | undefined} */ need,
+      /** @type {boolean} */ sample
+    ) {
       const key = keyOf(id);
       let d;
       need = needOf(id, need);
@@ -594,12 +787,13 @@ export function start() {
         d = ST.get(key, () => seedDoc(sample, need), 1);
         staleRule(id, key);
       } else {
-        if (!mem.has(key)) mem.set(key, seedDoc(sample, need));
-        d = mem.get(key);
+        const had = mem.get(key);
+        d = had || seedDoc(sample, need);
+        if (!had) mem.set(key, d);
       }
       return repair(d);
     }
-    const persist = id => {
+    const persist = (/** @type {unknown} */ id) => {
       const key = keyOf(id);
       if (ST && !ST.off) {
         ST.save(key);
@@ -608,12 +802,12 @@ export function start() {
       return Promise.resolve();
     };
     /* The bytes of a file: kept in memory once read; read from the pieces in the store after a reload. */
-    const b64 = u8 => {
+    const b64 = (/** @type {Uint8Array} */ u8) => {
       let s = "";
-      for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+      for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768));
       return btoa(s);
     };
-    const unb64 = s => {
+    const unb64 = (/** @type {string} */ s) => {
       const bin = atob(s),
         u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -621,14 +815,14 @@ export function start() {
     };
     /* The bytes of a file: in memory once read. After a reload they are read piece by piece through AppStore.load (the start read does not carry them),
      all the pieces asked at once; a missing or failed piece rejects, never a blank. */
-    const bytesOf = (id, f) => bytesC.get(f.id) || null,
+    const bytesOf = (/** @type {unknown} */ id, /** @type {DocFile} */ f) => bytesC.get(f.id) || null,
       reading = new Map();
-    function bytesAsync(id, f) {
+    function bytesAsync(/** @type {unknown} */ id, /** @type {DocFile} */ f) {
       if (bytesC.has(f.id)) return Promise.resolve(bytesC.get(f.id));
       if (typeof f.read === "function") {
         if (reading.has(f.id)) return reading.get(f.id);
         const q = Promise.resolve()
-          .then(() => f.read())
+          .then(() => f.read && f.read())
           .then(u => {
             if (!(u instanceof Uint8Array)) throw new Error("no bytes");
             bytesC.set(f.id, u);
@@ -644,7 +838,7 @@ export function start() {
         .then(cs => {
           let len = 0;
           const parts = cs.map(c => {
-            if (!c || typeof c.d !== "string") throw new Error("a piece is missing");
+            if (!isPiece(c)) throw new Error("a piece is missing");
             const u = unb64(c.d);
             len += u.length;
             return u;
@@ -664,7 +858,7 @@ export function start() {
     }
     const blobUrl = (() => {
       const c = new Map();
-      return (id, f) => {
+      return (/** @type {unknown} */ id, /** @type {DocFile} */ f) => {
         if (c.has(f.id)) return c.get(f.id);
         const u = bytesOf(id, f);
         if (!u) return null;
@@ -674,6 +868,7 @@ export function start() {
       };
     })();
     /* ---------- the PDF library (vendored, loaded the first time a PDF is near) ---------- */
+    /** @type {Promise<PdfLib> | null} */
     let pdfP = null;
     const pdfLib = () =>
       pdfP ||
@@ -693,7 +888,9 @@ export function start() {
     /*
      The old binary forms (.ppt, .doc) keep Download with one line that says why. */
     const VROOT = new URL("../_vendor/", SRC).href;
+    /** @type {Promise<PptxLib> | null} */
     let pptxP = null,
+      /** @type {Promise<DocxLib> | null} */
       docxP = null;
     const pptxLib = () =>
       pptxP ||
@@ -716,13 +913,13 @@ export function start() {
     const FRAME_CSS =
       "html,body{margin:0;padding:0;background:transparent}body{font:400 16px/normal Arial,Helvetica,sans-serif;color:#000;text-align:left;overflow:hidden}:root:root *,:root:root *::before,:root:root *::after{box-sizing:content-box}a{color:inherit;cursor:text}@keyframes ned-fade{from{opacity:0}to{opacity:1}}html.still *{animation:none!important}@media (prefers-reduced-motion:reduce){*{animation:none!important}}";
     const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-    const SAFE = u => {
-      u = String(u == null ? "" : u).trim();
+    const SAFE = (/** @type {unknown} */ x) => {
+      const u = String(x == null ? "" : x).trim();
       return /^(blob:|data:)/i.test(u) && u !== BLANK;
     };
     /* fix-batch S2: a CSS escape that spells a letter, a digit, "-", "_" or "@" is read first (u\72l( and \75rl( are url(, @\69mport is @import),
      then every @import, every url() that does not point at data:, blob: or # and every image-set() (also -webkit-, which takes a plain string address) is removed */
-    const cssUnesc = t =>
+    const cssUnesc = (/** @type {string} */ t) =>
       String(t)
         .replace(/\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?/g, (m, h) => {
           const c = parseInt(h, 16),
@@ -733,7 +930,7 @@ export function start() {
           /\\([g-zG-Z_@-])/g,
           "$1"
         ); /* a backslash before a hex digit starts a hex escape: kept when it spells something else */
-    const dropFn = (t, re) => {
+    const dropFn = (/** @type {string} */ t, /** @type {RegExp} */ re) => {
       let m;
       while ((m = re.exec(t))) {
         let i = m.index + m[0].length,
@@ -753,13 +950,18 @@ export function start() {
       }
       return t;
     };
-    const tameCss = t =>
+    const tameCss = (/** @type {string} */ t) =>
       dropFn(
         cssUnesc(t)
           .replace(/@import[^;]*;?/gi, "")
           .replace(/url\(\s*(?!['"]?\s*(?:data:|blob:|#))[^)]*\)/gi, "none"),
         /(?:-webkit-)?image-set\(/gi
       );
+    /**
+     * @template {ParentNode} T
+     * @param {T} root
+     * @returns {T}
+     */
     function tame(root) {
       root
         .querySelectorAll("script,iframe,frame,frameset,object,embed,applet,link,base,meta,form,portal")
@@ -769,7 +971,7 @@ export function start() {
       });
       root.querySelectorAll("*").forEach(e => {
         if (e.localName === "style") {
-          const t = e.textContent,
+          const t = e.textContent ?? "",
             u = tameCss(t);
           if (u !== t) e.textContent = u;
         }
@@ -804,7 +1006,8 @@ export function start() {
       return root;
     }
     /* the closed frame: put in its host first, then its document written with the policy as the first tag of its head */
-    function closedFrame(host, cls, css) {
+    /** @param {string} [css] */
+    function closedFrame(/** @type {Element} */ host, /** @type {string} */ cls, css) {
       const f = document.createElement("iframe");
       f.className = cls;
       f.setAttribute("sandbox", "allow-same-origin");
@@ -812,6 +1015,7 @@ export function start() {
       f.setAttribute("title", "File page");
       host.appendChild(f);
       const d = f.contentDocument;
+      if (!d) throw new Error("no frame document");
       d.open();
       d.write(
         `<!doctype html><html${document.documentElement.classList.contains("still") ? ' class="still"' : ""}><head><meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}"><style>${FRAME_CSS}${css || ""}</style></head><body></body></html>`
@@ -830,15 +1034,19 @@ export function start() {
     }
     const DOCX_CSS =
       ".ned-dxw{width:max-content;margin:0 auto}.ned-dxw .ned-dx-wrapper{background:none;padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:12px}.ned-dxw .ned-dx-wrapper>section.ned-dx{margin:0;box-shadow:0 1px 3px rgba(16,24,40,.12),0 8px 20px -10px rgba(16,24,40,.2);animation:ned-fade .18s cubic-bezier(.2,.8,.2,1)}";
+    /**
+     * @param {{ name: string }} it
+     * @param {boolean} [busy]
+     */
     const busyH = (it, busy) =>
       busy ? `<p class="ned-busy">Drawing ${esc(it.name)}. The page may be busy a few seconds.</p>` : "";
     const paintFirst = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 40)));
-    const legacyOf = (name, kind) => {
+    const legacyOf = (/** @type {string | null | undefined} */ name, /** @type {string} */ kind) => {
       const e = ((/\.([a-z0-9]+)$/i.exec(name || "") || [])[1] || "").toLowerCase();
       return kind === "slides" && e === "ppt" ? "PowerPoint" : kind === "doc" && e === "doc" ? "Word" : "";
     };
     /* ---------- notes: used by the page's Notes tab as well ---------- */
-    const whoName = ctx => {
+    const whoName = (/** @type {Ctx | null | undefined} */ ctx) => {
       const K = ctx && ctx.K;
       if (K && K.H && K.H.member) return String(K.H.member);
       const m = ST && ST.me && ST.me();
@@ -850,10 +1058,16 @@ export function start() {
       }
       return "You";
     };
-    const anyCtx = id => {
+    const anyCtx = (/** @type {unknown} */ id) => {
       const s = mounted.get(san(id));
       return s && s.size ? [...s][0].ctx : null;
     };
+    /**
+     * @param {unknown} id
+     * @param {unknown} text
+     * @param {string} [tag]
+     * @param {Partial<DocNote>} [extra]
+     */
     function addNoteTo(id, text, tag, extra) {
       const t = String(text || "").trim();
       if (!t) return null;
@@ -879,8 +1093,8 @@ export function start() {
       return note;
     }
     /* the markup of one note: the Notes part of the document and the Notes tab of the page draw it with this one function */
-    const noteSig = n => n.id + ":" + (n.todos || []).map(t => (t.c ? 1 : 0)).join("");
-    const linkFiles = (text, files) => {
+    const noteSig = (/** @type {DocNote} */ n) => n.id + ":" + (n.todos || []).map(t => (t.c ? 1 : 0)).join("");
+    const linkFiles = (/** @type {unknown} */ text, /** @type {DocFile[]} */ files) => {
       let h = esc(text);
       files
         .slice()
@@ -892,9 +1106,9 @@ export function start() {
         });
       return h;
     };
-    const noteMarkup = (n, files, me) =>
+    const noteMarkup = (/** @type {DocNote} */ n, /** @type {DocFile[]} */ files, /** @type {string} */ me) =>
       `<div class="ned-note" data-nid="${esc(n.id)}" data-nsig="${esc(noteSig(n))}"><span class="ned-av${n.who === me ? " me" : n.tag === "Client" ? " cl" : ""}">${esc(initials(n.who))}</span><div class="ned-nb"><div class="who"><b>${esc(n.who)}</b>${n.title ? `<b class="ttl">${esc(n.title)}</b>` : ""}${n.tag === "Client" ? `<span class="ned-tag">Client</span>` : ""}<small>${esc(when(n.at))}</small></div><p>${linkFiles(n.text, files)}</p>${n.recorder ? `<div class="ned-recn">${ic("mic")}<span>Written by the meeting recorder from the call. ${esc(n.who)} checked it.</span>${n.link ? `<a class="ned-nlink" data-ned-nrec="${esc(n.id)}" tabindex="0" role="button">Open the recording</a>` : ""}</div>` : ""}${(n.todos || []).map((t, i) => `<div class="ned-td${t.c ? " done" : ""}" data-nt="${i}"><button class="ned-ck${t.c ? " on" : ""}" data-ned-nck role="checkbox" aria-checked="${!!t.c}" aria-label="Done">${ic("check")}</button><span>${esc(t.x)}</span></div>`).join("")}</div></div>`;
-    const notesOf = id => {
+    const notesOf = (/** @type {unknown} */ id) => {
       const c = anyCtx(id),
         d = docFor(id, c && c.need, c ? !(c.X && c.X.real) : sampleNow());
       return d.notes
@@ -903,41 +1117,47 @@ export function start() {
         .map(n => Object.assign({ when: when(n.at), by: n.by || n.who }, n));
     };
     /* ---------- the carets ---------- */
-    function caretOf(t) {
+    function caretOf(/** @type {Element} */ t) {
       const s = getSelection();
-      if (!s.rangeCount || !t.contains(s.anchorNode)) return null;
+      const a = s && s.anchorNode;
+      if (!s || !s.rangeCount || !a || !t.contains(a)) return null;
       const r = s.getRangeAt(0).cloneRange();
       r.selectNodeContents(t);
-      r.setEnd(s.anchorNode, s.anchorOffset);
+      r.setEnd(a, s.anchorOffset);
       return r.toString().length;
     }
+    /**
+     * @param {Element} t
+     * @param {number | null} [off]
+     */
     function setCaret(t, off) {
       const s = getSelection(),
         r = document.createRange(),
         w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+      if (!s) return;
       let n,
         left = off == null ? Infinity : off,
         last = null;
       while ((n = w.nextNode())) {
         last = n;
-        if (left <= n.nodeValue.length) {
+        if (left <= (n.nodeValue || "").length) {
           r.setStart(n, left);
           r.collapse(true);
           s.removeAllRanges();
           s.addRange(r);
           return;
         }
-        left -= n.nodeValue.length;
+        left -= (n.nodeValue || "").length;
       }
-      if (last) r.setStart(last, last.nodeValue.length);
+      if (last) r.setStart(last, (last.nodeValue || "").length);
       else r.setStart(t, 0);
       r.collapse(true);
       s.removeAllRanges();
       s.addRange(r);
     }
-    const caretRect = t => {
+    const caretRect = (/** @type {Element} */ t) => {
       const s = getSelection();
-      if (s.rangeCount) {
+      if (s && s.rangeCount) {
         const r = s.getRangeAt(0).cloneRange();
         r.collapse(true);
         const rs = r.getClientRects();
@@ -947,9 +1167,9 @@ export function start() {
       }
       return t.getBoundingClientRect();
     };
-    const typing = e => {
+    const typing = (/** @type {Event} */ e) => {
       const t = e.target;
-      return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     };
 
     const SLASH = [
@@ -972,7 +1192,7 @@ export function start() {
       { k: "rec", l: "Recording", h: "A meeting recording by its link", g: "mic", kw: "recording meeting call audio" },
       { k: "note", l: "Note", h: "A signed note, as the team", g: "pen", kw: "note comment" }
     ];
-    const slashFilter = q0 => {
+    const slashFilter = (/** @type {unknown} */ q0) => {
       const q = String(q0 || "")
         .toLowerCase()
         .trim();
@@ -989,6 +1209,7 @@ export function start() {
       quote: "Quote",
       todo: "To-do"
     };
+    /** @type {[RegExp, string][]} */
     const MDS = [
       [/^# $/, "h1"],
       [/^## $/, "h2"],
@@ -998,17 +1219,18 @@ export function start() {
       [/^> $/, "quote"],
       [/^\[ ?\] $/, "todo"]
     ];
-    const mdLine = line => {
-      for (const [re, t] of [
-        [/^### /, "h3"],
-        [/^## /, "h2"],
-        [/^# /, "h1"],
-        [/^[-*] \[[ x]\] /i, "todo"],
-        [/^[-*] /, "ul"],
-        [/^\d+\. /, "ol"],
-        [/^> /, "quote"]
-      ])
-        if (re.test(line)) return { t, x: line.replace(re, "") };
+    /** @type {[RegExp, string][]} */
+    const MDL = [
+      [/^### /, "h3"],
+      [/^## /, "h2"],
+      [/^# /, "h1"],
+      [/^[-*] \[[ x]\] /i, "todo"],
+      [/^[-*] /, "ul"],
+      [/^\d+\. /, "ol"],
+      [/^> /, "quote"]
+    ];
+    const mdLine = (/** @type {string} */ line) => {
+      for (const [re, t] of MDL) if (re.test(line)) return { t, x: line.replace(re, "") };
       return { t: "p", x: line };
     };
     const BM = [
@@ -1019,7 +1241,7 @@ export function start() {
     ];
 
     /* =============================================================================================================== */
-    function make(host, ctx) {
+    function make(/** @type {HTMLElement} */ host, /** @type {Ctx} */ ctx) {
       const need = ctx.need,
         id = documentId(need),
         ro = !!ctx.readOnly,
@@ -1031,25 +1253,46 @@ export function start() {
       const sample = !(X && X.real),
         d = VO ? { blocks: [], notes: [], files: VO.files } : docFor(id, need, sample),
         skey = san(id);
+      /** @type {Map<string, HTMLElement>} */
       const rows = new Map(),
+        /** @type {(() => void)[]} */
         cleanup = [];
       let dirty = false,
-        tm = null,
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        tm,
         burst = false,
+        /** @type {string | null} */
         noteAnim = null,
+        /** @type {Viewer | null} */
         V = null,
+        /** @type {Menu | null} */
         menu = null,
+        /** @type {{ el: HTMLElement, id: string, t0: number } | null} */
         bm = null,
+        /** @type {{ row: HTMLElement } | null} */
         drag = null,
         saveTok = 0,
+        /** @type {{ id: string, pos: number } | null} */
         ph = null,
         ed = false,
         edit0 = null,
+        /** @type {{ after: string | null, replace: string | null } | null} */
         adding = null;
+      /**
+       * @template {keyof EvMap} K
+       * @param {EventTarget} t
+       * @param {K} ev
+       * @param {(e: EvMap[K]) => void} fn
+       * @param {boolean | AddEventListenerOptions} [o]
+       */
       const on = (t, ev, fn, o) => {
         t.addEventListener(ev, fn, o);
         cleanup.push(() => t.removeEventListener(ev, fn, o));
       };
+      /**
+       * @param {string} k
+       * @param {Detail} [det]
+       */
       const fire = (k, det) => {
         try {
           if (typeof ctx.onChange !== "function") return;
@@ -1070,9 +1313,9 @@ export function start() {
         }
         return -1;
       };
-      const byId = i => d.blocks.find(b => b.id === i);
-      const rowOf = i => rows.get(i);
-      const fileOf = fid => d.files.find(f => f.id === fid);
+      const byId = (/** @type {string | undefined} */ i) => d.blocks.find(b => b.id === i);
+      const rowOf = (/** @type {string} */ i) => rows.get(i);
+      const fileOf = (/** @type {string | undefined} */ fid) => d.files.find(f => f.id === fid);
       /* ----- the frame ----- */
       host.classList.add("ned-host");
       host.innerHTML = "";
@@ -1080,14 +1323,17 @@ export function start() {
         `<div class="ned${ro ? " ned-ro" : ""}" data-ned><div class="ned-wrap"><div class="ned-card" data-ned-doc><div class="ned-dz" aria-hidden="true"><span>${ic("download")}Drop a file to add it here</span></div><div class="ned-notices" role="status" aria-live="polite"></div><div class="ned-list"></div><div class="ned-tail" data-ned-tail></div></div></div></div>`
       );
       host.appendChild(root);
-      const wrap = root.querySelector(".ned-wrap"),
-        card = root.querySelector(".ned-card"),
-        list = root.querySelector(".ned-list"),
-        notices = root.querySelector(".ned-notices");
+      const wrap = hold(root, ".ned-wrap"),
+        card = hold(root, ".ned-card"),
+        list = hold(root, ".ned-list"),
+        notices = hold(root, ".ned-notices");
+      const bRows = () =>
+        [...list.querySelectorAll(":scope > .ned-b:not(.ned-out)")].filter(n => n instanceof HTMLElement);
       /* ----- saving: debounced, never in the way of typing ----- */
-      const mark = s => {
+      const mark = (/** @type {string} */ s) => {
         saveMark.set(skey, s);
       };
+      /** @param {string} [kind] */
       function touch(kind) {
         dirty = true;
         if (!burst) {
@@ -1133,7 +1379,7 @@ export function start() {
         if (document.visibilityState === "hidden") pagehide();
       });
       /* ----- the blocks ----- */
-      const editable = t => {
+      const editable = (/** @type {HTMLElement} */ t) => {
         t.setAttribute("contenteditable", ro ? "false" : "plaintext-only");
         if (!ro && t.contentEditable !== "plaintext-only") t.setAttribute("contenteditable", "true");
         t.setAttribute("spellcheck", "true");
@@ -1143,11 +1389,15 @@ export function start() {
       /* Chrome puts a pasted or typed line break of a contenteditable in a div (an empty line
        is <div><br></div>) or a br; textContent drops them, so "Profil ideal" and the next line ran together. Each div starts a new line, a br is a line break
        unless it only holds an empty div open. */
+      /** @param {Element} el */
       function plainOf(el) {
+        /** @type {string[]} */
         const lines = [];
+        /** @type {string | null} */
         let cur = null;
-        const divLines = dv => {
-          if (dv.childNodes.length === 1 && dv.firstChild.nodeName === "BR") return [""];
+        /** @type {(dv: Node) => string[]} */
+        const divLines = (/** @type {Node} */ dv) => {
+          if (dv.childNodes.length === 1 && dv.firstChild?.nodeName === "BR") return [""];
           const ls = [""];
           dv.childNodes.forEach(c => {
             if (c.nodeName === "BR") ls.push("");
@@ -1155,7 +1405,7 @@ export function start() {
               const sub = divLines(c);
               if (ls[ls.length - 1] === "") ls.pop();
               ls.push(...sub, "");
-            } else ls[ls.length - 1] += c.textContent;
+            } else ls[ls.length - 1] += c.textContent ?? "";
           });
           if (ls.length > 1 && ls[ls.length - 1] === "") ls.pop();
           return ls;
@@ -1168,12 +1418,12 @@ export function start() {
             if (cur !== null) lines.push(cur);
             cur = null;
             lines.push(...divLines(c));
-          } else cur = (cur || "") + c.textContent;
+          } else cur = (cur || "") + (c.textContent ?? "");
         }
         if (cur !== null && (cur !== "" || !lines.length)) lines.push(cur);
         return lines.join("\n");
       }
-      function mkText(b) {
+      function mkText(/** @type {DocBlock} */ b) {
         const t = document.createElement("div");
         t.className = "ned-t";
         t.dataset.nedT = "";
@@ -1182,7 +1432,7 @@ export function start() {
         if (!b.x) t.classList.add("ned-empty");
         return t;
       }
-      function setMarker(row, b) {
+      function setMarker(/** @type {Element} */ row, /** @type {DocBlock} */ b) {
         let m = row.querySelector(".ned-mk");
         const need = b.t === "ul" || b.t === "ol" || b.t === "todo" || b.t === "quote";
         if (!need) {
@@ -1192,7 +1442,7 @@ export function start() {
         if (!m) {
           m = document.createElement("span");
           m.className = "ned-mk";
-          row.querySelector(".ned-bc").insertBefore(m, row.querySelector(".ned-t"));
+          hold(row, ".ned-bc").insertBefore(m, row.querySelector(".ned-t"));
         }
         if (b.t === "todo") {
           m.innerHTML = `<button class="ned-ck${b.c ? " on" : ""}" data-ned-ck role="checkbox" aria-checked="${!!b.c}" aria-label="Done" tabindex="0">${ic("check")}</button>`;
@@ -1201,13 +1451,13 @@ export function start() {
           m.textContent = b.t === "ul" ? "•" : b.t === "quote" ? "“" : "";
         }
       }
-      function build(b) {
+      function build(/** @type {DocBlock} */ b) {
         const r = document.createElement("div");
         r.className = "ned-b";
         r.dataset.id = b.id;
         r.dataset.t = b.t;
         r.innerHTML = `${ro ? "" : `<button class="ned-grip" data-ned-grip tabindex="-1" aria-label="Drag to move, click for the menu">${ic("grip")}</button>`}<div class="ned-bc"></div>`;
-        const c = r.querySelector(".ned-bc");
+        const c = hold(r, ".ned-bc");
         if (TEXTT[b.t]) {
           c.appendChild(mkText(b));
           setMarker(r, b);
@@ -1222,7 +1472,7 @@ export function start() {
       }
       function renumber() {
         let n = 0;
-        list.querySelectorAll(":scope > .ned-b:not(.ned-out)").forEach(r => {
+        bRows().forEach(r => {
           const b = byId(r.dataset.id);
           if (b && b.t === "ol") {
             n++;
@@ -1231,7 +1481,9 @@ export function start() {
           } else n = 0;
         });
       }
+      /** @param {boolean} [animate] */
       function sync(animate) {
+        /** @type {HTMLElement | null} */
         let prev = null;
         for (const b of d.blocks) {
           let r = rows.get(b.id),
@@ -1241,8 +1493,9 @@ export function start() {
             rows.set(b.id, r);
             fresh = true;
           }
+          /** @type {ChildNode | null} */
           let want = prev ? prev.nextSibling : list.firstChild;
-          while (want && want.classList && want.classList.contains("ned-out")) want = want.nextSibling;
+          while (want instanceof Element && want.classList.contains("ned-out")) want = want.nextSibling;
           if (r !== want) list.insertBefore(r, want);
           if (fresh && animate) {
             r.classList.add("ned-in");
@@ -1253,7 +1506,7 @@ export function start() {
         renumber();
         btView();
       }
-      function removeRow(bid) {
+      function removeRow(/** @type {string} */ bid) {
         const r = rows.get(bid);
         rows.delete(bid);
         if (!r) return;
@@ -1262,11 +1515,12 @@ export function start() {
         r.addEventListener("animationend", () => r.remove(), { once: true });
         setTimeout(() => r.remove(), 220);
       }
-      const idx = bid => d.blocks.findIndex(b => b.id === bid);
+      const idx = (/** @type {string} */ bid) => d.blocks.findIndex(b => b.id === bid);
       /* A focus does not scroll by itself; when the line would leave the view, or sit under a top bar
        that stays in place, the scroll box moves by the smallest amount that brings it back (8 px clear of the bar and of the bottom edge). */
-      function reveal(el) {
+      function reveal(/** @type {HTMLElement | null} */ el) {
         if (!el || !el.getBoundingClientRect) return;
+        /** @type {Element | null} */
         let sc = el.parentElement;
         while (
           sc &&
@@ -1275,6 +1529,7 @@ export function start() {
         )
           sc = sc.parentElement;
         if (!sc || sc === document.body) sc = document.scrollingElement;
+        if (!sc) return;
         const box = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
         const bar = [...document.querySelectorAll("header, #top")]
           .filter(h => {
@@ -1290,24 +1545,33 @@ export function start() {
           })
           .reduce((a, h) => Math.max(a, h.getBoundingClientRect().bottom), box.top);
         const sel = getSelection(),
-          cr = sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).getBoundingClientRect() : null,
+          cr = sel && sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).getBoundingClientRect() : null,
           r = cr && cr.height ? cr : el.getBoundingClientRect(),
           lo = bar + 8,
           hi = box.bottom - 8;
         if (r.top < lo) sc.scrollTop -= Math.ceil(lo - r.top);
         else if (r.bottom > hi) sc.scrollTop += Math.ceil(r.bottom - hi);
       }
+      /**
+       * @param {string} bid
+       * @param {"start" | "end" | number | null} [pos]
+       */
       function focusBlock(bid, pos) {
         btFocusing(bid);
         const r = rows.get(bid);
         if (!r) return;
-        const t = r.querySelector(".ned-t,[data-ned-first]");
+        const /** @type {HTMLElement | null} */ t = r.querySelector(".ned-t,[data-ned-first]");
         if (!t) return;
         t.focus({ preventScroll: true });
         requestAnimationFrame(() => reveal(t));
         if (t.isContentEditable) setCaret(t, pos === "start" ? 0 : pos === "end" || pos == null ? null : pos);
       }
       const textRows = () => d.blocks.filter(b => TEXTT[b.t] || b.t === "job");
+      /**
+       * @param {number} i
+       * @param {DocBlock} b
+       * @param {{ focus?: boolean, pos?: "start" | "end" | number | null }} [o]
+       */
       function insertAt(i, b, o) {
         d.blocks.splice(i, 0, b);
         sync(true);
@@ -1315,8 +1579,13 @@ export function start() {
         if (o && o.focus) focusBlock(b.id, o.pos || "start");
         return b;
       }
+      /**
+       * @param {string} bid
+       * @param {DocBlock} b
+       * @param {{ focus?: boolean, pos?: "start" | "end" | number | null }} [o]
+       */
       const after = (bid, b, o) => insertAt(idx(bid) + 1, b, o);
-      function turn(b, t) {
+      function turn(/** @type {DocBlock} */ b, /** @type {string} */ t) {
         b.t = t;
         if (t === "todo") b.c = !!b.c;
         const r = rows.get(b.id);
@@ -1327,18 +1596,18 @@ export function start() {
         renumber();
         touch();
       }
-      function del(bid) {
+      function del(/** @type {string} */ bid) {
         const b = byId(bid);
         if (!b || FIXED[b.t]) return;
         const i = idx(bid);
         d.blocks.splice(i, 1);
-        if (b.t === "file") dropFile(b.fid);
+        if (b.t === "file" && b.fid) dropFile(b.fid);
         removeRow(bid);
         renumber();
         touch();
         return i;
       }
-      function dropFile(fid) {
+      function dropFile(/** @type {string} */ fid) {
         if (d.blocks.some(x => x.t === "file" && x.fid === fid)) return;
         const f = fileOf(fid);
         if (!f) return;
@@ -1347,7 +1616,7 @@ export function start() {
         if (ST && f.n) for (let k = 0; k < f.n; k++) ST.set(chunkKey(id, fid, k), null, 1);
         if (V && V.fid === fid) closeV(true);
       }
-      function ensureTextAfter(bid) {
+      function ensureTextAfter(/** @type {string} */ bid) {
         const i = idx(bid),
           nx = d.blocks[i + 1];
         if (nx && TEXTT[nx.t]) return nx;
@@ -1355,9 +1624,9 @@ export function start() {
       }
       /* ----- typing, keys, paste ----- */
       on(list, "input", e => {
-        const t = e.target.closest(".ned-t");
+        const t = closest(e, ".ned-t");
         if (!t || !list.contains(t)) return;
-        const row = t.closest(".ned-b"),
+        const row = ancestor(t, ".ned-b"),
           b = byId(row.dataset.id);
         if (!b) return;
         const x = b.t === "job" ? plainOf(t) : t.textContent;
@@ -1385,7 +1654,7 @@ export function start() {
         }
         slashCheck(t, b);
       });
-      function replaceRow(b) {
+      function replaceRow(/** @type {DocBlock} */ b) {
         const old = rows.get(b.id),
           r = build(b);
         rows.set(b.id, r);
@@ -1396,9 +1665,9 @@ export function start() {
         touch();
       }
       on(list, "keydown", e => {
-        const t = e.target.closest(".ned-t");
+        const t = closest(e, ".ned-t");
         if (!t) return;
-        const row = t.closest(".ned-b"),
+        const row = ancestor(t, ".ned-b"),
           b = byId(row.dataset.id);
         if (!b) return;
         if (menu && menuKey(e, t, b)) return;
@@ -1408,7 +1677,7 @@ export function start() {
           const sel = getSelection(),
             dir = e.key === "End" ? "forward" : "backward";
           try {
-            sel.modify(e.shiftKey ? "extend" : "move", dir, "lineboundary");
+            sel?.modify(e.shiftKey ? "extend" : "move", dir, "lineboundary");
           } catch (er) {
             if (!e.shiftKey) setCaret(t, e.key === "Home" ? 0 : null);
           }
@@ -1438,9 +1707,9 @@ export function start() {
       });
       const collapsed = () => {
         const s = getSelection();
-        return !s.rangeCount || s.isCollapsed;
+        return !s || !s.rangeCount || s.isCollapsed;
       };
-      function atEdge(t, dir) {
+      function atEdge(/** @type {HTMLElement} */ t, /** @type {number} */ dir) {
         const off = caretOf(t),
           len = t.textContent.length;
         if (off == null) return false;
@@ -1450,15 +1719,15 @@ export function start() {
           tr = t.getBoundingClientRect();
         return dir < 0 ? cr.top - tr.top < 6 : tr.bottom - cr.bottom < 6;
       }
-      function nextText(b, dir) {
+      function nextText(/** @type {DocBlock} */ b, /** @type {number} */ dir) {
         const tl = textRows(),
           i = tl.indexOf(b) + dir,
           n = tl[i];
         if (n) focusBlock(n.id, dir < 0 ? "end" : "start");
       }
-      function split(b, t) {
+      function split(/** @type {DocBlock} */ b, /** @type {HTMLElement} */ t) {
         if (!collapsed()) document.execCommand("delete");
-        const off = caretOf(t) == null ? t.textContent.length : caretOf(t),
+        const off = caretOf(t) ?? (t.textContent || "").length,
           x = t.textContent,
           head = x.slice(0, off),
           tail = x.slice(off);
@@ -1468,6 +1737,7 @@ export function start() {
           return;
         }
         const same = b.t === "ul" || b.t === "ol" || b.t === "todo" ? b.t : "p",
+          /** @type {DocBlock} */
           nb = { id: uid(), t: same, x: tail };
         if (same === "todo") nb.c = false;
         t.textContent = head;
@@ -1475,7 +1745,7 @@ export function start() {
         t.classList.toggle("ned-empty", !head);
         after(b.id, nb, { focus: true, pos: "start" });
       }
-      function back(b, t) {
+      function back(/** @type {DocBlock} */ b, /** @type {HTMLElement} */ t) {
         if (b.t !== "p") {
           turn(b, "p");
           return;
@@ -1485,8 +1755,10 @@ export function start() {
           pv = tl[i - 1];
         if (!pv) return;
         if (TEXTT[pv.t] || pv.t === "job") {
-          const pr = rows.get(pv.id).querySelector(".ned-t"),
-            len = pr.textContent.length;
+          const pvRow = rows.get(pv.id);
+          if (!pvRow) return;
+          const pr = hold(pvRow, ".ned-t"),
+            len = (pr.textContent || "").length;
           pr.textContent += b.x;
           pv.x = pr.textContent;
           pr.classList.toggle("ned-empty", !pv.x);
@@ -1498,57 +1770,58 @@ export function start() {
         }
       }
       on(list, "click", e => {
-        const ck = e.target.closest("[data-ned-ck]");
+        const ck = closest(e, "[data-ned-ck]");
         if (!ck || ro) return;
-        const b = byId(ck.closest(".ned-b").dataset.id);
+        const b = byId(ancestor(ck, ".ned-b").dataset.id);
         if (!b) return;
         b.c = !b.c;
         ck.classList.toggle("on", b.c);
         ck.setAttribute("aria-checked", String(b.c));
-        ck.closest(".ned-b").classList.toggle("done", b.c);
+        ancestor(ck, ".ned-b").classList.toggle("done", b.c);
         touch();
       });
       on(list, "keydown", e => {
-        const ck = e.target.closest("[data-ned-ck]");
+        const ck = closest(e, "[data-ned-ck]");
         if (ck && (e.key === " " || e.key === "Enter")) {
           e.preventDefault();
           ck.click();
         }
       });
       on(list, "focusin", e => {
-        const t = e.target.closest(".ned-t");
-        if (t) t.closest(".ned-b").classList.add("focus");
+        const t = closest(e, ".ned-t");
+        if (t) ancestor(t, ".ned-b").classList.add("focus");
       });
       on(list, "focusout", e => {
-        const t = e.target.closest(".ned-t");
-        if (t) t.closest(".ned-b").classList.remove("focus");
+        const t = closest(e, ".ned-t");
+        if (t) ancestor(t, ".ned-b").classList.remove("focus");
       });
       on(list, "paste", e => {
-        const t = e.target.closest(".ned-t");
+        const t = closest(e, ".ned-t");
         if (!t) return;
         const cd = e.clipboardData;
         if (!cd) return;
         if (cd.files && cd.files.length) {
           e.preventDefault();
-          const row = t.closest(".ned-b");
+          const row = ancestor(t, ".ned-b");
           addFiles([...cd.files], row.dataset.id);
           return;
         }
         const text = cd.getData("text/plain");
         if (text == null) return;
         e.preventDefault();
-        const row = t.closest(".ned-b"),
+        const row = ancestor(t, ".ned-b"),
           b = byId(row.dataset.id),
           lines = text.replace(/\r/g, "").split("\n");
+        if (!b) return;
         if (lines.length === 1 || b.t === "job") {
           document.execCommand("insertText", false, text);
           return;
         }
-        const off = caretOf(t) == null ? t.textContent.length : caretOf(t),
+        const off = caretOf(t) ?? (t.textContent || "").length,
           x = t.textContent,
           head = x.slice(0, off),
           tail = x.slice(off),
-          first = lines.shift();
+          first = lines.shift() ?? "";
         let f0 = first;
         if (b.t === "p" && !head) {
           const m0 = mdLine(first);
@@ -1566,6 +1839,7 @@ export function start() {
           .filter((l, i) => l !== "" || i === last)
           .forEach((l, i, arr) => {
             const m = mdLine(l),
+              /** @type {DocBlock} */
               nb = { id: uid(), t: m.t, x: m.x + (i === arr.length - 1 ? tail : "") };
             if (nb.t === "todo") nb.c = false;
             d.blocks.splice(idx(ref) + 1, 0, nb);
@@ -1576,12 +1850,20 @@ export function start() {
         focusBlock(ref, "end");
       });
       on(list, "dblclick", e => {
-        const f = e.target.closest("[data-ned-fid]");
-        if (f) openV(f.dataset.nedFid);
+        const f = closest(e, "[data-ned-fid]");
+        if (f) openV(f.dataset.nedFid || "");
       });
       /* the empty space under the last block gives a place to write */
       on(card, "click", e => {
-        if (ro || !(e.target === card || e.target === list || e.target.classList.contains("ned-tail"))) return;
+        if (
+          ro ||
+          !(
+            e.target === card ||
+            e.target === list ||
+            (e.target instanceof Element && e.target.classList.contains("ned-tail"))
+          )
+        )
+          return;
         /* the line for free writing sits where the drawing puts the writing: under the job text (after the free blocks that already follow it), before Criteria and Notes */
         let at = d.blocks.findIndex(x => x.t === "job") + 1;
         while (at < d.blocks.length && !FIXED[d.blocks[at].t]) at++;
@@ -1592,7 +1874,7 @@ export function start() {
         insertAt(at, b, { focus: true });
       });
       /* ----- the slash menu ----- */
-      function slashCheck(t, b) {
+      function slashCheck(/** @type {HTMLElement} */ t, /** @type {DocBlock} */ b) {
         if (ro) return closeMenu();
         const off = caretOf(t);
         if (off == null) return closeMenu();
@@ -1612,12 +1894,18 @@ export function start() {
         if (menu) menu.update(t, b, pos, m[2]);
         else openMenu(t, b, pos, m[2]);
       }
-      function openMenu(t, b, pos, q) {
+      function openMenu(
+        /** @type {HTMLElement} */ t,
+        /** @type {DocBlock} */ b,
+        /** @type {number} */ pos,
+        /** @type {string} */ q
+      ) {
         const el = el$(
           `<div class="ned-sm" role="listbox" aria-label="Blocks"><div class="ned-sl"><div class="ned-hl"></div><div class="ned-si-list"></div></div></div>`
         );
         document.body.appendChild(el);
-        menu = {
+        /** @type {Menu} */
+        const mn = {
           el,
           t,
           b,
@@ -1637,41 +1925,43 @@ export function start() {
             place();
           }
         };
-        const sl = el.querySelector(".ned-sl"),
-          il = el.querySelector(".ned-si-list"),
-          hl = el.querySelector(".ned-hl");
+        menu = mn;
+        const sl = hold(el, ".ned-sl"),
+          il = hold(el, ".ned-si-list"),
+          hl = hold(el, ".ned-hl");
         const fill = () => {
-          menu.items = slashFilter(menu.q);
-          il.innerHTML = menu.items.length
-            ? menu.items
+          mn.items = slashFilter(mn.q);
+          il.innerHTML = mn.items.length
+            ? mn.items
                 .map(
                   (s, i) =>
-                    `<button class="ned-si${i === menu.sel ? " on" : ""}" data-i="${i}" data-k="${s.k}" role="option" tabindex="-1"><span class="g">${IC[s.g] ? ic(s.g) : esc(s.g)}</span><span class="tx"><b>${esc(s.l)}</b><small>${esc(s.h)}</small></span></button>`
+                    `<button class="ned-si${i === mn.sel ? " on" : ""}" data-i="${i}" data-k="${s.k}" role="option" tabindex="-1"><span class="g">${IC[s.g] ? ic(s.g) : esc(s.g)}</span><span class="tx"><b>${esc(s.l)}</b><small>${esc(s.h)}</small></span></button>`
                 )
                 .join("")
-            : `<div class="ned-sn">No block matches “${esc(menu.q)}”</div>`;
-          hl.style.display = menu.items.length ? "" : "none";
+            : `<div class="ned-sn">No block matches “${esc(mn.q)}”</div>`;
+          hl.style.display = mn.items.length ? "" : "none";
           moveHl(true);
         };
+        /** @param {boolean} [instant] */
         const moveHl = instant => {
           hl.style.transition = instant ? "none" : "";
-          hl.style.transform = `translateY(${menu.sel * 40}px)`;
+          hl.style.transform = `translateY(${mn.sel * 40}px)`;
           if (instant) {
             void hl.offsetWidth;
             hl.style.transition = "";
           }
-          il.querySelectorAll(".ned-si").forEach((n, i) => n.classList.toggle("on", i === menu.sel));
-          const n = il.children[menu.sel];
-          if (n && n.scrollIntoView) {
+          il.querySelectorAll(".ned-si").forEach((n, i) => n.classList.toggle("on", i === mn.sel));
+          const n = il.children[mn.sel];
+          if (n instanceof HTMLElement) {
             const top = n.offsetTop,
               h = n.offsetHeight;
             if (top < sl.scrollTop) sl.scrollTop = top;
             else if (top + h > sl.scrollTop + sl.clientHeight) sl.scrollTop = top + h - sl.clientHeight;
           }
         };
-        menu.moveHl = moveHl;
+        mn.moveHl = moveHl;
         const place = () => {
-          const cr = caretRect(menu.t),
+          const cr = caretRect(mn.t),
             w = 288;
           const left = clamp(cr.left, 8, innerWidth - w - 8);
           const below = innerHeight - cr.bottom - 14,
@@ -1703,30 +1993,30 @@ export function start() {
           }
           raf = requestAnimationFrame(watch);
         };
-        menu.off = () => {
+        mn.off = () => {
           if (raf) cancelAnimationFrame(raf);
           raf = 0;
         };
         raf = requestAnimationFrame(watch);
         on(il, "pointermove", e => {
-          const n = e.target.closest(".ned-si");
-          if (n && +n.dataset.i !== menu.sel) {
-            menu.sel = +n.dataset.i;
+          const n = closest(e, ".ned-si");
+          if (n && Number(n.dataset.i) !== mn.sel) {
+            mn.sel = Number(n.dataset.i);
             moveHl();
           }
         });
         on(il, "pointerdown", e => {
-          if (e.target.closest(".ned-si")) e.preventDefault();
+          if (closest(e, ".ned-si")) e.preventDefault();
         });
         on(il, "click", e => {
-          const n = e.target.closest(".ned-si");
+          const n = closest(e, ".ned-si");
           if (n) {
-            menu.sel = +n.dataset.i;
+            mn.sel = Number(n.dataset.i);
             pick();
           }
         });
-        menu.place = place;
-        menu.q = q;
+        mn.place = place;
+        mn.q = q;
         fill();
         place();
         el.classList.add("ned-sm-in");
@@ -1737,36 +2027,40 @@ export function start() {
         menu.el.remove();
         menu = null;
       }
-      function menuKey(e, t, b) {
+      function menuKey(/** @type {KeyboardEvent} */ e, /** @type {HTMLElement} */ t, /** @type {DocBlock} */ b) {
+        const mn = menu;
+        if (!mn) return false;
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          const n = menu.items.length;
+          const n = mn.items.length;
           if (n) {
-            menu.sel = (menu.sel + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
-            menu.moveHl();
+            mn.sel = (mn.sel + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+            mn.moveHl?.();
           }
           return true;
         }
         if (e.key === "Enter" || e.key === "Tab") {
           e.preventDefault();
-          if (menu.items.length) pick();
+          if (mn.items.length) pick();
           else closeMenu();
           return true;
         }
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
-          ph = { id: b.id, pos: menu.pos };
+          ph = { id: b.id, pos: mn.pos };
           closeMenu();
           return true;
         }
         return false;
       }
       function pick() {
-        const it = menu.items[menu.sel];
+        const mn = menu;
+        if (!mn) return;
+        const it = mn.items[mn.sel];
         if (!it) return;
-        const { t, b, pos } = menu,
-          off = caretOf(t) == null ? t.textContent.length : caretOf(t),
+        const { t, b, pos } = mn,
+          off = caretOf(t) ?? (t.textContent || "").length,
           x = t.textContent;
         closeMenu();
         t.textContent = x.slice(0, pos) + x.slice(off);
@@ -1775,7 +2069,7 @@ export function start() {
         setCaret(t, pos);
         runCmd(it.k, b);
       }
-      function runCmd(k, b) {
+      function runCmd(/** @type {string} */ k, /** @type {DocBlock} */ b) {
         const fixed = !!FIXED[b.t],
           empty = !b.x;
         if (TEXTT[k]) {
@@ -1785,6 +2079,7 @@ export function start() {
             } else turn(b, k);
             focusBlock(b.id);
           } else {
+            /** @type {DocBlock} */
             const nb = { id: uid(), t: k, x: "" };
             if (k === "todo") nb.c = false;
             after(b.id, nb, { focus: true });
@@ -1794,6 +2089,7 @@ export function start() {
         const at = fixed || !empty ? b.id : null,
           pos = at ? idx(at) + 1 : idx(b.id);
         if (k === "div") {
+          /** @type {DocBlock} */
           const nb = { id: uid(), t: "div" };
           if (!at) {
             d.blocks.splice(idx(b.id), 1, nb);
@@ -1810,6 +2106,7 @@ export function start() {
           return;
         }
         if (k === "rec") {
+          /** @type {DocBlock} */
           const nb = {
             id: uid(),
             t: "rec",
@@ -1834,7 +2131,7 @@ export function start() {
           }
           {
             const r = rows.get(nb.id),
-              i = r && r.querySelector("[data-ned-link]");
+              /** @type {HTMLElement | null} */ i = r ? r.querySelector("[data-ned-link]") : null;
             if (i) i.focus();
           }
           return;
@@ -1844,7 +2141,7 @@ export function start() {
           return;
         }
       }
-      const prevOf = bid => {
+      const prevOf = (/** @type {string} */ bid) => {
         const i = idx(bid);
         return d.blocks[i - 1] ? d.blocks[i - 1].id : null;
       };
@@ -1852,8 +2149,8 @@ export function start() {
         document,
         "pointerdown",
         e => {
-          if (menu && !menu.el.contains(e.target)) closeMenu();
-          if (bm && !bm.el.contains(e.target) && !e.target.closest("[data-ned-grip]")) closeBm();
+          if (menu && !inside(menu.el, e)) closeMenu();
+          if (bm && !inside(bm.el, e) && !closest(e, "[data-ned-grip]")) closeBm();
         },
         true
       );
@@ -1861,7 +2158,7 @@ export function start() {
         window,
         "scroll",
         e => {
-          if ((menu && menu.el.contains(e.target)) || (bm && bm.el.contains(e.target))) return;
+          if ((menu && inside(menu.el, e)) || (bm && inside(bm.el, e))) return;
           if (menu && menu.place) menu.place();
           if (bm && performance.now() - bm.t0 > 300)
             closeBm(); /* a scroll that lands just after the grip click (the page scrolled the grip into view) must not close the menu it opened */
@@ -1874,9 +2171,9 @@ export function start() {
       });
       /* ----- the grip: a click opens the block menu, a drag moves the block ----- */
       on(list, "pointerdown", e => {
-        const g = e.target.closest("[data-ned-grip]");
+        const g = closest(e, "[data-ned-grip]");
         if (!g || e.button !== 0) return;
-        const row = g.closest(".ned-b");
+        const row = ancestor(g, ".ned-b");
         beginDrag(e, row, g);
       });
       function closeBm() {
@@ -1885,7 +2182,7 @@ export function start() {
           bm = null;
         }
       }
-      function openBm(row, g) {
+      function openBm(/** @type {HTMLElement} */ row, /** @type {HTMLElement} */ g) {
         closeBm();
         const b = byId(row.dataset.id);
         if (!b) return;
@@ -1901,28 +2198,30 @@ export function start() {
         el.style.top = (gr.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, gr.top - hh - 6) : gr.bottom + 6) + "px";
         bm = { el, id: b.id, t0: performance.now() };
         el.addEventListener("click", e => {
-          const bt = e.target.closest(".ned-bi");
-          if (!bt || bt.disabled) return;
+          const bt = closest(e, ".ned-bi");
+          if (!(bt instanceof HTMLButtonElement) || bt.disabled) return;
           const a = bt.dataset.a,
-            bb = byId(bm.id);
+            bb = byId(b.id);
           if (a === "turn") {
-            const tt = el.querySelector(".ned-bt");
+            const tt = hold(el, ".ned-bt");
             tt.hidden = !tt.hidden;
             return;
           }
+          if (!bb) return;
           if (a === "to") {
-            turn(bb, bt.dataset.k);
+            turn(bb, bt.dataset.k || "");
             closeBm();
             return;
           }
           if (a === "del") {
             const i = del(bb.id);
             closeBm();
-            const nb = d.blocks[Math.max(0, i - 1)];
+            const nb = i === undefined ? undefined : d.blocks[Math.max(0, i - 1)];
             if (nb && (TEXTT[nb.t] || nb.t === "job")) focusBlock(nb.id, "end");
             return;
           }
           if (a === "dup") {
+            /** @type {DocBlock} */
             const c = JSON.parse(JSON.stringify(bb));
             c.id = uid();
             if (c.actions)
@@ -1946,7 +2245,7 @@ export function start() {
           }
         });
       }
-      function move(from, to) {
+      function move(/** @type {number} */ from, /** @type {number} */ to) {
         if (to < 0 || to >= d.blocks.length || from === to) return;
         const [b] = d.blocks.splice(from, 1);
         d.blocks.splice(to, 0, b);
@@ -1958,21 +2257,28 @@ export function start() {
         }
         touch("reorder");
       }
-      function beginDrag(e, row, g) {
+      function beginDrag(/** @type {PointerEvent} */ e, /** @type {HTMLElement} */ row, /** @type {HTMLElement} */ g) {
         const x0 = e.clientX,
           y0 = e.clientY;
         let active = false,
+          /** @type {DOMRect[]} */
           rects,
+          /** @type {number} */
           from,
+          /** @type {number} */
           h,
+          /** @type {number} */
           tgt,
+          /** @type {HTMLElement[]} */
           others,
+          /** @type {number} */
           lineY,
+          /** @type {DOMRect} */
           lrect;
-        const items = () => [...list.querySelectorAll(":scope > .ned-b:not(.ned-out)")];
+        const items = () => bRows();
         const line = document.createElement("div");
         line.className = "ned-line";
-        const mv = ev => {
+        const mv = (/** @type {PointerEvent} */ ev) => {
           const dy = ev.clientY - y0;
           if (!active) {
             if (Math.hypot(ev.clientX - x0, dy) < 4) return;
@@ -2010,7 +2316,7 @@ export function start() {
           if (tgt === from) lineY = rects[from].top - lrect.top;
           line.style.transform = `translateY(${lineY}px)`;
         };
-        const up = ev => {
+        const up = (/** @type {PointerEvent} */ ev) => {
           g.removeEventListener("pointermove", mv);
           g.removeEventListener("pointerup", up);
           g.removeEventListener("pointercancel", up);
@@ -2053,17 +2359,22 @@ export function start() {
       picker.tabIndex = -1;
       root.appendChild(picker);
       picker.addEventListener("change", () => {
-        const fs = [...picker.files],
+        const fs = [...(picker.files || [])],
           at = adding;
         picker.value = "";
         adding = null;
         if (fs.length) addFiles(fs, at && at.after, at && at.replace);
       });
+      /**
+       * @param {string | null} afterId
+       * @param {string | null} replaceId
+       */
       function pickFile(afterId, replaceId) {
         adding = { after: afterId, replace: replaceId };
         picker.click();
       }
-      const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+      const hasFiles = (/** @type {DragEvent} */ e) =>
+        e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
       let dz = 0;
       on(wrap, "dragenter", e => {
         if (ro || !hasFiles(e)) return;
@@ -2073,7 +2384,7 @@ export function start() {
       on(wrap, "dragover", e => {
         if (ro || !hasFiles(e)) return;
         e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
       });
       on(wrap, "dragleave", e => {
         if (!hasFiles(e)) return;
@@ -2085,15 +2396,15 @@ export function start() {
         e.preventDefault();
         dz = 0;
         card.classList.remove("ned-dzon");
-        const rs = [...list.querySelectorAll(":scope > .ned-b:not(.ned-out)")];
+        const rs = bRows();
         let at = null;
         for (const r of rs) {
           const q = r.getBoundingClientRect();
           if (q.top + q.height / 2 < e.clientY) at = r.dataset.id;
         }
-        addFiles([...e.dataTransfer.files], at || (d.blocks[0] && d.blocks[0].id));
+        addFiles([...(e.dataTransfer?.files || [])], at || (d.blocks[0] && d.blocks[0].id));
       });
-      function notice(msg) {
+      function notice(/** @type {string} */ msg) {
         const n = el$(
           `<div class="ned-notice" role="alert"><span class="ni">${ic("file")}</span><span class="nt">${esc(msg)}</span><button class="ned-x" aria-label="Dismiss">${ic("x")}</button></div>`
         );
@@ -2102,9 +2413,14 @@ export function start() {
           n.classList.add("out");
           setTimeout(() => n.remove(), 160);
         };
-        n.querySelector("button").onclick = gone;
+        hold(n, "button").onclick = gone;
         setTimeout(gone, 9000);
       }
+      /**
+       * @param {File[]} files
+       * @param {string | null} [afterId]
+       * @param {string | null} [replaceId]
+       */
       function addFiles(files, afterId, replaceId) {
         let ref = afterId || (d.blocks.find(b => b.t === "job") || d.blocks[0]).id;
         files.forEach(file => {
@@ -2126,6 +2442,7 @@ export function start() {
             ready: false
           };
           d.files.push(f);
+          /** @type {DocBlock} */
           const nb = { id: uid(), t: "file", fid: f.id };
           if (replaceId && byId(replaceId)) {
             d.blocks.splice(idx(replaceId), 1, nb);
@@ -2140,8 +2457,8 @@ export function start() {
           touch("file");
           if (f.kind === "pdf") warmPdf();
           const row = rows.get(nb.id),
-            bar = row && row.querySelector(".ned-prog i");
-          const prog = p => {
+            /** @type {HTMLElement | null} */ bar = row ? row.querySelector(".ned-prog i") : null;
+          const prog = (/** @type {number} */ p) => {
             if (bar) bar.style.transform = `scaleX(${p})`;
           };
           const fr = new FileReader();
@@ -2159,7 +2476,9 @@ export function start() {
             touch();
           };
           fr.onload = () => {
-            const u = new Uint8Array(fr.result);
+            const res = fr.result;
+            if (!(res instanceof ArrayBuffer)) return;
+            const u = new Uint8Array(res);
             bytesC.set(f.id, u);
             prog(0.9);
             if (ST && !ST.off) {
@@ -2174,7 +2493,7 @@ export function start() {
               const r = rows.get(nb.id);
               if (r) {
                 r.classList.add("ready");
-                r.querySelector(".ned-fm").textContent = `${KIND[f.kind]} · ${fmtSize(f.size)}`;
+                hold(r, ".ned-fm").textContent = `${KIND[f.kind]} · ${fmtSize(f.size)}`;
               }
             }, 220);
             touch("file");
@@ -2182,56 +2501,57 @@ export function start() {
           fr.readAsArrayBuffer(file);
         });
       }
-      function fillFile(r, b) {
+      function fillFile(/** @type {HTMLElement} */ r, /** @type {DocBlock} */ b) {
         const f = fileOf(b.fid) || { name: "File not found", kind: "other", size: 0, ready: true },
-          c = r.querySelector(".ned-bc");
+          c = hold(r, ".ned-bc");
         if (f.ready !== false) r.classList.add("ready");
         c.innerHTML = `<div class="ned-file" tabindex="0" role="button" data-ned-fid="${esc(b.fid)}" aria-label="Open ${esc(f.name)}"><span class="ned-fi k-${f.kind}">${ic(KIC[f.kind] || "file")}</span><span class="ned-ft"><b>${esc(f.name)}</b><small class="ned-fm">${f.ready === false ? "Adding" : `${KIND[f.kind]} · ${fmtSize(f.size)}`}</small></span><span class="ned-fo">Open${ic("chr")}</span><span class="ned-prog"><i></i></span></div>`;
       }
       on(list, "click", e => {
-        const f = e.target.closest("[data-ned-fid]");
-        if (f) openV(f.dataset.nedFid);
+        const f = closest(e, "[data-ned-fid]");
+        if (f) openV(f.dataset.nedFid || "");
       });
       on(list, "keydown", e => {
-        const f = e.target.closest("[data-ned-fid]");
+        const f = closest(e, "[data-ned-fid]");
         if (f && e.target === f && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          openV(f.dataset.nedFid);
+          openV(f.dataset.nedFid || "");
         }
       });
       on(
         list,
         "pointerenter",
         e => {
-          const f = e.target.closest && e.target.closest("[data-ned-fid]");
+          const f = closest(e, "[data-ned-fid]");
           if (f) {
-            const fl = fileOf(f.dataset.nedFid);
+            const fl = fileOf(f.dataset.nedFid || "");
             if (fl && fl.kind === "pdf") warmPdf();
           }
         },
         true
       );
       /* ----- recordings: a link, a date, a length, the summary and the action points (filled by hand in this version) ----- */
-      const isMediaLink = l => /\.(mp3|wav|m4a|ogg|aac|mp4|webm|mov)(\?|#|$)/i.test(l || "") || /^blob:/.test(l || "");
-      function recHTML(b) {
+      const isMediaLink = (/** @type {string | null | undefined} */ l) =>
+        /\.(mp3|wav|m4a|ogg|aac|mp4|webm|mov)(\?|#|$)/i.test(l || "") || /^blob:/.test(l || "");
+      function recHTML(/** @type {DocBlock} */ b) {
         const has = !!b.link,
           sync0 = b.source === "nexus-recorder",
           RO = sync0 ? " readonly" : "";
         if (!has)
           return `<div class="ned-rec ask"><span class="ned-fi k-audio">${ic("mic")}</span><div class="ned-rl"><b>Recording</b><input class="ned-in" data-ned-link data-ned-first placeholder="Paste the link to the meeting recording, then press Enter" aria-label="Link to the meeting recording" value=""></div></div>`;
-        return `<div class="ned-rec"><div class="ned-rh"><span class="ned-fi k-audio">${ic("mic")}</span><div class="ned-rt"><input class="ned-in ttl" data-ned-f="title" value="${esc(b.title)}" placeholder="Title of the meeting" aria-label="Title"${RO}>${sync0 ? `<span class="ned-tag">From the meeting recorder</span>` : ""}<small><a class="ned-lk" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${esc(b.link.replace(/^https?:\/\//, "").slice(0, 60))}</a></small></div><button class="ned-btn sm" data-ned-playrec>${ic("play")}Play</button></div>
+        return `<div class="ned-rec"><div class="ned-rh"><span class="ned-fi k-audio">${ic("mic")}</span><div class="ned-rt"><input class="ned-in ttl" data-ned-f="title" value="${esc(b.title)}" placeholder="Title of the meeting" aria-label="Title"${RO}>${sync0 ? `<span class="ned-tag">From the meeting recorder</span>` : ""}<small><a class="ned-lk" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${esc((b.link || "").replace(/^https?:\/\//, "").slice(0, 60))}</a></small></div><button class="ned-btn sm" data-ned-playrec>${ic("play")}Play</button></div>
         <div class="ned-rm"><label>Date<input class="ned-in" data-ned-f="startedAt" value="${esc(b.startedAt)}" placeholder="2 December"${RO}></label><label>Length in minutes<input class="ned-in" data-ned-f="durMin" value="${b.durationSec ? Math.round(b.durationSec / 60) : ""}" placeholder="25"${RO}></label></div>
         <label class="ned-rs">Summary<textarea class="ned-in" rows="2" data-ned-f="summary" placeholder="What was said, in a few lines"${RO}>${esc(b.summary)}</textarea></label>
         <div class="ned-ap"><span class="ned-lab">Action points</span>${(b.actions || []).map(t => recTodo(t)).join("")}${sync0 ? "" : `<button class="ned-btn ghost sm" data-ned-addap>${ic("plus")}Add an action point</button>`}</div></div>`;
       }
       let recRO = false;
-      const recTodo = t =>
+      const recTodo = (/** @type {DocAction} */ t) =>
         `<div class="ned-td${t.done ? " done" : ""}" data-tid="${esc(t.id)}"><button class="ned-ck${t.done ? " on" : ""}" data-ned-tck role="checkbox" aria-checked="${!!t.done}" aria-label="Done">${ic("check")}</button><input class="ned-in bare" data-ned-tx value="${esc(t.text)}" placeholder="Action point" aria-label="Action point"${recRO ? " readonly" : ""}></div>`;
-      function fillRec(r, b) {
+      function fillRec(/** @type {HTMLElement} */ r, /** @type {DocBlock} */ b) {
         recRO = b.source === "nexus-recorder";
-        r.querySelector(".ned-bc").innerHTML = recHTML(b);
+        hold(r, ".ned-bc").innerHTML = recHTML(b);
       }
-      function redrawRec(bid) {
+      function redrawRec(/** @type {string} */ bid) {
         const r = rows.get(bid),
           b = byId(bid);
         if (r && b) {
@@ -2240,12 +2560,12 @@ export function start() {
         }
       }
       on(list, "keydown", e => {
-        const i = e.target.closest("[data-ned-link]");
+        const i = closestIn(e, "[data-ned-link]");
         if (i && e.key === "Enter") {
           e.preventDefault();
-          const b = byId(i.closest(".ned-b").dataset.id),
+          const b = byId(ancestor(i, ".ned-b").dataset.id),
             v = i.value.trim();
-          if (!v) return;
+          if (!v || !b) return;
           b.link = v;
           b.actions = b.actions || [];
           b.source = b.source || "manual";
@@ -2253,23 +2573,28 @@ export function start() {
           redrawRec(b.id);
           fire("file");
           const r = rows.get(b.id),
-            t = r && r.querySelector('[data-ned-f="title"]');
+            /** @type {HTMLElement | null} */ t = r ? r.querySelector('[data-ned-f="title"]') : null;
           if (t) t.focus();
         }
       });
       on(list, "input", e => {
         const t = e.target;
-        const row = t.closest && t.closest(".ned-b");
+        if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement)) return;
+        /** @type {HTMLElement | null} */
+        const row = t.closest(".ned-b");
         if (!row) return;
         const b = byId(row.dataset.id);
         if (!b || b.t !== "rec") return;
         if (t.dataset.nedF) {
           if (b.source === "nexus-recorder") return;
           if (t.dataset.nedF === "durMin") b.durationSec = Math.max(0, Math.round((+t.value || 0) * 60));
-          else b[t.dataset.nedF] = t.value;
+          else {
+            const k = t.dataset.nedF;
+            if (k === "title" || k === "startedAt" || k === "summary") b[k] = t.value;
+          }
           touch();
         } else if (t.matches("[data-ned-tx]")) {
-          const td = (b.actions || []).find(x => x.id === t.closest(".ned-td").dataset.tid);
+          const td = (b.actions || []).find(x => x.id === ancestor(t, ".ned-td").dataset.tid);
           if (td) {
             td.text = t.value;
             touch();
@@ -2278,43 +2603,46 @@ export function start() {
         }
       });
       on(list, "click", e => {
-        const row = e.target.closest(".ned-b");
+        const row = closest(e, ".ned-b");
         if (!row) return;
         const b = byId(row.dataset.id);
         if (!b || b.t !== "rec") return;
-        if (e.target.closest("[data-ned-tck]")) {
-          const td = b.actions.find(x => x.id === e.target.closest(".ned-td").dataset.tid);
+        if (closest(e, "[data-ned-tck]")) {
+          const td = (b.actions || []).find(x => x.id === must(e, ".ned-td").dataset.tid);
           if (td) {
             td.done = !td.done;
-            const n = e.target.closest(".ned-td");
+            const n = must(e, ".ned-td");
             n.classList.toggle("done", td.done);
-            const k = n.querySelector(".ned-ck");
+            const k = hold(n, ".ned-ck");
             k.classList.toggle("on", td.done);
             k.setAttribute("aria-checked", String(td.done));
             touch();
             if (V && V.rec === b.id) refreshVAp();
           }
-        } else if (e.target.closest("[data-ned-addap]")) {
+        } else if (closest(e, "[data-ned-addap]")) {
           const td = { id: uid(), text: "", done: false };
+          if (!b.actions) b.actions = [];
           b.actions.push(td);
-          const bt = e.target.closest("[data-ned-addap]");
+          const bt = must(e, "[data-ned-addap]");
           bt.insertAdjacentHTML("beforebegin", recTodo(td));
-          bt.previousElementSibling.querySelector("input").focus();
+          const added = bt.previousElementSibling;
+          if (added) hold(added, "input").focus();
           touch();
-        } else if (e.target.closest("[data-ned-playrec]")) openV("rec:" + b.id);
+        } else if (closest(e, "[data-ned-playrec]")) openV("rec:" + b.id);
       });
       on(list, "keydown", e => {
-        const i = e.target.closest("[data-ned-tx]");
+        const i = closestIn(e, "[data-ned-tx]");
         if (i && e.key === "Enter") {
           e.preventDefault();
-          i.closest(".ned-ap").querySelector("[data-ned-addap]").click();
+          hold(ancestor(i, ".ned-ap"), "[data-ned-addap]").click();
         }
       });
       /* ----- the fixed parts: Job, Criteria, Notes ----- */
-      const partHead = (icn, title, right) =>
+      /** @param {string} [right] */
+      const partHead = (/** @type {string} */ icn, /** @type {string} */ title, right) =>
         `<h2 class="ned-ph">${ic(icn)}<span>${title}</span><span class="sp"></span>${right || ""}</h2>`;
-      function fillJob(r, b) {
-        const c = r.querySelector(".ned-bc");
+      function fillJob(/** @type {HTMLElement} */ r, /** @type {DocBlock} */ b) {
+        const c = hold(r, ".ned-bc");
         c.innerHTML = partHead("doc", "Job");
         {
           const jn = typeof ctx.jobNote === "function" ? ctx.jobNote() : "";
@@ -2324,7 +2652,10 @@ export function start() {
         t.classList.add("ned-job");
         t.dataset.ph = "Paste the job description, or write the need in a few lines. Type “/” for blocks.";
         c.appendChild(t);
-        const started = !!(need && (need.started || need.boId || need.jobText || need.found > 0 || needPeople() > 0));
+        const started = !!(
+          need &&
+          (need.started || need.boId || need.jobText || (need.found || 0) > 0 || needPeople() > 0)
+        );
         if (!b.x && !ro && started)
           c.insertBefore(
             el$(`<p class="ned-quiet" data-ned-quiet>No job description yet. Paste it or write it.</p>`),
@@ -2335,7 +2666,7 @@ export function start() {
             `<div class="ned-starts"><button class="ned-start" data-way="crm">${ic("db")}<b>From a CRM request</b><small>The client, the title and the text come with it.</small></button><button class="ned-start" data-way="paste">${ic("notes")}<b>Paste a job description</b><small>${esc(APPBRAND.name)} reads it and drafts the criteria.</small></button><button class="ned-start" data-way="write">${ic("pen")}<b>Write it yourself</b><small>Start with a title and a few lines.</small></button></div><div class="ned-slot"></div>`
           );
           c.insertBefore(s, t);
-          c.appendChild(s.nextElementSibling);
+          if (s.nextElementSibling) c.appendChild(s.nextElementSibling);
         }
         jobBnote(c, b);
         btView();
@@ -2346,7 +2677,7 @@ export function start() {
         const q = need && need.boId && need.bq;
         return q && typeof q === "object" && (q.job === "none" || q.job === "criteria") ? q.job : null;
       };
-      function jobBnote(c, b) {
+      function jobBnote(/** @type {HTMLElement | null} */ c, /** @type {DocBlock} */ b) {
         if (!c) return;
         c.querySelectorAll("[data-ned-bnote]").forEach(x => x.remove());
         const f = jobFrom(),
@@ -2367,11 +2698,11 @@ export function start() {
           );
       }
       on(list, "click", e => {
-        const s = e.target.closest("[data-way]");
+        const s = closest(e, "[data-way]");
         if (!s) return;
         const way = s.dataset.way,
-          row = s.closest(".ned-b"),
-          t = row.querySelector(".ned-job");
+          row = ancestor(s, ".ned-b"),
+          t = hold(row, ".ned-job");
         row.querySelectorAll(".ned-start").forEach(n => n.classList.toggle("on", n === s));
         if (!ro && !VO) {
           d.start = way;
@@ -2384,15 +2715,17 @@ export function start() {
         fire("start", { way, slot: row.querySelector(".ned-slot") });
       });
       on(list, "input", e => {
-        const t = e.target.closest && e.target.closest(".ned-job");
+        const t = closest(e, ".ned-job");
         if (!t) return;
-        const row = t.closest(".ned-b"),
+        const row = ancestor(t, ".ned-b"),
           st = row.querySelector(".ned-starts"),
-          qu = row.querySelector("[data-ned-quiet]");
+          /** @type {HTMLElement | null} */ qu = row.querySelector("[data-ned-quiet]");
         if (qu) qu.hidden = !!t.textContent.trim();
-        row.querySelectorAll("[data-ned-bnote]").forEach(x => {
-          x.hidden = x.dataset.nedBnote === "none" ? !!t.textContent.trim() : !t.textContent.trim();
-        });
+        [...row.querySelectorAll("[data-ned-bnote]")]
+          .filter(n => n instanceof HTMLElement)
+          .forEach(x => {
+            x.hidden = x.dataset.nedBnote === "none" ? !!t.textContent.trim() : !t.textContent.trim();
+          });
         if (st && t.textContent && !st.classList.contains("gone")) {
           st.classList.add("gone");
           setTimeout(() => {
@@ -2406,10 +2739,29 @@ export function start() {
       });
       /* Criteria: the existing model (X.model.crit), never copied. Weights follow each other so the total stays 100. */
       const M = () => X && X.model,
-        wOf = c => M().S.w[c.id] || 0,
-        tot = () => (view() || M()).scored.reduce((a, c) => a + wOf(c), 0) || 1,
-        share = c => Math.round((wOf(c) * 100) / tot());
+        wOf = (/** @type {Criterion} */ c) => Mm().S.w[c.id] || 0,
+        tot = () => (view() || Mm()).scored.reduce((a, c) => a + wOf(c), 0) || 1,
+        share = (/** @type {Criterion} */ c) => Math.round((wOf(c) * 100) / tot());
       /* a need the page says has no criteria of its own (the invented data holds one model): the empty state, never another need's criteria */
+      /* the model, the view and the needs object where the code already reads into them without a check: it fails the same way when they are not there */
+      const Mm = () => {
+        const m = M();
+        if (!m) throw new TypeError("no model");
+        return m;
+      };
+      const Vw = () => {
+        const v = view();
+        if (!v) throw new TypeError("no view");
+        return v;
+      };
+      const Vn = () => {
+        if (!V) throw new TypeError("no viewer");
+        return V;
+      };
+      const Xn = () => {
+        if (!X) throw new TypeError("no needs");
+        return X;
+      };
       const noCrit = () => typeof ctx.noCriteria === "function" && !!ctx.noCriteria();
       /* view() is what the
        Brief shows: null for none, else the model. */
@@ -2424,7 +2776,7 @@ export function start() {
       };
       let first = false; /* the field opened by "Add a criterion" on a need that shows none */
       /* crit-clear C4: the definition and the source of a criterion, as stored (an older criterion has no origin: its definition only) */
-      const ccSrc = c =>
+      const ccSrc = (/** @type {Criterion} */ c) =>
         c.origin === "assumed"
           ? `Suggested by ${APPBRAND.name}, not in the text`
           : c.origin === "stated"
@@ -2432,16 +2784,16 @@ export function start() {
               ? `From the job text: "${c.quote}"`
               : "From the job text"
             : "";
-      const ccTip = c => {
+      const ccTip = (/** @type {Criterion} */ c) => {
         const d = String(c.def || "").trim(),
           s = ccSrc(c);
         return d && s ? d + (/[.!?]$/.test(d) ? " " : ". ") + s : d || s;
       };
-      const ccTipA = c => {
+      const ccTipA = (/** @type {Criterion} */ c) => {
         const t = ccTip(c);
         return t ? ` data-tip="${esc(t)}" tabindex="0"` : "";
       };
-      const ccWhat = c => {
+      const ccWhat = (/** @type {Criterion} */ c) => {
         const t = String(c.what || c.def || "").trim();
         return t &&
           t.toLowerCase() !==
@@ -2452,6 +2804,7 @@ export function start() {
           : "";
       }; /* a line that only repeats the name is not drawn */
       /* crit-clear C5: "Draft again from the job text" (Edit state, an open need with a job text). rd: null, "busy" or "fail" */
+      /** @type {"busy" | "fail" | null} */
       let rd = null;
       const jobTxt = () => {
         const t = String((need && need.jobText) || "").trim();
@@ -2465,8 +2818,9 @@ export function start() {
         !!(X && typeof X.needOpen === "function" ? X.needOpen(need) : need) &&
         !!jobTxt() &&
         !!(ST && !ST.off && typeof ST.ai === "function");
-      const ccCount = l => `${l.filter(c => c.must).length} must-have, ${l.filter(c => !c.must).length} scored`;
-      const ccCol = (k, title, l) =>
+      const ccCount = (/** @type {CcRow[]} */ l) =>
+        `${l.filter(c => c.must).length} must-have, ${l.filter(c => !c.must).length} scored`;
+      const ccCol = (/** @type {string} */ k, /** @type {string} */ title, /** @type {CcRow[]} */ l) =>
         `<section class="o01cc-col" data-o01cc-col="${k}"><div class="o01cc-ch"><h4>${title}</h4><span class="o01cc-n" data-o01cc-n>${ccCount(l)}</span></div><ul>${l.map(c => `<li data-o01cc-item><span class="o01cc-k">${ic(c.must ? "check" : "sliders")}</span><span class="o01cc-t"><b>${esc(c.name)}</b>${c.what || c.def ? `<small>${esc(c.what || c.def)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
       async function redraft() {
         if (rd === "busy") return;
@@ -2476,9 +2830,11 @@ export function start() {
         } /* the need was closed while its Brief stayed open: the button goes */
         rd = "busy";
         redrawCrit();
+        /** @type {{ criteria?: AiCriterion[], sample?: boolean } | null} */
         let a = null;
         try {
-          a = await ST.ai("read-need", { text: jobTxt() });
+          const answer = await ST.ai("read-need", { text: jobTxt() });
+          a = typeof answer === "object" ? answer : null;
         } catch (e) {
           a = null;
         }
@@ -2492,8 +2848,8 @@ export function start() {
         redrawCrit();
         ccDialog(list, !!a && a.sample === true);
       }
-      function ccDialog(list, sample) {
-        const m = M(),
+      function ccDialog(/** @type {AiCriterion[]} */ list, /** @type {boolean} */ sample) {
+        const m = Mm(),
           now = m.crit.map(c => ({ name: c.name, must: !!c.must, what: c.what, def: c.def })),
           nw = list.map(c => ({
             name: String(c.name).trim(),
@@ -2520,10 +2876,12 @@ export function start() {
           }
           pop.remove();
           document.removeEventListener("keydown", esc0, true);
-          const b = rows.get("crit") && rows.get("crit").querySelector("[data-o01cc-redraft]");
+          const critRow = rows.get("crit");
+          /** @type {HTMLElement | null} */
+          const b = critRow ? critRow.querySelector("[data-o01cc-redraft]") : null;
           if (b) b.focus({ preventScroll: true });
         };
-        const esc0 = e => {
+        const esc0 = (/** @type {KeyboardEvent} */ e) => {
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -2538,22 +2896,22 @@ export function start() {
           if (e.target === pop) close();
         });
         pop.addEventListener("click", e => {
-          if (e.target.closest("[data-o01cc-keep]")) return close();
-          if (e.target.closest("[data-o01cc-replace]")) {
+          if (closest(e, "[data-o01cc-keep]")) return close();
+          if (closest(e, "[data-o01cc-replace]")) {
             close();
             replaceCrit(list);
           }
         });
-        const k = pop.querySelector("[data-o01cc-keep]");
+        const /** @type {HTMLElement | null} */ k = pop.querySelector("[data-o01cc-keep]");
         if (k) k.focus({ preventScroll: true });
       }
       /* Replace: the old criteria leave as "remove" does (dropCrit), the new ones join through X.addCrit as drafted ones, the weights are the answer's
        weights made to total 100, the criteria count as drafted (not confirmed) and a finished calibration of this need is let go */
-      function replaceCrit(list) {
+      function replaceCrit(/** @type {AiCriterion[]} */ list) {
         const m = M();
         if (!m) return;
         const old = m.crit.slice(),
-          S = X.spec;
+          S = Xn().spec;
         old.forEach(c => {
           delete m.S.w[c.id];
         });
@@ -2564,10 +2922,10 @@ export function start() {
           const ids = new Set(old.map(c => c.id));
           S._add = (S._add || []).filter(x => !ids.has(x.id));
           S._rm = [...new Set([...(S._rm || []), ...old.filter(c => !c.isNew).map(c => c.id)])];
-          if (X.save) X.save("spec");
+          if (Xn().save) Xn().save("spec");
         }
         const made =
-          X.addCrit(
+          Xn().addCrit(
             list.map(c => ({
               name: String(c.name).trim(),
               source: String(c.assess || c.name),
@@ -2590,10 +2948,10 @@ export function start() {
         });
         m.S.from = "hand";
         if (m.apply) m.apply();
-        if (X.save) X.save("model");
+        if (Xn().save) Xn().save("model");
         if (need) {
           need.critOK = null;
-          if (X.save) X.save("needs");
+          if (Xn().save) Xn().save("needs");
         }
         ed = false;
         rd = null;
@@ -2602,27 +2960,27 @@ export function start() {
       }
       function critHead() {
         const v = view();
-        if (none()) return "NONE YET";
-        const ok = X.critOK && X.critOK();
+        if (!v || none()) return "NONE YET";
+        const ok = Xn().critOK && Xn().critOK();
         return `${ed ? "EDITING" : ok ? "CONFIRMED" : "DRAFTED"} · ${v.musts.length} MUST HAVE · ${v.scored.length} SCORED`;
       }
-      function fillCrit(r) {
-        const c = r.querySelector(".ned-bc");
+      function fillCrit(/** @type {HTMLElement} */ r) {
+        const c = hold(r, ".ned-bc");
         c.innerHTML =
           partHead("crit", "Criteria", `<span class="ned-cap" data-ned-chead>${critHead()}</span>`) +
           `<div class="ned-cb" data-ned-cb></div><div class="ned-sug-host" data-ned-sug></div>`;
         drawCrit(r);
         paintSug();
       }
+      /** @param {HTMLElement} [r] */
       function drawCrit(r) {
         r = r || rows.get("crit");
         if (!r) return;
-        if (M() && M().crit)
-          critSig = M()
+        if (M() && Mm().crit)
+          critSig = Mm()
             .crit.map(c => c.id)
             .join();
-        const cb = r.querySelector("[data-ned-cb]"),
-          m = view(),
+        const cb = hold(r, "[data-ned-cb]"),
           hd = r.querySelector("[data-ned-chead]");
         if (hd) hd.textContent = critHead();
         if (none()) {
@@ -2634,14 +2992,14 @@ export function start() {
         }
         first = false;
         const musts =
-          m.musts
-            .map(
+          Vw()
+            .musts.map(
               c =>
                 `<span class="ned-chip${ed && ccWhat(c) ? " o01cc-chip" : ""}" data-crit="${esc(c.id)}"${ccTipA(c)}>${ic("check")}${ed && ccWhat(c) ? `<span class="o01cc-nm"><span>${esc(c.name)}</span>${ccWhat(c)}</span>` : esc(c.name)}${ed ? `<button class="ned-cx" data-ned-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ic("x")}</button>` : ""}</span>`
             )
             .join("") + (ed ? `<button class="ned-chip more" data-ned-more>${ic("plus")}Must have</button>` : "");
-        const rowsH = m.scored
-          .map(
+        const rowsH = Vw()
+          .scored.map(
             c =>
               `<div class="ned-cr" data-crit="${esc(c.id)}">${ed ? `<span class="ned-ch" data-ned-ch aria-hidden="true">${ic("grip")}</span>` : ""}${ed && ccWhat(c) ? `<span class="o01cc-cw"><span class="ned-cn"${ccTipA(c)}>${esc(c.name)}</span>${ccWhat(c)}</span>` : `<span class="ned-cn"${ccTipA(c)}>${esc(c.name)}${c.importance === "important" ? " · Important" : c.importance === "nice" ? " · Nice-to-have" : ""}</span>`}${ed ? `<span class="ned-stp"><button data-ned-stp="-5" aria-label="Lower the weight of ${esc(c.name)}">${ic("minus")}</button><b class="ned-pc" data-ned-pc>${share(c)}%</b><button data-ned-stp="5" aria-label="Raise the weight of ${esc(c.name)}">${ic("plus")}</button></span>` : ""}<span class="ned-trk" data-ned-trk><i style="transform:scaleX(${share(c) / 100})"></i></span>${ed ? `<button class="ned-cx" data-ned-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ic("x")}</button>` : `<b class="ned-pc" data-ned-pc>${share(c)}%</b>`}</div>`
           )
@@ -2650,27 +3008,30 @@ export function start() {
       }
       const caHTML = () =>
         `<div class="ned-ca" data-ned-ca><span class="ned-ico">${ic("pen")}</span><input class="ned-in bare" data-ned-newc placeholder="Describe a criterion in your words" aria-label="Describe a criterion in your words"><span class="ned-wr" data-ned-wr></span></div>`;
+      /** @param {boolean} [bare] */
       const addCritHTML = bare =>
         `<div class="ned-addc">${bare ? "" : caHTML()}<div class="ned-act">${bare ? `<button class="ned-btn" data-ned-first>${ic("plus")}Add a criterion</button>` : `<button class="ned-btn pri" data-ned-done>${ic("check")}Done</button><button class="ned-btn" data-ned-addc>${ic("plus")}Add a criterion</button>${canRedraft() ? `<button class="ned-btn" data-o01cc-redraft${rd === "busy" ? " disabled" : ""}>${ic("sparkles")}Draft again from the job text</button>` : ""}<span class="ned-hint">Weights always add up to 100%</span>`}</div>${bare ? "" : rd === "busy" ? `<p class="o01cc-line" data-o01cc-wait role="status"><i class="ned-spin" aria-hidden="true"></i>${esc(APPBRAND.name)} reads the job text again</p>` : rd === "fail" ? `<p class="o01cc-line o01cc-bad" data-o01cc-fail role="status">${esc(APPBRAND.name)} could not read the job text now. Your criteria are unchanged.</p>` : ""}</div>`;
       /* the field in the place of the first criterion: Enter adds and keeps it open, Escape or leaving it empty closes it */
       const firstHTML = () =>
         `<div class="ned-addc ned-first">${caHTML()}<p class="ned-hint ned-fh">Enter adds it. Esc closes.</p></div>`;
       const calOK = () =>
-        !!(!none() && K && K.P && K.P.length > 0 && needPeople() !== 0 && typeof M().read === "function");
+        !!(!none() && K && K.P && K.P.length > 0 && needPeople() !== 0 && typeof Mm().read === "function");
+      /** @param {Element | null} [r] */
       const closeFirst = r => {
         first = false;
         redrawCrit();
-        const b = r && r.querySelector("[data-ned-first]");
+        /** @type {HTMLElement | null} */
+        const b = r ? r.querySelector("[data-ned-first]") : null;
         if (b) b.focus({ preventScroll: true });
       };
       const redrawCrit = () => {
         const r = rows.get("crit");
         if (r) drawCrit(r);
       };
-      function setW(c, v) {
+      function setW(/** @type {Criterion} */ c, /** @type {number} */ v) {
         /* v is the share shown (0 to 100); the others follow so the need's total stays 100 */
-        const m = M(),
-          vs = view().scored,
+        const m = Mm(),
+          vs = Vw().scored,
           ids = vs.map(x => x.id).filter(x => x !== c.id);
         if (!ids.length) return;
         const T = 100,
@@ -2686,20 +3047,21 @@ export function start() {
         m.S.w[c.id] = wc;
         m.S.from = "hand";
         if (m.apply) m.apply();
-        if (X.save) X.save("model");
+        if (Xn().save) Xn().save("model");
         paintW();
         fire("criteria");
       }
+      /** @param {Set<string>} [flash] */
       function paintW(flash) {
         const r = rows.get("crit");
         if (!r) return;
-        const m = M();
+        const m = Mm();
         m.scored.forEach(c => {
-          const n = r.querySelector(`.ned-cr[data-crit="${CSS.escape(c.id)}"]`);
+          const /** @type {HTMLElement | null} */ n = r.querySelector(`.ned-cr[data-crit="${CSS.escape(c.id)}"]`);
           if (!n) return;
           const p = share(c),
-            pc = n.querySelector("[data-ned-pc]"),
-            tk = n.querySelector(".ned-trk i");
+            /** @type {HTMLElement | null} */ pc = n.querySelector("[data-ned-pc]"),
+            /** @type {HTMLElement | null} */ tk = n.querySelector(".ned-trk i");
           if (pc && pc.textContent !== p + "%") {
             pc.textContent = p + "%";
             if (flash || true) {
@@ -2717,7 +3079,7 @@ export function start() {
         });
       }
       function norm() {
-        const m = M(),
+        const m = Mm(),
           t = m.scored.reduce((s, c) => s + (m.S.w[c.id] || 0), 0);
         if (!t) return;
         let acc = 0;
@@ -2727,11 +3089,11 @@ export function start() {
           acc += v;
         });
       }
-      function dropCrit(cid) {
-        const m = M(),
+      function dropCrit(/** @type {string} */ cid) {
+        const m = Mm(),
           c = m.crit.find(x => x.id === cid);
         if (!c) return;
-        if (!c.must && view().scored.length < 2) {
+        if (!c.must && Vw().scored.length < 2) {
           notice("A need keeps at least one scored criterion.");
           return;
         }
@@ -2741,22 +3103,22 @@ export function start() {
         if (i > -1) l.splice(i, 1);
         delete m.S.w[cid];
         if (!c.must) norm();
-        const S = X.spec;
+        const S = Xn().spec;
         if (S) {
           S._add = (S._add || []).filter(x => x.id !== cid);
           if (!c.isNew) S._rm = [...new Set([...(S._rm || []), cid])];
-          if (X.save) X.save("spec");
+          if (Xn().save) Xn().save("spec");
         }
         m.S.from = "hand";
         if (m.apply) m.apply();
-        if (X.save) X.save("model");
+        if (Xn().save) Xn().save("model");
         redrawCrit();
         fire("criteria");
       }
-      function addCrit(text, must) {
+      function addCrit(/** @type {unknown} */ text, /** @type {boolean} */ must) {
         const t = String(text || "").trim();
         if (!t || !M()) return;
-        const made = X.addCrit([{ name: t, source: t, must: !!must }]) || [];
+        const made = Xn().addCrit([{ name: t, source: t, must: !!must }]) || [];
         ed = true;
         fire("criteria"); /* first: the page then counts this need as one with criteria of its own */
         redrawCrit();
@@ -2766,71 +3128,70 @@ export function start() {
             const n = r.querySelector(`[data-crit="${CSS.escape(c.id)}"]`);
             if (n) n.classList.add("ned-new");
           });
-        const i = r && r.querySelector("[data-ned-newc]");
+        const /** @type {HTMLElement | null} */ i = r ? r.querySelector("[data-ned-newc]") : null;
         if (i && !must) i.focus({ preventScroll: true });
       }
       on(list, "click", e => {
-        const r = e.target.closest('.ned-b[data-t="crit"]');
+        const r = closest(e, '.ned-b[data-t="crit"]');
         if (!r) return;
-        const m = M();
-        if (e.target.closest("[data-ned-first]")) {
+        if (closest(e, "[data-ned-first]")) {
           first = true;
           redrawCrit();
           const ca = r.querySelector("[data-ned-ca]"),
-            i = r.querySelector("[data-ned-newc]");
+            /** @type {HTMLElement | null} */ i = r.querySelector("[data-ned-newc]");
           if (ca) ca.classList.add("ned-new");
           if (i) i.focus({ preventScroll: true });
           return;
         }
-        if (e.target.closest("[data-ned-edit]")) {
+        if (closest(e, "[data-ned-edit]")) {
           ed = true;
           redrawCrit();
-          const i = r.querySelector("[data-ned-newc]");
-          if (i && e.target.closest("[data-ned-edit]").textContent.includes("Add")) i.focus();
+          const /** @type {HTMLElement | null} */ i = r.querySelector("[data-ned-newc]");
+          if (i && must(e, "[data-ned-edit]").textContent.includes("Add")) i.focus();
           return;
         }
-        if (e.target.closest("[data-ned-done]")) {
+        if (closest(e, "[data-ned-done]")) {
           ed = false;
           rd = null;
           redrawCrit();
           return;
         }
-        if (e.target.closest("[data-o01cc-redraft]")) {
+        if (closest(e, "[data-o01cc-redraft]")) {
           redraft();
           return;
         }
-        if (e.target.closest("[data-ned-more]")) {
-          const b = e.target.closest("[data-ned-more]");
+        if (closest(e, "[data-ned-more]")) {
+          const b = must(e, "[data-ned-more]");
           b.outerHTML = `<span class="ned-chip more open">${ic("plus")}<input class="ned-in bare" data-ned-newmust placeholder="Describe the must-have" aria-label="Describe the must-have"></span>`;
-          const i = r.querySelector("[data-ned-newmust]");
+          const i = holdOf(r, "[data-ned-newmust]", HTMLInputElement);
           i.focus();
           i.addEventListener("blur", () => {
             if (!i.value.trim()) redrawCrit();
           });
           return;
         }
-        if (e.target.closest("[data-ned-addc]")) {
-          const i = r.querySelector("[data-ned-newc]");
+        if (closest(e, "[data-ned-addc]")) {
+          const /** @type {HTMLInputElement | null} */ i = r.querySelector("[data-ned-newc]");
           if (i && i.value.trim()) addCrit(i.value, false);
           else if (i) i.focus();
           return;
         }
-        const dl = e.target.closest("[data-ned-del]");
-        if (dl) return dropCrit(dl.dataset.nedDel);
-        const sp = e.target.closest("[data-ned-stp]");
+        const dl = closest(e, "[data-ned-del]");
+        if (dl) return dropCrit(dl.dataset.nedDel || "");
+        const sp = closest(e, "[data-ned-stp]");
         if (sp) {
-          const c = m.scored.find(x => x.id === sp.closest(".ned-cr").dataset.crit);
-          if (c) setW(c, clamp(Math.round(share(c) / 5) * 5 + +sp.dataset.nedStp, 5, 80));
+          const c = Mm().scored.find(x => x.id === ancestor(sp, ".ned-cr").dataset.crit);
+          if (c) setW(c, clamp(Math.round(share(c) / 5) * 5 + Number(sp.dataset.nedStp), 5, 80));
           return;
         }
-        if (e.target.closest("[data-ned-cal]")) openCal();
+        if (closest(e, "[data-ned-cal]")) openCal();
       });
       on(list, "focusout", e => {
-        const i = e.target.closest && e.target.closest("[data-ned-newc]");
+        const i = closestIn(e, "[data-ned-newc]");
         if (i && first && none() && !i.value.trim() && i.isConnected) closeFirst();
       });
       on(list, "keydown", e => {
-        const i = e.target.closest("[data-ned-newc]");
+        const i = closestIn(e, "[data-ned-newc]");
         if (i && e.key === "Enter") {
           e.preventDefault();
           addCrit(i.value, false);
@@ -2839,7 +3200,7 @@ export function start() {
           e.stopPropagation();
           closeFirst(i.closest('.ned-b[data-t="crit"]'));
         }
-        const mu = e.target.closest("[data-ned-newmust]");
+        const mu = closestIn(e, "[data-ned-newmust]");
         if (mu && e.key === "Enter") {
           e.preventDefault();
           addCrit(mu.value, true);
@@ -2849,20 +3210,21 @@ export function start() {
         }
       });
       on(list, "pointerdown", e => {
-        const tk = e.target.closest("[data-ned-trk]");
+        const tk = closest(e, "[data-ned-trk]");
         if (!tk || !ed || e.button !== 0) return;
-        const c = M().scored.find(x => x.id === tk.closest(".ned-cr").dataset.crit);
+        const c = Mm().scored.find(x => x.id === ancestor(tk, ".ned-cr").dataset.crit);
         if (!c) return;
         e.preventDefault();
         const rc = tk.getBoundingClientRect(),
-          at = ev => clamp(Math.round(((ev.clientX - rc.left) / rc.width) * 20) * 5, 5, 80),
-          go = ev => {
+          at = (/** @type {PointerEvent} */ ev) =>
+            clamp(Math.round(((ev.clientX - rc.left) / rc.width) * 20) * 5, 5, 80),
+          go = (/** @type {PointerEvent} */ ev) => {
             const v = at(ev);
             if (v !== share(c)) setW(c, v);
           };
         go(e);
         tk.setPointerCapture(e.pointerId);
-        const mv = ev => go(ev),
+        const mv = (/** @type {PointerEvent} */ ev) => go(ev),
           up = () => {
             tk.removeEventListener("pointermove", mv);
             tk.removeEventListener("pointerup", up);
@@ -2872,24 +3234,29 @@ export function start() {
       });
       /* handles of the criteria rows move a criterion in the list */
       on(list, "pointerdown", e => {
-        const h = e.target.closest("[data-ned-ch]");
+        const h = closest(e, "[data-ned-ch]");
         if (!h || e.button !== 0) return;
         e.preventDefault();
-        const row = h.closest(".ned-cr"),
+        const row = ancestor(h, ".ned-cr"),
           bars = row.parentElement,
-          m = M(),
           y0 = e.clientY;
+        if (!bars) return;
+        const kids = () => [...bars.children].filter(n => n instanceof HTMLElement);
         let act = false,
+          /** @type {DOMRect[]} */
           rs,
+          /** @type {number} */
           from,
+          /** @type {number} */
           hh,
+          /** @type {number} */
           tgt;
-        const mv = ev => {
+        const mv = (/** @type {PointerEvent} */ ev) => {
           const dy = ev.clientY - y0;
           if (!act) {
             if (Math.abs(dy) < 3) return;
             act = true;
-            const els = [...bars.children];
+            const els = kids();
             rs = els.map(n => n.getBoundingClientRect());
             from = els.indexOf(row);
             hh = rs[from].height;
@@ -2898,7 +3265,7 @@ export function start() {
           }
           row.style.transform = `translateY(${dy}px)`;
           const c = rs[from].top + dy + hh / 2,
-            others = [...bars.children].filter(n => n !== row);
+            others = kids().filter(n => n !== row);
           tgt = others.filter((n, j) => {
             const r = rs[j < from ? j : j + 1];
             return r.top + r.height / 2 < c;
@@ -2913,7 +3280,7 @@ export function start() {
           h.removeEventListener("pointermove", mv);
           h.removeEventListener("pointerup", up);
           if (!act) return;
-          const els = [...bars.children];
+          const els = kids();
           bars.classList.remove("ned-dragging");
           els.forEach(n => {
             n.style.transition = "none";
@@ -2925,15 +3292,15 @@ export function start() {
             n.style.transition = "";
           });
           if (tgt !== from) {
-            const vs = view().scored,
-              slots = vs.map(c => m.scored.indexOf(c)),
+            const vs = Vw().scored,
+              slots = vs.map(c => Mm().scored.indexOf(c)),
               nv = vs.slice(),
               [c] = nv.splice(from, 1);
             nv.splice(tgt, 0, c);
             slots.forEach((k, j) => {
-              m.scored[k] = nv[j];
+              Mm().scored[k] = nv[j];
             });
-            if (X.save) X.save("model");
+            if (Xn().save) Xn().save("model");
             redrawCrit();
             fire("criteria");
           }
@@ -2962,6 +3329,7 @@ export function start() {
       const sugLines = () => {
         const R = RZ();
         if (!R) return null;
+        /** @type {Proposals | undefined} */
         let p;
         try {
           p = R.proposals(id);
@@ -2970,14 +3338,16 @@ export function start() {
         }
         if (!p) return null;
         const L = [
-          ...(p.weights || []).map(x => Object.assign({ k: "weights" }, x)),
-          ...(p.texts || []).map(x => Object.assign({ k: "texts" }, x)),
-          ...(p.added || []).map(x => Object.assign({ k: "added" }, x))
+          ...(p.weights || []).map((/** @type {SugWeight} */ x) =>
+            Object.assign({ k: /** @type {const} */ ("weights") }, x)
+          ),
+          ...(p.texts || []).map((/** @type {SugText} */ x) => Object.assign({ k: /** @type {const} */ ("texts") }, x)),
+          ...(p.added || []).map((/** @type {SugAdded} */ x) => Object.assign({ k: /** @type {const} */ ("added") }, x))
         ];
         return { p, L };
       };
       const KT = { weights: "weight", texts: "description", added: "new criterion" };
-      function sugLine(l) {
+      function sugLine(/** @type {SugLine} */ l) {
         const right =
           l.k === "weights"
             ? `<span class="ned-ft2" data-up="${l.to > l.from ? 1 : 0}"><s>${Math.round(l.from)}%</s>${ic("ar")}<b>${Math.round(l.to)}%</b></span>`
@@ -3001,10 +3371,11 @@ export function start() {
         const more =
           (what ? `<span class="ned-sug-x" data-ned-sugx>${what}</span>` : "") +
           (fr.length
-            ? `<button class="ned-sug-qb" data-ned-sugq aria-expanded="false">${fr.length} quote${fr.length === 1 ? "" : "s"}</button><div class="ned-sug-qs"><ul>${fr.map(q => `<li>“${esc(q)}”</li>`).join("")}</ul></div>`
+            ? `<button class="ned-sug-qb" data-ned-sugq aria-expanded="false">${fr.length} quote${fr.length === 1 ? "" : "s"}</button><div class="ned-sug-qs"><ul>${fr.map((/** @type {string} */ q) => `<li>“${esc(q)}”</li>`).join("")}</ul></div>`
             : "");
         return `<div class="ned-sug-l" data-key="${esc(l.key)}" data-k="${l.k}"><div class="ned-sug-t"><b>${esc(l.name)}</b><span class="ned-tagk">${KT[l.k]}</span><small>${esc(l.why || "")}</small>${more}</div>${right}<button class="ned-btn sm" data-ned-sugno>Refuse</button><button class="ned-btn sm" data-ned-sugok>${l.k === "added" ? "Add" : "Accept"}</button></div>`;
       }
+      /** @type {{ [state: string]: string }} */
       const QUIET = {
         asking: `${APPBRAND.name} is reading your words`,
         failed: `${APPBRAND.name} has not read your words yet`
@@ -3027,35 +3398,38 @@ export function start() {
         if (!sugOn) {
           sugOn = true;
           host.innerHTML = `<div class="ned-sug"><div class="ned-sug-h">${ic("sparkles")}<b>From your choices</b><small>${head}</small><span class="sp"></span>${D.L.length ? `<button class="ned-btn sm" data-ned-sugall="no">Refuse all</button><button class="ned-btn sm pri" data-ned-sugall="ok">Accept all</button>` : ""}</div>${D.p.sample && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="ned-sug-b">${D.L.map(sugLine).join("")}</div>${quiet}</div>`;
-          const c = host.firstChild;
+          const c = hold(host, ".ned-sug");
           if (!REDUCED()) {
             c.classList.add("ned-in");
             c.addEventListener("animationend", () => c.classList.remove("ned-in"), { once: true });
           }
           return;
         }
-        const card = host.firstChild,
-          b = card.querySelector(".ned-sug-b"),
+        const card = hold(host, ".ned-sug"),
+          b = hold(card, ".ned-sug-b"),
           keys = new Set(D.L.map(l => l.key));
-        card.querySelector(".ned-sug-h small").textContent = head;
-        b.querySelectorAll(".ned-sug-l").forEach(n => {
-          if (!keys.has(n.dataset.key)) {
-            if (REDUCED()) n.remove();
-            else {
-              n.classList.add("ned-out");
-              setTimeout(() => n.remove(), 140);
+        hold(card, ".ned-sug-h small").textContent = head;
+        [...b.querySelectorAll(".ned-sug-l")]
+          .filter(n => n instanceof HTMLElement)
+          .forEach(n => {
+            if (!keys.has(n.dataset.key || "")) {
+              if (REDUCED()) n.remove();
+              else {
+                n.classList.add("ned-out");
+                setTimeout(() => n.remove(), 140);
+              }
             }
-          }
-        });
+          });
         D.L.forEach(l => {
           if (!b.querySelector(`.ned-sug-l[data-key="${CSS.escape(l.key)}"]`)) {
             b.insertAdjacentHTML("beforeend", sugLine(l));
             const n = b.lastElementChild;
-            if (!REDUCED()) {
+            if (n && !REDUCED()) {
               n.classList.add("ned-in");
               n.addEventListener("animationend", () => n.classList.remove("ned-in"), { once: true });
             }
           } else if (l.k === "weights") {
+            /** @type {HTMLElement | null} */
             const c = b.querySelector(`.ned-sug-l[data-key="${CSS.escape(l.key)}"] .ned-ft2`);
             if (c) {
               const f = c.querySelector("s"),
@@ -3070,7 +3444,7 @@ export function start() {
         if (quiet && !q) card.insertAdjacentHTML("beforeend", quiet);
         else if (!quiet && q) q.remove();
         else if (q) q.textContent = QUIET[D.p.state];
-        const hb = card.querySelector(".ned-sug-h"),
+        const hb = hold(card, ".ned-sug-h"),
           all = hb.querySelector("[data-ned-sugall]");
         if (AiSampleLine) AiSampleLine.place(hb, !!D.p.sample);
         if (!D.L.length && all) hb.querySelectorAll("[data-ned-sugall]").forEach(n => n.remove());
@@ -3082,12 +3456,13 @@ export function start() {
           }, 140);
         }
       }
-      async function sugDecide(keys, accept) {
+      async function sugDecide(/** @type {string[]} */ keys, /** @type {boolean} */ accept) {
         const R = RZ();
         if (!R || !keys.length) return;
         const r = rows.get("crit");
+        if (!r) return;
         keys.forEach(k => {
-          const n = r.querySelector(`.ned-sug-l[data-key="${CSS.escape(k)}"]`);
+          const /** @type {HTMLElement | null} */ n = r.querySelector(`.ned-sug-l[data-key="${CSS.escape(k)}"]`);
           if (n) n.classList.add("ned-wait");
         });
         for (const k of keys) {
@@ -3112,13 +3487,13 @@ export function start() {
         } else paintW();
       }
       on(list, "click", e => {
-        if (!e.target.closest(".ned-sug")) return;
-        const all = e.target.closest("[data-ned-sugall]"),
-          qb = e.target.closest("[data-ned-sugq]");
+        if (!closest(e, ".ned-sug")) return;
+        const all = closest(e, "[data-ned-sugall]"),
+          qb = closest(e, "[data-ned-sugq]");
         if (qb) {
           const open = qb.getAttribute("aria-expanded") !== "true";
           qb.setAttribute("aria-expanded", String(open));
-          qb.closest(".ned-sug-t").classList.toggle("q-open", open);
+          ancestor(qb, ".ned-sug-t").classList.toggle("q-open", open);
           return;
         }
         if (all) {
@@ -3130,15 +3505,15 @@ export function start() {
             );
           return;
         }
-        const ok = e.target.closest("[data-ned-sugok]"),
-          no = e.target.closest("[data-ned-sugno]"),
-          l = (ok || no) && (ok || no).closest(".ned-sug-l");
-        if (l && !l.classList.contains("ned-wait")) sugDecide([l.dataset.key], !!ok);
+        const ok = closest(e, "[data-ned-sugok]"),
+          no = closest(e, "[data-ned-sugno]"),
+          /** @type {HTMLElement | null} */ l = ok || no ? ((ok || no)?.closest(".ned-sug-l") ?? null) : null;
+        if (l && !l.classList.contains("ned-wait")) sugDecide([l.dataset.key || ""], !!ok);
       });
       {
         const R = O01REASON;
         if (R && typeof R.on === "function") {
-          const un = R.on((kind, nid) => {
+          const un = R.on((/** @type {string} */ kind, /** @type {unknown} */ nid) => {
             if (!alive || (nid != null && san(nid) !== san(id))) return;
             if (kind === "proposals") {
               syncCrit();
@@ -3155,11 +3530,12 @@ export function start() {
           });
       }
       /* Notes: signed (who, when); the Notes part shows the latest three, the Notes tab (the page) shows all */
-      const noteH = n => noteMarkup(n, d.files, whoName(ctx));
+      const noteH = (/** @type {DocNote} */ n) => noteMarkup(n, d.files, whoName(ctx));
+      /** @param {number} n */
       const composerH = n =>
         `<div class="ned-comp" data-ned-comp><button class="ned-cmp" data-ned-cmp aria-label="Write a note">${ic("pen")}<span>Write a note</span><kbd>⇧N</kbd></button><div class="ned-ce" hidden><textarea class="ned-in" rows="3" data-ned-ta placeholder="Write a note. It is signed with your name and the time." aria-label="Write a note"></textarea><div class="ned-cf"><button class="ned-chipb" data-ned-ctag aria-pressed="false">${ic("check")}Client</button><span class="ned-hint">Cmd or Ctrl + Enter adds it</span><span class="sp"></span><button class="ned-btn sm" data-ned-ccancel>Cancel</button><button class="ned-btn pri sm" data-ned-csend>Add note</button></div></div></div>`;
-      function fillNotes(r) {
-        const c = r.querySelector(".ned-bc"),
+      function fillNotes(/** @type {HTMLElement} */ r) {
+        const c = hold(r, ".ned-bc"),
           all = notesOf(id);
         c.innerHTML =
           partHead(
@@ -3171,18 +3547,19 @@ export function start() {
           `<div class="ned-nl" data-ned-nl></div><div class="ned-nm" data-ned-nm></div>`;
         paintNotes(r);
       }
+      /** @param {HTMLElement} [r] */
       function paintNotes(r) {
         r = r || rows.get("notes");
         if (!r) return;
         const all = notesOf(id),
-          nl = r.querySelector("[data-ned-nl]"),
+          nl = hold(r, "[data-ned-nl]"),
           cnt = r.querySelector("[data-ned-ncnt]"),
           nm = r.querySelector("[data-ned-nm]"),
           cm = r.querySelector(".ned-cmp span");
         if (cnt) cnt.textContent = `${all.length} NOTE${all.length === 1 ? "" : "S"}`;
         if (cm) cm.textContent = "Write a note";
         const show = all.slice(0, 3),
-          have = [...nl.children].map(n => n.dataset.nsig);
+          have = [...nl.children].filter(n => n instanceof HTMLElement).map(n => n.dataset.nsig);
         if (have.join() !== show.map(noteSig).join()) {
           const anim = noteAnim;
           nl.innerHTML = show.map(noteH).join("");
@@ -3208,8 +3585,8 @@ export function start() {
       function openComposer() {
         const r = rows.get("notes");
         if (!r || ro) return;
-        const cm = r.querySelector("[data-ned-cmp]"),
-          ce = r.querySelector(".ned-ce");
+        const cm = hold(r, "[data-ned-cmp]"),
+          /** @type {HTMLElement | null} */ ce = r.querySelector(".ned-ce");
         if (!ce) return;
         if (ce.hidden) {
           ce.hidden = false;
@@ -3217,64 +3594,65 @@ export function start() {
           ce.classList.add("ned-grow");
           ce.addEventListener("animationend", () => ce.classList.remove("ned-grow"), { once: true });
         }
-        const ta = ce.querySelector("textarea");
+        const ta = holdOf(ce, "textarea", HTMLTextAreaElement);
         r.scrollIntoView({ block: "nearest", behavior: REDUCED() ? "auto" : "smooth" });
         ta.focus({ preventScroll: true });
       }
       function closeComposer() {
         const r = rows.get("notes"),
-          ce = r && r.querySelector(".ned-ce");
-        if (!ce || ce.hidden) return;
+          /** @type {HTMLElement | null} */ ce = r ? r.querySelector(".ned-ce") : null;
+        if (!r || !ce || ce.hidden) return;
         ce.hidden = true;
-        r.querySelector("[data-ned-cmp]").classList.remove("hide");
-        ce.querySelector("textarea").value = "";
-        const t = ce.querySelector("[data-ned-ctag]");
+        hold(r, "[data-ned-cmp]").classList.remove("hide");
+        holdOf(ce, "textarea", HTMLTextAreaElement).value = "";
+        const t = hold(ce, "[data-ned-ctag]");
         t.classList.remove("on");
         t.setAttribute("aria-pressed", "false");
       }
       function sendNote() {
-        const r = rows.get("notes"),
-          ce = r.querySelector(".ned-ce"),
-          ta = ce.querySelector("textarea"),
-          tag = ce.querySelector("[data-ned-ctag]").classList.contains("on") ? "Client" : "";
+        const r = rows.get("notes");
+        if (!r) return;
+        const ce = hold(r, ".ned-ce"),
+          ta = holdOf(ce, "textarea", HTMLTextAreaElement),
+          tag = hold(ce, "[data-ned-ctag]").classList.contains("on") ? "Client" : "";
         if (!ta.value.trim()) return;
         addNoteTo(id, ta.value, tag);
         closeComposer();
       }
       on(list, "click", e => {
-        const r = e.target.closest('.ned-b[data-t="notes"]');
+        const r = closest(e, '.ned-b[data-t="notes"]');
         if (!r) return;
-        if (e.target.closest("[data-ned-cmp]")) return openComposer();
-        if (e.target.closest("[data-ned-ccancel]")) return closeComposer();
-        if (e.target.closest("[data-ned-csend]")) return sendNote();
-        const tg = e.target.closest("[data-ned-ctag]");
+        if (closest(e, "[data-ned-cmp]")) return openComposer();
+        if (closest(e, "[data-ned-ccancel]")) return closeComposer();
+        if (closest(e, "[data-ned-csend]")) return sendNote();
+        const tg = closest(e, "[data-ned-ctag]");
         if (tg) {
           const on2 = !tg.classList.contains("on");
           tg.classList.toggle("on", on2);
           tg.setAttribute("aria-pressed", String(on2));
           return;
         }
-        if (e.target.closest("[data-ned-nall]")) return fire("notes-all");
-        const nr = e.target.closest("[data-ned-nrec]");
+        if (closest(e, "[data-ned-nall]")) return fire("notes-all");
+        const nr = closest(e, "[data-ned-nrec]");
         if (nr) return openV("note:" + nr.dataset.nedNrec);
-        const nf = e.target.closest("[data-ned-nfile]");
-        if (nf) return openV(nf.dataset.nedNfile);
-        const ck = e.target.closest("[data-ned-nck]");
+        const nf = closest(e, "[data-ned-nfile]");
+        if (nf) return openV(nf.dataset.nedNfile || "");
+        const ck = closest(e, "[data-ned-nck]");
         if (ck) {
-          const nid = ck.closest(".ned-note").dataset.nid,
+          const nid = ancestor(ck, ".ned-note").dataset.nid,
             n = d.notes.find(x => x.id === nid),
-            td = n && n.todos[+ck.closest(".ned-td").dataset.nt];
+            td = n && n.todos && n.todos[Number(ancestor(ck, ".ned-td").dataset.nt)];
           if (td) {
             td.c = !td.c;
             ck.classList.toggle("on", td.c);
             ck.setAttribute("aria-checked", String(td.c));
-            ck.closest(".ned-td").classList.toggle("done", td.c);
+            ancestor(ck, ".ned-td").classList.toggle("done", td.c);
             touch();
           }
         }
       });
       on(list, "keydown", e => {
-        if (e.target.closest("[data-ned-comp]")) {
+        if (closest(e, "[data-ned-comp]")) {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             sendNote();
@@ -3282,10 +3660,10 @@ export function start() {
             e.stopPropagation();
             closeComposer();
           }
-        } else if (e.target.closest("[data-ned-nfile]") && e.key === "Enter")
-          openV(e.target.closest("[data-ned-nfile]").dataset.nedNfile);
-        else if (e.target.closest("[data-ned-nrec]") && e.key === "Enter")
-          openV("note:" + e.target.closest("[data-ned-nrec]").dataset.nedNrec);
+        } else if (closest(e, "[data-ned-nfile]") && e.key === "Enter")
+          openV(must(e, "[data-ned-nfile]").dataset.nedNfile || "");
+        else if (closest(e, "[data-ned-nrec]") && e.key === "Enter")
+          openV("note:" + must(e, "[data-ned-nrec]").dataset.nedNrec);
       });
       /* the key N adds a note from anywhere on the page */
       on(
@@ -3308,10 +3686,11 @@ export function start() {
           : d.blocks
               .filter(b => (b.t === "file" && fileOf(b.fid)) || (b.t === "rec" && b.link))
               .map(b => (b.t === "file" ? { key: b.fid, id: b.id } : { key: "rec:" + b.id, id: b.id }));
-      const itemOf = key => {
+      const itemOf = (/** @type {string} */ key) => {
         if (String(key).startsWith("note:")) {
           const n = d.notes.find(x => x.id === String(key).slice(5));
           if (!n) return null;
+          /** @type {DocBlock} */
           const ps = {
             id: "note-" + n.id,
             t: "rec",
@@ -3333,10 +3712,10 @@ export function start() {
           };
           return {
             rec: ps,
-            name: ps.title,
-            kind: isMediaLink(ps.link) ? (/\.(mp4|webm|mov)/i.test(ps.link) ? "video" : "audio") : "link",
+            name: ps.title || "",
+            kind: isMediaLink(ps.link) ? (/\.(mp4|webm|mov)/i.test(ps.link || "") ? "video" : "audio") : "link",
             size: null,
-            link: ps.link,
+            link: ps.link || "",
             pseudo: true
           };
         }
@@ -3345,8 +3724,8 @@ export function start() {
           return b && b.t === "rec"
             ? {
                 rec: b,
-                name: b.title || b.link,
-                kind: isMediaLink(b.link) ? (/\.(mp4|webm|mov)/i.test(b.link) ? "video" : "audio") : "link",
+                name: b.title || b.link || "",
+                kind: isMediaLink(b.link) ? (/\.(mp4|webm|mov)/i.test(b.link || "") ? "video" : "audio") : "link",
                 size: null,
                 link: b.link
               }
@@ -3355,7 +3734,18 @@ export function start() {
         const f = fileOf(key);
         return f ? { file: f, name: f.name, kind: f.kind, size: f.size } : null;
       };
-      const pl = key => places.get(id + "|" + key) || places.set(id + "|" + key, {}).get(id + "|" + key);
+      const pl = (/** @type {string} */ key) => {
+        let p = places.get(id + "|" + key);
+        if (!p) {
+          p = {};
+          places.set(id + "|" + key, p);
+        }
+        return p;
+      };
+      /**
+       * @param {string} key
+       * @param {HTMLElement | null} [slot]
+       */
       function openV(key, slot) {
         const it = itemOf(key);
         if (!it) return;
@@ -3367,9 +3757,9 @@ export function start() {
         const el = el$(
           `<aside class="ned-v" role="dialog" aria-label="File viewer"><header class="ned-vh"><span class="ned-fi k-${it.kind}">${ic(it.kind === "link" ? "link" : KIC[it.kind] || "file")}</span><span class="ned-vt"><b></b><small></small></span><span class="sp"></span><button class="ned-ib" data-vp aria-label="Previous file" title="Previous file">${ic("chl")}</button><button class="ned-ib" data-vn aria-label="Next file" title="Next file">${ic("chr")}</button><button class="ned-ib" data-vd aria-label="Download" title="Download">${ic("download")}</button><button class="ned-ib" data-vx aria-label="Expand" title="Expand to the full window">${ic("max")}</button><button class="ned-ib" data-vc aria-label="Close" title="Close">${ic("x")}</button></header><div class="ned-vb"></div></aside>`
         );
-        el.querySelector(".ned-vt b").textContent = it.name;
-        el.querySelector(".ned-vt small").textContent = it.file
-          ? `${KIND[it.kind]} · ${fmtSize(it.size)}`
+        hold(el, ".ned-vt b").textContent = it.name;
+        hold(el, ".ned-vt small").textContent = it.file
+          ? `${KIND[it.kind]} · ${fmtSize(it.size ?? 0)}`
           : it.rec
             ? "Recording"
             : "";
@@ -3381,7 +3771,8 @@ export function start() {
           it,
           slot: slot || (V && V.slot) || (VO && VO.slot) || null
         };
-        if (V.slot) V.slot.appendChild(el);
+        const slotOf = Vn().slot;
+        if (slotOf) slotOf.appendChild(el);
         else {
           wrap.appendChild(el);
           host.dataset.nedViewer = "beside";
@@ -3390,7 +3781,7 @@ export function start() {
         el.classList.add("ned-vin");
         el.addEventListener("animationend", () => el.classList.remove("ned-vin"), { once: true });
         if (mode === "full") setMode("full");
-        fire("viewer", { mode: V.mode, key });
+        fire("viewer", { mode: Vn().mode, key });
         requestAnimationFrame(() => {
           if (V && V.el === el) loadV();
         });
@@ -3399,19 +3790,19 @@ export function start() {
       function navState() {
         if (!V) return;
         const its = items(),
-          i = its.findIndex(x => x.key === V.key);
-        V.el.querySelector("[data-vp]").disabled = i <= 0;
-        V.el.querySelector("[data-vn]").disabled = i < 0 || i >= its.length - 1;
+          i = its.findIndex(x => x.key === Vn().key);
+        holdOf(V.el, "[data-vp]", HTMLButtonElement).disabled = i <= 0;
+        holdOf(V.el, "[data-vn]", HTMLButtonElement).disabled = i < 0 || i >= its.length - 1;
       }
-      function stepV(dir) {
+      function stepV(/** @type {number} */ dir) {
         const its = items(),
-          i = its.findIndex(x => x.key === V.key),
+          i = its.findIndex(x => x.key === Vn().key),
           n = its[i + dir];
-        if (n) openV(n.key);
+        if (n) openV(n.key || "");
       }
-      function setMode(m) {
+      function setMode(/** @type {string} */ m) {
         if (!V || V.mode === m) return;
-        const bt = V.el.querySelector("[data-vx]");
+        const bt = hold(V.el, "[data-vx]");
         if (m === "full") {
           const pop = el$(`<div class="ned-pop o01ov" role="presentation"></div>`);
           pop.setAttribute("popover", "manual");
@@ -3458,7 +3849,7 @@ export function start() {
         if (V.relayout) requestAnimationFrame(V.relayout);
         fire("viewer", { mode: m, key: V.key });
       }
-      function teardownV(keep) {
+      function teardownV(/** @type {boolean} */ keep) {
         if (!V) return;
         const v = V;
         V = null;
@@ -3477,6 +3868,7 @@ export function start() {
           delete host.dataset.nedViewer;
         }
       }
+      /** @param {boolean} [silent] */
       function closeV(silent) {
         if (!V) return;
         const el = V.el;
@@ -3497,8 +3889,8 @@ export function start() {
       on(document, "click", e => {
         /* the viewer may sit outside the document (beside the notes of the page): the document listens */
         if (!V || V.pop) return;
-        if (!V.el.contains(e.target)) return;
-        const b = e.target.closest("button");
+        if (!inside(V.el, e)) return;
+        const b = closest(e, "button");
         if (!b) return;
         if (b.hasAttribute("data-vc")) closeV();
         else if (b.hasAttribute("data-vx")) setMode(V.mode === "full" ? "beside" : "full");
@@ -3507,8 +3899,8 @@ export function start() {
         else if (b.hasAttribute("data-vd")) download();
       });
       on(document, "click", e => {
-        if (V && V.pop && V.pop.contains(e.target)) {
-          const b = e.target.closest("button");
+        if (V && V.pop && inside(V.pop, e)) {
+          const b = closest(e, "button");
           if (!b) return;
           if (b.hasAttribute("data-vc")) closeV();
           else if (b.hasAttribute("data-vx")) setMode("beside");
@@ -3541,7 +3933,7 @@ export function start() {
         true
       );
       function download() {
-        const it = V.it;
+        const it = Vn().it;
         if (it.file) {
           const u = blobUrl(id, it.file);
           if (!u) return;
@@ -3566,8 +3958,8 @@ export function start() {
         }
       }
       async function loadV() {
-        const v = V,
-          body = v.el.querySelector(".ned-vb"),
+        const v = Vn(),
+          body = hold(v.el, ".ned-vb"),
           it = v.it,
           k = it.kind;
         if (it.file && !bytesC.has(it.file.id)) {
@@ -3577,7 +3969,7 @@ export function start() {
           } catch (e) {
             if (V !== v) return;
             body.innerHTML = `<div class="ned-vm ned-verr"><b>This file could not be read. Try again.</b><button class="ned-btn pri" data-retry>${ic("download")}Try again</button></div>`;
-            body.querySelector("[data-retry]").onclick = () => loadV();
+            hold(body, "[data-retry]").onclick = () => loadV();
             return;
           }
           if (V !== v) return;
@@ -3594,17 +3986,17 @@ export function start() {
           else viewDocx(v, body, it);
         } else viewOther(v, body, it);
       }
-      function viewOther(v, body, it) {
+      function viewOther(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {ViewItem} */ it) {
         const isLink = it.kind === "link";
-        body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(isLink ? "link" : KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${isLink ? "A link to the recording" : `${KIND[it.kind]} · ${fmtSize(it.size)}`}</small><p>${isLink ? (it.link ? "This link opens in its own page." : "The recording is not linked yet.") : "Preview comes in a later version."}</p>${isLink && !it.link ? "" : `<button class="ned-btn pri" data-vd>${ic(isLink ? "link" : "download")}${isLink ? "Open the link" : "Download"}</button>`}</div>`;
+        body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(isLink ? "link" : KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${isLink ? "A link to the recording" : `${KIND[it.kind]} · ${fmtSize(it.size ?? 0)}`}</small><p>${isLink ? (it.link ? "This link opens in its own page." : "The recording is not linked yet.") : "Preview comes in a later version."}</p>${isLink && !it.link ? "" : `<button class="ned-btn pri" data-vd>${ic(isLink ? "link" : "download")}${isLink ? "Open the link" : "Download"}</button>`}</div>`;
         if (it.rec) {
           body.appendChild(apBlock(it.rec));
         }
-        const dv = body.querySelector("[data-vd]");
+        const /** @type {HTMLElement | null} */ dv = body.querySelector("[data-vd]");
         if (dv) dv.onclick = download;
       }
-      function viewText(v, body, f) {
-        const u = bytesOf(id, f);
+      function viewText(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {DocFile} */ f) {
+        const u = bytesOf(id, f) || new Uint8Array(0);
         let txt = "";
         try {
           txt = new TextDecoder("utf-8").decode(u.length > 400000 ? u.subarray(0, 400000) : u);
@@ -3612,17 +4004,17 @@ export function start() {
           txt = "";
         }
         body.innerHTML = `<pre class="ned-vtxt"></pre>`;
-        body.firstChild.textContent =
+        hold(body, ".ned-vtxt").textContent =
           txt + (u.length > 400000 ? "\n\n… the rest is not shown. Download the file to read it all." : "");
       }
-      function viewImg(v, body, f) {
+      function viewImg(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {DocFile} */ f) {
         const url = blobUrl(id, f),
           P = pl(v.key);
         body.innerHTML = `<div class="ned-vtb"><button class="ned-ib" data-z="-1" aria-label="Zoom out">${ic("zout")}</button><b class="ned-zv">100%</b><button class="ned-ib" data-z="1" aria-label="Zoom in">${ic("zin")}</button><button class="ned-btn sm" data-fit>${ic("fit")}Fit</button></div><div class="ned-vimg"><img alt="" draggable="false"></div>`;
-        const box = body.querySelector(".ned-vimg"),
-          img = box.querySelector("img"),
-          zv = body.querySelector(".ned-zv");
-        let z = P.zoom || 0,
+        const box = hold(body, ".ned-vimg"),
+          img = holdOf(box, "img", HTMLImageElement),
+          zv = hold(body, ".ned-zv");
+        let z = typeof P.zoom === "number" ? P.zoom : 0,
           tx = P.tx || 0,
           ty = P.ty || 0,
           base = 1;
@@ -3654,6 +4046,11 @@ export function start() {
           v.el.dataset.ready = "1";
         };
         img.src = url;
+        /**
+         * @param {number} f
+         * @param {number} [cx]
+         * @param {number} [cy]
+         */
         const zoom = (f, cx, cy) => {
           const nz = clamp(z * f, 0.25, 8),
             r = box.getBoundingClientRect(),
@@ -3664,8 +4061,10 @@ export function start() {
           z = nz;
           paint();
         };
-        body.querySelectorAll("[data-z]").forEach(b => (b.onclick = () => zoom(+b.dataset.z > 0 ? 1.25 : 0.8)));
-        body.querySelector("[data-fit]").onclick = () => {
+        [...body.querySelectorAll("[data-z]")]
+          .filter(n => n instanceof HTMLElement)
+          .forEach(b => (b.onclick = () => zoom(Number(b.dataset.z) > 0 ? 1.25 : 0.8)));
+        hold(body, "[data-fit]").onclick = () => {
           z = 1;
           tx = ty = 0;
           paint();
@@ -3691,7 +4090,7 @@ export function start() {
             y0 = e.clientY - ty;
           box.setPointerCapture(e.pointerId);
           box.classList.add("pan");
-          const mv = ev => {
+          const mv = (/** @type {PointerEvent} */ ev) => {
               tx = ev.clientX - x0;
               ty = ev.clientY - y0;
               paint();
@@ -3705,15 +4104,15 @@ export function start() {
           box.addEventListener("pointerup", up);
         });
       }
-      function apBlock(b) {
+      function apBlock(/** @type {DocBlock} */ b) {
         const n = document.createElement("div");
         n.className = "ned-vap";
         n.dataset.ap = "";
         n.innerHTML = apHTML(b);
         n.addEventListener("click", e => {
-          const ck = e.target.closest("[data-ned-vck]");
+          const ck = closest(e, "[data-ned-vck]");
           if (!ck) return;
-          const td = b.actions.find(x => x.id === ck.dataset.nedVck);
+          const td = (b.actions || []).find(x => x.id === ck.dataset.nedVck);
           if (!td) return;
           td.done = !td.done;
           touch();
@@ -3728,24 +4127,25 @@ export function start() {
         });
         return n;
       }
-      const apHTML = b =>
-        `${b.summary ? `<span class="ned-lab">Summary</span><p>${esc(b.summary)}</p>` : ""}<span class="ned-lab">Action points</span>${(b.actions || []).length ? b.actions.map(t => `<div class="ned-td${t.done ? " done" : ""}"><button class="ned-ck${t.done ? " on" : ""}" data-ned-vck="${esc(t.id)}" role="checkbox" aria-checked="${!!t.done}" aria-label="Done">${ic("check")}</button><span>${esc(t.text || "Action point")}</span></div>`).join("") : `<p class="ned-hint">No action point yet.</p>`}`;
+      const apHTML = (/** @type {DocBlock} */ b) =>
+        `${b.summary ? `<span class="ned-lab">Summary</span><p>${esc(b.summary)}</p>` : ""}<span class="ned-lab">Action points</span>${(b.actions || []).length ? (b.actions || []).map(t => `<div class="ned-td${t.done ? " done" : ""}"><button class="ned-ck${t.done ? " on" : ""}" data-ned-vck="${esc(t.id)}" role="checkbox" aria-checked="${!!t.done}" aria-label="Done">${ic("check")}</button><span>${esc(t.text || "Action point")}</span></div>`).join("") : `<p class="ned-hint">No action point yet.</p>`}`;
       function refreshVAp() {
         if (!V || !V.rec) return;
         const b = V.it.pseudo ? V.it.rec : byId(V.rec),
+          /** @type {HTMLElement | null} */
           n = V.el.querySelector("[data-ap]");
         if (b && n) n.innerHTML = apHTML(b);
       }
-      function viewMedia(v, body, it) {
+      function viewMedia(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {ViewItem} */ it) {
         const url = it.file ? blobUrl(id, it.file) : it.link,
           vid = it.kind === "video";
         body.innerHTML = `<div class="ned-vmedia">${vid ? `<video class="ned-mv" preload="metadata" playsinline></video>` : `<div class="ned-wave">${ic("mic")}</div><audio class="ned-mv" preload="metadata"></audio>`}<div class="ned-pl2"><button class="ned-play" data-play aria-label="Play">${ic("play")}</button><span class="ned-tm" data-cur>0:00</span><input class="ned-seek" type="range" min="0" max="1000" value="0" data-seek aria-label="Position"><span class="ned-tm" data-dur>0:00</span><span class="ned-sp">${[1, 1.5, 2].map(s => `<button class="ned-spb${s === 1 ? " on" : ""}" data-rate="${s}">${s}x</button>`).join("")}</span></div></div>`;
-        const m = body.querySelector(".ned-mv"),
-          pb = body.querySelector("[data-play]"),
-          sk = body.querySelector("[data-seek]"),
-          cu = body.querySelector("[data-cur]"),
-          du = body.querySelector("[data-dur]"),
-          f = s => {
+        const m = holdOf(body, ".ned-mv", HTMLMediaElement),
+          pb = hold(body, "[data-play]"),
+          sk = holdOf(body, "[data-seek]", HTMLInputElement),
+          cu = hold(body, "[data-cur]"),
+          du = hold(body, "[data-dur]"),
+          f = (/** @type {number | undefined} */ s) => {
             s = Math.max(0, s || 0);
             return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
           };
@@ -3775,12 +4175,10 @@ export function start() {
         });
         m.addEventListener("error", () => {
           du.textContent = "—";
-          body
-            .querySelector(".ned-vmedia")
-            .insertAdjacentHTML(
-              "beforeend",
-              `<p class="ned-hint err">This recording cannot be played here.${it.link ? " Use the link to open it." : ""}</p>`
-            );
+          hold(body, ".ned-vmedia").insertAdjacentHTML(
+            "beforeend",
+            `<p class="ned-hint err">This recording cannot be played here.${it.link ? " Use the link to open it." : ""}</p>`
+          );
         });
         pb.onclick = () => {
           if (m.paused) {
@@ -3790,23 +4188,29 @@ export function start() {
         };
         sk.addEventListener("input", () => {
           seeking = true;
-          if (m.duration) m.currentTime = (sk.value / 1000) * m.duration;
+          if (m.duration) m.currentTime = (Number(sk.value) / 1000) * m.duration;
         });
         sk.addEventListener("change", () => {
           seeking = false;
         });
-        body.querySelectorAll("[data-rate]").forEach(
-          b =>
-            (b.onclick = () => {
-              m.playbackRate = +b.dataset.rate;
-              body.querySelectorAll("[data-rate]").forEach(x => x.classList.toggle("on", x === b));
-              P2(v).rate = +b.dataset.rate;
-            })
-        );
+        [...body.querySelectorAll("[data-rate]")]
+          .filter(n => n instanceof HTMLElement)
+          .forEach(
+            b =>
+              (b.onclick = () => {
+                m.playbackRate = Number(b.dataset.rate);
+                [...body.querySelectorAll("[data-rate]")]
+                  .filter(n => n instanceof HTMLElement)
+                  .forEach(x => x.classList.toggle("on", x === b));
+                P2(v).rate = Number(b.dataset.rate);
+              })
+          );
         const P = pl(v.key);
         if (P.rate) {
           m.playbackRate = P.rate;
-          body.querySelectorAll("[data-rate]").forEach(x => x.classList.toggle("on", +x.dataset.rate === P.rate));
+          [...body.querySelectorAll("[data-rate]")]
+            .filter(n => n instanceof HTMLElement)
+            .forEach(x => x.classList.toggle("on", Number(x.dataset.rate) === P.rate));
         }
         if (it.rec) body.appendChild(apBlock(it.rec));
         v.cleanup = () => {
@@ -3820,27 +4224,27 @@ export function start() {
         };
         v.el.dataset.ready = "1";
       }
-      const P2 = v => pl(v.key);
+      const P2 = (/** @type {Viewer} */ v) => pl(v.key);
       /* PDF: pages drawn on canvases as they come near, thumbnails, page n of m, zoom, fit width, find, download */
-      async function viewPdf(v, body, f) {
+      async function viewPdf(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {DocFile} */ f) {
         const P = pl(v.key);
         body.innerHTML = `<div class="ned-vtb pdf"><button class="ned-ib${P.thumbs ? " on" : ""}" data-th aria-label="Page thumbnails" title="Page thumbnails">${ic("thumbs")}</button><span class="ned-sep"></span><button class="ned-ib" data-zo aria-label="Zoom out">${ic("zout")}</button><b class="ned-zv">…</b><button class="ned-ib" data-zi aria-label="Zoom in">${ic("zin")}</button><button class="ned-ib" data-zf aria-label="Fit width" title="Fit width">${ic("fit")}</button><span class="ned-sep"></span><span class="ned-pg">Page <input class="ned-pn" data-pn value="1" aria-label="Page number"> of <b data-pm>…</b></span><span class="sp"></span><span class="ned-fd">${ic("search")}<input class="ned-fi2" data-find placeholder="Find in the text" aria-label="Find in the text"><b class="ned-fc" data-fc></b><button class="ned-ib sm" data-fp aria-label="Previous match">${ic("chu")}</button><button class="ned-ib sm" data-fn aria-label="Next match">${ic("chd")}</button></span></div><div class="ned-pdfm"><div class="ned-ths" ${P.thumbs ? "" : "hidden"}></div><div class="ned-pages" tabindex="0"><div class="ned-ploading"><i></i></div></div></div>`;
-        const pagesEl = body.querySelector(".ned-pages"),
-          thEl = body.querySelector(".ned-ths"),
-          zv = body.querySelector(".ned-zv"),
-          pn = body.querySelector("[data-pn]"),
-          pm = body.querySelector("[data-pm]"),
-          fc = body.querySelector("[data-fc]");
-        let lib, doc;
+        const pagesEl = hold(body, ".ned-pages"),
+          thEl = hold(body, ".ned-ths"),
+          zv = hold(body, ".ned-zv"),
+          pn = holdOf(body, "[data-pn]", HTMLInputElement),
+          pm = hold(body, "[data-pm]"),
+          fc = hold(body, "[data-fc]");
+        let /** @type {PdfLib} */ lib, /** @type {PdfDoc} */ doc;
         const dead = () => !V || V !== v;
         try {
           lib = await pdfLib();
           if (dead()) return;
-          doc = await lib.getDocument({ data: new Uint8Array(bytesOf(id, f)) }).promise;
+          doc = await lib.getDocument({ data: new Uint8Array(bytesOf(id, f) || []) }).promise;
         } catch (e) {
           if (!dead())
             (body.innerHTML = `<div class="ned-vm"><b>This PDF could not be opened</b><small>Download it to read it elsewhere.</small><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`),
-              (body.querySelector("[data-vd]").onclick = download);
+              (hold(body, "[data-vd]").onclick = download);
           return;
         }
         if (dead()) {
@@ -3848,9 +4252,10 @@ export function start() {
           return;
         }
         const N = doc.numPages,
+          /** @type {PdfPageBox[]} */
           pages = [],
           dpr = Math.min(window.devicePixelRatio || 1, 2);
-        pm.textContent = N;
+        pm.textContent = String(N);
         pagesEl.innerHTML = "";
         const p1 = await doc.getPage(1);
         if (dead()) return;
@@ -3858,25 +4263,25 @@ export function start() {
         let fitMode = P.zoom == null || P.zoom === "fit",
           zoom = 1;
         const fitScale = () => Math.max(0.2, (pagesEl.clientWidth - 40) / vp1.width);
-        const setZ = (z, fit) => {
+        const setZ = (/** @type {number} */ z, /** @type {boolean} */ fit) => {
           fitMode = !!fit;
           zoom = z;
           P.zoom = fit ? "fit" : z;
           zv.textContent = Math.round(zoom * 100) + "%";
           layout();
         };
-        const size = p => [p.w * zoom, p.h * zoom];
+        const size = (/** @type {PdfPageBox} */ p) => [p.w * zoom, p.h * zoom];
         for (let n = 1; n <= N; n++) {
           const el = document.createElement("div");
           el.className = "ned-page";
-          el.dataset.nedPage = n;
+          el.dataset.nedPage = String(n);
           pages.push({ n, el, w: vp1.width, h: vp1.height, rz: 0, task: null, text: null, hits: [] });
           pagesEl.appendChild(el);
         }
         const io = new IntersectionObserver(
           es =>
             es.forEach(en => {
-              const p = pages[+en.target.dataset.nedPage - 1];
+              const p = pages[Number(en.target instanceof HTMLElement && en.target.dataset.nedPage) - 1];
               if (en.isIntersecting) render(p);
             }),
           { root: pagesEl, rootMargin: "500px 0px" }
@@ -3896,12 +4301,12 @@ export function start() {
             if (!p.rz && visible(p)) render(p);
           });
         }
-        const visible = p => {
+        const visible = (/** @type {PdfPageBox} */ p) => {
           const r = p.el.getBoundingClientRect(),
             b = pagesEl.getBoundingClientRect();
           return r.bottom > b.top - 500 && r.top < b.bottom + 500;
         };
-        async function render(p) {
+        async function render(/** @type {PdfPageBox} */ p) {
           if (dead() || p.rz === zoom) return;
           if (p.task) {
             try {
@@ -3934,21 +4339,21 @@ export function start() {
             p.el.dataset.rendered = "1";
             if (p.n === 1 && !v.el.dataset.ready) v.el.dataset.ready = "1";
           } catch (e) {
-            if (e && e.name !== "RenderingCancelledException") {
+            if (e && !(typeof e === "object" && "name" in e && e.name === "RenderingCancelledException")) {
               p.rz = 0;
             }
           }
         }
-        zoom = fitMode ? fitScale() : P.zoom;
+        zoom = fitMode || typeof P.zoom !== "number" ? fitScale() : P.zoom;
         layout();
         pages.forEach(p => io.observe(p.el));
         render(pages[0]);
-        const go = (n, smooth) => {
+        const go = (/** @type {number} */ n, /** @type {boolean} */ smooth) => {
           n = clamp(n, 1, N);
           const p = pages[n - 1];
           pagesEl.scrollTo({ top: p.el.offsetTop - 12, behavior: smooth && !REDUCED() ? "smooth" : "auto" });
         };
-        if (P.page > 1) go(P.page, false);
+        if (P.page && P.page > 1) go(P.page, false);
         let raf = 0;
         const cur = () => {
           const t = pagesEl.scrollTop + pagesEl.clientHeight * 0.3;
@@ -3966,7 +4371,7 @@ export function start() {
             raf = requestAnimationFrame(() => {
               raf = 0;
               const c = cur();
-              if (String(c) !== pn.value && document.activeElement !== pn) pn.value = c;
+              if (String(c) !== pn.value && document.activeElement !== pn) pn.value = String(c);
               P.page = c;
               thMark(c);
             });
@@ -3981,9 +4386,9 @@ export function start() {
           }
           e.stopPropagation();
         });
-        body.querySelector("[data-zi]").onclick = () => setZ(Math.min(4, +(zoom * 1.25).toFixed(3)), false);
-        body.querySelector("[data-zo]").onclick = () => setZ(Math.max(0.25, +(zoom / 1.25).toFixed(3)), false);
-        body.querySelector("[data-zf]").onclick = () => setZ(fitScale(), true);
+        hold(body, "[data-zi]").onclick = () => setZ(Math.min(4, +(zoom * 1.25).toFixed(3)), false);
+        hold(body, "[data-zo]").onclick = () => setZ(Math.max(0.25, +(zoom / 1.25).toFixed(3)), false);
+        hold(body, "[data-zf]").onclick = () => setZ(fitScale(), true);
         v.relayout = () => {
           if (fitMode) layout();
         };
@@ -3992,20 +4397,21 @@ export function start() {
         });
         ro2.observe(pagesEl);
         /* thumbnails: drawn when the strip is shown and a thumbnail comes near */
+        /** @type {HTMLElement[]} */
         const thumbs = [];
         for (let n = 1; n <= N; n++) {
           const t = document.createElement("button");
           t.className = "ned-th";
-          t.dataset.th = n;
+          t.dataset.th = String(n);
           t.innerHTML = `<span class="ph"></span><small>${n}</small>`;
           thEl.appendChild(t);
           thumbs.push(t);
         }
-        const thRender = async t => {
+        const thRender = async (/** @type {HTMLElement} */ t) => {
           if (t.dataset.done) return;
           t.dataset.done = "1";
           try {
-            const n = +t.dataset.th,
+            const n = Number(t.dataset.th),
               pg = await doc.getPage(n),
               vp = pg.getViewport({ scale: (96 / vp1.width) * dpr }),
               cv = document.createElement("canvas");
@@ -4014,7 +4420,7 @@ export function start() {
             cv.style.aspectRatio = vp1.width + "/" + vp1.height;
             await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
             if (!dead()) {
-              t.querySelector(".ph").replaceWith(cv);
+              hold(t, ".ph").replaceWith(cv);
             }
           } catch (e) {
             /* closed */
@@ -4023,20 +4429,20 @@ export function start() {
         const thIO = new IntersectionObserver(
           es =>
             es.forEach(en => {
-              if (en.isIntersecting) thRender(en.target);
+              if (en.isIntersecting && en.target instanceof HTMLElement) thRender(en.target);
             }),
           { root: thEl, rootMargin: "200px" }
         );
         thumbs.forEach(t => thIO.observe(t));
-        const thMark = c => {
-          thumbs.forEach(t => t.classList.toggle("on", +t.dataset.th === c));
+        const thMark = (/** @type {number} */ c) => {
+          thumbs.forEach(t => t.classList.toggle("on", Number(t.dataset.th) === c));
         };
         thEl.addEventListener("click", e => {
-          const t = e.target.closest(".ned-th");
-          if (t) go(+t.dataset.th, true);
+          const t = closest(e, ".ned-th");
+          if (t) go(Number(t.dataset.th), true);
         });
-        body.querySelector("[data-th]").onclick = e => {
-          const b = e.currentTarget;
+        hold(body, "[data-th]").onclick = () => {
+          const b = hold(body, "[data-th]");
           thEl.hidden = !thEl.hidden;
           P.thumbs = !thEl.hidden;
           b.classList.toggle("on", P.thumbs);
@@ -4044,11 +4450,11 @@ export function start() {
         };
         thMark(1);
         /* find: every page's text is read once; a match is drawn as a mark over the text item that holds it */
-        const fi = body.querySelector("[data-find]");
-        let hits = [],
+        const fi = holdOf(body, "[data-find]", HTMLInputElement);
+        let /** @type {{ p: PdfPageBox, n: HTMLElement }[]} */ hits = [],
           hi = -1,
           q = "";
-        const textOf = async p => {
+        const textOf = async (/** @type {PdfPageBox} */ p) => {
           if (p.text) return p.text;
           const pg = await doc.getPage(p.n),
             tc = await pg.getTextContent(),
@@ -4071,7 +4477,7 @@ export function start() {
           pages.forEach(p => {
             p.el.querySelectorAll(".ned-hit").forEach(n => n.remove());
           });
-        async function find(term) {
+        async function find(/** @type {string} */ term) {
           q = term.trim().toLowerCase();
           clearHits();
           hits = [];
@@ -4095,6 +4501,10 @@ export function start() {
           fc.textContent = hits.length ? `1 of ${hits.length}` : "No match";
           if (hits.length) step(1, true);
         }
+        /**
+         * @param {number} dir
+         * @param {boolean} [first]
+         */
         function step(dir, first) {
           if (!hits.length) return;
           hi = first ? 0 : (hi + dir + hits.length) % hits.length;
@@ -4106,7 +4516,8 @@ export function start() {
             behavior: REDUCED() ? "auto" : "smooth"
           });
         }
-        let ft = 0;
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let ft;
         fi.addEventListener("input", () => {
           clearTimeout(ft);
           ft = setTimeout(() => find(fi.value), 200);
@@ -4124,8 +4535,8 @@ export function start() {
             fi.blur();
           }
         });
-        body.querySelector("[data-fn]").onclick = () => step(1);
-        body.querySelector("[data-fp]").onclick = () => step(-1);
+        hold(body, "[data-fn]").onclick = () => step(1);
+        hold(body, "[data-fp]").onclick = () => step(-1);
         v.cleanup = () => {
           io.disconnect();
           thIO.disconnect();
@@ -4139,29 +4550,34 @@ export function start() {
         v.pdf = { go, setZ, find, pages: () => pages.length };
       }
       /* A file the viewer cannot draw (an old binary form, a broken file): one plain line and Download, never a blank or an error text */
-      function viewNot(v, body, it, line) {
-        body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${KIND[it.kind]} · ${fmtSize(it.size)}</small><p class="ned-vline">${esc(line)}</p><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`;
-        body.querySelector("[data-vd]").onclick = download;
+      function viewNot(
+        /** @type {Viewer} */ v,
+        /** @type {HTMLElement} */ body,
+        /** @type {ViewItem} */ it,
+        /** @type {string} */ line
+      ) {
+        body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${KIND[it.kind]} · ${fmtSize(it.size ?? 0)}</small><p class="ned-vline">${esc(line)}</p><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`;
+        hold(body, "[data-vd]").onclick = download;
         v.el.dataset.ready = "1";
         v.el.dataset.cannot = "1";
       }
       /* A PowerPoint or Word file over OFFICE_DRAW_MAX bytes: its size, "Show it here" (drawn with the loading line; the page may be busy a few seconds) and Download */
-      const officeSize = it => {
-        let n = +it.size || 0;
+      const officeSize = (/** @type {ViewItem} */ it) => {
+        let n = +(it.size || 0);
         try {
-          const u = bytesOf(id, it.file);
+          const u = it.file ? bytesOf(id, it.file) : null;
           if (u && u.length > n) n = u.length;
         } catch (e) {
           /* size from the list */
         }
         return n;
       };
-      function viewBig(v, body, it) {
+      function viewBig(/** @type {Viewer} */ v, /** @type {HTMLElement} */ body, /** @type {ViewItem} */ it) {
         const sz = fmtSize(officeSize(it));
         body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${KIND[it.kind]} · ${sz}</small><p class="ned-vline">This file is large (${sz}). It is drawn here only when you ask: the page may be busy a few seconds.</p><span class="ned-vacts"><button class="ned-btn" data-vshow>Show it here</button><button class="ned-btn pri" data-vd>${ic("download")}Download</button></span></div>`;
-        body.querySelector("[data-vd]").onclick = download;
+        hold(body, "[data-vd]").onclick = download;
         v.el.dataset.ready = "1";
-        body.querySelector("[data-vshow]").onclick = () => {
+        hold(body, "[data-vshow]").onclick = () => {
           if (V !== v) return;
           v.big = true;
           delete v.el.dataset.ready;
@@ -4170,13 +4586,21 @@ export function start() {
         };
       }
       /* The toolbar of the slides and of a Word file: the PDF's controls where they make sense (thumbnails for slides, zoom, fit width, page n of N, previous and next) */
-      const pageBar = (P, thumbs, word) =>
+      const pageBar = (/** @type {ViewPlace} */ P, /** @type {boolean} */ thumbs, /** @type {string} */ word) =>
         `<div class="ned-vtb pdf">${thumbs ? `<button class="ned-ib${P.thumbs ? " on" : ""}" data-th aria-label="${word} thumbnails" title="${word} thumbnails">${ic("thumbs")}</button><span class="ned-sep"></span>` : ""}<button class="ned-ib" data-zo aria-label="Zoom out">${ic("zout")}</button><b class="ned-zv">…</b><button class="ned-ib" data-zi aria-label="Zoom in">${ic("zin")}</button><button class="ned-ib" data-zf aria-label="Fit width" title="Fit width">${ic("fit")}</button><span class="ned-sep"></span><button class="ned-ib" data-sp aria-label="Previous ${word.toLowerCase()}" title="Previous ${word.toLowerCase()}">${ic("chu")}</button><span class="ned-pg">${word} <input class="ned-pn" data-pn value="1" aria-label="${word} number"> of <b data-pm>…</b></span><button class="ned-ib" data-sn aria-label="Next ${word.toLowerCase()}" title="Next ${word.toLowerCase()}">${ic("chd")}</button><span class="sp"></span></div>`;
       /* the scroll of a list of pages: page n of N follows it; previous, next, the number field and the thumbnails move it */
+      /**
+       * @param {Viewer} v
+       * @param {HTMLElement} body
+       * @param {HTMLElement} pagesEl
+       * @param {{ n: number, el: { offsetTop: number } }[]} pages
+       * @param {ViewPlace} P
+       * @param {(page: number) => void} [onMark]
+       */
       function pageNav(v, body, pagesEl, pages, P, onMark) {
-        const pn = body.querySelector("[data-pn]"),
+        const pn = holdOf(body, "[data-pn]", HTMLInputElement),
           N = pages.length;
-        const go = (n, smooth) => {
+        const go = (/** @type {number} */ n, /** @type {boolean} */ smooth) => {
           n = clamp(n, 1, N);
           const p = pages[n - 1];
           pagesEl.scrollTo({ top: p.el.offsetTop - 12, behavior: smooth && !REDUCED() ? "smooth" : "auto" });
@@ -4198,7 +4622,7 @@ export function start() {
             raf = requestAnimationFrame(() => {
               raf = 0;
               const c = cur();
-              if (String(c) !== pn.value && document.activeElement !== pn) pn.value = c;
+              if (String(c) !== pn.value && document.activeElement !== pn) pn.value = String(c);
               P.page = c;
               if (onMark) onMark(c);
             });
@@ -4213,23 +4637,29 @@ export function start() {
           }
           e.stopPropagation();
         });
-        body.querySelector("[data-sp]").onclick = () => go(cur() - 1, true);
-        body.querySelector("[data-sn]").onclick = () => go(cur() + 1, true);
+        hold(body, "[data-sp]").onclick = () => go(cur() - 1, true);
+        hold(body, "[data-sn]").onclick = () => go(cur() + 1, true);
         return { go, cur };
       }
       /* PowerPoint (.pptx): the slides one under the other at the viewer's width, each drawn (HTML and SVG, in the page) when it comes near; thumbnails; zoom; page n of N */
+      /**
+       * @param {Viewer} v
+       * @param {HTMLElement} body
+       * @param {ViewItem} it
+       * @param {boolean} [busy]
+       */
       async function viewSlides(v, body, it, busy) {
         const f = it.file,
           P = pl(v.key);
         body.innerHTML =
           pageBar(P, true, "Slide") +
           `<div class="ned-pdfm"><div class="ned-ths ned-sths" ${P.thumbs ? "" : "hidden"}></div><div class="ned-pages ned-slides" tabindex="0"><div class="ned-ploading"><i></i></div>${busyH(it, busy)}</div></div>`;
-        const pagesEl = body.querySelector(".ned-pages"),
-          thEl = body.querySelector(".ned-ths"),
-          zv = body.querySelector(".ned-zv"),
-          pm = body.querySelector("[data-pm]");
+        const pagesEl = hold(body, ".ned-pages"),
+          thEl = hold(body, ".ned-ths"),
+          zv = hold(body, ".ned-zv"),
+          pm = hold(body, "[data-pm]");
         const dead = () => !V || V !== v;
-        let lib, pres;
+        let /** @type {PptxLib} */ lib, /** @type {PptxPres} */ pres;
         try {
           lib = await pptxLib();
           if (dead()) return;
@@ -4237,7 +4667,8 @@ export function start() {
             await paintFirst();
             if (dead()) return;
           }
-          const u = bytesOf(id, f);
+          const u = f ? bytesOf(id, f) : null;
+          if (!u) throw new Error("no bytes");
           pres = lib.buildPresentation(
             await lib.parseZipLazyMedia(
               u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength),
@@ -4255,22 +4686,25 @@ export function start() {
         const N = pres.slides.length,
           W = pres.width,
           H = pres.height,
+          /** @type {Map<string, string>} */
           media = new Map(),
+          /** @type {Set<Disposable>} */
           charts = new Set(),
+          /** @type {Set<Disposable>} */
           handles = new Set();
-        pm.textContent = N;
+        pm.textContent = String(N);
         pagesEl.innerHTML = "";
         const opts = {
           externalMedia: "block",
           pdfjs: false,
           mediaUrlCache: media,
           chartInstances: charts,
-          onNavigate: t => {
+          onNavigate: (/** @type {{ slideIndex?: number } | null} */ t) => {
             if (t && t.slideIndex != null) nav.go(t.slideIndex + 1, true);
           }
         };
         /* a slide is drawn by the reader, made harmless, then moved into its own closed frame (W x H, scaled like the box it replaces) */
-        const draw = (n, scale, host) => {
+        const draw = (/** @type {number} */ n, /** @type {number} */ scale, /** @type {HTMLElement} */ host) => {
           const sl = pres.slides[n - 1];
           if (lib.materializeSlideNodes) lib.materializeSlideNodes(pres, sl);
           const h = lib.renderSlide(pres, sl, opts);
@@ -4285,15 +4719,16 @@ export function start() {
         let fitMode = P.zoom == null || P.zoom === "fit",
           zoom = 1;
         const fitScale = () => Math.max(0.1, (pagesEl.clientWidth - 40) / W);
+        /** @type {{ n: number, el: HTMLElement, box: HTMLElement | null }[]} */
         const pages = [];
         for (let n = 1; n <= N; n++) {
           const el = document.createElement("div");
           el.className = "ned-page ned-slide";
-          el.dataset.nedPage = n;
+          el.dataset.nedPage = String(n);
           pages.push({ n, el, box: null });
           pagesEl.appendChild(el);
         }
-        const render = p => {
+        const render = (/** @type {{ n: number, el: HTMLElement, box: HTMLElement | null }} */ p) => {
           if (dead() || p.box) return;
           try {
             p.box = draw(p.n, zoom, p.el);
@@ -4316,31 +4751,34 @@ export function start() {
             if (p.box && p.box.classList.contains("ned-sli")) p.box.style.transform = `scale(${zoom})`;
           });
         }
-        const setZ = (z, fit) => {
+        const setZ = (/** @type {number} */ z, /** @type {boolean} */ fit) => {
           fitMode = !!fit;
           zoom = z;
           P.zoom = fit ? "fit" : z;
           layout();
         };
-        zoom = fitMode ? fitScale() : P.zoom;
+        zoom = fitMode || typeof P.zoom !== "number" ? fitScale() : P.zoom;
         layout();
         /* the slides near the view are drawn first (slide 1 at once), the others when they come near */
         const io = new IntersectionObserver(
           es =>
             es.forEach(en => {
-              if (en.isIntersecting) render(pages[+en.target.dataset.nedPage - 1]);
+              if (en.isIntersecting && en.target instanceof HTMLElement)
+                render(pages[Number(en.target.dataset.nedPage) - 1]);
             }),
           { root: pagesEl, rootMargin: "400px 0px" }
         );
         render(pages[0]);
         pages.forEach(p => io.observe(p.el));
+        /** @type {HTMLElement[]} */
         const thumbs = [];
-        const thMark = c => thumbs.forEach(t => t.classList.toggle("on", +t.dataset.th === c));
+        const thMark = (/** @type {number} */ c) =>
+          thumbs.forEach(t => t.classList.toggle("on", Number(t.dataset.th) === c));
         const nav = pageNav(v, body, pagesEl, pages, P, thMark);
-        if (P.page > 1) nav.go(P.page, false);
-        body.querySelector("[data-zi]").onclick = () => setZ(Math.min(4, +(zoom * 1.25).toFixed(3)), false);
-        body.querySelector("[data-zo]").onclick = () => setZ(Math.max(0.1, +(zoom / 1.25).toFixed(3)), false);
-        body.querySelector("[data-zf]").onclick = () => setZ(fitScale(), true);
+        if (P.page && P.page > 1) nav.go(P.page, false);
+        hold(body, "[data-zi]").onclick = () => setZ(Math.min(4, +(zoom * 1.25).toFixed(3)), false);
+        hold(body, "[data-zo]").onclick = () => setZ(Math.max(0.1, +(zoom / 1.25).toFixed(3)), false);
+        hold(body, "[data-zf]").onclick = () => setZ(fitScale(), true);
         v.relayout = () => {
           if (fitMode) layout();
         };
@@ -4354,22 +4792,22 @@ export function start() {
         for (let n = 1; n <= N; n++) {
           const t = document.createElement("button");
           t.className = "ned-th";
-          t.dataset.th = n;
+          t.dataset.th = String(n);
           t.setAttribute("aria-label", "Slide " + n);
           t.innerHTML = `<span class="ph" style="height:${Math.round(H * ts)}px"></span><small>${n}</small>`;
           thEl.appendChild(t);
           thumbs.push(t);
         }
-        const thRender = t => {
+        const thRender = (/** @type {HTMLElement} */ t) => {
           if (t.dataset.done || dead()) return;
           t.dataset.done = "1";
-          const ph = t.querySelector(".ph"),
+          const ph = hold(t, ".ph"),
             fr = document.createElement("span");
           fr.className = "ned-sth";
           fr.style.cssText = `width:${TW}px;height:${Math.round(H * ts)}px`;
           ph.replaceWith(fr);
           try {
-            draw(+t.dataset.th, ts, fr);
+            draw(Number(t.dataset.th), ts, fr);
           } catch (e) {
             fr.replaceWith(ph); /* the grey place stays */
           }
@@ -4377,17 +4815,17 @@ export function start() {
         const thIO = new IntersectionObserver(
           es =>
             es.forEach(en => {
-              if (en.isIntersecting) thRender(en.target);
+              if (en.isIntersecting && en.target instanceof HTMLElement) thRender(en.target);
             }),
           { root: thEl, rootMargin: "200px" }
         );
         thumbs.forEach(t => thIO.observe(t));
         thEl.addEventListener("click", e => {
-          const t = e.target.closest(".ned-th");
-          if (t) nav.go(+t.dataset.th, true);
+          const t = closest(e, ".ned-th");
+          if (t) nav.go(Number(t.dataset.th), true);
         });
-        body.querySelector("[data-th]").onclick = e => {
-          const b = e.currentTarget;
+        hold(body, "[data-th]").onclick = () => {
+          const b = hold(body, "[data-th]");
           thEl.hidden = !thEl.hidden;
           P.thumbs = !thEl.hidden;
           b.classList.toggle("on", P.thumbs);
@@ -4423,15 +4861,21 @@ export function start() {
         v.slides = { go: nav.go, setZ, count: () => N };
       }
       /* Word (.docx): its pages as Word lays them out (docx-preview, in the page), scaled to the viewer's width; zoom; page n of N */
+      /**
+       * @param {Viewer} v
+       * @param {HTMLElement} body
+       * @param {ViewItem} it
+       * @param {boolean} [busy]
+       */
       async function viewDocx(v, body, it, busy) {
         const f = it.file,
           P = pl(v.key);
         body.innerHTML =
           pageBar(P, false, "Page") +
           `<div class="ned-pdfm"><div class="ned-pages ned-docx" tabindex="0"><div class="ned-ploading"><i></i></div>${busyH(it, busy)}</div></div>`;
-        const pagesEl = body.querySelector(".ned-pages"),
-          zv = body.querySelector(".ned-zv"),
-          pm = body.querySelector("[data-pm]");
+        const pagesEl = hold(body, ".ned-pages"),
+          zv = hold(body, ".ned-zv"),
+          pm = hold(body, "[data-pm]");
         const dead = () => !V || V !== v;
         const sheet = document.createElement("div"),
           doc = document.createElement("div");
@@ -4443,7 +4887,7 @@ export function start() {
             await paintFirst();
             if (dead()) return;
           }
-          const u = bytesOf(id, f),
+          const u = f ? bytesOf(id, f) : null,
             o = {
               className: "ned-dx",
               inWrapper: true,
@@ -4457,11 +4901,12 @@ export function start() {
               experimental: false
             };
           /* the reader draws in detached boxes; a picture the file does not hold (an outside address) gets a blank in its place, never a request, and is dropped below */
+          if (!u) throw new Error("no bytes");
           const wd = await lib.parseAsync(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength), o);
           for (const k of ["loadDocumentImage", "loadNumberingImage"]) {
             const fn = wd[k];
             if (typeof fn === "function")
-              wd[k] = async (...a) => {
+              wd[k] = async (/** @type {string[]} */ ...a) => {
                 let r = null;
                 try {
                   r = await fn.apply(wd, a);
@@ -4483,6 +4928,7 @@ export function start() {
         if (dead()) return;
         /* a bullet in the Symbol font (Word's own) shows as an empty box on a Mac: the same dot from the page's font */
         {
+          /** @type {{ [c: string]: string }} */
           const SYM = { "": "•", "": "▪", "": "➢", "": "❖", "": "✓", "": "■", "": "□" };
           sheet.querySelectorAll("style").forEach(s => {
             const t = s.textContent,
@@ -4500,7 +4946,7 @@ export function start() {
         tame(fr.doc.body);
         const secs = [...doc.querySelectorAll("section.ned-dx")],
           pages = secs.map((el, i) => ({ n: i + 1, el }));
-        pm.textContent = pages.length;
+        pm.textContent = String(pages.length);
         const W = Math.max(1, ...secs.map(s => s.offsetWidth));
         let fitMode = P.zoom == null || P.zoom === "fit",
           zoom = 1;
@@ -4514,16 +4960,16 @@ export function start() {
         function layout() {
           zoom = fitMode ? fitScale() : zoom;
           zv.textContent = Math.round(zoom * 100) + "%";
-          doc.style.zoom = zoom;
+          doc.style.zoom = String(zoom);
           fit();
         }
-        const setZ = (z, fit) => {
+        const setZ = (/** @type {number} */ z, /** @type {boolean} */ fit) => {
           fitMode = !!fit;
           zoom = z;
           P.zoom = fit ? "fit" : z;
           layout();
         };
-        zoom = fitMode ? fitScale() : P.zoom;
+        zoom = fitMode || typeof P.zoom !== "number" ? fitScale() : P.zoom;
         layout();
         const nav = pageNav(
           v,
@@ -4544,10 +4990,10 @@ export function start() {
           })),
           P
         );
-        if (P.page > 1) nav.go(P.page, false);
-        body.querySelector("[data-zi]").onclick = () => setZ(Math.min(3, +(zoom * 1.25).toFixed(3)), false);
-        body.querySelector("[data-zo]").onclick = () => setZ(Math.max(0.25, +(zoom / 1.25).toFixed(3)), false);
-        body.querySelector("[data-zf]").onclick = () => setZ(fitScale(), true);
+        if (P.page && P.page > 1) nav.go(P.page, false);
+        hold(body, "[data-zi]").onclick = () => setZ(Math.min(3, +(zoom * 1.25).toFixed(3)), false);
+        hold(body, "[data-zo]").onclick = () => setZ(Math.max(0.25, +(zoom / 1.25).toFixed(3)), false);
+        hold(body, "[data-zf]").onclick = () => setZ(fitScale(), true);
         v.relayout = () => {
           if (fitMode) layout();
         };
@@ -4564,6 +5010,7 @@ export function start() {
       /* A click on the
        view opens the block it shows at the clicked place, so a person types there as before; leaving the job text draws the view again.
        A text with no title, no list and 24 lines or fewer is not touched (the blocks show as before). */
+      /** @type {string | null} */
       let btEdit = null,
         btOpen = false;
       const BT_FOLD = 24;
@@ -4575,7 +5022,7 @@ export function start() {
           r.push(d.blocks[k]);
         return r;
       };
-      const btLines = sh =>
+      const btLines = (/** @type {DocShape[]} */ sh) =>
         sh.reduce(
           (a, b) =>
             a +
@@ -4586,7 +5033,7 @@ export function start() {
                   .reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 80)), 0)),
           0
         );
-      const btWords = run =>
+      const btWords = (/** @type {DocBlock[]} */ run) =>
         run.reduce(
           (a, b) =>
             a +
@@ -4598,12 +5045,12 @@ export function start() {
               .filter(Boolean).length,
           0
         ); /* the marks of a list are no words */
-      const btCase = t =>
+      const btCase = (/** @type {string} */ t) =>
         /\p{Lu}/u.test(t) && t === t.toLocaleUpperCase() && t.toLocaleLowerCase().length === t.length
           ? t.charAt(0) + t.slice(1).toLocaleLowerCase()
           : t;
-      function btHTML(run, sh) {
-        const at = (b, o) =>
+      function btHTML(/** @type {DocBlock[]} */ run, /** @type {DocShape[]} */ sh) {
+        const at = (/** @type {{ s: number }} */ b, /** @type {number} */ o) =>
           `data-o01bt-b="${esc(run[b.s].id)}" data-o01bt-o="${o}" data-o01bt-s="${esc(run[b.s].id)}"`;
         return sh
           .map(b =>
@@ -4621,7 +5068,7 @@ export function start() {
         const jr = d.blocks.find(b => b.t === "job"),
           row = jr && rows.get(jr.id);
         if (!row) return;
-        let v = row.querySelector("[data-o01bt]"),
+        let /** @type {BtView | null} */ v = row.querySelector("[data-o01bt]"),
           bar = row.querySelector("[data-o01bt-bar]");
         if (v) btUnslot(v, row);
         const run = btRun(),
@@ -4658,7 +5105,7 @@ export function start() {
         btFold(v, row, run);
       }
       /* The editor's handlers find it as before: the moved element keeps its row (data-id) around its text. */
-      function btSlot(v, row, bid) {
+      function btSlot(/** @type {BtView} */ v, /** @type {HTMLElement} */ row, /** @type {string} */ bid) {
         const els = [...v.querySelectorAll(`:scope > [data-o01bt-s="${CSS.escape(bid)}"]`)];
         if (!els.length) {
           btEdit = null;
@@ -4679,13 +5126,13 @@ export function start() {
         el.classList.remove("o01bt-hide");
         slot.appendChild(el);
       }
-      function btUnslot(v, row) {
+      function btUnslot(/** @type {BtView} */ v, /** @type {HTMLElement} */ row) {
         v.querySelectorAll(".o01bt-off").forEach(e => e.classList.remove("o01bt-off"));
         const slot = v.querySelector("[data-o01bt-slot]");
         if (!slot) return;
         const jt = slot.querySelector(":scope > .ned-job");
         if (jt) v.before(jt);
-        const r = slot.querySelector(":scope > .ned-b");
+        const /** @type {HTMLElement | null} */ r = slot.querySelector(":scope > .ned-b");
         if (r) {
           const i = d.blocks.findIndex(b => b.id === r.dataset.id),
             pv = i > 0 && rows.get(d.blocks[i - 1].id);
@@ -4695,14 +5142,14 @@ export function start() {
         slot.remove();
       }
       /* a block of the job text that gets the focus (a click, an arrow key, Enter that makes a new block) opens in place; the one open before closes */
-      function btFocusing(bid) {
+      function btFocusing(/** @type {string} */ bid) {
         const jr = d.blocks.find(b => b.t === "job"),
           row = jr && rows.get(jr.id);
         if (!row || !row.classList.contains("o01bt-on") || btEdit === bid || !btRun().some(b => b.id === bid)) return;
         btEdit = bid;
         btView();
       }
-      const btDrawn = v => {
+      const btDrawn = (/** @type {HTMLElement} */ v) => {
         let n = 0;
         v.querySelectorAll(".o01bt-h,.o01bt-p,.o01bt-in,.o01bt-lt").forEach(e => {
           const lh = parseFloat(getComputedStyle(e).lineHeight) || 1,
@@ -4711,7 +5158,7 @@ export function start() {
         });
         return n;
       };
-      function btFold(v, row, run) {
+      function btFold(/** @type {BtView} */ v, /** @type {HTMLElement} */ row, /** @type {DocBlock[]} */ run) {
         if (!v.isConnected) return;
         if (!v.__ro && window.ResizeObserver) {
           let w0 = -1;
@@ -4740,16 +5187,17 @@ export function start() {
           );
           v.after(bar);
         }
-        const bt = bar.querySelector("[data-o01bt-more]");
+        const bt = hold(bar, "[data-o01bt-more]");
         bt.textContent = btOpen ? "Show less" : "Show the whole job text";
         bt.setAttribute("aria-expanded", String(btOpen));
         const w = btWords(run);
-        bar.querySelector("[data-o01bt-wc]").textContent = w + (w === 1 ? " word" : " words");
+        hold(bar, "[data-o01bt-wc]").textContent = w + (w === 1 ? " word" : " words");
       }
       on(list, "click", e => {
-        const more = e.target.closest("[data-o01bt-more]");
+        const more = closest(e, "[data-o01bt-more]");
         if (more) {
-          const v = more.closest(".ned-b").querySelector("[data-o01bt]");
+          /** @type {HTMLElement | null} */
+          const v = ancestor(more, ".ned-b").querySelector("[data-o01bt]");
           if (!v) return;
           btOpen = !btOpen;
           if (btOpen) {
@@ -4766,24 +5214,24 @@ export function start() {
           btView();
           return;
         }
-        const v = e.target.closest("[data-o01bt]");
-        if (!v || ro || e.target.closest("[data-o01bt-slot]")) return;
+        const v = closest(e, "[data-o01bt]");
+        if (!v || ro || closest(e, "[data-o01bt-slot]")) return;
         const sel = getSelection();
         if (sel && !sel.isCollapsed && v.contains(sel.anchorNode)) return; /* a person selecting words to copy them */
-        let el = e.target.closest("[data-o01bt-o]"),
+        let el = closest(e, "[data-o01bt-o]"),
           off = 0;
         const cr = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
         if (cr && cr.startContainer.nodeType === 3) {
-          const p = cr.startContainer.parentElement.closest("[data-o01bt-o]");
-          if (p) {
+          const p = cr.startContainer.parentElement?.closest("[data-o01bt-o]");
+          if (p instanceof HTMLElement) {
             el = p;
             off = cr.startOffset;
           }
         }
         if (!el) el = v.querySelector("[data-o01bt-o]");
         if (!el) return;
-        const bid = el.dataset.o01btB,
-          pos = +el.dataset.o01btO + off;
+        const bid = el.dataset.o01btB || "",
+          pos = Number(el.dataset.o01btO) + off;
         btEdit = bid;
         btView();
         {
@@ -4795,17 +5243,17 @@ export function start() {
         focusBlock(bid, pos);
       });
       on(list, "focusout", e => {
-        if (!btEdit && !(e.target.closest && e.target.closest(".ned-t"))) return;
+        if (!btEdit && !closest(e, ".ned-t")) return;
         setTimeout(() => {
           /* also a text typed or pasted in the Job is drawn once the person leaves it */ const a =
               document.activeElement,
             ids = new Set(btRun().map(b => b.id)),
-            r = a && a.closest && a.closest(".ned-b");
+            /** @type {HTMLElement | null} */ r = a instanceof Element ? a.closest(".ned-b") : null;
           if (
             r &&
-            ids.has(r.dataset.id) &&
+            ids.has(r.dataset.id || "") &&
             list.contains(r) &&
-            (!btEdit || r.dataset.id === btEdit || a.closest("[data-o01bt-slot]"))
+            (!btEdit || r.dataset.id === btEdit || (a && a.closest("[data-o01bt-slot]")))
           )
             return;
           if (a && a.closest && a.closest(".ned-sm,.ned-bm")) return;
@@ -4838,6 +5286,7 @@ export function start() {
       sync(false);
       paintSug();
       if (d.files.some(f => f.kind === "pdf")) (window.requestIdleCallback || setTimeout)(warmPdf);
+      /** @type {NeedInst} */
       const inst = {
         el: host,
         ctx,
@@ -4943,7 +5392,12 @@ export function start() {
         O.unmount(el);
         const i = make(el, ctx),
           k = san(i.id);
-        (mounted.get(k) || mounted.set(k, new Set()).get(k)).add(i);
+        let live = mounted.get(k);
+        if (!live) {
+          live = new Set();
+          mounted.set(k, live);
+        }
+        live.add(i);
         el.__ned = i;
         return i;
       },

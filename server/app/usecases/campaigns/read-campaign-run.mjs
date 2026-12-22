@@ -4,6 +4,9 @@
    that run took (campaign_person rows taken at the run's start or later, before the next run of the campaign),
    and toReview = the campaign's new people (shared number `new-people`). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignRunReadSchema>} Data */
 import { RUN_JSON, CAMPAIGN_NAME, NEW_SINCE_CTE, LATEST_DECISION_CTE, iso } from "./sql-parts.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
 
@@ -31,7 +34,9 @@ const SQL = `with ${NEW_SINCE_CTE}, ${LATEST_DECISION_CTE},
   join campaign c on c.id = tr.campaign_id
   left join need n on n.id = c.need_id left join client cl on cl.id = n.client_id left join team t on t.id = c.team_id`;
 
+/** @param {Database} db @param {{ memberId: string, runId: string | null }} args */
 export async function readCampaignRun(db, { memberId, runId }) {
+  /** @type {Rows<{ run: Data["run"], campaign: Data["campaign"], people: Data["people"], toReview: number }>} */
   const { rows } = await db.query(SQL, [memberId, runId]);
   const r = rows[0];
   if (!r)

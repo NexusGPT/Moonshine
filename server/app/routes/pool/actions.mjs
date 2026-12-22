@@ -1,5 +1,6 @@
 /* Action routes of the pool: wiring only (the envelope is in _action.mjs, the work in usecases/pool). */
 
+/** @import { Database } from "../../db/database.mjs" */
 import { actionRoute } from "./_action.mjs";
 import { addCampaignPerson } from "../../usecases/pool/add-campaign-person.mjs";
 import { mergePerson } from "../../usecases/pool/merge-person.mjs";

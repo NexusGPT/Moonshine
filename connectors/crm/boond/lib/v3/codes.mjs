@@ -35,12 +35,15 @@ export const EXPERIENCE = {
   4: "> 10 years"
 };
 /** The lower bound in years of each experience label (years_total when no position has a start). */
+/** @type {{ [code: number]: number }} */
 export const EXPERIENCE_FLOOR = { 0: 0, 1: 1, 2: 3, 3: 6, 4: 10 };
 export const NOT_STATED = -1;
 
+/** @type {{ [code: number]: string }} */
 export const AVAILABILITY = { 0: "Immediate", 1: "< 1 month", 2: "1 to 3 months", 3: "3 months", 4: "> 3 months" };
 
 /** CRM language level ids with their CEFR labels, then the LinkedIn-style level Moonshine uses. */
+/** @type {{ [level: string]: string }} */
 export const LANGUAGE_LEVEL_LABEL = {
   scolaire: "A1",
   intermediaire: "A2",
@@ -49,6 +52,7 @@ export const LANGUAGE_LEVEL_LABEL = {
   c1fluent: "C1",
   c2native: "C2"
 };
+/** @type {{ [cefr: string]: string }} */
 export const CEFR_TO_LEVEL = {
   A1: "ELEMENTARY",
   A2: "ELEMENTARY",
@@ -58,6 +62,7 @@ export const CEFR_TO_LEVEL = {
   C2: "NATIVE_OR_BILINGUAL"
 };
 
+/** @type {{ [kind: string]: { [code: number]: string } }} */
 export const ACTION_TYPE = {
   candidate: {
     13: "Note",
@@ -102,6 +107,7 @@ export const ACTION_TYPE = {
 };
 
 /** { code, label } of a code list; an unknown code keeps its code with label null; no code: null. */
+/** @param {{ [code: number]: string }} list @param {unknown} code */
 export function coded(list, code) {
   if (code === null || code === undefined || code === "" || !Number.isFinite(Number(code))) return null;
   const n = Number(code);

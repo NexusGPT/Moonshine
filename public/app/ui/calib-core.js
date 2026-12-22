@@ -7,6 +7,15 @@
      O01CALIB.why(read, scored, win, lose)   the criteria on which the chosen person reads 2 or more above the other (a Set of ids)
      O01CALIB.learn(w, scored, counts, win, lose, why, no)   the weights after one pick: toward what the chosen person has more of,
                                             each at least 5 before the total is brought back to 100 (the last criterion takes the rest) */
+/** @import { Person, Criterion } from "../../../src/screen-types.ts" */
+/** @typedef {(person: Person, criterion: Criterion) => { v: number }} CalibRead */
+/** @typedef {{ [criterionId: string]: number }} CalibWeights */
+/** @typedef {{
+ *   pairs(read: CalibRead, scored: Criterion[], top: Person[]): [number, Person, Person][];
+ *   why(read: CalibRead, scored: Criterion[], win: Person, lose: Person): Set<string>;
+ *   learn(w0: CalibWeights, scored: Criterion[], counts: (person: Person, criterion: Criterion) => number, win: Person, lose: Person, yes?: Set<string> | null, no?: Set<string> | null): CalibWeights;
+ * }} Calib */
+/** @type {Calib} */
 export let O01CALIB;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -14,7 +23,9 @@ export function start() {
   (function () {
     "use strict";
     /* A pair is two people who differ in opposite directions on two scored criteria: the choice then says which criterion weighs more. */
+    /** @type {Calib["pairs"]} */
     function pairs(read, scored, top) {
+      /** @type {[number, Person, Person][]} */
       const out = [];
       for (let a = 0; a < top.length; a++)
         for (let b = a + 1; b < top.length; b++) {
@@ -25,6 +36,7 @@ export function start() {
         }
       return out.length ? out.sort((x, y) => y[0] - x[0]) : [[0, top[0], top[1]]];
     }
+    /** @type {Calib["why"]} */
     function why(read, scored, win, lose) {
       const s = new Set();
       scored.forEach(c => {
@@ -33,9 +45,10 @@ export function start() {
       return s;
     }
     /* The weights move toward what the chosen person has more of, then they are brought back to a total of 100. No language model. */
+    /** @type {Calib["learn"]} */
     function learn(w0, scored, counts, win, lose, yes, no) {
-      const w = {},
-        out = {};
+      const /** @type {CalibWeights} */ w = {},
+        /** @type {CalibWeights} */ out = {};
       scored.forEach(c => {
         w[c.id] = Math.max(
           5,

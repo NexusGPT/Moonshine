@@ -2,8 +2,13 @@
    Pure: no I/O. need = { id, at, company, title, text, spec }; filters = { withCv, kind ("candidate" | "consultant" | null), exceptIds, limit }.
    Returns { total (people left after the filters), people: [{ id, rank, hasCv, reasons }] } in rank order (equal scores: the person id). */
 
+/** @import { Index } from "./index.mjs" */
+/** @import { FactCtx } from "./facts.mjs" */
+/** @import { Model } from "./model.mjs" */
 import { featureMatrix, predictAll, reasonsOf, APP } from "./model.mjs";
 
+/** @param {{ I: Index, ctx: FactCtx, withCv: Set<number> }} index @param {Model} M @param {Parameters<typeof featureMatrix>[2]} need
+    @param {{ withCv?: boolean, kind?: "candidate" | "consultant" | null, exceptIds?: string[], limit?: number }} [filters] */
 export function matchNeed(index, M, need, { withCv = false, kind = null, exceptIds = [], limit = 50 } = {}) {
   const { I, ctx } = index,
     n = I.n,

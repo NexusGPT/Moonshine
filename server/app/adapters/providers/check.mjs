@@ -10,6 +10,7 @@
               bills per connected account, not per call (docs/PRD.md, 7 Dec evening), so no cost by the code's notes.
    The answer is { ok: true, note? } or { ok: false, reason } in plain words. The key is in the header only: never in a reason or a log line. */
 
+import { faultOf } from "../../db/database.mjs";
 import { baseUrl } from "../../../../connectors/messaging/unipile/lib/config.mjs";
 import { switchedOn } from "../../../../connectors/people-search/renidly/lib/client.mjs";
 import {
@@ -25,13 +26,18 @@ export const NOBODY = "app key test zq7x nobody";
 /** docs/CONSTANTS.md: the longest wait for the provider's answer to a key test. */
 export const CHECK_TIMEOUT_MS = 15_000;
 const LOG = "[app:provider-keys]";
+/** @type {{ [provider: string]: string | undefined }} */
 const NAMES = { renidly: "renidly", pdl: "People Data Labs", unipile: "Unipile" };
 
-const set = (env, name, fallback) =>
-  (typeof env[name] === "string" && env[name].trim() ? env[name].trim() : fallback).replace(/\/+$/, "");
+const set = (
+  /** @type {{ [name: string]: string | undefined }} */ env,
+  /** @type {string} */ name,
+  /** @type {string} */ fallback
+) => (typeof env[name] === "string" && env[name].trim() ? env[name].trim() : fallback).replace(/\/+$/, "");
 
-/** The one request of a provider's test: { url, init } (no network). Every address comes from the server's settings. */
-export function requestOf(provider, key, { env = process.env } = {}) {
+/** The one request of a provider's test: { url, init } (no network). Every address comes from the server's settings.
+    @returns {{ url: URL, init: RequestInit }} */
+export function requestOf(/** @type {string} */ provider, /** @type {string} */ key, { env = process.env } = {}) {
   if (provider === "renidly") {
     const url = new URL(set(env, "APP_RENIDLY_BASE", RENIDLY_BASE) + "/people/search");
     url.searchParams.set("title", NOBODY);
@@ -65,7 +71,15 @@ export const SWITCH_OFF =
   "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested and not kept";
 export const SWITCH_OFF_STORED =
   "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested";
-export async function checkKey(provider, key, { env = process.env, requestId = "-", stored = false } = {}) {
+export async function checkKey(
+  /** @type {string} */ provider,
+  /** @type {string} */ key,
+  /** @type {{ env?: { [name: string]: string | undefined }, requestId?: string, stored?: boolean | "setting" }} */ {
+    env = process.env,
+    requestId = "-",
+    stored = false
+  } = {}
+) {
   const name = NAMES[provider] || provider;
   if ((provider === "renidly" || provider === "pdl") && !switchedOn())
     return { ok: false, off: true, reason: `${name}: ${stored ? SWITCH_OFF_STORED : SWITCH_OFF}` };
@@ -75,13 +89,13 @@ export async function checkKey(provider, key, { env = process.env, requestId = "
   } catch {
     return { ok: false, reason: `the address of ${name} on this server is not a web address` };
   }
-  const notKept = s =>
+  const notKept = (/** @type {string} */ s) =>
     stored === "setting"
       ? `${s}: the key of the server's setting did not work`
       : stored
         ? `${s}: the key did not work and stays stored`
         : `${s}: the key was not kept`;
-  const unjudged = s =>
+  const unjudged = (/** @type {string} */ s) =>
     stored === "setting"
       ? `${s}: ${name} could not be reached as it should, and the key of the server's setting was not judged`
       : notKept(s);
@@ -92,7 +106,7 @@ export async function checkKey(provider, key, { env = process.env, requestId = "
     res = await fetch(req.url, { ...req.init, redirect: "error", signal: ctrl.signal });
     await res.text();
   } catch (err) {
-    if (!ctrl.signal.aborted && /redirect/i.test(String(err?.cause?.message ?? ""))) {
+    if (!ctrl.signal.aborted && /redirect/i.test(String(faultOf(faultOf(err).cause).message ?? ""))) {
       console.error(`${LOG} req=${requestId} test of ${provider}: answered a redirect, not followed`);
       return {
         ok: false,
@@ -102,7 +116,9 @@ export async function checkKey(provider, key, { env = process.env, requestId = "
     const why = ctrl.signal.aborted
       ? `no answer within ${CHECK_TIMEOUT_MS / 1000} seconds`
       : "the address could not be reached";
-    console.error(`${LOG} req=${requestId} test of ${provider}: ${why} (${err?.cause?.code ?? "network"})`);
+    console.error(
+      `${LOG} req=${requestId} test of ${provider}: ${why} (${faultOf(faultOf(err).cause).code ?? "network"})`
+    );
     return { ok: false, reason: `${unjudged(`${name} could not be reached (${why})`)}; try again` };
   } finally {
     clearTimeout(timer);

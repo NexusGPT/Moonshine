@@ -6,7 +6,8 @@ import { launchJob, isRunningHere } from "./run-job.mjs";
 
 const LOG = "[app:search-job]";
 
-/** Out: the ids of the jobs launched again. */
+/** Out: the ids of the jobs launched again.
+    @param {{ db: import("../../db/database.mjs").Database, publish: import("../../usecases/types.ts").Publish, steps: import("./steps.mjs").Steps }} args */
 export async function resumeOpenJobs({ db, publish, steps }) {
   const open = await listOpenJobs(db);
   const launched = [];

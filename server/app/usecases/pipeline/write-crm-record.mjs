@@ -10,13 +10,18 @@
    3. Transaction B: stage = 'In the CRM', stageDates['In the CRM'] = the record's recordedAt.
    Out: { id, entry, from, changes, undoId: recordId, notify }. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Me, ActionInput, CrmPort } from "../types.ts" */
+/** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
 import { refuse, change } from "../dashboard/action-error.mjs";
 import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/index.mjs";
 
 export const IN_CRM = "In the CRM";
 
+/** @param {{ db: Database, crm: CrmPort, me: Me, input: ActionInput<"write-crm-record">, log?: Pick<Console, "error"> }} args */
 export async function writeCrmRecord({ db, crm, me, input, log = console }) {
-  const prior = await db.transaction(async tx => {
+  const prior = await db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<Pick<PipelineEntry, "id" | "memberId" | "stage" | "stageDates" | "notes"> & { crmKey: string | null }>} */
     const { rows } = await tx.query(
       `select pe.id, pe.member_id, pe.stage, pe.stage_dates, pe.notes,
               (select s.detail from source s where s.person_id = pe.person_id and s.kind = 'CRM' and s.detail is not null
@@ -48,7 +53,7 @@ export async function writeCrmRecord({ db, crm, me, input, log = console }) {
   }
 
   const stageDates = { ...prior.stageDates, [IN_CRM]: written.recordedAt };
-  await db.transaction(async tx => {
+  await db.transaction(async (/** @type {Queryable} */ tx) => {
     await tx.query("update pipeline_entry set stage = $2, stage_dates = $3::jsonb where id = $1", [
       prior.id,
       IN_CRM,

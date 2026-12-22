@@ -1,5 +1,6 @@
 /* The people search's own place names for Belgium, as written on its profiles, most carried first.
    Each entry: [place name, how many of those profiles carried it]. Names of places and counts only. */
+/** @type {{ country: { code: string, name: string }, places: [string, number][] }} */
 export let O01PLACES;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */

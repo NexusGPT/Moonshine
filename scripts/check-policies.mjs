@@ -17,15 +17,21 @@ import { moduleAsScript } from "./lib/module-as-script.mjs";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const opt = n => {
+const opt = (/** @type {string} */ n) => {
   const i = args.indexOf(n);
   return i >= 0 ? args[i + 1] : undefined;
 };
 const ROOT = path.resolve(opt("--root") || HERE);
 const ONLY = opt("--rule");
-const rel = p => path.relative(ROOT, p).split(path.sep).join("/");
-const read = p => readFileSync(path.join(ROOT, p), "utf8");
+const rel = (/** @type {string} */ p) => path.relative(ROOT, p).split(path.sep).join("/");
+const read = (/** @type {string} */ p) => readFileSync(path.join(ROOT, p), "utf8");
 
+/**
+ * @param {string} dir
+ * @param {(file: string) => boolean} keep
+ * @param {string[]} out
+ * @returns {string[]}
+ */
 function walk(dir, keep, out = []) {
   const abs = path.join(ROOT, dir);
   if (!existsSync(abs)) return out;
@@ -39,10 +45,12 @@ function walk(dir, keep, out = []) {
 }
 
 /* A jsdom render of the kit (the first scripts of index.html and app.js) from ROOT's public/app. */
+/** @param {{ alt?: string, app?: { brand: { name: string, logo: string | null, colour: string }, words: { roles: { recruiter: string, lead: string }, stages: string[] } } | null, home?: { campaigns: { need: string, state: string, found: number }[] } | null }} [options] */
 function renderKit({ alt = "06", app = null, home = null } = {}) {
+  /** @type {string[]} */
   const errors = [];
   const vc = new VirtualConsole();
-  vc.on("jsdomError", e => errors.push(String(e.message || e).split("\n")[0]));
+  vc.on("jsdomError", (/** @type {Error} */ e) => errors.push(String(e.message || e).split("\n")[0]));
   const dom = new JSDOM(
     `<!doctype html><html><head><title>x</title></head><body data-alt="${alt}" data-view="o01-home"><div id="app"></div></body></html>`,
     {
@@ -70,13 +78,15 @@ function renderKit({ alt = "06", app = null, home = null } = {}) {
 }
 
 /* The files of public/, server/ and connectors/ that hold a text. */
-const filesWith = text =>
+const filesWith = (/** @type {string} */ text) =>
   ["public", "server", "connectors"]
     .flatMap(d => walk(d, f => /\.(m?js|json|html|md)$/.test(f)))
     .filter(f => read(f).includes(text));
 
 /* The rule "words": the quoted role or stage words that stay as written, each with its reason. A place is a file and
    the exact part of a line; a quoted word elsewhere in that file, or on that line outside the part, still counts. */
+/** @typedef {{ file: string, part: string, why: string }} Kept */
+/** @type {Kept[]} */
 const WORDS_KEPT = [
   {
     file: "public/app/ui/crm-write.js",
@@ -106,6 +116,7 @@ const WORDS_KEPT = [
     why: "a member of the team: the plain word, not a role"
   }
 ];
+/** @type {{ [rule: string]: string }} */
 const NOTES = {};
 
 /* The rule "service-names": no proper name of an outside company or product written as a word a person reads in
@@ -182,6 +193,7 @@ const ACC_KEY =
   "the key of a connected account (matched with the connections' accounts and icons); a person reads the channel's label (APPSERVICE.network or .email)";
 const SEAT =
   "the paid seat of the people search and its InMail channel: the boot answer has no label for them; kept for the connector assignment";
+/** @type {Kept[]} */
 const SERVICE_KEPT = [
   { file: "public/app/ui/screen.js", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
   { file: "public/app/ui/screen.js", part: 'M.src.has("LinkedIn")', why: SRC_KEY },
@@ -231,7 +243,7 @@ const SERVICE_KEPT = [
   },
   {
     file: "public/app/ui/screen-sequences.js",
-    part: 'const SQL = f => f === "Outlook" ? APPSERVICE.emailName : f === "LinkedIn"',
+    part: 'f === "Outlook" ? APPSERVICE.emailName : f === "LinkedIn"',
     why: ACC_KEY
   },
   {
@@ -242,12 +254,12 @@ const SERVICE_KEPT = [
   { file: "public/app/ui/screen-sequences.js", part: '${f === "Outlook" ?', why: ACC_KEY },
   {
     file: "public/app/_kit/app.js",
-    part: 'const SVN = n => (n === "LinkedIn" ? APPSERVICE.networkHead : n === "Outlook"',
+    part: 'n === "LinkedIn" ? APPSERVICE.networkHead : n === "Outlook"',
     why: ACC_KEY
   },
   {
     file: "public/app/_kit/app.js",
-    part: 'const ACI = { LinkedIn: "linkedin", "Sales Navigator": "compass", "LinkedIn Recruiter": "briefcase", Outlook: "mail" };',
+    part: 'LinkedIn: "linkedin",\n        "Sales Navigator": "compass",\n        "LinkedIn Recruiter": "briefcase",\n        Outlook: "mail"',
     why: ACC_KEY
   },
   {
@@ -272,7 +284,8 @@ const SERVICE_STOPPED = [
 /* The places of a kept list in one file's text, each part matched with any spaces or line breaks between its
    characters: the formatter may break a kept part over lines or change the spaces in it. Answers the text with each
    kept place blanked (its line breaks stay, so line numbers hold) and [index in the list, line, the place's text]. */
-function blankKept(text, list, file) {
+function blankKept(/** @type {string} */ text, /** @type {Kept[]} */ list, /** @type {string} */ file) {
+  /** @type {[number, number, string][]} */
   const found = [];
   list.forEach((k, j) => {
     if (k.file !== file) return;
@@ -286,14 +299,18 @@ function blankKept(text, list, file) {
   return { text, found };
 }
 
-async function serviceHits(root) {
+async function serviceHits(/** @type {string} */ root) {
   const names = serviceNames();
   const low = names.map(n => n.toLowerCase());
   const acr = names.map(n => SERVICE_ACRONYMS.has(n));
-  const out = [],
-    kept = [],
-    used = new Set(),
-    stopped = [];
+  /** @type {[string, number][]} */
+  const out = [];
+  /** @type {string[]} */
+  const kept = [];
+  /** @type {Set<number>} */
+  const used = new Set();
+  /** @type {string[]} */
+  const stopped = [];
   for (const f of walk("public/app", f => f.endsWith(".js") && !f.includes("/_vendor/") && !f.endsWith("/lists.js"))) {
     if (SERVICE_STOPPED.some(s => s.file === f)) {
       stopped.push(f);
@@ -343,23 +360,27 @@ async function serviceHits(root) {
    drawn through screen.js instead: GSAY for a "gap" (the list's id as the key), DSAY for a "d" (the value as the key).
    The source records ("source", "page", "saved", "quote") and "note" are not drawn. "Recruiter" counts here: in these
    texts it is the product, never the role. */
-function listsDrawnHits(root) {
+function listsDrawnHits(/** @type {string} */ root) {
   const file = path.join(root, "public/app/ui/lists.js");
   if (!existsSync(file)) return [];
+  /** @type {{ window: { O01LISTS?: { [id: string]: { gap?: string, examples?: string[], values?: { v: string, d?: string }[] } } } }} */
   const ctx = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx);
   const names = [...serviceNames(), "Recruiter"];
   const screen = readFileSync(path.join(root, "public/app/ui/screen.js"), "utf8");
-  const said = new Set(),
-    saidGap = new Set();
+  /** @type {Set<string>} */
+  const said = new Set();
+  /** @type {Set<string>} */
+  const saidGap = new Set();
   const dsay = /const DSAY = \{([\s\S]*?)\};/.exec(screen),
     gsay = /const GSAY = \{([\s\S]*?)\};/.exec(screen);
   if (dsay) for (const m of dsay[1].matchAll(/"([^"]+)": \(\) =>/g)) said.add(m[1]);
   if (gsay) for (const m of gsay[1].matchAll(/(?:^|,)\s*(\w+): (?:GLIVE|\(\) =>)/g)) saidGap.add(m[1]);
-  const names_in = s =>
+  const names_in = (/** @type {unknown} */ s) =>
     names.filter(n =>
       new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(String(s))
     );
+  /** @type {string[]} */
   const out = [];
   for (const [id, L] of Object.entries(ctx.window.O01LISTS || {})) {
     if (names_in(L.gap).length && !saidGap.has(id)) out.push(`${id}.gap (${names_in(L.gap).join(", ")})`);
@@ -373,6 +394,7 @@ function listsDrawnHits(root) {
   return out;
 }
 
+/** @type {{ [rule: string]: () => string | Promise<string> }} */
 const CHECKS = {
   encoding() {
     const NAME = "<script>x</script>";
@@ -418,11 +440,14 @@ const CHECKS = {
     const at = lines.findIndex(l => l.startsWith("CRM product word outside"));
     if (at < 0)
       return `the scan printed no CRM row (exit ${r.status}): ${(r.stdout + r.stderr).trim().split("\n").slice(-2).join(" | ")}`;
+    /** @type {string[]} */
     const files = [];
     for (let i = at + 1; i < lines.length && /^\s{2,}\S/.test(lines[i]); i++) files.push(lines[i].trim());
     const { PRIVATE_DOCS } = await import(pathToFileURL(path.join(HERE, "scripts/scan-markers.mjs")).href);
     const out = files.filter(
-      f => !f.startsWith("scan/fixtures/") && !PRIVATE_DOCS.some(p => (p.endsWith("/") ? f.startsWith(p) : f === p))
+      f =>
+        !f.startsWith("scan/fixtures/") &&
+        !PRIVATE_DOCS.some((/** @type {string} */ p) => (p.endsWith("/") ? f.startsWith(p) : f === p))
     );
     return out.length ? `the CRM product word is outside its connector folder in ${out.join(", ")}` : "";
   },
@@ -450,6 +475,7 @@ const CHECKS = {
       "internal",
       "upgrade-required"
     ]);
+    /** @type {string[]} */
     const bad = [];
     for (const f of walk(
       "server/app/routes",
@@ -467,6 +493,7 @@ const CHECKS = {
     return bad.length ? `error codes outside the contract's list: ${bad.join(", ")}` : "";
   },
   ids() {
+    /** @type {string[]} */
     const bad = [];
     for (const f of walk(
       "public/app",
@@ -479,6 +506,7 @@ const CHECKS = {
             if (!/^[a-z][a-z0-9-]*$/.test(m[1])) bad.push(`${f}:${i + 1} data-${m[1]}`);
         });
     }
+    /** @type {Map<string, string[]>} */
     const table = new Map();
     for (const l of read("docs/CONTRACT.md").split("\n")) {
       const m = /^\| (tests-[a-z-]+) \| ([J0-9, ]+) \|$/.exec(l);
@@ -489,13 +517,15 @@ const CHECKS = {
         );
     }
     /* The build plan (docs/lane-dag.json) is not part of a public copy: there the ranges of docs/CONTRACT.md stand alone. */
+    /** @type {{ lanes: { id: string, owns?: string[] }[] } | null} */
     let dag = null;
     try {
       dag = JSON.parse(read("docs/lane-dag.json"));
     } catch (e) {
-      if (e.code !== "ENOENT") throw e;
+      if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e;
     }
     const seen = new Map();
+    /** @type {{ id: string, lane: { id: string, owns?: string[] } | null }[]} */
     const ranges = dag
       ? dag.lanes.filter(l => l.id.startsWith("tests-")).map(lane => ({ id: lane.id, lane }))
       : [...table.keys()].map(id => ({ id, lane: null }));
@@ -504,7 +534,7 @@ const CHECKS = {
       if (lane) {
         const own = (lane.owns || [])
           .map(o => /^journeys\/specs\/(J\d+)\.spec\.mjs$/.exec(o))
-          .filter(Boolean)
+          .filter(m => m !== null)
           .map(m => m[1]);
         if (own.join(",") !== mine.join(","))
           bad.push(`${id}: docs/CONTRACT.md says ${mine.join(",") || "nothing"}, docs/lane-dag.json ${own.join(",")}`);
@@ -515,20 +545,22 @@ const CHECKS = {
       }
     }
     for (const f of walk("journeys/specs", f => /\/J\d+\.spec\.mjs$/.test(f))) {
-      const j = /(J\d+)\.spec/.exec(f)[1];
+      const j = /(J\d+)\.spec/.exec(f)?.[1] ?? "";
       if (!seen.has(j)) bad.push(`${f} is in no journey range`);
     }
     return bad.slice(0, 12).join("; ") + (bad.length > 12 ? ` (and ${bad.length - 12} more)` : "");
   },
   async signatures() {
+    /** @type {string[]} */
     const bad = [];
     const timer = (
       await import(pathToFileURL(path.join(ROOT, "server/connectors/fixtures/scheduled-jobs/index.mjs")).href)
     ).default;
+    /** @type {string[]} */
     const ran = [];
     const started = await timer.start({
       jobs: [{ name: "policy-check", everyMinutes: 60 }],
-      run: async name => {
+      run: async (/** @type {string} */ name) => {
         ran.push(name);
         return { ok: true };
       }
@@ -566,6 +598,7 @@ const CHECKS = {
         stages: ["A", "B", "C", "D", "E", "F"]
       }
     };
+    /** @type {string[]} */
     const bad = [];
     for (const [alt, where] of [
       ["06", ".side"],
@@ -584,6 +617,7 @@ const CHECKS = {
   /* --rule core-nexus: no Nexus code in the core. Every line of server/, src/ and public/ that names the Nexus client
      (connectors/_lib/nexus-client) is a place a core lane moves to server/ai/step.mjs runStep. Red until they have. */
   "core-nexus"() {
+    /** @type {string[]} */
     const hits = [];
     for (const d of ["server", "src", "public"]) {
       for (const f of walk(d, f => /\.(m?js|ts|html|json)$/.test(f)))
@@ -617,10 +651,13 @@ const CHECKS = {
        level "Director" of the people search are not role or stage names. */
     const ROLE = /["'`](Team lead|Senior member|Member|Recruiter)["'`]/g;
     const STAGE = /["'`](Sourced|Selected|Contacted|Replied|Interviewed|Submitted)["'`]/g;
-    const count = s => [...s.matchAll(ROLE)].length + [...s.matchAll(STAGE)].length;
-    const hits = [],
-      kept = [],
-      used = new Set();
+    const count = (/** @type {string} */ s) => [...s.matchAll(ROLE)].length + [...s.matchAll(STAGE)].length;
+    /** @type {[string, number, number][]} */
+    const hits = [];
+    /** @type {string[]} */
+    const kept = [];
+    /** @type {Set<number>} */
+    const used = new Set();
     for (const f of walk(
       "public/app",
       f => f.endsWith(".js") && !f.includes("/_vendor/") && !f.endsWith("/lists.js") && !f.endsWith("/ui/words.js")
@@ -638,7 +675,7 @@ const CHECKS = {
     const stale = WORDS_KEPT.filter((k, j) => !used.has(j) && existsSync(path.join(ROOT, k.file))).map(
       k => `${k.file} no longer holds ${JSON.stringify(k.part)}`
     );
-    NOTES.words = `${kept.reduce((s, k) => s + +k.split(" ").pop(), 0)} kept values allowed in ${kept.length} kept places${kept.length ? ": " + kept.join(", ") : ""}`;
+    NOTES.words = `${kept.reduce((s, k) => s + Number(k.split(" ").pop()), 0)} kept values allowed in ${kept.length} kept places${kept.length ? ": " + kept.join(", ") : ""}`;
     if (stale.length) return `the allow list names places that are gone: ${stale.join("; ")}`;
     if (!hits.length) return "";
     const byFile = new Map();
@@ -654,7 +691,7 @@ const CHECKS = {
 if (opt("--test") === "words") {
   const { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } = await import("node:fs");
   const os = await import("node:os");
-  const plant = (body, name = "planted.js") => {
+  const plant = (/** @type {string} */ body, name = "planted.js") => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "words-rule-"));
     mkdirSync(path.join(dir, "docs"), { recursive: true });
     mkdirSync(path.join(dir, "public/app/ui"), { recursive: true });
@@ -662,7 +699,7 @@ if (opt("--test") === "words") {
     writeFileSync(path.join(dir, "public/app/ui", name), body);
     return dir;
   };
-  const runOn = dir => {
+  const runOn = (/** @type {string} */ dir) => {
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--rule", "words", "--root", dir], {
       encoding: "utf8"
     });
@@ -718,7 +755,7 @@ for (const id of run) {
     try {
       why = await CHECKS[id]();
     } catch (e) {
-      why = `the check stopped: ${String(e?.message ?? e).split("\n")[0]}`;
+      why = `the check stopped: ${String(e instanceof Error ? e.message : String(e)).split("\n")[0]}`;
     }
   }
   if (why) {

@@ -18,9 +18,11 @@ export const VIA_PUBLIC = "public";
 export const EDGE_VIA_VALUES = Object.freeze([VIA_SESSION, VIA_APP_TOKEN, VIA_PUBLIC]);
 
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
-const one = v => (typeof v === "string" ? v.trim() : "");
+const one = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
 
+/** @param {import("node:http").IncomingHttpHeaders | null | undefined} headers */
 export function personOfHeaders(headers) {
+  /** @type {import("node:http").IncomingHttpHeaders} */
   const h = headers && typeof headers === "object" ? headers : {};
   const via = one(h[EDGE_AUTH_VIA_HEADER]);
   if (!EDGE_VIA_VALUES.includes(via) || via !== VIA_SESSION) return null;
@@ -32,7 +34,7 @@ export function personOfHeaders(headers) {
 }
 
 /** The edge writes no name: the e-mail's first part in words ("ysolde.vantreck" -> "Ysolde Vantreck"), else that part. */
-function nameOf(email) {
+function nameOf(/** @type {string} */ email) {
   const local = email.split("@")[0];
   const words = local
     .split(/[._-]+/)

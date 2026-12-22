@@ -1,6 +1,7 @@
 /* The page falls back to POST /api/v3/ai/read-search when `available` is false.
    A log line holds the route, an outcome code and counts: never the sentence, a keyword or a name. */
 
+/** @import { Ctx } from "../../router.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { needSearch } from "./ai.mjs";
 import { searchToFields } from "./_ai-search-fields.mjs";
@@ -14,7 +15,7 @@ export const WRITE_SENTENCE_MAX = 12000;
 export const WRITE_SEARCH_TIMING = { timeoutMs: 40000 }; /* writer-wait W6: docs/CONSTANTS.md row 17 */
 const LOG = "[app:v3-ai]";
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the AI");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -36,13 +37,13 @@ export const writeSearchBodySchema = z.preprocess(
 );
 /** @typedef {z.infer<typeof writeSearchBodySchema>} WriteSearchBody */
 
-const off = reason => ({ available: false, reason });
+const off = (/** @type {string | null} */ reason) => ({ available: false, reason });
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/write-search",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       await caller(ctx);
       const { sentence } = await bodyOf(ctx, writeSearchBodySchema);
       const r = await needSearch(sentence, null, WRITE_SEARCH_TIMING.timeoutMs);

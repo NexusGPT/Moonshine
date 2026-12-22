@@ -36,7 +36,9 @@ export const TEAM_MAX_PAGES = 40;
 export const TEAM_MAX_STEPS = 10;
 
 /** The rows of one resource type, page by page until CRM's total is reached or a page is short. */
+/** @param {{ execute: import("../call.mjs").Execute }} deps @param {number} type */
 async function rowsOfType(deps, type) {
+  /** @type {unknown[]} */
   const rows = [];
   for (let page = 1; page <= TEAM_MAX_PAGES; page += 1) {
     const a = await callCrm(deps, "searchResources", {
@@ -56,6 +58,8 @@ async function rowsOfType(deps, type) {
 }
 
 /** TeamPerson without `team` and `me`. */
+/** @typedef {{ id: string, firstName: string | null, lastName: string | null, role: string, managerId: string | null }} TeamPerson */
+/** @param {unknown} raw @param {string} role @returns {TeamPerson} */
 function toTeamPerson(raw, role) {
   const row = checked(raw, "resource");
   const a = row.attributes;
@@ -75,13 +79,13 @@ function toTeamPerson(raw, role) {
 }
 
 /** An email made comparable: trimmed, lower case; anything else, or nothing left, is null. */
-const emailKey = v => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null);
+const emailKey = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null);
 
 /** The comparable work email of a CRM row (email1), kept inside this read only. */
-const workEmailKey = raw => emailKey(checked(raw, "resource").attributes.email1);
+const workEmailKey = (/** @type {unknown} */ raw) => emailKey(checked(raw, "resource").attributes.email1);
 
 /** Ids in "first by id" order: both numbers after "resource:" compare as numbers, else as text. */
-function byIdOrder(x, y) {
+function byIdOrder(/** @type {string} */ x, /** @type {string} */ y) {
   const a = x.slice(x.indexOf(":") + 1),
     b = y.slice(y.indexOf(":") + 1);
   if (/^\d+$/.test(a) && /^\d+$/.test(b)) return Number(a) - Number(b) || (a < b ? -1 : a > b ? 1 : 0);
@@ -89,6 +93,7 @@ function byIdOrder(x, y) {
 }
 
 /** The id of the caller's own line, or null (see the header). Logs a count, never the email, when several match. */
+/** @param {TeamPerson[]} people @param {Map<string, string | null>} keys @param {string | null} callerEmail */
 function meOf(people, keys, callerEmail) {
   const want = emailKey(callerEmail);
   if (want === null) return null;
@@ -104,6 +109,7 @@ function meOf(people, keys, callerEmail) {
 }
 
 /** The id of the director a person's chain of managers reaches, else null (see the header). */
+/** @param {TeamPerson} person @param {Map<string, TeamPerson>} byId */
 export function partnerOf(person, byId) {
   if (person.role === "director") return person.id;
   const visited = new Set([person.id]);
@@ -121,8 +127,11 @@ export function partnerOf(person, byId) {
 /** @param {{ execute: import("../call.mjs").Execute }} deps @param {{ callerEmail?: string | null }} [opts] the email of the caller's session
     @returns {Promise<{ total: number, people: object[], teams: object[] }>} */
 export async function readTeam(deps, { callerEmail = null } = {}) {
+  /** @type {Map<string, TeamPerson>} */
   const seen = new Map();
+  /** @type {Map<string, string | null>} */
   const keys = new Map();
+  /** @type {Map<string, [TeamPerson, string | null][]>} */
   const byType = new Map();
   for (const { type, role } of [...TEAM_TYPES].reverse())
     byType.set(
@@ -130,7 +139,7 @@ export async function readTeam(deps, { callerEmail = null } = {}) {
       (await rowsOfType(deps, type)).map(r => [toTeamPerson(r, role), workEmailKey(r)])
     );
   for (const { role } of TEAM_TYPES)
-    for (const [p, key] of byType.get(role))
+    for (const [p, key] of byType.get(role) ?? [])
       if (!seen.has(p.id)) {
         seen.set(p.id, p);
         keys.set(p.id, key);

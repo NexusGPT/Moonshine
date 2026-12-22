@@ -4,6 +4,7 @@
 
 import { LANGUAGE_NAMES, TIME_ZONE } from "./constants.mjs";
 
+/** @type {Record<string, "nl" | "en" | "fr">} */
 const CODE = {
   dutch: "nl",
   nederlands: "nl",
@@ -13,6 +14,7 @@ const CODE = {
   "français": "fr",
   francais: "fr"
 };
+/** @type {Record<string, number>} */
 const RANK = { native: 0, bilingual: 0, fluent: 1, professional: 2 };
 
 /** @param {{ name: string, level: string|null }[]} languages @param {'nl'|'en'|'fr'} fallback */
@@ -33,10 +35,11 @@ export function personLanguage(languages, fallback) {
   return { language: known[0].code, guessed: false };
 }
 
-export const languageName = code => LANGUAGE_NAMES[code] ?? null;
+export const languageName = (/** @type {string | null} */ code) =>
+  code === null ? null : (LANGUAGE_NAMES[code] ?? null);
 
 /** HH:MM of an ISO moment in the person's time zone. */
-export function clockIn(iso) {
+export function clockIn(/** @type {string} */ iso) {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,
     hour: "2-digit",
@@ -46,10 +49,11 @@ export function clockIn(iso) {
 }
 
 /** The first moment of the calendar month of `now` (UTC). */
-export const monthStartOf = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+export const monthStartOf = (/** @type {Date} */ now) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
 /** `now` minus `months` calendar months. */
-export function monthsBefore(now, months) {
+export function monthsBefore(/** @type {Date} */ now, /** @type {number} */ months) {
   const d = new Date(now);
   d.setUTCMonth(d.getUTCMonth() - months);
   return d.toISOString();

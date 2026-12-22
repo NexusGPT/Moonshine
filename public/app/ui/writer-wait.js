@@ -11,20 +11,32 @@
    Shapes move by attributes only; no frame runs when the page is hidden, a scene is finished or "reduce motion" is on (W7: the calm last state). */
 import { APPBRAND } from "./words.js";
 
+/** @typedef {{ place?: unknown[], lang?: unknown[], kw?: unknown[] }} Words */
+/** @typedef {{ draw(t: number, ans: number | null): void, words(ws: string[][]): void }} Scene */
+/** @typedef {{ kind: string, t0: number, ans: number | null, views: { el: HTMLElement, s: Scene }[], capT: ReturnType<typeof setTimeout> | 0, over?: boolean, ws?: string[][], swap?: boolean }} Wait */
+/** @typedef {{ t0: number, from: number[], to: number[], sw: number, pw: number, hl: SVGElement, pill: SVGElement, tx: SVGTextElement, gi: number, k: number, real: { x: number, pw: number } | null }} Pill */
+/** @type {{ card(key: string): string, line(key: string): string, handover(key: string, wd: Words | null | undefined, redraw: () => void, sel?: string | null): Promise<void>, stop(key: string): void, at(sec: number | null): void, HO: { fly: number, word: number, step: number, chk0: number, chk: number, chkStep: number, band: number, swap: number, fade: number } }} */
 export let O01WW;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    const NS = "http://www.w3.org/2000/svg",
-      el = (n, a, p) => {
-        const e = document.createElementNS(NS, n);
-        for (const k in a) e.setAttribute(k, a[k]);
-        if (p) p.appendChild(e);
-        return e;
-      };
+    const NS = "http://www.w3.org/2000/svg";
+    /**
+     * @template {keyof SVGElementTagNameMap} K
+     * @param {K} n
+     * @param {{ [name: string]: string | number }} a
+     * @param {Element} p
+     */
+    const el = (n, a, p) => {
+      const e = document.createElementNS(NS, n);
+      for (const k in a) e.setAttribute(k, String(a[k]));
+      if (p) p.appendChild(e);
+      return e;
+    };
     /* the blue tones are the brand colour of the settings (_kit/brand.js sets them on the page), read when a scene draws */
-    const tok = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
+    const tok = (/** @type {string} */ n, /** @type {string} */ d) =>
+      getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
     const C = {
       ink: "#141414",
       sub: "#5b616b",
@@ -41,16 +53,24 @@ export function start() {
         return tok("--blue-line", "#cfe5f8");
       }
     };
-    const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-      clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
-      lerp = (a, b, m) => a + (b - a) * m;
-    const bez = (p0, p1, p2, p3, t) => {
+    const ease = (/** @type {number} */ t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+      clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) =>
+        Math.max(a, Math.min(b, v)),
+      lerp = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ m) => a + (b - a) * m;
+    const bez = (
+      /** @type {number[]} */ p0,
+      /** @type {number[]} */ p1,
+      /** @type {number[]} */ p2,
+      /** @type {number[]} */ p3,
+      /** @type {number} */ t
+    ) => {
       const u = 1 - t;
       return [
         u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
         u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]
       ];
     };
+    /** @type {{ [name: string]: string }} */
     const ICON = {
       pin: "M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0 M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
       globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M2 12h20 M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20",
@@ -74,7 +94,7 @@ export function start() {
     let uid = 0;
 
     /* ---------- the scene of the card (704 x 236) ---------- */
-    function scene(svg) {
+    function scene(/** @type {Element} */ svg) {
       const id = "ww" + ++uid;
       svg.textContent = "";
       const defs = el("defs", {}, svg),
@@ -133,6 +153,7 @@ export function start() {
       ];
       const slotX = [358, 358, 358],
         slotN = [0, 0, 0];
+      /** @type {Pill[]} */
       const P = WORDS.map(([r, sx, sw, gi, pw], i) => {
         const x1 = slotX[gi],
           y1 = G[gi].y + 34;
@@ -179,7 +200,7 @@ export function start() {
         )
       );
       /* the real words: each pill of a group takes the group's k-th word, laid out from x 358 with gaps of 8, never past the check (x 660) */
-      const words = ws => {
+      const words = (/** @type {string[][]} */ ws) => {
         const x = [358, 358, 358];
         P.forEach(p => {
           const w = (ws[p.gi] || [])[p.k];
@@ -210,24 +231,24 @@ export function start() {
             return;
           }
           p.real = { x: x[p.gi], pw };
-          p.tx.setAttribute("x", x[p.gi] + pw / 2);
+          p.tx.setAttribute("x", String(x[p.gi] + pw / 2));
           x[p.gi] += pw + 8;
         });
       };
-      const draw = (t, ans) => {
+      const draw = (/** @type {number} */ t, /** @type {number | null} */ ans) => {
         const h = ans == null ? -1 : t - ans; /* h: seconds since the answer */
-        scan.setAttribute("y", ((t % 2.6) / 2.6) * 230 - 20);
-        scan.setAttribute("opacity", h >= 0 ? clamp(1 - h / HO.band, 0, 1) : 1);
+        scan.setAttribute("y", String(((t % 2.6) / 2.6) * 230 - 20));
+        scan.setAttribute("opacity", String(h >= 0 ? clamp(1 - h / HO.band, 0, 1) : 1));
         P.forEach((p, i) => {
           const a = t - p.t0,
             go = h >= 0 ? ease(clamp(h / HO.fly, 0, 1)) : 0,
             m = h >= 0 ? ease(clamp(h / (HO.fly * 0.8), 0, 1)) : 0;
           p.hl.setAttribute(
             "opacity",
-            a < 0 ? 0 : a < 0.35 ? a / 0.35 : a < 1.4 ? 1 - ((a - 0.35) / 1.05) * 0.75 : 0.25
+            String(a < 0 ? 0 : a < 0.35 ? a / 0.35 : a < 1.4 ? 1 - ((a - 0.35) / 1.05) * 0.75 : 0.25)
           );
           if (a < 0.3 && h < 0) {
-            p.pill.setAttribute("opacity", 0);
+            p.pill.setAttribute("opacity", String(0));
             return;
           }
           const f = Math.max(ease(clamp((a - 0.3) / 1.0, 0, 1)), go),
@@ -241,32 +262,32 @@ export function start() {
             hh = 7 + 15 * f;
           const pop = h < 0 && a > 1.3 && a < 1.6 ? 1 + Math.sin(((a - 1.3) / 0.3) * Math.PI) * 0.06 : 1,
             breathe = h < 0 && a > 1.7 ? 0.78 + 0.22 * Math.sin(t * 1.9 - i * 0.7) : 1;
-          p.pill.setAttribute("x", x - (w * pop - w) / 2);
-          p.pill.setAttribute("y", y + (22 - hh) / 2 - (hh * pop - hh) / 2);
-          p.pill.setAttribute("width", w * pop);
-          p.pill.setAttribute("height", hh * pop);
-          p.pill.setAttribute("rx", (hh * pop) / 2);
+          p.pill.setAttribute("x", String(x - (w * pop - w) / 2));
+          p.pill.setAttribute("y", String(y + (22 - hh) / 2 - (hh * pop - hh) / 2));
+          p.pill.setAttribute("width", String(w * pop));
+          p.pill.setAttribute("height", String(hh * pop));
+          p.pill.setAttribute("rx", String((hh * pop) / 2));
           const gone =
             h >= 0 && !R
               ? clamp(1 - h / HO.word, 0, 1)
               : 1; /* a pill with no real word leaves (a group with no value keeps no pill) */
           p.pill.setAttribute(
             "opacity",
-            Math.max(clamp((a - 0.3) / 0.25, 0, 1), h >= 0 ? clamp(h / 0.15, 0, 1) : 0) * breathe * gone
+            String(Math.max(clamp((a - 0.3) / 0.25, 0, 1), h >= 0 ? clamp(h / 0.15, 0, 1) : 0) * breathe * gone)
           );
           const ta = R && h >= 0 ? clamp((h - i * HO.step) / HO.word, 0, 1) : 0;
-          p.tx.setAttribute("opacity", ta);
-          p.pill.setAttribute("fill", C.soft);
+          p.tx.setAttribute("opacity", String(ta));
+          p.pill.setAttribute("fill", String(C.soft));
           p.pill.style.fill = ta > 0 ? "color-mix(in srgb, var(--blue-soft) 50%, #fff)" : "";
         });
         checks.forEach((c, i) =>
-          c.setAttribute("opacity", h < 0 ? 0 : clamp((h - HO.chk0 - i * HO.chkStep) / HO.chk, 0, 1))
+          c.setAttribute("opacity", String(h < 0 ? 0 : clamp((h - HO.chk0 - i * HO.chkStep) / HO.chk, 0, 1)))
         );
       };
       return { draw, words };
     }
     /* ---------- the one-line scene of the search box (774 x 64) ---------- */
-    function line(svg) {
+    function line(/** @type {Element} */ svg) {
       const id = "ww" + ++uid;
       svg.textContent = "";
       const defs = el("defs", {}, svg),
@@ -321,28 +342,30 @@ export function start() {
         x += w + 8;
         return o;
       });
-      const draw = (t, ans) => {
-        scan.setAttribute("x", ((t % 2.2) / 2.2) * 320 - 40);
+      const draw = (/** @type {number} */ t, /** @type {number | null} */ ans) => {
+        scan.setAttribute("x", String(((t % 2.2) / 2.2) * 320 - 40));
         P.forEach((p, i) => {
           const a = t - p.t0;
-          p.hl.setAttribute("opacity", a < 0 ? 0 : a < 0.3 ? a / 0.3 : a < 1.3 ? 1 - (a - 0.3) * 0.75 : 0.25);
+          p.hl.setAttribute("opacity", String(a < 0 ? 0 : a < 0.3 ? a / 0.3 : a < 1.3 ? 1 - (a - 0.3) * 0.75 : 0.25));
           if (a < 0.25) {
-            p.r.setAttribute("opacity", 0);
+            p.r.setAttribute("opacity", String(0));
             return;
           }
           const f = ease(clamp((a - 0.25) / 0.9, 0, 1)),
             [px, py] = bez(p.from, [p.from[0] + 60, p.from[1] - 18], [p.to[0] - 60, p.to[1] + 6], p.to, f),
             w = p.sw + (p.pw - p.sw) * f,
             h = 8 + 18 * f;
-          p.r.setAttribute("x", px);
-          p.r.setAttribute("y", py + (26 - h) / 2);
-          p.r.setAttribute("width", w);
-          p.r.setAttribute("height", h);
-          p.r.setAttribute("rx", h / 2);
+          p.r.setAttribute("x", String(px));
+          p.r.setAttribute("y", String(py + (26 - h) / 2));
+          p.r.setAttribute("width", String(w));
+          p.r.setAttribute("height", String(h));
+          p.r.setAttribute("rx", String(h / 2));
           p.r.setAttribute(
             "opacity",
-            clamp((a - 0.25) / 0.2, 0, 1) *
-              (a > 1.5 && (ans == null || t < ans) ? 0.78 + 0.22 * Math.sin(t * 1.9 - i * 0.8) : 1)
+            String(
+              clamp((a - 0.25) / 0.2, 0, 1) *
+                (a > 1.5 && (ans == null || t < ans) ? 0.78 + 0.22 * Math.sin(t * 1.9 - i * 0.8) : 1)
+            )
           );
         });
       };
@@ -350,13 +373,17 @@ export function start() {
     }
 
     /* ---------- the waits on the page ---------- */
+    /** @type {Map<string, Wait>} */
     const live = new Map(); /* key -> { kind, t0 (ms), ans (s) | null, views: [{ el, s }], capT } */
+    /** @type {number | null} */
     let test = null,
       raf = 0;
-    const still = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const capOf = (e, t) => (e.ans != null ? "" : t > 30 ? "a little longer than usual" : "about 20 seconds");
+    const still = () =>
+      !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const capOf = (/** @type {Wait} */ e, /** @type {number} */ t) =>
+      e.ans != null ? "" : t > 30 ? "a little longer than usual" : "about 20 seconds";
     /* the moment drawn: the test's clock; with "reduce motion" the calm last state (and, once answered, the hand-over's end); else the real clock */
-    function paint(e) {
+    function paint(/** @type {Wait} */ e) {
       const sec = test != null ? test : (performance.now() - e.t0) / 1000,
         calm = test == null && still();
       const t = calm ? STILL_T + (e.ans != null ? 1 : 0) : sec,
@@ -395,10 +422,13 @@ export function start() {
     /* a host drawn by a screen is built at once (before the next paint), and a wait whose hosts all left the page is forgotten */
     function mount() {
       document.querySelectorAll("[data-ww]:not([data-ww-on])").forEach(h => {
-        const e = live.get(h.dataset.wwKey);
+        if (!(h instanceof HTMLElement)) return;
+        const e = live.get(h.dataset.wwKey || "");
         if (!e) return;
         h.setAttribute("data-ww-on", "");
-        const s = (e.kind === "card" ? scene : line)(h.querySelector("svg.ww-svg"));
+        const sv = h.querySelector("svg.ww-svg");
+        if (!sv) return;
+        const s = (e.kind === "card" ? scene : line)(sv);
         if (e.ws) s.words(e.ws);
         e.views.push({ el: h, s }); /* a redraw during the hand-over keeps the words */
         if (!e.capT) {
@@ -416,7 +446,12 @@ export function start() {
       kick();
     }
     new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
-    function host(kind, key, cap, label) {
+    function host(
+      /** @type {string} */ kind,
+      /** @type {string} */ key,
+      /** @type {string} */ cap,
+      /** @type {string} */ label
+    ) {
       if (!live.has(key)) live.set(key, { kind, t0: performance.now(), ans: null, views: [], capT: 0 });
       const vb = kind === "card" ? "0 0 704 236" : "0 0 774 64";
       return (
@@ -424,6 +459,13 @@ export function start() {
         `<div class="ww-cap">${SPARK}<b data-ww-c>${cap}</b><span class="ww-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ww-sp"></span><small data-ww-s>about 20 seconds</small></div></div>`
       );
     }
+    /**
+     * @param {string} key
+     * @param {Words | null | undefined} wd
+     * @param {() => void} redraw
+     * @param {string | null} [sel]
+     * @returns {Promise<void>}
+     */
     function handover(key, wd, redraw, sel) {
       const e = live.get(key),
         vs = e ? e.views.filter(v => v.el.isConnected) : [];
@@ -456,8 +498,9 @@ export function start() {
             clearTimeout(e.capT);
             live.delete(key);
             redraw();
-            const nc = sel ? document.querySelector(sel) : null;
-            if (!v || !nc || still()) return res();
+            const found = sel ? document.querySelector(sel) : null;
+            const nc = found instanceof HTMLElement ? found : null;
+            if (!v || !r || !nc || still()) return res();
             const ghost = v.el;
             ghost.removeAttribute("data-ww-on");
             ghost.removeAttribute("data-ww");
@@ -474,7 +517,7 @@ export function start() {
             const o = { duration: HO.fade, easing: "cubic-bezier(.2,.7,.2,1)" };
             /* the new card starts at the scene's height (no jump), then grows or shrinks to its own once its rows are drawn (two frames) */
             /* (min and max height, no shrink: the card is a flex item of the step; measured with its own overflow) */
-            const lock = h => {
+            const lock = (/** @type {number | null} */ h) => {
               nc.style.minHeight = nc.style.maxHeight = h == null ? "" : h + "px";
               nc.style.overflow = h == null ? "" : "hidden";
               nc.style.flexShrink = h == null ? "" : "0";
@@ -512,14 +555,14 @@ export function start() {
         )
       );
     }
-    function stop(key) {
+    function stop(/** @type {string} */ key) {
       const e = live.get(key);
       if (!e) return;
       e.over = true;
       clearTimeout(e.capT);
       live.delete(key);
     }
-    function at(sec) {
+    function at(/** @type {number | null} */ sec) {
       test = sec == null ? null : +sec;
       live.forEach(e => {
         e.views = e.views.filter(v => v.el.isConnected);
@@ -528,14 +571,15 @@ export function start() {
       if (test == null) kick();
     }
     O01WW = {
-      card: key =>
+      card: (/** @type {string} */ key) =>
         host(
           "card",
           key,
           "Writing your search",
           `${APPBRAND.name} reads the text and gathers its words into the groups of the search`
         ),
-      line: key => host("line", key, "Reading your sentence", `${APPBRAND.name} reads your sentence`),
+      line: (/** @type {string} */ key) =>
+        host("line", key, "Reading your sentence", `${APPBRAND.name} reads your sentence`),
       handover,
       stop,
       at,

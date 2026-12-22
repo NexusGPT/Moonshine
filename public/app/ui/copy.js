@@ -4,6 +4,8 @@
    the server's copy, and an empty copy answers its own empty shapes. In sample mode (nostore=1, or no person signed in) nothing leaves the
    page: copy-sample.js answers.
    An answer is kept 60 seconds per exact query; a tab switch or a fold makes no call. A newer call of people() with the same slot makes the older one resolve { stale: true }. */
+/** @import { CopyAnswer, CopyQuery } from "../../../src/screen-types.ts" */
+/** @typedef {string | (CopyQuery & { id?: string, name?: string }) | null | undefined} CopyKey */
 import { O01MODE } from "./data.js";
 import { shared } from "./shared.js";
 
@@ -16,16 +18,25 @@ export function start() {
     const BASE = "/api/v3/copy",
       TTL = 60000;
 
+    /** @param {{ mode?: string, fetch?: (url: string, init: RequestInit) => Promise<Response> }} opt */
     function make(opt) {
       const mode = opt.mode === "real" ? "real" : "sample",
         S = shared.O01COPYSAMPLE,
         doFetch = opt.fetch || ((u, o) => window.fetch(u, o));
+      /** @type {Map<string, { t: number, v: CopyAnswer }>} */
       const cache = new Map(),
+        /** @type {{ [slot: string]: number }} */
         tokens = Object.create(null),
         now = () => Date.now();
-      const text = v => (typeof v === "string" && v ? v : null);
-      const fail = reason => ({ available: false, reason });
+      const text = (/** @type {unknown} */ v) => (typeof v === "string" && v ? v : null);
+      const fail = (/** @type {string} */ reason) => ({ available: false, reason });
 
+      /**
+       * @param {string} method
+       * @param {string} url
+       * @param {CopyQuery | { kind: string }} [body]
+       * @returns {Promise<CopyAnswer>}
+       */
       async function http(method, url, body) {
         try {
           const r = await doFetch(
@@ -61,14 +72,17 @@ export function start() {
         const d = S ? S.delay : 0;
         return d ? new Promise(r => setTimeout(r, d)) : Promise.resolve();
       };
-      const ck = (kind, key) => kind + "|" + JSON.stringify(key === undefined ? null : key);
-      const clean = q => {
-        const o = {};
-        Object.keys(q || {}).forEach(k => {
-          if (k !== "slot") o[k] = q[k];
-        });
-        return o;
-      };
+      const ck = (/** @type {string} */ kind, /** @type {unknown} */ key) =>
+        kind + "|" + JSON.stringify(key === undefined ? null : key);
+      /**
+       * @param {CopyKey} q
+       * @returns {CopyQuery}
+       */
+      const clean = q => Object.fromEntries(Object.entries(q || {}).filter(([k]) => k !== "slot"));
+      /**
+       * @param {CopyKey} key
+       * @returns {{ id?: string, name?: string }}
+       */
       const keyOf = key =>
         typeof key === "string"
           ? key.indexOf("company:") === 0
@@ -79,6 +93,13 @@ export function start() {
             : { name: key && key.name };
 
       /* one call: cache hit, else the provider; a slot makes an older call stale once a newer one is made */
+      /**
+       * @param {string} kind
+       * @param {unknown} key
+       * @param {string | null | undefined} slot
+       * @param {() => CopyAnswer | Promise<CopyAnswer>} produce
+       * @returns {Promise<CopyAnswer>}
+       */
       async function call(kind, key, slot, produce) {
         const k = ck(kind, key),
           tok = slot ? (tokens[slot] = (tokens[slot] || 0) + 1) : 0;
@@ -98,10 +119,10 @@ export function start() {
         if (slot && tokens[slot] !== tok) return { stale: true };
         return ans;
       }
-      const q = o =>
+      const q = (/** @type {{ [name: string]: string | number | null | undefined }} */ o) =>
         Object.keys(o)
           .filter(k => o[k] !== undefined && o[k] !== null)
-          .map(k => encodeURIComponent(k) + "=" + encodeURIComponent(o[k]))
+          .map(k => encodeURIComponent(k) + "=" + encodeURIComponent(String(o[k])))
           .join("&");
 
       const api = {
@@ -109,6 +130,10 @@ export function start() {
         status() {
           return call("status", null, null, mode === "sample" ? () => S.status() : () => http("GET", BASE));
         },
+        /**
+         * @param {CopyQuery | null | undefined} query
+         * @param {string} [slot]
+         */
         people(query, slot) {
           const qq = clean(query);
           return call(
@@ -118,6 +143,7 @@ export function start() {
             mode === "sample" ? () => S.people(qq) : () => http("POST", BASE + "/people", qq)
           );
         },
+        /** @param {string} id */
         person(id) {
           return call(
             "person",
@@ -126,6 +152,10 @@ export function start() {
             mode === "sample" ? () => S.person(id) : () => http("GET", BASE + "/person?" + q({ id }))
           );
         },
+        /**
+         * @param {CopyQuery | null | undefined} query
+         * @param {string} [slot]
+         */
         clients(query, slot) {
           const qq = clean(query);
           return call(
@@ -135,6 +165,7 @@ export function start() {
             mode === "sample" ? () => S.clients(qq) : () => http("POST", BASE + "/clients", qq)
           );
         },
+        /** @param {CopyKey} key */
         client(key) {
           const kk = keyOf(key);
           return call(
@@ -146,6 +177,10 @@ export function start() {
               : () => http("GET", BASE + "/client?" + q(kk.id ? { id: kk.id } : { name: kk.name }))
           );
         },
+        /**
+         * @param {string} id
+         * @param {number} [offset]
+         */
         proposals(id, offset) {
           const o = offset || 0;
           return call(
@@ -157,6 +192,10 @@ export function start() {
               : () => http("GET", BASE + "/client/proposals?" + q({ id, offset: o }))
           );
         },
+        /**
+         * @param {string} id
+         * @param {number} [offset]
+         */
         activity(id, offset) {
           const o = offset || 0;
           return call(
@@ -169,6 +208,7 @@ export function start() {
           );
         },
         sync: {
+          /** @param {string} [kind] */
           async start(kind) {
             cache.clear();
             if (mode === "sample") {
@@ -188,6 +228,10 @@ export function start() {
           }
         },
         /* the last answer kept for this key, or null, with no call (the age does not matter: a tab switch reads this) */
+        /**
+         * @param {string} kind
+         * @param {CopyKey} key
+         */
         peek(kind, key) {
           const k =
             kind === "status"
@@ -198,7 +242,10 @@ export function start() {
                   ? ck("client", keyOf(key))
                   : kind === "person"
                     ? ck("person", key)
-                    : ck(kind, [key && key.id ? key.id : key, (key && key.offset) || 0]);
+                    : ck(kind, [
+                        typeof key === "object" && key && key.id ? key.id : key,
+                        (typeof key === "object" && key && key.offset) || 0
+                      ]);
           const h = cache.get(k);
           return h ? h.v : null;
         },
@@ -207,6 +254,7 @@ export function start() {
         },
         /* the invented provider's states of the drawings: "synced" | "importing" | "noanswer" | "empty" (sample mode only) */
         sample: {
+          /** @param {string} state */
           set(state) {
             if (mode !== "sample" || !S) return false;
             const ok = S.set(state);
@@ -219,7 +267,7 @@ export function start() {
           get delay() {
             return S ? S.delay : 0;
           },
-          set delay(ms) {
+          set delay(/** @type {number} */ ms) {
             if (S) S.delay = ms;
           }
         }

@@ -1,4 +1,5 @@
 // Use case: save one answer of the member on a pair; when it completes the round, fit the levels and recompute the scores.
+/** @import { Db } from "./read-need-data.mjs" */
 import { latestAnswers, pairKey } from "../../domain/calibration/index.mjs";
 import { readNeedData } from "./read-need-data.mjs";
 import { roundOf, isRoundPair } from "./round.mjs";
@@ -36,7 +37,7 @@ export class CalibrationRefusal extends Error {
  * @param {{ scope: { memberId: string, role: string, teamId: string | null }, input: { needId: string, personAId: string, personBId: string, pick: 'a' | 'b' | 'unsure' }, now: Date }} args
  */
 export async function savePairAnswer(db, { scope, input, now }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Db} */ tx) => {
     await tx.query(LOCK_SQL, [`calibration:${input.needId}`]);
     const raw = await readNeedData(tx, { ...scope, needId: input.needId });
     if (!raw) throw new CalibrationRefusal("not-found", CAL_WORDS.noNeed, "needId");

@@ -37,7 +37,7 @@ export const JOB_NAMES = Object.freeze([
 export const JOB_MINUTES = Object.freeze({ "connections-hourly-check": 60 });
 const LOG = "[app:schedule]";
 
-const connectorOf = (connectors, kind) => {
+const connectorOf = (connectors, /** @type {string} */ kind) => {
   const c = connectors?.[kind]?.connector;
   if (!c) throw new Error(`no ${kind} connector is loaded`);
   return c;
@@ -77,7 +77,7 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
       return out.note ? { ok: out.ok, note: out.note } : { ok: out.ok };
     } catch (e) {
       log(`${LOG} ${name} failed`);
-      return { ok: false, note: String(e?.message ?? e).split("\n")[0] };
+      return { ok: false, note: String(e instanceof Error ? e.message : e).split("\n")[0] };
     }
   };
 }

@@ -1,5 +1,6 @@
 /* The fixture sign-in connector (invented test connector): one invented person, one invented password,
    sessions in memory. Never used outside tests. */
+/** @import { SignInConnector } from "../../contracts/sign-in.mjs" */
 
 import { randomBytes } from "node:crypto";
 
@@ -7,7 +8,8 @@ const PERSON = { id: "member-fixture-1", email: "ines.vandaal@example.test", nam
 const PASSWORD = "invented-password";
 const sessions = new Map();
 
-export default {
+/** @type {SignInConnector} */
+const connector = {
   label: "Fixture sign-in",
   connect: { test: async () => ({ state: "connected" }) },
   start: async () => ({ kind: "form" }),
@@ -20,3 +22,4 @@ export default {
   },
   personOf: async ({ session }) => sessions.get(session) ?? null
 };
+export default connector;

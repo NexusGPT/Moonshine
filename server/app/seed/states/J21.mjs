@@ -3,12 +3,13 @@
    (Replied); Silvan already Presented, so Mathéo would be the second; Inès moved 2 days ago and waits
    in an earlier stage (Contacted), the refused third. All kept by Lena. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED, keep, pipelineRow } from "../builders/judged.mjs";
 import { P } from "../builders/people.mjs";
 import { plusMinutes } from "../builders/time.mjs";
 
-export const build = now => [
+export const build = (/** @type {Moment} */ now) => [
   ...journeyBase(now),
   ...eliaJudged(now, { pipeline: false }),
   keep(now, ELIA_NEED, P.pieterJan, undefined, 58),

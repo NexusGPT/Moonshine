@@ -1,6 +1,13 @@
 /* The Criteria screen of a need: its criteria (a name, what it means in plain words, must-have or scored, a weight), the calibration
    of the weights, and how one person's score adds up. The AI reads each person against the words written here (data.js, verdicts.js);
    this screen writes no reading itself. */
+/** @import { App, Criterion, Need, Needs, Person, SavedCriterion, ScoreModel } from "../../../src/screen-types.ts" */
+/** @import { CalibProfilePerson } from "./calib-profile.js" */
+/** @typedef {{ id?: string, name: string, desc: string, type: string, w: number, keep: boolean }} CritDraft  the criterion in the window */
+/** @typedef {{ add(o: { name: string, desc: string, type: string, w: number, lib?: boolean }): string, redraw(): void }} CritHost
+    the New need step that holds the window: add gives "" or a refusal line */
+/** @typedef {{ draft: CritDraft | null, isNew: boolean, pick: boolean, q: string, host?: CritHost, added?: number, line?: string, drawn?: boolean }} CritPop */
+/** @typedef {SavedCriterion} CritSaved  a criterion ready to reuse */
 import { APPBRAND, APPSERVICE } from "./words.js";
 import { O01LOGO, O01X } from "./data.js";
 import { O01NEEDCRIT, O01NEEDPPL } from "./screen-need.js";
@@ -9,17 +16,29 @@ import { O01NNCAL } from "./screen-newneed.js";
 import { shared } from "./shared.js";
 import { nameOf, saidOf } from "./verdicts.js";
 
-export let O01CRFIT, O01CRPOP;
+/** @type {boolean | undefined} */
+export let O01CRFIT;
+/** @type {{ open(K: App, X: Needs, host: CritHost): void, on(): boolean, html(K: App, X: Needs): string, inside(el: EventTarget | null): boolean,
+ *   click(e: MouseEvent, K: App, X: Needs): void, input(e: Event, K: App): void, change(e: Event): void, key(e: KeyboardEvent, K: App, X: Needs): void,
+ *   close(K: App): void }} */
+export let O01CRPOP;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
-    let XX, GK;
-    const data = K => XX || (XX = shared.O01(K));
+    let /** @type {Needs | undefined} */ XX, /** @type {App | undefined} */ GK;
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("The needs are not loaded");
+      return (XX = shared.O01(K));
+    };
     const PHONE = () =>
       !!(
         window.matchMedia && window.matchMedia("(max-width:760px)").matches
       ); /* a window of 760 px or less: the phone form */
+    /** @type {{ view: string, p: number, pid: string, unf: string | null, pop: CritPop | null, note: string, mine: CritSaved[], base: Criterion[] | null,
+     *   cd?: ReturnType<typeof O01CALDOCK.review> | null, cdKey?: string | null, cdUsed?: boolean, top?: number, keep?: boolean, quiet?: boolean,
+     *   focus?: string, toRow?: string, back?: string, cwq?: string, prepFor?: Need, pidArg?: string, critArg?: string }} */
     const C = {
       view: "main",
       p: 0 /* the person of "How a score is computed": the place in the ranking, or the id a link named */,
@@ -32,6 +51,7 @@ export function start() {
     };
     /* the line under the card's title says when the weights were last calibrated, in the New need step's words ("Calibrated on <day>",
      "Calibrated on this page") */
+    /** @type {{ [from: string]: string[] }} */
     const FROM = {
       team: ["users-round", "Weights of the client team", "Calibrated on 12 November"],
       hand: ["sliders-horizontal", "Weights set by hand", "Changed just now"],
@@ -50,15 +70,21 @@ export function start() {
       ["x-lead", "Leadership", "Leads people toward a result and takes the decision when it is hard."],
       ["x-wri", "Written communication", "Writes letters, claims and reports that a client or a court can rely on."]
     ].map(([id, name, def]) => ({ id, name, def }));
+    /** @returns {CritSaved[]} */
     const libAll = () => [...C.mine, ...LIB];
+    /**
+     * @template T
+     * @param {T} o
+     * @returns {T}
+     */
     const jc = o => JSON.parse(JSON.stringify(o));
     const ok = () => (XX && XX.open ? XX.critOK() : null);
     /* Real mode on the first day has no need yet (data.js: X.open undefined): the page draws with a plain title and no confirm button. */
     const NONEED = { need: "No need yet", client: "", clientTeam: "", tone: "ink" };
-    const openN = X => X.open || NONEED;
-    const calPeople = (K, need) =>
-      [...O01NEEDPPL.of(need).people].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b));
-    const confirmBar = K => {
+    const openN = (/** @type {Needs} */ X) => X.open || NONEED;
+    const calPeople = (/** @type {App} */ K, /** @type {Need} */ need) =>
+      [...O01NEEDPPL.of(need).people].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || K.idx(a) - K.idx(b));
+    const confirmBar = (/** @type {App} */ K) => {
       if (!XX || !XX.open) return "";
       const o = ok();
       return o
@@ -66,28 +92,39 @@ export function start() {
         : `<span class="muted">No person of this need has a score yet.</span><button class="btn pri" data-cr-confirm>${K.ic("check")}Confirm criteria</button>`;
     };
     /* The weights: one total, and each weight's share of 100. data.js divides the score by the total, so the shares are what counts. */
-    const wTot = m => m.scored.reduce((a, c) => a + (m.S.w[c.id] || 0), 0);
-    const wShare = (m, c) => {
+    const wTot = (/** @type {ScoreModel} */ m) => m.scored.reduce((a, c) => a + (m.S.w[c.id] || 0), 0);
+    const wShare = (/** @type {ScoreModel} */ m, /** @type {Criterion} */ c) => {
       const t = wTot(m);
       return t ? ((m.S.w[c.id] || 0) * 100) / t : 0;
     };
-    const wNote = (K, m) => {
+    const wNote = (/** @type {App} */ K, /** @type {ScoreModel} */ m) => {
       const t = wTot(m);
       return t && t !== 100
         ? `<p class="o01cr-wn" data-cr-wnote>${K.ic("info")}Weights add up to ${t}. ${K.esc(APPBRAND.name)} rescales them to 100%.</p>`
         : "";
     };
-    const head = (K, n, title, right, pre) =>
+    /** @param {string} [pre] */
+    const head = (
+      /** @type {App} */ K,
+      /** @type {Need} */ n,
+      /** @type {string} */ title,
+      /** @type {string} */ right,
+      pre
+    ) =>
       `<header class="o01nh o01yh">${O01LOGO(K, n, "lg")}<div class="tt"><h1>${title}</h1><small>${pre || ""}${[n.need, n.client, n.clientTeam].filter(Boolean).map(K.esc).join(" · ")}</small></div><span class="sp"></span>${right}</header>`;
     /* Saved: the weights in X.model ("model"); the texts in X.spec ("spec"): a criterion of the need keeps its edits under spec[id].my,
      a criterion added by a person is kept whole in spec._add, a removed one is listed in spec._rm, the team's own in spec._mine. */
-    const saveW = () => XX.save("model");
-    function saveSpec(m) {
+    const saveW = () => XX?.save("model");
+    function saveSpec(/** @type {ScoreModel} */ m) {
+      if (!XX || !C.base) return;
       const S = XX.spec;
       C.base.forEach(c => {
         if (!m.crit.includes(c)) return;
-        if (c.edited) (S[c.id] = S[c.id] || {}).my = { name: c.name, must: !!c.must, def: c.def, edited: true };
-        else if (S[c.id]) delete S[c.id].my;
+        const e = S[c.id];
+        if (c.edited) {
+          const entry = e && !Array.isArray(e) ? e : (S[c.id] = {});
+          entry.my = { name: c.name, must: !!c.must, def: c.def, edited: true };
+        } else if (e && !Array.isArray(e)) delete e.my;
       });
       S._add = XX.critAdded().map(jc);
       if (XX.critSample()) S._rm = C.base.filter(c => !m.crit.includes(c)).map(c => c.id);
@@ -95,7 +132,7 @@ export function start() {
       XX.save("spec");
     }
     /* The weights are brought back to a total of 100, in proportion. */
-    function norm(m) {
+    function norm(/** @type {ScoreModel} */ m) {
       const tot = m.scored.reduce((s, c) => s + (m.S.w[c.id] || 0), 0);
       if (!tot) return;
       let acc = 0;
@@ -105,12 +142,17 @@ export function start() {
         acc += v;
       });
     }
+    /**
+     * @template T
+     * @param {T[]} list
+     * @param {T} c
+     */
     const take = (list, c) => {
       const i = list.indexOf(c);
       if (i >= 0) list.splice(i, 1);
     };
     /* A removed criterion leaves the list and the score. A criterion of the need keeps a weight of 0 so the other screens still count it as nothing. */
-    function drop(m, id) {
+    function drop(/** @type {ScoreModel} */ m, /** @type {string} */ id) {
       const c = m.crit.find(x => x.id === id);
       if (!c) return;
       [m.crit, m.scored, m.musts].forEach(a => take(a, c));
@@ -120,7 +162,12 @@ export function start() {
       norm(m);
     }
     /* must-have or scored: the criterion changes list; a scored one comes back with the weight given */
-    function kind(m, c, must, w) {
+    function kind(
+      /** @type {ScoreModel} */ m,
+      /** @type {Criterion} */ c,
+      /** @type {boolean} */ must,
+      /** @type {number} */ w
+    ) {
       if (!!c.must === must) return;
       if (must) {
         take(m.scored, c);
@@ -138,12 +185,14 @@ export function start() {
       }
     }
     /* The saved texts and the team's own criteria, over the criteria of data.js, once per need. */
-    function prep(m) {
-      if (C.base) return;
+    function prep(/** @type {ScoreModel} */ m) {
+      if (C.base || !XX) return;
       const S = XX.spec;
-      C.base = [...m.crit];
-      C.base.forEach(c => {
-        const s = S[c.id] && S[c.id].my;
+      const base = [...m.crit];
+      C.base = base;
+      base.forEach(c => {
+        const e = S[c.id];
+        const s = e && !Array.isArray(e) ? e.my : undefined;
         if (!s) return;
         Object.assign(c, { name: s.name || c.name, def: s.def || c.def, edited: true });
         if (s.must === undefined || !!s.must === m.musts.includes(c)) return;
@@ -160,15 +209,17 @@ export function start() {
       });
       if (XX.critSample())
         (S._rm || []).forEach(id => {
-          if (C.base.some(c => c.id === id)) drop(m, id);
+          if (base.some(c => c.id === id)) drop(m, id);
         });
       C.mine = (S._mine || []).map(jc);
       m.apply();
     }
     /* One redraw that keeps the place. The window is shared with the Criteria step of a new need; while a host (that step) holds it, a
      redraw is the host's. */
+    /** @type {CritHost | null} */
     let HOST = null;
-    const again = (K, quiet, fresh) => {
+    /** @param {boolean} [fresh] */
+    const again = (/** @type {App} */ K, /** @type {boolean} */ quiet, fresh) => {
       if (HOST) {
         const h = HOST;
         if (!C.pop || !C.pop.host) HOST = null;
@@ -182,13 +233,13 @@ export function start() {
     };
 
     /* ---------------- the page ---------------- */
-    function searchStrip(K, X) {
+    function searchStrip(/** @type {App} */ K, /** @type {Needs} */ X) {
       const set = X.groups.filter(g => g.inc.length || g.exc.length),
         rest = X.groups.length - set.length;
       return `<section class="card o01ys"><div class="o01dh"><b>Search criteria</b><span class="chip sm">No weight</span><small></small><span class="chip sm">${K.ic("search")}${APPSERVICE.searchHead}</span><span class="chip sm">${K.ic("database")}CRM</span><a class="lnk" data-go="o01-search" data-arg="state=manual">Edit</a></div>
       <div class="o01ysg">${set.map(g => `<div><span>${K.ic(g.ic)}${g.l}</span>${g.inc.map(v => `<span class="chip sm">${K.esc(v)}</span>`).join("")}${g.exc.map(v => `<span class="chip sm x">${K.ic("ban")}${K.esc(v)}</span>`).join("")}</div>`).join("")}${rest > 0 ? `<a class="chip sm o01ymore" data-go="o01-search" data-arg="state=manual">${K.ic("plus")}${rest} more fields</a>` : ""}</div></section>`;
     }
-    function weightsCard(K, m) {
+    function weightsCard(/** @type {App} */ K, /** @type {ScoreModel} */ m) {
       const cal =
           m.S.from === "team" && O01NNCAL && O01X && O01X.open
             ? O01NNCAL(O01X.open.client, O01X.open.clientTeam)
@@ -203,7 +254,7 @@ export function start() {
             ? new Date(XX.open.calib.at)
             : null,
         sub =
-          at && !isNaN(at)
+          at && !isNaN(at.getTime())
             ? `Calibrated on ${at.getDate()} ${at.toLocaleString("en-GB", { month: "long" })}`
             : String(f[2] || "").replace(/ with \d+ choices$/, "");
       return `<section class="card o01yc"><div class="o01yfrom"><span class="tile sm t-soft">${K.ic(f[0])}</span><div class="t"><b>${f[1]}</b><small data-cr-calwhen>${K.esc(sub)}</small></div></div>
@@ -213,9 +264,9 @@ export function start() {
     }
     /* the person's line under the name in "How a score is computed" takes two lines at most; past two lines whole words leave its end
      and it ends in "…"; the full text stays in its tip. Measured on the drawn line (its height), nothing is stored. */
-    function fitWho(root) {
+    function fitWho(/** @type {ParentNode} */ root) {
       root.querySelectorAll(".o01ywho .t small[data-tip]").forEach(e => {
-        const full = e.getAttribute("data-tip"),
+        const full = e.getAttribute("data-tip") || "",
           lh = parseFloat(getComputedStyle(e).lineHeight) || 16,
           two = () => e.getBoundingClientRect().height <= lh * 2 + 1;
         e.textContent = full;
@@ -232,12 +283,12 @@ export function start() {
       });
     }
     /* One person, criterion by criterion: what the AI found, the line it quotes, the weight and the points. */
-    function example(K, X, top) {
+    function example(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Person[]} */ top) {
       const m = X.model,
         p = (C.pid && K.P.find(x => x.id === C.pid)) || top[C.p % (top.length || 1)];
       if (!p)
         return `<section class="card o01yc"><div class="mh"><h3>How a score is computed</h3></div><p class="muted" data-cr-nopeople>No person in this need yet: the score shows here with the first person.</p></section>`;
-      const row = c => {
+      const row = (/** @type {Criterion} */ c) => {
         const r = m.read(p, c),
           out = r.status === "not_met";
         return `<div data-cr-read="${K.esc(c.id)}"><span class="e">${K.esc(c.name)}</span><span>${saidOf(r)}</span>${
@@ -254,11 +305,11 @@ export function start() {
         <div class="sum"><span>Score</span><span></span><span class="num">100%</span><span class="num b" data-s-score>${s ?? "–"}</span></div></div>
       ${ok() ? wNote(K, m) : ""}<p class="o01yform">Met counts as 10, likely as 7, not stated as ${m.S.neutral}, not met as 0.<br>Points = weight × that number ÷ 10.</p></section>`;
     }
-    const typ = (K, must, txt) =>
+    const typ = (/** @type {App} */ K, /** @type {boolean} */ must, /** @type {string} */ txt) =>
       `<span class="g5-typ" data-t="${must ? "must" : "nice"}">${K.ic(must ? "shield-check" : "gauge")}${txt}</span>`;
-    function list(K, X) {
+    function list(/** @type {App} */ K, /** @type {Needs} */ X) {
       const m = X.model;
-      const row = c => {
+      const row = (/** @type {Criterion} */ c) => {
         const open = C.unf === c.id;
         return `<tr class="r${open ? " on" : ""}" data-type="${c.must ? "must" : "nice"}" data-cr-row="${K.esc(c.id)}" data-crit="${K.esc(c.id)}" aria-expanded="${open}"><td class="g5-cc"><b>${K.esc(c.name)}</b><small>${K.esc(c.def)}</small></td><td class="nr">${c.must ? `<span class="gatew">${K.ic("shield-check")}Yes or no</span>` : `<b>${m.S.w[c.id] || 0}</b><small>${Math.round(wShare(m, c))}% of the match</small>`}</td><td class="g5-go">${K.ic("chevron-right")}</td></tr>${open ? `<tr class="g5-u" data-detail="${K.esc(c.id)}"><td colspan="3"><div class="g5-uw"><p class="o01cr-def">${K.esc(c.def)}</p><button class="cb" data-cr-edit="${K.esc(c.id)}">${K.ic("pencil")}Edit</button></div></td></tr>` : ""}`;
       };
@@ -268,8 +319,9 @@ export function start() {
       <tr class="g5-band"><td colspan="3">${typ(K, false, "Scored, with a weight")}<small>its weight sets its share of the match</small></td></tr>${m.scored.map(row).join("")}
       <tr class="addrow"><td colspan="3"><button data-cr-add>${K.ic("plus")}Add a criterion</button></td></tr></tbody></table></section>`;
     }
-    const ownCrit = X => !X || !X.open || typeof O01NEEDCRIT !== "function" || O01NEEDCRIT(X.open);
-    function main(K, X) {
+    const ownCrit = (/** @type {Needs} */ X) =>
+      !X || !X.open || typeof O01NEEDCRIT !== "function" || O01NEEDCRIT(X.open);
+    function main(/** @type {App} */ K, /** @type {Needs} */ X) {
       if (!ownCrit(X))
         return `<div class="o01 o01yt ${C.quiet ? "quiet" : ""}">${head(K, openN(X), "Criteria", "")}<section class="card o01ptw big" data-cr-nocrit><div class="o01nt-empty"><span class="tile t-soft">${K.ic("list-checks")}</span><b>No criteria yet</b><small>${K.esc(APPBRAND.name)} drafts the criteria of this need from its job text. You can also write them by hand on the need's Brief.</small><button class="btn sm pri" data-go="o01-need">${K.ic("file-text")}Open the Brief</button></div></section></div>`;
       return `<div class="o01 o01yt ${C.quiet ? "quiet" : ""}">${head(K, openN(X), "Criteria", confirmBar(K))}
@@ -279,6 +331,7 @@ export function start() {
     }
 
     /* ---------------- the window: choose a saved criterion or write one, then its four fields ---------------- */
+    /** @param {CritHost} [host] */
     const picking = host => ({
       draft: null,
       isNew: false,
@@ -286,18 +339,22 @@ export function start() {
       q: "",
       ...(host ? { host, added: 0, line: "" } : {})
     });
-    const draftOf = tx => ({ name: nameOf(tx), desc: tx, type: "nice", w: 15, keep: true });
-    function pickList(K) {
+    const draftOf = (/** @type {string} */ tx) => ({ name: nameOf(tx), desc: tx, type: "nice", w: 15, keep: true });
+    function pickList(/** @type {App} */ K) {
+      if (!C.pop) return "";
       const q = C.pop.q.trim(),
         saved = libAll().filter(c => c.name.toLowerCase().includes(q.toLowerCase()));
       return `${saved.length ? `<div class="pk-sec"><span>Saved criteria, ready to reuse</span><div class="pk-g">${saved.map(c => `<button class="pk-opt" data-a="libadd" data-v="${K.esc(c.id)}" data-libadd="${K.esc(c.id)}"><span class="pk-i">${K.ic(c.must ? "shield-check" : "gauge")}</span><b>${K.esc(c.name)}${c.mine ? `<em class="o01cr-yours">Yours</em>` : ""}</b><small>${K.esc(c.def)}</small></button>`).join("")}</div></div>` : ""}${q ? `<button class="pk-opt own" data-a="own" data-own><span class="pk-i">${K.ic("plus")}</span><b>Write “${K.esc(q)}” as a new criterion</b><small>you check its name, its words and its weight next</small></button>` : ""}`;
     }
-    const picker = K =>
-      `<div class="pk"><div class="pk-in">${K.ic("list-checks")}<input data-in="q" data-fid="q" value="${K.esc(C.pop.q)}" placeholder="Say what you look for, in your words" aria-label="Find or name a criterion"><button class="cb pri" data-a="own" data-owntop>${K.ic("plus")}New criterion</button><button class="x" data-a="close" aria-label="Close">${K.ic("x")}</button></div><p class="pk-note" data-cr-plainkinds>The AI reads each person on your words. A must-have is a yes or a no. A scored criterion counts with its weight.</p>${C.pop.line ? `<p class="pk-note on" data-cr-wline>${K.esc(C.pop.line)}</p>` : ""}<div id="pk-list">${pickList(K)}</div></div>`;
-    function editor(K, X) {
+    const picker = (/** @type {App} */ K) =>
+      !C.pop
+        ? ""
+        : `<div class="pk"><div class="pk-in">${K.ic("list-checks")}<input data-in="q" data-fid="q" value="${K.esc(C.pop.q)}" placeholder="Say what you look for, in your words" aria-label="Find or name a criterion"><button class="cb pri" data-a="own" data-owntop>${K.ic("plus")}New criterion</button><button class="x" data-a="close" aria-label="Close">${K.ic("x")}</button></div><p class="pk-note" data-cr-plainkinds>The AI reads each person on your words. A must-have is a yes or a no. A scored criterion counts with its weight.</p>${C.pop.line ? `<p class="pk-note on" data-cr-wline>${K.esc(C.pop.line)}</p>` : ""}<div id="pk-list">${pickList(K)}</div></div>`;
+    function editor(/** @type {App} */ K, /** @type {Needs} */ X) {
       const P = C.pop,
-        d = P.draft,
-        nice = d.type === "nice";
+        d = P?.draft;
+      if (!P || !d) return "";
+      const nice = d.type === "nice";
       return `<div class="ed g5-ed"><div class="ed-head"><input class="name" data-in="name" data-fid="name" value="${K.esc(d.name)}" placeholder="Name of the criterion" aria-label="Name"><button class="x big" data-a="close" aria-label="Close">${K.ic("x")}</button></div>
       <div class="g5-L o01cr-ed">
         <label class="o01cr-lb" for="o01cr-desc">What it means</label>
@@ -308,36 +365,38 @@ export function start() {
       </div>
       <div class="ed-foot">${P.host ? `<button class="cb ghost" data-a="back">${K.ic("arrow-left")}Back</button>${P.line ? `<span class="pk-note on" data-cr-wline>${K.esc(P.line)}</span>` : ""}` : ""}<label class="keep"><input type="checkbox" data-ch="keep"${d.keep ? " checked" : ""}>Save it for other needs</label><span class="sp"></span>${P.isNew ? "" : `<button class="cb ghost" data-a="del">Remove from this need</button>`}<button class="cb" data-a="close">${P.isNew ? "Cancel" : "Close"}</button>${P.host ? `<button class="cb" data-a="saveadd">Add and choose another</button>` : ""}<button class="cb pri" data-a="save" data-cr-save>${P.host ? "Add to the need" : P.isNew ? "Add criterion" : "Save"}</button></div></div>`;
     }
-    const inside = (K, X) => (C.pop.pick ? picker(K) : editor(K, X));
-    const popup = (K, X) =>
+    const inside = (/** @type {App} */ K, /** @type {Needs} */ X) => (C.pop?.pick ? picker(K) : editor(K, X));
+    const popup = (/** @type {App} */ K, /** @type {Needs} */ X) =>
       C.pop
         ? `<div class="o01cr-g16 o01cr-veil" data-veil><div class="win one g5${C.pop.pick ? "" : " o01cr-pw"}${C.pop.drawn ? "" : " in"}" data-cr-win role="dialog" aria-modal="true" aria-label="Criterion">${inside(K, X)}</div></div>`
         : "";
     /* Re-draw only the window, in place: no entrance animation, the cursor in the same field. */
-    function rp(K, X, focusFid) {
+    /** @param {string} [focusFid] */
+    function rp(/** @type {App} */ K, /** @type {Needs} */ X, focusFid) {
       const win = document.querySelector("#view .scr [data-cr-win]");
       if (!win) return again(K, true);
-      const fid = focusFid || document.activeElement?.dataset?.fid;
-      win.className = `win one g5${C.pop.pick ? "" : " o01cr-pw"}`;
+      const fid =
+        focusFid || (document.activeElement instanceof HTMLElement ? document.activeElement.dataset.fid : undefined);
+      win.className = `win one g5${C.pop?.pick ? "" : " o01cr-pw"}`;
       win.innerHTML = inside(K, X);
       K.icons();
       const el = fid && win.querySelector(`[data-fid="${fid}"]`);
-      if (el) {
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
         el.focus({ preventScroll: true });
         el.setSelectionRange(el.value.length, el.value.length);
       }
     }
-    function write(K, X, draft) {
-      C.pop = { ...C.pop, draft, isNew: true, pick: false, line: "" };
+    function write(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {CritDraft} */ draft) {
+      C.pop = { q: "", ...C.pop, draft, isNew: true, pick: false, line: "" };
       rp(K, X, "name");
     }
-    const openPick = K => {
+    const openPick = (/** @type {App} */ K) => {
       C.pop = picking();
       C.note = "";
       C.focus = '[data-fid="q"]';
       again(K, true);
     };
-    function openEdit(K, X, id) {
+    function openEdit(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {string} */ id) {
       const m = X.model,
         c = m.crit.find(x => x.id === id);
       if (!c) return;
@@ -354,7 +413,7 @@ export function start() {
       again(K, true);
     }
     /* "Save it for other needs": one saved criterion per name */
-    function keepMine(d) {
+    function keepMine(/** @type {CritDraft} */ d) {
       const old = C.mine.find(x => x.name === d.name);
       if (old) return Object.assign(old, { def: d.desc, must: d.type === "must" });
       if (LIB.some(x => x.name === d.name)) return;
@@ -362,9 +421,10 @@ export function start() {
       while (C.mine.some(x => x.id === "u" + u)) u++;
       C.mine.unshift({ id: "u" + u, mine: true, name: d.name, def: d.desc, must: d.type === "must" });
     }
-    function save(K, X, another) {
+    function save(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {boolean} */ another) {
       const P = C.pop,
-        d = P.draft;
+        d = P?.draft;
+      if (!P || !d) return;
       d.name = d.name.trim() || "New criterion";
       d.desc = d.desc.trim() || d.name;
       if (P.host) {
@@ -374,7 +434,7 @@ export function start() {
           return rp(K, X);
         }
         if (d.keep) keepMine(d);
-        const added = P.added + 1;
+        const added = (P.added ?? 0) + 1;
         C.pop = another ? { ...picking(P.host), added, line: `${added} added to the need`, drawn: true } : null;
         return again(K, true);
       }
@@ -413,21 +473,23 @@ export function start() {
       saveSpec(m);
       again(K, true);
     }
-    function popClick(e, K, X) {
-      const P = C.pop,
-        t = e.target.closest("[data-a]"),
+    function popClick(/** @type {MouseEvent} */ e, /** @type {App} */ K, /** @type {Needs} */ X) {
+      const P = C.pop;
+      if (!P || !(e.target instanceof Element)) return;
+      const t = near(e, "[data-a]"),
         a = t && t.dataset.a,
+        v = t && t.dataset.v,
         d = P.draft;
       if (e.target.matches("[data-veil]") || a === "close") {
         C.pop = null;
         again(K, true);
       } else if (a === "libadd") {
-        const l = libAll().find(x => x.id === t.dataset.v);
+        const l = libAll().find(x => x.id === v);
         if (!l) return;
         const o = { name: l.name, desc: l.def, type: "nice", w: 15 };
         if (!P.host) return write(K, X, { ...o, type: l.must ? "must" : "nice", keep: false });
         const err = P.host.add({ ...o, lib: true });
-        if (!err) P.added++;
+        if (!err) P.added = (P.added ?? 0) + 1;
         P.line = err || `Added: ${l.name}, as scored.`;
         again(K, true);
       } else if (a === "own") write(K, X, P.q.trim() ? draftOf(P.q.trim()) : { ...draftOf(""), name: "" });
@@ -437,7 +499,7 @@ export function start() {
         again(K, true);
       } else if (a === "del") {
         const m = X.model,
-          c = m.crit.find(x => x.id === d.id);
+          c = m.crit.find(x => x.id === d?.id);
         if (c && (c.must || m.scored.length > 1)) {
           drop(m, c.id);
           m.apply();
@@ -447,17 +509,18 @@ export function start() {
         } else if (c) C.note = "A need keeps at least one scored criterion.";
         C.pop = null;
         again(K, true);
-      } else if (a === "type") {
-        d.type = t.dataset.v;
+      } else if (a === "type" && d && v) {
+        d.type = v;
         rp(K, X);
-      } else if (a === "w") {
-        d.w = Math.max(5, Math.min(80, d.w + +t.dataset.v));
+      } else if (a === "w" && d) {
+        d.w = Math.max(5, Math.min(80, d.w + Number(v)));
         rp(K, X);
       }
     }
-    function popInput(e, K) {
-      const el = e.target,
-        k = el.dataset.in;
+    function popInput(/** @type {Event} */ e, /** @type {App} */ K) {
+      const el = e.target;
+      if (!C.pop || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+      const k = el.dataset.in;
       if (k === "q") {
         C.pop.q = el.value;
         const box = document.getElementById("pk-list");
@@ -465,23 +528,32 @@ export function start() {
         K.icons();
       } else if (C.pop.draft && (k === "name" || k === "desc")) C.pop.draft[k] = el.value;
     }
-    const popChange = e => {
-      if (C.pop.draft && e.target.dataset.ch === "keep") C.pop.draft.keep = e.target.checked;
+    const popChange = (/** @type {Event} */ e) => {
+      const t = e.target;
+      if (C.pop?.draft && t instanceof HTMLInputElement && t.dataset.ch === "keep") C.pop.draft.keep = t.checked;
     };
-    function popKey(e, K, X) {
+    function popKey(/** @type {KeyboardEvent} */ e, /** @type {App} */ K, /** @type {Needs} */ X) {
+      const P = C.pop;
+      if (!P) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        C.pop = C.pop.host && C.pop.draft ? { ...picking(C.pop.host), added: C.pop.added, drawn: true } : null;
+        C.pop = P.host && P.draft ? { ...picking(P.host), added: P.added, drawn: true } : null;
         again(K, true);
-      } else if (e.key === "Enter" && e.target.dataset?.fid === "q" && C.pop.q.trim()) {
+      } else if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.dataset.fid === "q" && P.q.trim()) {
         e.preventDefault();
-        write(K, X, draftOf(C.pop.q.trim()));
+        write(K, X, draftOf(P.q.trim()));
       }
     }
-    const inPop = el => !!(C.pop && el && el.closest && el.closest(".o01cr-veil"));
+    const inPop = (/** @type {EventTarget | null} */ el) =>
+      !!(C.pop && el instanceof Element && el.closest(".o01cr-veil"));
+    /** the nearest ancestor of an event's target that matches, when it has a dataset */
+    const near = (/** @type {Event} */ e, /** @type {string} */ sel) => {
+      const t = e.target instanceof Element ? e.target.closest(sel) : null;
+      return t instanceof HTMLElement ? t : null;
+    };
 
     /* The weight of one criterion set by hand: the others share the rest in proportion. */
-    function setW(m, id, v) {
+    function setW(/** @type {ScoreModel} */ m, /** @type {string} */ id, /** @type {number} */ v) {
       const ids = m.scored.map(c => c.id).filter(x => x !== id),
         rest = 100 - v,
         old = ids.reduce((a, x) => a + m.S.w[x], 0) || 1;
@@ -500,25 +572,29 @@ export function start() {
     /* "Calibrate" opens the ONE calibration screen, the one of the New need step: calib-dock.js on calib-engine.js, created here with the
      need's own criteria and people. A person carries the AI's reading of each criterion: its number, and the line it quoted as the proof. A
      person not read yet carries none. */
+    /** @param {number | string | null} [v] */
     const cyr = v => {
       const r = /(\d{4})/.exec(String(v == null ? "" : v));
       return r ? r[1] : "";
     };
+    /** @param {number | string | null} [f] @param {number | string | null} [t] */
     const cspan = (f, t) => {
       const a = cyr(f),
         z = cyr(t);
       return a && z ? (a === z ? a : `${a} to ${z}`) : a ? `${a} to today` : z;
     };
-    const ctx = v =>
+    const ctx = (
+      /** @type {string | { name?: string, language?: string, label?: string, title?: string } | null | undefined} */ v
+    ) =>
       typeof v === "string"
         ? v.trim()
         : v && typeof v === "object"
           ? String(v.name || v.language || v.label || v.title || "").trim()
           : "";
-    function calPerson(K, m, p) {
-      const scores = {},
-        musts = {},
-        proof = {};
+    function calPerson(/** @type {App} */ K, /** @type {ScoreModel} */ m, /** @type {Person} */ p) {
+      const /** @type {{ [id: string]: number }} */ scores = {},
+        /** @type {{ [id: string]: boolean }} */ musts = {},
+        /** @type {{ [id: string]: string[] }} */ proof = {};
       m.crit.forEach(c => {
         const r = m.read(p, c);
         proof[c.id] = r.pending || r.status === "not_stated" ? [] : [r.ev];
@@ -556,7 +632,7 @@ export function start() {
       };
     }
     /* the controller of the need's calibration: made once per need, people and criteria; a redraw of the page mounts it again with its state */
-    function calDock(K, X) {
+    function calDock(/** @type {App} */ K, /** @type {Needs} */ X) {
       const m = X.model,
         sc = m.scored,
         mu = m.musts,
@@ -619,7 +695,7 @@ export function start() {
       C.cdUsed = false;
       C.view = "calib";
     }
-    function calView(K, X) {
+    function calView(/** @type {App} */ K, /** @type {Needs} */ X) {
       const m = X.model,
         sc = m.scored;
       /* data-s-stop: this page's stop hook of the calibration (the old Stop had it): leave, the weights as they are unless "Use these weights" saved them */
@@ -631,7 +707,7 @@ export function start() {
           : `<div class="o01crc-dock" data-cr-dock></div>`;
       return `<div class="o01 o01yt o01crc">${head(K, openN(X), "Calibrate the weights", right)}${body}</div>`;
     }
-    function calClose(K) {
+    function calClose(/** @type {App} */ K) {
       if (C.cd?.pending()) return K.toast("Save or clear your decision before moving on");
       const used = C.cdUsed;
       if (C.cd) {
@@ -652,7 +728,7 @@ export function start() {
     /* The window, for the Criteria step of a new need: host = { add(o) -> "" or a refusal line, redraw() }, o = { name, desc, type "must" or
      "nice", w, lib }. */
     O01CRPOP = {
-      open(K, X, host) {
+      open(/** @type {App} */ K, X, host) {
         XX = X;
         HOST = host;
         ((X.spec && X.spec._mine) || []).forEach(x => {
@@ -660,10 +736,13 @@ export function start() {
         });
         C.pop = picking(host);
         host.redraw();
-        setTimeout(() => document.querySelector('#view [data-cr-win] [data-fid="q"]')?.focus(), 30);
+        setTimeout(() => {
+          const q = document.querySelector('#view [data-cr-win] [data-fid="q"]');
+          if (q instanceof HTMLElement) q.focus();
+        }, 30);
       },
       on: () => !!(C.pop && C.pop.host),
-      html(K, X) {
+      html(/** @type {App} */ K, X) {
         if (!(C.pop && C.pop.host)) return "";
         XX = X;
         const h = popup(K, X);
@@ -674,26 +753,27 @@ export function start() {
       click: popClick,
       input: popInput,
       change: popChange,
-      key(e, K, X) {
+      key(e, /** @type {App} */ K, X) {
         if (C.pop && C.pop.host) popKey(e, K, X);
       },
-      close(K) {
+      close(/** @type {App} */ K) {
         C.pop = null;
         again(K, true);
       }
     };
-    (shared.SCREENS = shared.SCREENS || {})["o01-criteria"] = {
+    shared.SCREENS ??= {};
+    shared.SCREENS["o01-criteria"] = {
       states: [["loaded", "Loaded"]],
       title: "Criteria",
       icon: "list-checks",
       nav: "o01-criteria",
-      crumbs: K => {
+      crumbs: (/** @type {App} */ K) => {
         const n = openN(data(K));
         return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<a data-go="o01-need">${K.esc(n.need)}</a>${K.ic("chevron-right")}<b>Criteria</b>`;
       },
-      acts: K =>
+      acts: (/** @type {App} */ K) =>
         `<button class="btn" data-go="o01-need">${K.ic("users")}<span class="lbl">People</span></button><button class="btn${C.view === "calib" ? "" : " pri"}" data-go="o01-search" data-cr-newsearch>${K.ic("plus")}<span class="lbl">New search</span></button>`,
-      html(K) {
+      html(/** @type {App} */ K) {
         GK = K;
         const X = data(K),
           m = X.model;
@@ -735,7 +815,7 @@ export function start() {
         if (!ownCrit(X)) C.view = "main";
         return C.view === "calib" ? calView(K, X) : main(K, X);
       },
-      mount(root, K) {
+      mount(root, /** @type {App} */ K) {
         fitWho(root);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitWho(root));
         if (!O01CRFIT) {
@@ -748,8 +828,8 @@ export function start() {
         const X = data(K),
           m = X.model,
           calib = C.view === "calib";
-        const dock = calib && root.querySelector("[data-cr-dock]");
-        if (dock && O01CALDOCK) calDock(K, X).mount(dock);
+        const dock = calib ? root.querySelector("[data-cr-dock]") : null;
+        if (dock instanceof HTMLElement && O01CALDOCK) calDock(K, X).mount(dock);
         /* a phone: the calibration's head is not shown (its line sits under the top bar); its "Back to the criteria" is one of the top bar's actions */
         const acts = document.querySelector("#top .tacts");
         if (acts) {
@@ -759,7 +839,7 @@ export function start() {
               "beforeend",
               `<button type="button" class="btn" data-cr-tb aria-label="Back to the criteria">${K.ic("arrow-left")}</button>`
             );
-            acts.lastElementChild.addEventListener("click", () => calClose(K));
+            acts.lastElementChild?.addEventListener("click", () => calClose(K));
           }
         }
         /* the top bar may be drawn before the view is known */
@@ -772,14 +852,15 @@ export function start() {
         K.icons();
         if (C.pop) C.pop.drawn = true;
         root.style.overflow = C.pop ? "hidden" : ""; /* the page behind the window does not scroll */
-        if (C.keep) root.scrollTop = C.top;
+        if (C.keep && C.top != null) root.scrollTop = C.top;
         C.keep = C.quiet = false;
         if (C.toRow) {
           const r = root.querySelector(`[data-cr-row="${CSS.escape(C.toRow)}"]`);
           C.toRow = "";
           if (r) root.scrollTop += r.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
         }
-        if (C.focus) root.querySelector(C.focus)?.focus({ preventScroll: true });
+        const focus = C.focus ? root.querySelector(C.focus) : null;
+        if (focus instanceof HTMLElement) focus.focus({ preventScroll: true });
         C.focus = "";
         root.addEventListener("keydown", e => {
           if (!inPop(e.target)) return;
@@ -789,7 +870,7 @@ export function start() {
         root.addEventListener("input", e => inPop(e.target) && popInput(e, K));
         root.addEventListener("change", e => inPop(e.target) && popChange(e));
         root.addEventListener("click", e => {
-          const at = s => e.target.closest(s);
+          const at = (/** @type {string} */ s) => near(e, s);
           if (C.view === "calib") {
             if (at("[data-cr-calx],[data-cal-hand]")) calClose(K);
             return;
@@ -797,11 +878,12 @@ export function start() {
           if (inPop(e.target)) return popClick(e, K, X);
           const row = at("[data-cr-row]"),
             step = at("[data-s-p]");
-          if (at("[data-cr-edit]")) openEdit(K, X, at("[data-cr-edit]").dataset.crEdit);
+          const edit = at("[data-cr-edit]");
+          if (edit) openEdit(K, X, edit.dataset.crEdit || "");
           else if (row && PHONE())
-            openEdit(K, X, row.dataset.crRow); /* a phone: a tap on a criterion opens its editor as a sheet */
+            openEdit(K, X, row.dataset.crRow || ""); /* a phone: a tap on a criterion opens its editor as a sheet */
           else if (row) {
-            C.unf = C.unf === row.dataset.crRow ? null : row.dataset.crRow;
+            C.unf = C.unf === row.dataset.crRow ? null : row.dataset.crRow || null;
             again(K, true);
           } else if (at("[data-cr-add],[data-cr-addtop]")) openPick(K);
           else if (at("[data-cr-confirm]")) {
@@ -815,7 +897,7 @@ export function start() {
             const top = calPeople(K, X.open),
               i = C.pid ? top.findIndex(x => x.id === C.pid) : C.p;
             C.pid = "";
-            C.p = top.length ? (Math.max(0, i) + +step.dataset.sP + top.length) % top.length : 0;
+            C.p = top.length ? (Math.max(0, i) + Number(step.dataset.sP) + top.length) % top.length : 0;
             again(K, true);
           } else if (at("[data-s-round]")) {
             calOpen();
@@ -825,7 +907,7 @@ export function start() {
       },
       /* the calibration's keys are the dock's own (calib-dock.js listens before the page); this page has no key of its own */
       key: () => false,
-      esc(K) {
+      esc(/** @type {App} */ K) {
         if (!C.pop) return;
         C.pop = null;
         again(K, true);

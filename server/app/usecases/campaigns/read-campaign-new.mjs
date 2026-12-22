@@ -3,6 +3,9 @@
    it), the default name (= the need's title, or "Pool, <team>" with no need) and schedule, the caller's team
    in force and its members (the caller marked), the need's criteria (must-have first). */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignNewReadSchema>} Data */
 import { DEFAULT_CAMPAIGN_SCHEDULE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 import { MY_TEAM_CTE, NEED_TITLE } from "./sql-parts.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
@@ -30,7 +33,9 @@ const SQL = `with ${MY_TEAM_CTE},
     coalesce((select jsonb_agg(jsonb_build_object('id', cr.id, 'text', cr.text, 'priority', cr.priority)
       order by (cr.priority = 'must-have') desc, cr.id) from criterion cr where cr.need_id = (select id from the_need)), '[]'::jsonb) as criteria`;
 
+/** @param {Database} db @param {{ memberId: string, needId: string | null }} args */
 export async function readCampaignNew(db, { memberId, needId }) {
+  /** @type {Rows<{ need: Data["need"], team: Data["team"], teamMembers: Data["teamMembers"], criteria: Data["criteria"] }>} */
   const { rows } = await db.query(SQL, [memberId, needId]);
   const r = rows[0];
   if (needId && !r.need) throw new CampaignRefusal("not-found", `no need has the id "${needId}"`, "needId");

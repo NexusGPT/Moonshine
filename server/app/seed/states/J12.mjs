@@ -2,6 +2,7 @@
    and a draft in Outreach to the invented person Bram Lievensdaele, who is NOT on the rules list:
    the journey adds him, then Outreach must block the draft. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED } from "../builders/judged.mjs";
 import { industries } from "../builders/identities.mjs";
@@ -11,7 +12,7 @@ import { daysAgo } from "../builders/time.mjs";
 
 export const BRAM = "person-bram";
 
-export const build = now => [
+export const build = (/** @type {Moment} */ now) => [
   ...journeyBase(now),
   ...industries(),
   ...eliaJudged(now),

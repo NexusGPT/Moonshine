@@ -8,6 +8,10 @@
      steps.processProfile({ db, job, ctx, profile, publish }) -> { outcome: 'scored'|'ruled-out'|'failed', ... }
    A profile key already written is skipped, so a resumed job writes no person twice. */
 
+/** @import { Database } from "../../db/database.mjs" */
+/** @import { SearchJob } from "../../../../src/contracts/types.ts" */
+/** @import { Steps } from "./steps.mjs" */
+/** @import { Publish } from "../../usecases/types.ts" */
 import { markRunning, setProfilesDone, markDone, markFailed } from "./job-store.mjs";
 import { MAX_PARALLEL } from "./constants.mjs";
 
@@ -16,9 +20,10 @@ const LOG = "[app:search-job]";
 /** The jobs running in THIS process, by id: a second start returns the running one, a resume skips it. */
 const running = new Map();
 
-export const isRunningHere = jobId => running.has(jobId);
+export const isRunningHere = (/** @type {string} */ jobId) => running.has(jobId);
 export const runningJobs = () => [...running.keys()];
 
+/** @param {Publish} publish @param {SearchJob} job @param {number} profilesDone @param {string} status */
 function progress(publish, job, profilesDone, status) {
   try {
     publish(job.startedBy, {
@@ -26,11 +31,12 @@ function progress(publish, job, profilesDone, status) {
       payload: { jobId: job.id, needId: job.needId, profilesDone, status }
     });
   } catch (e) {
-    console.error(`${LOG} job ${job.id}: the progress event was not published: ${e.message}`);
+    console.error(`${LOG} job ${job.id}: the progress event was not published: ${e instanceof Error ? e.message : e}`);
   }
 }
 
-/** Run `fn` over `items`, at most `limit` at the same time, each as soon as a slot frees. */
+/** Run `fn` over `items`, at most `limit` at the same time, each as soon as a slot frees.
+    @template T @param {T[]} items @param {number} limit @param {(item: T, i: number) => Promise<void>} fn */
 async function pool(items, limit, fn) {
   let next = 0;
   const worker = async () => {
@@ -42,6 +48,7 @@ async function pool(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
+/** @param {{ db: Database, job: SearchJob, publish: Publish, steps: Steps, limit: number }} args */
 async function execute({ db, job, publish, steps, limit }) {
   await markRunning(db, job.id);
   const ctx = steps.prepare ? await steps.prepare({ db, job }) : null;
@@ -56,7 +63,9 @@ async function execute({ db, job, publish, steps, limit }) {
       await steps.processProfile({ db, job, ctx, profile, publish });
     } catch (e) {
       // A profile whose write itself failed: logged with the real reason; the others continue.
-      console.error(`${LOG} job ${job.id}: profile ${profile.key} was not written: ${e?.stack ?? e}`);
+      console.error(
+        `${LOG} job ${job.id}: profile ${profile.key} was not written: ${e instanceof Error ? e.stack : e}`
+      );
     }
     done += 1;
     await setProfilesDone(db, job.id, done);
@@ -69,6 +78,7 @@ async function execute({ db, job, publish, steps, limit }) {
 /**
  * Start the job in the background unless it already runs in this process. Returns at once.
  * A crash of the whole job marks it failed with the real reason and publishes it.
+ * @param {{ db: Database, job: SearchJob, publish: Publish, steps: Steps, limit?: number }} args
  */
 export function launchJob({ db, job, publish, steps, limit = MAX_PARALLEL }) {
   if (running.has(job.id)) return running.get(job.id);
@@ -77,11 +87,13 @@ export function launchJob({ db, job, publish, steps, limit = MAX_PARALLEL }) {
     try {
       await execute({ db, job, publish, steps, limit });
     } catch (e) {
-      console.error(`${LOG} job ${job.id} failed: ${e?.stack ?? e}`);
+      console.error(`${LOG} job ${job.id} failed: ${e instanceof Error ? e.stack : e}`);
       try {
-        await markFailed(db, job.id, e?.message);
+        await markFailed(db, job.id, e instanceof Error ? e.message : undefined);
       } catch (e2) {
-        console.error(`${LOG} job ${job.id}: the failure could not be written: ${e2?.message ?? e2}`);
+        console.error(
+          `${LOG} job ${job.id}: the failure could not be written: ${e2 instanceof Error ? e2.message : e2}`
+        );
       }
       progress(publish, job, job.profilesDone ?? 0, "failed");
     } finally {

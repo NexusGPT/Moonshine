@@ -28,8 +28,15 @@ const DB_NAME = "moonshine";
 /** The names the first start writes into .env (their values are never printed). */
 export const SECRET_NAMES = ["BETTER_AUTH_SECRET", "APP_KEYS_SECRET", "POSTGRES_PASSWORD", "DATABASE_URL"];
 
-export const openLine = port => `Moonshine is open at http://localhost:${port}`;
+export const openLine = (/** @type {number} */ port) => `Moonshine is open at http://localhost:${port}`;
 
+/** @typedef {{ tool: string, label: string, answers: boolean, compose?: boolean }} Tool */
+/** @typedef {{ settings: string, port: number, name: string, down: boolean }} Options */
+/** @typedef {{ timeout?: number, env?: NodeJS.ProcessEnv }} RunOptions */
+/**
+ * @param {string[]} argv
+ * @param {{ MOONSHINE_PORT?: string }} env
+ */
 export function parseArgs(argv, env = {}) {
   const o = {
     settings: "moonshine.settings.yaml",
@@ -53,13 +60,13 @@ export function parseArgs(argv, env = {}) {
 }
 
 /** The sign-in connector a settings file names (its `sign-in:` line), read without a YAML package. */
-export function signInOf(text) {
+export function signInOf(/** @type {string} */ text) {
   const m = String(text).match(/^[ \t]+sign-in:[ \t]*["']?([a-z0-9_-]+)["']?/m);
   return m ? m[1] : null;
 }
 
 /** Makes the missing secrets into the env file; keeps every value already there. Answers names, never values. */
-export function ensureEnv(file) {
+export function ensureEnv(/** @type {string} */ file) {
   const created = !existsSync(file);
   const have = created ? {} : parseEnv(readFileSync(file, "utf8"));
   const made = {};
@@ -86,7 +93,12 @@ export function ensureEnv(file) {
   return { created, added: Object.keys(made) };
 }
 
-const say = line => console.log(line);
+const say = (/** @type {string} */ line) => console.log(line);
+/**
+ * @param {string} tool
+ * @param {string[]} args
+ * @param {RunOptions} opts
+ */
 const quiet = (tool, args, opts = {}) => spawnSync(tool, args, { encoding: "utf8", timeout: 30_000, ...opts });
 
 /** The container tool: { tool, compose } ; null when none is installed; { tool, answers: false } when it does not answer. */
@@ -104,6 +116,11 @@ function containerTool() {
 }
 
 /* The two services, with plain commands, as docker-compose.yml names them (the db image is read from that file). */
+/**
+ * @param {Tool} t
+ * @param {Options} o
+ * @param {{ [name: string]: string }} env
+ */
 function plainServices(t, o, env) {
   const names = {
     net: `${o.name}-net`,
@@ -113,7 +130,7 @@ function plainServices(t, o, env) {
     image: `${o.name}-app:local`
   };
   const dbImage = (readFileSync(COMPOSE_FILE, "utf8").match(/^\s+image:\s*["']?([^\s"']+)/m) ?? [])[1];
-  const run = (args, what) => {
+  const run = (/** @type {string[]} */ args, /** @type {string} */ what) => {
     const r = quiet(t.tool, args, { timeout: 900_000 });
     if (r.status !== 0) {
       say(`${what} did not work: ${(r.stderr || r.stdout || "").trim().split("\n").slice(-5).join(" / ")}`);
@@ -195,7 +212,7 @@ function plainServices(t, o, env) {
         "starting the app"
       );
     },
-    exec: args => quiet(t.tool, ["exec", names.app, ...args], { timeout: 600_000 }),
+    exec: (/** @type {string[]} */ args) => quiet(t.tool, ["exec", names.app, ...args], { timeout: 600_000 }),
     logs: () => quiet(t.tool, ["logs", "--tail", "30", names.app]),
     running: () => quiet(t.tool, ["inspect", "-f", "{{.State.Running}}", names.app]).stdout.trim() === "true",
     down() {
@@ -207,8 +224,13 @@ function plainServices(t, o, env) {
 }
 
 /* The same two services through `<tool> compose` and docker-compose.yml. */
+/**
+ * @param {Tool} t
+ * @param {Options} o
+ * @param {{ [name: string]: string }} env
+ */
 function composeServices(t, o, env) {
-  const c = (args, opts = {}) =>
+  const c = (/** @type {string[]} */ args, /** @type {RunOptions} */ opts = {}) =>
     quiet(t.tool, ["compose", "-p", o.name, "-f", COMPOSE_FILE, ...args], {
       timeout: 900_000,
       env: { ...process.env, ...env },
@@ -224,7 +246,7 @@ function composeServices(t, o, env) {
         process.exit(1);
       }
     },
-    exec: args => c(["exec", "-T", "app", ...args]),
+    exec: (/** @type {string[]} */ args) => c(["exec", "-T", "app", ...args]),
     logs: () => c(["logs", "--tail", "30", "app"]),
     running: () => c(["ps", "--status", "running", "-q", "app"]).stdout.trim() !== "",
     down() {
@@ -234,7 +256,7 @@ function composeServices(t, o, env) {
   };
 }
 
-async function answers(url) {
+async function answers(/** @type {string} */ url) {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
     return r.status;
@@ -243,12 +265,13 @@ async function answers(url) {
   }
 }
 
-async function main(argv) {
+async function main(/** @type {string[]} */ argv) {
+  /** @type {Options} */
   let o;
   try {
     o = parseArgs(argv, process.env);
   } catch (e) {
-    say(e.message);
+    say(e instanceof Error ? e.message : String(e));
     process.exit(2);
   }
 

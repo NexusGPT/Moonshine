@@ -40,10 +40,11 @@ export function contactState(thread, limits, now) {
 
 /**
  * Whether a new message to one person may leave, over every thread of that person.
- * @param {{ query: Function }} db @param {{ personId: string, now: string, limits: { silenceCount: number, noBlockMonths: number } }} input
+ * @param {import("../../db/database.mjs").Queryable} db @param {{ personId: string, now: string, limits: { silenceCount: number, noBlockMonths: number } }} input
  * @returns {Promise<{ blocked: boolean, blockedUntil: string | null, silenceWarning: boolean }>}
  */
 export async function contactBlock(db, { personId, now, limits }) {
+  /** @type {import("../../db/database.mjs").Rows<{ status: string, messages: { direction: string, at: string }[] }>} */
   const { rows } = await db.query(
     `select t.status, coalesce(json_agg(json_build_object('direction', m.direction, 'at', m.at) order by m.at)
               filter (where m.id is not null), '[]'::json) as messages

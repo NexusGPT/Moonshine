@@ -30,7 +30,9 @@ export const PROTECTED = Object.freeze([
   "pregnancy"
 ]);
 const SET = new Set(PROTECTED);
-export const isProtectedKey = k =>
+/** Any parsed JSON. @typedef {string | number | boolean | null | { [key: string]: JsonNode } | Array<JsonNode>} JsonNode */
+
+export const isProtectedKey = (/** @type {unknown} */ k) =>
   SET.has(
     String(k)
       .toLowerCase()
@@ -49,7 +51,7 @@ export const PICTURE_WORDS = Object.freeze([
   "selfie",
   "faceimage"
 ]);
-export const isPictureKey = k => {
+export const isPictureKey = (/** @type {unknown} */ k) => {
   const s = String(k)
     .toLowerCase()
     .replace(/[^a-z]/g, "");
@@ -57,6 +59,7 @@ export const isPictureKey = k => {
 };
 
 /** Every path of a value whose key is protected ("people.0.gender"). */
+/** @param {JsonNode} value @param {string[]} [at] @returns {string[]} */
 export function protectedPaths(value, at = []) {
   if (Array.isArray(value)) return value.flatMap((v, i) => protectedPaths(v, [...at, String(i)]));
   if (value && typeof value === "object") {

@@ -27,6 +27,11 @@
    logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
    leaves them out, so their pictures are never read); GET and PUT of such a key answer 403 forbidden and change nothing. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** One row of app_state as the list reads it: the document is whatever a page saved. @typedef {{ key: string, value: unknown, at: string }} StateRow */
+/** The caller's own documents of a scope, by bare key. @typedef {{ [key: string]: { value: unknown, at: string } }} Own */
+/** Who is asking, as the routes of this file hold them. @typedef {{ userId: string | null, email: string | null, owner: string }} Me */
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { productName } from "../../../settings/load.mjs";
@@ -54,24 +59,27 @@ export const stateBodySchema = z.preprocess(
 export const MIN_GEN = 2;
 export const GUARDED = Object.freeze(["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]);
 export const GUARDED_GEN = Object.freeze(["data"]);
-export const refuseOld = (key, body) =>
+export const refuseOld = (
+  /** @type {string} */ key,
+  /** @type {{ base?: unknown, gen?: unknown } | null | undefined} */ body
+) =>
   !!body &&
   body.base !== undefined &&
   (GUARDED.includes(key)
-    ? !(Number.isInteger(body.gen) && body.gen >= MIN_GEN)
-    : GUARDED_GEN.includes(key) && Number.isInteger(body.gen) && body.gen < MIN_GEN);
+    ? !(typeof body.gen === "number" && Number.isInteger(body.gen) && body.gen >= MIN_GEN)
+    : GUARDED_GEN.includes(key) && typeof body.gen === "number" && Number.isInteger(body.gen) && body.gen < MIN_GEN);
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 /** Scope names this route refuses: their rows are the server's own documents. */
 export const SERVER_SCOPES = Object.freeze(["server"]);
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
 /* The rows of the logo loader (crm-copy/client-logos.mjs PREFIX): never answered, read or written here. */
 export const LOADER_ONLY = "client-logo.";
-const loaderOnly = (ctx, key) => {
+const loaderOnly = (/** @type {Ctx} */ ctx, /** @type {string} */ key) => {
   if (key.startsWith(LOADER_ONLY)) ctx.fail("forbidden", "a client-logo key is written by the logo loader only", "key");
 };
 /* The key documents of the connectors (usecases/connections/connector-keys.mjs): server-only, by bare key or "@server/" name. */
 export const SERVER_ONLY = Object.freeze(["connector-keys", "provider-keys"]);
-const serverOnly = (ctx, key) => {
+const serverOnly = (/** @type {Ctx} */ ctx, /** @type {string} */ key) => {
   if (SERVER_ONLY.includes(key.replace(/^@server\//, "")))
     ctx.fail("forbidden", "the keys of the connectors stay on the server", "key");
 };
@@ -83,18 +91,22 @@ const serverOnly = (ctx, key) => {
    (usecases/connections/team-accounts.mjs); it is never answered to a page. */
 export const PERSONAL = Object.freeze(["x.connections"]);
 export const OWN = "own/";
-export const ownPrefix = owner => `${OWN}${encodeURIComponent(String(owner))}/`;
+export const ownPrefix = (/** @type {unknown} */ owner) => `${OWN}${encodeURIComponent(String(owner))}/`;
 /* the owner of the caller's own rows: the person's id; the app's own token without a person: "app" */
-export const ownerOf = c => c.userId ?? (c.email ? `email:${String(c.email).trim().toLowerCase()}` : "app");
-const rowKey = (pre, key, me) => (PERSONAL.includes(key) ? pre + ownPrefix(me.owner) + key : pre + key);
+export const ownerOf = (/** @type {{ userId?: string | null, email?: string | null }} */ c) =>
+  c.userId ?? (c.email ? `email:${String(c.email).trim().toLowerCase()}` : "app");
+const rowKey = (/** @type {string} */ pre, /** @type {string} */ key, /** @type {Me} */ me) =>
+  PERSONAL.includes(key) ? pre + ownPrefix(me.owner) + key : pre + key;
 /* The two statements of the list read: a scope's rows, or the normal rows; neither carries a loader row. The own rows are left
    out after the read (listDocs), never answered. */
 export const LIST_SCOPED = `select key, value, updated_at::text as at from app_state where left(key, length($1)) = $1 and substr(key, length($1) + 1, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
 export const LIST_NORMAL = `select key, value, updated_at::text as at from app_state where left(key, 1) <> '@' and left(key, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
 /** The caller's own documents of a scope ("" normal): { <bare key>: { value, at } }, PERSONAL keys only. */
-export async function readOwn(db, pre, owner) {
+export async function readOwn(/** @type {Database} */ db, /** @type {string} */ pre, /** @type {unknown} */ owner) {
   const p = pre + ownPrefix(owner);
+  /** @type {Rows<StateRow>} */
   const { rows } = await db.query(LIST_SCOPED, [p]);
+  /** @type {Own} */
   const out = {};
   for (const r of rows) {
     const k = r.key.slice(p.length);
@@ -103,9 +115,16 @@ export async function readOwn(db, pre, owner) {
   return out;
 }
 /** The list read's rows and the caller's own documents in one { docs, at }: a bare PERSONAL row (an older shared one) is never answered. */
-export function listDocs(rows, pre, skip, own) {
-  const docs = {},
-    at = {};
+export function listDocs(
+  /** @type {StateRow[]} */ rows,
+  /** @type {string} */ pre,
+  /** @type {string[]} */ skip,
+  /** @type {Own} */ own
+) {
+  /** @type {{ [key: string]: unknown }} */
+  const docs = {};
+  /** @type {{ [key: string]: string }} */
+  const at = {};
   for (const r of rows) {
     const k = r.key.slice(pre.length);
     if (k.startsWith(OWN) || PERSONAL.includes(k) || skip.some(x => k.startsWith(x))) continue;
@@ -121,7 +140,7 @@ export function listDocs(rows, pre, skip, own) {
 }
 
 /* The key prefixes of ?skip, or []. */
-function skipOf(ctx) {
+function skipOf(/** @type {Ctx} */ ctx) {
   const s = ctx.query ? ctx.query.get("skip") : null;
   if (s == null || s === "") return [];
   const list = s.split(",");
@@ -135,7 +154,7 @@ function skipOf(ctx) {
 }
 
 /* The row prefix of the request's scope, or "" for the normal documents. */
-function scopeOf(ctx) {
+function scopeOf(/** @type {Ctx} */ ctx) {
   const s = ctx.query ? ctx.query.get("scope") : null;
   if (s == null || s === "") return "";
   if (!SCOPE.test(s)) ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
@@ -147,13 +166,13 @@ function scopeOf(ctx) {
 /* On a GET too: create-if-not-exists of the start's own table, housekeeping a foreign page gains nothing from (no row, no call). */
 const ensure = ensureState;
 
-async function caller(ctx) {
+async function caller(/** @type {Ctx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return { userId: c.userId ?? null, email: c.email ?? null, owner: ownerOf(c) };
 }
-const answerMe = me => ({ userId: me.userId, email: me.email });
+const answerMe = (/** @type {Me} */ me) => ({ userId: me.userId, email: me.email });
 
 /* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
@@ -168,12 +187,12 @@ const answerMe = me => ({ userId: me.userId, email: me.email });
 export const OWNED_KEY = "x.sequences";
 /** A sequence's or a person's id as x.sequences keys by it: Moonshine's id characters only, and never a name an object
     answers to through its prototype (toString, constructor, __proto__ ...) or "prototype". Any other key is left alone. */
-export const safeKey = k =>
+export const safeKey = (/** @type {unknown} */ k) =>
   typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && !(k in Object.prototype) && k !== "prototype";
-const own = (o, k) =>
+const own = (o, /** @type {string} */ k) =>
   o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null;
 /* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
-const stable = v =>
+const stable = (/** @type {unknown} */ v) =>
   JSON.stringify(v, (k, x) =>
     x && typeof x === "object" && !Array.isArray(x)
       ? Object.fromEntries(
@@ -221,9 +240,16 @@ export function keepSequences(value, stored, writer) {
 /* The save of x.sequences: the stored version is read under a row lock and the new one written in the same transaction, so the
    runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
    as for any key: a save on another version writes nothing and answers 409 with the current document. */
-async function putSequences(ctx, k, key, body, me) {
-  const plain = o => !!o && typeof o === "object" && !Array.isArray(o),
-    d = plain(body.value) ? body.value.d : null;
+async function putSequences(
+  /** @type {Ctx} */ ctx,
+  /** @type {string} */ k,
+  /** @type {string} */ key,
+  /** @type {StateBody} */ body,
+  /** @type {Me} */ me
+) {
+  /** @param {unknown} o @returns {o is { [key: string]: unknown }} */
+  const plain = o => !!o && typeof o === "object" && !Array.isArray(o);
+  const d = plain(body.value) ? body.value.d : null;
   if (
     !plain(d) ||
     !Array.isArray(d.list) ||
@@ -236,10 +262,10 @@ async function putSequences(ctx, k, key, body, me) {
       "value"
     );
   const by = me.userId ?? me.email ?? null;
-  const out = await ctx.db.transaction(async tx => {
-    const cur =
-      (await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k])).rows[0] ??
-      null;
+  const out = await ctx.db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ value: unknown, at: string }>} */
+    const found = await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k]);
+    const cur = found.rows[0] ?? null;
     if (body.base !== undefined && (body.base === null ? cur !== null : !cur || cur.at !== body.base))
       return { current: cur };
     const value = JSON.stringify(keepSequences(body.value, cur ? cur.value : undefined, me.userId));
@@ -266,20 +292,21 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/state",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await caller(ctx);
       const pre = scopeOf(ctx);
       const skip = skipOf(ctx);
       await ensure(ctx.db);
-      const { rows } = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
-      const { docs, at } = listDocs(rows, pre, skip, await readOwn(ctx.db, pre, me.owner));
+      /** @type {Rows<StateRow>} */
+      const read = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
+      const { docs, at } = listDocs(read.rows, pre, skip, await readOwn(ctx.db, pre, me.owner));
       return { docs, at, me: answerMe(me) };
     }
   },
   {
     method: "GET",
     path: "/api/v3/state/:key",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);
@@ -298,7 +325,7 @@ export const routes = [
   {
     method: "PUT",
     path: "/api/v3/state/:key",
-    handler: async ctx => {
+    handler: async (/** @type {Ctx} */ ctx) => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);

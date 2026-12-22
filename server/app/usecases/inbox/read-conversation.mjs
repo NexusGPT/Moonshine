@@ -22,7 +22,7 @@ select json_build_object(
       'blockedUntil', (select ${iso("max(until)")} from blocks))
 ) as data`;
 
-/** @param {{ db: { query: Function } }} ports @param {{ memberId: string, now: string, limits: object, personId: string }} input */
+/** @param {{ db: import("../../db/database.mjs").Database }} ports @param {{ memberId: string, now: string, limits: import("./limits.mjs").Limits, personId: string }} input */
 export async function readConversation({ db }, { memberId, now, limits, personId }) {
   const { rows } = await db.query(CONVERSATION_SQL, [
     memberId,

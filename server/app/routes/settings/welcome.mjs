@@ -10,6 +10,8 @@
                                  member + team + membership "partner" (team lead). 401 no session, 403 not the
                                  administrator, 409 the first team exists or a second click, 400 a bad body. */
 
+/** @import { Ctx } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
 import { z } from "zod";
 import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { resolveCaller } from "../../identity/index.mjs";
@@ -25,12 +27,17 @@ export const TEAM_NAME_MAX = 120;
 export const NOT_ADMINISTRATOR = "Only the administrator of this installation creates its first team.";
 const inputSchema = z.object({ teamName: z.string().trim().min(1, "teamName is empty").max(TEAM_NAME_MAX) }).strict();
 
-const fail = (ctx, code, message, field = null) => {
+const fail = (
+  /** @type {Ctx} */ ctx,
+  /** @type {import("../../router.mjs").ErrorCode} */ code,
+  /** @type {string} */ message,
+  /** @type {string | null} */ field = null
+) => {
   ctx.json(ERROR_STATUS[code], { error: { code, message, field } });
   return undefined;
 };
 
-async function read(ctx) {
+async function read(/** @type {Ctx} */ ctx) {
   const s = signInInUse();
   const start =
     s && typeof s.connector.start === "function" ? await s.connector.start({ returnTo: "/app/ui/index.html" }) : null;
@@ -52,7 +59,7 @@ async function read(ctx) {
   };
 }
 
-async function firstTeam(ctx) {
+async function firstTeam(/** @type {Ctx} */ ctx) {
   const caller = await resolveCaller(ctx);
   if (!caller.userId) return fail(ctx, "unauthenticated", unauthenticatedWords(loadSettings().product.name));
   const account = await accountOfRequest(ctx.req);
@@ -60,7 +67,11 @@ async function firstTeam(ctx) {
   const parsed = inputSchema.safeParse(await ctx.readJson());
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const field = issue.path.length ? String(issue.path[0]) : (issue.keys?.[0] ?? null);
+    const field = issue.path.length
+      ? String(issue.path[0])
+      : issue.code === "unrecognized_keys"
+        ? (issue.keys[0] ?? null)
+        : null;
     return fail(
       ctx,
       "invalid",

@@ -18,18 +18,37 @@
    The typed key is read from the app's database (deps.db) at start; a new key accepted by the Connect window's Test makes the
    connector again at once (usecases/connections/connector-keys.mjs windowCall). A key is never logged. */
 
+/** @import { Settings } from "../settings/schema.mjs" */
+/** @import { Env } from "./contracts/_shapes.mjs" */
+/** @import { CrmConnector } from "./contracts/crm.mjs" */
+/** @import { PeopleSearchConnector } from "./contracts/people-search.mjs" */
+/** @import { MessagingConnector } from "./contracts/messaging.mjs" */
+/** @import { FileReadingConnector } from "./contracts/file-reading.mjs" */
+/** @import { TypingSuggestionsConnector } from "./contracts/typing-suggestions.mjs" */
+/** @import { CompanyLogosConnector } from "./contracts/company-logos.mjs" */
+/** @import { SignInConnector } from "./contracts/sign-in.mjs" */
+/** @import { ScheduledJobsConnector } from "./contracts/scheduled-jobs.mjs" */
+/** @import { AiStepsConnector } from "./contracts/ai-steps.mjs" */
+/** @import { EmailConnector } from "./contracts/email.mjs" */
+/** @import { Database } from "../app/db/database.mjs" */
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { KINDS, OPTIONAL_KINDS } from "./kinds.mjs";
-import { ConnectorLoadError } from "./errors.mjs";
+import { ConnectorLoadError, messageOf } from "./errors.mjs";
 import { connectorDir } from "../settings/load.mjs";
 import { journaled } from "../app/test-hooks/hooks.mjs";
 import { typedKeyOf, envName } from "../app/usecases/connections/connector-keys.mjs";
 
+/** What loadConnector hands a connector's create(); a test gives a part of it. mayJoin is only passed on.
+    @typedef {{ settings?: Settings | null, env?: Env, db?: Database | null, key?: string | null, mayJoin?: unknown }} Deps */
 export const contractOf = async (/** @type {string} */ kind) => (await import(`./contracts/${kind}.mjs`)).default;
 
-export async function loadConnector(kind, name, deps = {}) {
+export async function loadConnector(
+  /** @type {string} */ kind,
+  /** @type {string} */ name,
+  /** @type {Deps} */ deps = {}
+) {
   if (!KINDS.includes(kind))
     throw new ConnectorLoadError(kind, name, `${kind} is not a kind of connector (${KINDS.join(", ")})`);
   const dir = connectorDir(kind, name);
@@ -40,7 +59,7 @@ export async function loadConnector(kind, name, deps = {}) {
   try {
     mod = await import(pathToFileURL(file).href);
   } catch (e) {
-    throw new ConnectorLoadError(kind, name, String(e?.message ?? e).split("\n")[0]);
+    throw new ConnectorLoadError(kind, name, messageOf(e).split("\n")[0]);
   }
   let connector = mod.default;
   try {
@@ -68,7 +87,7 @@ export async function loadConnector(kind, name, deps = {}) {
       });
     }
   } catch (e) {
-    throw new ConnectorLoadError(kind, name, String(e?.message ?? e).split("\n")[0]);
+    throw new ConnectorLoadError(kind, name, messageOf(e).split("\n")[0]);
   }
   if (!connector || typeof connector !== "object")
     throw new ConnectorLoadError(
@@ -87,7 +106,8 @@ export async function loadConnector(kind, name, deps = {}) {
   return { kind, name, dir, label: connector.label, connector: journaled(kind, name, connector) };
 }
 
-export async function loadConnectors(settings, deps = {}) {
+export async function loadConnectors(/** @type {Settings} */ settings, /** @type {Deps} */ deps = {}) {
+  /** @type {LoadedMap} */
   const out = {};
   for (const kind of KINDS)
     out[kind] = await loadConnector(kind, settings.connectors[kind] ?? OPTIONAL_KINDS[kind], { ...deps, settings });
@@ -96,7 +116,10 @@ export async function loadConnectors(settings, deps = {}) {
 
 /** The file the server serves at /connectors/<kind>/<name>/connect-window.js: the window of the connector the settings
     chose for that kind, or null (another name, another path, a kind that is not one of the ten). */
-export function connectWindowFile(connectors, urlPath) {
+export function connectWindowFile(
+  /** @type {LoadedMap | null | undefined} */ connectors,
+  /** @type {string} */ urlPath
+) {
   const m = /^\/connectors\/([a-z-]+)\/([a-z0-9][a-z0-9_-]*)\/connect-window\.js$/.exec(String(urlPath));
   if (!m || !KINDS.includes(m[1])) return null;
   const c = connectors?.[m[1]];
@@ -105,11 +128,19 @@ export function connectWindowFile(connectors, urlPath) {
   return existsSync(file) ? file : null;
 }
 
-/** @typedef {{ kind: string, name: string, dir: string, label: string, connector: unknown }} Loaded */
-let loaded = null,
-  loadedWith = null;
+/** The connector of each kind, as its contract types it.
+    @typedef {{ crm: CrmConnector, "people-search": PeopleSearchConnector, messaging: MessagingConnector, "file-reading": FileReadingConnector,
+      "typing-suggestions": TypingSuggestionsConnector, "company-logos": CompanyLogosConnector, "sign-in": SignInConnector,
+      "scheduled-jobs": ScheduledJobsConnector, "ai-steps": AiStepsConnector, email: EmailConnector }} ConnectorTypes */
+/** @template {keyof ConnectorTypes} K @typedef {{ kind: string, name: string, dir: string, label: string, connector: ConnectorTypes[K] }} LoadedOf */
+/** A connector loaded, of any kind. @typedef {LoadedOf<keyof ConnectorTypes>} Loaded */
+/** Every kind with its connector. @typedef {{ [K in keyof ConnectorTypes]: LoadedOf<K> } & { [kind: string]: Loaded }} LoadedMap */
+/** @type {Promise<LoadedMap> | null} */
+let loaded = null;
+/** @type {Deps | null} */
+let loadedWith = null;
 /** The connectors of the settings of this process, loaded once. */
-export async function currentConnectors(settings, deps = {}) {
+export async function currentConnectors(/** @type {Settings} */ settings, /** @type {Deps} */ deps = {}) {
   if (!loaded) {
     loadedWith = { ...deps, settings };
     loaded = loadConnectors(settings, deps).catch(e => {
@@ -121,14 +152,14 @@ export async function currentConnectors(settings, deps = {}) {
 }
 /** A connector loaded beside the ones in use: { loaded, label } or, when it does not load, { problem } in one line. It
     gets what the connectors of this process got (the invitation check, the environment), with the deps given on top.
-    @param {string} kind @param {string} name @param {Record<string, unknown>} [deps]
+    @param {string} kind @param {string} name @param {Deps} [deps]
     @returns {Promise<{ loaded?: Loaded, label?: string, problem?: string }>} */
 export async function tryConnector(kind, name, deps = {}) {
   try {
     const c = await loadConnector(kind, name, { ...(loadedWith || {}), ...deps });
     return { loaded: c, label: c.label };
   } catch (e) {
-    return { problem: String(e instanceof Error ? e.message : e).split("\n")[0] };
+    return { problem: messageOf(e).split("\n")[0] };
   }
 }
 /** Puts a loaded connector in the place of its kind, for every caller of this process from its next call on. @param {Loaded} c */
@@ -151,7 +182,7 @@ export const forgetConnectors = () => {
 /** A key typed on Connections and accepted by the connector's Test: the connector of that kind is made again with it, and put in
     place in the map given (or the map of this process), so every function sees the key from the next call on. A connector that
     does not load again stays as it was (one line in the log, never the key).
-    @param {string} kind @param {string} name @param {{ key?: string | null, connectors?: Record<string, Loaded> | null }} [with_] */
+    @param {string} kind @param {string} name @param {{ key?: string | null, connectors?: LoadedMap | null }} [with_] */
 export async function reloadConnector(kind, name, { key, connectors = null } = {}) {
   const map = connectors || (loaded ? await loaded : null);
   if (!map || !map[kind] || map[kind].name !== name) return null;
@@ -160,7 +191,7 @@ export async function reloadConnector(kind, name, { key, connectors = null } = {
     map[kind] = fresh;
     return fresh;
   } catch (e) {
-    console.log(`connector ${kind}/${name}: the new key did not reach it (${String(e?.message ?? e).split("\n")[0]})`);
+    console.log(`connector ${kind}/${name}: the new key did not reach it (${messageOf(e).split("\n")[0]})`);
     return null;
   }
 }

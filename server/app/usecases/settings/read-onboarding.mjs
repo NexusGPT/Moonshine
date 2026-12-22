@@ -8,7 +8,12 @@
    Out: { access, payload } (onboardingPayloadSchema). A missing step reads `open`; a missing product reads
    `not connected`. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
 import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+/** @import { MeRow } from "./me.mjs" */
+/** @import { Payload } from "../types.ts" */
+/** @import { Preference } from "../../../../src/contracts/types.ts" */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.mjs").onboardingReadSchema>} Data */
 import { ME_CTE, PERSON_COLUMNS, PARTNER_JOIN, personBlock, accessOf } from "./me.mjs";
 import { DEFAULT_PREFERENCE, ONBOARDING_STEPS } from "./constants.mjs";
 
@@ -46,7 +51,8 @@ select ${PERSON_COLUMNS},
   ${PARTNER_JOIN}
   left join preference pr on pr.member_id = me.id`;
 
-export async function readOnboarding(db, nexusIdentity) {
+export async function readOnboarding(/** @type {Database} */ db, /** @type {string | null} */ nexusIdentity) {
+  /** @type {Rows<MeRow & Pick<Data, "steps" | "accounts" | "units" | "team" | "needCount" | "firstNeedId"> & { weeklyTargets: Preference["weeklyTargets"] | null }>} */
   const { rows } = await db.query(ONBOARDING_SQL, [nexusIdentity]);
   const row = rows[0];
   const known = Boolean(row.memberId);

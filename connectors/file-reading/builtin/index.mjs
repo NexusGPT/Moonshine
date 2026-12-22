@@ -29,25 +29,25 @@ export const REASONS = Object.freeze({
   "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off"
 });
 
-function refuse(reason) {
-  const e = new ConnectorError("invalid", REASONS[reason]);
-  e.reason = reason;
-  return e;
+function refuse(/** @type {keyof typeof REASONS} */ reason) {
+  return Object.assign(new ConnectorError("invalid", REASONS[reason]), { reason });
 }
 
+/** @type {typeof import("pdfjs-dist/legacy/build/pdf.mjs") | null} */
 let pdfjs = null;
+/** @type {typeof import("mammoth") | null} */
 let mammoth = null;
 const pdfLib = async () => (pdfjs ??= await import("pdfjs-dist/legacy/build/pdf.mjs"));
 const wordLib = async () => (mammoth ??= (await import("mammoth")).default);
 
 /** The text of one page: the library's text items, a new line where the item ends one. */
-const pageText = content =>
+const pageText = (/** @type {{ items: { str?: string, hasEOL?: boolean, type?: string, id?: string }[] }} */ content) =>
   content.items
     .map(i => (i.str ?? "") + (i.hasEOL ? "\n" : ""))
     .join("")
     .trim();
 
-async function readPdf(bytes) {
+async function readPdf(/** @type {Buffer} */ bytes) {
   const { getDocument, VerbosityLevel } = await pdfLib();
   const task = getDocument({
     data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
@@ -66,6 +66,7 @@ async function readPdf(bytes) {
     throw refuse("unreadable");
   }
   try {
+    /** @type {string[]} */
     const texts = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
@@ -81,7 +82,7 @@ async function readPdf(bytes) {
   }
 }
 
-async function readDocx(bytes) {
+async function readDocx(/** @type {Buffer} */ bytes) {
   const lib = await wordLib();
   let out;
   try {
@@ -96,7 +97,7 @@ async function readDocx(bytes) {
   return { text, pages: null };
 }
 
-const readTxt = bytes => ({ text: bytes.toString("utf8").replace(/^﻿/, ""), pages: null });
+const readTxt = (/** @type {Buffer} */ bytes) => ({ text: bytes.toString("utf8").replace(/^﻿/, ""), pages: null });
 
 /** Whether both libraries load: { state: "connected" } or { state: "failed", reason }. */
 async function test() {
@@ -117,7 +118,7 @@ export default {
   label: "Built-in file reading",
   connect: { test },
 
-  async read(input) {
+  async read(/** @type {{ name?: unknown, type?: unknown, base64?: unknown } | null | undefined} */ input) {
     const { name, type, base64 } = input ?? {};
     if (typeof name !== "string" || !name || typeof type !== "string" || typeof base64 !== "string")
       throw refuse("bad-request");

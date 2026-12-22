@@ -1,13 +1,14 @@
 /* Accents and case folded; a hyphen is a space; a plural "s" (4 letters or more) and a Dutch plural "en" (5 letters or more) come
    off; stop words of French, Dutch and English are left out of a job text's query. Pure: no I/O. */
 
-export const fold = s =>
+export const fold = (/** @type {unknown} */ s) =>
   String(s ?? "")
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase();
 
 /** One word's base form: the plural removed. */
+/** @param {string} w */
 export function stem(w) {
   if (w.length >= 5 && w.endsWith("en")) return w.slice(0, -2);
   if (w.length >= 4 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
@@ -15,7 +16,7 @@ export function stem(w) {
 }
 
 /** The folded words of a text (hyphens as spaces, letters and digits only). */
-export const rawWords = s =>
+export const rawWords = (/** @type {unknown} */ s) =>
   fold(s)
     .replace(/[-‐‑–]/g, " ")
     .split(/[^\p{L}\p{N}]+/u)
@@ -30,7 +31,7 @@ a an and are as at be by for from has have he in is it its of on or our that the
 );
 
 /** The query words of a text: folded words of 2 letters or more, not a stop word, not only digits, once each by base form. */
-export function textWords(text) {
+export function textWords(/** @type {string} */ text) {
   const seen = new Set(),
     out = [];
   for (const w of rawWords(text)) {

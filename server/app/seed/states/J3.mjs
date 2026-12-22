@@ -2,6 +2,7 @@
    its first run. `inject(now)` gives the ONE run of 6 new invented people the twin injects during
    the test (it is NOT loaded with the state: the journey asserts the run arrives). */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { eliaJudged, ELIA_NEED, judgedRows } from "../builders/judged.mjs";
 import { campaign, campaignPeople, campaignRun } from "../builders/campaigns.mjs";
@@ -11,7 +12,7 @@ import { LENA, TEAM_IDS } from "../builders/identities.mjs";
 
 export const CAMPAIGN = "camp-hollisant";
 
-export function eliaCampaign(now) {
+export function eliaCampaign(/** @type {Moment} */ now) {
   const at = daysAgo(now, 1);
   return [
     ...campaign({
@@ -38,7 +39,7 @@ export function eliaCampaign(now) {
   ];
 }
 
-export const build = now => [...journeyBase(now), ...eliaJudged(now), ...eliaCampaign(now)];
+export const build = (/** @type {Moment} */ now) => [...journeyBase(now), ...eliaJudged(now), ...eliaCampaign(now)];
 
 const NEW = [
   ["Jonas", "Velderhoek"],
@@ -50,7 +51,7 @@ const NEW = [
 ];
 
 /** The run the twin injects in J3: 6 new invented people, judged, taken into the campaign. */
-export function inject(now, { runId = `${CAMPAIGN}-run-2`, people = NEW } = {}) {
+export function inject(/** @type {Date} */ now, { runId = `${CAMPAIGN}-run-2`, people = NEW } = {}) {
   const at = plusMinutes(now, 0);
   const persons = people.map(([firstName, lastName], i) =>
     invented({

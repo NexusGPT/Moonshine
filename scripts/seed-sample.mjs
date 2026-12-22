@@ -26,6 +26,7 @@
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
    Also used by the start: import { seedSample } from "./seed-sample.mjs"; await seedSample(db) with a pg Pool or Client. */
 
+/** @import { Queryable, Rows } from "../server/app/db/database.mjs" */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -45,6 +46,13 @@ const BY = "seed-sample";
 export const SAMPLE_CRM = SAMPLE_CONNECTOR; /* the copy's lines carry it (raw.connector) */
 const LOCK = 7314260; /* one seeder at a time on a database */
 
+/** @typedef {{ [key: string]: Json }} JsonObject */
+/** @typedef {Array<Json>} JsonArray */
+/** @typedef {string | number | boolean | null | JsonObject | JsonArray} Json */
+/** @param {Json | undefined} v @returns {v is JsonObject} */
+const isObject = v => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** @param {Json} v @returns {Json} */
 const named = v =>
   Array.isArray(v)
     ? v.map(named)
@@ -63,9 +71,6 @@ const IN_WORDS = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")})\\b`, "g");
 export const daysFrom = (now, zone = loadSettings().sending_hours.time_zone) =>
   Math.round((Date.parse(dayIn(now, zone)) - Date.parse(SAMPLE_DAY)) / 864e5);
 
-/** @typedef {{ [key: string]: Json }} JsonObject */
-/** @typedef {Array<Json>} JsonArray */
-/** @typedef {string | number | boolean | null | JsonObject | JsonArray} Json */
 /** `v` with every date in it moved by `days`, each written as it was (a time keeps its form, a day in words its words). A day
     in words names no year: the one within six months of SAMPLE_DAY.
     @param {Json} v @param {number} days @returns {Json} */
@@ -90,9 +95,11 @@ export function movedBy(v, days) {
 
 /** Whether a start writes the sample agency (its people, its need, its clients): only when the settings name the sample CRM
     connector. Settings that name another CRM start with that CRM's own people and no sample. */
+/** @param {{ connectors?: { crm?: string } } | null | undefined} settings */
 export const seedsFor = settings => settings?.connectors?.crm === SAMPLE_CRM;
 
-/** The rows of the sample: [{ key, value }], in the order of the file names. */
+/** The rows of the sample: [{ key, value }], in the order of the file names.
+    @param {string} dir @returns {{ key: string, value: Json }[]} */
 export function sampleRows(dir = STATE_DIR) {
   return readdirSync(dir)
     .filter(f => f.endsWith(".json"))
@@ -106,13 +113,18 @@ export function sampleRows(dir = STATE_DIR) {
     });
 }
 
-/** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }. */
+/** @typedef {{ query: Queryable["query"] }} Conn */
+/** @typedef {Conn & { totalCount?: number, connect?: () => Promise<Conn & { release(): void }> }} Pool */
+/** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }.
+    @param {Pool} pool
+    @param {{ dir?: string, crmFile?: string, requestsFile?: string, now?: Date }} [options]
+    @returns {Promise<{ wrote: number, why?: string, people?: number, companies?: number, contacts?: number, requests?: number }>} */
 export async function seedSample(
   pool,
   { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE, now = new Date() } = {}
 ) {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
-  const lent = typeof pool.totalCount === "number" ? await pool.connect() : null,
+  const lent = typeof pool.totalCount === "number" && pool.connect ? await pool.connect() : null,
     db = lent ?? pool;
   try {
     return await seedOn(db, dir, crmFile, requestsFile, daysFrom(now));
@@ -123,11 +135,14 @@ export async function seedSample(
 
 /** The columns of the sample files the copy does not write, keyed by the sample CRM's ids: the clients' town, country and sector
     and their contacts (sample/crm/clients.json), the open requests' reference, contact, place and area (sample/crm/requests.json). */
+/** @param {string} file @param {string} requestsFile */
 export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
   const j = JSON.parse(readFileSync(file, "utf8")),
     r = JSON.parse(readFileSync(requestsFile, "utf8"));
-  const companies = [],
-    contacts = [];
+  /** @type {{ crm_id: string, town: string | null, country: string | null, expertise_area: string | null }[]} */
+  const companies = [];
+  /** @type {{ crm_id: string, company_id: string, first_name: string | null, last_name: string | null, role: string | null, department: string | null, email: string | null, town: string | null, country: string | null, raw: { sample: boolean } }[]} */
+  const contacts = [];
   for (const c of j.companies ?? []) {
     companies.push({
       crm_id: c.crmId,
@@ -149,20 +164,26 @@ export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
         raw: { sample: true }
       });
   }
-  const requests = (r.requests ?? []).map(x => ({
-    crm_id: x.crmId,
-    reference: x.reference ?? null,
-    contact_id: x.contactId ?? null,
-    place: x.place ?? null,
-    expertise_area: x.expertiseArea ?? null
-  }));
+  const requests = (r.requests ?? []).map(
+    (
+      /** @type {{ crmId: string, reference?: string, contactId?: string, place?: string, expertiseArea?: string }} */ x
+    ) => ({
+      crm_id: x.crmId,
+      reference: x.reference ?? null,
+      contact_id: x.contactId ?? null,
+      place: x.place ?? null,
+      expertise_area: x.expertiseArea ?? null
+    })
+  );
   return { companies, contacts, requests };
 }
 
 /* Writes the sample CRM into the CRM copy's tables (made by the database steps); a database without those tables gets none.
    The people, clients and open requests are the rows "Copy now" writes over the sample connector (contract-copy.mjs linesOf and
    upsertSql, connector name "sample"): same ids, same shapes, so a copy afterwards finds each line and doubles none. */
+/** @param {Conn} db @param {string} file @param {string} requestsFile */
 async function seedCrm(db, file, requestsFile) {
+  /** @type {Rows<{ held: boolean }>} */
   const {
     rows: [t]
   } = await db.query(
@@ -170,6 +191,7 @@ async function seedCrm(db, file, requestsFile) {
   );
   if (!t.held) return { people: 0, companies: 0, contacts: 0, requests: 0 };
   const crm = createSample();
+  /** @type {{ [object: string]: number }} */
   const n = {};
   for (const object of OBJECTS) {
     const rows = await linesOf(crm, object, SAMPLE_CRM);
@@ -197,13 +219,13 @@ async function seedCrm(db, file, requestsFile) {
   return { people: n.people, companies: n.clients, contacts: x.contacts.length, requests: n.needs };
 }
 
-/** @param {number} days the days the sample's dates move (daysFrom) */
+/** @param {Conn} db @param {string} dir @param {string} crmFile @param {string} requestsFile @param {number} days the days the sample's dates move (daysFrom) */
 async function seedOn(db, dir, crmFile, requestsFile, days) {
   /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.js) */
   const rows = sampleRows(dir)
     .map(r =>
-      r.key === "x.needs" && Array.isArray(r.value?.d)
-        ? { ...r, value: { ...r.value, d: r.value.d.map(n => ({ ...n, seed: SAMPLE_CRM })) } }
+      r.key === "x.needs" && isObject(r.value) && Array.isArray(r.value.d)
+        ? { ...r, value: { ...r.value, d: r.value.d.map(n => (isObject(n) ? { ...n, seed: SAMPLE_CRM } : n)) } }
         : r
     )
     .map(r => ({ ...r, value: movedBy(r.value, days) }));
@@ -211,9 +233,11 @@ async function seedOn(db, dir, crmFile, requestsFile, days) {
   await db.query("begin");
   try {
     await db.query("select pg_advisory_xact_lock($1)", [LOCK]);
-    const held = (
-      await db.query("select count(*)::int as n from app_state where left(key, 1) <> '@' or key = $1", [MARK])
-    ).rows[0].n;
+    /** @type {Rows<{ n: number }>} */
+    const heldRows = await db.query("select count(*)::int as n from app_state where left(key, 1) <> '@' or key = $1", [
+      MARK
+    ]);
+    const held = heldRows.rows[0].n;
     if (held > 0) {
       await db.query("rollback");
       return { wrote: 0, why: "the database already holds the app's documents" };
@@ -242,12 +266,15 @@ export const REPORT_SQL = `select
   (select coalesce(jsonb_array_length(s.value->'d'->'list'), 0)::int from app_state s where s.key = 'x.sequences') as sequences,
   (select count(*)::int from app_state where left(key, 22) = '@server/crm-doubles.p.') as duplicate_pairs`;
 
+/** @param {Conn} db */
 export async function report(db) {
-  const r = (await db.query(REPORT_SQL)).rows[0];
+  /** @type {Rows<{ open_needs: number, people: number, replies_waiting: number, sequences: number | null, duplicate_pairs: number }>} */
+  const answer = await db.query(REPORT_SQL);
+  const r = answer.rows[0];
   return `seed-sample report: open needs ${r.open_needs}, people of the need ${r.people}, replies waiting ${r.replies_waiting}, sequences ${r.sequences ?? 0}, duplicate pairs ${r.duplicate_pairs}`;
 }
 
-async function main(argv) {
+async function main(/** @type {string[]} */ argv) {
   const at = argv.indexOf("--database");
   const given = at >= 0 ? argv[at + 1] : null;
   if (at >= 0 && (!given || given.startsWith("--"))) {
@@ -276,7 +303,7 @@ async function main(argv) {
     if (argv.includes("--report")) console.log(await report(db));
     return 0;
   } catch (e) {
-    console.log(`seed-sample: failed (${e.code ?? e.name ?? "error"})`);
+    console.log(`seed-sample: failed (${Reflect.get(Object(e), "code") ?? Reflect.get(Object(e), "name") ?? "error"})`);
     return 1;
   } finally {
     await db.end().catch(() => {});

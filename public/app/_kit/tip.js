@@ -14,14 +14,14 @@ export function start() {
       GAP = 6,
       EDGE = 8;
     const POP = "showPopover" in HTMLElement.prototype;
-    let layer = null,
+    let /** @type {HTMLDivElement | null} */ layer = null,
       cur = null,
       side = false,
       how = "",
       timer = 0,
       hidAt = -1e9,
       quiet = null,
-      mo = null,
+      /** @type {MutationObserver | null} */ mo = null,
       desc = null,
       named = null;
     const tipOf = el => (side ? el.getAttribute("data-tip-r") : el.getAttribute("data-tip")) || "";
@@ -108,7 +108,7 @@ export function start() {
         desc = el;
       }
     };
-    function show(el, by) {
+    function show(el, /** @type {string} */ by) {
       clearTimeout(timer);
       timer = 0;
       const t = tipOf(el);
@@ -189,7 +189,7 @@ export function start() {
         if (over.next === el && el.isConnected) show(el, "ptr");
       }, WAIT);
     };
-    const out = e => {
+    const out = (/** @type {PointerEvent} */ e) => {
       if (e.pointerType === "touch") return;
       const to = e.relatedTarget,
         el = cur || (timer ? over.next : null);

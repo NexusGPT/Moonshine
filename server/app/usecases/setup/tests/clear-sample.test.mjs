@@ -11,9 +11,9 @@ import { createDatabase } from "../../../db/database.mjs";
 import { testDatabaseUrl } from "../../../db/test-server.mjs";
 import { clearSample, holdsSample, withoutSample } from "../clear-sample.mjs";
 
-/** @returns {Record<string, any>} the seed's documents, without their envelopes */
+/** the seed's documents, without their envelopes */
 const seeded = () => Object.fromEntries(sampleRows().map(r => [r.key, r.value.d ?? r.value]));
-/** @returns {Record<string, any>} the seed's documents after a person worked beside them */
+/** the seed's documents after a person worked beside them */
 function lived() {
   const { "x.found.0": found, ...d } = seeded();
   d["x.needs"] = [
@@ -45,7 +45,6 @@ function lived() {
 test("what a person made stays, and still points at its own need once the sample's place is gone", () => {
   const all = lived(),
     before = JSON.stringify(all),
-    /** @type {{ docs: Record<string, any>, found: Record<string, any> }} */
     { docs: out, found } = withoutSample(
       all.d,
       all.found,

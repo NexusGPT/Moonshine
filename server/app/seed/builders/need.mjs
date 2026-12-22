@@ -54,9 +54,10 @@ export const CRITERIA = [
   }
 ];
 
-export const criterionId = (needId, key) => `${needId}-crit-${key}`;
+export const criterionId = (/** @type {string} */ needId, /** @type {string} */ key) => `${needId}-crit-${key}`;
 
 /** The need and its criteria. */
+/** @param {{ id: string, ownerMemberId: string, createdAt: string, status?: string }} args */
 export function eliaNeed({ id, ownerMemberId, createdAt, status = "open" }) {
   return [
     row("need", {

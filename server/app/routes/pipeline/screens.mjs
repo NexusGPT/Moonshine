@@ -5,6 +5,7 @@
    GET /api/screens/candidate-crm  ?personId= &needId=   (both required)
    GET /api/screens/home */
 
+/** @import { Ctx } from "../../router.mjs" */
 import {
   pipelineReadSchema,
   pipelineListReadSchema,
@@ -19,13 +20,13 @@ import { readCandidateCrm } from "../../usecases/pipeline/read-candidate-crm.mjs
 import { readHome } from "../../usecases/pipeline/read-home.mjs";
 import { screenRoute, scopeOf } from "./_screen.mjs";
 
-const required = (ctx, name) => {
+const required = (/** @type {Ctx} */ ctx, /** @type {string} */ name) => {
   const v = ctx.query.get(name);
   if (!v) ctx.fail("invalid", `${name} is required`, name);
   return v;
 };
 
-const filterOf = ctx => {
+const filterOf = (/** @type {Ctx} */ ctx) => {
   const f = ctx.query.get("filter");
   if (f !== null && f !== "stuck") ctx.fail("invalid", "filter must be stuck", "filter");
   return f;

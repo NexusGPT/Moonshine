@@ -8,6 +8,7 @@ const START_TEXT_MAX = 40;
 
 /** The start CRM gives as a word ("immediate" on 49 of 50 needs read live): first letter upper case, at most 40
     characters; null when empty. Used only when the value is not an ISO day. */
+/** @param {unknown} v */
 export function startWord(v) {
   const t = text(v);
   if (!t) return null;
@@ -15,6 +16,7 @@ export function startWord(v) {
   return cut[0].toUpperCase() + cut.slice(1);
 }
 
+/** @param {unknown} raw @param {unknown} included */
 export function toNeedLine(raw, included) {
   const row = checked(raw, "need");
   const a = row.attributes;
@@ -41,6 +43,7 @@ export function toNeedLine(raw, included) {
 }
 
 /** `description`, then `criteria` when filled, joined by a blank line; null when both are empty. */
+/** @param {{ attributes?: { [name: string]: unknown } } | null | undefined} raw */
 export function needText(raw) {
   const a = raw?.attributes ?? {};
   const parts = [text(a.description), text(a.criteria)].filter(Boolean);

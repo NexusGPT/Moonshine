@@ -2,6 +2,7 @@
    ("experience: …"), the form of the step judge-profile (ai-steps/judge-profile/). Work permit, origin and age are never
    written or guessed: the person has no such field, and none is derived. */
 
+/** @param {import("./sources.mjs").SearchPerson} p */
 export function profileLines(p) {
   const lines = [];
   if (p.headline) lines.push(`headline: ${p.headline}`);

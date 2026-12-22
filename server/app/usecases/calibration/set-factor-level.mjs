@@ -1,4 +1,5 @@
 // Use case: the member sets one factor's level by hand; the scores of the need are recomputed.
+/** @import { Db } from "./read-need-data.mjs" */
 import { LEVEL_WEIGHTS } from "../../domain/ranking/constants.mjs";
 import { readNeedData } from "./read-need-data.mjs";
 import { writeLevels } from "./write-levels.mjs";
@@ -20,7 +21,7 @@ const LOCK_SQL = "select pg_advisory_xact_lock(hashtext($1)) as locked";
  * @param {{ scope: { memberId: string, role: string, teamId: string | null }, input: import('../../../../src/contracts/types.ts').ActionInput<'set-factor-level'>, now: Date }} args
  */
 export async function setFactorLevel(db, { scope, input, now }) {
-  return db.transaction(async tx => {
+  return db.transaction(async (/** @type {Db} */ tx) => {
     await tx.query(LOCK_SQL, [`calibration:${input.needId}`]);
     const data = await readNeedData(tx, { ...scope, needId: input.needId });
     if (!data) throw new CalibrationRefusal("not-found", CAL_WORDS.noNeed, "needId");

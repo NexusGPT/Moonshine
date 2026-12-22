@@ -11,9 +11,11 @@ import { executeFirmTool } from "./tool-tool.mjs";
 import { NexusAdapterError } from "../../../../_lib/nexus-client/errors.mjs";
 import { CRM_TOOL_VAR, CRM_CREDENTIAL_VAR } from "../../../../_lib/nexus-client/config.mjs";
 
+/** @param {string} [v] */
 const filled = v => typeof v === "string" && v.trim() !== "";
 
 /** The execute function for the real adapter, from the settings: { execute, missing }. */
+/** @param {{ [name: string]: string | undefined }} [env] @param {typeof executeFirmTool} [run] */
 export function crmExecuteFromEnv(env = process.env, run = executeFirmTool) {
   const missing = [CRM_TOOL_VAR, CRM_CREDENTIAL_VAR].filter(v => !filled(env[v]));
   if (missing.length) {
@@ -25,12 +27,17 @@ export function crmExecuteFromEnv(env = process.env, run = executeFirmTool) {
       }
     };
   }
-  const toolId = env[CRM_TOOL_VAR].trim();
-  const credentialId = env[CRM_CREDENTIAL_VAR].trim();
-  return { missing, execute: (action, input) => run({ toolId, action, input, credentialId }, {}, env) };
+  const toolId = env[CRM_TOOL_VAR]?.trim();
+  const credentialId = env[CRM_CREDENTIAL_VAR]?.trim();
+  return {
+    missing,
+    execute: (/** @type {string} */ action, /** @type {object} */ input) =>
+      run({ toolId, action, input, credentialId }, {}, env)
+  };
 }
 
 /** Called once at boot. Returns { mode, wired, missing } for the boot line; never throws. */
+/** @param {{ env?: { [name: string]: string | undefined }, wire?: typeof wireCrmExecute, run?: typeof executeFirmTool }} [options] */
 export function wireCrmAtBoot({ env = process.env, wire = wireCrmExecute, run = executeFirmTool } = {}) {
   try {
     const mode = crmMode(env);
@@ -42,7 +49,7 @@ export function wireCrmAtBoot({ env = process.env, wire = wireCrmExecute, run = 
     else console.log("[crm] the real CRM adapter is wired to the firm's Nexus tool");
     return { mode, wired: true, missing };
   } catch (e) {
-    console.error(`[crm] the CRM wiring failed at boot: ${e?.name ?? "error"}`);
+    console.error(`[crm] the CRM wiring failed at boot: ${e instanceof Error ? e.name : "error"}`);
     return { mode: "unknown", wired: false, missing: [] };
   }
 }

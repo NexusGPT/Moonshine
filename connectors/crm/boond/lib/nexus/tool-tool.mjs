@@ -46,8 +46,11 @@ export function rateLimitedError() {
 
 /** The class a log line names and the error executeFirmTool throws when the tool endpoint answered `toolStatus` (a number)
     inside a Nexus failure of HTTP `nexusStatus`. The error carries `toolStatus`; no body text. Nothing is logged here. */
-export function toolStatusFailure(toolStatus, action, nexusStatus = 502) {
-  let cls, err;
+export function toolStatusFailure(/** @type {number} */ toolStatus, /** @type {string} */ action, nexusStatus = 502) {
+  /** @type {string} */
+  let cls;
+  /** @type {NexusAdapterError} */
+  let err;
   if (toolStatus === 404) {
     cls = "not-found";
     err = new NexusAdapterError("not-found", "The firm's tool does not hold this record");
@@ -64,12 +67,12 @@ export function toolStatusFailure(toolStatus, action, nexusStatus = 502) {
       `The firm's tool did not answer the action ${action} (http-error ${Number(nexusStatus) || 502})`
     );
   }
-  err.toolStatus = toolStatus;
+  Object.assign(err, { toolStatus });
   return { cls, err };
 }
 
-/** Logs "<action>: <class>" and returns the unavailable error. `action` already passed SAFE_ACTION_RE. */
-const fail = (action, cls, message) => {
+/** Logs "<action>: <class>" and returns the unavailable error. `action` already passed SAFE_ACTION_RE. @param {string} [message] */
+const fail = (/** @type {string} */ action, /** @type {string} */ cls, message) => {
   console.error(`${LOG} ${action}: ${cls}`);
   return new NexusAdapterError(
     "unavailable",
@@ -78,19 +81,15 @@ const fail = (action, cls, message) => {
 };
 
 /** The tool endpoint's HTTP status inside a Nexus failure body, or null. Only the number leaves this function. */
+/** @param {unknown} body */
 export function toolEndpointStatus(body) {
-  const err = body && typeof body === "object" ? body.error : null;
-  if (
-    !err ||
-    typeof err !== "object" ||
-    err.code !== "EXTERNAL_TOOL_EXECUTION_FAILED" ||
-    typeof err.message !== "string"
-  )
-    return null;
+  const err = isRecord(body) ? body.error : null;
+  if (!isRecord(err) || err.code !== "EXTERNAL_TOOL_EXECUTION_FAILED" || typeof err.message !== "string") return null;
   const m = /Tool endpoint responded with HTTP (\d{3})\b/.exec(err.message);
   return m ? Number(m[1]) : null;
 }
 
+/** @param {{ toolId?: string, action?: string, input?: object, credentialId?: string }} [request] @param {{ timeoutMs?: number }} [options] @param {{ [name: string]: string | undefined }} [env] */
 export async function executeFirmTool(
   { toolId, action, input = {}, credentialId } = {},
   { timeoutMs = 60000 } = {},
@@ -122,26 +121,27 @@ export async function executeFirmTool(
       env
     );
   } catch (e) {
-    const m = String(e?.message ?? "");
+    const m = isRecord(e) ? String(e.message ?? "") : "";
     if (
       /^The firm's Nexus is not set up/.test(m) ||
       /^Nexus is not configured: the environment variable [A-Z0-9_]+ is not set$/.test(m)
     ) {
       throw fail(action, "not-set-up", m); /* names a variable, never a value */
     }
-    const toolStatus = toolEndpointStatus(e?.nexusBody);
+    const nexusBody = isRecord(e) ? e.nexusBody : undefined;
+    const nexusStatus = isRecord(e) && typeof e.nexusStatus === "number" ? e.nexusStatus : undefined;
+    const toolStatus = toolEndpointStatus(nexusBody);
     if (toolStatus !== null) {
-      const { cls, err } = toolStatusFailure(toolStatus, action, e?.nexusStatus);
+      const { cls, err } = toolStatusFailure(toolStatus, action, nexusStatus);
       console.error(`${LOG} ${action}: ${cls}`);
       throw err;
     }
-    if (e?.nexusBody && typeof e.nexusBody === "object" && e.nexusBody.success === false)
-      throw fail(action, "envelope-not-success");
-    if (e?.nexusStatus)
+    if (isRecord(nexusBody) && nexusBody.success === false) throw fail(action, "envelope-not-success");
+    if (nexusStatus)
       throw fail(
         action,
         "http-error",
-        `The firm's tool did not answer the action ${action} (http-error ${e.nexusStatus})`
+        `The firm's tool did not answer the action ${action} (http-error ${nexusStatus})`
       );
     throw fail(action, "unreachable");
   }

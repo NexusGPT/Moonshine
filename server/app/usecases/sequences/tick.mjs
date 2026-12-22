@@ -17,6 +17,17 @@
       new draft and each draft whose alert is missing; record.changed to the owner.
    Out: { changes, written, stopped, skipped, failed }. A failed person stays due: the next tick retries. */
 
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { WriteMessage, WriteMessageInput } from "../outreach/write-step.mjs" */
+/** @import { Publish } from "../types.ts" */
+/** @import { Change } from "../../../../src/contracts/types.ts" */
+/** @import { RuleOfContact } from "../outreach/block-sql.mjs" */
+/** An open enrolment due at the tick, with its step, person, owner and blocks (SQL below).
+    @typedef {{ id: string, personId: string, sequenceId: string, currentStep: number, needId: string, ownerMemberId: string,
+      channel: WriteMessageInput["channel"] | null, stepText: string | null, firstName: string, lastName: string, headline: string | null,
+      languages: { name: string, level: string | null }[], currentRole: string | null, currentCompany: string | null,
+      signature: string | null, ownerLanguage: "nl" | "en" | "fr" | null, firstCase: WriteMessageInput["template"]["case"] | null, criteria: string[],
+      rule: RuleOfContact | null, saidNo: string | null, draftId: string | null, alerted: boolean }} DueEnrolment */
 import { raiseAlert } from "../settings/index.mjs";
 import { ruleSql, saidNoSql } from "../outreach/block-sql.mjs";
 import { personLanguage, monthsBefore } from "../outreach/language.mjs";
@@ -46,16 +57,19 @@ where e.stopped is null and e.next_due_at <= $1
 order by e.next_due_at, e.id`;
 
 /**
- * @param {{ query: Function, transaction: Function }} db
+ * @param {Database} db
  * @param {{ at: string }} input
- * @param {{ writeMessage: (input: object) => Promise<{ language: string, subject: string|null, text: string, sample?: boolean }>, publish: Function, log?: Function }} ports
+ * @param {{ writeMessage: WriteMessage, publish: Publish, log?: (line: string) => void }} ports
  */
 export async function tick(db, { at }, { writeMessage, publish, log = console.error }) {
+  /** @type {Rows<DueEnrolment>} */
   const { rows } = await db.query(SQL, [at, monthsBefore(new Date(at), SAID_NO_MONTHS)]);
+  /** @type {{ r: DueEnrolment, reason: string }[]} */
   const stops = [];
   const skipped = [];
   const failed = [];
   const alertsOwed = [];
+  /** @type {DueEnrolment[]} */
   const jobs = [];
   for (const r of rows) {
     if (r.stepText === null) {
@@ -83,39 +97,44 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
 
   const today = at.slice(0, 10);
   const answers = await Promise.all(
-    jobs.map(async r => {
-      const language = personLanguage(r.languages, r.ownerLanguage ?? "en").language;
-      try {
-        const a = await writeMessage({
-          language,
-          step: r.currentStep,
-          channel: r.channel,
-          template: { case: r.firstCase ?? DEFAULT_CASE_WITH_NEED, text: r.stepText },
-          person: {
-            firstName: r.firstName,
-            lastName: r.lastName,
-            headline: r.headline ?? null,
-            currentRole: r.currentRole ?? null,
-            currentCompany: r.currentCompany ?? null
-          },
-          role: null,
-          sector: null, // their source needs a database column that waits for the owner
-          criteria: r.criteria,
-          signature: r.signature ?? "",
-          today
-        });
-        if (a.language !== language)
-          throw new Error(`the AI task "write-message" answered in ${a.language}; it was asked for ${language}`);
-        return { ok: true, text: withSignature(a.text, r.signature ?? ""), sample: a.sample === true };
-      } catch (err) {
-        return { ok: false, reason: err.message };
+    jobs.map(
+      /** @returns {Promise<{ ok: true, text: string, sample: boolean } | { ok: false, reason: string }>} */
+      async r => {
+        const language = personLanguage(r.languages, r.ownerLanguage ?? "en").language;
+        try {
+          const a = await writeMessage({
+            language,
+            step: r.currentStep,
+            channel: r.channel,
+            template: { case: r.firstCase ?? DEFAULT_CASE_WITH_NEED, text: r.stepText },
+            person: {
+              firstName: r.firstName,
+              lastName: r.lastName,
+              headline: r.headline ?? null,
+              currentRole: r.currentRole ?? null,
+              currentCompany: r.currentCompany ?? null
+            },
+            role: null,
+            sector: null, // their source needs a database column that waits for the owner
+            criteria: r.criteria,
+            signature: r.signature ?? "",
+            today
+          });
+          if (a.language !== language)
+            throw new Error(`the AI task "write-message" answered in ${a.language}; it was asked for ${language}`);
+          return { ok: true, text: withSignature(a.text, r.signature ?? ""), sample: a.sample === true };
+        } catch (err) {
+          return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+        }
       }
-    })
+    )
   );
 
+  /** @type {Change[]} */
   const changes = [];
+  /** @type {{ draftId: string, enrolmentId: string, personId: string, memberId: string }[]} */
   const written = [];
-  await db.transaction(async tx => {
+  await db.transaction(async (/** @type {Queryable} */ tx) => {
     for (const [i, r] of jobs.entries()) {
       const a = answers[i];
       if (!a.ok) {
@@ -154,8 +173,8 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
       );
       changes.push({ record: "alert", id, field: "kind", before: null, after: "follow-up due" });
     } catch (err) {
-      failed.push({ enrolmentId: r.id, reason: `alert not written: ${err.message}` });
-      log(`[app:sequences] tick ${at} alert ${id} not written: ${err.message}`);
+      failed.push({ enrolmentId: r.id, reason: `alert not written: ${err instanceof Error ? err.message : err}` });
+      log(`[app:sequences] tick ${at} alert ${id} not written: ${err instanceof Error ? err.message : err}`);
     }
   }
   return { changes, written, stopped: stops.map(({ r, reason }) => ({ enrolmentId: r.id, reason })), skipped, failed };

@@ -10,6 +10,10 @@
    - One runner at a time per database (session advisory lock).
    The connection string is never printed. */
 
+/** @import { PgClient } from "../db/database.mjs" */
+/** One script pair of ./sql, with what listScripts reads of it.
+    @typedef {{ id: string, name: string, up: string, down: string, upSql: string, downSql: string, checksum: string }} Script
+    One row of the ledger. @typedef {{ id: string, name: string, checksum: string, applied_at: Date }} LedgerRow */
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -32,6 +36,7 @@ export const LEDGER_SQL = `create table if not exists app_migration (
 )`;
 
 export class MigrationError extends Error {
+  /** @param {string} message @param {number} [exitCode] */
   constructor(message, exitCode = 1) {
     super(message);
     this.name = "MigrationError";
@@ -67,11 +72,13 @@ export function listScripts(dir = SQL_DIR) {
 }
 
 /** The tables a down file drops, in its order (`drop table <name>;`). */
+/** @param {string} downSql */
 export function droppedTables(downSql) {
   return [...downSql.matchAll(/^\s*drop\s+table\s+("?)([a-z_][a-z0-9_]*)\1\s*;/gim)].map(m => m[2]);
 }
 
 /** Refuses a host other than 127.0.0.1 / localhost unless allowRemote. Returns a printable target. */
+/** @param {string | undefined} connectionString @param {{ allowRemote?: boolean }} [options] */
 export function checkTarget(connectionString, { allowRemote = false } = {}) {
   if (!connectionString) throw new MigrationError("DATABASE_URL is not set", 2);
   let url;
@@ -94,17 +101,20 @@ export function checkTarget(connectionString, { allowRemote = false } = {}) {
   return `${decodeURIComponent(url.pathname.slice(1)) || "(default database)"} on ${host}${url.port ? `:${url.port}` : ""}`;
 }
 
+/** @param {PgClient} client */
 async function ledgerExists(client) {
   const r = await client.query("select to_regclass('public.app_migration') is not null as ok");
   return r.rows[0].ok;
 }
 
+/** @param {PgClient} client @returns {Promise<LedgerRow[]>} */
 async function readLedger(client) {
   if (!(await ledgerExists(client))) return [];
   const r = await client.query("select id, name, checksum, applied_at from app_migration order by id");
   return r.rows;
 }
 
+/** @template T @param {string | undefined} connectionString @param {(client: PgClient) => Promise<T>} fn @returns {Promise<T>} */
 async function withClient(connectionString, fn) {
   const client = new pg.Client({ connectionString, application_name: "app-migrate", connectionTimeoutMillis: 5000 });
   await client.connect();
@@ -116,6 +126,7 @@ async function withClient(connectionString, fn) {
   }
 }
 
+/** @param {Script[]} scripts @param {LedgerRow[]} ledger */
 function checkDrift(scripts, ledger) {
   const byId = new Map(scripts.map(s => [s.id, s]));
   const problems = [];
@@ -128,6 +139,7 @@ function checkDrift(scripts, ledger) {
 }
 
 /** Apply every pending script, in order. Returns printed lines. */
+/** @param {{ connectionString: string | undefined, allowRemote?: boolean, scripts?: Script[] }} args */
 export async function up({ connectionString, allowRemote = false, scripts = listScripts() }) {
   const target = checkTarget(connectionString, { allowRemote });
   return withClient(connectionString, async client => {
@@ -156,7 +168,9 @@ export async function up({ connectionString, allowRemote = false, scripts = list
         await client.query("commit");
       } catch (e) {
         await client.query("rollback");
-        throw new MigrationError(`${s.name}  FAILED, rolled back: ${e.message}${e.code ? ` (${e.code})` : ""}`);
+        throw new MigrationError(
+          `${s.name}  FAILED, rolled back: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`
+        );
       }
       count += 1;
       lines.push(`${s.name}  applied`);
@@ -167,6 +181,7 @@ export async function up({ connectionString, allowRemote = false, scripts = list
 }
 
 /** Reverse the last applied script only. Refuses when a table it drops holds a row. */
+/** @param {{ connectionString: string | undefined, allowRemote?: boolean, scripts?: Script[] }} args */
 export async function down({ connectionString, allowRemote = false, scripts = listScripts() }) {
   const target = checkTarget(connectionString, { allowRemote });
   return withClient(connectionString, async client => {
@@ -199,7 +214,9 @@ export async function down({ connectionString, allowRemote = false, scripts = li
       await client.query("commit");
     } catch (e) {
       await client.query("rollback");
-      throw new MigrationError(`${s.name}  reversal FAILED, rolled back: ${e.message}${e.code ? ` (${e.code})` : ""}`);
+      throw new MigrationError(
+        `${s.name}  reversal FAILED, rolled back: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`
+      );
     }
     lines.push(`${s.name}  reversed (${tables.length} tables dropped)`);
     lines.push(`${ledger.length - 1} of ${scripts.length} applied`);
@@ -208,6 +225,7 @@ export async function down({ connectionString, allowRemote = false, scripts = li
 }
 
 /** One line per script, then "N of M applied". Read only: creates nothing. */
+/** @param {{ connectionString: string | undefined, allowRemote?: boolean, scripts?: Script[] }} args */
 export async function status({ connectionString, allowRemote = false, scripts = listScripts() }) {
   const target = checkTarget(connectionString, { allowRemote });
   const client = new pg.Client({ connectionString, application_name: "app-migrate", connectionTimeoutMillis: 5000 });

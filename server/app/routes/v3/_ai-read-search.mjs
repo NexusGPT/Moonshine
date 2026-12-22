@@ -9,6 +9,22 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
+/** @typedef {"said" | "added"} Origin */
+/** @typedef {{ value: string, words: string, origin: Origin, sure: boolean, intended_field: string | null, share?: number }} Value */
+/** @typedef {{ min: number | null, max: number | null, words: string, origin: Origin }} Range */
+/** @typedef {{ concept: string, industries: string[], subroles: string[], label: string, why: string }} Employer */
+/** @typedef {{ field: string, when?: string, employer?: Employer, include: Value[], exclude: Value[], range: Range | null }} Criterion */
+/** @typedef {{ words: string, kind: string, label: string }} SetAside */
+/** @typedef {{ label: string, words: string, why: string }} EvaluateItem */
+/** @typedef {{ use: string, why: string, words: string }} Reason */
+/** @typedef {{ term: string, question: string }} Research */
+/** @typedef {{ field: string | null, value: string | null, why: string }} Dropped */
+/** @typedef {(field: string | null, value: string | null, why: string) => unknown} Drop */
+/** @typedef {{ id: string, label: string, kind: string, values: string[] | null, min: number | null, max: number | null }} Field */
+/** @typedef {{ sentence: string, lists: Map<string, Set<string>>, protectedWords: Set<string> }} CheckCtx */
+/** The answer as the task is told to write it. checkAnswer tests every part of it at run time.
+    @typedef {{ criteria: Criterion[], set_aside: SetAside[], evaluate?: EvaluateItem[], reasons?: Reason[], research?: Research[] }} Answer */
+
 /** id, label, kind, list key of lists.js (or null), min, max. Order and labels as S1.json. */
 export const FIELD_DEFS = Object.freeze([
   ["titles", "Job titles", "free", null, null, null],
@@ -48,13 +64,15 @@ const KEY_MAX_WORDS = 3;
 
 /** The 22 fields with their value lists, read from the app's lists file (public/app/ui/lists.js). Throws when the
     file cannot be read or run. */
-export function loadFields(listsFile) {
+export function loadFields(/** @type {string} */ listsFile) {
+  /** @type {{ window: { O01LISTS?: { [key: string]: { values?: (string | { v: string })[] } } } }} */
   const ctx = { window: {} };
   vm.createContext(ctx);
   vm.runInContext(readFileSync(listsFile, "utf8"), ctx, { timeout: 5000 });
   const L = ctx.window.O01LISTS;
   if (!L || typeof L !== "object") throw new Error("the lists file defines no window.O01LISTS");
-  const list = k => (L[k] && Array.isArray(L[k].values) ? L[k].values : []).map(x => (typeof x === "string" ? x : x.v));
+  const list = (/** @type {number | string} */ k) =>
+    (L[k] && Array.isArray(L[k].values) ? L[k].values : []).map(x => (typeof x === "string" ? x : x.v));
   return FIELD_DEFS.map(([id, label, kind, lk, min, max]) => ({
     id,
     label,
@@ -77,6 +95,7 @@ export const REASON_USES = Object.freeze(["searched", "widened", "suggested", "e
 export const RESEARCH_MAX = 3;
 /** Coverage guard: share of profiles, of 100, that carry the field (people database, Belgium; design.md section 2).
     A sure included value of a field under COVERAGE_FLOOR is demoted when the answer has a strong handle. */
+/** @type {{ [field: string]: number }} */
 export const COVERAGE = Object.freeze({ field: 24, degree: 23, lang: 19, level: 14, years: 51 });
 export const COVERAGE_FLOOR = 30;
 /** A strong handle: at least one sure included value in one of these fields. */
@@ -84,17 +103,22 @@ export const HANDLE_FIELDS = Object.freeze(["titles", "comp", "pastco", "ind"]);
 export const COVERAGE_WHY = "coverage";
 export const COVERAGE_EVALUATE_WHY = "few profiles state this";
 /** Dropped items of these keys are named in `dropped` but are never a lost criterion (R-again). */
+/** @type {Set<string | null>} */
 const SIDE_KEYS = new Set(OPTIONAL_KEYS);
 
+/** @param {unknown} v @returns {v is { [key: string]: unknown }} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const sameKeys = (o, keys) => Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
+const sameKeys = (/** @type {{ [key: string]: unknown }} */ o, /** @type {string[]} */ keys) =>
+  Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
+/** @param {unknown} s @returns {s is string} */
 const filled = s => typeof s === "string" && s.length > 0;
+/** @param {unknown} n @returns {n is number | null} */
 const isNum = n => n === null || (typeof n === "number" && Number.isFinite(n));
 
 /** Fault of the top level, or null. The answer is { criteria: [], set_aside: [{ words, kind, label }] }, with the optional
     keys of the new shape (design.md section 5): evaluate, reasons, research. Any other key is a fault. */
 const TOP_KEYS = new Set(["criteria", "set_aside", ...OPTIONAL_KEYS]);
-function formFault(a) {
+function formFault(/** @type {Answer} */ a) {
   if (!isObj(a)) return "the answer is not an object";
   if (!Object.hasOwn(a, "criteria") || !Object.hasOwn(a, "set_aside") || Object.keys(a).some(k => !TOP_KEYS.has(k))) {
     return "top-level keys are not exactly criteria, set_aside (and optionally evaluate, reasons, research)";
@@ -116,7 +140,7 @@ function formFault(a) {
 }
 
 /** The fault of one include or exclude value, or null. */
-function valueFault(v, fid, ctx) {
+function valueFault(/** @type {Value} */ v, /** @type {string} */ fid, /** @type {CheckCtx} */ ctx) {
   if (
     !isObj(v) ||
     !sameKeys(v, ["value", "words", "origin", "sure", "intended_field"]) ||
@@ -134,12 +158,12 @@ function valueFault(v, fid, ctx) {
       return "intended_field is not a fixed-list field";
     if (v.value.trim().split(/\s+/).length > KEY_MAX_WORDS) return `keyword of more than ${KEY_MAX_WORDS} words`;
   } else if (v.intended_field !== null) return "intended_field outside the Keywords field";
-  if (FIXED_IDS.includes(fid) && !ctx.lists.get(fid).has(v.value)) return "not a member of the field's list";
+  if (FIXED_IDS.includes(fid) && !ctx.lists.get(fid)?.has(v.value)) return "not a member of the field's list";
   return null;
 }
 
 /** The fault of a range on a range field, or null. */
-function rangeFault(r, ctx) {
+function rangeFault(/** @type {Range} */ r, /** @type {CheckCtx} */ ctx) {
   if (
     !isObj(r) ||
     !sameKeys(r, ["min", "max", "words", "origin"]) ||
@@ -169,6 +193,7 @@ function rangeFault(r, ctx) {
    Corrected on 5 Dec from the second review's 48 level demotions: 41 were same-level names in another language (a word
    missing: Dutch compounds "…leider", "…directeur", and "…leader" as in "Teamleader"; a word read as one level only: chef, responsable, leiter; a word that is
    no level at all: "gestionnaire", as in "gestionnaire paie"); 7 were another level and stay demoted. */
+/** @type {{ [concept: string]: { words: string[], starts?: string[], ends?: string[], phrases?: string[][] } }} */
 export const LEVEL_CONCEPTS = Object.freeze({
   senior: { words: ["senior", "sr", "confirmé", "ervaren", "sénior"] },
   junior: { words: ["junior", "jr", "débutant", "júnior"] },
@@ -208,6 +233,7 @@ export const LEVEL_CONCEPTS = Object.freeze({
    "Business Analyst") are dropped, why EMPLOYER_WHY; an added title holding a form (a translation such as "Conseiller") stays. One reason line
    is added. ONE row:
    none other was asked. A role outside the table: unchanged. */
+/** @type {{ [concept: string]: { forms: readonly string[], industries: readonly string[], subroles: readonly string[], label: string, why: string } }} */
 export const ROLE_CONCEPTS = Object.freeze({
   consultant: Object.freeze({
     forms: Object.freeze(["consultant", "consultants", "conseiller", "adviseur", "berater", "consulting"]),
@@ -219,7 +245,7 @@ export const ROLE_CONCEPTS = Object.freeze({
 });
 export const EMPLOYER_WHY = "searched through the employer kind";
 /** The role concept a title names (a whole word of one of its forms, after folding), or null. */
-export function roleConcept(title) {
+export function roleConcept(/** @type {string} */ title) {
   const w = new Set(words(title));
   return Object.keys(ROLE_CONCEPTS).find(k => ROLE_CONCEPTS[k].forms.some(f => w.has(fold(f)))) ?? null;
 }
@@ -239,8 +265,8 @@ export const CXO_SPAN = Object.freeze(["chief", "officer"]);
 /** A said title that is an acronym (2 to 6 capitals, or capitals and digits): its expansion keeps the task's mark. */
 const ACRONYM = /^(?=.*[A-Z])[A-Z0-9]{2,6}$/;
 
-const fold = t => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const words = t =>
+const fold = (/** @type {string} */ t) => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const words = (/** @type {string} */ t) =>
   fold(t)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
@@ -259,9 +285,11 @@ const BOTH_TABLE = BOTH_WAYS.map(g => ({
 }));
 
 /** Every set of level concepts a title can stand for (more than one only when it holds a both-ways word). */
-export function levelReadings(title) {
+export function levelReadings(/** @type {string} */ title) {
   const w = words(title);
+  /** @type {Set<string>} */
   const base = new Set();
+  /** @type {string[][]} */
   const both = [];
   /* "chief … officer": the C-level; that "chief" is then not read as head. */
   const chiefAt = w.indexOf(CXO_SPAN[0]);
@@ -284,16 +312,19 @@ export function levelReadings(title) {
   for (const concepts of both) readings = readings.flatMap(r => concepts.map(c => new Set([...r, c])));
   return readings;
 }
-const sameSet = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+const sameSet = (/** @type {Set<string>} */ a, /** @type {Set<string>} */ b) =>
+  a.size === b.size && [...a].every(x => b.has(x));
 /** Two titles agree when some reading of one equals some reading of the other (no level word on both sides: equal). */
-export const levelsAgree = (a, b) => levelReadings(a).some(ra => levelReadings(b).some(rb => sameSet(ra, rb)));
+export const levelsAgree = (/** @type {string} */ a, /** @type {string} */ b) =>
+  levelReadings(a).some(ra => levelReadings(b).some(rb => sameSet(ra, rb)));
 export const LEVEL_WHY = "level words differ from every said title";
 
 /** The titles criterion with each sure ADDED value whose level disagrees with EVERY said title turned unsure.
     Nothing happens without a said title, or when a said title is an acronym. Returns { include, demoted }. */
-function demoteLevels(include) {
+function demoteLevels(/** @type {Value[]} */ include) {
   const said = include.filter(v => v.origin === "said").map(v => v.value);
   if (!said.length || said.some(t => ACRONYM.test(t.trim()))) return { include, demoted: [] };
+  /** @type {Dropped[]} */
   const demoted = [];
   const out = include.map(v => {
     if (v.origin !== "added" || v.sure !== true || said.some(t => levelsAgree(t, v.value))) return v;
@@ -314,19 +345,21 @@ function demoteLevels(include) {
    Each removal is named in `dropped` ("found through <the other title>"); it is no lost criterion (R-again) and is
    removed before the limit of 10 added titles. */
 export const TITLE_FOUND_WHY = "found through";
-const titleWords = t =>
+const titleWords = (/** @type {string} */ t) =>
   fold(t)
     .replace(/[\s-]+/g, " ")
     .trim()
     .split(" ")
     .filter(Boolean);
-const holdsPhrase = (big, small) => {
+const holdsPhrase = (/** @type {string[]} */ big, /** @type {string[]} */ small) => {
   for (let i = 0; i + small.length <= big.length; i++) if (small.every((w, k) => big[i + k] === w)) return true;
   return false;
 };
-export function titleGuard(include, onRemove) {
+export function titleGuard(/** @type {Value[]} */ include, /** @type {(v: Value, why: string) => unknown} */ onRemove) {
+  /** @type {{ v: Value, w: string[], twin?: { v: Value, w: string[] } | null }[]} */
   const items = include.map(v => ({ v, w: titleWords(v.value) }));
   /* Pass 1: the first of each run of equal titles stays; pass 2 names the removals in the answer's order. */
+  /** @type {typeof items} */
   const firsts = [];
   for (const it of items) {
     it.twin = firsts.find(k => k.w.join(" ") === it.w.join(" ")) ?? null;
@@ -352,13 +385,13 @@ export function titleGuard(include, onRemove) {
 /** How many WHOLE criteria and ranges a checked answer lost: a dropped item with no value (a whole criterion) or a range
     fault (every range reason starts with "range "). A dropped value alone does not count. The route asks the task once
     more when the first answer lost one (R-again). */
-export function lostParts(dropped) {
+export function lostParts(/** @type {Dropped[]} */ dropped) {
   return dropped.filter(d => !SIDE_KEYS.has(d.field) && (d.value === null || d.why.startsWith("range "))).length;
 }
 
 /** True when two pieces of the sentence overlap: their first places in the sentence share a character, or one holds the
     other. */
-function overlaps(a, b, sentence) {
+function overlaps(/** @type {string} */ a, /** @type {string} */ b, /** @type {string} */ sentence) {
   if (!filled(a) || !filled(b)) return false;
   if (a.includes(b) || b.includes(a)) return true;
   const i = sentence.indexOf(a),
@@ -367,8 +400,15 @@ function overlaps(a, b, sentence) {
 }
 
 /** A side list (reasons, research): items that pass `ok`, the first `max`, unchanged; [] when absent. Every other item is
-    named in `dropped` under the key's name. */
-function readList(list, key, max, ok, drop) {
+    named in `dropped` under the key's name.
+    @template T */
+function readList(
+  /** @type {T[] | undefined} */ list,
+  /** @type {string} */ key,
+  /** @type {number} */ max,
+  /** @type {(x: T) => boolean} */ ok,
+  /** @type {Drop} */ drop
+) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
     drop(key, null, `${key} is not a list`);
@@ -387,9 +427,9 @@ function readList(list, key, max, ok, drop) {
 /** evaluate: the task's items { label, words, why } that pass, at most EVALUATE_MAX; when the task gave no evaluate key
     (today's shape), one item per soft_trait of set_aside (label, or words when it has none; why ""). An item whose words
     overlap a protected trait's words is removed. */
-function readEvaluate(answer, ctx, drop) {
+function readEvaluate(/** @type {Answer} */ answer, /** @type {CheckCtx} */ ctx, /** @type {Drop} */ drop) {
   const protectedWords = [...ctx.protectedWords];
-  const isProtected = words => protectedWords.some(p => overlaps(words, p, ctx.sentence));
+  const isProtected = (/** @type {string} */ words) => protectedWords.some(p => overlaps(words, p, ctx.sentence));
   if (!Object.hasOwn(answer, "evaluate")) {
     return answer.set_aside
       .filter(s => s.kind === "soft_trait" && !isProtected(s.words))
@@ -399,6 +439,7 @@ function readEvaluate(answer, ctx, drop) {
     drop("evaluate", null, "evaluate is not a list");
     return [];
   }
+  /** @type {EvaluateItem[]} */
   const kept = [];
   for (const e of answer.evaluate) {
     const label = isObj(e) && typeof e.label === "string" ? e.label : null;
@@ -428,7 +469,7 @@ function readEvaluate(answer, ctx, drop) {
     coverage guard, so an unsaid industry is no strong handle. */
 export const NOT_SAID_FIELDS = Object.freeze(["ind", "ctype"]);
 export const NOT_SAID_WHY = "not said";
-function notSaidGuard(criteria, demoted) {
+function notSaidGuard(/** @type {Criterion[]} */ criteria, /** @type {Dropped[]} */ demoted) {
   return criteria.map(c => {
     if (!NOT_SAID_FIELDS.includes(c.field)) return c;
     const include = c.include.map(v => {
@@ -444,7 +485,13 @@ function notSaidGuard(criteria, demoted) {
     value of a field whose COVERAGE share is under COVERAGE_FLOOR becomes unsure, carries `share`, is named in `demoted`
     (why "coverage") and gets an evaluate item unless one with overlapping words is there. Excluded values and ranges are
     never touched. `shares`: the share of every field of COVERAGE the criteria use, with or without a handle. */
-function coverageGuard(criteria, evaluate, demoted, sentence) {
+function coverageGuard(
+  /** @type {Criterion[]} */ criteria,
+  /** @type {EvaluateItem[]} */ evaluate,
+  /** @type {Dropped[]} */ demoted,
+  /** @type {string} */ sentence
+) {
+  /** @type {{ [field: string]: number }} */
   const shares = {};
   for (const c of criteria) if (Object.hasOwn(COVERAGE, c.field)) shares[c.field] = COVERAGE[c.field];
   const handle = criteria.some(c => HANDLE_FIELDS.includes(c.field) && c.include.some(v => v.sure === true));
@@ -466,7 +513,11 @@ function coverageGuard(criteria, evaluate, demoted, sentence) {
 }
 
 /** At most REASONS_MAX. */
-function withRoleReasons(reasons, roleReasons, sentence) {
+function withRoleReasons(
+  /** @type {Reason[]} */ reasons,
+  /** @type {Reason[]} */ roleReasons,
+  /** @type {string} */ sentence
+) {
   let out = [...reasons];
   for (const rr of roleReasons) {
     const i = out.findIndex(x => x.use === "widened" && overlaps(x.words, rr.words, sentence));
@@ -477,7 +528,15 @@ function withRoleReasons(reasons, roleReasons, sentence) {
 }
 /** { ok: false, fault } when the top level is not the declared form; else { ok: true, criteria, set_aside, dropped }.
     `fields` is the list sent to the task (loadFields); `sentence` the sentence sent, as typed. */
-export function checkAnswer(sentence, answer, fields) {
+/** @typedef {{ ok: false, fault: string }
+    | { ok: true, criteria: Criterion[], set_aside: SetAside[], dropped: Dropped[], demoted: Dropped[], evaluate: EvaluateItem[],
+        reasons: Reason[], research: Research[], shares: { [field: string]: number } }} Checked */
+/** @returns {Checked} */
+export function checkAnswer(
+  /** @type {string} */ sentence,
+  /** @type {Answer} */ answer,
+  /** @type {Field[]} */ fields
+) {
   const fault = formFault(answer);
   if (fault) return { ok: false, fault };
   const ctx = {
@@ -485,13 +544,20 @@ export function checkAnswer(sentence, answer, fields) {
     lists: new Map(fields.filter(f => Array.isArray(f.values)).map(f => [f.id, new Set(f.values)])),
     protectedWords: new Set(answer.set_aside.filter(s => s.kind === PROTECTED_KIND).map(s => s.words))
   };
+  /** @type {Dropped[]} */
   const dropped = [];
+  /** @type {Dropped[]} */
   const demoted = [];
+  /** @type {Drop} */
   const drop = (field, value, why) => dropped.push({ field, value, why });
+  /** @type {Criterion[]} */
   const criteria = [];
+  /** @type {Set<string>} */
   const seen = new Set();
-  const employer = {},
-    roleReasons = [];
+  /** @type {{ titles?: Employer }} */
+  const employer = {};
+  /** @type {Reason[]} */
+  const roleReasons = [];
 
   for (const c of answer.criteria) {
     const fid = isObj(c) && typeof c.field === "string" ? c.field : null;
@@ -503,7 +569,7 @@ export function checkAnswer(sentence, answer, fields) {
       drop(fid, null, "criterion does not have the declared form");
       continue;
     }
-    if (!IDS.includes(fid)) {
+    if (fid === null || !IDS.includes(fid)) {
       drop(fid, null, "field not one of the 22 ids");
       continue;
     }
@@ -517,8 +583,9 @@ export function checkAnswer(sentence, answer, fields) {
       continue;
     }
 
+    /** @type {{ include: Value[], exclude: Value[] }} */
     const keep = { include: [], exclude: [] };
-    for (const side of ["include", "exclude"]) {
+    for (const side of /** @type {const} */ (["include", "exclude"])) {
       for (const v of c[side]) {
         const why = valueFault(v, fid, ctx);
         if (why) drop(fid, isObj(v) && typeof v.value === "string" ? v.value : null, why);
@@ -529,7 +596,7 @@ export function checkAnswer(sentence, answer, fields) {
     const inc = new Set(keep.include.map(v => v.value));
     const both = new Set(keep.exclude.filter(v => inc.has(v.value)).map(v => v.value));
     if (both.size) {
-      for (const side of ["include", "exclude"]) {
+      for (const side of /** @type {const} */ (["include", "exclude"])) {
         keep[side] = keep[side].filter(v => {
           if (!both.has(v.value)) return true;
           drop(fid, v.value, "both included and left out");
@@ -555,7 +622,7 @@ export function checkAnswer(sentence, answer, fields) {
       );
       const said = keep.include.find(v => v.origin === "said" && roleConcept(v.value));
       if (said) {
-        const concept = roleConcept(said.value),
+        const concept = roleConcept(said.value) ?? "",
           row = ROLE_CONCEPTS[concept];
         keep.include = keep.include.filter(v => {
           if (v.origin !== "added" || roleConcept(v.value) === concept) return true;
@@ -580,7 +647,7 @@ export function checkAnswer(sentence, answer, fields) {
       else range = c.range;
     }
     if (keep.include.length || keep.exclude.length || range) {
-      const when = WHEN_FIELDS.includes(fid) ? { when: WHEN_VALUES.includes(c.when) ? c.when : "current" } : {};
+      const when = WHEN_FIELDS.includes(fid) ? { when: WHEN_VALUES.includes(c.when ?? "") ? c.when : "current" } : {};
       criteria.push({
         field: fid,
         ...when,

@@ -15,14 +15,23 @@
 import crypto from "node:crypto";
 import path from "node:path";
 
+/** @typedef {(file: string) => string | null} VersionOf */
+/** @typedef {(file: string) => string} ReadText */
+/** @typedef {{ pagePath: string, root: string, versionOf: VersionOf, readText?: ReadText }} VersionOpts */
+
 /** The version of a content: the first 10 hex characters of its sha1. */
-export const versionOfContent = buf => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
+export const versionOfContent = (/** @type {Buffer | Uint8Array | string} */ buf) =>
+  crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
 
 /** A version lookup that hashes each file once and keeps the result while its size and change time
     stay the same. `fs` gives statSync and readFileSync. Answers null for a missing file or a folder. */
-export function createVersioner(fs) {
+export function createVersioner(
+  /** @type {{ statSync: (file: string) => { isFile(): boolean, size: number, mtimeMs: number }, readFileSync: (file: string) => Buffer }} */ fs
+) {
+  /** @type {Map<string, { size: number, mtimeMs: number, v: string }>} */
   const known = new Map(); // file path -> { size, mtimeMs, v }
   let hashed = 0;
+  /** @param {string} file @returns {string | null} */
   function versionOf(file) {
     let st;
     try {
@@ -46,7 +55,7 @@ export function createVersioner(fs) {
 /** The file a local address names, resolved as server.mjs resolves a request: the address is read
     against the page's request path, and its path joined under the served root. Null when the
     address is not one this module versions. */
-export function localFileOf(address, pagePath, root) {
+export function localFileOf(/** @type {string} */ address, /** @type {string} */ pagePath, /** @type {string} */ root) {
   if (!address || /[?#]/.test(address)) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(address) || address.startsWith("//")) return null;
   let pathname;
@@ -59,13 +68,18 @@ export function localFileOf(address, pagePath, root) {
 }
 
 const TAG = /<(script|link)\b[^>]*>/gi;
+/** @type {{ [tag: string]: RegExp }} */
 const ATTR = { script: /(\ssrc\s*=\s*)(["'])([^"'<>]*)\2/i, link: /(\shref\s*=\s*)(["'])([^"'<>]*)\2/i };
+/** @type {{ [tag: string]: string }} */
 const EXT = { script: ".js", link: ".css" };
 
 /** The page with each local script (.js) and stylesheet (.css) address versioned.
     html: a latin1 string of the page bytes; pagePath: the request path of the page (for example
     "/app/ui/index.html"); root: the folder files are served from; versionOf(file) -> string|null. */
-export function versionHtml(html, { pagePath, root, versionOf, readText }) {
+export function versionHtml(
+  /** @type {string} */ html,
+  /** @type {VersionOpts} */ { pagePath, root, versionOf, readText }
+) {
   const versioned = html.replace(TAG, (tag, name) => {
     const kind = name.toLowerCase();
     return tag.replace(ATTR[kind], (whole, lead, quote, address) => {
@@ -95,7 +109,11 @@ const IMPORTS =
 /** The import map of a page's module scripts: every module they reach through a local import, mapped to its versioned
     address. A module's own imports name plain addresses ("./words.js"), which the page's ?v= does not reach; the map,
     in the page that is never cached, gives each one its version, so a push never mixes old and new modules. */
-export function importMapOf(entries, { root, versionOf, readText }) {
+export function importMapOf(
+  /** @type {string[]} */ entries,
+  /** @type {{ root: string, versionOf: VersionOf, readText: ReadText }} */ { root, versionOf, readText }
+) {
+  /** @type {{ [url: string]: string }} */
   const imports = {};
   const seen = new Set();
   const queue = [...entries];
@@ -124,11 +142,11 @@ export function importMapOf(entries, { root, versionOf, readText }) {
 }
 
 /** Whether a resolved file is a screen page this module versions: an .html file under <root>/app/. */
-export const isScreenPage = (file, root) => {
+export const isScreenPage = (/** @type {string} */ file, /** @type {string} */ root) => {
   const rel = path.relative(root, file).split(path.sep).join("/");
   return rel.startsWith("app/") && rel.toLowerCase().endsWith(".html");
 };
 
 /** The bytes to send for a screen page: the page bytes with the addresses versioned. */
-export const versionPageBytes = (bytes, opts) =>
+export const versionPageBytes = (/** @type {Uint8Array} */ bytes, /** @type {VersionOpts} */ opts) =>
   Buffer.from(versionHtml(Buffer.from(bytes).toString("latin1"), opts), "latin1");

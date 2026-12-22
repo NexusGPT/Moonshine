@@ -5,6 +5,7 @@
    with a different end of mission: the merge keeps the CRM facts. The Hollisant campaign receives the
    people the journey adds. */
 
+/** @import { Moment } from "../builders/time.mjs" */
 import { journeyBase } from "./common.mjs";
 import { castClients } from "../builders/judged.mjs";
 import { eliaNeed } from "../builders/need.mjs";
@@ -18,7 +19,7 @@ import { LENA, TEAM_IDS } from "../builders/identities.mjs";
 export const POOL = "camp-pool-harbour";
 export const AURELIE_SEARCH = "person-pool-aurelie";
 
-export function build(now) {
+export function build(/** @type {Moment} */ now) {
   const at = daysAgo(now, 2);
   const searched = [
     {

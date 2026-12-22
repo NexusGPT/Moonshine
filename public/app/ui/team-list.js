@@ -11,14 +11,21 @@
  Withdraw, Remove and Change role ask first in a popup that names the person (an .o01ov layer: shell.js lifts it into
  the top layer, whose ::backdrop darkens and blurs the whole window, screen.css). A recruiter sees the same list, with
  no action. A team of one: the person's own line, then "Invite your first colleague." beside the invite control. */
+/** @import { App } from "../../../src/screen-types.ts" */
 import { APPBRAND, APPWORDS } from "./words.js";
 import { APP } from "../_kit/app.js";
 
+/** @typedef {{ memberId: string, name: string, role: string, access?: string, email?: string, inviteEndsAt?: string, week?: { interviewTarget?: number }, industries?: { industry: string }[] }} TeamMember */
+/** @typedef {{ team: { name: string }, viewer: { teamId: string, memberId: string, role: string, canEdit?: boolean }, members: TeamMember[] }} TeamRead */
+/** @typedef {{ code?: string, days: number, name: string, mail: string, sent: string | null }} Once */
+/** @typedef {{ ok?: boolean, once?: { code?: string, days?: number, mail?: string | null }, error?: { message?: string } }} Acted */
+/** @type {{ html(K: App): string, state(): { data: TeamRead | null, code: Once | null }, reread(): Promise<void>, invite(who: { name: string, email: string, role: string }): Promise<string | null>, codeBox(K: App): string, mailToast(): string | null }} */
 export let O01TLIST;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (() => {
+    /** @type {{ asked: boolean, data: TeamRead | null, failed: boolean, busy: boolean, err: string, name: string, mail: string, role: string, code: Once | null, popup: { el: HTMLElement, from: HTMLElement | null, onKey(e: KeyboardEvent): void } | null, copied: boolean, copyT: ReturnType<typeof setTimeout> | 0 }} */
     const S = {
       asked: false,
       data: null,
@@ -38,13 +45,13 @@ export function start() {
       if (K && K.redraw) K.redraw();
     };
     const words = () => APPWORDS;
-    const roleWord = role => {
+    const roleWord = (/** @type {string} */ role) => {
       const W = words();
       return W ? W.roleOf(role === "partner" ? "lead" : "recruiter") || "" : "";
     };
     /* a role word inside a sentence: its first letter in lower case */
-    const inText = w => (w ? w.charAt(0).toLowerCase() + w.slice(1) : w);
-    const dayOf = iso => {
+    const inText = (/** @type {string} */ w) => (w ? w.charAt(0).toLowerCase() + w.slice(1) : w);
+    const dayOf = (/** @type {string | undefined} */ iso) => {
       const t = Date.parse(iso || "");
       return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     };
@@ -63,6 +70,11 @@ export function start() {
       }
       redraw();
     }
+    /**
+     * @param {string} name
+     * @param {{ [field: string]: string | string[] }} body
+     * @returns {Promise<Acted>}
+     */
     async function act(name, body) {
       const r = await fetch("/api/actions/" + name, {
         method: "POST",
@@ -77,9 +89,10 @@ export function start() {
     }
     /* The words of an invitation's code, by its e-mail (once.mail of add-member): none (e-mail is off: the team lead hands
      the code over), "sent", or "failed" (the invitation exists; the e-mail did not go). The code is shown once in each case. */
-    function codeWords(K) {
-      const c = S.code,
-        app = K.esc(APPBRAND.name),
+    function codeWords(/** @type {App} */ K) {
+      const c = S.code;
+      if (!c) return "";
+      const app = K.esc(APPBRAND.name),
         who = K.esc(c.name),
         mail = K.esc(c.mail);
       if (c.sent === "sent")
@@ -125,7 +138,7 @@ export function start() {
         S.role = "member";
         S.copied = false;
       } catch (e) {
-        S.err = e.message;
+        S.err = e instanceof Error ? e.message : String(e);
       }
       S.busy = false;
       await read();
@@ -144,6 +157,12 @@ export function start() {
       if (o.from && o.from.isConnected) o.from.focus({ preventScroll: true });
     }
     /* kind: "withdraw" | "remove" | "role" */
+    /**
+     * @param {App} K
+     * @param {HTMLElement | null} from
+     * @param {TeamMember} m
+     * @param {string} kind
+     */
     function confirmPopup(K, from, m, kind) {
       closePopup();
       const esc = K.esc,
@@ -171,6 +190,7 @@ export function start() {
           "user-cog"
         ]
       }[kind];
+      if (!T) return;
       el.innerHTML = `<div class="e29-pop" role="dialog" aria-modal="true" aria-labelledby="ta-pt" style="width:min(460px,100%)"><div class="e29-ph"><span class="tile">${K.ic(T[3])}</span><div class="t"><h3 id="ta-pt">${esc(T[0])}</h3><p>${esc(T[1])}</p></div></div>
       <div class="e29-pf"><small></small><button class="btn" data-ta-x>Cancel</button><button class="btn pri" data-ta-go>${esc(T[2])}</button></div></div>`;
       document.body.appendChild(el);
@@ -184,7 +204,7 @@ export function start() {
       } catch (e) {
         el.removeAttribute("popover");
       }
-      const onKey = e => {
+      const onKey = (/** @type {KeyboardEvent} */ e) => {
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -197,12 +217,14 @@ export function start() {
         down = e.target === el;
       });
       el.addEventListener("click", async e => {
-        if (e.target.closest("[data-ta-x]") || (e.target === el && down)) {
+        const t = e.target instanceof Element ? e.target : null;
+        if (!t) return;
+        if (t.closest("[data-ta-x]") || (t === el && down)) {
           e.preventDefault();
           return closePopup();
         }
-        const go = e.target.closest("[data-ta-go]");
-        if (!go) return;
+        const go = t.closest("[data-ta-go]");
+        if (!(go instanceof HTMLButtonElement)) return;
         go.disabled = true;
         try {
           if (kind === "withdraw") await act("withdraw-invitation", { memberId: m.memberId });
@@ -210,21 +232,27 @@ export function start() {
           else await act("change-role", { memberId: m.memberId, role: to });
           S.err = "";
         } catch (err) {
-          S.err = err.message;
+          S.err = err instanceof Error ? err.message : String(err);
         }
         closePopup();
         await read();
       });
       S.popup = { el, from, onKey };
       const go = el.querySelector("[data-ta-go]");
-      if (go) go.focus({ preventScroll: true });
+      if (go instanceof HTMLElement) go.focus({ preventScroll: true });
     }
-    const stateOf = m =>
+    const stateOf = (/** @type {TeamMember} */ m) =>
       m.access === "invited"
         ? `Invited, the code ends on ${dayOf(m.inviteEndsAt)}`
         : m.access === "ended"
           ? "Invitation ended"
           : "Active";
+    /**
+     * @param {App} K
+     * @param {TeamMember} m
+     * @param {TeamRead} d
+     * @param {boolean} canEdit
+     */
     function line(K, m, d, canEdit) {
       const me = m.memberId === d.viewer.memberId;
       const lastLead = m.role === "partner" && leads() <= 1;
@@ -239,7 +267,7 @@ export function start() {
       <span class="o01ta-st ${m.access === "active" ? "" : "muted"}" data-ta-state="${K.esc(m.access || "active")}">${K.esc(stateOf(m))}${lastLead && canEdit ? `<small id="ta-last-${K.esc(m.memberId)}">The only ${K.esc(inText(roleWord("partner")))} of this team: make someone else ${K.esc(inText(roleWord("partner")))} first.</small>` : ""}</span>
       ${acts}</div>`;
     }
-    function html(K) {
+    function html(/** @type {App} */ K) {
       if (!S.asked) {
         S.asked = true;
         setTimeout(read, 0);
@@ -270,19 +298,20 @@ export function start() {
     }
     document.addEventListener("click", e => {
       const K = APP;
-      if (!K || !S.data) return;
-      if (e.target.closest("[data-ta-invite]")) return invite();
-      const pick = e.target.closest("[data-ta-pick]");
-      if (pick) {
-        S.role = pick.dataset.taPick;
+      const t = e.target instanceof Element ? e.target : null;
+      if (!K || !S.data || !t) return;
+      if (t.closest("[data-ta-invite]")) return invite();
+      const pick = t.closest("[data-ta-pick]");
+      if (pick instanceof HTMLElement) {
+        S.role = pick.dataset.taPick ?? S.role;
         return redraw();
       }
-      if (e.target.closest("[data-ta-done]")) {
+      if (t.closest("[data-ta-done]")) {
         S.code = null;
         S.copied = false;
         return redraw();
       }
-      if (e.target.closest("[data-ta-copy]") && S.code && S.code.code) {
+      if (t.closest("[data-ta-copy]") && S.code && S.code.code) {
         const done = () => {
           S.copied = true;
           redraw();
@@ -303,27 +332,29 @@ export function start() {
         }
         return;
       }
-      const b = e.target.closest("[data-ta-withdraw],[data-ta-remove],[data-ta-role]");
-      if (!b || b.disabled) return;
+      const b = t.closest("[data-ta-withdraw],[data-ta-remove],[data-ta-role]");
+      if (!(b instanceof HTMLButtonElement) || b.disabled) return;
       const id = b.dataset.taWithdraw || b.dataset.taRemove || b.dataset.taRole,
         m = S.data.members.find(x => x.memberId === id);
       if (m) confirmPopup(K, b, m, b.dataset.taWithdraw ? "withdraw" : b.dataset.taRemove ? "remove" : "role");
     });
     document.addEventListener("input", e => {
       const t = e.target;
+      if (!(t instanceof HTMLInputElement)) return;
       if (t.matches("[data-ta-name]")) S.name = t.value;
       else if (t.matches("[data-ta-mail]")) S.mail = t.value;
       else return;
       const b = document.querySelector("[data-ta-invite]");
-      if (b) b.disabled = !(S.name.trim() && okMail()) || S.busy;
+      if (b instanceof HTMLButtonElement) b.disabled = !(S.name.trim() && okMail()) || S.busy;
     });
     document.addEventListener("keydown", e => {
-      if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ta-name],[data-ta-mail]")) {
+      if (e.key === "Enter" && e.target instanceof Element && e.target.matches("[data-ta-name],[data-ta-mail]")) {
         e.preventDefault();
         invite();
       }
     });
     /** The full screen's invitation: the server's add-member; the code is kept for codeBox. Answers null, or the refusal in words. */
+    /** @param {{ name: string, email: string, role: string }} who */
     async function inviteWith({ name, email, role }) {
       if (!S.data) await read();
       if (!S.data) return "The team could not be read. Try again in a moment.";
@@ -341,10 +372,10 @@ export function start() {
         return null;
       } catch (e) {
         await read();
-        return e.message;
+        return e instanceof Error ? e.message : String(e);
       }
     }
-    const codeBox = K =>
+    const codeBox = (/** @type {App} */ K) =>
       S.code
         ? `<div class="card o01ta-code o01tm-code" data-ta-code><div class="t">${codeWords(K)}
       <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>

@@ -12,6 +12,14 @@
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
    A connector's error is said in this file's words (SAY_REPLY); its own message goes to the log only. */
 
+/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Publish } from "../types.ts" */
+/** @import { RuleOfContact } from "../outreach/block-sql.mjs" */
+/** The messaging connector (its contract's own type): reply() is optional.
+    @typedef {import("../../../connectors/contracts/messaging.mjs").MessagingConnector} Messaging
+    The conversation with its account, the thread the service keeps, and the blocks (threadSql).
+    @typedef {{ id: string, status: string, sample: boolean, connectionId: string, memberId: string, accountId: string | null,
+      kept: { threadId?: unknown, accountId?: unknown } | null, rule: RuleOfContact | null, saidNo: string | null, crmDoNotContact: boolean }} Conversation */
 import { InboxError } from "./receive-message.mjs";
 import { messageIdFor } from "./ids.mjs";
 import messaging from "../../../connectors/contracts/messaging.mjs";
@@ -26,8 +34,9 @@ export const SERVICE_THREAD = "@server/messaging-thread.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 /* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
-const threadSql =
-  crm => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
+const threadSql = (
+  /** @type {boolean} */ crm
+) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
     ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact
   from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
@@ -58,12 +67,16 @@ const ERROR_OF = {
 };
 
 /** Keep the service's thread of a conversation (and the account it is on): the messaging events job, when a reply lands. */
-export async function keepServiceThread(db, threadId, { threadId: serviceThread, accountId }) {
+export async function keepServiceThread(
+  /** @type {Database} */ db,
+  /** @type {string} */ threadId,
+  /** @type {{ threadId: string, accountId: string }} */ { threadId: serviceThread, accountId }
+) {
   await db.query(PUT, [SERVICE_THREAD + threadId, JSON.stringify({ threadId: serviceThread, accountId }), "schedule"]);
 }
 
 /**
- * @param {{ db: { query: Function }, publish: Function, messaging: object }} ports
+ * @param {{ db: Database, publish: Publish, messaging: Messaging | null }} ports
  * @param {{ memberId: string, teamId?: string | null, threadId: string, text: string, key: string, now?: Date }} input
  * @returns {Promise<{ changes: object[], sendMode: "live" | "dry run" }>}
  */
@@ -72,9 +85,14 @@ export async function replyMessage(
   { memberId, teamId = null, threadId, text, key, now = new Date() }
 ) {
   const crm = (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
-  const t = (
-    await db.query(threadSql(crm), [threadId, SERVICE_THREAD + threadId, teamId, monthsBefore(now, SAID_NO_MONTHS)])
-  ).rows[0];
+  /** @type {Rows<Conversation>} */
+  const found = await db.query(threadSql(crm), [
+    threadId,
+    SERVICE_THREAD + threadId,
+    teamId,
+    monthsBefore(now, SAID_NO_MONTHS)
+  ]);
+  const t = found.rows[0];
   if (!t) throw new InboxError("not-found", SAY_REPLY.notHere, "threadId");
   if (t.memberId !== memberId) throw new InboxError("forbidden", SAY_REPLY.colleague, "threadId");
   if (typeof connector?.reply !== "function") throw new InboxError("refused", SAY_REPLY.noReply, null);
