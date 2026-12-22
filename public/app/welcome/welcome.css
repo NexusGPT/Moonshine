@@ -473,7 +473,7 @@ body {
 }
 @keyframes ring {
   to {
-    stroke-dashoffset: 1.4; /* 99 of 100: the sample's best match */
+    stroke-dashoffset: 0; /* 100 of 100: the sample's best match */
   }
 }
 .ring b {

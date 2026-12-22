@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const M = await import(pathToFileURL(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.mjs")).href);
 const F = await import(
   pathToFileURL(
-    path.join(path.dirname(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.mjs")), "_ai-formula.mjs")
+    path.join(path.dirname(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.mjs")), "_ai-words.mjs")
   ).href
 );
 const { routes } = M;

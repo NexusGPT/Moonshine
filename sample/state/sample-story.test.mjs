@@ -70,6 +70,36 @@ test("each person's title, jobs, education, skills and languages are the same in
   }
 });
 
+test("what the AI found on each person agrees with their own profile, and gives the score planted", () => {
+  /** @type {Record<string, number>} */
+  const POINTS = { met: 10, probable: 7, not_stated: 3, not_met: 0 };
+  const w = read("sample/state/x.model.json").d.w;
+  /** @type {string[]} */
+  const passes = [];
+  for (const p of data.people) {
+    /** @type {Array<{ criterion: string, status: string, evidence: string }>} */
+    const seen = p.evaluation;
+    const profile = JSON.stringify([
+      p.summary,
+      p.positions.map((/** @type {{ description: string }} */ j) => j.description)
+    ]);
+    assert.deepEqual(found[p.id].person.evaluation, seen, `${p.name}: the found record says the same`);
+    for (const e of seen)
+      assert.ok(
+        e.status === "not_stated" || profile.includes(e.evidence),
+        `${p.name}, ${e.criterion}: the quoted line`
+      );
+    const status = Object.fromEntries(seen.map(e => [e.criterion, e.status]));
+    const language = p.skills.includes("SQL") && p.skills.includes("Python"); /* c2: SQL and one programming language */
+    assert.equal(status.c2, language ? "met" : "not_met", `${p.name}: SQL and a programming language`);
+    const points = POINTS[status.c3] * w.c3 + POINTS[status.c5] * w.c5;
+    assert.equal(p.score, Math.round(points / 10), `${p.name}: the score`);
+    assert.equal(found[p.id].person.score, p.score);
+    if (status.c1 !== "not_met" && status.c2 !== "not_met") passes.push(p.name);
+  }
+  assert.deepEqual(passes, ["Ysolde Vantreck", "Corwin Halbeck", "Tobiah Quellmar", "Elric Mavendor"]);
+});
+
 test("the CRM's copy of the need says the need's title and place", () => {
   const need = data.need;
   const request = read("sample/crm/requests.json").requests.find(

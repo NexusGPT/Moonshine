@@ -3,7 +3,7 @@
      input.schema.json    the JSON schema of the input (no protected field: server/connectors/lint-inputs.mjs)
      output.schema.json   the JSON schema of the output
      cases/*.json         { input, expected } (an optional "note"), one file per case; the canned runner replays them
-   The twelve steps live in ai-steps/<step>/; the fixture steps of the tests in server/ai/fixtures/<step>/.
+   The nine steps live in ai-steps/<step>/; the fixture steps of the tests in server/ai/fixtures/<step>/.
 
    readStep(name) -> { name, dir, prompt, inputSchema, outputSchema, cases: [{ name, input, expected }] }  or throws StepError
    runStep(name, input, { settings, runner }) -> { output, sample }  through the runner the settings name for the step;

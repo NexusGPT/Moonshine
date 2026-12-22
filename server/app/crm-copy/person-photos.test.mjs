@@ -14,7 +14,6 @@ import { ensureCrmCopy, ensureState, STATE_SQL } from "./schema.mjs";
 import { createAppRouter } from "../router.mjs";
 import * as PP from "./person-photos.mjs";
 import { scorePersonInput, writeMessageInput } from "../routes/v3/_ai-map.mjs";
-import { judgeInput } from "../routes/v3/ai-judge.mjs";
 import { reasonsInput } from "../routes/v3/ai-reasons.mjs";
 import { judgeProfile } from "../jobs/search-score/judge.mjs";
 import { crmToProfile } from "../jobs/search-score/sources.mjs";
@@ -450,17 +449,6 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   clean(
     "write-message (write-message task, _ai-map.mjs writeMessageInput)",
     writeMessageInput({ person, need: { title: "Invented need" }, step: { intent: "first" }, photo: stamp }, DAY)
-  );
-  clean(
-    "judge (judge task, ai-judge.mjs judgeInput)",
-    judgeInput({
-      kind: "must",
-      question: "Plans?",
-      levels: [],
-      lines: ["Planner at Pellwick Corp"],
-      person,
-      photo: stamp
-    })
   );
   clean(
     "reasons (reasons task, ai-reasons.mjs reasonsInput)",

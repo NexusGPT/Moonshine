@@ -1,0 +1,111 @@
+{
+  "note": "A named product of the asked kind (SAP for an ERP system) is met; a dated job shorter than the asked years is not met",
+  "input": {
+    "asOf": "2026-12-22",
+    "needTitle": "Financial accountant",
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "At least 3 years closing the monthly accounts",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "c2",
+        "text": "Excel and an ERP system",
+        "priority": "must-have",
+        "factor": null
+      },
+      {
+        "id": "c3",
+        "text": "Work in a manufacturing company",
+        "priority": "nice-to-have",
+        "factor": "sector"
+      },
+      {
+        "id": "c4",
+        "text": "Speaks French",
+        "priority": "nice-to-have",
+        "factor": "languages"
+      }
+    ],
+    "profileLines": [
+      "headline: Junior accountant",
+      "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel",
+      "language: French (A2)"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "c1",
+        "status": "not met",
+        "profileLine": "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel"
+      },
+      {
+        "criterionId": "c2",
+        "status": "met",
+        "profileLine": "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel"
+      },
+      {
+        "criterionId": "c3",
+        "status": "not stated",
+        "profileLine": null
+      },
+      {
+        "criterionId": "c4",
+        "status": "not met",
+        "profileLine": "language: French (A2)"
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Closes accounts for shops",
+        "basisLine": "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 1,
+        "basisLine": "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel"
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": 1,
+        "basisLine": "language: French (A2)"
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": 0,
+        "basisLine": "experience: Junior accountant, Sorrelune, 2025-09 to present: industry Retail: Closes the monthly accounts of four shops in SAP and Excel"
+      },
+      {
+        "factor": "seniority",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "15 months closing monthly accounts in SAP and Excel; French A2; manufacturing not stated."
+  }
+}

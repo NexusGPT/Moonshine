@@ -14,6 +14,7 @@ import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs
 import { z } from "zod";
 import { runStep } from "../../../ai/step.mjs";
 import { productName } from "../../../settings/load.mjs";
+import { ordersTheReader } from "./_ai-words.mjs";
 
 export const LIMITS = Object.freeze({ textChars: 20000, jsonChars: 60000 });
 
@@ -57,8 +58,10 @@ export function stepReason(err, step, timeoutMs) {
   return `the AI step ${step} could not be reached`;
 }
 
+/** @param {unknown} v */
 const str = v => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 const list = v => (Array.isArray(v) ? v : []);
+/** @param {string[]} a */
 const uniq = a => [...new Set(a.filter(Boolean))];
 
 /* ---- input fields: the schemas the routes read their bodies with (server/app/routes/_body.mjs) ---- */
@@ -129,35 +132,48 @@ export function mapReadNeed(out) {
 
 /* ---- score-person ---- */
 
+/** A text of a profile without the sentences that tell the AI how to judge: a person writes their own profile. @param {unknown} v */
+function told(v) {
+  const text = str(v);
+  if (!ordersTheReader(text)) return text;
+  const kept = text
+    .split(/(?<=[.!?;])\s+/)
+    .filter(s => !ordersTheReader(s))
+    .join(" ");
+  return ordersTheReader(kept) ? "" : kept;
+}
+
 /** The screen's person (headline, summary, location, positions, education, certifications, skills, languages)
-    as one fact per line. No name is sent: the task needs none. */
+    as one fact per line. No name is sent: the task needs none; no order to the AI either (told). */
 export function personLines(p) {
   const lines = [];
-  if (str(p.headline)) lines.push(`headline: ${str(p.headline)}`);
-  if (str(p.summary)) lines.push(`summary: ${str(p.summary)}`);
+  if (told(p.headline)) lines.push(`headline: ${told(p.headline)}`);
+  if (told(p.summary)) lines.push(`summary: ${told(p.summary)}`);
   const loc =
     typeof p.location === "string" ? p.location : [p.location?.city, p.location?.country].filter(Boolean).join(", ");
-  if (str(loc)) lines.push(`location: ${str(loc)}`);
+  if (told(loc)) lines.push(`location: ${told(loc)}`);
   if (p.years_total != null && p.years_total !== "") lines.push(`experience: ${p.years_total} years in total`);
   for (const x of list(p.positions)) {
-    const head = [str(x?.title), str(x?.company)].filter(Boolean).join(", ");
+    const head = [told(x?.title), told(x?.company)].filter(Boolean).join(", ");
     const when = `${x?.from ?? "unknown"} to ${x?.to ?? "present"}`;
-    const extra = [str(x?.industry) && `industry ${str(x.industry)}`, str(x?.description)].filter(Boolean).join(": ");
+    const extra = [told(x?.industry) && `industry ${told(x.industry)}`, told(x?.description)]
+      .filter(Boolean)
+      .join(": ");
     if (head) lines.push(`experience: ${head}, ${when}${extra ? `: ${extra}` : ""}`);
   }
   for (const x of list(p.education)) {
-    const t = typeof x === "string" ? x : [x?.degree, x?.field, x?.school].map(str).filter(Boolean).join(", ");
-    if (str(t)) lines.push(`education: ${str(t)}`);
+    const t = typeof x === "string" ? x : [x?.degree, x?.field, x?.school].map(told).filter(Boolean).join(", ");
+    if (told(t)) lines.push(`education: ${told(t)}`);
   }
   for (const x of list(p.certifications)) {
-    const t = typeof x === "string" ? x : [x?.name, x?.by].map(str).filter(Boolean).join(", ");
-    if (str(t)) lines.push(`certification: ${str(t)}`);
+    const t = typeof x === "string" ? x : [x?.name, x?.by].map(told).filter(Boolean).join(", ");
+    if (told(t)) lines.push(`certification: ${told(t)}`);
   }
-  const skills = list(p.skills).map(str).filter(Boolean);
+  const skills = list(p.skills).map(told).filter(Boolean);
   if (skills.length) lines.push(`skills: ${skills.join(", ")}`);
   for (const l of list(p.languages)) {
-    const n = typeof l === "string" ? l : str(l?.name);
-    if (str(n)) lines.push(`language: ${str(n)}${l?.level ? ` (${str(l.level)})` : ""}`);
+    const n = typeof l === "string" ? l : told(l?.name);
+    if (told(n)) lines.push(`language: ${told(n)}${l?.level ? ` (${told(l.level)})` : ""}`);
   }
   return lines;
 }
@@ -196,6 +212,9 @@ export function scorePersonInput(body, today) {
   };
 }
 
+/** A quoted line as compared with the lines sent: trimmed, its white space folded. @param {unknown} s */
+const oneLine = s => str(s).normalize("NFC").replace(/\s+/g, " ");
+
 const MARK = {
   met: { score: 100, sure: "high" },
   likely: { score: 70, sure: "medium" },
@@ -203,20 +222,26 @@ const MARK = {
   "not stated": { score: 0, sure: "low" }
 };
 
-/** Task output { marks[{ criterionId, status, profileLine }], traits, factorMarks, reasonLine } -> contract.
+/** Task output { marks[{ criterionId, status, profileLine }], traits, factorMarks, reasonLine } -> contract. The step's format gives a
+    line to every status but "not stated".
     total: 0 to 100, the mean of the criterion scores weighted by the screen's weight (a hard criterion with
-    weight 0 counts 1); a hard criterion "not met" caps the total at 30. Null when there is no mark. */
+    weight 0 counts 1); a hard criterion "not met" caps the total at 30. Null when there is no mark.
+    @returns {{ scores: Array<{ name: string, status: string, score: number, sure: string, why: string, evidence: string[] }>, total: number | null, reasonLine: string | null, traits: string[] }} */
 export function mapScorePerson(out, input, criteria) {
-  const marks = list(out?.marks);
+  const marks = list(out?.marks),
+    sent = new Set(input.profileLines.map(oneLine));
   const scores = input.criteria.map((ic, k) => {
     const m = marks.find(x => x?.criterionId === ic.id);
-    const st = MARK[m?.status] ?? MARK["not stated"];
-    const line = m?.profileLine ? str(m.profileLine) : "";
+    /* a verdict stands on a line of this profile: with a line that was not sent, for or against the person, nothing is stated */
+    const line = m?.profileLine && sent.has(oneLine(m.profileLine)) ? str(m.profileLine) : "";
+    const status = MARK[m?.status] && line ? m.status : "not stated";
+    const st = MARK[status];
     return {
       name: ic.text,
+      status,
       score: st.score,
       sure: st.sure,
-      why: m ? `${m.status}${line ? `: ${line}` : ": the profile does not say"}` : "not marked by the AI",
+      why: m ? `${status}${line ? `: ${line}` : ": the profile does not say"}` : "not marked by the AI",
       evidence: line ? [line] : [],
       hard: ic.priority === "must-have",
       weight: Number(criteria?.[Number(ic.id.slice(1)) - 1]?.weight) || 0,
@@ -228,10 +253,17 @@ export function mapScorePerson(out, input, criteria) {
     const w = scores.map(s => (s.weight > 0 ? s.weight : 1));
     const sum = w.reduce((a, b) => a + b, 0);
     total = Math.round(scores.reduce((a, s, i) => a + s.score * w[i], 0) / sum);
-    if (scores.some(s => s.hard && s.why.startsWith("not met"))) total = Math.min(total, 30);
+    if (scores.some(s => s.hard && s.status === "not met")) total = Math.min(total, 30);
   }
   return {
-    scores: scores.map(({ name, score, sure, why, evidence }) => ({ name, score, sure, why, evidence })),
+    scores: scores.map(({ name, status, score, sure, why, evidence }) => ({
+      name,
+      status,
+      score,
+      sure,
+      why,
+      evidence
+    })),
     total,
     reasonLine: out?.reasonLine ? str(out.reasonLine) : null,
     traits: list(out?.traits)

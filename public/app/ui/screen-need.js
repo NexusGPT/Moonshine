@@ -16,6 +16,7 @@ import { O01NNREQTEXT } from "./screen-newneed.js";
 import { APP } from "../_kit/app.js";
 import { O01SIDEBAR } from "./shell.js";
 import { shared } from "./shared.js";
+import { saidOf } from "./verdicts.js";
 
 export let O01NEED,
   O01NEEDCLOSE,
@@ -30,7 +31,7 @@ export let O01NEED,
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     /* The running signal of a search, set by the helper search-all in the search's own document: ONE function, set its names here.
      The search item of X.searches carries it.run = { id, status, taken, total, running, line }; running is true while status is "running".
      Returns { taken, total, done:false } for a search reading people now, or null (older shapes: it.progress, or state "Running", still read).
@@ -222,12 +223,7 @@ export function start() {
     ["click", "keyup"].forEach(ev => document.addEventListener(ev, () => setTimeout(menuNeed, 0)));
     if (shared.O01 && !shared.O01.__reopen) {
       const o01 = shared.O01;
-      shared.O01 = Object.assign(
-        function (K) {
-          return backOpen(o01(K));
-        },
-        { __reopen: true }
-      );
+      shared.O01 = Object.assign(K => backOpen(o01(K)), { __reopen: true });
     }
     /* need-close r1 (C1, C8): a closed need's label is its outcome and day ("Filled by us · 7 Dec" in ink, the three others muted), closedPill below */
     const status = (K, n) =>
@@ -1010,18 +1006,16 @@ export function start() {
       Q.quiet = true;
       K.redraw();
     };
-    /* One sentence, then
-     "Propose criteria": the writer of screen.js (O01CW, the path of the Criteria screen) proposes; the proposals are reviewed in a
-     small panel under the input and score nobody until "Confirm N criteria". Then the line goes and the people get their score. */
+    /* One sentence, then "Add as a criterion": the writer of screen.js (O01CW) shows it for review in a small panel under the input; it
+     scores nobody until the confirm click. Then the line goes and the AI reads the people. */
     const CWN = () => (O01CW || { CW: { need: { st: "edit", text: "", props: [] } } }).CW.need;
     const noCrit = (K, X) => {
       if (critOkN(X) || !O01CW) return "";
-      const S = CWN(),
-        busy = S.st === "working";
+      const S = CWN();
       return `<div class="o01sl-nc" data-s-nocrit><span class="o01sl-ncm">${K.ic("circle-alert")}No assessment criteria</span><span>People are listed but not scored.</span>
-      <label class="o01sl-nci">${K.ic("sparkles")}<input data-s-ncq autocomplete="off" spellcheck="false" placeholder="Describe who fits this need, in one sentence" value="${K.esc(S.text)}" ${busy ? "readonly" : ""}></label>
-      <button class="btn pri sm" data-s-ncgo ${busy ? "disabled" : ""}>${busy ? K.ic("loader-circle") : ""}${S.st === "notsetup" ? "Try again" : "Propose criteria"}</button>
-      ${S.st === "proposed" || S.st === "nothing" || S.st === "notsetup" || busy ? `<div class="o01sl-ncp" data-s-ncpop>${O01CW.msg(K, "need")}${S.st === "proposed" ? O01CW.review(K, X, "need") : ""}</div>` : ""}</div>`;
+      <label class="o01sl-nci">${K.ic("list-checks")}<input data-s-ncq autocomplete="off" spellcheck="false" placeholder="Describe who fits this need, in one sentence" value="${K.esc(S.text)}"></label>
+      <button class="btn pri sm" data-s-ncgo>Add as a criterion</button>
+      ${S.st === "proposed" ? `<div class="o01sl-ncp" data-s-ncpop>${O01CW.review(K, X, "need")}</div>` : ""}</div>`;
     };
     function dropdown(K, X) {
       const crits = critOwn(X.open) ? X.model.crit : [],
@@ -1076,7 +1070,7 @@ export function start() {
         at = ids.indexOf(K.idx(p));
       return `<aside class="o01pn person"><header>${K.av(p, 40)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current)}</small></div>${at > -1 ? `<span class="o01nt-pg num" data-tip="Place in the table as it is sorted and filtered">${at + 1} of ${ids.length}</span>` : ""}${data(K).ringOf(p, 34)}</header>
       <div class="o01pt2${movedCls(K, p, !sk) ? " o01pf-sw" : ""}">${sk ? `<span class="pill t-mute" data-s-pskip>${K.ic("minus")}Skipped</span>` : `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>`}${noContact(p) ? DNC(K) : ""}<span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span><span class="sp"></span><button class="btn icon sm" data-s-nav="-1" data-tip="Previous  K">${K.ic("chevron-up")}</button><button class="btn icon sm" data-s-nav="1" data-tip="Next  J">${K.ic("chevron-down")}</button><button class="btn icon sm" data-go="o01-profile" data-arg="p=${K.idx(p)}" data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></div>
-      <div class="o01pb">${ok ? `<p class="o01why">${K.ic("sparkles")}<span>${K.esc(p.reason)}</span></p>` : ""}
+      <div class="o01pb">${ok && p.reason ? `<p class="o01why">${K.ic("sparkles")}<span>${K.esc(p.reason)}</span></p>` : ""}
         <div class="o01lab">Assessment criteria</div>
         ${
           !ok
@@ -1090,7 +1084,7 @@ export function start() {
                 .map(c => {
                   const r = M.read(p, c),
                     v = EV[r.status] || EV.not_stated;
-                  return `<div class="o01cr" data-s-crow="${c.id}" data-s-g="${v[1] === "good" || v[1] === "info" ? 1 : 0}"><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? lvl(r) : r.v + "/10"}</span><span class="o01sure num" data-tip="How sure ${K.esc(APPBRAND.name)} is of this reading">${how(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${M.S.w[c.id]}%">+${M.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
+                  return `<div class="o01cr" data-s-crow="${c.id}" data-s-g="${v[1] === "good" || v[1] === "info" ? 1 : 0}"><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? lvl(r) : r.v + "/10"}</span><span class="o01sure num" data-tip="How sure ${K.esc(APPBRAND.name)} is of this reading">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${M.S.w[c.id]}%">+${M.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
                 })
                 .join("")
         }
@@ -1593,7 +1587,7 @@ export function start() {
           n,
           state: n.state,
           closed: n.closed,
-          had: Object.prototype.hasOwnProperty.call(n, "closed")
+          had: Object.hasOwn(n, "closed")
         })),
         day = todayIso(),
         at = new Date().toISOString(),
@@ -1629,7 +1623,7 @@ export function start() {
         n,
         state: n.state,
         closed: n.closed,
-        had: Object.prototype.hasOwnProperty.call(n, "closed")
+        had: Object.hasOwn(n, "closed")
       }));
       ns.forEach(n => {
         const w =
@@ -2269,35 +2263,18 @@ export function start() {
     /* On the need table the row shows the
      label beside the score, is greyed, ranks and sorts by score after every person who passes; the funnel counts are unchanged. */
     const GATE_WORD = "Fails a must-have";
-    const failsGate = (K, p) => {
-      if (!K || !p) return false;
-      const X = data(K);
-      if (X.scoreOf(p) == null) return false;
-      return X.model.gateOf
-        ? X.model.gateOf(p)
-        : X.model.crit.some(c => c.must && X.model.read(p, c).status === "not_met");
-    }; /* Part C Step 0: X.model.gateOf keeps the answer per person (data.js) */
-    const gateTip = (K, p) => {
-      const X = data(K);
-      return (
-        "Out of the list: fails a must-have (" +
-        X.model.crit
-          .filter(c => c.must && X.model.read(p, c).status === "not_met")
-          .map(c => c.name)
-          .join(", ") +
-        ")"
-      );
-    }; /* wording of v3-searches, 14:52 */
-    const how = r =>
-      !r
-        ? ""
-        : r.pending || (r.r && r.r.pending)
-          ? "not judged yet"
-          : r.r && (r.r.parts || []).some(o => o && o.kind === "read")
-            ? "judged by the decision model"
-            : r.computed
-              ? "computed"
-              : pc(r.sure) + "% sure";
+    /* 0 every must-have is met, 1 one is to check, 2 one is failed: the order of the people before their score */
+    const mustRankOf = (K, p) => (K && p && data(K).scoreOf(p) != null ? data(K).model.mustRank(p) : 0);
+    /** @param {object} K @param {object} p */
+    const failsGate = (K, p) => mustRankOf(K, p) === 2;
+    /** The must-haves with this status, by name. @param {object} K @param {object} p @param {string} status */
+    const mustsOf = (K, p, status) => {
+      const { musts, read } = data(K).model;
+      return musts
+        .filter(c => read(p, c).status === status)
+        .map(c => c.name)
+        .join(", ");
+    };
     /* data.js sends "app:readings" { id } when a judged answer is saved on a person: redraw that person's line only (score, criterion
      cells, the class of a person who fails a must-have) and the panel of that person, keeping scroll, sort and any open menu.
      When the new score moves the person in the current order, the table is redrawn quietly (scroll and sort kept). */
@@ -2389,7 +2366,7 @@ export function start() {
         r = mm.filter(p => !skipOf(K, p));
       const fg = new Map();
       if (ok) {
-        r.forEach(p => fg.set(p, failsGate(K, p) ? 1 : 0));
+        r.forEach(p => fg.set(p, mustRankOf(K, p)));
         r.sort((a, b) => fg.get(a) - fg.get(b) || b.score - a.score);
       }
       const pos = new Map(r.map((p, i) => [p, i])),
@@ -2490,11 +2467,11 @@ export function start() {
           if (X.scoreOf(p) == null) return "";
           const r = M.read(p, cr),
             v = EV[r.status] || EV.not_stated,
-            tip = K.esc(`${cr.name}: ${cr.must ? lvl(r) : r.v + "/10"}, ${how(r)}`);
+            tip = K.esc(`${cr.name}: ${cr.must ? lvl(r) : r.v + "/10"}, ${saidOf(r)}`);
           const a = lvl(r),
             y = LV[a];
           return cr.must
-            ? `<span class="pill t-${y[0]} o01lv"${ph(p, cr)} data-tip="${K.esc(`${a}, ${how(r)}`)}">${K.ic(y[1])}${a}</span>`
+            ? `<span class="pill t-${y[0]} o01lv"${ph(p, cr)} data-tip="${K.esc(`${a}, ${saidOf(r)}`)}">${K.ic(y[1])}${a}</span>`
             : `<span class="o01cv"${ph(p, cr)} data-tip="${tip}"><b class="num">${r.v}<small>/10</small></b><i><u class="t-${v[1]}" style="width:${pc(r.sure)}%"></u></i></span>`;
         }
       }));
@@ -2553,7 +2530,7 @@ export function start() {
           t: "num",
           v: p => X.scoreOf(p),
           td: p =>
-            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="${K.esc(gateTip(K, p))}">${GATE_WORD}</span>` : ""}`
+            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="Out of the list: fails a must-have (${K.esc(mustsOf(K, p, "not_met"))})">${GATE_WORD}</span>` : mustRankOf(K, p) === 1 ? `<span class="pill t-warn o01gate" data-tip="The profile does not say: ${K.esc(mustsOf(K, p, "not_stated"))}">Must-have to check</span>` : ""}`
         },
         ...crit,
         {
@@ -2793,12 +2770,12 @@ export function start() {
         const K = APP,
           X = data(K);
         if (!critOkN(X)) return 0;
-        const g = (failsGate(K, a) ? 1 : 0) - (failsGate(K, b) ? 1 : 0);
+        const g = mustRankOf(K, a) - mustRankOf(K, b);
         return g || b.score - a.score;
       },
       /* 4 Dec 14:47, lead: a person who fails a must-have comes after every person who passes in any sort by score, and in the rank */
       always: p => !!skipOf(APP, p),
-      last: { col: "score", is: p => !!skipOf(APP, p) || failsGate(APP, p) },
+      last: { col: "score", is: p => (skipOf(APP, p) ? 3 : mustRankOf(APP, p)) },
       rowCls: p => {
         const K = APP;
         return skipOf(K, p)
@@ -3475,7 +3452,7 @@ export function start() {
       REAL() && fromCrm(n) && !bqOf(n) && CLQ[n.boId] !== "fail" && /^opportunity:\d+$/.test(String(n.boId || ""));
     /* the value a person typed: n.edits[k]; a contact typed in the New client window before this round (n.contact, a text) counts as typed too */
     const edOf = (n, k) =>
-      n.edits && typeof n.edits === "object" && Object.prototype.hasOwnProperty.call(n.edits, k)
+      n.edits && typeof n.edits === "object" && Object.hasOwn(n.edits, k)
         ? clStr(n.edits[k])
         : k === "contact"
           ? clStr(n.contact)
@@ -5105,7 +5082,7 @@ export function start() {
                 const n = O01CW.confirm(X, "need");
                 if (n)
                   K.toast(
-                    `${n} assessment ${n === 1 ? "criterion is" : "criteria are"} confirmed. The people of this need now have a score.`
+                    `${n} assessment ${n === 1 ? "criterion is" : "criteria are"} confirmed. The AI now reads the people of this need.`
                   );
                 return again(K);
               }

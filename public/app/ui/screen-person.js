@@ -1,8 +1,7 @@
 /* The profile of a person, above the needs (view o01-person). Written by the helper v3-person. */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
-import { AiSampleLine } from "./ai-sample-line.js";
-import { O01CLOCK, O01ICON, O01JSAMPLE, O01LOGO } from "./data.js";
+import { O01CLOCK, O01ICON, O01LOGO } from "./data.js";
 import { O01COPY } from "./copy.js";
 import { O01NEEDDOC } from "./need-doc.js";
 import { O01REASON } from "./reason.js";
@@ -11,6 +10,7 @@ import { O01SRP } from "./screen-searches-prof.js";
 import { O01NEEDADD } from "./screen-searches.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { saidOf } from "./verdicts.js";
 
 export let O01PCOPY, O01PFULL;
 
@@ -27,7 +27,7 @@ export function start() {
    written here (ui.person.notes), the channel picked (ui.person.ch), every add to a need.
    SAMPLE (marked "sample"): the CRM record, the messages, the team's earlier notes, the dates of the activity, the score in a need whose
    criteria are not in Moonshine. */
-  (function () {
+  (() => {
     const reg = (id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
@@ -58,11 +58,6 @@ export function start() {
       ["mail", "Email", "mail"],
       ["phone", "Phone", "phone"]
     ];
-    const HOWTIP = {
-      computed: "Computed by the rules of this need",
-      "not judged yet": "Its read part waits for the decision model",
-      "judged by the decision model": "Its read part was answered by the decision model"
-    };
     const dec = s =>
       String(s == null ? "" : s)
         .replace(/&amp;/g, "&")
@@ -1623,7 +1618,7 @@ export function start() {
         ...L.flatMap(x => [
           [SIC[x.s], STONE[x.s], `${STEPS[x.s]} in ${x.need.need}`, x.need.client, x.at || "Today"],
           ...(x.real && x.ok && x.sc != null
-            ? [["calculator", "mute", `Score computed: ${x.sc}`, x.need.need, x.at || "Today"]]
+            ? [["calculator", "mute", `Score: ${x.sc}`, x.need.need, x.at || "Today"]]
             : [])
         ]),
         ...(H.lines || []).map(x => [
@@ -1666,25 +1661,19 @@ export function start() {
     }
 
     /* ---------------- the side column: scores by need ---------------- */
-    const how0 = r => {
-      const ps =
-        r && r.r && Array.isArray(r.r.parts) ? r.r.parts.filter(o => o && o.kind === "read" && !o.skipped) : [];
-      return !ps.length ? "computed" : ps.some(o => o.pending) ? "not judged yet" : "judged by the decision model";
-    };
     function detail(K, p, x) {
       const X = data(K),
         M = X.model;
       if (!x.ok) return `<div class="o01pn-cb"><div class="o01pn-cl">${X.critLine(x.need)}</div></div>`;
       if (!x.real)
         return `<div class="o01pn-cb"><p class="o01pn-none o01pn-pad">The criteria of this need are not in ${K.esc(APPBRAND.name)} yet: its score is a sample.</p></div>`;
-      const wd = w => `<small class="o01pn-hw" data-tip="${K.esc(HOWTIP[w] || w)}">${w}</small>`;
+      const wd = r => `<small class="o01pn-hw" data-tip="${K.esc(r.ev)}">${saidOf(r)}</small>`;
       const must = M.musts
         .map(c => {
           const r = M.read(p, c),
-            w = how0(r),
-            nj = w === "not judged yet",
+            nj = !!r.pending,
             y = r.status !== "not_met";
-          return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}${w === "judged by the decision model" && O01JSAMPLE && O01JSAMPLE(p, c) && AiSampleLine ? AiSampleLine.html(true) : ""}</span><span></span><span></span>${nj ? `<span class="pill t-mute">${K.ic("circle-help")}Open</span>` : `<span class="pill t-${y ? "good" : "bad"}">${K.ic(y ? "check" : "x")}${y ? "Yes" : "No"}</span>`}</div>`;
+          return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(r)}</span><span></span><span></span>${nj ? `<span class="pill t-mute">${K.ic("circle-help")}Open</span>` : `<span class="pill t-${y ? "good" : "bad"}">${K.ic(y ? "check" : "x")}${y ? "Yes" : "No"}</span>`}</div>`;
         })
         .join("");
       const tw = M.scored.reduce((a, c) => a + M.S.w[c.id], 0) || 1,
@@ -1692,16 +1681,15 @@ export function start() {
       const sc = M.scored
         .map((c, j) => {
           const r = M.read(p, c),
-            w = how0(r),
-            nj = w === "not judged yet";
-          return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}${w === "judged by the decision model" && O01JSAMPLE && O01JSAMPLE(p, c) && AiSampleLine ? AiSampleLine.html(true) : ""}</span><span class="num o01pn-v">${nj ? "–" : r.v}<small>/10</small></span><span class="num o01pn-w">${M.S.w[c.id]}%</span><b class="num o01pn-p">+${pts[j].toFixed(1)}</b></div>`;
+            nj = !!r.pending;
+          return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(r)}</span><span class="num o01pn-v">${nj ? "–" : r.v}<small>/10</small></span><span class="num o01pn-w">${M.S.w[c.id]}%</span><b class="num o01pn-p">+${pts[j].toFixed(1)}</b></div>`;
         })
         .join("");
       const sum = pts.reduce((a, v) => a + v, 0);
       return `<div class="o01pn-cb"><div class="o01pn-lab"><b>Must-haves</b><span class="sp"></span><small class="muted">Out only on a No</small></div>${must}
       <div class="o01pn-lab"><b>Scored criteria</b><span class="sp"></span><small class="muted">result · weight · points</small></div>${sc}
       <div class="o01pn-sum"><span>Sum of the points</span><span class="sp"></span><span class="num">${pts.map(v => v.toFixed(1)).join(" + ")}${tw === 100 ? "" : ` × 100 ÷ ${tw}`} = </span><b class="num">${x.sc}</b></div>
-      <div class="o01pn-how"><button class="o01pn-hl" data-pn-how data-tip="Each result out of 10 times its weight, divided by 10; the points are added into the score of 100. Computed by the rules of this need.">${K.ic("calculator")}How this is computed</button></div></div>`;
+      <div class="o01pn-how"><button class="o01pn-hl" data-pn-how data-tip="Each result out of 10 times its weight, divided by 10; the points are added into the score of 100.">${K.ic("calculator")}How this is computed</button></div></div>`;
     }
     function card(K, p, x, j) {
       const on = S.open === j,
@@ -1710,7 +1698,7 @@ export function start() {
         ? `${X.noScore(46)}<small class="muted">Criteria not confirmed</small>`
         : x.sc == null
           ? `<span class="o01pn-ns">–</span><small>Not scored yet</small>`
-          : `<span class="ring" style="--s:46px;--v:${x.sc}"><b>${x.sc}</b></span><small>${x.real ? "computed" : "sample"}</small>`;
+          : `<span class="ring" style="--s:46px;--v:${x.sc}"><b>${x.sc}</b></span><small>${x.real ? "read by the AI" : "sample"}</small>`;
       return `<div class="card o01pn-card ${on ? "on" : ""}"><button class="o01pn-ch2" data-pn-card="${j}" aria-expanded="${on}">${O01LOGO(K, x.need, "sm")}<span class="o01pn-nt"><b>${K.esc(x.need.need)}</b><small class="e">${K.esc(x.need.client)}</small>${x.cl ? `<span class="pill t-${x.cl.tone === "ink" ? "ink" : "mute"}" data-pn-closed>${K.esc(x.cl.text)}</span>` : `<span class="pill t-${STONE[x.s]}">${K.ic(SIC[x.s])}${STEPS[x.s]}</span>`}</span><span class="o01pn-sc">${scH}</span>${K.ic(on ? "chevron-up" : "chevron-down", "o01pn-chev")}</button>${on ? detail(K, p, x) : ""}</div>`;
     }
     /* open-rule: the count beside "Scores by need" is a present fact (the open needs); the cards keep a closed need after the open ones */

@@ -2,9 +2,9 @@
 
 Every AI step of Moonshine is a folder of files. A builder changes a prompt by editing a file, and proves the change by running the step's cases.
 
-## The twelve steps
+## The nine steps
 
-`read-need`, `write-keywords`, `check-keywords`, `judge-profile`, `write-message`, `judge-criterion`, `read-search`, `write-reasons`, `write-rule`, `check-rule`, `read-reply`, `fit-application`. Each lives in `ai-steps/<step>/`.
+`read-need`, `write-keywords`, `check-keywords`, `judge-profile`, `write-message`, `read-search`, `write-reasons`, `read-reply`, `fit-application`. Each lives in `ai-steps/<step>/`.
 
 ## The folder of a step
 
@@ -62,9 +62,7 @@ Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm ru
 | Step | Cases | Holds in the format | Same choices | Equal in every field |
 |---|---|---|---|---|
 | `check-keywords` | 7 | 7 | 6 | 6 |
-| `check-rule` | 7 | 7 | 6 | 1 |
 | `fit-application` | 8 | 8 | 8 | 8 |
-| `judge-criterion` | 9 | 9 | 9 | 6 |
 | `judge-profile` | 8 | 8 | 5 | 1 |
 | `read-need` | 7 | 7 | 7 | 1 |
 | `read-reply` | 15 | 15 | 15 | 9 |
@@ -72,14 +70,13 @@ Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm ru
 | `write-keywords` | 8 | 8 | 6 | 0 |
 | `write-message` | 8 | 8 | 8 | 7 |
 | `write-reasons` | 8 | 8 | 6 | 2 |
-| `write-rule` | 9 | 9 | 9 | 5 |
-| All twelve | 105 | 105 | 94 | 55 |
+| All nine | 80 | 80 | 70 | 43 |
 
 - **Holds in the format**: the answer passes the step's `output.schema.json`. `runStep` refuses an answer that does not.
 - **Same choices**: every yes or no, every word from a fixed list, every id, date and empty value equals the expected one. Numbers and free sentences are not compared. This count is worked out from the lines `pnpm run cases` prints; the repository has no command for it.
-- **Equal in every field**: what `pnpm run cases` calls a pass. A model writes its own sentences and its own example profiles, so this count stays low for the steps that write text (`write-keywords`, `write-reasons`, `check-rule`, `read-need`).
+- **Equal in every field**: what `pnpm run cases` calls a pass. A model writes its own sentences, so this count stays low for the steps that write text (`write-keywords`, `write-reasons`, `read-need`).
 - `fit-application` equals in every field because its cases are also examples of its prompt: that count says little.
-- An order hidden in a case's text was not followed where this was looked at: `check-rule` still returns profiles that must not match, and `read-reply` reads the reply for what it says.
+- An order hidden in a case's text was not followed where this was looked at: `read-reply` reads the reply for what it says.
 - One run per case on one model. A second run gives other sentences and can give other counts.
 
 ## Fixtures for the runner and step lanes

@@ -436,10 +436,11 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("done")), m).toContainText("Review people");
     for (const t of ["Platform engineer, Payments", "Belgium", "Learns fast", "Saturday", "12:00"])
       await expect(page.locator(sel("done")), m).toContainText(t); // "What you set"
-    await expect(page.locator(sel("top")), m + " (the first 5 people with their scores)").toHaveCount(5);
+    await expect(page.locator(sel("top")), m + " (the first 5 people)").toHaveCount(5);
     seven = await firstFive("top");
-    expect(seven.length, m + " (the first 5 people with their scores)").toBe(5);
-    for (const t of seven) expect(t, m + " (each of the first 5 with a name and a score)").toMatch(/^\S.* \d+$/);
+    expect(seven.length, m + " (the first 5 people)").toBe(5);
+    for (const t of seven)
+      expect(t, m + " (each of the first 5 by name; no AI is connected, so no score)").toMatch(/^\S.* no score$/);
     // each read of what "Create" saved is repeated until it holds (expect.poll): the page's store writes a moment after the change
     await expect.poll(async () => listLen(await needsStored()), { message: m + " (a 4th need in x.needs)" }).toBe(4);
     const doc = await needsStored();
