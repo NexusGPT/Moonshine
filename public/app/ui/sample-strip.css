@@ -1,4 +1,5 @@
-/* The line that says which parts of the app are stand-ins (sample-strip.js), above the top bar of every screen */
+/* The line that says which parts of the app are stand-ins (sample-strip.js), above the top bar of every screen.
+   This file holds no test data, nothing invented or real; "sample" in its name is the sample data the line tells of. */
 .sample-strip {
   display: flex;
   flex-wrap: wrap;
