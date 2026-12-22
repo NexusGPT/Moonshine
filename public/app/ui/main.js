@@ -53,6 +53,7 @@ import * as clientTabs from "./client-tabs.js";
 import * as clientTabsRecords from "./client-tabs-records.js";
 import * as screenClients from "./screen-clients.js";
 import * as kitApp from "../_kit/app.js";
+import { SETUP_URL } from "./setup-card.js";
 import * as shell from "./shell.js";
 import * as crmWrite from "./crm-write.js";
 import * as emptyPopups from "./empty-popups.js";
@@ -161,7 +162,8 @@ await Promise.all([
   AppStore && !AppStore.off && AppStore.startStatus() === 200 && !APPBOOT?.crm && readAhead("/api/v3/crm"),
   !APPBOOT?.app && readAhead("/api/v3/boot/app"),
   !Array.isArray(APPBOOT?.app?.crm?.views) && readAhead("/api/v3/crm/views"),
-  readAhead("/api/v3/rules/contact")
+  readAhead("/api/v3/rules/contact"),
+  AppStore && !AppStore.off && readAhead(SETUP_URL)
 ]);
 words.start();
 /* the page title is the product name of the settings */

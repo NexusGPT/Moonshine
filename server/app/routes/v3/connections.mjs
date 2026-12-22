@@ -183,13 +183,13 @@ export function admins(env = process.env) {
     .map(s => s.trim())
     .filter(Boolean);
 }
-async function reader(ctx) {
+export async function reader(ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to see the providers");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return c;
 }
-function adminOf(c) {
+export function adminOf(c) {
   // The administrator of the installation (the first account of the sign-in connector) may type a key; the setting below
   // names further people by id.
   if (c.via === "session" && c.userId && c.administrator === true) return { admin: true, reason: null };
@@ -203,7 +203,7 @@ function adminOf(c) {
     return { admin: false, reason: "only an admin of the firm can change a provider's key or default" };
   return { admin: true, reason: null };
 }
-async function writer(ctx) {
+export async function writer(ctx) {
   const c = await reader(ctx),
     a = adminOf(c);
   if (!a.admin) ctx.fail("forbidden", a.reason);

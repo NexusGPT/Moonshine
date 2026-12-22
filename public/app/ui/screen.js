@@ -16,6 +16,7 @@ import { O01TEAM } from "./screen-team.js";
 import { O01FIG } from "./screen-dash.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { mountSetupCard, setupCard } from "./setup-card.js";
 
 export let O01CW, O01DET, O01READOF, O01REG, O01SEARCHFOR, O01SHEET, __o01selch;
 
@@ -29,7 +30,6 @@ export function start() {
     const data = K => XX || (XX = shared.O01(K));
     const hr = new Date().getHours(),
       greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-    const tones = ["ink", "blue", "soft"];
     const status = (K, n) =>
       n.state === "paused"
         ? K.pill("Paused", "mute", "pause")
@@ -174,7 +174,6 @@ export function start() {
       if (X.real && !homeNeeds(X).length)
         return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3></div>${EMPTY(K, "filter", X.count(X.needs) ? "No need for this filter." : "No need yet, so no funnel. It follows the people of your needs.", X.count(X.needs) ? "" : `<button class="btn sm" data-go="o01-newneed">${K.ic("plus")}Create a need</button>`)}</div>`;
       const F = O01FLOW,
-        keys = ["found", "kept", "contacted", "replied", "interview", "submitted"],
         ns = homeNeeds(X),
         f = X.funnel.map(([l, v, icn], i) => [l, sumC(K, ns, i), icn]);
       const layers = ns.map(n => ({ col: n.col, v: cnts(K, n) })),
@@ -269,7 +268,7 @@ export function start() {
       const start = crm
         ? `<span class="t">Pick a request from the CRM: ${K.esc(APPBRAND.name)} writes the search from its job description.</span></div><button class="btn pri" data-e29-crm>${K.ic("database")}Start from a CRM request</button><button class="btn" data-e29-jd>${K.ic("file-text")}From a job description</button>`
         : `<span class="t">Paste or upload a job description: ${K.esc(APPBRAND.name)} writes the search from it.</span></div><button class="btn pri" data-e29-jd>${K.ic("file-text")}From a job description</button><button class="btn" data-go="o01-connections" data-o01hf-crm>${K.ic("plug")}Connect a CRM first</button>`;
-      return `<div class="o01 o01hf" data-o01hf><div style="--i:0"><h1>${nm ? `${greet}, ${K.esc(nm)}` : greet}</h1><div class="o01hf-sub">${sub}</div></div>
+      return `<div class="o01 o01hf" data-o01hf><div style="--i:0"><h1>${nm ? `${greet}, ${K.esc(nm)}` : greet}</h1><div class="o01hf-sub">${sub}</div></div>${setupCard(K, { need: false })}
       <section class="card o01hf-start" style="--i:1"><span class="tile">${K.ic("briefcase")}</span><div class="o01hf-st"><b>Start your first need</b>${start}</section>
       ${T.length ? `<div class="o01hf-tiles" style="--n:${T.length};--i:2">${T.map(([k, ic, l]) => `<section class="card o01hf-tile" data-o01hf-n="${k}"><span class="tile">${K.ic(ic)}</span><div><b>${f(HF.n[k])}</b><span class="t">${l}</span></div></section>`).join("")}</div>` : ""}
       <div class="o01hf-zero">${block("Needs you today", "inbox", "check", "Nothing waits for you", "Replies to answer and people to review show here.", 3)}${block("Where your needs stand", "chart-column", "chart-column", "No need yet", "Each need shows here with its people: found, contacted, replied, interview.", 4)}</div></div>`;
@@ -304,7 +303,7 @@ export function start() {
             )
             .join("")}</div>
           <div class="o01cn"><button class="btn pri" data-s-new data-phone-main>${K.ic("plus")}Create new${K.ic("chevron-down", "cv")}</button>${st === "create" ? createMenu(K) : ""}</div></header>
-        ${kpis(K, X)}
+        ${setupCard(K)}${kpis(K, X)}
         <section class="o01c2">${weekly(K, X)}${funnel(K, X)}</section>
         <section class="o01c2 b">
           <div class="card o01card" style="--i:6"><div class="mh"><h3>Recent needs</h3><span class="cntb">${homeNeeds(X).length > 4 ? `4 of ${homeNeeds(X).length}` : homeNeeds(X).length}</span><a class="lnk" data-go="o01-needs">All needs${K.ic("arrow-right")}</a></div>
@@ -322,6 +321,7 @@ export function start() {
         </section></div>`;
       },
       mount(root, K) {
+        mountSetupCard(root, K);
         const X = data(K);
         root.addEventListener("click", e => {
           const o = e.target.closest("[data-s-open]");

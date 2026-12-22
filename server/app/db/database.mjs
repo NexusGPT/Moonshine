@@ -52,7 +52,7 @@ export class DatabaseError extends Error {
 
 /**
  * @param {{ connectionString?: string, applicationName?: string }} options
- * @returns {{ configured: boolean, query: (text: string, params?: unknown[]) => Promise<{ rows: object[], rowCount: number }>, transaction: <T>(fn: (tx: { query: Function }) => Promise<T>) => Promise<T>, close: () => Promise<void> }}
+ * @returns {{ configured: boolean, query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, any>[], rowCount: number }>, transaction: <T>(fn: (tx: { query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, any>[], rowCount: number }> }) => Promise<T>) => Promise<T>, close: () => Promise<void> }}
  */
 export function createDatabase({ connectionString, applicationName = "app" } = {}) {
   const configured = Boolean(connectionString);
