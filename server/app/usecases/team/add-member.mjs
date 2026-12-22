@@ -16,6 +16,7 @@
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { PENDING_KIND, CODE_DAYS, issueInvitationCode } from "../../identity/invitations.mjs";
 import { productName, loadSettings } from "../../../settings/load.mjs";
 
@@ -60,7 +61,8 @@ async function sendInvitation(email, once, deps = {}) {
     });
     return "sent";
   } catch (e) {
-    console.error(`[app:team] add-member: the invitation e-mail was not sent: ${e?.code ?? e?.name ?? "error"}`);
+    const fault = faultOf(e);
+    console.error(`[app:team] add-member: the invitation e-mail was not sent: ${fault.code ?? fault.name ?? "error"}`);
     return "failed";
   }
 }
@@ -160,8 +162,9 @@ export async function addMember({ tx, me, input, deps }) {
     changes,
     undoId: member.code ? member.id : null,
     touched: [member.id],
-    created: { memberId: member.id },
-    ...(member.code ? { once: { code: member.code, days: CODE_DAYS } } : {})
+    created: { memberId: member.id }
   };
-  return member.code ? mailed(out, member.email, deps) : out;
+  return member.code && member.email
+    ? mailed({ ...out, once: { code: member.code, days: CODE_DAYS } }, member.email, deps)
+    : out;
 }

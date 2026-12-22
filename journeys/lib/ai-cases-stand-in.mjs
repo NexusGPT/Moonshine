@@ -67,7 +67,7 @@ export async function aiCasesStandIn({ key = null, model = "invented-model", cas
       } catch {
         json = null;
       }
-      const path = new URL(req.url, "http://127.0.0.1").pathname;
+      const path = new URL(req.url ?? "", "http://127.0.0.1").pathname;
       const out =
         req.method === "GET" && path === "/v1/models"
           ? { status: 200, body: { object: "list", data: [{ id: model, object: "model" }] } }

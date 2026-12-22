@@ -15,6 +15,7 @@ import { createAppRouter } from "../../server/app/router.mjs";
 import { fakeDatabase } from "../../server/app/db/fake-database.mjs";
 import { forgetSettings, ROOT } from "../../server/settings/load.mjs";
 import { forgetConnectors } from "../../server/connectors/registry.mjs";
+import { portOf } from "../../server/port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROUTE = path.join(ROOT, "server/app/routes/v3/autocomplete.mjs");
@@ -57,15 +58,15 @@ before(async () => {
   mkdirSync(roots);
   symlinkSync(ROUTE, path.join(roots, "autocomplete.mjs"));
   const router = await createAppRouter({ db: fakeDatabase(), twin: false, roots: [roots] });
-  app = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(ok => app.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${app.address().port}`;
+  app = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "", "http://127.0.0.1")));
+  await new Promise(ok => app.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(app)}`;
   standIn = http.createServer((req, res) => {
     res.writeHead(500, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: { code: "DOWN", message: "down for " + req.headers.authorization } }));
   });
-  await new Promise(ok => standIn.listen(0, "127.0.0.1", ok));
-  standBase = `http://127.0.0.1:${standIn.address().port}`;
+  await new Promise(ok => standIn.listen(0, "127.0.0.1", () => ok(undefined)));
+  standBase = `http://127.0.0.1:${portOf(standIn)}`;
   console.error = (...a) => logs.push(a.join(" "));
 });
 after(async () => {

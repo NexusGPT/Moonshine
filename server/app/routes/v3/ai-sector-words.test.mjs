@@ -60,7 +60,12 @@ const sec = (name, from, words = ["x1", "x2", "x3", "x4"]) => ({
   en: words,
   from
 });
-const map = kw => mapNeedSearch({ ...base, keywords: kw }, TEXT, LISTS).search.keywords;
+/** @param {import("./_ai-need-search.mjs").KeywordGroup[]} kw */
+const map = kw => {
+  const m = mapNeedSearch({ ...base, keywords: kw }, TEXT, LISTS);
+  assert.ok(m.search);
+  return m.search.keywords;
+};
 const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 test("T2 a known sector: the table's label and words replace the AI's; its from is kept; it stays last", async () => {
@@ -144,6 +149,7 @@ test("T2 the limits: after the page's mapping a known sector group is offered, n
         { required: 1 }
       );
     assert.deepEqual(f.key.labels, ["management control"]);
+    assert.ok(f.key.more);
     const m = f.key.more.find(x => x.label === `Sector: ${s.label}`);
     assert.ok(m, s.key);
     const all = new Set(["fr", "nl", "en"].flatMap(l => k[1][l]).map(x => x.toLowerCase()));
@@ -162,6 +168,7 @@ test("T6 an answer with no sector group maps exactly as before, byte for byte", 
     location: [{ value: "Namur", from: "Namur" }]
   };
   const m = mapNeedSearch(out, TEXT, LISTS);
+  assert.ok(m.search);
   assert.equal(
     JSON.stringify(m.search.keywords),
     JSON.stringify([
@@ -329,6 +336,7 @@ test("U4 the core check's applyCheck leaves a sector group as the table gave it"
     TEXT,
     LISTS
   ).search;
+  assert.ok(s);
   const sector = s.keywords[2];
   const r = applyCheck(s, ["contrôle de gestion", "controlling", "management control"], {
     drop: new Map([["controlling", "too_wide"]]),
@@ -338,12 +346,14 @@ test("U4 the core check's applyCheck leaves a sector group as the table gave it"
   const after = r.search.keywords.find(g => g.concept === "Sector: banking");
   assert.equal(after, sector);
   const f = searchToFields(r.search, { required: 1 });
+  assert.ok(f.key?.more && f.key.labels);
   assert.ok(f.key.more.some(x => x.label === "Sector: banking") && !f.key.labels.includes("Sector: banking"));
 });
 
 test("V2 a sector group with an empty name is dropped and counted", async () => {
   for (const concept of ["Sector: ", "Sector:", "sector :   "]) {
     const m = mapNeedSearch({ ...base, keywords: [core, { ...sec("x", "Namur"), concept }] }, TEXT, LISTS);
+    assert.ok(m.search);
     assert.deepEqual(
       m.search.keywords.map(g => g.concept),
       ["management control"],
@@ -358,6 +368,7 @@ test("V2 a sector name of more than 5 words is dropped and counted; 5 words are 
     TEXT,
     LISTS
   );
+  assert.ok(m.search);
   assert.deepEqual(
     m.search.keywords.map(g => g.concept),
     ["management control"]

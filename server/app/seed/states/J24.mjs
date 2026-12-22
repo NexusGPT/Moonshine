@@ -12,8 +12,12 @@ import { plusMinutes, daysAgo } from "../builders/time.mjs";
 import { LENA, RUBEN } from "../builders/identities.mjs";
 
 export const build = (/** @type {Moment} */ now) => {
-  const alert = (/** @type {string} */ id, /** @type {string} */ kind, target, /** @type {number} */ minutes) =>
-    row("alert", { id, memberId: LENA, kind, target, read: false, at: plusMinutes(now, -minutes), sample: true });
+  const alert = (
+    /** @type {string} */ id,
+    /** @type {string} */ kind,
+    /** @type {{ record: string, id: string }} */ target,
+    /** @type {number} */ minutes
+  ) => row("alert", { id, memberId: LENA, kind, target, read: false, at: plusMinutes(now, -minutes), sample: true });
   return [
     ...journeyBase(now, { [LENA]: { connections: stoppedRecruiter } }),
     ...eliaJudged(now),

@@ -41,6 +41,7 @@ let db;
 let server;
 let base;
 
+/** @param {string} method @param {string} path @param {{ as?: string | null, body?: unknown }} [options] */
 async function call(method, path, { as = LENA, body } = {}) {
   const headers = {
     ...(as ? { "x-app-test-person": as } : {}),
@@ -90,9 +91,10 @@ describe("api-search", () => {
     );
     const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
     assert.deepEqual(router.report().failed, [], "every search route file loads");
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    const address = server.address();
+    base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   });
 
   after(async () => {
@@ -287,7 +289,7 @@ describe("api-search", () => {
     times.sort((a, b) => a - b);
     const p95 = times[Math.ceil(times.length * 0.95) - 1];
     console.log(
-      `[speed] palette first ${first.toFixed(1)} ms; after: median ${times[15].toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${times.at(-1).toFixed(1)} ms`
+      `[speed] palette first ${first.toFixed(1)} ms; after: median ${times[15].toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${times[times.length - 1].toFixed(1)} ms`
     );
     assert.ok(first < FIRST_MS, `first ${first} ms`);
     assert.ok(p95 < AFTER_MS, `p95 ${p95} ms`);

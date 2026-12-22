@@ -25,7 +25,7 @@ test("a logo elsewhere, outside the root or of another type is refused, with the
   ])
     assert.equal(ok(v), false, v);
   assert.equal(
-    logo.safeParse("server/x.svg").error.issues[0].message,
+    logo.safeParse("server/x.svg").error?.issues[0].message,
     "a picture file under brand/ or public/ (.svg, .png or .webp)"
   );
 });

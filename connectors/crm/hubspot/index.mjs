@@ -170,7 +170,7 @@ export function errorOf(status) {
   return "unavailable";
 }
 
-/** @param {{ key?: string | null, own?: Own, fetch?: typeof globalThis.fetch,
+/** @param {{ key?: string | null, own?: Own, fetch?: (url: string | URL, init: RequestInit) => Promise<Pick<Response, "status" | "json">>,
       replies?: { [key: string]: { status: number, body?: Hs } } | null }} [given] */
 export function createHubspot({ key = null, own = {}, fetch = globalThis.fetch, replies = null } = {}) {
   const N = namesOf(own);

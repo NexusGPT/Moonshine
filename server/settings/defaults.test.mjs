@@ -34,6 +34,7 @@ const folders = kind =>
 test("the shipped settings choose the ten connectors that need no key, each a folder with its index.mjs", () => {
   const { settings, problems } = readSettings("moonshine.settings.yaml");
   assert.deepEqual(problems, []);
+  assert.ok(settings);
   assert.deepEqual(settings.connectors, CHOSEN);
   for (const [kind, name] of Object.entries(CHOSEN))
     assert.ok(folders(kind).includes(name), `connectors/${kind}/${name}/index.mjs`);

@@ -9,7 +9,8 @@ import { loadSettings } from "../../../settings/load.mjs";
 export const deps = {
   unipile,
   publish,
-  /** The messaging connector of the settings, read at call time: a LinkedIn sign-in uses its signInLink when it offers one. */
+  /** The messaging connector of the settings, read at call time: a LinkedIn sign-in uses its signInLink when it offers one.
+      @type {() => Promise<unknown>} */
   messaging: async () => (await currentConnectors(loadSettings())).messaging?.connector ?? null,
   env: process.env,
   now: () => new Date(),

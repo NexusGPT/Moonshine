@@ -30,7 +30,7 @@ const INSERT_SQL = `insert into person_merge (id, winner_person_id, merged_perso
 
 /** @param {Queryable} tx @param {{ memberId: string, input: ActionInput<"merge-person">, now: string }} args */
 export async function mergePerson(tx, { memberId, input, now }) {
-  const bad = input.factsKept.filter(f => !MERGE_FACTS.includes(f));
+  const bad = input.factsKept.filter(f => !MERGE_FACTS.some(m => m === f));
   if (bad.length) throw new PoolRefusal("invalid", `unknown fact: ${bad.join(", ")}`, "factsKept");
   if (input.winnerPersonId === input.mergedPersonId)
     throw new PoolRefusal("invalid", "a merge needs two different records", "mergedPersonId");
@@ -58,7 +58,7 @@ export async function mergePerson(tx, { memberId, input, now }) {
       "winnerPersonId"
     );
   if (winner.crmId) {
-    const locked = input.factsKept.filter(f => CRM_FACTS.includes(f));
+    const locked = input.factsKept.filter(f => CRM_FACTS.some(c => c === f));
     if (locked.length)
       throw new PoolRefusal("refused", `CRM wins for ${locked.join(", ")}: this fact comes from CRM`, "factsKept");
   }

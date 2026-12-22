@@ -51,11 +51,11 @@ export function roundOf({ people, answers, queue: fixed = null }) {
   let asked = 0;
   /** @type {null | { personAId: string, personBId: string }} */
   let firstOpen = null;
-  queue.pairs.forEach((p, i) => {
+  for (const [i, p] of queue.pairs.entries()) {
     const a = latest.get(pairKey(p.personAId, p.personBId));
     if (!a) {
       if (!firstOpen) firstOpen = { personAId: p.personAId, personBId: p.personBId };
-      return;
+      continue;
     }
     asked += 1;
     if (a.pick !== "unsure") answered += 1;
@@ -68,7 +68,7 @@ export function roundOf({ people, answers, queue: fixed = null }) {
       pick,
       extra: i >= queue.baseCount
     });
-  });
+  }
   const unsureCount = pairs.filter(p => p.pick === "unsure").length;
   const total = Math.min(queue.pairs.length, needed + unsureCount);
   const done = answered >= needed || firstOpen === null;

@@ -20,13 +20,17 @@ const namesOf = async (c, id) => {
 };
 
 test("views() answers the contract's shape, with the sample's ids and labels, in-need left out", async () => {
-  const v = await connector().views({});
+  const v = await connector().views();
   assert.ok(F.views.output.safeParse(v).success, JSON.stringify(v));
   assert.deepEqual(
     v.map(x => x.id),
     ["consultants", "bench", "free-60", "not-contacted"]
   );
-  for (const x of v) assert.equal(x.label, SAMPLE_VIEWS.find(s => s.id === x.id).label, x.id);
+  for (const x of v) {
+    const sample = SAMPLE_VIEWS.find(s => s.id === x.id);
+    assert.ok(sample);
+    assert.equal(x.label, sample.label, x.id);
+  }
 });
 
 test("consultants: every resource but the one who left", async () => {

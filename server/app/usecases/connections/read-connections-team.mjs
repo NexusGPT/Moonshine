@@ -42,8 +42,9 @@ export async function readConnectionsTeam(db, { memberId, teamId, env = process.
   /** @type {Map<string, { name: string, rows: Map<string, (typeof rows)[number]> }>} */
   const people = new Map();
   for (const r of rows) {
-    if (!people.has(r.memberId)) people.set(r.memberId, { name: r.memberName, rows: new Map() });
-    if (r.id && !people.get(r.memberId).rows.has(r.product)) people.get(r.memberId).rows.set(r.product, r);
+    const person = people.get(r.memberId) ?? { name: r.memberName, rows: new Map() };
+    people.set(r.memberId, person);
+    if (r.id && r.product && !person.rows.has(r.product)) person.rows.set(r.product, r);
   }
   /** @type {{ memberId: string, memberName: string, you: boolean, product: string, connectionId: string | null, state: string, needsSignIn: boolean, lastSyncAt: string | null, lastTestAt: string | null, lastTestKind: string | null, since: string | null, reason: string | null, inmailCreditsLeft: number | null, sample: boolean, _tests: number, _passed: number }[]} */
   const lines = [];

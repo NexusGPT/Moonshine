@@ -70,6 +70,7 @@ const ctxOf = (db, body) => ({
 });
 const call = (routes, method, p, db, body) =>
   routes.find(x => x.method === method && x.path === p).handler(ctxOf(db, body));
+/** @param {string} secret @param {import("./store.mjs").Row} [extra] */
 const typedRow = (secret, extra = {}) => ({
   renidly: {
     box: sealForTest(secret, "renidly", INVENTED.renidly),
@@ -160,11 +161,16 @@ test("V5 a wrong APP_KEYS_SECRET answers a clear fault and no call leaves", asyn
   const db = fakeDb(new Map([[STORE_KEY, typedRow(SECRET_A)]]));
   await assert.rejects(
     call(PS.routes, "POST", "/api/v3/people-search", db, CRIT),
-    e => e.code === "unavailable" && /APP_KEYS_SECRET/.test(e.message) && !e.message.includes(INVENTED.renidly)
+    e =>
+      e instanceof Error &&
+      "code" in e &&
+      e.code === "unavailable" &&
+      /APP_KEYS_SECRET/.test(e.message) &&
+      !e.message.includes(INVENTED.renidly)
   );
   const acc = await PS.vendorAccess(db);
   assert.ok(acc.error && /APP_KEYS_SECRET/.test(acc.error), "PDL: a fault naming the setting");
-  await assert.rejects(UR.settings(ctxOf(db)), e => /APP_KEYS_SECRET/.test(e.message));
+  await assert.rejects(UR.settings(ctxOf(db)), e => e instanceof Error && /APP_KEYS_SECRET/.test(e.message));
   assert.equal(P.calls.length, 0, "no provider was called");
 });
 
@@ -246,7 +252,7 @@ test("round 2 F1: a provider call that carries a key does not follow a redirect"
   const followed = () => P.calls.filter(c => c.path === "/elsewhere-host").length;
   await assert.rejects(
     call(PS.routes, "POST", "/api/v3/people-search", fakeDb(), CRIT),
-    e => e.code === "refused" && !/elsewhere/.test(e.message)
+    e => e instanceof Error && "code" in e && e.code === "refused" && !/elsewhere/.test(e.message)
   ); /* the renidly connector refuses a redirect (lib/connector/call.mjs) */
   assert.equal(followed(), 0, "renidly: the redirect was not followed to the other address");
   process.env.APP_UNIPILE_DSN = P.unipileDsn;
@@ -297,7 +303,7 @@ test("round 3 G2c: each call that carries a key refuses a redirect: the Unipile 
   process.env.APP_UNIPILE_KEY = INVENTED.unipileRedirect;
   try {
     const r = UR.routes.find(x => x.method === "GET" && x.path === "/api/v3/unipile/accounts");
-    await assert.rejects(r.handler(ctxOf(fakeDb())), e => !/elsewhere/.test(e.message));
+    await assert.rejects(r.handler(ctxOf(fakeDb())), e => e instanceof Error && !/elsewhere/.test(e.message));
   } finally {
     delete process.env.APP_UNIPILE_BASE;
     delete process.env.APP_UNIPILE_KEY;
@@ -323,7 +329,7 @@ test("round 3 G2c: each call that carries a key refuses a redirect: the Unipile 
   try {
     await assert.rejects(
       call(PS.routes, "POST", "/api/v3/people-search", fakeDb(), CRIT),
-      e => e.code === "unavailable"
+      e => e instanceof Error && "code" in e && e.code === "unavailable"
     );
     await call(RUN.routes, "POST", "/api/v3/people-search/run", fakeDb(), { ...CRIT, max: 10 }).catch(
       () => null
@@ -361,12 +367,14 @@ test("round 4 H1: the test guard refuses net.connect, net.createConnection, http
       }, 2000);
     });
   const got = [];
-  for (const [name, run] of [
+  /** @type {[string, () => Promise<unknown>][]} */
+  const probes = [
     ["net.connect", () => settle(net.connect({ host: "127.0.0.2", port: 5999 }))],
     ["net.createConnection", () => settle(net.createConnection(5999, "127.0.0.2"))],
     ["http.get", () => ask(http)],
     ["https.get", () => ask(https)]
-  ]) {
+  ];
+  for (const [name, run] of probes) {
     const n = guard.outside.length;
     const res = await run();
     got.push([name, res, guard.outside.slice(n)]);
@@ -383,9 +391,8 @@ test("round 5 K1: peopleDefault names a provider a search can use: the setting's
   process.env.APP_KEYS_SECRET = SECRET_B;
   process.env.APP_PEOPLE_VENDOR = "pdl";
   try {
-    const row = typedRow(SECRET_A);
-    delete row.renidly;
-    delete row.unipile; /* pdl typed with A; renidly only by its setting */
+    const { pdl } = typedRow(SECRET_A);
+    const row = { pdl }; /* pdl typed with A; renidly only by its setting */
     assert.equal(await S.peopleDefault(fakeDb(new Map([[STORE_KEY, row]]))), "renidly");
     const both = typedRow(SECRET_A); /* both typed with A: nothing usable here, the default stays the setting's */
     assert.equal(await S.peopleDefault(fakeDb(new Map([[STORE_KEY, both]]))), "pdl");

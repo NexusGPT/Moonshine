@@ -23,11 +23,11 @@ const ADD = `update app_state set value = jsonb_set(${ENTRIES}, array['entries',
   where key = $1 and not coalesce(value->'entries' ? $2::text, false)`;
 const SET = `update app_state set value = jsonb_set(${ENTRIES}, array['entries', $2::text], $3::jsonb, true), updated_at = now(), updated_by = $4
   where key = $1`;
-const iso = (/** @type {Date} */ d) => new Date(d).toISOString();
+const iso = (/** @type {Date | string} */ d) => new Date(d).toISOString();
 
 /** Record one "no" at the person's LinkedIn address: true when it is new, false when the outbox has it already or the address has no
     handle. `db` may be a transaction. */
-/** @param {Queryable} db @param {{ url: string | null | undefined, why: string, at?: Date, by?: string }} args */
+/** @param {Queryable} db @param {{ url: string | null | undefined, why: string, at?: Date | string, by?: string }} args */
 export async function recordSaidNo(db, { url, why, at = new Date(), by = "app" }) {
   const h = handleOfValue(url);
   if (!h) return false;

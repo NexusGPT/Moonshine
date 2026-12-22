@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../../../../server/port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
@@ -24,8 +25,14 @@ const FIRM = "firm-test-key-9b2e";
 const FIRM_FROM_FILE = "firm-file-test-key-5a7f";
 const VARS = ["NEXUS_API_KEY", "NEXUS_BASE_URL", "CRM_RELAY_API_KEY", "CRM_RELAY_KEY_FILE", "CRM_RELAY_BASE_URL"];
 
+/** @typedef {{ url: string | undefined, key: string | string[] | undefined }} Seen */
 function fake() {
-  const f = { seen: [], reply: () => ({ status: 200, body: { data: { ok: true } } }) };
+  const f = {
+    /** @type {Seen[]} */
+    seen: [],
+    /** @type {(seen: Seen) => { status: number, body: unknown }} */
+    reply: () => ({ status: 200, body: { data: { ok: true } } })
+  };
   f.server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", c => {
@@ -44,8 +51,8 @@ function fake() {
 const listen = f =>
   new Promise(ok =>
     f.server.listen(0, "127.0.0.1", () => {
-      f.url = `http://127.0.0.1:${f.server.address().port}`;
-      ok();
+      f.url = `http://127.0.0.1:${portOf(f.server)}`;
+      ok(undefined);
     })
   );
 let A, B, logs, keep, env;

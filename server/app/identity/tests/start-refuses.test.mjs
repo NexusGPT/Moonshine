@@ -24,7 +24,8 @@ function start(settings) {
   return spawnSync(process.execPath, [SERVER], { cwd: ROOT, env, encoding: "utf8", timeout: 30_000 });
 }
 
-for (const [settings, words, why] of [
+/** @type {[string, RegExp, string][]} */
+const refused = [
   [
     "settings-signin-nowhere.yaml",
     /sign-in: no connector named nowhere/,
@@ -36,7 +37,8 @@ for (const [settings, words, why] of [
     /connector sign-in\/fixture-crm-throws did not load/,
     "the named sign-in connector fails to load"
   ]
-]) {
+];
+for (const [settings, words, why] of refused) {
   test(`${why}: the start does not listen and exits non-zero with a plain message`, () => {
     const r = start(settings);
     const log = `${r.stdout}${r.stderr}`;

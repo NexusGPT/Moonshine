@@ -34,6 +34,7 @@ const doc = () =>
 const keep = async (person, name, bytes) => {
   const r = await PF.savePersonFile(db, { person, name, bytes, at: "2026-12-08" });
   assert.equal(r.ok, true);
+  assert.ok(r.id);
   return r.id;
 };
 const textRows = async () =>
@@ -90,10 +91,12 @@ test("F1 a PDF and a Word file are read through the fixture file-reading connect
     rb = await PT.fileText(db, b, opts);
   assert.equal(ra.code, "parsed");
   assert.equal(rb.code, "parsed");
-  for (const [r, format] of [
+  /** @type {[typeof ra, string][]} */
+  const read = [
     [ra, "pdf"],
     [rb, "docx"]
-  ]) {
+  ];
+  for (const [r, format] of read) {
     const { at, ...rest } = r.answer;
     assert.deepEqual(rest, {
       available: true,
@@ -149,6 +152,7 @@ test("F3 a kept type the contract does not read (an old Word file) answers unsup
 
 test("F4 a connector that throws answers its error word (else unavailable); an answer outside the contract answers malformed; nothing is kept and no text of it is logged", async () => {
   const id = await keep("candidate:9501", "cv_inv_9501_4.pdf", pdf(4));
+  /** @type {[() => Promise<{ text: unknown, pages: number }>, string][]} */
   const cases = [
     [
       async () => {

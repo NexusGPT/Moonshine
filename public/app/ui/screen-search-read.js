@@ -5,9 +5,9 @@
 /**
  * The writer's box state (screen.js): what the sentence was read as.
  * @typedef {{
- *   fields: { [fieldId: string]: SearchFieldState }, kg: string[][] | null, kgl: (string | null)[], kgf: boolean[], kgo: KeywordOffer[],
+ *   fields: { [fieldId: string]: SearchFieldState }, kg: string[][] | null, kgl?: (string | null)[], kgf?: boolean[], kgo?: KeywordOffer[],
  *   ui: { clAdd?: string | number | null, kwAdd?: number | null, kwAll?: Set<number>, offAll?: boolean },
- *   count?: { total?: number, rn?: boolean, wait?: boolean, line?: string }, max?: number, maxOver?: boolean, _mxShown?: number | null, unreach?: boolean,
+ *   count?: { sig?: string, total?: number, rn?: boolean, wait?: boolean, line?: string } | null, max?: number, maxOver?: boolean, _mxShown?: number | null, unreach?: boolean,
  *   aiRead?: (AiRead & { tooLong?: { n: number, max: number }, via?: string }) | null, ask?: boolean, text?: string, label?: string
  * }} Writer
  */

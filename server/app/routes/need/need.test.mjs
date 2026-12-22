@@ -27,7 +27,7 @@ import {
   clientReadSchema
 } from "../../../../src/contracts/screens/api-need.mjs";
 import { actionResultSchema } from "../../../../src/contracts/index.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
 const NEED_TEXT = readFileSync(path.resolve(HERE, "../../../../journeys/fixtures/app/need-hollisant.txt"), "utf8");
@@ -44,7 +44,7 @@ const fixtureRunner = {
   }
 };
 const useFixture = () =>
-  useStepRunner((step, input) => runStep(step, input, { settings: {}, connector: fixtureRunner }));
+  useStepRunner((step, input) => runStep(step, input, { settings: null, connector: fixtureRunner }));
 
 let scratchName;
 let adminUrl;
@@ -52,6 +52,8 @@ let db;
 let server;
 let base;
 
+/** @param {string} method @param {string} pathname
+    @param {{ headers?: { [name: string]: string }, body?: unknown }} [options] */
 async function call(method, pathname, { headers = LENA, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
     method,
@@ -84,17 +86,17 @@ describe("api-need", () => {
     await loadState("J4", { db, now: NOW, env: { APP_TWIN: "1" } });
     useFixture();
     const router = await createAppRouter({ db, twin: true, roots: [HERE] });
-    assert.deepEqual(router.report.failed ?? [], [], "every need route file loads");
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    assert.deepEqual(router.report().failed, [], "every need route file loads");
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    base = `http://127.0.0.1:${portOf(server)}`;
   });
 
   after(async () => {
     if (server)
       await new Promise(r => {
         server.closeAllConnections();
-        server.close(r);
+        server.close(() => r(undefined));
       });
     useStepRunner(null);
     if (db) await db.close();
@@ -321,7 +323,7 @@ describe("api-need", () => {
     });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     const needId = created.body.changes[0].id;
-    useStepRunner((step, input) => runStep(step, input, { settings: {}, runner: "canned" }));
+    useStepRunner((step, input) => runStep(step, input, { settings: null, runner: "canned" }));
     try {
       const read = await call("POST", "/api/actions/read-need", { body: { needId } });
       assert.equal(read.status, 200, JSON.stringify(read.body));

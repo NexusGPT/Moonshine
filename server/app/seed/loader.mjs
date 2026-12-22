@@ -3,14 +3,18 @@
    Same name and same `now` give the same rows and the same ids: ids are fixed text in the state
    files and every time derives from `now`. */
 
-/** @import { Queryable } from "../db/database.mjs" */
+/** @import { Queryable, Database } from "../db/database.mjs" */
 import { prepareRows, insertPrepared, appTables, SeedError } from "./rows.mjs";
 import { STATES, STATE_NAMES } from "./states/index.mjs";
 import { iso } from "./builders/time.mjs";
 import { productName } from "../../settings/load.mjs";
 
-/** The rows of a state, without touching a database. */
-export function buildState(/** @type {string} */ name, now = new Date()) {
+/**
+ * The rows of a state, without touching a database.
+ * @param {string} name
+ * @param {Date | string} [now]
+ */
+export function buildState(name, now = new Date()) {
   const build = STATES[name];
   if (!build) throw new SeedError(`unknown state "${name}"; known: ${STATE_NAMES.join(", ")}`);
   return build(new Date(now));
@@ -26,7 +30,7 @@ export async function emptyAppTables(/** @type {Queryable} */ tx) {
 
 /**
  * @param {string} name 'base' or 'J1'..'J27'
- * @param {{ db: { transaction: Function }, now?: Date|string, env?: Record<string,string|undefined> }} options
+ * @param {{ db?: Database, now?: Date|string, env?: Record<string,string|undefined> }} options
  * @returns {Promise<{ state: string, at: string, counts: Record<string, number> }>}
  */
 export async function loadState(name, { db, now = new Date(), env = process.env } = {}) {

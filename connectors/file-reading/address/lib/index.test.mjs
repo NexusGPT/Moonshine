@@ -103,6 +103,7 @@ test("P2 every service code, a late answer, an unreachable address, malformed an
     { ok: false, code: "unreachable" }
   );
 
+  /** @type {[{ status: number, raw?: string, type?: string, json?: unknown }, string][]} */
   const malformed = [
     [{ status: 200, raw: "<html>not json</html>", type: "text/html" }, "a 200 that is not JSON"],
     [{ status: 200, json: { markdown: "x", format: "pdf", characters: 1 } }, "a 200 without ocr"],

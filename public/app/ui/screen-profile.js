@@ -714,10 +714,10 @@ export function start() {
         q = th.seq || {},
         done = Math.max(0, Number(q.done) || 0),
         dry = Array.isArray(th.dry) ? th.dry : [];
-      /** @type {{ them?: boolean, t?: string, at?: string | ((index: number) => string | undefined) }[]} */
+      /** @type {{ them?: boolean, t?: string, at?: string }[]} */
       const msgs = [
         ...th.replies.filter(r => r?.text).map(r => ({ them: true, t: r.text, at: r.at })),
-        ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: x.at }))
+        ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: typeof x === "string" ? undefined : x.at }))
       ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
       const steps = Array.from(
         { length: done },
@@ -963,11 +963,11 @@ export function start() {
       ].forEach((/** @type {UpNote} */ x) => {
         const t = typeof x === "string" ? x : x && (x.t || x.text);
         if (!t) return;
-        const k = t + "|" + (x.at || "");
+        const at = typeof x === "string" ? undefined : x.at,
+          k = t + "|" + (at || "");
         if (seen.has(k)) return;
         seen.add(k);
-        const by = x && typeof x === "object" ? x.by : null,
-          at = x?.at;
+        const by = x && typeof x === "object" ? x.by : null;
         out.push({ w: author(X.open, by), t, at, d: at ? when(at) : "Just now" });
       });
       return out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));

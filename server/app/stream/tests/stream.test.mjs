@@ -51,11 +51,13 @@ test("no identity: 401 unauthenticated (no header on the twin; header ignored of
 
 test("a missing or malformed sid, or a non-number Last-Event-ID, is 400 invalid with its field", async () => {
   const h = { "x-app-test-person": "person-ana" };
-  for (const [p, headers, field] of [
+  /** @type {[string, { [name: string]: string }, string][]} */
+  const cases = [
     ["/api/stream", h, "sid"],
     ["/api/stream?sid=short", h, "sid"],
     ["/api/stream?sid=sid-ok-123", { ...h, "last-event-id": "12abc" }, "lastEventId"]
-  ]) {
+  ];
+  for (const [p, headers, field] of cases) {
     const r = await twin.call(p, { headers });
     assert.equal(r.status, 400, p);
     const body = await r.json();
@@ -169,7 +171,7 @@ test("a fresh page can resume with ?lastEventId= when it cannot send the header"
 test(`at most ${KEEP_EVENTS} events are kept per person: a reconnect gets the newest ${KEEP_EVENTS}, in order`, async () => {
   const sent = Array.from({ length: KEEP_EVENTS + 5 }, (_, i) => publish("person-eve", SAMPLE(100 + i)));
   const s = await stream({ person: "person-eve", sid: "sid-keep-cap", lastEventId: sent[0].seq - 1 });
-  await s.next(f => f.data?.seq === sent.at(-1).seq, 2000);
+  await s.next(f => f.data?.seq === sent[sent.length - 1].seq, 2000);
   assert.deepEqual(s.events(), sent.slice(5));
   s.close();
 });

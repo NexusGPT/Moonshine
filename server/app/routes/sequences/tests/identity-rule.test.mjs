@@ -16,6 +16,7 @@ import {
 const NOW = new Date();
 const LENA = "member-lena";
 const SEQ = "seq-hollisant";
+/** @type {[string, { safeParse: (value: unknown) => { success: boolean } }][]} */
 const READS = [
   ["/api/screens/followups", followupsReadSchema],
   ["/api/screens/sequences", sequencesReadSchema],
@@ -87,11 +88,13 @@ test("T4 the write actions take the probe-door person by the same rule (save-seq
     text: "Hello {firstName}, a last note from me.",
     stopRule: "Stops when the person replies"
   };
-  for (const [name, body] of [
+  /** @type {[string, { [field: string]: string | number }][]} */
+  const writes = [
     ["save-sequence-step", step],
     ["publish-sequence", { sequenceId: SEQ }],
     ["pause-sequence", { sequenceId: SEQ }]
-  ]) {
+  ];
+  for (const [name, body] of writes) {
     const refused = await act(name, body, CALLERS.none());
     assert.equal(refused.status, 401, `${name} with no person: ${JSON.stringify(refused.body)}`);
     const door = await act(name, body, CALLERS.door(LENA));

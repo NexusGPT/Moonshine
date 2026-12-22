@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { dropFoundDocs } from "../lib/plant-j20.mjs";
 import { productName } from "../lib/product-name.mjs";
 
+/** @type {{ [name: string]: [string, string, string, string, boolean] }} */
 /*LOC-BEGIN*/
 const LOC = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
@@ -184,7 +185,10 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     const c = rowOf(person).first();
     return (await c.count())
       ? c.evaluate(r =>
-          [r.innerText, ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map(e => e.dataset.tip)]
+          [
+            "innerText" in r ? r.innerText : "",
+            ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map(e => e.getAttribute("data-tip"))
+          ]
             .join(" ")
             .replace(/\s+/g, " ")
         )

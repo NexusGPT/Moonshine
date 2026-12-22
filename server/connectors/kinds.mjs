@@ -22,6 +22,7 @@ export const KINDS = Object.freeze([
 export const OPTIONAL_KINDS = Object.freeze({ email: "off" });
 
 /* The words a screen shows for a kind (the connector's own label comes from the connector). */
+/** @type {{ [kind: string]: string }} */
 export const KIND_WORDS = Object.freeze({
   crm: "CRM",
   "people-search": "People search",

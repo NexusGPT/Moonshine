@@ -20,6 +20,9 @@ const SIM = await import(pathToFileURL(path.join(V3, "similar.mjs")).href);
 const ROUTES = [...PS.routes, ...RUN.routes, ...SIM.routes];
 
 /* the fake state table, and the answers of the contact rules' statements (`rule` decides per profile address) */
+/** The six values of ALLOWED_SQL (similar.mjs).
+    @typedef {[string | null, string[], string, string, boolean, string | null]} RuleParams */
+/** @type {(params: RuleParams) => { [column: string]: boolean }} */
 let rule = () => ({});
 function fakeDb() {
   const rows = new Map(),
@@ -169,6 +172,7 @@ test("the full record of a person of a run is the connector's getProfile(); an i
 
 test("a similar run calls the connector's similar(); the contact rules of the team's reader drop a person", async () => {
   db.rows.set("x.team", JSON.stringify({ v: 1, d: { rules: { wait: 45 } } }));
+  /** @type {RuleParams | null} */
   let asked = null;
   /* the client rule: ps-1 works at the invented Talmerei, a client of the app; the window of the last contact is the team's 45 days */
   rule = params => {
@@ -184,6 +188,7 @@ test("a similar run calls the connector's similar(); the contact rules of the te
   assert.deepEqual(b.people, []);
   assert.deepEqual(b.dropped, { rule: 1, known: 0 });
   assert.deepEqual(b.rules, { daysBetweenContacts: 45, contactOwnClientsPeople: false, from: "team" });
+  assert.ok(asked);
   assert.ok(
     Math.abs(Date.parse(asked[3]) - (t0 - 45 * 86400000)) < 60000,
     "the days between contacts are the team's 45"

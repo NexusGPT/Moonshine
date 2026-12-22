@@ -23,6 +23,7 @@ const ask = (chat, step, input) =>
     .then(r => JSON.parse(r.content));
 
 /* Runs the script with the given environment; resolves { code, lines } (async: the stub server answers in this process). */
+/** @param {string[]} args @param {{ [name: string]: string }} [extraEnv] */
 const runAsync = (args, extraEnv = {}) =>
   new Promise(resolve => {
     const env = { ...process.env, ...extraEnv };

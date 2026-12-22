@@ -416,7 +416,8 @@ function readList(
   }
   const kept = [];
   for (const x of list) {
-    const value = isObj(x) && typeof (x.words ?? x.term) === "string" ? (x.words ?? x.term) : null;
+    const said = isObj(x) ? (x.words ?? x.term) : null;
+    const value = typeof said === "string" ? said : null;
     if (!ok(x)) drop(key, value, `${key} item does not have the declared form`);
     else if (kept.length >= max) drop(key, value, `more than ${max} ${key} items`);
     else kept.push(x);

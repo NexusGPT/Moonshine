@@ -2,7 +2,10 @@
 // (app_crm_scratch_<pid>, dropped at the end). No live call: the fake CRM is the only CRM. Invented data only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { pathToFileURL, fileURLToPath } from "node:url";
+/** @import { Ctx } from "../../router.mjs" */
 import path from "node:path";
 import { createFakeCrm } from "../../crm-copy/tests/fake-crm.mjs";
 import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.mjs";
@@ -57,11 +60,13 @@ before(async () => {
 after(async () => {
   cap.restore();
   wireCrmExecute(null);
-  for (const [k, v] of [
+  /** @type {[string, string | undefined][]} */
+  const restore = [
     ["CRM_MODE", saved.mode],
     ["APP_TICK_SECRET", saved.secret],
     ["CRM_SYNC_PARALLEL", saved.parallel]
-  ]) {
+  ];
+  for (const [k, v] of restore) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
@@ -70,13 +75,17 @@ after(async () => {
 
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
 const TICK = { "x-vibe-auth-via": "app-token", "x-app-tick-secret": SECRET };
+/** The answer as the page reads it (JSON).
+    @param {string} method @param {string} p @param {{ headers?: { [name: string]: string }, body?: unknown }} [o] */
 async function call(method, p, { headers = PERSON, body = {} } = {}) {
   const r = route(method, p);
   if (!r) throw new Error(`no route ${method} ${p}`);
+  const req = Object.assign(new IncomingMessage(new Socket()), { method, headers });
+  /** @type {Ctx} */
   const ctx = {
-    req: { method, headers },
+    req,
     url: new URL("http://x" + p),
-    res: {},
+    res: new ServerResponse(req),
     requestId: "t",
     twin: false,
     params: {},
@@ -88,7 +97,7 @@ async function call(method, p, { headers = PERSON, body = {} } = {}) {
       throw new ApiError(c, m, f);
     }
   };
-  return r.handler(ctx);
+  return JSON.parse(JSON.stringify(await r.handler(ctx)));
 }
 const refused = async fn => {
   try {
@@ -140,11 +149,13 @@ test("T11 every route but tick needs a signed-in person (401 otherwise), in ever
 test("T11 sample mode and a server with no CRM wired: each route answers { available: false, reason }, with no call and no table", async () => {
   delete process.env.CRM_MODE;
   wireCrmExecute(fake.execute);
-  for (const [m, p, body] of [
+  /** @type {[string, string, unknown][]} */
+  const asks = [
     ["GET", BASE, {}],
     ["POST", BASE + "/start", { kind: "first" }],
     ["POST", BASE + "/stop", {}]
-  ]) {
+  ];
+  for (const [m, p, body] of asks) {
     const a = await call(m, p, { body });
     assert.deepEqual(Object.keys(a).sort(), ["available", "reason"], `${m} ${p}`);
     assert.equal(a.available, false);
@@ -156,10 +167,12 @@ test("T11 sample mode and a server with no CRM wired: each route answers { avail
   assert.deepEqual(Object.keys(t).sort(), ["available", "reason"]);
   process.env.CRM_MODE = "real";
   wireCrmExecute(null);
-  for (const [m, p, body] of [
+  /** @type {[string, string, unknown][]} */
+  const startAsks = [
     ["GET", BASE, {}],
     ["POST", BASE + "/start", { kind: "first" }]
-  ]) {
+  ];
+  for (const [m, p, body] of startAsks) {
     const a = await call(m, p, { body });
     assert.equal(a.available, false, "real mode, not wired");
     assert.equal(

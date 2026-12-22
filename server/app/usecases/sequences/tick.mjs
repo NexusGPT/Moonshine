@@ -69,10 +69,10 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
   const skipped = [];
   const failed = [];
   const alertsOwed = [];
-  /** @type {DueEnrolment[]} */
+  /** @type {(DueEnrolment & { stepText: string, channel: NonNullable<DueEnrolment["channel"]> })[]} */
   const jobs = [];
   for (const r of rows) {
-    if (r.stepText === null) {
+    if (r.stepText === null || r.channel === null) {
       stops.push({ r, reason: "done" });
       continue;
     }
@@ -92,7 +92,7 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
       failed.push({ enrolmentId: r.id, reason: `step ${r.currentStep} has no text` });
       continue;
     }
-    jobs.push(r);
+    jobs.push({ ...r, stepText: r.stepText, channel: r.channel });
   }
 
   const today = at.slice(0, 10);

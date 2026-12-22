@@ -17,7 +17,8 @@ const WIN = path.join(HERE, "connect-window.js");
 const LINK = "https://account.invented.test/sign-in/invented-link-0001";
 const tick = () => new Promise(r => setTimeout(r, 20));
 
-/** Renders the window with the server answering `answers[path]` for each call. */
+/** Renders the window with the server answering `answers[path]` for each call.
+    @param {{ [path: string]: unknown }} answers */
 async function render(answers) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [],
@@ -25,7 +26,7 @@ async function render(answers) {
     done = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, method: init.method, body: JSON.parse(init.body) });
-    const p = String(url).split("/").pop();
+    const p = String(url).split("/").pop() ?? "";
     return { json: async () => answers[p] };
   };
   dom.window.open = (url, name, features) => {

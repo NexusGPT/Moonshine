@@ -37,7 +37,9 @@ const BRAM = "person-bram";
 
 let adminUrl, scratchName, db, server, base;
 
+/** @param {string} who */
 const as = who => ({ "x-app-test-person": who });
+/** @param {string} method @param {string} pathname @param {string | null | undefined} who @param {unknown} [body] */
 async function call(method, pathname, who, body) {
   const res = await fetch(`${base}${pathname}`, {
     method,
@@ -93,9 +95,10 @@ describe("api-team", () => {
     await loadState("J12", { db, now: new Date(), env: { APP_TWIN: "1" } });
     const router = await createAppRouter({ db, twin: true, roots: [HERE] });
     assert.deepEqual(router.report().failed, [], "every team route file loads");
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    base = `http://127.0.0.1:${server.address().port}`;
+    const addr = server.address();
+    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
   });
 
   after(async () => {
@@ -120,23 +123,27 @@ describe("api-team", () => {
   });
 
   it("the four screen reads answer their schema, each with ONE statement for its data", async () => {
-    for (const [id, schema, qs] of [
+    /** @type {[string, import("zod").ZodType, string][]} */
+    const reads = [
       ["team", teamReadSchema, ""],
       ["teams", teamsReadSchema, ""],
       ["member", memberReadSchema, `?member=${member}`],
       ["rules", rulesReadSchema, ""]
-    ]) {
+    ];
+    for (const [id, schema, qs] of reads) {
       const r = await screen(id, PARTNER, qs);
       assert.equal(r.status, 200, `${id}: ${JSON.stringify(r.body)}`);
       assert.ok(schema.safeParse(r.body).success, `${id} matches ScreenRead<${id}>`);
       assert.equal(r.sql, "2", `${id}: the identity statement plus one statement for the screen`);
     }
-    for (const [name, run] of [
+    /** @type {[string, (p: Parameters<typeof readTeam>[0]) => Promise<unknown>][]} */
+    const runs = [
       ["team", p => readTeam(p, HOME_TEAM)],
       ["teams", p => readTeams(p, HOME_TEAM)],
       ["member", p => readMember(p, member)],
       ["rules", p => readRules(p)]
-    ]) {
+    ];
+    for (const [name, run] of runs) {
       const c = counting();
       await run(c.port);
       assert.equal(c.n(), 1, `${name}: one statement`);
@@ -179,6 +186,7 @@ describe("api-team", () => {
   it("a member is refused on each partner action, with the reason, and nothing is written", async () => {
     const tables = ["member", "membership", "member_industry", "alert", "rule_of_contact", "team", "client", "entity"];
     const before = await Promise.all(tables.map(t => count(t)));
+    /** @type {[string, unknown, string][]} */
     const cases = [
       [
         "save-member-industry",

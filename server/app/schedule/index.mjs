@@ -34,17 +34,48 @@ export const JOB_NAMES = Object.freeze([
   "opt-outs"
 ]);
 /* a job that runs at its own period, in minutes; the others run every timer period */
+/** @type {Readonly<{ [job: string]: number | undefined }>} */
 export const JOB_MINUTES = Object.freeze({ "connections-hourly-check": 60 });
 const LOG = "[app:schedule]";
 
-const connectorOf = (connectors, /** @type {string} */ kind) => {
+/** @import { LoadedMap } from "../../connectors/registry.mjs" */
+/** The connectors the jobs use: a part of the loaded ones. @typedef {Partial<Pick<LoadedMap, "people-search" | "messaging" | "scheduled-jobs">>} JobConnectors */
+/** @import { Settings } from "../../settings/schema.mjs" */
+/** @import { PeopleSearchConnector } from "../../connectors/contracts/people-search.mjs" */
+/** @import { MessagingConnector } from "../../connectors/contracts/messaging.mjs" */
+/** @import { ScheduledJobsConnector } from "../../connectors/contracts/scheduled-jobs.mjs" */
+/**
+ * @overload
+ * @param {JobConnectors | null | undefined} connectors
+ * @param {"people-search"} kind
+ * @returns {PeopleSearchConnector}
+ */
+/**
+ * @overload
+ * @param {JobConnectors | null | undefined} connectors
+ * @param {"messaging"} kind
+ * @returns {MessagingConnector}
+ */
+/**
+ * @overload
+ * @param {JobConnectors | null | undefined} connectors
+ * @param {"scheduled-jobs"} kind
+ * @returns {ScheduledJobsConnector}
+ */
+/**
+ * @param {JobConnectors | null | undefined} connectors
+ * @param {"people-search" | "messaging" | "scheduled-jobs"} kind
+ */
+function connectorOf(connectors, kind) {
   const c = connectors?.[kind]?.connector;
   if (!c) throw new Error(`no ${kind} connector is loaded`);
   return c;
-};
+}
 
+/** @param {{ db: import("../db/database.mjs").Database, connectors?: JobConnectors | null, settings?: Settings | null, now?: () => Date, crm?: Parameters<typeof runCrmCopy>[0]["crm"], log?: (line: string) => void }} deps */
 export function createRunner({ db, connectors, settings, now = () => new Date(), crm, log = l => console.log(l) }) {
   const periodMinutes = settings?.timer?.every_minutes ?? 5;
+  /** @type {{ [name: string]: () => Promise<{ ok: boolean, note?: string }> }} */
   const JOBS = {
     "crm-copy": () => runCrmCopy({ db, crm }),
     searches: () =>
@@ -57,7 +88,7 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
         clock: now,
         name: connectors?.messaging?.name ?? null,
         hours: settings?.sending_hours,
-        load: name => loadConnector("messaging", name, { settings, db })
+        load: (/** @type {string} */ name) => loadConnector("messaging", name, { settings, db })
       }),
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
     "messaging-events": () =>
@@ -69,6 +100,7 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
       }),
     "opt-outs": () => runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
   };
+  /** @param {string} name */
   return async function run(name) {
     if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
     try {
@@ -82,7 +114,9 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
   };
 }
 
+/** @type {{ stop: (input: {}) => Promise<unknown> } | null} */
 let started = null;
+/** @param {Parameters<typeof createRunner>[0]} deps */
 export async function startSchedule(deps) {
   await stopSchedule();
   const timer = connectorOf(deps.connectors, "scheduled-jobs");

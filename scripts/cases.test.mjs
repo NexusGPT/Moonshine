@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import { STEPS } from "./lib/steps.mjs";
 
+/** @param {string[]} args @param {{ [name: string]: string }} [extraEnv] */
 const run = (args, extraEnv = {}) => {
   const env = { ...process.env, ...extraEnv };
   delete env.MOONSHINE_SETTINGS;
@@ -23,7 +24,7 @@ for (const step of STEPS) {
   test(`--check-folder ${step}: the folder holds`, () => {
     const r = run(["--check-folder", step]);
     assert.equal(r.code, 0, `step ${step} folder is broken:\n${r.out}`);
-    assert.match(r.lines.at(-1), new RegExp(`^${step}: folder ok, (\\d+) of \\1 cases hold$`));
+    assert.match(r.lines.at(-1) ?? "", new RegExp(`^${step}: folder ok, (\\d+) of \\1 cases hold$`));
   });
 }
 
@@ -62,7 +63,7 @@ test("a planted fault in a scratch copy (a wrong type, a missing required field)
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /FAIL  case one-word: input: text: is integer, the format wants string/);
     assert.match(r.out, /FAIL  case empty-text: expected: \(root\): required echo is missing/);
-    assert.match(r.lines.at(-1), /^fixture-echo: folder broken, 1 of 3 cases hold$/);
+    assert.match(r.lines.at(-1) ?? "", /^fixture-echo: folder broken, 1 of 3 cases hold$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

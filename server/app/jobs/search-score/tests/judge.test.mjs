@@ -18,7 +18,7 @@ const CASE = JSON.parse(
 const CTX = { needTitle: CASE.input.needTitle, criteria: CASE.input.criteria };
 const PERSON = { headline: "Compliance consultant, open to new missions" };
 const ASOF = CASE.input.asOf;
-const canned = (step, input) => runStep(step, input, { settings: {}, runner: "canned" });
+const canned = (step, input) => runStep(step, input, { settings: null, runner: "canned" });
 
 test("the step is judge-profile, the folder ai-steps/judge-profile/", () => {
   assert.equal(JUDGE_STEP, "judge-profile");
@@ -31,6 +31,7 @@ test("through the canned runner, the case's own need and profile answer the case
 });
 
 test("the runner gets the step's folder: its prompt and output schema", async () => {
+  /** @type {import("../../../../connectors/contracts/ai-steps.mjs").RunInput | undefined} */
   let req;
   const connector = {
     run: async r => {
@@ -39,11 +40,12 @@ test("the runner gets the step's folder: its prompt and output schema", async ()
     }
   };
   const ev = await judgeProfile({
-    runStep: (s, i) => runStep(s, i, { settings: {}, connector }),
+    runStep: (s, i) => runStep(s, i, { settings: null, connector }),
     ctx: CTX,
     person: PERSON,
     asOf: ASOF
   });
+  assert.ok(req);
   assert.equal(req.step, "judge-profile");
   assert.equal(
     req.prompt,

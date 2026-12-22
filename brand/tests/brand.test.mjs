@@ -17,17 +17,31 @@ import { spawnSync } from "node:child_process";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
+/** The port a listening server holds. @param {import("node:net").Server} s */
+const portOf = s => {
+  const a = s.address();
+  return typeof a === "object" && a ? a.port : 0;
+};
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
 const INK = "#141414",
   MOON = "#F2B33D";
+/** The value, once it is known to be there. @template T @param {T | null | undefined} v @returns {T} */
+const must = v => {
+  assert.ok(v);
+  return v;
+};
 const read = f => readFileSync(path.join(ROOT, f), "utf8");
 const attrs = (svg, name) => [...svg.matchAll(new RegExp(`\\b${name}="([^"]*)"`, "g"))].map(m => m[1]);
+/** @typedef {{ brand: { name: string, logo: string | null, colour: string, accent: string | null }, words: { roles: { recruiter: string, lead: string }, stages: string[] } }} Boot */
+/** @type {Boot} */
 const APP = {
   brand: { name: "Test Agency", logo: null, colour: "#336699", accent: null },
   words: { roles: { recruiter: "Recruiter", lead: "Team lead" }, stages: ["A", "B", "C", "D", "E", "F"] }
 };
 
+/** @param {string} alt @param {Boot | null} [app] */
 function render(alt, app = APP) {
   const errors = [];
   const vc = new VirtualConsole();
@@ -70,12 +84,14 @@ test("brand/moonshine.svg is the logo file: the mark, then the word, in black", 
 });
 
 test("brand/mark-24.svg and brand/mark-16.svg: the mark alone, the first shape of the logo file, in a square box", () => {
-  const first = /<path d="([^"]+)"/.exec(read("brand/moonshine.svg"))[1];
+  const first = must(/<path d="([^"]+)"/.exec(read("brand/moonshine.svg")))[1];
   for (const n of [24, 16]) {
     const svg = read(`brand/mark-${n}.svg`);
     assert.match(svg, new RegExp(`^<svg [^>]*width="${n}" height="${n}"`));
-    assert.equal(/<path d="([^"]+)"/.exec(svg)[1], first, "the same drawing as the logo file's mark");
-    const [, , w, h] = /viewBox="([^"]+)"/.exec(svg)[1].split(" ").map(Number);
+    assert.equal(must(/<path d="([^"]+)"/.exec(svg))[1], first, "the same drawing as the logo file's mark");
+    const [, , w, h] = must(/viewBox="([^"]+)"/.exec(svg))[1]
+      .split(" ")
+      .map(Number);
     assert.equal(w, h, "a square box");
     assert.deepEqual(attrs(svg, "fill"), ["#000"]);
   }
@@ -185,9 +201,9 @@ async function bootWith(product) {
   forgetSettings();
   const { createAppRouter } = await import(path.join(ROOT, "server/app/router.mjs"));
   const router = await createAppRouter({ db: null, twin: false, roots: [path.join(ROOT, "server/app/routes/v3")] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const base = `http://127.0.0.1:${portOf(server)}`;
   try {
     const one = await (await fetch(`${base}/api/v3/boot/app`)).json();
     const res = await fetch(`${base}/api/v3/boot?with=app`);

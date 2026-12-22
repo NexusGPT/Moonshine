@@ -64,10 +64,13 @@ describe("api-connections", () => {
         "each line is marked sample"
       );
       const rec = d.lines.find(l => l.key === "recruiter");
+      assert.ok(rec);
       assert.equal(rec.state, "stopped");
       assert.equal(rec.stoppedAt, "2026-12-03T08:12:00.000Z");
       assert.equal(rec.stopReason, "credentials");
-      assert.equal(d.lines.find(l => l.key === "sales-navigator").partOf, "linkedin");
+      const sales = d.lines.find(l => l.key === "sales-navigator");
+      assert.ok(sales);
+      assert.equal(sales.partOf, "linkedin");
       assert.deepEqual([d.summary.connected, d.summary.total, d.summary.needSignIn], [2, 3, 1]);
       assert.equal(d.crm.sample, true);
     });
@@ -151,9 +154,11 @@ describe("api-connections", () => {
       const mine = connectionsReadSchema
         .parse((await h.call("GET", "/api/screens/connections")).body)
         .data.lines.find(l => l.key === "linkedin");
+      assert.ok(mine);
       assert.deepEqual([mine.state, mine.sample, mine.connectionId], ["connected", false, `conn-${LENA}-li`]);
       const team = connectionsTeamReadSchema.parse((await h.call("GET", "/api/screens/connections-team")).body).data;
       const line = team.lines.find(l => l.memberId === LENA && l.product === "LinkedIn");
+      assert.ok(line);
       assert.deepEqual([line.state, line.sample], ["connected", false]);
     });
   });
@@ -168,8 +173,12 @@ describe("api-connections", () => {
       const r = await h.call("POST", "/api/actions/connect-connection", { body: { product: "LinkedIn" } });
       assert.equal(r.status, 200, JSON.stringify(r.body));
       const res = actionResultSchema.parse(r.body);
+      assert.ok(res.ok);
       const link = res.changes.find(c => c.field === "signInLink");
-      assert.match(link.after.url, /^https:\/\//);
+      assert.ok(link);
+      const after = link.after;
+      assert.ok(typeof after === "object" && after !== null && !Array.isArray(after));
+      assert.match(String(after.url), /^https:\/\//);
       const sent = h.double.requests.find(q => q.line === "POST /api/v1/hosted/accounts/link");
       assert.equal(sent.body.name, LENA);
       assert.equal(
@@ -359,13 +368,15 @@ describe("api-connections", () => {
 
     it("a round that runs while another is still testing claims none of the accounts already claimed", async () => {
       await h.db.query("update connection set last_test_at = null where member_id = $1", [LENA]);
-      let release;
+      /** @type {() => void} */
+      let release = () => {};
       const gate = new Promise(r => {
-        release = r;
+        release = () => r(undefined);
       });
-      let firstRead;
+      /** @type {() => void} */
+      let firstRead = () => {};
       const reading = new Promise(r => {
-        firstRead = r;
+        firstRead = () => r(undefined);
       });
       const hold =
         fn =>

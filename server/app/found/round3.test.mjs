@@ -321,6 +321,7 @@ describe("found store round 3", () => {
       await A.end();
       await B.end();
     }
+    assert.ok(ms !== undefined);
     assert.ok(ms >= 1900 && ms < 2900, `gave up after ${ms} ms`);
   });
 

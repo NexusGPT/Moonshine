@@ -34,7 +34,7 @@ async function scratch(tag) {
   await admin.query(`create database "${name}"`);
   await admin.end();
   made.push(name);
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(process.env.DATABASE_URL ?? "");
   u.pathname = `/${name}`;
   return u.toString();
 }
@@ -229,7 +229,8 @@ test("the full Team screen of a signed-in team lead: head, 5 figures, the member
     await page.waitForFunction(
       lead =>
         [...document.querySelectorAll(".o01tm-tr[data-ta-row]")].some(
-          r => r.textContent.includes("Rex Recruiter") && r.querySelector("[data-ta-rolew]").textContent.trim() === lead
+          r =>
+            r.textContent.includes("Rex Recruiter") && r.querySelector("[data-ta-rolew]")?.textContent?.trim() === lead
         ),
       W.lead,
       { timeout: 10_000 }

@@ -393,7 +393,9 @@ test("search 5: a language outside the app's list is dropped, a level outside it
     { value: "French", level: null, from: "Frans: basiskennis" }
   ]);
   const sentList = searchCalls()[0].body.input.languageList;
-  assert.deepEqual(sentList, languageLists().languages);
+  const lists = languageLists();
+  assert.ok(lists);
+  assert.deepEqual(sentList, lists.languages);
   assert.equal(sentList.length, 25);
   assert.ok(sentList.includes("Dutch") && sentList.includes("Chinese - Simplified"));
 });

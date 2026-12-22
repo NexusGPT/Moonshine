@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { createDatabase } from "../../db/index.mjs";
 import { createAppRouter } from "../../router.mjs";
+import { portOf } from "../../../port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
@@ -43,12 +44,12 @@ async function scratch() {
   if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
   const db = createDatabase({ connectionString: u.toString(), applicationName: "app-boot-test" });
   const router = await createAppRouter({ db, twin: false, roots: [HERE, path.resolve(HERE, "../settings")] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   return {
     db,
     router,
-    base: `http://127.0.0.1:${server.address().port}`,
+    base: `http://127.0.0.1:${portOf(server)}`,
     async drop() {
       await new Promise(r => {
         server.closeAllConnections();

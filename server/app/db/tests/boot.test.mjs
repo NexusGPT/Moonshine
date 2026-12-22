@@ -34,6 +34,7 @@ function boot(extraEnv) {
   child.stderr.on("data", d => {
     log += d;
   });
+  /** @type {Promise<void>} */
   const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no listen line on :${PORT} within 20 s. Log:\n${log}`)), 20_000);
     const check = () => {
@@ -48,6 +49,7 @@ function boot(extraEnv) {
       reject(new Error(`server exited with ${code} before listening. Log:\n${log}`));
     });
   });
+  /** @type {() => Promise<void>} */
   const stop = () =>
     new Promise(resolve => {
       if (child.exitCode !== null) return resolve();

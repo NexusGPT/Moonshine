@@ -440,7 +440,10 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     await expect(at(page, "popupOpenTab"), "J25: expected: the page again (Open the tab)").toBeVisible();
     const style = await at(page, "popup").evaluate(e => {
       const b = getComputedStyle(e, "::backdrop");
-      return { bg: b.backgroundColor, f: b.backdropFilter || b.webkitBackdropFilter || "" };
+      return {
+        bg: b.backgroundColor,
+        f: b.backdropFilter || ("webkitBackdropFilter" in b ? b.webkitBackdropFilter : undefined) || ""
+      };
     });
     expect(style.f, "J25: expected: the page again (blurred behind the pop-up)").toMatch(/blur/);
     expect(style.bg, "J25: expected: the page again (darkened behind the pop-up)").toMatch(/rgba?\(/);

@@ -26,6 +26,7 @@
 import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf, objectOf } from "../_body.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 
@@ -74,13 +75,14 @@ export const suggestBodySchema = z.preprocess(
 /** @typedef {z.infer<typeof suggestBodySchema>} SuggestBody */
 
 /** A connector's failure -> the route's own words (its message goes to the log only). */
-function failed(/** @type {Ctx} */ ctx, e, /** @type {string} */ what) {
-  if (e?.name === "ApiError") throw e;
-  if (e?.code === "invalid") ctx.fail("invalid", `the typing suggestions refused the input: ${what}`);
-  console.error(`${LOG} req=${ctx.requestId} ${e?.code ?? "error"}: ${e?.message ?? e}`);
+function failed(/** @type {Ctx} */ ctx, /** @type {unknown} */ e, /** @type {string} */ what) {
+  const f = faultOf(e);
+  if (f.name === "ApiError") throw e;
+  if (f.code === "invalid") ctx.fail("invalid", `the typing suggestions refused the input: ${what}`);
+  console.error(`${LOG} req=${ctx.requestId} ${f.code ?? "error"}: ${f.message ?? e}`);
   ctx.fail(
     "unavailable",
-    `the typing suggestions could not ${what} (${e?.code === "refused" ? "the service refused the key" : e?.code === "rate-limited" ? "the service asks to wait" : "the service did not answer"}): the box reads the sentence on this computer`
+    `the typing suggestions could not ${what} (${f.code === "refused" ? "the service refused the key" : f.code === "rate-limited" ? "the service asks to wait" : "the service did not answer"}): the box reads the sentence on this computer`
   );
 }
 
@@ -92,7 +94,7 @@ export const routes = [
       await caller(ctx);
       const b = await bodyOf(ctx, sentenceBodySchema);
       const { name, connector } = await connectorOf();
-      if (typeof connector.readSentence !== "function")
+      if (!("readSentence" in connector) || typeof connector.readSentence !== "function")
         return { source: name, live: false, fields: [], identified: [] };
       let r;
       try {
@@ -103,8 +105,8 @@ export const routes = [
           ...(b.language === undefined ? {} : { language: b.language })
         });
       } catch (e) {
-        if (e?.code === "not-connected")
-          return { source: name, live: false, available: false, reason: e.message, fields: [] };
+        if (faultOf(e).code === "not-connected")
+          return { source: name, live: false, available: false, reason: faultOf(e).message, fields: [] };
         failed(ctx, e, "read the sentence");
       }
       return {

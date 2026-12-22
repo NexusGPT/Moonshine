@@ -25,7 +25,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
-/** @import { Database } from "../server/app/db/database.mjs" */
+/** @import { Database, Rows } from "../server/app/db/database.mjs" */
 import pg from "pg";
 import {
   savePersonFile,
@@ -238,6 +238,7 @@ export async function loadPersonFiles({
   /** @type {[string, string][]} */
   const unmatched = [];
   if (!dry) await ensureState(db);
+  /** @type {Rows<{ id: string, firstName?: unknown, first_name?: unknown, lastName?: unknown, last_name?: unknown, emails?: unknown, linkedinUrl?: unknown, linkedin_url?: unknown }>} */
   const { rows: people } = await db.query(
     "select id, first_name, last_name, emails, linkedin_url from crm_person where removed_at is null"
   );

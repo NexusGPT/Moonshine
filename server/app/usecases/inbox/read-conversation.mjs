@@ -24,6 +24,7 @@ select json_build_object(
 
 /** @param {{ db: import("../../db/database.mjs").Database }} ports @param {{ memberId: string, now: string, limits: import("./limits.mjs").Limits, personId: string }} input */
 export async function readConversation({ db }, { memberId, now, limits, personId }) {
+  /** @type {import("../../db/database.mjs").Rows<{ data: { contact: { unanswered: number, silenceWarning: boolean, blockedUntil: string | null }, [field: string]: unknown } }>} */
   const { rows } = await db.query(CONVERSATION_SQL, [
     memberId,
     now,

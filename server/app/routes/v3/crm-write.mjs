@@ -18,7 +18,8 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { CrmConnector } from "../../../connectors/contracts/crm.mjs" */
-/** A CRM connector that can write a candidate. @typedef {CrmConnector & Required<Pick<CrmConnector, "writeCandidate">>} WritingCrm */
+/** What the route uses of the CRM connector: its label and its optional writeCandidate. @typedef {Pick<CrmConnector, "label" | "writeCandidate">} WriteSource */
+/** A CRM connector that can write a candidate. @typedef {Required<WriteSource>} WritingCrm */
 import { z } from "zod";
 import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -37,19 +38,19 @@ const LOG = "[app:v3-crm-write]";
 
 /** The CRM connector of the installation, as the server's start loaded it (server/connectors/registry.mjs). */
 const fromSettings = async () => (await currentConnectors(loadSettings())).crm.connector;
-/** @type {() => Promise<CrmConnector | null | undefined>} */
+/** @type {() => Promise<WriteSource | null | undefined>} */
 let connectorOf = fromSettings;
 /** Tests: the connector the route uses (a function answering it); null puts back the installation's. */
-export function wireCrmWriter(/** @type {(() => Promise<CrmConnector | null | undefined>) | null | undefined} */ fn) {
+export function wireCrmWriter(/** @type {(() => Promise<WriteSource | null | undefined>) | null | undefined} */ fn) {
   connectorOf = typeof fn === "function" ? fn : fromSettings;
 }
 
-/** @param {CrmConnector | null | undefined} c @returns {c is WritingCrm} */
+/** @param {WriteSource | null | undefined} c @returns {c is WritingCrm} */
 const canWrite = c => !!c && typeof c.writeCandidate === "function";
 
 /** { connector } when the CRM connector can write, else { reason }. */
 async function writer(/** @type {Ctx} */ ctx) {
-  /** @type {CrmConnector | null | undefined} */
+  /** @type {WriteSource | null | undefined} */
   let c;
   try {
     c = await connectorOf();

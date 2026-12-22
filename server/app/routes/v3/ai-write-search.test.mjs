@@ -12,6 +12,7 @@ import { startFake, useFake, envelope, SEARCH_STEP } from "./_ai-fake-runner.mjs
 import { StepError } from "../../../ai/step.mjs";
 import { languageLists } from "./ai.mjs";
 import { searchToFields } from "./_ai-search-fields.mjs";
+import { portOf } from "../../../port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.WRITE_SEARCH_ROUTE_FILE || path.join(HERE, "ai-write-search.mjs");
@@ -53,9 +54,9 @@ before(async () => {
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
   assert.equal(router.report().registered, 2);
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 after(async () => {
   Object.assign(console, keep);
@@ -122,7 +123,9 @@ test("G8 a good step answer gives available true with search, fields, notes, ms,
   assert.ok(Number.isInteger(r.body.ms) && r.body.ms >= 0);
   assert.equal(fake.seen.length, 1);
   assert.equal(fake.seen[0].step, SEARCH_STEP);
-  assert.deepEqual(fake.seen[0].body.input, { text: SENT, title: null, languageList: languageLists().languages });
+  const lists = languageLists();
+  assert.ok(lists);
+  assert.deepEqual(fake.seen[0].body.input, { text: SENT, title: null, languageList: lists.languages });
   assert.ok(
     logs.some(l =>
       /write-search: ok location=1 languages=1 keywords=2 years=0 dropped=none fields=4 groups=2 ms=\d+/.test(l)

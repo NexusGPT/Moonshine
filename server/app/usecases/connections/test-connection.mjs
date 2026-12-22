@@ -48,7 +48,11 @@ async function readOnce(unipile, memberId, accounts, row, env) {
     console.error(
       `${LOG} test read failed connection=${row.id} product=${row.product}: ${err instanceof Error ? err.message : err}`
     );
-    return { what, ok: false, note: err?.message ?? "the read failed" };
+    return {
+      what,
+      ok: false,
+      note: (typeof err === "object" && err !== null && "message" in err ? err.message : undefined) ?? "the read failed"
+    };
   }
 }
 

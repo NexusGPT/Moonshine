@@ -39,8 +39,8 @@ const one = (/** @type {string} */ id) => {
 const connector = {
   label: "Fixture people search",
   connect: { test: async () => ({ state: "connected" }) },
-  search: async ({ sections = {}, keywords, page } = {}) => {
-    if (page != null && !(Number.isInteger(page) && page >= 1))
+  search: async ({ sections = {}, keywords, page } = { sections: {} }) => {
+    if (page != null && !(typeof page === "number" && Number.isInteger(page) && page >= 1))
       throw new ConnectorError("invalid", "page must be a whole number from 1");
     for (const k of Object.keys(sections))
       if (!SECTIONS.includes(k)) throw new ConnectorError("invalid", `no section ${k}`);

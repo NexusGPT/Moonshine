@@ -12,14 +12,15 @@
    Nothing is logged here; a failure is thrown to the caller (hooks.mjs counts it). */
 
 /** @import { Database, Queryable, Rows } from "../db/database.mjs" */
+/** @import { FoundDb } from "./schema.mjs" */
 /** What a record holds: a value read from JSON.
     @typedef {string | number | boolean | null | JsonArray | { [k: string]: Json | undefined }} Json */
 /** @typedef {(Json | undefined)[]} JsonArray */
 /** A kept person's record (the mapped person of a connector, or an older shape): the fields this file reads, and any other.
-    @typedef {{ [k: string]: Json | undefined, id?: string, handle?: string | null, name?: string, headline?: string | null, title?: string,
-      company?: string, location?: string | null, place?: { name?: string }, linkedin?: string | null, summary?: string | null,
-      skills?: (string | { name?: string })[], experience?: { title?: string, company?: string, summary?: string }[],
-      positions?: { title?: string, company?: string, description?: string }[] }} FoundRecord */
+    @typedef {{ [k: string]: Json | undefined, id?: string | null, handle?: string | null, name?: string | null, headline?: string | null, title?: string | null,
+      company?: string | null, location?: string | null, place?: { name?: string | null, country?: string | null } | null, linkedin?: string | null, summary?: string | null,
+      skills?: (string | null | { name?: string | null })[], experience?: { title?: string | null, company?: string | null, summary?: string | null }[],
+      positions?: { title?: string | null, company?: string | null, description?: string | null }[] }} FoundRecord */
 /** An email or a phone part: its time `at` and what was asked. @typedef {{ [k: string]: Json | undefined }} Part */
 /** @typedef {{ email?: Part, phone?: Part }} Contact */
 /** A found_person row as the store holds it while it works (a new row has only its key, handle, vendor_ids and seen_count).
@@ -327,7 +328,7 @@ const RECOUNT_SQL = `update found_person f set seen_count = c.n, first_seen_at =
   where f.key = c.person_key and (f.seen_count, f.first_seen_at, f.last_seen_at) is distinct from (c.n, c.fa, c.la) returning f.key`;
 
 /** Runs fn(tx) under the store's lock: in its own transaction, or in the caller's (inTransaction). */
-/** @template T @param {Database} db @param {boolean} inTransaction @param {(tx: Queryable) => Promise<T>} fn @returns {Promise<T>} */
+/** @template T @param {FoundDb} db @param {boolean} inTransaction @param {(tx: Queryable) => Promise<T>} fn @returns {Promise<T>} */
 async function locked(db, inTransaction, fn) {
   const take = async (/** @type {Queryable} */ tx) => {
     await tx.query("select set_config('lock_timeout', $1, true), pg_advisory_xact_lock($2)", [
@@ -354,7 +355,7 @@ async function locked(db, inTransaction, fn) {
 }
 
 /** finds: [{ vendor|null, vendorId|null, handle|null, linkedin|null, short?, full?, parts?, at, source?: { runId, searchKey, needId, byUser, place, ifNone } }]. */
-/** @param {Database} db @param {Find[]} finds @param {{ inTransaction?: boolean }} opts */
+/** @param {FoundDb} db @param {Find[]} finds @param {{ inTransaction?: boolean }} opts */
 async function writeFinds(db, finds, opts) {
   return locked(db, opts.inTransaction === true, async tx => {
     const keys = new Set(),
@@ -559,7 +560,7 @@ export function pageFinds(vendor, people, places = null, at = null, source = nul
 
 /** A page of found people. -> { people, inserted, updated, sources, skipped: { code: n } }. Throws on a database failure.
     a.sighting: "always" (default: a source row per person and run) or "if-none" (a source row only for a person with none: a need add). */
-/** @param {Database} db @param {PageArgs} a */
+/** @param {FoundDb} db @param {PageArgs} a */
 export async function savePage(db, a) {
   checkPage(a);
   const at = iso(a.at);
@@ -577,7 +578,7 @@ export async function savePage(db, a) {
 }
 
 /** A full profile (record: the mapped full person) and/or its parts. -> { saved, inserted, updated } or { saved: 0, skipped: <code> }. */
-/** @param {Database} db @param {FullArgs} a */
+/** @param {FoundDb} db @param {FullArgs} a */
 export async function saveFull(db, a) {
   if (!a || typeof a !== "object") throw new TypeError("saveFull needs { vendor, personId, record?, parts? }");
   if (typeof a.vendor !== "string" || !VENDOR.test(a.vendor))

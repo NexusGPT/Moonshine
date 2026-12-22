@@ -129,9 +129,9 @@ export async function loadNeed(db, { need = NEED, count = 12, reset = true } = {
 /** The real router (calibration routes only) on a real HTTP server, twin on. */
 export async function serve(db) {
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
-  if (router.report?.failed?.length) throw new Error(`route files failed: ${JSON.stringify(router.report.failed)}`);
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  if (router.report().failed.length) throw new Error(`route files failed: ${JSON.stringify(router.report().failed)}`);
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const at = server.address();
   if (!at || typeof at === "string") throw new Error("the test server has no port");
   return {
@@ -139,12 +139,13 @@ export async function serve(db) {
     close: () =>
       new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       })
   };
 }
 
 /** GET or POST as one person (the twin header names a Nexus identity). */
+/** @param {string} base @param {string} method @param {string} pathname @param {{ as?: string, body?: unknown }} [options] */
 export async function call(base, method, pathname, { as = LENA, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
     method,

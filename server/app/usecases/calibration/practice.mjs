@@ -389,6 +389,7 @@ export function practiceRound({ needId, needText, criteria, now }) {
     const sinceJob = Math.max(sen.since, nowYear - exp.years);
     const firstStart = nowYear - exp.years;
     const title = exp.mark >= 4 ? `Senior ${need.role}` : need.role;
+    /** @type {{ title: string, company: string, location: string | null, startDate: string, endDate: string | null, description: null }[]} */
     const experiences = [
       {
         title,
@@ -431,12 +432,14 @@ export function practiceRound({ needId, needText, criteria, now }) {
           : { mark: pick.availability.mark, basisLine: pick.availability.line }
     };
     const factorMarks = FACTORS.map(f => ({ factor: f, ...fm[f] }));
-    const marks = criteria.map(c => {
-      const m = c.factor ? fm[c.factor] : { mark: 3, basisLine: `${title}, ${company}` };
-      if (m.mark === null) return { criterionId: c.id, status: "not stated", profileLine: null };
-      const status = m.mark >= 3 ? "met" : m.mark === 2 ? "likely" : "not met";
-      return { criterionId: c.id, status, profileLine: m.basisLine };
-    });
+    const marks = criteria.map(
+      /** @returns {import("./read-need-data.mjs").PersonRow["marks"][number]} */ c => {
+        const m = c.factor ? fm[c.factor] : { mark: 3, basisLine: `${title}, ${company}` };
+        if (m.mark === null) return { criterionId: c.id, status: "not stated", profileLine: null };
+        const status = m.mark >= 3 ? "met" : m.mark === 2 ? "likely" : "not met";
+        return { criterionId: c.id, status, profileLine: m.basisLine };
+      }
+    );
     return {
       person: {
         id: `${PRACTICE_ID_PREFIX}${needId}-${String(n).padStart(2, "0")}`,

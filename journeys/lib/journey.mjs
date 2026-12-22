@@ -218,7 +218,10 @@ export function step(id, wordsOrBody, maybeBody) {
   });
 }
 
-export const test = base.extend({
+/** @typedef {{ app: Awaited<ReturnType<typeof buildApp>>["app"], ids: ReturnType<typeof allocator>, plant: ReturnType<typeof plantFor>, repoCopy: () => string }} JourneyFixtures */
+
+/** @type {import("@playwright/test").Fixtures<JourneyFixtures, {}, import("@playwright/test").PlaywrightTestArgs & import("@playwright/test").PlaywrightTestOptions, import("@playwright/test").PlaywrightWorkerArgs & import("@playwright/test").PlaywrightWorkerOptions>} */
+const fixtures = {
   // The runner's parts hang off `app` (journeys/lib/parts.mjs); what they started is stopped when the test ends, passed or failed.
   app: async ({ context, browser }, use, testInfo) => {
     // a survey runs every step, failed ones too: the journey gets four times its usual time
@@ -268,4 +271,6 @@ export const test = base.extend({
         ]
       }
     : {})
-});
+};
+
+export const test = base.extend(fixtures);

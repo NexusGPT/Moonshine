@@ -4,6 +4,7 @@
    reason. Plus the 3 invented clients of C7. Marks and factor marks quote the person's own lines. */
 
 /** @import { Moment } from "./time.mjs" */
+/** @typedef {ReturnType<typeof import("./people.mjs").toPerson>} Person */
 import { row } from "../rows.mjs";
 import { FACTORS } from "../../../../src/contracts/base.mjs";
 import { eliaNeed, CRITERIA, criterionId } from "./need.mjs";
@@ -16,7 +17,9 @@ export const ELIA_NEED = "need-hollisant";
 
 /** The 3 invented clients of C7 (fixture). The fixture's `note` key is not a client field. */
 export function castClients() {
-  return fixture("clients.json").clients.map(c =>
+  /** @type {{ clients: { id: string, name: string, unit: string, decider: string, earlierPlacements: number, ownClient: boolean }[] }} */
+  const file = fixture("clients.json");
+  return file.clients.map(c =>
     row("client", {
       id: c.id,
       name: c.name,
@@ -29,12 +32,15 @@ export function castClients() {
   );
 }
 
+/** @param {Person["experiences"][number]} e */
 const expLine = e => `${e.title}, ${e.company}`;
+/** @param {Person} p */
 const langLine = p => `Languages: ${p.languages.map(l => (l.level ? `${l.name} (${l.level})` : l.name)).join(", ")}`;
+/** @param {Person} p */
 const placeLine = p => (p.location?.city ? `${p.location.city}, ${p.location.country}` : null);
 
 /** The marks of one person against the Hollisant criteria, each quoting a line of the profile. */
-export function marksOf(/** @type {string} */ needId, p) {
+export function marksOf(/** @type {string} */ needId, /** @type {Person} */ p) {
   const speaks = (/** @type {string} */ n) => p.languages.some(l => l.name === n);
   return CRITERIA.map(c => {
     const criterionId_ = criterionId(needId, c.key);
@@ -63,14 +69,15 @@ export function marksOf(/** @type {string} */ needId, p) {
     if (!place) return { criterionId: criterionId_, status: "not stated", profileLine: null };
     return {
       criterionId: criterionId_,
-      status: p.location.country === "Belgium" ? "met" : "not met",
+      status: p.location?.country === "Belgium" ? "met" : "not met",
       profileLine: place
     };
   });
 }
 
 /** Exactly 8 factor marks in the order of FACTORS; a mark carries its basis line, null carries none. */
-export function factorMarksOf(p) {
+export function factorMarksOf(/** @type {Person} */ p) {
+  /** @type {{ [factor: string]: { mark: number, basisLine: string | null } | null | undefined }} */
   const by = {
     experience: p.experiences.length
       ? { mark: Math.min(4, p.experiences.length - 1), basisLine: expLine(p.experiences[0]) }
@@ -86,7 +93,7 @@ export function factorMarksOf(p) {
 export function judgedRows(
   /** @type {Moment} */ now,
   /** @type {string} */ needId,
-  people,
+  /** @type {Person[]} */ people,
   { sourceKind = "campaign search", topScore = 92 } = {}
 ) {
   const at = daysAgo(now, 1);
@@ -167,10 +174,19 @@ export const skip = (
 /** A pipeline row: the stage and the date of each stage reached so far. */
 export function pipelineRow(
   /** @type {Moment} */ now,
-  { needId, personId, memberId = LENA, stage, daysInStage = 1, interviewAt = null, notes = null }
+  /** @type {{ needId: string, personId: string, memberId?: string, stage: string, daysInStage?: number, interviewAt?: string | null, notes?: string | null }} */ {
+    needId,
+    personId,
+    memberId = LENA,
+    stage,
+    daysInStage = 1,
+    interviewAt = null,
+    notes = null
+  }
 ) {
   const at = daysAgo(now, daysInStage);
   const order = ["Sourced", "Contacted", "Replied", "Interview", "In the CRM", "Presented", "Accepted"];
+  /** @type {{ [stage: string]: string }} */
   const stageDates = {};
   order.slice(0, order.indexOf(stage) + 1).forEach((s, i, all) => {
     stageDates[s] = daysAgo(now, daysInStage + (all.length - 1 - i));

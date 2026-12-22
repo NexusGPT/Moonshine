@@ -41,14 +41,18 @@ export function contextOf(ids, people, actions, proposals) {
     const i = pos.get(a.person),
       t = ms(a.at);
     if (i === undefined || Number.isNaN(t)) continue;
-    (ctx.acts.get(i) ?? ctx.acts.set(i, []).get(i)).push(t);
+    const list = ctx.acts.get(i) ?? [];
+    ctx.acts.set(i, list);
+    list.push(t);
   }
   for (const l of ctx.acts.values()) l.sort((x, y) => x - y);
   for (const p of proposals) {
     const i = pos.get(p.person),
       t = ms(p.at);
     if (i === undefined || Number.isNaN(t)) continue;
-    (ctx.props.get(i) ?? ctx.props.set(i, []).get(i)).push({ t, need: p.need, company: p.company ?? null });
+    const list = ctx.props.get(i) ?? [];
+    ctx.props.set(i, list);
+    list.push({ t, need: p.need, company: p.company ?? null });
   }
   for (const l of ctx.props.values()) l.sort((x, y) => x.t - y.t);
   return ctx;

@@ -16,7 +16,7 @@
 /** One enriched record of the vendor: only the fields this file reads.
     @typedef {{ entityId?: string, handle?: string, firstName?: string, lastName?: string, headline?: string, summary?: string,
       industry?: string | { name?: string }, geo?: { city?: string, country?: string, countryCode?: string, full?: string } | null,
-      languages?: (string | { name?: string })[], skills?: (string | { name?: string })[], fullPositions?: VPosition[],
+      languages?: (string | { name?: string } | null)[], skills?: (string | { name?: string })[], fullPositions?: VPosition[],
       educations?: VSchool[], education?: VSchool[] }} VRecord */
 
 /** The profile address built from a vendor handle. */
@@ -26,7 +26,7 @@ export const PROFILE_BASE = "https://www.linkedin.com/in/";
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 /** @param {string | { name?: string } | null | undefined} v */
 const nameOf = v => (typeof v === "string" ? str(v) : v && typeof v === "object" ? str(v.name) : null);
-/** @param {(string | { name?: string })[] | null | undefined} v */
+/** @param {(string | { name?: string } | null)[] | null | undefined} v */
 const names = v => (Array.isArray(v) ? v.map(nameOf).filter(x => x != null) : []);
 /** @template T @param {T[] | null | undefined} v @returns {T[]} */
 const objs = v => (Array.isArray(v) ? v.filter(x => x && typeof x === "object" && !Array.isArray(x)) : []);

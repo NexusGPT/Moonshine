@@ -37,7 +37,7 @@
    Who may call: a signed-in person of the app's group. Log: counts, codes and the run id only; never a name or an address. */
 
 /** @import { Ctx } from "../../router.mjs" */
-/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
 /** @import { Door } from "../../found/people-connector.mjs" */
 /** @import { PeopleSearchConnector } from "../../../connectors/contracts/people-search.mjs" */
 /** The run's filter, lower case. @typedef {{ countries: string[], towns: string[], languages: string[] }} Filter */
@@ -246,6 +246,7 @@ export const ALLOWED_SQL = (
   }) as crmdncmail`;
 
 /* Each rule of ALLOWED_SQL in the words of its refusal, for a caller that names the rule (the sequences job). */
+/** @type {[rule: string, words: import("../../schedule/stored-docs.ts").Why][]} */
 const REFUSALS = [
   ["crmdnc", "marked do not contact in the CRM"],
   ["crmdncmail", "marked do not contact in the CRM"],
@@ -260,7 +261,7 @@ const REFUSALS = [
    lower case] of each step sent (sequences.mjs went: never a dry run, a failure or an invitation not needed), the step's own
    address, else the one its person joined the campaign at. The document is written by pages too: any odd value counts for nothing. */
 const sequenceSends = (
-  /** @type {{ runs?: { [sequence: string]: { [person: string]: { to?: string, steps?: { [step: string]: { on: string, to?: string } } } } } } | null | undefined} */ D,
+  /** @type {{ runs?: { [sequence: string]: { [person: string]: { to?: string, steps?: { [step: string]: { on: string, to?: string, dry?: boolean, failed?: string, already?: string } } } } } } | null | undefined} */ D,
   /** @type {Date} */ since
 ) =>
   Object.entries(D?.runs ?? {}).flatMap(([seq, people]) =>
@@ -277,7 +278,7 @@ const sequenceSends = (
 /** { allowed(person), refusal(person, sequence?), rules } for one run: allowed is true when no rule of contact refuses the person;
     refusal names the first rule that does, or null. A sequence asking for its own step names itself: its own sends never hold it.
     Throws on a database failure. */
-export async function contactRules(/** @type {Database} */ db, /** @type {Date} */ now) {
+export async function contactRules(/** @type {Queryable} */ db, /** @type {Date} */ now) {
   const r = await teamRules({ db });
   /** @type {Rows<{ crm: boolean, state: boolean }>} */
   const { rows } = await db.query(

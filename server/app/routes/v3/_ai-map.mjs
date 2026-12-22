@@ -11,7 +11,7 @@
    folder ai-steps/<step>/ and the runner the settings name for it. The tests swap it (useStepRunner). */
 
 /** @import * as Tasks from "../../../../src/contracts/ai-tasks.mjs" */
-/** @import { RunInput, RunOutput } from "../../../connectors/contracts/ai-steps.mjs" */
+/** @import { RunInput } from "../../../connectors/contracts/ai-steps.mjs" */
 import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
 import { z } from "zod";
 import { runStep } from "../../../ai/step.mjs";
@@ -43,7 +43,7 @@ export const LIMITS = Object.freeze({ textChars: 20000, jsonChars: 60000 });
 
 /* ---- the step runner of every AI route ---- */
 
-/** @typedef {(step: string, input: RunInput["input"]) => Promise<RunOutput>} StepRunner */
+/** @typedef {(step: string, input: RunInput["input"]) => Promise<{ output: unknown, sample: boolean }>} StepRunner */
 /** @type {{ run: StepRunner }} */
 const RUNNER = { run: (step, input) => runStep(step, input) };
 /** Tests only: answer every step through `fn(step, input)` -> { output, sample }; no argument puts runStep back. */
@@ -109,13 +109,11 @@ export const needTextSchema = z
 /** A field an AI step takes whole: an object or a list, at most LIMITS.jsonChars characters as JSON. */
 export function jsonFieldSchema(/** @type {string} */ field, /** @type {string} */ kind) {
   const required = `${field} is required (${kind === "array" ? "a list" : "an object"})`;
-  const whole =
-    kind === "array"
-      ? z.array(z.unknown(), { error: required })
-      : z.record(z.string(), z.unknown(), { error: required });
-  return whole.refine(v => JSON.stringify(v).length <= LIMITS.jsonChars, {
-    error: `${field} is at most ${LIMITS.jsonChars} characters as JSON`
-  });
+  const fits = (/** @type {unknown} */ v) => JSON.stringify(v).length <= LIMITS.jsonChars;
+  const tooLong = { error: `${field} is at most ${LIMITS.jsonChars} characters as JSON` };
+  return kind === "array"
+    ? z.array(z.unknown(), { error: required }).refine(fits, tooLong)
+    : z.record(z.string(), z.unknown(), { error: required }).refine(fits, tooLong);
 }
 
 /* ---- read-need ---- */
@@ -209,7 +207,7 @@ export function personLines(/** @type {ScreenPerson} */ p) {
   if (skills.length) lines.push(`skills: ${skills.join(", ")}`);
   for (const l of list(p.languages)) {
     const n = typeof l === "string" ? l : told(l?.name);
-    if (told(n)) lines.push(`language: ${told(n)}${l?.level ? ` (${told(l.level)})` : ""}`);
+    if (told(n)) lines.push(`language: ${told(n)}${typeof l !== "string" && l?.level ? ` (${told(l.level)})` : ""}`);
   }
   return lines;
 }
@@ -270,7 +268,7 @@ const MARK = {
     @returns {{ scores: Array<{ name: string, status: string, score: number, sure: string, why: string, evidence: string[] }>, total: number | null, reasonLine: string | null, traits: string[] }} */
 export function mapScorePerson(
   /** @type {z.infer<typeof Tasks.judgeProfileOutputSchema>} */ out,
-  /** @type {{ criteria: { id: string, text: string }[], profileLines: string[] }} */ input,
+  /** @type {{ criteria: { id: string, text: string, priority: string }[], profileLines: string[] }} */ input,
   /** @type {ScreenCriterion[] | undefined} */ criteria
 ) {
   const marks = list(out?.marks),
@@ -279,7 +277,7 @@ export function mapScorePerson(
     const m = marks.find(x => x?.criterionId === ic.id);
     /* a verdict stands on a line of this profile: with a line that was not sent, for or against the person, nothing is stated */
     const line = m?.profileLine && sent.has(oneLine(m.profileLine)) ? str(m.profileLine) : "";
-    const status = MARK[m?.status] && line ? m.status : "not stated";
+    const status = m?.status && MARK[m.status] && line ? m.status : "not stated";
     const st = MARK[status];
     return {
       name: ic.text,
@@ -345,7 +343,8 @@ export function writeMessageInput(/** @type {WriteMessageBody} */ body, /** @typ
   const intent = str(step.intent);
   const n = Number(step.number);
   const channel =
-    CHANNEL[str(step.channel).toLowerCase()] ?? (CHANNEL_NAMES.includes(step.channel) ? step.channel : "LinkedIn");
+    CHANNEL[str(step.channel).toLowerCase()] ??
+    (step.channel && CHANNEL_NAMES.includes(step.channel) ? step.channel : "LinkedIn");
   const lang = str(body.language).toLowerCase();
   const title = str(body.need?.title);
   /* The task rewrites a BASE TEXT with the placeholders {firstName}, {role}, {sector}, {lastExperience}, {signature}.
@@ -359,7 +358,10 @@ export function writeMessageInput(/** @type {WriteMessageBody} */ body, /** @typ
         ? inIntent
         : (STEP[low] ?? (/follow|relance|second|third|last/.test(low) ? 2 : 1));
   const kind = /reply|answer/.test(low) ? "reply" : stepNo > 1 ? "follow" : title ? "first" : "general";
-  const base = str(step.text) || str(body.template?.text ?? body.template) || STARTER[kind];
+  const base =
+    str(step.text) ||
+    str(typeof body.template === "object" ? (body.template?.text ?? body.template) : body.template) ||
+    STARTER[kind];
   return {
     language: LANGUAGE_NAMES.includes(lang) ? lang : "en",
     step: stepNo,
@@ -383,7 +385,7 @@ export function writeMessageInput(/** @type {WriteMessageBody} */ body, /** @typ
 }
 
 /** Task output { language, subject, text } -> contract { subject, text }. */
-export function mapWriteMessage(/** @type {{ language?: string, subject?: string, text?: string }} */ out) {
+export function mapWriteMessage(/** @type {{ language?: string, subject?: string | null, text?: string }} */ out) {
   return {
     subject: out?.subject ? str(out.subject) : null,
     text: out?.text ? str(out.text) : "",

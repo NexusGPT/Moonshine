@@ -11,25 +11,29 @@
 
 import net from "node:net";
 import { spawn } from "node:child_process";
-
+import { portOf } from "../../../port-of.mjs";
+/** @returns {Promise<number>} */
 export const freePort = () =>
   new Promise((ok, no) => {
     const s = net.createServer();
     s.on("error", no);
     s.listen(0, "127.0.0.1", () => {
-      const p = s.address().port;
+      const p = portOf(s);
       s.close(() => ok(p));
     });
   });
 
+/** @param {import("node:child_process").ChildProcess} child */
 const stop = child =>
   new Promise(r => {
-    if (child.exitCode !== null) return r();
+    if (child.exitCode !== null) return r(undefined);
     child.once("exit", r);
     child.kill("SIGTERM");
     setTimeout(r, 5000);
   });
 
+/** @param {{ serverFile: string, root: string, env: NodeJS.ProcessEnv, ready?: (text: string, port: number) => boolean,
+    tries?: number, waitMs?: number, pickPort?: (attempt: number) => number | Promise<number> }} options */
 export async function startServer({
   serverFile,
   root,

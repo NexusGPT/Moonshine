@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../port-of.mjs";
 
 process.env.MOONSHINE_SETTINGS = "server/connectors/fixtures/settings.yaml";
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -42,15 +43,15 @@ before(async () => {
   useSignIn(signIn, "stand-in");
   const app = await createAppRouter({ db: fakeDb(), twin: false, roots: [here] });
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${portOf(server)}`;
   handleApi = createRequestHandler({
     app,
     signIn,
     roots: [here],
     productName: "Invented Product",
-    env: { PORT: String(server.address().port) }
+    env: { PORT: String(portOf(server)) }
   });
 });
 after(async () => {
@@ -60,7 +61,9 @@ after(async () => {
   else process.env.APP_ADMIN_USERS = saved.admins;
 });
 
+/** @param {string} method @param {string} p @param {{ session?: string | null, origin?: string | null, body?: unknown }} [o] */
 async function send(method, p, { session = "inv-session-admin", origin = base, body } = {}) {
+  /** @type {{ [name: string]: string }} */
   const headers = {};
   if (session) headers.cookie = `${SESSION_COOKIE}=${session}`;
   if (origin) headers.origin = origin;

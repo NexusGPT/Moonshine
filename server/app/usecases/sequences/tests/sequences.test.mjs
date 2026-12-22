@@ -36,7 +36,8 @@ const freePort = () =>
     const s = net.createServer();
     s.once("error", no);
     s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address();
+      const a = s.address();
+      const port = typeof a === "object" && a ? a.port : 0;
       s.close(() => ok(port));
     });
   }); /* a port free now, chosen by the system: two runs at once never share one */
@@ -56,6 +57,7 @@ let server;
 let base;
 let nexus;
 
+/** @param {string} method @param {string} route @param {{ person?: string | null, body?: unknown, headers?: { [name: string]: string } }} [options] */
 async function call(method, route, { person = LENA, body, headers = {} } = {}) {
   const res = await fetch(`${base}${route}`, {
     method,
@@ -68,6 +70,7 @@ async function call(method, route, { person = LENA, body, headers = {} } = {}) {
   });
   return { status: res.status, body: await res.json(), sql: res.headers.get("x-app-sql") };
 }
+/** @param {string} at @param {string | null} [secret] */
 const tickAt = (at, secret = SECRET) =>
   call("POST", "/api/actions/tick-sequence-enrolment", {
     person: null,
@@ -99,8 +102,8 @@ describe("api-sequences", () => {
     db = createDatabase({ connectionString: u.toString(), applicationName: "app-sequences-test" });
     const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(PORT, "127.0.0.1", r));
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(PORT, "127.0.0.1", () => r(undefined)));
     base = `http://127.0.0.1:${PORT}`;
     nexus = await startWriteMessageDouble();
     Object.assign(process.env, { APP_TICK_SECRET: SECRET });
@@ -310,16 +313,20 @@ describe("api-sequences", () => {
       [LENA]
     );
     const first = await enrolOnSend(db, { personId: P.tibo, needId: "need-zz-wait", step: 1, sentAt });
+    assert.ok(first);
     assert.equal(first.created, true);
     assert.equal(
       (await one("select default_delay_days from sequence where id = $1", [first.sequenceId])).defaultDelayDays,
       7
     );
     assert.equal(first.enrolment.currentStep, 2);
+    assert.ok(first.enrolment.nextDueAt);
     assert.equal(Date.parse(first.enrolment.nextDueAt) - Date.parse(sentAt), 7 * DAY);
     // the same sequence with its own wait of 10 days
     await db.query("update sequence set default_delay_days = 10 where id = $1", [first.sequenceId]);
     const ten = await enrolOnSend(db, { personId: P.matheo, needId: "need-zz-wait", step: 1, sentAt });
+    assert.ok(ten);
+    assert.ok(ten.enrolment.nextDueAt);
     assert.equal(Date.parse(ten.enrolment.nextDueAt) - Date.parse(sentAt), 10 * DAY);
     // a step's own days win over the default
     await db.query(
@@ -327,18 +334,23 @@ describe("api-sequences", () => {
       [`${first.sequenceId}-step-2`, first.sequenceId]
     );
     const four = await enrolOnSend(db, { personId: P.ines, needId: "need-zz-wait", step: 1, sentAt });
+    assert.ok(four);
+    assert.ok(four.enrolment.nextDueAt);
     assert.equal(Date.parse(four.enrolment.nextDueAt) - Date.parse(sentAt), 4 * DAY);
     // the last step sent: the enrolment is done
     const last = await enrolOnSend(db, { personId: P.ines, needId: "need-zz-wait", step: 2, sentAt });
+    assert.ok(last);
     assert.equal(last.enrolment.stopped, "done");
     // a person who replied never restarts
     const replied = await enrolOnSend(db, { personId: P.matheo, needId: NEED, step: 1, sentAt });
+    assert.ok(replied);
     assert.equal(replied.enrolment.stopped, "replied");
   });
 
   it("D6 the four screen reads, one SQL statement each, every payload in its schema", async () => {
     assert.equal((await publish()).status, 200);
     await tickAt(soon());
+    /** @type {[string, import("zod").ZodType][]} */
     const reads = [
       ["/api/screens/sequences", sequencesReadSchema],
       [`/api/screens/sequence?id=${SEQ}`, sequenceReadSchema],

@@ -91,9 +91,7 @@ test("the Team screen has no card for open needs per person: always the file's v
 test("a database failure other than a missing table is thrown, not hidden", async () => {
   const db = {
     query: async () => {
-      const e = new Error("connection lost");
-      e.code = "08006";
-      throw e;
+      throw Object.assign(new Error("connection lost"), { code: "08006" });
     }
   };
   await assert.rejects(contactRules({ db, settings }), /connection lost/);

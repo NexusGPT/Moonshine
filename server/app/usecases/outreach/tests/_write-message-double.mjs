@@ -30,11 +30,11 @@ export async function startWriteMessageDouble({
       return { output: { language: lang, subject: null, text }, sample };
     }
   };
-  useStepRunner((step, input) => runStep(step, input, { settings: {}, connector }));
+  useStepRunner((step, input) => runStep(step, input, { settings: null, connector }));
   return {
     calls,
     close: async () => {
-      useStepRunner(null);
+      useStepRunner();
     }
   };
 }

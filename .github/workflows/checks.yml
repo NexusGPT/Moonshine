@@ -107,6 +107,8 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # two of these tests open a page; without a browser they skip themselves
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
       - name: every test file, the database tests on the job's own Postgres
         # named on the step too: the journeys' copy of the checks (journeys/lib/github.mjs) passes a step's own env, not the workflow's

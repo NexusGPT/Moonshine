@@ -1,6 +1,6 @@
 // Runs the type-level probe type-probe.ts with the pinned TypeScript (package.json devDependencies, typescript 5.9.3).
-// Its head asks for a strict tsc check: each illegal state there must NOT compile, so each line after an
-// @ts-expect-error marker must fail to type; tsc exits 0 only when every marker is used and every legal line types.
+// Its head asks for a strict tsc check: each illegal state there must NOT compile, so each line after
+// an @ts-expect-error marker must fail to type; tsc exits 0 only when every marker is used and every legal line types.
 // The repository has no tsconfig, so the options are given here: strict, module and resolution nodenext, target
 // es2022, .ts imports allowed, no output.
 import { test } from "node:test";

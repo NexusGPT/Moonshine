@@ -26,9 +26,10 @@ const fakeDb = fakeDatabase(text => {
 });
 
 async function serve(router) {
-  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
-  await new Promise(r => srv.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${srv.address().port}`;
+  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(r => srv.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = srv.address();
+  const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   return { srv, call: (p, init) => fetch(base + p, init) };
 }
 

@@ -40,7 +40,7 @@
  *   K?: App, X: Needs | null, need: Partial<Need>, readOnly?: boolean, onChange?: (kind: string, detail?: Detail) => void,
  *   viewerOnly?: { files: DocFile[], slot: HTMLElement | null }, jobNote?: () => string, noCriteria?: () => boolean
  * }} Ctx what the page hands to mount */
-/** @typedef {{ name: string, what?: string, def?: string, type?: string, assess?: string, quote?: string, origin?: string, weight?: number }} AiCriterion a criterion drafted by the read-need answer */
+/** @typedef {{ name?: string, what?: string, def?: string, type?: string, assess?: string, quote?: string, origin?: string, weight?: number | string }} AiCriterion a criterion drafted by the read-need answer */
 /** @typedef {HTMLElement & { __ro?: ResizeObserver, __h?: string }} BtView the drawn view of the job text */
 /** @typedef {{ name: string, must?: boolean, what?: string, def?: string }} CcRow a criterion as the draft dialog lists it */
 /** @typedef {{ k: string, l: string, h: string, g: string, kw: string }} SlashItem */
@@ -1614,7 +1614,7 @@ export function start() {
         d.files.splice(d.files.indexOf(f), 1);
         bytesC.delete(fid);
         if (ST && f.n) for (let k = 0; k < f.n; k++) ST.set(chunkKey(id, fid, k), null, 1);
-        if (V && V.fid === fid) closeV(true);
+        if (V && V.it.file?.id === fid) closeV(true);
       }
       function ensureTextAfter(/** @type {string} */ bid) {
         const i = idx(bid),

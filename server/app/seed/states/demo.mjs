@@ -18,7 +18,9 @@ import { thread, draft } from "../builders/outreach.mjs";
 import { clientId } from "../builders/clients.mjs";
 import { daysAgo, plusMinutes, todayAt, iso, dayOf } from "../builders/time.mjs";
 
-export const DEMO_PERSON = SAMPLE_MEMBERS.find(b => b.id === "member-sample-ilse").id;
+const ILSE = SAMPLE_MEMBERS.find(b => b.id === "member-sample-ilse");
+if (!ILSE) throw new Error("base has no member-sample-ilse");
+export const DEMO_PERSON = ILSE.id;
 export const DEMO_TEAM = "team-harbour";
 export const SECOND_MEMBER = {
   id: "member-demo-wout",
@@ -39,6 +41,7 @@ const NEED = SAMPLE_NEED_ID;
 const ME = DEMO_PERSON;
 
 /** Pipeline of the Hollisant need: [person, stage, days in stage]; 3 people stuck 7 days or more. */
+/** @type {[string, import("../../../../src/contracts/types.ts").PipelineEntry["stage"], number][]} */
 const PIPE = [
   ["demo-p01", "Presented", 2],
   ["demo-p02", "In the CRM", 3],
@@ -53,7 +56,11 @@ const PIPE = [
 
 export function demoRows(/** @type {Moment} */ now) {
   const people = demoPeople(daysAgo(now, 6));
-  const by = id => people.find(p => p.id === id);
+  const by = (/** @type {string} */ id) => {
+    const found = people.find(p => p.id === id);
+    if (!found) throw new Error(`no demo person ${id}`);
+    return found;
+  };
   const eliaPeople = [
     "demo-p01",
     "demo-p02",
@@ -72,8 +79,12 @@ export function demoRows(/** @type {Moment} */ now) {
   const camp = "demo-camp-hollisant";
   const poolCamp = "demo-camp-pool-harbour";
   const seq = "demo-seq-hollisant";
-  const alert = (/** @type {string} */ id, /** @type {string} */ kind, target, /** @type {number} */ minutes) =>
-    row("alert", { id, memberId: ME, kind, target, read: false, at: plusMinutes(now, -minutes), sample: true });
+  const alert = (
+    /** @type {string} */ id,
+    /** @type {string} */ kind,
+    /** @type {{ record: string, id: string }} */ target,
+    /** @type {number} */ minutes
+  ) => row("alert", { id, memberId: ME, kind, target, read: false, at: plusMinutes(now, -minutes), sample: true });
   return [
     row("team", { id: DEMO_TEAM, name: "Team Harbour", entityId: ENTITY_ID, partnerId: ME, sample: true }),
     row("team", { id: "team-delta", name: "Team Delta", entityId: ENTITY_ID, partnerId: null, sample: true }),

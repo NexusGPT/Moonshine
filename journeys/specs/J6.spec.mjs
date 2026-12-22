@@ -380,6 +380,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     const card = page.locator(sel("calCard"));
     await expect(card, m).toHaveCount(1);
     const first = await card.locator("[data-person]").getAttribute("data-person");
+    if (first === null) throw new Error(m + " (the card names no person)");
     for (let i = 0; i < 2; i++) {
       await page.locator('[data-review="no"]').click();
       await page.locator("[data-reason]").first().click();

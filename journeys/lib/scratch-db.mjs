@@ -199,6 +199,7 @@ export async function reapOrphans({
  * A scratch database for a test file: <prefix><pid>_<hex>, empty, marked, dropped when the process is stopped.
  * SCRATCH_DB_PREFIX, when set, takes the place of `prefix`. The databases of the prefix left by a stopped process are
  * dropped first (reapOrphans).
+ * @param {{ adminUrl?: string, prefix?: string }} [o]
  * @returns {Promise<{ name: string, url: string, drop: () => Promise<void> }>}
  */
 export async function testScratchDb({ adminUrl = process.env.DATABASE_URL, prefix } = {}) {
@@ -218,6 +219,7 @@ function urlFor(adminUrl, name) {
 
 /**
  * Makes the database and applies the migrations of `repoRoot` (the copy the app runs from).
+ * @param {{ repoRoot: string, adminUrl?: string, prefix?: string, tag?: string }} o
  * @returns {Promise<{ name: string, url: string, drop: () => Promise<void>, applied: string[] }>}
  */
 export async function createScratchDb({
@@ -225,7 +227,7 @@ export async function createScratchDb({
   adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
   prefix,
   tag = ""
-} = {}) {
+}) {
   if (!adminUrl) throw new Error("scratch-db: set JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine)");
   assertLocal(adminUrl);
   const name = scratchName(prefix, tag);

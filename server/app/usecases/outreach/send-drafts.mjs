@@ -56,7 +56,7 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   const { rows: accounts } = await db.query(ACCOUNTS_SQL, [memberId]);
   const line = accounts.find(a => a.product === "LinkedIn") ?? null;
   const problem = accountProblem(line, SAY);
-  if (problem) throw new OutreachError("refused", problem, null);
+  if (!line || problem) throw new OutreachError("refused", problem ?? SAY.connectFirst, null);
   const recruiter = accounts.find(a => a.product === "LinkedIn Recruiter");
   const credits = recruiter?.inmailCreditsLeft ?? null;
   if (credits !== null && credits < ids.length)

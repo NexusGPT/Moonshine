@@ -7,12 +7,14 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 test("self-test L2: a failing test that started a copy", async ({ app, repoCopy }) => {
+  const runDir = app.runDir;
+  if (!runDir) throw new Error("self-test L2: the runner gave no run folder");
   await step("SELF#1", "starts a copy and writes where it runs", async () => {
     expect(typeof app.startCopy, "self-test L2: app.startCopy is a function").toBe("function");
     const copy = repoCopy();
     const started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
     writeFileSync(
-      path.join(app.runDir, "self-test-start-copy.json"),
+      path.join(runDir, "self-test-start-copy.json"),
       JSON.stringify({ url: started.url, database: new URL(started.databaseUrl).pathname.slice(1) })
     );
   });

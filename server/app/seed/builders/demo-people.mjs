@@ -17,6 +17,7 @@ const exp = (
 });
 const lang = (/** @type {[string, string][]} */ ...pairs) => pairs.map(([name, level]) => ({ name, level }));
 
+/** @type {[string, string, string, string, ReturnType<typeof lang>, ReturnType<typeof exp>[], string[]][]} */
 const SPEC = [
   [
     "demo-p01",

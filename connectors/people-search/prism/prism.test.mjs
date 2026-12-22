@@ -34,6 +34,7 @@ const KEY = ["invented", "prism", "test", "k3y", "5512"].join("-");
 const S = await startStandIn();
 after(() => S.stop());
 const NO_FILE = new URL("./no-such-prism-key-file", import.meta.url).pathname;
+/** @param {{ [name: string]: string }} [extra] @returns {{ [name: string]: string }} */
 const env = (extra = {}) => ({
   [KEY_VAR]: KEY,
   [BASE_VAR]: S.base,
@@ -41,6 +42,7 @@ const env = (extra = {}) => ({
   [LIVE_VAR]: "1",
   ...extra
 });
+/** @param {{ [name: string]: string }} [extra] */
 const live = (extra = {}) => create({ settings: {}, env: env(extra) });
 const ID = "per_a1b2c3d4e5f6a7b8c9d0e1f2";
 
@@ -59,7 +61,7 @@ test("the paid switch off: search, getProfile and similar answer not-connected n
     else e[LIVE_VAR] = off;
     const c = await create({ settings: {}, env: e });
     S.calls.length = 0;
-    const named = x => x.code === "not-connected" && x.message.includes(LIVE_VAR);
+    const named = x => x instanceof Error && "code" in x && x.code === "not-connected" && x.message.includes(LIVE_VAR);
     await assert.rejects(c.search({ sections: {}, keywords: "planner" }), named);
     await assert.rejects(c.getProfile({ id: ID }), named);
     await assert.rejects(c.similar({ id: ID }), named);
@@ -83,12 +85,17 @@ test("a search: fast, the core's page, no e-mail, a new Idempotency-Key, the key
   assert.deepEqual(a.body.preferences, { seniority: ["senior"] });
   assert.match(a.body.query, /planner.*Senior.*Belgium.*Dutch/);
   assert.equal(JSON.stringify(a.body).includes(KEY), false);
+  assert.ok(typeof a.idem === "string");
   assert.match(a.idem, /^[0-9a-f-]{36}$/);
   assert.notEqual(a.idem, b.idem);
   const typed = KEY.replace("5512", "7720");
   const t = await create({ settings: {}, env: env(), typedKey: () => typed });
   await t.search({ sections: {}, keywords: "planner" });
-  assert.equal(S.calls.at(-1).auth, `Bearer ${typed}`, "a key typed on Connections wins over the server's setting");
+  assert.equal(
+    S.calls[S.calls.length - 1].auth,
+    `Bearer ${typed}`,
+    "a key typed on Connections wins over the server's setting"
+  );
 });
 
 test("paging: a page's next is the id of its search, which the next page continues; a short page names the next, and so does one empty page; two empty pages in a row end the search", async () => {
@@ -102,18 +109,22 @@ test("paging: a page's next is the id of its search, which the next page continu
   assert.ok(one.people.length > 0 && one.people.length < PAGE);
   assert.equal(one.next, first, "a short page is not the end");
   S.script.push({ status: 200, body: none });
+  assert.ok(one.next);
   const two = await c.search({ ...q, page: one.next });
   assert.deepEqual(
     [two.next, S.calls[1].path, S.calls[1].body],
     [`${more}.1`, `/api/v1/searches/${first}/more`, { max_results: PAGE }],
     "one empty page is not the end"
   );
+  assert.ok(two.next);
   const three = await c.search({ ...q, page: two.next });
   assert.ok(three.people.length > 0, "people after an empty page");
   assert.equal(S.calls[2].path, `/api/v1/searches/${more}/more`);
   S.script.push({ status: 200, body: none }, { status: 200, body: none });
+  assert.ok(three.next);
   const four = await c.search({ ...q, page: three.next });
   assert.equal(four.next, `${more}.1`, "the count of empty pages starts again after anyone");
+  assert.ok(four.next);
   const end = await c.search({ ...q, page: four.next });
   assert.deepEqual([end.people.length, end.next], [0, null], "two empty pages in a row are the end");
 });
@@ -121,6 +132,7 @@ test("paging: a page's next is the id of its search, which the next page continu
 test("nothing of a chain is kept in the connector: a new one (a restart) goes on from the cursor; a page number past 1, or a cursor it never names, is refused with no call", async () => {
   const one = await (await live()).search({ sections: {}, keywords: "planner" });
   S.calls.length = 0;
+  assert.ok(one.next);
   const again = await (await live()).search({ sections: {}, keywords: "planner", page: one.next });
   assert.equal(S.calls[0].path, `/api/v1/searches/${one.next}/more`);
   assert.ok(again.people.length > 0);
@@ -147,6 +159,7 @@ test("a run's parts: the first page leaves out the run's exclude, the service's 
   ];
   S.calls.length = 0;
   const one = await c.search({ ...q, exclude: mixed, size: 7 });
+  assert.ok(one.next);
   await c.search({ ...q, page: one.next, exclude: ids, size: 3 });
   await c.search({ ...q, exclude: [], size: 500 });
   await c.search(q);
@@ -241,7 +254,7 @@ test("a search the service answers as still running (202 on a retry with the sam
   S.calls.length = 0;
   S.script.push({ status: 202, body: running }, { status: 200, body: page });
   assert.equal((await c.similar({ id: ID })).people.length, 3, "a search like one person too");
-  assert.equal(S.calls.at(-1).method, "GET");
+  assert.equal(S.calls[S.calls.length - 1].method, "GET");
 });
 
 test("similar(): the run's exclude (the service's own ids, the last 1000) and its place go to the service, never more people than its size; cost() is the service's credits", async () => {
@@ -417,7 +430,7 @@ test("a redirect is refused: the key never follows it", async () => {
   S.calls.length = 0;
   await assert.rejects(
     c.search({ sections: {}, keywords: "planner" }),
-    e => e.code === "refused" && !e.message.includes(KEY)
+    e => e instanceof Error && "code" in e && e.code === "refused" && !e.message.includes(KEY)
   );
   assert.deepEqual(
     S.calls.map(x => x.path),
@@ -514,6 +527,7 @@ test("what the service already judged reaches the contract's person: photo_url a
     }
   });
   const [long] = (await c.search({ sections: {}, keywords: "planner" })).people;
+  assert.ok(long.summary && long.fit);
   assert.deepEqual(
     [long.summary.length, long.summary.at(-1), long.fit.checks[0].label.length],
     [LIMITS.summary, "…", LIMITS.label],
@@ -610,13 +624,19 @@ test("the error codes: too_many_running waits Retry-After; a 500 is sent once mo
 test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_running, with the Retry-After seconds; another 429 or 409 is not", async () => {
   const c = await live(),
     q = { sections: {}, keywords: "planner" };
-  for (const [status, code] of [
+  /** @type {[number, string][]} */
+  const refusals = [
     [429, "too_many_running"],
     [429, "rate_limited"],
     [409, "search_running"]
-  ]) {
+  ];
+  for (const [status, code] of refusals) {
     S.script.push({ status, headers: { "retry-after": "10" }, body: { error: { code, message: "Invented words." } } });
-    await assert.rejects(c.search(q), e => e.code === "busy" && e.retryAfter === 10, code);
+    await assert.rejects(
+      c.search(q),
+      e => e instanceof Error && "code" in e && "retryAfter" in e && e.code === "busy" && e.retryAfter === 10,
+      code
+    );
   }
   S.script.push(
     { status: 409, body: { error: { code: "idempotency_key_reused", message: "Invented words." } } },
@@ -625,16 +645,18 @@ test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_ru
   await assert.rejects(c.search(q), { code: "refused" });
   await assert.rejects(c.search(q), { code: "rate-limited" });
   /* a code with another status than its own is read by that status: never busy */
-  for (const [status, code, word] of [
+  /** @type {[number, string, string][]} */
+  const crossed = [
     [500, "too_many_running", "unavailable"],
     [503, "search_running", "unavailable"],
     [409, "rate_limited", "refused"],
     [429, "search_running", "rate-limited"],
     [409, "too_many_running", "refused"]
-  ]) {
+  ];
+  for (const [status, code, word] of crossed) {
     const answer = { status, body: { error: { code, message: "Invented words." } } };
     S.script.push(answer, answer); /* a 5xx is sent once more */
-    await assert.rejects(c.search(q), e => e.code === word, `${status} ${code}`);
+    await assert.rejects(c.search(q), e => e instanceof Error && "code" in e && e.code === word, `${status} ${code}`);
     S.script.length = 0;
   }
 });

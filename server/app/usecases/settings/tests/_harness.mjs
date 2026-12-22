@@ -62,20 +62,22 @@ export async function leftovers() {
 
 export async function serve(db) {
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const address = server.address();
   return {
-    base: `http://127.0.0.1:${server.address().port}`,
+    base: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`,
     report: router.report,
     close: () =>
       new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       })
   };
 }
 
 /** One request; `as` = the Nexus identity of the caller (twin header), or none. */
+/** @param {string} base @param {string} method @param {string} pathname @param {{ as?: string, body?: unknown }} [options] */
 export async function call(base, method, pathname, { as, body } = {}) {
   const headers = {
     ...(as ? { "x-app-test-person": as } : {}),

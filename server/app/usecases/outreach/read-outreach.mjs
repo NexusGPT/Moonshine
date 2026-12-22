@@ -5,7 +5,7 @@
    Per person: facts, language, source, stage, reason line and marks, block, colleague warning, draft.
    Page: the templates, the caller's LinkedIn line, the Recruiter credits, the signature. */
 
-/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { Preference, PipelineEntry } from "../../../../src/contracts/types.ts" */
 /** @import { RuleOfContact, Colleague } from "./block-sql.mjs" */
 /** A draft of one person with its template (the keys written in the SQL).
@@ -53,7 +53,7 @@ select
   (select pr.signature from preference pr where pr.member_id = $1) as signature,
   (select pr.language from preference pr where pr.member_id = $1) as member_language`;
 
-/** @param {Database} db @param {{ memberId: string, teamId: string|null, personIds: string[]|null, needId: string|null, now: Date }} input */
+/** @param {Queryable} db @param {{ memberId: string, teamId: string|null, personIds: string[]|null, needId: string|null, now: Date }} input */
 export async function readOutreach(db, { memberId, teamId, personIds, needId, now }) {
   const params = [
     memberId,

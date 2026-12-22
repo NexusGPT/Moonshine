@@ -13,6 +13,10 @@ import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
 import unipile from "../../../connectors/messaging/unipile/index.mjs";
 import { startDouble } from "../../../connectors/messaging/unipile/lib/tests/double.mjs";
 
+/** @import { Hours } from "./when.mjs" */
+/** @import { JobPerson, PersonRun, Sequence } from "./stored-docs.ts" */
+/** What the stand-in answers a send. @typedef {{ id: string, state: "sent" | "dry-run" }} Answer */
+/** The account rows and the name of a member. @typedef {{ id: string, name: string, accounts: ReturnType<typeof LINE>[] }} MemberRow */
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
 
@@ -26,6 +30,14 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
     doc: key => rows.get(key)?.value,
     dnc: new Set() /* handles the CRM marks do not contact from now on */,
     transaction: async fn => fn({ query: (sql, params) => db.query(sql, params) }),
+    /**
+     * @template R
+     * @overload
+     * @param {string} sql
+     * @param {unknown[]} [params]
+     * @returns {Promise<import("../db/database.mjs").Rows<R>>}
+     */
+    /** @param {string} sql @returns {Promise<{ rows: object[], rowCount?: number }>} */
     async query(sql, params = []) {
       const [key, value, , at] = params;
       if (/^select value, updated_at/.test(sql)) return { rows: rows.has(key) ? [structuredClone(rows.get(key))] : [] };
@@ -36,7 +48,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
       }
       /* the state route's read of the stored version and its save without base (a page) */
       if (/^select value from app_state where key/.test(sql))
-        return { rows: rows.has(key) ? [{ value: structuredClone(rows.get(key).value) }] : [] };
+        return { rows: rows.has(key) ? [{ value: structuredClone(rows.get(key)?.value) }] : [] };
       if (/^\s*insert into app_state .* do (update|nothing)/s.test(sql)) {
         if (/do nothing/.test(sql) && rows.has(key)) return { rows: [] };
         rows.set(key, { value: JSON.parse(value), at: String(++n) });
@@ -85,6 +97,7 @@ const YSOLDE = {
   linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck",
   positions: [{ company: "Brivane", title: "Planner" }]
 };
+/** @type {{ [userId: string]: MemberRow }} */
 const MEMBERS = { "user-1": { id: "member-1", name: "Ines Vandaal", accounts: [] } };
 const LINE = (product, id) => ({
   id: `conn-${id}`,
@@ -101,6 +114,7 @@ const OWNED = {
     "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-1"), LINE("Outlook", "acc-ol-1")] }
   }
 };
+/** @param {Partial<Sequence>} [seq] @param {{ [key: string]: unknown, "@members"?: { [userId: string]: MemberRow } }} [more] @param {JobPerson[]} [people] */
 const world = (seq = {}, more = {}, people = [YSOLDE], runs = {}) =>
   memoryDb({
     "@members": MEMBERS,
@@ -131,6 +145,7 @@ const world = (seq = {}, more = {}, people = [YSOLDE], runs = {}) =>
     ...more
   });
 /* The messaging connector: dry runs unless live; it writes down each send. */
+/** @param {(input: { channel: string, to: string, text: string, account?: string }) => Answer | Promise<Answer>} [answer] @param {string[]} [ids] @param {boolean} [live] */
 const messaging = (answer = () => ({ id: "m-1", state: "dry-run" }), ids = ["email", "network"], live = false) => {
   const sends = [];
   return {
@@ -143,8 +158,35 @@ const messaging = (answer = () => ({ id: "m-1", state: "dry-run" }), ids = ["ema
     }
   };
 };
+/** @returns {Answer} */
 const SENT = () => ({ id: "m-1", state: "sent" });
-const run = (db, m, now = WEDNESDAY, hours = undefined) => runSequences({ db, messaging: m, now, hours });
+const run = (db, m, now = WEDNESDAY, /** @type {Hours | undefined} */ hours = undefined) =>
+  runSequences({ db, messaging: m, now, hours });
+/* A page saves its copy of the sequences as this user; an answer that refuses it throws. */
+const savePage = async (db, user, email, body) => {
+  const put = stateRoutes.find(r => r.method === "PUT");
+  assert.ok(put);
+  const ctx = {
+    requestId: "test",
+    twin: false,
+    db,
+    query: new URLSearchParams(),
+    params: { key: "x.sequences" },
+    url: new URL("http://localhost/api/v3/state/x.sequences"),
+    req: {
+      method: "PUT",
+      headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": user, "x-vibe-user-email": email }
+    },
+    readJson: async () => body,
+    json: (status, b) => {
+      throw Object.assign(new Error(`json ${status}`), { sent: b });
+    },
+    fail: (code, message) => {
+      throw Object.assign(new Error(message), { code });
+    }
+  };
+  await put.handler(ctx);
+};
 const runOf = (db, id = "roster-1") => db.doc("x.sequences").d.runs.s1[id];
 
 test("the job reads the screen's { v, d } document; with real sending off every step goes in turn as a dry run, never counted as sent", async () => {
@@ -236,10 +278,12 @@ test("a channel the connector does not offer holds the step: no other channel in
 
 test("a need closed, or known by its place only, holds the step", async () => {
   const needs = { "x.needs": { v: "1.1", d: [{ uid: "n-1", need: "Planner", state: "closed" }] } };
-  for (const [seq, why] of [
+  /** @type {[Partial<Sequence>, string][]} */
+  const cases = [
     [{ need: 0, needId: "n-1" }, "its need is closed"],
     [{ need: 0 }, "its need is not linked for certain: make the sequence again"]
-  ]) {
+  ];
+  for (const [seq, why] of cases) {
     const db = world(seq, needs),
       m = messaging();
     await run(db, m);
@@ -385,26 +429,7 @@ test("a page saving an older copy without the job's records takes none away: the
     m = messaging();
   const stale = structuredClone(db.doc("x.sequences"));
   stale.d.runs = {};
-  const ctx = {
-    requestId: "test",
-    twin: false,
-    db,
-    query: new URLSearchParams(),
-    params: { key: "x.sequences" },
-    url: new URL("http://localhost/api/v3/state/x.sequences"),
-    req: {
-      method: "PUT",
-      headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-1", "x-vibe-user-email": "user-1@example.test" }
-    },
-    readJson: async () => ({ value: stale, gen: MIN_GEN }),
-    json: () => {
-      throw new Error("refused");
-    },
-    fail: (code, message) => {
-      throw Object.assign(new Error(message), { code });
-    }
-  };
-  await stateRoutes.find(r => r.method === "PUT").handler(ctx);
+  await savePage(db, "user-1", "user-1@example.test", { value: stale, gen: MIN_GEN });
   assert.deepEqual(runOf(db).steps[0], sent);
   await run(db, m);
   assert.equal(m.sends.length, 0);
@@ -421,7 +446,7 @@ test("a sequence's people or runs keyed by a name an object's prototype answers 
   await run(db, m);
   assert.equal({}.held, undefined);
   assert.equal({}.steps, undefined);
-  assert.equal(Object.held, undefined);
+  assert.equal("held" in Object, false);
   assert.deepEqual(
     m.sends.map(x => x.to),
     ["ysolde.vantreck@example.test"]
@@ -454,8 +479,8 @@ test("a person enrolled under a name an object answers to (toString) is left alo
     m = messaging();
   db.doc("x.sequences").d.enrolled.s1 = ["toString", "valueOf", "roster-1"];
   await run(db, m);
-  assert.equal(Object.prototype.toString.held, undefined);
-  assert.equal(Object.prototype.valueOf.held, undefined);
+  assert.equal("held" in Object.prototype.toString, false);
+  assert.equal("held" in Object.prototype.valueOf, false);
   assert.deepEqual(
     m.sends.map(x => x.to),
     ["ysolde.vantreck@example.test"]
@@ -570,7 +595,9 @@ test("right before each send the owner's account is read again: disconnected aft
   const db = world({}, { "@members": members }, people);
   const m = messaging(
     () => {
-      members["user-1"].accounts.find(a => a.product === "Outlook").state = "stopped";
+      const line = members["user-1"].accounts.find(a => a.product === "Outlook");
+      assert.ok(line);
+      line.state = "stopped";
       return { id: "m-1", state: "sent" };
     },
     undefined,
@@ -645,6 +672,7 @@ test("an e-mail to an address the CRM marks do not contact is not sent", async (
 });
 
 /* Step 1 went for real five days ago; step 2 is due. The connector answers whether the person wrote back since. */
+/** @type {{ [person: string]: PersonRun }} */
 const SENT_STEP1 = {
   "roster-1": {
     steps: {
@@ -964,6 +992,7 @@ test("a network message to a person who is not a connection (not-yet) is not rec
   assert.equal(m.sends.length, 1, "not asked again the same day");
 });
 /* An invitation step about to go for real, with the connector's answer about the person (connectedWith). */
+/** @param {(asked: number) => unknown} answer @param {(input: { to: string }) => Answer | Promise<Answer>} [send] */
 const inviting = (answer, send = SENT) => {
   const m = asking(() => ({ replied: false }));
   m.channels = async () => ["email", "linkedin", "invitation"].map(id => ({ id, label: id }));
@@ -1046,10 +1075,12 @@ test("through the own accounts' connector: a profile that states its relationshi
       APP_LIVE_SENDS: "on"
     };
     const members = { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-ok")] } };
-    for (const [handle, sends, held] of [
+    /** @type {[string, number, string | undefined][]} */
+    const cases = [
       ["inv-bram-tolvaneer", 1, undefined],
       ["inv-wendel-tarrow", 0, "this connection can't confirm whether they are already invited"]
-    ]) {
+    ];
+    for (const [handle, sends, held] of cases) {
       const before = double.sendHits();
       const db = world({ steps: INVITE }, { "@members": members }, [
         { ...YSOLDE, linkedin: `https://www.linkedin.com/in/${handle}` }
@@ -1157,6 +1188,7 @@ const CAMPAIGN_STEPS = [
   { ch: "inv", d: 0, b: "" },
   { ch: "msg", d: 3, b: "Hello {first}, about {title}.", cond: "Once the invitation is accepted" }
 ];
+/** @param {Partial<Sequence>} [seq] */
 const campaignWorld = (seq = {}, runs = {}, people = [YSOLDE], more = {}) =>
   world({ needId: "n1", steps: CAMPAIGN_STEPS, ...seq }, { ...OWNED, ...NEEDS, ...more }, people, runs);
 const BOUND = {
@@ -1294,7 +1326,8 @@ test("campaigns obey the live switch: off, nothing starts and the people wait wi
 });
 
 test("a step a campaign cannot take, or a rule it cannot keep, holds the whole sequence with why and starts nothing", async () => {
-  for (const [seq, why] of [
+  /** @type {[Partial<Sequence>, string][]} */
+  const cases = [
     [
       { steps: [{ ch: "out", d: 0, b: "Hello {first}." }, ...CAMPAIGN_STEPS.slice(1)] },
       "an e-mail cannot go in a campaign: remove step 1"
@@ -1315,7 +1348,8 @@ test("a step a campaign cannot take, or a rule it cannot keep, holds the whole s
     ],
     [{ rules: [true, true, true, true] }, 'a campaign sends without asking: turn off "Ask me before each send"'],
     [{ needId: "n-gone" }, "its need is not found"]
-  ]) {
+  ];
+  for (const [seq, why] of cases) {
     const db = campaignWorld(seq),
       S = service();
     await run(db, S);
@@ -1417,26 +1451,7 @@ test("a teammate who adds people to a running campaign's sequence does not take 
   db.doc("data").d.people.push(second);
   const saved = structuredClone(db.doc("x.sequences"));
   saved.d.enrolled.s1.push("roster-2");
-  const PUT = stateRoutes.find(r => r.method === "PUT");
-  await PUT.handler({
-    requestId: "t",
-    twin: false,
-    db,
-    query: new URLSearchParams(),
-    params: { key: "x.sequences" },
-    url: new URL("http://localhost/api/v3/state/x.sequences"),
-    req: {
-      method: "PUT",
-      headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-2", "x-vibe-user-email": "joris@example.test" }
-    },
-    readJson: async () => ({ value: saved, base: "0", gen: MIN_GEN }),
-    json: (status, b) => {
-      throw Object.assign(new Error(`json ${status}`), { sent: b });
-    },
-    fail: (code, message) => {
-      throw Object.assign(new Error(message), { code });
-    }
-  });
+  await savePage(db, "user-2", "joris@example.test", { value: saved, base: "0", gen: MIN_GEN });
   assert.equal(db.doc("x.sequences").d.list[0].owner, "user-1", "adding people changes no owner");
   await run(db, S);
   assert.equal(statusOf(S), "active");
@@ -1452,7 +1467,8 @@ test("a campaign stays on the account it was started from: another owner, the ow
       accounts: [{ ...LINE("LinkedIn", "acc-li-2"), memberId: "member-2" }]
     }
   };
-  for (const [seq, members, why] of [
+  /** @type {[Partial<Sequence>, { [userId: string]: MemberRow }, string][]} */
+  const cases = [
     [
       { owner: "user-2" },
       { ...OWNED["@members"], ...OTHER },
@@ -1464,7 +1480,8 @@ test("a campaign stays on the account it was started from: another owner, the ow
       "Ines's LinkedIn is signed in as another account than the one its campaign started from, and a campaign keeps its account: start a new sequence"
     ],
     [{}, MEMBERS, "the owner's own LinkedIn account is not connected"]
-  ]) {
+  ];
+  for (const [seq, members, why] of cases) {
     const db = world(
         { needId: "n1", steps: CAMPAIGN_STEPS, ...seq },
         { "@members": members, ...NEEDS },
@@ -1874,6 +1891,14 @@ test("this installation's id is made once on the server and kept", async () => {
   assert.match(id, /^[0-9a-f-]{36}$/);
   await run(db, S);
   assert.equal(db.doc("@server/install").id, id);
+});
+
+test("real sending switched off right before a campaign starts: the dry run's id is never kept as the campaign", async () => {
+  const db = campaignWorld(),
+    S = service();
+  await run(db, { ...S, startCampaign: async () => ({ id: "dry-run-1", state: "dry-run" }) });
+  assert.equal(runOf(db, "@campaign").campaign, undefined);
+  assert.equal(fns(S).includes("addPeople"), false);
 });
 
 /* the fields of a sequence the job reads that do not decide what it sends, each with why: anything else it reads must be in SENDS */

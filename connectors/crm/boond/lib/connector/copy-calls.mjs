@@ -13,7 +13,7 @@ export const LIST_CALLS = Object.freeze(
     { object: "candidate", action: "searchCandidates", size: 500, kind: "candidate" },
     { object: "positioning", action: "searchPositionings", size: 500 },
     { object: "action", action: "searchActions", size: 30 }
-  ].map(Object.freeze)
+  ].map(call => Object.freeze(call))
 );
 
 export const DETAIL_CALLS = Object.freeze({

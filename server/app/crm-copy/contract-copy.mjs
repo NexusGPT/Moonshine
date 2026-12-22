@@ -42,7 +42,7 @@ export const OBJECTS = ["people", "clients", "needs"];
 export const SAMPLE_CONNECTOR = "sample"; /* the sample CRM connector's name in the settings (connectors/crm/sample) */
 
 /** Each object: the connector's function, its input, the table, its key and the raw column that names the connector.
-    @type {Record<CopyObject, { fn: keyof CrmLists, args: { state?: string }, table: string, key: string, raw: string }>} */
+    @type {Record<CopyObject, { fn: keyof CrmLists, args: { state?: "open" | "all" }, table: string, key: string, raw: string }>} */
 export const LISTS = {
   people: { fn: "listPeople", args: {}, table: "crm_person", key: "id", raw: "raw_list" },
   clients: { fn: "listClients", args: {}, table: "crm_company", key: "crm_id", raw: "raw" },
@@ -58,7 +58,7 @@ export const LISTS = {
 /**
  * What the copy asks of a CRM connector (server/connectors/contracts/crm.mjs): the three lists, a page at a time. A
  * connector is outside code: each page and each line is checked where it is read.
- * @typedef {(input: { state?: string, after?: string }) => Promise<{ items: unknown[], next?: unknown }>} ReadList
+ * @typedef {(input: { state?: "open" | "all", after?: string }) => Promise<{ items: unknown[], next?: unknown }>} ReadList
  * @typedef {{ listPeople: ReadList, listClients: ReadList, listNeeds: ReadList }} CrmLists
  */
 /**

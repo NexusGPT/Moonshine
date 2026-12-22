@@ -15,7 +15,8 @@ import { JSDOM } from "jsdom";
 import { startTaskApiStub, alternativesOf, MAX_ALTERNATIVES } from "../../../server/ai/fixtures/task-api-stub.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { taskVar } from "./index.mjs";
-import { planTasks, settingLines, makeTasks, modelOf, writeOut, fieldMap, simplify } from "./setup.mjs";
+import { planTasks, settingLines, makeTasks, modelOf } from "./setup.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -80,9 +81,9 @@ async function fixed(status, body) {
       s.end(typeof body === "string" ? body : JSON.stringify(body));
     });
   });
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: `http://127.0.0.1:${portOf(server)}`,
     calls,
     close: () =>
       new Promise(r => {
@@ -108,6 +109,7 @@ test("run() posts { input } to /api/public/v1/skills/tasks/<id>/execute with the
 
 test("the stand-in answers 404 on the old addresses, with any header, and 401 on a real one without api-key", async () => {
   const headers = { "content-type": "application/json", authorization: `Bearer ${KEY}`, "api-key": KEY };
+  /** @param {string} p @param {{ [name: string]: string }} [h] */
   const post = (p, h = headers) =>
     fetch(api.url + p, { method: "POST", headers: h, body: JSON.stringify({ input: { text: "invented" } }) });
   assert.equal((await post("/v1/tasks/task-echo/run")).status, 404);
@@ -271,12 +273,14 @@ test("a wrong key is refused by the service: refused", async () => {
 test("connect.test: no key is failed in words; a key the service takes is connected; a typed key wins over the environment's", async () => {
   const none = await create({ env: envOf({ NEXUS_API_KEY: "" }) }).connect.test({});
   assert.equal(none.state, "failed");
+  assert.ok(none.reason != null);
   assert.match(none.reason, /key/);
   assert.deepEqual(await create({ env: envOf() }).connect.test({}), { state: "connected" });
   const s = await fixed(401, { error: { code: "refused" } });
   try {
     const r = await create({ env: envOf({ NEXUS_BASE_URL: s.url }) }).connect.test({ key: "invented-typed-key" });
     assert.equal(r.state, "failed");
+    assert.ok(r.reason != null);
     assert.ok(!r.reason.includes("invented-typed-key"));
     assert.equal(s.calls.length, 1);
   } finally {
@@ -316,6 +320,7 @@ test("connect.test lists the tasks on GET /api/public/v1/skills/tasks?limit=1; a
   try {
     const r = await create({ env: envOf({ NEXUS_BASE_URL: nowhere.url }) }).connect.test({});
     assert.equal(r.state, "failed");
+    assert.ok(r.reason != null);
     assert.match(r.reason, /NEXUS_BASE_URL/);
   } finally {
     await nowhere.close();
@@ -458,7 +463,7 @@ test("a step folder without its schemas stops the set-up in words before any cal
       }),
       "invalid"
     );
-    assert.match(e.message, new RegExp(`${plan.at(-1).folder} has no input.schema.json, output.schema.json`));
+    assert.match(e.message, new RegExp(`${plan[plan.length - 1].folder} has no input.schema.json, output.schema.json`));
     assert.equal(s.calls.length, 0);
   } finally {
     await s.close();
@@ -563,7 +568,9 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
       made.filter(t => !t.kept).map(t => t.id),
       s.created.map(t => t.id)
     );
-    const one = s.created.find(c => c.body.name === "moonshine-judge-profile").body;
+    const judgeTask = s.created.find(c => c.body.name === "moonshine-judge-profile");
+    assert.ok(judgeTask);
+    const one = judgeTask.body;
     assert.deepEqual(Object.keys(one).sort(), [
       "description",
       "generation",
@@ -646,138 +653,6 @@ test("the stand-in takes the body of every one of the 9 step folders: no unresol
   } finally {
     await s.close();
   }
-});
-
-test("writeOut: every reference is written out in full at any depth, its own fields kept beside it", () => {
-  const schema = {
-    type: "object",
-    properties: {
-      a: { $ref: "#/$defs/outer", description: "invented" },
-      b: { type: "array", items: { $ref: "#/definitions/leaf" } }
-    },
-    $defs: {
-      outer: { type: "object", properties: { inner: { type: "array", items: { $ref: "#/$defs/leaf2" } } } },
-      leaf2: { type: "string" }
-    },
-    definitions: { leaf: { type: "number" } }
-  };
-  const w = writeOut(schema, "fixture-echo");
-  assert.equal(w.refs, 3);
-  assert.equal(w.lists, 0);
-  assert.deepEqual(fieldMap(w.schema), {
-    a: { type: "object", properties: { inner: { type: "array", items: { type: "string" } } }, description: "invented" },
-    b: { type: "array", items: { type: "number" } }
-  });
-  assert.ok(!JSON.stringify(w.schema).includes("$ref"));
-  assert.ok("$ref" in schema.properties.a, "the step's own schema is not changed");
-});
-
-test("writeOut: a format that refers to itself in a circle stops the set-up in a plain sentence naming the step", () => {
-  const schema = {
-    type: "object",
-    properties: { a: { $ref: "#/$defs/x" } },
-    $defs: {
-      x: { type: "object", properties: { y: { $ref: "#/$defs/y" } } },
-      y: { type: "array", items: { $ref: "#/$defs/x" } }
-    }
-  };
-  assert.throws(
-    () => writeOut(schema, "invented-step"),
-    e =>
-      e.name === "ConnectorError" &&
-      e.code === "invalid" &&
-      /the step invented-step/.test(e.message) &&
-      /circle/.test(e.message)
-  );
-  assert.throws(
-    () => writeOut({ properties: { a: { $ref: "#/$defs/none" } } }, "invented-step"),
-    /the step invented-step .*#\/\$defs\/none/
-  );
-});
-
-test("writeOut: a list written with prefixItems becomes items with anyOf of its forms, minItems and maxItems the count when closed", () => {
-  const closed = writeOut(
-    {
-      properties: {
-        l: { type: "array", prefixItems: [{ type: "integer" }, { type: "string" }, { type: "integer" }], items: false }
-      }
-    },
-    "fixture-echo"
-  );
-  assert.equal(closed.lists, 1);
-  assert.deepEqual(closed.schema.properties.l, {
-    type: "array",
-    items: { anyOf: [{ type: "integer" }, { type: "string" }] },
-    minItems: 3,
-    maxItems: 3
-  });
-  const same = writeOut(
-    {
-      properties: { l: { type: "array", prefixItems: [{ $ref: "#/$defs/n" }, { $ref: "#/$defs/n" }] } },
-      $defs: { n: { type: "number" } }
-    },
-    "fixture-echo"
-  );
-  assert.deepEqual(same.schema.properties.l, { type: "array", items: { type: "number" } });
-  assert.deepEqual([same.refs, same.lists], [2, 1]);
-  const open = writeOut(
-    { properties: { l: { type: "array", prefixItems: [{ type: "integer" }], items: { type: "string" } } } },
-    "fixture-echo"
-  );
-  assert.deepEqual(open.schema.properties.l, {
-    type: "array",
-    items: { anyOf: [{ type: "integer" }, { type: "string" }] }
-  });
-});
-
-test("simplify: past the limit, a group of alternative object forms becomes one object form holding every property, nested groups the same; within it the format is kept", () => {
-  const mark = factor => ({
-    oneOf: [
-      {
-        type: "object",
-        additionalProperties: false,
-        required: ["factor", "mark", "line"],
-        properties: {
-          factor: { const: factor },
-          mark: { type: "integer", minimum: 0, maximum: 4 },
-          line: { type: "string", minLength: 1 }
-        }
-      },
-      {
-        type: "object",
-        additionalProperties: false,
-        required: ["factor", "mark"],
-        properties: { factor: { const: factor }, mark: { type: "null" }, note: { type: "string" } }
-      }
-    ]
-  });
-  const label = { anyOf: [{ type: "string" }, { type: "null" }] };
-  const schema = {
-    type: "object",
-    properties: { marks: { type: "array", items: { anyOf: [mark("a"), mark("b"), mark("c"), mark("d")] } }, label }
-  };
-  const s = simplify(schema);
-  assert.deepEqual(
-    [s.before, s.after, s.simplified],
-    [14, 2, true],
-    "4 + 4 x 2 + 2 alternatives, then only the label's 2"
-  );
-  assert.deepEqual(s.schema.properties.marks.items, {
-    type: "object",
-    additionalProperties: false,
-    required: ["factor", "mark"],
-    properties: {
-      factor: { type: "string", enum: ["a", "b", "c", "d"] },
-      mark: { type: ["integer", "null"] },
-      line: { type: "string", minLength: 1 },
-      note: { type: "string" }
-    }
-  });
-  assert.deepEqual(s.schema.properties.label, label, "a group of forms that are not objects is kept");
-  assert.equal(schema.properties.marks.items.anyOf.length, 4, "the step's own schema is not changed");
-  const small = simplify({ properties: { marks: { type: "array", items: mark("a") }, label } });
-  assert.deepEqual([small.before, small.after, small.simplified], [4, 4, false]);
-  assert.deepEqual(small.schema.properties.marks.items, mark("a"));
 });
 
 test("a step's schema with a nested object and an array reaches the stand-in as a flat map of fields, every level kept", async () => {

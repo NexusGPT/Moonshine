@@ -241,6 +241,7 @@ for (const [name, text] of KEPT) {
     assert.match(r.body.reason, /^1 kept because its trait word is part of a known phrase/);
   });
 }
+/** @type {[string, { name: string, text: string }][]} */
 const DROPPED = [
   ["in good health", { name: "Fit for site work", text: "Candidate in good health." }],
   ["is a parent", { name: "Availability", text: "Less available because she is a parent." }],
@@ -984,7 +985,7 @@ test("a part of an asked-for entry no longer counts, whatever its place (round 5
     ["experience", 0]
   ]) {
     const v = checked({ texts: [], added: [ADDED_P([q])] }, [R({ new: [E], text: q })]);
-    assert.deepEqual([v.added.length, v.dropped.tooFew], [kept, 1 - kept], `quote ${JSON.stringify(q)}`);
+    assert.deepEqual([v.added.length, v.dropped.tooFew], [kept, 1 - Number(kept)], `quote ${JSON.stringify(q)}`);
   }
 });
 

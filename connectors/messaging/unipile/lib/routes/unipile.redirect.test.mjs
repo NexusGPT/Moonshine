@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../../../server/port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../../../../server/app/router.mjs")).href);
@@ -29,8 +30,8 @@ before(async () => {
       res.end(JSON.stringify({ object: "HostedAuthLink", link: "https://invented.invalid/unipile.com/link" }));
     });
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}/v2`;
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}/v2`;
 });
 after(async () => {
   for (const [k, v] of Object.entries(saved)) {

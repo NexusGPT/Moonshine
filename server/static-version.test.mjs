@@ -122,7 +122,8 @@ const freePort = () =>
     const s = net.createServer();
     s.once("error", no);
     s.listen(0, () => {
-      const p = s.address().port;
+      const a = s.address();
+      const p = typeof a === "object" && a ? a.port : 0;
       s.close(() => ok(p));
     });
   });
@@ -153,7 +154,7 @@ async function startServer() {
       log += d;
       if (log.includes(`on :${port}`)) {
         clearTimeout(t);
-        ok();
+        ok(undefined);
       }
     };
     server.stdout.on("data", on);
@@ -234,7 +235,9 @@ test("a page with a module script gets an import map that versions every module 
     versionOf,
     readText: f => fs.readFileSync(f, "utf8")
   });
-  const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(out)[1]).imports;
+  const mapTag = /<script type="importmap">(.*?)<\/script>/.exec(out);
+  assert.ok(mapTag);
+  const map = JSON.parse(mapTag[1]).imports;
   const v = f => versionOf(path.join(dir, f));
   assert.deepEqual(map, {
     "/app/ui/a.js": `/app/ui/a.js?v=${v("app/ui/a.js")}`,

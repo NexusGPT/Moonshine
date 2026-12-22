@@ -120,7 +120,7 @@ function loadLanguageLists(/** @type {string} */ file) {
   /* Array.from: a list of this realm, not of the lists file's context. */
   const values = (/** @type {string} */ k) =>
     Array.from(box.window.O01LISTS?.[k]?.values ?? [], x => (typeof x === "string" ? x : x?.v)).filter(
-      x => typeof x === "string" && x
+      /** @returns {x is string} */ x => typeof x === "string" && x !== ""
     );
   const lists = { languages: values("lang"), levels: values("lang_level") };
   if (!lists.languages.length || lists.levels.length !== 5) throw new Error("no language list or not five levels");
@@ -143,10 +143,11 @@ export const checkIdle = () => checkOf("no-core");
 
 /** The core check (step check-keywords) of one writer answer: { search, check, sample }. Fails open (the writer's search unchanged),
     never throws, never waits longer than the smaller of CORE_CHECK_TIMING.timeoutMs and leftMs - CORE_CHECK_TIMING.marginMs; not
-    called with less than minLeftMs left. */
+    called with less than minLeftMs left. A search given is a search returned.
+    @template {NeedSearch | null} S */
 async function coreCheck(
   /** @type {NeedSearchAnswer} */ rawOut,
-  /** @type {NeedSearch | null} */ search,
+  /** @type {S} */ search,
   /** @type {string} */ text,
   /** @type {number} */ leftMs
 ) {
@@ -165,7 +166,7 @@ async function coreCheck(
       limit
     );
     const reading = readCheck(output, terms, text);
-    if (reading.fault) return { search, check: checkOf("shape", { ms: ms() }), sample: false };
+    if (reading.fault !== undefined) return { search, check: checkOf("shape", { ms: ms() }), sample: false };
     const applied = applyCheck(search, terms, reading);
     return { search: applied.search, check: { ...applied.check, ms: ms() }, sample };
   } catch (err) {
@@ -305,7 +306,7 @@ export const routes = [
         check: s.check,
         sample: got.sample || s.sample,
         criteriaSample: got.sample,
-        writerSample: s.writerSample ?? s.sample,
+        writerSample: ("writerSample" in s ? s.writerSample : undefined) ?? s.sample,
         searchSample: s.sample
       }; /* searchSample: the search's own step (or its check) answered a canned sample */
     }

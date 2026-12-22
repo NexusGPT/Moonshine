@@ -64,6 +64,7 @@ const labelOf = (/** @type {string} */ key, /** @type {DrillRow[]} */ people) =>
 /** @param {{ db: Database, me: Me, scope: Scope, now: string, figure: string }} args */
 export async function readDashADrill({ db, me, scope, now, figure }) {
   const f = parseFigure(figure);
+  if (!f) throw new TypeError(`${figure} is not a figure`);
   /** @type {Rows<{ people: DrillRow[] }>} */
   const { rows } = await db.query(DRILL_SQL, [...scopeParams({ me, scope, now }), f.kind, f.value]);
   const people = rows[0].people.map(p => ({

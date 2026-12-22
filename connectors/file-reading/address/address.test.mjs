@@ -24,7 +24,9 @@ const b64 = buf => Buffer.from(buf).toString("base64");
 let fake, create;
 const origLog = console.log;
 const saved = { url: process.env[URL_VAR], token: process.env[TOKEN_VAR] };
+/** @param {{ [name: string]: string | undefined }} [extra] */
 const env = (extra = {}) => ({ [URL_VAR]: fake.url, [TOKEN_VAR]: FAKE_TOKEN, ...extra });
+/** @param {{ [name: string]: string | undefined }} [e] */
 const connector = (e = env()) => create({ settings: null, env: e });
 const codeOf = async p => {
   try {
@@ -42,10 +44,12 @@ before(async () => {
 });
 after(async () => {
   console.log = origLog;
-  for (const [k, v] of [
+  /** @type {[string, string | undefined][]} */
+  const restore = [
     [URL_VAR, saved.url],
     [TOKEN_VAR, saved.token]
-  ]) {
+  ];
+  for (const [k, v] of restore) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
@@ -126,6 +130,7 @@ test("read() failures throw ConnectorError with the words of errors.mjs", async 
   assert.equal(fake.requests.length, 0, "not set: no request leaves");
   assert.equal(await codeOf((await connector(env({ [TOKEN_VAR]: "invented-wrong-token" }))).read(pdf)), "refused");
   assert.equal(await codeOf((await connector(env({ [URL_VAR]: await deadAddress() }))).read(pdf)), "unavailable");
+  /** @type {[string, number, string][]} */
   const cases = [
     ["busy", 429, "rate-limited"],
     ["timeout", 504, "unavailable"],

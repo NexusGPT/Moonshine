@@ -66,9 +66,9 @@ function screen(id, schema, read, { needsPerson = false } = {}) {
 }
 
 function boardGroup(/** @type {Ctx} */ ctx) {
-  const group = text(ctx, "group") ?? "status";
-  if (!BOARD_GROUPS.some(g => g === group))
-    ctx.fail("invalid", `group must be one of ${BOARD_GROUPS.join(", ")}`, "group");
+  const asked = text(ctx, "group") ?? "status";
+  const group = BOARD_GROUPS.find(g => g === asked);
+  if (!group) ctx.fail("invalid", `group must be one of ${BOARD_GROUPS.join(", ")}`, "group");
   return group;
 }
 

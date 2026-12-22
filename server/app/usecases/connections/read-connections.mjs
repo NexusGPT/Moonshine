@@ -40,7 +40,7 @@ order by l.id`;
 export function lineOf(product, row, memberName) {
   const meta = LINE_OF[product];
   const live = row && row.state !== "not connected";
-  const waiting = row && NEEDS_SIGN_IN.includes(row.state);
+  const waiting = row && NEEDS_SIGN_IN.includes(row.state ?? "");
   return {
     key: meta.key,
     product,

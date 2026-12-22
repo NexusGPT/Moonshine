@@ -19,16 +19,23 @@ const SERVER = TEST_SERVER;
 const NAME = `ms_scratch_ownacc_${process.pid}_${randomBytes(3).toString("hex")}`;
 let db;
 
-const GET = stateRoutes.find(r => r.method === "GET" && r.path === "/api/v3/state").handler;
-const GET1 = stateRoutes.find(r => r.method === "GET" && r.path === "/api/v3/state/:key").handler;
-const PUT = stateRoutes.find(r => r.method === "PUT").handler;
-const TEAM = connRoutes.find(r => r.method === "GET" && r.path === "/api/v3/connections/team-accounts").handler;
+/** @template {{ method: string, path: string }} R @param {R[]} list @param {string} method @param {string} [path] @returns {R} */
+function pick(list, method, path) {
+  const found = list.find(r => r.method === method && (path === undefined || r.path === path));
+  assert.ok(found);
+  return found;
+}
+const GET = pick(stateRoutes, "GET", "/api/v3/state").handler;
+const GET1 = pick(stateRoutes, "GET", "/api/v3/state/:key").handler;
+const PUT = pick(stateRoutes, "PUT").handler;
+const TEAM = pick(connRoutes, "GET", "/api/v3/connections/team-accounts").handler;
 
 /* invented people */
 const ANA = { id: "u-ana-invented", email: "ana.invented@example.com" };
 const BO = { id: "u-bo-invented", email: "bo.invented@example.com" };
 
-function ctxOf(who, { key, body } = {}) {
+/** @param {{ id: string, email: string }} who @param {{ key?: string, body?: unknown }} [o] */
+function ctxOf(who, { key = "", body } = {}) {
   return {
     requestId: "own-test",
     twin: false,
@@ -44,9 +51,7 @@ function ctxOf(who, { key, body } = {}) {
       throw Object.assign(new Error("json " + status), { sent: { status, body: b } });
     },
     fail: (code, message) => {
-      const e = new Error(message);
-      e.code = code;
-      throw e;
+      throw Object.assign(new Error(message), { code });
     }
   };
 }
@@ -111,6 +116,7 @@ test("two people: the first connects an account and it stops; the second sees no
   ]);
 
   const put = await PUT(ctxOf(ANA, { key: "x.connections", body: { value: docWith("ok"), base: null, gen: 2 } }));
+  assert.ok(put);
   assert.equal(put.ok, true);
 
   const team1 = await TEAM(ctxOf(BO));
@@ -126,6 +132,8 @@ test("two people: the first connects an account and it stops; the second sees no
   assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
 
   const ana = await GET(ctxOf(ANA));
+  assert.ok(ana);
+  assert.ok(ana.docs["x.connections"]);
   const mine = ana.docs["x.connections"].d;
   assert.equal(mine.accounts.li.state, "down", "Ana's own account stopped");
   assert.ok(
@@ -134,19 +142,23 @@ test("two people: the first connects an account and it stops; the second sees no
   );
 
   const bo = await GET(ctxOf(BO));
+  assert.ok(bo);
   assert.equal(bo.docs["x.connections"], undefined, "Bo reads no own document: nothing connected, no stop");
   assert.ok(!JSON.stringify(bo).includes("invented: the account stopped"), "Bo's answer holds nothing of Ana's stop");
-  await assert.rejects(GET1(ctxOf(BO, { key: "x.connections" })), e => e.code === "not-found");
+  await assert.rejects(
+    GET1(ctxOf(BO, { key: "x.connections" })),
+    (/** @type {{ code?: string }} */ e) => e.code === "not-found"
+  );
 
   await PUT(ctxOf(BO, { key: "x.connections", body: { value: docWith("off"), base: null, gen: 2 } }));
-  const bo2 = (await GET(ctxOf(BO))).docs["x.connections"].d;
+  const boAgain = await GET(ctxOf(BO));
+  assert.ok(boAgain?.docs["x.connections"]);
+  const bo2 = boAgain.docs["x.connections"].d;
   assert.equal(bo2.accounts.li.state, "off");
   assert.deepEqual(bo2.log, []);
-  assert.equal(
-    (await GET(ctxOf(ANA))).docs["x.connections"].d.accounts.li.state,
-    "down",
-    "Bo's save leaves Ana's document as it was"
-  );
+  const anaAgain = await GET(ctxOf(ANA));
+  assert.ok(anaAgain?.docs["x.connections"]);
+  assert.equal(anaAgain.docs["x.connections"].d.accounts.li.state, "down", "Bo's save leaves Ana's document as it was");
 
   const team2 = await TEAM(ctxOf(ANA));
   assert.deepEqual(team2.people, {

@@ -15,16 +15,19 @@ import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.mjs";
 import { createAppRouter } from "../router.mjs";
 import * as PF from "./person-files.mjs";
 import { loadPersonFiles } from "../../../scripts/load-person-files.mjs";
-
+import { portOf } from "../../port-of.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOADER = path.resolve(here, "../../../scripts/load-person-files.mjs");
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-files" };
+/** @type {{ [name: string]: string }[]} */
+const SIGNED_OUT = [{}, { "x-vibe-auth-via": "session" }];
 const BASE = "/api/v3/copy";
 const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
 let scratch, db, server, base, root, tmp;
 
 /* ---- invented people: [id, first, last, removed, emails, linkedin] ---- */
+/** @type {[string, string, string, boolean, string[]?, string?][]} */
 const PEOPLE = [
   ["candidate:7101", "Élodie", "Marchetti-Vaux", false, ["Elodie.MV@invented.test"]],
   ["candidate:7102", "Tobias", "Quernstrom", false, [], "https://www.linkedin.com/in/tobias-quernstrom-77/"],
@@ -147,6 +150,7 @@ const fileRows = async () =>
       "select key, length(value::text) as len from app_state where left(key, 20) = '@server/person-file.' order by key"
     )
   ).rows;
+/** @param {string} p @param {{ [name: string]: string }} [headers] */
 const get = async (p, headers = PERSON) => {
   const r = await fetch(base + p, { headers });
   const body = Buffer.from(await r.arrayBuffer());
@@ -174,19 +178,15 @@ before(async () => {
   fs.symlinkSync(path.join(here, "../routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "person-files-in-"));
 });
 after(async () => {
   cap.restore();
   mode(savedMode);
-  if (server)
-    await new Promise(r => {
-      server.closeAllConnections();
-      server.close(r);
-    });
+  if (server) await new Promise(r => server.close(() => r(undefined)).closeAllConnections());
   for (const d of [root, tmp]) if (d) fs.rmSync(d, { recursive: true, force: true });
   if (scratch) await scratch.drop();
 });
@@ -361,6 +361,7 @@ const indexOfPeople = () =>
 test("A3 the matching rule on the file's text: an email of one person; an email of two; a LinkedIn address; a name in the first 60 words; a short name; no text", () => {
   const index = indexOfPeople(),
     filler = n => Array.from({ length: n }, (_, i) => `word${"abcdefghij"[i % 10]}`).join(" ");
+  /** @type {[string | null, { person?: string, by?: string, reason?: string }, string][]} */
   const cases = [
     [
       "Consultant profile\nContact: elodie.mv@INVENTED.test, +99 000",
@@ -629,7 +630,8 @@ test("A4 the loader as a command, with the readers the repository ships on real 
       await get(`${BASE}/person/file?id=${(await get(`${BASE}/person/files?person=candidate:7107`)).json.files[0].id}`)
     ).body.equals(fs.readFileSync(path.join(dir, "cf_9103_1.pptx")))
   );
-  for (const [args, why] of [
+  /** @type {[string[], string][]} */
+  const refused = [
     [[], "no folder"],
     [[dir, "--unmatched"], "--unmatched with no file"],
     [[dir, "--limit-mb", "0"], "--limit-mb 0"],
@@ -637,7 +639,8 @@ test("A4 the loader as a command, with the readers the repository ships on real 
     [[dir, "--only", path.join(tmp, "missing.txt")], "--only file missing"],
     [[path.join(dir, "missing")], "no such folder"],
     [[dir, "--other"], "an unknown option"]
-  ]) {
+  ];
+  for (const [args, why] of refused) {
     assert.equal(spawnSync(process.execPath, [LOADER, ...args], { env, encoding: "utf8" }).status, 2, why);
   }
   fs.writeFileSync(onlyFile, "candidate:7107\nElodie\n");
@@ -658,7 +661,7 @@ test("A5 who may call: no sign-in, or a session with no user id, is refused on b
   const f = FILE.pdf(2000, 31);
   await PF.savePersonFile(db, { person: "candidate:7101", name: "Elodie.pdf", bytes: f, at: "2026-12-01" });
   for (const p of [`${BASE}/person/files?person=candidate:7101`, `${BASE}/person/file?id=${sha16(f)}`]) {
-    for (const h of [{}, { "x-vibe-auth-via": "session" }]) {
+    for (const h of SIGNED_OUT) {
       const r = await get(p, h);
       assert.deepEqual([r.status, r.json && r.json.error.code], [401, "unauthenticated"], `${p} ${JSON.stringify(h)}`);
       assert.ok(

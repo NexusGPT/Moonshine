@@ -92,7 +92,7 @@ test("N3 a refused guard builds nothing and logs one line with the numbers", asy
 test("N4 one build at a time per PROCESS: a second database asking while a build runs gets the building answer, no second build", async () => {
   forgetIndex();
   let builds = 0,
-    release;
+    release = () => {};
   const build = () => {
     builds++;
     return new Promise(res => {

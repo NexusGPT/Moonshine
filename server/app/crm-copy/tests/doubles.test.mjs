@@ -25,7 +25,7 @@ after(async () => {
 const BY = "u-invented";
 const ROWS = "select count(*) as n from app_state where left(key, 20) = '@server/crm-doubles.'";
 const rowCount = async () =>
-  (await db.query("select to_regclass('app_state') as t")).rows[0].t ? (await db.query(ROWS)).rows[0].n : 0;
+  (await db.query("select to_regclass('app_state') as t")).rows[0].t ? Number((await db.query(ROWS)).rows[0].n) : 0;
 const tables = async () =>
   (await db.query("select tablename from pg_tables where schemaname = 'public' order by 1")).rows.map(r => r.tablename);
 
@@ -370,7 +370,7 @@ test("4 'the same person': the pair leaves the list and the person is linked, by
       linkedin: "https://www.linkedin.com/in/garrick-elsewhere-3"
     })
   ]);
-  const d = resultOf(a, "y-1").doubtful.find(x => x.id === "candidate:9005");
+  const d = resultOf(a, "y-1").doubtful.find(x => x.id === "candidate:9005") ?? assert.fail("no pair");
   const done = await D.decidePair(db, d.pair, "same", BY);
   assert.deepEqual(done.link, { id: "candidate:9005", kind: "candidate", crmNumber: "9005", via: "decision" });
   assert.ok(!(await D.listPairs(db, { offset: 0, limit: 50 })).pairs.some(p => p.pair === d.pair));
@@ -565,11 +565,11 @@ test("4 a link by a shared mail is one line and waits on the list; 'two people' 
     0,
     "never proposed again"
   );
-  const d = (
-    await db.query(
-      "select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'"
-    )
-  ).rows[0].value;
+  /** @type {import("../../db/database.mjs").Rows<{ value: { decision: string, outcome: string } }>} */
+  const { rows: decided } = await db.query(
+    "select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'"
+  );
+  const d = decided[0].value;
   assert.deepEqual([d.decision, d.outcome], ["same", "merged"]);
   assert.equal(
     (
@@ -677,7 +677,7 @@ test("a person's age, gender, origin, religion, health, family, picture or civil
 
 test("a wrong input is refused with the field's name", async () => {
   const bad = (fn, field) =>
-    assert.rejects(Promise.resolve().then(fn), e => e instanceof D.Invalid && e.field === field, field);
+    assert.rejects(Promise.resolve().then(fn), e => e instanceof D.Invalid && Reflect.get(e, "field") === field, field);
   await bad(() => D.parseCheck({}), "people");
   await bad(() => D.parseCheck({ people: [] }), "people");
   await bad(() => D.parseCheck({ people: "x" }), "people");
@@ -789,6 +789,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
   const mine = cap.lines.filter(l => l.startsWith("[crm-doubles]"));
   assert.ok(mine.length >= 10, `the work logged ${mine.length} lines`);
   for (const l of mine) assert.match(l, /^\[crm-doubles\] [a-z-]+: [a-z-]+( [a-zA-Z]+=\d+)*$/, "route, code, counts");
+  /** @type {import("../../db/database.mjs").Rows<{ key: string }>} */
   const { rows } = await db.query("select key from app_state where left(key, 20) = '@server/crm-doubles.'");
   assert.ok(rows.length > 10);
   for (const r of rows) {
@@ -799,6 +800,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
     );
     for (const s of secrets) assert.ok(!r.key.toLowerCase().includes(s), `a key holds "${s}"`);
   }
+  /** @type {import("../../db/database.mjs").Rows<{ t: string }>} */
   const { rows: vals } = await db.query(
     "select value::text as t from app_state where left(key, 20) = '@server/crm-doubles.'"
   );

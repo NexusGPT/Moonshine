@@ -129,7 +129,9 @@ export default function create({ env = process.env } = {}) {
         return { state: "connected" };
       }
     },
-    start: async (/** @type {{ jobs: { name: string }[], run: JobFn }} */ { jobs: list, run: fn }) => {
+    start: async (
+      /** @type {{ jobs: { name: string, everyMinutes?: number }[], run: JobFn }} */ { jobs: list, run: fn }
+    ) => {
       jobs = new Set(list.map(j => j.name));
       run = fn;
       return { running: [...jobs] };

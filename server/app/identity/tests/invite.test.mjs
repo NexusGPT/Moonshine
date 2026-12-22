@@ -20,7 +20,7 @@ import { invitationCheck } from "../invitations.mjs";
 import { readPersonByIdentity } from "../person-query.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
@@ -28,7 +28,10 @@ const PASSWORD = "Invented-pass-6631!";
 
 let adminUrl, scratch, url, db, raw, server, base, local, lead, teamId;
 
+/** @param {string} method @param {string} p
+    @param {{ cookie?: string | null, body?: unknown, headers?: { [name: string]: string } }} [o] */
 async function call(method, p, { cookie, body } = {}) {
+  /** @type {{ [name: string]: string }} */
   const h = { origin: base };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -54,6 +57,7 @@ before(async () => {
   assert.ok(adminUrl, "DATABASE_URL is not set: this test needs the local Postgres");
   scratch = await testScratchDb({ adminUrl, prefix: "ms_scratch_coreid_i" });
   url = scratch.url;
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -61,12 +65,12 @@ before(async () => {
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   local = createLocal({
     settings: null,
-    env: { DATABASE_URL: url, PORT: String(server.address().port) },
+    env: { DATABASE_URL: url, PORT: String(portOf(server)) },
     mayJoin: invitationCheck(db)
   });
   useSignIn(local, "local");
@@ -75,7 +79,7 @@ before(async () => {
     app,
     signIn: local,
     productName: "Invented Product",
-    env: { PORT: String(server.address().port) }
+    env: { PORT: String(portOf(server)) }
   });
   const up = await signUp("lena.lead@example.com", "Lena Lead");
   assert.equal(up.status, 200, JSON.stringify(up.body));
@@ -91,7 +95,7 @@ after(async () => {
     if (server)
       await new Promise(ok => {
         server.closeAllConnections?.();
-        server.close(ok);
+        server.close(() => ok(undefined));
       });
     await local?.close?.();
     if (raw) await raw.end();

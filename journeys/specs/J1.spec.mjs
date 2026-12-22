@@ -42,7 +42,12 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     existsSync(path.join(copy, "README.md")) ? readFileSync(path.join(copy, "README.md"), "utf8") : "";
   const password = `invented-pass-${ids.next()}`;
   const account = { name: "Noor Example", email: "noor@example.com" };
+  /** @type {{ started: Awaited<ReturnType<typeof app.startCopy>> | null, command: string, db: ReturnType<typeof plantFor> | null, needName: string, keyBoxes: number, countsAtStart: { people: number, needs: number, clients: number, sequences: number } | null }} */
   const state = { started: null, command: "", db: null, needName: "", keyBoxes: 0, countsAtStart: null };
+  const dbOf = () => {
+    if (!state.db) throw new Error("J1: the copy's database is read before J1#2 started the copy");
+    return state.db;
+  };
 
   const keyBoxCount = async () => page.locator("input[data-cc-key], input[aria-label^='API key of']").count();
 
@@ -93,11 +98,11 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     ).toBeVisible();
 
     const counts = async () => ({
-      people: (await state.db.sql("select value from app_state where key = 'data'"))[0]?.value,
-      needs: (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value,
-      clients: (await state.db.sql("select count(*)::int as n from crm_company"))[0].n,
-      contacts: (await state.db.sql("select count(*)::int as n from crm_contact"))[0].n,
-      sequences: (await state.db.sql("select value from app_state where key = 'x.sequences'"))[0]?.value
+      people: (await dbOf().sql("select value from app_state where key = 'data'"))[0]?.value,
+      needs: (await dbOf().sql("select value from app_state where key = 'x.needs'"))[0]?.value,
+      clients: (await dbOf().sql("select count(*)::int as n from crm_company"))[0].n,
+      contacts: (await dbOf().sql("select count(*)::int as n from crm_contact"))[0].n,
+      sequences: (await dbOf().sql("select value from app_state where key = 'x.sequences'"))[0]?.value
     });
     // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.js get); the sequences document is { list, ... }
     const listOf = v => {
@@ -170,7 +175,9 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#3", async () => {
     expect(typeof app.startCopy, `J1#3: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    await page.goto(state.started.url);
+    const copyStarted = state.started;
+    if (!copyStarted) throw new Error("J1: J1#3 needs the copy that J1#2 started");
+    await page.goto(copyStarted.url);
     // WELCOME. Real screen today: public/app/ui/screen-welcome.js:60-96 is the Nexus first sign-in (fields [data-w-name] and a unit, button [data-w-create]); it has no
     // e-mail box, no password box and no "Create the first account" (local accounts: a part not built yet). The row's words are kept; finding 12 of HANDOFF.md.
     // before the act: any app address leads back to Welcome (T6)
@@ -205,7 +212,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     ).toBeVisible();
     // the account: the sign-in library's "user" row (migration 0008), the administrator; the password is kept only as the library's hash in "account"
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
-    const usersOf = () => state.db.sql('select id, administrator from "user" where email = $1', [account.email]);
+    const usersOf = () => dbOf().sql('select id, administrator from "user" where email = $1', [account.email]);
     await expect
       .poll(async () => (await usersOf()).length, {
         message: "J1: expected: Home opens, signed in as the administrator"
@@ -216,7 +223,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await expect
       .poll(
         async () => {
-          const kept = await state.db.sql('select password from "account" where "userId" = $1', [users[0].id]);
+          const kept = await dbOf().sql('select password from "account" where "userId" = $1', [users[0].id]);
           return kept.length > 0 && kept.every(k => !String(k.password ?? "").includes(password));
         },
         { message: "J1: expected: Home opens, signed in as the administrator" }
@@ -227,7 +234,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       .poll(
         async () =>
           (
-            await state.db.sql(
+            await dbOf().sql(
               "select t.name from membership ms join member m on m.id = ms.member_id join team t on t.id = ms.team_id where m.name = $1 and not m.sample",
               [account.name]
             )
@@ -324,7 +331,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#6", async () => {
     expect(typeof app.startCopy, `J1#6: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    const needsNow = async () => (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+    const needsNow = async () => (await dbOf().sql("select value from app_state where key = 'x.needs'"))[0]?.value;
     const listOf = v => {
       const d = v && typeof v === "object" && "d" in v ? v.d : v;
       return Array.isArray(d) ? d : (d?.needs ?? d?.items ?? []);
@@ -337,7 +344,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const needsBefore = await needsNow();
     // a run is the key RUN_KEY_RE of server/app/routes/v3/people-run.mjs; its people documents (<run>.p0, ...) are not runs
     const runsBefore = (
-      await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
+      await dbOf().sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
     )[0].n;
     // Criteria step: "Next" [data-s-next] (screen-newneed.js:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.js:11);
     // The row and this test take the screen's words since the signature. Weights are the range inputs input[data-s-w] (screen-newneed.js:678), their total in [data-s-wsum] (:693).
@@ -360,7 +367,9 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       await page.locator('[data-clarify="new"]').selectOption(how);
     }
     await expect(page.locator("[data-s-w]")).toHaveCount(2);
-    const weights = await page.locator("input[data-s-w]").evaluateAll(els => els.map(e => Number(e.value)));
+    const weights = await page
+      .locator("input[data-s-w]")
+      .evaluateAll(els => els.map(e => ("value" in e ? Number(e.value) : NaN)));
     expect(
       weights.reduce((a, b) => a + b, 0),
       `J1: expected: "The need is created"; the first search runs on the sample people search`
@@ -401,7 +410,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await expect
       .poll(
         async () =>
-          JSON.stringify((await state.db.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? {}),
+          JSON.stringify((await dbOf().sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? {}),
         { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }
       )
       .toContain(state.needName);
@@ -409,9 +418,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       .poll(
         async () =>
           (
-            await state.db.sql(
-              "select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"
-            )
+            await dbOf().sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
           )[0].n,
         { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }
       )
@@ -444,6 +451,6 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       page.locator(".o01sr-row").filter({ hasText: state.needName }).locator(".o01sr-fd b"),
       "J1: expected: the need's search counts its people"
     ).toHaveText(String(inTable));
-    await state.db.close();
+    await dbOf().close();
   });
 });

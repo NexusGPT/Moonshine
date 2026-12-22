@@ -39,6 +39,7 @@ async function seedScoresWithNoLevel() {
   const { recomputeScores } = await import("../recompute-scores.mjs");
   const { readNeedData } = await import("../read-need-data.mjs");
   const data = await readNeedData(s.db, { memberId: LENA, role: "member", teamId: null, needId: NEED });
+  assert.ok(data);
   await s.db.transaction(tx =>
     recomputeScores(tx, { needId: NEED, people: data.people, scores: [], levels: [], now: new Date() })
   );
@@ -121,6 +122,7 @@ describe("api-calibration", () => {
     const d = (await screen("calibration")).body.data;
     assert.equal(d.state, "done");
     assert.deepEqual([d.progress.answered, d.progress.needed], [10, 10], "10 of 10 answered");
+    assert.ok(last);
     assert.ok(last.body.screens.includes("people") && last.body.changes.some(c => c.record === "score"));
     const rows = await levelRows();
     assert.equal(rows.length, 8, `8 factor levels: ${JSON.stringify(rows)}`);

@@ -273,7 +273,10 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(popup(), m).toBeVisible();
     const layer = await page.locator(sel("popupLayer")).evaluate(e => {
       const c = getComputedStyle(e, "::backdrop");
-      return { blur: c.backdropFilter || c.webkitBackdropFilter, bg: c.backgroundColor };
+      return {
+        blur: c.backdropFilter || ("webkitBackdropFilter" in c ? c.webkitBackdropFilter : undefined),
+        bg: c.backgroundColor
+      };
     });
     expect(layer.blur, m + " (the page behind is blurred)").toMatch(/blur/);
     expect(layer.bg, m + " (and darkened)").toMatch(/rgba/);

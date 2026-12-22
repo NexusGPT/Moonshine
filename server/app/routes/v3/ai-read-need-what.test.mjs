@@ -11,6 +11,7 @@ const NAME = "read-need";
 const BODY = {
   text: "Invented job text: a tunnel works planner in Namur, a site safety pass is required, rail projects a plus."
 };
+/** @type {import("zod").infer<typeof readNeedOutputSchema>} */
 const WITH = {
   noNeed: false,
   title: "Tunnel works planner",

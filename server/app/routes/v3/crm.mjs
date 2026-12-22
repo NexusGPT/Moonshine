@@ -29,7 +29,8 @@
    Log lines name the route and the error code only: never a body, an email, a phone or a record text (rule 3). */
 
 /** @import { Ctx } from "../../router.mjs" */
-/** @import { Caller } from "../../identity/caller.mjs" */
+/** @import { Caller, CallerCtx } from "../../identity/caller.mjs" */
+/** What the CRM routes read of a request: no response and no database, so a test can hand in just these. @typedef {Pick<Ctx, "readJson" | "fail" | "query" | "twin" | "requestId"> & Pick<CallerCtx, "req">} CrmCtx */
 import { z } from "zod";
 import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -61,7 +62,7 @@ export const REASONS = Object.freeze({
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;
 
 /** The signed-in caller (resolveCaller's answer), else ctx.fail. */
-async function caller(/** @type {Ctx} */ ctx) {
+async function caller(/** @type {CrmCtx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the CRM");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -82,8 +83,14 @@ const listFields = {
     .nullish()
     .transform(p => p ?? 1)
 };
+/**
+ * @template {string} V
+ * @param {string} field
+ * @param {[V, ...V[]]} values
+ */
+const enumOf = (field, values) => z.enum(values, { error: `${field} is ${values.map(v => `"${v}"`).join(" or ")}` });
 const choiceOf = (/** @type {string} */ field, /** @type {[string, ...string[]]} */ values) => ({
-  [field]: z.enum(values, { error: `${field} is ${values.map(v => `"${v}"`).join(" or ")}` })
+  [field]: enumOf(field, values)
 });
 /** The body of a list read: { state|kind, q, page }, a choice first when the read has one. */
 const listBody = (/** @type {[] | [string, [string, ...string[]]]} */ ...choice) =>
@@ -96,7 +103,7 @@ const withinOf = (/** @type {{ withinDays?: unknown }} */ b) => b.withinDays ?? 
 export const peopleReadBodySchema = z
   .object(
     {
-      ...choiceOf("kind", ["candidates", "bench", "soon", "bench-soon"]),
+      kind: enumOf("kind", ["candidates", "bench", "soon", "bench-soon"]),
       ...listFields,
       withinDays: z.unknown().optional()
     },
@@ -131,7 +138,7 @@ function source() {
 
 /** Runs one read; a CRM failure is { available: false } with no data, an invalid id is a 400. */
 async function guarded(
-  /** @type {Ctx} */ ctx,
+  /** @type {CrmCtx} */ ctx,
   /** @type {string} */ name,
   /** @type {string} */ mode,
   /** @type {() => Promise<object>} */ run
@@ -155,12 +162,12 @@ async function guarded(
 /** A data route: caller, request, mode; then the read (which also gets the caller).
     @template Req @param {string} method @param {string} sub @param {string} name
     @param {{ body: z.ZodType<Req>, request?: undefined, run: (deps: Parameters<typeof readNeeds>[0], req: Req, who: Caller) => Promise<object> }
-      | { request: (ctx: Ctx) => Req, body?: undefined, run: (deps: Parameters<typeof readNeeds>[0], req: Req, who: Caller) => Promise<object> }} read */
+      | { request: (ctx: CrmCtx) => Req, body?: undefined, run: (deps: Parameters<typeof readNeeds>[0], req: Req, who: Caller) => Promise<object> }} read */
 function dataRoute(method, sub, name, read) {
   return {
     method,
     path: `${BASE}/${sub}`,
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {CrmCtx} */ ctx) => {
       const who = await caller(ctx);
       const req = read.body ? await bodyOf(ctx, read.body) : read.request(ctx);
       const s = source();
@@ -171,7 +178,7 @@ function dataRoute(method, sub, name, read) {
 }
 
 /** The `id` of the query, checked by its id rule before any call (a wrong id is a 400 in every mode). */
-const idOf = (/** @type {Ctx} */ ctx, /** @type {(id: string) => unknown} */ rule) => {
+const idOf = (/** @type {CrmCtx} */ ctx, /** @type {(id: string) => unknown} */ rule) => {
   const id = ctx.query?.get?.("id");
   if (typeof id !== "string" || !id.trim()) ctx.fail("invalid", "id is required", "id");
   try {
@@ -186,7 +193,7 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {CrmCtx} */ ctx) => {
       await caller(ctx);
       const s = source();
       return s.stop ?? { mode: s.mode, available: true, reason: null };
@@ -197,7 +204,7 @@ export const routes = [
     run: async (deps, req) => readNeeds(deps, req)
   }),
   dataRoute("GET", "need", "need", {
-    request: (/** @type {Ctx} */ ctx) => idOf(ctx, needKey),
+    request: (/** @type {CrmCtx} */ ctx) => idOf(ctx, needKey),
     run: async (deps, id) => ({ need: await readNeed(deps, id) })
   }),
   dataRoute("POST", "people", "people", {
@@ -205,11 +212,11 @@ export const routes = [
     run: async (deps, req) => readPeople(deps, req)
   }),
   dataRoute("GET", "person", "person", {
-    request: (/** @type {Ctx} */ ctx) => idOf(ctx, personKey),
+    request: (/** @type {CrmCtx} */ ctx) => idOf(ctx, personKey),
     run: async (deps, id) => ({ person: await readPerson(deps, id) })
   }),
   dataRoute("GET", "history", "history", {
-    request: (/** @type {Ctx} */ ctx) => idOf(ctx, personKey),
+    request: (/** @type {CrmCtx} */ ctx) => idOf(ctx, personKey),
     run: async (deps, id) => ({ history: await readHistory(deps, id) })
   }),
   dataRoute("POST", "clients", "clients", {

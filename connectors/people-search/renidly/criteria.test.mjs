@@ -35,6 +35,7 @@ const row = (n, over = {}) => ({
   languages: [],
   ...over
 });
+/** @param {unknown[]} rows @param {string | null} [cursor] */
 const pageOf = (rows, cursor = null) => ({
   status: 200,
   body: {
@@ -197,7 +198,7 @@ test("the paid switch and the key are search()'s: off or without a key nothing i
   await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: [] }) }), { code: "invalid" });
   assert.equal(S.calls.length, 0);
   await c.searchCriteria({ criteria: criteria() });
-  assert.equal(S.calls.at(-1).key, KEY, "the environment's key in the header, as search() sends it");
+  assert.equal(S.calls[S.calls.length - 1].key, KEY, "the environment's key in the header, as search() sends it");
 });
 
 test("a failed call keeps the page as it was: the same page asked again reads from the same place", async () => {

@@ -3,21 +3,26 @@
    version then gets the state route's 409 and the current document, so a job never overwrites a person's change
    and a person's later save never drops what a job wrote without being told. */
 
-/** @import { Database } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
+/** @import { StoredDocs } from "./stored-docs.ts" */
 import { ensureState } from "../crm-copy/schema.mjs";
 
 const TRIES = 4;
 export const JOB_WRITER = "schedule";
 
-export async function readDoc(/** @type {Database} */ db, /** @type {string} */ key) {
+/** @template {keyof StoredDocs} K @param {Queryable} db @param {K} key @returns {Promise<{ value: StoredDocs[K], at: string } | null>} */
+export async function readDoc(db, key) {
   await ensureState(db);
+  /** @type {Rows<{ value: StoredDocs[K], at: string }>} */
   const { rows } = await db.query("select value, updated_at::text as at from app_state where key = $1", [key]);
   return rows[0] ? { value: rows[0].value, at: rows[0].at } : null;
 }
 
 /** change(value) answers the new value, or null to write nothing; it is called again on the current value when
-    another writer came first. Answers the value written, or null when nothing was written. */
-export async function updateDoc(/** @type {Database} */ db, /** @type {string} */ key, change) {
+    another writer came first. Answers the value written, or null when nothing was written.
+    @template {keyof StoredDocs} K @param {Queryable} db @param {K} key
+    @param {(value: StoredDocs[K]) => StoredDocs[K] | null} change @returns {Promise<StoredDocs[K] | null>} */
+export async function updateDoc(db, key, change) {
   for (let i = 0; i < TRIES; i++) {
     const cur = await readDoc(db, key);
     if (!cur) return null;

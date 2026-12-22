@@ -84,7 +84,8 @@ export async function storeSnapshot(/** @type {Database} */ db) {
 export function counting(/** @type {Database} */ db) {
   const w = {
     n: 0,
-    query: (/** @type {Parameters<Database["query"]>} */ ...a) => {
+    /** @type {Database["query"]} */
+    query: (...a) => {
       w.n += 1;
       return db.query(...a);
     }

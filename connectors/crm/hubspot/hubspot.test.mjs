@@ -13,7 +13,7 @@ const noCall = () => {
 };
 const hubspot = own => createHubspot({ fetch: noCall, own });
 const INVENTED_KEY = "invented-pat-na1-0000-hubspot-test-key"; /* invented, key-shaped */
-const isError = code => e => e.name === "ConnectorError" && e.code === code;
+const isError = code => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === code;
 
 /** Every page of a listing, from the first to the one whose next is null. */
 async function allPages(fn) {

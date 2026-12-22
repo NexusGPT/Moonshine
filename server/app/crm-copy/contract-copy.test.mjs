@@ -78,8 +78,11 @@ after(async () => {
 
 const people = async () =>
   (await db.query("select id, first_name, last_name, removed_at from crm_person order by id")).rows;
-const lastRun = async () =>
-  (await db.query("select state, progress from crm_sync_run order by started_at desc limit 1")).rows[0];
+const lastRun = async () => {
+  /** @type {import("../db/database.mjs").Rows<{ state: string, progress: import("./contract-copy.mjs").Progress }>} */
+  const { rows } = await db.query("select state, progress from crm_sync_run order by started_at desc limit 1");
+  return rows[0];
+};
 
 test("two pages of people are copied, a second run doubles nothing, a line gone is marked removed, a page that throws counts as failed", async () => {
   const fx = createFixtureCrm({
@@ -140,11 +143,11 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
   assert.equal((await people()).filter(p => p.removedAt).length, 1, "a list with a failed page marks nothing removed");
 
   const broken = createFixtureCrm({ failPage: 1 });
-  broken.connector.listClients = async () => {
+  const unavailable = async () => {
     throw Object.assign(new Error("x"), { code: "unavailable" });
   };
-  broken.connector.listNeeds = broken.connector.listClients;
-  const none = createContractCopy({ db, name: "fixture", connector: broken.connector, log: l => lines.push(l) });
+  const brokenConnector = { ...broken.connector, listClients: unavailable, listNeeds: unavailable };
+  const none = createContractCopy({ db, name: "fixture", connector: brokenConnector, log: l => lines.push(l) });
   await none.start({ kind: "manual" });
   await none.idle();
   run = await lastRun();
@@ -192,10 +195,12 @@ test("stop and resume: the run resumes at the connector's cursor", async () => {
   const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
   const copy = createContractCopy({ db, name: "fixture", connector: fx.connector, log: () => {} });
   const s = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(s.started);
   await copy.runLoop(s.id, { maxSteps: 2 });
   await copy.stop();
   assert.equal((await lastRun()).state, "stopped");
   const again = await copy.start({ kind: "manual" });
+  assert.ok(again.started);
   assert.equal(again.id, s.id, "the same run");
   await copy.idle();
   const run = await lastRun();

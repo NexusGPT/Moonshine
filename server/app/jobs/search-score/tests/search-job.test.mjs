@@ -22,7 +22,7 @@ import { startSearchJob, launchJob, resumeOpenJobs, createSteps } from "../index
 import { loadNeedContext } from "../need-context.mjs";
 import { samplePeople } from "../sources.mjs";
 import { TIME_ZONE } from "../constants.mjs";
-
+import { portOf } from "../../../../port-of.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATE = join(HERE, "../../../migrations/run.mjs");
 const CHILD = join(HERE, "_child-run.mjs");
@@ -146,17 +146,17 @@ describe("search job", () => {
     [member, otherMember] = members;
     const router = await createAppRouter({ db, twin: true });
     server = http.createServer((req, res) =>
-      router.handle(req, res, new URL(req.url, `http://127.0.0.1:${routerPort}`))
+      router.handle(req, res, new URL(req.url ?? "/", `http://127.0.0.1:${routerPort}`))
     );
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    routerPort = server.address().port;
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    routerPort = portOf(server);
   });
 
   after(async () => {
     // Let every job end before the database goes.
     const open = db ? await count("select count(*)::int as n from search_job where status in ('queued','running')") : 0;
     if (open) await new Promise(r => setTimeout(r, 3000));
-    if (server) await new Promise(r => server.close(r));
+    if (server) await new Promise(r => server.close(() => r(undefined)));
     if (db) await db.close();
     if (!scratchName) return;
     const admin = new pg.Client({ connectionString: adminUrl });
@@ -349,11 +349,13 @@ describe("search job", () => {
     const needId = await newNeed();
     const ctx = await loadNeedContext(db, needId);
     const mustHave = ctx.criteria.find(c => c.priority === "must-have");
+    assert.ok(mustHave);
     const contradicted = "test-person-03";
     const steps = createSteps({
       runStep: async (name, input) => {
         const o = await judge(name, input);
         if (!input.profileLines.some(l => l.includes("CONTRADICT"))) return o;
+        assert.ok(o.output && typeof o.output === "object" && "marks" in o.output && Array.isArray(o.output.marks));
         return {
           ...o,
           output: {

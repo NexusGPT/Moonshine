@@ -118,7 +118,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
   };
   const searchDoc = async () =>
     JSON.stringify((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? null);
-  const toJobDescription = async (request, m, text = null) => {
+  const toJobDescription = async (request, m, /** @type {string | null} */ text = null) => {
     await page.goto("/app/ui/index.html");
     await hit(page.locator(sel("homeNew")), m, "click");
     await hit(page.locator(sel("createNeed")), m, "click");
@@ -292,7 +292,10 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("popSheet")), m).toBeVisible();
     const layer = await page.locator(sel("popLayer")).evaluate(e => {
       const c = getComputedStyle(e);
-      return { blur: c.backdropFilter || c.webkitBackdropFilter, bg: c.backgroundColor };
+      return {
+        blur: c.backdropFilter || ("webkitBackdropFilter" in c ? c.webkitBackdropFilter : undefined),
+        bg: c.backgroundColor
+      };
     });
     expect(layer.blur, m + " (the window behind is blurred)").toMatch(/blur/);
     expect(layer.bg, m + " (and darkened)").toMatch(/rgba/);

@@ -18,5 +18,5 @@ export const fixtureJudge = ({ delayMs = 0, sample = false } = {}) => ({
 /** runStep(step, input) -> { output, sample } through the fixture judge. */
 export const judgeStep = opts => {
   const connector = fixtureJudge(opts);
-  return (step, input) => runStep(step, input, { settings: {}, connector });
+  return (step, input) => runStep(step, input, { settings: null, connector });
 };

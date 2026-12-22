@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { readNeedOutputSchema } from "../../../../src/contracts/index.mjs";
 import { writableNeed, NeedActionError } from "./need-access.mjs";
 import { actionDone, change, isoNow } from "./action-result.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { productName } from "../../../settings/load.mjs";
 
 export const NO_NEED_MESSAGE = `${productName()} found no client need in this text.`;
@@ -38,9 +39,10 @@ async function askStep(runStep, input) {
   try {
     got = await runStep(READ_NEED_STEP, input);
   } catch (e) {
-    const code = e?.code === "refused" ? "refused" : "unavailable";
+    const fault = faultOf(e);
+    const code = fault.code === "refused" ? "refused" : "unavailable";
     const reason =
-      e?.name === "StepError"
+      fault.name === "StepError"
         ? `the AI step ${READ_NEED_STEP} is not ready on this server`
         : code === "refused"
           ? `the AI step ${READ_NEED_STEP} refused the request`

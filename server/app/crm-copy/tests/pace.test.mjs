@@ -37,6 +37,12 @@ const stepClock = (t0 = 1_000_000) => {
     }
   };
 };
+/** What a step of the run saved (the pace, the call counts): a run before its first step has none, so a read asks first.
+    @template T @param {T | undefined} x @returns {T} */
+const need = x => {
+  assert.ok(x);
+  return x;
+};
 /** @param {string} id */
 const runRow = async id => {
   /** @type {import("../../db/database.mjs").Rows<{ state: string, progress: import("../run-state.mjs").Progress, cursor: { phase: string, object: string, page: number, after: string } }>} */
@@ -142,7 +148,10 @@ test("the cap alone: after 40 pauses in a row with no accepted call, slot throws
   for (let i = 0; i < 40; i++) pace.refused(await pace.slot());
   const t = await pace.slot();
   pace.refused(t);
-  await assert.rejects(pace.slot(), e => e instanceof PaceHalt && e.reason === "cap");
+  await assert.rejects(
+    pace.slot(),
+    e => e instanceof Error && e instanceof PaceHalt && "reason" in e && e.reason === "cap"
+  );
   assert.equal(pace.state().refused, 39 + 41);
 });
 
@@ -177,12 +186,12 @@ test("T-pace-1 300 full records against a CRM that accepts 60 a minute: done, 0 
   assert.ok(fake.refusals.length >= 1, "the pace went over the quota at least once (it rises after two clean minutes)");
   for (const r of fake.refusals) assert.ok(fake.answered.includes(r.key), `${r.key} was refused and never asked again`);
   assert.equal(fake.asked.length, fake.answered.length + fake.refusals.length, "total calls = answered + refused");
-  assert.deepEqual(Object.keys(progress.pace).sort(), ["ceiling", "pausedUntil", "perMinute", "refused"]);
-  assert.equal(progress.pace.refused, fake.refusals.length);
-  assert.ok(progress.pace.ceiling < 69, `the ceiling came down after a refusal: ${progress.pace.ceiling}`);
+  assert.deepEqual(Object.keys(need(progress.pace)).sort(), ["ceiling", "pausedUntil", "perMinute", "refused"]);
+  assert.equal(need(progress.pace).refused, fake.refusals.length);
+  assert.ok(need(progress.pace).ceiling < 69, `the ceiling came down after a refusal: ${need(progress.pace).ceiling}`);
   const minutes = (fake.clock.now() - t0) / 60000;
   console.error(
-    `T-pace-1: ${fake.asked.length} calls (${fake.refusals.length} refused, ${fake.answered.length} answered) in ${minutes.toFixed(1)} minutes of the clock; pace at the end ${JSON.stringify(progress.pace)}`
+    `T-pace-1: ${fake.asked.length} calls (${fake.refusals.length} refused, ${fake.answered.length} answered) in ${minutes.toFixed(1)} minutes of the clock; pace at the end ${JSON.stringify(need(progress.pace))}`
   );
 });
 
@@ -245,7 +254,7 @@ test("R5 a run reads its pace from the settings: 30 a minute, ceiling 30, every 
       `calls ${i - 1} and ${i} started ${fake.starts[i] - fake.starts[i - 1]} ms apart`
     );
   const { progress } = await runRow(end.id);
-  assert.deepEqual([progress.pace.perMinute, progress.pace.ceiling], [30, 30]);
+  assert.deepEqual([need(progress.pace).perMinute, need(progress.pace).ceiling], [30, 30]);
 });
 
 test("R7 progress.pace { perMinute, ceiling, pausedUntil, refused } is saved with each step", async () => {
@@ -263,10 +272,15 @@ test("R7 progress.pace { perMinute, ceiling, pausedUntil, refused } is saved wit
   const s = await startRun(engine);
   assert.equal((await runRow(s.id)).progress.pace, undefined, "no pace before the first step");
   await engine.runLoop(s.id, { maxSteps: 1 });
-  assert.deepEqual((await runRow(s.id)).progress.pace, { perMinute: 60, ceiling: 120, pausedUntil: null, refused: 0 });
+  assert.deepEqual(need((await runRow(s.id)).progress.pace), {
+    perMinute: 60,
+    ceiling: 120,
+    pausedUntil: null,
+    refused: 0
+  });
   fake.refuseNext(1);
   await engine.runLoop(s.id, { maxSteps: 1 });
-  const { pace } = (await runRow(s.id)).progress;
+  const pace = need((await runRow(s.id)).progress.pace);
   assert.deepEqual(
     [pace.perMinute, pace.ceiling, pace.refused],
     [36, 48, 1],
@@ -288,7 +302,9 @@ test("T-pace-5 the heartbeat moves during a pause: written at least every 30 s o
   });
   const clock = virtualClock();
   const beats = [];
+  /** @type {import("../schema.mjs").Database} */
   const watched = {
+    ...db,
     query: (sql, args) => {
       if (/^update crm_sync_run set heartbeat_at = now\(\) where id = \$1 and state = 'running'$/.test(sql))
         beats.push(clock.now());
@@ -341,7 +357,7 @@ test("T-pace-6 the cap: CRM refuses everything, the run ends stopped with rate-l
   assert.equal(row.progress.error, "rate-limited");
   assert.equal(fake.refusals.length, 41, "40 pauses, then the refusal that would start the 41st ends the run");
   assert.ok(fake.clock.now() - t0 >= 40 * 60000, "40 pauses of 60 s were waited");
-  assert.equal(row.progress.pace.refused, 41);
+  assert.equal(need(row.progress.pace).refused, 41);
   assert.deepEqual(await errorLines(), [], "no line and no page marked failed");
   for (const o of OBJECTS) assert.equal(row.progress.objects[o].pagesFailed, 0);
   assert.ok(
@@ -528,8 +544,8 @@ test("T-pace-10 CRM answers 422 to everything from the middle of a chunk: the ru
   );
   assert.equal(row.progress.details.opportunity.failed, 0);
   assert.deepEqual([row.cursor.phase, row.cursor.object], ["detail", "opportunity"]);
-  assert.equal(row.progress.calls.made, fake.asked.length);
-  assert.equal(row.progress.calls.failed, fake.failures.length);
+  assert.equal(need(row.progress.calls).made, fake.asked.length);
+  assert.equal(need(row.progress.calls).failed, fake.failures.length);
   assert.ok(
     fake.failures.length >= 10 && fake.failures.length <= 7 * 4 + 10,
     `${fake.failures.length} failed calls before the stop`
@@ -626,7 +642,7 @@ test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_RUN: the run stops with code budget after
   assert.equal(fake.asked.length, 50, "50 calls made, 2 refused ones included");
   let row = await runRow(end.id);
   assert.deepEqual(
-    [row.state, row.progress.error, row.progress.calls.made, row.progress.calls.refused],
+    [row.state, row.progress.error, need(row.progress.calls).made, need(row.progress.calls).refused],
     ["stopped", "budget", 50, 2]
   );
   assert.deepEqual(await errorLines(), []);
@@ -634,12 +650,12 @@ test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_RUN: the run stops with code budget after
   assert.equal((await engine.runLoop(end.id)).error, "budget");
   assert.equal(fake.asked.length, 100);
   row = await runRow(end.id);
-  assert.equal(row.progress.calls.made, 100, "the run's count goes on over its loops");
+  assert.equal(need(row.progress.calls).made, 100, "the run's count goes on over its loops");
   const free = engineOf(createSyncEngine, db, fake, {});
   assert.equal((await startRun(free)).id, end.id);
   assert.equal((await free.runLoop(end.id)).state, "done");
   assert.deepEqual(await copyCounts(db), fake.totals());
-  assert.equal((await runRow(end.id)).progress.calls.made, fake.asked.length);
+  assert.equal(need((await runRow(end.id)).progress.calls).made, fake.asked.length);
 });
 
 test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_DAY: counts every run of the day; a run stopped by it waits for the next day (UTC)", async () => {
@@ -668,7 +684,7 @@ test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_DAY: counts every run of the day; a run s
   assert.equal((await startRun(day, "manual")).id, second.id);
   assert.equal((await day.runLoop(second.id)).state, "done", "the next day the run goes on to its end");
   const { progress } = await runRow(second.id);
-  assert.deepEqual(Object.keys(progress.callsByDay).sort(), ["2026-12-06", "2026-12-07"]);
-  assert.equal(progress.callsByDay["2026-12-06"], 20);
-  assert.ok(progress.callsByDay["2026-12-07"] <= used + 20);
+  assert.deepEqual(Object.keys(need(progress.callsByDay)).sort(), ["2026-12-06", "2026-12-07"]);
+  assert.equal(need(progress.callsByDay)["2026-12-06"], 20);
+  assert.ok(need(progress.callsByDay)["2026-12-07"] <= used + 20);
 });

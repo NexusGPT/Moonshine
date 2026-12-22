@@ -81,11 +81,10 @@ async function firstTeam(/** @type {Ctx} */ ctx) {
       field
     );
   }
-  const name = String(account.name || "").trim() || String(account.email || caller.userId).split("@")[0];
+  const identity = caller.userId;
+  const name = String(account.name || "").trim() || String(account.email || identity).split("@")[0];
   try {
-    return await ctx.db.transaction(tx =>
-      createFirstTeam(tx, { identity: caller.userId, name, teamName: parsed.data.teamName })
-    );
+    return await ctx.db.transaction(tx => createFirstTeam(tx, { identity, name, teamName: parsed.data.teamName }));
   } catch (e) {
     if (e instanceof SettingsRefusal) return fail(ctx, e.code, e.message, e.field);
     throw e;

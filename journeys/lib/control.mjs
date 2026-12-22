@@ -35,8 +35,9 @@ export async function startControl({ restart, standIns = {} }) {
       return answer(404, {
         error: `no stand-in "${m[1]}" in this run (stand-ins: ${Object.keys(standIns).join(", ") || "none"})`
       });
-    if (s && req.method === "GET" && !m[2]) return answer(200, { url: s.url, running: s.running(), calls: s.calls() });
-    if (s && req.method === "POST" && m[2]) {
+    if (m && s && req.method === "GET" && !m[2])
+      return answer(200, { url: s.url, running: s.running(), calls: s.calls() });
+    if (m && s && req.method === "POST" && m[2]) {
       (m[2] === "/stop" ? s.stop() : s.start()).then(
         () => answer(200, { running: s.running() }),
         e => answer(500, { error: String(e?.message ?? e) })

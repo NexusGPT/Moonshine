@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+/** @import { NewNeedCriterion } from "../../../src/screen-types.ts" */
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const win = {};
@@ -20,12 +21,14 @@ test("only matching follow-ups retain their answers on a fresh reading", () => {
   ]);
   assert.equal(questions(held, undefined).length, 0);
 });
+/** @returns {NewNeedCriterion[]} */
+const criteriaList = () => [];
 const state = () => ({
   jd: "French required. Dutch preferred. Available within 30 days. No degree required.",
   ai: "ok",
   aiSample: true,
-  ac: [],
-  calls: [],
+  ac: criteriaList(),
+  calls: criteriaList(),
   w: {}
 });
 const kit = { ic: () => "", esc: s => s.replaceAll("<", "&lt;").replaceAll('"', "&quot;") };

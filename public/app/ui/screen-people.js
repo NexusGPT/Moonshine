@@ -3706,7 +3706,7 @@ export function start() {
           my = MY();
         if (s.v === 1 && s.d && Array.isArray(s.d.added))
           s.d.added.forEach((/** @type {Person} */ x) => {
-            if (x && x.id && !(my.added || []).some(y => y.id === x.id)) my.added.push(x);
+            if (x && x.id && !(my.added || []).some(y => y.id === x.id)) my.added = [...(my.added || []), x];
           });
       } catch (e) {
         /* the stored copy could not be read: save ours */

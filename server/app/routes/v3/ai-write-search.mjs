@@ -54,7 +54,7 @@ export const routes = [
       const fields = searchToFields(r.search, { required: SENTENCE_REQUIRED_GROUPS });
       const c = r.check;
       console.log(
-        `${LOG} req=${ctx.requestId} write-search: ${r.outcome} fields=${Object.keys(fields).length} groups=${fields.key ? fields.key.groups.length : 0} ms=${r.ms} check=${c.outcome} dropped=${c.dropped} added=${c.added} ms=${c.ms}`
+        `${LOG} req=${ctx.requestId} write-search: ${r.outcome} fields=${Object.keys(fields).length} groups=${fields.key?.groups?.length ?? 0} ms=${r.ms} check=${c.outcome} dropped=${c.dropped} added=${c.added} ms=${c.ms}`
       );
       return {
         available: true,

@@ -2,6 +2,7 @@
    and a local time is turned back into a moment by correcting for the zone's offset (twice, so a
    daylight-saving change between the guess and the answer is caught). */
 
+/** @type {Map<string, Intl.DateTimeFormat>} */
 const FORMATS = new Map();
 
 /** @param {string} timeZone */
@@ -26,8 +27,18 @@ function format(timeZone) {
 /** @param {number} ms @param {string} timeZone
     @returns {{ year: number, month: number, day: number, hour: number, minute: number, second: number }} */
 export function localParts(ms, timeZone) {
-  const out = {};
-  for (const p of format(timeZone).formatToParts(new Date(ms))) if (p.type !== "literal") out[p.type] = Number(p.value);
+  const out = { year: NaN, month: NaN, day: NaN, hour: NaN, minute: NaN, second: NaN };
+  for (const p of format(timeZone).formatToParts(new Date(ms))) {
+    switch (p.type) {
+      case "year":
+      case "month":
+      case "day":
+      case "hour":
+      case "minute":
+      case "second":
+        out[p.type] = Number(p.value);
+    }
+  }
   return out;
 }
 

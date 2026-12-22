@@ -171,7 +171,7 @@ test("a channel outside the four, an empty address or an empty text is refused w
   ]) {
     await assert.rejects(
       () => c.send(bad),
-      e => e.name === "ConnectorError" && e.code === "invalid",
+      e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === "invalid",
       JSON.stringify(bad)
     );
   }

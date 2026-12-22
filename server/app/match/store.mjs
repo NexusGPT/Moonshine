@@ -2,14 +2,14 @@
    A person marked removed is not indexed. A CV record counts only when it is SHOWN under its person (as the copy's CV route answers it: the
    person's list names the file, the file's own record and the CV record both name the person). */
 
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
 /** @import { Field, Index } from "./index.mjs" */
 /** @import { FactCtx } from "./facts.mjs" */
 /** The index this process keeps: the people's index, the dated context, the people with a shown CV.
     @typedef {{ I: Index, ctx: FactCtx, withCv: Set<number>, version: string | null, builtAt: string, ms: number, settings: { cvChars: number, joinedFields: Field[] } }} Built
     What memoryCheck answers. @typedef {{ ok: boolean, rss: number, gain: number, limit: number | null }} Memory
     The one index of this process, and the build in flight.
-    @typedef {{ db: Database, version: string, ready: Built | null, building: Promise<Built> | null }} Slot */
+    @typedef {{ db: Queryable, version: string, ready: Built | null, building: Promise<Built> | null }} Slot */
 import fs from "node:fs";
 import { copyVersion } from "../crm-copy/read/kept.mjs";
 import { buildIndex } from "./index.mjs";
@@ -58,14 +58,17 @@ export function settingsFrom(env = process.env) {
   const joined = String(env.APP_MATCH_JOINED ?? "")
     .split(",")
     .map(x => x.trim())
-    .filter(x => ["t", "s", "o", "c"].includes(x));
+    .filter(
+      /** @param {string} x @returns {x is Field} */
+      x => ["t", "s", "o", "c"].includes(x)
+    );
   return { cvChars: Number.isFinite(n) && n > 0 ? n : 0, joinedFields: joined };
 }
 /** @type {Readonly<{ cvChars: number, joinedFields: readonly Field[] }>} */
 export const MATCH_DEFAULTS = Object.freeze({ cvChars: 0, joinedFields: Object.freeze([]) });
 
 /** Reads the copy and builds { I, ctx, withCv: Set of person indexes, version, builtAt, ms, settings }. */
-/** @param {Database} db @param {{ version?: string | null, cvChars?: number, joinedFields?: readonly Field[], log?: (line: string) => void }} [options]
+/** @param {Queryable} db @param {{ version?: string | null, cvChars?: number, joinedFields?: readonly Field[], log?: (line: string) => void }} [options]
     @returns {Promise<Built>} */
 export async function buildMatchIndex(
   db,
@@ -83,9 +86,11 @@ export async function buildMatchIndex(
   /** @type {{ person: string | null, text?: string | null }[]} */
   let cvRows = [];
   try {
-    cvRows = (await db.query(cvChars > 0 ? SQL.cvs : SQL.cvPeople)).rows;
+    /** @type {Rows<{ person: string | null, text?: string | null }>} */
+    const got = await db.query(cvChars > 0 ? SQL.cvs : SQL.cvPeople);
+    cvRows = got.rows;
   } catch (e) {
-    if (!/app_state/.test(String(e.message))) throw e;
+    if (!/app_state/.test(String(e instanceof Error ? e.message : ""))) throw e;
   } /* no state table: no CV */
   const cv = new Map();
   for (const r of cvRows)
@@ -166,7 +171,9 @@ export const useGuard = fn => {
 };
 /** The index for this version of the copy: { ready } when built; { building: true } while a build runs (started when absent);
     { refused: true, ...numbers } when the memory guard says no (nothing is built). `wait`: return the build's promise. */
-/** @param {Database} db @param {{ wait?: boolean, build?: typeof buildMatchIndex, options?: ReturnType<typeof settingsFrom>, guard?: typeof GUARD, log?: (line: string) => void }} [how] */
+/** @param {Queryable} db @param {{ wait?: boolean, build?: typeof buildMatchIndex, options?: ReturnType<typeof settingsFrom>, guard?: typeof GUARD, log?: (line: string) => void }} [how]
+    @returns {Promise<{ ready: Built, building?: undefined, refused?: undefined } | { building: true, ready?: undefined, refused?: undefined }
+      | { refused: true, rss: number, gain: number, limit: number | null, ready?: undefined, building?: undefined }>} */
 export async function indexFor(
   db,
   { wait = false, build = buildMatchIndex, options = settingsFrom(), guard = GUARD, log = console.log } = {}
@@ -185,7 +192,7 @@ export async function indexFor(
   const m = guard();
   if (!m.ok) {
     log(
-      `[app:match] index not built: rss MB ${Math.round(m.rss / 1048576)}, expected gain MB ${Math.round(m.gain / 1048576)}, limit MB ${Math.round(m.limit / 1048576)}, share ${GUARD_SHARE}`
+      `[app:match] index not built: rss MB ${Math.round(m.rss / 1048576)}, expected gain MB ${Math.round(m.gain / 1048576)}, limit MB ${Math.round((m.limit ?? 0) / 1048576)}, share ${GUARD_SHARE}`
     );
     return { refused: true, rss: m.rss, gain: m.gain, limit: m.limit };
   }

@@ -57,7 +57,8 @@ const mondayOf = (/** @type {Date} */ d) => {
 const daysBetween = (/** @type {Date} */ a, /** @type {Date} */ b) =>
   Math.round((dayOf(b).getTime() - dayOf(a).getTime()) / DAY_MS);
 const mod = (/** @type {number} */ a, /** @type {number} */ n) => ((a % n) + n) % n;
-const valid = (/** @type {unknown} */ d) => d instanceof Date && !Number.isNaN(d.getTime());
+/** @param {unknown} d @returns {d is Date} */
+const valid = d => d instanceof Date && !Number.isNaN(d.getTime());
 
 /** The day of a "once" schedule: "2026-12-09", or the screen's "9 December" (this year of now). */
 /** @param {unknown} date @param {Date} now */
@@ -71,6 +72,7 @@ function onceDay(date, now) {
   return month < 0 ? null : new Date(now.getFullYear(), month, +m[1]);
 }
 
+/** @param {import("./stored-docs.ts").Schedule | null | undefined} f @param {{ since?: Date | null, now?: Date, anchor?: Date | null }} [o] */
 export function searchDue(f, { since, now, anchor } = {}) {
   if (!f || typeof f !== "object" || !valid(now)) return null;
   const t = hm(f.at);
@@ -89,6 +91,7 @@ export function searchDue(f, { since, now, anchor } = {}) {
   }
   const n = Number.isInteger(f.n) && f.n >= 1 ? f.n : 1;
   const base = valid(anchor) ? anchor : EPOCH_MONDAY;
+  /** @type {(day: Date) => boolean} */
   let ok;
   if (f.rep === "day" || f.rep === "hour") ok = day => f.rep === "hour" || mod(daysBetween(base, day), n) === 0;
   else if (f.rep === "week") {
@@ -132,9 +135,9 @@ export const inHours = (t, hours) => {
 export const zonePlace = zone => zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
 
 /** The record of one step of a person's run (sequences.mjs writes it).
-    @typedef {{ ch?: string, at?: string, on?: string, by?: string, dry?: boolean, failed?: string | boolean, already?: string, ref?: string }} StepRecord
+    @typedef {{ ch?: string, at?: string, on: string, by?: string, dry?: boolean, failed?: string | boolean, already?: string, ref?: string }} StepRecord
     One person's run of a sequence: the records of the steps taken so far, and whether they stopped or accepted the invitation.
-    @typedef {{ stopped?: unknown, accepted?: boolean, wait?: string, held?: string, steps?: { [step: number]: StepRecord | undefined } }} Run
+    @typedef {{ stopped?: unknown, accepted?: boolean, wait?: string, held?: string, steps?: { [step: number]: StepRecord } }} Run
     A sequence as the Sequences screen stores it (an item of x.sequences.list); only the steps are read here.
     @typedef {{ steps?: { d?: number | string, cond?: string | boolean }[] }} SequenceShape */
 

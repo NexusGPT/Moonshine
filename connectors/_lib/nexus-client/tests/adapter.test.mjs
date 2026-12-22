@@ -11,6 +11,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { startMockNexus, MOCK_FACTORS } from "../../../../journeys/fixtures/mock-nexus.mjs";
+import { NexusAdapterError } from "../errors.mjs";
 import { runTask, executeTool, ALL_VARS, configReport } from "../index.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +22,7 @@ const PORT = 8813;
 const KEY = "nxs_test_KEYCANARY_7f3a9c";
 
 const NEED_FILE = readdirSync(FIXTURES).find(f => /^need-.*\.txt$/.test(f));
+assert.ok(NEED_FILE);
 const NEED_TEXT = readFileSync(path.join(FIXTURES, NEED_FILE), "utf8");
 const PEOPLE = JSON.parse(readFileSync(path.join(FIXTURES, "people-search-contract-manager.json"), "utf8")).people;
 
@@ -97,6 +99,7 @@ after(() => {
 
 const rejectsWith = async (promise, code, includes) => {
   await assert.rejects(promise, err => {
+    assert.ok(err instanceof NexusAdapterError);
     assert.equal(err.name, "NexusAdapterError");
     assert.equal(err.code, code, `code: ${err.code} (${err.message})`);
     for (const piece of includes) assert.ok(err.message.includes(piece), `message "${err.message}" lacks "${piece}"`);

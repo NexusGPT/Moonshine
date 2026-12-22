@@ -55,7 +55,9 @@ async function fullSnapshot() {
 const total = async () => [...(await fullSnapshot()).keys()].length;
 const identityOf = async id =>
   (await db.query("select identity from member where id = $1", [id])).rows[0]?.nexusIdentity;
+/** @param {string} url @param {NodeJS.ProcessEnv} [extra] */
 const demoRun = (url, extra = {}) => {
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url, ...extra };
   delete env.APP_TWIN;
   if (!("APP_SEED_ALLOW_REMOTE" in extra)) delete env.APP_SEED_ALLOW_REMOTE;
@@ -165,7 +167,7 @@ describe("Moonshine seed: state demo and its additive door", () => {
     skip: process.env.APP_NAME_LIST ? false : "APP_NAME_LIST is not set"
   }, () => {
     const r = scan({ listPath: process.env.APP_NAME_LIST, root: ROOT });
-    const summary = r.lines.at(-1);
+    const summary = r.lines[r.lines.length - 1];
     assert.equal(r.code, 0, summary);
     assert.match(summary, /hits: 0$/);
   });
@@ -173,6 +175,7 @@ describe("Moonshine seed: state demo and its additive door", () => {
   it("T5 for the demo person, home, pipeline, people and candidate answer with data", async () => {
     const now = new Date();
     const p = await readPersonByIdentity(db, IDENT);
+    assert.ok(p?.member && p.team);
     assert.equal(p.member.id, DEMO_PERSON);
     assert.equal(p.role, "partner");
     assert.equal(p.team.id, DEMO_TEAM);
@@ -200,6 +203,7 @@ describe("Moonshine seed: state demo and its additive door", () => {
     const rec = await readCandidate(db, { memberId: DEMO_PERSON, needId: SAMPLE_NEED_ID, personId: "demo-p01" });
     assert.ok(rec.person && rec.row, "candidate: no person or row");
     const t = await readPersonByIdentity(db, `sample-${HOSTED_TEST_MEMBER.id}`);
+    assert.ok(t?.team);
     assert.equal(t.team.id, "team-delta");
     assert.equal(
       (await db.query("select count(*)::int as n from need where owner_member_id = $1", [HOSTED_TEST_MEMBER.id]))

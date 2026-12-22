@@ -14,6 +14,7 @@ import {
 
 const NOW = new Date();
 const LENA = "member-lena";
+/** @type {[string, { safeParse: (value: unknown) => { success: boolean } }][]} */
 const READS = [
   ["/api/screens/settings", settingsReadSchema],
   ["/api/screens/settings-alerts", settingsAlertsReadSchema],
@@ -75,10 +76,12 @@ test("T3 a caller with no person is refused 401 on each screen, with no data", a
 
 test("T4 the write actions take the probe-door person by the same rule (save-preference, set-onboarding-step)", async () => {
   const act = (name, body, headers) => call(s.base, "POST", `/api/actions/${name}`, { headers, body });
-  for (const [name, body] of [
+  /** @type {[string, { [field: string]: string | number }][]} */
+  const writes = [
     ["save-preference", { signature: "Lena Marivaux, door test" }],
     ["set-onboarding-step", { step: 1, status: "done" }]
-  ]) {
+  ];
+  for (const [name, body] of writes) {
     const refused = await act(name, body, CALLERS.none());
     assert.equal(refused.status, 401, `${name} with no person: ${JSON.stringify(refused.body)}`);
     const door = await act(name, body, CALLERS.door(LENA));

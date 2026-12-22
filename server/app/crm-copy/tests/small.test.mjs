@@ -70,6 +70,7 @@ test("T3 stop in the middle of the full records: no person is read twice", async
   const s = await startRun(engine);
   const part = await engine.runLoop(s.id, { maxSteps: 25 });
   assert.equal(part.ended, false);
+  /** @type {import("../../db/database.mjs").Rows<{ done: number }>} */
   const {
     rows: [mid]
   } = await db.query("select count(*) filter (where detail_synced_at is not null) as done from crm_person");
@@ -106,6 +107,7 @@ test("T4 one page fails once, one person always fails: the run ends done, the pe
   fake.failPersonAlways("candidate:42");
   const end = await fullRun(engine, "first");
   assert.equal(end.state, "done");
+  /** @type {import("../../db/database.mjs").Rows<{ object: string, crmId: string, code: string }>} */
   const { rows: errs } = await db.query("select object, crm_id, code from crm_sync_error");
   assert.equal(errs.length, 1, JSON.stringify(errs));
   assert.deepEqual([errs[0].object, errs[0].crmId], ["person", "candidate:42"]);
@@ -284,13 +286,15 @@ test("a failed full record is read again up to 3 times with half the parallel ca
 test("CRM_SYNC_PARALLEL sets how many people are read at once (default 3, 1 to 12), under the pace", async () => {
   /* A call takes 30 s on the test's clock and the pace starts one call a second: without the setting's limit up to 30 calls would be
      in flight at once. (Before the pace the default was 6; it is 3 since the pace control.) */
-  for (const [setting, max] of [
+  /** @type {[string | undefined, number][]} */
+  const settings = [
     ["2", 2 * 2],
     ["12", 2 * 12],
     [undefined, 2 * 3],
     ["99", 2 * 3],
     ["0", 2 * 3]
-  ]) {
+  ];
+  for (const [setting, max] of settings) {
     await scratch.empty();
     fake = createFakeCrm({ seed: 5, ...SMALL });
     fake.setLatency(30000);
@@ -303,6 +307,7 @@ test("CRM_SYNC_PARALLEL sets how many people are read at once (default 3, 1 to 1
 
 test("a client's contacts, a need's client and an action's client are linked after the run", async () => {
   await fullRun(engine, "first");
+  /** @type {import("../../db/database.mjs").Rows<{ contacts: number, needs: number, own: number, bad: number }>} */
   const {
     rows: [r]
   } = await db.query(`select count(*) filter (where about_kind = 'contact' and company_id is not null) as contacts,

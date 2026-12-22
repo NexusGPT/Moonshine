@@ -18,6 +18,7 @@ const APP = {
   }
 };
 
+/** @param {string} alt @param {typeof APP | null} [app] */
 function render(alt, app = APP) {
   const errors = [];
   const vc = new VirtualConsole();

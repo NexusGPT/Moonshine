@@ -15,7 +15,13 @@ const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const K = { esc, ic: () => "", kbd: () => "", toast() {} };
 const tick = () => new Promise(r => setImmediate(r));
 
-/** The page file in a context of its own: answers by address, the requests it made, the windows it opened, its timers. */
+/** @typedef {() => [number, unknown]} Answer what the fake server says to one address: the status and the JSON */
+/** @typedef {{ accounts: { [id: string]: { kind: string, state: string, real: boolean, paused?: boolean, lim: number[], rules: {} } }, log: never[] }} Drawing x.connections as the page saved it */
+/**
+ * The page file in a context of its own: answers by address, the requests it made, the windows it opened, its timers.
+ * @param {{ [address: string]: Answer }} answers
+ * @param {Drawing | null} [saved]
+ */
 function screen(answers, saved = null) {
   const asked = [],
     opened = [],
@@ -81,6 +87,7 @@ function screen(answers, saved = null) {
     press: (attr = "[data-cx-me]") => click({ target: { closest: sel => (sel.startsWith(attr) ? {} : null) } })
   };
 }
+/** @type {(state: string, extra?: { [field: string]: unknown }) => Answer} */
 const own =
   (state, extra = {}) =>
   () => [
@@ -102,6 +109,7 @@ const own =
       }
     }
   ];
+/** @type {(state: string, more?: { [address: string]: Answer }) => { [address: string]: Answer }} */
 const base = (state, more = {}) => ({
   "GET /api/v3/connections": () => [200, { cards: [], me: { admin: false } }],
   "GET /api/screens/connect-signin?a=li": own(state),
@@ -175,13 +183,15 @@ test("Connect asks the action for a link with the product only, opens it, and re
 });
 
 test("a server with no public address says so in plain words; a server not set up for sign-in says so too", async () => {
-  for (const [error, words] of [
+  /** @type {[{ code: string, message: string, field: string | null }, RegExp][]} */
+  const refusals = [
     [{ code: "unavailable", message: "set APP_PUBLIC_URL", field: "origin" }, /no public address yet/],
     [
       { code: "unavailable", message: "the environment variable APP_UNIPILE_DSN is not set", field: null },
       /not set up on this server yet/
     ]
-  ]) {
+  ];
+  for (const [error, words] of refusals) {
     const t = screen(
       base("not connected", {
         "POST /api/actions/connect-connection": () => [503, { ok: false, action: "connect-connection", error }]
@@ -222,6 +232,7 @@ const DRAWN = () => ({
   },
   log: []
 });
+/** @type {Answer} */
 const failing = () => [500, { error: { code: "internal", message: "invented failure" } }];
 
 test("the server's answer is authoritative: a stopped or not connected row is never live, whatever the drawing says; no answer falls back", async () => {

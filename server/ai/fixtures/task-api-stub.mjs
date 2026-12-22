@@ -182,12 +182,12 @@ function createFault(/** @type {unknown} */ b) {
   if (!isText(b.name)) return "name is required";
   if (!isText(b.modelName)) return "modelName is required";
   if (!PROVIDERS.includes(b.modelProvider)) return `modelProvider must be one of ${PROVIDERS.join(", ")}`;
-  if (b.kind !== undefined && !["GENERATIVE", "DECISION"].includes(b.kind))
+  if (b.kind !== undefined && !["GENERATIVE", "DECISION"].some(x => x === b.kind))
     return "kind must be GENERATIVE or DECISION";
   if (b.prompt !== undefined && typeof b.prompt !== "string") return "prompt must be a text";
-  if (b.inputFormat !== undefined && !["text", "json"].includes(b.inputFormat))
+  if (b.inputFormat !== undefined && !["text", "json"].some(x => x === b.inputFormat))
     return "inputFormat must be text or json";
-  if (b.outputFormat !== undefined && !["text", "json", "template"].includes(b.outputFormat))
+  if (b.outputFormat !== undefined && !["text", "json", "template"].some(x => x === b.outputFormat))
     return "outputFormat must be text, json or template";
   if (b.reasoningLevel !== undefined && !REASONING.includes(b.reasoningLevel))
     return "reasoningLevel is not a known level";
@@ -260,9 +260,10 @@ export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} }
       return fail(404, "NOT_FOUND", "no such address");
     });
   });
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = server.address();
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`,
     calls,
     created,
     close: () =>

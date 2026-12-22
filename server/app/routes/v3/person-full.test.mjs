@@ -116,6 +116,7 @@ const COPY = new Map([
   ["candidate:102", null]
 ]);
 const SIGNED = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-pf" };
+/** @param {unknown} body @param {{ [name: string]: string }} [headers] */
 async function http(body, headers = SIGNED) {
   const r = PF && PF.routes.find(x => x.method === "POST" && x.path === PATH);
   assert.ok(r, "the route POST /api/v3/person/full exists");

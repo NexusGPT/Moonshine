@@ -54,16 +54,17 @@ export async function scratch() {
 
 export async function serve(db) {
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
   return {
     base: `http://127.0.0.1:${port}`,
     report: router.report,
     close: () =>
       new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       })
   };
 }

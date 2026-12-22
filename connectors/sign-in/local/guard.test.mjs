@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { portOf } from "../../../server/port-of.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +43,7 @@ async function scratch(tag) {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {{ [name: string]: string | undefined }} */
   const env = { ...process.env, DATABASE_URL: u.toString() };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   const m = spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" });
@@ -108,12 +110,12 @@ describe("sign-in/local: who may reach it", () => {
     assert.ok(adminUrl, "DATABASE_URL is not set: these tests need the local Postgres");
     create = (await import(pathToFileURL(UNDER_TEST).href)).default;
     server = http.createServer((req, res) => {
-      if (target && req.url.startsWith("/api/auth/")) return target.handler(req, res);
+      if (target && (req.url ?? "").startsWith("/api/auth/")) return target.handler(req, res);
       res.statusCode = 404;
       res.end();
     });
-    await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-    port = server.address().port;
+    await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+    port = portOf(server);
     dbs.e = await scratch("e");
     dbs.f = await scratch("f");
   });

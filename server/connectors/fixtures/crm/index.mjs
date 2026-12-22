@@ -1,9 +1,10 @@
 /* The fixture CRM connector: invented data only, held in memory. Every core lane tests against it; it is the
    smallest connector that passes the CRM contract (pnpm run test:connector crm fixture). */
-/** @import { CrmConnector } from "../../contracts/crm.mjs" */
+/** @import { CrmConnector, Need } from "../../contracts/crm.mjs" */
 
 import { ConnectorError } from "../../errors.mjs";
 
+/** @type {Need[]} */
 const NEEDS = [
   {
     id: "need-1",
@@ -104,6 +105,6 @@ const connector = {
   getPerson: async ({ id }) => one(PEOPLE, id),
   listClients: async () => page(CLIENTS),
   views: async () => VIEWS.map(({ id, label }) => ({ id, label })),
-  viewPeople: async ({ id } = {}) => page(PEOPLE.filter(one(VIEWS, id).test))
+  viewPeople: async ({ id } = { id: "" }) => page(PEOPLE.filter(one(VIEWS, id).test))
 };
 export default connector;

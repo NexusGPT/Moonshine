@@ -3,7 +3,7 @@
 
 /** @import { z } from "zod" */
 /** What this reads of a zod schema, every kind's fields together (zod's own type names only what all kinds share).
-    @typedef {{ format?: string, _zod: { def: { type: string, values?: unknown[], entries?: Record<string, string | number>,
+    @typedef {{ format?: string | null, _zod: { def: { type: string, values?: unknown[], entries?: Record<string, string | number>,
       element?: Shape, valueType?: Shape, innerType?: Shape, in?: Shape, out?: Shape, options?: readonly Shape[],
       shape?: Record<string, Shape> } } }} Shape */
 

@@ -17,6 +17,7 @@ export const fold = (/** @type {string} */ s) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’ʼ]/g, "'").toLowerCase().replace(/\s+/g, " ");
 const escape = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @returns {Generator<string>} */
 function* files(/** @type {string} */ dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
@@ -27,7 +28,10 @@ function* files(/** @type {string} */ dir) {
   }
 }
 
-/** @returns {{ code: number, lines: string[] }} */
+/**
+ * @param {{ listPath: string | undefined, root: string }} options
+ * @returns {{ code: number, lines: string[] }}
+ */
 export function scan({ listPath, root }) {
   const out = [];
   if (!listPath) return { code: 1, lines: ["APP_NAME_LIST is not set: the scan needs the list of names"] };

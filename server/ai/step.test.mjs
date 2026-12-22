@@ -12,6 +12,7 @@ import { createFixtureRunner } from "../connectors/fixtures/ai-steps/index.mjs";
 import { loadSettings } from "../settings/load.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+/** @param {string[]} args */
 const run = args => {
   const env = { ...process.env };
   delete env.MOONSHINE_SETTINGS;
@@ -74,7 +75,11 @@ test("an answer that does not hold in the step's own output.schema.json throws S
   const settings = loadSettings();
   await assert.rejects(
     runStep("fixture-echo", { text: "x" }, { settings, connector: answering({ echo: 7 }) }),
-    e => e.name === "StepError" && /does not hold in its format/.test(e.message) && /echo/.test(e.message)
+    e =>
+      e instanceof Error &&
+      e.name === "StepError" &&
+      /does not hold in its format/.test(e.message) &&
+      /echo/.test(e.message)
   );
   await assert.rejects(
     runStep("fixture-echo", { text: "x" }, { settings, connector: answering({ echo: "x", extra: "invented" }) }),

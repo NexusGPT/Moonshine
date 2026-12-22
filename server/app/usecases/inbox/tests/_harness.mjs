@@ -51,20 +51,22 @@ export async function scratch() {
 
 export async function serve(db) {
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES_INBOX] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
   return {
     base: `http://127.0.0.1:${port}`,
     report: router.report,
     close: () =>
       new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       })
   };
 }
 
+/** @param {string} base @param {string} method @param {string} pathname @param {{ person?: string, body?: unknown }} [options] */
 export async function call(base, method, pathname, { person, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
     method,
@@ -88,6 +90,7 @@ export async function addThread(
     [id, connectionId, personId, channel, sourceKind, owner, status]
   );
 }
+/** @param {import("../../../db/database.mjs").Queryable} db @param {{ id: string, threadId: string, connectionId: string, direction: "in" | "out", at: string, text?: string, mode?: "live" | "dry run" | null }} message */
 export async function addMessage(db, { id, threadId, connectionId, direction, at, text = "Sample text", mode = null }) {
   const sendMode = direction === "in" ? null : (mode ?? "dry run");
   const providerMessageId = direction === "in" || sendMode === "live" ? `u-${id}` : null;

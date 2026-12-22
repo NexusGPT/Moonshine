@@ -25,7 +25,8 @@ const freePort = () =>
     const s = net.createServer();
     s.once("error", no);
     s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address();
+      const a = s.address();
+      const port = typeof a === "object" && a ? a.port : 0;
       s.close(() => ok(port));
     });
   }); /* a port free now, chosen by the system: two runs at once never share one */
@@ -70,9 +71,10 @@ export async function startHarness() {
     };
 
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = server.address();
+  const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   const double = await startDouble({ port: DOUBLE_PORT, apiKey: KEY });
 
   const published = [];
@@ -85,7 +87,11 @@ export async function startHarness() {
   deps.env = {};
 
   const bodies = [];
-  async function call(method, path, { person = "member-lena", body } = {}) {
+  async function call(
+    /** @type {string} */ method,
+    /** @type {string} */ path,
+    /** @type {{ person?: string | null, body?: unknown }} */ { person = "member-lena", body } = {}
+  ) {
     const r = await fetch(`${base}${path}`, {
       method,
       headers: { "content-type": "application/json", ...(person ? { "x-app-test-person": person } : {}) },
@@ -106,7 +112,7 @@ export async function startHarness() {
   async function close() {
     for (const k of Object.keys(orig)) console[k] = orig[k];
     await double.close();
-    await new Promise(r => server.close(r));
+    await new Promise(r => server.close(() => r(undefined)));
     await db.close();
     const a = new pg.Client({ connectionString: adminUrl });
     await a.connect();

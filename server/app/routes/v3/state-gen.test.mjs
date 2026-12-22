@@ -38,14 +38,13 @@ function ctxOf(db, key, body) {
       throw Object.assign(new Error("json " + status), { sent: { status, body: b } });
     },
     fail: (code, message) => {
-      const e = new Error(message);
-      e.code = code;
-      throw e;
+      throw Object.assign(new Error(message), { code });
     }
   };
 }
 async function put(key, body) {
   const db = dbOf();
+  assert.ok(PUT);
   try {
     const r = await PUT.handler(ctxOf(db, key, body));
     return { status: 200, r, writes: db.calls.filter(c => /^(insert|update)/.test(c)).length };
@@ -78,6 +77,7 @@ for (const key of ["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences",
   test(`a page of the new code (gen ${M.MIN_GEN}) saves ${key} as before`, async () => {
     const r = await put(key, { value: valueOf(key), base: null, gen: M.MIN_GEN });
     assert.equal(r.status, 200, JSON.stringify(r));
+    assert.ok(r.r);
     assert.equal(r.r.ok, true);
     assert.equal(r.writes, 1);
   });

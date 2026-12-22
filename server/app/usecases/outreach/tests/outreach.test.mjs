@@ -7,6 +7,7 @@
 
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+/** @import { Queryable } from "../../../db/database.mjs" */
 import http from "node:http";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -46,6 +47,7 @@ let base;
 let nexus;
 const outside = [];
 
+/** @param {string} method @param {string} route @param {{ person?: string, body?: unknown }} [options] */
 async function call(method, route, { person = LENA, body } = {}) {
   const res = await fetch(`${base}${route}`, {
     method,
@@ -57,15 +59,16 @@ async function call(method, route, { person = LENA, body } = {}) {
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const count = async (sql, params = []) => Number((await one(sql, params)).n);
 const confirm = (by = LENA) => ({ confirmed: true, by, at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
+/** @returns {Queryable & { readonly n: number }} */
 const countingDb = () => {
   let n = 0;
   return {
     get n() {
       return n;
     },
-    query: (...a) => {
+    query: (text, params) => {
       n += 1;
-      return db.query(...a);
+      return db.query(text, params);
     }
   };
 };
@@ -113,9 +116,10 @@ describe("api-outreach", () => {
     db = createDatabase({ connectionString: u.toString(), applicationName: "app-outreach-test" });
     const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    const address = server.address();
+    base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
     /* the step runner and the messaging connector are the fixture settings' ones until a test puts the double in place */
     Object.assign(process.env, { MOONSHINE_SETTINGS: FIXTURE_SETTINGS });
     const realFetch = globalThis.fetch;
@@ -136,7 +140,7 @@ describe("api-outreach", () => {
     if (server)
       await new Promise(r => {
         server.closeAllConnections();
-        server.close(r);
+        server.close(() => r(undefined));
       });
     if (db) await db.close();
     const admin = new pg.Client({ connectionString: adminUrl });
@@ -347,13 +351,13 @@ describe("api-outreach", () => {
       assert.match(r.body.error.message, /The AI step "write-message" is not ready on this server/);
       assert.equal(await count("select count(*) as n from message_draft"), 3);
     } finally {
-      useStepRunner(null);
+      useStepRunner();
     }
   });
 
   it("a runner answers write-message outside its shape: the write is refused and nothing is stored", async t => {
     useStepRunner(async () => ({ output: {}, sample: false }));
-    t.after(() => useStepRunner(null));
+    t.after(() => useStepRunner());
     const before = (await one("select text from message_draft where id = 'draft-matheo'")).text;
     const r = await call("POST", "/api/actions/write-message-draft", {
       body: { personIds: [P.matheo], needId: NEED, templateId: null, channel: "LinkedIn" }

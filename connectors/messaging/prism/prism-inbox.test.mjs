@@ -157,13 +157,13 @@ test("optOut: an address that is not a LinkedIn profile is refused with no reque
 
 test("listOf: the list optOut() writes to now, as a short fingerprint of the key (never the key), with no request", async () => {
   const { createHash } = await import("node:crypto");
-  const a = await live().listOf({});
+  const a = await live().listOf();
   assert.deepEqual(a, { id: createHash("sha256").update(KEY).digest("hex").slice(0, 12) });
   assert.ok(contract.functions.listOf.output.safeParse(a).success);
   assert.ok(!a.id.includes(KEY) && !KEY.includes(a.id));
-  const other = await create({ settings: {}, env: env({ APP_PRISM_API_KEY: KEY.replace("0042", "0043") }) }).listOf({});
+  const other = await create({ settings: {}, env: env({ APP_PRISM_API_KEY: KEY.replace("0042", "0043") }) }).listOf();
   assert.notEqual(other.id, a.id, "another key, another list");
-  await assert.rejects(create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } }).listOf({}), {
+  await assert.rejects(create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } }).listOf(), {
     code: "not-connected"
   });
   assert.equal(calls.length, 0);

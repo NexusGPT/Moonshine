@@ -19,6 +19,7 @@ import { CAST } from "../lib/signin.mjs";
 
 const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found at run time (journeys/lib/crm-word.mjs); never written here
 
+/** @type {{ [name: string]: [string, string, string, string, boolean] }} */
 /*LOC-BEGIN*/
 const LOC = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
@@ -196,7 +197,9 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     const m = M("the view and filters kept for the person");
     // each view is a tab, or, when the tabs do not fit the width, an entry of "More" (screen-table.js:111, vMore)
     for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"]) {
-      const id = LOC[v][1].match(/"(.+)"/)[1];
+      const named = LOC[v][1].match(/"(.+)"/);
+      if (!named) throw new Error(`J24: the locator ${v} names no view`);
+      const id = named[1];
       const tab = page.locator(`.o01nt-vt [data-t-view="${id}"]`);
       if (await tab.isVisible()) continue;
       await L("viewsMore").click();

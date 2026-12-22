@@ -21,16 +21,18 @@
       test?: { state: string, reason?: string, at?: string } }} Entry
     @typedef {{ [id: string]: Entry }} Doc
     A loaded connector as the window and the cards use it (registry.mjs loadConnector's answer).
-    @typedef {{ connect?: { needsKey?: boolean | (() => Promise<boolean>) } & { [fn: string]: unknown }, noAccount?: boolean, off?: boolean }} ConnectorObject
+    @typedef {{ connect?: { needsKey?: boolean | (() => Promise<boolean>), test?: (input: { key?: string }) => Promise<{ state?: string, reason?: string } | null | undefined> } & { [fn: string]: unknown }, noAccount?: boolean, off?: boolean }} ConnectorObject
     @typedef {{ kind: string, name: string, dir: string, label: string, connector: ConnectorObject }} Connector
     @typedef {{ [kind: string]: Connector | undefined }} Connectors */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { KINDS, KIND_WORDS } from "../../../connectors/kinds.mjs";
 import { keyFor, last4 } from "../../../connectors/keys.mjs";
-import { ERROR_CODES } from "../../../connectors/errors.mjs";
+import { ERROR_CODES, codeOf } from "../../../connectors/errors.mjs";
 import { masterSecret, seal, open } from "../../adapters/providers/store.mjs";
 
+/** The words of the error codes, looked up by a code of unknown value. @type {{ [code: string]: string | undefined }} */
+const WORDS = ERROR_CODES;
 export const KEYS_DOC = "@server/connector-keys";
 export const ENV_PREFIX = "MOONSHINE_KEY_";
 export const STATE_WORDS = Object.freeze({
@@ -200,7 +202,7 @@ export function windowTarget(connectors, kind, name, fn, from) {
  * test without a key: the key the server uses now (typed, else the environment's copy).
  * The test's state is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
  */
-/** @param {{ db: Database, connectors: Connectors, kind: string, name: string, fn: string, body: unknown, by?: string | null, from?: string | null, env?: NodeJS.Dict<string>, now?: () => Date }} args */
+/** @param {{ db: Database, connectors: import("../../../connectors/registry.mjs").LoadedMap, kind: string, name: string, fn: string, body: unknown, by?: string | null, from?: string | null, env?: NodeJS.Dict<string>, now?: () => Date }} args */
 export async function windowCall({
   db,
   connectors,
@@ -214,13 +216,18 @@ export async function windowCall({
   now = () => new Date()
 }) {
   const c = windowTarget(connectors, kind, name, fn, from);
-  const id = idOf(kind, name),
-    connect = c.connector.connect;
-  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const id = idOf(kind, name);
+  /** @type {NonNullable<ConnectorObject["connect"]>} */
+  const connect = c.connector.connect || {};
+  /** @type {{ [name: string]: unknown }} */
+  const b = body && typeof body === "object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body)) : {};
   if (fn !== "test") {
     const { key: _drop, ...rest } = b;
     const k = await connectorKey(db, kind, name, { env });
-    return connect[fn]({ ...rest, ...(k.key ? { key: k.key } : {}) });
+    const call = connect[fn];
+    if (typeof call !== "function")
+      throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
+    return call.call(connect, { ...rest, ...(k.key ? { key: k.key } : {}) });
   }
   const typed = typeof b.key === "string" ? b.key.trim() : "";
   if (typed && (typed.length > KEY_MAX || /\s/.test(typed)))
@@ -232,19 +239,25 @@ export async function windowCall({
     secret = m.secret;
   }
   const doc = await readDoc(db);
+  /** @type {Awaited<ReturnType<typeof connectorKey>>} */
   const k = typed ? { key: typed, source: "typed" } : await connectorKey(db, kind, name, { env, doc });
   if (k.error) throw new ConnectionRefusal("unavailable", k.error);
   let r;
   try {
+    if (!connect.test) throw new TypeError("test is not a function");
     r = (await connect.test({ ...(k.key ? { key: k.key } : {}) })) || {};
   } catch (e) {
-    r = { state: "failed", reason: ERROR_CODES[e?.code] ?? "the test of the connector did not end" };
+    const code = codeOf(e);
+    r = {
+      state: "failed",
+      reason: (typeof code === "string" ? WORDS[code] : undefined) ?? "the test of the connector did not end"
+    };
   }
   const state = r.state === "connected" ? "connected" : "failed";
   const reason = state === "failed" ? String(r.reason || "the connector did not accept the key") : null;
   const at = now().toISOString();
   const entry = { ...(doc[id] || {}), test: { state, ...(reason ? { reason } : {}), at } };
-  if (typed && state === "connected")
+  if (typed && secret && state === "connected")
     Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at });
   await writeEntry(db, id, entry, by);
   /* the accepted key reaches every function of the connector now, with no restart: the registry makes it again with that key

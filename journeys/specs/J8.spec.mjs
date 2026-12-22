@@ -214,7 +214,9 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("colsButton")), m, "click");
     for (const c of ["Person", "Profile", "Pipeline", "Match", "Background", "Follow-up"])
       await expect(page.locator(sel("colsGroup")).filter({ hasText: c }), m + " (category " + c + ")").toHaveCount(1);
-    const total = Number((await page.locator(sel("colsCount")).innerText()).match(/of (\d+)/)[1]);
+    const colsCount = (await page.locator(sel("colsCount")).innerText()).match(/of (\d+)/);
+    if (!colsCount) throw new Error(m + ' (the columns count has no "of N")');
+    const total = Number(colsCount[1]);
     // "N of 21" (signed J8.1) is the count of the sample need: the 14 columns signed in J7.4 (job title, company, status, score, experience, education,
     // languages, skills, sequence, in the CRM, owner, source, added, last activity) plus one per criterion, and the sample need has 7. The need
     // planted here has two criteria, so its table holds 16: the count is the signed columns plus the need's criteria.
@@ -234,6 +236,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await page.locator(sel("gripCompany")).scrollIntoViewIfNeeded();
     const g = await page.locator(sel("gripCompany")).boundingBox(),
       t = await page.locator(sel("ciTitle")).boundingBox();
+    if (!g || !t) throw new Error(m + " (the grip or the Job title line has no box)");
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(g.x + 5, t.y + 4, { steps: 6 });
@@ -270,7 +273,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("sortScore")), m, "click");
     await hit(page.locator(sel("sortExp")), m, "click", { modifiers: ["Shift"] });
     await expect(page.locator(sel("sortMark")), m + " (the marks 1 and 2)").toHaveText(["1", "2"]);
-    const names = await rows().evaluateAll(r => r.map(e => e.innerText));
+    const names = await rows().evaluateAll(r => r.map(e => ("innerText" in e ? e.innerText : "")));
     const at = p => names.findIndex(t => t.includes(p.name));
     expect(at(people[6]), m + " (P07, 12 years, before P08, 6 years)").toBeLessThan(at(people[7]));
     // the table opens sorted by score, high first (the view "All people", screen-need.js views): a click on Score turns that order round
@@ -283,11 +286,13 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const m = "J8: expected: the group folded";
     await hit(page.locator(sel("groupMenu")), m, "click");
     await hit(page.locator(sel("groupStatus")), m, "click");
-    for (const [s, n] of [
+    /** @type {[string, number][]} */
+    const folded = [
       [STAGES[0], 5],
       [STAGES[2], 3],
       [STAGES[1], 2]
-    ])
+    ];
+    for (const [s, n] of folded)
       await expect(
         page
           .locator(sel("groupHead"))
@@ -459,6 +464,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("csvTicked")), m, "click");
     const file = await download.catch(() => null);
     expect(file, m + " (a download starts)").not.toBeNull();
+    if (!file) throw new Error(m + " (a download starts)");
     const { readFileSync } = await import("node:fs");
     csv = readFileSync(await file.path(), "utf8")
       .trim()

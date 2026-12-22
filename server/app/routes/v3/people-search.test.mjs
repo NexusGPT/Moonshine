@@ -327,6 +327,20 @@ for (const [label, rec] of [
   });
 }
 
+/** Puts the keys of the paid search back as they were. @param {{ live?: string, key?: string, L?: string, K?: string }} saved */
+function restoreKeys(saved) {
+  /** @type {[string, string | undefined][]} */
+  const was = [
+    ["APP_PDL_LIVE_FILE", saved.live],
+    ["APP_PDL_KEY_FILE", saved.key],
+    ["APP_PDL_LIVE", saved.L],
+    ["APP_PDL_KEY", saved.K]
+  ];
+  for (const [k, v] of was) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+}
 async function driveRoute(answer, status = 200) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "app-pdl-r2-"));
   const realFetch = globalThis.fetch;
@@ -349,7 +363,7 @@ async function driveRoute(answer, status = 200) {
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
     delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
-    globalThis.fetch = async () => ({ ok: status === 200, status, text: async () => JSON.stringify(answer) });
+    globalThis.fetch = async () => new Response(JSON.stringify(answer), { status });
     const ctx = {
       req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1" } },
       res: {},
@@ -374,15 +388,7 @@ async function driveRoute(answer, status = 200) {
   } finally {
     globalThis.fetch = realFetch;
     for (const k of Object.keys(keep)) console[k] = keep[k];
-    for (const [k, v] of [
-      ["APP_PDL_LIVE_FILE", saved.live],
-      ["APP_PDL_KEY_FILE", saved.key],
-      ["APP_PDL_LIVE", saved.L],
-      ["APP_PDL_KEY", saved.K]
-    ]) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
+    restoreKeys(saved);
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -548,6 +554,7 @@ const LISTS = (() => {
 const appValues = id =>
   Array.from(LISTS[id].values, x => String(x.v)); /* a plain array of this realm (lists.js runs in a vm) */
 const termsIn = q => {
+  /** @type {{ [field: string]: string[] }} */
   const out = { job_title_levels: [], job_title_role: [], job_title_sub_role: [], job_company_size: [], industry: [] };
   JSON.stringify(q, (k, v) => {
     if (v && typeof v === "object" && !Array.isArray(v))
@@ -1173,9 +1180,9 @@ async function driveWiden(
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
     delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
-    globalThis.fetch = async (u, init) => {
-      sent.push(JSON.parse(init.body));
-      return { ok: status === 200, status, text: async () => JSON.stringify(answer) };
+    globalThis.fetch = async (/** @type {string | URL | Request} */ u, /** @type {RequestInit | undefined} */ init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(answer), { status });
     };
     const ctx = {
       req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1" } },
@@ -1201,15 +1208,7 @@ async function driveWiden(
   } finally {
     globalThis.fetch = realFetch;
     for (const k of Object.keys(keep)) console[k] = keep[k];
-    for (const [k, v] of [
-      ["APP_PDL_LIVE_FILE", saved.live],
-      ["APP_PDL_KEY_FILE", saved.key],
-      ["APP_PDL_LIVE", saved.L],
-      ["APP_PDL_KEY", saved.K]
-    ]) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
+    restoreKeys(saved);
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -1634,9 +1633,11 @@ const ukey = m => "@server/people-search-usage." + m;
 /* An in-memory app_state: an insert appends the record of $2 to the document of $1 (the route's one write); a select by key reads one document. */
 function usageDb(seed = {}, { failWrites = false, failAll = false } = {}) {
   const table = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
+  /** @type {string[]} */
+  const statements = [];
   return {
     table,
-    statements: [],
+    statements,
     async query(sql, params = []) {
       const s = sql.replace(/\s+/g, " ").trim().toLowerCase();
       this.statements.push(s);
@@ -1654,6 +1655,7 @@ function usageDb(seed = {}, { failWrites = false, failAll = false } = {}) {
     }
   };
 }
+/** @param {{ body?: unknown, db?: ReturnType<typeof usageDb>, answer?: unknown, status?: number, path?: string, method?: string, headers?: { [name: string]: string } }} o */
 async function driveUsage({
   body,
   db,
@@ -1685,9 +1687,9 @@ async function driveUsage({
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
     delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
-    globalThis.fetch = async (u, init) => {
-      sent.push(JSON.parse(init.body));
-      return { ok: status === 200, status, text: async () => JSON.stringify(answer) };
+    globalThis.fetch = async (/** @type {string | URL | Request} */ u, /** @type {RequestInit | undefined} */ init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(answer), { status });
     };
     const route = routes.find(r => r.method === method && r.path === p);
     assert.ok(route, `the route ${method} ${p} exists`);
@@ -1716,15 +1718,7 @@ async function driveUsage({
   } finally {
     globalThis.fetch = realFetch;
     for (const k of Object.keys(keep)) console[k] = keep[k];
-    for (const [k, v] of [
-      ["APP_PDL_LIVE_FILE", saved.live],
-      ["APP_PDL_KEY_FILE", saved.key],
-      ["APP_PDL_LIVE", saved.L],
-      ["APP_PDL_KEY", saved.K]
-    ]) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
+    restoreKeys(saved);
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -1738,17 +1732,20 @@ const UREC = (profiles, i = 0) => ({
   status: 200,
   ms: 100
 });
+/** @param {ReturnType<typeof usageDb>} db @param {{ [name: string]: string }} [headers] */
 const usageOf = async (db, headers) =>
   await driveUsage({ db, path: "/api/v3/people-search/usage", method: "GET", ...(headers ? { headers } : {}) });
 
 test("U4 a storage failure leaves the search answer unchanged; one log line names it, with no criteria or person in it", async () => {
   const answer = { status: 200, total: 2, data: [{ ...PERSON(0), full_name: "invented qwzperson" }, PERSON(1)] };
   const good = await driveUsage({ body: UBODY, db: usageDb(), answer });
-  for (const [label, db] of [
+  /** @type {[string, ReturnType<typeof usageDb> | undefined][]} */
+  const databases = [
     ["a failing write", usageDb({}, { failWrites: true })],
     ["a failing database", usageDb({}, { failAll: true })],
     ["no database", undefined]
-  ]) {
+  ];
+  for (const [label, db] of databases) {
     const bad = await driveUsage({ body: UBODY, db, answer });
     assert.equal(bad.err, null, label + ": " + String(bad.err && bad.err.message));
     assert.deepEqual(bad.out, good.out, label + ": the same answer");
@@ -1781,11 +1778,13 @@ test("U5 the usage route sums only the current month: last holds up to 20 record
   assert.deepEqual(empty.out, { month: monthNow(), calls: 0, profiles: 0, last: [] });
 });
 test("U7 the usage route answers the same callers as the search route: each identity gets the same yes or the same refusal from both", async () => {
-  for (const [label, headers, want] of [
+  /** @type {[string, { [name: string]: string }, string | null][]} */
+  const callers = [
     ["no identity", {}, "unauthenticated"],
     ["the app's token", { "x-vibe-auth-via": "app-token" }, "forbidden"],
     ["a signed-in person", { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1" }, null]
-  ]) {
+  ];
+  for (const [label, headers, want] of callers) {
     const u = await usageOf(usageDb(), headers),
       s = await driveUsage({ body: UBODY, db: usageDb(), headers });
     assert.equal(u.err ? u.err.code : null, want, label + " (usage): " + String(u.err && u.err.message));

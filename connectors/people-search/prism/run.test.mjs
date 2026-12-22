@@ -115,7 +115,10 @@ const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
 const kept = async runId =>
   (await DB.db.query("select value from app_state where key = $1", [RUN.RUN_PREFIX + runId])).rows[0].value;
 const posts = () => S.calls.filter(c => c.method === "POST");
-const ids = (from, to) => S.pool.slice(from, to).map(p => p.id);
+const ids = (from, to) => {
+  assert.ok(S.pool);
+  return S.pool.slice(from, to).map(p => p.id);
+};
 
 test("a run with 25 people already held asks the service to leave them out, and pays for none of them", async () => {
   const held = ids(0, 25); /* the service's 25 best for these criteria */
@@ -182,6 +185,7 @@ test("a similar run pays for nobody it drops: the people it has seen and its pla
   DOOR.plantForTests("fixture", "similar", c.similar);
   DOOR.plantForTests("fixture", "cost", c.cost);
   const pool = S.pool;
+  assert.ok(pool);
   S.pool = pool.map((p, n) => ({
     ...p,
     location: n % 2 ? "Ghent, Flemish Region, Belgium" : "Ghent, Kentucky, United States"
@@ -278,6 +282,7 @@ test("a scheduled search's next period asks for more of the period before, not i
   await putSearches([{ ...two, fields: { key: { inc: ["buyer"], exc: [] } } }]);
   const three = await period(2),
     last = posts().at(-1);
+  assert.ok(last);
   assert.deepEqual(
     [last.path, last.body.exclude_person_ids],
     ["/api/v1/searches", ids(0, 50)],
@@ -320,7 +325,9 @@ test("a cursor the service refuses for good (a search it does not know): that ti
     ["/api/v1/searches", `/api/v1/searches/${UNISSUED}/more`, "/api/v1/searches"],
     "the refused cursor is asked once, never again"
   );
-  assert.deepEqual(posts().at(-1).body.exclude_person_ids, ids(0, 25));
+  const lastPost = posts().at(-1);
+  assert.ok(lastPost);
+  assert.deepEqual(lastPost.body.exclude_person_ids, ids(0, 25));
   assert.deepEqual([again.state, new Set(S.charged).size, S.charged.length], ["Scheduled", 50, 50]);
 });
 
@@ -329,6 +336,7 @@ test("a similar run with one language: the service filters by it before it charg
   DOOR.plantForTests("fixture", "similar", c.similar);
   DOOR.plantForTests("fixture", "cost", c.cost);
   const pool = S.pool;
+  assert.ok(pool);
   S.pool = pool.map((p, n) => ({ ...p, languages: n % 2 ? ["Dutch"] : ["English"] }));
   S.byLanguage = true;
   try {

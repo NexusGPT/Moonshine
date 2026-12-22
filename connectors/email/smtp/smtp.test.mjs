@@ -63,7 +63,9 @@ test("smtp: the contract tests with no settings and no password: send() answers 
     results.filter(r => !r.ok && r.test !== "send").map(r => `${r.test}: ${r.detail}`),
     []
   );
-  assert.match(results.find(r => r.test === "send").detail, /^send\(\) answered not-connected:/);
+  const send = results.find(r => r.test === "send");
+  assert.ok(send);
+  assert.match(send.detail, /^send\(\) answered not-connected:/);
 });
 
 test("smtp: one e-mail over STARTTLS reaches the stand-in with its words; the answer is the id only; nothing is logged", async () => {
@@ -103,6 +105,7 @@ test("smtp: TLS at once signs in; a wrong password and a refused recipient fail 
     ca: direct.ca
   }).connect.test({});
   assert.equal(wrong.state, "failed");
+  assert.ok(wrong.reason != null);
   assert.match(wrong.reason, /refused the user and the password \(535\)/);
   const refusing = await startStandIn({ security: "tls", user: USER, password: PASSWORD, refuse: "rcpt" });
   try {
@@ -112,7 +115,7 @@ test("smtp: TLS at once signs in; a wrong password and a refused recipient fail 
         subject: "S",
         text: "T"
       }),
-      e => e.code === "refused" && !e.message.includes(TO)
+      e => e instanceof Error && "code" in e && e.code === "refused" && !e.message.includes(TO)
     );
   } finally {
     await refusing.stop();

@@ -604,7 +604,10 @@ export function checkReasonsAnswer(raw, body) {
       typeof p.id !== "string" ||
       !filled(p.add, L.addChars) ||
       !filled(p.why, L.whyChars) ||
-      !(p.level === null || (Number.isInteger(p.level) && p.level >= 1 && p.level <= 10)) ||
+      !(
+        p.level === null ||
+        (typeof p.level === "number" && Number.isInteger(p.level) && p.level >= 1 && p.level <= 10)
+      ) ||
       !Array.isArray(p.from)
     ) {
       dropped.shape += 1;
@@ -702,7 +705,8 @@ function fromCache(/** @type {string} */ key) {
 }
 function keep(/** @type {string} */ key, /** @type {Raw} */ answer) {
   cache.set(key, { at: clock(), answer });
-  if (cache.size > 200) cache.delete(cache.keys().next().value);
+  const oldest = cache.keys().next().value;
+  if (cache.size > 200 && oldest !== undefined) cache.delete(oldest);
 }
 
 /** The stems of the words of a text: folded, 4 letters or more, a final "s" taken off. */
@@ -738,7 +742,7 @@ export function mapSampleTexts(/** @type {unknown} */ out, /** @type {ReasonsBod
     ...new Set(rs.map(r => String(r.text ?? "").trim()).filter(Boolean))
   ];
   let texts = out.texts;
-  if (Array.isArray(texts) && texts.length && !texts.some(t => isObj(t) && ids.has(t.id))) {
+  if (Array.isArray(texts) && texts.length && !texts.some(t => isObj(t) && typeof t.id === "string" && ids.has(t.id))) {
     const order = crit
       .map((c, i) => ({ c, i, n: reasons.filter(r => names(r, c.id)).length }))
       .sort((a, b) => b.n - a.n || a.i - b.i)

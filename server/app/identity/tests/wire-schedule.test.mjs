@@ -13,7 +13,7 @@ import { createRequestHandler } from "../gate.mjs";
 import { useSignIn } from "../signin.mjs";
 import createCaller, { SECRET_VAR, SECRET_HEADER } from "../../../../connectors/scheduled-jobs/caller/index.mjs";
 import createTimer from "../../../../connectors/scheduled-jobs/timer/index.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const SECRET = randomBytes(24).toString("hex");
 const JOBS = ["crm-copy", "searches", "sequences"];
 const servers = [];
@@ -48,10 +48,10 @@ async function serve(scheduledJobs) {
     productName: "Invented Product",
     env: { PORT: "1" }
   });
-  const s = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
+  const s = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => s.listen(0, "127.0.0.1", () => ok(undefined)));
   servers.push(s);
-  return `http://127.0.0.1:${s.address().port}`;
+  return `http://127.0.0.1:${portOf(s)}`;
 }
 
 let callerBase, timerBase;
@@ -69,7 +69,7 @@ before(async () => {
   timerBase = await serve(createTimer({ env: {}, db: null }));
 });
 after(async () => {
-  for (const s of servers) await new Promise(ok => s.close(ok));
+  for (const s of servers) await new Promise(ok => s.close(() => ok(undefined)));
   useSignIn(null);
 });
 

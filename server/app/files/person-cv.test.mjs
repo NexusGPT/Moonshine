@@ -11,13 +11,15 @@ import { makeScratch, captureConsole } from "./scratch-db.mjs";
 import { ensureCrmCopy, ensureState } from "../crm-copy/schema.mjs";
 import { createAppRouter } from "../router.mjs";
 import * as CV from "./person-cv.mjs";
-
+import { portOf } from "../../port-of.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
 const SHAPES = JSON.parse(
   fs.readFileSync(path.resolve(APP, "../../journeys/seed-drives/fixtures/copy-shapes.json"), "utf8")
 );
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-cv" };
+/** @type {{ [name: string]: string }[]} */
+const SIGNED_OUT = [{}, { "x-vibe-auth-via": "session" }];
 const ROUTE = "/api/v3/copy/person/cv";
 const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
@@ -37,6 +39,8 @@ const EXP = n => ({
   environment: "old env"
 });
 /* the stored records: [file id, the file record's person (null: no file record), the CV record's person, the CV record] */
+/** @typedef {[string, string | null, string, { person: string, name: string, [field: string]: unknown }]} Stored */
+/** @type {Stored[]} */
 const RECORDS = [
   [
     id(1),
@@ -88,6 +92,7 @@ async function put(key, value) {
     JSON.stringify(value)
   ]);
 }
+/** @param {Stored[]} [records] @param {string[]} [list] */
 async function plant(records = RECORDS, list = [...RECORDS.map(r => r[0]), "not-hex", `${id(1)}.p0`, id(1)]) {
   for (const [fid, filePerson, , record] of records) {
     if (filePerson)
@@ -106,6 +111,7 @@ async function plant(records = RECORDS, list = [...RECORDS.map(r => r[0]), "not-
   await put(`@server/person-file.${id(1)}.p0`, { d: "JVBERi0=" });
   await put(`@server/person-photo.${P}.d`, { d: "iVBORw0=" });
 }
+/** @param {string} q @param {{ [name: string]: string }} [headers] */
 const get = async (q, headers = PERSON) => {
   const r = await fetch(`${base}${ROUTE}${q}`, { headers });
   const text = await r.text();
@@ -125,9 +131,9 @@ before(async () => {
   fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 after(async () => {
   cap.restore();
@@ -135,7 +141,7 @@ after(async () => {
   if (server)
     await new Promise(r => {
       server.closeAllConnections();
-      server.close(r);
+      server.close(() => r(undefined));
     });
   if (root) fs.rmSync(root, { recursive: true, force: true });
   if (scratch) await scratch.drop();
@@ -302,7 +308,7 @@ test("A4 ONE statement, by keys only: no scan of the table, and no key it makes 
 
 test("A5 who may call: no sign-in, or a session with no user id, is refused; a wrong person value answers 400 invalid person; the app's own token reads", async () => {
   await plant();
-  for (const h of [{}, { "x-vibe-auth-via": "session" }]) {
+  for (const h of SIGNED_OUT) {
     const r = await get(`?person=${P}`, h);
     assert.deepEqual([r.status, r.json.error && r.json.error.code], [401, "unauthenticated"], JSON.stringify(h));
     assert.ok(!r.text.includes("Quillmoor"), "nothing of the record");

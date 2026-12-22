@@ -23,6 +23,10 @@
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
 
 /** @import { Database } from "../db/database.mjs" */
+/** @import { SearchInput, SearchPage } from "../../connectors/contracts/people-search.mjs" */
+/** @import { SearchValue, Stored, StoredSearch } from "./stored-docs.ts" */
+/** The run a scheduled search writes: its id, its people and its time. @typedef {Awaited<ReturnType<typeof saveRun>>} Saved */
+import { faultOf } from "../db/database.mjs";
 import { randomUUID, createHash } from "node:crypto";
 import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
 import { personOf } from "../found/people-connector.mjs";
@@ -32,20 +36,30 @@ import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
 export const KEY = "x.searches";
 export const RUN_PREFIX = "@server/people-run.";
 /** The list of searches of the stored value: the page's envelope { v, d } or a bare list. */
+/** @type {(v: Stored<StoredSearch[]> | null | undefined) => StoredSearch[] | null} */
 const listOf = v => (Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray(v.d) ? v.d : null);
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 export const CHAIN_PREFIX = "@server/search-chain.";
 /** The most ids of people bought a search keeps to leave out (the most one paid people search takes at once). */
 export const HELD_MAX = 1000;
+/** @type {(item: StoredSearch) => `@server/search-chain.${string}`} */
 const chainKey = item =>
-  CHAIN_PREFIX +
-  createHash("sha256")
+  `${CHAIN_PREFIX}${createHash("sha256")
     .update(JSON.stringify([item.id ?? null, item.name ?? null, item.need ?? null]))
     .digest("hex")
-    .slice(0, 40);
+    .slice(0, 40)}`;
 /** Writes the run document of one scheduled run and its people; answers the run's id. */
-async function saveRun(/** @type {Database} */ db, { source, item, input, got, now }) {
+async function saveRun(
+  /** @type {Database} */ db,
+  /** @type {{ source: string, item: StoredSearch, input: SearchInput, got: SearchPage, now: Date }} */ {
+    source,
+    item,
+    input,
+    got,
+    now
+  }
+) {
   const id = randomUUID(),
     people = got.people.map(p => personOf(p, source)),
     at = now.toISOString();
@@ -71,6 +85,7 @@ async function saveRun(/** @type {Database} */ db, { source, item, input, got, n
   return { id, people, at };
 }
 /** The run field of the item after a scheduled run: the run, with its people and the ones an earlier run left untaken. */
+/** @param {StoredSearch["run"]} prev @param {Saved & { found: number }} r */
 function runOf(prev, r) {
   const people = [...r.people],
     ids = new Set(people.map(p => p.id));
@@ -96,19 +111,23 @@ const KEYWORD_FIELDS = ["titles", "skills", "key", "comp", "pastco"];
 const CRITERIA_WORDS = ["titles", "skills", "keywords", "companies"];
 
 const valid = (/** @type {Date} */ d) => d instanceof Date && !Number.isNaN(d.getTime());
+/** @param {SearchValue[] | null | undefined} v */
 const words = v =>
   (Array.isArray(v) ? v : [])
     .map(x => (typeof x === "string" ? x : x && typeof x === "object" ? (x.label ?? x.value ?? x.name) : null))
-    .filter(x => typeof x === "string" && x.trim())
-    .map(x => x.trim());
+    .flatMap(x => (typeof x === "string" && x.trim() ? [x.trim()] : []));
+/** The date of a text; an invalid one when there is none. @param {string | undefined} v */
+const dateOf = v => new Date(v === undefined ? NaN : v);
 const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
 const stamp = (/** @type {Date} */ d) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** The connector's input of a search: its fields (the screens' groups: inc lists) or its criteria. Null when nothing to search. */
+/** @param {Pick<StoredSearch, "fields" | "criteria">} item @returns {SearchInput | null} */
 export function searchInput(item) {
   const F = item.fields && typeof item.fields === "object" ? item.fields : {},
     C = item.criteria && typeof item.criteria === "object" ? item.criteria : {};
+  /** @type {SearchInput["sections"]} */
   const sections = {};
   for (const s of SECTIONS) {
     const v = words(F[s]?.inc);
@@ -121,21 +140,24 @@ export function searchInput(item) {
 }
 
 /** The item's due time, or null. */
+/** @param {StoredSearch | null | undefined} item @param {Date} now @param {number} periodMinutes */
 export function dueOf(item, now, periodMinutes) {
   if (!item || typeof item !== "object" || !item.f || item.paused) return null;
   if (/^\s*crm\s*$/i.test(String(item.src ?? ""))) return null;
-  const ran = new Date(item.ranAt),
-    made = new Date(item.at);
+  const ran = dateOf(item.ranAt),
+    made = dateOf(item.at);
   const since = valid(ran) ? ran : valid(made) ? made : new Date(now.getTime() - (periodMinutes + 1) * 60000);
   return searchDue(item.f, { since, now, anchor: valid(made) ? made : undefined });
 }
 
-/** @param {{ db: Database, peopleSearch: import("../../connectors/contracts/people-search.mjs").PeopleSearchConnector, now: Date, periodMinutes: number }} args */
+/** @param {{ db: Database, peopleSearch: import("../../connectors/contracts/people-search.mjs").PeopleSearchConnector & { name?: string }, now: Date, periodMinutes: number }} args */
 export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
   const doc = await readDoc(db, KEY);
   const list = (doc && listOf(doc.value)) || [];
-  const results = new Map(),
-    failed = [];
+  /** @type {Map<number, { name?: string, due: Date, failed: true } | { name?: string, due: Date, failed?: undefined, run: Saved & { found: number }, ids: string[], found: number }>} */
+  const results = new Map();
+  /** @type {string[]} */
+  const failed = [];
   let none = 0;
   for (const [i, item] of list.entries()) {
     const due = dueOf(item, now, periodMinutes);
@@ -153,7 +175,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
       held = Array.isArray(chain.held) ? chain.held : [];
     const of = JSON.stringify(input),
       goOn = chain.of === of && typeof chain.next === "string" ? chain.next : null;
-    const keep = (next, ids) =>
+    const keep = (/** @type {string | null} */ next, /** @type {string[]} */ ids) =>
       db.query(PUT, [
         ck,
         JSON.stringify({ search: item.name ?? null, of, next, held: [...new Set([...held, ...ids])].slice(-HELD_MAX) }),
@@ -180,7 +202,8 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
     } catch (e) {
       failed.push(`search ${i + 1}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
       /* the connector refused the cursor for good: the next time of the schedule starts a new chain, never this cursor again */
-      if (goOn && e?.name === "ConnectorError" && (e.code === "not-found" || e.code === "invalid")) {
+      const { name, code } = faultOf(e);
+      if (goOn && name === "ConnectorError" && (code === "not-found" || code === "invalid")) {
         await keep(null, []);
         results.set(i, { name: item.name, due, failed: true });
       }
@@ -193,7 +216,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
       let changed = false;
       for (const [i, r] of results) {
         const it = L[i];
-        if (!it || it.name !== r.name || (valid(new Date(it.ranAt)) && new Date(it.ranAt) >= r.due))
+        if (!it || it.name !== r.name || (valid(dateOf(it.ranAt)) && dateOf(it.ranAt) >= r.due))
           continue; /* moved, renamed, or run by another writer */
         if (r.failed) {
           Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), state: "Failed" });
@@ -208,7 +231,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
           fresh: r.ids.filter(x => !before.has(x)).length,
           ids: r.ids,
           run: runOf(it.run, r.run),
-          state: r.found === 0 ? "No result" : it.f.rep === "once" ? "Done" : "Scheduled"
+          state: r.found === 0 ? "No result" : it.f?.rep === "once" ? "Done" : "Scheduled"
         });
         changed = true;
       }

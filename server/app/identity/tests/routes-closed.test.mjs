@@ -23,7 +23,7 @@ import { createDatabase } from "../../db/index.mjs";
 import { useSignIn } from "../signin.mjs";
 import { createRequestHandler } from "../gate.mjs";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
@@ -86,6 +86,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: u.toString() };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -93,11 +94,11 @@ before(async () => {
   const app = await createAppRouter({ db, twin: false });
   useSignIn(fixture, "fixture");
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   // The app's own address is this server (its port): a change sent from it passes the origin rule and meets the session rule.
-  handleApi = createRequestHandler({ app, signIn: fixture, env: { PORT: String(server.address().port) } });
+  handleApi = createRequestHandler({ app, signIn: fixture, env: { PORT: String(portOf(server)) } });
 });
 
 after(async () => {
@@ -105,7 +106,7 @@ after(async () => {
   if (server)
     await new Promise(ok => {
       server.closeAllConnections?.();
-      server.close(ok);
+      server.close(() => ok(undefined));
     });
   if (db) await db.close();
   const admin = new pg.Client({ connectionString: adminUrl });
@@ -156,15 +157,17 @@ test("the start's request handler holding no sign-in connector answers 401 on a 
   try {
     const app = await createAppRouter({ db, twin: false });
     const bare = createRequestHandler({ app, signIn: null });
-    const srv = http.createServer((req, res) => bare(req, res, new URL(req.url, "http://x")));
-    await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
-    const at = `http://127.0.0.1:${srv.address().port}`;
+    const srv = http.createServer((req, res) => bare(req, res, new URL(req.url ?? "/", "http://x")));
+    await new Promise(ok => srv.listen(0, "127.0.0.1", () => ok(undefined)));
+    const at = `http://127.0.0.1:${portOf(srv)}`;
     try {
-      for (const headers of [
+      /** @type {{ [name: string]: string }[]} */
+      const bareHeaders = [
         {},
         { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-bare" },
         { "x-app-test-person": "member-bare-1" }
-      ]) {
+      ];
+      for (const headers of bareHeaders) {
         const r = await fetch(`${at}/api/screens/settings`, { headers });
         assert.equal(r.status, 401, `${JSON.stringify(headers)}: ${r.status}`);
         await r.body?.cancel();
@@ -172,7 +175,7 @@ test("the start's request handler holding no sign-in connector answers 401 on a 
     } finally {
       await new Promise(ok => {
         srv.closeAllConnections?.();
-        srv.close(ok);
+        srv.close(() => ok(undefined));
       });
     }
   } finally {

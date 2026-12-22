@@ -235,7 +235,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     loc.evaluate(e => {
       const c = getComputedStyle(e),
         b = getComputedStyle(e, "::backdrop");
-      return `${c.backdropFilter} ${c.webkitBackdropFilter} ${c.filter} ${b.backdropFilter} ${b.webkitBackdropFilter} ${b.backgroundColor}`;
+      return `${c.backdropFilter} ${"webkitBackdropFilter" in c ? c.webkitBackdropFilter : undefined} ${c.filter} ${b.backdropFilter} ${"webkitBackdropFilter" in b ? b.webkitBackdropFilter : undefined} ${b.backgroundColor}`;
     }); // the app's popup layer (.o01ov) is lifted into the top layer by shell.js and blurs and darkens on its ::backdrop (screen.css), as J22 reads it
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
@@ -578,6 +578,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       page.keyboard.press("Enter")
     ]);
     expect(chooser, m + " (the file chooser opens)").not.toBeNull();
+    if (!chooser) throw new Error(m + " (the file chooser opens)");
     await chooser.setFiles(brief);
     await expect(page.locator(sel("fileBlock")).filter({ hasText: "kadenwyck-brief.pdf" }), m).toHaveCount(1);
     await hit(page.locator(sel("fileBlock")).filter({ hasText: "kadenwyck-brief.pdf" }), m, "click");
@@ -599,6 +600,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       page.keyboard.press("Enter")
     ]);
     expect(chooser2, m).not.toBeNull();
+    if (!chooser2) throw new Error(m);
     await chooser2.setFiles(big);
     await expect(page.getByText(/5 MB at most/).first(), m + " (the 6 MB file is refused)").toBeVisible();
     const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [

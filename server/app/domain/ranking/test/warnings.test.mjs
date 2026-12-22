@@ -38,7 +38,11 @@ test("T5 only the person at a client is set aside; the colleague message and the
     [["p-client", "works-at-client"]]
   );
   assert.deepEqual(ranked.map(r => r.personId).sort(), ["p-colleague", "p-notice", "p-plain"]);
-  const row = (/** @type {string} */ id) => ranked.find(r => r.personId === id);
+  const row = (/** @type {string} */ id) => {
+    const found = ranked.find(r => r.personId === id);
+    assert.ok(found);
+    return found;
+  };
   assert.deepEqual(
     row("p-colleague").warnings.map(w => w.kind),
     ["colleague-message-this-month"]
@@ -98,6 +102,7 @@ test('T5d a thin profile is flagged from 2 marks "not stated" and changes no sco
     thin: true,
     notStated: 2
   });
+  /** @type {import("../../hard-rules/must-have-contradicted.mjs").Criterion[]} */
   const criteria = [
     { id: "c-1", priority: "nice-to-have" },
     { id: "c-2", priority: "nice-to-have" }

@@ -2,6 +2,7 @@
    statement's own checks, as a send-message makes them, on real rows. The messaging connector is invented: no outside service.
    Invented data only.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/inbox/tests/reply-message-db.test.mjs */
+/** @typedef {{ name?: string, code?: string, message: string }} Thrown */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addMessage } from "./_harness.mjs";
@@ -49,12 +50,13 @@ describe("reply-message on a database: who may be answered", () => {
     return { person, thread };
   }
   const connector = () => {
+    /** @type {{ account: string, threadId: string, text: string, key: string }[]} */
     const asked = [];
     return {
       asked,
-      reply: async x => {
+      reply: async (/** @type {(typeof asked)[number]} */ x) => {
         asked.push(x);
-        return { id: `msg_svc_${asked.length}_${n}`, state: "sent" };
+        return { id: `msg_svc_${asked.length}_${n}`, state: /** @type {const} */ ("sent") };
       }
     };
   };
@@ -75,7 +77,7 @@ describe("reply-message on a database: who may be answered", () => {
     const m = connector();
     await assert.rejects(
       replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread)),
-      e => e.code === "refused" && /CRM marks this person Do not contact/.test(e.message)
+      (/** @type {Thrown} */ e) => e.code === "refused" && /CRM marks this person Do not contact/.test(e.message)
     );
     assert.equal(m.asked.length, 0);
   });
@@ -89,7 +91,7 @@ describe("reply-message on a database: who may be answered", () => {
     const m = connector();
     await assert.rejects(
       replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread)),
-      e => e.code === "refused" && /Do not contact: Invented: placed last year/.test(e.message)
+      (/** @type {Thrown} */ e) => e.code === "refused" && /Do not contact: Invented: placed last year/.test(e.message)
     );
     assert.equal(m.asked.length, 0);
   });
@@ -111,7 +113,7 @@ describe("reply-message on a database: who may be answered", () => {
     const m = connector();
     await assert.rejects(
       replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread)),
-      e => e.code === "refused" && /Said no on 2026-11-02/.test(e.message)
+      (/** @type {Thrown} */ e) => e.code === "refused" && /Said no on 2026-11-02/.test(e.message)
     );
     assert.equal(m.asked.length, 0);
   });
@@ -187,7 +189,7 @@ describe("a LinkedIn address written with capitals is the same person, in every 
           now: NOW
         }
       ),
-      e => e.code === "refused" && /CRM marks this person Do not contact/.test(e.message)
+      (/** @type {Thrown} */ e) => e.code === "refused" && /CRM marks this person Do not contact/.test(e.message)
     );
     assert.equal(asked.length, 0);
   });

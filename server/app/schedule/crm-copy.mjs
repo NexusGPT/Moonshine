@@ -9,6 +9,7 @@ export const SAMPLE_NOTE = "the CRM is in sample mode: nothing is copied";
 export const NOT_WIRED_NOTE = "the CRM is not connected on this server: nothing is copied";
 const engines = new WeakMap(); /* database -> { execute, engine } */
 
+/** @param {{ db: import("../db/database.mjs").Database, crm?: { mode?: string, execute?: import("../crm-copy/call.mjs").Execute | null } }} given */
 export async function runCrmCopy({ db, crm = {} }) {
   const mode = crm.mode ?? crmMode();
   if (mode !== "real") return { ok: true, note: SAMPLE_NOTE };

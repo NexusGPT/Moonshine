@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { env, APP_TWIN } from "./env.mjs";
 import { createDatabase } from "./app/db/index.mjs";
+import { faultOf } from "./app/db/database.mjs";
 import { createAppRouter } from "./app/router.mjs";
 import { publish as publishAppEvent } from "./app/stream/index.mjs";
 import { resumeOpenJobs, defaultSteps as searchJobSteps } from "./app/jobs/search-score/index.mjs";
@@ -130,13 +131,14 @@ if (env.DATABASE_URL) {
       process.exit(1);
     }
     // Never listen with no step applied: a database that does not exist or does not answer stops the start.
-    const code = e?.code ?? e?.cause?.code ?? "";
+    const fault = faultOf(e);
+    const code = fault.code ?? faultOf(fault.cause).code ?? "";
     console.log(
       code === "3D000"
         ? "database: the database does not exist: create it, or check DATABASE_URL; the server does not start"
         : `database: the database does not answer${code ? ` (${code})` : ""}: check DATABASE_URL and that the database server runs; the server does not start`
     );
-    console.error(`[server] database steps not applied: ${code} ${e?.message ?? e}`);
+    console.error(`[server] database steps not applied: ${code} ${fault.message ?? e}`);
     process.exit(1);
   }
   /* The invented sample agency (scripts/seed-sample.mjs), when the settings name the sample CRM connector: written once,
@@ -151,7 +153,8 @@ if (env.DATABASE_URL) {
         r.wrote ? `[server] sample data: wrote ${r.wrote} documents` : `[server] sample data: wrote nothing (${r.why})`
       );
     } catch (e) {
-      console.error(`[server] sample data: not written: ${e?.code ?? e?.name ?? "error"}`);
+      const fault = faultOf(e);
+      console.error(`[server] sample data: not written: ${fault.code ?? fault.name ?? "error"}`);
     } finally {
       await client.end().catch(() => {});
     }
@@ -166,7 +169,8 @@ if (!CHECK_ONLY) await MAY_JOIN.announce();
 const SIGN_IN = connectors["sign-in"];
 if (
   !SIGN_IN?.connector ||
-  (typeof SIGN_IN.connector.sessionOf !== "function" && typeof SIGN_IN.connector.personOf !== "function")
+  (!("sessionOf" in SIGN_IN.connector && typeof SIGN_IN.connector.sessionOf === "function") &&
+    typeof SIGN_IN.connector.personOf !== "function")
 ) {
   console.log(`sign-in: the connector ${SIGN_IN?.name ?? "(none)"} cannot read a session; the server does not start`);
   process.exit(1);
@@ -307,6 +311,7 @@ async function send(
 }
 
 async function handler(/** @type {http.IncomingMessage} */ req, /** @type {http.ServerResponse} */ res) {
+  if (req.url === undefined) throw new TypeError("a request with no url");
   const url = new URL(req.url, "http://x");
   // Moonshine first: its sign-in is its own (the Nexus login, lane identity), never the
   // starter's AUTH_USERS gate, and an unknown /api/ path is a contract 404.

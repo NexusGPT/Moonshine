@@ -18,7 +18,10 @@ const noCall = () => {
 };
 const sf = (own = {}) => createSalesforce({ fetch: noCall, own });
 
-/** A fake fetch: the token address answers token(), every other address answers data(url) ({ status, body }). */
+/** @typedef {{ status: number, body: unknown }} Reply */
+
+/** A fake fetch: the token address answers token(), every other address answers data(url) ({ status, body }).
+    @param {{ token?: () => Reply | Error, data?: (url: string) => Reply | Error }} [given] */
 function fakeFetch({
   token = () => LIVE.token,
   data = () => ({ status: 200, body: { totalSize: 0, done: true, records: [] } })
@@ -33,7 +36,7 @@ function fakeFetch({
   return { fetch, calls };
 }
 const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch });
-const code = c => e => e.name === "ConnectorError" && e.code === c;
+const code = c => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === c;
 
 test("a Contact comes back as a person: name, title, account, mailing city and country, e-mail, Task and Event history", async () => {
   const p = await sf().getPerson({ id: "003INVENTED0000001" });
@@ -125,13 +128,13 @@ test("paging: the locator of nextRecordsUrl is the cursor; leads follow the cont
   const c = live(f);
   assert.equal((await c.listClients({})).next, "01gINVENTEDLIVE-2");
   assert.equal((await c.listClients({ after: "01gINVENTEDLIVE-2" })).next, null);
-  assert.equal(f.calls.at(-1).url, `${ADDRESS}/services/data/v62.0/query/01gINVENTEDLIVE-2`);
+  assert.equal(f.calls[f.calls.length - 1].url, `${ADDRESS}/services/data/v62.0/query/01gINVENTEDLIVE-2`);
 });
 
 test("a name query is a SOQL LIKE with the quote and the wildcards escaped", async () => {
   const f = fakeFetch();
   await live(f).listPeople({ query: "O'Brien 50%" });
-  const soql = new URL(f.calls.at(-1).url).searchParams.get("q");
+  const soql = new URL(f.calls[f.calls.length - 1].url).searchParams.get("q");
   assert.equal(
     soql,
     "SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Name LIKE '%o\\'brien%' AND Name LIKE '%50%'"
@@ -168,7 +171,8 @@ test("totalSize is the whole count of the query on every page of a paged recorde
   assert.equal(firsts.length, 3, "three paged recorded queries: Contact, every Opportunity, Account");
   for (const [k, first] of firsts) {
     const pages = [first.body];
-    while (pages.at(-1).done === false) pages.push(replies[`GET ${pages.at(-1).nextRecordsUrl}`].body);
+    while (pages[pages.length - 1].done === false)
+      pages.push(replies[`GET ${pages[pages.length - 1].nextRecordsUrl}`].body);
     const whole = pages.reduce((n, p) => n + p.records.length, 0);
     assert.deepEqual(
       pages.map(p => p.totalSize),
@@ -180,6 +184,7 @@ test("totalSize is the whole count of the query on every page of a paged recorde
 
 test("only documented signs decide an error: the status, and REQUEST_LIMIT_EXCEEDED with 403; an unknown errorCode changes nothing", async () => {
   const unknown = status => ({ status, body: [{ message: "invented message", errorCode: "INVENTED_UNKNOWN_CODE" }] });
+  /** @type {[Reply, string][]} */
   const cases = [
     [{ status: 403, body: [{ message: "invented message", errorCode: "REQUEST_LIMIT_EXCEEDED" }] }, "rate-limited"],
     [{ status: 429, body: null }, "rate-limited"],
@@ -316,16 +321,19 @@ test("connect.test: a typed key is tested and kept in memory; a key with no addr
   const f = fakeFetch();
   const c = createSalesforce({ fetch: f.fetch });
   assert.equal(c.mode(), "recorded");
-  assert.match((await c.connect.test({ key: "only-one-part" })).reason, /client id and the client secret/);
-  assert.match((await c.connect.test({ key: KEY })).reason, /instance address is not set/);
+  const onePart = await c.connect.test({ key: "only-one-part" });
+  assert.ok(onePart.reason != null);
+  assert.match(onePart.reason, /client id and the client secret/);
+  const noAddress = await c.connect.test({ key: KEY });
+  assert.ok(noAddress.reason != null);
+  assert.match(noAddress.reason, /instance address is not set/);
   assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected" });
   assert.equal(c.mode(), "live");
   await c.listClients({});
-  assert.ok(f.calls.at(-1).url.startsWith(`${ADDRESS}/services/data/v62.0/query?q=`));
-  assert.match(
-    (await createSalesforce({ fetch: f.fetch }).connect.test({ key: `http://plain.example.test|${KEY}` })).reason,
-    /instance address/
-  );
+  assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v62.0/query?q=`));
+  const plain = await createSalesforce({ fetch: f.fetch }).connect.test({ key: `http://plain.example.test|${KEY}` });
+  assert.ok(plain.reason != null);
+  assert.match(plain.reason, /instance address/);
   assert.deepEqual(await sf().connect.test({}), { state: "connected" }, "no key: the recorded replies answer");
 });
 

@@ -12,7 +12,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.mjs";
 import { createAppRouter } from "../../../router.mjs";
 import { loadState } from "../../../seed/index.mjs";
-
+import { portOf } from "../../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES_PEOPLE = path.resolve(HERE, "..");
 const ROUTES_NOTES = path.resolve(HERE, "../../notes");
@@ -39,9 +39,9 @@ export async function scratch(state, now) {
   const db = createDatabase({ connectionString: url, applicationName: "app-people-test" });
   await loadState(state, { db, now, env: { APP_TWIN: "1" } });
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES_PEOPLE, ROUTES_NOTES] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const base = `http://127.0.0.1:${portOf(server)}`;
   return {
     db,
     name,
@@ -50,7 +50,7 @@ export async function scratch(state, now) {
     async drop() {
       await new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       });
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });
@@ -63,7 +63,9 @@ export async function scratch(state, now) {
   };
 }
 
-/** GET or POST as JSON, as a twin person (their Nexus identity). */
+/** GET or POST as JSON, as a twin person (their Nexus identity).
+    @param {string} base @param {string} method @param {string} pathname
+    @param {{ as?: string | null, body?: unknown }} [options] */
 export async function call(base, method, pathname, { as = "member-lena", body } = {}) {
   const headers = {
     ...(as ? { "x-app-test-person": as } : {}),

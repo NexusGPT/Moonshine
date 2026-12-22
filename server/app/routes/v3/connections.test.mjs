@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FX = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
@@ -55,11 +56,12 @@ const servers = [];
 /** One Moonshine server over a database object: { url, stop }. */
 async function serve(db) {
   const router = await createAppRouter({ db, twin: false, roots: [here] });
-  const s = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
+  const s = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(ok => s.listen(0, "127.0.0.1", () => ok(undefined)));
   servers.push(s);
-  return `http://127.0.0.1:${s.address().port}`;
+  return `http://127.0.0.1:${portOf(s)}`;
 }
+/** @param {string} base @param {string} method @param {string} p @param {{ user?: string, body?: unknown }} [o] */
 async function ask(base, method, p, { user = ADMIN, body } = {}) {
   const r = await fetch(base + p, {
     method,
@@ -214,12 +216,14 @@ test("V4 writes: admins only; nobody named answers 403 with a reason; every writ
   assert.equal(m.status, 403);
   assert.match(m.body.error.message, /only an admin/);
   delete process.env.APP_ADMIN_USERS;
-  for (const [method, p, body] of [
+  /** @type {[string, string, unknown?][]} */
+  const writes = [
     ["PUT", "/api/v3/connections/pdl/key", { key: INVENTED.pdl }],
     ["DELETE", "/api/v3/connections/pdl/key"],
     ["PUT", "/api/v3/connections/default", { provider: "renidly" }],
     ["POST", "/api/v3/connections/renidly/test"]
-  ]) {
+  ];
+  for (const [method, p, body] of writes) {
     const r = await ask(base, method, p, { body });
     assert.equal(r.status, 403, `${method} ${p}`);
     assert.match(r.body.error.message, /APP_ADMIN_USERS names nobody/);

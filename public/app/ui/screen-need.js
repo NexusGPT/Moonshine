@@ -19,6 +19,7 @@
  * }} NeedPage the state of the page of one need */
 /** @typedef {{ good: string[]; weak: string[]; new: string[]; text: string }} ReasonValue why a person was kept or skipped (reason.js) */
 /** @typedef {{ person: Person; reason: ReasonValue }} ReasonChoice one answer of the reason pop-up */
+/** @import { AskResult } from "./reason.js" */
 /** @typedef {import("./reason.js").LineApi} ReasonLine a reason line mounted in the panel */
 /** @typedef {{ id?: string | number | null; t: string; c: string; team?: string; d: string; ad?: string; place?: string | null; rd?: string; on?: boolean; si?: number }} CopyLine one request of the CRM copy as the list shows it, or a sample request of the data file */
 /** @typedef {{ id?: string; title?: string; client?: { name?: string } | null; team?: string; received?: string; answerDue?: string; place?: string }} CopyRequest one request as the CRM copy sends it */
@@ -54,7 +55,7 @@ import { saidOf } from "./verdicts.js";
 /** @typedef {{ id: string; label: string; short: string }} NeedOutcome */
 /** @typedef {{ n: Need; state: string; closed: Need["closed"]; had: boolean }} NeedUndo what Undo puts back on a need closed or reopened */
 /** @typedef {{
- *   key(n: Need): string; navigationKey(n: Need): string; count(n?: Need): number; review(n?: Need): number; days(s: string | null | undefined): number | null;
+ *   key(n: Need): string; navigationKey(n: Need): string; count(n?: Partial<Need>): number; review(n?: Need): number; days(s: string | null | undefined): number | null;
  *   running(n: Need): boolean; open(k: number | string): boolean;
  * }} NeedPageApi what other screens ask of the need page */
 /** @typedef {{ menu(anchor: Element, n: Need): void; ask(ns: Need[]): void; reopen(ns: Need[]): void; outcomes: NeedOutcome[] }} NeedClose */
@@ -483,9 +484,9 @@ export function start() {
       keys: NEED_KEYS,
       blank(/** @type {Needs} */ X) {
         const tpl = Object.assign({}, NEED_KEYS, (X && X.needs && X.needs.find(Boolean)) || {}),
-          n = {};
-        Object.keys(tpl).forEach(k => {
-          const v = tpl[k];
+          /** @type {Need & { [key: string]: unknown }} */
+          n = Object.assign({}, NEED_KEYS);
+        Object.entries(tpl).forEach(([k, v]) => {
           n[k] = typeof v === "number" ? 0 : typeof v === "boolean" ? false : Array.isArray(v) ? [] : "";
         });
         delete n.id;
@@ -1269,6 +1270,7 @@ export function start() {
       /** @type {PersonMark} */ v
     ) => {
       ids.forEach((/** @type {number} */ i) => {
+        /** @type {{ [mark in typeof f]?: { [needKey: string]: PersonMark } } | undefined} */
         const p = K.P[i];
         if (!p) return;
         if (OFF) Q.mem[f + ":" + i] = v;
@@ -2472,7 +2474,7 @@ export function start() {
       vis.forEach((c, /** @type {number} */ j) => {
         const cell = row.children[2 + j];
         if (cell) {
-          const h = c.td(p);
+          const h = c.td ? c.td(p) : "";
           if (cell.innerHTML !== h) cell.innerHTML = h;
         }
       });
@@ -3073,8 +3075,8 @@ export function start() {
         n,
         mv.map((/** @type {number} */ i) => K.P[i]),
         "yes"
-      ).then((/** @type {ReasonChoice[] | null} */ res) => {
-        if (!res) return false;
+      ).then((/** @type {AskResult} */ res) => {
+        if (!Array.isArray(res)) return false;
         res.forEach(r => RS.save(n, r.person, "yes", r.reason));
         return true;
       });
@@ -3090,8 +3092,8 @@ export function start() {
         n,
         ids.map((/** @type {number} */ i) => K.P[i]),
         "no"
-      ).then((/** @type {ReasonChoice[] | null} */ res) => {
-        if (res) {
+      ).then((/** @type {AskResult} */ res) => {
+        if (Array.isArray(res)) {
           res.forEach(r => RS.save(n, r.person, "no", r.reason));
           skipPeople(
             K,
@@ -3215,8 +3217,8 @@ export function start() {
         ask.map((/** @type {number} */ i) => K.P[i]),
         "yes",
         { sub: `${ask.length} ${ask.length === 1 ? "person" : "people"}, into the sequence ${nm}` }
-      ).then((/** @type {ReasonChoice[] | null} */ res) => {
-        if (!res) return again(K);
+      ).then((/** @type {AskResult} */ res) => {
+        if (!Array.isArray(res)) return again(K);
         res.forEach(r => RS.save(n, r.person, "yes", r.reason));
         const lo = ask.filter((/** @type {number} */ i) => K.P[i] && stp(K, K.P[i]) < 1);
         if (lo.length) setStat(K, lo, 1);
@@ -3513,8 +3515,20 @@ export function start() {
           ? { name: "CRM", ic: "database" }
           : X.searches.find(s => s && p.search && s.name === p.search) || { name: "Not stated", ic: "circle-help" }
         : X.searches[(rankOf(K).pos.get(p) || 0) % 3 === 1 ? 1 : 0];
-    const SN = (/** @type {Search | { name: string; ic: string } | null | undefined} */ s) =>
-      O01SNAME ? O01SNAME(s) : s && s.name; /* the name a stored search shows (data.js O01SNAME) */
+    /**
+     * @overload
+     * @param {Search | { name: string; ic: string }} s
+     * @returns {string}
+     */
+    /**
+     * @overload
+     * @param {null | undefined} s
+     * @returns {null | undefined}
+     */
+    /** @param {Search | { name: string; ic: string } | null | undefined} s */
+    function SN(s) {
+      return O01SNAME ? O01SNAME(s) : s && s.name;
+    } /* the name a stored search shows (data.js O01SNAME) */
     const srcIs = (/** @type {string} */ nm, /** @type {Search} */ s) =>
       nm === s.name || (nm === "CRM" && s.name === "CRM");
     const peopleOfSearch = (/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Search} */ s) =>
@@ -3708,7 +3722,7 @@ export function start() {
         ? q.team || null
         : k === "expertise" && String(q[k] || "").trim() === "-1"
           ? null
-          : q[k] || null;
+          : Object.entries(q).find(([f]) => f === k)?.[1] || null;
     }; /* job-blocks: an answer kept on the need before the -1 fix still holds "-1" */
     const clText = (/** @type {string} */ k, /** @type {string | ClContact | null | undefined} */ v) =>
       v == null
@@ -4143,7 +4157,7 @@ export function start() {
           : ""
       }
       ${first ? `<section class="card o01nt-ban" data-s-first>${K.ic("sparkles")}<span><b>${top.length === 1 ? "1 person found." : fmt(top.length) + " people found."}</b> ${miss === 1 ? "1 of them meets" : fmt(miss) + " of them meet"} every must have. Calibrate by reviewing one person at a time.</span><span class="sp"></span><button class="btn sm" data-s-review>Review the ${fmt(top.length)}</button><button class="btn sm pri" data-s-cal>${K.ic("sliders-horizontal")}Calibrate</button></section>` : ""}
-      ${Q.filled === nk && !(DOC() && DOC().state && DOC().refresh) ? `<section class="card o01nt-auto" data-s-filled>${K.ic("sparkles")}<span>Filled from the CRM request.</span><a data-s-undo>Undo</a></section>` : ""}`;
+      ${Q.filled === nk && !(DOC() && DOC().refresh) ? `<section class="card o01nt-auto" data-s-filled>${K.ic("sparkles")}<span>Filled from the CRM request.</span><a data-s-undo>Undo</a></section>` : ""}`;
     }
     const rqRows = (/** @type {Needs} */ X, /** @type {Need} */ n) => {
       const held = new Set(X.needs.map(x => x.boId).filter(Boolean)),
@@ -4474,7 +4488,7 @@ export function start() {
       const card = D
         ? `<section class="card o01nt-cd o01nt-nc" data-s-notes><div class="o01nt-ch">${K.ic("notebook-pen")}<b>Notes</b><span class="cnt" data-s-ncount>${list.length}</span><span class="sp"></span><span class="o01nt-seg" role="group" aria-label="Which notes"><button class="${Q.nf === "client" ? "" : "on"}" data-s-nf="all">All</button><button class="${Q.nf === "client" ? "on" : ""}" data-s-nf="client">Client</button></span></div>
       <div class="o01nt-comp" data-s-comp><div class="o01nt-compi">${K.ic("pencil")}<textarea data-s-notein rows="1" placeholder="Write a note" aria-label="Write a note"></textarea><kbd class="kbd" data-tip="Add a note from anywhere on the page">⇧N</kbd></div><div class="o01nt-compf"><button class="chip sm" data-s-notecl aria-pressed="false">${K.ic("building-2")}Client</button><span class="sp"></span><button class="btn sm pri" data-s-noteadd disabled>Add note</button></div></div>
-      <div data-s-nlist class="${D && D.noteHTML ? "ned ned-nlt" : ""}">${
+      <div data-s-nlist class="${D ? "ned ned-nlt" : ""}">${
         list
           .filter(o => Q.nf !== "client" || o.tag === "Client")
           .map(o => noteHTML(K, o, n))
@@ -4924,7 +4938,7 @@ export function start() {
           } catch (e) {
             el.innerHTML = `<section class="card o01nt-dc"><p class="o01nt-ph">The document of this need did not open.</p></section>`;
           }
-          Q.doc = { key: dk, el, real: !!(D.state && D.refresh), wsig: wSig() };
+          Q.doc = { key: dk, el, real: !!D.refresh, wsig: wSig() };
         }
       }
       if (Q.doc && Q.doc.el)
@@ -5108,8 +5122,7 @@ export function start() {
           const /** @type {HTMLElement | null} */ row = t.closest("[data-nid]"),
             /** @type {HTMLElement | null} */
             td = t.closest(".ned-td"),
-            r =
-              D && D.tickNote && row && td ? D.tickNote(docId(n), row.dataset.nid ?? "", Number(td.dataset.nt)) : null;
+            r = D && row && td ? D.tickNote(docId(n), row.dataset.nid ?? "", Number(td.dataset.nt)) : null;
           if (r != null) {
             t.classList.toggle("on", r);
             t.setAttribute("aria-checked", String(r));

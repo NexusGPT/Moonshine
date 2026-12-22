@@ -3,9 +3,12 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { createDatabase } from "../../db/index.mjs";
 import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.mjs";
 import { ApiError } from "../../router.mjs";
+/** @import { Ctx } from "../../router.mjs" */
 import { routes, RETRY_MS, TOO_LITTLE_MEMORY } from "./copy-match.mjs";
 import { indexFor, forgetIndex, buildMatchIndex, useGuard } from "../../match/store.mjs";
 
@@ -18,11 +21,14 @@ let db = null,
   raw = null;
 const statements = [];
 
-const call = (body, headers = PERSON) =>
-  routes[0].handler({
-    req: { method: "POST", headers },
+/** The answer as the page reads it (JSON). @param {unknown} body @param {{ [name: string]: string }} [headers] */
+const call = async (body, headers = PERSON) => {
+  const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers });
+  /** @type {Ctx} */
+  const ctx = {
+    req,
     url: new URL("http://x/api/v3/copy/match"),
-    res: {},
+    res: new ServerResponse(req),
     requestId: "t",
     twin: false,
     params: {},
@@ -33,7 +39,9 @@ const call = (body, headers = PERSON) =>
     fail: (c, m, f = null) => {
       throw new ApiError(c, m, f);
     }
-  });
+  };
+  return JSON.parse(JSON.stringify(await routes[0].handler(ctx)));
+};
 const refused = async fn => {
   try {
     await fn();
@@ -162,7 +170,7 @@ test("a body that breaks the shape is refused with the field's name", async () =
 });
 
 test("the building answer at once, then the ready answer; removed never answered; do not contact answered with its mark", async () => {
-  forgetIndex(db);
+  forgetIndex();
   const first = await call(NEED);
   assert.deepEqual(first, { mode: "real", available: true, building: true, retryAfterMs: RETRY_MS });
   const a = await ready(NEED);
@@ -204,7 +212,7 @@ test("withCv keeps only people with a SHOWN CV record; exceptIds leaves people o
 });
 
 test("two asks at once make one build", async () => {
-  forgetIndex(db);
+  forgetIndex();
   let builds = 0;
   const build = (d, o) => {
     builds++;
@@ -230,6 +238,7 @@ test("N1 the default index reads no CV text: only who has a shown CV; withCv sti
   assert.equal(mine.length, 1, "one CV statement");
   assert.ok(!/experiences|'role'|degrees|certifications/.test(mine[0]), "it selects no CV text");
   const X = await indexFor(db, { wait: true });
+  assert.ok(X.ready);
   assert.equal(
     X.ready.I.F.c.len.reduce((x, y) => x + y, 0),
     0,

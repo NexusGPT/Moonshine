@@ -86,10 +86,16 @@ export async function startChatStubServer({ port = 0, host = "127.0.0.1", chat =
   });
   await new Promise((ok, fail) => {
     server.once("error", fail);
-    server.listen(port, host, ok);
+    server.listen(port, host, () => ok(undefined));
   });
-  const at = server.address().port;
-  return { url: `http://${host}:${at}`, port: at, chat, close: () => new Promise(ok => server.close(() => ok())) };
+  const address = server.address();
+  const at = typeof address === "object" && address ? address.port : 0;
+  return {
+    url: `http://${host}:${at}`,
+    port: at,
+    chat,
+    close: () => new Promise(ok => server.close(() => ok(undefined)))
+  };
 }
 
 export default createChatStub();

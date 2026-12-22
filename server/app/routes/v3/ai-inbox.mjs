@@ -213,7 +213,8 @@ export function mapReading(/** @type {Raw} */ out, /** @type {ReplyInput} */ inp
   if (needId !== null && !input.needs.some(n => n.id === needId))
     return { fault: "need_id is not one of the needs asked" };
   const date = typeof ns.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ns.date) ? ns.date : null;
-  const language = ["fr", "nl", "en", "other"].includes(out.language) ? out.language : null;
+  const language =
+    typeof out.language === "string" && ["fr", "nl", "en", "other"].includes(out.language) ? out.language : null;
   return { reading: { kind: out.kind, needId, nextStep: { action: ns.action, text: str(ns.text), date }, language } };
 }
 
@@ -235,7 +236,7 @@ export function fitApplicationInput(/** @type {z.infer<typeof applicationBodySch
         id: str(c.id),
         kind: c.kind,
         question: str(c.question),
-        levels: c.kind === "nice" ? c.levels.map(l => ({ s: l.s, t: str(l.t) })) : []
+        levels: c.kind === "nice" ? (c.levels ?? []).map(l => ({ s: l.s, t: str(l.t) })) : []
       }))
     })),
     today: day
@@ -289,7 +290,13 @@ export function shapeSampleFit(/** @type {unknown} */ out, /** @type {FitInput} 
   const need = input.needs[0];
   if (!need) return { need_id: null, marks: [], reason: str(o.reason) };
   const pool = (Array.isArray(o.marks) ? o.marks : []).filter(
-    m => isObj(m) && typeof m.answer === "boolean" && Number.isInteger(m.level) && m.level >= 1 && m.level <= 10
+    m =>
+      isObj(m) &&
+      typeof m.answer === "boolean" &&
+      typeof m.level === "number" &&
+      Number.isInteger(m.level) &&
+      m.level >= 1 &&
+      m.level <= 10
   );
   const marks = need.criteria.map((c, i) => {
     const m = pool.length ? pool[i % pool.length] : { answer: false, level: 1, line: null };

@@ -20,6 +20,7 @@ import createPdl, {
   settingKey as pdlSettingKey
 } from "../pdl/index.mjs";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 let server,
   base,
@@ -34,8 +35,8 @@ before(async () => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ success: true, data: [], pagination: { has_more: false } }));
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 
 after(async () => {

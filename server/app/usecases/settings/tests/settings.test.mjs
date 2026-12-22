@@ -278,7 +278,9 @@ describe("api-settings", () => {
     it("onboarding steps are done, skipped or open, and read back", async () => {
       const one = await act(srv.base, "set-onboarding-step", SASKIA, { step: 1, status: "done" });
       assert.equal(one.status, 200, JSON.stringify(one.body));
-      assert.deepEqual(actionResultSchema.parse(one.body).changes, [
+      const parsed = actionResultSchema.parse(one.body);
+      assert.ok(parsed.ok);
+      assert.deepEqual(parsed.changes, [
         { record: "onboarding-step", id: "onb-member-saskia-1", field: "status", before: "open", after: "done" }
       ]);
       assert.deepEqual(one.body.screens, ["onboarding", "home"]);

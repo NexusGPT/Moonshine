@@ -64,7 +64,9 @@ function section(md, headingRe) {
   const lines = md.split("\n");
   const at = lines.findIndex(l => /^#{2,3}\s+/.test(l) && headingRe.test(l.replace(/^#+\s+/, "")));
   if (at < 0) return "";
-  const level = /^#+/.exec(lines[at])[0].length;
+  const heading = /^#+/.exec(lines[at]);
+  if (!heading) throw new Error("section: the heading found has no # marks");
+  const level = heading[0].length;
   const out = [];
   for (let i = at + 1; i < lines.length; i += 1) {
     const m = /^(#+)\s+/.exec(lines[i]);
@@ -152,6 +154,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   const productWords = readdirSync(path.join(copy, "connectors", "crm"))
     .filter(n => n !== "sample")
     .map(n => n.toLowerCase());
+  /** @type {{ guide: string, standIn: Awaited<ReturnType<typeof app.standIn.service>> | null, keyVar: string, started: Awaited<ReturnType<typeof app.startCopy>> | null, db: ReturnType<typeof plantFor> | null, cardTime: string, settingsBefore: string, productWords: string[] }} */
   const st = {
     guide: "",
     standIn: null,
@@ -161,6 +164,14 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     cardTime: "",
     settingsBefore: "",
     productWords
+  };
+  const dbOf = () => {
+    if (!st.db) throw new Error("J2: the copy's database is read before the step that started the copy");
+    return st.db;
+  };
+  const standInOf = () => {
+    if (!st.standIn) throw new Error("J2: the CRM stand-in is used before the step that started it");
+    return st.standIn;
   };
   // "her own copy": a clone stand-in, so that git can say what changed (the runner's copy carries no .git)
   git(copy, ["init", "-q"]);
@@ -182,6 +193,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       .join("\n")
       .match(/\[([^\]]*CRM[^\]]*)\]\(([^)#]+)(#[^)]*)?\)/i);
     expect(link, msg).toBeTruthy();
+    if (!link) throw new Error(msg);
     const target = path.resolve(copy, link[2]);
     expect(existsSync(target) && path.basename(target) === "crm.md", msg).toBe(true);
     st.guide = readFileSync(target, "utf8");
@@ -206,7 +218,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const form = /`([A-Z][A-Z0-9_]*)<NAME>`/.exec(st.guide);
     st.keyVar = form ? `${form[1]}TALMEREI` : "";
     expect(st.keyVar !== "", msg).toBe(true);
-    writeFileSync(path.join(folder, "index.mjs"), connectorSource(st.standIn.url, false, st.keyVar));
+    writeFileSync(path.join(folder, "index.mjs"), connectorSource(standInOf().url, false, st.keyVar));
     // the recorded replies, in the CRM's own shape and keyed by request, that the connector answers from when it has no key
     mkdirSync(path.join(folder, "recorded"), { recursive: true });
     writeFileSync(
@@ -217,7 +229,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const script =
       "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));
-    const callsBefore = st.standIn.calls().length;
+    const callsBefore = standInOf().calls().length;
     const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.mjs")], {
       cwd: copy,
       env: { ...env, [st.keyVar]: KEY }
@@ -269,7 +281,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // a second copy of the folder whose list function answers a wrong shape
     const wrong = path.join(copy, "connectors", "crm", "talmerei-wrong");
     cpSync(folder, wrong, { recursive: true });
-    writeFileSync(path.join(wrong, "index.mjs"), connectorSource(st.standIn.url, true, st.keyVar));
+    writeFileSync(path.join(wrong, "index.mjs"), connectorSource(standInOf().url, true, st.keyVar));
     const bad = await run(copy, command.replace(/talmerei/g, "talmerei-wrong"), { [st.keyVar]: KEY });
     expect(bad.out, msg).toMatch(/FAIL[^\n]*listPeople/);
     expect(bad.code, msg).not.toBe(0);
@@ -373,7 +385,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
     const keysText = async () =>
       JSON.stringify(
-        (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
+        (await dbOf().sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
       );
     await expect
       .poll(
@@ -397,7 +409,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const connsText = async () =>
       JSON.stringify(
         (
-          await st.db.sql(
+          await dbOf().sql(
             "select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"
           )
         )[0]?.value ?? {}
@@ -410,7 +422,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = "J2: expected: the CRM card shows the counts of the last copy";
     expect(typeof app.standIn?.service, `J2#9: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
-    const before = (await st.db.sql("select count(*)::int as n from crm_sync_run"))[0].n;
+    const before = (await dbOf().sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
     // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.js copyBlock())
     const card = page.locator('[data-cx-card="crm/talmerei"]'),
@@ -425,16 +437,16 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     st.cardTime = ((await card.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
-    await expect.poll(async () => (await st.db.sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);
+    await expect.poll(async () => (await dbOf().sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);
     await expect
-      .poll(async () => (await st.db.sql("select * from crm_sync_run"))[0]?.state, { message: msg })
+      .poll(async () => (await dbOf().sql("select * from crm_sync_run"))[0]?.state, { message: msg })
       .toBe("done");
-    const runs = await st.db.sql("select * from crm_sync_run");
+    const runs = await dbOf().sql("select * from crm_sync_run");
     // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.mjs)
     const people = runs[0].progress?.objects?.people ?? {};
     expect([people.read, people.written, people.failed].map(Number), msg).toEqual([3, 3, 0]);
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);
-    const persons = () => st.db.sql("select * from crm_person where removed_at is null"); // the lines the lists show
+    const persons = () => dbOf().sql("select * from crm_person where removed_at is null"); // the lines the lists show
     await expect.poll(async () => (await persons()).length, { message: msg }).toBe(3);
     for (const p of PEOPLE)
       await expect.poll(async () => JSON.stringify(await persons()), { message: msg }).toContain(p.name);
@@ -454,7 +466,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(page.locator("aside.o01pp-pn"), msg).toHaveCount(0);
     await page.locator("[data-t-row]").first().click();
     await expect(page.locator("aside.o01pp-pn").first(), msg).toContainText(PEOPLE[0].name);
-    await st.db.close();
-    await st.standIn.stop();
+    await dbOf().close();
+    await standInOf().stop();
   });
 });

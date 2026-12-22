@@ -5,6 +5,7 @@
      afterFull(db, { vendor, personId, handle, record, parts })           -> { saved, storeMisses } */
 
 /** @import { Database } from "../db/database.mjs" */
+/** @import { FoundDb } from "./schema.mjs" */
 /** @import { PageArgs, FullArgs } from "./store.mjs" */
 /** One request's budget: set once a store call gave up on the lock. @typedef {{ waited: boolean }} Budget */
 import { faultOf } from "../db/database.mjs";
@@ -62,7 +63,7 @@ const note = (a, e) => {
 };
 
 /** After a run saved a page of people (both vendors, and the find-similar run). */
-/** @param {Database} db @param {PageArgs & { budget?: Budget }} a @param {(line: string) => void} [log] */
+/** @param {FoundDb | null} db @param {PageArgs & { budget?: Budget }} a @param {(line: string) => void} [log] */
 export async function afterPage(db, a, log = console.error) {
   const n = countOf(a);
   if (!n) return { saved: 0, storeMisses: 0 };
@@ -107,7 +108,7 @@ export async function holdsFull(db, key, a = {}, log = console.error) {
 }
 
 /** After a full profile (and/or its email and phone parts) was read and stored by today's code. */
-/** @param {Database} db @param {FullArgs & { budget?: Budget }} a @param {(line: string) => void} [log] */
+/** @param {FoundDb | null} db @param {FullArgs & { budget?: Budget }} a @param {(line: string) => void} [log] */
 export async function afterFull(db, a, log = console.error) {
   if (spent(a)) {
     try {

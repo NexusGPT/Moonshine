@@ -59,6 +59,8 @@ const WRITER = {
   notes: ["Invented note."]
 };
 const LISTS = AI.languageLists();
+/** @import { NeedSearchAnswer } from "./_ai-need-search.mjs" */
+/** @param {NeedSearchAnswer} [w] @param {string} [text] */
 const writerSearch = (w = WRITER, text = TEXT) => mapNeedSearch(w, text, LISTS).search;
 const V = (term, keep, reason = keep ? "ok" : "generic") => ({ term, keep, reason });
 
@@ -72,9 +74,10 @@ before(async () => {
   fs.symlinkSync(path.join(HERE, "ai-write-search.mjs"), path.join(root, "ai-write-search.mjs"));
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  const addr = server.address();
+  base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
 });
 after(async () => {
   Object.assign(console, keep);
@@ -300,6 +303,7 @@ test("L5 applied in the first group only: a dropped term leaves every list that 
   });
   const w = await ws(),
     before = writerSearch();
+  assert.ok(before);
   assert.deepEqual(w.search.keywords[0], {
     ...CORE,
     fr: ["appel d'offres"],

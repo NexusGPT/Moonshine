@@ -2,6 +2,9 @@
    the connection tables: no database, no Unipile variable, no callback. Invented data only.
    Run: node --test server/app/usecases/connections/tests/sign-in-link.test.mjs */
 
+/** @import { Database, Rows } from "../../../db/database.mjs" */
+/** @typedef {{ id: string, memberId: string, provider: string, product: string, messagingAccountId: string | null, state: string }} ConnectionRow */
+/** @typedef {{ name?: string, code?: string, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ConnectorError } from "../../../../connectors/errors.mjs";
@@ -14,9 +17,20 @@ const LINK = { id: "cnl_1", url: "https://example.com/connect/cnl_1", expiresAt:
 
 /** The connection rows and events, in memory, answering the statements of the sign-in and of the state report, and the
     app_state rows (the kept sign-in links, the events job's cursor). */
+/** @param {ConnectionRow[]} [rows] */
 function tables(rows = []) {
-  const events = [],
-    state = new Map();
+  /** @type {{ connectionId: string, kind: string }[]} */
+  const events = [];
+  /** @type {Map<string, { [key: string]: unknown }>} */
+  const state = new Map();
+  /**
+   * @template R
+   * @overload
+   * @param {string} sql
+   * @param {unknown[]} [p]
+   * @returns {Promise<Rows<R>>}
+   */
+  /** @param {string} sql @param {string[]} [p] @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {
     if (sql.trimStart().startsWith("create table if not exists app_state")) return { rows: [] };
     if (sql.startsWith("select value, updated_at::text as at from app_state where key"))
@@ -42,6 +56,7 @@ function tables(rows = []) {
     if (sql.startsWith("select * from connection where id"))
       return { rows: rows.filter(r => r.id === p[0]).map(r => ({ ...r })) };
     if (sql.startsWith("insert into connection (")) {
+      /** @type {ConnectionRow} */
       const r = {
         id: p[0],
         memberId: p[1],
@@ -55,6 +70,7 @@ function tables(rows = []) {
     }
     if (sql.startsWith("update connection set state")) {
       const r = rows.find(x => x.id === p[0]);
+      assert.ok(r);
       Object.assign(r, { state: p[1], messagingAccountId: p[2] ?? r.messagingAccountId });
       return { rowCount: 1 };
     }
@@ -64,22 +80,27 @@ function tables(rows = []) {
     }
     throw new Error(`a statement the stand-in does not know: ${sql}`);
   };
-  return { query, transaction: fn => fn({ query }), rows, events, state };
+  /** @type {Database["transaction"]} */
+  const transaction = fn => fn({ query });
+  return { configured: true, query, transaction, close: async () => {}, rows, events, state };
 }
 
 /** A messaging connector with its own sign-in link; `states` are the answers of readSignInLink, in order. */
+/** @param {(Error | { state: string, accountId: string | null })[]} states */
 function connector(states) {
+  /** @type {[string, unknown][]} */
   const asked = [];
   return {
     asked,
-    signInLink: async input => {
+    signInLink: async (/** @type {{ member: string, accountId?: string }} */ input) => {
       asked.push(["link", input]);
       return LINK;
     },
-    readSignInLink: async input => {
+    readSignInLink: async (/** @type {{ id: string }} */ input) => {
       asked.push(["read", input]);
       const s = states.shift();
       if (s instanceof Error) throw s;
+      assert.ok(s);
       return s;
     }
   };
@@ -175,7 +196,7 @@ test("a restart mid-sign-in: the link is kept on the server, and the events job'
     { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", now: NOW, env: {} },
     restart(connector([]))
   );
-  assert.deepEqual(Object.keys(db.state.get(PENDING_KEY)), [LINK.id], "the link's id is kept, not its address");
+  assert.deepEqual(Object.keys(db.state.get(PENDING_KEY) ?? {}), [LINK.id], "the link's id is kept, not its address");
   assert.equal(JSON.stringify(db.state.get(PENDING_KEY)).includes(LINK.url), false);
   const after = connector([{ state: "used", accountId: "acc_7" }]);
   const out = await runMessagingEvents({
@@ -197,7 +218,7 @@ test("a restart mid-sign-in: the account event that names the link connects the 
     { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", now: NOW, env: {} },
     restart(connector([]))
   );
-  const ev = {
+  const ev = /** @type {const} */ ({
     id: "evt_9",
     at: "2026-12-19T12:05:00.000Z",
     type: "account",
@@ -205,7 +226,7 @@ test("a restart mid-sign-in: the account event that names the link connects the 
     state: "connected",
     reason: null,
     linkId: LINK.id
-  };
+  });
   await runMessagingEvents({
     db,
     messaging: { events: async () => ({ events: [ev], after: "evt_9", more: false }) },
@@ -252,7 +273,7 @@ test("a kept link that expired is let go, by the watch and by the job; one still
     },
     now: NOW
   });
-  assert.deepEqual(Object.keys(db.state.get(PENDING_KEY)), [LINK.id]);
+  assert.deepEqual(Object.keys(db.state.get(PENDING_KEY) ?? {}), [LINK.id]);
   await runMessagingEvents({
     db,
     messaging: {
@@ -272,17 +293,19 @@ test("a kept link that expired is let go, by the watch and by the job; one still
 });
 
 test("a connector with no sign-in link, or another product: today's flow, which needs Unipile's variables", async () => {
-  for (const [c, product] of [
+  /** @type {[unknown, string][]} */
+  const cases = [
     [{ send: async () => ({}) }, "LinkedIn"],
     [connector([]), "Outlook"]
-  ]) {
+  ];
+  for (const [c, product] of cases) {
     await assert.rejects(
       requestSignIn(
         tables(),
         { memberId: "member-lena", product, origin: "http://localhost:8080", now: NOW, env: {} },
         ports(c)
       ),
-      e => e.code === "unavailable" && /APP_UNIPILE_DSN/.test(e.message)
+      (/** @type {Thrown} */ e) => e.code === "unavailable" && /APP_UNIPILE_DSN/.test(e.message)
     );
   }
 });
@@ -293,28 +316,36 @@ test("a connector's refusal reaches the action as the contract's error, in the k
     message: "the connector has no key or no sign-in yet: open Connections",
     field: null
   });
-  assert.equal(apiErrorOf(new ConnectorError("refused")).code, "refused");
+  assert.equal(apiErrorOf(new ConnectorError("refused"))?.code, "refused");
 });
 
 test("one button for both: the member's own row shows when the connector signs in itself, with no setting of Unipile", async () => {
+  /** @type {unknown[][]} */
   const asked = [];
-  const db = {
-    query: async (sql, p) => {
-      asked.push(p);
-      return {
-        rows: [
-          {
-            id: "conn-1",
-            state: "connected",
-            messagingAccountId: "acc_7",
-            sample: false,
-            stopAt: null,
-            stopReason: null
-          }
-        ]
-      };
-    }
+  /**
+   * @template R
+   * @overload
+   * @param {string} sql
+   * @param {unknown[]} [p]
+   * @returns {Promise<Rows<R>>}
+   */
+  /** @param {string} sql @param {unknown[]} [p] @returns {Promise<{ rows: object[] }>} */
+  const query = async (sql, p = []) => {
+    asked.push(p);
+    return {
+      rows: [
+        {
+          id: "conn-1",
+          state: "connected",
+          messagingAccountId: "acc_7",
+          sample: false,
+          stopAt: null,
+          stopReason: null
+        }
+      ]
+    };
   };
+  const db = { query };
   const d = await readConnectSignin(db, { memberId: "member-lena", product: "LinkedIn", env: {}, own: true });
   assert.deepEqual([asked[0][2], d.state, d.kind], [true, "connected", "reconnect"]);
   await readConnectSignin(db, { memberId: "member-lena", product: "LinkedIn", env: {} });

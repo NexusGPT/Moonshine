@@ -40,7 +40,7 @@ function once(/** @type {unknown[]} */ xs) {
 }
 const values = (/** @type {{ value?: string }[] | undefined} */ list) =>
   once((Array.isArray(list) ? list : []).map(x => x?.value));
-const num = (/** @type {unknown} */ n) => (Number.isInteger(n) && n >= 0 ? n : null);
+const num = (/** @type {unknown} */ n) => (typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : null);
 
 /** An offered group's words with the limits of a searched group. */
 const offered = (/** @type {string[]} */ words) =>
@@ -78,7 +78,7 @@ export function searchToFields(
     groups.push(words);
     labels.push(text(g.concept));
   }
-  const n = Number.isInteger(required) && required >= 1 ? required : groups.length;
+  const n = typeof required === "number" && Number.isInteger(required) && required >= 1 ? required : groups.length;
   if (groups.length) {
     const req = groups.slice(0, n);
     out.key = { inc: once(req.flat()), groups: req, labels: labels.slice(0, n) };

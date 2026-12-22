@@ -23,11 +23,13 @@ import {
   resultOf
 } from "../../../connectors/file-reading/address/lib/tests/fake-parser.mjs";
 import { SHAPES, assertShape } from "../crm-copy/read/tests/_call.mjs";
-
+import { portOf } from "../../port-of.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
 const SERVER = path.resolve(APP, "..");
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-file-text" };
+/** @type {{ [name: string]: string }[]} */
+const SIGNED_OUT = [{}, { "x-vibe-auth-via": "session" }];
 const BASE = "/api/v3/copy";
 const cap = captureConsole();
 const saved = { mode: process.env.CRM_MODE, url: process.env[URL_VAR], token: process.env[TOKEN_VAR] };
@@ -59,11 +61,13 @@ const TEXT = "# Wendeline Ostrakova-Pell\n\nInvented consultant, twelve invented
 const keep = async (person, name, bytes) => {
   const r = await PF.savePersonFile(db, { person, name, bytes, at: "2026-12-07" });
   assert.equal(r.ok, true);
+  assert.ok(r.id);
   return r.id;
 };
 const textRows = async () =>
   (await db.query("select key, value from app_state where left(key, 25) = '@server/person-file-text.' order by key"))
     .rows;
+/** @param {string} method @param {string} p @param {{ [name: string]: string }} [headers] @param {unknown} [json] */
 const call = async (method, p, headers = PERSON, json) => {
   const r = await fetch(base + p, {
     method,
@@ -79,7 +83,9 @@ const call = async (method, p, headers = PERSON, json) => {
     json: type.startsWith("application/json") ? JSON.parse(body.toString("utf8")) : null
   };
 };
+/** @param {string} p @param {{ [name: string]: string }} [headers] */
 const get = (p, headers = PERSON) => call("GET", p, headers);
+/** @param {{ [name: string]: string }} [headers] */
 const textOf = (id, headers = PERSON) => call("POST", `${BASE}/person/file/text`, headers, { id });
 const setEnv = (k, v) => {
   if (v === undefined) delete process.env[k];
@@ -102,9 +108,9 @@ before(async () => {
   fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   fake = await startFakeParser();
 });
 after(async () => {
@@ -115,7 +121,7 @@ after(async () => {
   if (server)
     await new Promise(r => {
       server.closeAllConnections();
-      server.close(r);
+      server.close(() => r(undefined));
     });
   if (fake) await fake.close();
   if (root) fs.rmSync(root, { recursive: true, force: true });
@@ -231,7 +237,7 @@ test("P4 a text over 200,000 characters is kept cut, cut true, never splitting a
 test("P5 the refusals as the file route answers them: no sign-in, a bad id, an unknown file; a hidden file as an unknown one; a broken file; sample mode; the service is never called", async () => {
   const bytes = pdf(4),
     id = await keep("candidate:9401", "cv_inv_9401_4.pdf", bytes);
-  for (const h of [{}, { "x-vibe-auth-via": "session" }]) {
+  for (const h of SIGNED_OUT) {
     const t = await textOf(id, h),
       f = await get(`${BASE}/person/file?id=${id}`, h);
     assert.deepEqual(errOf(t), [401, "unauthenticated", null], JSON.stringify(h));
@@ -314,13 +320,15 @@ test("P6 settings missing, the service refusing, late or unreachable: available 
   }
   assert.equal(fake.requests.length, 0, "not-set: nothing is called");
   settings();
-  for (const [code, status] of [
+  /** @type {[string, number][]} */
+  const failures = [
     ["needs-ocr", 422],
     ["busy", 429],
     ["unreadable", 422],
     ["timeout", 504],
     ["internal", 500]
-  ]) {
+  ];
+  for (const [code, status] of failures) {
     fake.setReply(() => ({ status, json: { error: { code, message: "invented" } } }));
     assert.deepEqual((await textOf(id)).json, { available: false, reason: code }, code);
   }

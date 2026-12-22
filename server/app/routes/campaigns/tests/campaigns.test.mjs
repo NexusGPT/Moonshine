@@ -200,6 +200,7 @@ test("T4 the review queue returns only new people", () =>
 
 test("T5 the six reads answer 200, parse against their schema and use one SQL statement", () =>
   withDb("J20", async ({ base }) => {
+    /** @type {[string, { safeParse: (value: unknown) => { success: boolean } }][]} */
     const reads = [
       ["campaigns?scope=all", campaignsReadSchema],
       [`campaign?campaignId=${HOLLISANT}`, campaignReadSchema],

@@ -24,6 +24,7 @@ const { SEED, CRM_WORD, ROLE_WORD } = process.env;
 const skip = !SEED ? "SEED (the seed's work tree) is not set" : false;
 
 function node(file, args, url) {
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   const r = spawnSync(process.execPath, [file, ...args], { env, encoding: "utf8", cwd: ROOT });
@@ -166,7 +167,7 @@ for (const variant of [[], ["--no-crm-copy"]]) {
     it("the real run leaves no name or value holding an old word, and the schema equals the neutral migrations'", async () => {
       const r = node(MOVE, words(), url);
       assert.equal(r.code, 0, r.err);
-      assert.match(r.lines.at(-1), /^schema changes [1-9]\d*, rows changed [1-9]\d*$/);
+      assert.match(String(r.lines.at(-1)), /^schema changes [1-9]\d*, rows changed [1-9]\d*$/);
       assert.deepEqual(await wordsLeft(db), NONE);
       assert.deepEqual(
         (await db.query("select key from app_state where key like 'x.p%raw.%' order by key")).rows.map(x => x.key),
@@ -207,7 +208,7 @@ for (const variant of [[], ["--no-crm-copy"]]) {
     it("down brings the seed database back, and a second down finds nothing", async () => {
       const r = node(MOVE, ["--down"], url);
       assert.equal(r.code, 0, r.err);
-      assert.match(r.lines.at(-1), /^reversed: \d+ steps undone, rows restored \d+$/);
+      assert.match(String(r.lines.at(-1)), /^reversed: \d+ steps undone, rows restored \d+$/);
       assert.deepEqual(await snapshot(db), seedState);
       const again = node(MOVE, ["--down"], url);
       assert.equal(again.code, 0, again.err);

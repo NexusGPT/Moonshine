@@ -85,7 +85,8 @@ test("a run still going at its next due time: that due time is skipped, never ru
   const clock = clockAt(0);
   let open = 0,
     most = 0,
-    release;
+    /** @type {(value?: unknown) => void} */
+    release = () => {};
   const t = createTimer({ minuteMs: MIN, now: clock.now, tickMs: 0, log: quiet });
   await t.start({
     jobs: [{ name: "slow-invented", everyMinutes: 1 }],
@@ -125,12 +126,13 @@ test("start refuses an input of a wrong shape with ConnectorError invalid", asyn
 test("the connector: label, start/stop of the contract, connect.test without a database answers failed with a reason", async () => {
   const c = await create({ settings: null, env: {}, db: null });
   assert.equal(typeof c.label, "string");
-  const r = await c.connect.test({});
+  const r = await c.connect.test();
   assert.equal(r.state, "failed");
+  assert.ok(r.reason != null);
   assert.match(r.reason, /database/);
   assert.deepEqual(
     await c.start({ jobs: [{ name: "contract-invented", everyMinutes: 60 }], run: async () => ({ ok: true }) }),
     { running: ["contract-invented"] }
   );
-  assert.deepEqual(await c.stop({}), { stopped: true });
+  assert.deepEqual(await c.stop(), { stopped: true });
 });

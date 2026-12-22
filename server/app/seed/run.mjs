@@ -10,7 +10,7 @@
    Reads DATABASE_URL from the environment; refuses a host other than 127.0.0.1 or localhost unless
    APP_SEED_ALLOW_REMOTE=1; never prints the connection string. Exit 0 loaded, 1 refused or failed. */
 
-/** @import { Queryable } from "../db/database.mjs" */
+/** @import { Queryable, Database } from "../db/database.mjs" */
 import { createDatabase } from "../db/index.mjs";
 import { prepareRows, insertPrepared, appTables, onlyMissing } from "./rows.mjs";
 import { buildState } from "./loader.mjs";
@@ -33,7 +33,7 @@ export function checkSeedTarget(url, env = process.env) {
   }
 }
 
-/** Loads base into an empty database. @returns {Promise<Record<string, number>>} counts per table */
+/** Loads base into an empty database. @param {Database} db @param {Date} [now] @returns {Promise<Record<string, number>>} counts per table */
 export async function seedEmptyDatabase(db, now = new Date()) {
   const prepared = prepareRows(buildState("base", now));
   await db.transaction(async (/** @type {Queryable} */ tx) => {
@@ -56,6 +56,9 @@ export async function seedEmptyDatabase(db, now = new Date()) {
 
 /**
  * Adds the rows of 'demo' that are absent and sets the demo person's identity.
+ * @param {Database} db
+ * @param {string | undefined} identity
+ * @param {Date} [now]
  * @returns {Promise<{ counts: Record<string, number>, identitySet: boolean }>} rows inserted per table
  */
 export async function seedDemo(db, identity, now = new Date()) {
@@ -87,7 +90,7 @@ async function main() {
   try {
     checkSeedTarget(url);
   } catch (e) {
-    console.error(e.message);
+    console.error(e instanceof Error ? e.message : e);
     process.exit(1);
   }
   const db = createDatabase({ connectionString: url, applicationName: "app-seed" });
@@ -105,7 +108,7 @@ async function main() {
       for (const [t, n] of Object.entries(counts)) console.log(`  ${t} ${n}`);
     }
   } catch (e) {
-    console.error(e.message);
+    console.error(e instanceof Error ? e.message : e);
     process.exitCode = 1;
   } finally {
     await db.close();

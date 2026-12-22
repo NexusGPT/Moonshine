@@ -9,6 +9,8 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/rules/contact",
-    handler: async ctx => contactRules({ db: ctx.db, settings: ctx.settings })
+    /* the router's request has no `settings`: only a caller that hands in its own (a test) sets it */
+    handler: async (/** @type {Parameters<typeof contactRules>[0]} */ ctx) =>
+      contactRules({ db: ctx.db, settings: ctx.settings })
   }
 ];

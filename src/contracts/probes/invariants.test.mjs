@@ -186,7 +186,11 @@ test("grammars: route, API, test id, check id, journey id", () => {
   // chat-result, chat-send, chat-shared, chats, chats-cards, chat-manage, copilot, copilot-activity, copilot-pipeline.
   assert.equal(C.SCREEN_IDS.length, 59);
   for (const gone of ["chat", "chats", "copilot"])
-    assert.equal(C.SCREEN_IDS.includes(gone), false, `${gone}: the chat assistant left`);
+    assert.equal(
+      C.SCREEN_IDS.some(id => id === gone),
+      false,
+      `${gone}: the chat assistant left`
+    );
   assert.equal(C.routeFor("people"), "#/a/people");
   assert.equal(C.screenApiFor("people"), "/api/screens/people");
   assert.equal(C.actionApiFor("save-decision"), "/api/actions/save-decision");
@@ -199,7 +203,11 @@ test("grammars: route, API, test id, check id, journey id", () => {
     assert.ok(recordNames.includes(a.record), `${name}: record ${a.record} is a data-map record`);
     const named = name === "merge-person" ? "person-merge" : name; // merge-person writes person-merge
     assert.ok(named.endsWith(`-${a.record}`) || named === a.record, `${name} ends with its record ${a.record}`);
-    for (const s of a.screens) assert.ok(C.SCREEN_IDS.includes(s), `${name}: screen ${s}`);
+    for (const s of a.screens)
+      assert.ok(
+        C.SCREEN_IDS.some(id => id === s),
+        `${name}: screen ${s}`
+      );
   }
 });
 
@@ -401,6 +409,7 @@ test("D1-3 factorMarks: exactly 8 in FACTORS order; a number mark needs a basisL
     "9 entries"
   );
   assert.equal(C.factorMarksSchema.safeParse([...fm()].reverse()).success, false, "order");
+  /** @type {{ factor: string, mark: number | null, basisLine: string | null }[]} */
   const noBasis = fm();
   noBasis[0] = { factor: "experience", mark: 3, basisLine: null };
   assert.equal(C.factorMarksSchema.safeParse(noBasis).success, false, "number mark with no basisLine");

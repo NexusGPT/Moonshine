@@ -103,13 +103,10 @@ export async function readUsage(/** @type {Database} */ db, /** @type {string} *
 
 /** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isRec = v => typeof v === "object" && v !== null;
+/** A vendor's record, as JSON.parse gave it. @param {unknown} v @returns {v is { [k: string]: import("../../found/store.mjs").Json | undefined }} */
+const isRaw = v => isRec(v);
 const list = (/** @type {unknown} */ v) =>
-  Array.isArray(v)
-    ? v
-        .map(x => (typeof x === "string" ? x.trim() : ""))
-        .filter(Boolean)
-        .slice(0, 50)
-    : [];
+  Array.isArray(v) ? v.flatMap(x => (typeof x === "string" && x.trim() ? [x.trim()] : [])).slice(0, 50) : [];
 const str = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const num = (/** @type {unknown} */ v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const anyOf = (/** @type {string} */ field, /** @type {string[]} */ values, kind = "match") => ({
@@ -1661,7 +1658,7 @@ export function mapPerson(/** @type {unknown} */ p, now = new Date()) {
     companyLinkedin: fullUrl(r.job_company_linkedin_url),
     companyFounded: year(r.job_company_founded),
     companyAddress,
-    raw: p && typeof p === "object" ? p : {}
+    raw: isRaw(p) ? p : {}
   };
 }
 

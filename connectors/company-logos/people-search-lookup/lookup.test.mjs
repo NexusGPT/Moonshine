@@ -108,6 +108,7 @@ test("the details' logos list is read when the page has no images.logo", async (
     [ACTIONS.details]: () => ok({ company: { name: "Lumenhal", logos: [{ url: "https://pics.invalid/l.jpg" }] } })
   });
   const out = await findLogo({ company: "Lumenhal SAS" }, { execute: t.execute, fetchPicture: async () => JPG });
+  assert.ok(out.picture != null);
   assert.equal(out.picture.type, "jpg");
 });
 
@@ -176,6 +177,7 @@ test("with no live setting the connector answers from the recorded invented repl
   assert.equal(typeof c.label, "string");
   assert.doesNotMatch(c.label, /people|search/i, "the label is not a service name of the screens' rule");
   const hit = await c.find({ company: "Brivane", site: null });
+  assert.ok(hit.picture != null);
   assert.equal(hit.picture.type, "png");
   assert.ok(Buffer.from(hit.picture.base64, "base64").length > 8);
   assert.match(hit.via, /recorded/);
@@ -192,6 +194,7 @@ test("connect.test with no live setting answers failed with a reason, and calls 
   const c = await create({ env: {} });
   const r = await c.connect.test({});
   assert.equal(r.state, "failed");
+  assert.ok(r.reason != null);
   assert.match(r.reason, /recorded/);
 });
 
@@ -202,6 +205,7 @@ test("connect.test on a live tool asks one lookup and answers connected, or fail
   const bad = standIn({ [ACTIONS.lookup]: () => ({ success: false, statusCode: 401, message: "invented refusal" }) });
   const r = await (await create({ env: {}, execute: bad.execute })).connect.test({});
   assert.equal(r.state, "failed");
+  assert.ok(r.reason != null);
   assert.ok(r.reason.length > 0);
   assert.doesNotMatch(r.reason, /invented refusal/, "the vendor's own words are not passed on");
 });
@@ -213,6 +217,7 @@ test("a live find uses the injected tool and picture fetch", async () => {
   });
   const c = await create({ env: {}, execute: t.execute, fetchPicture: async () => PNG });
   const out = await c.find({ company: "Sorrelune Systems" });
+  assert.ok(out.picture != null);
   assert.equal(out.picture.type, "png");
   assert.doesNotMatch(out.via, /recorded/);
 });

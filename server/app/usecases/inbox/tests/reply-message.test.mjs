@@ -2,6 +2,8 @@
    connector: no database, no outside service. Invented data only.
    Run: node --test server/app/usecases/inbox/tests/reply-message.test.mjs */
 
+/** @import { Rows } from "../../../db/database.mjs" */
+/** @typedef {{ name?: string, code?: string, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { replyMessage, keepServiceThread, SERVICE_THREAD } from "../reply-message.mjs";
@@ -17,6 +19,8 @@ const ASK = {
 
 /** thread, connection, app_state and message rows: only the statements the use case makes. block: what the statement's checks
     answer for the person (rule, saidNo, crmDoNotContact); the SQL itself is run on a database by reply-message-db.test.mjs. */
+/** @param {{ thread?: { sample?: boolean }, connection?: { memberId?: string }, kept?: { threadId: string, accountId: string } | null,
+    block?: { crmDoNotContact?: boolean, rule?: { reason: string, scope: string }, saidNo?: string } }} [stand] */
 function rows({
   thread = {},
   connection = {},
@@ -29,6 +33,14 @@ function rows({
     state: new Map(kept ? [[`${SERVICE_THREAD}thr-1`, kept]] : []),
     messages: new Map()
   };
+  /**
+   * @template R
+   * @overload
+   * @param {string} sql
+   * @param {unknown[]} [p]
+   * @returns {Promise<Rows<R>>}
+   */
+  /** @param {string} sql @param {string[]} [p] @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {
     const s = sql.replace(/\s+/g, " ").trim();
     if (s.startsWith("select to_regclass")) return { rows: [{ crm: true }] };
@@ -111,7 +123,7 @@ test("never from another member's account: a conversation the caller holds on a 
     m = messaging();
   await assert.rejects(
     replyMessage({ db, publish: () => {}, messaging: m }, ASK),
-    e => e.name === "InboxError" && e.code === "forbidden" && /colleague/.test(e.message)
+    (/** @type {Thrown} */ e) => e.name === "InboxError" && e.code === "forbidden" && /colleague/.test(e.message)
   );
   assert.equal(m.asked.length, 0);
   assert.equal(db.messages.size, 0);
@@ -126,6 +138,7 @@ test("real sending off: the connector's dry run writes nothing and says so", asy
 });
 
 test("refused before any request: no such conversation, a sample, no thread of the service kept, a connector that cannot answer", async () => {
+  /** @type {[ReturnType<typeof rows>, typeof ASK, string][]} */
   const cases = [
     [rows(), { ...ASK, threadId: "thr-none" }, "not-found"],
     [rows({ thread: { sample: true } }), ASK, "refused"],
@@ -136,29 +149,32 @@ test("refused before any request: no such conversation, a sample, no thread of t
     const m = messaging();
     await assert.rejects(
       replyMessage({ db, publish: () => {}, messaging: m }, ask),
-      e => e.code === code,
+      (/** @type {Thrown} */ e) => e.code === code,
       JSON.stringify(ask)
     );
     assert.equal(m.asked.length, 0);
   }
   await assert.rejects(
     replyMessage({ db: rows(), publish: () => {}, messaging: { send: async () => ({}) } }, ASK),
-    e => e.code === "refused"
+    (/** @type {Thrown} */ e) => e.code === "refused"
   );
 });
 
 test("a connector's error is said in plain words, never its own message, and nothing is written", async () => {
-  for (const [code, want, words] of [
+  /** @type {[string, string, RegExp][]} */
+  const cases = [
     ["not-connected", "refused", /sign in again/i],
     ["refused", "refused", /refused the message/],
     ["unavailable", "unavailable", /did not answer/],
     ["rate-limited", "unavailable", /did not answer/],
     ["not-found", "not-found", /no longer/]
-  ]) {
+  ];
+  for (const [code, want, words] of cases) {
     const db = rows();
     await assert.rejects(
       replyMessage({ db, publish: () => {}, messaging: messaging(connectorError(code)) }, ASK),
-      e => e.name === "InboxError" && e.code === want && words.test(e.message) && !/invented/.test(e.message),
+      (/** @type {Thrown} */ e) =>
+        e.name === "InboxError" && e.code === want && words.test(e.message) && !/invented/.test(e.message),
       code
     );
     assert.equal(db.messages.size, 0);
@@ -172,6 +188,7 @@ test("keepServiceThread: the service's thread of a conversation is kept by the c
 });
 
 test("the checks of a send-message: a person the CRM marks Do not contact, under a rule of contact, or who said no is refused in those words, nothing asked", async () => {
+  /** @type {[NonNullable<Parameters<typeof rows>[0]>["block"], RegExp][]} */
   const cases = [
     [{ crmDoNotContact: true }, /the CRM marks this person Do not contact/],
     [
@@ -185,7 +202,7 @@ test("the checks of a send-message: a person the CRM marks Do not contact, under
       m = messaging();
     await assert.rejects(
       replyMessage({ db, publish: () => {}, messaging: m }, ASK),
-      e => e.name === "InboxError" && e.code === "refused" && words.test(e.message),
+      (/** @type {Thrown} */ e) => e.name === "InboxError" && e.code === "refused" && words.test(e.message),
       JSON.stringify(block)
     );
     assert.equal(m.asked.length, 0, "0 connector calls");

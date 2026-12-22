@@ -59,7 +59,7 @@ export async function readConnectionHistory(
       };
     })
     .reverse();
-  const today = events.filter(e => new Date(e.at).getTime() >= dayStart(now));
+  const today = events.filter(e => new Date(e.at ?? 0).getTime() >= dayStart(now));
   return connectionHistoryPayloadSchema.parse({
     connectionId: head.id,
     memberId: head.memberId,

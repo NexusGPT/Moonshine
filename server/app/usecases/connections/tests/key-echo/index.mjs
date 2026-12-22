@@ -1,11 +1,12 @@
 /* A test connector of kind crm (invented data only): its functions remember the key create() handed them, so a test can see
    which key reached them. Used by typed-key.test.mjs only; never named in a settings file. */
+/** @param {{ key?: string | null, own?: { [setting: string]: unknown } }} [given] */
 export default function create({ key = null, own = {} } = {}) {
   const page = items => ({ items, next: null });
   return {
     label: "Key echo CRM (test)",
     connect: {
-      test: async ({ key: given } = {}) =>
+      test: async (/** @type {{ key?: string }} */ { key: given } = {}) =>
         given === "wrong" ? { state: "failed", reason: "the key was refused" } : { state: "connected" }
     },
     listNeeds: async () => page([]),

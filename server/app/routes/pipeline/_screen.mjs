@@ -12,9 +12,9 @@ export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** ?scope=me|team|all, default me; team needs a team. */
 export function scopeOf(/** @type {Ctx} */ ctx, /** @type {{ team: object | null }} */ me) {
-  const scope = ctx.query.get("scope") ?? "me";
-  if (!PIPELINE_SCOPES.some(s => s === scope))
-    ctx.fail("invalid", `scope must be one of ${PIPELINE_SCOPES.join(", ")}`, "scope");
+  const asked = ctx.query.get("scope") ?? "me";
+  const scope = PIPELINE_SCOPES.find(s => s === asked);
+  if (!scope) ctx.fail("invalid", `scope must be one of ${PIPELINE_SCOPES.join(", ")}`, "scope");
   if (scope === "team" && !me.team) ctx.fail("refused", "You have no team yet: choose Me.", "scope");
   return scope;
 }

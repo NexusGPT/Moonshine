@@ -40,14 +40,15 @@ test("off the edge (the switch unset or not 1) the edge headers give nobody, and
   for (const env of [{}, { [BEHIND_EDGE_VAR]: "" }, { [BEHIND_EDGE_VAR]: "yes" }, { [BEHIND_EDGE_VAR]: "0" }]) {
     const c = create({ env });
     assert.equal(await c.sessionOf(signedIn), null, JSON.stringify(env));
-    const t = await c.connect.test({});
+    const t = await c.connect.test();
     assert.equal(t.state, "failed");
+    assert.ok(t.reason != null);
     assert.ok(t.reason.includes(BEHIND_EDGE_VAR), t.reason);
   }
 });
 
 test("behind the edge connect.test answers connected; a key given is not needed and not kept", async () => {
-  assert.deepEqual(await create({ env: ON }).connect.test({}), { state: "connected" });
+  assert.deepEqual(await create({ env: ON }).connect.test(), { state: "connected" });
   assert.deepEqual(await create({ env: ON }).connect.test({ key: "invented-key-0000" }), { state: "connected" });
 });
 

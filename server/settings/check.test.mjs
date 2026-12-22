@@ -10,7 +10,7 @@ import { readSettings } from "./load.mjs";
 import { looksLikeKey, settingsSchema } from "./schema.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const check = (...args) => {
+const check = (/** @type {string[]} */ ...args) => {
   const env = { ...process.env };
   delete env.MOONSHINE_SETTINGS;
   const r = spawnSync(process.execPath, ["server/settings/check.mjs", ...args], { cwd: ROOT, env, encoding: "utf8" });
@@ -42,6 +42,7 @@ test("a key-shaped value stops with the setting's name and the secret sentence",
 test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a connector for each of the ten kinds", () => {
   const { settings, problems } = readSettings();
   assert.deepEqual(problems, []);
+  assert.ok(settings);
   // the shipped words; a renamed copy has its own product name and role words, and must name all three
   if (settings.product.name === "Moonshine")
     assert.deepEqual(settings.roles, { recruiter: "Recruiter", lead: "Team lead" });
@@ -58,11 +59,11 @@ test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a
 
 test("search.defaultPlace: empty in the shipped file (a search with no place looks everywhere); an agency's own place is read; optional", () => {
   const { settings } = readSettings("moonshine.settings.yaml");
+  assert.ok(settings);
   assert.deepEqual(settings.search, { defaultPlace: "" }, "no country in the shipped settings");
-  assert.equal(
-    settingsSchema.parse({ ...settings, search: { defaultPlace: " Invented Region " } }).search.defaultPlace,
-    "Invented Region"
-  );
+  const parsed = settingsSchema.parse({ ...settings, search: { defaultPlace: " Invented Region " } });
+  assert.ok(parsed.search);
+  assert.equal(parsed.search.defaultPlace, "Invented Region");
   const { search: _none, ...without } = settings;
   assert.equal(settingsSchema.safeParse(without).success, true, "a settings file of before, with no search part");
   assert.equal(

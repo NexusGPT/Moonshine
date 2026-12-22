@@ -18,7 +18,11 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { createDatabase } from "../../db/index.mjs";
+/** @import { Ctx, Route } from "../../router.mjs" */
+/** @import { Database } from "../../db/database.mjs" */
 import { ApiError } from "../../router.mjs";
 import { routes as copyRoutes } from "./crm-copy.mjs";
 import { routes as crmRoutes } from "./crm.mjs";
@@ -41,12 +45,13 @@ const keepMode = process.env.CRM_MODE;
 
 async function scratch(tag) {
   const name = `ms_scratch_copysrv_${tag}${process.pid}_${randomBytes(3).toString("hex")}`;
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(process.env.DATABASE_URL ?? "");
   u.pathname = `/${name}`;
   const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: u.toString() };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -58,23 +63,28 @@ async function scratch(tag) {
 }
 
 let fileId = null;
+/** The answer as the page reads it (JSON).
+    @param {Route[]} list @param {Database} db @param {string} method @param {string} p
+    @param {{ body?: unknown, query?: string, headers?: { [name: string]: string } }} [o] */
 async function call(list, db, method, p, { body = {}, query = "", headers = PERSON } = {}) {
   const r = list.find(x => x.method === method && x.path === p);
   assert.ok(r, `no route ${method} ${p}`);
   let status = 200,
     sent = null;
   let bytes = null;
-  const res = {
-    writeHead: st => {
+  const req = Object.assign(new IncomingMessage(new Socket()), { method, headers });
+  const res = Object.assign(new ServerResponse(req), {
+    writeHead: (/** @type {number} */ st) => {
       status = st;
     },
     setHeader: () => {},
-    end: b => {
+    end: (/** @type {string | undefined} */ b) => {
       bytes = Buffer.from(b ?? "").toString("latin1");
     }
-  };
+  });
+  /** @type {Ctx} */
   const ctx = {
-    req: { method, headers },
+    req,
     url: new URL(`http://x${p}${query ? "?" + query : ""}`),
     res,
     requestId: "t",
@@ -92,7 +102,7 @@ async function call(list, db, method, p, { body = {}, query = "", headers = PERS
     }
   };
   const v = await r.handler(ctx);
-  return { status, body: v ?? sent ?? (bytes === null ? null : { bytes }) };
+  return { status, body: JSON.parse(JSON.stringify(v ?? sent ?? (bytes === null ? null : { bytes }))) };
 }
 
 before(async () => {
@@ -169,6 +179,7 @@ test("1-2: the mode answer is 'real' for a signed-in person, with available and 
 });
 
 /* The six addresses of the agreement; the planted test adds the team's second member, person/files and person/file (8). */
+/** @type {[string, string, string, { [key: string]: unknown }, string, string][]} */
 const SIX = [
   ["people", "POST", "/api/v3/copy/people", {}, "", "candidate:9001"],
   ["person", "GET", "/api/v3/copy/person", {}, "id=candidate:9001", "candidate:9001"],
@@ -179,6 +190,7 @@ const SIX = [
 ];
 
 test("3: with no CRM setting, rows planted in the copy's tables (people, a client, a request, a team of two, a file) are answered by the eight addresses", async () => {
+  /** @type {typeof SIX} */
   const EIGHT = [
     ...SIX,
     ["team member", "GET", "/api/v3/copy/team", {}, "", "resource:9002"],
@@ -251,7 +263,7 @@ test("F2: with no CRM setting the logos reading starts for a signed-in person (a
   try {
     await assert.rejects(
       call(copyRoutes, dbs.a.db, "POST", "/api/v3/copy/logos", { headers: {} }),
-      e => e.code === "unauthenticated"
+      e => e instanceof ApiError && e.code === "unauthenticated"
     );
     const r = await call(copyRoutes, dbs.a.db, "POST", "/api/v3/copy/logos");
     assert.deepEqual([r.body.mode, r.body.available, r.body.started], ["real", true, true], JSON.stringify(r.body));

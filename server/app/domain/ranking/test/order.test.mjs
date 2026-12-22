@@ -5,6 +5,7 @@ import { rankNeed } from "../rank-need.mjs";
 import { orderPeople, compareRows } from "../order.mjs";
 import { plainPerson, factorMarks, factorLevels, mark } from "../../hard-rules/test/fixtures.mjs";
 
+/** @type {import("../../hard-rules/must-have-contradicted.mjs").Criterion[]} */
 const criteria = [
   { id: "c-a", priority: "must-have" },
   { id: "c-b", priority: "nice-to-have" }

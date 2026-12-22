@@ -22,6 +22,7 @@ const TODAY = () => new Date("2026-12-09T09:00:00Z");
 const ids = list => list.map(x => x.id).sort();
 const rejectsCode = (p, code) =>
   assert.rejects(p, e => {
+    assert.ok(e instanceof Error && "code" in e);
     assert.equal(e.code, code, e.message);
     return true;
   });
@@ -67,6 +68,7 @@ test("listPeople answers the 10 people of sample/roster.json, with their names, 
   assert.deepEqual(ids(items), ids(ROSTER));
   for (const r of ROSTER) {
     const p = items.find(x => x.id === r.id);
+    assert.ok(p != null);
     assert.deepEqual([p.name, p.headline, p.email, p.location], [r.name, r.headline, r.email, r.location]);
     assert.equal(p.positions[0].company, r.company, `${r.id}: the current job is at the roster's company`);
   }
@@ -165,10 +167,14 @@ test("writeInterviewRecord keeps the record in memory: getPerson shows it, anoth
   clock += 5 * 60_000;
   assert.deepEqual(await c.undoRecord(w.recordId), { ok: true });
   assert.ok(!(await c.getPerson({ id: "roster-2" })).history.some(x => x.kind === "interview"));
-  assert.equal((await c.undoRecord(w.recordId)).error.code, "not-found");
+  const again = await c.undoRecord(w.recordId);
+  assert.ok(again.error);
+  assert.equal(again.error.code, "not-found");
   const late = await c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "Kept." });
   clock += 5 * 60_000 + 1000;
-  assert.equal((await c.undoRecord(late.recordId)).error.code, "refused");
+  const tooLate = await c.undoRecord(late.recordId);
+  assert.ok(tooLate.error);
+  assert.equal(tooLate.error.code, "refused");
   await rejectsCode(
     c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "   " }),
     "invalid"
@@ -181,10 +187,11 @@ test("writeInterviewRecord keeps the record in memory: getPerson shows it, anoth
 });
 
 test("connect.test answers connected when the files read, failed with a reason when they do not", async () => {
-  assert.deepEqual(await createSample({ now: TODAY }).connect.test({}), { state: "connected" });
+  assert.deepEqual(await createSample({ now: TODAY }).connect.test(), { state: "connected" });
   const broken = createSample({ now: TODAY, dataDir: path.join(HERE, "no-such-folder") });
-  const r = await broken.connect.test({});
+  const r = await broken.connect.test();
   assert.equal(r.state, "failed");
+  assert.ok(r.reason != null);
   assert.match(r.reason, /sample files/);
   await rejectsCode(broken.listPeople({}), "unavailable");
 });

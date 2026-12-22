@@ -35,7 +35,9 @@ async function startRun() {
     if (child.exitCode !== null) throw new Error(`the run ended before it made its database (exit ${child.exitCode})`);
     await new Promise(r => setTimeout(r, 50));
   }
-  return { child, name: /made (\S+)/.exec(out)[1] };
+  const made = /made (\S+)/.exec(out);
+  assert.ok(made);
+  return { child, name: made[1] };
 }
 
 async function admin(sql) {

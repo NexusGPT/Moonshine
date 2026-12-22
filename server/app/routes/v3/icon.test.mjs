@@ -47,7 +47,8 @@ const SIGNED = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1", "x-vibe-u
 let calls = [];
 let site = {};
 let dnsMap = {};
-const fakeGet = async (url, { maxBytes } = {}) => {
+/** @param {string} url @param {{ maxBytes?: number }} [o] */
+const fakeGet = async (url, { maxBytes = Infinity } = {}) => {
   calls.push(url);
   const s = site[url];
   if (!s) return { status: 404, headers: {}, body: Buffer.alloc(0) };
@@ -70,9 +71,13 @@ before(async () => {
   Object.assign(transport, { get: fakeGet, lookup: fakeLookup });
   icon.setLogoConnector?.(siteStandIn);
   const router = await createAppRouter({ db: {}, roots: [here] });
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://localhost")));
+  server = http.createServer((req, res) => {
+    assert.ok(req.url);
+    router.handle(req, res, new URL(req.url, "http://localhost"));
+  });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 });
 after(() => new Promise(r => server.close(r)));
 beforeEach(() => {
@@ -84,6 +89,7 @@ beforeEach(() => {
   if (typeof icon.clearIconCache === "function") icon.clearIconCache();
 });
 
+/** @param {string} domain @param {{ [name: string]: string }} [headers] */
 const ask = async (domain, headers = SIGNED) => {
   const res = await fetch(`${base}/api/v3/icon?domain=${encodeURIComponent(domain)}`, { headers });
   const body = Buffer.from(await res.arrayBuffer());
@@ -344,6 +350,7 @@ test("K3 at most 500 domains are kept, the oldest leaves first, an entry lasts o
   assert.ok(calls.length > 0);
 });
 
+/** @param {string} domain @param {string} company @param {{ [name: string]: string }} [headers] */
 const askCompany = async (domain, company, headers = SIGNED) => {
   const res = await fetch(
     `${base}/api/v3/icon?domain=${encodeURIComponent(domain)}&company=${encodeURIComponent(company)}`,
@@ -441,6 +448,7 @@ test("L5 an SVG picture of the connector is answered as SVG in a sandbox, so a s
   const r = await askCompany("svg-invented.org", "Brivane");
   assert.equal(r.status, 200);
   assert.equal(r.type, "image/svg+xml");
+  assert.ok(r.csp);
   assert.match(r.csp, /default-src 'none'/);
   assert.match(r.csp, /sandbox/);
   assert.deepEqual(r.body, svg);

@@ -4,6 +4,7 @@ import { LEVELS, FACTORS } from "../../../../../src/contracts/index.mjs";
 import { mapLevels, levelForWeight, fitWeights } from "../index.mjs";
 import { generatedPeople, answersFrom, allPairs } from "./helpers.mjs";
 
+/** @param {number[]} weights @returns {import("../fit-weights.mjs").Fitted} */
 const fitted = weights => ({
   status: "fitted",
   weights,
@@ -13,7 +14,15 @@ const fitted = weights => ({
   unsureAnswers: 0,
   unknownPersonAnswers: 0
 });
+/** @param {import("../map-levels.mjs").Level["factor"]} factor @param {import("../map-levels.mjs").Level["importance"]} importance @param {number} weight @param {import("../map-levels.mjs").Level["setBy"]} setBy @returns {import("../map-levels.mjs").Level} */
 const row = (factor, importance, weight, setBy) => ({ factor, importance, weight, setBy });
+
+/** @param {import("../map-levels.mjs").Level[]} levels @param {import("../map-levels.mjs").Level["factor"]} factor */
+const levelOf = (levels, factor) => {
+  const found = levels.find(l => l.factor === factor);
+  assert.ok(found);
+  return found;
+};
 
 test("CAL-17 each factor maps to one of the four levels, at the stated thresholds", () => {
   // largest 8: scaled 1, 0.75, 0.4, 0.39875, 0.1, 0.09875, 0, 0.75
@@ -43,7 +52,7 @@ test("CAL-18 a level the member set by hand is never changed by a fit", () => {
   const result = mapLevels({ fit: fitted([1, 9, 1, 1, 1, 1, 1, 1]), currentLevels: current });
   const studies = result.levels.find(l => l.factor === "studies");
   assert.deepEqual(studies, current[0]);
-  const experience = result.levels.find(l => l.factor === "experience");
+  const experience = levelOf(result.levels, "experience");
   assert.equal(experience.importance, "Minor");
   assert.equal(experience.setBy, "model");
   assert.ok(result.changedFactors.includes("experience"));
@@ -53,7 +62,15 @@ test("CAL-18 a level the member set by hand is never changed by a fit", () => {
 test("CAL-19 no fit or no signal: the levels stay as they are", () => {
   const current = FACTORS.map(f => row(f, "Important", 0.5, "model"));
   const none = mapLevels({
-    fit: { status: "not-enough-answers", weights: null, informedFactors: [], agreement: null },
+    fit: {
+      status: "not-enough-answers",
+      weights: null,
+      informedFactors: [],
+      agreement: null,
+      usableAnswers: 0,
+      unsureAnswers: 0,
+      unknownPersonAnswers: 0
+    },
     currentLevels: current
   });
   assert.equal(none.status, "not-enough-answers");
@@ -68,8 +85,8 @@ test("CAL-20 fit then map, from answers of a member with known weights: the top 
   const known = [5, 1, 3, 8, 2, 6, 4, 7];
   const fit = fitWeights({ people, answers: answersFrom(allPairs(people), people, known) });
   const { levels } = mapLevels({ fit, currentLevels: [] });
-  assert.equal(levels.find(l => l.factor === "location").importance, "Critical");
-  assert.notEqual(levels.find(l => l.factor === "studies").importance, "Critical");
+  assert.equal(levelOf(levels, "location").importance, "Critical");
+  assert.notEqual(levelOf(levels, "studies").importance, "Critical");
   assert.ok(levels.every(l => l.weight >= 0 && l.weight <= 1));
 });
 
@@ -82,7 +99,7 @@ test("CAL-21 a factor no usable answer separates keeps its current row, and is n
     current[0]
   );
   assert.ok(!result.changedFactors.includes("location"));
-  assert.equal(result.levels.find(l => l.factor === "studies").importance, "Ignored");
+  assert.equal(levelOf(result.levels, "studies").importance, "Ignored");
 });
 
 test("CAL-22 an uninformed factor with no current row is left out of the levels", () => {

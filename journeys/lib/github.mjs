@@ -69,12 +69,20 @@ ${body}</body></html>`;
 
 /** The jobs of a workflow text: [{ id, name, needs, matrix: { key, job, output } | null, runs: [{ command, env }] }]
     (env: the step's own env, its values as written). */
+/** @typedef {{ command: string, env: { [name: string]: string } }} Run */
+/** @typedef {{ id: string, name: string, needs: string | null, matrix: { key: string, job: string, output: string } | null, runs: Run[] }} Job */
+/** @typedef {{ name: string, state: string, output?: string, taken?: boolean }} Check */
+/** @typedef {{ number: number, branch: string, title: string, description: string, state: string, checks: Check[], done?: Promise<void> }} PullRequest */
+/** @param {string} text @returns {Job[]} */
 export function workflowJobs(text) {
   const lines = text.split("\n");
   const start = lines.findIndex(l => /^jobs:\s*$/.test(l));
   if (start < 0) return [];
+  /** @type {Job[]} */
   const jobs = [];
+  /** @type {Job | null} */
   let job = null;
+  /** @type {{ [name: string]: string }} */
   let stepEnv = {};
   let inEnv = 0;
   for (let i = start + 1; i < lines.length; i += 1) {
@@ -212,6 +220,7 @@ export async function githubCopy({ dir, repo = REPO }) {
   rmSync(work, { recursive: true, force: true });
   rmSync(path.join(bare, "index"), { force: true });
 
+  /** @type {PullRequest[]} */
   const prs = [];
   const children = new Set();
   let stopped = false;
@@ -257,6 +266,7 @@ export async function githubCopy({ dir, repo = REPO }) {
     });
 
   /** Runs the checks of a pull request: fills pr.checks and updates each state as it goes. */
+  /** @param {PullRequest} pr */
   async function runChecks(pr) {
     const ref = `refs/heads/${pr.branch}`;
     const tmp = mkdtempSync(path.join(dir, `checks-${pr.number}-`));
@@ -313,17 +323,20 @@ export async function githubCopy({ dir, repo = REPO }) {
       check.state = "passed";
     };
     // first the jobs that others' matrices read, then the rest, PARALLEL at a time
-    const listed = new Set(jobs.filter(j => j.matrix).map(j => j.matrix.job));
+    const listed = new Set(jobs.flatMap(j => (j.matrix ? [j.matrix.job] : [])));
     const first = jobs.filter(j => listed.has(j.id));
     pr.checks = first.map(j => ({ name: j.name, state: "queued" }));
     const later = jobs.filter(j => !listed.has(j.id));
     for (const j of later) if (!j.matrix) pr.checks.push({ name: j.name, state: "queued" });
     await Promise.all(first.map((j, k) => runJob(j, pr.checks[k])));
+    /** @type {Array<[Job, Check, { [name: string]: string }?]>} */
     const tasks = [];
     for (const j of later) {
       if (!j.matrix) {
-        tasks.push([j, pr.checks.find(c => c.name === j.name && c.state === "queued" && !c.taken)]);
-        tasks.at(-1)[1].taken = true;
+        const c = pr.checks.find(k => k.name === j.name && k.state === "queued" && !k.taken);
+        if (!c) throw new Error(`the check of ${j.name} is not queued`);
+        tasks.push([j, c]);
+        c.taken = true;
         continue;
       }
       let values = [];
@@ -370,7 +383,7 @@ export async function githubCopy({ dir, repo = REPO }) {
   };
 
   const server = createServer(async (req, res) => {
-    const u = new URL(req.url, "http://127.0.0.1");
+    const u = new URL(req.url ?? "", "http://127.0.0.1");
     const html = (status, title, body, opts) => {
       res.writeHead(status, { "content-type": "text/html; charset=utf-8" });
       res.end(page(title, body, opts));
@@ -400,6 +413,7 @@ export async function githubCopy({ dir, repo = REPO }) {
       if (req.method === "POST" && u.pathname === "/pull") {
         const branch = form.get("branch") ?? "";
         if (!hasBranch(branch)) return html(404, "No such branch", `<p>No branch ${esc(branch)}.</p>`);
+        /** @type {PullRequest} */
         const pr = {
           number: prs.length + 1,
           branch,

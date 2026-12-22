@@ -260,6 +260,7 @@ const need1 = me => ({
 // "14 December" or "14 Dec" to a day number of the current year, to compare two dates of "What it will stop"
 const dayNo = s => {
   const m = /(\d{1,2})\s+([A-Za-z]{3})/.exec(s);
+  if (!m) throw new Error(`dayNo: no day and month in "${s}"`);
   return (
     Date.UTC(
       new Date().getFullYear(),

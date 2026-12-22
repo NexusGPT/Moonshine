@@ -145,14 +145,18 @@ describe("real CRM adapter: beyond the contract", () => {
     fake.state.override.searchCandidates = Object.assign(new Error(`socket closed ${CANARY}`), { code: "unavailable" });
     await assert.rejects(
       crm.listPastCandidates({ text: "" }),
-      e => e.code === "unavailable" && e.message === "CRM did not answer. Kept here, retry later."
+      e =>
+        e instanceof Error &&
+        "code" in e &&
+        e.code === "unavailable" &&
+        e.message === "CRM did not answer. Kept here, retry later."
     );
     fake.state.override.searchCandidates = Object.assign(new Error(`The firm's CRM tool is not set up ${CANARY}`), {
       code: "internal"
     });
     await assert.rejects(
       crm.listPastCandidates({ text: "" }),
-      e => e.code === "unavailable" && !e.message.includes(CANARY),
+      e => e instanceof Error && "code" in e && e.code === "unavailable" && !e.message.includes(CANARY),
       "the prefix counts only on an unavailable error"
     );
     for (const l of lines) assert.ok(!l.includes(CANARY), "a log line holds an error text");
@@ -165,8 +169,12 @@ describe("real CRM adapter: beyond the contract", () => {
     const past = await crm.listPastCandidates({ text: "" });
     assert.ok(bench.some(p => p.id === "resource:7"));
     assert.ok(past.some(p => p.id === "candidate:7"));
-    assert.equal((await crm.getRecord("resource:7")).name, "Tobit Ramsgaard");
-    assert.equal((await crm.getRecord("candidate:7")).name, "Lieke Ostervald");
+    const resource7 = await crm.getRecord("resource:7");
+    assert.ok(resource7);
+    assert.equal(resource7.name, "Tobit Ramsgaard");
+    const candidate7 = await crm.getRecord("candidate:7");
+    assert.ok(candidate7);
+    assert.equal(candidate7.name, "Lieke Ostervald");
     assert.equal(await crm.getRecord("7"), null, "a bare number is not a CRM record id");
   });
 

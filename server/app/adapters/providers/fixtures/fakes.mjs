@@ -4,6 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { portOf } from "../../../../port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Key files that do not exist: no test reads a real key. */
@@ -137,16 +138,11 @@ export function sealForTest(
   return { n: n.toString("base64"), t: c.getAuthTag().toString("base64"), c: body.toString("base64") };
 }
 
-/** The port a listening server holds. @param {import("node:http").Server} server */
-const portOf = server => {
-  const a = server.address();
-  return typeof a === "object" && a ? a.port : 0;
-};
-
 /** A fake of renidly, People Data Labs and Unipile in one server. Good keys answer 200 (PDL: 404, nobody found); others 401. */
 export async function startProviders() {
   /** @type {{ provider: string | null, method: string | undefined, path: string, query: { [name: string]: string }, key: string, body: string }[]} */
   const calls = [];
+  /** @type {{ [who: string]: string[] }} */
   const good = {
     renidly: [INVENTED.renidly, INVENTED.renidlySetting],
     pdl: [INVENTED.pdl, INVENTED.pdlSetting],

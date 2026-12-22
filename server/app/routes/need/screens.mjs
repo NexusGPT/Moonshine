@@ -57,9 +57,9 @@ export const routes = [
     method: "GET",
     path: "/api/screens/needs",
     handler: screen("needs", needsReadSchema, (/** @type {Ctx} */ ctx, memberId) => {
-      const scope = ctx.query.get("scope") ?? "team";
-      if (!NEEDS_SCOPES.some(s => s === scope))
-        ctx.fail("invalid", `scope: one of ${NEEDS_SCOPES.join(", ")}`, "scope");
+      const asked = ctx.query.get("scope") ?? "team";
+      const scope = NEEDS_SCOPES.find(s => s === asked);
+      if (!scope) ctx.fail("invalid", `scope: one of ${NEEDS_SCOPES.join(", ")}`, "scope");
       return readNeedsScreen({ db: ctx.db, memberId, scope });
     })
   },

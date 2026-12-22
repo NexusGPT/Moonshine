@@ -79,7 +79,7 @@ describe("name scan", () => {
   it("on this repo: reads files under the three folders, and finds a test identity with its accents folded", () => {
     const clean = run(list("invented.txt", [["Wilmotte", "Xandervaal-Quorn"].join(" ")]));
     assert.equal(clean.code, 0, clean.text);
-    const read = Number(/files read: (\d+)/.exec(clean.text)[1]);
+    const read = Number(/files read: (\d+)/.exec(clean.text)?.[1]);
     assert.ok(read > 50, `files read: ${read}`);
     const hit = run(list("identity.txt", ["Helene Ter Borcht"]));
     assert.equal(hit.code, 1);

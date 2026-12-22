@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { RULES, countAll } from "./check-code-rules.mjs";
 import { compare } from "./lib/ratchet.mjs";
 
-const rule = id => RULES.find(r => r.id === id);
+const rule = id => {
+  const found = RULES.find(r => r.id === id);
+  assert.ok(found);
+  return found;
+};
 const one = (id, text, file) => rule(id).count(text, file);
 
 test("no-casts: `as X` in TypeScript and JSDoc casts in JavaScript count; `as const` and renamed imports do not", () => {

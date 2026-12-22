@@ -140,13 +140,7 @@ export function readCheck(
   for (const [k, vs] of seen) {
     if (vs.some(x => typeof x.keep !== "boolean")) continue; /* a keep that is not true or false keeps the term */
     if (vs.some(x => x.keep !== vs[0].keep)) continue; /* two verdicts that differ: kept */
-    if (vs[0].keep === false)
-      drop.set(
-        k,
-        vs.some(x => NOT_OFFERED.includes(x.reason))
-          ? vs.find(x => NOT_OFFERED.includes(x.reason))?.reason
-          : vs[0].reason
-      );
+    if (vs[0].keep === false) drop.set(k, vs.find(x => NOT_OFFERED.includes(x.reason))?.reason ?? vs[0].reason);
   }
   const hay = loose(text),
     add = [],

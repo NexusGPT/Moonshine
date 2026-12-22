@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { SECRET_VAR, SECRET_HEADER, PATH_PREFIX } from "./index.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -23,12 +24,12 @@ const SECRET = randomBytes(24).toString("hex");
 /** One server on port 0 around a connector's handler; answers { port, close }. */
 async function serve(connector) {
   const server = http.createServer((req, res) => {
-    if (req.url.startsWith(PATH_PREFIX)) return connector.handler(req, res);
+    if ((req.url ?? "").startsWith(PATH_PREFIX)) return connector.handler(req, res);
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "not-found" }));
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  return { port: server.address().port, close: () => new Promise(ok => server.close(ok)) };
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  return { port: portOf(server), close: () => new Promise(ok => server.close(ok)) };
 }
 
 function send(port, method, p, headers = {}, body) {
@@ -139,7 +140,8 @@ describe("POST /api/schedule/<job>", () => {
   });
 
   it("a second call while the job still runs answers 409 conflict", async () => {
-    let release;
+    /** @type {(value?: unknown) => void} */
+    let release = () => {};
     hold = new Promise(ok => {
       release = ok;
     });
@@ -212,9 +214,11 @@ describe("connect.test", () => {
   it("failed with a reason in words when there is no secret or a short one; the reason never holds the secret", async () => {
     const none = await (await create({ env: {} })).connect.test({});
     assert.equal(none.state, "failed");
+    assert.ok(none.reason != null);
     assert.match(none.reason, new RegExp(SECRET_VAR));
     const short = await (await create({ env: {} })).connect.test({ key: "invented" });
     assert.equal(short.state, "failed");
+    assert.ok(short.reason != null);
     assert.match(short.reason, /16 characters/);
     assert.ok(!short.reason.includes("invented"));
   });

@@ -246,7 +246,7 @@ export function createSample({
 }
 
 /* The registry's create({ settings, env, db }): the sample needs only the database, where writeCandidate keeps its rows. */
-/** @param {{ db?: SampleDb | null }} [given] */
+/** @param {{ db?: SampleDb | null, settings?: unknown, env?: { [name: string]: string | undefined } }} [given] */
 export default function create({ db = null } = {}) {
   return createSample({ db });
 }

@@ -5,6 +5,7 @@
 
 import { up, down, status, MigrationError } from "./runner.mjs";
 
+/** @type {{ [name: string]: typeof up | typeof down | typeof status }} */
 const COMMANDS = { up, down, status };
 const command = process.argv[2];
 
@@ -25,6 +26,8 @@ try {
     process.exit(e.exitCode);
   }
   // A connection or driver error: its real message, never the connection string.
-  console.error(`error: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`);
+  console.error(
+    `error: ${e instanceof Error ? e.message : e}${e instanceof Error && "code" in e && e.code ? ` (${e.code})` : ""}`
+  );
   process.exit(1);
 }

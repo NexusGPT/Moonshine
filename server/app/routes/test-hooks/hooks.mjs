@@ -60,7 +60,7 @@ export const routes = hooksOn()
         path: "/api/test-hooks/clock",
         handler: local(async (/** @type {Ctx} */ ctx) => {
           const body = await bodyOf(ctx, clockBodySchema);
-          return { now: setNow(body.now ?? null).toISOString() };
+          return { now: setNow(body.now == null ? null : String(body.now)).toISOString() };
         })
       },
       {

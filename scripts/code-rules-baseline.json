@@ -1,6 +1,5 @@
 {
   "file-lines": {
-    "connectors/ai-steps/nexus/nexus.test.mjs": 29,
     "connectors/messaging/prism/prism.test.mjs": 114,
     "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 395,
     "journeys/seed-drives/drive-brief-type.mjs": 370,
@@ -37,7 +36,7 @@
     "public/app/ui/screen-criteria.js": 36,
     "public/app/ui/screen-dash.js": 648,
     "public/app/ui/screen-inbox.js": 1638,
-    "public/app/ui/screen-need.js": 4380,
+    "public/app/ui/screen-need.js": 4379,
     "public/app/ui/screen-newneed.js": 4242,
     "public/app/ui/screen-people.js": 3299,
     "public/app/ui/screen-person.js": 1105,
@@ -49,14 +48,14 @@
     "public/app/ui/screen.js": 3798,
     "public/app/ui/shell.js": 448,
     "public/app/ui/store.js": 74,
-    "server/app/crm-copy/tests/doubles.test.mjs": 79,
+    "server/app/crm-copy/tests/doubles.test.mjs": 78,
     "server/app/identity/tests/hardening.test.mjs": 122,
     "server/app/keywords/sector-words.mjs": 344,
     "server/app/routes/v3/ai-read-search.test.mjs": 456,
     "server/app/routes/v3/ai-reasons.test.mjs": 792,
     "server/app/routes/v3/crm-copy.test.mjs": 97,
-    "server/app/routes/v3/people-search.mjs": 841,
-    "server/app/routes/v3/people-search.test.mjs": 1085,
+    "server/app/routes/v3/people-search.mjs": 837,
+    "server/app/routes/v3/people-search.test.mjs": 1076,
     "server/app/schedule/sequences.test.mjs": 1050,
     "src/contracts/envelopes.d.mts": 715,
     "src/contracts/records.d.mts": 1358,
@@ -73,9 +72,7 @@
   },
   "no-any": {
     "connectors/crm/boond/lib/call.mjs": 3,
-    "connectors/crm/boond/lib/map.mjs": 2,
-    "journeys/lib/parts.mjs": 1,
-    "server/app/identity/tests/_harness.mjs": 1
+    "connectors/crm/boond/lib/map.mjs": 2
   },
   "no-ts-ignore": {
     "scripts/check-code-rules.mjs": 3,

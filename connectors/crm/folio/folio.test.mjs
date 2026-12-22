@@ -27,7 +27,10 @@ test("a person of a recorded reply comes back in the contract's shape", async ()
 });
 
 test("an unknown id throws the typed not-found error", async () => {
-  await assert.rejects(folio().getPerson({ id: "c-9999" }), e => e.name === "ConnectorError" && e.code === "not-found");
+  await assert.rejects(
+    folio().getPerson({ id: "c-9999" }),
+    e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === "not-found"
+  );
 });
 
 test("no answer carries gender, birth date or age", async () => {

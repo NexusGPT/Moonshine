@@ -269,6 +269,7 @@ describe("the job registry", () => {
     const r = await createRunner(deps())("crm-copy");
     assert.doesNotThrow(() => jobResult.parse(r));
     assert.equal(r.ok, true);
+    assert.ok(r.note);
     assert.match(r.note, /sample mode/);
   });
 
@@ -292,6 +293,7 @@ describe("the job registry", () => {
     };
     const r = await createRunner({ ...deps(), connectors: broken })("searches");
     assert.equal(r.ok, false);
+    assert.ok(r.note);
     assert.match(r.note, /invented failure/);
     assert.deepEqual((await getDoc(db, "x.searches")).value, SEARCHES());
   });

@@ -286,6 +286,7 @@ for (const name of ["fixture", "sample"]) {
       for (const max of [0, 10001, "5", 1.5, -1, true, [5]])
         await assert.rejects(
           startRun({ max }),
+          /** @param {{ code?: string, field?: string }} e */
           e => e instanceof ApiError && e.code === "invalid" && e.field === "max",
           JSON.stringify(max)
         );
@@ -589,9 +590,9 @@ for (const name of ["fixture", "sample"]) {
       timeout: 15000
     }, async () => {
       const person = one("press");
-      let open;
+      let open = () => {};
       const held = new Promise(ok => {
-        open = ok;
+        open = () => ok(undefined);
       });
       DOOR.plantForTests(name, "search", async ({ page }) => {
         if (page === 1) await held;
@@ -648,6 +649,7 @@ for (const name of ["fixture", "sample"]) {
       for (const p of ["/api/v3/similar/estimate", "/api/v3/similar/run"])
         await assert.rejects(
           call("POST", p, { need: "need-cap", seeds, max: SIM.MAX_PROFILES + 1 }),
+          /** @param {{ code?: string, field?: string }} e */
           e => e instanceof ApiError && e.code === "invalid" && e.field === "max"
         );
       const e = await call("POST", "/api/v3/similar/estimate", { seeds, max: SIM.MAX_PROFILES });
