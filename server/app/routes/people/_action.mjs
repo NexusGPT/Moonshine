@@ -16,8 +16,9 @@ function refuse(ctx, action, code, message, field) {
 }
 
 /**
- * @param {keyof typeof ACTIONS} action
- * @param {(tx: object, args: { memberId: string, input: any, now: string }) => Promise<{ changes: object[], undoId?: string | null, events?: { to: string, event: object }[] }>} run
+ * @template {keyof typeof ACTIONS} N
+ * @param {N} action
+ * @param {(tx: object, args: { memberId: string, input: import("../../../../src/contracts/types.ts").ActionInput<N>, now: string }) => Promise<{ changes: object[], undoId?: string | null, events?: { to: string, event: object }[] }>} run
  */
 export const actionRoute = (action, run) => ({
   method: "POST",

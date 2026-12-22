@@ -15,11 +15,11 @@ const DELETE_SCORE_SQL = "delete from score where need_id = $1 and person_id = $
  * Pure part. In: the people (factorMarks) and the factor-level rows.
  * Computation: scorePerson per person (domain-ranking: weight × mark / 4 over the factors not Ignored).
  * Out: `[{ personId, value: 0..100 | null, factors: [{ factor, weight }] }]` in person id order.
- * @param {{ people: import('./read-need-data.mjs').PersonRow[], levels: { factor: string, importance: string, weight: number, setBy: string }[] }} input
+ * @param {{ people: import('./read-need-data.mjs').PersonRow[], levels: import('./read-need-data.mjs').Level[] }} input
  */
 export function scoresFor({ people, levels }) {
   return people.map(p => {
-    const s = scorePerson({ factorMarks: p.factorMarks, factorLevels: /** @type {any} */ (levels) });
+    const s = scorePerson({ factorMarks: p.factorMarks, factorLevels: levels });
     return {
       personId: p.person.id,
       value: s.value,
@@ -33,15 +33,15 @@ export function scoresFor({ people, levels }) {
  * Computation: one upsert per person whose score is a number; a person whose score becomes null (no factor
  * counts) loses its score row, since a score row must hold a number. `calibratedAt` = now when any level row exists.
  * Out: the contract changes of `score.value` that moved.
- * @param {{ query: Function }} tx
+ * @param {import('./read-need-data.mjs').Db} tx
  * @param {{ needId: string, people: import('./read-need-data.mjs').PersonRow[], scores: { id: string, personId: string, value: number }[],
- *   levels: { factor: string, importance: string, weight: number, setBy: string }[], now: Date }} input
+ *   levels: import('./read-need-data.mjs').Level[], now: Date }} input
  */
 export async function recomputeScores(tx, { needId, people, scores, levels, now }) {
   const old = new Map(scores.map(s => [s.personId, s]));
   const at = now.toISOString();
   const calibratedAt = levels.length > 0 ? at : null;
-  /** @type {{ record: string, id: string, field: string, before: any, after: any }[]} */
+  /** @type {import('../../../../src/contracts/types.ts').Change[]} */
   const changes = [];
   for (const s of scoresFor({ people, levels })) {
     const was = old.get(s.personId);

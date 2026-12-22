@@ -8,11 +8,17 @@ import { calibrationScope } from "./_scope.mjs";
 const isoNow = (/** @type {Date} */ d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
- * @param {'save-pair-answer' | 'set-factor-level'} name
- * @param {(db: any, args: any) => Promise<{ changes: any[], fitted?: boolean }>} run
- * @param {(result: any) => string[]} extraScreens screens whose read changed beyond the catalogue's list
+ * @typedef {import("./_scope.mjs").Ctx} Ctx
+ * @typedef {{ changes: import("../../../../src/contracts/types.ts").Change[], fitted?: boolean }} Result
  */
-const actionRoute = (name, run, extraScreens) => async (/** @type {any} */ ctx) => {
+
+/**
+ * @template {'save-pair-answer' | 'set-factor-level'} N
+ * @param {N} name
+ * @param {(db: Ctx["db"], args: { scope: { memberId: string, role: string, teamId: string | null }, input: import("../../../../src/contracts/types.ts").ActionInput<N>, now: Date }) => Promise<Result>} run
+ * @param {(result: Result) => string[]} extraScreens screens whose read changed beyond the catalogue's list
+ */
+const actionRoute = (name, run, extraScreens) => async (/** @type {Ctx} */ ctx) => {
   const scope = await calibrationScope(ctx);
   if (!scope) return undefined;
   const parsed = parseActionInput(name, await ctx.readJson());
@@ -34,7 +40,7 @@ const actionRoute = (name, run, extraScreens) => async (/** @type {any} */ ctx) 
       publish(scope.memberId, { event: "record.changed", payload: { record: c.record, id: c.id, screens } });
     } catch (err) {
       console.error(
-        `[calibration] ${name}: event not published for ${c.record} ${c.id}: ${/** @type {Error} */ (err).message}`
+        `[calibration] ${name}: event not published for ${c.record} ${c.id}: ${err instanceof Error ? err.message : String(err)}`
       );
     }
   }

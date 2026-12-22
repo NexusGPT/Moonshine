@@ -7,7 +7,7 @@ export const STUCK_DAYS: 7;
 export const PRESENTED_MAX: 2;
 /** The refusal of a third presentation: the contract word, after the drawing's "Two profiles at most." */
 export const THIRD_PRESENTATION_REFUSAL: "Two profiles at most. Ask the client for a third place";
-/** The test id part of each stage column: `pipeline-column-<key>`. */
+/** The test id part of each stage column: `pipeline-column-<key>`. @type {Record<typeof STAGES[number], string>} */
 export const STAGE_KEYS: Record<(typeof STAGES)[number], string>;
 /** The CRM state of one card or record: the chip reads "In CRM <day> · sample". */
 export const crmChipSchema: z.ZodObject<{
