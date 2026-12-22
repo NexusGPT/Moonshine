@@ -7,6 +7,18 @@
 /** @typedef {{ parts: Array<{ key?: string }>, gate?: string, mix?: string, rules?: unknown[] }} Rule */
 /** @typedef {{ available?: boolean, sample?: boolean, proposals?: Array<{ formula?: Rule }> }} Answer */
 
+/** Why a person has no score yet, beside the empty ring. */
+export const NORULE =
+  "Not scored: its criteria have no rule yet. The AI writes one for each; without an AI, connect one on Connections.";
+/** The reading of a criterion with no rule: it counts for nothing and fails nobody. @param {boolean} noAi */
+export const unscored = noAi => ({
+  v: 0,
+  sure: 0,
+  status: "not_stated",
+  ev: `Not scored: no rule yet, ${noAi ? "connect an AI on Connections to write one" : "the AI is asked for one"}.`,
+  computed: true
+});
+
 /** The rule of an answer, or null. A sentence with several demands gives several proposals: one criterion, so all of them hold.
     @param {Answer | null | undefined} a @returns {Rule | null} */
 export function ruleFrom(a) {

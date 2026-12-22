@@ -14,7 +14,7 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 import { guessRule } from "./rules-guess.js";
-import { ruleWriter } from "./rules-write.js";
+import { NORULE, ruleWriter, unscored } from "./rules-write.js";
 
 export let O01CLOCK,
   O01CO,
@@ -1579,17 +1579,7 @@ export function start() {
       GATE.delete(p);
     };
     const computed = (p, c) => {
-      if (waits(c)) {
-        const why = cons["ai-steps"]?.sample ? "connect an AI on Connections to write one" : "the AI is asked for one";
-        return {
-          v: 0,
-          sure: 0,
-          status: "not_stated",
-          ev: `Not scored: no rule yet, ${why}.`,
-          computed: true,
-          waits: true
-        };
-      }
+      if (waits(c)) return unscored(cons["ai-steps"]?.sample === true);
       const jr = jread(p, c);
       const r = DEC.crit({ ...ruleOf(c), id: c.id, type: c.must ? "must" : "nice" }, profOf(p), {
           readings: jr ? { ...(p.readings || {}), ...jr } : p.readings || {}
@@ -1946,8 +1936,6 @@ export function start() {
       return s.ok;
     };
     const okDate = ok => (ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
-    const NORULE =
-      "Not scored: its criteria have no rule yet. The AI writes one for each; without an AI, connect one on Connections.";
     const noScore = (
       s = 34,
       why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
