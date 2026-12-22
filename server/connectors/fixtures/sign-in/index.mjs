@@ -1,6 +1,6 @@
 /* The fixture sign-in connector (invented test connector): one invented person, one invented password,
    sessions in memory. Never used outside tests. */
-/** @import { SignInConnector } from "../../contracts/sign-in.mjs" */
+/** @import { SignInConnector } from "../../contracts/sign-in.ts" */
 
 import { randomBytes } from "node:crypto";
 

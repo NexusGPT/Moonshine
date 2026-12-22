@@ -19,8 +19,8 @@ import createPdl, {
   KEY_FILE_VAR as PDL_KEY_FILE,
   settingKey as pdlSettingKey
 } from "../pdl/index.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { portOf } from "../../../server/port-of.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { portOf } from "../../../server/port-of.ts";
 
 let server,
   base,

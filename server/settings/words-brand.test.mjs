@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
-import { el } from "../page-of.mjs";
+import { el } from "../page-of.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");

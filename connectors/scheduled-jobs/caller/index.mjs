@@ -1,6 +1,6 @@
 /* The outside caller (kind "scheduled-jobs", name "caller"): this app keeps no timer of its own; a scheduler outside
    it starts each job with POST /api/schedule/<job> and the secret in the header x-schedule-secret. Every job route
-   checks the secret: the seed's people-search tick had none. Contract: server/connectors/contracts/scheduled-jobs.mjs,
+   checks the secret: the seed's people-search tick had none. Contract: server/connectors/contracts/scheduled-jobs.ts,
    guide docs/connectors/scheduled-jobs.md.
 
    create({ env }) answers the connector:
@@ -9,7 +9,7 @@
      connect.test({ key? }) { state: "connected" } when the secret (the key typed, else SCHEDULE_SECRET) has 16
                             characters or more, else { state: "failed", reason }
      useKey(key)            the secret typed on the Connections screen, handed over by the core; it wins over the
-                            environment's (server/connectors/keys.mjs keyFor); kept in memory only
+                            environment's (server/connectors/keys.ts keyFor); kept in memory only
      handler(req, res)      answers every request under PATH_PREFIX:
        405 a method other than POST (Allow: POST): a GET changes nothing
        403 forbidden        an Origin header: a page in a browser never starts a job, only an outside scheduler
@@ -20,15 +20,15 @@
        409 conflict         the same job still runs from an earlier call
        500 internal         run(name) threw (its message goes to the server's log, never to the caller)
        200 { job, ok, note? }  the answer of run(name)
-   The secret check follows server/app/routes/campaigns/_tick-guard.mjs (tickAllowed): trimmed, an empty setting
+   The secret check follows server/app/routes/campaigns/_tick-guard.ts (tickAllowed): trimmed, an empty setting
    refuses, compared in constant time. The secret is never logged and never in an answer. */
 
 import { timingSafeEqual, createHash } from "node:crypto";
-import { keyFor } from "../../../server/connectors/keys.mjs";
-import { codeOf } from "../../../server/connectors/errors.mjs";
+import { keyFor } from "../../../server/connectors/keys.ts";
+import { codeOf } from "../../../server/connectors/errors.ts";
 
-/** @import { Given } from "../../../server/connectors/contracts/_shapes.mjs" */
-/** @typedef {(name: string) => Promise<import("../../../server/connectors/contracts/scheduled-jobs.mjs").JobResult>} JobFn */
+/** @import { Given } from "../../../server/connectors/contracts/_shapes.ts" */
+/** @typedef {(name: string) => Promise<import("../../../server/connectors/contracts/scheduled-jobs.ts").JobResult>} JobFn */
 
 export const SECRET_VAR = "SCHEDULE_SECRET";
 export const SECRET_HEADER = "x-schedule-secret";

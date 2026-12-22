@@ -12,7 +12,7 @@ import {
   readInbox,
   readConversation,
   DEFAULT_LIMITS
-} from "../index.mjs";
+} from "../index.ts";
 import {
   inboxReadSchema,
   inboxMailReadSchema,
@@ -58,7 +58,7 @@ describe("api-inbox", () => {
     srv = await serve(s.db);
     assert.deepEqual(srv.report().failed, [], "every inbox route file loads");
     for (const id of [LENA_MAIL, RUBEN_MAIL]) {
-      /** @type {import("../../../db/database.mjs").Rows} */
+      /** @type {import("../../../db/database.ts").Rows} */
       const r = await s.db.query("select id from connection where id = $1", [id]);
       assert.equal(r.rows.length, 1, `the J13 state holds account ${id}`);
     }
@@ -256,13 +256,13 @@ describe("api-inbox", () => {
         at
       });
     }
-    const read = async (/** @type {import("../limits.mjs").Limits} */ limits = DEFAULT_LIMITS) =>
+    const read = async (/** @type {import("../limits.ts").Limits} */ limits = DEFAULT_LIMITS) =>
       (
         await readInbox(
           { db: s.db },
           { memberId: LENA, now: NOW, limits, threadId: "thr-zz-silent", applicationId: null }
         )
-      ).openThread.contact;
+      ).openThread?.contact;
     assert.deepEqual(
       await read(),
       { unanswered: 2, silenceWarning: false, blockedUntil: null },
@@ -282,7 +282,7 @@ describe("api-inbox", () => {
       "3 unanswered: the warning"
     );
     // a partner's other number changes the read (the numbers are parameters of the one statement)
-    assert.equal((await read({ silenceCount: 4, noBlockMonths: 6 })).silenceWarning, false);
+    assert.equal((await read({ silenceCount: 4, noBlockMonths: 6 }))?.silenceWarning, false);
 
     // the "no": an incoming message, then close-thread refused
     await addPerson(s.db, "person-zz-no", "Ysaline", "Montreuil");

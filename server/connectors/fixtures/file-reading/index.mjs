@@ -1,6 +1,6 @@
 /* The fixture file-reading connector (invented test connector): it reads plain text files only and answers
    a fixed invented text for the other types. */
-/** @import { FileReadingConnector } from "../../contracts/file-reading.mjs" */
+/** @import { FileReadingConnector } from "../../contracts/file-reading.ts" */
 
 /** @type {FileReadingConnector} */
 const connector = {

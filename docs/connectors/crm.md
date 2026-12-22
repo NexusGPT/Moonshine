@@ -1,6 +1,6 @@
 # The CRM connector (kind `crm`)
 
-A CRM connector is the folder `connectors/crm/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`crm: <name>`). Its contract is `server/connectors/contracts/crm.mjs` (zod shapes); this guide is written from it.
+A CRM connector is the folder `connectors/crm/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`crm: <name>`). Its contract is `server/connectors/contracts/crm.ts` (zod shapes); this guide is written from it.
 
 The core reaches the CRM only through this contract. A CRM that offers saved views answers views() and viewPeople(); the People page then offers them (the optional views, below). Every record a CRM connector answers is the shape below: a field the contract does not name is a wrong shape.
 
@@ -82,7 +82,7 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 
 ## The copy
 
-"Copy now" on the CRM card of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.mjs`), so the People page and the client pages read the copy, not your CRM:
+"Copy now" on the CRM card of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.ts`), so the People page and the client pages read the copy, not your CRM:
 
 - it calls `listPeople()`, `listClients()` and `listNeeds({ state: "open" })`, a page at a time, giving back each page's `next` as `after` until `next` is null;
 - people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);
@@ -95,7 +95,7 @@ The log lines of the copy carry the object, counts and a code: never a name, an 
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

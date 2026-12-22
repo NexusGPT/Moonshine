@@ -1,7 +1,7 @@
 /* Test harness of the settings part.
    - A scratch database `zz_api_settings_<pid>_<hex>`: created, the six creation scripts applied, dropped at the end.
      DATABASE_URL only names the server; nothing is written to app_test or app_dev.
-   - The real router (server/app/router.mjs) with twin: true and ONLY the settings route folder, behind a real
+   - The real router (server/app/router.ts) with twin: true and ONLY the settings route folder, behind a real
      HTTP server on a free port. The person is the header x-app-test-person (a Nexus identity). */
 
 import http from "node:http";
@@ -10,12 +10,12 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 export const ROUTES = path.resolve(HERE, "../../../routes/settings");
 
 export async function scratch() {

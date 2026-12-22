@@ -4,9 +4,9 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch } from "../../usecases/inbox/tests/_harness.mjs";
-import { runOptOuts } from "../opt-outs.mjs";
-import { closeThread } from "../../usecases/inbox/close-thread.mjs";
-import { addRuleOfContact } from "../../usecases/team/add-rule-of-contact.mjs";
+import { runOptOuts } from "../opt-outs.ts";
+import { closeThread } from "../../usecases/inbox/close-thread.ts";
+import { addRuleOfContact } from "../../usecases/team/add-rule-of-contact.ts";
 
 const LENA = "member-lena";
 const NOW = new Date("2026-12-21T10:00:00Z");

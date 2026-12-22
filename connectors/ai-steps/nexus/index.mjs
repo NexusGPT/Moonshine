@@ -8,13 +8,13 @@
    A step folder is never read here. */
 
 import { isDeepStrictEqual } from "node:util";
-import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
-import { runInput } from "../../../server/connectors/contracts/ai-steps.mjs";
+import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
+import { runInput } from "../../../server/connectors/contracts/ai-steps.ts";
 import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap, statusOf } from "./client.mjs";
 
-/** @import { Given, Own, Json } from "../../../server/connectors/contracts/_shapes.mjs" */
-/** @import { RunInput } from "../../../server/connectors/contracts/ai-steps.mjs" */
+/** @import { Given, Own, Json } from "../../../server/connectors/contracts/_shapes.ts" */
+/** @import { RunInput } from "../../../server/connectors/contracts/ai-steps.ts" */
 
 export { taskVar };
 

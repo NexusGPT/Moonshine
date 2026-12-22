@@ -21,8 +21,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 /** @import { z } from "zod" */
-import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
-import contract from "../../../server/connectors/contracts/crm.mjs";
+import { ConnectorError, messageOf } from "../../../server/connectors/errors.ts";
+import contract from "../../../server/connectors/contracts/crm.ts";
 
 /* The Salesforce objects and fields read, by role. A setting <role>_object names another object (person_object:
    Candidate__c); a setting <role>_<field> names another field (person_title: Job_Title__c). A dotted name reads a field

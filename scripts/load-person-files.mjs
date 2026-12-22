@@ -1,12 +1,12 @@
 /* Loads the people's CV and competence files into the app: each file is matched to ONE person of the CRM copy FROM ITS TEXT and
-   kept through savePersonFile (server/app/files/person-files.mjs), so every check of that function holds here.
+   kept through savePersonFile (server/app/files/person-files.ts), so every check of that function holds here.
 
      DATABASE_URL=<postgres address> node scripts/load-person-files.mjs <folder> [--dry] [--unmatched <file>] [--limit-mb <n>] [--only <file>]
 
    It walks <folder> and its sub-folders (a name starting "." and a "__MACOSX" folder are a zip's leftovers: not read, not counted; a link is
    not followed). For each file, in this order:
      its type by its ending (pdf, docx, doc, pptx; else `skipped.type`); its size (over 15 MB: `skipped.too-big`);
-     its text (readText below; none: `unmatched.no-text`); its person (matchText of person-files.mjs: `matched.email`, `matched.linkedin` or
+     its text (readText below; none: `unmatched.no-text`); its person (matchText of person-files.ts: `matched.email`, `matched.linkedin` or
      `matched.name`; else `unmatched.no-person` or `unmatched.several`); --only: a person not in the list is `skipped.only`;
      its bytes (not of their type: `skipped.type`); then kept: `stored` (and its bytes added to `bytes.stored`), or `already` when the same
      file (same sha256) was kept before.
@@ -25,7 +25,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
-/** @import { Queryable, Rows } from "../server/app/db/database.mjs" */
+/** @import { Queryable, Rows } from "../server/app/db/database.ts" */
 import pg from "pg";
 import {
   savePersonFile,
@@ -35,8 +35,8 @@ import {
   hasSignature,
   MAX_BYTES,
   PDF_PAGES
-} from "../server/app/files/person-files.mjs";
-import { ensureState } from "../server/app/crm-copy/schema.mjs";
+} from "../server/app/files/person-files.ts";
+import { ensureState } from "../server/app/crm-copy/schema.ts";
 
 const LOG = "[load-person-files]";
 const USAGE = `${LOG} usage: node scripts/load-person-files.mjs <folder> [--dry] [--unmatched <file>] [--limit-mb <n>] [--only <file>]`;

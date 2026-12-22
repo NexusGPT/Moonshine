@@ -90,7 +90,7 @@ export function start() {
     };
     /** @type {string[]} */
     const CHK = ["inv", "msg", "inm", "out"];
-    /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation first, with
+    /* The messaging connection runs each sequence as its own campaign (boot.ts app.messaging.campaigns): an invitation first, with
      no note (a message reaches only people already connected), then messages only, no approval before each send, and the steps
      of a started sequence stay as they are. */
     const CMP = () => !!(APPSERVICE && APPSERVICE.campaigns);
@@ -405,8 +405,8 @@ export function start() {
 
     /* ---------- the saved document "x.sequences" (store.js): { list, enrolled: { <sequence id>: [person ids] }, runs, tests } ----------
      runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry } }, stopped, held }: each step the sequences job
-     (server/app/schedule/sequences.mjs) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId)
-     and its owner, the user id of the person who last changed what it sends (owner), set by the server when it is saved (routes/v3/state.mjs
+     (server/app/schedule/sequences.ts) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId)
+     and its owner, the user id of the person who last changed what it sends (owner), set by the server when it is saved (routes/v3/state.ts
      keepSequences), never by this page: its steps go from the owner's own accounts. A save never takes away the job's records. */
     const KEY = "x.sequences";
     const pid = (/** @type {App} */ K, /** @type {Person} */ p) => (p.id != null ? String(p.id) : "i" + K.idx(p));
@@ -731,7 +731,7 @@ export function start() {
     const chain = (/** @type {App} */ K, /** @type {{ steps: Step[] }} */ s, big) =>
       `<span class="o01sq-chain ${big ? "big" : ""}">${s.steps.map((x, i) => `${i ? `<em class="num">${x.d}d</em>` : ""}${chIc(K, x.ch)}`).join("")}</span>`;
     /* a running sequence whose campaign does not send: why, from the campaign's own record (runs[<id>]["@campaign"], the server's,
-     server/app/schedule/sequence-campaigns.mjs), else null; such a sequence never shows as Running */
+     server/app/schedule/sequence-campaigns.ts), else null; such a sequence never shows as Running */
     const campWhy = (/** @type {Seq | null | undefined} */ s, /** @type {Runs} */ R = (Q.D && Q.D.runs) || {}) => {
       const c = CMP() && s && s.state === "active" ? (R[s.id] || {})["@campaign"] : null;
       return !c
@@ -808,7 +808,7 @@ export function start() {
             next: s.steps[at].cond ? "When accepted" : `Day ${dayAt(s, at)}`
           };
     };
-    /* a rule of a sequence, each with its own default when the saved list is short (server/app/schedule/sequences.mjs ruleOn) */
+    /* a rule of a sequence, each with its own default when the saved list is short (server/app/schedule/sequences.ts ruleOn) */
     const ruleAt = (/** @type {Seq} */ s, /** @type {number} */ k) =>
       Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : [true, true, true, false][k];
     /* the sending hours of a sequence, as its rule "Weekdays only" has them */
@@ -816,7 +816,7 @@ export function start() {
       `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, ${APPSENDING.place} time`;
 
     /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
-     written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
+     written by the sequences job, server/app/schedule/sequences.ts: its own words, escaped) */
     /** @returns {RunLine | null} */
     const runLine = (/** @type {App} */ K, /** @type {Run | null | undefined} */ R) =>
       !R

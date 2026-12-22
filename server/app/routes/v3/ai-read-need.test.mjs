@@ -1,11 +1,11 @@
 // node --test ai-read-need.test.mjs : POST /api/v3/ai/read-need against a FAKE step runner (no AI call).
-// Every text is invented. AI_ROUTE_FILE=<path> tests another copy of ai.mjs.
+// Every text is invented. AI_ROUTE_FILE=<path> tests another copy of ai.ts.
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { startFake, useFake, loadRoutes, call, envelope, callsOf, SEARCH_STEP } from "./_ai-fake-runner.mjs";
-import { SEARCH_TIMING, STEP_TIMING, languageLists } from "./ai.mjs";
-import { StepError, readStep } from "../../../ai/step.mjs";
-import { useStepRunner } from "./_ai-map.mjs";
+import { startFake, useFake, loadRoutes, call, envelope, callsOf, SEARCH_STEP } from "./_ai-fake-runner.ts";
+import { SEARCH_TIMING, STEP_TIMING, languageLists } from "./ai.ts";
+import { StepError, readStep } from "../../../ai/step.ts";
+import { useStepRunner } from "./_ai-map.ts";
 import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.mjs";
 
 const NAME = "read-need";

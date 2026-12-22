@@ -1,4 +1,4 @@
-/* The judge of the search job runs the AI step judge-profile (ai-steps/judge-profile/) through server/ai/step.mjs
+/* The judge of the search job runs the AI step judge-profile (ai-steps/judge-profile/) through server/ai/step.ts
    runStep, the way the AI routes do: the canned runner replays the step's own case, and a sample answer carries
    sample: true onto the evaluation. No database, no outside call. Every need and profile is invented.
    Run: node --test server/app/jobs/search-score/tests/judge.test.mjs */
@@ -6,8 +6,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runStep, promptText } from "../../../../ai/step.mjs";
-import { judgeProfile, JudgeError, JUDGE_STEP } from "../judge.mjs";
+import { runStep, promptText } from "../../../../ai/step.ts";
+import { judgeProfile, JudgeError, JUDGE_STEP } from "../judge.ts";
 
 const CASE = JSON.parse(
   readFileSync(
@@ -31,7 +31,7 @@ test("through the canned runner, the case's own need and profile answer the case
 });
 
 test("the runner gets the step's folder: its prompt and output schema", async () => {
-  /** @type {import("../../../../connectors/contracts/ai-steps.mjs").RunInput | undefined} */
+  /** @type {import("../../../../connectors/contracts/ai-steps.ts").RunInput | undefined} */
   let req;
   const connector = {
     run: async r => {

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
-import { el, input } from "../../page-of.mjs";
+import { el, input } from "../../page-of.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const read = f => readFileSync(new URL(f, ROOT), "utf8");

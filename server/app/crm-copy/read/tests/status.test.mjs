@@ -9,7 +9,7 @@ import { call, BASE, assertShape } from "./_call.mjs";
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 before(async () => {
   world = await enterWorld();

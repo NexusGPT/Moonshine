@@ -1,4 +1,4 @@
-/* The core route of the kind, server/app/routes/v3/autocomplete.mjs, through the app's own router on 127.0.0.1 (port 0):
+/* The core route of the kind, server/app/routes/v3/autocomplete.ts, through the app's own router on 127.0.0.1 (port 0):
    it asks the connector the settings name (a settings file written for each case from moonshine.settings.yaml) and never
    names a service itself. Cases: off (no field: the page's own reader lights the chips), ai-autocomplete on the recorded,
    invented replies, ai-autocomplete with no key, a failing service (a stand-in on 127.0.0.1), the caller and the input
@@ -11,14 +11,14 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAppRouter } from "../../server/app/router.mjs";
-import { fakeDatabase } from "../../server/app/db/fake-database.mjs";
-import { forgetSettings, ROOT } from "../../server/settings/load.mjs";
-import { forgetConnectors } from "../../server/connectors/registry.mjs";
-import { portOf } from "../../server/port-of.mjs";
+import { createAppRouter } from "../../server/app/router.ts";
+import { fakeDatabase } from "../../server/app/db/fake-database.ts";
+import { forgetSettings, ROOT } from "../../server/settings/load.ts";
+import { forgetConnectors } from "../../server/connectors/registry.ts";
+import { portOf } from "../../server/port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ROUTE = path.join(ROOT, "server/app/routes/v3/autocomplete.mjs");
+const ROUTE = path.join(ROOT, "server/app/routes/v3/autocomplete.ts");
 const RECORDED = path.join(here, "ai-autocomplete/recorded/replies.json");
 const SENT = JSON.parse(readFileSync(RECORDED, "utf8")).suggest[0].raw_query;
 const dir = mkdtempSync(path.join(tmpdir(), "ts-route-"));
@@ -193,7 +193,7 @@ test("the suggest route asks the connector's suggest(): off none, ai-autocomplet
   );
 });
 
-test("the core route names no service: no vendor word in server/app/routes/v3/autocomplete.mjs", () => {
+test("the core route names no service: no vendor word in server/app/routes/v3/autocomplete.ts", () => {
   const src = readFileSync(ROUTE, "utf8");
   assert.doesNotMatch(src, /ai-autocomplete|intent-1|magicx|pk_v1|sk_v1|APP_AUTOCOMPLETE/i);
 });

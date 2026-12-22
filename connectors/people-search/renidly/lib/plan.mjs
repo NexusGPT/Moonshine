@@ -1,6 +1,6 @@
 /* Pure: no network, no database, no log, no clock.
 
-   renidlyPlan(c) takes the criteria as criteriaOf of people-search.mjs cleans them ({ titles, skills, locations, companies, languages,
+   renidlyPlan(c) takes the criteria as criteriaOf of people-search.ts cleans them ({ titles, skills, locations, companies, languages,
    industries, keywords, yearsMin, fields }) and gives
      { queries: [ { params } ],                 the vendor's filters of each query (PeopleSearchParams of renidly SDK 0.5.0), read in order
        after: { groups, languages, exclude },   checked on each row after reading (run.mjs afterCheck)
@@ -11,9 +11,9 @@
    `headline` need 3 characters and match the exact word; `geo_country_code` two letters; `speaks_language` an English language name;
    `experience_min_years` lost reference people (never sent); `skills` returned nobody (never sent). */
 
-import { keyGroupsOf, whenOf, LIST_MAP } from "../../../../server/app/routes/v3/people-search.mjs";
+import { keyGroupsOf, whenOf, LIST_MAP } from "../../../../server/app/routes/v3/people-search.ts";
 
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").Criteria} Criteria */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").Criteria} Criteria */
 /** The provider's filters of one query. @typedef {Record<string, string | number | boolean>} Params */
 /** What is checked on each row after reading. @typedef {{ groups: string[][], languages: string[], exclude: string[] }} After */
 /** What the checks read of a mapped person (map.mjs).
@@ -174,7 +174,7 @@ const uniqi = xs => {
     return true;
   });
 };
-/** The company size buckets of the screen (LIST_MAP.csize of people-search.mjs) as employee ranges [min, max|null].
+/** The company size buckets of the screen (LIST_MAP.csize of people-search.ts) as employee ranges [min, max|null].
     @param {string} v @returns {[number, number | null] | null} */
 function sizeRange(v) {
   const buckets = LIST_MAP.csize;
@@ -429,7 +429,7 @@ export function afterWhy(p, after) {
 }
 /** K7: what a FULL record (lite false) misses of the required groups and languages, read in every field it holds (headline, summary, each
     job's title and description, skills): [{ rule: "keywords", words } | { rule: "languages", language }], [] when it matches. A person who
-    misses is never deleted: the run answers the reasons (people-run.mjs `mismatch`) and the page ranks the person last.
+    misses is never deleted: the run answers the reasons (people-run.ts `mismatch`) and the page ranks the person last.
     @param {Checked | null | undefined} p @param {After} after */
 export function fullMisses(p, after) {
   if (!p || p.lite === true) return [];

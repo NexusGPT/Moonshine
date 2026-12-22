@@ -5,7 +5,7 @@
    Run: node --test server/app/routes/v3/state-gen.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as M from "./state.mjs";
+import * as M from "./state.ts";
 
 const PUT = M.routes.find(r => r.method === "PUT");
 function dbOf() {
@@ -57,7 +57,7 @@ async function put(key, body) {
   }
 }
 const V = { v: "1.1", d: [{ client: "Invented Client", need: "Invented need" }] };
-/* x.sequences is kept in its own shape (state.mjs putSequences): its value is { v, d: { list, enrolled, runs, tests } } */
+/* x.sequences is kept in its own shape (state.ts putSequences): its value is { v, d: { list, enrolled, runs, tests } } */
 const valueOf = key => (key === "x.sequences" ? { v: 1, d: { list: [], enrolled: {}, runs: {}, tests: [] } } : V);
 
 for (const key of ["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]) {
@@ -77,7 +77,7 @@ for (const key of ["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences",
   test(`a page of the new code (gen ${M.MIN_GEN}) saves ${key} as before`, async () => {
     const r = await put(key, { value: valueOf(key), base: null, gen: M.MIN_GEN });
     assert.equal(r.status, 200, JSON.stringify(r));
-    assert.ok(r.r);
+    assert.ok(r.r && "ok" in r.r);
     assert.equal(r.r.ok, true);
     assert.equal(r.writes, 1);
   });

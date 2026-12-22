@@ -9,8 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
 import { createFakeCrm } from "../../tests/fake-crm.mjs";
-import { ensureCrmCopy } from "../../schema.mjs";
-import { plain } from "../../common.mjs";
+import { ensureCrmCopy } from "../../schema.ts";
+import { plain } from "../../common.ts";
 import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } from "./_call.mjs";
@@ -31,11 +31,11 @@ const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 /** @type {import("../../tests/scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let small;
 before(async () => {
   world = await enterWorld();
@@ -422,24 +422,24 @@ test("7 the code makes no call outside the database: a wired CRM is never called
   }
   assert.equal(fetched, 0, "no network call");
   assert.equal(Object.keys(fake.calls).length, 0, "no call to CRM");
-  const src = fs.readFileSync(path.join(here, "../open-requests.mjs"), "utf8");
-  const from = [...src.matchAll(/from\s+"([^"]+)"/g)].map(m => m[1]);
+  const src = fs.readFileSync(path.join(here, "../open-requests.ts"), "utf8");
+  const from = [...src.matchAll(/^import (?!type\b)[^;]*?from\s+"([^"]+)"/gm)].map(m => m[1]);
   assert.ok(
     from.every(f =>
       [
-        "./common.mjs",
-        "./client.mjs",
-        "../../adapters/crm/v3/codes.mjs",
-        "../../adapters/crm/v3/map-common.mjs",
-        "../common.mjs",
+        "./common.ts",
+        "./client.ts",
+        "../../adapters/crm/v3/codes.ts",
+        "../../adapters/crm/v3/map-common.ts",
+        "../common.ts",
         "../../../../src/contracts/crm-connector.ts"
       ].includes(f)
     ),
-    `open-requests.mjs imports ${from.join(", ")}`
+    `open-requests.ts imports ${from.join(", ")}`
   );
   assert.ok(
     !/fetch\(|https?:|wiredCrmExecute|\.execute\(/.test(src),
-    "open-requests.mjs names a call outside the database"
+    "open-requests.ts names a call outside the database"
   );
 });
 

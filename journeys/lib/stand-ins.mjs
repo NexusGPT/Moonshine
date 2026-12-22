@@ -18,7 +18,7 @@
      refuses connections); start() opens it again on the same address. */
 
 import { createServer } from "node:http";
-/** @import { Json } from "../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Json } from "../../server/connectors/contracts/_shapes.ts" */
 
 export const BLOCKED_PORTS = new Set([
   1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,

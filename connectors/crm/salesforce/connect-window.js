@@ -3,7 +3,7 @@
    joins them into one key, "<address>|<client id>|<client secret>" (the address left out when its box is empty: the
    connector then reads it from its settings), and posts it to the connector's own test. With no key the connector
    answers from its recorded invented replies. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect Salesforce",

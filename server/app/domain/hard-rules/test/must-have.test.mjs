@@ -1,16 +1,16 @@
 // Done-when 2: a must-have excludes only when the profile states the opposite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setAside } from "../set-aside.mjs";
+import { setAside } from "../set-aside.ts";
 import { mark } from "./fixtures.mjs";
 
-/** @type {import("../must-have-contradicted.mjs").Criterion[]} */
+/** @type {import("../must-have-contradicted.ts").Criterion[]} */
 const criteria = [
   { id: "c-master", priority: "must-have" },
   { id: "c-five-years", priority: "must-have" },
   { id: "c-infra", priority: "nice-to-have" }
 ];
-const verdict = (/** @type {import("../must-have-contradicted.mjs").Mark[]} */ marks) =>
+const verdict = (/** @type {import("../must-have-contradicted.ts").Mark[]} */ marks) =>
   setAside({
     person: { id: "p-1", experiences: [], marks },
     criteria,

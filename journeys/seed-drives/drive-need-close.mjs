@@ -89,7 +89,7 @@ async function world(mode, w, h, db) {
         U = new URL(q.url()),
         pa = U.pathname,
         J = (c, v) => r.fulfill({ status: c, contentType: "application/json", body: JSON.stringify(v) });
-      /* the views the CRM connector offers are read from the app's own server (server/app/routes/v3/crm-views.mjs), no CRM call: answered with none */
+      /* the views the CRM connector offers are read from the app's own server (server/app/routes/v3/crm-views.ts), no CRM call: answered with none */
       if (pa === "/api/v3/crm/views" && q.method() === "GET") return J(200, { views: [] });
       if (/crm/i.test(pa) && pa !== "/api/v3/crm") {
         W.live.push(q.method() + " " + pa);

@@ -12,10 +12,10 @@ globalThis.fetch = async () => {
   throw new Error("a test asked an outside address");
 };
 const V3 = path.join(here, "../routes/v3");
-const { ApiError } = await import(pathToFileURL(path.join(here, "../router.mjs")).href);
-const RUN = await import(pathToFileURL(path.join(V3, "people-run.mjs")).href);
-const PC = await import(pathToFileURL(path.join(here, "people-connector.mjs")).href);
-const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(here, "../router.ts")).href);
+const RUN = await import(pathToFileURL(path.join(V3, "people-run.ts")).href);
+const PC = await import(pathToFileURL(path.join(here, "people-connector.ts")).href);
+const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.ts")).href);
 
 function fakeDb() {
   const rows = new Map();

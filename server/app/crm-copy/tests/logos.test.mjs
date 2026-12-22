@@ -7,18 +7,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { ensureCrmCopy } from "../schema.mjs";
-import { TEST_HOST } from "../../db/test-server.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureCrmCopy } from "../schema.ts";
+import { TEST_HOST } from "../../db/test-server.ts";
 
 const logos = await import(
-  new URL("../../logos/logos.mjs", import.meta.url).href
-); /* part A moved logos.mjs to server/app/logos/ */
+  new URL("../../logos/logos.ts", import.meta.url).href
+); /* part A moved logos.ts to server/app/logos/ */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cap = captureConsole();
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../schema.mjs").Database} */
+/** @type {import("../schema.ts").Database} */
 let db;
 
 before(async () => {
@@ -309,7 +309,7 @@ test("6 the real reader's adapter asks the app's icon reader only for a plain pu
     asked.push(host);
     return { type: "image/png", body: Buffer.from("x") };
   };
-  const cleanHost = (await import("../../routes/v3/icon.mjs")).cleanHost;
+  const cleanHost = (await import("../../routes/v3/icon.ts")).cleanHost;
   const read = logos.iconReader({ iconOf, cleanHost });
   assert.equal((await read("invented-firm.fr")) !== null, true);
   assert.equal(await read("invented.example"), null, "the reader refuses a reserved ending: no call");
@@ -338,9 +338,9 @@ test("7 no log line and no kept key or value holds a client's name; a log line i
   for (const k of Object.keys(await kept())) assert.match(k, /^copy-logo\.[a-z0-9.-]+$/);
 });
 
-test("8 the code asks no outside source: logos.mjs imports nothing that reaches a network", async () => {
-  const src = fs.readFileSync(path.join(here, "../../logos/logos.mjs"), "utf8");
-  const imports = [...src.matchAll(/^\s*import\b[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]);
+test("8 the code asks no outside source: logos.ts imports nothing that reaches a network", async () => {
+  const src = fs.readFileSync(path.join(here, "../../logos/logos.ts"), "utf8");
+  const imports = [...src.matchAll(/^\s*import\b(?! type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]);
   assert.deepEqual(
     imports.filter(i => !/^node:crypto$/.test(i)),
     [],

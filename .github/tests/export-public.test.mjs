@@ -36,7 +36,7 @@ const KEPT = [
   "package.json",
   "scan/fixtures/planted/AGENTS.md",
   "scripts/scan-markers.mjs",
-  "server/server.mjs"
+  "server/server.ts"
 ];
 const LEFT_OUT = [
   "docs/PRD.md",
@@ -110,7 +110,7 @@ test("on this repository, --list names no private document and no build record",
   const r = exportRun(["--list"]);
   assert.equal(r.status, 0, r.stderr);
   const files = r.stdout.trim().split("\n");
-  assert.ok(files.includes("server/server.mjs") && files.includes("VERSION") && files.includes("package.json"));
+  assert.ok(files.includes("server/server.ts") && files.includes("VERSION") && files.includes("package.json"));
   const bad = files.filter(f =>
     /^docs\/(plans|lanes|verify|surfaces)\/|^design\/|^scripts\/cut\/|PROCESS-LOG|dossier|(^|\/)tracker[-_.]|^docs\/(PRD|SPEC|JOURNEYS|DIGEST|CUT|lane-dag)/i.test(
       f

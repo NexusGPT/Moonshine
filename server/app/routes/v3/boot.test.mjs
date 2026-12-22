@@ -12,12 +12,12 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../db/index.mjs";
-import { createAppRouter } from "../../router.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { createAppRouter } from "../../router.ts";
+import { portOf } from "../../../port-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PERSON = {
   "x-vibe-auth-via": "session",
   "x-vibe-user-id": "u-invented-boot",
@@ -94,7 +94,7 @@ before(async () => {
   assert.deepEqual(
     S.router.report().failed.filter(f => /boot/.test(f.file)),
     [],
-    "boot.mjs loads"
+    "boot.ts loads"
   );
 });
 after(async () => {
@@ -172,7 +172,7 @@ test("B4 a wrong scope or skip is refused as the state route refuses it", async 
   }
 });
 
-/* ---- 6 Dec, lane client-logos-server: the logo loader's rows "client-logo.<id>" (crm-copy/client-logos.mjs) never reach a page start ---- */
+/* ---- 6 Dec, lane client-logos-server: the logo loader's rows "client-logo.<id>" (crm-copy/client-logos.ts) never reach a page start ---- */
 const LOGO = {
   t: "png",
   b: Buffer.from("invented picture bytes").toString("base64"),
@@ -235,7 +235,7 @@ test("B5 the state and boot answers never carry a client-logo key, in any scope 
 });
 
 test("B7 the state and boot answers never carry a none mark of the logo lookup, in any scope and whatever skip says; both routes refuse the scope server (400, field scope); no statement reads a mark", async () => {
-  const { NONE_PREFIX } = await import("../../logos/logo-find.mjs");
+  const { NONE_PREFIX } = await import("../../logos/logo-find.ts");
   await S.db.query(
     "create table if not exists app_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by text)"
   );
@@ -362,7 +362,7 @@ test("B8 GET /api/v3/boot?scope=server is refused (400 invalid, field scope) bef
   }
 });
 
-/* A person's kept files ("@server/person-file.<id>" and its pieces ".p<k>", crm-copy/person-files.mjs) never reach a page start. */
+/* A person's kept files ("@server/person-file.<id>" and its pieces ".p<k>", crm-copy/person-files.ts) never reach a page start. */
 test("B9 a person-file key is answered by neither route: no scope and another scope never carry one; the scope server is refused (400 invalid, field scope) on the list, the boot, the one-key read and the write; no statement reads one", async () => {
   await S.db.query(
     "create table if not exists app_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by text)"
@@ -447,7 +447,7 @@ test("B9 a person-file key is answered by neither route: no scope and another sc
   assert.deepEqual(seen, [], "no person-file row was read by a statement");
 });
 
-/* A person's picture ("@server/person-photo.<kind>:<n>" and its bytes ".d", crm-copy/person-photos.mjs) never
+/* A person's picture ("@server/person-photo.<kind>:<n>" and its bytes ".d", crm-copy/person-photos.ts) never
    reaches a page start; it lives under "@server/", which only the refused scope "server" could reach. */
 test("B10 a person-photo key is answered by neither route: no scope and another scope never carry one; the scope server is refused on the list, the boot, the one-key read and the write; no statement reads one", async () => {
   await S.db.query(
@@ -509,7 +509,7 @@ test("B10 a person-photo key is answered by neither route: no scope and another 
 });
 
 /* A person's CV records ("@server/person-cv.<fileId>") and their list ("@server/person-cvs.<kind>:<n>",
-   crm-copy/person-cv.mjs) never reach a page start; they live under "@server/", which only the refused scope "server" could reach. */
+   crm-copy/person-cv.ts) never reach a page start; they live under "@server/", which only the refused scope "server" could reach. */
 test("B11 a person-cv or person-cvs key is answered by neither route: no scope and another scope never carry one; the scope server is refused on the list, the boot, the one-key read and the write; no statement reads one", async () => {
   await S.db.query(
     "create table if not exists app_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by text)"
@@ -578,7 +578,7 @@ test("B11 a person-cv or person-cvs key is answered by neither route: no scope a
   assert.deepEqual(seen, [], "no person-cv row was read by a statement");
 });
 
-/* A person's LinkedIn link read from their files ("@server/person-linkedin.<kind>:<n>", crm-copy/person-linkedin.mjs)
+/* A person's LinkedIn link read from their files ("@server/person-linkedin.<kind>:<n>", crm-copy/person-linkedin.ts)
    never reaches a page start; it lives under "@server/", which only the refused scope "server" could reach. */
 test("B12 a person-linkedin key is answered by neither route: no scope and another scope never carry one; the scope server is refused on the list, the boot, the one-key read and the write; no statement reads one", async () => {
   await S.db.query(
@@ -647,7 +647,7 @@ test("B12 a person-linkedin key is answered by neither route: no scope and anoth
 });
 
 /* A stored file's text read by the file parser service ("@server/person-file-text.<fileId>",
-   crm-copy/person-file-text.mjs) never reaches a page start; it lives under "@server/", which only the refused scope "server" could reach. */
+   crm-copy/person-file-text.ts) never reaches a page start; it lives under "@server/", which only the refused scope "server" could reach. */
 test("B13 a person-file-text key is answered by neither route: no scope and another scope never carry one; the scope server is refused on the list, the boot, the one-key read and the write; no statement reads one", async () => {
   await S.db.query(
     "create table if not exists app_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by text)"
@@ -787,7 +787,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
     "no chart colour in the settings: none in the answer, the pages draw their own blue"
   );
   assert.deepEqual(app.connectors.crm, { name: "fixture", label: "Fixture CRM" });
-  const { KINDS } = await import("../../../connectors/kinds.mjs");
+  const { KINDS } = await import("../../../connectors/kinds.ts");
   assert.deepEqual(Object.keys(app.connectors).sort(), [...KINDS].sort());
   assert.deepEqual(app.crm.views, [
     { id: "all-people", label: "All people" },

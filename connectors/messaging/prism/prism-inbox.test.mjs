@@ -5,7 +5,7 @@
 
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import contract from "../../../server/connectors/contracts/messaging.mjs";
+import contract from "../../../server/connectors/contracts/messaging.ts";
 import create, { LIVE_VAR } from "./index.mjs";
 
 /* an invented key, made here so no key-shaped text sits in a file */

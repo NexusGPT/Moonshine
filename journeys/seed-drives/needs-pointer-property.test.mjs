@@ -33,7 +33,7 @@ const say = (ok, l, x) => {
 };
 const STATE_ROUTE =
   process.env.STATE_ROUTE === undefined
-    ? path.join(here, "../../server/app/routes/v3/state.mjs")
+    ? path.join(here, "../../server/app/routes/v3/state.ts")
     : process.env.STATE_ROUTE;
 let REFUSE = null;
 if (STATE_ROUTE) {

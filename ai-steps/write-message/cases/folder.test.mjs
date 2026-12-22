@@ -2,7 +2,7 @@
    against its formats and keeps the prompt's own rules (language unchanged, no brace, subject by channel, length). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readStep } from "../../../server/ai/step.mjs";
+import { readStep } from "../../../server/ai/step.ts";
 
 /* A small JSON-schema check: type (or list of types), enum, required, properties, additionalProperties:false,
    items, minLength, minimum, pattern. Returns a list of problems. */

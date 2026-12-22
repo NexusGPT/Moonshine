@@ -6,10 +6,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import pg from "pg";
-import { FOUND_SQL, FOUND_TABLES, ensureFoundSchema } from "./schema.mjs";
-import { statementsOf } from "../crm-copy/schema.mjs";
-import { scratch, counting } from "./_harness.mjs";
-/** @import { Queryable } from "../db/database.mjs" */
+import { FOUND_SQL, FOUND_TABLES, ensureFoundSchema } from "./schema.ts";
+import { statementsOf } from "../crm-copy/schema.ts";
+import { scratch, counting } from "./_harness.ts";
+/** @import { Queryable } from "../db/database.ts" */
 
 const DROP = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "drop.sql"), "utf8");
 const made = [];

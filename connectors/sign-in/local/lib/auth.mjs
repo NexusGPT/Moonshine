@@ -19,10 +19,10 @@
 
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { BASE_ERROR_CODES } from "better-auth";
-import { productName } from "../../../../server/settings/load.mjs";
-import { codeOf } from "../../../../server/connectors/errors.mjs";
+import { productName } from "../../../../server/settings/load.ts";
+import { codeOf } from "../../../../server/connectors/errors.ts";
 
-/** @import { Db, Env, MayJoin } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Db, Env, MayJoin } from "../../../../server/connectors/contracts/_shapes.ts" */
 /** @typedef {ReturnType<typeof addressOf>} Where */
 
 export const BASE_PATH = "/api/auth";
@@ -140,7 +140,7 @@ async function anyAccount(/** @type {Db} */ pool) {
    - by e-mail, beside the library (it has none): 5 refused sign-ins or sign-ups of one e-mail within 15 minutes close
      that e-mail for 15 minutes after the last refusal (429, the library's own words); a correct sign-in after the wait
      gets in and clears the count. Counted for any e-mail, known or not, so the count tells nothing.
-   - the invitation code: 10 wrong codes close that invitation (server/app/identity/invitations.mjs).
+   - the invitation code: 10 wrong codes close that invitation (server/app/identity/invitations.ts).
    Why these numbers: a person mistypes a password a few times, not five in a row within minutes; a team signs up
    a few people a minute from one office address, not ten; 10 a minute from one address and 5 per e-mail per 15
    minutes leave an attacker about 20 password guesses an hour per e-mail. */

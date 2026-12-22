@@ -661,7 +661,7 @@ export function start() {
     };
     /* the marks: the service's pieces only; where two overlap, the longer wins */
     /* J9.1: when the service reads no sentence (svcOf null: live false, the sample connectors), the page's own reader lights the fields
-     (server/app/routes/v3/autocomplete.mjs:11-13): the values of O01READ placed where they are in the text, then the patterns of DET */
+     (server/app/routes/v3/autocomplete.ts:11-13): the values of O01READ placed where they are in the text, then the patterns of DET */
     const localSpans = (/** @type {string} */ s) => {
       s = String(s || "");
       if (!s.trim()) return [];
@@ -1535,7 +1535,7 @@ export function start() {
               (null until a person changes them: sample mode starts from the need's first two people, as before; real mode from none)
        ed     { <part>: { add: [values], rm: [values] } }   the values a person added or removed, by part
        off    { <part>: true }                              a part not used ("Do not use keywords")
-       depth  1 to 10 (the engine's DEPTH_MIN, DEPTH_MAX, server/app/similar/levels.mjs)   max  1 to O01RUNMAX (a search run's limit)
+       depth  1 to 10 (the engine's DEPTH_MIN, DEPTH_MAX, server/app/similar/levels.ts)   max  1 to O01RUNMAX (a search run's limit)
      The six parts come from the seeds by the code that reads a profile today: a person's own fields (location, languages, skills, positions' titles and
      industries, years_total: the shape of data.js toPerson); a resume's text by the sentence service (/api/v3/autocomplete), as the box reads a
      sentence. A profile address is not read before a run: a part no seed gives says so; nothing is invented.
@@ -1740,7 +1740,7 @@ export function start() {
       return `<div class="o01sp-pop" data-sp-pyr role="dialog" aria-label="What depth means"><div class="o01sp-ph"><b>Depth</b><span>closest</span></div><svg class="o01sp-py" viewBox="0 0 320 ${top + 10 * dy + 14}" width="320" height="${top + 10 * dy + 14}" role="img" aria-label="A pyramid of ten levels. Your profiles are at the top; each level is wider.">${o}</svg><div class="o01sp-pf"><small>Each level is wider, and less close to your profiles.</small><span>widest</span></div></div>`;
     };
     /* the seeds the server can start from: a profile address (pasted, or the person's own); a resume or a person with no address cannot */
-    /* a seed as the server's similar routes take it (server/app/routes/v3/similar.mjs seedsOf: { id } of the person), its address beside it */
+    /* a seed as the server's similar routes take it (server/app/routes/v3/similar.ts seedsOf: { id } of the person), its address beside it */
     const spOut = (/** @type {App} */ K, /** @type {SimSet} */ s) =>
       s.seeds.map(z =>
         z.t === "li"
@@ -3993,7 +3993,7 @@ export function start() {
           };
           const tm = setTimeout(() => fin(readOf(X, s, null, "late")), AIW_MS);
           if (AppStore.off) return fin(readOf(X, s, null, "box"));
-          const READ_MAX = 1000; /* SENTENCE_MAX of server/app/routes/v3/ai-read-search.mjs */
+          const READ_MAX = 1000; /* SENTENCE_MAX of server/app/routes/v3/ai-read-search.ts */
           const old = () =>
             s.trim().length > READ_MAX
               ? fin(readOf(X, s, null, "fail"))

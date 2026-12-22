@@ -1,18 +1,18 @@
-// node --test ai-reasons.test.mjs : POST /api/v3/ai-reasons against the FAKE step runner of _ai-fake-runner.mjs (no AI
+// node --test ai-reasons.test.mjs : POST /api/v3/ai-reasons against the FAKE step runner of _ai-fake-runner.ts (no AI
 // call). REASONS_ROUTE_FILE=<absolute path> tests another copy (red first). Every need, criterion and reason is invented.
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startFake, useFake, envelope } from "./_ai-fake-runner.mjs";
-import { StepError } from "../../../ai/step.mjs";
-import { ApiError, ERROR_STATUS } from "../../router.mjs";
+import { startFake, useFake, envelope } from "./_ai-fake-runner.ts";
+import { StepError } from "../../../ai/step.ts";
+import { ApiError, ERROR_STATUS } from "../../router.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const M = await import(pathToFileURL(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.mjs")).href);
+const M = await import(pathToFileURL(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.ts")).href);
 const F = await import(
   pathToFileURL(
-    path.join(path.dirname(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.mjs")), "_ai-words.mjs")
+    path.join(path.dirname(process.env.REASONS_ROUTE_FILE || path.join(HERE, "ai-reasons.ts")), "_ai-words.ts")
   ).href
 );
 const { routes } = M;

@@ -1,12 +1,12 @@
 /* This is the most important part of the whole app"). A search of the firm's own database (source "CRM", real mode,
-   inside a need) gets two ways: "Best matches" (the measured model: POST /api/v3/copy/match, server/app/routes/v3/copy-match.mjs)
+   inside a need) gets two ways: "Best matches" (the measured model: POST /api/v3/copy/match, server/app/routes/v3/copy-match.ts)
    and "Words" (today's text search of screen-searches.js, unchanged). screen-searches.js calls this file through a few seam lines
    (WIRING.md of the lane): load (the stored fields), the switch, the Run branch, the bar, the Match column, the order of the rows.
    O01SO: hook(h), on(K, S), best(K, S), load(S, it), sw(K, S), run(K, S), bar(K, S), cols(K, S), order(K, S).
    The route's answer read: available, reason, building, retryAfterMs, indexed.people, indexed.withCv, total, people[] (the line of
    copy/people: id and what X.crm.toPerson reads; rank, hasCv, reasons). Nothing else is read. No vendor call, no AI call, no paid read.
    Kind: the switch "Candidates | On the bench" sends kind "candidate" | "consultant" (the route keeps people whose id starts "candidate:" or
-   "resource:", match.mjs line 9 and index.mjs line 28: the bench is the firm's consultants, CRM's resources). */
+   "resource:", match.ts line 9 and index.mjs line 28: the bench is the firm's consultants, CRM's resources). */
 /** @import { App, CrmLine, Need, Person, Search, SearchCol, SearchRec } from "../../../src/screen-types.ts" */
 /** @typedef {CrmLine & { rank?: number, hasCv?: boolean, reasons?: string[] }} MatchLine */
 /** @typedef {{ available?: boolean, building?: boolean, retryAfterMs?: number, reason?: string, total?: number, indexed?: { people?: number, withCv?: number }, people?: MatchLine[], _st?: number, _err?: unknown }} MatchAnswer */
@@ -32,7 +32,7 @@ export function start() {
       PAGE = 50,
       EXCEPT_MAX = 500,
       WAIT_MAX = 30000;
-    /* the reasons the model can give (server/app/match/model.mjs CODES) -> what a recruiter reads; a code with no phrase is not shown */
+    /* the reasons the model can give (server/app/match/model.ts CODES) -> what a recruiter reads; a code with no phrase is not shown */
     /** @type {{ [code: string]: string }} */
     const REASONS = {
       title_match: "Same job title words",

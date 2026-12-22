@@ -2,7 +2,7 @@
    Run: node --test public/app/ui/sample-tag.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadConnector } from "../../../server/connectors/registry.mjs";
+import { loadConnector } from "../../../server/connectors/registry.ts";
 import { tagWords } from "./sample-tag.js";
 
 const S = { sample: true };

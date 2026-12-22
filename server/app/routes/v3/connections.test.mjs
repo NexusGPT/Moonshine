@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FX = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
@@ -31,7 +31,7 @@ process.env.MOONSHINE_SETTINGS = "server/connectors/fixtures/settings.yaml";
 /* The search follows the Connections default only when the settings name a paid people search (renidly or pdl): its status is read so. */
 const PAID_SETTINGS = "server/app/found/settings-renidly.test.yaml";
 async function paidStatus(base) {
-  const { forgetSettings } = await import("../../../settings/load.mjs");
+  const { forgetSettings } = await import("../../../settings/load.ts");
   const s = process.env.MOONSHINE_SETTINGS;
   process.env.MOONSHINE_SETTINGS = PAID_SETTINGS;
   forgetSettings();
@@ -48,8 +48,8 @@ const ENV_CRM = "MOONSHINE_KEY_CRM_FIXTURE";
 const TYPED_CRM = "inv-fixture-crm-typed-key-5521",
   ENV_COPY_CRM = "inv-fixture-crm-env-key-8841";
 
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
-const PS = await import(pathToFileURL(path.join(here, "people-search.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
+const PS = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 
 let P;
 const servers = [];
@@ -716,7 +716,7 @@ test("cards C3: a key typed in the window and tested is kept sealed; the answer 
     );
     for (const x of [t.text, r.text, ...lines]) noConnectorKeyIn(x);
     /* the server's own callers get the typed key */
-    const UC = await import(pathToFileURL(path.join(here, "../../usecases/connections/connector-keys.mjs")).href);
+    const UC = await import(pathToFileURL(path.join(here, "../../usecases/connections/connector-keys.ts")).href);
     assert.deepEqual(await UC.connectorKey(db, "crm", "fixture"), { key: TYPED_CRM, source: "typed" });
   } finally {
     delete process.env[ENV_CRM];

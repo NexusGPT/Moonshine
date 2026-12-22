@@ -331,7 +331,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     lim: [80, 150, 150],
     rules: { spread: true, wait: true }
   });
-  // x.connections is a person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL): L1's own, under the
+  // x.connections is a person's own document, one row per person (server/app/routes/v3/state.ts PERSONAL): L1's own, under the
   // test identity L1 signs in with (journeys/lib/signin.mjs CAST.L1.fixture); R2 has none, so R2's accounts read not connected
   await plant.doc("own/partner-helene/x.connections", {
     accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "ok") },

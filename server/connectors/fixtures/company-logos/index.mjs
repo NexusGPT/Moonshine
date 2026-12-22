@@ -1,6 +1,6 @@
 /* The fixture company-logos connector (invented test connector): one invented one-pixel picture for every
    company of sample/invented-names.json, none for the others. */
-/** @import { CompanyLogosConnector } from "../../contracts/company-logos.mjs" */
+/** @import { CompanyLogosConnector } from "../../contracts/company-logos.ts" */
 
 import { readFileSync } from "node:fs";
 

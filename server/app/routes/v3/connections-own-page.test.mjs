@@ -1,6 +1,6 @@
-/* The Connections screen of two invented people in a browser, on the real start (node server/server.mjs, the shipped settings
+/* The Connections screen of two invented people in a browser, on the real start (node server/server.ts, the shipped settings
    with a messaging service that has accounts, the local sign-in), on an empty scratch database ms_scratch_ownpage_<pid>_<hex> made from DATABASE_URL and dropped at the end.
-   Lena (the team lead) has her messaging account connected; the hourly check (schedule/connections-check.mjs, with a messaging
+   Lena (the team lead) has her messaging account connected; the hourly check (schedule/connections-check.ts, with a messaging
    connector whose test fails) finds it stopped. Lena's screen then shows the stop (its banner and Repair); Omar's screen shows
    nothing connected and no stop, and no answer his browser reads holds anything of Lena's accounts. On the Team tab Lena sees
    Omar's line "Not connected". The browser: Playwright's chromium, else a headless shell already in the Playwright cache of this
@@ -15,14 +15,14 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { startServer, stopServer } from "../../identity/tests/start-server.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { runConnectionsCheck } from "../../schedule/connections-check.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { runConnectionsCheck } from "../../schedule/connections-check.ts";
 
 const require = createRequire(import.meta.url);
 const pg = require("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
 const STOP = "invented: the account stopped";

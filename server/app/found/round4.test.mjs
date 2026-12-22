@@ -2,14 +2,14 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
-import * as ST from "./store.mjs";
-import { afterPage } from "./hooks.mjs";
-import { linkCrm } from "./link.mjs";
-import { backfill } from "./backfill.mjs";
-import { scratch, storeSnapshot } from "./_harness.mjs";
+import * as ST from "./store.ts";
+import { afterPage } from "./hooks.ts";
+import { linkCrm } from "./link.ts";
+import { backfill } from "./backfill.ts";
+import { scratch, storeSnapshot } from "./_harness.ts";
 import { mapFullRecord, mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
-import { ALLOWED_SQL } from "../routes/v3/similar.mjs";
-import { matchLinkSql } from "../crm-copy/person-linkedin.mjs";
+import { ALLOWED_SQL } from "../routes/v3/similar.ts";
+import { matchLinkSql } from "../crm-copy/person-linkedin.ts";
 
 let S;
 const row = async k => (await S.db.query("select * from found_person where key = $1", [k])).rows[0] || null;
@@ -148,7 +148,7 @@ describe("found store round 4", () => {
   });
 
   it("G3 mayContact answers false for a marked row AND for a row never checked; a checked row with no CRM person may be contacted", () => {
-    assert.equal(typeof ST.mayContact, "function", "store.mjs exports mayContact");
+    assert.equal(typeof ST.mayContact, "function", "store.ts exports mayContact");
     assert.equal(ST.mayContact({ crm_do_not_contact: true, crm_checked_at: "2026-12-08T00:00:00Z" }), false);
     assert.equal(ST.mayContact({ crm_do_not_contact: null, crm_checked_at: null }), false, "never checked: not yet");
     assert.equal(

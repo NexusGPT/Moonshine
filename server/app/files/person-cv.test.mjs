@@ -7,11 +7,11 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
-import { makeScratch, captureConsole } from "./scratch-db.mjs";
-import { ensureCrmCopy, ensureState } from "../crm-copy/schema.mjs";
-import { createAppRouter } from "../router.mjs";
-import * as CV from "./person-cv.mjs";
-import { portOf } from "../../port-of.mjs";
+import { makeScratch, captureConsole } from "./scratch-db.ts";
+import { ensureCrmCopy, ensureState } from "../crm-copy/schema.ts";
+import { createAppRouter } from "../router.ts";
+import * as CV from "./person-cv.ts";
+import { portOf } from "../../port-of.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
 const SHAPES = JSON.parse(
@@ -128,9 +128,9 @@ before(async () => {
   await ensureCrmCopy(db);
   await ensureState(db);
   root = fs.mkdtempSync(path.join(os.tmpdir(), "person-cv-root-"));
-  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
@@ -347,19 +347,23 @@ test("A7 fairness: only the copy's routes import the CV module, and no other ser
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (/\.mjs$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && !p.includes(`${path.sep}tests${path.sep}`)) {
+      else if (
+        /\.(ts|mjs)$/.test(e.name) &&
+        !/\.test\.mjs$/.test(e.name) &&
+        !p.includes(`${path.sep}tests${path.sep}`)
+      ) {
         const src = fs.readFileSync(p, "utf8"),
           rel = path.relative(APP, p);
-        if (src.includes("person-cv.mjs")) importers.push(rel);
-        if (rel !== "files/person-cv.mjs" && /person-cvs?\./.test(src.replace(/person-cv\.mjs/g, ""))) namers.push(rel);
+        if (src.includes("person-cv.ts")) importers.push(rel);
+        if (rel !== "files/person-cv.ts" && /person-cvs?\./.test(src.replace(/person-cv\.ts/g, ""))) namers.push(rel);
       }
     }
   };
   walk(APP);
-  assert.deepEqual(importers, ["routes/v3/crm-copy.mjs"], "only the copy's routes import the CV module");
+  assert.deepEqual(importers, ["routes/v3/crm-copy.ts"], "only the copy's routes import the CV module");
   assert.deepEqual(
     namers,
-    ["match/store.mjs"],
+    ["match/store.ts"],
     "one search names a CV key: the match of the firm's own database; no other score, search or AI file does"
   );
 });

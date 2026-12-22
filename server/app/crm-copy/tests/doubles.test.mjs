@@ -1,21 +1,21 @@
-// node --test doubles.test.mjs : the doubles of the people of the CRM copy (server/app/crm-copy/doubles.mjs).
+// node --test doubles.test.mjs : the doubles of the people of the CRM copy (server/app/crm-copy/doubles.ts).
 // A person of the copy and a person found by a search are ONE person when their LinkedIn address or their mail is the same; a pair that only
 // looks alike (same name and same current employer, no shared address) goes to a list for a recruiter; nothing is merged without a shared
 // address or a recruiter's decision. Invented people only: every name, mail and address below is made up (the domains end in .invalid).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { makeScratch, captureConsole, loadEngine } from "./scratch-db.mjs";
-import { ensureCrmCopy } from "../schema.mjs";
-import { nameSearchOf } from "../map-person.mjs";
-import { savePersonLinkedin } from "../person-linkedin.mjs";
-import { TEST_HOST } from "../../db/test-server.mjs";
+import { ensureCrmCopy } from "../schema.ts";
+import { nameSearchOf } from "../map-person.ts";
+import { savePersonLinkedin } from "../person-linkedin.ts";
+import { TEST_HOST } from "../../db/test-server.ts";
 import { found, links, resultOf } from "./_doubles.mjs";
 
-const D = await loadEngine("doubles.mjs");
+const D = await loadEngine("doubles.ts");
 const cap = captureConsole();
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../schema.mjs").Database} */
+/** @type {import("../schema.ts").Database} */
 let db;
 after(async () => {
   cap.restore();
@@ -430,7 +430,7 @@ test("4 a decision twice: the same answer again changes nothing; another answer 
 });
 
 test("4 the decision is in the database, not in memory: another database connection reads it", async () => {
-  const { createDatabase } = await import("../../db/index.mjs");
+  const { createDatabase } = await import("../../db/index.ts");
   const other = createDatabase({
     connectionString: `postgres://${TEST_HOST}/${scratch.name}`,
     applicationName: "doubles-test-other"
@@ -565,7 +565,7 @@ test("4 a link by a shared mail is one line and waits on the list; 'two people' 
     0,
     "never proposed again"
   );
-  /** @type {import("../../db/database.mjs").Rows<{ value: { decision: string, outcome: string } }>} */
+  /** @type {import("../../db/database.ts").Rows<{ value: { decision: string, outcome: string } }>} */
   const { rows: decided } = await db.query(
     "select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'"
   );
@@ -789,7 +789,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
   const mine = cap.lines.filter(l => l.startsWith("[crm-doubles]"));
   assert.ok(mine.length >= 10, `the work logged ${mine.length} lines`);
   for (const l of mine) assert.match(l, /^\[crm-doubles\] [a-z-]+: [a-z-]+( [a-zA-Z]+=\d+)*$/, "route, code, counts");
-  /** @type {import("../../db/database.mjs").Rows<{ key: string }>} */
+  /** @type {import("../../db/database.ts").Rows<{ key: string }>} */
   const { rows } = await db.query("select key from app_state where left(key, 20) = '@server/crm-doubles.'");
   assert.ok(rows.length > 10);
   for (const r of rows) {
@@ -800,7 +800,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
     );
     for (const s of secrets) assert.ok(!r.key.toLowerCase().includes(s), `a key holds "${s}"`);
   }
-  /** @type {import("../../db/database.mjs").Rows<{ t: string }>} */
+  /** @type {import("../../db/database.ts").Rows<{ t: string }>} */
   const { rows: vals } = await db.query(
     "select value::text as t from app_state where left(key, 20) = '@server/crm-doubles.'"
   );

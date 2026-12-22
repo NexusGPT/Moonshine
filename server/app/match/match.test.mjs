@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex } from "./index.mjs";
-import { contextOf, factsOf, G1 } from "./facts.mjs";
-import { featureMatrix, APP, loadModel, predictAll } from "./model.mjs";
-import { matchNeed } from "./match.mjs";
+import { buildIndex } from "./index.ts";
+import { contextOf, factsOf, G1 } from "./facts.ts";
+import { featureMatrix, APP, loadModel, predictAll } from "./model.ts";
+import { matchNeed } from "./match.ts";
 
 /* The fixed case: invented people, need, actions and proposals. */
 const CASE = {
@@ -153,8 +153,8 @@ test("the filters: withCv keeps only people with a CV; exceptIds and kind leave 
 });
 
 test("the smaller way: joined neighbour words indexed only in the named fields (round 8 default: none)", async () => {
-  const { postingsOf } = await import("./index.mjs"),
-    { MATCH_DEFAULTS } = await import("./store.mjs");
+  const { postingsOf } = await import("./index.ts"),
+    { MATCH_DEFAULTS } = await import("./store.ts");
   const people = [
     { id: "candidate:1", t: "", s: "", o: "", c: "project leider" },
     { id: "candidate:2", t: "project leider", s: "", o: "", c: "" }

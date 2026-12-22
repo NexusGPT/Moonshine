@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { readSettings } from "./load.mjs";
+import { readSettings } from "./load.ts";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

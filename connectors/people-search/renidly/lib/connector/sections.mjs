@@ -10,8 +10,8 @@
    keywords        a word of the summary (with a headline word) or of the headline (alone)
    Several values of one section: one query per value; queriesOf answers every combination, at most QUERIES_MAX. */
 
-import { ConnectorError } from "../../../../../server/connectors/errors.mjs";
-import { SECTIONS } from "../../../../../server/connectors/contracts/people-search.mjs";
+import { ConnectorError } from "../../../../../server/connectors/errors.ts";
+import { SECTIONS } from "../../../../../server/connectors/contracts/people-search.ts";
 
 export const QUERIES_MAX = 6;
 /** The provider refuses a summary or headline under 3 characters (lib/plan.mjs RENIDLY_WORD_MIN). */

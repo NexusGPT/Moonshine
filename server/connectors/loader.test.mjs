@@ -1,4 +1,4 @@
-/* The connector loader of the server's start: node server/server.mjs --check, run as a person runs it.
+/* The connector loader of the server's start: node server/server.ts --check, run as a person runs it.
    The settings and connectors here are invented test data (server/connectors/fixtures/, server/settings/fixtures/). */
 
 import { test } from "node:test";
@@ -6,14 +6,14 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { KINDS } from "./kinds.mjs";
+import { KINDS } from "./kinds.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const check = settingsFile => {
   /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, MOONSHINE_SETTINGS: settingsFile };
   delete env.DATABASE_URL;
-  const r = spawnSync(process.execPath, ["server/server.mjs", "--check"], {
+  const r = spawnSync(process.execPath, ["server/server.ts", "--check"], {
     cwd: ROOT,
     env,
     encoding: "utf8",
@@ -41,8 +41,8 @@ test("a CRM connector whose index.mjs throws: one line naming it and the reason,
 });
 
 test("the server serves the Connect window of the connector the settings chose, and no other file", async () => {
-  const { loadConnectors, connectWindowFile } = await import("./registry.mjs");
-  const { loadSettings } = await import("../settings/load.mjs");
+  const { loadConnectors, connectWindowFile } = await import("./registry.ts");
+  const { loadSettings } = await import("../settings/load.ts");
   const cs = await loadConnectors(loadSettings("server/connectors/fixtures/settings.yaml"));
   assert.equal(
     connectWindowFile(cs, "/connectors/crm/fixture/connect-window.js"),

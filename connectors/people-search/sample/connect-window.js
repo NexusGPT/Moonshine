@@ -1,7 +1,7 @@
 /* The Connect window of the sample people search, built from the kit only (public/app/_kit/connect-kit.js).
    The sample needs no key: it answers invented people kept in this app's own files. The window says so and tests that
    they can be read. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "People search: the sample",

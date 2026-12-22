@@ -3,7 +3,7 @@
      32 characters, else the sign-in refuses to start and says why.
    - Else the secret this server made on its first start: a row of the app's key-value table app_state, key
      SECRET_KEY. A key starting with "@server/" is a server row: the state route refuses it to every screen (the same
-     home as the connector keys, server/app/adapters/providers/store.mjs). It is made once, with the library's own
+     home as the connector keys, server/app/adapters/providers/store.ts). It is made once, with the library's own
      random generator; two servers starting at once keep the first one written.
    The secret is never written to the settings file, the repository, a log or an answer. */
 
@@ -16,7 +16,7 @@ const MADE_LENGTH = 64;
 
 /** { secret, source: "environment" | "database" } or { reason } (never the secret in a reason). */
 /** @returns {Promise<{ reason: string } | { secret: string, source: string }>} */
-/** @param {{ env: import("../../../../server/connectors/contracts/_shapes.mjs").Env, pool: import("../../../../server/connectors/contracts/_shapes.mjs").Db }} given
+/** @param {{ env: import("../../../../server/connectors/contracts/_shapes.ts").Env, pool: import("../../../../server/connectors/contracts/_shapes.ts").Db }} given
     @returns {Promise<{ reason: string } | { secret: string, source: string }>} */
 export async function sessionSecret({ env, pool }) {
   const typed = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";

@@ -1,5 +1,5 @@
-/* The door (gate.mjs) and the addresses of the server's test opening (/api/test-hooks and below,
-   server/app/routes/test-hooks/hooks.mjs). The real start with the shipped settings, no database, a free port of its own (another test file starts the server on 4052 at the same time), in three
+/* The door (gate.ts) and the addresses of the server's test opening (/api/test-hooks and below,
+   server/app/routes/test-hooks/hooks.ts). The real start with the shipped settings, no database, a free port of its own (another test file starts the server on 4052 at the same time), in three
    states:
    - opening on (MOONSHINE_TEST_HOOKS=1, not production): a request from this machine with no session reaches
      GET /api/test-hooks (200); the same with a forwarding header is refused by the route itself (403); any other closed
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 /** A free port, and another one when another process took it first (start-server.mjs; round 3 of the hardening). */
 let BASE = null;
 

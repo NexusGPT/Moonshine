@@ -4,9 +4,9 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import contract from "../../../server/connectors/contracts/people-search.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import contract from "../../../server/connectors/contracts/people-search.ts";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 import { toPerson } from "./lib/connector/person.mjs";

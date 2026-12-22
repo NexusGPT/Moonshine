@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { el } from "../../../server/page-of.mjs";
+import { el } from "../../../server/page-of.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

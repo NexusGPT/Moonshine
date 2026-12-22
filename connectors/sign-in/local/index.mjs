@@ -1,7 +1,7 @@
 /* The local sign-in connector (kind "sign-in", name "local"): the accounts of this installation, kept in the app's
    own database by the open-source library Better Auth (pinned in package.json). The library makes the accounts,
    hashes and checks the passwords, opens, reads and ends the sessions and writes the cookies; this file only fits it
-   to the sign-in contract (server/connectors/contracts/sign-in.mjs, guide docs/connectors/sign-in.md).
+   to the sign-in contract (server/connectors/contracts/sign-in.ts, guide docs/connectors/sign-in.md).
 
    create({ settings, env }) answers the connector. Its functions (the first three are the contract's):
      start({ returnTo })                 -> { kind: "form" }
@@ -23,7 +23,7 @@
                                             "__Secure-moonshine.session_token")
      close()                             -> ends the database pool
    person = { id, email, name }; session = the value of the session cookie, signed by the library.
-   The database: DATABASE_URL (the app's database, with its steps applied: node server/app/migrations/run.mjs up).
+   The database: DATABASE_URL (the app's database, with its steps applied: node server/app/migrations/run.ts up).
    The secret: BETTER_AUTH_SECRET, else one this server makes and keeps (lib/secret.mjs). The base address:
    BETTER_AUTH_URL when set, else the library reads it from each request. */
 
@@ -32,11 +32,11 @@ import { isIP } from "node:net";
 import { betterAuth } from "better-auth";
 import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { parseSetCookieHeader, setRequestCookie } from "better-auth/cookies";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { authOptions, addressOf, foreignWords, INVITE_REASON, INVITE_CODE, PEER_HEADER } from "./lib/auth.mjs";
 import { sessionSecret } from "./lib/secret.mjs";
 
-/** @import { Given, Env, Json, Settings } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Given, Env, Json, Settings } from "../../../server/connectors/contracts/_shapes.ts" */
 /** What state() answers: why the sign-in cannot start, or the library and its pools.
     @typedef {{ reason: string } | { auth: ReturnType<typeof betterAuth>, pool: { query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<{ [column: string]: unknown }> }> },
       endBoth: () => Promise<unknown>, cookie: string, node: ReturnType<typeof toNodeHandler>, telemetry: boolean }} State */
@@ -46,9 +46,9 @@ const prop = (e, k) => (typeof e === "object" && e !== null ? Reflect.get(e, k) 
 
 export const WRONG = "the e-mail or the password is wrong";
 const NO_DATABASE =
-  "the sign-in has no database: set DATABASE_URL, then run the app's database steps (node server/app/migrations/run.mjs up)";
+  "the sign-in has no database: set DATABASE_URL, then run the app's database steps (node server/app/migrations/run.ts up)";
 const NO_TABLES =
-  "the accounts tables are missing: run the app's database steps (node server/app/migrations/run.mjs up)";
+  "the accounts tables are missing: run the app's database steps (node server/app/migrations/run.ts up)";
 /* Round 5 (hardening): an e-mail with an account gets the one refusal of every sign-up (before: "an account with this e-mail exists: sign in instead"). */
 const TAKEN = INVITE_REASON;
 const LOG = "[sign-in/local]";

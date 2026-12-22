@@ -1,10 +1,10 @@
-/* What the AI is told of a person, and which of its verdicts are kept (_ai-map.mjs score-person, _ai-words.mjs ordersTheReader). A person
+/* What the AI is told of a person, and which of its verdicts are kept (_ai-map.ts score-person, _ai-words.ts ordersTheReader). A person
    writes their own profile: an order in it never reaches the AI, and a verdict stands only on a line that was sent. Invented data only.
    Run: node --test server/app/routes/v3/ai-profile-lines.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mapScorePerson, scorePersonInput } from "./_ai-map.mjs";
-import { ordersTheReader } from "./_ai-words.mjs";
+import { mapScorePerson, scorePersonInput } from "./_ai-map.ts";
+import { ordersTheReader } from "./_ai-words.ts";
 
 const CRITERIA = [
   { name: "5 years of data engineering", type: "hard" },

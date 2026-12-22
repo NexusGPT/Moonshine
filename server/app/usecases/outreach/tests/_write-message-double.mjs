@@ -1,11 +1,11 @@
-/* The runner of the AI step write-message for the outreach and sequences tests: write-step.mjs runs the step through
-   server/ai/step.mjs runStep (the step's folder ai-steps/write-message/) with this invented connector in place of the
+/* The runner of the AI step write-message for the outreach and sequences tests: write-step.ts runs the step through
+   server/ai/step.ts runStep (the step's folder ai-steps/write-message/) with this invented connector in place of the
    runner. It answers in the asked language, from the template, with the signature, and records every request
    (`calls[i].input`: the step's input; `calls[i].raw`: that input as JSON; `calls[i].prompt`: the folder's prompt).
    No model, no address, no port. close() puts the settings' runner back. */
 
-import { runStep } from "../../../../ai/step.mjs";
-import { useStepRunner } from "../write-step.mjs";
+import { runStep } from "../../../../ai/step.ts";
+import { useStepRunner } from "../write-step.ts";
 
 const HELLO = { en: "Hello", fr: "Bonjour", nl: "Hallo" };
 const ASK = {

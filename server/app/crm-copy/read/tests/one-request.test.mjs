@@ -8,8 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
 import { createFakeCrm } from "../../tests/fake-crm.mjs";
-import { ensureCrmCopy } from "../../schema.mjs";
-import { plain } from "../../common.mjs";
+import { ensureCrmCopy } from "../../schema.ts";
+import { plain } from "../../common.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } from "./_call.mjs";
 import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
@@ -19,11 +19,11 @@ const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 /** @type {import("../../tests/scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let small;
 before(async () => {
   world = await enterWorld();
@@ -283,19 +283,19 @@ test("R2 no call outside the database: a wired CRM is never called, every statem
   }
   assert.equal(fetched, 0);
   assert.equal(Object.keys(fake.calls).length, 0);
-  const src = fs.readFileSync(path.join(here, "../one-request.mjs"), "utf8");
+  const src = fs.readFileSync(path.join(here, "../one-request.ts"), "utf8");
   const from = [...src.matchAll(/from\s+"([^"]+)"/g)].map(m => m[1]);
   assert.ok(
     from.every(f =>
       [
-        "./common.mjs",
-        "./open-requests.mjs",
+        "./common.ts",
+        "./open-requests.ts",
         "../../adapters/crm/v3/map-common.mjs",
-        "../common.mjs",
+        "../common.ts",
         "../../../../src/contracts/crm-connector.ts"
       ].includes(f)
     ),
-    `one-request.mjs imports ${from.join(", ")}`
+    `one-request.ts imports ${from.join(", ")}`
   );
   assert.ok(!/fetch\(|https?:|wiredCrmExecute|\.execute\(/.test(src));
 });

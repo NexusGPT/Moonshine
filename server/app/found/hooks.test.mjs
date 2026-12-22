@@ -2,11 +2,11 @@
    Run: node --test server/app/found/hooks.test.mjs (own scratch databases) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { afterPage, afterFull } from "./hooks.mjs";
-import { scratch, pdlRecord, renidlyRow, renidlyFull } from "./_harness.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { afterPage, afterFull } from "./hooks.ts";
+import { scratch, pdlRecord, renidlyRow, renidlyFull } from "./_harness.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.mjs";
-import { mapRenidly } from "../similar/map-renidly.mjs";
+import { mapRenidly } from "../similar/map-renidly.ts";
 
 let S, bare;
 const RUN = "00000000-0000-4000-8000-000000000004";
@@ -38,7 +38,7 @@ describe("found store hooks", () => {
     if (bare) await bare.drop();
   });
 
-  it("H1 People Data Labs page (people-run.mjs advance: page.map(mapPerson)): every person stored, no miss", async () => {
+  it("H1 People Data Labs page (people-run.ts advance: page.map(mapPerson)): every person stored, no miss", async () => {
     const page = [1, 2].map(n => mapPerson(pdlRecord(n)));
     const log = [];
     const r = await afterPage(S.db, { runId: RUN, vendor: "pdl", userId: "u-1", searchKey: null, people: page }, l =>
@@ -55,7 +55,7 @@ describe("found store hooks", () => {
       storeMisses: 0
     });
     const row = page[0];
-    const person = { ...mapFullRecord(renidlyFull(3)), id: row.id }; /* people-run.mjs:634 */
+    const person = { ...mapFullRecord(renidlyFull(3)), id: row.id }; /* people-run.ts:634 */
     assert.deepEqual(
       await afterFull(S.db, { vendor: "renidly", personId: row.id, handle: row.handle, record: person }),
       { saved: 1, storeMisses: 0 }
@@ -65,7 +65,7 @@ describe("found store hooks", () => {
       emailConfidence: "high",
       emailCatchAll: false,
       at: "2026-12-08T00:40:00Z"
-    }; /* people-run.mjs:641 */
+    }; /* people-run.ts:641 */
     assert.deepEqual(
       await afterFull(S.db, { vendor: "renidly", personId: row.id, handle: row.handle, parts: { email } }),
       { saved: 1, storeMisses: 0 }
@@ -83,7 +83,7 @@ describe("found store hooks", () => {
     });
   });
 
-  it("H3 find-similar run (similar.mjs work: mapRenidly people, already full): stored under vendor linkdapi", async () => {
+  it("H3 find-similar run (similar.ts work: mapRenidly people, already full): stored under vendor linkdapi", async () => {
     const rec = {
       entityId: "urn:li:fsd_profile:ZZINVENTED5",
       handle: "vellis-ardon-5",

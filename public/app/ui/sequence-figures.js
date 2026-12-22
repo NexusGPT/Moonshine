@@ -1,11 +1,11 @@
 /* The figures of the Sequences overview, read from x.sequences itself: the steps that went on each of the seven days before
    today, the steps due today and on each of the six days after, and today's sends against the team's limits a day.
-   The rules are the sequences job's (server/app/schedule/sequences.mjs and when.mjs): a day is a day of the sending hours' time zone;
+   The rules are the sequences job's (server/app/schedule/sequences.ts and when.ts): a day is a day of the sending hours' time zone;
    step 1 is due at once, a later step its d days after the step before; a step that waits for an accepted invitation (cond)
    has no day yet; a stopped person has nothing due, and a step overdue goes today. A limit counts the real sends of the day
    (dry: false, not failed, not already sent) and the claims of the timer not answered yet, by the Team screen's limit key. */
 
-/** The Team screen's limits a day until the team saves its own (server/app/schedule/sequences.mjs LIMITS). */
+/** The Team screen's limits a day until the team saves its own (server/app/schedule/sequences.ts LIMITS). */
 export const LIMITS = Object.freeze({ inv: 20, msg: 40, inm: 25, mail: 60 });
 /** A step's channel to its limit key: an e-mail step ("out") counts against the e-mails a day. @type {Record<string, string>} */
 const LIMIT_OF = { out: "mail" };

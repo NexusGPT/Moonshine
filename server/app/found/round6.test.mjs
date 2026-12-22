@@ -1,7 +1,7 @@
 /* A lock is held on ANOTHER connection of the scratch database, as the backfill holds it.
    F1 (P2a, P2b) one wait per request; F2 (P3a) "Get full info" answered from the pay-once store waits at most 2 s; F3 (P1) the similar run's
    document holds nothing of the store; F4 the order (the store after today's write). The run, person and similar routes go through the connector door
-   (the fixture connector, planted); "Get full info" of the person page (person-full.mjs) still reads renidly.
+   (the fixture connector, planted); "Get full info" of the person page (person-full.ts) still reads renidly.
    renidly is the repo's fake on 127.0.0.1; People Data Labs and the similar tool are fakes in fetch; no other address. Invented people and keys.*/
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -11,21 +11,21 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
-import { scratch, runNode, BACKFILL } from "./_harness.mjs";
-import { applyFoundSchema } from "./schema.mjs";
+import { scratch, runNode, BACKFILL } from "./_harness.ts";
+import { applyFoundSchema } from "./schema.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const V3 = path.join(HERE, "../routes/v3");
-const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.mjs")).href);
-const RUN = await import(pathToFileURL(path.join(V3, "people-run.mjs")).href);
-const PS = await import(pathToFileURL(path.join(V3, "people-search.mjs")).href);
-const PF = await import(pathToFileURL(path.join(V3, "person-full.mjs")).href);
-const SIM = await import(pathToFileURL(path.join(V3, "similar.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.ts")).href);
+const RUN = await import(pathToFileURL(path.join(V3, "people-run.ts")).href);
+const PS = await import(pathToFileURL(path.join(V3, "people-search.ts")).href);
+const PF = await import(pathToFileURL(path.join(V3, "person-full.ts")).href);
+const SIM = await import(pathToFileURL(path.join(V3, "similar.ts")).href);
 const FIX = path.join(HERE, "../../../connectors/people-search/renidly/lib/fixtures");
 const { startFake, row, record } = await import(pathToFileURL(path.join(FIX, "fake-renidly.mjs")).href);
-const MIGRATE = path.resolve(HERE, "../migrations/run.mjs");
-const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.mjs")).href);
-const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.mjs")).href);
+const MIGRATE = path.resolve(HERE, "../migrations/run.ts");
+const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.ts")).href);
+const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.ts")).href);
 const FIXTURE_SETTINGS = path.join(HERE, "../../connectors/fixtures/settings.yaml");
 const STORE_LOCK = 726650078;
 

@@ -1,17 +1,17 @@
-/* The opt-outs job (opt-outs.mjs) on an in-memory stand-in of its rows and an invented connector: no database, no outside service.
+/* The opt-outs job (opt-outs.ts) on an in-memory stand-in of its rows and an invented connector: no database, no outside service.
    The said-no statement and the places that record a "no" run on a database in opt-outs-db.test.mjs. Invented data only.
    Run: node --test server/app/schedule/tests/opt-outs.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runOptOuts, PER_TICK } from "../opt-outs.mjs";
+import { runOptOuts, PER_TICK } from "../opt-outs.ts";
 
 const NOW = new Date("2026-12-21T10:00:00Z");
 const KEY = "@server/opt-outs";
 const at = h => `https://www.linkedin.com/in/${h}`;
 const later = hours => new Date(NOW.getTime() + hours * 3600e3);
 
-/** @typedef {import("../../../connectors/contracts/messaging.mjs").MessagingConnector} Messaging */
+/** @typedef {import("../../../connectors/contracts/messaging.ts").MessagingConnector} Messaging */
 /** app_state and the said-no rows (`people`: the persons' addresses; `crm`: the CRM's, when its copy is there). A whole row written, or
     one entry of its `entries` written on its own (jsonb_set), as the statements say.
     @param {{ people?: string[], crm?: string[], crmTable?: boolean }} [given] */
@@ -25,7 +25,7 @@ function rows({ people = [], crm = [], crmTable = true } = {}) {
    * @overload
    * @param {string} text
    * @param {unknown[]} [params]
-   * @returns {Promise<import("../../db/database.mjs").Rows<R>>}
+   * @returns {Promise<import("../../db/database.ts").Rows<R>>}
    */
   /** @param {string} sql @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {

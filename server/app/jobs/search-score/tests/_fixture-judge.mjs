@@ -1,8 +1,8 @@
-/* The step runner of the search job's tests: server/ai/step.mjs runStep with the folder ai-steps/judge-profile/ and,
+/* The step runner of the search job's tests: server/ai/step.ts runStep with the folder ai-steps/judge-profile/ and,
    as its runner, an invented judge that answers every profile by a fixed rule over its lines (mockJudgeProfile of the
    journeys' fixtures), after `delayMs`. No model, no outside call. */
 
-import { runStep } from "../../../../ai/step.mjs";
+import { runStep } from "../../../../ai/step.ts";
 import { mockJudgeProfile } from "../../../../../journeys/fixtures/mock-nexus.mjs";
 
 const wait = ms => new Promise(ok => setTimeout(ok, ms));

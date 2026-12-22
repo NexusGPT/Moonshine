@@ -98,7 +98,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const bad = parseDocument(readFileSync(path.join(second, "moonshine.settings.yaml"), "utf8"));
     bad.setIn(["product", "colour"], "invented-key-J5-0000-aaaaaaaaaaaaaaaaaaaa");
     writeFileSync(path.join(second, "moonshine.settings.yaml"), String(bad));
-    // moonshine.settings.yaml line 4: "Check it: node server/settings/check.mjs". Real output (server/settings/check.mjs:11-14; run on a key-shaped colour: out/logs/cmd-settings-check-bad.log):
+    // moonshine.settings.yaml line 4: "Check it: node server/settings/check.ts". Real output (server/settings/check.ts:11-14; run on a key-shaped colour: out/logs/cmd-settings-check-bad.log):
     // "product.colour: a secret does not go in the settings file: use the environment or Connections", exit 1; a good file prints "settings: ok", exit 0.
     const head =
       readFileSync(settingsFile, "utf8")
@@ -297,7 +297,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
           { message: msg }
         )
         .toBe(true);
-    // x.connections is the person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL)
+    // x.connections is the person's own document, one row per person (server/app/routes/v3/state.ts PERSONAL)
     const connsText = async () =>
       JSON.stringify(
         (await dbOf().sql("select value from app_state where key like 'own/%/x.connections'")).map(r => r.value)

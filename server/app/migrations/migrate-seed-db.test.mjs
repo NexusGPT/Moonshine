@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
-import { checkTarget } from "./runner.mjs";
+import { checkTarget } from "./runner.ts";
 import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 
 const pg = createRequire(import.meta.url)("pg");

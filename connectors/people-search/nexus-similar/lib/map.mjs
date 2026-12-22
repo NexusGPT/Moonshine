@@ -1,4 +1,4 @@
-/* The tool's records, in the people-search contract's shape (server/connectors/contracts/people-search.mjs rawPerson).
+/* The tool's records, in the people-search contract's shape (server/connectors/contracts/people-search.ts rawPerson).
    Only the fields the contract names are read: no picture, no gender, no birth date, no age ever leaves here.
 
    personOfLight(p)   a person of the search or the similar answer ({ urn | entityId, publicIdentifier | handle,
@@ -8,7 +8,7 @@
 
 import { isRecord, records } from "../../../_lib/outside.mjs";
 
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").RawPerson} RawPerson */
 /** @typedef {Record<string, unknown>} Fields */
 /** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);

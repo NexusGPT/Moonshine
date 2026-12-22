@@ -7,12 +7,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { ApiError, ERROR_STATUS } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
-const PS = await import(pathToFileURL(path.join(here, "people-search.mjs")).href);
+const { ApiError, ERROR_STATUS } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
+const PS = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 /* the route file is NEW in this round: on a commit without it, every test below fails on its first assertion, not on an import */
 let PF = null;
 try {
-  PF = await import(pathToFileURL(path.join(here, "person-full.mjs")).href);
+  PF = await import(pathToFileURL(path.join(here, "person-full.ts")).href);
 } catch (e) {
   PF = null;
 }

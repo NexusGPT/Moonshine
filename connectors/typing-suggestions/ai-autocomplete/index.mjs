@@ -1,6 +1,6 @@
 /* The ai-autocomplete typing-suggestions connector (kind "typing-suggestions", name "ai-autocomplete"): Intent-1 of
    ai-autocomplete.com reads the sentence typed in the Search start box and suggests words for a field. The service's
-   client, its settings and its key rules: lib/autocomplete.mjs. Contract: server/connectors/contracts/typing-suggestions.mjs
+   client, its settings and its key rules: lib/autocomplete.mjs. Contract: server/connectors/contracts/typing-suggestions.ts
    (guide docs/connectors/typing-suggestions.md).
 
    create({ env, fetch?, timeoutMs? }) answers the connector:
@@ -12,7 +12,7 @@
 
 import { createClient } from "./lib/autocomplete.mjs";
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given & { fetch?: typeof globalThis.fetch | null, timeoutMs?: number }} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given & { fetch?: typeof globalThis.fetch | null, timeoutMs?: number }} [given] */
 export default function create({ env = process.env, fetch = null, timeoutMs } = {}) {
   const client = createClient({ env, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
   return {

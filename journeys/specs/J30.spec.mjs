@@ -131,7 +131,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
   const pdf = path.join(folder, "seed-resume.pdf"); // the invented file of the head
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python, Dutch and English.\n%%EOF\n");
 
-  // a run document is the key @server/people-run.{run} itself; its people are kept beside it in @server/people-run.{run}.p<k> (people-run.mjs RUN_KEY_RE)
+  // a run document is the key @server/people-run.{run} itself; its people are kept beside it in @server/people-run.{run}.p<k> (people-run.ts RUN_KEY_RE)
   const RUN_KEY = "'^@server/people-run\\.[a-z0-9-]+$'";
   const runDocs = async () =>
     Number((await plant.sql(`select count(*)::int as n from app_state where key ~ ${RUN_KEY}`))[0].n);

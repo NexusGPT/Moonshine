@@ -38,11 +38,11 @@
    the past companies beside companies. */
 
 import { records } from "../../../_lib/outside.mjs";
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
-import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
+import { ConnectorError } from "../../../../server/connectors/errors.ts";
+import { SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
 
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").Criteria} Criteria */
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").CriteriaPage} CriteriaPage */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").Criteria} Criteria */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").CriteriaPage} CriteriaPage */
 /** The filters of one part of a search body, by the service's field.
     @typedef {{ locations?: string[], titles?: string[], title_timing?: string, exclude_titles?: string[], companies?: string[],
       company_timing?: string, exclude_companies?: string[], languages?: { language: string }[], min_experience_years?: number,

@@ -1,11 +1,11 @@
-/* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.mjs keepSequences, putSequences): each sequence's owner is
+/* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.ts keepSequences, putSequences): each sequence's owner is
    the person who last changed what it sends (its steps, rules, state or need; never its people), never the owner the page sent, and the runs are the sequences job's: a page can
    only stop a person. The stored version is read under a row lock, in the transaction of the write.
    The handler runs against a stand-in database that keeps app_state in memory, with its version check. Invented data only.
    Run: node --test server/app/routes/v3/state-owner.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as M from "./state.mjs";
+import * as M from "./state.ts";
 
 const PUT = M.routes.find(r => r.method === "PUT");
 assert.ok(PUT);

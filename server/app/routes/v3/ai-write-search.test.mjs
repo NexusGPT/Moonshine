@@ -1,5 +1,5 @@
 // node --test server/app/routes/v3/ai-write-search.test.mjs : POST /api/v3/ai/write-search (bar line G8 of
-// the FAKE step runner of _ai-fake-runner.mjs (no AI call). Invented sentences only. WRITE_SEARCH_ROUTE_FILE=<absolute path> tests another copy of the route
+// the FAKE step runner of _ai-fake-runner.ts (no AI call). Invented sentences only. WRITE_SEARCH_ROUTE_FILE=<absolute path> tests another copy of the route
 // (it must sit in this folder, its name starting with "_", so its imports resolve); a mutant must go red.
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -8,16 +8,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startFake, useFake, envelope, SEARCH_STEP } from "./_ai-fake-runner.mjs";
-import { StepError } from "../../../ai/step.mjs";
-import { languageLists } from "./ai.mjs";
-import { searchToFields } from "./_ai-search-fields.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { startFake, useFake, envelope, SEARCH_STEP } from "./_ai-fake-runner.ts";
+import { StepError } from "../../../ai/step.ts";
+import { languageLists } from "./ai.ts";
+import { searchToFields } from "./_ai-search-fields.ts";
+import { portOf } from "../../../port-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FILE = process.env.WRITE_SEARCH_ROUTE_FILE || path.join(HERE, "ai-write-search.mjs");
+const FILE = process.env.WRITE_SEARCH_ROUTE_FILE || path.join(HERE, "ai-write-search.ts");
 const MOD = await import(pathToFileURL(FILE).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.ts")).href);
 
 const SENT = "Bid manager around Ghent, tenders and public procurement, speaks Dutch, ex Invented Rail";
 const ANSWER = {
@@ -49,8 +49,8 @@ const keep = { error: console.error, log: console.log, warn: console.warn, info:
 before(async () => {
   fake = await startFake();
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-write-search-root-"));
-  fs.symlinkSync(FILE, path.join(root, "ai-write-search.mjs"));
-  fs.symlinkSync(path.join(HERE, "ai-read-search.mjs"), path.join(root, "ai-read-search.mjs"));
+  fs.symlinkSync(FILE, path.join(root, "ai-write-search.ts"));
+  fs.symlinkSync(path.join(HERE, "ai-read-search.ts"), path.join(root, "ai-read-search.ts"));
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
   assert.equal(router.report().registered, 2);
@@ -209,7 +209,7 @@ test("G8 a malformed answer: available false naming the fault (never a value)", 
       JSON.stringify(out)
     );
   }
-  /* an answer that is not JSON holds no output object: the step runner refuses it before the form is read (_ai-map.mjs askStep) */
+  /* an answer that is not JSON holds no output object: the step runner refuses it before the form is read (_ai-map.ts askStep) */
   fake.reply = () => ({ status: 200, body: envelope("not json at all") });
   assert.equal(
     off(await post("write-search", { sentence: SENT })),

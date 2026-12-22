@@ -1,12 +1,12 @@
-/* Answering a conversation from the Inbox (reply-message.mjs) on an in-memory stand-in of its rows and an invented messaging
+/* Answering a conversation from the Inbox (reply-message.ts) on an in-memory stand-in of its rows and an invented messaging
    connector: no database, no outside service. Invented data only.
    Run: node --test server/app/usecases/inbox/tests/reply-message.test.mjs */
 
-/** @import { Rows } from "../../../db/database.mjs" */
+/** @import { Rows } from "../../../db/database.ts" */
 /** @typedef {{ name?: string, code?: string, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replyMessage, keepServiceThread, SERVICE_THREAD } from "../reply-message.mjs";
+import { replyMessage, keepServiceThread, SERVICE_THREAD } from "../reply-message.ts";
 
 const NOW = new Date("2026-12-21T10:00:00Z");
 const ASK = {

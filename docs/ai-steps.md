@@ -11,18 +11,18 @@ Every AI step of Moonshine is a folder of files. A builder changes a prompt by e
 | File | What it holds |
 |---|---|
 | `prompt.md` | the prompt, in words |
-| `input.schema.json` | the JSON schema of the input. No input carries a person's age, gender, origin, religion, health or family situation: `node server/connectors/lint-inputs.mjs ai-steps` checks it, and `pnpm run cases` stops on one |
+| `input.schema.json` | the JSON schema of the input. No input carries a person's age, gender, origin, religion, health or family situation: `node server/connectors/lint-inputs.ts ai-steps` checks it, and `pnpm run cases` stops on one |
 | `output.schema.json` | the JSON schema of the output |
 | `cases/*.json` | one case per file: `{ "input": {...}, "expected": {...} }` (an optional `"note"`) |
 
-The core reads the folder (`server/ai/step.mjs`: `readStep`, `runStep`) and hands the prompt, the schemas and the cases to the runner.
+The core reads the folder (`server/ai/step.ts`: `readStep`, `runStep`) and hands the prompt, the schemas and the cases to the runner.
 
 ## How a core file calls an AI step
 
 The core calls one function, in place of the Nexus client's `runTask` and `callNexus`:
 
 ```js
-import { runStep } from "../../../ai/step.mjs"; // server/ai/step.mjs, from the core file's own folder
+import { runStep } from "../../../ai/step.ts"; // server/ai/step.ts, from the core file's own folder
 const { output, sample } = await runStep("read-need", { text });
 ```
 
@@ -42,7 +42,7 @@ The settings file names the runner of each step (`ai_steps.<step>.runner`), else
 - `nexus`: the Nexus task runner (`connectors/ai-steps/nexus/`): one Nexus AI task per step, run on `POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute` with the key in the header `api-key`; its README tells how to make the tasks. The setup (`pnpm run setup:nexus-ai`) sends each step's schemas as the task's formats written out: every `$ref` replaced by the definition it names, and a `prefixItems` list sent as `items` with `anyOf` of its forms (`minItems` and `maxItems` the count when the list is closed); a format with more than 12 alternative forms (the branches of every `anyOf` and `oneOf` added up; 12 stands in for the model's own limit, past which it refuses a grammar as too large) is sent simpler: each group of alternative object forms becomes one object form holding every property (required only when every form requires it; fixed words become the list of them; different forms become their plain type), nested groups the same. The step folders stay as they are, and the app checks every answer against the step's own `output.schema.json` (an answer that does not hold is an error naming its first fault). A format that refers to itself in a circle stops the setup, naming the step. `--dry-run` prints per step: formats rewritten or kept as written (references written out: n; lists rewritten: n; simplified: input, output or not simplified; alternatives: input n to n, output n to n). A refusal of the service is thrown with the service's own message, long tokens masked.
 - `direct`: a model called through the common chat interface (`connectors/ai-steps/direct/`).
 
-A runner is a connector of the kind `ai-steps`: its contract is `server/connectors/contracts/ai-steps.mjs` (`run({ step, prompt, input, inputSchema, outputSchema, cases, model? })` -> `{ output, sample }`).
+A runner is a connector of the kind `ai-steps`: its contract is `server/connectors/contracts/ai-steps.ts` (`run({ step, prompt, input, inputSchema, outputSchema, cases, model? })` -> `{ output, sample }`).
 
 ## The sample-answer line
 

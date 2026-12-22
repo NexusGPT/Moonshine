@@ -128,6 +128,8 @@ export function codeLinesOf(src, file) {
   /** @param {import("typescript").Node} n */
   const walk = n => {
     if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    if (ts.isTypeNode(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) return;
+    if (ts.isImportDeclaration(n) && n.importClause?.isTypeOnly) return;
     const parts = n.getChildren(s);
     if (parts.length) return parts.forEach(walk);
     if (n.getEnd() === n.getStart(s)) return;

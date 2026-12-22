@@ -6,15 +6,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
 import { ALL_TABLES } from "./_helpers.mjs";
 
-const schema = await loadEngine("schema.mjs");
-const { strip, NEVER_STORED } = await loadEngine("strip.mjs");
-const { createCopyCaller } = await loadEngine("call.mjs");
-const { mapPersonList, mapPersonDetail, nameSearchOf } = await loadEngine("map-person.mjs");
-const { mapCompanyList } = await loadEngine("map-company.mjs");
-const { mapOpportunityList } = await loadEngine("map-opportunity.mjs");
-const { mapContactList } = await loadEngine("map-contact.mjs");
-const { mapPositioningList } = await loadEngine("map-positioning.mjs");
-const { mapActionList } = await loadEngine("map-action.mjs");
+const schema = await loadEngine("schema.ts");
+const { strip, NEVER_STORED } = await loadEngine("strip.ts");
+const { createCopyCaller } = await loadEngine("call.ts");
+const { mapPersonList, mapPersonDetail, nameSearchOf } = await loadEngine("map-person.ts");
+const { mapCompanyList } = await loadEngine("map-company.ts");
+const { mapOpportunityList } = await loadEngine("map-opportunity.ts");
+const { mapContactList } = await loadEngine("map-contact.ts");
+const { mapPositioningList } = await loadEngine("map-positioning.ts");
+const { mapActionList } = await loadEngine("map-action.ts");
 const cap = captureConsole();
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;

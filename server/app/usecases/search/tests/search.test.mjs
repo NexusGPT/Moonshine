@@ -12,9 +12,9 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 import {
   paletteReadSchema,
   shortcutsReadSchema,
@@ -25,7 +25,7 @@ import {
 import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MIGRATE = join(HERE, "../../../migrations/run.mjs");
+const MIGRATE = join(HERE, "../../../migrations/run.ts");
 const ROUTES = join(HERE, "../../../routes/search");
 const LENA = "member-lena";
 const RUBEN = "member-ruben";

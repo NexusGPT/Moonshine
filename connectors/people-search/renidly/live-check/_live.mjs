@@ -4,8 +4,8 @@
    Without a key it prints "skipped: no key ..." and exits 0, before any call.
    It prints counts and pass or fail lines only: never a key, a person's name or a record. */
 
-import { protectedPaths } from "../../../../server/connectors/protected.mjs";
-import contract from "../../../../server/connectors/contracts/people-search.mjs";
+import { protectedPaths } from "../../../../server/connectors/protected.ts";
+import contract from "../../../../server/connectors/contracts/people-search.ts";
 import create, { KEY_VAR } from "../index.mjs";
 
 export async function liveConnector(/** @type {string} */ name) {

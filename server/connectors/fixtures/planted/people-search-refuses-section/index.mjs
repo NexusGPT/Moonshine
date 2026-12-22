@@ -1,7 +1,7 @@
 /* Planted (invented test data): the fixture people-search connector with search() broken on purpose: a search that refuses any value of the section loc (Locations).
    Its contract test must fail and name search(). Never named in a settings file. */
 import base from "../../people-search/index.mjs";
-import { ConnectorError } from "../../../errors.mjs";
+import { ConnectorError } from "../../../errors.ts";
 
 export default {
   ...base,

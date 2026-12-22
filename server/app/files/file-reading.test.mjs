@@ -1,18 +1,18 @@
-// A person's file read through the file-reading connector (server/connectors/contracts/file-reading.mjs): the contracts' fixture
+// A person's file read through the file-reading connector (server/connectors/contracts/file-reading.ts): the contracts' fixture
 // connector (server/connectors/fixtures/file-reading, invented data), invented people and invented files kept through
-// person-files.mjs savePersonFile, a scratch database made and dropped by the test (./scratch-db.mjs).
+// person-files.ts savePersonFile, a scratch database made and dropped by the test (./scratch-db.ts).
 // node --test server/app/files/file-reading.test.mjs
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { makeScratch, captureConsole } from "./scratch-db.mjs";
-import { ensureCrmCopy, ensureState } from "../crm-copy/schema.mjs";
-import * as PF from "./person-files.mjs";
-import * as PT from "./person-file-text.mjs";
+import { makeScratch, captureConsole } from "./scratch-db.ts";
+import { ensureCrmCopy, ensureState } from "../crm-copy/schema.ts";
+import * as PF from "./person-files.ts";
+import * as PT from "./person-file-text.ts";
 import fixtureReader from "../../connectors/fixtures/file-reading/index.mjs";
-import contract from "../../connectors/contracts/file-reading.mjs";
-import { ConnectorError } from "../../connectors/errors.mjs";
-import { forgetSettings } from "../../settings/load.mjs";
-import { forgetConnectors } from "../../connectors/registry.mjs";
+import contract from "../../connectors/contracts/file-reading.ts";
+import { ConnectorError } from "../../connectors/errors.ts";
+import { forgetSettings } from "../../settings/load.ts";
+import { forgetConnectors } from "../../connectors/registry.ts";
 
 const cap = captureConsole();
 let scratch, db;

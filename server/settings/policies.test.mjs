@@ -1,5 +1,5 @@
 /* The root policies (docs/CONTRACT.md) as the root checks them: node scripts/check-policies.mjs --rule <id>, one test
-   per rule; and the key precedence rule (server/connectors/keys.mjs). Invented values only. */
+   per rule; and the key precedence rule (server/connectors/keys.ts). Invented values only. */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { keyFor, last4 } from "../connectors/keys.mjs";
+import { keyFor, last4 } from "../connectors/keys.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rules = [...readFileSync(path.join(ROOT, "docs/CONTRACT.md"), "utf8").matchAll(/^## Rule: ([a-z-]+)$/gm)].map(

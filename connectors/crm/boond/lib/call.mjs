@@ -12,8 +12,8 @@
 import { CrmAdapterError, UNAVAILABLE_WORDS } from "../../sample/lib/errors.mjs";
 import { MAX_ROWS, MAX_PAGE } from "./constants.mjs";
 import { isRecord } from "../../../_lib/outside.mjs";
-import { codeOf } from "../../../../server/connectors/errors.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { codeOf } from "../../../../server/connectors/errors.ts";
+import { productName } from "../../../../server/settings/load.ts";
 
 const LOG = "[crm]";
 const UNREADABLE = `CRM answered something ${productName()} cannot read.`;

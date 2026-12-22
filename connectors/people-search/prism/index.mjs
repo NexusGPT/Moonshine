@@ -1,4 +1,4 @@
-/* The prism people-search connector (kind people-search: server/connectors/contracts/people-search.mjs, guide
+/* The prism people-search connector (kind people-search: server/connectors/contracts/people-search.ts, guide
    docs/connectors/people-search.md). create({ settings, env, typedKey, key }) answers the connector object.
 
    search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request (one still
@@ -52,8 +52,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isRecord, maybe, raw, str } from "../../_lib/outside.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
 import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { toPerson } from "./lib/person.mjs";
@@ -91,8 +91,8 @@ export const CREDITS = Object.freeze({ person: 1, refresh: 1 });
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
 const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
 
-/** The run's own parts of one page (RUN_PARTS of the contract). @typedef {import("../../../server/connectors/contracts/people-search.mjs").SearchInput} SearchInput */
-/** @typedef {import("../../../server/connectors/contracts/_shapes.mjs").Given} Given */
+/** The run's own parts of one page (RUN_PARTS of the contract). @typedef {import("../../../server/connectors/contracts/people-search.ts").SearchInput} SearchInput */
+/** @typedef {import("../../../server/connectors/contracts/_shapes.ts").Given} Given */
 /** A search as the service answers it: its people and what its checks removed are read by lib/person.mjs and lib/query.mjs. */
 const Search = z.object({ id: str, status: str, results: maybe(z.array(z.unknown())), removed: raw }).catch({});
 /** @typedef {z.infer<typeof Search>} SearchRead */
@@ -101,10 +101,10 @@ const Contact = z.object({ email: str, phone: str }).catch({});
 
 /** The key typed on the Connections screen: read again from the core's key store when a database is given (a key typed after
     the start is used from the next call on), else the one the registry handed at load; "" when none.
-    @param {Given["db"]} db @param {Given["typedKey"]} typedKey @param {import("../../../server/connectors/contracts/_shapes.mjs").Env} env */
+    @param {Given["db"]} db @param {Given["typedKey"]} typedKey @param {import("../../../server/connectors/contracts/_shapes.ts").Env} env */
 async function typedNow(db, typedKey, env) {
   if (db && typeof db.query === "function") {
-    const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.mjs");
+    const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.ts");
     const k = await typedKeyOf(db, "people-search", "prism", { env });
     if (k) return k;
   }
@@ -176,7 +176,7 @@ export default async function create({ settings = null, env = process.env, db = 
       );
     if (!r.results) throw new ConnectorError("unavailable", "the people search answered without a list of people");
     const seen = new Set();
-    /** @type {import("../../../server/connectors/contracts/people-search.mjs").RawPerson[]} */
+    /** @type {import("../../../server/connectors/contracts/people-search.ts").RawPerson[]} */
     const people = [];
     for (const row of r.results) {
       const p = toPerson(row, base);
@@ -234,7 +234,7 @@ export default async function create({ settings = null, env = process.env, db = 
     return { r, out: { people, total: null, next: id && empty ? `${id}.${empty}` : id } };
   }
 
-  /** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} */
+  /** @satisfies {import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector} */
   const connector = {
     label: "Prism",
     connect: {

@@ -1,11 +1,11 @@
 // Done-when 3: the same marks and levels always give the same order.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankNeed } from "../rank-need.mjs";
-import { orderPeople, compareRows } from "../order.mjs";
+import { rankNeed } from "../rank-need.ts";
+import { orderPeople, compareRows } from "../order.ts";
 import { plainPerson, factorMarks, factorLevels, mark } from "../../hard-rules/test/fixtures.mjs";
 
-/** @type {import("../../hard-rules/must-have-contradicted.mjs").Criterion[]} */
+/** @type {import("../../hard-rules/must-have-contradicted.ts").Criterion[]} */
 const criteria = [
   { id: "c-a", priority: "must-have" },
   { id: "c-b", priority: "nice-to-have" }
@@ -29,7 +29,7 @@ const base = {
   now: "2026-12-03T09:00:00Z",
   timeZone: "Europe/Brussels"
 };
-const ids = (/** @type {import("../rank-need.mjs").PersonInput[]} */ peopleIn) =>
+const ids = (/** @type {import("../rank-need.ts").PersonInput[]} */ peopleIn) =>
   rankNeed({ ...base, people: peopleIn }).ranked.map(r => r.personId);
 
 test("T3 the same marks and levels always give the same order, whatever the input order", () => {

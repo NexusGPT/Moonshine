@@ -5,11 +5,11 @@ import { createFakeCrm } from "./fake-crm.mjs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
 import { copyCounts, engineOf, fullRun, OBJECTS } from "./_helpers.mjs";
 
-const { createSyncEngine } = await loadEngine("run.mjs");
+const { createSyncEngine } = await loadEngine("run.ts");
 const cap = captureConsole();
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../schema.mjs").Database} */
+/** @type {import("../schema.ts").Database} */
 let db;
 /** @type {import("./fake-crm.mjs").FakeCrm} */
 let fake;
@@ -40,7 +40,7 @@ test("T1 first run on 25,000 people: every count in the copy equals the fake's t
     got = await copyCounts(db);
   for (const o of OBJECTS) assert.equal(got[o], want[o], `${o}: the copy holds ${got[o]}, the fake has ${want[o]}`);
   const lines = OBJECTS.reduce((n, o) => n + want[o], 0);
-  /** @type {import("../../db/database.mjs").Rows<{ progress: import("../run-state.mjs").Progress, state: string }>} */
+  /** @type {import("../../db/database.ts").Rows<{ progress: import("../run-state.ts").Progress, state: string }>} */
   const {
     rows: [run]
   } = await db.query("select progress, state from crm_sync_run where id = $1", [end.id]);
@@ -132,7 +132,7 @@ test("T13 find speed: a planted person is found by a part of the name and by a s
     const wallStart = performance.now();
     const { rows } = await db.query(sql);
     const wall = performance.now() - wallStart;
-    /** @type {import("../../db/database.mjs").Rows<{ "QUERY PLAN": { "Execution Time": number }[] }>} */
+    /** @type {import("../../db/database.ts").Rows<{ "QUERY PLAN": { "Execution Time": number }[] }>} */
     const {
       rows: [plan]
     } = await db.query(`explain (analyze, format json) ${sql}`);

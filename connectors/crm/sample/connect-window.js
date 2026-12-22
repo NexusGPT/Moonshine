@@ -1,7 +1,7 @@
 /* The Connect window of the sample CRM, built from the kit only (public/app/_kit/connect-kit.js).
    The sample CRM needs no key: it reads invented files kept in the app's folder. The window says so and tests that
    the files read. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Sample CRM: invented data",

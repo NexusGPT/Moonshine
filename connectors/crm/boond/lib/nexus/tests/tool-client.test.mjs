@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../../../../server/port-of.mjs";
+import { portOf } from "../../../../../../server/port-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");

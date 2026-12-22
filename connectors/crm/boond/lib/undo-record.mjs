@@ -15,7 +15,7 @@ import { callCrm, getOrNull } from "./call.mjs";
 import { parseKey, momentOf, latestInterview } from "./map.mjs";
 import { decodeRealRecordId } from "./record-id.mjs";
 import { ACTIONS_OF } from "./get-record.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 const GONE = "This CRM record no longer exists, or a later record replaced it.";
 /** @param {ConstructorParameters<typeof CrmAdapterError>[0]} code @param {string} message @param {string | null} [field]

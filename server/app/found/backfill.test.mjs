@@ -2,8 +2,8 @@
    Run: node --test server/app/found/backfill.test.mjs (own scratch databases) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { scratch, storeSnapshot, runNode, BACKFILL, pdlRecord, renidlyRow, renidlyFull } from "./_harness.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { scratch, storeSnapshot, runNode, BACKFILL, pdlRecord, renidlyRow, renidlyFull } from "./_harness.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.mjs";
 
 let S, bare;

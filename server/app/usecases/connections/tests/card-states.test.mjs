@@ -4,8 +4,8 @@
    Run: node --test server/app/usecases/connections/tests/card-states.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConnector } from "../../../../connectors/registry.mjs";
-import { cardOf } from "../connector-keys.mjs";
+import { loadConnector } from "../../../../connectors/registry.ts";
+import { cardOf } from "../connector-keys.ts";
 
 /**
  * @param {string} kind

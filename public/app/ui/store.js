@@ -100,7 +100,7 @@ export function start() {
      way). That write may have reached the database, so the version this page holds may be old; an answered write clears the key. */
     const unsure = new Set();
     let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
-    /* The start read main.js made: v3/boot (boot.mjs), the state answer with `status` and the parts crm, signin and app kept on APPBOOT;
+    /* The start read main.js made: v3/boot (boot.ts), the state answer with `status` and the parts crm, signin and app kept on APPBOOT;
      with no boot route (an older server) v3/state, and main.js reads what data.js, words.js and screen-people.js need on its own. */
     if (!OFF) {
       try {
@@ -837,7 +837,7 @@ export function start() {
       }
       return v && typeof v === "object" && v.v === ver[key] ? v : null;
     };
-    const GEN = 2; /* the generation of this code, sent with every save; server/app/routes/v3/state.mjs MIN_GEN changes with it */
+    const GEN = 2; /* the generation of this code, sent with every save; server/app/routes/v3/state.ts MIN_GEN changes with it */
     let OLDER = false;
     const OLDER_LINE = () =>
       "This tab runs an older " + ((APPBRAND && APPBRAND.name) || "app") + ". Reload to keep working.";

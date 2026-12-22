@@ -12,12 +12,12 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { createDatabase } from "../../../../../server/app/db/index.mjs";
-import { loadState } from "../../../../../server/app/seed/index.mjs";
+import { createDatabase } from "../../../../../server/app/db/index.ts";
+import { loadState } from "../../../../../server/app/seed/index.ts";
 import { createCrmSampleAdapter } from "../index.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MIGRATE = join(HERE, "../../../../../server/app/migrations/run.mjs");
+const MIGRATE = join(HERE, "../../../../../server/app/migrations/run.ts");
 const START = Date.parse("2026-12-03T10:00:00Z");
 
 export const SCRATCH_PREFIX = "zz_crm_";

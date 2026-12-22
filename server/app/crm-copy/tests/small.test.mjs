@@ -6,11 +6,9 @@ import { createFakeCrm, PLANT } from "./fake-crm.mjs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
 import { copyCounts, engineOf, fullRun, tableText, ALL_TABLES, OBJECTS, startRun } from "./_helpers.mjs";
 
-const { createSyncEngine } = await loadEngine("run.mjs");
+const { createSyncEngine } = await loadEngine("run.ts");
 const { pickDomain, FREE_MAIL } =
-  await loadEngine(
-    "domain.mjs"
-  ); /* free mail contacts are built from the code's own list (the cut wrote example.com) */
+  await loadEngine("domain.ts"); /* free mail contacts are built from the code's own list (the cut wrote example.com) */
 const cap = captureConsole();
 const SMALL = {
   candidates: 1000,
@@ -23,7 +21,7 @@ const SMALL = {
 };
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../schema.mjs").Database} */
+/** @type {import("../schema.ts").Database} */
 let db;
 /** @type {import("./fake-crm.mjs").FakeCrm} */
 let fake;
@@ -70,7 +68,7 @@ test("T3 stop in the middle of the full records: no person is read twice", async
   const s = await startRun(engine);
   const part = await engine.runLoop(s.id, { maxSteps: 25 });
   assert.equal(part.ended, false);
-  /** @type {import("../../db/database.mjs").Rows<{ done: number }>} */
+  /** @type {import("../../db/database.ts").Rows<{ done: number }>} */
   const {
     rows: [mid]
   } = await db.query("select count(*) filter (where detail_synced_at is not null) as done from crm_person");
@@ -107,7 +105,7 @@ test("T4 one page fails once, one person always fails: the run ends done, the pe
   fake.failPersonAlways("candidate:42");
   const end = await fullRun(engine, "first");
   assert.equal(end.state, "done");
-  /** @type {import("../../db/database.mjs").Rows<{ object: string, crmId: string, code: string }>} */
+  /** @type {import("../../db/database.ts").Rows<{ object: string, crmId: string, code: string }>} */
   const { rows: errs } = await db.query("select object, crm_id, code from crm_sync_error");
   assert.equal(errs.length, 1, JSON.stringify(errs));
   assert.deepEqual([errs[0].object, errs[0].crmId], ["person", "candidate:42"]);
@@ -307,7 +305,7 @@ test("CRM_SYNC_PARALLEL sets how many people are read at once (default 3, 1 to 1
 
 test("a client's contacts, a need's client and an action's client are linked after the run", async () => {
   await fullRun(engine, "first");
-  /** @type {import("../../db/database.mjs").Rows<{ contacts: number, needs: number, own: number, bad: number }>} */
+  /** @type {import("../../db/database.ts").Rows<{ contacts: number, needs: number, own: number, bad: number }>} */
   const {
     rows: [r]
   } = await db.query(`select count(*) filter (where about_kind = 'contact' and company_id is not null) as contacts,

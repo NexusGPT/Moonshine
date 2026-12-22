@@ -1,9 +1,9 @@
-/* A run of the core (server/app/routes/v3/people-run.mjs) and the scheduled searches job (server/app/schedule/searches.mjs) on
+/* A run of the core (server/app/routes/v3/people-run.ts) and the scheduled searches job (server/app/schedule/searches.ts) on
    this connector, counted where the money goes: at the stand-in of the service (recorded/stand-in.mjs with S.pool: invented
    rows answered as the service does, every row returned charged, in S.charged). The connector's search() and searchCriteria()
-   are planted in the core's one door under the fixture's name (server/app/found/people-connector.mjs plantForTests), so a run
+   are planted in the core's one door under the fixture's name (server/app/found/people-connector.ts plantForTests), so a run
    reads its pages through searchCriteria(), as the app does, and the scheduled job through search(); a new connector made
-   between two pages is a restart. On a real Postgres: a scratch database of this file (server/app/found/_harness.mjs), dropped at the end.
+   between two pages is a restart. On a real Postgres: a scratch database of this file (server/app/found/_harness.ts), dropped at the end.
    Nothing leaves this machine: any address but 127.0.0.1 throws. Invented people only.
    Run: node --test connectors/people-search/prism/run.test.mjs */
 
@@ -15,14 +15,14 @@ import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
-import { scratch } from "../../../server/app/found/_harness.mjs";
-import { ApiError } from "../../../server/app/router.mjs";
-import { forgetSettings } from "../../../server/settings/load.mjs";
-import * as DOOR from "../../../server/app/found/people-connector.mjs";
-import * as RUN from "../../../server/app/routes/v3/people-run.mjs";
-import * as SIM from "../../../server/app/routes/v3/similar.mjs";
-import { ceilingOf } from "../../../server/app/similar/levels.mjs";
-import { runSearches, searchInput } from "../../../server/app/schedule/searches.mjs";
+import { scratch } from "../../../server/app/found/_harness.ts";
+import { ApiError } from "../../../server/app/router.ts";
+import { forgetSettings } from "../../../server/settings/load.ts";
+import * as DOOR from "../../../server/app/found/people-connector.ts";
+import * as RUN from "../../../server/app/routes/v3/people-run.ts";
+import * as SIM from "../../../server/app/routes/v3/similar.ts";
+import { ceilingOf } from "../../../server/app/similar/levels.ts";
+import { runSearches, searchInput } from "../../../server/app/schedule/searches.ts";
 
 {
   const real = globalThis.fetch;
@@ -68,7 +68,7 @@ const plant = async extra => {
 let DB;
 before(async () => {
   DB = await scratch("prism-run", { found: false });
-  const m = spawnSync(process.execPath, [path("../../../server/app/migrations/run.mjs"), "up"], {
+  const m = spawnSync(process.execPath, [path("../../../server/app/migrations/run.ts"), "up"], {
     env: { ...process.env, DATABASE_URL: DB.url },
     encoding: "utf8"
   });

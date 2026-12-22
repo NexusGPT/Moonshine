@@ -2,7 +2,7 @@
 // Pure functions: no network, no database. Criteria as criteriaOf cleans them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { criteriaOf } from "../../../../server/app/routes/v3/people-search.mjs";
+import { criteriaOf } from "../../../../server/app/routes/v3/people-search.ts";
 import {
   renidlyPlan,
   wordForms,

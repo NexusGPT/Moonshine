@@ -10,13 +10,14 @@ import zlib from "node:zlib";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "./tests/scratch-db.mjs";
-import { ensureCrmCopy, ensureState, STATE_SQL } from "./schema.mjs";
-import { createAppRouter } from "../router.mjs";
-import * as PP from "./person-photos.mjs";
-import { scorePersonInput, writeMessageInput } from "../routes/v3/_ai-map.mjs";
-import { reasonsInput } from "../routes/v3/ai-reasons.mjs";
-import { judgeProfile } from "../jobs/search-score/judge.mjs";
-import { crmToProfile } from "../jobs/search-score/sources.mjs";
+import { ensureCrmCopy, ensureState, STATE_SQL } from "./schema.ts";
+import { createAppRouter } from "../router.ts";
+import * as PP from "./person-photos.ts";
+import { scorePersonInput, writeMessageInput } from "../routes/v3/_ai-map.ts";
+import { reasonsInput } from "../routes/v3/ai-reasons.ts";
+import { judgeProfile } from "../jobs/search-score/judge.ts";
+import { FACTORS } from "../../../src/contracts/base.ts";
+import { crmToProfile } from "../jobs/search-score/sources.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -27,7 +28,7 @@ const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
 /** @type {import("./tests/scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("./schema.mjs").Database} */
+/** @type {import("./schema.ts").Database} */
 let db;
 /** @type {http.Server} */
 let server;
@@ -110,7 +111,7 @@ async function addPeople() {
   }
 }
 const photoRows = async () => {
-  /** @type {import("../db/database.mjs").Rows<{ key: string, v: string }>} */
+  /** @type {import("../db/database.ts").Rows<{ key: string, v: string }>} */
   const { rows } = await db.query(
     "select key, value::text as v from app_state where left(key, 21) = '@server/person-photo.' order by key"
   );
@@ -150,9 +151,9 @@ before(async () => {
   await ensureCrmCopy(db);
   await ensureState(db); /* as the server start does (prepareTables) */
   root = fs.mkdtempSync(path.join(os.tmpdir(), "person-photos-root-"));
-  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   const address = server.address();
@@ -457,18 +458,18 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   /** A body that also carries a picture stamp: the readers must leave it out. @template T @param {T} body */
   const withPhoto = body => ({ ...body, photo: stamp });
   clean(
-    "score-person (judge-profile task, _ai-map.mjs scorePersonInput)",
+    "score-person (judge-profile task, _ai-map.ts scorePersonInput)",
     scorePersonInput(
       withPhoto({ person, criteria: [{ name: "Planning", type: "hard" }], needTitle: "Invented need" }),
       DAY
     )
   );
   clean(
-    "write-message (write-message task, _ai-map.mjs writeMessageInput)",
+    "write-message (write-message task, _ai-map.ts writeMessageInput)",
     writeMessageInput(withPhoto({ person, need: { title: "Invented need" }, step: { intent: "first" } }), DAY)
   );
   clean(
-    "reasons (reasons task, ai-reasons.mjs reasonsInput)",
+    "reasons (reasons task, ai-reasons.ts reasonsInput)",
     reasonsInput(
       {
         need: { title: "Invented need", criteria: JSON.parse('[{"id":"c1","name":"Planning","kind":"skill"}]') },
@@ -486,7 +487,7 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
       return {
         marks: [{ criterionId: "c1", status: "met", profileLine: "x" }],
         traits: [],
-        factorMarks: [],
+        factorMarks: FACTORS.map(f => ({ factor: f, mark: null, basisLine: null })),
         reasonLine: "x"
       };
     },
@@ -497,9 +498,9 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
     person: JSON.parse(JSON.stringify(person)) /* a wire person, foreign fields and all */,
     asOf: DAY
   });
-  clean("search score (judge-profile task, jobs/search-score/judge.mjs judgeProfile)", sent);
+  clean("search score (judge-profile task, jobs/search-score/judge.ts judgeProfile)", sent);
   clean(
-    "search score source (jobs/search-score/sources.mjs crmToProfile)",
+    "search score source (jobs/search-score/sources.ts crmToProfile)",
     crmToProfile(withPhoto({ id: "candidate:8101", name: "Quillan Ostergaard", picture: b64 }), "candidate", DAY)
   );
   /* and the store itself is imported only by the copy's routes and the copy's people read */
@@ -509,9 +510,9 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else if (
-        /\.mjs$/.test(e.name) &&
+        /\.(ts|mjs)$/.test(e.name) &&
         !/\.test\.mjs$/.test(e.name) &&
-        fs.readFileSync(p, "utf8").includes("person-photos.mjs")
+        fs.readFileSync(p, "utf8").includes("person-photos.ts")
       )
         importers.push(path.relative(APP, p));
     }
@@ -519,7 +520,7 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   walk(APP);
   assert.deepEqual(
     importers.sort(),
-    ["crm-copy/read/people.mjs", "routes/v3/crm-copy.mjs"],
+    ["crm-copy/read/people.ts", "routes/v3/crm-copy.ts"],
     "only the copy's people read and the copy's routes import the picture store"
   );
 });

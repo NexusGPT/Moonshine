@@ -9,11 +9,11 @@ import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "./tests/scratch-db.mjs";
-import { ensureCrmCopy } from "./schema.mjs";
-import { createAppRouter } from "../router.mjs";
+import { ensureCrmCopy } from "./schema.ts";
+import { createAppRouter } from "../router.ts";
 import { TEAM_TYPES, TEAM_MAX_STEPS } from "../../../src/contracts/crm-connector.ts";
-import * as CT from "./team.mjs";
-import { TEST_HOST } from "../db/test-server.mjs";
+import * as CT from "./team.ts";
+import { TEST_HOST } from "../db/test-server.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -27,7 +27,7 @@ const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
 /** @type {import("./tests/scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("./schema.mjs").Database} */
+/** @type {import("./schema.ts").Database} */
 let db;
 /** @type {http.Server} */
 let server;
@@ -112,9 +112,9 @@ before(async () => {
   db = scratch.db;
   await ensureCrmCopy(db);
   root = fs.mkdtempSync(path.join(os.tmpdir(), "copy-team-root-"));
-  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   const address = server.address();
@@ -293,7 +293,7 @@ test("A6 ONE statement, naming no raw_ column; no log line holds a name or an em
     assert.ok(!text.toLowerCase().includes(n.toLowerCase()), `a log line holds "${n}"`);
 });
 
-test("A7 one source: the statement asks the types of TEAM_TYPES, and team.mjs holds no type number and no walk of its own", async () => {
+test("A7 one source: the statement asks the types of TEAM_TYPES, and team.ts holds no type number and no walk of its own", async () => {
   await addPeople();
   /** @type {unknown[]} */
   const asked = [];
@@ -319,14 +319,11 @@ test("A7 one source: the statement asks the types of TEAM_TYPES, and team.mjs ho
       ["resource:703", "member", "resource:701"]
     ]
   );
-  const src = fs.readFileSync(path.join(here, "team.mjs"), "utf8");
+  const src = fs.readFileSync(path.join(here, "team.ts"), "utf8");
   assert.match(src, /import \{ TEAM_TYPES, partnerOf \} from "\.\.\/\.\.\/\.\.\/src\/contracts\/crm-connector\.ts";/);
   assert.ok(!/function partnerOf|for \(let step/.test(src), "no second walk");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-  assert.ok(
-    !/\[\s*3\s*,\s*8\s*,\s*2\s*\]|type_of\s*(=|in)\s*\(?\s*\d/.test(code),
-    "no type number written in team.mjs"
-  );
+  assert.ok(!/\[\s*3\s*,\s*8\s*,\s*2\s*\]|type_of\s*(=|in)\s*\(?\s*\d/.test(code), "no type number written in team.ts");
   const crmFolder = fs
     .readdirSync(path.join(APP, "../../connectors/crm"))
     .find(n => n !== "sample" && !n.startsWith("."));
@@ -360,7 +357,7 @@ test("seed: the lead's seed script adds 3 directors, 7 senior members and 20 mem
       )
     ).rows;
   const seeded = async () => {
-    /** @type {import("../db/database.mjs").Rows<{ id: string, e: string }>} the columns read below */
+    /** @type {import("../db/database.ts").Rows<{ id: string, e: string }>} the columns read below */
     const { rows } = await db.query(
       "select id, first_name, last_name, type_of, main_manager_id, emails::text as e, synced_at::text as s from crm_person where id like 'resource:9900%' order by id"
     );

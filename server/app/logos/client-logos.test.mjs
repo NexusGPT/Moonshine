@@ -9,12 +9,12 @@ import path from "node:path";
 import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { makeScratch, captureConsole } from "../files/scratch-db.mjs";
-import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.mjs";
-import { createAppRouter } from "../router.mjs";
-import * as CL from "./client-logos.mjs";
+import { makeScratch, captureConsole } from "../files/scratch-db.ts";
+import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.ts";
+import { createAppRouter } from "../router.ts";
+import * as CL from "./client-logos.ts";
 import { loadClientLogos } from "../../../scripts/load-client-logos.mjs";
-import { portOf } from "../../port-of.mjs";
+import { portOf } from "../../port-of.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../../..");
 const LOADER = path.join(REPO, "scripts/load-client-logos.mjs");
@@ -162,9 +162,9 @@ before(async () => {
   await makeState();
   shape0 = await schemaShape(); /* the tables and columns before any save: the copy's eight tables and app_state */
   root = fs.mkdtempSync(path.join(os.tmpdir(), "client-logos-root-"));
-  fs.symlinkSync(path.join(here, "../routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(here, "../routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
@@ -546,7 +546,7 @@ test("L2 --dry runs every check and writes nothing; the command line prints ONE 
 });
 
 test("L3 the loader writes the none mark of each none line (earlier-search, today), only for a held client; --dry counts it and writes nothing", async () => {
-  const { NONE_PREFIX } = await import("./logo-find.mjs");
+  const { NONE_PREFIX } = await import("./logo-find.ts");
   await addClients(LOADER_CLIENTS);
   const marks = async () =>
     (await db.query("select key, value from app_state where left(key, length($1)) = $1 order by key", [NONE_PREFIX]))
@@ -608,11 +608,11 @@ test("N2 no log line holds a client's name, an id or picture bytes; the route li
     assert.ok(!text.includes(bad), `"${bad}" is in a log line`);
 });
 
-test("N3 client-logos.mjs reaches no network: its one import is the statement counter", () => {
-  const src = fs.readFileSync(path.join(here, "client-logos.mjs"), "utf8");
+test("N3 client-logos.ts reaches no network: its one import is the statement counter", () => {
+  const src = fs.readFileSync(path.join(here, "client-logos.ts"), "utf8");
   assert.deepEqual(
-    [...src.matchAll(/^\s*import\b[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]),
-    ["../db/sql-log.mjs"]
+    [...src.matchAll(/^\s*import\b(?! type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]),
+    ["../db/sql-log.ts"]
   );
   assert.ok(!/\bfetch\s*\(|node:https?|node:net|node:dns|XMLHttpRequest|WebSocket/.test(src));
   const loader = fs.readFileSync(LOADER, "utf8");

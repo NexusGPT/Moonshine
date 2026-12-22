@@ -1,4 +1,4 @@
-/* How the server answers its files (server/static-answer.mjs), asked of the real server (server/server.mjs, no database):
+/* How the server answers its files (server/static-answer.ts), asked of the real server (server/server.ts, no database):
    compressed when the browser takes it, as it is when not, 304 for a content the browser holds, a Range answered whole,
    a picture never compressed, and an /api/ answer never compressed.
    Run: node --test server/static-answer.test.mjs */
@@ -9,7 +9,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { encodingFor } from "./static-answer.mjs";
+import { encodingFor } from "./static-answer.ts";
 import { startServer, stopServer } from "./app/identity/tests/start-server.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -20,7 +20,7 @@ const file = readFileSync(path.join(ROOT, "public", STYLES));
 let server;
 before(async () => {
   const env = { ...process.env, MOONSHINE_TEST_HOOKS: "1", DATABASE_URL: "" };
-  server = await startServer({ serverFile: path.join(ROOT, "server/server.mjs"), root: ROOT, env });
+  server = await startServer({ serverFile: path.join(ROOT, "server/server.ts"), root: ROOT, env });
 });
 after(() => stopServer(server.child));
 

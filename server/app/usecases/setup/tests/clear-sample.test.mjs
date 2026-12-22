@@ -1,4 +1,4 @@
-/* Clearing the sample (clear-sample.mjs) takes the sample's own records and nothing a person made. Invented data only.
+/* Clearing the sample (clear-sample.ts) takes the sample's own records and nothing a person made. Invented data only.
    The database part makes and drops a scratch database on the server DATABASE_URL names; skipped when it is not set.
    Run: DATABASE_URL=... node --test server/app/usecases/setup/tests/clear-sample.test.mjs */
 import assert from "node:assert/strict";
@@ -6,10 +6,10 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
 import { sampleRows } from "../../../../../scripts/seed-sample.mjs";
-import { ROOT } from "../../../../settings/load.mjs";
-import { createDatabase } from "../../../db/database.mjs";
-import { testDatabaseUrl } from "../../../db/test-server.mjs";
-import { clearSample, holdsSample, withoutSample } from "../clear-sample.mjs";
+import { ROOT } from "../../../../settings/load.ts";
+import { createDatabase } from "../../../db/database.ts";
+import { testDatabaseUrl } from "../../../db/test-server.ts";
+import { clearSample, holdsSample, withoutSample } from "../clear-sample.ts";
 
 /** what the database hands back of a document */
 const asJson = (/** @type {object} */ o) => JSON.parse(JSON.stringify(o));

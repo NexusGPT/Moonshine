@@ -1,7 +1,7 @@
 /* The Connect window of the "off" typing suggestions, built from the kit only (public/app/_kit/connect-kit.js).
    Off needs no key: the window says so and its Test asks the server that the connector answers.
    ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Typing suggestions: off",

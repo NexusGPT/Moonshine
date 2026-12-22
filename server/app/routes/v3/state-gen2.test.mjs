@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as M from "./state.mjs";
+import * as M from "./state.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUT = M.routes.find(r => r.method === "PUT");
@@ -105,7 +105,7 @@ for (const key of ["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences",
       value: key === "x.sequences" ? { v: 1, d: { list: [], enrolled: {}, runs: {}, tests: [] } } : LIST,
       base: null,
       gen: 2
-    }); /* x.sequences: its own shape (state.mjs putSequences) */
+    }); /* x.sequences: its own shape (state.ts putSequences) */
     assert.equal(r2.status, 200, JSON.stringify(r2));
     assert.equal(r2.writes, 1);
   });

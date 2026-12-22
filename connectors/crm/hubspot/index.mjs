@@ -21,8 +21,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 /** @import { z } from "zod" */
-import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.mjs";
-import contract from "../../../server/connectors/contracts/crm.mjs";
+import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.ts";
+import contract from "../../../server/connectors/contracts/crm.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const F = contract.functions;

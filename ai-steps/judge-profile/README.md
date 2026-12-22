@@ -5,7 +5,7 @@ Reads one person's profile, as lines of text, against the criteria of one need. 
 | File | What it holds |
 |---|---|
 | `prompt.md` | the prompt (from the prompts lane) |
-| `input.schema.json` | `asOf`, `needTitle`, `criteria` (`id`, `text`, `priority`, `factor` or null), `profileLines`. The shape `server/app/jobs/search-score/judge.mjs` and the score-person route send. No age, gender, origin or picture. |
+| `input.schema.json` | `asOf`, `needTitle`, `criteria` (`id`, `text`, `priority`, `factor` or null), `profileLines`. The shape `server/app/jobs/search-score/judge.ts` and the score-person route send. No age, gender, origin or picture. |
 | `output.schema.json` | `marks`, `traits`, `factorMarks` (exactly 8, fixed order), `reasonLine`; the shape of `judgeProfileOutputSchema` in `src/contracts/ai-tasks.ts` |
 | `cases/*.json` | 10 invented cases: 5 are the prompt's worked examples, plus an order given inside a profile line, a sparse profile, an expired certificate, work described in other words and a named product with a short time |
 

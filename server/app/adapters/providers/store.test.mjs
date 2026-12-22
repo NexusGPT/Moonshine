@@ -25,8 +25,8 @@ delete process.env.APP_UNIPILE_API_KEY;
 delete process.env.APP_UNIPILE_DSN;
 delete process.env.APP_PEOPLE_VENDOR;
 
-const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
-const PS = await import(pathToFileURL(path.join(here, "../../routes/v3/people-search.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
+const PS = await import(pathToFileURL(path.join(here, "../../routes/v3/people-search.ts")).href);
 const UR = await import(
   pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/routes/unipile.mjs")).href
 );
@@ -70,7 +70,7 @@ const ctxOf = (db, body) => ({
 });
 const call = (routes, method, p, db, body) =>
   routes.find(x => x.method === method && x.path === p).handler(ctxOf(db, body));
-/** @param {string} secret @param {import("./store.mjs").Row} [extra] */
+/** @param {string} secret @param {import("./store.ts").Row} [extra] */
 const typedRow = (secret, extra = {}) => ({
   renidly: {
     box: sealForTest(secret, "renidly", INVENTED.renidly),
@@ -174,8 +174,8 @@ test("V5 a wrong APP_KEYS_SECRET answers a clear fault and no call leaves", asyn
   assert.equal(P.calls.length, 0, "no provider was called");
 });
 
-const PR = await import(pathToFileURL(path.join(here, "../../routes/v3/connections.mjs")).href);
-const S = await import(pathToFileURL(path.join(here, "store.mjs")).href);
+const PR = await import(pathToFileURL(path.join(here, "../../routes/v3/connections.ts")).href);
+const S = await import(pathToFileURL(path.join(here, "store.ts")).href);
 const asAdmin = (db, body, params = {}) => ({ ...ctxOf(db, body), params });
 const route = (method, p) => PR.routes.find(x => x.method === method && x.path === p).handler;
 
@@ -283,8 +283,8 @@ test("round 2 F4: the test guard reads the host as fetch does: http://127.0.0.1:
   assert.equal(g.outside.length, 1, "the guard counted it as outside");
 });
 
-const RUN = await import(pathToFileURL(path.join(here, "../../routes/v3/people-run.mjs")).href);
-const DB = await import(pathToFileURL(path.join(here, "../../db/index.mjs")).href);
+const RUN = await import(pathToFileURL(path.join(here, "../../routes/v3/people-run.ts")).href);
+const DB = await import(pathToFileURL(path.join(here, "../../db/index.ts")).href);
 
 test("round 3 G2b: the test guard refuses a database connection to a host outside 127.0.0.1", async () => {
   const before = guard.outside.length;

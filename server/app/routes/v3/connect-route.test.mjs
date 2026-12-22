@@ -1,4 +1,4 @@
-/* The Connect windows' route through the door of a started server (gate.mjs, then the router):
+/* The Connect windows' route through the door of a started server (gate.ts, then the router):
    POST /api/v3/connections/:kind/:name/:path calls connect[path](body) of the connector the settings chose for that kind,
    and only that one: another connector's name answers 404. Only a signed-in person who may change connections (an admin,
    APP_ADMIN_USERS), only under the origin rule; a GET changes nothing.
@@ -10,16 +10,16 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 process.env.MOONSHINE_SETTINGS = "server/connectors/fixtures/settings.yaml";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
-const { createRequestHandler } = await import(pathToFileURL(path.join(here, "../../identity/gate.mjs")).href);
-const { useSignIn, SESSION_COOKIE } = await import(pathToFileURL(path.join(here, "../../identity/signin.mjs")).href);
-const { currentConnectors } = await import(pathToFileURL(path.join(here, "../../../connectors/registry.mjs")).href);
-const { loadSettings } = await import(pathToFileURL(path.join(here, "../../../settings/load.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
+const { createRequestHandler } = await import(pathToFileURL(path.join(here, "../../identity/gate.ts")).href);
+const { useSignIn, SESSION_COOKIE } = await import(pathToFileURL(path.join(here, "../../identity/signin.ts")).href);
+const { currentConnectors } = await import(pathToFileURL(path.join(here, "../../../connectors/registry.ts")).href);
+const { loadSettings } = await import(pathToFileURL(path.join(here, "../../../settings/load.ts")).href);
 
 const ADMIN = "u-inv-admin",
   MEMBER = "u-inv-member";

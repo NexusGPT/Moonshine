@@ -36,8 +36,8 @@ async function answerCurrent(pick) {
   });
 }
 async function seedScoresWithNoLevel() {
-  const { recomputeScores } = await import("../recompute-scores.mjs");
-  const { readNeedData } = await import("../read-need-data.mjs");
+  const { recomputeScores } = await import("../recompute-scores.ts");
+  const { readNeedData } = await import("../read-need-data.ts");
   const data = await readNeedData(s.db, { memberId: LENA, role: "member", teamId: null, needId: NEED });
   assert.ok(data);
   await s.db.transaction(tx =>

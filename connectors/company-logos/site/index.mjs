@@ -1,6 +1,6 @@
 /* The company-site logo connector (kind "company-logos", name "site"): the icon a company's own web site names, read
    from the site itself (lib/reader.mjs: public hosts only, a home page of 300 KB at most, the favicon when the page
-   names none). No key, no outside service but the company's own site. Contract: server/connectors/contracts/company-logos.mjs,
+   names none). No key, no outside service but the company's own site. Contract: server/connectors/contracts/company-logos.ts,
    guide docs/connectors/company-logos.md.
 
    create({ env })          -> the connector, reading with node:https and node:dns
@@ -9,7 +9,7 @@
    Memory: at most CACHE_MAX hosts, misses included, for CACHE_MS; the oldest leaves first. No file is written. */
 
 import { z } from "zod";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { makeReader, siteHost } from "./lib/reader.mjs";
 
 export const CACHE_MAX = 500;

@@ -1,5 +1,5 @@
 # Planted (invented test data): the fixture settings with a CRM connector whose index.mjs throws.
-# MOONSHINE_SETTINGS=server/settings/fixtures/crm-throws.yaml node server/server.mjs --check must stop on it.
+# MOONSHINE_SETTINGS=server/settings/fixtures/crm-throws.yaml node server/server.ts --check must stop on it.
 # Copied from: the fixture settings, the fixture connector of each of the nine kinds.
 # The app starts on it with MOONSHINE_SETTINGS=server/connectors/fixtures/settings.yaml, and so does the
 # journey runner, so every lane proves itself before the sample connectors exist.

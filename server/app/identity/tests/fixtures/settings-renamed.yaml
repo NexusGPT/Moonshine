@@ -1,7 +1,7 @@
 # Test settings (invented data): a copy renamed by its settings (product name), sign-in local.
 #
 # Restart to apply: the app reads this file when it starts (pnpm run up).
-# Check it: node server/settings/check.mjs
+# Check it: node server/settings/check.ts
 # Run the cases of an AI step after you change its runner or model: pnpm run cases <step>
 #
 # No secret goes in this file. A key comes from the environment or from the Connections screen.

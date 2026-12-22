@@ -8,8 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../../adapters/providers/fixtures/fakes.mjs")).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../../router.mjs")).href);
-const { KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../../router.ts")).href);
+const { KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.ts")).href);
 
 const servers = [];
 after(async () => {

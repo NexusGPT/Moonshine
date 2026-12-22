@@ -17,13 +17,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 /** @import { z } from "zod" */
 /** @import { Entry } from "./files.mjs" */
-import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
-import contract from "../../../server/connectors/contracts/crm.mjs";
+import { ConnectorError, messageOf } from "../../../server/connectors/errors.ts";
+import contract from "../../../server/connectors/contracts/crm.ts";
 import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelopes.ts";
 import { matchesAllWords } from "./lib/fold.mjs";
 import { readFiles, historyOf } from "./files.mjs";
 import { VIEWS } from "./views.mjs";
-import { productName } from "../../../server/settings/load.mjs";
+import { productName } from "../../../server/settings/load.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

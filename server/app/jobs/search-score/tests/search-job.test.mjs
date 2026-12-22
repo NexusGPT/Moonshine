@@ -1,6 +1,6 @@
 /* Contract tests of the search job, on a scratch database `zz_job-search-score_<pid>_<hex>` this file creates,
    migrates, seeds (state J1 + one invented need) and drops. No outside call: the judge is the AI step judge-profile run
-   by server/ai/step.mjs runStep, with the invented judge of _fixture-judge.mjs or the canned runner of the settings.
+   by server/ai/step.ts runStep, with the invented judge of _fixture-judge.mjs or the canned runner of the settings.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/jobs/search-score/tests/search-job.test.mjs */
 
 import { describe, it, before, after } from "node:test";
@@ -11,20 +11,20 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { loadState } from "../../../seed/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { loadState } from "../../../seed/index.ts";
+import { createAppRouter } from "../../../router.ts";
 import { judgeStep } from "./_fixture-judge.mjs";
-import { rankNeed } from "../../../domain/ranking/rank-need.mjs";
-import { orderPeople, markCounts } from "../../../domain/ranking/order.mjs";
-import { RULES, RULE_REASONS } from "../../../domain/ranking/constants.mjs";
-import { startSearchJob, launchJob, resumeOpenJobs, createSteps } from "../index.mjs";
-import { loadNeedContext } from "../need-context.mjs";
-import { samplePeople } from "../sources.mjs";
-import { TIME_ZONE } from "../constants.mjs";
-import { portOf } from "../../../../port-of.mjs";
+import { rankNeed } from "../../../domain/ranking/rank-need.ts";
+import { orderPeople, markCounts } from "../../../domain/ranking/order.ts";
+import { RULES, RULE_REASONS } from "../../../domain/ranking/constants.ts";
+import { startSearchJob, launchJob, resumeOpenJobs, createSteps } from "../index.ts";
+import { loadNeedContext } from "../need-context.ts";
+import { samplePeople } from "../sources.ts";
+import { TIME_ZONE } from "../constants.ts";
+import { portOf } from "../../../../port-of.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MIGRATE = join(HERE, "../../../migrations/run.mjs");
+const MIGRATE = join(HERE, "../../../migrations/run.ts");
 const CHILD = join(HERE, "_child-run.mjs");
 const NOW = new Date("2026-12-03T10:00:00Z");
 const judge = judgeStep({ delayMs: 150 });

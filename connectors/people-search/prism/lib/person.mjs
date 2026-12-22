@@ -1,5 +1,5 @@
 /* A person of the service (a search result or a refreshed profile) -> the contract's person (rawPerson of
-   server/connectors/contracts/people-search.mjs). An allow-list: only id, name, headline, summary, location, the profile and
+   server/connectors/contracts/people-search.ts). An allow-list: only id, name, headline, summary, location, the profile and
    picture addresses (photo_url: photoOf below), the total years, experience with its descriptions, education, skills, languages
    and the search's own judgment (match_score, match_reason, and the requirements and preferences it checked, as fit) are read, so
    the e-mail, the intent band, the feedback and any field the service adds later are dropped here, before anything is kept or
@@ -9,11 +9,11 @@
    Pure: no network, no log. */
 
 import { isRecord, records } from "../../../_lib/outside.mjs";
-import { protectedPaths } from "../../../../server/connectors/protected.mjs";
-import { LIMITS, VERDICTS, fit, rawPerson } from "../../../../server/connectors/contracts/people-search.mjs";
+import { protectedPaths } from "../../../../server/connectors/protected.ts";
+import { LIMITS, VERDICTS, fit, rawPerson } from "../../../../server/connectors/contracts/people-search.ts";
 
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
-/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").FitCheck} FitCheck */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").RawPerson} RawPerson */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.ts").FitCheck} FitCheck */
 /** @param {unknown} v */
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 

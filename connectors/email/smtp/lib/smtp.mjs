@@ -9,7 +9,7 @@
 import net from "node:net";
 import tls from "node:tls";
 import { randomBytes } from "node:crypto";
-import { ConnectorError, codeOf } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../../server/connectors/errors.ts";
 
 /** One reply of the server. @typedef {{ code: number, lines: string[] }} Reply */
 /** The connection of a session. @typedef {{ host: string, port: number, security: string, user: string, password: string, ca?: string | Buffer | null, timeoutMs?: number }} Conn */

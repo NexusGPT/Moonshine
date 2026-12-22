@@ -42,7 +42,7 @@ export function withoutPictures(v) {
 }
 /** The vendor's record as it is kept: it came from JSON.parse, so it holds only JSON. @param {unknown} v @returns {v is { [k: string]: JsonValue }} */
 const isKept = v => isRecord(v);
-/** Whole years from the earliest start to `now`, as yearsSince of people-search.mjs counts them (months; a missing month is January).
+/** Whole years from the earliest start to `now`, as yearsSince of people-search.ts counts them (months; a missing month is January).
     @param {unknown} positions */
 export function yearsOf(positions, now = new Date()) {
   const starts = records(positions).flatMap(p => {

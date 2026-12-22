@@ -8,7 +8,7 @@
    A later account (R1, R2) is invited first by the first account on the Team side (POST /api/actions/add-member with
    the e-mail), then signs up through the same library address with the invitation code add-member answers once.
    The FIXTURE way is used only for a cast person the real sign-in cannot make: today L1, a second team lead, because an
-   invitation makes a member and never a team lead (server/app/usecases/team/add-member.mjs). It plants the
+   invitation makes a member and never a team lead (server/app/usecases/team/add-member.ts). It plants the
    person's member row (the cast name) and membership in the first team, then POST /api/test/sign-in with a fixture
    identity of journeys/fixtures/app/identities.json (the test identity: APP_TWIN=1 and MOONSHINE_TEST_HOOKS=1, this
    machine only). Each such use is listed in CAST below with its reason.
@@ -54,7 +54,7 @@ export const CAST = {
     fixture: "partner-helene",
     role: "partner",
     reason:
-      "a second team lead: an invitation makes a member (add-member.mjs, role member), never a team lead, and no other path makes one"
+      "a second team lead: an invitation makes a member (add-member.ts, role member), never a team lead, and no other path makes one"
   }
 };
 export const PASSWORD = "invented-password-of-the-journeys-7c2e";
@@ -173,7 +173,7 @@ async function realSignIn(request, base, who, password) {
   if (password === PASSWORD && open?.firstAccountOpen === false && tried.status !== 200) {
     // a cast person with no account on a taken installation: a sign-up needs an invitation. The first account (A0, the
     // team lead) invites the e-mail on the Team side, through the app's own address POST /api/actions/add-member
-    // (server/app/usecases/team/add-member.mjs: with an e-mail the member row waits as the pending invitation), then the
+    // (server/app/usecases/team/add-member.ts: with an e-mail the member row waits as the pending invitation), then the
     // person signs up through the library's own address.
     const code = who.invite ? await inviteByFirstAccount(base, who) : null;
     const up = await post(request, base, "/api/auth/sign-up/email", {

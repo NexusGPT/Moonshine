@@ -1,7 +1,7 @@
 /* The File reading connector "address" (kind "file-reading", guide docs/connectors/file-reading.md): a file reader
    service at an address this installation names turns one file into text. The call itself is lib/index.mjs
    (parseFile: one POST of the raw bytes, ocr off, a time limit, a log line of codes and numbers only); this file fits
-   it to the contract (server/connectors/contracts/file-reading.mjs).
+   it to the contract (server/connectors/contracts/file-reading.ts).
 
    create({ settings, env }) answers the connector:
      read({ name, type, base64 })  -> { text, pages: null }   a "txt" file is decoded here and never sent; a "pdf" or
@@ -12,15 +12,15 @@
                                       text file; any answer in the reader's own words proves the address and the token.
    The two settings come from the environment at each call: APP_FILE_PARSER_URL (the address) and
    APP_FILE_PARSER_TOKEN (the token). A key typed in the Connect window wins over the environment's token
-   (keyFor of server/connectors/keys.mjs). A reason never holds the address or the token. */
+   (keyFor of server/connectors/keys.ts). A reason never holds the address or the token. */
 
 import { parseFile, URL_VAR, TOKEN_VAR, TIMEOUT_MS, OWN_CODES } from "./lib/index.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
-import contract from "../../../server/connectors/contracts/file-reading.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
+import contract from "../../../server/connectors/contracts/file-reading.ts";
 
-/** @import { Given } from "../../../server/connectors/contracts/_shapes.mjs" */
-/** @import { ErrorCode } from "../../../server/connectors/errors.mjs" */
+/** @import { Given } from "../../../server/connectors/contracts/_shapes.ts" */
+/** @import { ErrorCode } from "../../../server/connectors/errors.ts" */
 
 const NOT_SET = `the file reader is not set: set ${URL_VAR} (its address, http or https) and ${TOKEN_VAR} (its token) on the server, or type the token here`;
 const TEST_FILE = Buffer.from("Invented text of an invented file, sent to test the connection.\n");
@@ -52,7 +52,7 @@ const errorOf = (/** @type {string} */ code) =>
 
 /** @param {Given & { fetch?: typeof globalThis.fetch }} [given] */
 export default function create({ settings = null, env = process.env, fetch } = {}) {
-  const deps = (/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Env} */ e) =>
+  const deps = (/** @type {import("../../../server/connectors/contracts/_shapes.ts").Env} */ e) =>
     fetch ? { env: e, fetch } : { env: e };
   return {
     label: "File reader at an address",

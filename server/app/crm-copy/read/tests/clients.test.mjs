@@ -11,7 +11,7 @@ import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 before(async () => {
   world = await enterWorld();
@@ -27,7 +27,7 @@ const clients = body => call(db, "POST", `${BASE}/clients`, { body });
 const client = query => call(db, "GET", `${BASE}/client`, { query });
 const open = `(${OPEN_OPPORTUNITY_STATES.join(",")})`;
 const oracle = async () => {
-  /** @type {import("../../../db/database.mjs").Rows<{ id: string, contacts: number, needs: number, openNeeds: number, proposals: number, lastContact: string | null }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ id: string, contacts: number, needs: number, openNeeds: number, proposals: number, lastContact: string | null }>} */
   const { rows } = await db.query(`select c.crm_id as id,
   (select count(*) from crm_contact x where x.company_id = c.crm_id and x.removed_at is null) as contacts,
   (select count(*) from crm_opportunity o where o.company_id = c.crm_id and o.removed_at is null) as needs,
@@ -138,7 +138,7 @@ test("6 sort, paging, filters", async () => {
 });
 
 test("6 find: a client is found by a part of its name, any case, any accent, words in any order", async () => {
-  /** @type {import("../../../db/database.mjs").Rows<{ crmId: string, name: string, nameSearch: string }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ crmId: string, name: string, nameSearch: string }>} */
   const { rows } = await db.query(
     "select crm_id, name, name_search from crm_company where crm_id::int between 700 and 1620 order by crm_id::int limit 20 offset 100"
   );
@@ -436,7 +436,7 @@ const levelOf = z => {
 /** The relationship of every client by the rule, from the stored needs: an oracle that shares no code with the server. */
 async function relationshipOracle() {
   const days = ruleOf().windowDays;
-  /** @type {import("../../../db/database.mjs").Rows<{ id: string, n: number, f: number }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ id: string, n: number, f: number }>} */
   const { rows } = await db.query(
     `select company_id as id, count(*) as n, count(*) filter (where state = $2) as f from crm_opportunity
     where removed_at is null and company_id is not null and crm_created_at >= now() - ($1 || ' days')::interval group by company_id`,
@@ -504,7 +504,7 @@ test("R the relationship of a client: levels, counts, place on the curve of the 
 });
 
 test("R the rule's numbers in the code are the numbers of the shapes file", async () => {
-  const { RELATIONSHIP_RULE } = await import("../relationship.mjs");
+  const { RELATIONSHIP_RULE } = await import("../relationship.ts");
   assert.deepEqual(
     {
       windowDays: RELATIONSHIP_RULE.windowDays,
@@ -519,7 +519,7 @@ test("R every client line and client record holds sent, accepted, placedNow and 
   const states = list => `(${list.join(", ")})`;
   const { POSITIONING_SENT } = await import(crmConnectorUrl("lib/v3/codes.mjs"));
   const today = new Date().toISOString().slice(0, 10);
-  /** @type {import("../../../db/database.mjs").Rows<{ id: string, sent: number, accepted: number, placedNow: number }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ id: string, sent: number, accepted: number, placedNow: number }>} */
   const { rows: direct } = await db.query(
     `select o.company_id as id, count(*) filter (where p.state in ${states(POSITIONING_SENT)}) as sent, count(*) filter (where p.state = 2) as accepted,
       count(*) filter (where p.state = 2 and p.end_date >= $1::date) as placed_now from crm_positioning p join crm_opportunity o on o.crm_id = p.opportunity_id
@@ -580,7 +580,7 @@ test("R every client of the copy, page after page: the oracle's relationship, or
 
 test("R filter `levels` and sort `relationship` (by place)", async () => {
   const { out, active } = await relationshipOracle();
-  /** @type {import("../../../db/database.mjs").Rows<{ n: number }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ n: number }>} */
   const { rows: counted } = await db.query("select count(*) as n from crm_company");
   const total = counted[0].n;
   let sum = 0;
@@ -624,7 +624,7 @@ test("R filter `levels` and sort `relationship` (by place)", async () => {
 });
 
 test("7 an action about a request of a client of the fake is in that client's activity and last contact, though it names no client", async () => {
-  /** @type {import("../../../db/database.mjs").Rows<{ crmId: string, actionDate: string, companyId: string }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ crmId: string, actionDate: string, companyId: string }>} */
   const {
     rows: [r]
   } =

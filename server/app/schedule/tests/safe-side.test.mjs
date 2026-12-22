@@ -4,8 +4,8 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { runSearches } from "../searches.mjs";
-import { runCampaigns } from "../sequence-campaigns.mjs";
+import { runSearches } from "../searches.ts";
+import { runCampaigns } from "../sequence-campaigns.ts";
 import { scratchDatabase, putDoc, getDoc } from "./_scratch.mjs";
 
 const NOW = new Date(2026, 11, 9, 12, 3);

@@ -5,11 +5,11 @@ import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { ApiError, ERROR_STATUS } from "../../router.mjs";
-/** @import { Ctx } from "../../router.mjs" */
-import { ConnectorError } from "../../../connectors/errors.mjs";
+import { ApiError, ERROR_STATUS } from "../../router.ts";
+/** @import { Ctx } from "../../router.ts" */
+import { ConnectorError } from "../../../connectors/errors.ts";
 import fixture from "../../../connectors/fixtures/crm/index.mjs";
-import { routes, wireCrmViews } from "./crm-views.mjs";
+import { routes, wireCrmViews } from "./crm-views.ts";
 
 const SIGNED_IN = { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" };
 

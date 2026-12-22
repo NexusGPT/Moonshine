@@ -1,7 +1,7 @@
 /* The Team screen's one list, on the server: GET /api/screens/team gives every person of the team with the e-mail, the
    role and the state ("active", "invited" with the day the code ends, "ended"); add-member invites with either role;
    change-role turns a recruiter into a team lead and back, only for a team lead of that team, never taking the role from
-   the last team lead. Run in-process with the start's own request handler (identity/gate.mjs), the app's router and the
+   the last team lead. Run in-process with the start's own request handler (identity/gate.ts), the app's router and the
    local sign-in connector, on a scratch database ms_scratch_tlist_<pid>_<hex> made from DATABASE_URL and dropped at
    the end. Invented names, e-mails at example.com. */
 
@@ -13,17 +13,17 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { createAppRouter } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../../identity/signin.mjs";
-import { createRequestHandler } from "../../identity/gate.mjs";
-import { invitationCheck } from "../../identity/invitations.mjs";
+import { createAppRouter } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../../identity/signin.ts";
+import { createRequestHandler } from "../../identity/gate.ts";
+import { invitationCheck } from "../../identity/invitations.ts";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-8830!";
 let adminUrl, name, db, raw, server, base, local, lead, teamId;
 

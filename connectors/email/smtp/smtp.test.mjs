@@ -9,8 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import create from "./index.mjs";
 import { startStandIn } from "./stand-in.mjs";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import contract from "../../../server/connectors/contracts/email.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import contract from "../../../server/connectors/contracts/email.ts";
 import { mountWindow } from "../../typing-suggestions/window-harness.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));

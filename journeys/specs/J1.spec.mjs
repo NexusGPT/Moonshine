@@ -76,7 +76,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#2", async () => {
     expect(typeof app.startCopy, `J1#2: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    // The command is read from README > "Run it" (rule T13). The real start command exists today: package.json scripts.up = "node server/server.mjs" (pnpm run up); the README of ce4503f
+    // The command is read from README > "Run it" (rule T13). The real start command exists today: package.json scripts.up = "node server/server.ts" (pnpm run up); the README of ce4503f
     // does not name it (finding 1 of HANDOFF.md), so the step reads nothing and fails with the row's message until the README does.
     const command = firstCommand(section(readme(), /^run it$/i));
     // before the command: no address answers (T6)
@@ -342,7 +342,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       })
       .toBe(1);
     const needsBefore = await needsNow();
-    // a run is the key RUN_KEY_RE of server/app/routes/v3/people-run.mjs; its people documents (<run>.p0, ...) are not runs
+    // a run is the key RUN_KEY_RE of server/app/routes/v3/people-run.ts; its people documents (<run>.p0, ...) are not runs
     const runsBefore = (
       await dbOf().sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
     )[0].n;

@@ -14,9 +14,9 @@ import { personOf } from "./lib/map.mjs";
 import { planOf } from "./lib/query.mjs";
 import { serve } from "./lib/stand-in.mjs";
 import RECORDS from "./recorded/records.mjs";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { rawPerson } from "../../../server/connectors/contracts/people-search.mjs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { rawPerson } from "../../../server/connectors/contracts/people-search.ts";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

@@ -207,7 +207,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
       name_search: names.c.toLowerCase()
     }
   ]);
-  // the Teams tab lists the teams the contacts state (crm_contact.department: server/app/crm-copy/read/client.mjs:64)
+  // the Teams tab lists the teams the contacts state (crm_contact.department: server/app/crm-copy/read/client.ts:64)
   const contacts = Array.from({ length: 7 }, (_, i) => ({
     crm_id: `${n}${10 + i}`,
     company_id: `${n}1`,
@@ -238,7 +238,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
       active_positionings: 2
     }
   ]);
-  // placed now: an accepted proposal (state 2) whose mission ends after today (server/app/crm-copy/read/client.mjs:72): the first one
+  // placed now: an accepted proposal (state 2) whose mission ends after today (server/app/crm-copy/read/client.ts:72): the first one
   const inSixtyDays = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
   await plant.rows(
     "crm_positioning",

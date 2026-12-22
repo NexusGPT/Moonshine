@@ -1,6 +1,6 @@
 /* The vendor's query for the contract's search input: the values of the seven sections of "Select manually"
    (public/app/ui/lists.js) and the keywords. From the seed's buildQuery, FIELD_MAP and LIST_MAP
-   (server/app/routes/v3/people-search.mjs); the screen values and their vendor values are list-map.json.
+   (server/app/routes/v3/people-search.ts); the screen values and their vendor values are list-map.json.
 
    planOf({ sections, keywords }) -> { query, notSearched: [{ section, value }] }
      each section with values: one must clause, any of its values (bool should of terms)
@@ -19,8 +19,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
-import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
+import { ConnectorError } from "../../../../server/connectors/errors.ts";
+import { SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** @type {Record<"level" | "csize" | "ind", Record<string, string>> & { func: Record<string, { role?: string, subrole?: string }> }} */
@@ -30,7 +30,7 @@ export const KEY_FIELDS = ["job_title", "summary", "skills", "experience.title.n
 export const NOTHING_LEFT = Object.freeze({ bool: { must: [{ exists: { field: "job_title" } }] } });
 
 /** @typedef {{ v: string, g?: string, k?: string, path?: string }} Entry */
-/** One clause of the vendor's query. @typedef {import("../../../../server/connectors/contracts/_shapes.mjs").JsonObject} Clause */
+/** One clause of the vendor's query. @typedef {import("../../../../server/connectors/contracts/_shapes.ts").JsonObject} Clause */
 /** @type {Record<string, Entry[]> | null} */
 let lists = null;
 /** The entries of lists.js, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */

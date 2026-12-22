@@ -5,8 +5,8 @@
 
 import { test, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 import create from "./index.mjs";
 import { startDouble } from "./lib/tests/double.mjs";
 

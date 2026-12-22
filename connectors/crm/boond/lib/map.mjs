@@ -6,7 +6,7 @@
 import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError } from "../../sample/lib/errors.mjs";
 import { INTERVIEW_ACTION_TYPES, KINDS } from "./constants.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 const UNREADABLE = `CRM answered something ${productName()} cannot read.`;
 

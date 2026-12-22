@@ -7,9 +7,9 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readSettings } from "./load.mjs";
-import { SECRET_SENTENCE } from "./schema.mjs";
-import { loadConnector } from "../connectors/registry.mjs";
+import { readSettings } from "./load.ts";
+import { SECRET_SENTENCE } from "./schema.ts";
+import { loadConnector } from "../connectors/registry.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const base = readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8");

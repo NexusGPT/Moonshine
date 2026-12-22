@@ -9,13 +9,13 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
-import { streamHub } from "../../../stream/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
+import { streamHub } from "../../../stream/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 const ROUTES = path.resolve(HERE, "..");
 
 export async function scratch() {
@@ -86,7 +86,7 @@ export function spyEvents() {
 }
 
 /** A database port that counts its statements (the "one query per read" check). */
-/** @param {import("../../../db/database.mjs").Database} db */
+/** @param {import("../../../db/database.ts").Database} db */
 export const counting = db => {
   const port = {
     ...db,

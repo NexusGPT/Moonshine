@@ -1,6 +1,6 @@
 /* The CRM tool's actions the copy (server/app/crm-copy/) runs, kept in this connector so the core can stop naming
    them: the seven lists in the order of a run, the size of one page of each, and the detail reads.
-   Today the core still holds the same names (server/app/crm-copy/lists.mjs LISTS, details.mjs READERS); the test of
+   Today the core still holds the same names (server/app/crm-copy/lists.ts LISTS, details.ts READERS); the test of
    this folder checks the two agree until the core reads them from here (docs/lanes/crm-example.md, "Needs outside my
    files"). Pace: the tool's refusal for pace is its HTTP 429, read by lib/nexus/tool-tool.mjs (rateLimited). */
 

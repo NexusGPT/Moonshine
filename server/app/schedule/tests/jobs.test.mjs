@@ -1,14 +1,14 @@
-/* The job registry (server/app/schedule/index.mjs) on the contracts' fixture timer, fixture messaging and fixture
+/* The job registry (server/app/schedule/index.ts) on the contracts' fixture timer, fixture messaging and fixture
    people search (server/connectors/fixtures/), on a scratch database (tests/_scratch.mjs). Invented data only: the
    people are ids of sample/roster.json, the searches and sequences are invented.
    Run: node --test server/app/schedule/tests/jobs.test.mjs */
 
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { loadConnector } from "../../../connectors/registry.mjs";
-import { jobResult } from "../../../connectors/contracts/scheduled-jobs.mjs";
-import { readSettings } from "../../../settings/load.mjs";
-import { JOB_NAMES, createRunner, startSchedule, stopSchedule } from "../index.mjs";
+import { loadConnector } from "../../../connectors/registry.ts";
+import { jobResult } from "../../../connectors/contracts/scheduled-jobs.ts";
+import { readSettings } from "../../../settings/load.ts";
+import { JOB_NAMES, createRunner, startSchedule, stopSchedule } from "../index.ts";
 import { scratchDatabase, putDoc, getDoc } from "./_scratch.mjs";
 
 const FIXTURE_SETTINGS = "server/connectors/fixtures/settings.yaml";

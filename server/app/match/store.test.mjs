@@ -1,10 +1,10 @@
 // environment, the memory guard, one index and one build per process. No database: fake database objects answer the version statement.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { settingsFrom, memoryLimit, memoryCheck, indexFor, forgetIndex, heldIndexes, GUARD_SHARE } from "./store.mjs";
-import { loadModel, MODEL_FILE } from "./model.mjs";
+import { settingsFrom, memoryLimit, memoryCheck, indexFor, forgetIndex, heldIndexes, GUARD_SHARE } from "./store.ts";
+import { loadModel, MODEL_FILE } from "./model.ts";
 import fs from "node:fs";
-/** @import { Rows } from "../db/database.mjs" */
+/** @import { Rows } from "../db/database.ts" */
 
 const MB = 1048576;
 const fakeDb = version => {

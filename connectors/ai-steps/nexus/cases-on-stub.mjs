@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startTaskApiStub } from "../../../server/ai/fixtures/task-api-stub.mjs";
-import { readStep } from "../../../server/ai/step.mjs";
+import { readStep } from "../../../server/ai/step.ts";
 import { taskVar } from "./client.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

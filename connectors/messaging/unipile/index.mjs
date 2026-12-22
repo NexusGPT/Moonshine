@@ -1,6 +1,6 @@
 /* The messaging connector "unipile" (kind "messaging"): the person's own LinkedIn and mail accounts, signed in on
    Unipile's hosted page, read and written through Unipile's API v1 (lib/client.mjs, the only file that holds the key).
-   Its contract: server/connectors/contracts/messaging.mjs (guide docs/connectors/messaging.md).
+   Its contract: server/connectors/contracts/messaging.ts (guide docs/connectors/messaging.md).
 
    create({ env }) answers the connector:
      send({ channel, to, text, account? })
@@ -35,11 +35,11 @@
                                     for the Connect window (connect-window.js); the link is never logged.
    Settings, read at call time: APP_UNIPILE_DSN (the address), the key (typed on Connections, else
    APP_UNIPILE_API_KEY, else the key file: lib/client.mjs unipileSettingKey), APP_LIVE_SENDS.
-   Errors: ConnectorError with the words of server/connectors/errors.mjs; no message carries the key or the link. */
+   Errors: ConnectorError with the words of server/connectors/errors.ts; no message carries the key or the link. */
 
 import { randomUUID } from "node:crypto";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { providerKey } from "../../../server/app/adapters/providers/store.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { providerKey } from "../../../server/app/adapters/providers/store.ts";
 import { callUnipile, unipileSettingDsn, unipileSettingKey } from "./lib/client.mjs";
 import { Account, Chat, Mail, Message, Profile, itemsOf } from "./lib/answers.mjs";
 import { baseUrl } from "./lib/config.mjs";
@@ -65,8 +65,8 @@ const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]), invitation: 
 const isChannel = channel => typeof channel === "string" && Object.hasOwn(TYPES, channel);
 /** An address and a key read now. @typedef {{ dsn: string, key: string, reason?: undefined }} Settings */
 /** An account the service lists, with its id. @typedef {import("./lib/answers.mjs").AccountRead & { id: string }} SignedIn */
-/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
-/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").Thread} Thread */
+/** @typedef {import("../../../server/connectors/contracts/messaging.ts").MessagingConnector} MessagingConnector */
+/** @typedef {import("../../../server/connectors/contracts/messaging.ts").Thread} Thread */
 /* the most pages of mails or chats a reply check reads before it gives up (unavailable): the caller then holds its step */
 const REPLY_PAGES = 10;
 /** @param {unknown} v @returns {v is string} */

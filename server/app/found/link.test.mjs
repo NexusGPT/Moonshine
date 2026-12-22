@@ -2,12 +2,12 @@
    Run: node --test server/app/found/link.test.mjs (own scratch databases) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { linkCrm, crmHandleSql } from "./link.mjs";
-import { savePage } from "./store.mjs";
-import { scratch, pdlRecord, renidlyRow } from "./_harness.mjs";
-import { ALLOWED_SQL } from "../routes/v3/similar.mjs";
-import { matchLinkSql, PREFIX } from "../crm-copy/person-linkedin.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { linkCrm, crmHandleSql } from "./link.ts";
+import { savePage } from "./store.ts";
+import { scratch, pdlRecord, renidlyRow } from "./_harness.ts";
+import { ALLOWED_SQL } from "../routes/v3/similar.ts";
+import { matchLinkSql, PREFIX } from "../crm-copy/person-linkedin.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
 
 let S;
@@ -53,7 +53,7 @@ describe("found store CRM link", () => {
     if (S) await S.drop();
   });
 
-  it("L1 the comparison is the one of similar.mjs ALLOWED_SQL, matchLinkSql inside", () => {
+  it("L1 the comparison is the one of similar.ts ALLOWED_SQL, matchLinkSql inside", () => {
     const h = crmHandleSql(RULE, true);
     assert.ok(ALLOWED_SQL(true, true).includes(h));
     assert.ok(h.includes(matchLinkSql("b.linkedin_url", "b.id")));

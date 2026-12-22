@@ -1,19 +1,19 @@
-/* The sequences job (server/app/schedule/sequences.mjs) on the documents as the pages store them ({ v, d }), held in memory:
-   the job's select and its versioned update of app_state (docs.mjs), no database. The messaging connector is a stub that
+/* The sequences job (server/app/schedule/sequences.ts) on the documents as the pages store them ({ v, d }), held in memory:
+   the job's select and its versioned update of app_state (docs.ts), no database. The messaging connector is a stub that
    writes down each send. Invented data only.
    Run: node --test server/app/schedule/sequences.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runSequences } from "./sequences.mjs";
-import { routes as stateRoutes, MIN_GEN, SENDS } from "../routes/v3/state.mjs";
+import { runSequences } from "./sequences.ts";
+import { routes as stateRoutes, MIN_GEN, SENDS } from "../routes/v3/state.ts";
 import { readFileSync } from "node:fs";
-import { ConnectorError } from "../../connectors/errors.mjs";
+import { ConnectorError } from "../../connectors/errors.ts";
 import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
 import unipile from "../../../connectors/messaging/unipile/index.mjs";
 import { startDouble } from "../../../connectors/messaging/unipile/lib/tests/double.mjs";
 
-/** @import { Hours } from "./when.mjs" */
+/** @import { Hours } from "./when.ts" */
 /** @import { JobPerson, PersonRun, Sequence } from "./stored-docs.ts" */
 /** What the stand-in answers a send. @typedef {{ id: string, state: "sent" | "dry-run" }} Answer */
 /** The account rows and the name of a member. @typedef {{ id: string, name: string, accounts: ReturnType<typeof LINE>[] }} MemberRow */
@@ -35,7 +35,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
      * @overload
      * @param {string} sql
      * @param {unknown[]} [params]
-     * @returns {Promise<import("../db/database.mjs").Rows<R>>}
+     * @returns {Promise<import("../db/database.ts").Rows<R>>}
      */
     /** @param {string} sql @returns {Promise<{ rows: object[], rowCount?: number }>} */
     async query(sql, params = []) {
@@ -75,7 +75,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       if (/from crm_opportunity o join crm_company c/.test(sql))
         return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
-      /* the contact rules' one read per person (routes/v3/similar.mjs ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
+      /* the contact rules' one read per person (routes/v3/similar.ts ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
          reads as do not contact in the CRM */
       if (/as crmdnc/.test(sql))
         return {
@@ -1904,13 +1904,13 @@ test("real sending switched off right before a campaign starts: the dry run's id
 /* the fields of a sequence the job reads that do not decide what it sends, each with why: anything else it reads must be in SENDS */
 const NOT_SENDS = {
   id: "the key of its people and records",
-  owner: "who sends: the server sets it from a change of SENDS (routes/v3/state.mjs keepSequences)",
+  owner: "who sends: the server sets it from a change of SENDS (routes/v3/state.ts keepSequences)",
   name: "the campaign's label at the service and a role's title when the need has none, inside the team's own account: no person written to reads it",
   sent: "the job's own count of real sends"
 };
 test("guard: every field of a sequence the job reads to send is in SENDS, the one list that decides its owner and its plans; the name is not", () => {
   const read = new Set();
-  for (const f of ["sequences.mjs", "sequence-campaigns.mjs", "when.mjs"]) {
+  for (const f of ["sequences.ts", "sequence-campaigns.ts", "when.ts"]) {
     for (const m of readFileSync(new URL(`./${f}`, import.meta.url), "utf8").matchAll(
       /\b(?:s|sequence)\??\.([A-Za-z_]\w*)/g
     ))
@@ -1923,17 +1923,17 @@ test("guard: every field of a sequence the job reads to send is in SENDS, the on
   assert.deepEqual(
     [...read].filter(k => !SENDS.includes(k) && !Object.hasOwn(NOT_SENDS, k)),
     [],
-    "a field the job reads: add it to SENDS (state.mjs), or to NOT_SENDS with why"
+    "a field the job reads: add it to SENDS (state.ts), or to NOT_SENDS with why"
   );
   assert.equal(SENDS.includes("name"), false, "renaming a sequence never takes it over");
   assert.equal(
     SENDS.some(k => Object.hasOwn(NOT_SENDS, k)),
     false
   );
-  for (const f of ["sequences.mjs", "sequence-campaigns.mjs"])
+  for (const f of ["sequences.ts", "sequence-campaigns.ts"])
     assert.match(
       readFileSync(new URL(`./${f}`, import.meta.url), "utf8"),
-      /const madeFrom = [^\n]*\.\.\.SENDS\.map/,
+      /const madeFrom = [\s\S]{0,300}?\.\.\.SENDS\.map/,
       `${f} plans from the one list`
     );
 });

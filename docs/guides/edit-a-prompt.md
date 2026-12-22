@@ -30,5 +30,5 @@ The settings file names the runner of each step under `ai_steps:`. Today every s
 
 ## Rules
 
-- No input format carries a person's age, gender, origin, religion, health or family situation. `node server/connectors/lint-inputs.mjs ai-steps` checks it, and `pnpm run cases` stops on one.
+- No input format carries a person's age, gender, origin, religion, health or family situation. `node server/connectors/lint-inputs.ts ai-steps` checks it, and `pnpm run cases` stops on one.
 - A case holds invented data only.

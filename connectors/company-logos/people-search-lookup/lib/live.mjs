@@ -35,7 +35,7 @@ export async function fetchPictureLive(/** @type {string} */ url) {
   }
 }
 
-/** @param {import("../../../../server/connectors/contracts/_shapes.mjs").Env} env @returns {import("./lookup.mjs").Tool} */
+/** @param {import("../../../../server/connectors/contracts/_shapes.ts").Env} env @returns {import("./lookup.mjs").Tool} */
 export function liveTool(env) {
   return {
     execute: ({ action, input }) => executeTool(TOOL, action, input, { timeoutMs: 30000 }, env),

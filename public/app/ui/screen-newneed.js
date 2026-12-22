@@ -3985,7 +3985,7 @@ export function start() {
       </aside></div>`;
     }
 
-    /* First run "Now": the created need's search starts on the people search at once (POST /api/v3/people-search/run, people-run.mjs).
+    /* First run "Now": the created need's search starts on the people search at once (POST /api/v3/people-search/run, people-run.ts).
      The run's id is kept with the search, so the Searches screen goes on with it; the people of its first pages join the need (O01NEEDADD).
      S.frun: { busy, source, found, err } for the done step. Sample mode (no session): nothing is asked. */
     function firstRun(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Need} */ n) {
@@ -4121,7 +4121,7 @@ export function start() {
           S.back = false;
         });
     }
-    /* runPerson: one person of a run (the server's shape, people-connector.mjs personOf) as a person of the page, a Promise of it or null.
+    /* runPerson: one person of a run (the server's shape, people-connector.ts personOf) as a person of the page, a Promise of it or null.
      A person the page already holds is that person: the same id, or the sample person whose roster id the sample people search answers.
      Anyone else is kept as a found record (X.keepFound), with the run's fields in the page's shape. */
     function runPerson(

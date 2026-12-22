@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import { person } from "../../../server/connectors/contracts/crm.mjs";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import { person } from "../../../server/connectors/contracts/crm.ts";
 import { createFolio } from "./index.mjs";
 
 const noCall = () => {

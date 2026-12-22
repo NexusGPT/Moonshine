@@ -1,4 +1,4 @@
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 /* The one error the CRM adapter throws. `code` is a code of the contract's error shape
    (docs/CONTRACT.md "Error shape"): `invalid` for a bad input (field set), `not-found` for an
    unknown person or need, `conflict` when another record of the same person was made at the

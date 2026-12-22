@@ -1,8 +1,8 @@
 # The E-mail connector (kind `email`)
 
-An E-mail connector is the folder `connectors/email/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`email: <name>`). Its contract is `server/connectors/contracts/email.mjs` (zod shapes); this guide is written from it.
+An E-mail connector is the folder `connectors/email/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`email: <name>`). Its contract is `server/connectors/contracts/email.ts` (zod shapes); this guide is written from it.
 
-send() sends one e-mail of plain text and answers its id. The app uses it for one thing: an invitation's one-time code goes to the invited address (`server/app/usecases/team/add-member.mjs`).
+send() sends one e-mail of plain text and answers its id. The app uses it for one thing: an invitation's one-time code goes to the invited address (`server/app/usecases/team/add-member.ts`).
 
 The kind is off by default. `email: off` (also what a settings file without the line gets) sends nothing: an invitation's code is shown once on the Team screen and the team lead hands it over, as before the kind existed.
 
@@ -45,7 +45,7 @@ What a connector never does: answer, keep or log the address, the subject or the
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector is off, or has no password or no settings yet: open Connections
 - `refused`: the mail server refused the sign-in, the sender or the recipient (a 5xx answer), or its certificate is not trusted

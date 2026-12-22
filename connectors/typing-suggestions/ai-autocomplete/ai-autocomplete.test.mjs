@@ -11,10 +11,10 @@ import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { mountWindow } from "../window-harness.mjs";
-import { portOf } from "../../../server/port-of.mjs";
-import { el } from "../../../server/page-of.mjs";
+import { portOf } from "../../../server/port-of.ts";
+import { el } from "../../../server/page-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RECORDED = path.join(here, "recorded/replies.json");

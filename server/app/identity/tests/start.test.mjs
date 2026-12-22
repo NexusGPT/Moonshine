@@ -1,4 +1,4 @@
-/* The real start (node server/server.mjs) on an EMPTY scratch database, with the local sign-in:
+/* The real start (node server/server.ts) on an EMPTY scratch database, with the local sign-in:
    - it applies the database steps itself;
    - by default it listens on 127.0.0.1 and one port only (PORT); MOONSHINE_LISTEN=all is said in the first line;
    - /api/auth/* is answered by the sign-in library: sign-up, the first team (administrator and team lead), a closed
@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 const SETTINGS = path.join(HERE, "fixtures/settings-local.yaml");
 let PORT, BASE, srv;
 const PASSWORD = "Invented-pass-5520!";

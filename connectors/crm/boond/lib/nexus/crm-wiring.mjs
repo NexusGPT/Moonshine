@@ -1,4 +1,4 @@
-/* Boot wiring of the real CRM adapter on the firm's Nexus (called once from server/server.mjs).
+/* Boot wiring of the real CRM adapter on the firm's Nexus (called once from server/server.ts).
      CRM_MODE "real":  wireCrmExecute(fn) with fn(action, input) = executeFirmTool on the firm's CRM tool,
                           tool id from CRM_TOOL_ID, credential id from CRM_CREDENTIAL_ID (read at boot).
                           A missing id: the server still boots; fn throws `unavailable` naming the missing variable and

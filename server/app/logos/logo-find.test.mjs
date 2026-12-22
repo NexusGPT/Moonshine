@@ -4,9 +4,9 @@
 // no network, nothing billed. Invented company names and example.com-style hosts only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { makeScratch, captureConsole } from "../files/scratch-db.mjs";
-import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.mjs";
-import * as LF from "./logo-find.mjs";
+import { makeScratch, captureConsole } from "../files/scratch-db.ts";
+import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.ts";
+import * as LF from "./logo-find.ts";
 import { makeSite } from "../../../connectors/company-logos/site/index.mjs";
 import createLookup from "../../../connectors/company-logos/people-search-lookup/index.mjs";
 

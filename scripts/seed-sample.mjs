@@ -26,16 +26,16 @@
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
    Also used by the start: import { seedSample } from "./seed-sample.mjs"; await seedSample(db) with a pg Pool or Client. */
 
-/** @import { Queryable, Rows } from "../server/app/db/database.mjs" */
+/** @import { Queryable, Rows } from "../server/app/db/database.ts" */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
-import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.mjs";
+import { STATE_SQL } from "../server/app/crm-copy/schema.ts";
+import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.ts";
 import { createSample } from "../connectors/crm/sample/index.mjs";
-import { testDatabaseUrl } from "../server/app/db/test-server.mjs";
-import { dayIn } from "../server/app/usecases/campaigns/clock.mjs";
-import { loadSettings } from "../server/settings/load.mjs";
+import { testDatabaseUrl } from "../server/app/db/test-server.ts";
+import { dayIn } from "../server/app/usecases/campaigns/clock.ts";
+import { loadSettings } from "../server/settings/load.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
@@ -180,7 +180,7 @@ export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
 }
 
 /* Writes the sample CRM into the CRM copy's tables (made by the database steps); a database without those tables gets none.
-   The people, clients and open requests are the rows "Copy now" writes over the sample connector (contract-copy.mjs linesOf and
+   The people, clients and open requests are the rows "Copy now" writes over the sample connector (contract-copy.ts linesOf and
    upsertSql, connector name "sample"): same ids, same shapes, so a copy afterwards finds each line and doubles none. */
 /** @param {Conn} db @param {string} file @param {string} requestsFile */
 async function seedCrm(db, file, requestsFile) {

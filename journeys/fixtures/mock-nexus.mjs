@@ -24,7 +24,7 @@
    {success,data:{success,toolId,action,result}}, error → {success:false,error:{code,message}}. */
 
 import http from "node:http";
-import { portOf } from "../../server/port-of.mjs";
+import { portOf } from "../../server/port-of.ts";
 
 export const MOCK_ENRICH_VALUE = "MOCK_ENRICH_VALUE";
 

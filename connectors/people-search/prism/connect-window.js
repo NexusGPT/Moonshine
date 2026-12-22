@@ -3,7 +3,7 @@
    Its Test reads the balance of the account, which uses no credits. It answers once: connected after a test that works;
    failed with the reason when it is closed after a test that failed; closed when it is closed before any test. The key
    typed goes to the server only; a kept key shows its last 4 characters. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   /** @type {string | null} */
   let failed = null;

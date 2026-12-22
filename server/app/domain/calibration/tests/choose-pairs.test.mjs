@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choosePairs, rankPairs, distance, toVector, MAX_PAIRS_PER_PERSON, PAIR_COUNT } from "../index.mjs";
+import { choosePairs, rankPairs, distance, toVector, MAX_PAIRS_PER_PERSON, PAIR_COUNT } from "../index.ts";
 import { fixturePeople, person } from "./helpers.mjs";
 
 /** The oracle: distances computed here by factor name, independently of the rules' code. */

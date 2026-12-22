@@ -1,6 +1,6 @@
 // of a need in real mode ranks the firm's own people by the measured model (POST /api/v3/copy/match) or by words (today's search).
 // Every /api address is answered INSIDE the page (the store with invented needs and searches; the match route with invented people in the
-// route's real answer shape, server/app/routes/v3/copy-match.mjs); any address that leaves localhost is refused; no vendor, AI or paid call.
+// route's real answer shape, server/app/routes/v3/copy-match.ts); any address that leaves localhost is refused; no vendor, AI or paid call.
 // REAL_BASE: the real-mode front (default http://localhost:5352). OWNFILES=<folder>: screen-searches.js and index.html served from that
 // folder (the base commit's), to see each step red. SHOTS=<folder>: pictures. Each part at 1440x900 and 1280x800. Every address carries nopdl=1.
 import "./lib/env.mjs";

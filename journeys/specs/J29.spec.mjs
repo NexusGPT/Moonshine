@@ -92,7 +92,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     }
   ]);
   // a client no other journey plants: the journeys share one scratch database, and a second client of the same name gives two cards;
-  // CRM ids are numbers, as the copy's reads ask (opportunity:<number>, company:<number>: server/app/crm-copy/read/requests.mjs)
+  // CRM ids are numbers, as the copy's reads ask (opportunity:<number>, company:<number>: server/app/crm-copy/read/requests.ts)
   await plant.rows("crm_company", [{ crm_id: String(co), name: "Quessmoor Labs", name_search: "quessmoor labs" }]);
   // open requests: state 5 "Open" (OPPORTUNITY_STATE of the CRM connector's codes; 1 is "GO", a won request)
   await plant.rows("crm_opportunity", [
@@ -106,7 +106,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     },
     { crm_id: String(store), title: "Store manager", state: 5, company_id: String(co), description: null }
   ]);
-  // two rules of contact, in the shape the Team screen saves and the server reads (server/app/rules/contact-rules.mjs): a client list
+  // two rules of contact, in the shape the Team screen saves and the server reads (server/app/rules/contact-rules.ts): a client list
   // saved with a client (a person at a client ruled out); a wait of 30 days (a person a colleague contacted in the last 30 days)
   await plant.doc("x.team", { rules: { wait: 30, cliEdited: true, clients: ["Quessmoor Labs"] } });
   const brief = {

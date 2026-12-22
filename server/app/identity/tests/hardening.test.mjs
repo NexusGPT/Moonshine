@@ -1,5 +1,5 @@
 /* The hardening of the sign-in (9 December 2026; the bar: H1 to H8 of the outside reading). Run in-process with the start's
-   own request handler (gate.mjs), the app's router and the local sign-in connector (Better Auth), on scratch databases
+   own request handler (gate.ts), the app's router and the local sign-in connector (Better Auth), on scratch databases
    ms_scratch_hard_t<pid>_<hex> (a) and ..._w<pid>_<hex> (b, for the first account of a network start) made from
    DATABASE_URL and dropped at the end. The connector's limits run on a test clock (create({ now })), so a test moves
    time instead of waiting. Invented names, e-mails at example.com. */
@@ -12,18 +12,18 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { createAppRouter } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../signin.mjs";
-import { createRequestHandler } from "../gate.mjs";
-import * as invitations from "../invitations.mjs";
+import { createAppRouter } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../signin.ts";
+import { createRequestHandler } from "../gate.ts";
+import * as invitations from "../invitations.ts";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import * as authLib from "../../../../connectors/sign-in/local/lib/auth.mjs";
 import { createHash } from "node:crypto";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-7710!";
 const CLOSED = "This sign-up is not open. Ask your team lead for an invitation code.";
 /* The rules of the bar and the lead's rulings, written here as numbers (not read from the code under test). */
@@ -117,7 +117,7 @@ const codeOf = r => {
   );
   return r.body.once.code;
 };
-/** The answer of every team action (routes/team/_action.mjs): no other part. */
+/** The answer of every team action (routes/team/_action.ts): no other part. */
 const SHAPE = ["action", "at", "changes", "ok", "screens", "undoId"];
 const fresh = () => tick(LIMITS.perAddress.window * 1000 + 1000); /* a new window of the address limit */
 
@@ -599,7 +599,7 @@ test("H7 the invitation check is asked once per sign-up; 50 sign-ups at the same
     assert.equal((await c.signUp({ email: "pool.lead@example.com", password: PASSWORD, name: "Pool Lead" })).ok, true);
     const codes = [];
     const { issueInvitationCode } = invitations;
-    assert.equal(typeof issueInvitationCode, "function", "the invitation code is issued by identity/invitations.mjs");
+    assert.equal(typeof issueInvitationCode, "function", "the invitation code is issued by identity/invitations.ts");
     for (let i = 0; i < 50; i++) {
       await pdb.query(
         "insert into member (id, identity, identity_kind, name, unit, sample) values ($1, $2, 'local-pending', $3, null, false)",
@@ -881,11 +881,11 @@ test("round 2: GET /api/welcome gives the sign-in connector's own label, and no 
   assert.deepEqual(Object.keys(r.body.signIn).sort(), ["label", "start", "way"]);
   assert.equal(r.body.signIn.label, local.label);
   assert.equal(r.body.signIn.label, "Accounts of this app");
-  const { loadSettings } = await import("../../../settings/load.mjs");
-  const { currentConnectors } = await import("../../../connectors/registry.mjs");
+  const { loadSettings } = await import("../../../settings/load.ts");
+  const { currentConnectors } = await import("../../../connectors/registry.ts");
   const all = await currentConnectors(loadSettings());
   const others = Object.entries(all).filter(([k]) => k !== "sign-in");
-  const { KINDS } = await import("../../../connectors/kinds.mjs");
+  const { KINDS } = await import("../../../connectors/kinds.ts");
   assert.deepEqual(Object.keys(all).sort(), [...KINDS].sort());
   const text = JSON.stringify(r.body);
   const leaks = others.flatMap(([k, c]) =>

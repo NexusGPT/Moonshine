@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LEVELS, FACTORS } from "../../../../../src/contracts/index.ts";
-import { mapLevels, levelForWeight, fitWeights } from "../index.mjs";
+import { mapLevels, levelForWeight, fitWeights } from "../index.ts";
 import { generatedPeople, answersFrom, allPairs } from "./helpers.mjs";
 
-/** @param {number[]} weights @returns {import("../fit-weights.mjs").Fitted} */
+/** @param {number[]} weights @returns {import("../fit-weights.ts").Fitted} */
 const fitted = weights => ({
   status: "fitted",
   weights,
@@ -14,10 +14,10 @@ const fitted = weights => ({
   unsureAnswers: 0,
   unknownPersonAnswers: 0
 });
-/** @param {import("../map-levels.mjs").Level["factor"]} factor @param {import("../map-levels.mjs").Level["importance"]} importance @param {number} weight @param {import("../map-levels.mjs").Level["setBy"]} setBy @returns {import("../map-levels.mjs").Level} */
+/** @param {import("../map-levels.ts").Level["factor"]} factor @param {import("../map-levels.ts").Level["importance"]} importance @param {number} weight @param {import("../map-levels.ts").Level["setBy"]} setBy @returns {import("../map-levels.ts").Level} */
 const row = (factor, importance, weight, setBy) => ({ factor, importance, weight, setBy });
 
-/** @param {import("../map-levels.mjs").Level[]} levels @param {import("../map-levels.mjs").Level["factor"]} factor */
+/** @param {import("../map-levels.ts").Level[]} levels @param {import("../map-levels.ts").Level["factor"]} factor */
 const levelOf = (levels, factor) => {
   const found = levels.find(l => l.factor === factor);
   assert.ok(found);

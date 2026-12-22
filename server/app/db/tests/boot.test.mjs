@@ -1,4 +1,4 @@
-/* The real server (server/server.mjs) booted as a child process, twice:
+/* The real server (server/server.ts) booted as a child process, twice:
    1. with DATABASE_URL unset (the hosted state today): it boots, /api/healthz says
       "not configured", /api/health answers 503 "not configured";
    2. with DATABASE_URL set to the test database: /api/health runs ONE statement
@@ -26,7 +26,7 @@ function boot(extraEnv) {
   const env = { ...process.env, PORT: String(PORT), ...extraEnv };
   delete env.NODE_ENV;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
-  const child = spawn(process.execPath, ["server/server.mjs"], { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["server/server.ts"], { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout.on("data", d => {
     log += d;
@@ -94,7 +94,7 @@ async function commonChecks(log) {
 
 test("boots with DATABASE_URL unset and reports the database not configured", async () => {
   const since = Date.now();
-  // No database is allowed only under the test switch (server.mjs): set here, the start still reports "not configured".
+  // No database is allowed only under the test switch (server.ts): set here, the start still reports "not configured".
   const s = boot({
     DATABASE_URL: undefined,
     APP_TWIN: undefined,

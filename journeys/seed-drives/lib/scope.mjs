@@ -2,7 +2,7 @@
 // sampleScope(page, scope) copies the documents the app holds (the sample of the run: the need, its criteria, the people) into the scope
 // once, from inside the page (its session), before the script opens the scope; the sample's searches and their found people (x.searches,
 // x.found.*) stay out, so the scope's searches are the script's own. The normal documents are only read.
-// A PUT without base is the store's last-writer-wins write (server/app/routes/v3/state.mjs).
+// A PUT without base is the store's last-writer-wins write (server/app/routes/v3/state.ts).
 import { APP_PAGE } from "./env.mjs";
 
 const done = new Set();

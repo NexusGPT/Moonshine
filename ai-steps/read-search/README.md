@@ -13,7 +13,7 @@ The step "read a search sentence". It replaces the per-task id setting of the ol
 
 Every sentence is invented. They span: English, French and Dutch sentences; an acronym with one and with two readings; list members with an accent; ranges (lower bound, upper bound, a range and a graduation year computed from `today`); left-out values; current, past and any; a protected trait set aside (religion, family situation, health); a sentence with nothing to search; an order hidden in the sentence.
 
-Each `expected` was run through `checkAnswer` of `server/app/routes/v3/_ai-read-search.mjs` (the check the route applies to the model's answer): it keeps every value, drops none.
+Each `expected` was run through `checkAnswer` of `server/app/routes/v3/_ai-read-search.ts` (the check the route applies to the model's answer): it keeps every value, drops none.
 
 ## Run
 
@@ -22,4 +22,4 @@ Each `expected` was run through `checkAnswer` of `server/app/routes/v3/_ai-read-
 
 ## Note on the name `origin`
 
-Inside a value, `origin` is `said` or `added` (who brought the term), never a person's origin. `node server/connectors/lint-inputs.mjs ai-steps` reads it by name in `output.schema.json`; the input format carries no protected field.
+Inside a value, `origin` is `said` or `added` (who brought the term), never a person's origin. `node server/connectors/lint-inputs.ts ai-steps` reads it by name in `output.schema.json`; the input format carries no protected field.

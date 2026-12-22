@@ -1,4 +1,4 @@
-// node --test kept.test.mjs : the kept counts (read/kept.mjs). A People start and the copy's state ask count once per version of the copy;
+// node --test kept.test.mjs : the kept counts (read/kept.ts). A People start and the copy's state ask count once per version of the copy;
 // a second identical ask runs ZERO counting statements; an import run that writes into the copy is seen by the next ask; a running run keeps
 // nothing. Its own scratch database (makeScratch: app_crm_scratch_<pid>), filled by the engine's own run over a small fake CRM (invented).
 import { test, before, after } from "node:test";
@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
 import { createFakeCrm } from "../../tests/fake-crm.mjs";
 import { engineOf, fullRun } from "../../tests/_helpers.mjs";
-import { ensureCrmCopy } from "../../schema.mjs";
-import { createSyncEngine } from "../../run.mjs";
-import { withRequestScope } from "../../../db/index.mjs";
-import { forgetKept } from "../kept.mjs";
+import { ensureCrmCopy } from "../../schema.ts";
+import { createSyncEngine } from "../../run.ts";
+import { withRequestScope } from "../../../db/index.ts";
+import { forgetKept } from "../kept.ts";
 import { call, BASE } from "./_call.mjs";
 
 const SMALL = {
@@ -46,7 +46,7 @@ after(async () => {
   if (scratch) await scratch.drop();
 });
 
-/** The logo counts of the state route (crm-copy/logos.mjs readLogoCounts, a file this unit does not own): reported apart, see HANDOFF.md. */
+/** The logo counts of the state route (crm-copy/logos.ts readLogoCounts, a file this unit does not own): reported apart, see HANDOFF.md. */
 export const isLogoCount = line => /as with_domain/.test(line);
 /** A counting statement: a count over a table of the copy's data (a log line is cut at 200 characters: a cut line with a count counts). */
 export const isCounting = line =>

@@ -7,7 +7,7 @@ import { existsSync, globSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { KINDS } from "../../server/connectors/kinds.mjs";
+import { KINDS } from "../../server/connectors/kinds.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const WF = path.join(REPO, ".github/workflows");
@@ -73,7 +73,7 @@ test("every command of the workflow exists: package scripts, node files, the git
       if (!s.run) continue;
       for (const m of s.run.matchAll(/pnpm run ([\w:-]+)/g)) assert.ok(scripts[m[1]], `${f}: pnpm run ${m[1]}`);
       for (const m of s.run.matchAll(
-        /(?:^|\s)node (?:--test )?((?:\.github\/|scripts\/|server\/|journeys\/)[\w./-]+\.m?js)/g
+        /(?:^|\s)node (?:--test )?((?:\.github\/|scripts\/|server\/|journeys\/)[\w./-]+\.(?:ts|m?js))/g
       ))
         assert.ok(existsSync(path.join(REPO, m[1])), `${f}: node ${m[1]}`);
       if (/gitleaks /.test(s.run))

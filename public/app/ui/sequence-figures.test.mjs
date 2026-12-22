@@ -2,7 +2,7 @@
    Invented data only. Run: node --test public/app/ui/sequence-figures.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.mjs";
+import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.ts";
 import { dayAfter, dayIn, figuresOf, LIMITS } from "./sequence-figures.js";
 
 /** @param {string} day @param {string} [ch] @param {object} [more] */

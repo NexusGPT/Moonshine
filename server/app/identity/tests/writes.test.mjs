@@ -2,7 +2,7 @@
    route is refused with 403 unless its Origin is exactly the app's own address (or, with no Origin, its Referer starts
    with it); with neither it is refused; a body must be JSON by its content type. The app's own address is the one the
    sign-in trusts (BETTER_AUTH_URL, else http://localhost:<PORT> and http://127.0.0.1:<PORT>), never the request's.
-   In-process: the start's request handler (gate.mjs), the router, the local sign-in connector, a scratch database
+   In-process: the start's request handler (gate.ts), the router, the local sign-in connector, a scratch database
    ms_scratch_coreid_w<pid>_<hex> made from DATABASE_URL and dropped at the end. Invented names, e-mails at example.com. */
 
 import { test, before, after } from "node:test";
@@ -14,16 +14,16 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../signin.mjs";
-import { createRequestHandler } from "../gate.mjs";
-import { invitationCheck } from "../invitations.mjs";
+import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../signin.ts";
+import { createRequestHandler } from "../gate.ts";
+import { invitationCheck } from "../invitations.ts";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-7714!";
 
 let adminUrl, name, url, db, raw, server, base, port, local, lead, teamId;
@@ -174,7 +174,7 @@ function routeFiles(dir) {
   for (const n of names) {
     const p = path.join(dir, n);
     if (statSync(p).isDirectory()) out.push(...routeFiles(p));
-    else if (n.endsWith(".mjs") && !n.startsWith("_") && !n.endsWith(".test.mjs")) out.push(p);
+    else if (/\.(ts|mjs)$/.test(n) && !n.startsWith("_") && !n.endsWith(".test.mjs")) out.push(p);
   }
   return out;
 }

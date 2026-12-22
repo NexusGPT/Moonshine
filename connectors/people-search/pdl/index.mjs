@@ -1,13 +1,13 @@
-/* The People Data Labs people search (kind "people-search", name "pdl"). Contract: server/connectors/contracts/people-search.mjs,
-   guide docs/connectors/people-search.md. Moved from the seed's routes (server/app/routes/v3/people-search.mjs and
-   people-run.mjs); the private part of a record (gender, birth date, e-mails, phones, the raw record) is dropped (lib/map.mjs).
+/* The People Data Labs people search (kind "people-search", name "pdl"). Contract: server/connectors/contracts/people-search.ts,
+   guide docs/connectors/people-search.md. Moved from the seed's routes (server/app/routes/v3/people-search.ts and
+   people-run.ts); the private part of a record (gender, birth date, e-mails, phones, the raw record) is dropped (lib/map.mjs).
 
    create({ env }) answers the connector. Read from the environment:
      APP_PDL_LIVE       the paid switch, read at each call: "1" calls the vendor; anything else calls nothing and answers
                         the recorded, invented replies of recorded/ (the in-process stand-in, lib/stand-in.mjs)
      APP_PDL_KEY_FILE   the file of the server's key (default ~/.app-secrets/pdl.key, the key alone; the file the Connections
                         screen reads too), else
-     APP_PDL_KEY        the server's key (a key typed on the Connections screen wins: connect.use, keyFor of server/connectors/keys.mjs)
+     APP_PDL_KEY        the server's key (a key typed on the Connections screen wins: connect.use, keyFor of server/connectors/keys.ts)
      APP_PDL_BASE       the vendor's address (default https://api.peopledatalabs.com/v5; else only 127.0.0.1, for the stand-in)
      APP_PDL_PAGE_SIZE  people a page, 1 to 100 (default 100, the seed's PAGE_SIZE); the vendor bills one credit a person returned
    Functions:
@@ -25,8 +25,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor, last4 } from "../../../server/connectors/keys.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor, last4 } from "../../../server/connectors/keys.ts";
 import { isRecord, records } from "../../_lib/outside.mjs";
 import { planOf } from "./lib/query.mjs";
 import { personOf } from "./lib/map.mjs";
@@ -37,7 +37,7 @@ import RECORDS from "./recorded/records.mjs";
 export const LIVE_VAR = "APP_PDL_LIVE";
 export const KEY_VAR = "APP_PDL_KEY";
 export const KEY_FILE_VAR = "APP_PDL_KEY_FILE";
-/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").SearchInput} SearchInput */
+/** @typedef {import("../../../server/connectors/contracts/people-search.ts").SearchInput} SearchInput */
 /** @typedef {import("./lib/client.mjs").Ask} Ask */
 /** The server's setting of the key: the file named by APP_PDL_KEY_FILE, else APP_PDL_KEY; "" when neither. Never logged.
     @param {Record<string, string | undefined>} env */
@@ -54,13 +54,13 @@ export function settingKey(env) {
 }
 export const PAGE_SIZE = 100;
 export const RUN_MAX = 100;
-/** A title nobody has: the key test finds no one, so it costs nothing (server/app/adapters/providers/check.mjs). */
+/** A title nobody has: the key test finds no one, so it costs nothing (server/app/adapters/providers/check.ts). */
 export const NOBODY = "app key test zq7x nobody";
 const SWITCH_OFF = `the paid switch is off on this server (${LIVE_VAR} is not 1): no call was made, and searches answer the recorded, invented replies`;
 const NO_KEY = `no key: type the key here, or set ${KEY_VAR} on the server`;
 const SEEN_MAX = 5000;
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given} [given] */
 export default function create({ env = process.env } = {}) {
   /** @type {string | null} */
   let typed = null;
@@ -137,7 +137,7 @@ export default function create({ env = process.env } = {}) {
 
   /** @param {Partial<SearchInput>} [input] */
   async function run(input = {}, { max = RUN_MAX } = {}) {
-    /** @type {import("../../../server/connectors/contracts/people-search.mjs").RawPerson[]} */
+    /** @type {import("../../../server/connectors/contracts/people-search.ts").RawPerson[]} */
     const people = [];
     /** @type {{ page: number | null, total: number | null }} */
     const at = { page: 1, total: null };
@@ -153,7 +153,7 @@ export default function create({ env = process.env } = {}) {
   }
 
   const connect = {
-    /** @param {{ key?: string }} [with_] @returns {Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput>} */
+    /** @param {{ key?: string }} [with_] @returns {Promise<import("../../../server/connectors/contracts/_shapes.ts").ConnectTestOutput>} */
     async test({ key: given } = {}) {
       if (!live()) return { state: "failed", reason: SWITCH_OFF };
       const k = keyFor({ typed: given ?? typed, env: settingKey(env) }).key;
@@ -189,7 +189,7 @@ export default function create({ env = process.env } = {}) {
     }
   };
 
-  /** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector & { run: typeof run, plan: (asked?: Partial<SearchInput>) => object }} */
+  /** @satisfies {import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector & { run: typeof run, plan: (asked?: Partial<SearchInput>) => object }} */
   const connector = {
     label: live() ? "People Data Labs" : "People Data Labs (recorded replies)",
     connect,

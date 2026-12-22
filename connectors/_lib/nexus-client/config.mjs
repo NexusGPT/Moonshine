@@ -2,7 +2,7 @@
    the service boots without any of them, and a call whose setting is missing throws
    `unavailable` naming the variable. No id of a task, an agent, a deployment, a tool
    or a credential is written in this code. The key and the base address keep the
-   starter's names (server/env.mjs). */
+   starter's names (server/env.ts). */
 
 import { readFileSync } from "node:fs";
 import { NexusAdapterError } from "./errors.mjs";

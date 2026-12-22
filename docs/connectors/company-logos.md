@@ -1,6 +1,6 @@
 # The Company logos connector (kind `company-logos`)
 
-A Company logos connector is the folder `connectors/company-logos/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`company-logos: <name>`). Its contract is `server/connectors/contracts/company-logos.mjs` (zod shapes); this guide is written from it.
+A Company logos connector is the folder `connectors/company-logos/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`company-logos: <name>`). Its contract is `server/connectors/contracts/company-logos.ts` (zod shapes); this guide is written from it.
 
 find() answers the picture of a company, or null; via says in words where it came from.
 
@@ -21,7 +21,7 @@ the logo of one company (picture null when none is found); via: where it came fr
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

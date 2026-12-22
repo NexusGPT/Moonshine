@@ -34,7 +34,7 @@ roles:
 ## Check it
 
 ```bash
-node server/settings/check.mjs
+node server/settings/check.ts
 ```
 
 It prints `settings: ok`. A wrong value names its setting, for example `product.colour: a colour is # and six hex digits, for example #5b4bdb`.

@@ -1,11 +1,11 @@
-/* The renidly people-search connector (kind people-search: server/connectors/contracts/people-search.mjs, guide
+/* The renidly people-search connector (kind people-search: server/connectors/contracts/people-search.ts, guide
    docs/connectors/people-search.md). create({ settings, env, db }) answers the connector object.
 
    The paid switch: APP_RENIDLY_LIVE, read at each call. "1" lets search() and getProfile() call the provider; any other value
    (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
    The key: one typed on the Connections screen (kept by the server, read through the core's key store when a database is
    given) wins over the server's setting: the file named by APP_RENIDLY_KEY_FILE (default ~/.app-secrets/renidly.key, the key
-   alone, the file the Connections screen reads too), else APP_RENIDLY_API_KEY (keyFor of server/connectors/keys.mjs). It goes in a request
+   alone, the file the Connections screen reads too), else APP_RENIDLY_API_KEY (keyFor of server/connectors/keys.ts). It goes in a request
    header only: never in an answer, an error text or a log. A redirect is refused (lib/connector/call.mjs).
    APP_RENIDLY_BASE: the provider's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
@@ -29,8 +29,8 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { isRecord } from "../../_lib/outside.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
 import { renidlyGet } from "./lib/connector/call.mjs";
 import { toPerson } from "./lib/connector/person.mjs";
 import { queriesOf } from "./lib/connector/sections.mjs";
@@ -53,8 +53,8 @@ export const COSTS = Object.freeze({ search: 1, profile: 1 });
 /** The criteria searches whose reading state is kept for their next page; the oldest goes first. */
 export const MEMO_MAX = 200;
 
-/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} PeopleSearchConnector */
-/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").CriteriaInput} CriteriaInput */
+/** @typedef {import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector} PeopleSearchConnector */
+/** @typedef {import("../../../server/connectors/contracts/people-search.ts").CriteriaInput} CriteriaInput */
 /** The server's setting of the key: the file named by APP_RENIDLY_KEY_FILE, else APP_RENIDLY_API_KEY; "" when neither. Never logged.
     @param {Record<string, string | undefined>} env */
 export function settingKey(env) {
@@ -69,15 +69,15 @@ export function settingKey(env) {
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 
-/** The key typed on the Connections screen, from the core's key store; "" when none or no database. @param {import("../../../server/app/db/database.mjs").Database | null} [db] */
+/** The key typed on the Connections screen, from the core's key store; "" when none or no database. @param {import("../../../server/app/db/database.ts").Database | null} [db] */
 async function typedKey(db) {
   if (!db) return "";
-  const { providerKey } = await import("../../../server/app/adapters/providers/store.mjs");
+  const { providerKey } = await import("../../../server/app/adapters/providers/store.ts");
   const k = await providerKey("renidly", async () => "", db);
   return k.from === "typed" && !k.error ? k.key : "";
 }
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given} [given] */
 export default async function create({ settings = null, env = process.env, db = null } = {}) {
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
@@ -212,7 +212,7 @@ export default async function create({ settings = null, env = process.env, db = 
       if (queries.length > 1 && page > 1)
         throw new ConnectorError("invalid", "a search of several values per section has one page");
       const seen = new Set();
-      /** @type {import("../../../server/connectors/contracts/people-search.mjs").RawPerson[]} */
+      /** @type {import("../../../server/connectors/contracts/people-search.ts").RawPerson[]} */
       const people = [];
       /** @type {number | null} */
       let next = null;

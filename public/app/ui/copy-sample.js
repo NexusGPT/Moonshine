@@ -2,7 +2,7 @@
    Nothing leaves the page. Its records are the sample agency's: the 10 people of sample/roster.json with their CRM part (the sample CRM connector's
    people: kind, skills, jobs, the day a consultant is free), the clients of sample/crm/clients.json and of the connector (same ids, names, towns,
    contacts) and their open requests (sample/crm/requests.json). Every name is one of sample/invented-names.json; every mail is on example.test.
-   Each call answers the shape of the server's route of the same name (server/app/routes/v3/crm-copy.mjs), with mode "sample".
+   Each call answers the shape of the server's route of the same name (server/app/routes/v3/crm-copy.ts), with mode "sample".
    States of the drawings: "synced" (the default), "importing" (a run is reading), "noanswer" (the copy does not answer), "empty" (no import yet). */
 /** @import { CopyQuery } from "../../../src/screen-types.ts" */
 import { shared } from "./shared.js";
@@ -352,7 +352,7 @@ export function start() {
       return { offset: o, limit: l, rows: list.slice(o, o + l) };
     };
 
-    /* the people of the copy a question keeps: the rules of server/app/crm-copy/read/people-sql.mjs over this small list */
+    /* the people of the copy a question keeps: the rules of server/app/crm-copy/read/people-sql.ts over this small list */
     const freeWithin = (/** @type {SamplePerson} */ p, /** @type {number} */ days) =>
       p.kind === "consultant" &&
       p.availability != null &&

@@ -1,11 +1,11 @@
-/* The rules of contact every send reads (similar.mjs contactRules: the similar run, the sequences job and the campaign sync), on a scratch
+/* The rules of contact every send reads (similar.ts contactRules: the similar run, the sequences job and the campaign sync), on a scratch
    database (the Inbox harness, state J13): the wait between contacts counts what this app sent, never what the person sent us.
    Invented data only.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/routes/v3/contact-rules-db.test.mjs */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addThread, addMessage } from "../../usecases/inbox/tests/_harness.mjs";
-import { contactRules } from "./similar.mjs";
+import { contactRules } from "./similar.ts";
 
 const LENA = "member-lena";
 const NOW = new Date("2026-12-21T12:00:00Z");
@@ -69,7 +69,7 @@ describe("the wait between contacts", () => {
   });
 });
 
-/* The sequences' sends, which only their run records hold (schedule/sequences.mjs: a step the timer sent with the own setup, or one the
+/* The sequences' sends, which only their run records hold (schedule/sequences.ts: a step the timer sent with the own setup, or one the
    service's campaign sent, recorded by the messaging events job or the campaign sync): they start the wait too, for every other
    sequence and for the similar run; a sequence's own steps never hold its next one. */
 describe("the wait between contacts counts what a sequence sent", () => {

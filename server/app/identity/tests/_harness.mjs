@@ -3,13 +3,13 @@
      member, membership and team (LIKE ... INCLUDING ALL: same columns, checks and unique keys).
      The router's database runs with search_path set to that schema, so the real query runs
      unchanged and no row of the public tables is read or written. Dropped at the end.
-   - The real router (server/app/router.mjs) behind a real HTTP server on a free port. */
+   - The real router (server/app/router.ts) behind a real HTTP server on a free port. */
 
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDatabase } from "../../db/index.mjs";
-import { createAppRouter } from "../../router.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { createAppRouter } from "../../router.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROUTES_IDENTITY = path.resolve(HERE, "..", "..", "routes", "identity");
@@ -64,7 +64,7 @@ export async function scratchDatabase(tag) {
 }
 
 /** The real router on a real HTTP server.
-    @param {{ db: import("../../db/database.mjs").Database, twin?: boolean, roots?: string[] }} options
+    @param {{ db: import("../../db/database.ts").Database, twin?: boolean, roots?: string[] }} options
     @returns {Promise<{ base: string, report: () => unknown, close: () => Promise<void> }>} */
 export async function serve({ db, twin, roots }) {
   const router = await createAppRouter({ db, twin, roots });

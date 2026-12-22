@@ -11,23 +11,23 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../db/index.mjs";
-import { createAppRouter } from "../../router.mjs";
-import { loadState } from "../../seed/index.mjs";
-import { RULE_REASONS } from "../../domain/ranking/constants.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { createAppRouter } from "../../router.ts";
+import { loadState } from "../../seed/index.ts";
+import { RULE_REASONS } from "../../domain/ranking/constants.ts";
 import {
   teamReadSchema,
   teamsReadSchema,
   memberReadSchema,
   rulesReadSchema
 } from "../../../../src/contracts/screens/api-team.ts";
-import { readTeam } from "../../usecases/team/read-team.mjs";
-import { readTeams } from "../../usecases/team/read-teams.mjs";
-import { readMember } from "../../usecases/team/read-member.mjs";
-import { readRules } from "../../usecases/team/read-rules.mjs";
+import { readTeam } from "../../usecases/team/read-team.ts";
+import { readTeams } from "../../usecases/team/read-teams.ts";
+import { readMember } from "../../usecases/team/read-member.ts";
+import { readRules } from "../../usecases/team/read-rules.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PARTNER = "partner-helene";
 const member = "member-ruben";
 const OTHER_TEAM_MEMBER = "member-joris";

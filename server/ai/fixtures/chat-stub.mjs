@@ -18,7 +18,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
-import { readStep } from "../step.mjs";
+import { readStep } from "../step.ts";
 
 /** The common chat interface: one call, a text back. @typedef {{ calls: number, complete: (request: { model?: string, messages: { role: string, content: string }[] }) => Promise<{ content: string }> }} Chat */
 

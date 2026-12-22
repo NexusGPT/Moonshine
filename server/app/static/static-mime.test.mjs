@@ -1,4 +1,4 @@
-/* The type the server gives each static file it ships (server/static-mime.mjs, used by server/server.mjs).
+/* The type the server gives each static file it ships (server/static-mime.ts, used by server/server.ts).
    Why: a browser refuses to load a script MODULE whose type is not a script type. The local tools serve .mjs as a script, so no click test saw it.
    This test walks public/ and fails when a shipped file has an extension with no type, or a script module is not a script.
    Run: node --test server/app/static/static-mime.test.mjs */
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MIME, typeOf, FALLBACK_TYPE } from "../../static-mime.mjs";
+import { MIME, typeOf, FALLBACK_TYPE } from "../../static-mime.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PUB = path.join(ROOT, "public");

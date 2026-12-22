@@ -1,5 +1,5 @@
 /* The people-search connector "nexus-similar": people search and similar people through the firm's LinkdAPI tool,
-   called through Nexus (contract server/connectors/contracts/people-search.mjs, guide docs/connectors/people-search.md).
+   called through Nexus (contract server/connectors/contracts/people-search.ts, guide docs/connectors/people-search.md).
 
    create({ env }) answers the connector:
      search({ sections, keywords?, page? })  Search_People (inputOfSearch below); 25 people a page
@@ -17,9 +17,9 @@
    missing setting is the error not-connected. Errors are ConnectorError words; no message carries a key, a name or the
    vendor's own words. */
 
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
-import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
+import { SECTIONS } from "../../../server/connectors/contracts/people-search.ts";
 import {
   FIRM_KEY_VAR,
   FIRM_KEY_FILE_VAR,
@@ -86,7 +86,7 @@ function connectorErrorOf(e) {
   return new ConnectorError("unavailable");
 }
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given} [given] */
 export default function create({ env = process.env } = {}) {
   /** @type {string | null} */
   let typedKey = null; /* the key typed in the Connect window, kept in this process only after a connected test */
@@ -165,7 +165,7 @@ export default function create({ env = process.env } = {}) {
     return id;
   };
 
-  /** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} */
+  /** @satisfies {import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector} */
   const connector = {
     label: "Similar people through the Nexus tool",
     connect: {

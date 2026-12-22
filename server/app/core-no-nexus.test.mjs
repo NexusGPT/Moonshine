@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CORE = ["server/app", "server/ai", "server/connectors", "public", "scripts"];
-const CODE = /\.(m?js|cjs|html)$/;
+const CODE = /\.(m?js|cjs|ts|html)$/;
 /** This file: its own examples of imports are text, not imports. */
 const SELF = "server/app/core-no-nexus.test.mjs";
 
@@ -64,7 +64,7 @@ test("the matcher finds each form of import of the Nexus client, and nothing els
     `const m = await import("../connectors/_lib/${CLIENT}/config.mjs");`,
     `const c = require("../../connectors/${LIB}/client.js");`,
     `import "../connectors/_lib/${CLIENT}/errors.mjs";`,
-    'import { runStep } from "../../ai/step.mjs";',
+    'import { runStep } from "../../ai/step.ts";',
     'import x from "../connectors/ai-steps/nexus/index.mjs";',
     `// the words ${CLIENT} in a comment are not an import`
   ].join("\n");

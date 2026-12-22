@@ -310,7 +310,7 @@ async function main(/** @type {string[]} */ argv) {
   }
   const signIn = signInOf(readFileSync(settingsPath, "utf8"));
   if (signIn === "fixture" || String(signIn).startsWith("fixture-")) {
-    // The fixture sign-in is a test part: the server takes it only under the test opening (server/app/identity/test-opening.mjs).
+    // The fixture sign-in is a test part: the server takes it only under the test opening (server/app/identity/test-opening.ts).
     env.MOONSHINE_TEST_HOOKS = "1";
     env.NODE_ENV = "development";
     say(
@@ -347,7 +347,7 @@ async function main(/** @type {string[]} */ argv) {
     await new Promise(r => setTimeout(r, 1000));
   }
 
-  const steps = services.exec(["node", "server/app/migrations/run.mjs", "up"]);
+  const steps = services.exec(["node", "server/app/migrations/run.ts", "up"]);
   for (const l of (steps.stdout + steps.stderr).trim().split("\n").filter(Boolean)) say(`database steps: ${l}`);
   if (steps.status !== 0) process.exit(1);
 

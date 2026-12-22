@@ -1,4 +1,4 @@
-/* The outside caller's job addresses at the door (gate.mjs): a request under /api/schedule/ goes to the scheduled-jobs
+/* The outside caller's job addresses at the door (gate.ts): a request under /api/schedule/ goes to the scheduled-jobs
    connector's own handler (connectors/scheduled-jobs/caller) before the session rule and before the origin rule; the
    caller checks its own secret. A connector with no handler (the timer): the rules of a closed route, as before (a
    change from no page of the app: 403; signed out: 401), and nothing runs.
@@ -9,11 +9,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { randomBytes } from "node:crypto";
-import { createRequestHandler } from "../gate.mjs";
-import { useSignIn } from "../signin.mjs";
+import { createRequestHandler } from "../gate.ts";
+import { useSignIn } from "../signin.ts";
 import createCaller, { SECRET_VAR, SECRET_HEADER } from "../../../../connectors/scheduled-jobs/caller/index.mjs";
 import createTimer from "../../../../connectors/scheduled-jobs/timer/index.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const SECRET = randomBytes(24).toString("hex");
 const JOBS = ["crm-copy", "searches", "sequences"];
 const servers = [];

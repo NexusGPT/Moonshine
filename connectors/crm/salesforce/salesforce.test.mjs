@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import { person, need, client } from "../../../server/connectors/contracts/crm.mjs";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import { person, need, client } from "../../../server/connectors/contracts/crm.ts";
 import create, { createSalesforce, objectsOf, isoTime } from "./index.mjs";
 
 const LIVE = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).live;

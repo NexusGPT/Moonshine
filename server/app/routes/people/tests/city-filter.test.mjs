@@ -12,10 +12,10 @@ const read = rel => readFileSync(path.join(APP, rel), "utf8");
 
 test("no People read names the table screen_change or the assistant's city filter", () => {
   for (const rel of [
-    "usecases/people/sql.mjs",
-    "usecases/people/sql-candidate.mjs",
-    "usecases/people/read-statement.mjs",
-    "usecases/people/read-people.mjs"
+    "usecases/people/sql.ts",
+    "usecases/people/sql-candidate.ts",
+    "usecases/people/read-statement.ts",
+    "usecases/people/read-people.ts"
   ]) {
     const src = read(rel);
     assert.doesNotMatch(src, /screen_change/, `${rel} reads screen_change`);

@@ -17,7 +17,7 @@ const kill = setTimeout(() => {
   console.log("HARD TIMEOUT");
   process.exit(3);
 }, 200000);
-const { mapPerson } = await import(pathToFileURL(path.join(here, "../../server/app/routes/v3/people-search.mjs")).href);
+const { mapPerson } = await import(pathToFileURL(path.join(here, "../../server/app/routes/v3/people-search.ts")).href);
 const EX = process.env.APP_PDL_EXAMPLE || path.join(here, "../../../runs/night/lanes/w4/pdl/example-record.md");
 const exText = fs.readFileSync(EX, "utf8");
 const example = JSON.parse(
@@ -109,7 +109,7 @@ async function open(query, db, opts = {}) {
       async r => {
         const p = new URL(r.request().url()).pathname;
         if (r.request().method() === "GET" && p === "/api/v3/state") {
-          /* as state.mjs: ?skip=<prefix>[,<prefix>] leaves those keys out */
+          /* as state.ts: ?skip=<prefix>[,<prefix>] leaves those keys out */
           const skip = (new URL(r.request().url()).searchParams.get("skip") || "").split(",").filter(Boolean);
           const keys = Object.keys(db).filter(k => !skip.some(x => k.startsWith(x)));
           const body = JSON.stringify({
@@ -121,7 +121,7 @@ async function open(query, db, opts = {}) {
           return r.fulfill({ status: 200, contentType: "application/json", body });
         }
         if (r.request().method() === "GET") {
-          /* one key, as state.mjs GET /state/:key */
+          /* one key, as state.ts GET /state/:key */
           const key = decodeURIComponent(p.slice("/api/v3/state/".length));
           out.ones.push(key);
           if (opts.failOne)

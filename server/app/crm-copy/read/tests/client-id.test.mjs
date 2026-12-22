@@ -1,7 +1,7 @@
 // node --test client-id.test.mjs : the record route of one client reads the ids the copy itself gives (company:<the CRM's id>), and nothing else.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseClientKey } from "../requests.mjs";
+import { parseClientKey } from "../requests.ts";
 
 const key = id => parseClientKey(new URLSearchParams({ id }));
 

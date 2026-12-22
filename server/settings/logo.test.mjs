@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { settingsSchema } from "./schema.mjs";
+import { settingsSchema } from "./schema.ts";
 
 const logo = settingsSchema.shape.product.shape.logo;
 const ok = v => logo.safeParse(v).success;

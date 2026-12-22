@@ -21,7 +21,7 @@ const MAX_LINES = 800;
 const isCode = (/** @type {string} */ f) => /\.(mjs|js|ts|mts)$/.test(f);
 const isScreen = (/** @type {string} */ f) => f.startsWith("public/") && f.endsWith(".js");
 const isRoute = (/** @type {string} */ f) =>
-  f.startsWith("server/app/routes/") && f.endsWith(".mjs") && !f.endsWith(".test.mjs");
+  f.startsWith("server/app/routes/") && /\.(ts|mjs)$/.test(f) && !f.endsWith(".test.mjs");
 const count = (/** @type {string} */ text, /** @type {RegExp} */ re) => (text.match(re) || []).length;
 /* The comments of a file: block comments and line comments (a "//" inside a string can be read as one; it only adds). */
 const commentsOf = (/** @type {string} */ text) => (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join("\n");
@@ -69,7 +69,7 @@ export const RULES = [
   },
   {
     id: "route-body-parsed",
-    says: "a route parses its request body with a zod schema where it reads it: await bodyOf(ctx, Body) (server/app/routes/_body.mjs)",
+    says: "a route parses its request body with a zod schema where it reads it: await bodyOf(ctx, Body) (server/app/routes/_body.ts)",
     applies: isRoute,
     // a read counts as parsed when a zod parse takes it in the same statement or the few lines after (a contract
     // action's parseActionInput, a schema's parse or safeParse, bodyOf, the CRM copy's parseWith)

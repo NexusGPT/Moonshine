@@ -5,21 +5,21 @@ import assert from "node:assert/strict";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { pathToFileURL, fileURLToPath } from "node:url";
-/** @import { Ctx } from "../../router.mjs" */
+/** @import { Ctx } from "../../router.ts" */
 import path from "node:path";
 import { createFakeCrm } from "../../crm-copy/tests/fake-crm.mjs";
 import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.mjs";
 import { copyCounts, OBJECTS, virtualClock } from "../../crm-copy/tests/_helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
 let M = null,
   loadErr = null;
 try {
-  M = await import(pathToFileURL(path.join(here, "crm-sync.mjs")).href);
+  M = await import(pathToFileURL(path.join(here, "crm-sync.ts")).href);
 } catch (e) {
   loadErr = e;
 }
@@ -29,7 +29,7 @@ if (M) {
   M.wireCrmSyncConnector(async () => null);
 } /* no CRM connector of the settings: the built-in wiring only */
 const need = () => {
-  if (!M) throw new Error("routes/v3/crm-sync.mjs is missing: " + (loadErr && loadErr.message));
+  if (!M) throw new Error("routes/v3/crm-sync.ts is missing: " + (loadErr && loadErr.message));
   return M;
 };
 const route = (method, p) => need().routes.find(r => r.method === method && r.path === p);

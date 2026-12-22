@@ -26,7 +26,8 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "suspicious": { "noImplicitAnyLet": "off" }
     }
   },
   "javascript": {

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pageVersions } from "../../journeys/lib/plant.mjs";
 import { daysFrom, movedBy, SAMPLE_DAY } from "../../scripts/seed-sample.mjs";
-import { testDatabaseUrl } from "../../server/app/db/test-server.mjs";
+import { testDatabaseUrl } from "../../server/app/db/test-server.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -211,7 +211,7 @@ test("the sample's dates move from its own day to the day of the write, each in 
 test("the sample sequence's runs are in the sequences job's shape, and the people who wrote back in the Inbox are stopped as replied", () => {
   const { list, enrolled, runs } = docs["x.sequences"].d;
   const seq = list[0];
-  assert.deepEqual(Object.keys(runs), [seq.id], "runs[<sequence>][<person>] (server/app/schedule/sequences.mjs)");
+  assert.deepEqual(Object.keys(runs), [seq.id], "runs[<sequence>][<person>] (server/app/schedule/sequences.ts)");
   const mine = runs[seq.id];
   for (const [person, run] of Object.entries(mine)) {
     assert.ok(enrolled[seq.id].includes(person), `${person} is enrolled`);

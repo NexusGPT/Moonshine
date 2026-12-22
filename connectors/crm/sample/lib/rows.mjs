@@ -4,7 +4,7 @@
 
 import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError } from "./errors.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 /** The columns every read selects, in one place. */
 export const COLUMNS = "id, kind, name, unit, bench_end, last_interview, interview_notes, recorded_at, sample";

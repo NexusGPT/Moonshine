@@ -1,5 +1,5 @@
-/* A real start of node server/server.mjs for a test, on a port no other process holds (hardening round 3).
-   The start takes its port from PORT (server/env.mjs accepts a positive number only, and the local sign-in trusts the
+/* A real start of node server/server.ts for a test, on a port no other process holds (hardening round 3).
+   The start takes its port from PORT (server/env.ts accepts a positive number only, and the local sign-in trusts the
    address http://localhost:<PORT> it reads before listening), so the server cannot be asked for port 0. Instead: the
    system gives a free port, the server is started on it, and when the server says the port was taken in between
    ("[server] port <n>: EADDRINUSE"), it is stopped and started again on a new free port, up to 5 times. A test can
@@ -11,7 +11,7 @@
 
 import net from "node:net";
 import { spawn } from "node:child_process";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 /** @returns {Promise<number>} */
 export const freePort = () =>
   new Promise((ok, no) => {

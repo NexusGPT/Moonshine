@@ -1,9 +1,9 @@
 /* The fixture people-search connector: invented people, held in memory. It accepts one value of each of the
    seven sections of "Select manually" (public/app/ui/lists.js) and answers the invented people for it. */
-/** @import { PeopleSearchConnector } from "../../contracts/people-search.mjs" */
+/** @import { PeopleSearchConnector } from "../../contracts/people-search.ts" */
 
-import { ConnectorError } from "../../errors.mjs";
-import { SECTIONS } from "../../contracts/people-search.mjs";
+import { ConnectorError } from "../../errors.ts";
+import { SECTIONS } from "../../contracts/people-search.ts";
 
 const PEOPLE = [
   {

@@ -1,15 +1,15 @@
-/* A member's own sign-in (request-sign-in.mjs): it is refused in plain words before any write when its callback could never
+/* A member's own sign-in (request-sign-in.ts): it is refused in plain words before any write when its callback could never
    reach this app, and the action takes no member from the page. On in-memory stand-ins: no database, no outside service.
    Invented data only.
    Run: node --test server/app/usecases/connections/tests/member-signin.test.mjs */
 
-/** @import { Database, Rows } from "../../../db/database.mjs" */
+/** @import { Database, Rows } from "../../../db/database.ts" */
 /** @typedef {{ name?: string, code?: string, field?: string | null, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseActionInput } from "../../../../../src/contracts/index.ts";
-import { callbackUnreachable } from "../config.mjs";
-import { requestSignIn } from "../index.mjs";
+import { callbackUnreachable } from "../config.ts";
+import { requestSignIn } from "../index.ts";
 
 const SET = {
   APP_UNIPILE_DSN: "https://api.example.com:443",

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { writeOut, fieldMap, simplify } from "./setup.mjs";
 
-/** A value known to be an object of fields (not null, not a list). @param {import("../../../server/connectors/contracts/_shapes.mjs").Json | undefined} v @returns {import("../../../server/connectors/contracts/_shapes.mjs").JsonObject} */
+/** A value known to be an object of fields (not null, not a list). @param {import("../../../server/connectors/contracts/_shapes.ts").Json | undefined} v @returns {import("../../../server/connectors/contracts/_shapes.ts").JsonObject} */
 const mapOf = v => {
   assert.ok(v !== null && typeof v === "object" && !Array.isArray(v));
   return v;
@@ -100,7 +100,7 @@ test("writeOut: a list written with prefixItems becomes items with anyOf of its 
 });
 
 test("simplify: past the limit, a group of alternative object forms becomes one object form holding every property, nested groups the same; within it the format is kept", () => {
-  /** @param {string} factor @returns {import("../../../server/connectors/contracts/_shapes.mjs").Json} */
+  /** @param {string} factor @returns {import("../../../server/connectors/contracts/_shapes.ts").Json} */
   const mark = factor => ({
     oneOf: [
       {

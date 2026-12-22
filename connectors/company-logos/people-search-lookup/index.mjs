@@ -1,5 +1,5 @@
 /* The company-logos connector "people-search-lookup": a company's logo is the picture of its page in the
-   people-search tool (lib/lookup.mjs). Contract: server/connectors/contracts/company-logos.mjs.
+   people-search tool (lib/lookup.mjs). Contract: server/connectors/contracts/company-logos.ts.
 
    create({ settings?, env, execute?, fetchPicture? }) -> { label, connect: { test }, find }
      The tool:  execute given (tests: a stand-in) -> that function;
@@ -10,15 +10,15 @@
                 else (the server loads it with its settings and the switch is off) find() throws the typed
                 not-connected error that says how to switch it on, and nothing is asked.
      connect.test({ key? })  recorded: failed, with the reason in words (no call). Live: ONE lookup of an invented name
-                (one credit); a typed key wins over the environment's (server/connectors/keys.mjs).
+                (one credit); a typed key wins over the environment's (server/connectors/keys.ts).
      find({ company, site? })  -> { picture: { type, base64 } | null, via }. `site` is not read: the site's icon is the
                 connector "site" of this kind. */
 
 import { findLogo, callTool, ACTIONS } from "./lib/lookup.mjs";
 import { recordedTool } from "./lib/recorded.mjs";
 import { liveTool } from "./lib/live.mjs";
-import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
+import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
 
 export const LABEL = "Company pages";
 export const LIVE_VAR = "MS_LOGOS_LOOKUP_LIVE";
@@ -32,7 +32,7 @@ const REASON = {
   unavailable: "the tool did not answer in time"
 };
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given & { execute?: import("./lib/lookup.mjs").Execute, fetchPicture?: (url: string) => Promise<Buffer | null> }} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given & { execute?: import("./lib/lookup.mjs").Execute, fetchPicture?: (url: string) => Promise<Buffer | null> }} [given] */
 export default function create({ settings = null, env = process.env, execute, fetchPicture } = {}) {
   const live = typeof execute === "function" || env?.[LIVE_VAR] === "1";
   /* the server loads every connector with its settings: there, a switch that is off answers not-connected, never the recorded replies */

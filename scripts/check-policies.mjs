@@ -5,7 +5,7 @@
    public/app/ui/words.js, the kept page file lists.js and the named list WORDS_KEPT), on this repository or on the copy
    --root names; prints one line per rule, "PASS <id>" or "FAIL <id>: <why>", and exits 1 when one fails.
    --rule <id> runs one rule; it may also name the rule "core-nexus" (no Nexus code in the core: an expected red until
-   the core lanes move their calls to server/ai/step.mjs runStep), which the default run leaves out. */
+   the core lanes move their calls to server/ai/step.ts runStep), which the default run leaves out. */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -80,7 +80,7 @@ function renderKit({ alt = "06", app = null, home = null } = {}) {
 /* The files of public/, server/ and connectors/ that hold a text. */
 const filesWith = (/** @type {string} */ text) =>
   ["public", "server", "connectors"]
-    .flatMap(d => walk(d, f => /\.(m?js|json|html|md)$/.test(f)))
+    .flatMap(d => walk(d, f => /\.(m?js|ts|json|html|md)$/.test(f)))
     .filter(f => read(f).includes(text));
 
 /* The rule "words": the quoted role or stage words that stay as written, each with its reason. A place is a file and
@@ -96,7 +96,7 @@ const WORDS_KEPT = [
   {
     file: "public/app/ui/crm-write.js",
     part: 'const STATES = ["Sourced", "Selected", ',
-    why: "the state values sent to the CRM (POST /api/v3/crm/write fields.state, server/app/routes/v3/crm-write.mjs); a person reads them through APPWORDS.stageOf"
+    why: "the state values sent to the CRM (POST /api/v3/crm/write fields.state, server/app/routes/v3/crm-write.ts); a person reads them through APPWORDS.stageOf"
   },
   {
     file: "public/app/ui/crm-write.js",
@@ -458,8 +458,8 @@ const CHECKS = {
     return files.length === 1 ? "" : `the sample-answer line is in ${files.length} files: ${files.join(", ")}`;
   },
   "dry-run"() {
-    const m = /export const DRY_RUN_TEXT =\s*"([^"]+)"/.exec(read("server/connectors/contracts/messaging.mjs"));
-    if (!m) return "server/connectors/contracts/messaging.mjs has no DRY_RUN_TEXT";
+    const m = /export const DRY_RUN_TEXT =\s*"([^"]+)"/.exec(read("server/connectors/contracts/messaging.ts"));
+    if (!m) return "server/connectors/contracts/messaging.ts has no DRY_RUN_TEXT";
     const files = filesWith(m[1]);
     return files.length === 1 ? "" : `the dry-run text is in ${files.length} files: ${files.join(", ")}`;
   },
@@ -479,7 +479,7 @@ const CHECKS = {
     const bad = [];
     for (const f of walk(
       "server/app/routes",
-      f => f.endsWith(".mjs") && !f.endsWith(".test.mjs") && !f.includes("/tests/")
+      f => /\.(ts|mjs)$/.test(f) && !f.endsWith(".test.mjs") && !f.includes("/tests/")
     )) {
       read(f)
         .split("\n")
@@ -575,15 +575,15 @@ const CHECKS = {
       bad.push(
         `the job function did not run as run(name) -> { ok } (started ${JSON.stringify(started)}, ran ${JSON.stringify(ran)}, answer ${JSON.stringify(r)})`
       );
-    const cr = path.join(ROOT, "server/app/rules/contact-rules.mjs");
+    const cr = path.join(ROOT, "server/app/rules/contact-rules.ts");
     if (!existsSync(cr))
-      bad.push("server/app/rules/contact-rules.mjs is missing: the contact-rules reader has no first version");
+      bad.push("server/app/rules/contact-rules.ts is missing: the contact-rules reader has no first version");
     else {
       const m = await import(pathToFileURL(cr).href);
       if (typeof m.contactRules !== "function" || m.contactRules.length !== 1)
         bad.push("contactRules is not a function of one argument ({ db, settings })");
     }
-    const { keyFor } = await import(pathToFileURL(path.join(ROOT, "server/connectors/keys.mjs")).href);
+    const { keyFor } = await import(pathToFileURL(path.join(ROOT, "server/connectors/keys.ts")).href);
     const a = keyFor({ typed: "typed-key", env: "env-key" }),
       b = keyFor({ env: "env-key" });
     if (a.source !== "connections" || a.key !== "typed-key" || b.source !== "environment")
@@ -615,7 +615,7 @@ const CHECKS = {
     return bad.join("; ");
   },
   /* --rule core-nexus: no Nexus code in the core. Every line of server/, src/ and public/ that names the Nexus client
-     (connectors/_lib/nexus-client) is a place a core lane moves to server/ai/step.mjs runStep. Red until they have. */
+     (connectors/_lib/nexus-client) is a place a core lane moves to server/ai/step.ts runStep. Red until they have. */
   "core-nexus"() {
     /** @type {string[]} */
     const hits = [];

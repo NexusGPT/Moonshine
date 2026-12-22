@@ -6,19 +6,19 @@ import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { ApiError, ERROR_STATUS } from "../../router.mjs";
-/** @import { Ctx } from "../../router.mjs" */
-import { ConnectorError } from "../../../connectors/errors.mjs";
+import { ApiError, ERROR_STATUS } from "../../router.ts";
+/** @import { Ctx } from "../../router.ts" */
+import { ConnectorError } from "../../../connectors/errors.ts";
 
 /* The route file is loaded softly so that, before it exists, every test fails on its assertion (no route), not on an import crash. */
-/** @type {typeof import("./crm-write.mjs").routes} */
+/** @type {typeof import("./crm-write.ts").routes} */
 let routes = [];
-/** @type {typeof import("./crm-write.mjs").wireCrmWriter} */
+/** @type {typeof import("./crm-write.ts").wireCrmWriter} */
 let wireCrmWriter = () => {};
 let NO_WRITE = "",
   KIND_OFF = "";
 try {
-  ({ routes, wireCrmWriter, NO_WRITE, KIND_OFF } = await import("./crm-write.mjs"));
+  ({ routes, wireCrmWriter, NO_WRITE, KIND_OFF } = await import("./crm-write.ts"));
 } catch (e) {
   routes = [];
 }

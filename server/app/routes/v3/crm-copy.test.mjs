@@ -9,8 +9,8 @@ import fs from "node:fs";
 import { createFakeCrm, PLANT } from "../../crm-copy/tests/fake-crm.mjs";
 import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.mjs";
 import { engineOf, fullRun } from "../../crm-copy/tests/_helpers.mjs";
-import { ensureCrmCopy } from "../../crm-copy/schema.mjs";
-import { createSyncEngine } from "../../crm-copy/run.mjs";
+import { ensureCrmCopy } from "../../crm-copy/schema.ts";
+import { createSyncEngine } from "../../crm-copy/run.ts";
 import { enterWorld, WORLD, WORLD_SEED } from "../../crm-copy/read/tests/_world.mjs";
 import { call, BASE, PERSON, refused, assertShape, timed, checkSpeed } from "../../crm-copy/read/tests/_call.mjs";
 
@@ -18,8 +18,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
-const { REASONS } = await import(pathToFileURL(path.join(here, "crm-sync.mjs")).href);
-const logos = await import(pathToFileURL(path.join(here, "../../logos/logos.mjs")).href);
+const { REASONS } = await import(pathToFileURL(path.join(here, "crm-sync.ts")).href);
+const logos = await import(pathToFileURL(path.join(here, "../../logos/logos.ts")).href);
 const cap = captureConsole();
 const saved = process.env.CRM_MODE;
 let scratch, empty, world, db;
@@ -56,14 +56,14 @@ const ROUTES = [
 ];
 const callAll = (database, headers = PERSON) =>
   Promise.all(ROUTES.map(([m, p, body, query]) => call(database, m, p, { headers, body, query })));
-/** @param {import("../../db/database.mjs").Database} database */
+/** @param {import("../../db/database.ts").Database} database */
 const counting = database => {
   /** @type {string[]} */
   const seen = [];
   return {
     ...database,
     seen,
-    /** @template R @param {string} text @param {unknown[]} [params] @returns {Promise<import("../../db/database.mjs").Rows<R>>} */
+    /** @template R @param {string} text @param {unknown[]} [params] @returns {Promise<import("../../db/database.ts").Rows<R>>} */
     query: (text, params) => {
       seen.push(String(text));
       return database.query(text, params);
@@ -231,10 +231,10 @@ test("8 a small copy: syncedAt is the end of the last done run; a failure counts
 });
 
 test("8 the router loads the file: its routes are registered (nine read routes + the logos route), none failed, none collides with another route", async () => {
-  const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+  const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "copy-route-root-"));
   try {
-    fs.symlinkSync(path.join(here, "crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+    fs.symlinkSync(path.join(here, "crm-copy.ts"), path.join(root, "crm-copy.ts"));
     const router = await createAppRouter({ db: empty, roots: [root] });
     const r = router.report();
     assert.deepEqual(r.failed, [], "the router refused the file");
@@ -247,8 +247,8 @@ test("8 the router loads the file: its routes are registered (nine read routes +
   }
   const all = await createAppRouter({ db: empty, roots: [path.join(here, "..")] });
   assert.ok(
-    !all.report().failed.some(f => f.file.includes("crm-copy.mjs")),
-    "with every other route file of the app, crm-copy.mjs still loads whole"
+    !all.report().failed.some(f => f.file.includes("crm-copy.ts")),
+    "with every other route file of the app, crm-copy.ts still loads whole"
   );
 });
 
@@ -547,10 +547,10 @@ test("logos: sign-in as the other routes; a wrong body answers 400 invalid and n
     );
     assert.equal(await refused(() => call(empty, "POST", `${BASE}/logos`, { body: { stop: "yes" } })), "invalid:stop");
     assert.equal(await refused(() => call(empty, "POST", `${BASE}/logos`, { body: [] })), "invalid:");
-    const src = fs.readFileSync(path.join(here, "crm-copy.mjs"), "utf8");
+    const src = fs.readFileSync(path.join(here, "crm-copy.ts"), "utf8");
     assert.match(
       src,
-      /import \{ iconOf, cleanHost \} from "\.\/icon\.mjs"/,
+      /import \{ iconOf, cleanHost \} from "\.\/icon\.ts"/,
       "the reading goes through the app's existing icon reader"
     );
   });
@@ -588,7 +588,7 @@ test("logos: a stop request through the route ends the run within one domain; th
   });
 });
 
-/* ---- the doubles routes (crm-copy/doubles.mjs; its own tests hold the rules, these hold the routes) ---- */
+/* ---- the doubles routes (crm-copy/doubles.ts; its own tests hold the rules, these hold the routes) ---- */
 /** @type {[string, string, unknown][]} */
 const DOUBLES = [
   ["POST", `${BASE}/doubles/check`, { people: [{ ref: "a" }] }],

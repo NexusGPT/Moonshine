@@ -16,7 +16,7 @@ import { callCrm, getOrNull } from "./call.mjs";
 import { parseKey } from "./map.mjs";
 import { encodeRealRecordId } from "./record-id.mjs";
 import { WRITE_ACTION_TYPE } from "./constants.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 const GET = { candidate: "getCandidate", resource: "getResource" };
 const NOT_IN_CRM = `This person is not in CRM. ${productName()} records an interview only on a person CRM holds.`;

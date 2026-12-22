@@ -1,4 +1,4 @@
-/* The people-search contract tests (server/connectors/contracts/people-search.mjs) on the connector CONNECTOR names, else the fixture.
+/* The people-search contract tests (server/connectors/contracts/people-search.ts) on the connector CONNECTOR names, else the fixture.
    Run: node --test server/connectors/contract-tests/people-search.test.mjs   (CONNECTOR=<name> for another connector)
    With the fixture, the optional searchCriteria() is also checked on a connector that has it (renidly on its recorded replies, and two
    small connectors written to a temporary folder: one that answers its shape, one that does not) and on one that lacks it (the fixture). */
@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { kindTests } from "./_kind-test.mjs";
-import { runContract } from "./run.mjs";
-import contract, { CRITERIA } from "../contracts/people-search.mjs";
-import { criteriaOf } from "../../app/routes/v3/people-search.mjs";
+import { kindTests } from "./_kind-test.ts";
+import { runContract } from "./run.ts";
+import contract, { CRITERIA } from "../contracts/people-search.ts";
+import { criteriaOf } from "../../app/routes/v3/people-search.ts";
 
 kindTests("people-search", [
   ["people-search-wrong-shape", "search", "search() answered a wrong shape: expected"],

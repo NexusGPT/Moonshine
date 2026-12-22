@@ -145,7 +145,7 @@ const looksLikePath = (/** @type {string} */ s) =>
   !/\s/.test(s) &&
   !/^[a-z]+:\/\//i.test(s) &&
   !s.startsWith("#") &&
-  (/\//.test(s) || /^[\w.-]+\.(md|mjs|js|json|yaml|yml|html|png|jpg|txt)$/.test(s) || /^(LICENSE|VERSION)$/.test(s));
+  (/\//.test(s) || /^[\w.-]+\.(md|ts|mjs|js|json|yaml|yml|html|png|jpg|txt)$/.test(s) || /^(LICENSE|VERSION)$/.test(s));
 const paths = new Set();
 for (const m of proseText.matchAll(/\]\(([^)\s]+)\)/g)) if (looksLikePath(m[1]) || /\.\w+$/.test(m[1])) paths.add(m[1]);
 for (const m of proseText.matchAll(/`([^`\n]+)`/g)) {

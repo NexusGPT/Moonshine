@@ -10,7 +10,7 @@
    One request makes at most `pages` vendor calls. */
 
 import { afterWhy } from "./plan.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 /** @typedef {import("./plan.mjs").Params} Params */
 /** @typedef {import("./plan.mjs").Checked} Checked */

@@ -135,7 +135,7 @@ async function plantHead({ plant, ids }) {
   ];
   for (const f of files) {
     const b64 = f.bytes.toString("base64");
-    // the server gives a file only when its bytes match its size and sha256 (server/app/files/person-files.mjs readPersonFile)
+    // the server gives a file only when its bytes match its size and sha256 (server/app/files/person-files.ts readPersonFile)
     await plant.state(`@server/person-file.${f.id}`, {
       person: `candidate:${crm4}`,
       name: f.name,

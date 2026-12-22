@@ -1,4 +1,4 @@
-/* The three error codes of the LinkdAPI adapter (the engine's contract, server/app/similar/levels.mjs): "payment" (no credit:
+/* The three error codes of the LinkdAPI adapter (the engine's contract, server/app/similar/levels.ts): "payment" (no credit:
    the run stops), "busy" (a rate limit or a 5xx: asked again once, then the run stops), "error" (anything else: that one ask is
    skipped). A LinkdapiError carries the code, the action and a status number; its message is fixed text: never a person's name,
    handle, headline or the vendor's own words (they can echo the person asked for).

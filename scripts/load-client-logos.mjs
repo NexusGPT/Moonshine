@@ -1,11 +1,11 @@
 /* Loads the clients' logo pictures into the app: one row per client in app_state, written through saveClientLogo
-   (server/app/logos/client-logos.mjs), so every check of that function holds here too.
+   (server/app/logos/client-logos.ts), so every check of that function holds here too.
 
      DATABASE_URL=<postgres address> node scripts/load-client-logos.mjs <folder> <results.jsonl> [--dry]
 
    <results.jsonl>: one JSON object a line, { id, via, ext }: id = crm_company.crm_id, via "page" | "site" | "renidly" (a picture was found;
    "renidly" = read from the people-search connector's company record), ext the picture file's ending. A line whose via is "none" found no
-   picture: it writes the client's "none" mark (saveNoneMark of server/app/logos/logo-find.mjs, reason "earlier-search", day `today`), so the
+   picture: it writes the client's "none" mark (saveNoneMark of server/app/logos/logo-find.ts, reason "earlier-search", day `today`), so the
    automatic lookup after an import does not ask that client again for NONE_DAYS days; it is counted `none` (a removed or unknown client:
    `refused.no-client`). A line whose via is anything else is counted as `skipped`. The picture is <folder>/<id>.<ext>
    (id digits only, ext letters only: no other file can be named). Its type is the ext ("jpeg" is taken as jpg). `at` is today (UTC).
@@ -17,11 +17,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-/** @import { Queryable } from "../server/app/db/database.mjs" */
+/** @import { Queryable } from "../server/app/db/database.ts" */
 import pg from "pg";
-import { saveClientLogo, REASONS } from "../server/app/logos/client-logos.mjs";
-import { ensureState } from "../server/app/crm-copy/schema.mjs";
-import { saveNoneMark } from "../server/app/logos/logo-find.mjs";
+import { saveClientLogo, REASONS } from "../server/app/logos/client-logos.ts";
+import { ensureState } from "../server/app/crm-copy/schema.ts";
+import { saveNoneMark } from "../server/app/logos/logo-find.ts";
 
 const LOG = "[load-client-logos]";
 const ID = /^[0-9]{1,18}$/;

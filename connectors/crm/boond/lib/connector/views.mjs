@@ -12,7 +12,7 @@
    keeps, so a page may hold fewer rows than MAX_ROWS, or none, with a next page still to read. */
 
 /** @import { Deps, PersonLine } from "./reads.mjs" */
-import { ConnectorError } from "../../../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../../../server/connectors/errors.ts";
 import { callCrm } from "../call.mjs";
 import { MAX_ROWS, MAX_PAGE, RESOURCE_STATE_BENCH, RESOURCE_STATE_MISSION, FIRM_TIME_ZONE } from "../constants.mjs";
 import { listOf, totalOf, isoDay } from "../v3/map-common.mjs";

@@ -6,14 +6,14 @@ import { captureConsole } from "../../tests/scratch-db.mjs";
 import { PLANT } from "../../tests/fake-crm.mjs";
 import { skillsOf } from "../../../../../src/contracts/crm-connector.ts";
 import { CANDIDATE_STATE, RESOURCE_STATE } from "../../../../../src/contracts/crm-connector.ts";
-import { plain } from "../../common.mjs";
+import { plain } from "../../common.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, assertShape, allKeys, textOf, SHAPES } from "./_call.mjs";
 
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 before(async () => {
   world = await enterWorld();
@@ -27,7 +27,7 @@ after(async () => {
 });
 const people = body => call(db, "POST", `${BASE}/people`, { body });
 const direct = async (/** @type {string} */ where, /** @type {unknown[]} */ params = []) => {
-  /** @type {import("../../../db/database.mjs").Rows<{ n: number }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ n: number }>} */
   const { rows } = await db.query(`select count(*) as n from crm_person where ${where}`, params);
   return rows[0].n;
 };
@@ -155,7 +155,7 @@ test("2 views: the consultants, the bench, the free ones, the ones not contacted
   );
   const dayMs = 24 * 3600 * 1000,
     today = Date.parse(new Date().toISOString().slice(0, 10));
-  /** @type {import("../../../db/database.mjs").Rows<{ id: string, availability: string | null, realAvailability: string | null }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ id: string, availability: string | null, realAvailability: string | null }>} */
   const { rows } = await db.query(
     "select id, availability, real_availability from crm_person where kind = 'resource' and removed_at is null"
   );
@@ -285,7 +285,7 @@ test("3 find: a name that starts with the text comes first (order relevance); th
 });
 
 test("4 filters: states, kind, skills (every one), towns (one of), owners, clients, each equal to its direct count", async () => {
-  /** @type {import("../../../db/database.mjs").Rows<{ id: string, kind: string, state: number | null, town: string | null, skills: string | null, tools: unknown, m: string | null }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ id: string, kind: string, state: number | null, town: string | null, skills: string | null, tools: unknown, m: string | null }>} */
   const { rows: all } = await db.query(
     "select id, kind, state, town, skills, tools, main_manager_id as m, removed_at from crm_person where removed_at is null"
   );

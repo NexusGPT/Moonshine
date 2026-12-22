@@ -663,7 +663,7 @@ export function start() {
         }
       });
     }
-    /* "Get contact details": a person a run found, on a people search that gives a found person's e-mail and phone (boot.mjs app.search.contact,
+    /* "Get contact details": a person a run found, on a people search that gives a found person's e-mail and phone (boot.ts app.search.contact,
      APPSERVICE.searchContact). Asked only on its click (POST people-search/contact { runId, id }), never by a load or a redraw; the
      server keeps the answer, so a press again, here or anywhere, costs nothing. The answer is laid on the person (contact.emails, .phones,
      .askedAt) and on the found record of a person kept in a need (X.foundContact); the box is drawn again in place (data-ct-box): the lines

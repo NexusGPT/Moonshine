@@ -3,8 +3,8 @@
    Run: node --test server/app/found/speed.test.mjs (own scratch database) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { scratch, runNode, BACKFILL, pdlRecord, renidlyRow } from "./_harness.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { scratch, runNode, BACKFILL, pdlRecord, renidlyRow } from "./_harness.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
 
 let S;

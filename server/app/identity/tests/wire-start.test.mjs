@@ -1,4 +1,4 @@
-/* The real start (node server/server.mjs) on an EMPTY scratch database, with settings that pick the sample connectors
+/* The real start (node server/server.ts) on an EMPTY scratch database, with settings that pick the sample connectors
    and the timer (a copy of moonshine.settings.yaml with those lines changed, in a temporary folder):
    - the sample data (scripts/seed-sample.mjs) is written at the first start, and a second start writes nothing;
    - the timer of the settings is started with the job registry's jobs and calls one at its first due time (the next
@@ -21,7 +21,7 @@ import { sampleRows, MARK } from "../../../../scripts/seed-sample.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 
 /** @type {string} */
 let settingsPath;

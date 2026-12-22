@@ -1,7 +1,7 @@
 // The Best matches of a "CRM" search (public/app/ui/screen-search-own.js) read fields of ONE answer: POST /api/v3/copy/match.
 // This test builds a real answer with the route's own handler on a scratch database of invented people (as copy-match-calib-fields.test.mjs
 // does) and checks every field the screen reads is there with its type, and that EVERY reason code the model can give (server/app/match/
-// model.mjs CODES) has a phrase in the screen's table or is listed there as left out on purpose.
+// model.ts CODES) has a phrase in the screen's table or is listed there as left out on purpose.
 // OWN_RENAME=<field> renames one expected field, OWN_CODE=<code> adds one code to the model's list (the red checks). Nothing is written to a
 // real database.
 import test, { before, after } from "node:test";
@@ -10,12 +10,12 @@ import fs from "node:fs";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { createDatabase } from "../../db/index.mjs";
-import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.mjs";
-import { ApiError } from "../../router.mjs";
-/** @import { Ctx, Route } from "../../router.mjs" */
-import { routes as MATCH } from "./copy-match.mjs";
-import { CODES } from "../../match/model.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
+import { ApiError } from "../../router.ts";
+/** @import { Ctx, Route } from "../../router.ts" */
+import { routes as MATCH } from "./copy-match.ts";
+import { CODES } from "../../match/model.ts";
 
 const ADMIN =
   process.env.MATCH_ADMIN_URL ??

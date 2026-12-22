@@ -1,5 +1,5 @@
 {
-  "_format": "The values of the screen lists (public/app/ui/lists.js) and the vendor value each one is searched with; null: the vendor has no clear value, the value is not searched. Copied from the seed (server/app/routes/v3/people-search.mjs LIST_MAP). func: { role } is job_title_role, { subrole } is job_title_sub_role.",
+  "_format": "The values of the screen lists (public/app/ui/lists.js) and the vendor value each one is searched with; null: the vendor has no clear value, the value is not searched. Copied from the seed (server/app/routes/v3/people-search.ts LIST_MAP). func: { role } is job_title_role, { subrole } is job_title_sub_role.",
   "level": {
     "Unpaid": "unpaid",
     "Training": "training",

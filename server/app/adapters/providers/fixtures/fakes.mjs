@@ -4,7 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { portOf } from "../../../../port-of.mjs";
+import { portOf } from "../../../../port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Key files that do not exist: no test reads a real key. */

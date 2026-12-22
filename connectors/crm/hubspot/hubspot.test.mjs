@@ -4,8 +4,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import contract, { person, need, client } from "../../../server/connectors/contracts/crm.mjs";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import contract, { person, need, client } from "../../../server/connectors/contracts/crm.ts";
 import create, { createHubspot, namesOf, plainText } from "./index.mjs";
 
 const noCall = () => {

@@ -10,10 +10,10 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 let icon = {};
 try {
-  icon = await import(pathToFileURL(path.join(here, "icon.mjs")).href);
+  icon = await import(pathToFileURL(path.join(here, "icon.ts")).href);
 } catch (e) {
   icon = { importError: String(e?.message ?? e) };
 }
@@ -109,14 +109,14 @@ const html = links => ({
 });
 const img = (buf, type = "image/png") => ({ status: 200, headers: { "content-type": type }, body: buf });
 
-test("K0 the core holds no second copy of the site reader: icon.mjs makes no request of its own", async () => {
+test("K0 the core holds no second copy of the site reader: icon.ts makes no request of its own", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(path.join(here, "icon.mjs"), "utf8");
+  const src = readFileSync(path.join(here, "icon.ts"), "utf8");
   assert.equal(icon.siteIcon, undefined);
   assert.equal(icon.setIconDeps, undefined);
-  assert.ok(!/from "node:(https|dns\/promises)"/.test(src), "icon.mjs imports no request and no name service");
+  assert.ok(!/from "node:(https|dns\/promises)"/.test(src), "icon.ts imports no request and no name service");
   for (const fn of ["isPublicAddress", "iconLinks", "checkedLookup"])
-    assert.ok(!new RegExp(`function ${fn}\\b`).test(src), fn + " is not defined in icon.mjs");
+    assert.ok(!new RegExp(`function ${fn}\\b`).test(src), fn + " is not defined in icon.ts");
 });
 
 test("K1 the largest icon link of the home page is answered, cached for one day", async () => {
@@ -455,8 +455,8 @@ test("L5 an SVG picture of the connector is answered as SVG in a sandbox, so a s
 });
 
 test("L6 with no connector set, the route asks the company-logos connector the settings name (the fixture settings)", async () => {
-  const { forgetSettings } = await import(pathToFileURL(path.join(here, "../../../settings/load.mjs")).href);
-  const { forgetConnectors } = await import(pathToFileURL(path.join(here, "../../../connectors/registry.mjs")).href);
+  const { forgetSettings } = await import(pathToFileURL(path.join(here, "../../../settings/load.ts")).href);
+  const { forgetConnectors } = await import(pathToFileURL(path.join(here, "../../../connectors/registry.ts")).href);
   const was = process.env.MOONSHINE_SETTINGS;
   process.env.MOONSHINE_SETTINGS = "server/connectors/fixtures/settings.yaml";
   forgetSettings();

@@ -1,9 +1,9 @@
-/* The settings' sending_hours: when sequences send, and in which time zone (server/settings/schema.mjs).
+/* The settings' sending_hours: when sequences send, and in which time zone (server/settings/schema.ts).
    Run: node --test server/settings/sending-hours.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readSettings } from "./load.mjs";
-import { settingsSchema } from "./schema.mjs";
+import { readSettings } from "./load.ts";
+import { settingsSchema } from "./schema.ts";
 
 test("sending_hours: optional, each part with its value of before; a zone that is none and a start not before the end are refused in words", () => {
   /** @param {object} [sending_hours] */

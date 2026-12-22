@@ -11,7 +11,7 @@ import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 import { accountFor } from "./ownership.mjs";
 import { toIsoTime } from "./time.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 /**
  * @param {{ memberId: string, accounts: object[], threadId: string, unipileThreadId?: string|null, cursor?: string|null }} input

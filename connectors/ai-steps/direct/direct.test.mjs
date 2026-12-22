@@ -9,10 +9,10 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createChatStub } from "../../../server/ai/fixtures/chat-stub.mjs";
-import { readStep } from "../../../server/ai/step.mjs";
-import { loadConnector } from "../../../server/connectors/registry.mjs";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { runOutput } from "../../../server/connectors/contracts/ai-steps.mjs";
+import { readStep } from "../../../server/ai/step.ts";
+import { loadConnector } from "../../../server/connectors/registry.ts";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { runOutput } from "../../../server/connectors/contracts/ai-steps.ts";
 import create, { createDirectRunner, ENV } from "./index.mjs";
 import { startChatStandIn } from "./tests/chat-stand-in.mjs";
 

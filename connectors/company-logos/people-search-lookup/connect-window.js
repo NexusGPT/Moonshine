@@ -1,7 +1,7 @@
 /* The Connect window of the company-logos connector "people-search-lookup", built from the kit only
    (public/app/_kit/connect-kit.js). ctx: { state, brand, call(path, body), done(answer) }.
    It answers once: connected, failed with the reason in words, or closed. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the company pages for logos",

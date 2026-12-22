@@ -1,4 +1,4 @@
-/* Answering a conversation from the Inbox (reply-message.mjs) on a scratch database (the Inbox harness, state J13): the
+/* Answering a conversation from the Inbox (reply-message.ts) on a scratch database (the Inbox harness, state J13): the
    statement's own checks, as a send-message makes them, on real rows. The messaging connector is invented: no outside service.
    Invented data only.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/inbox/tests/reply-message-db.test.mjs */
@@ -6,7 +6,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addMessage } from "./_harness.mjs";
-import { replyMessage, keepServiceThread } from "../reply-message.mjs";
+import { replyMessage, keepServiceThread } from "../reply-message.ts";
 
 const LENA = "member-lena";
 const NOW = new Date("2026-12-21T10:00:00Z");
@@ -195,7 +195,7 @@ describe("a LinkedIn address written with capitals is the same person, in every 
   });
 
   it("the rules of contact every sequence step reads (contactRules) refuse the same person", async () => {
-    const { contactRules } = await import("../../../routes/v3/similar.mjs");
+    const { contactRules } = await import("../../../routes/v3/similar.ts");
     const { refusal } = await contactRules(s.db, NOW);
     assert.equal(
       await refusal({ url: "https://www.linkedin.com/in/ines" }),

@@ -1,6 +1,6 @@
 # The AI runner connector (kind `ai-steps`)
 
-A AI runner connector is the folder `connectors/ai-steps/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`ai-steps: <name>`). Its contract is `server/connectors/contracts/ai-steps.mjs` (zod shapes); this guide is written from it.
+A AI runner connector is the folder `connectors/ai-steps/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`ai-steps: <name>`). Its contract is `server/connectors/contracts/ai-steps.ts` (zod shapes); this guide is written from it.
 
 An AI runner answers one step for one input. The core reads the step folder (docs/ai-steps.md) and hands its prompt, schemas and cases to run(); a runner never reads a step folder itself. sample is true when the answer is not the model's own.
 
@@ -21,7 +21,7 @@ the output of one step for one input; sample true when the answer is not the mod
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

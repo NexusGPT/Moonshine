@@ -1,6 +1,6 @@
 // read-need and write-search go through the app's router over HTTP; the three
-// AI steps (read-need, write-keywords, check-keywords) are the FAKE step runner of _ai-fake-runner.mjs: no AI call. Invented texts only.
-// AI_ROUTE_FILE / CORE_CHECK_FILE=<absolute path> test other copies (beside this file, names starting with "_"; ai.mjs must import the
+// AI steps (read-need, write-keywords, check-keywords) are the FAKE step runner of _ai-fake-runner.ts: no AI call. Invented texts only.
+// AI_ROUTE_FILE / CORE_CHECK_FILE=<absolute path> test other copies (beside this file, names starting with "_"; ai.ts must import the
 // copy of the check for CORE_CHECK_FILE to matter).
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -9,17 +9,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startFake, useFake, envelope, callsOf, SEARCH_STEP, CORE_CHECK_STEP } from "./_ai-fake-runner.mjs";
-import { StepError } from "../../../ai/step.mjs";
-import { mapNeedSearch } from "./_ai-need-search.mjs";
-import { searchToFields } from "./_ai-search-fields.mjs";
+import { startFake, useFake, envelope, callsOf, SEARCH_STEP, CORE_CHECK_STEP } from "./_ai-fake-runner.ts";
+import { StepError } from "../../../ai/step.ts";
+import { mapNeedSearch } from "./_ai-need-search.ts";
+import { searchToFields } from "./_ai-search-fields.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const AI_FILE = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.mjs");
+const AI_FILE = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.ts");
 const AI = await import(pathToFileURL(AI_FILE).href);
-const CC = await import(pathToFileURL(process.env.CORE_CHECK_FILE || path.join(HERE, "_ai-core-check.mjs")).href);
-const WS = await import(pathToFileURL(path.join(HERE, "ai-write-search.mjs")).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.mjs")).href);
+const CC = await import(pathToFileURL(process.env.CORE_CHECK_FILE || path.join(HERE, "_ai-core-check.ts")).href);
+const WS = await import(pathToFileURL(path.join(HERE, "ai-write-search.ts")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.ts")).href);
 
 const TEXT =
   "Invented job: a bid manager in Ghent who writes tenders and answers appels d'offres for public works, with BIM; French required; a young team.";
@@ -59,7 +59,7 @@ const WRITER = {
   notes: ["Invented note."]
 };
 const LISTS = AI.languageLists();
-/** @import { NeedSearchAnswer } from "./_ai-need-search.mjs" */
+/** @import { NeedSearchAnswer } from "./_ai-need-search.ts" */
 /** @param {NeedSearchAnswer} [w] @param {string} [text] */
 const writerSearch = (w = WRITER, text = TEXT) => mapNeedSearch(w, text, LISTS).search;
 const V = (term, keep, reason = keep ? "ok" : "generic") => ({ term, keep, reason });
@@ -70,8 +70,8 @@ const keep = { error: console.error, log: console.log, warn: console.warn, info:
 before(async () => {
   fake = await startFake();
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-core-check-root-"));
-  fs.symlinkSync(AI_FILE, path.join(root, "ai.mjs"));
-  fs.symlinkSync(path.join(HERE, "ai-write-search.mjs"), path.join(root, "ai-write-search.mjs"));
+  fs.symlinkSync(AI_FILE, path.join(root, "ai.ts"));
+  fs.symlinkSync(path.join(HERE, "ai-write-search.ts"), path.join(root, "ai-write-search.ts"));
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
@@ -384,7 +384,7 @@ test("L7 fail open: a failed, malformed or dropping-all check keeps the writer's
   const cases = [
     ["failed", () => ({ status: 500, body: { error: { message: "invented failure" } } })],
     ["shape", () => ({ status: 200, body: envelope({ verdicts: "all" }) })],
-    /* an answer that is not JSON never reaches the check's reading: the runner's answer holds no output object (_ai-map.mjs askStep) */
+    /* an answer that is not JSON never reaches the check's reading: the runner's answer holds no output object (_ai-map.ts askStep) */
     ["failed", () => ({ status: 200, body: envelope("not json") })],
     [
       "dropped-all",
