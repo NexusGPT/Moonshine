@@ -14,6 +14,35 @@ test("no-casts: `as X` in TypeScript and JSDoc casts in JavaScript count; `as co
   assert.equal(one("no-casts", "/** @type {Person} */\nconst p = make();", "x.mjs"), 0);
 });
 
+test("no-casts: the JSDoc const cast is allowed, every other JSDoc cast counts, nested braces included", () => {
+  assert.equal(one("no-casts", 'const p = /** @type {const} */ (["a", "b"]);', "x.mjs"), 0);
+  assert.equal(one("no-casts", 'const p = /** @type {Const} */ (["a"]);', "x.mjs"), 1);
+  assert.equal(one("no-casts", "const p = /** @type {{ a: { b: string } }} */ (raw);", "x.mjs"), 1);
+  assert.equal(
+    one("no-casts", "f(/** @type {const} */ (a), /** @type {unknown} */ (/** @type {X} */ (b)));", "x.mjs"),
+    2
+  );
+});
+
+test("no-casts: words in comments and strings, and a namespace import, are no cast; a cast beside them is", () => {
+  const words = '/** One figure as a tile draws it. */\nimport type * as C from "./x";\nconst s = "b as Person";\n';
+  assert.equal(one("no-casts", words, "x.mts"), 0);
+  assert.equal(one("no-casts", `${words}const p = raw as C.Person;\nconst q = <C.Person>raw;`, "x.mts"), 2);
+  assert.equal(one("no-casts", 'const s = "/** @type {X} */ (y)"; // /** @type {X} */ (y)', "x.mjs"), 0);
+});
+
+test("no-any: the word in a comment or a string does not count; the type beside it does", () => {
+  const words = '/* In: any string. patch: any of f, g */\nconst s = "v: any";\n';
+  assert.equal(one("no-any", words, "x.mjs"), 0);
+  assert.equal(
+    one("no-any", `${words}/** In: any string. @param {any} v @param {any[]} w */\nconst f = (v, w) => v;`, "x.mjs"),
+    2
+  );
+  assert.equal(one("no-any", `${words}const g = (/** @type {any} */ v) => /** @type {any} */ (v);`, "x.mjs"), 2);
+  assert.equal(one("no-any", `${words}/** @typedef {{ v: any }} T */`, "x.mjs"), 1);
+  assert.equal(one("no-any", `${words}const h = (v: any) => v as any;`, "x.ts"), 2);
+});
+
 test("no-any and no-ts-ignore count each use; the probes folder is exempt from no-ts-ignore", () => {
   assert.equal(one("no-any", "function f(v: any): any[] {}\n/** @param {*} v */", "x.ts"), 3);
   assert.equal(one("no-ts-ignore", "// @ts-ignore\n// @ts-expect-error why", "x.ts"), 2);

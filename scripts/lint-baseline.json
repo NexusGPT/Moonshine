@@ -111,7 +111,6 @@
     "connectors/_lib/prism-client/call.mjs": 1,
     "connectors/company-logos/site/lib/reader.mjs": 1,
     "connectors/crm/boond/connector.test.mjs": 1,
-    "connectors/crm/boond/lib/call.mjs": 2,
     "connectors/messaging/unipile/connect-window.js": 2,
     "connectors/messaging/unipile/lib/client.mjs": 2,
     "connectors/people-search/nexus-similar/lib/linkdapi.test.mjs": 1,

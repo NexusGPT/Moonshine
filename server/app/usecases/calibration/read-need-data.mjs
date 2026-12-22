@@ -46,18 +46,27 @@ from n`;
 
 /**
  * @typedef {{ id: string, personAId: string, personBId: string, pick: 'a' | 'b' | 'unsure', memberId: string, at: string }} AnswerRow
- * @typedef {{ id: string, factor: string, importance: string, weight: number, setBy: 'model' | 'member' }} LevelRow
- * @typedef {{ person: any, marks: any[], factorMarks: any[] }} PersonRow
- * @typedef {{ needId: string, ownerMemberId: string, needText: string | null, clientName: string | null, criteria: { id: string, text: string, priority: string, factor: string | null }[],
+ * @typedef {import('../../domain/calibration/map-levels.mjs').Level} Level  a level row before it is stored
+ * @typedef {Level & { id: string }} LevelRow
+ * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.mjs').calibrationPersonSchema>} PersonRow
+ * @typedef {import('zod').infer<typeof import('../../../../src/contracts/screens/api-calibration.mjs').calibrationCriterionSchema>} CriterionRow
+ * @typedef {{ needId: string, ownerMemberId: string, needText: string | null, clientName: string | null, criteria: CriterionRow[],
  *   people: PersonRow[], answers: AnswerRow[], levels: LevelRow[], scores: { id: string, personId: string, value: number, calibratedAt: string | null }[] }} NeedData
  */
 
 /**
- * @param {{ query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> }} db  the database, or a transaction
+ * The database or a transaction; each query names the row its statement gives.
+ * @typedef {{ query: <Row>(text: string, params?: unknown[]) => Promise<{ rows: Row[] }> }} Db
+ * @typedef {Db & { transaction: <T>(fn: (tx: Db) => Promise<T>) => Promise<T> }} AppDb
+ */
+
+/**
+ * @param {Db} db
  * @param {{ memberId: string, role: string, teamId: string | null, needId: string | null }} scope
  * @returns {Promise<NeedData | null>} null when no need is visible to the caller
  */
 export async function readNeedData(db, { memberId, role, teamId, needId }) {
+  /** @type {{ rows: NeedData[] }} */
   const { rows } = await db.query(NEED_DATA_SQL, [memberId, role, teamId, needId]);
   return rows[0] ?? null;
 }
