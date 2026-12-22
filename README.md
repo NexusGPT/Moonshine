@@ -26,7 +26,7 @@ For the builder who forks it: every outside service sits behind a connector you 
   <img src="docs/assets/readme/plate-calibrate.jpg" width="830" alt="Calibration: two people side by side; the choices set the weights.">
 </p>
 
-<p align="center"><sub>The screens show invented demo data. A new installation starts on a smaller sample agency: one need and ten people.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
+<p align="center"><sub>The screens show invented demo data. A new installation starts on a smaller sample agency: one need and ten people.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The sign-in page shows his <a href="https://www.metmuseum.org/art/collection/search/438417">Two Men Contemplating the Moon</a> (The Metropolitan Museum of Art, Open Access). The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
 
 ## Run it
 
@@ -227,4 +227,3 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Security: [SECURITY.md](SECURITY.md).
 - Licence: MIT, see [LICENSE](LICENSE).
-- The Welcome photograph is a generated image.

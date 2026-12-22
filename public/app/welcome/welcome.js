@@ -40,45 +40,6 @@
     '"/></svg>';
   $("mark").innerHTML = mark("#ffffff");
   $("mark").style.display = "inline-flex";
-  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!still) {
-    const M = $("motes");
-    for (let i = 0; i < 9; i++) {
-      const m = document.createElement("i");
-      m.className = "mote";
-      m.style.left = 46 + Math.random() * 44 + "%";
-      m.style.top = 34 + Math.random() * 34 + "%";
-      m.style.setProperty("--dx", Math.random() * 60 - 30 + "px");
-      m.style.animationDuration = 9 + Math.random() * 9 + "s";
-      m.style.animationDelay = -Math.random() * 14 + "s";
-      const s = 3 + Math.random() * 4;
-      m.style.width = m.style.height = s + "px";
-      M.appendChild(m);
-    }
-    const L = document.querySelector(".l"),
-      cards = [...document.querySelectorAll(".card")],
-      glasses = [...document.querySelectorAll(".glass")];
-    L.addEventListener("pointermove", e => {
-      const r = L.getBoundingClientRect(),
-        x = (e.clientX - r.left) / r.width - 0.5,
-        y = (e.clientY - r.top) / r.height - 0.5;
-      cards.forEach((c, i) => {
-        c.style.setProperty("--ry", x * (7 + i * 2) + "deg");
-        c.style.setProperty("--rx", -y * (6 + i * 2) + "deg");
-      });
-      glasses.forEach(g => {
-        const b = g.getBoundingClientRect();
-        g.style.setProperty("--mx", e.clientX - b.left + "px");
-        g.style.setProperty("--my", e.clientY - b.top + "px");
-      });
-    });
-    L.addEventListener("pointerleave", () =>
-      cards.forEach(c => {
-        c.style.setProperty("--ry", "0deg");
-        c.style.setProperty("--rx", "0deg");
-      })
-    );
-  }
 
   /* ---- the five states (STATES.md): title, sentence, fields, one button, one quiet line, one link top right ---- */
   const F = {
@@ -420,11 +381,11 @@
       $("pname").textContent = brand.name;
       document.title = brand.name + " · Welcome";
     }
-    /* the accent of the settings file colours what the design draws in the moon colour (the words "your own.", the dots, the bars, the ring) */
+    /* the accent of the settings file colours what the design draws in the moon colour (the dot of the quiet line) */
     if (brand && /^#[0-9a-fA-F]{6}$/.test(String(brand.accent || "")))
       document.documentElement.style.setProperty("--moon", brand.accent);
     if (brand && brand.logo) $("mark").innerHTML = '<img src="' + esc(brand.logo) + '" alt="">';
-    /* the product's own name with no logo of the settings: the whole logo of brand/lockup.svg (the mark and the word), white on the photograph */
+    /* the product's own name with no logo of the settings: the whole logo of brand/lockup.svg (the mark and the word), white on the painting */
     if (brand && !brand.logo && brand.name === "Moonshine") {
       try {
         const r = await fetch("/brand/lockup.svg");

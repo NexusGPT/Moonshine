@@ -372,7 +372,7 @@
     "public/app/ui/team-list.js": 92,
     "public/app/ui/words.js": 22,
     "public/app/ui/writer-wait.js": 63,
-    "public/app/welcome/welcome.js": 93,
+    "public/app/welcome/welcome.js": 79,
     "sample/state/seed-sample.test.mjs": 12,
     "scripts/cases.mjs": 6,
     "scripts/cases.test.mjs": 4,

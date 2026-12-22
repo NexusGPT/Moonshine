@@ -227,7 +227,7 @@
     "public/app/ui/team-list.js": 13,
     "public/app/ui/words.js": 5,
     "public/app/ui/writer-wait.js": 4,
-    "public/app/welcome/welcome.js": 14,
+    "public/app/welcome/welcome.js": 13,
     "scripts/lib/source-text.mjs": 2,
     "scripts/scan-markers.mjs": 1,
     "server/app/adapters/providers/store.mjs": 5,
@@ -541,7 +541,7 @@
     "public/app/ui/lane-sequences.css": 125,
     "public/app/ui/lane-team.css": 136,
     "public/app/ui/screen.css": 222,
-    "public/app/welcome/welcome.css": 8
+    "public/app/welcome/welcome.css": 4
   },
   "lint/style/useConst": {
     "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 1,

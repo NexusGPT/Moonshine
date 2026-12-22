@@ -29,8 +29,8 @@ const SIGN_IN_ANSWER = {
   signUpClosed: SENT.closed
 };
 const OUTSIDE_NAMES = /\b(Google|GitHub|Microsoft|Okta|Auth0|Better Auth|Nexus|LinkedIn|Slack|Azure|Apple)\b/;
-// the left half's entrance (the cards come in, the bars fill, the score ring closes): its animations, by name
-const ENTRANCE = ["in", "grow", "ring"];
+// the left half's entrance: its animations, by name
+const ENTRANCE = ["in"];
 // Welcome's address, with the hash of a state (#team, #invited) or none
 const ON_WELCOME = /\/app\/welcome\/index\.html(#[a-z]+)?$/;
 
@@ -328,7 +328,7 @@ test("J31: Welcome, sign in and sign out", /** @param {Fixtures} f */ async ({ p
       await expect(p.locator("#go"), msg).toHaveText("Continue with Town Hall accounts");
       await expect(p.locator("#pname"), msg).toHaveText("Brivane Group");
       await expect(p, msg).toHaveTitle("Brivane Group · Welcome");
-      await expect(p.locator(".say em").first(), msg).toHaveCSS("color", "rgb(51, 170, 85)");
+      await expect(p.locator("html"), msg).toHaveCSS("--moon", "#33aa55");
       await p.close();
     }
   });
@@ -605,7 +605,7 @@ test("J31: Welcome, sign in and sign out", /** @param {Fixtures} f */ async ({ p
   });
 
   await step("J31#10", async () => {
-    // the cards' entrance runs once per page load: a fault, a refusal and a change of state never start it again
+    // the left half's entrance runs once per page load: a fault, a refusal and a change of state never start it again
     {
       const msg = "J31: expected: the entrance of the left half runs once";
       const p = await another();
@@ -615,7 +615,7 @@ test("J31: Welcome, sign in and sign out", /** @param {Fixtures} f */ async ({ p
         .poll(async () => (await entrance(p)).join(","), { message: msg, timeout: 15_000 })
         .toMatch(/^finished(,finished)*$/);
       const first = (await entrance(p)).length;
-      const LEFT = ".l .card, .l .bar i, .l .ring .fg";
+      const LEFT = ".l .in";
       await p.locator(LEFT).evaluateAll(es => {
         for (const e of es) e.setAttribute("data-j31-seen", "");
       });
@@ -629,34 +629,18 @@ test("J31: Welcome, sign in and sign out", /** @param {Fixtures} f */ async ({ p
       expect(await entrance(p), msg).toEqual(Array(first).fill("finished"));
       expect(
         await p.locator(LEFT).evaluateAll(es => es.length > 0 && es.every(e => e.hasAttribute("data-j31-seen"))),
-        `${msg} (the same cards, not drawn again)`
+        `${msg} (the same elements, not drawn again)`
       ).toBe(true);
       await p.close();
     }
-    // a person who asked for less motion: no drift, no floating cards, no light points, no sheen, no tilt under the pointer
+    // a person who asked for less motion: no entrance, nothing that moves
     {
       const msg = "J31: expected: with less motion asked for, nothing on Welcome moves";
       const p = await another();
       await p.emulateMedia({ reducedMotion: "reduce" });
       await p.goto(WEL());
       await expect(p.locator("#f h1"), msg).toBeVisible();
-      await expect(p.locator(".ph"), msg).toHaveCSS("animation-name", "none");
-      await expect(p.locator(".card .in2").first(), msg).toHaveCSS("animation-name", "none");
-      await expect(p.locator(".grain"), msg).toHaveCSS("animation-name", "none");
-      await expect(p.locator(".mote"), msg).toHaveCount(0);
-      expect(
-        await p
-          .locator(".card")
-          .first()
-          .evaluate(e => getComputedStyle(e, "::after").animationName),
-        msg
-      ).toBe("none");
-      await p.mouse.move(200, 300);
-      await p.mouse.move(400, 500, { steps: 5 });
-      expect(
-        await p.locator(".card").evaluateAll(es => es.map(e => getComputedStyle(e).getPropertyValue("--ry").trim())),
-        msg
-      ).toEqual(Array(await p.locator(".card").count()).fill(""));
+      expect(await p.evaluate(() => document.getAnimations().length), msg).toBe(0);
       await p.close();
     }
   });
