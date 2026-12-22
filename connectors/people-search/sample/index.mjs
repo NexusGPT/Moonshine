@@ -20,6 +20,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
+import { O01PLACES, start as readPlaces } from "../../../public/app/ui/li-places.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -50,6 +51,19 @@ function sectionValues() {
   );
 }
 const LISTS = sectionValues();
+/* the places the page's own picker offers beside the list ("Ghent, Flemish Region", li-places.js) are places too */
+readPlaces();
+/** @type {string[]} */
+const PICKED = O01PLACES.places.map((/** @type {[string, number]} */ p) => p[0]);
+for (const name of PICKED) LISTS.loc.values.set(name.toLowerCase(), name);
+/** The town of a place as written, without accents: "Liège, Walloon Region" and "Liege Metropolitan Area" are "liege".
+    @param {string} place */
+const townOf = place =>
+  place
+    .replace(/(,| Metropolitan Area).*/, "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
 
 const PEOPLE = roster.map(r => {
   const x = extra[r.id];
@@ -68,7 +82,11 @@ const PEOPLE = roster.map(r => {
     skills: [...x.skills],
     languages: x.speaks.map(([name, level]) => ({ name, level: level ?? null }))
   };
-  const facets = { ...x.facets, lang: profile.languages.map(l => l.name) };
+  const facets = {
+    ...x.facets,
+    lang: profile.languages.map(l => l.name),
+    loc: [...(x.facets.loc ?? []), ...PICKED.filter(name => townOf(name) === townOf(r.location))]
+  };
   const held = Object.fromEntries(SECTIONS.map(s => [s, new Set((facets[s] ?? []).map(v => v.toLowerCase()))]));
   const text = [
     profile.name,

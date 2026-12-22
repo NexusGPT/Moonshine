@@ -115,6 +115,22 @@ test("a value a person holds finds that person; two sections narrow, two values 
   );
 });
 
+test("a place the page's picker offers finds the people of that town", async () => {
+  const c = await load();
+  for (const [place, town] of [
+    ["Ghent, Flemish Region", "Ghent"],
+    ["Ghent Metropolitan Area", "Ghent"],
+    ["Liège, Walloon Region", "Liege"]
+  ]) {
+    const { people } = await c.search({ sections: { loc: [place] } });
+    assert.deepEqual(
+      [...new Set(people.map((/** @type {{ location: string }} */ p) => p.location))],
+      [`${town}, Belgium`],
+      place
+    );
+  }
+});
+
 test("keywords match the headline, the titles and the skills; a section or a value not in the lists is refused as invalid", async () => {
   const c = await load();
   const planners = (await c.search({ sections: {}, keywords: "planner" })).people.map(p => p.id);

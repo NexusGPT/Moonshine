@@ -1431,7 +1431,7 @@ export function start() {
     /* A place or a language goes to the count as the Searches screen sends it (screen-searches.js listVal): a value of the people search's
      own list ("Antwerp" is "Antwerp Area, Belgium") or a place the picker offers, as written; any other value is left out of the count
      and named in the count's tip. */
-    const lcList = (sec, v) => O01LISTVAL(sec, v);
+    const lcList = (/** @type {string} */ sec, /** @type {string} */ v) => O01LISTVAL(sec, v);
     const lcFields = s => {
       const f = sFields(s),
         out = [];
@@ -1500,7 +1500,7 @@ export function start() {
         Promise.all([ps, crm]).then(([p, c]) => {
           if (LC.sig !== sig) return;
           Object.assign(LC, { ps: p.n, crm: c, busy: false, why: p.why || "" });
-          redraw(K);
+          if (!S.pop) redraw(K); /* a window is open: drawn when it closes, never over what is typed in it */
         });
       }, 400);
     }

@@ -14,6 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (ctx, f) => vm.runInContext(scriptOf(path.join(HERE, f)), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
    people search's lists (lists.js), when a test names them */
+/** @param {Record<string, any>} [o] */
 function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [], picker = false } = {}) {
   const X = { needs, searches, groups: [] };
   const win = {
@@ -333,6 +334,20 @@ test("the default place goes to the people search as a typed place does, a value
   assert.deepEqual(placesOf(w, S(1)), { locations: [], loc: null }, "not on the list: no place is sent");
   assert.equal(chipOf(w, S(1)), null);
   assert.match(w.O01RUNWHY.used(K, S(1)), /Not used by this search: Invented Town \(the need's place\)\./);
+});
+
+test("a town the list does not hold goes under the picker's name for it, written alone or with its country; the list's own value first", () => {
+  const w = page({ picker: true, needs: [{ need: "Invented planner", place: "Ghent" }], searches: [{ need: 0 }] }),
+    sent = (/** @type {string} */ v) => placesOf(w, { crit: crit({ titles: ["Planner"], loc: [v] }) }).locations;
+  assert.deepEqual(sent("Ghent"), ["Ghent, Flemish Region"]);
+  assert.deepEqual(sent("ghent, Belgium"), ["Ghent, Flemish Region"]);
+  assert.deepEqual(sent("Antwerp"), ["Antwerp Area, Belgium"]);
+  assert.deepEqual(sent("Invented Town"), []);
+  assert.deepEqual(
+    placesOf(w, { crit: crit({ titles: ["Planner"] }), at: 0 }).locations,
+    ["Ghent, Flemish Region"],
+    "a need's own place"
+  );
 });
 
 test("a place the picker offered is used as written, whatever the page's own place list holds: never named as not used", async () => {

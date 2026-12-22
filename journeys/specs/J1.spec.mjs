@@ -440,6 +440,13 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     ).toBe(true);
     state.keyBoxes += await keyBoxCount();
     expect(state.keyBoxes, msg).toBe(0);
+    // the Searches page counts the people the first run put in the need: the search's own line, the same number as the need's table
+    const inTable = await page.locator("[data-t-row]").count();
+    await page.goto(new URL("/app/ui/index.html?view=o01-searches", page.url()).href);
+    await expect(
+      page.locator(".o01sr-row").filter({ hasText: state.needName }).locator(".o01sr-fd b"),
+      "J1: expected: the need's search counts its people"
+    ).toHaveText(String(inTable));
     await state.db.close();
   });
 });

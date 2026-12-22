@@ -279,6 +279,9 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     ).toHaveCount(0);
   });
 
+  // the live count of the search J29#6 puts in place, held until J29#7 has typed: it then answers while the window is open
+  let answerCount = () => {};
+  const held = new Promise(r => (answerCount = () => r(undefined)));
   await step("J29#6", async () => {
     const m = "J29: expected: the search is replaced";
     // signed J29.6: "Or start over from" › "A prompt" on the card of a drafted search (a need with a job description, as in J29.1)
@@ -298,6 +301,10 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(".o01sheet"), m).toContainText("quessmoor-store-brief.pdf");
     await expect(page.locator(".o01sheet"), m + " (the filters detected)").toContainText(/Bruges/);
     await expect(page.locator(".o01sheet").getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
+    await page.route("**/api/v3/people-search/count", async r => {
+      await held;
+      await r.continue();
+    });
     await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await expect(chipOf("location", "Bruges"), m).toHaveCount(1);
@@ -311,6 +318,11 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await hit(page.locator('[data-s-pop="boolean"]'), m, "click");
     await expect(page.locator(sel("popSheet")), m).toBeVisible();
     await hit(page.locator(".o01sheet textarea").first(), m, "fill", boolean);
+    const counted = page.waitForResponse("**/api/v3/people-search/count");
+    answerCount();
+    await counted;
+    await page.waitForTimeout(300); // the page takes the count
+    await expect(page.locator(".o01sheet textarea").first(), m + " (what was typed stays)").toHaveValue(boolean);
     await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await hit(page.locator(sel("seg")).filter({ hasText: "Boolean" }), m, "click");
