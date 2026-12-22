@@ -46,7 +46,7 @@ async function within(runStep, input, /** @type {number} */ timeoutMs) {
 }
 
 /** @param {{ runStep?: RunStep, runTask?: (step: string, input: JudgeInput, options: { schema: unknown, timeoutMs: number }) => Promise<unknown>,
-      ctx: NeedContext, person: SearchPerson, asOf: string }} args
+      ctx: Pick<NeedContext, "needTitle" | "criteria">, person: Parameters<typeof profileLines>[0], asOf: string }} args
     @returns {Promise<{ marks: object[], traits: object[], factorMarks: object[], reasonLine: string, sample: boolean }>} */
 export async function judgeProfile({ runStep = stepRunner, runTask, ctx, person, asOf }) {
   /* A port runTask(step, input, { schema, timeoutMs }) answers the output itself, checked against the schema it is given. */

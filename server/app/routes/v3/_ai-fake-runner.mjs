@@ -18,7 +18,7 @@ import { useStepRunner } from "./_ai-map.mjs";
 /** @import { Route } from "../../router.mjs" */
 /** One call the fake saw. @typedef {{ step: string, input: { [key: string]: unknown }, body: { input: { [key: string]: unknown } } }} Seen */
 /** What a test makes the fake answer. @typedef {{ delayMs?: number, throws?: unknown, output?: unknown, sample?: boolean, status?: number,
-      body?: string | { data?: { output?: unknown }, output?: unknown, sample?: boolean } }} Reply */
+      body?: string | { data?: { output?: unknown }, output?: unknown, sample?: boolean, error?: { message?: string } } }} Reply */
 /** @typedef {{ seen: Seen[], reply: (seen: Seen) => Reply | null | undefined | Promise<Reply | null | undefined>, close?: () => Promise<void> }} Fake */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

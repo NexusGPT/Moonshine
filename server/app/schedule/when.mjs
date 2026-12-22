@@ -136,7 +136,7 @@ export const zonePlace = zone => zone.slice(zone.lastIndexOf("/") + 1).replaceAl
     One person's run of a sequence: the records of the steps taken so far, and whether they stopped or accepted the invitation.
     @typedef {{ stopped?: unknown, accepted?: boolean, wait?: string, held?: string, steps?: { [step: number]: StepRecord | undefined } }} Run
     A sequence as the Sequences screen stores it (an item of x.sequences.list); only the steps are read here.
-    @typedef {{ steps?: { d?: number | string, cond?: boolean }[] }} SequenceShape */
+    @typedef {{ steps?: { d?: number | string, cond?: string | boolean }[] }} SequenceShape */
 
 /* The next step of a run once its day has come, { i, cond }, else null. */
 /** @param {SequenceShape | null | undefined} sequence @param {Run | undefined} run @param {Date} now @param {Hours} hours @param {(record: StepRecord | undefined) => boolean} counts */

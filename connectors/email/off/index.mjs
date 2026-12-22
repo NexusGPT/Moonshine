@@ -7,7 +7,8 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
 export const OFF_WORDS = "e-mail is off: the app sends no e-mail";
 
-export default {
+/** @type {import("../../../server/connectors/contracts/email.mjs").EmailConnector} */
+const off = {
   label: "No e-mail: the app sends none",
   off: true,
   connect: { test: async () => ({ state: "connected" }) },
@@ -15,3 +16,4 @@ export default {
     throw new ConnectorError("not-connected", OFF_WORDS);
   }
 };
+export default off;

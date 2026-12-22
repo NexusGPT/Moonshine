@@ -89,12 +89,9 @@ export function readStepDir(/** @type {string} */ dir, name = path.basename(dir)
   return { name, dir, prompt, inputSchema, outputSchema, cases };
 }
 
-/** The runner of a step: --runner, else ai_steps.<step>.runner of the settings, else connectors.ai-steps. */
-export function runnerOf(
-  /** @type {string} */ step,
-  /** @type {Settings | null | undefined} */ settings,
-  /** @type {string | undefined} */ override
-) {
+/** The runner of a step: --runner, else ai_steps.<step>.runner of the settings, else connectors.ai-steps.
+    @param {string} step @param {Settings | null | undefined} settings @param {string} [override] */
+export function runnerOf(step, settings, override) {
   return override || settings?.ai_steps?.[step]?.runner || settings?.connectors?.["ai-steps"] || "canned";
 }
 

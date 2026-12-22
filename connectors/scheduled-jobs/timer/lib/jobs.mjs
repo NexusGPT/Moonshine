@@ -28,7 +28,7 @@ import { STATE_SQL } from "../../../../server/app/crm-copy/schema.mjs";
 /** One job of the timer. @typedef {{ name: string, everyMinutes: number }} Job */
 /** What start() is given. @typedef {{ jobs: Job[], run: (name: string) => Promise<import("../../../../server/connectors/contracts/scheduled-jobs.mjs").JobResult> }} StartInput */
 /** The lease document of one due time. @typedef {{ due: number, holder: string, state: "running" | "done" | "failed", leasedAt: number, until: number, finishedAt?: number, note?: string }} Lease */
-/** The part of the database the timer uses. @typedef {{ query: (text: string, params?: unknown[]) => Promise<{ rows: Array<{ [column: string]: unknown }>, rowCount?: number | null }> }} Pg */
+/** The part of the database the timer uses. @typedef {{ query: <R extends { [column: string]: unknown }>(text: string, params?: unknown[]) => Promise<{ rows: R[], rowCount?: number | null }> }} Pg */
 
 export const LEASE_PREFIX = "@server/timer-lease.";
 export const WRITER = "scheduled-jobs/timer";
@@ -98,7 +98,9 @@ function leaseStore(/** @type {Pg | null} */ db) {
     },
     async read(/** @type {string} */ key) {
       await ready();
-      return (await db.query("select value from app_state where key = $1", [key])).rows[0]?.value ?? null;
+      /** @type {{ rows: { value: Lease | null }[] }} */
+      const { rows } = await db.query("select value from app_state where key = $1", [key]);
+      return rows[0]?.value ?? null;
     }
   };
 }

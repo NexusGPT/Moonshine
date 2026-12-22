@@ -618,6 +618,8 @@ export interface Needs {
 
 /* ---------- the store (ui/store.js) ---------- */
 export interface Store {
+  /** draws the line that says what could not be read or saved */
+  showLine(): void;
   /** the live document of a key; the seed is used when the database holds none, or another version */
   get<T>(key: string, seed: () => T, version?: number): T;
   get<T>(key: string, seed: T, version?: number): T;

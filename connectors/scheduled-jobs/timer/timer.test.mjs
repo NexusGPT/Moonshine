@@ -68,16 +68,16 @@ test("a run that throws or answers a wrong shape is kept as failed; the timer go
   });
   clock.t = 1_000;
   await t.tick();
-  assert.deepEqual((await t.leaseOf("flaky-invented")).state, "failed");
+  assert.deepEqual((await t.leaseOf("flaky-invented"))?.state, "failed");
   clock.t = 2_000;
   await t.tick();
   const second = await t.leaseOf("flaky-invented");
-  assert.equal(second.state, "failed");
-  assert.match(second.note, /wrong shape/);
+  assert.equal(second?.state, "failed");
+  assert.match(String(second?.note), /wrong shape/);
   clock.t = 3_000;
   await t.tick();
   const third = await t.leaseOf("flaky-invented");
-  assert.deepEqual([third.state, third.note, third.due], ["done", "fine", 3_000]);
+  assert.deepEqual([third?.state, third?.note, third?.due], ["done", "fine", 3_000]);
   await t.stop();
 });
 

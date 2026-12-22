@@ -12,7 +12,7 @@
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
    A connector's error is said in this file's words (SAY_REPLY); its own message goes to the log only. */
 
-/** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** @import { Publish } from "../types.ts" */
 /** @import { RuleOfContact } from "../outreach/block-sql.mjs" */
 /** The messaging connector (its contract's own type): reply() is optional.
@@ -68,7 +68,7 @@ const ERROR_OF = {
 
 /** Keep the service's thread of a conversation (and the account it is on): the messaging events job, when a reply lands. */
 export async function keepServiceThread(
-  /** @type {Database} */ db,
+  /** @type {Queryable} */ db,
   /** @type {string} */ threadId,
   /** @type {{ threadId: string, accountId: string }} */ { threadId: serviceThread, accountId }
 ) {
@@ -76,7 +76,7 @@ export async function keepServiceThread(
 }
 
 /**
- * @param {{ db: Database, publish: Publish, messaging: Messaging | null }} ports
+ * @param {{ db: Queryable, publish: Publish, messaging: Pick<Messaging, "reply"> | null }} ports
  * @param {{ memberId: string, teamId?: string | null, threadId: string, text: string, key: string, now?: Date }} input
  * @returns {Promise<{ changes: object[], sendMode: "live" | "dry run" }>}
  */

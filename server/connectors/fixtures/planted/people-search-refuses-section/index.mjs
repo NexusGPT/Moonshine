@@ -6,8 +6,8 @@ import { ConnectorError } from "../../../errors.mjs";
 export default {
   ...base,
   label: "Planted people-search (people-search-refuses-section)",
-  search: async (q = {}) => {
-    if (q.sections && q.sections.loc) throw new ConnectorError("invalid", "this search takes no location");
+  search: async (/** @type {Parameters<typeof base.search>[0]} */ q) => {
+    if (q?.sections?.loc) throw new ConnectorError("invalid", "this search takes no location");
     return base.search(q);
   }
 };

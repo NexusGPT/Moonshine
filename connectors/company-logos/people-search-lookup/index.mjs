@@ -64,7 +64,7 @@ export default function create({ settings = null, env = process.env, execute, fe
         }
       }
     },
-    async find(/** @type {{ company?: unknown } | null | undefined} */ input) {
+    async find(/** @type {{ company?: unknown, site?: unknown } | null | undefined} */ input) {
       const company = typeof input?.company === "string" ? input.company.trim() : "";
       if (!company) throw new ConnectorError("invalid");
       if (off) throw new ConnectorError("not-connected", SWITCH_OFF);

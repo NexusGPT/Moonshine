@@ -140,10 +140,10 @@ export const routes = [
         const v2 = again.reason ? null : checkAnswer(sentence, again.out, FIELDS);
         const lost2 = v2?.ok ? lostParts(v2.dropped) : null;
         const kept = lost2 !== null && lost2 < lost1 ? "second" : "first";
-        if (kept === "second") v = v2;
+        if (v2?.ok && kept === "second") v = v2;
         const second = again.reason
           ? `failed (${again.reason})`
-          : !v2.ok
+          : v2 && !v2.ok
             ? `unreadable (${v2.fault})`
             : `lost ${lost2}`;
         console.error(

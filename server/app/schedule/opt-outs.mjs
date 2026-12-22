@@ -18,7 +18,7 @@
       service keeps an entry already there as it is, and asks no credits for it). A parked entry stays parked.
    Nothing is ever taken off the list, neither here nor at the service. */
 
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
 /** @import { MessagingConnector } from "../../connectors/contracts/messaging.mjs" */
 /** @import { Entry } from "../usecases/outreach/opt-out-outbox.mjs" */
 import { handleOfValue } from "../found/identity.mjs";
@@ -54,7 +54,7 @@ const KEY_REFUSED = "the messaging connection's key was refused or is missing";
 const REFUSED = (/** @type {number} */ n) => `the messaging service refused their address ${n} times`;
 
 /**
- * @param {{ db: Database, messaging: MessagingConnector, crm?: { mode?: string }, now?: Date }} o
+ * @param {{ db: Queryable, messaging: Partial<Pick<MessagingConnector, "connect" | "optOut" | "listOf">>, crm?: { mode?: string }, now?: Date }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) {

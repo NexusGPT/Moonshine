@@ -10,7 +10,7 @@
    never overwrite each other's entries.
    shortcut: one row holds every entry (about 200 bytes each); move it to a table of its own past some thousands of people said no. */
 
-/** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 /** One "no" of the outbox, by LinkedIn handle.
     @typedef {{ at: string, why: string, state: string, tries: number, nextAt: string | null, list?: string, sentAt?: string, parkedAt?: string, reason?: string }} Entry */
 import { handleOfValue } from "../../found/identity.mjs";
@@ -42,7 +42,7 @@ export async function recordSaidNo(db, { url, why, at = new Date(), by = "app" }
 }
 
 /** Every entry, by handle ({} when there is none). */
-export async function readOutbox(/** @type {Database} */ db) {
+export async function readOutbox(/** @type {Queryable} */ db) {
   /** @type {Rows<{ value: { entries?: { [handle: string]: Entry } } }>} */
   const { rows } = await db.query("select value from app_state where key = $1", [OUTBOX_KEY]);
   const e = rows[0]?.value?.entries;
@@ -51,7 +51,7 @@ export async function readOutbox(/** @type {Database} */ db) {
 
 /** Write one entry as given (its delivery moved). */
 export async function setEntry(
-  /** @type {Database} */ db,
+  /** @type {Queryable} */ db,
   /** @type {string} */ handle,
   /** @type {Entry} */ entry,
   by = "app"

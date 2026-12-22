@@ -684,7 +684,7 @@ export function start() {
       if (root.querySelector("[data-cl2r-note]") || root.querySelector("[data-cl2r-nchip]")) applyNotes(root);
       root.addEventListener("click", e => {
         const t = e.target;
-        if (!t.closest) return;
+        if (!(t instanceof Element)) return;
         let el;
         const c = cur();
         if (!c.rec) return;
@@ -774,7 +774,7 @@ export function start() {
       });
       root.addEventListener("input", e => {
         const t = e.target;
-        if (!t.matches) return;
+        if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement)) return;
         if (t.matches("[data-cl2r-cq]")) {
           S.cq = t.value;
           applyContacts(root);
@@ -786,7 +786,7 @@ export function start() {
       });
       root.addEventListener("keydown", e => {
         const t = e.target;
-        if (!t.matches) return;
+        if (!(t instanceof Element)) return;
         if (e.key === "Escape" && t.matches("[data-cl2r-ntext],[data-cl2r-ntitle]")) {
           e.stopPropagation();
           e.preventDefault();
@@ -797,7 +797,7 @@ export function start() {
           e.preventDefault();
           S.cfind = false;
           S.cq = "";
-          t.value = "";
+          if (t instanceof HTMLInputElement) t.value = "";
           root.querySelector(".o01cl2r-fi").hidden = true;
           return applyContacts(root);
         }
@@ -813,8 +813,8 @@ export function start() {
       });
       root.addEventListener("change", e => {
         const t = e.target;
-        if (t.matches && t.matches("[data-cl2r-input]")) {
-          const fl = [...t.files];
+        if (t instanceof HTMLInputElement && t.matches("[data-cl2r-input]")) {
+          const fl = [...(t.files ?? [])];
           t.value = "";
           if (fl.length) addFiles(cur(), root, fl);
         }

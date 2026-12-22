@@ -27,7 +27,7 @@ export type Payload<S extends z.ZodType<{ data: unknown }>> = z.output<S>["data"
 export type CrmPort = ReturnType<typeof import("../../../src/contracts/crm-connector.mjs").createCrmPort>;
 
 /** What a use case hands the stream: the person's id and one event of the contract (stream/hub.mjs publish). */
-export type Publish = (personId: string, event: { event?: string; payload?: unknown }) => unknown;
+export type Publish = (personId: string, event: { event: string; payload: object }) => unknown;
 
 /** What a need action receives: the database, the caller's member id, the parsed input, the stream and the moment. */
 export type NeedArgs<I> = { db: Database; memberId: string; input: I; publish?: Publish; now?: Date | string | number };

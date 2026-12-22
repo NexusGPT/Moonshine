@@ -270,7 +270,7 @@ const MARK = {
     @returns {{ scores: Array<{ name: string, status: string, score: number, sure: string, why: string, evidence: string[] }>, total: number | null, reasonLine: string | null, traits: string[] }} */
 export function mapScorePerson(
   /** @type {z.infer<typeof Tasks.judgeProfileOutputSchema>} */ out,
-  /** @type {z.infer<typeof Tasks.judgeProfileInputSchema>} */ input,
+  /** @type {{ criteria: { id: string, text: string }[], profileLines: string[] }} */ input,
   /** @type {ScreenCriterion[] | undefined} */ criteria
 ) {
   const marks = list(out?.marks),

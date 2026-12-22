@@ -22,7 +22,7 @@ const pg = createRequire(import.meta.url)("pg");
 const NO_DATABASE = "no database: set DATABASE_URL so that two server processes never run one due job twice";
 const NO_ANSWER = "the database did not answer: check DATABASE_URL and that the database server runs";
 
-/** @param {{ env?: Env, db?: Pg | null }} [given] */
+/** @param {Pick<import("../../../server/connectors/contracts/_shapes.mjs").Given, "settings" | "env" | "db">} [given] */
 export default function create({ env = process.env, db = null } = {}) {
   /** @type {(Pg & { end: () => Promise<void>, on: (event: string, listener: () => void) => void }) | null} */
   let own = null;

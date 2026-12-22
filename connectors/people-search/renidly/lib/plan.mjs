@@ -177,11 +177,10 @@ const uniqi = xs => {
 /** The company size buckets of the screen (LIST_MAP.csize of people-search.mjs) as employee ranges [min, max|null].
     @param {string} v @returns {[number, number | null] | null} */
 function sizeRange(v) {
-  /** @type {Record<string, string | null>} */
   const buckets = LIST_MAP.csize;
   const t = String(v).trim(),
     mapped = Object.hasOwn(buckets, t) ? buckets[t] : t;
-  if (mapped == null) return null;
+  if (typeof mapped !== "string") return null;
   const n = (/** @type {string} */ x) => Number(String(x).replace(/[,.\s]/g, ""));
   let m = /^(\d[\d,.]*)\s*(?:-|to)\s*(\d[\d,.]*)/i.exec(mapped);
   if (m) return [n(m[1]), n(m[2])];

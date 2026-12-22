@@ -187,7 +187,7 @@
     "public/app/ui/calib-dock.js": 17,
     "public/app/ui/calib-engine.js": 3,
     "public/app/ui/calib-profile.js": 4,
-    "public/app/ui/client-tabs-records.js": 15,
+    "public/app/ui/client-tabs-records.js": 14,
     "public/app/ui/client-tabs.js": 32,
     "public/app/ui/copy-sample.js": 3,
     "public/app/ui/copy.js": 5,
@@ -279,7 +279,6 @@
     "server/app/usecases/people/read-candidate.mjs": 1,
     "server/app/usecases/settings/me.mjs": 1,
     "server/app/usecases/team/add-client.mjs": 1,
-    "server/connectors/fixtures/planted/people-search-refuses-section/index.mjs": 1,
     "server/connectors/registry.mjs": 2
   },
   "lint/correctness/noConstantCondition": {

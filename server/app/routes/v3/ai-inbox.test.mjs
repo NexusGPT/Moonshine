@@ -80,7 +80,7 @@ test("a reply: the read-reply step reads it; the answer is the reading and sampl
   const [one] = callsOf(fake, "read-reply");
   assert.deepEqual(Object.keys(one.input).sort(), ["channel", "files", "needs", "reply", "thread", "today"]);
   assert.equal(one.input.reply, REPLY.reply);
-  assert.match(one.input.today, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(String(one.input.today), /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("a reply equal to a case's input answers sample false", async () => {

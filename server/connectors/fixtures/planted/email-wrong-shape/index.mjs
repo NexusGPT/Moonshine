@@ -5,5 +5,5 @@ import base from "../../email/index.mjs";
 export default {
   ...base,
   label: "Planted e-mail (email-wrong-shape)",
-  send: async (/** @type {Parameters<typeof base.send>[0]} */ { to }) => ({ id: "planted-1", to })
+  send: async (/** @type {{ to: string }} */ { to }) => ({ id: "planted-1", to })
 };

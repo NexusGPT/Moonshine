@@ -68,12 +68,14 @@ function rows({
   };
   return { ...t, query };
 }
-/** A messaging connector whose reply() answers `answer` (or throws it) and records what it was asked. */
+/** A messaging connector whose reply() answers `answer` (or throws it) and records what it was asked.
+    @param {{ id: string, state: "sent" | "dry-run" } | Error} [answer] */
 const messaging = (answer = { id: "msg_svc_1", state: "sent" }) => {
+  /** @type {object[]} */
   const asked = [];
   return {
     asked,
-    reply: async input => {
+    reply: async (/** @type {object} */ input) => {
       asked.push(input);
       if (answer instanceof Error) throw answer;
       return answer;

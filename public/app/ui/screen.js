@@ -1,5 +1,7 @@
 /* Moonshine version on the Juicebox structure, in the Moonshine look. One version per screen.
    Screens: o01-home (dashboard, no chat box) · o01-search (start of a search: sentence box, six checks, four other ways). */
+/** @import { AiRead, BoxAnswer, BoxPiece, BoxState, SearchUi } from "../../../src/screen-types-search.ts" */
+/** @typedef {import("./screen-search-read.js").Writer} Writer */
 /** @import { App, Counts, Member, Need, Needs, Screen, SearchField } from "../../../src/screen-types.ts" */
 /** @typedef {{ client: string, mine?: boolean, days?: number }} HomeView */
 import { AppStore } from "./store.js";
@@ -478,11 +480,18 @@ export function start() {
      *   ovClean?: number,
      *   reading?: number,
      *   hyd?: number,
-     *   openGrp?: null,
+     *   openGrp?: string | null,
      *   fly?: { text: string; ctl: AbortController; tm: ReturnType<typeof setTimeout>; wt: ReturnType<typeof setTimeout>; } | null,
      *   svcWait?: boolean,
      *   svcNo?: boolean,
      *   svcT?: ReturnType<typeof setTimeout>,
+     *   svc?: BoxAnswer | null,
+     *   svcSent?: string,
+     *   read?: (Writer & { sample?: boolean, way?: string, when?: string, employer?: string, sim?: { max?: number } }) | null,
+     *   jdq?: string | null,
+     *   bo?: { st: string, reason?: string, rows: { [key: string]: string }[], on: number | null, copy?: boolean, text?: string } | null,
+     *   ex?: Set<string>,
+     *   last?: string,
      *   pt?: ReturnType<typeof setTimeout>
      * }} MState
      */
@@ -751,6 +760,7 @@ export function start() {
         yrspos: "Years in the role"
       };
     /* the page state of the box (never saved): the open menu, the piece the keyboard is on, the ringed pieces, the quiet line and its Undo */
+    /** @type {BoxState} */
     const B = { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], box: null };
     const resetB = () => {
       Object.assign(B, { menu: null, kf: -1, ring: null, done: null, undo: null, mi: 0, items: [], av: false });
@@ -1227,6 +1237,7 @@ export function start() {
     /* scores of the open need only once its assessment criteria are confirmed; before that the order of the list */
     const byScore = (/** @type {App} */ K, /** @type {Needs} */ X) =>
       X.critOK() ? [...K.P].sort((a, b) => X.scoreOf(b) - X.scoreOf(a)) : [...K.P];
+    /** @returns {SearchUi} */
     const SR = () => AppStore.get("ui.search", { pick: null }, 1);
     /* One draft per need
      (ui.search.byNeed, by the need's key) and one for the general New search (ui.search.q, as before); both stay after a reload.

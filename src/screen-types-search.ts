@@ -326,3 +326,75 @@ declare global {
     lucide?: { createIcons(options?: object): void };
   }
 }
+
+/** A piece of the sentence in the search box: a field the service or the box found, at a..b of the text. */
+export interface BoxPiece {
+  key: string;
+  a: number;
+  b: number;
+  src?: string;
+  unsure?: string;
+}
+
+/** The compact menu of the search box: the piece (a) or the field (k) it is open on. */
+export interface BoxMenu {
+  view: string;
+  q: string;
+  from: string;
+  a?: number;
+  k?: string;
+  focus?: boolean;
+}
+
+/** The page state of the search box (never saved). */
+export interface BoxState {
+  menu: BoxMenu | null;
+  /** the piece the keyboard is on */
+  kf: number;
+  ring: string[] | null;
+  ringK?: string | null;
+  done: { t: string; soft?: number; find?: number } | null;
+  undo: { q: string; ov: string; force: string; ex?: string[] } | null;
+  mi: number;
+  items: { act: string; k?: string; v?: string }[];
+  box: Element | null;
+  av?: boolean;
+  selFn?: ((e: Event) => void) | null;
+  pump?: (now?: boolean) => void;
+  paint?: () => void;
+}
+
+/** What the sentence service answered for the box: its fields, and what its next question hands back. */
+export interface BoxAnswer {
+  text?: string;
+  fields?: { field: string; type?: string; text: string; unsure?: string }[];
+  identified?: object[];
+  session?: string;
+}
+
+/** The settings of the Find similar window for one need. */
+export interface SimilarSettings {
+  seeds: { t: string; id?: string; name?: string; url?: string }[] | null;
+  ed: { [key: string]: string[] };
+  off: { [key: string]: boolean | number };
+  depth: number;
+  max: number;
+  dflt?: boolean;
+  used?: object | null;
+}
+
+/** ui.search: what New search keeps over a reload. */
+export interface SearchUi {
+  pick: string[] | null;
+  /** by the words of a piece: its field, mark removed, kept */
+  ov?: { [words: string]: { k?: string; rm?: number | boolean; keep?: number | boolean; excl?: number | boolean } };
+  /** the values a person picked: field and words */
+  force?: { k: string; t: string }[];
+  avail?: { now: boolean; soon: boolean; days: number };
+  byNeed?: { [need: string]: string };
+  sim?: { [need: string]: SimilarSettings };
+  q?: string;
+  bool?: string;
+  src?: string[];
+  presets?: object[];
+}

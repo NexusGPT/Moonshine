@@ -60,7 +60,8 @@ export async function savePreference(db, { memberId, input }) {
     const before = rows[0];
     const after = { ...before };
     for (const f of PREFERENCE_FIELDS)
-      if (input[f] !== undefined) after[f] = f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f];
+      if (input[f] !== undefined)
+        Object.assign(after, { [f]: f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f] });
     preferenceSchema.parse(after);
     await tx.query(
       "update preference set signature = $2, language = $3, sending_hours = $4, weekly_targets = $5, alerts = $6, quiet_hours = $7 where id = $1",
