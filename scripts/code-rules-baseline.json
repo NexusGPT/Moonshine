@@ -134,7 +134,7 @@
     "server/settings/schema.mjs": 1,
     "src/contracts/base.d.mts": 1,
     "src/contracts/base.mjs": 1,
-    "src/contracts/records.d.mts": 3
+    "src/contracts/records.d.mts": 1
   },
   "no-casts": {
     "scripts/check-code-rules.mjs": 1,
