@@ -24,5 +24,5 @@ test("no People read names the table screen_change or the assistant's city filte
 });
 
 test("the contract of the People list has no appliedChange field", () => {
-  assert.doesNotMatch(read("../../src/contracts/screens/api-people.mjs"), /appliedChange/);
+  assert.doesNotMatch(read("../../src/contracts/screens/api-people.ts"), /appliedChange/);
 });

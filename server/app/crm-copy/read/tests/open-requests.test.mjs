@@ -432,7 +432,7 @@ test("7 the code makes no call outside the database: a wired CRM is never called
         "../../adapters/crm/v3/codes.mjs",
         "../../adapters/crm/v3/map-common.mjs",
         "../common.mjs",
-        "../../../../src/contracts/crm-connector.mjs"
+        "../../../../src/contracts/crm-connector.ts"
       ].includes(f)
     ),
     `open-requests.mjs imports ${from.join(", ")}`

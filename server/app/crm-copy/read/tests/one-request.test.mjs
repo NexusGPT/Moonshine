@@ -292,7 +292,7 @@ test("R2 no call outside the database: a wired CRM is never called, every statem
         "./open-requests.mjs",
         "../../adapters/crm/v3/map-common.mjs",
         "../common.mjs",
-        "../../../../src/contracts/crm-connector.mjs"
+        "../../../../src/contracts/crm-connector.ts"
       ].includes(f)
     ),
     `one-request.mjs imports ${from.join(", ")}`

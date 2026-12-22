@@ -320,7 +320,7 @@ test("A7 one source: the statement asks the types of TEAM_TYPES, and team.mjs ho
     ]
   );
   const src = fs.readFileSync(path.join(here, "team.mjs"), "utf8");
-  assert.match(src, /import \{ TEAM_TYPES, partnerOf \} from "\.\.\/\.\.\/\.\.\/src\/contracts\/crm-connector\.mjs";/);
+  assert.match(src, /import \{ TEAM_TYPES, partnerOf \} from "\.\.\/\.\.\/\.\.\/src\/contracts\/crm-connector\.ts";/);
   assert.ok(!/function partnerOf|for \(let step/.test(src), "no second walk");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   assert.ok(
