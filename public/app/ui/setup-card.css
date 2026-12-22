@@ -1,0 +1,66 @@
+/* The first steps on Home (setup-card.js) */
+.setup-card {
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+.setup-card h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.setup-card ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 24px;
+}
+.setup-card li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.setup-card li b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.setup-card li small,
+.setup-clear p {
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.setup-card li .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--faint);
+}
+.setup-card li.done .ic {
+  color: var(--good);
+}
+.setup-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.setup-clear p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.setup-failed {
+  margin: 0;
+  color: var(--bad);
+  font-size: 12.5px;
+}
+/* a phone: Home orders its parts itself (screen.css); the card comes with the greeting, after it */
+@media (max-width: 760px) {
+  .o01h > .setup-card {
+    order: 1;
+  }
+}
