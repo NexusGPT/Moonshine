@@ -21,9 +21,10 @@ function setup() {
 }
 
 /** The card, "" when there is nothing left to set up or the person is not the administrator.
-    @param {Kit} K @param {{ need?: boolean }} [o] need false: the page has its own way to a first need (Home with none) */
-export function setupCard(K, { need = true } = {}) {
-  const { admin, steps, sample } = setup();
+    @param {Kit} K @param {{ need?: boolean }} [o] need false: the page has its own way to a first need (Home with none)
+    @param {Setup} [state] */
+export function setupCard(K, { need = true } = {}, state = setup()) {
+  const { admin, steps, sample } = state;
   if (!admin || !steps) return "";
   const rows = [
     {
