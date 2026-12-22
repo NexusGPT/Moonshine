@@ -14,7 +14,7 @@ import {
   sizeFilter
 } from "./plan.mjs";
 
-const plan = criteria => renidlyPlan(criteriaOf({ criteria }).c);
+const plan = (/** @type {object} */ criteria) => renidlyPlan(criteriaOf({ criteria }).c);
 
 test("S4 word forms: the word as written, then its plural or singular; a phrase changes its last word only; nothing else", () => {
   assert.deepEqual(wordForms("startup"), ["startup", "startups"]);
@@ -93,7 +93,7 @@ test("S3, S16 the search of RESULT.md section 5 (two keyword groups, no title): 
   );
   assert.deepEqual(p.wordsCut, BA.slice(12));
   assert.deepEqual(p.keywordsCut, { groups: 0, words: 8, long: 0 });
-  assert.deepEqual(p.notSearched.find(x => x.id === "key").values, BA.slice(12));
+  assert.deepEqual(p.notSearched.find(x => x.id === "key")?.values, BA.slice(12));
   assert.deepEqual(p.after.groups, [HR]);
 });
 
@@ -116,10 +116,10 @@ test("S14 7 titles and one word (2 forms): 12 queries from the first 6 titles, t
       [t, "tenders"]
     ])
   );
-  assert.ok(p.queries.every(q => q.params.current_only === true && !q.params.title.includes(",")));
+  assert.ok(p.queries.every(q => q.params.current_only === true && !String(q.params.title).includes(",")));
   const cut = p.notSearched.find(x => x.id === "titles");
-  assert.deepEqual(cut.values, ["Supply Manager"]);
-  assert.match(cut.reason, /1 title/);
+  assert.deepEqual(cut?.values, ["Supply Manager"]);
+  assert.match(String(cut?.reason), /1 title/);
   assert.equal(p.titlesCut, 1);
   const n = plan({ fields: { titles: { inc: ["Buyer", "Purchaser"] }, loc: { inc: ["Belgium"] } } });
   assert.deepEqual(
@@ -139,8 +139,8 @@ test("S3 a word under 3 characters is not sent: it is named in notSearched with 
     ["design", "designs"]
   );
   const k = p.notSearched.find(x => x.id === "key");
-  assert.deepEqual(k.values, ["UX"]);
-  assert.match(k.reason, /under 3 characters/);
+  assert.deepEqual(k?.values, ["UX"]);
+  assert.match(String(k?.reason), /under 3 characters/);
 });
 
 test("S3 two countries: one set of queries per country (names in English, French or Dutch); a town with its country code", () => {
@@ -184,7 +184,7 @@ test("S3, S16 past titles are not sent and are named (with nothing else to searc
     }
   });
   assert.deepEqual(k.queries[0].params, { geo_country_code: "BE", speaks_language: "Dutch", headline: "tender" });
-  assert.match(p.notSearched.find(x => x.id === "titles").reason, /past job/);
+  assert.match(String(p.notSearched.find(x => x.id === "titles")?.reason), /past job/);
   assert.deepEqual(p.after.languages, ["French"]);
 });
 

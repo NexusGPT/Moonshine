@@ -10,5 +10,9 @@ export const maybe = schema => schema.optional().catch(undefined);
 export const str = maybe(z.string());
 export const num = maybe(z.number());
 export const bool = maybe(z.boolean());
+/** An outside record whose fields the caller checks one by one. @param {unknown} v @returns {v is Record<string, unknown>} */
+export const isRecord = v => typeof v === "object" && v !== null && !Array.isArray(v);
+/** The records of a list, anything else in it left out. @param {unknown} v */
+export const records = v => (Array.isArray(v) ? v.filter(isRecord) : []);
 /** A value whose type the caller checks itself. */
 export const raw = z.unknown().optional();

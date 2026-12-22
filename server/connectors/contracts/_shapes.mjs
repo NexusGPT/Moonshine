@@ -52,6 +52,8 @@ export const contract = c => c;
 /** The database as a connector asks it.
     @typedef {{ query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }} Db */
 /** The environment a connector reads. @typedef {Record<string, string | undefined>} Env */
+/** What the registry hands a connector's create() (server/connectors/registry.mjs); a test gives a part of it.
+    @typedef {{ settings?: object | null, env?: Env, db?: Db | null, key?: string | null, typedKey?: (() => string) | null }} Given */
 
 /* Every connector answers its Connect window's Test through connect.test({ key? }). */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();

@@ -8,26 +8,31 @@
      unavailable   no answer within TIMEOUT_MS, a network failure, 5xx, a 200 that is not JSON or says success false
    No error text holds the key, the body or a person. */
 
-import { ConnectorError } from "../../../../../server/connectors/errors.mjs";
+import { Answer } from "../answers.mjs";
+import { ConnectorError, codeOf, messageOf } from "../../../../../server/connectors/errors.mjs";
 
 export const TIMEOUT_MS = 25000;
 const CREDITS = /credit/i;
+/** @param {unknown} t */
 const short = t =>
   String(t)
     .replace(/[\r\n\t]+/g, " ")
     .slice(0, 160);
 
-/** The provider's own short message: the first text of `errors`, else `message` (lib/client.mjs shortMessage). */
-export function shortMessage(parsed) {
-  const e = parsed && parsed.errors;
+/** The provider's own short message: the first text of `errors`, else `message` (lib/client.mjs shortMessage).
+    @param {import("../answers.mjs").AnswerRead | null} answer */
+export function shortMessage(answer) {
+  const e = answer?.errors;
   if (e && typeof e === "object") {
     const t = Object.values(e).find(x => typeof x === "string" && x.trim());
     if (t) return t.trim();
   }
   if (typeof e === "string" && e.trim()) return e.trim();
-  return typeof parsed?.message === "string" && parsed.message.trim() ? parsed.message.trim() : "no reason given";
+  return typeof answer?.message === "string" && answer.message.trim() ? answer.message.trim() : "no reason given";
 }
 
+/** @param {{ base: string, key: string | null | undefined, route: string, query?: Record<string, string | number | boolean | null | undefined>,
+      fetch?: (url: URL, init?: RequestInit) => Promise<Response>, timeoutMs?: number }} ask */
 export async function renidlyGet({
   base,
   key,
@@ -37,7 +42,7 @@ export async function renidlyGet({
   timeoutMs = TIMEOUT_MS
 }) {
   if (!key) throw new ConnectorError("not-connected");
-  const scrub = t => short(String(t).split(key).join("[key]"));
+  const scrub = (/** @type {unknown} */ t) => short(String(t).split(key).join("[key]"));
   let url;
   try {
     url = new URL(String(base).replace(/\/+$/, "") + route);
@@ -69,7 +74,7 @@ export async function renidlyGet({
       "unavailable",
       ctrl.signal.aborted
         ? `the people search did not answer within ${timeoutMs / 1000} seconds`
-        : `the people search could not be reached: ${scrub(err?.cause?.code ?? err?.message ?? err)}`
+        : `the people search could not be reached: ${scrub(codeOf(err instanceof Error ? err.cause : null) ?? messageOf(err))}`
     );
   } finally {
     clearTimeout(timer);
@@ -80,8 +85,9 @@ export async function renidlyGet({
   } catch {
     parsed = null;
   }
-  if (res.ok && parsed && parsed.success !== false) return parsed;
-  const msg = scrub(shortMessage(parsed));
+  const answer = parsed ? Answer.parse(parsed) : null;
+  if (res.ok && answer && answer.success !== false) return answer;
+  const msg = scrub(shortMessage(answer));
   if (res.status === 402 || CREDITS.test(msg))
     throw new ConnectorError("refused", "the people search has no credits left");
   if (res.status === 401 || res.status === 403)

@@ -7,12 +7,15 @@
 import { readFileSync } from "node:fs";
 
 export const NOBODY = "app key test zq7x nobody";
+/** @type {Map<string, ReturnType<typeof JSON.parse>>} */
 const cache = new Map();
+/** @param {string} file */
 export function recorded(file) {
   if (!cache.has(file)) cache.set(file, JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")));
   return structuredClone(cache.get(file));
 }
 
+/** @param {string} route @param {Record<string, string>} [query] */
 export function reply(route, query = {}) {
   if (route === "/people/search") {
     if (query.title === NOBODY) return { status: 200, body: recorded("people-search-nobody.json") };
@@ -30,10 +33,11 @@ export function reply(route, query = {}) {
   return { status: 404, body: { success: false, statusCode: 404, message: "no route", errors: null } };
 }
 
-/** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests). */
+/** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests).
+    @param {string} base */
 export function replayFetch(base) {
-  return async url => {
-    const u = new URL(url),
+  return async (/** @type {string | URL | Request} */ url) => {
+    const u = new URL(String(url)),
       route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
     const { status, body } = reply(route, Object.fromEntries(u.searchParams));
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

@@ -2,6 +2,7 @@
 // Built from the field names of shapes.json with INVENTED values.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { records } from "../../../_lib/outside.mjs";
 import { mapPerson, yearsSince } from "../../../../server/app/routes/v3/people-search.mjs";
 import { mapSearchRow, mapFullRecord, yearsOf } from "./map.mjs";
 import { row, record } from "./fixtures/fake-renidly.mjs";
@@ -66,8 +67,6 @@ test("S7 a full record: title and company of the current position (latest start)
     !JSON.stringify(p).includes("pics.invalid"),
     "no picture address: profile_pictures, background_image, organization_logo, logo are gone"
   );
-  assert.ok(
-    p.raw.full_positions[0].organization_slug === "invented-robotics" &&
-      !("organization_logo" in p.raw.full_positions[0])
-  );
+  const [first] = records(p.raw.full_positions);
+  assert.ok(first.organization_slug === "invented-robotics" && !("organization_logo" in first));
 });

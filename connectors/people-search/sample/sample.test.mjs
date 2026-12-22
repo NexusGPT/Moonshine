@@ -140,10 +140,10 @@ test("keywords match the headline, the titles and the skills; a section or a val
     "a skill"
   );
   assert.equal((await c.search({ sections: {}, keywords: "astronaut" })).people.length, 0);
-  await assert.rejects(
-    c.search({ sections: { loc: ["Nowhere Area, Invented"] } }),
-    { code: "invalid", message: /Locations/ }
-  );
+  await assert.rejects(c.search({ sections: { loc: ["Nowhere Area, Invented"] } }), {
+    code: "invalid",
+    message: /Locations/
+  });
   await assert.rejects(c.search({ sections: { zip: ["1000"] } }), { code: "invalid" });
 });
 

@@ -156,8 +156,7 @@ const addressOf = p => {
   return v && !/linkedin\.com\//i.test(v) ? `https://www.linkedin.com/in/${v.trim()}` : v;
 };
 
-/** @param {{ settings?: object | null, env?: import("../../../server/connectors/contracts/_shapes.mjs").Env,
-      db?: import("../../../server/connectors/contracts/_shapes.mjs").Db | null, key?: string | null }} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
 export default function create({ settings = null, env = process.env, db = null, key = null } = {}) {
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   /* the live switch, read at each call: send(), and a campaign started, filled or resumed (each sends) */

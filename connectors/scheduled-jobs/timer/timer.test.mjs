@@ -112,10 +112,9 @@ test("a run still going at its next due time: that due time is skipped, never ru
 
 test("start refuses an input of a wrong shape with ConnectorError invalid", async () => {
   const t = createTimer({ minuteMs: MIN, tickMs: 0, log: quiet });
-  await assert.rejects(
-    t.start({ jobs: [{ name: "Bad Name", everyMinutes: 1 }], run: async () => ({ ok: true }) }),
-    { code: "invalid" }
-  );
+  await assert.rejects(t.start({ jobs: [{ name: "Bad Name", everyMinutes: 1 }], run: async () => ({ ok: true }) }), {
+    code: "invalid"
+  });
   await assert.rejects(
     t.start({ jobs: [{ name: "zero-invented", everyMinutes: 0 }], run: async () => ({ ok: true }) }),
     { code: "invalid" }

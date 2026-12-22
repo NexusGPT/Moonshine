@@ -127,11 +127,7 @@ test("nothing of a chain is kept in the connector: a new one (a restart) goes on
   S.calls.length = 0;
   const c = await live();
   for (const page of [2, "../balance", `${one.next}/x`, `${one.next}.0`, "per_a1b2c3d4e5f6a7b8c9d0e1f2"]) {
-    await assert.rejects(
-      c.search({ sections: {}, keywords: "planner", page }),
-      { code: "invalid" },
-      String(page)
-    );
+    await assert.rejects(c.search({ sections: {}, keywords: "planner", page }), { code: "invalid" }, String(page));
   }
   assert.equal(S.calls.length, 0, "no call for a page this connector did not name");
 });
@@ -588,10 +584,7 @@ test("a language's level is the profile's own, in the words the person screens s
 test("the error codes: too_many_running waits Retry-After; a 500 is sent once more with the same key; a 402 never; unauthorized on the window's test", async () => {
   const c = await live();
   S.script.push({ status: 429, file: "error-429.json", headers: { "retry-after": "12" } });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    { code: "busy", message: /12 seconds/ }
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "busy", message: /12 seconds/ });
   S.calls.length = 0;
   S.script.push({ status: 500, file: "error-500.json" });
   const r = await c.search({ sections: {}, keywords: "planner" });
@@ -600,10 +593,10 @@ test("the error codes: too_many_running waits Retry-After; a 500 is sent once mo
   assert.equal(S.calls[0].idem, S.calls[1].idem);
   S.calls.length = 0;
   S.script.push({ status: 402, file: "error-402.json" });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    { code: "refused", message: /no credits left/ }
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), {
+    code: "refused",
+    message: /no credits left/
+  });
   assert.equal(S.calls.length, 1);
   S.script.push({ status: 401, file: "error-401.json" });
   const t = await c.connect.test({ key: KEY.replace("5512", "0000") });

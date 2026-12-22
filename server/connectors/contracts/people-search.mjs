@@ -27,6 +27,7 @@ export const LIMITS = Object.freeze({
   evidence: 1000,
   checks: 50
 });
+/** @type {readonly ["met", "not_met", "not_shown"]} */
 export const VERDICTS = Object.freeze(["met", "not_met", "not_shown"]);
 const upTo = (/** @type {number} */ n) => z.string().min(1).max(n);
 /** One requirement (a must: the search leaves out who misses it) or preference (never leaves anyone out) of the search, judged on the

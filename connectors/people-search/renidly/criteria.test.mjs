@@ -183,18 +183,17 @@ test("a page that keeps somebody ends with that call; the next page goes on with
 test("the paid switch and the key are search()'s: off or without a key nothing is asked; a page not reached and a criteria set with nothing to search are refused", async () => {
   S.calls.length = 0;
   const off = await live({ [LIVE_VAR]: "0" });
-  await assert.rejects(
-    off.searchCriteria({ criteria: criteria() }),
-    { code: "not-connected", message: /APP_RENIDLY_LIVE/ }
-  );
+  await assert.rejects(off.searchCriteria({ criteria: criteria() }), {
+    code: "not-connected",
+    message: /APP_RENIDLY_LIVE/
+  });
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
   await assert.rejects(none.searchCriteria({ criteria: criteria() }), { code: "not-connected" });
   assert.equal(S.calls.length, 0);
   const c = await live();
-  await assert.rejects(
-    c.searchCriteria({ criteria: criteria({ titles: ["Never asked"] }), page: 2 }),
-    { code: "invalid" }
-  );
+  await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: ["Never asked"] }), page: 2 }), {
+    code: "invalid"
+  });
   await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: [] }) }), { code: "invalid" });
   assert.equal(S.calls.length, 0);
   await c.searchCriteria({ criteria: criteria() });

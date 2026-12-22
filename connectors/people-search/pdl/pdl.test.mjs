@@ -197,10 +197,7 @@ test("planOf maps each of the seven sections to the vendor's fields, names what 
     JSON.stringify(k.query).includes("experience.title.name"),
     "keywords are looked for in the titles of the past too"
   );
-  assert.throws(
-    () => planOf({ sections: { size: ["x"] } }),
-    { code: "invalid" }
-  );
+  assert.throws(() => planOf({ sections: { size: ["x"] } }), { code: "invalid" });
 });
 
 test("live path on the stand-in (127.0.0.1): a POST with the key in the header only, the contract's people, the next page by the vendor's scroll token", async () => {
@@ -311,10 +308,7 @@ test("paid switch off: the recorded replies answer, no address is called, and co
 
 test("an address other than the vendor's or 127.0.0.1 is refused before any call", async () => {
   const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: "http://example.test/v5" } });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    { code: "invalid", message: /APP_PDL_BASE/ }
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "invalid", message: /APP_PDL_BASE/ });
 });
 
 test("cost answers credits: a search costs at most one page, a profile one credit", async () => {

@@ -37,8 +37,14 @@
    any other field, a field the service has no filter for, a seniority or a company size the service has not, an employer kind, and
    the past companies beside companies. */
 
+import { records } from "../../../_lib/outside.mjs";
 import { ConnectorError } from "../../../../server/connectors/errors.mjs";
 import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
+
+/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").Criteria} Criteria */
+/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").CriteriaPage} CriteriaPage */
+/** The filters of one part of a search body, by the service's field.
+    @typedef {Record<string, string | number | string[] | { language: string }[]>} Filters */
 
 /** The service's longest query and its most values of one field (its most languages: LANGS_MAX). */
 export const QUERY_MAX = 4000;
@@ -46,7 +52,8 @@ export const FIELD_MAX = 25;
 export const LANGS_MAX = 10;
 
 /** lists.js seniority -> the service's seniority, where the two are the same; a value that is the service's own word (Entry, VP, CXO,
-    Lead) is read too. Unpaid, Training, Partner and Owner have none. */
+    Lead) is read too. Unpaid, Training, Partner and Owner have none.
+    @type {Readonly<Record<string, string>>} */
 export const SENIORITY = Object.freeze({
   "Entry-level": "entry",
   Senior: "senior",
@@ -56,10 +63,12 @@ export const SENIORITY = Object.freeze({
   "Chief X Officer (CxO)": "cxo"
 });
 const SENIORITIES = ["entry", "senior", "lead", "manager", "director", "vp", "cxo"];
+/** @param {string} v */
 export const seniorityOf = v =>
   SENIORITY[v] || (SENIORITIES.includes(String(v).toLowerCase()) ? String(v).toLowerCase() : null);
 
 /* Company sizes: the service's buckets as ranges of employees, the last with no end. */
+/** @type {[string, number, number][]} */
 const SERVICE_SIZES = [
   ["1-10", 1, 10],
   ["11-50", 11, 50],
@@ -69,10 +78,11 @@ const SERVICE_SIZES = [
   ["5001+", 5001, Infinity]
 ];
 /** A company size of the screen -> its whole range [from, to] ("51-200 employees" and "51 to 200" are 51 to 200, "10,001+ employees" and
-    "10,001 or more" 10001 to no end, Self-employed 1 to 1), or null. */
+    "10,001 or more" 10001 to no end, Self-employed 1 to 1), or null.
+    @param {string} v @returns {[number, number] | null} */
 const sizeRange = v => {
   const t = String(v).trim(),
-    n = x => Number(x.replace(/[,.\s]/g, ""));
+    n = (/** @type {string} */ x) => Number(x.replace(/[,.\s]/g, ""));
   if (/^self-employed$/i.test(t)) return [1, 1];
   let m = /^(\d[\d,.]*)\s*(?:-|to)\s*(\d[\d,.]*)\b/i.exec(t);
   if (m) return n(m[1]) <= n(m[2]) ? [n(m[1]), n(m[2])] : null;
@@ -81,23 +91,29 @@ const sizeRange = v => {
 };
 /** The company sizes of the screen -> { exact, near, none }: exact the service's sizes the screen's cover exactly, both ends (201-500 and
     501-1000 together cover 201-1000; Self-employed is within 1-10), each with the screen's values; near the screen's values inside a size
-    of the service they do not cover ("51-100 employees" is not 51-200), by that size; none the values of no size or across two. */
+    of the service they do not cover ("51-100 employees" is not 51-200), by that size; none the values of no size or across two.
+    @param {string[]} vals */
 export function sizesOf(vals) {
-  const exact = new Map(),
-    near = new Map(),
-    none = [],
-    ranges = vals.map(v => [v, sizeRange(v)]);
+  /** @type {Map<string, string[]>} */
+  const exact = new Map();
+  /** @type {Map<string, string[]>} */
+  const near = new Map();
+  /** @type {string[]} */
+  const none = [];
+  const ranges = vals.map(v => ({ v, r: sizeRange(v) }));
   for (const [b, lo, hi] of SERVICE_SIZES) {
-    const inside = ranges.filter(([, r]) => r && r[0] >= lo && r[1] <= hi).sort((x, y) => x[1][0] - y[1][0]);
+    const inside = ranges
+      .flatMap(({ v, r }) => (r && r[0] >= lo && r[1] <= hi ? [{ v, r }] : []))
+      .sort((x, y) => x.r[0] - y.r[0]);
     if (!inside.length) continue;
     let to = lo - 1;
-    for (const [, r] of inside) if (r[0] <= to + 1) to = Math.max(to, r[1]);
+    for (const { r } of inside) if (r[0] <= to + 1) to = Math.max(to, r[1]);
     (to >= hi ? exact : near).set(
       b,
-      inside.map(([v]) => v)
+      inside.map(({ v }) => v)
     );
   }
-  for (const [v, r] of ranges) if (!r || !SERVICE_SIZES.some(([, lo, hi]) => r[0] >= lo && r[1] <= hi)) none.push(v);
+  for (const { v, r } of ranges) if (!r || !SERVICE_SIZES.some(([, lo, hi]) => r[0] >= lo && r[1] <= hi)) none.push(v);
   return { exact, near, none };
 }
 
@@ -107,7 +123,7 @@ const PLACE_REASON = { area: "asked as the town's own name: a town of the area u
     "Town, Region, Country". So every place goes whole: "Town, Country" ("Birmingham, United Kingdom") finds "Birmingham,
     England, United Kingdom" and not "Birmingham, Alabama, United States".
       - "Greater" and "Area" go from a part ("Antwerp Area" -> Antwerp), and a part that is only "Metropolitan", named approximate.
-    -> [{ value, send, approx: [reasons] }], one a place (send: what the service gets). */
+    -> [{ value, send, approx: [reasons] }], one a place (send: what the service gets). @param {string[]} values */
 export function placesOf(values) {
   return values.map(value => {
     const parts = String(value)
@@ -125,6 +141,7 @@ export function placesOf(values) {
   });
 }
 
+/** @type {Record<string, (v: string) => string>} */
 const CLAUSE = {
   level: v => `at the seniority ${v}`,
   func: v => `in the job function ${v}`,
@@ -135,8 +152,11 @@ const CLAUSE = {
   lang: v => `who speak ${v}`
 };
 const ORDER = ["level", "func", "ind", "csize", "ctype", "loc", "lang"];
+/** @param {string[]} vals */
 const or = vals => (vals.length === 1 ? vals[0] : `${vals.slice(0, -1).join(", ")} or ${vals.at(-1)}`);
+/** @param {string} v */
 const short = v => String(v).slice(0, 60);
+/** @param {string[]} xs */
 const uniq = xs => {
   const seen = new Set();
   return xs.filter(x => {
@@ -147,6 +167,7 @@ const uniq = xs => {
   });
 };
 
+/** @param {{ sections?: Record<string, string[] | undefined>, keywords?: string }} [asked] */
 export function bodyOf({ sections = {}, keywords } = {}) {
   for (const s of Object.keys(sections))
     if (!SECTIONS.includes(s)) throw new ConnectorError("invalid", `no section ${short(s)}`);
@@ -162,16 +183,19 @@ export function bodyOf({ sections = {}, keywords } = {}) {
       "invalid",
       `this search is too long for the people search: ${QUERY_MAX} characters at most`
     );
+  /** @param {string[]} list @param {string} what */
   const field = (list, what) => {
     if (list.length > FIELD_MAX)
       throw new ConnectorError("invalid", `too many ${what} for the people search: ${FIELD_MAX} at most`);
     return list;
   };
-  const requirements = {},
-    preferences = {};
+  /** @type {Filters} */
+  const requirements = {};
+  /** @type {Filters} */
+  const preferences = {};
   if (vals.loc.length) requirements.locations = field(uniq(placesOf(vals.loc).map(x => x.send)), "locations");
   if (vals.ind.length) preferences.industries = field(vals.ind, "industries");
-  const seniority = [...new Set(vals.level.map(seniorityOf).filter(Boolean))];
+  const seniority = [...new Set(vals.level.map(seniorityOf).filter(x => x !== null))];
   if (seniority.length) preferences.seniority = seniority;
   const size = [...sizesOf(vals.csize).exact.keys()];
   if (size.length) preferences.company_size = size;
@@ -184,7 +208,7 @@ export function bodyOf({ sections = {}, keywords } = {}) {
 
 /* ---- criteriaBody ---- */
 
-/** The words of the screen's fields (data.js groups), for notSearched. */
+/** The words of the screen's fields (data.js groups), for notSearched. @type {Record<string, string>} */
 const LABELS = {
   titles: "Job titles",
   loc: "Locations",
@@ -218,14 +242,15 @@ const REASON = {
   noField: "the people search has no filter for it",
   exclude: "the people search can leave out only a current job title or a current company",
   value: "the people search has no such value",
-  cut: n => `the people search takes at most ${n} values of one field`,
+  cut: (/** @type {number} */ n) => `the people search takes at most ${n} values of one field`,
   employer: "the people search has no filter for the kind of employer",
   pastco: "the people search takes one list of companies: the Companies field was sent",
   long: `the people search takes a sentence of at most ${QUERY_MAX} characters`,
   anyLang: "any of these is asked in the text, not as a strict filter: the people search would ask for every one",
   script: "asked as the language, not its script",
   text: "asked in the text, not filtered: the people search has no filter for it",
-  size: b => `approximate: the people search's nearest company size is ${b} employees, so it is not asked`
+  size: (/** @type {string} */ b) =>
+    `approximate: the people search's nearest company size is ${b} employees, so it is not asked`
 };
 /** The fields criteriaBody sends (func and ctype in the sentence only); every other field with a value is named in notSearched. */
 const SENT = new Set([
@@ -247,46 +272,63 @@ const SENT = new Set([
 ]);
 /** The fields whose left-out values are sent (as exclude_titles and exclude_companies). */
 const EXCLUDED = new Set(["titles", "comp"]);
-/* a value of the screen at most 200 characters (the service's longest value); "Chinese - Simplified" (LinkedIn's list) is the language Chinese */
+/** A value of the screen at most 200 characters (the service's longest value); "Chinese - Simplified" (LinkedIn's list) is the language Chinese
+   @param {unknown} v */
 const texts = v =>
   uniq((Array.isArray(v) ? v : []).filter(x => typeof x === "string" && x.trim()).map(x => x.trim().slice(0, 200)));
+/** @param {string} v */
 export const langOf = v => v.replace(/\s+-\s+.*$/, "");
+/** @param {[number, number | null]} range */
 const yearsWords = ([lo, hi]) =>
   hi == null
     ? `with at least ${lo} years of experience`
     : lo
       ? `with ${lo} to ${hi} years of experience`
       : `with at most ${hi} years of experience`;
+/** @param {string[]} ws */
 const quoted = ws => ws.map(w => `"${w}"`);
 
+/** @param {Criteria} criteria */
 export function criteriaBody(criteria) {
-  const c = criteria && typeof criteria === "object" ? criteria : {},
-    F = c.fields && typeof c.fields === "object" ? c.fields : {};
-  const inc = id => texts(F[id]?.inc),
-    exc = id => texts(F[id]?.exc);
-  const notSearched = [],
-    ns = (id, values, reason, approximate = false) =>
-      notSearched.push({
-        id,
-        label: LABELS[id] || id,
-        ...(values.length ? { values } : {}),
-        reason,
-        ...(approximate ? { approximate: true } : {})
-      });
-  const requirements = {},
-    preferences = {},
-    clauses = [];
-  /* a list of the service holds at most `most` values: the rest is named, never sent */
+  /** @type {Partial<Criteria>} */
+  const c = criteria && typeof criteria === "object" ? criteria : {};
+  /** @type {NonNullable<Criteria["fields"]>} */
+  const F = c.fields && typeof c.fields === "object" ? c.fields : {};
+  const inc = (/** @type {string} */ id) => texts(F[id]?.inc),
+    exc = (/** @type {string} */ id) => texts(F[id]?.exc);
+  /** @type {NonNullable<CriteriaPage["notSearched"]>} */
+  const notSearched = [];
+  /** @param {string} id @param {string[]} values @param {string} reason @param {boolean} [approximate] */
+  const ns = (id, values, reason, approximate = false) =>
+    notSearched.push({
+      id,
+      label: LABELS[id] || id,
+      ...(values.length ? { values } : {}),
+      reason,
+      ...(approximate ? { approximate: true } : {})
+    });
+  /** @type {Filters} */
+  const requirements = {};
+  /** @type {Filters} */
+  const preferences = {};
+  /** @type {[id: string, words: string][]} */
+  const clauses = [];
+  /** A list of the service holds at most `most` values: the rest is named, never sent.
+      @param {Filters} to @param {string} key @param {string} id @param {string[]} values @param {number} [most] */
   const put = (to, key, id, values, most = FIELD_MAX) => {
     if (!values.length) return [];
-    to[key] = values.slice(0, most);
+    const sent = values.slice(0, most);
+    to[key] = sent;
     if (values.length > most) ns(id, values.slice(most), REASON.cut(most));
-    return to[key];
+    return sent;
   };
 
   /* titles: current or any as the service's timing; past as any, and each title sent is left out of the current job: the pairs come
      first in exclude_titles, so the limit never sends a title without its exclusion */
-  const when = id => (F[id]?.when === "past" || F[id]?.when === "any" ? F[id].when : "current");
+  const when = (/** @type {string} */ id) => {
+    const w = F[id]?.when;
+    return w === "past" || w === "any" ? w : "current";
+  };
   const titles = put(requirements, "titles", "titles", texts([...texts(c.titles), ...inc("titles")]));
   if (titles.length) {
     requirements.title_timing = when("titles") === "current" ? "current" : "any";
@@ -330,6 +372,7 @@ export function criteriaBody(criteria) {
   /* where they live: the list locations hold the postal codes too (the screen's pdlBody), and the service has no postal code. One place
      of the service per word sent; a place past the limit is named, and is not in the sentence either */
   const zips = new Set(inc("zip").map(z => z.toLowerCase()));
+  /** @type {Map<string, ReturnType<typeof placesOf>>} */
   const byWord = new Map();
   for (const x of placesOf(texts([...inc("loc"), ...texts(c.locations).filter(v => !zips.has(v.toLowerCase()))])))
     byWord.set(x.send.toLowerCase(), [...(byWord.get(x.send.toLowerCase()) || []), x]);
@@ -364,13 +407,13 @@ export function criteriaBody(criteria) {
   /* years: the field's range [from, to or null], else yearsMin, as whole years of the service's 0 to 60, from no more than to; anything
      else is refused, never changed to fit (0 as from is no minimum) */
   const r = Array.isArray(F.years?.range) ? F.years.range : [c.yearsMin ?? null, null],
-    ok = v => v == null || (Number.isInteger(v) && v >= 0 && v <= 60);
+    ok = (/** @type {number | null} */ v) => v == null || (Number.isInteger(v) && v >= 0 && v <= 60);
   if (!ok(r[0]) || !ok(r[1]) || (r[0] != null && r[1] != null && r[0] > r[1]))
     throw new ConnectorError(
       "invalid",
       "the years of experience are whole years of 0 to 60, the first no more than the second"
     );
-  const lo = r[0] > 0 ? r[0] : null,
+  const lo = r[0] != null && r[0] > 0 ? r[0] : null,
     hi = r[1] ?? null;
   if (lo != null) requirements.min_experience_years = lo;
   if (hi != null) requirements.max_experience_years = hi;
@@ -393,10 +436,10 @@ export function criteriaBody(criteria) {
   const inds = put(preferences, "industries", "ind", texts([...texts(c.industries), ...inc("ind")]));
   if (inds.length) clauses.push(["ind", `in the industry ${or(inds)}`]);
   const levels = inc("level"),
-    seniority = [...new Set(levels.map(seniorityOf).filter(Boolean))];
+    seniority = [...new Set(levels.map(seniorityOf).filter(x => x !== null))];
   if (seniority.length) {
     preferences.seniority = seniority;
-    clauses.push(["level", CLAUSE.level(or(levels.filter(seniorityOf)))]);
+    clauses.push(["level", CLAUSE.level(or(levels.filter(v => seniorityOf(v))))]);
   }
   if (levels.some(v => !seniorityOf(v)))
     ns(
@@ -444,7 +487,8 @@ export function criteriaBody(criteria) {
 
 /* ---- what the service's checks left out ---- */
 
-/** The service's requirement field -> the screen's words (its `removed` names each requirement `<field>: <values>`). */
+/** The service's requirement field -> the screen's words (its `removed` names each requirement `<field>: <values>`).
+    @type {Record<string, string>} */
 const CHECKS = {
   locations: "Locations",
   titles: "Job titles",
@@ -458,15 +502,21 @@ const CHECKS = {
   degrees: "Degrees",
   skills: "Skills"
 };
-const count = v => (Number.isInteger(v) && v > 0 ? v : 0);
+/** @param {unknown} v */
+const count = v => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0);
 /** A finished search's `removed` (each requirement with the people it left out: not_met, the profile says otherwise; not_shown, the profile
     does not say) -> { filtered, leftOutBy } of the contract: leftOutBy one line a requirement that left somebody out, in the screen's
     words; filtered the most of one line (a person who missed two requirements counts on both, so it is the fewest people that can have
-    been left out). {} when the answer has no `removed` (a search before the service gave it). */
+    been left out). {} when the answer has no `removed` (a search before the service gave it).
+    @param {{ removed?: unknown } | null | undefined} r */
 export function leftOutOf(r) {
   if (!r || !Array.isArray(r.removed)) return {};
-  const leftOutBy = r.removed
-    .filter(x => x && typeof x.requirement === "string" && count(x.not_met) + count(x.not_shown) > 0)
+  const leftOutBy = records(r.removed)
+    .flatMap(({ requirement, not_met, not_shown }) =>
+      typeof requirement === "string" && count(not_met) + count(not_shown) > 0
+        ? [{ requirement, not_met, not_shown }]
+        : []
+    )
     .map(x => {
       const at = x.requirement.indexOf(": "),
         field = at > 0 ? x.requirement.slice(0, at) : "";
