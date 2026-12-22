@@ -17,7 +17,7 @@ const person = (id = "p1") => ({
   name: "Invented Person",
   email: "p@example.test",
   headline: "Planner",
-  languages: ["French"]
+  languages: [{ name: "French" }]
 });
 
 test("a person is read once, with no name or address sent, and the verdicts come back by criterion", async () => {

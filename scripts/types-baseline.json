@@ -123,7 +123,6 @@
     "server/connectors/protected.mjs": 1,
     "server/connectors/registry.mjs": 1,
     "server/server.mjs": 2,
-    "src/contracts/probes/invariants.test.mjs": 3,
-    "src/contracts/probes/type-probe.test.mjs": 1
+    "src/contracts/probes/invariants.test.mjs": 3
   }
 }
