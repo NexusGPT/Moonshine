@@ -13,6 +13,8 @@ import { O01SEQSAMPLE } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
+import { guessRule } from "./rules-guess.js";
+import { NORULE, ruleWriter, unscored } from "./rules-write.js";
 
 export let O01CLOCK,
   O01CO,
@@ -1282,42 +1284,13 @@ export function start() {
         ]
       }
     });
-    const STOPW = new Set("a an the of in on at to for and or with years year experience equivalent".split(" "));
-    const derive = c => {
-      /* a criterion made on the screen: its rule comes from its key words, or from the words of its name */
-      const ws =
-          c.keys && c.keys.length
-            ? c.keys
-            : String(c.name || "")
-                .toLowerCase()
-                .split(/[^a-z0-9]+/)
-                .filter(w => w.length > 2 && !STOPW.has(w) && !/^\d+$/.test(w)),
-        n = +(String(c.name || "").match(/(\d+)\s*years?/) || [])[1];
-      if (c.must)
-        return {
-          parts: [
-            n
-              ? { kind: "calc", measure: "years", groups: [G(...ws)], join: "and", min: n }
-              : { kind: "calc", measure: "flag", secs: [], groups: [G(...ws)], join: "and", min: 1 }
-          ]
-        };
-      return {
-        parts: [
-          {
-            kind: "calc",
-            measure: "found",
-            secs: [],
-            groups: ws.map(w => G(w)),
-            steps: ST2([
-              [0, 0],
-              [1, 5],
-              [2, 8],
-              [3, 10]
-            ])
-          }
-        ]
-      };
-    };
+    /* The rule of a criterion. With none written, it is guessed from its words only on sample data (GUESS: invented people and no AI); a real
+     person is never scored on a guess: the criterion waits (WAITS), counts for nothing, fails nobody, and the AI writes its rule. */
+    const cons = (APPBOOT && APPBOOT.app && APPBOOT.app.connectors) || {},
+      GUESS = !REAL || (cons["ai-steps"]?.sample === true && cons["people-search"]?.sample === true),
+      WAITS = Object.freeze({ parts: Object.freeze([]) }),
+      waits = c => ruleOf(c) === WAITS;
+    const ruleOf = c => (RULES[c.id]?.parts?.length ? RULES[c.id] : GUESS ? guessRule(c, G, ST2) : WAITS);
     /* Its `reading` (0 to 10) is what decide.js reads for the part.
      Saved with the person: p.judged[<need>][<criterion id>][<part key>] = { sig, reading, at }; sig = question + levels + lines, so a changed
      question, level text or profile line asks again and the same signature never asks twice. At most 4 calls at a time, in the background,
@@ -1372,7 +1345,7 @@ export function start() {
     };
     const jparts = (p, c) => {
       /* the read parts of a criterion for one person, each with its request and its signature */
-      const rule = RULES[c.id] || derive(c),
+      const rule = ruleOf(c),
         rp = (rule.parts || [])
           .map((pt, i) => [pt, i])
           .filter(([pt]) => pt && pt.kind === "read" && pt.on !== false && pt.key);
@@ -1422,6 +1395,21 @@ export function start() {
       if (missing) jsoon(p);
       return out;
     };
+    /* rules the AI writes for the open need's confirmed criteria: saved, then every person is decided again */
+    const writeRules = ruleWriter({
+      todo: () =>
+        !ST.off && !cons["ai-steps"]?.sample && O01X?.critOK?.(openNeed())
+          ? (O01X.critOf?.(openNeed()) ?? crit).filter(waits)
+          : [],
+      ask: body => ST.ai("write-formula", body),
+      keep: (id, rule) => {
+        RULES[id] = rule;
+        O01X.save("rules");
+        GSIG = null;
+        for (const p of K.P)
+          window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: model.decide(p).id } }));
+      }
+    });
     const JQ = [],
       JIN = new Set(),
       JTRIED = new Set(),
@@ -1558,10 +1546,7 @@ export function start() {
     };
     const gsig = () => {
       if (GSIG == null) {
-        GSIG = JSON.stringify([
-          needKey(openNeed()),
-          crit.filter(c => c.must).map(c => [c.id, RULES[c.id] || derive(c)])
-        ]);
+        GSIG = JSON.stringify([needKey(openNeed()), crit.filter(c => c.must).map(c => [c.id, ruleOf(c)])]);
         Promise.resolve().then(() => {
           GSIG = null;
         });
@@ -1594,8 +1579,9 @@ export function start() {
       GATE.delete(p);
     };
     const computed = (p, c) => {
+      if (waits(c)) return unscored(cons["ai-steps"]?.sample === true);
       const jr = jread(p, c);
-      const r = DEC.crit({ ...(RULES[c.id] || derive(c)), id: c.id, type: c.must ? "must" : "nice" }, profOf(p), {
+      const r = DEC.crit({ ...ruleOf(c), id: c.id, type: c.must ? "must" : "nice" }, profOf(p), {
           readings: jr ? { ...(p.readings || {}), ...jr } : p.readings || {}
         }),
         ev = r.parts
@@ -1603,7 +1589,7 @@ export function start() {
           .map(o => o.why)
           .join(" · ");
       /* A source that gives no text for the sections a rule reads (no languages, no About): the reading says so. It is not a proven "no". */
-      const rule = RULES[c.id] || derive(c),
+      const rule = ruleOf(c),
         RAW = {
           about: q => q.summary,
           lang: q => (q.languages || []).length,
@@ -1631,7 +1617,7 @@ export function start() {
       if (c.must && !r.pass && r.pending && !(r.fired || []).length) {
         /* a judged part with no answer yet: the must-have is open, never a no */
         const live = r.parts.filter(Boolean),
-          open = (RULES[c.id] || derive(c)).gate === "any" ? true : live.filter(o => !o.pending).every(o => o.pass);
+          open = ruleOf(c).gate === "any" ? true : live.filter(o => !o.pending).every(o => o.pass);
         if (open)
           return {
             v: 1,
@@ -1655,7 +1641,7 @@ export function start() {
       };
     };
     const read = (p, c) => {
-      /* The formula decides for EVERY person, seed or paid search: every criterion has a rule (RULES[c.id] or derive(c)).
+      /* The formula decides for EVERY person, seed or paid search: every criterion has a rule (RULES[c.id], or on sample data a guessed one).
        The stored evaluation of the data file below is only the fallback when the decision model (decide.js) is absent. */
       if (DEC) return computed(p, c);
       if (c.inferred) {
@@ -1682,10 +1668,14 @@ export function start() {
       return r.sure * r.v + (1 - r.sure) * n;
     };
     const pts = (p, c, w = SS.w, n = SS.neutral) => (w[c.id] * cnts(p, c, n)) / 10;
-    const score = (p, w = SS.w, n = SS.neutral) =>
-      !scored.reduce((a, c) => a + (w[c.id] || 0), 0)
-        ? 0
-        : Math.round((scored.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / scored.reduce((a, c) => a + w[c.id], 0));
+    /* over the criteria that have a rule; null (no score) while every scored one waits for its rule */
+    const score = (p, w = SS.w, n = SS.neutral) => {
+      if (crit.some(waits)) writeRules();
+      const has = scored.filter(c => !waits(c)),
+        all = has.reduce((a, c) => a + (w[c.id] || 0), 0);
+      if (scored.length && !has.length) return null;
+      return all ? Math.round((has.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / all) : 0;
+    };
     const apply = () =>
       K.P.forEach(p => {
         p.score = score(p);
@@ -1702,7 +1692,7 @@ export function start() {
       score,
       apply,
       rules: RULES,
-      ruleOf: c => RULES[c.id] || derive(c),
+      ruleOf,
       /* the computed decision for one person: sets and returns the score; the musts are read with model.read(p, c) */
       gateOf,
       outOf,
@@ -1934,6 +1924,7 @@ export function start() {
       n = n || X.open;
       if (!n) return null;
       n.critOK = { at: new Date().toISOString(), by: meName(n) };
+      writeRules();
       X.save("needs");
       return n.critOK;
     };
@@ -1945,8 +1936,11 @@ export function start() {
       return s.ok;
     };
     const okDate = ok => (ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
-    const noScore = (s = 34) =>
-      `<span data-noscore data-tip="No score yet. Scores appear when the assessment criteria of this need are confirmed." style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;color:var(--sub);font-weight:500">–</span>`;
+    const noScore = (
+      s = 34,
+      why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
+    ) =>
+      `<span data-noscore data-tip="${why}" style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;color:var(--sub);font-weight:500">–</span>`;
     Object.assign(X, {
       critOK,
       confirmCrit,
@@ -1955,7 +1949,7 @@ export function start() {
       okDate,
       noScore,
       scoreOf: (p, n) => (critOK(n) ? p.score : null),
-      ringOf: (p, s, n) => (critOK(n) ? K.ring(p, s) : noScore(s)),
+      ringOf: (p, s, n) => (!critOK(n) ? noScore(s) : p.score == null ? noScore(s, NORULE) : K.ring(p, s)),
       critLine: n =>
         critOK(n)
           ? ""
@@ -2951,14 +2945,12 @@ export function start() {
           MS = O01M;
         if (S && Array.isArray(S._add) && X.critPool && MS) {
           const held = new Set((X.needs || []).flatMap(n => (n && n.cr && n.cr.ids) || []));
-          let any = false;
           S._add.forEach(o => {
             if (!o || !o.id) return;
             const c = X.critPool(jc(o));
             if (!X.real && !held.has(c.id) && !MS.ids.includes(c.id)) {
               MS.ids.push(c.id);
               if (!c.must && MS.w[c.id] == null) MS.w[c.id] = 10;
-              any = true;
             }
           });
           X.critReload();
