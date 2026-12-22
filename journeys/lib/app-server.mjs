@@ -33,7 +33,8 @@ async function health(url) {
  */
 export async function startApp({ root, databaseUrl, port, logFile, env = {} }) {
   const fd = openSync(logFile, "a");
-  const childEnv = { ...process.env, ...env, PORT: String(port), DATABASE_URL: databaseUrl };
+  // MOONSHINE_SQL_LOG: the runner counts the statements of the server's log (sql-errors.mjs).
+  const childEnv = { ...process.env, MOONSHINE_SQL_LOG: "1", ...env, PORT: String(port), DATABASE_URL: databaseUrl };
   if (env.APP_TWIN !== "1") delete childEnv.APP_TWIN; // no test identity unless the caller asks for it (runner part L3, the fixture way)
   delete childEnv.NODE_ENV;
   const child = spawn(process.execPath, [path.join(root, "server/server.mjs")], {
