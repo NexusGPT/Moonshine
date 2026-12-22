@@ -14,8 +14,9 @@
    sign-in, its callback and the messaging events write: network, a LinkedIn row connected; email, an Outlook row connected;
    a sample row never counts. A member with no row is not named (not connected). */
 
-/** @import { Database } from "../../db/database.mjs" */
+/** @import { Database, Rows } from "../../db/database.mjs" */
 import { OWN } from "../../routes/v3/state.mjs";
+import { codeOf } from "../../../connectors/errors.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 
 const CONNECTED = new Set(["ok", "fresh", "fixed"]);
@@ -36,7 +37,7 @@ export const TEAM_ACCOUNTS_SQL = `select p.id, d.value as doc
 const inner = (/** @type {Doc | null | undefined} */ v) =>
   v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v;
 const on = (/** @type {Account | undefined} */ a, /** @type {boolean} */ real) =>
-  !!a && typeof a === "object" && CONNECTED.has(a.state) && !a.paused && (!real || a.real === true);
+  !!a && typeof a === "object" && CONNECTED.has(a.state ?? "") && !a.paused && (!real || a.real === true);
 
 /** One member's two states from the member's own document. */
 /** @param {Doc | null | undefined} value */
@@ -48,7 +49,8 @@ export function statesOf(value) {
 export const MEMBER_ROWS_SQL = `select c.member_id,
     bool_or(c.product = 'LinkedIn' and c.state = 'connected') as network, bool_or(c.product = 'Outlook' and c.state = 'connected') as email
   from connection c join member b on b.id = c.member_id where not c.sample group by c.member_id order by c.member_id`;
-const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = (/** @type {unknown} */ e) =>
+  (typeof e === "object" && e !== null && "pgCode" in e && e.pgCode === NO_TABLE) || codeOf(e) === NO_TABLE;
 
 export async function readTeamAccounts(/** @type {Database} */ db) {
   await ensureState(db);
@@ -57,12 +59,16 @@ export async function readTeamAccounts(/** @type {Database} */ db) {
   /** @type {{ memberId: string, network: boolean | null, email: boolean | null }[]} */
   let mem = [];
   try {
-    rows = (await db.query(TEAM_ACCOUNTS_SQL)).rows;
+    /** @type {Rows<{ id: string, doc: Doc }>} */
+    const answer = await db.query(TEAM_ACCOUNTS_SQL);
+    rows = answer.rows;
   } catch (e) {
     if (!noTable(e)) throw e;
   }
   try {
-    mem = (await db.query(MEMBER_ROWS_SQL)).rows;
+    /** @type {Rows<{ memberId: string, network: boolean | null, email: boolean | null }>} */
+    const answer = await db.query(MEMBER_ROWS_SQL);
+    mem = answer.rows;
   } catch (e) {
     if (!noTable(e)) throw e;
   }

@@ -9,6 +9,7 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 let site = {};
 try {
@@ -42,17 +43,20 @@ function ico(png) {
 }
 
 /* the stub site: pages[host][path] = { status, type, body, location } */
+/** @typedef {{ status?: number, type?: string, body?: string | Buffer, location?: string }} Page */
+/** @type {{ [host: string]: { [path: string]: Page } }} */
 let pages = {};
 let asked = [];
 let dns = {};
 const stub = http.createServer((req, res) => {
   const host = String(req.headers.host || "");
   asked.push(host + req.url);
-  const p = pages[host]?.[req.url];
+  const p = pages[host]?.[req.url ?? ""];
   if (!p) {
     res.writeHead(404, { "content-type": "text/plain" });
     return res.end("far site: no such page");
   }
+  /** @type {{ [name: string]: string }} */
   const h = {};
   if (p.type) h["content-type"] = p.type;
   if (p.location) h.location = p.location;
@@ -87,8 +91,8 @@ const fakeLookup = async host => dns[host] ?? [{ address: "84.17.40.12", family:
 
 let c;
 before(async () => {
-  await new Promise(r => stub.listen(0, "127.0.0.1", r));
-  port = stub.address().port;
+  await new Promise(r => stub.listen(0, "127.0.0.1", () => r(undefined)));
+  port = portOf(stub);
 });
 after(() => new Promise(r => stub.close(r)));
 beforeEach(() => {

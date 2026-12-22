@@ -3,7 +3,7 @@
    Only the thread's owner, or the holder of its account, may close it. After the write: record.changed. A "no" of a person who is
    not a sample is also recorded in the do-not-contact outbox (usecases/outreach/opt-out-outbox.mjs), in the same transaction as the
    status, so the two are written together or not at all; the entry stays even if the conversation is reopened. */
-/** @import { Queryable } from "../../db/database.mjs" */
+/** @import { Queryable, Rows } from "../../db/database.mjs" */
 import { InboxError } from "./receive-message.mjs";
 import { NOT_YOURS_THREAD } from "./constants.mjs";
 import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
@@ -12,6 +12,7 @@ import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
 export async function closeThread({ db, publish }, { memberId, threadId, refused }) {
   const after = refused ? "refused" : "closed";
   const rows = await db.transaction(async (/** @type {Queryable} */ tx) => {
+    /** @type {Rows<{ status: string, profileUrl: string | null, sample: boolean | null, done: number }>} */
     const { rows } = await tx.query(
       `with prev as (select t.id, t.status, t.owner_member_id, c.member_id as account_member_id, p.profile_url, (t.sample or coalesce(p.sample, true)) as sample
                        from thread t left join connection c on c.id = t.connection_id left join person p on p.id = t.person_id where t.id = $1),

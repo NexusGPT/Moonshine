@@ -386,4 +386,9 @@ export default spec;
 /** @typedef {z.infer<typeof thread>} Thread */
 /** @typedef {z.infer<typeof event>} Event */
 
-/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} MessagingConnector */
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} AnyMessaging */
+/** The functions of a service that runs campaigns itself, and of one that signs members in: a connector has all of a group, or none.
+    @typedef {"ensureClient" | "ensureRole" | "startCampaign" | "addPeople" | "setCampaignStatus" | "removePerson" | "findCampaigns" | "readCampaign" | "listPeople"} CampaignPart */
+/** @typedef {"signInLink" | "readSignInLink"} SignInPart */
+/** @template {keyof AnyMessaging} K @typedef {{ [P in K]?: undefined } | Required<Pick<AnyMessaging, K>>} AllOrNone */
+/** @typedef {Omit<AnyMessaging, CampaignPart | SignInPart> & AllOrNone<CampaignPart> & AllOrNone<SignInPart>} MessagingConnector */

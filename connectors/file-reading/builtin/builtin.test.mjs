@@ -26,6 +26,7 @@ const connector = async () => {
 /** Asserts that `p` throws ConnectorError "invalid" with the given reason (the seed's code). */
 async function refuses(p, reason) {
   await assert.rejects(p, e => {
+    assert.ok(e instanceof Error && "code" in e && "reason" in e);
     assert.equal(e.name, "ConnectorError");
     assert.equal(e.code, "invalid");
     assert.equal(e.reason, reason);

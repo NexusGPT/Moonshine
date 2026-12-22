@@ -44,10 +44,12 @@ test("the source is the journey list when it exists, else the steps file, else n
     assert.equal(readJourneySource({ md, json }), null);
     writeFileSync(json, stepsFileOf(INVENTED));
     const fromJson = readJourneySource({ md, json });
+    assert.ok(fromJson);
     assert.equal(fromJson.from, json);
     assert.equal(fromJson.steps["J7#1"], "clicks Plant");
     writeFileSync(md, INVENTED.replace("waters the invented bed", "rakes the invented bed"));
     const fromMd = readJourneySource({ md, json });
+    assert.ok(fromMd);
     assert.equal(fromMd.from, md);
     assert.equal(fromMd.steps["J7#2"], "rakes the invented bed");
   } finally {
@@ -95,6 +97,7 @@ test("the passing list: each journey has its spec file, a range and step words",
   const list = passingList();
   assert.ok(list.length > 0, "journeys/passing.json lists no journey");
   const source = readJourneySource();
+  assert.ok(source);
   const ids = JSON.parse(readFileSync(path.join(ROOT, "journeys", "ids.json"), "utf8"));
   for (const j of list) {
     assert.ok(

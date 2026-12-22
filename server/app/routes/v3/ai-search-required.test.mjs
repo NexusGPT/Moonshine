@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startFake, useFake, envelope, STEPS, SEARCH_STEP } from "./_ai-fake-runner.mjs";
+import { portOf } from "../../../port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const AI_FILE = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.mjs");
@@ -66,9 +67,9 @@ before(async () => {
   fs.symlinkSync(WS_FILE, path.join(root, "ai-write-search.mjs"));
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 after(async () => {
   if (server)

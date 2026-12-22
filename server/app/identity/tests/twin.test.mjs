@@ -64,6 +64,7 @@ test("sign-in sets the session; the next screen read answers as that person", as
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body, { identity: "member-lena", access: "member", memberId: "member-row-lena" });
   const set = r.headers.get("set-cookie");
+  assert.ok(set);
   assert.match(set, /HttpOnly/);
   assert.doesNotMatch(set, /vibe_session/);
   const read = await call(app.base, "GET", PROBE, { headers: { cookie: cookieOf(r) } });

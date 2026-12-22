@@ -296,8 +296,8 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     expect(await rows.count(), TWO).toBeLessThanOrEqual(40); // stops at the cap
     for (const name of [ruledOut, contacted]) await expect(rows.filter({ hasText: name }), TWO).toHaveCount(0); // rules of contact
     const placeOf = s =>
-      []
-        .concat(findKey(s, "location") ?? findKey(s, "locations") ?? [])
+      [findKey(s, "location") ?? findKey(s, "locations") ?? []]
+        .flat()
         .map(l => (typeof l === "string" ? l : (l?.name ?? l?.value ?? "")))
         .filter(Boolean);
     await expect.poll(async () => placeOf(await lastSearch()).length, { message: TWO }).toBeGreaterThan(0); // read until the page's write has landed
@@ -308,8 +308,8 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
         place.some(p => t.includes(p)),
         TWO
       ).toBe(true); // lives in the search's location
-    const langs = []
-      .concat(findKey(s, "languages") ?? [])
+    const langs = [findKey(s, "languages") ?? []]
+      .flat()
       .map(l => (typeof l === "string" ? l : (l?.name ?? l?.value ?? "")))
       .filter(Boolean);
     for (const t of await rows.allInnerTexts())

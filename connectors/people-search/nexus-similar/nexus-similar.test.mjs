@@ -10,6 +10,7 @@ import { JSDOM } from "jsdom";
 import create, { TOOL_VAR, CREDENTIAL_VAR, inputOfSearch } from "./index.mjs";
 import { replay, REPLIES } from "./lib/recorded.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 const KEY = "invented-nexus-key-0042";
 const quiet = async fn => {
@@ -133,11 +134,11 @@ async function standIn(fail = null) {
       });
     });
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   const env = {
     [TOOL_VAR]: "tool-invented-1",
     [CREDENTIAL_VAR]: "cred-invented-1",
-    CRM_RELAY_BASE_URL: `http://127.0.0.1:${server.address().port}`,
+    CRM_RELAY_BASE_URL: `http://127.0.0.1:${portOf(server)}`,
     CRM_RELAY_API_KEY: KEY
   };
   return { seen, env, close: () => new Promise(ok => server.close(ok)) };
@@ -171,24 +172,30 @@ test("live path: a key typed in the Connect window wins over the environment's",
     const c = create({ env: s.env });
     assert.deepEqual(await c.connect.test({ key: "invented-typed-key-7777" }), { state: "connected" });
     await c.search({ sections: {}, keywords: "planner" });
-    assert.equal(s.seen.at(-1).key, "invented-typed-key-7777");
+    assert.equal(s.seen[s.seen.length - 1].key, "invented-typed-key-7777");
   } finally {
     await s.close();
   }
 });
 
 test("live path: the tool's 402, 429, 503 and Nexus's 401 become refused, rate-limited, unavailable, refused; connect.test says why", async () => {
-  for (const [fail, code] of [
+  /** @type {[number | string, string][]} */
+  const failures = [
     [402, "refused"],
     [429, "rate-limited"],
     [503, "unavailable"],
     ["nexus-401", "refused"]
-  ]) {
+  ];
+  for (const [fail, code] of failures) {
     const s = await standIn(fail);
     try {
       const c = create({ env: s.env });
       await quiet(() =>
-        assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === code, String(fail))
+        assert.rejects(
+          c.search({ sections: {}, keywords: "planner" }),
+          e => e instanceof Error && "code" in e && e.code === code,
+          String(fail)
+        )
       );
       const t = await quiet(() => c.connect.test({}));
       assert.equal(t.state, "failed", String(fail));

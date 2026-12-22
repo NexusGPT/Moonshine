@@ -71,6 +71,7 @@ export function scoreOf(p, weights) {
 /**
  * The answers a member with these weights gives: picks the person with the higher score; equal scores are skipped.
  * @param {{ personAId: string, personBId: string }[]} pairs
+ * @returns {import("../answers.mjs").Answer[]}
  */
 export function answersFrom(pairs, people, weights) {
   const byId = new Map(people.map(p => [p.personId, p]));

@@ -50,6 +50,7 @@ after(async () => {
   assert.equal(left, 0, "the scratch database is dropped");
 });
 
+/** @param {string} screen @param {string | null} [as] */
 const read = (screen, as = "member-lena") => call(s.base, "GET", `/api/screens/${screen}`, { as });
 const act = (name, body, as = "member-lena") => call(s.base, "POST", `/api/actions/${name}`, { as, body });
 const row = (data, id) => data.rows.find(r => r.person.id === id);
@@ -213,7 +214,9 @@ test("saved view: save, read back, rename, delete; another person never sees it"
   assert.equal((await act("save-saved-view", { viewId: id, name: "Kept", list }, "member-ruben")).status, 404);
   assert.equal((await act("save-saved-view", { viewId: id, name: "Kept only", list })).status, 200);
   v = (await read(`people?needId=${NEED}`)).body.data.views;
-  assert.equal(v.find(x => x.id === id).name, "Kept only");
+  const kept = v.find(x => x.id === id);
+  assert.ok(kept);
+  assert.equal(kept.name, "Kept only");
   assert.equal((await act("delete-saved-view", { viewId: id })).status, 200);
   assert.equal(
     (await read(`people-views`)).body.data.views.some(x => x.id === id),
@@ -278,6 +281,7 @@ test("add-note: an unknown mention or subject writes nothing", async () => {
 });
 
 test("the nine screens answer in one SQL query each, in their contract shape", async () => {
+  /** @type {[string, { parse: (value: unknown) => unknown }][]} */
   const cases = [
     [`people?needId=${NEED}`, peopleReadSchema],
     [`people-board?needId=${NEED}&group=status`, peopleBoardReadSchema],

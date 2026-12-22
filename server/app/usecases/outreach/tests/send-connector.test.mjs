@@ -123,9 +123,10 @@ describe("send-message through the messaging connector of the settings", () => {
     db = createDatabase({ connectionString: u.toString(), applicationName: "app-outreach-send-test" });
     const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    const address = server.address();
+    base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   });
 
   beforeEach(async () => {

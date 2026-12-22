@@ -105,6 +105,7 @@ export function record(kind, name, fn, args = []) {
   if (journal.length > JOURNAL_CAP) journal.shift();
 }
 export const journalSeq = () => seq;
+/** @param {{ kind?: string | null, since?: number, outsideOnly?: boolean }} [o] */
 export const journalCalls = ({ kind = null, since = 0, outsideOnly = false } = {}) =>
   journal.filter(c => c.seq > since && (!kind || c.kind === kind) && (!outsideOnly || c.outside));
 
@@ -119,7 +120,7 @@ export function journaled(kind, name, connector) {
       const v = Reflect.get(target, prop, target);
       if (typeof v !== "function" || typeof prop === "symbol") return v;
       if (!wrappers.has(prop))
-        wrappers.set(prop, function journaledCall(...args) {
+        wrappers.set(prop, function journaledCall(/** @type {unknown[]} */ ...args) {
           record(kind, name, prop, args);
           return v.apply(target, args);
         });

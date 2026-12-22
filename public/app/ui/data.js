@@ -25,7 +25,7 @@ import { qsa } from "./dom.js";
  * @typedef {{ host(d: unknown): string, src(d: unknown): string, img(d: unknown, edge?: number): string, box(d: unknown): string }} CompanyIcon
  * @typedef {{ id: string, at: string, name: string }} KeptLogo
  * @typedef {{ find(id: unknown, name: unknown): KeptLogo | null, img(e: KeptLogo): string, attrs(id: unknown, name: unknown): string, url(e: KeptLogo): string, state(): string, size(): number }} KeptLogos
- * @typedef {{ state?: string, kind?: string, q?: string, page?: number }} CrmQuery
+ * @typedef {{ state?: string, kind?: string, q?: string, page?: number, withinDays?: number }} CrmQuery
  * @typedef {{ id?: unknown, name?: unknown, ready?: unknown, real?: unknown, state?: unknown, people?: unknown, steps?: unknown }} SeqRow
  * @typedef {{ id: string | number, firstName?: string | null, lastName?: string | null, role?: string | null, managerId?: string | number | null, team?: string | number | null, me?: boolean }} TeamLine
  * @typedef {{ id: string | number, partnerId?: string | number | null, name?: string | null, members?: (string | number)[] }} TeamGroupLine
@@ -33,7 +33,7 @@ import { qsa } from "./dom.js";
  * @typedef {{ title?: string, company?: string, from?: string | number | null, to?: string | number | null, location?: string, description?: string }} CrmPosition
  * @typedef {Partial<Omit<CrmLine, "languages" | "skills">> & { languages?: (string | { name?: string, level?: string })[], skills?: unknown[], positions?: CrmPosition[], education?: { degree?: string }[], summary?: string, years_total?: number | null, overdue?: boolean }} CrmPerson
  * @typedef {{ title?: string, client?: { name?: string }, received?: string, id?: string | number, place?: string }} CrmRequestLine
- * @typedef {{ open(n: Need | null | undefined): boolean, shut(n: Need | null | undefined): boolean, label(n: Need | null | undefined): string, tone(n: Need | null | undefined): string }} NeedShut
+ * @typedef {{ open(n: Need | null | undefined): boolean, shut(n: Partial<Need> | null | undefined): boolean, label(n: Need | null | undefined): string, tone(n: Need | null | undefined): string }} NeedShut
  */
 /** @type {Clock} */
 export let O01CLOCK;

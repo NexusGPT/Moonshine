@@ -54,10 +54,12 @@ describe("the timer's lease on one database", () => {
     const mk = who => createTimer({ db: pool, minuteMs: 1000, tickMs: 0, now: () => clock.t, holder: who, log: quiet });
     const a = mk("a"),
       b = mk("b");
-    for (const [t, who] of [
+    /** @type {[typeof a, string][]} */
+    const pair = [
       [a, "a"],
       [b, "b"]
-    ])
+    ];
+    for (const [t, who] of pair)
       await t.start({
         jobs: [{ name: "pair-invented", everyMinutes: 1 }],
         run: async n => {
@@ -95,7 +97,7 @@ describe("the timer's lease on one database", () => {
           let out = "";
           k.stdout.on("data", d => {
             out += d;
-            if (out.includes("ready")) ok();
+            if (out.includes("ready")) ok(undefined);
           });
           k.on("exit", code => no(new Error(`a timer process ended early: ${code}`)));
         })

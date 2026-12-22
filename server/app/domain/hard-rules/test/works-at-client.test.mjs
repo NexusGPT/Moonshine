@@ -21,8 +21,10 @@ test("T1 a person employed at a client is ruled out with the rule's reason; the 
   const v = run(people.find(p => p.id === "test-person-02"));
   assert.equal(v.rule, "works-at-client");
   assert.match(v.reason, /^Works at a client of the agency$/);
-  assert.equal(v.hits[0].clientId, "client-02");
-  assert.equal(v.hits[0].job.company, "L'Atelier Ferroviaire");
+  const [hit] = v.hits;
+  assert.ok(hit && "clientId" in hit);
+  assert.equal(hit.clientId, "client-02");
+  assert.equal(hit.job.company, "L'Atelier Ferroviaire");
 });
 
 test("T1b names fold apostrophes, accents and the legal form at the end only", () => {

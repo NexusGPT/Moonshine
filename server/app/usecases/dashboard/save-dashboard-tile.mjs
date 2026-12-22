@@ -10,14 +10,14 @@
 /** The columns read of a dashboard_tile row (owner is the json { kind: "member", memberId } or { kind: "team", teamId }).
     @typedef {{ id: string, owner: { kind?: string, memberId?: string, teamId?: string }, measure: string, split: string | null, chart: string, position: number }} TileRow */
 import { randomUUID } from "node:crypto";
-import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { dashMeasureSchema } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { splitAllowed } from "./measures.mjs";
 import { refuse, change } from "./action-error.mjs";
 import { productName } from "../../../settings/load.mjs";
 
 /** @param {{ db: Database, me: Me, input: ActionInput<"save-dashboard-tile"> }} args */
 export async function saveDashboardTile({ db, me, input }) {
-  if (!DASH_MEASURES.includes(input.measure))
+  if (!dashMeasureSchema.safeParse(input.measure).success)
     refuse("invalid", `"${input.measure}" is not a measure ${productName()} can show.`, "measure");
   if (!splitAllowed(input.measure, input.split))
     refuse("invalid", `"${input.measure}" cannot be split by ${input.split ?? "nothing"}.`, "split");

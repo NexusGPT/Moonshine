@@ -20,6 +20,7 @@ import { productName } from "../lib/product-name.mjs";
 
 const CRM_WORD = crmWord(process.cwd()); // the CRM product's word, found at run time (journeys/lib/crm-word.mjs); never written here
 
+/** @type {{ [name: string]: [string, string, string, string, boolean] }} */
 /*LOC-BEGIN*/
 const LOC = {
   sbNeed: [

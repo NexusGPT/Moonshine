@@ -88,7 +88,7 @@ function idsCheck(file, extra = []) {
 test("ids-check passes the real file and fails an overlap and a repeated key", () => {
   const ok = idsCheck(path.join(here, "..", "ids.json"));
   assert.equal(ok.status, 0, ok.stdout);
-  assert.match(ok.stdout.trim().split("\n").at(-1), /^ids-check: \d+ ranges, 0 duplicates$/);
+  assert.match(ok.stdout.trim().split("\n").at(-1) ?? "", /^ids-check: \d+ ranges, 0 duplicates$/);
   const dir = tmp();
   const overlap = path.join(dir, "overlap.json");
   writeFileSync(
@@ -97,7 +97,7 @@ test("ids-check passes the real file and fails an overlap and a repeated key", (
   );
   const r1 = idsCheck(overlap);
   assert.equal(r1.status, 1);
-  assert.match(r1.stdout.trim().split("\n").at(-1), /1 duplicates$/);
+  assert.match(r1.stdout.trim().split("\n").at(-1) ?? "", /1 duplicates$/);
   const repeated = path.join(dir, "repeated.json");
   writeFileSync(
     repeated,

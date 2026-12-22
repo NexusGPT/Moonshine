@@ -42,6 +42,7 @@ let root;
 
 /* ---- invented people: [id, first, last, CRM's own link, removed] ---- */
 const LI = slug => `https://www.linkedin.com/in/${slug}`;
+/** @type {[string, string, string, string | null, boolean?][]} */
 const PEOPLE = [
   [
     "candidate:8301",
@@ -78,12 +79,13 @@ async function addPeople() {
     );
   }
 }
-const linkRows = async () =>
-  (
-    await db.query(
-      "select key, value::text as v from app_state where left(key, 24) = '@server/person-linkedin.' order by key"
-    )
-  ).rows;
+const linkRows = async () => {
+  /** @type {import("../db/database.mjs").Rows<{ key: string, v: string }>} */
+  const { rows } = await db.query(
+    "select key, value::text as v from app_state where left(key, 24) = '@server/person-linkedin.' order by key"
+  );
+  return rows;
+};
 const get = async (p, headers = PERSON) => {
   const r = await fetch(base + p, { headers });
   return { status: r.status, json: await r.json() };
@@ -114,9 +116,10 @@ before(async () => {
   fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 });
 after(async () => {
   cap.restore();
@@ -163,6 +166,7 @@ test("L1 savePersonLinkedin keeps a valid link of a person of the copy; refuses 
   );
   await db.query("delete from app_state");
 
+  /** @type {[Parameters<typeof save>, string, string][]} */
   const cases = [
     [["candidate:999999", FILE_B], "no-person", "a person not in the copy"],
     [["candidate:8305", FILE_B], "no-person", "a removed person"],
@@ -306,14 +310,17 @@ test("L7 ONE statement per save; the list's statement reads the stored link by i
   assert.equal(sqlLines().length, 0, "a bad link runs no statement");
 
   /* the page statement: captured as readPeople sends it, on a database object whose app_state is made */
-  const seen = [],
-    spy = {
-      query: (t, p) => {
-        seen.push([String(t), p]);
-        return db.query(t, p);
-      },
-      transaction: fn => db.transaction(fn)
-    };
+  /** @type {[string, unknown[] | undefined][]} */
+  const seen = [];
+  /** @type {import("../db/database.mjs").Database} */
+  const spy = {
+    ...db,
+    query: (t, p) => {
+      seen.push([String(t), p]);
+      return db.query(t, p);
+    },
+    transaction: fn => db.transaction(fn)
+  };
   await ensureState(spy);
   const out = await readPeople(spy, parsePeople({ sort: "name", offset: 1, limit: 2 }));
   assert.deepEqual(
@@ -321,7 +328,9 @@ test("L7 ONE statement per save; the list's statement reads the stored link by i
     ["candidate:8304", "candidate:8301"],
     "the page: 2 lines from the second, by name"
   );
-  const [text, params] = seen.find(([t]) => t.includes("linkedin_file"));
+  const found = seen.find(([t]) => t.includes("linkedin_file"));
+  assert.ok(found);
+  const [text, params] = found;
   assert.match(
     text,
     /^select q\.\*, \(select lf\.value->>'url' from app_state lf where lf\.key = '@server\/person-linkedin\.' \|\| q\.id\) as linkedin_file from \(select .* limit \$\d+ offset \$\d+\) q$/s,
@@ -477,15 +486,19 @@ test("L11 speed: page 400 of 50 sorted by name, 25,000 invented people and 5,000
     120
   );
 
-  const spy = { query: (q, p) => db.query(q, p), transaction: fn => db.transaction(fn) },
-    seen = [];
+  /** @type {import("../db/database.mjs").Database} */
+  const spy = { ...db, query: (q, p) => db.query(q, p), transaction: fn => db.transaction(fn) };
+  /** @type {[string, unknown[] | undefined][]} */
+  const seen = [];
   spy.query = (q, p) => {
     seen.push([String(q), p]);
     return db.query(q, p);
   };
   await ensureState(spy);
   await readPeople(spy, parsePeople(body));
-  const [text, params] = seen.find(([q]) => q.includes("linkedin_file"));
+  const found = seen.find(([q]) => q.includes("linkedin_file"));
+  assert.ok(found);
+  const [text, params] = found;
   const plan = (await db.query(`explain (analyze, verbose, costs off, timing off, summary off) ${text}`, params)).rows
     .map(r => Object.values(r)[0])
     .join("\n");

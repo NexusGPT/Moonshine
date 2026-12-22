@@ -36,7 +36,7 @@ export async function listenLocal(server, port = 0) {
       };
       const onListening = () => {
         server.off("error", onError);
-        resolve();
+        resolve(undefined);
       };
       server.once("error", onError);
       server.once("listening", onListening);
@@ -76,7 +76,7 @@ async function makeStandIn(kind, handle) {
     } catch {
       json = null;
     }
-    const url = new URL(req.url, "http://127.0.0.1");
+    const url = new URL(req.url ?? "", "http://127.0.0.1");
     const out = await handle({ req, url, json });
     calls.push({
       kind,

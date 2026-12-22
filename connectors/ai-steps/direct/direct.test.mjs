@@ -150,14 +150,17 @@ test("a key typed on Connections wins over the environment's", async () => {
 });
 
 test("no address, no key or no model: not-connected; connect.test says which setting is missing, never a value", async () => {
-  for (const [missing, env] of [
+  /** @type {[string, ReturnType<typeof envOf>][]} */
+  const unset = [
     [ENV.address, envOf({ [ENV.address]: "" })],
     [ENV.key, envOf({ [ENV.key]: undefined })]
-  ]) {
+  ];
+  for (const [missing, env] of unset) {
     const r = create({ env });
     assert.equal(await codeOf(r.run(req({ text: "invented" }))), "not-connected", missing);
     const t = await r.connect.test({});
     assert.equal(t.state, "failed");
+    assert.ok(t.reason != null);
     assert.ok(t.reason.includes(missing), t.reason);
     assert.ok(!t.reason.includes(KEY) && !t.reason.includes(s.url), t.reason);
   }

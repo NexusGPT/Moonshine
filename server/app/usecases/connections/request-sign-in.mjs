@@ -31,12 +31,19 @@ import { randomUUID } from "node:crypto";
 import { LINE_OF, LOG, NOTIFY_PATH, PUBLIC_URL_VAR } from "./constants.mjs";
 import { callbackUnreachable, firstMissingForSignIn } from "./config.mjs";
 import { ConnectionsError } from "./errors.mjs";
+import { codeOf } from "../../../connectors/errors.mjs";
 import { signToken } from "./notify-token.mjs";
 import { applyStateReport } from "./apply-state-report.mjs";
 
 /** Whether the messaging connector signs a member's LinkedIn account in with its own link. */
-/** @param {{ signInLink?: unknown, readSignInLink?: unknown } | null} c @returns {c is Hosted} */
-export const signsInItself = c => typeof c?.signInLink === "function" && typeof c.readSignInLink === "function";
+/** @param {unknown} c @returns {c is Hosted} */
+export const signsInItself = c =>
+  typeof c === "object" &&
+  c !== null &&
+  "signInLink" in c &&
+  typeof c.signInLink === "function" &&
+  "readSignInLink" in c &&
+  typeof c.readSignInLink === "function";
 /** How often a sign-in link of the messaging connector is read while the member signs in. */
 export const POLL_MS = 5000;
 const sleep = (/** @type {number} */ ms) => new Promise(done => setTimeout(done, ms).unref());
@@ -56,7 +63,7 @@ const INSERT_SQL = `insert into connection (id, member_id, provider, product, pr
 /**
  * @param {Database} db
  * @param {{ memberId: string, product: string, origin: string, now?: Date, env?: NodeJS.Dict<string> }} input
- * @param {{ unipile: Pick<UnipilePort, never> & { requestSignInLink: (input: object, env: NodeJS.Dict<string>) => Promise<unknown> }, publish: Publish, messaging?: (() => Promise<{ signInLink?: unknown, readSignInLink?: unknown } | null>) | null, wait?: (ms: number) => Promise<unknown> }} ports
+ * @param {{ unipile: Pick<UnipilePort, never> & { requestSignInLink: (input: object, env: NodeJS.Dict<string>) => Promise<{ url: string, expiresAt: string, product: string, kind: "create" | "reconnect" }> }, publish: Publish, messaging?: (() => Promise<unknown>) | null, wait?: (ms: number) => Promise<unknown> }} ports
  */
 export async function requestSignIn(
   db,
@@ -110,7 +117,9 @@ export async function requestSignIn(
       JSON.stringify({ [link.id]: { connectionId: row.id, memberId, expiresAt: link.expiresAt } })
     ]);
     const watched = watchLink(db, { hosted, link, row, now, wait }, publish).catch(err => {
-      console.error(`${LOG} sign-in link connection=${row.id}: ${err?.code ?? err?.name ?? "error"}`);
+      console.error(
+        `${LOG} sign-in link connection=${row.id}: ${codeOf(err) ?? (typeof err === "object" && err !== null && "name" in err ? err.name : undefined) ?? "error"}`
+      );
       return null;
     });
     return {
@@ -178,7 +187,7 @@ export async function resumeSignIns(db, hosted, { publish, now = new Date(), con
       try {
         read = await hosted.readSignInLink({ id: linkId });
       } catch (err) {
-        if (err?.code !== "not-found") continue;
+        if (codeOf(err) !== "not-found") continue;
         read = { state: "expired" };
       }
       if (read.state === "used" && read.accountId)
@@ -193,7 +202,9 @@ export async function resumeSignIns(db, hosted, { publish, now = new Date(), con
         await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
     }
   } catch (err) {
-    console.error(`${LOG} kept sign-in links: ${err?.code ?? err?.name ?? "error"}`);
+    console.error(
+      `${LOG} kept sign-in links: ${codeOf(err) ?? (typeof err === "object" && err !== null && "name" in err ? err.name : undefined) ?? "error"}`
+    );
   }
   return n;
 }
@@ -209,7 +220,7 @@ async function watchLink(db, { hosted, link, row, now, wait }, publish) {
     try {
       read = await hosted.readSignInLink({ id: link.id });
     } catch (err) {
-      if (err?.code === "not-found") return done();
+      if (codeOf(err) === "not-found") return done();
       continue;
     }
     if (read.state === "expired") return done();

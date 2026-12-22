@@ -7,6 +7,7 @@
 import { runStep as stepRunner } from "../../../ai/step.mjs";
 import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
 import { OutreachError } from "./errors.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { WRITE_STEP } from "./constants.mjs";
 
 /** The port the outreach and sequences use cases write messages through.
@@ -26,13 +27,14 @@ export async function writeMessageStep(input) {
   try {
     got = await RUNNER.run(WRITE_STEP, input);
   } catch (e) {
-    if (e?.name === "StepError")
+    const fault = faultOf(e);
+    if (fault.name === "StepError")
       throw new OutreachError(
         "unavailable",
-        `The AI step "${WRITE_STEP}" is not ready on this server: ${String(e.message).replace(/^AI step [a-z0-9-]+: /, "")}`,
+        `The AI step "${WRITE_STEP}" is not ready on this server: ${String(fault.message).replace(/^AI step [a-z0-9-]+: /, "")}`,
         null
       );
-    if (e?.code === "refused")
+    if (fault.code === "refused")
       throw new OutreachError("refused", `The AI step "${WRITE_STEP}" refused the request`, null);
     throw new OutreachError("unavailable", `The AI step "${WRITE_STEP}" could not be reached`, null);
   }

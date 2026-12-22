@@ -32,6 +32,8 @@ import type {
   ReadNeedBody,
   ReadSearchAnswer,
   RequestSnapshot,
+  ScorePersonAnswer,
+  ScorePersonBody,
   ScoreRead,
   WriteMessageAnswer,
   WriteMessageBody,
@@ -43,7 +45,7 @@ export type * from "./screen-types-search.ts";
 
 /* ---------- a person ---------- */
 export interface Position {
-  title: string;
+  title: string | null;
   company: string;
   industry?: string;
   from?: number | string | null;
@@ -88,7 +90,7 @@ export interface Person {
   languages: { name: string; level?: string }[];
   certifications: { name: string; by?: string }[];
   skills: string[];
-  source: string;
+  source?: string;
   years_total: number | null;
   evaluation: Evaluation[];
   to_check: string[];
@@ -616,7 +618,7 @@ export interface Needs {
   weeks: { labels: string[]; linkedin: number[]; app: number[]; recent: number };
   tasks: { t: string; s: string; due: string; tone: string; ic: string; go: string; done?: boolean }[];
   searches: Search[];
-  crm: { t: string; c: string; d: string; on?: boolean; id?: string | number }[] & CrmApi;
+  crm: { t: string; c: string; d: string; on?: boolean; id?: string | number | null }[] & CrmApi;
   groups: SearchField[];
   groupsGen: SearchField[];
   groupsOf(n: Need): SearchField[];
@@ -651,7 +653,7 @@ export interface Needs {
   /** the entries the person sees: hidden sample ones left out */
   count(list: unknown[] | null | undefined): number;
   isHidden(list: unknown[], i: number): boolean;
-  needOpen(n: Need | null | undefined): boolean;
+  needOpen(n: Partial<Need> | null | undefined): boolean;
   needClosed(
     n: Need | null | undefined
   ): { outcome: string; label: string; short: string; tone: string; day: string; text: string } | null;
@@ -670,7 +672,7 @@ export interface Needs {
     p: Person,
     marks?: { search?: string; gender?: string | null; birthYear?: number | null }
   ): Promise<Person | null>;
-  hideSequences<T>(list: T[]): T[];
+  hideSequences<T extends object>(list: T[]): T[];
   /** read from the CRM the first time a screen asks for it */
   readonly team: TeamDoc;
   teamMe(): TeamPerson | null;
@@ -695,6 +697,7 @@ export interface Store {
   ai(name: "read-need", body: ReadNeedBody): Promise<ReadNeedAnswer | null>;
   ai(name: "read-search", body: { sentence: string }): Promise<ReadSearchAnswer | null>;
   ai(name: "write-search", body: { sentence: string }): Promise<WriteSearchAnswer | null>;
+  ai(name: "score-person", body: ScorePersonBody): Promise<ScorePersonAnswer | null>;
   ai(name: "write-message", body: WriteMessageBody): Promise<WriteMessageAnswer | null>;
   ai(name: string, body: object): Promise<unknown>;
   me(): { userId: string; email: string; name?: string; team?: string; role?: string } | null;
@@ -785,9 +788,10 @@ export interface KitNeed extends Counts {
 
 /** A person a people search found, as the data layer keeps it (data.js FOUND). */
 export interface FoundRecord {
-  person: Person;
+  person: Partial<Person>;
   search?: string | null;
   at?: string | null;
+  by?: string | null;
   gender?: string | null;
   birthYear?: number | null;
 }

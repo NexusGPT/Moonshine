@@ -331,26 +331,29 @@ test("hasCriteria: a school, a degree or years alone are criteria (a connector t
     yearsMin: null
   };
   const f = o => ({ inc: [], exc: [], range: null, ...o });
-  for (const [label, c] of [
+  /** @type {[string, Parameters<typeof D.hasCriteria>[0]][]} */
+  const criteria = [
     ["school", { ...base, fields: { school: f({ inc: ["Invented school"] }) } }],
     ["degree", { ...base, fields: { degree: f({ inc: ["Master"] }) } }],
     ["years range", { ...base, fields: { years: f({ range: [5, null] }) } }],
     ["yearsMin", { ...base, yearsMin: 5 }]
-  ]) {
+  ];
+  for (const [label, c] of criteria) {
     assert.equal(D.hasCriteria(c), true, label);
     assert.equal(D.isEmpty(D.queryOf(c)), true, `${label}: search() has no query of it`);
   }
   assert.equal(D.hasCriteria(base), false);
   assert.equal(D.hasCriteria({ ...base, fields: { school: f({}) } }), false);
-  for (const [label, c] of [
+  /** @type {[string, Parameters<typeof D.hasCriteria>[0]][]} */
+  const empty = [
     ["yearsMin 0", { ...base, yearsMin: 0 }],
     ["years 0 to no end", { ...base, fields: { years: f({ range: [0, null] }) } }],
     [
       "only left-out values",
       { ...base, fields: { titles: f({ exc: ["Account manager"] }), loc: f({ exc: ["Ghent"] }) } }
     ]
-  ])
-    assert.equal(D.hasCriteria(c), false, label);
+  ];
+  for (const [label, c] of empty) assert.equal(D.hasCriteria(c), false, label);
   assert.equal(
     D.hasCriteria({ ...base, fields: { years: f({ range: [0, 10] }) } }),
     true,

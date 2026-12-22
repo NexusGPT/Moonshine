@@ -31,7 +31,7 @@ export const handleSql = col => `substring(lower(${col}) from 'linkedin\\.com/in
 
 /** The handle of a mapped person: its `handle` field, else its `linkedin` address, else its `url` (the people-search door's person) when
     that is a LinkedIn address; null when none gives one. */
-/** @param {FoundRecord | null | undefined} p */
+/** @param {{ handle?: unknown, linkedin?: unknown, linkedin_url?: unknown, url?: unknown } | null | undefined} p */
 export function handleOf(p) {
   if (!p || typeof p !== "object") return null;
   return (

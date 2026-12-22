@@ -3,31 +3,40 @@
    schema does not know and an id given twice all stop the load before the database is touched. */
 
 /** @import { Queryable } from "../db/database.mjs" */
+/** @typedef {{ id?: string, [key: string]: unknown }} RowValue */
+/** @typedef {[string, RowValue]} Row */
+/** @typedef {{ table: string, rows: RowValue[] }} PreparedTable */
+/** @typedef {{ tables: PreparedTable[], counts: { [table: string]: number } }} Prepared */
 import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.mjs";
 import { snakeKey, needsIdentityKind, IDENTITY_KIND } from "../db/index.mjs";
 
+/** @type {{ [record: string]: import("zod").ZodType<RowValue> | undefined }} */
 const SCHEMAS = { ...RECORD_SCHEMAS, ...TECHNICAL_SCHEMAS };
 /** Two record names are other names of one table (docs/CONTRACT.md). */
+/** @type {{ [record: string]: string | undefined }} */
 const TABLE_OF = { "conversation-message": "message", "connection-test": "connection_event" };
 
-export const tableOf = record => TABLE_OF[record] ?? record.replaceAll("-", "_");
+export const tableOf = (/** @type {string} */ record) => TABLE_OF[record] ?? record.replaceAll("-", "_");
 
 export class SeedError extends Error {
-  constructor(message) {
+  constructor(/** @type {string} */ message) {
     super(message);
     this.name = "SeedError";
   }
 }
 
 /** One row: a shorthand for the state files. */
-export const row = (/** @type {string} */ record, value) => [record, value];
+/** @type {(record: string, value: RowValue) => Row} */
+export const row = (record, value) => [record, value];
 
 /**
  * Parses every row with its schema and groups them per table, parents first (the order the rows
  * were given in, which the state files keep parent before child).
- * @returns {{ tables: { table: string, rows: object[] }[], counts: Record<string, number> }}
+ * @param {Row[]} rows
+ * @returns {Prepared}
  */
 export function prepareRows(rows) {
+  /** @type {Map<string, RowValue[]>} */
   const byTable = new Map();
   const seen = new Set();
   for (const [record, value] of rows) {
@@ -47,8 +56,9 @@ export function prepareRows(rows) {
     const key = `${table}:${value.id}`;
     if (seen.has(key)) throw new SeedError(`id given twice: ${key}`);
     seen.add(key);
-    if (!byTable.has(table)) byTable.set(table, []);
-    byTable.get(table).push(parsed.data);
+    let list = byTable.get(table);
+    if (!list) byTable.set(table, (list = []));
+    list.push(parsed.data);
   }
   const tables = [...byTable].map(([table, list]) => ({ table, rows: list }));
   const counts = Object.fromEntries(tables.map(t => [t.table, t.rows.length]));
@@ -79,7 +89,7 @@ const CHUNK = 200;
  * Keeps only the rows whose id is absent from their table (read inside the caller's transaction).
  * Never changes an existing row: a present id is skipped, whatever its content.
  */
-export async function onlyMissing(/** @type {Queryable} */ tx, prepared) {
+export async function onlyMissing(/** @type {Queryable} */ tx, /** @type {Prepared} */ prepared) {
   const tables = [];
   for (const { table, rows } of prepared.tables) {
     const r = await tx.query(`select id from "${table}" where id = any($1::text[])`, [rows.map(x => x.id)]);
@@ -91,7 +101,7 @@ export async function onlyMissing(/** @type {Queryable} */ tx, prepared) {
 }
 
 /** Inserts the prepared tables in order, a few multi-row statements per table. */
-export async function insertPrepared(/** @type {Queryable} */ tx, prepared) {
+export async function insertPrepared(/** @type {Queryable} */ tx, /** @type {Prepared} */ prepared) {
   const known = new Set(await appTables(tx));
   const jsonb = await jsonbColumns(tx);
   for (const { table, rows } of prepared.tables) {
@@ -102,6 +112,7 @@ export async function insertPrepared(/** @type {Queryable} */ tx, prepared) {
     if (addKind) columns.push("identity_kind");
     for (let i = 0; i < rows.length; i += CHUNK) {
       const chunk = rows.slice(i, i + CHUNK);
+      /** @type {unknown[]} */
       const params = [];
       const tuples = chunk.map(value => {
         const marks = keys.map((k, j) => {

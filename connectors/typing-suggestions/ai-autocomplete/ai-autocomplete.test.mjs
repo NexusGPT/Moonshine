@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { mountWindow } from "../window-harness.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RECORDED = path.join(here, "recorded/replies.json");
@@ -69,8 +70,8 @@ before(async () => {
     }
     send(404, {});
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 after(async () => {
   globalThis.fetch = realFetch;

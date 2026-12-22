@@ -15,7 +15,10 @@ import { LENA } from "../builders/identities.mjs";
 export const SEQUENCE = "seq-hollisant";
 
 export function build(/** @type {Moment} */ now) {
-  const enrol = (/** @type {string} */ personId, o) =>
+  const enrol = (
+    /** @type {string} */ personId,
+    /** @type {{ nextDueAt?: string | null, stopped?: string | null }} */ o
+  ) =>
     row("sequence-enrolment", {
       id: `${SEQUENCE}-enr-${personId}`,
       personId,

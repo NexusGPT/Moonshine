@@ -80,6 +80,7 @@ const LAST = [
 
 /** The 30 invented people: [n, role, manager n or null]. Directors 1-3; senior members 4-10 under the directors; members 11-30 under the seniors. */
 export function seedPeople() {
+  /** @type {[number, string, number | null][]} */
   const out = [];
   for (let n = 1; n <= 3; n++) out.push([n, "director", null]);
   for (let n = 4; n <= 10; n++) out.push([n, "senior_member", 1 + ((n - 4) % 3)]);

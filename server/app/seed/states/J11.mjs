@@ -16,7 +16,12 @@ export const NORDHAVEN_NEED = "need-nordhaven";
 
 export function teamPipeline(/** @type {Moment} */ now) {
   const people = castPeople();
-  const pick = (...ids) => ids.map(id => people.find(p => p.id === id));
+  const pick = (/** @type {string[]} */ ...ids) =>
+    ids.map(id => {
+      const found = people.find(p => p.id === id);
+      if (!found) throw new Error(`no person ${id}`);
+      return found;
+    });
   const lenaReplied = [P.matheo, P.ines, P.pieterJan, P.marthe];
   const rubenReplied = [P.silvan, P.delphine, P.tibo];
   const review = "review-harbour-last-week";

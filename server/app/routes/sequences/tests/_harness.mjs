@@ -12,7 +12,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.mjs";
 import { createAppRouter } from "../../../router.mjs";
 import { loadState } from "../../../seed/index.mjs";
-
+import { portOf } from "../../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "..");
 const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
@@ -41,16 +41,16 @@ export async function scratch(state, now) {
   const db = createDatabase({ connectionString: url, applicationName: "app-identity-rule-seq-test" });
   await loadState(state, { db, now, env: { APP_TWIN: "1" } });
   const router = await createAppRouter({ db, twin: false, roots: [ROUTES] });
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   return {
     db,
-    base: `http://127.0.0.1:${server.address().port}`,
+    base: `http://127.0.0.1:${portOf(server)}`,
     report: router.report,
     async drop() {
       await new Promise(resolve => {
         server.closeAllConnections();
-        server.close(resolve);
+        server.close(() => resolve(undefined));
       });
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });
@@ -79,6 +79,8 @@ export const CALLERS = {
   appTokenNoDoor: () => ({ "x-vibe-auth-via": "app-token" })
 };
 
+/** @param {string} base @param {string} method @param {string} pathname
+    @param {{ headers?: { [name: string]: string }, body?: unknown }} [options] */
 export async function call(base, method, pathname, { headers = {}, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
     method,

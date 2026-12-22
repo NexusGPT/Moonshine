@@ -257,8 +257,12 @@ test("A1 errors through the real executeFirmTool (stubbed fetch, invented key): 
       (await L.similar("ACoAInvented01")).people.map(p => p.entityId),
       ["ACoAInvented05"]
     );
-    assert.equal(seen.at(-1).url, `http://nexus.invalid/api/public/v1/tools/${TOOL}/execute`);
-    assert.deepEqual(seen.at(-1).body, { action: "Similar", input: { urn: "ACoAInvented01" }, credentialId: CRED });
+    assert.equal(seen[seen.length - 1].url, `http://nexus.invalid/api/public/v1/tools/${TOOL}/execute`);
+    assert.deepEqual(seen[seen.length - 1].body, {
+      action: "Similar",
+      input: { urn: "ACoAInvented01" },
+      credentialId: CRED
+    });
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -192,7 +192,10 @@ export async function profileOnce(/** @type {Database} */ db, /** @type {PeopleD
     askKey(pc.name, id),
     /** @param {unknown} v @returns {v is { person: Person, readAt?: string }} */
     v => !!(v && typeof v === "object" && "person" in v && v.person && typeof v.person === "object"),
-    async () => ({ person: personOf(await pc.connector.getProfile({ id }), pc.name), readAt: new Date().toISOString() })
+    async () => {
+      const raw = await pc.connector.getProfile({ id });
+      return { person: { ...personOf(raw, pc.name), id: raw.id }, readAt: new Date().toISOString() };
+    }
   );
   return r.busy ? r : { person: r.value.person, readAt: r.value.readAt || null, paid: r.paid };
 }
@@ -483,7 +486,7 @@ async function advance(
       if (fresh.length >= room) break;
       if (!p || seen.has(p.id)) continue;
       seen.add(p.id);
-      fresh.push(personOf(p, pc.name));
+      fresh.push({ ...personOf(p, pc.name), id: p.id });
     }
     got.push(...fresh);
     run.taken += fresh.length;

@@ -13,7 +13,7 @@ import { fakeDatabase } from "../../db/fake-database.mjs";
 import { useSignIn, SESSION_COOKIE } from "../signin.mjs";
 import { twinSessionCookie } from "../twin-session.mjs";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "fixtures", "whoami");
 const PATH = "/api/screens/zz-whoami";
@@ -21,10 +21,10 @@ const servers = [];
 
 async function serve(twin) {
   const router = await createAppRouter({ db: fakeDatabase(), twin, roots: [ROOT] });
-  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
+  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => srv.listen(0, "127.0.0.1", () => ok(undefined)));
   servers.push(srv);
-  return { router, base: `http://127.0.0.1:${srv.address().port}` };
+  return { router, base: `http://127.0.0.1:${portOf(srv)}` };
 }
 const get = async (base, headers = {}, query = "") => {
   const r = await fetch(base + PATH + query, { headers });
@@ -56,7 +56,7 @@ after(async () => {
   useSignIn(null);
   for (const k of Object.keys(process.env)) if (!(k in keepEnv)) delete process.env[k];
   Object.assign(process.env, keepEnv);
-  for (const s of servers) await new Promise(ok => s.close(ok));
+  for (const s of servers) await new Promise(ok => s.close(() => ok(undefined)));
 });
 
 test("with a sign-in connector in use, no header, query or other cookie gives an identity (twin off)", async () => {
@@ -136,10 +136,10 @@ test("a failure of the sign-in connector answers 503 with a plain sentence, neve
       productName: "Invented Product",
       env: { PORT: "1" }
     });
-    const srv = http.createServer((req, res) => handle(req, res, new URL(req.url, "http://x")));
-    await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
+    const srv = http.createServer((req, res) => handle(req, res, new URL(req.url ?? "/", "http://x")));
+    await new Promise(ok => srv.listen(0, "127.0.0.1", () => ok(undefined)));
     servers.push(srv);
-    const r = await fetch(`http://127.0.0.1:${srv.address().port}${PATH}`, {
+    const r = await fetch(`http://127.0.0.1:${portOf(srv)}${PATH}`, {
       headers: { cookie: "moonshine.session_token=x" }
     });
     const text = await r.text();

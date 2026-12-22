@@ -110,6 +110,7 @@ async function ledgerExists(client) {
 /** @param {PgClient} client @returns {Promise<LedgerRow[]>} */
 async function readLedger(client) {
   if (!(await ledgerExists(client))) return [];
+  /** @type {{ rows: LedgerRow[] }} */
   const r = await client.query("select id, name, checksum, applied_at from app_migration order by id");
   return r.rows;
 }
@@ -169,7 +170,7 @@ export async function up({ connectionString, allowRemote = false, scripts = list
       } catch (e) {
         await client.query("rollback");
         throw new MigrationError(
-          `${s.name}  FAILED, rolled back: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`
+          `${s.name}  FAILED, rolled back: ${e instanceof Error ? e.message : e}${e instanceof Error && "code" in e && e.code ? ` (${e.code})` : ""}`
         );
       }
       count += 1;
@@ -199,6 +200,7 @@ export async function down({ connectionString, allowRemote = false, scripts = li
     for (const t of tables) {
       const exists = await client.query("select to_regclass($1) is not null as ok", [`public.${t}`]);
       if (!exists.rows[0].ok) continue; // the down file then fails loudly on its own drop
+      /** @type {{ rows: { n: number }[] }} */
       const r = await client.query(`select count(*)::int as n from "${t}"`);
       if (r.rows[0].n > 0) full.push(`${t} (${r.rows[0].n} rows)`);
     }
@@ -215,7 +217,7 @@ export async function down({ connectionString, allowRemote = false, scripts = li
     } catch (e) {
       await client.query("rollback");
       throw new MigrationError(
-        `${s.name}  reversal FAILED, rolled back: ${e instanceof Error ? e.message : e}${e.code ? ` (${e.code})` : ""}`
+        `${s.name}  reversal FAILED, rolled back: ${e instanceof Error ? e.message : e}${e instanceof Error && "code" in e && e.code ? ` (${e.code})` : ""}`
       );
     }
     lines.push(`${s.name}  reversed (${tables.length} tables dropped)`);

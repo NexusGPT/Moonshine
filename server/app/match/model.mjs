@@ -26,7 +26,8 @@ export const MODEL_FILE = new URL("./model.json", import.meta.url);
 /** @param {unknown} spec */
 export function groupsOfSpec(spec) {
   if (!spec || typeof spec !== "object") return [];
-  const o = spec.output && typeof spec.output === "object" ? spec.output : spec;
+  const inner = "output" in spec ? spec.output : null;
+  const o = inner && typeof inner === "object" ? inner : spec;
   const key = searchToFields(o).key ?? {};
   return (Array.isArray(key.groups) ? key.groups : [])
     .map(g => g.filter(w => typeof w === "string" && w.trim()))
@@ -44,6 +45,7 @@ export function featureMatrix(I, ctx, need) {
     T = words.map(w => [w]);
   FIELDS.forEach((f, fi) => {
     const one = { t: 0, s: 0, o: 0, c: 0, [f]: 1 };
+    /** @type {[string[][], "count" | "bm25f"][]} */
     const cols = [
       [W, "count"],
       [W, "bm25f"],
@@ -68,9 +70,9 @@ export function featureMatrix(I, ctx, need) {
 /** Reads and checks a model file: every feature it names is one this module computes, in any order. */
 export function loadModel(file = MODEL_FILE) {
   const m = JSON.parse(fs.readFileSync(file, "utf8")),
-    names = (m.features ?? []).map(x => x.name),
+    names = (m.features ?? []).map((/** @type {{ name: string }} */ x) => x.name),
     L = m.model ?? {};
-  const unknown = names.filter(x => !APP.includes(x));
+  const unknown = names.filter((/** @type {string} */ x) => !APP.includes(x));
   if (unknown.length) throw new Error(`the model names ${unknown.length} feature(s) this module does not compute`);
   if (![L.weights, L.means, L.spreads].every(a => Array.isArray(a) && a.length === names.length))
     throw new Error("the model's weights, means and spreads do not match its features");
@@ -81,7 +83,7 @@ export function loadModel(file = MODEL_FILE) {
     cols: Int32Array.from(names, x => APP.indexOf(x)),
     w: L.weights,
     mean: L.means,
-    sd: L.spreads.map(s => s || 1),
+    sd: L.spreads.map((/** @type {number} */ s) => s || 1),
     b0: L.intercept ?? 0
   };
 }

@@ -46,9 +46,9 @@ function read(screen, schema, run) {
 
 export const routes = [
   read("campaigns", campaignsReadSchema, (/** @type {Ctx} */ ctx, memberId, now) => {
-    const scope = opt(ctx, "scope") ?? "me";
-    if (!CAMPAIGN_SCOPES.some(s => s === scope))
-      ctx.fail("invalid", `scope must be one of ${CAMPAIGN_SCOPES.join(", ")}`, "scope");
+    const asked = opt(ctx, "scope") ?? "me";
+    const scope = CAMPAIGN_SCOPES.find(s => s === asked);
+    if (!scope) ctx.fail("invalid", `scope must be one of ${CAMPAIGN_SCOPES.join(", ")}`, "scope");
     return readCampaigns(ctx.db, { memberId, scope, now: now.toISOString() });
   }),
   read("campaign", campaignReadSchema, (/** @type {Ctx} */ ctx, memberId, now) =>

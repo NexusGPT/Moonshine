@@ -55,6 +55,7 @@ test("four bad inputs are refused with a CalibError code; the session keeps its 
     pairAgain: ["CalibError", "pair-again", true],
     previewAgain: ["CalibError", "pair-again", true]
   });
+  assert.ok(got.pairAgain);
   assert.match(got.pairAgain.message, /already compared in answer 1/);
   assert.equal(JSON.stringify(s.state()), before, "nothing of the session changed");
 });

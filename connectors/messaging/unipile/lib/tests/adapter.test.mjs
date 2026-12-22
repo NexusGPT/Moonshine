@@ -140,7 +140,8 @@ test("hosted sign-in link: one member, one product, the documented body; reconne
     env()
   );
   assert.equal(again.kind, "reconnect");
-  const last = double.requests.at(-1).body;
+  const last = double.requests[double.requests.length - 1].body;
+  assert.ok(typeof last === "object" && last && "providers" in last && "reconnect_account" in last);
   assert.deepEqual(last.providers, ["OUTLOOK"]);
   assert.equal(last.reconnect_account, "acc-ol-creds");
 
@@ -198,6 +199,7 @@ test("thread read: the chats come back as thread drafts with the contract's fiel
   assert.equal(threads[0].attendeeProviderId, "ACoAAinventedNeliah");
   assert.equal(cursor, "cursor-chats-2");
   const req = double.requests.at(-1);
+  assert.ok(req != null);
   assert.equal(req.query.account_id, "acc-li-ok");
   assert.equal(req.query.limit, "50");
 });
@@ -233,7 +235,7 @@ test("message read: chat messages and mails come back as `message` records", asy
       ["out", "2026-12-01T16:00:00.000Z"]
     ]
   );
-  assert.equal(double.requests.at(-1).query.thread_id, "th-50");
+  assert.equal(double.requests[double.requests.length - 1].query.thread_id, "th-50");
 });
 
 const SENDS = {
@@ -409,6 +411,7 @@ test("own accounts only: another member's row is refused before any request; no 
     ["ACoAAinventedYsolde", "ACoAAinventedCorwin"]
   );
   const req = double.requests.at(-1);
+  assert.ok(req != null);
   assert.equal(req.query.account_id, "acc-li-seat");
   assert.deepEqual(req.body, { api: "recruiter", category: "people", keywords: "contract manager" });
 });

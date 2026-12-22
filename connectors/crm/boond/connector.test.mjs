@@ -14,6 +14,7 @@ import { guardExecute } from "./lib/connector/guard.mjs";
 import { recordedExecute } from "./lib/connector/recorded.mjs";
 import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.mjs";
 import { LISTS } from "../../../server/app/crm-copy/lists.mjs";
+import { portOf } from "../../../server/port-of.mjs";
 
 const FOLDER_WORD = path.basename(path.dirname(fileURLToPath(import.meta.url)));
 const F = contract.functions;
@@ -66,6 +67,7 @@ test("recorded mode (no tool ids in the environment): the five functions answer 
   );
   const person = await c.getPerson({ id: people.items[0].id });
   assert.ok(F.getPerson.output.safeParse(person).success, JSON.stringify(person));
+  assert.ok(person.email != null);
   assert.match(person.email, /@example\.test$/);
   assert.ok(person.positions.length >= 1 && person.history.length >= 1, "detail: positions and history");
 
@@ -77,6 +79,7 @@ test("recorded mode (no tool ids in the environment): the five functions answer 
 test("listPeople's query filters by name; an unknown id throws not-found; a bad cursor throws invalid", async () => {
   const c = await create({ env: {} });
   const all = (await c.listPeople({})).items;
+  assert.ok(all[1].name);
   const last = all[1].name.split(" ").slice(1).join(" ");
   const hit = await c.listPeople({ query: last });
   assert.deepEqual(
@@ -99,6 +102,7 @@ test("connect.test without the tool ids: failed, with a reason naming the variab
   const c = await create({ env: {} });
   const r = await c.connect.test({});
   assert.equal(r.state, "failed");
+  assert.ok(r.reason != null);
   assert.match(r.reason, /CRM_TOOL_ID/);
   assert.match(r.reason, /CRM_CREDENTIAL_ID/);
 });
@@ -171,11 +175,11 @@ async function standIn() {
       );
     }
   });
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   return {
     seen,
     server,
-    base: `http://127.0.0.1:${server.address().port}`,
+    base: `http://127.0.0.1:${portOf(server)}`,
     setStatus: s => {
       status = s;
     }
@@ -208,7 +212,11 @@ test("live mode: the tool id and the credential id come from the environment, th
     const failed = await c.connect.test({ key: "invented-typed-key-1111" });
     assert.equal(failed.state, "failed");
     assert.ok(failed.reason && !failed.reason.includes("invented-typed-key-1111"), "the reason never holds the key");
-    assert.equal(s.seen.at(-1).key, "invented-typed-key-1111", "a typed key wins over the environment's copy");
+    assert.equal(
+      s.seen[s.seen.length - 1].key,
+      "invented-typed-key-1111",
+      "a typed key wins over the environment's copy"
+    );
     assert.equal(await codeOf(c.listClients({})), "unavailable");
   } finally {
     s.server.close();

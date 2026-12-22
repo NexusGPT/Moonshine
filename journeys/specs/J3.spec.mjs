@@ -72,7 +72,12 @@ const git = (cwd, args) =>
 test("J3: send my change back", async ({ page, app, repoCopy }) => {
   test.setTimeout(240_000); // J3#3 and J3#6 run the checks themselves
   const copy = repoCopy(); // "her own copy"
+  /** @type {{ remote: Awaited<ReturnType<typeof app.github.copy>> | null, pushOut: string }} */
   const st = { remote: null, pushOut: "" };
+  const remoteOf = () => {
+    if (!st.remote) throw new Error("J3: the remote is used before J3#1 made it");
+    return st.remote;
+  };
 
   await step("J3#1", async () => {
     const msg = "J3: expected: her own copy on GitHub";
@@ -171,7 +176,7 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
   await step("J3#7", async () => {
     const msg = 'J3: expected: "Merged": the change is in the public repository';
     expect(typeof app.github?.copy, `J3#7: needs the runner part L6: ${L6}`).toBe("function");
-    expect((await st.remote.publicFile(PROMPT)).includes(LINE), msg).toBe(false);
+    expect((await remoteOf().publicFile(PROMPT)).includes(LINE), msg).toBe(false);
     await page
       .getByRole("tab", { name: /files changed/i })
       .or(page.getByText("Files changed"))
@@ -183,6 +188,6 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
       .first()
       .click();
     await expect(page.getByText("Merged", { exact: false }).first(), msg).toBeVisible();
-    expect((await st.remote.publicFile(PROMPT)).includes(LINE), msg).toBe(true);
+    expect((await remoteOf().publicFile(PROMPT)).includes(LINE), msg).toBe(true);
   });
 });

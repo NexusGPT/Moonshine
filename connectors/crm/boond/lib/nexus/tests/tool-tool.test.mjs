@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../../../../server/port-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
@@ -33,8 +34,11 @@ const RESULT = {
   included: []
 };
 
+/** @typedef {{ status: number, body: unknown }} FakeReply */
 const fake = {
+  /** @type {{ method: string | undefined, url: string | undefined, key: string | string[] | undefined, body: { action?: string, credentialId?: string } | null }[]} */
   seen: [],
+  /** @type {() => FakeReply} */
   reply: () => ({ status: 200, body: { success: true, toolId: TOOL, action: "x", result: RESULT } })
 };
 let logs, keep;
@@ -57,7 +61,7 @@ before(async () => {
     });
   });
   await new Promise(ok => fake.server.listen(0, "127.0.0.1", ok));
-  fake.url = `http://127.0.0.1:${fake.server.address().port}`;
+  fake.url = `http://127.0.0.1:${portOf(fake.server)}`;
 });
 after(() => new Promise(ok => fake.server.close(ok)));
 beforeEach(() => {
@@ -105,6 +109,7 @@ test("the request path and body equal those of execute-tool.mjs, except for the 
   assert.deepEqual(out, RESULT);
 });
 
+/** @type {[string, () => FakeReply, string][]} */
 const SHAPES = [
   [
     "the envelope is not success (HTTP 200, success false)",
@@ -165,6 +170,7 @@ const BODY_WORDS = [
   "Tool endpoint",
   "EXTERNAL_TOOL_EXECUTION_FAILED"
 ];
+/** @type {[string, FakeReply, string, string][]} */
 const TOOL_CASES = [
   ["the tool endpoint answered 404", toolFailure(404, "/candidates/424242424"), "not-found", "not-found"],
   ["the tool endpoint answered 403", toolFailure(403, "/candidates/424242424"), "refused", "refused"],
@@ -432,6 +438,7 @@ test('CRM_MODE "real" with both ids: the adapter reads through the firm tool, fi
   assert.equal(fake.seen.length, 1);
   assert.equal(fake.seen[0].key, FIRM);
   assert.equal(fake.seen[0].url, `/api/public/v1/tools/${TOOL}/execute`);
+  assert.ok(fake.seen[0].body);
   assert.equal(fake.seen[0].body.action, "searchCandidates");
   assert.equal(fake.seen[0].body.credentialId, CRED);
 });

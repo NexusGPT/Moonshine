@@ -80,10 +80,15 @@ const ALL_TABLES = Object.values(EXPECTED).flat();
 // A record name of the map -> its table. Two records are names of another table (CONTRACT.md).
 const TABLE_OF = { "conversation-message": "message", "connection-test": "connection_event" };
 // Part B applied to a name of records.mjs: the old words (environment, never written here) and the provider ids.
-const OLD = [
+/** @type {[string | undefined, string][]} */
+const OLD_WORDS = [
   [process.env.CRM_WORD, "crm"],
   [process.env.ROLE_WORD, "member"]
-].filter(([w]) => w);
+];
+const OLD = OLD_WORDS.filter(
+  /** @param {[string | undefined, string]} pair @returns {pair is [string, string]} */
+  pair => Boolean(pair[0])
+);
 const neutral = name => OLD.reduce((n, [w, to]) => n.replaceAll(w.toLowerCase(), to), name);
 const FIELD_OF = {
   unipile_id: ["provider_message_id"],
@@ -110,6 +115,7 @@ let scratchUrl;
 let db;
 
 function run(command, url = scratchUrl, extraEnv = {}) {
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url, ...extraEnv };
   if (!("APP_MIGRATE_ALLOW_REMOTE" in extraEnv)) delete env.APP_MIGRATE_ALLOW_REMOTE;
   const r = spawnSync(process.execPath, [RUN, command], { env, encoding: "utf8" });
@@ -154,10 +160,13 @@ async function expectRefused(constraint, good, bad) {
   await db.query("begin");
   try {
     for (const [t, r] of good) await insert(t, r);
-    await assert.rejects(insert(bad[0], bad[1]), e => {
-      assert.equal(e.constraint, constraint, `expected ${constraint}, got ${e.constraint ?? e.message}`);
-      return true;
-    });
+    await assert.rejects(
+      insert(bad[0], bad[1]),
+      /** @param {{ constraint?: string, message: string }} e */ e => {
+        assert.equal(e.constraint, constraint, `expected ${constraint}, got ${e.constraint ?? e.message}`);
+        return true;
+      }
+    );
   } finally {
     await db.query("rollback");
   }
@@ -430,8 +439,10 @@ describe("Migrations", () => {
     // Another word is refused (both the word-list check and invariant 5 refuse it; Postgres names either).
     await db.query("begin");
     try {
-      await assert.rejects(insert("message", ROWS.message({ send_mode: "draft" })), e =>
-        ["message_send_mode_check", "message_direction_mode_check"].includes(e.constraint)
+      await assert.rejects(
+        insert("message", ROWS.message({ send_mode: "draft" })),
+        /** @param {{ constraint?: string }} e */ e =>
+          ["message_send_mode_check", "message_direction_mode_check"].includes(String(e.constraint))
       );
     } finally {
       await db.query("rollback");

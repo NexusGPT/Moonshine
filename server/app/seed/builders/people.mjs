@@ -7,8 +7,11 @@
 import { row } from "../rows.mjs";
 /* One study line, "School · Degree, Field · 2010-2014": the seed read it from its LinkedIn data adapter, which Moonshine
    leaves out (outside service, exclude class 5); the same few lines live here. */
+/** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
-const year = d => (Number.isInteger(d?.year) && d.year > 0 ? String(d.year) : null);
+/** @param {{ year?: number } | null | undefined} d */
+const year = d => (typeof d?.year === "number" && Number.isInteger(d.year) && d.year > 0 ? String(d.year) : null);
+/** @param {{ schoolName?: unknown, degree?: unknown, fieldOfStudy?: unknown, start?: { year?: number } | null, end?: { year?: number } | null } | null | undefined} e */
 function studyLine(e) {
   const course = [text(e?.degree), text(e?.fieldOfStudy)].filter(Boolean).join(", ");
   const from = year(e?.start),
@@ -18,7 +21,13 @@ function studyLine(e) {
 }
 import { fixture } from "./fixtures.mjs";
 
-/** The fixture person as a contract person (wire object, not yet a row). */
+/** A person as the fixture file holds it.
+    @typedef {{ id: string, firstName: string, lastName: string, headline?: string | null, location?: { city?: string | null, country?: string | null } | null,
+      profileUrl?: string | null, languages?: { name: string, level?: string | null }[],
+      experiences?: { title: string, company: string, location?: string | null, startDate?: string | null, endDate?: string | null, description?: string | null }[],
+      education?: { school?: string, degree?: string | null, field?: string | null, start?: { year?: number } | null, end?: { year?: number } | null }[],
+      fetchedAt: string }} FixturePerson */
+/** The fixture person as a contract person (wire object, not yet a row). @param {FixturePerson} f */
 export function toPerson(f) {
   return {
     id: f.id,
@@ -48,7 +57,11 @@ export function toPerson(f) {
 }
 
 /** The 12 people of C2/C3 in file order. */
-export const castPeople = () => fixture("people-search-contract-manager.json").people.map(toPerson);
+export function castPeople() {
+  /** @type {{ people: FixturePerson[] }} */
+  const file = fixture("people-search-contract-manager.json");
+  return file.people.map(toPerson);
+}
 
 /** Ids of the cast by short name. */
 export const P = {
@@ -66,9 +79,11 @@ export const P = {
   lucien: "test-person-12"
 };
 
+/** @param {ReturnType<typeof toPerson>[]} people */
 export const personRows = people => people.map(p => row("person", p));
 
-/** An invented person with a short profile. */
+/** An invented person with a short profile.
+    @param {{ id: string, firstName: string, lastName: string, headline: string, company: string, title: string, city?: string, languages?: string[], fetchedAt: string }} person */
 export function invented({
   id,
   firstName,

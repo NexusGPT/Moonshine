@@ -10,6 +10,7 @@ import { KINDS } from "./kinds.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const check = settingsFile => {
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, MOONSHINE_SETTINGS: settingsFile };
   delete env.DATABASE_URL;
   const r = spawnSync(process.execPath, ["server/server.mjs", "--check"], {

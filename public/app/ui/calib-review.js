@@ -7,7 +7,7 @@
 /** @typedef {{ criteria: CalibCriterion[], musts: CalibMust[], people: DockPerson[], reviews?: CalibReviewRecord[], applied?: number,
  *   onReview(records: CalibReviewRecord[], weights: CalibWeights | null): void, onLater?: () => void, onView?: (v: DockView) => void,
  *   compare(): void,
- *   renderProfile(el: HTMLElement, p: CalibProfilePerson, o: CalibProfileOptions): CalibProfileView }} CalibReviewConfig */
+ *   renderProfile(el: HTMLElement, p: CalibProfilePerson, o: CalibProfileOptions): CalibProfileView | undefined }} CalibReviewConfig */
 
 /* DOM type checks that do not need the page's globals (a test runs this file in another window) */
 /** @param {unknown} x @returns {x is Element} */
@@ -23,7 +23,7 @@ const key = (/** @type {DockPerson} */ p) => String(p.reviewId ?? p.id);
 
 /**
  * @param {CalibCriterion[]} criteria
- * @param {CalibReviewRecord[]} reviews
+ * @param {Pick<CalibReviewRecord, "verdict" | "reasons">[]} reviews
  * @returns {{ name: string, count: number, weights: CalibWeights } | null}
  */
 export function propose(criteria, reviews) {

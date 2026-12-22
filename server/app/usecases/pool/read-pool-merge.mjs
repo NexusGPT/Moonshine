@@ -101,7 +101,7 @@ export function buildPair(records, merge) {
     const l = left[fact] ?? null;
     const r = right[fact] ?? null;
     const same = norm(fact === "name" ? left.nkey : l) === norm(fact === "name" ? right.nkey : r);
-    const crmLocked = crmSide !== null && CRM_FACTS.includes(fact);
+    const crmLocked = crmSide !== null && CRM_FACTS.some(c => c === fact);
     const base = winner ?? "left";
     const other = base === "left" ? "right" : "left";
     let keep = base;

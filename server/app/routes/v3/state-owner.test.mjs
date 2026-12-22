@@ -8,13 +8,17 @@ import assert from "node:assert/strict";
 import * as M from "./state.mjs";
 
 const PUT = M.routes.find(r => r.method === "PUT");
+assert.ok(PUT);
 function dbOf(docs) {
   const rows = new Map(Object.entries(docs).map(([k, value]) => [k, { value, at: "v0" }]));
-  let n = 0,
-    tx = null;
+  let n = 0;
+  /** @type {string[] | null} */
+  let tx = null;
+  /** @type {string[][]} */
+  const txs = [];
   const db = {
     doc: k => rows.get(k)?.value,
-    txs: [],
+    txs,
     async transaction(fn) {
       tx = [];
       db.txs.push(tx);
@@ -239,7 +243,7 @@ test("a save on another version than the one stored still writes nothing: 409", 
       PUT.handler(
         ctxOf(db, "user-b", { value: doc([{ id: "s-a", owner: "user-b" }]), base: "v-older", gen: M.MIN_GEN })
       ),
-    e => e.sent?.status === 409
+    (/** @type {{ sent?: { status?: number } }} */ e) => e.sent?.status === 409
   );
   assert.deepEqual(owners(db), { "s-a": "user-a" });
 });
@@ -254,7 +258,7 @@ test("ids an object answers to through its prototype (__proto__, constructor, to
   await PUT.handler(ctxOf(db, "user-a", { value: page, base: "v0", gen: M.MIN_GEN }));
   assert.equal(Object.prototype["p-x"], undefined);
   assert.equal({}.stopped, undefined);
-  assert.equal(Object.prototype.toString.stopped, undefined);
+  assert.equal(Object.prototype.toString["stopped"], undefined);
   assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: {}, stopped: true } } });
   assert.deepEqual(
     db.doc("x.sequences").d.list.map(s => [s.id, s.owner ?? null]),
@@ -281,7 +285,7 @@ test("a document not in the shape of x.sequences ({ v, d: { list, enrolled, runs
   ]) {
     await assert.rejects(
       () => PUT.handler(ctxOf(db, "user-a", { value, base: "v0", gen: M.MIN_GEN })),
-      e => e.code === "invalid",
+      (/** @type {{ code?: string }} */ e) => e.code === "invalid",
       JSON.stringify(value)
     );
   }

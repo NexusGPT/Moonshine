@@ -356,6 +356,7 @@ async function main() {
   const surveyFile = args.includes("--survey") ? path.join(runDir, "survey-steps.jsonl") : null;
   if (surveyFile) writeFileSync(surveyFile, "");
   const copyRoot = path.join(runDir, "app-copy");
+  /** @type {{ counts: { [name: string]: number }, tests: { journey?: string, status?: string }[] }} */
   const merged = { counts: { passed: 0, failed: 0, skipped: 0 }, tests: [] };
   try {
     const copy = makeRepoCopy(copyRoot);

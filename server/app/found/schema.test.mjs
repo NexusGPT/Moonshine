@@ -150,7 +150,7 @@ describe("found store schema", () => {
           ? Promise.reject(Object.assign(new Error("permission denied"), { code: "42501" }))
           : S.db.query(t, p)
     };
-    await assert.rejects(ensureFoundSchema(flaky), e => e.code === "42501");
+    await assert.rejects(ensureFoundSchema(flaky), /** @param {{ code?: string }} e */ e => e.code === "42501");
     assert.deepEqual(
       (await tables(S.db)).filter(t => t.startsWith("found")),
       [],

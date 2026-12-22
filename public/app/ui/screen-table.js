@@ -27,7 +27,7 @@
 /**
  * @template R
  * @typedef {{ id: string, g?: string, l: string, w?: number, t: string, u?: string, qo?: number, dir?: string[], cl?: string,
- *   quick?: boolean, group?: boolean, opts?: string[], gl?: (v: string) => string, fl?: string, ql?: string, th?: string,
+ *   quick?: boolean, group?: boolean, must?: boolean, opts?: string[], gl?: (v: string) => string, fl?: string, ql?: string, th?: string,
  *   v: (r: R) => TCell, td?: (r: R, rank?: number) => string }} TCol
  */
 /**

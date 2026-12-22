@@ -128,7 +128,7 @@ test("the filters: withCv keeps only people with a CV; exceptIds and kind leave 
   assert.equal(all.total, 5);
   const s = predictAll(M, featureMatrix(W.I, W.ctx, CASE.need), 5),
     order = ids
-      .map((id, i) => [id, s[i]])
+      .map(/** @returns {[string, number]} */ (id, i) => [id, s[i]])
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
       .map(x => x[0]);
   assert.deepEqual(
@@ -159,11 +159,16 @@ test("the smaller way: joined neighbour words indexed only in the named fields (
     { id: "candidate:1", t: "", s: "", o: "", c: "project leider" },
     { id: "candidate:2", t: "project leider", s: "", o: "", c: "" }
   ];
-  assert.deepEqual([...postingsOf(buildIndex(people), "projectleider").c.ids], [0]);
+  const whole = postingsOf(buildIndex(people), "projectleider");
+  assert.ok(whole);
+  assert.deepEqual([...whole.c.ids], [0]);
   const small = postingsOf(buildIndex(people, { joinedFields: ["t", "s"] }), "projectleider");
+  assert.ok(small);
   assert.deepEqual([...small.c.ids], []);
   assert.deepEqual([...small.t.ids], [1]);
-  assert.deepEqual([...postingsOf(buildIndex(people, { joinedFields: ["t", "s"] }), "projectleider").t.ids], [1]);
+  const again = postingsOf(buildIndex(people, { joinedFields: ["t", "s"] }), "projectleider");
+  assert.ok(again);
+  assert.deepEqual([...again.t.ids], [1]);
   assert.deepEqual(
     [MATCH_DEFAULTS.cvChars, [...MATCH_DEFAULTS.joinedFields]],
     [0, []],

@@ -6,13 +6,14 @@
    cases is about somebody else and is never kept. No name, picture or contact detail is sent. */
 
 /** @typedef {"met" | "probable" | "not_stated" | "not_met"} Status */
-/** @typedef {{ status: Status, ev: string }} Verdict */
+/** @typedef {{ status: Status, ev?: string }} Verdict */
 /** @typedef {{ sig: string, at: string, of: Record<string, Verdict> }} Reading */
 /** @typedef {{ id: string, name?: string, def?: string, must?: boolean }} Criterion */
-/** @typedef {{ id?: unknown, verdicts?: Record<string, Reading>, [field: string]: unknown }} Person */
+/** @typedef {import("../../../src/screen-types.ts").Person} Person */
 /** @typedef {{ sample?: boolean, scores?: Array<{ status?: string, evidence?: string[] }> }} Answer */
-/** @typedef {{ person: Record<string, unknown>, needTitle: string, criteria: Array<{ name: string, type: "hard" | "soft" }> }} Ask */
+/** @typedef {import("../../../src/screen-types-answers.ts").ScorePersonBody} Ask */
 
+/** @type {(keyof Person)[]} */
 const SENT = [
   "headline",
   "summary",
@@ -85,7 +86,7 @@ export function verdictsFrom(a, criteria) {
 }
 
 /** Reads people against a need in the background, a few at a time, each one once per page for the same criteria and profile.
-    @param {{ ask: (body: Ask) => Promise<Answer>, read: (p: Person) => void, now?: () => Date }} o read: the person has new verdicts
+    @param {{ ask: (body: Ask) => Promise<Answer | null>, read: (p: Person) => void, now?: () => Date }} o read: the person has new verdicts
     @returns {(people: Person[], need: { key: string, title: string }, criteria: Criterion[]) => Promise<void>} */
 export function profileReader({ ask, read, now = () => new Date() }) {
   const asked = new Set();

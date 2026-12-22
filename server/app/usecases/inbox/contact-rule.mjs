@@ -44,7 +44,7 @@ export function contactState(thread, limits, now) {
  * @returns {Promise<{ blocked: boolean, blockedUntil: string | null, silenceWarning: boolean }>}
  */
 export async function contactBlock(db, { personId, now, limits }) {
-  /** @type {import("../../db/database.mjs").Rows<{ status: string, messages: { direction: string, at: string }[] }>} */
+  /** @type {import("../../db/database.mjs").Rows<{ status: string, messages: { direction: "out" | "in", at: string }[] }>} */
   const { rows } = await db.query(
     `select t.status, coalesce(json_agg(json_build_object('direction', m.direction, 'at', m.at) order by m.at)
               filter (where m.id is not null), '[]'::json) as messages

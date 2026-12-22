@@ -36,8 +36,9 @@ const strictRecord = r => {
 };
 async function rejectsWith(promise, code, field) {
   await assert.rejects(promise, e => {
+    assert.ok(e instanceof Error && "code" in e && "toApiError" in e && typeof e.toApiError === "function");
     assert.equal(e.code, code, `error code (message: ${e.message})`);
-    if (field !== undefined) assert.equal(e.field, field, "error field");
+    if (field !== undefined) assert.equal("field" in e ? e.field : undefined, field, "error field");
     assert.deepEqual(apiErrorSchema.parse(e.toApiError()), e.toApiError(), "toApiError is an ApiError");
     return true;
   });

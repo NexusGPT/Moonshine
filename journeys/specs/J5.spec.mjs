@@ -45,7 +45,12 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
   const settingsFile = path.join(copy, "moonshine.settings.yaml");
   const password = `invented-pass-${ids.next()}`;
   const account = { name: "Rhea Example", email: "rhea@example.com" };
+  /** @type {{ started: Awaited<ReturnType<typeof app.startCopy>> | null, db: ReturnType<typeof plantFor> | null, typedKeys: { kind: string, key: string }[] }} */
   const st = { started: null, db: null, typedKeys: [] };
+  const dbOf = () => {
+    if (!st.db) throw new Error("J5: the copy's database is read before the step that started the copy");
+    return st.db;
+  };
   git(copy, ["init", "-q"]);
   git(copy, ["add", "-A"]);
   git(copy, ["commit", "-q", "-m", "the copy as cloned"]);
@@ -57,6 +62,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     expect(body !== "", msg).toBe(true);
     const link = /\[[^\]]*settings file[^\]]*\]\(([^)#]+)(#[^)]*)?\)/i.exec(body);
     expect(link, msg).toBeTruthy();
+    if (!link) throw new Error(msg);
     expect(existsSync(path.resolve(copy, link[1])), msg).toBe(true);
     expect(/brand/i.test(body), msg).toBe(true);
   });
@@ -100,6 +106,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
         .find(l => /check it:/i.test(l)) ?? "";
     const check = /check it:\s*(node [^\s]+)/i.exec(head);
     expect(check, msg).toBeTruthy();
+    if (!check) throw new Error(msg);
     const r = spawnSync("bash", ["-c", check[1]], { cwd: second, encoding: "utf8" });
     expect(r.status, msg).not.toBe(0);
     expect(`${r.stdout}${r.stderr}`, msg).toMatch(/colour/);
@@ -183,13 +190,13 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     // the account: the sign-in library's "user" row, the administrator; the password is never kept as typed
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
-    const usersOf = () => st.db.sql('select administrator from "user" where email = $1', [account.email]);
+    const usersOf = () => dbOf().sql('select administrator from "user" where email = $1', [account.email]);
     await expect.poll(async () => (await usersOf()).length, { message: msg }).toBe(1);
     await expect.poll(async () => (await usersOf())[0]?.administrator, { message: msg }).toBe(true);
     await expect
       .poll(
         async () => {
-          const kept = await st.db.sql(
+          const kept = await dbOf().sql(
             'select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1',
             [account.email]
           );
@@ -278,7 +285,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
     const keysText = async () =>
       JSON.stringify(
-        (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
+        (await dbOf().sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
       );
     for (const { kind, key } of st.typedKeys)
       await expect
@@ -293,7 +300,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     // x.connections is the person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL)
     const connsText = async () =>
       JSON.stringify(
-        (await st.db.sql("select value from app_state where key like 'own/%/x.connections'")).map(r => r.value)
+        (await dbOf().sql("select value from app_state where key like 'own/%/x.connections'")).map(r => r.value)
       );
     for (const { kind } of st.typedKeys)
       await expect
@@ -305,6 +312,6 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
           { message: msg }
         )
         .toBe(true);
-    await st.db.close();
+    await dbOf().close();
   });
 });

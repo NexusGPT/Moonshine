@@ -69,10 +69,15 @@ function rec(id, over = {}) {
 
 /** The fake vendor: counts its own calls by kind; `graph[id]` (or `auto(id)`) are the similar people of id; `records[id]` (or rec(id))
     the enriched record; `fail[kind](arg, nthCallOfThisArg)` returns an error to throw, or nothing. */
+/** @typedef {{ similar: number, enrich: number, resolve: number, total: number }} Counts */
+/** @typedef {ReturnType<typeof rec>} VendorRecord */
+/** @param {{ graph?: { [id: string]: string[] }, auto?: ((id: string) => string[]) | null, records?: { [id: string]: VendorRecord }, gen?: (id: string) => VendorRecord,
+    resolveMap?: { [address: string]: string }, fail?: { [kind: string]: (arg: string, nth: number, count: Counts) => Error | { code: string } | null } }} [options] */
 function fakeVendor({ graph = {}, auto = null, records = {}, gen = rec, resolveMap = {}, fail = {} } = {}) {
-  const count = { similar: 0, enrich: 0, resolve: 0, total: 0 },
-    calls = { similar: [], enrich: [], resolve: [] };
-  const hit = (kind, arg) => {
+  const count = { similar: 0, enrich: 0, resolve: 0, total: 0 };
+  /** @type {{ similar: string[], enrich: string[], resolve: string[] }} */
+  const calls = { similar: [], enrich: [], resolve: [] };
+  const hit = (/** @type {"similar" | "enrich" | "resolve"} */ kind, /** @type {string} */ arg) => {
     count[kind]++;
     count.total++;
     calls[kind].push(arg);
@@ -82,7 +87,7 @@ function fakeVendor({ graph = {}, auto = null, records = {}, gen = rec, resolveM
   return {
     count,
     calls,
-    similar: async id => {
+    similar: async (/** @type {string} */ id) => {
       hit("similar", id);
       const ids = graph[id] ?? (auto ? auto(id) : []);
       return {
@@ -98,11 +103,11 @@ function fakeVendor({ graph = {}, auto = null, records = {}, gen = rec, resolveM
         })
       };
     },
-    enrich: async id => {
+    enrich: async (/** @type {string} */ id) => {
       hit("enrich", id);
       return records[id] ?? gen(id);
     },
-    resolve: async a => {
+    resolve: async (/** @type {string} */ a) => {
       hit("resolve", a);
       return { entityId: resolveMap[a] };
     }

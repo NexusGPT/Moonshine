@@ -49,7 +49,7 @@ export function refusalOf(error) {
 }
 
 /**
- * @param {{ db: { transaction: Function }, publish: (to: string, ev: object) => unknown }} ports
+ * @param {{ db: { transaction: Function }, publish: (to: string, ev: { event: string, payload: object }) => unknown }} ports
  * @param {unknown} input
  * @returns {Promise<{ written: boolean, threadId: string, messageId: string, memberId: string }>}
  */

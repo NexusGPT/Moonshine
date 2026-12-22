@@ -36,10 +36,11 @@ test("the state route answers 403 for the key document of the connectors, and ne
     twin: false,
     roots: [path.join(here, "../../../routes/v3")]
   });
-  const s = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
+  const s = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(ok => s.listen(0, "127.0.0.1", () => ok(undefined)));
   servers.push(s);
-  const base = `http://127.0.0.1:${s.address().port}`;
+  const address = s.address();
+  const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   const h = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-inv-admin" };
   for (const p of ["/api/v3/state/connector-keys?scope=server", "/api/v3/state/" + encodeURIComponent(KEYS_DOC)]) {
     const r = await fetch(base + p, { headers: h });

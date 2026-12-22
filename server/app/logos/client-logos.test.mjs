@@ -14,11 +14,13 @@ import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.mjs";
 import { createAppRouter } from "../router.mjs";
 import * as CL from "./client-logos.mjs";
 import { loadClientLogos } from "../../../scripts/load-client-logos.mjs";
-
+import { portOf } from "../../port-of.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../../..");
 const LOADER = path.join(REPO, "scripts/load-client-logos.mjs");
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-logos" };
+/** @type {{ [name: string]: string }[]} */
+const SIGNED_OUT = [{}, { "x-vibe-auth-via": "session" }];
 const DAY = "2026-12-06";
 const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
@@ -130,6 +132,7 @@ const schemaShape = async () =>
       "select table_name, column_name, data_type from information_schema.columns where table_schema = 'public' order by 1, 2"
     )
   ).rows;
+/** @param {string} p @param {{ [name: string]: string }} [headers] */
 const get = async (p, headers = PERSON) => {
   const r = await fetch(base + p, { headers });
   const body = Buffer.from(await r.arrayBuffer());
@@ -162,9 +165,9 @@ before(async () => {
   fs.symlinkSync(path.join(here, "../routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "client-logos-files-"));
 });
 after(async () => {
@@ -173,7 +176,7 @@ after(async () => {
   if (server)
     await new Promise(r => {
       server.closeAllConnections();
-      server.close(r);
+      server.close(() => r(undefined));
     });
   for (const d of [root, tmp]) if (d) fs.rmSync(d, { recursive: true, force: true });
   if (scratch) await scratch.drop();
@@ -294,10 +297,12 @@ test("P1 GET /copy/logo?client=company:<n> answers the picture, its type and the
     jpg = PIC.jpg(40);
   await CL.saveClientLogo(db, "7700123", { type: "png", bytes: png, via: "page", at: DAY });
   await CL.saveClientLogo(db, "7700125", { type: "jpg", bytes: jpg, via: "site", at: DAY });
-  for (const [id, bytes, type] of [
+  /** @type {[string, Buffer, string][]} */
+  const served = [
     ["7700123", png, "image/png"],
     ["7700125", jpg, "image/jpeg"]
-  ]) {
+  ];
+  for (const [id, bytes, type] of served) {
     const r = await get(`/api/v3/copy/logo?client=company:${id}`);
     assert.equal(r.status, 200);
     assert.equal(r.type, type);
@@ -328,8 +333,7 @@ test("P2 none kept: 404 { error: { code: not-found } } in ONE statement; a malfo
     const r = await get(`/api/v3/copy/logo?${q}`);
     assert.deepEqual([r.status, r.json.error.code, r.json.error.field, r.sql], [400, "invalid", "client", "0"], q);
   }
-  for (const h of [{}, { "x-vibe-auth-via": "session" }])
-    assert.equal((await get("/api/v3/copy/logo?client=company:7700123", h)).status, 401);
+  for (const h of SIGNED_OUT) assert.equal((await get("/api/v3/copy/logo?client=company:7700123", h)).status, 401);
   await db.query("drop table app_state");
   try {
     const r = await get("/api/v3/copy/logo?client=company:7700123");
@@ -378,8 +382,7 @@ test("K1 GET /copy/logos/kept: [[clientId, at, name]] for each client not remove
   });
   assert.equal(r.sql, "1", "ONE statement");
   assert.equal((await get("/api/v3/copy/logos/kept", { "x-vibe-auth-via": "app-token" })).status, 200);
-  for (const h of [{}, { "x-vibe-auth-via": "session" }])
-    assert.equal((await get("/api/v3/copy/logos/kept", h)).status, 401);
+  for (const h of SIGNED_OUT) assert.equal((await get("/api/v3/copy/logos/kept", h)).status, 401);
   await db.query("drop table app_state");
   try {
     const n = await get("/api/v3/copy/logos/kept");
@@ -516,10 +519,12 @@ test("L2 --dry runs every check and writes nothing; the command line prints ONE 
   const r = spawnSync(process.execPath, [LOADER, folder, resultsFile], { env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal((await logoRows()).length, 3);
-  for (const [out, dryRun] of [
+  /** @type {[import("node:child_process").SpawnSyncReturns<string>, boolean][]} */
+  const runs = [
     [d, true],
     [r, false]
-  ]) {
+  ];
+  for (const [out, dryRun] of runs) {
     const lines = out.stdout.split("\n").filter(Boolean);
     assert.equal(lines.length, 1, out.stdout);
     assert.match(lines[0], /^\[load-client-logos\]( [a-z.-]+=\d+)+$/, "counts only");

@@ -70,7 +70,10 @@ after(async () => {
   await admin.end();
 });
 
+/** @param {string} method @param {string} p
+    @param {{ cookie?: string | null, body?: unknown, headers?: { [name: string]: string } }} [o] */
 async function call(method, p, { cookie, body, headers = {} } = {}) {
+  /** @type {{ [name: string]: string }} */
   const h = { origin: BASE, ...headers };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -210,9 +213,11 @@ test("on the started server an e-mail the team lead invited signs up and joins t
 });
 
 test("on a started server the hosted edge's headers and the twin's header give no identity", async () => {
-  for (const headers of [
+  /** @type {{ [name: string]: string }[]} */
+  const doors = [
     { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-door" },
     { "x-app-test-person": "member-door-1" }
-  ])
+  ];
+  for (const headers of doors)
     assert.equal((await call("GET", "/api/screens/settings", { headers })).status, 401, JSON.stringify(headers));
 });

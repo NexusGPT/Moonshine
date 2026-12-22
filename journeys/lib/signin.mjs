@@ -225,7 +225,16 @@ async function fixtureSignIn(request, base, who, databaseUrl) {
 }
 
 export function signInPart({ appUrl, databaseUrl }) {
-  const signIn = async (page, account, { way, password = PASSWORD, url, stay = false } = {}) => {
+  const signIn = async (
+    page,
+    account,
+    /** @type {{ way?: string, password?: string, url?: string, stay?: boolean }} */ {
+      way,
+      password = PASSWORD,
+      url,
+      stay = false
+    } = {}
+  ) => {
     const cast = CAST[account];
     if (!cast) throw new Error(`app.signIn: no cast account ${account} (accounts: ${Object.keys(CAST).join(", ")})`);
     const who = { ...cast, key: account };
@@ -238,7 +247,7 @@ export function signInPart({ appUrl, databaseUrl }) {
     if (!stay) await page.goto(`${base}${HOME}`);
     return { account, name: cast.name, email: cast.email, way: use };
   };
-  const signOut = async (page, { url } = {}) => {
+  const signOut = async (page, /** @type {{ url?: string }} */ { url } = {}) => {
     const base = url ?? baseOf(page, appUrl);
     await post(page.context().request, base, "/api/auth/sign-out", {});
     await page.context().clearCookies();

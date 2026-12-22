@@ -113,7 +113,8 @@ export const EXCEPTIONS = [
   }
 ];
 
-/** The check: { tables, schemas, exceptions, open, problems: [...] } */
+/** The check: { tables, schemas, exceptions, open, problems: [...] }
+    @param {{ tables: Set<string>, schemaKeys: Iterable<string>, exceptions?: { table?: string, key?: string, kind: string, reason: string, tableOf?: string }[] }} args */
 export function recordCheck({ tables, schemaKeys, exceptions = EXCEPTIONS }) {
   const problems = [];
   const keys = [...schemaKeys];

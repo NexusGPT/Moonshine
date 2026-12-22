@@ -23,8 +23,10 @@ test('T2 a must-have marked "not met" sets the person aside with its reason', ()
   assert.equal(v.setAside, true);
   assert.equal(v.rule, "must-have-contradicted");
   assert.equal(v.reason, "A must-have is contradicted by the profile");
+  const [hit] = v.hits;
+  assert.ok(hit && "contradicted" in hit);
   assert.deepEqual(
-    v.hits[0].contradicted.map(c => c.criterionId),
+    hit.contradicted.map(c => c.criterionId),
     ["c-master"]
   );
 });

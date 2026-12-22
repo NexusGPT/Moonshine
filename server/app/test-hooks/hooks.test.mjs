@@ -58,9 +58,10 @@ async function probe() {
     roots: [path.join(HERE, "../routes/test-hooks")]
   });
   out.routerFailed = router.report().failed;
-  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "0.0.0.0", r));
-  const port = server.address().port;
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "0.0.0.0", () => r(undefined)));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
   const ask = async (host, method, p, body) => {
     try {
       const r = await fetch(`http://${host}:${port}${p}`, {

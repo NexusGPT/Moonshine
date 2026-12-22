@@ -24,6 +24,7 @@ import { shapeText, firstIssue } from "../shape.mjs";
 import { protectedPaths } from "../protected.mjs";
 import { connectTestOutput } from "../contracts/_shapes.mjs";
 import { ROOT } from "../../settings/load.mjs";
+import { faultOf } from "../../app/db/database.mjs";
 import { lintContractInputs } from "../lint-inputs.mjs";
 
 export const LISTS_FILE = path.join(ROOT, "public/app/ui/lists.js");
@@ -47,7 +48,7 @@ export function sectionFirstValues(/** @type {readonly string[]} */ sections, fi
     key, where the function's words name it (the e-mail kind's send()); it passes when the connector does not claim to be
     connected, and fails when it does. */
 export function passesNotConnected(
-  /** @type {{ code?: unknown } | null | undefined} */ e,
+  /** @type {{ code?: unknown, message?: unknown } | null | undefined} */ e,
   /** @type {{ words?: string } | null | undefined} */ spec,
   /** @type {boolean} */ claimsConnected
 ) {
@@ -69,7 +70,7 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
     loaded = await loadConnector(kind, name, { env: {}, key: null });
     add("loads", true);
   } catch (e) {
-    add("loads", false, e.message);
+    add("loads", false, faultOf(e).message);
     return results;
   }
   const c = loaded.connector;
@@ -109,14 +110,15 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
     try {
       input = typeof spec.example === "function" ? await spec.example(c) : spec.example;
     } catch (e) {
-      add(fn, false, `the input of ${fn}() is built from another answer, which failed: ${e.message}`);
+      add(fn, false, `the input of ${fn}() is built from another answer, which failed: ${faultOf(e).message}`);
       continue;
     }
     let out;
     try {
       out = await c[fn](input);
     } catch (e) {
-      if (passesNotConnected(e, spec, claimsConnected)) {
+      const fault = faultOf(e);
+      if (passesNotConnected(fault, spec, claimsConnected)) {
         notConnected.add(fn);
         add(fn, true, `${fn}() answered not-connected: the connector is off or not connected`);
         continue;
@@ -124,7 +126,7 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
       add(
         fn,
         false,
-        `${fn}() threw ${e?.code ? e.code + ": " : ""}${e?.message ?? e}; expected an answer ${shapeText(spec.output)}${e?.code === "not-connected" && claimsConnected ? " (connect.test() answers connected)" : ""}`
+        `${fn}() threw ${fault.code ? fault.code + ": " : ""}${fault.message ?? e}; expected an answer ${shapeText(spec.output)}${fault.code === "not-connected" && claimsConnected ? " (connect.test() answers connected)" : ""}`
       );
       continue;
     }
@@ -142,12 +144,13 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
           `${fn}(${JSON.stringify(spec.missing)}) answered; expected it to throw ConnectorError "not-found"`
         );
       } catch (e) {
+        const fault = faultOf(e);
         add(
           "not-found",
-          e?.code === "not-found",
-          e?.code === "not-found"
+          fault.code === "not-found",
+          fault.code === "not-found"
             ? ""
-            : `${fn}() threw ${e?.code ?? e?.name ?? "an error"}; expected ConnectorError "not-found"`
+            : `${fn}() threw ${fault.code ?? fault.name ?? "an error"}; expected ConnectorError "not-found"`
         );
       }
     }
@@ -165,7 +168,7 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
       false,
       'connect.test() is missing; expected { state: "connected" } or { state: "failed", reason }'
     );
-  else if (tested.err) add("connect-test", false, `connect.test() threw ${tested.err?.message ?? tested.err}`);
+  else if (tested.err) add("connect-test", false, `connect.test() threw ${faultOf(tested.err).message ?? tested.err}`);
   else {
     const r = connectTestOutput.safeParse(tested.out);
     add(
@@ -213,7 +216,7 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
         if (!ok.success || !out.people.length)
           refused.push(`section ${s} (${label}): search() answered no people for "${value}"`);
       } catch (e) {
-        refused.push(`section ${s} (${label}): search() refused "${value}": ${e?.message ?? e}`);
+        refused.push(`section ${s} (${label}): search() refused "${value}": ${faultOf(e).message ?? e}`);
       }
     }
     add("section-values", refused.length === 0, refused.join("; "));
@@ -226,8 +229,9 @@ export async function runContract(/** @type {string} */ kind, /** @type {string}
       await c.search({ ...contract.functions.search.example, page: PAGE_TEXT });
       why = `search() answered a page for "${PAGE_TEXT}", a page text it never named: expected ConnectorError invalid`;
     } catch (e) {
-      if (e?.code !== "invalid")
-        why = `search() refused "${PAGE_TEXT}" with ${e?.code ?? "an error"}: expected ConnectorError invalid`;
+      const fault = faultOf(e);
+      if (fault.code !== "invalid")
+        why = `search() refused "${PAGE_TEXT}" with ${fault.code ?? "an error"}: expected ConnectorError invalid`;
     }
     add("page-text", !why, why);
   }

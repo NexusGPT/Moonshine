@@ -94,11 +94,13 @@ export function versionHtml(
   const entries = [...html.matchAll(new RegExp(MODULE_TAG.source, "gi"))]
     .map(t => ATTR.script.exec(t[0]))
     .map(m => m && localFileOf(m[3], pagePath, root))
-    .filter(Boolean);
+    .filter(f => f !== null);
   const imports = importMapOf(entries, { root, versionOf, readText });
   if (!Object.keys(imports).length) return versioned;
   const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`;
-  const at = MODULE_TAG.exec(versioned).index;
+  const found = MODULE_TAG.exec(versioned);
+  if (!found) throw new TypeError("the versioned page lost its module script");
+  const at = found.index;
   return versioned.slice(0, at) + map + versioned.slice(at);
 }
 
@@ -117,8 +119,8 @@ export function importMapOf(
   const imports = {};
   const seen = new Set();
   const queue = [...entries];
-  while (queue.length) {
-    const file = queue.shift();
+  let file;
+  while ((file = queue.shift()) !== undefined) {
     if (seen.has(file)) continue;
     seen.add(file);
     let text;
@@ -128,7 +130,7 @@ export function importMapOf(
       continue;
     }
     for (const m of text.matchAll(IMPORTS)) {
-      const spec = m[1] ?? m[2] ?? m[3];
+      const spec = m[1] ?? m[2] ?? m[3] ?? "";
       if (!spec.startsWith(".")) continue;
       const target = path.resolve(path.dirname(file), spec);
       const v = versionOf(target);

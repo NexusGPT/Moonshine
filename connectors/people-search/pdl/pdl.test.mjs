@@ -208,10 +208,12 @@ test("live path on the stand-in (127.0.0.1): a POST with the key in the header o
   assert.equal(s.seen[0].path, "/v5/person/search");
   assert.equal(s.seen[0].keyOk, true, "the key went in the X-Api-Key header");
   assert.ok(!JSON.stringify(s.seen[0].body).includes(KEY), "the key is not in the body");
+  assert.ok(s.seen[0].body);
   assert.equal(s.seen[0].body.size, 2);
   assert.equal(p1.people.length, 2);
   assert.equal(p1.next, 2);
   const p2 = await c.search({ sections: {}, keywords: "planner", page: 2 });
+  assert.ok(s.seen[1].body);
   assert.equal(typeof s.seen[1].body.scroll_token, "string", "page 2 sends the scroll token of page 1");
   assert.ok(p2.people.length >= 1);
   assert.ok(!p2.people.some(x => p1.people.some(y => y.id === x.id)), "page 2 holds other people");
@@ -226,8 +228,8 @@ test("live path: a profile not read by a search is one GET of the vendor's enric
   const { s, c } = await live();
   const p = await c.getProfile({ id: RECORDS[1].id });
   assert.equal(p.id, RECORDS[1].id);
-  assert.equal(s.seen.at(-1).method, "GET");
-  assert.equal(s.seen.at(-1).path, "/v5/person/enrich");
+  assert.equal(s.seen[s.seen.length - 1].method, "GET");
+  assert.equal(s.seen[s.seen.length - 1].path, "/v5/person/enrich");
   await assert.rejects(c.getProfile({ id: "no-such-profile" }), { code: "not-found" });
 });
 
@@ -252,7 +254,7 @@ test("the vendor's refusals become the contract's error words, and no message ho
     const { c } = await live({ force: status });
     await assert.rejects(
       c.search({ sections: {}, keywords: "planner" }),
-      e => e.code === code && !String(e.message).includes(KEY),
+      e => e instanceof Error && "code" in e && e.code === code && !String(e.message).includes(KEY),
       `${status} -> ${code}`
     );
   }
@@ -290,7 +292,7 @@ test("a typed key (connect.use) wins over the environment's, and only its last 4
     source: "connections"
   });
   await c.search({ sections: {}, keywords: "planner" });
-  assert.equal(s.seen.at(-1).keyOk, true);
+  assert.equal(s.seen[s.seen.length - 1].keyOk, true);
   assert.ok(!JSON.stringify(c.connect.state()).includes(KEY));
 });
 
@@ -321,6 +323,7 @@ test("the live check refuses to run without the paid switch and a key", async ()
   const { checkLive } = await import("./live-check/check.mjs");
   const r = await checkLive({ env: {} });
   assert.equal(r.ran, false);
+  assert.ok(r.reason != null);
   assert.match(r.reason, /APP_PDL_LIVE.*APP_PDL_KEY|APP_PDL_KEY.*APP_PDL_LIVE/);
 });
 
@@ -330,6 +333,7 @@ test("the live check's steps all pass against the stand-in on 127.0.0.1", async 
   stands.push(s);
   const r = await checkLive({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: s.base } });
   assert.equal(r.ran, true);
+  assert.ok(r.checks);
   assert.deepEqual(
     r.checks.filter(c => !c.ok),
     []

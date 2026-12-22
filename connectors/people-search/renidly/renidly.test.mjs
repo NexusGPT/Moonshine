@@ -80,10 +80,10 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
   S.calls.length = 0;
   const c = await live();
   await c.search({ sections: {}, keywords: "planner" });
-  assert.equal(S.calls.at(-1).key, KEY, "the environment's key in the header");
+  assert.equal(S.calls[S.calls.length - 1].key, KEY, "the environment's key in the header");
   const typed = KEY.replace("9041", "7720");
   assert.deepEqual(await c.connect.test({ key: typed }), { state: "connected" });
-  assert.equal(S.calls.at(-1).key, typed);
+  assert.equal(S.calls[S.calls.length - 1].key, typed);
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
   await assert.rejects(none.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
   const t = await none.connect.test({});
@@ -96,7 +96,7 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
   S.script.push({ status: 401, file: "error-401.json" });
   await assert.rejects(
     c.search({ sections: {}, keywords: "planner" }),
-    e => e.code === "refused" && !e.message.includes(KEY)
+    e => e instanceof Error && "code" in e && e.code === "refused" && !e.message.includes(KEY)
   );
 });
 
@@ -119,7 +119,7 @@ test("the live checks run only with a key: without one each says so, exits 0 and
       encoding: "utf8",
       timeout: 10000
     });
-    assert.match(out.trim().split("\n").at(-1), /^skipped: no key/, f);
+    assert.match(out.trim().split("\n").at(-1) ?? "", /^skipped: no key/, f);
   }
 });
 
@@ -162,7 +162,7 @@ test("the seven sections become the vendor's filters; a second page asks the cur
     sections: { loc: ["Belgium"], lang: ["English"], csize: ["11-50 employees"], level: ["Senior"] },
     keywords: "planner"
   });
-  const q = S.calls.at(-1).q;
+  const q = S.calls[S.calls.length - 1].q;
   assert.equal(q.geo_country_code, "BE");
   assert.equal(q.speaks_language, "English");
   assert.equal(q.company_size_min, "11");
@@ -172,7 +172,7 @@ test("the seven sections become the vendor's filters; a second page asks the cur
   const p1 = await c.search({ sections: {}, keywords: "planner" });
   assert.equal(p1.next, 2);
   const p2 = await c.search({ sections: {}, keywords: "planner", page: 2 });
-  assert.equal(S.calls.at(-1).q.cursor, "c2");
+  assert.equal(S.calls[S.calls.length - 1].q.cursor, "c2");
   assert.equal(p2.next, null);
   assert.notDeepEqual(
     p2.people.map(p => p.id),

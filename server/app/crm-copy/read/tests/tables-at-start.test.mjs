@@ -21,8 +21,9 @@ const STATE = await import(pathToFileURL(path.join(REPO, "server/app/routes/v3/s
 /** A port the system says is free now (a fixed port clashed with another test file of the same run: the workspace-files double holds 8817). */
 async function freePort() {
   const probe = net.createServer();
-  await new Promise(r => probe.listen(0, "127.0.0.1", r));
-  const { port } = probe.address();
+  await new Promise(r => probe.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = probe.address();
+  const port = typeof address === "object" && address ? address.port : 0;
   await new Promise(r => probe.close(r));
   return port;
 }
@@ -45,17 +46,22 @@ after(async () => {
 
 /** A create statement in a [sql] line (the line: "[sql] req=<id> n=<n> ms=<ms> <outcome> <text>"). */
 export const isCreate = line => /^\[sql\] req=\S+ n=\d+ ms=\S+ \S+ create /i.test(line);
+/** @param {() => Promise<unknown>} fn */
 async function scoped(fn) {
   const id = `tables${++seq}`;
-  let answer,
-    error = null;
+  /** @type {unknown} */
+  let answer;
+  /** @type {Error | null} */
+  let error = null;
   try {
     answer = await withRequestScope(id, fn);
   } catch (e) {
+    if (!(e instanceof Error)) throw e;
     error = e;
   }
   return { answer, error, statements: cap.lines.filter(l => l.startsWith(`[sql] req=${id} `)) };
 }
+/** @param {string} method @param {string} p @param {{ body?: unknown, params?: { [name: string]: string } }} [request] */
 const stateCall = (method, p, { body, params = {} } = {}) => {
   const r = STATE.routes.find(x => x.method === method && x.path === p);
   const ctx = {
@@ -77,6 +83,7 @@ const stateCall = (method, p, { body, params = {} } = {}) => {
 };
 
 /* Every route of routes/v3/crm-copy.mjs, once, with a body it accepts. */
+/** @type {[string, string, { body?: unknown, query?: string }][]} */
 const COPY_ASKS = [
   ["GET", BASE, {}],
   ["POST", `${BASE}/people`, { body: { removed: "without", counts: true, limit: 0 } }],
@@ -103,10 +110,12 @@ test("T-tables after the start's work, the first ask of the saved state route an
   const put = await scoped(() =>
     stateCall("PUT", "/api/v3/state/:key", { body: { value: { n: 1 } }, params: { key: "tables-test" } })
   );
-  for (const [label, r] of [
+  /** @type {[string, Awaited<ReturnType<typeof scoped>>][]} */
+  const asked = [
     ["GET state", get],
     ["PUT state", put]
-  ]) {
+  ];
+  for (const [label, r] of asked) {
     assert.equal(r.error, null, `${label}: ${r.error && r.error.message}`);
     report.push(`${label}: ${r.statements.length} statements, ${r.statements.filter(isCreate).length} create`);
   }
@@ -170,6 +179,7 @@ function boot(extraEnv) {
       reject(new Error(`server exited with ${code} before listening. Log:\n${log}`));
     });
   });
+  /** @type {() => Promise<void>} */
   const stop = () =>
     new Promise(resolve => {
       if (child.exitCode !== null) return resolve();
@@ -197,8 +207,9 @@ test("T-tables the server started with a database that NEVER answers does not li
   const silent = net.createServer(sock => {
     sockets.add(sock);
   }); /* accepts, never answers: the connect waits its 5 s timeout */
-  await new Promise(r => silent.listen(0, "127.0.0.1", r));
-  const dead = `postgres://app@127.0.0.1:${silent.address().port}/app_none`;
+  await new Promise(r => silent.listen(0, "127.0.0.1", () => r(undefined)));
+  const silentAddress = silent.address();
+  const dead = `postgres://app@127.0.0.1:${typeof silentAddress === "object" && silentAddress ? silentAddress.port : 0}/app_none`;
   const s = boot({ DATABASE_URL: dead, APP_TWIN: undefined, CRM_MODE: "real" });
   try {
     await assert.rejects(

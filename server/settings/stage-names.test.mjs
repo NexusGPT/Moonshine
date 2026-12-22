@@ -35,12 +35,14 @@ test("the base stage list of words.js holds six names", () => {
 test("the stages of moonshine.settings.yaml are the base list of words.js, in order", () => {
   const { settings, problems } = readSettings("moonshine.settings.yaml");
   assert.deepEqual(problems, []);
+  assert.ok(settings);
   assert.deepEqual(settings.stages, wordsBase());
 });
 
 test("the stages of the fixture settings are the base list of words.js, in order", () => {
   const { settings, problems } = readSettings("server/connectors/fixtures/settings.yaml");
   assert.deepEqual(problems, []);
+  assert.ok(settings);
   assert.deepEqual(settings.stages, wordsBase());
 });
 

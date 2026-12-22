@@ -226,7 +226,7 @@ const answerOf = (/** @type {Stored} */ s, /** @type {number} */ credits) => ({
   stored: credits === 0
 });
 /** G5: the sentence and the error code of a failed read. */
-/** @param {{ kind?: string, status?: number }} r @returns {[ErrorCode, string]} */
+/** @param {{ kind?: string, status?: number | null }} r @returns {[ErrorCode, string]} */
 function failOf(r) {
   if (r.kind === "credits") return ["refused", SAY.credits];
   if (r.kind === "key") return ["unavailable", SAY.keyRefused];

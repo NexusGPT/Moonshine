@@ -35,6 +35,7 @@ export function keyOfSpec(file) {
 
 /**
  * @param {string} key a key of ids.json (see keyOfSpec)
+ * @param {{ file?: string, usedLog?: string | null, stateDir?: string | null }} [o]
  * @returns {{ key: string, from: number, to: number, used: number, next: () => number, take: (n: number) => number[], text: (prefix: string) => string }}
  */
 export function allocator(

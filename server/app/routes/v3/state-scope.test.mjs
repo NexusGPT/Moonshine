@@ -43,7 +43,7 @@ function fakeDb(rows) {
       if (s.startsWith("create table if not exists app_state")) return { rows: [] };
       if (s.startsWith("select value, updated_at::text as at from app_state where key = $1")) {
         return {
-          rows: table.has(params[0]) ? [{ value: JSON.parse(table.get(params[0])), at: at.get(params[0]) }] : []
+          rows: table.has(params[0]) ? [{ value: JSON.parse(String(table.get(params[0]))), at: at.get(params[0]) }] : []
         };
       }
       if (
@@ -79,7 +79,7 @@ function fakeDb(rows) {
             keys = keys.filter(k => k.startsWith(params[0]) && !k.slice(params[0].length).startsWith("client-logo."));
           else throw new Error("fake db: unknown where " + cond);
         }
-        return { rows: keys.map(k => ({ key: k, value: JSON.parse(table.get(k)), at: at.get(k) })) };
+        return { rows: keys.map(k => ({ key: k, value: JSON.parse(String(table.get(k))), at: at.get(k) })) };
       }
       if (
         s.startsWith(
@@ -94,7 +94,8 @@ function fakeDb(rows) {
   };
 }
 
-function ctxOf(db, { scope, key, body } = {}) {
+/** @param {unknown} db @param {{ scope?: string, key?: string, body?: unknown }} [o] */
+function ctxOf(db, { scope, key = "", body } = {}) {
   const q = new URLSearchParams(scope ? { scope } : {});
   return {
     requestId: "test",
@@ -112,9 +113,7 @@ function ctxOf(db, { scope, key, body } = {}) {
       throw Object.assign(new Error("json " + status), { sent: { status, body: b } });
     },
     fail: (code, message) => {
-      const e = new Error(message);
-      e.code = code;
-      throw e;
+      throw Object.assign(new Error(message), { code });
     }
   };
 }
@@ -175,7 +174,7 @@ test("a scope outside a to z, 0 to 9 and dash, or over 20 characters, is refused
     const before = new Map(db.table);
     await assert.rejects(
       PUT.handler(ctxOf(db, { scope, key: "data", body: { value: { v: 1, d: {} } } })),
-      e => e.code === "invalid"
+      (/** @type {{ code?: string }} */ e) => e.code === "invalid"
     );
     assert.deepEqual(new Map(db.table), before);
   }
@@ -326,7 +325,7 @@ async function openPage(db, scope) {
     },
     fetch: async (url, init) => {
       const u = new URL(url, "http://localhost");
-      const key = decodeURIComponent(u.pathname.split("/").pop()),
+      const key = decodeURIComponent(u.pathname.split("/").pop() ?? ""),
         sc = u.searchParams.get("scope") || undefined;
       const r = await call(PUT, ctxOf(db, { scope: sc, key, body: JSON.parse(init.body) }));
       return { ok: r.status === 200, status: r.status, json: async () => r.body };
@@ -531,6 +530,7 @@ test("U2 GET /state/:key reads in the test scope only", async () => {
 
 /* Every request is counted. */
 async function openPage4(db, { failOne = false } = {}) {
+  /** @type {{ start: string[], one: string[], put: string[] }} */
   const seen = { start: [], one: [], put: [] };
   const ctx = {
     console,
@@ -552,6 +552,7 @@ async function openPage4(db, { failOne = false } = {}) {
       open(m, url) {
         this.url = url;
       }
+      /** @returns {Promise<void> | void} */
       send() {
         seen.start.push(this.url);
         const u = new URL(this.url, "http://localhost");
@@ -564,7 +565,7 @@ async function openPage4(db, { failOne = false } = {}) {
     },
     fetch: async (url, init = {}) => {
       const u = new URL(url, "http://localhost"),
-        key = decodeURIComponent(u.pathname.split("/").pop());
+        key = decodeURIComponent(u.pathname.split("/").pop() ?? "");
       if (!init.method || init.method === "GET") {
         seen.one.push(key);
         if (failOne)
@@ -583,7 +584,9 @@ async function openPage4(db, { failOne = false } = {}) {
   /* the start GET is synchronous in store.js: answer it before the script runs */
   /* the page asks with its OWN list of prefixes (LAZY in store.js); the stand-in answers that exact list, so a prefix added to the page cannot leave this test answering the full state */
   const storeText = scriptOf(storeFile);
-  const lazy = JSON.parse(/const LAZY = (\[[^\]]*\])/.exec(storeText)[1]).join(",");
+  const lazyFound = /const LAZY = (\[[^\]]*\])/.exec(storeText);
+  assert.ok(lazyFound?.[1]);
+  const lazy = JSON.parse(lazyFound[1]).join(",");
   const g = await call(GET, ctxQ(db, "skip=" + lazy));
   const gAll = await call(GET, ctxOf(db));
   ctx.XMLHttpRequest = class {
@@ -629,7 +632,9 @@ test("U2 load(key) fetches one document once; a second load makes no request; th
   S.save("x.people-raw.k1");
   await S.flush();
   assert.equal(S.error(), null, "saved without a conflict (the version read on load is sent)");
-  assert.equal(JSON.parse(db.table.get("x.people-raw.k1")).d.priv["pdl-a"].note, "kept");
+  const saved = db.table.get("x.people-raw.k1");
+  assert.ok(saved);
+  assert.equal(JSON.parse(saved).d.priv["pdl-a"].note, "kept");
 });
 
 test("U4 load(key) rejects when the route fails, and a later load tries again", async () => {

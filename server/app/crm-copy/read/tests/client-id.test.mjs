@@ -28,7 +28,7 @@ test("any other id is refused as `id`", () => {
   ]) {
     assert.throws(
       () => key(id),
-      e => e.field === "id",
+      e => e instanceof Error && "field" in e && e.field === "id",
       JSON.stringify(id)
     );
   }

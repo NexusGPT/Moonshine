@@ -96,6 +96,7 @@ async function addPeople(rows = PEOPLE) {
     );
   }
 }
+/** @param {{ [name: string]: string }} [headers] */
 const get = async (headers = PERSON) => {
   const r = await fetch(base + ROUTE, { headers });
   const text = await r.text();
@@ -114,9 +115,10 @@ before(async () => {
   fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 });
 after(async () => {
   cap.restore();
@@ -256,7 +258,9 @@ test("A4 an empty copy (no person of the three types) answers { people: [], team
 
 test("A5 who may call: no sign-in, or a session with no user id, is refused as the copy routes; the app's own token reads", async () => {
   await addPeople();
-  for (const h of [{}, { "x-vibe-auth-via": "session" }]) {
+  /** @type {{ [name: string]: string }[]} */
+  const refused = [{}, { "x-vibe-auth-via": "session" }];
+  for (const h of refused) {
     const r = await get(h);
     assert.deepEqual([r.status, r.json.error && r.json.error.code], [401, "unauthenticated"], JSON.stringify(h));
     assert.ok(!r.text.includes("Arkwright"), "nothing of the team");
@@ -291,9 +295,10 @@ test("A6 ONE statement, naming no raw_ column; no log line holds a name or an em
 
 test("A7 one source: the statement asks the types of TEAM_TYPES, and team.mjs holds no type number and no walk of its own", async () => {
   await addPeople();
+  /** @type {unknown[]} */
   const asked = [];
   await CT.readCopyTeam({
-    query: async (t, p) => {
+    query: async (t, p = []) => {
       asked.push(p[0]);
       return db.query(t, p);
     }
@@ -322,15 +327,11 @@ test("A7 one source: the statement asks the types of TEAM_TYPES, and team.mjs ho
     !/\[\s*3\s*,\s*8\s*,\s*2\s*\]|type_of\s*(=|in)\s*\(?\s*\d/.test(code),
     "no type number written in team.mjs"
   );
-  const adapter = fs.readFileSync(
-    path.join(
-      APP,
-      "../../connectors/crm",
-      fs.readdirSync(path.join(APP, "../../connectors/crm")).find(n => n !== "sample" && !n.startsWith(".")),
-      "lib/v3/team.mjs"
-    ),
-    "utf8"
-  );
+  const crmFolder = fs
+    .readdirSync(path.join(APP, "../../connectors/crm"))
+    .find(n => n !== "sample" && !n.startsWith("."));
+  assert.ok(crmFolder);
+  const adapter = fs.readFileSync(path.join(APP, "../../connectors/crm", crmFolder, "lib/v3/team.mjs"), "utf8");
   assert.match(adapter, /export function partnerOf\(person, byId\)/, "the live read's walk is the one exported");
 });
 
@@ -358,12 +359,13 @@ test("seed: the lead's seed script adds 3 directors, 7 senior members and 20 mem
         "select id, first_name, type_of, synced_at::text as s from crm_person where id not like 'resource:9900%' order by id"
       )
     ).rows;
-  const seeded = async () =>
-    (
-      await db.query(
-        "select id, first_name, last_name, type_of, main_manager_id, emails::text as e, synced_at::text as s from crm_person where id like 'resource:9900%' order by id"
-      )
-    ).rows;
+  const seeded = async () => {
+    /** @type {import("../db/database.mjs").Rows<{ id: string, e: string }>} the columns read below */
+    const { rows } = await db.query(
+      "select id, first_name, last_name, type_of, main_manager_id, emails::text as e, synced_at::text as s from crm_person where id like 'resource:9900%' order by id"
+    );
+    return rows;
+  };
   const before = await other();
   const url = `postgres://${TEST_HOST}/${scratch.name}`;
   const one = spawnSync(process.execPath, [SEED, url], { encoding: "utf8" });
@@ -376,7 +378,7 @@ test("seed: the lead's seed script adds 3 directors, 7 senior members and 20 mem
   assert.deepEqual([two.status, two.stdout], [0, "[seed-team-dev] people=30 added=0 changed=0 same=30\n"]);
   assert.deepEqual(await seeded(), first, "a second run changes nothing");
   assert.deepEqual(await other(), before, "no other row changes");
-  assert.deepEqual([first.length, first[0].id, first.at(-1).id], [30, "resource:990001", "resource:990030"]);
+  assert.deepEqual([first.length, first[0].id, first[first.length - 1].id], [30, "resource:990001", "resource:990030"]);
   const a = (await get()).json;
   const mine = a.people.filter(p => p.id.startsWith("resource:9900"));
   assert.deepEqual(

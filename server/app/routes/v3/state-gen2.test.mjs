@@ -43,14 +43,13 @@ function ctxOf(db, key, body) {
       throw Object.assign(new Error("json " + status), { sent: { status, body: b } });
     },
     fail: (code, message) => {
-      const e = new Error(message);
-      e.code = code;
-      throw e;
+      throw Object.assign(new Error(message), { code });
     }
   };
 }
 async function put(key, body) {
   const db = dbOf();
+  assert.ok(PUT);
   try {
     const r = await PUT.handler(ctxOf(db, key, body));
     return { status: 200, r, writes: db.calls.filter(c => /^(insert|update)/.test(c)).length };

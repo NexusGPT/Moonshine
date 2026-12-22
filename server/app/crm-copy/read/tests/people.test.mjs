@@ -26,8 +26,11 @@ after(async () => {
   if (world) await world.leave();
 });
 const people = body => call(db, "POST", `${BASE}/people`, { body });
-const direct = async (where, params = []) =>
-  (await db.query(`select count(*) as n from crm_person where ${where}`, params)).rows[0].n;
+const direct = async (/** @type {string} */ where, /** @type {unknown[]} */ params = []) => {
+  /** @type {import("../../../db/database.mjs").Rows<{ n: number }>} */
+  const { rows } = await db.query(`select count(*) as n from crm_person where ${where}`, params);
+  return rows[0].n;
+};
 const idsOf = a => a.people.map(p => p.id);
 
 test("2 a page has the keys of the shapes file; a line holds no mail, no phone, no date of birth, no civility, no picture, no raw record", async () => {
@@ -152,14 +155,15 @@ test("2 views: the consultants, the bench, the free ones, the ones not contacted
   );
   const dayMs = 24 * 3600 * 1000,
     today = Date.parse(new Date().toISOString().slice(0, 10));
+  /** @type {import("../../../db/database.mjs").Rows<{ id: string, availability: string | null, realAvailability: string | null }>} */
   const { rows } = await db.query(
     "select id, availability, real_availability from crm_person where kind = 'resource' and removed_at is null"
   );
   const free = within =>
     rows
       .filter(r => {
-        const d = r.realAvailability ?? r.availability;
-        return /^\d{4}-\d{2}-\d{2}$/.test(d ?? "") && Date.parse(d) >= today && Date.parse(d) <= today + within * dayMs;
+        const d = r.realAvailability ?? r.availability ?? "";
+        return /^\d{4}-\d{2}-\d{2}$/.test(d) && Date.parse(d) >= today && Date.parse(d) <= today + within * dayMs;
       })
       .map(r => r.id)
       .sort();
@@ -281,11 +285,10 @@ test("3 find: a name that starts with the text comes first (order relevance); th
 });
 
 test("4 filters: states, kind, skills (every one), towns (one of), owners, clients, each equal to its direct count", async () => {
-  const all = (
-    await db.query(
-      "select id, kind, state, town, skills, tools, main_manager_id as m, removed_at from crm_person where removed_at is null"
-    )
-  ).rows;
+  /** @type {import("../../../db/database.mjs").Rows<{ id: string, kind: string, state: number | null, town: string | null, skills: string | null, tools: unknown, m: string | null }>} */
+  const { rows: all } = await db.query(
+    "select id, kind, state, town, skills, tools, main_manager_id as m, removed_at from crm_person where removed_at is null"
+  );
   const keysOf = r => new Set(skillsOf({ skills: r.skills, tools: r.tools }).map(s => plain(s)));
   const total = async b => (await people({ ...b, removed: "without", limit: 1 })).total;
   assert.equal(await total({ skills: ["kelvorix"] }), all.filter(r => keysOf(r).has("kelvorix")).length);
@@ -294,18 +297,23 @@ test("4 filters: states, kind, skills (every one), towns (one of), owners, clien
     all.filter(r => keysOf(r).has("kelvorix") && keysOf(r).has("dramuth")).length
   );
   assert.equal(await total({ skills: ["kelv"] }), 0, "a skill is held whole, not by a part");
+  /** @type {(string | null)[]} */
   const towns = ["Fakeville", "Sampleton"];
   assert.equal(await total({ towns }), all.filter(r => towns.includes(r.town)).length);
-  assert.equal(await total({ owners: ["3", "4"] }), all.filter(r => ["3", "4"].includes(r.m)).length);
+  /** @type {(string | null)[]} */
+  const owners = ["3", "4"];
+  assert.equal(await total({ owners }), all.filter(r => owners.includes(r.m)).length);
   assert.equal(
     await total({ kind: "consultant", states: [1] }),
     all.filter(r => r.kind === "resource" && r.state === 1).length
   );
-  const three = await total({ kind: "candidate", states: [0, 1, 2], towns, skills: ["tenfolk"] });
+  /** @type {(number | null)[]} */
+  const states = [0, 1, 2];
+  const three = await total({ kind: "candidate", states, towns, skills: ["tenfolk"] });
   assert.equal(
     three,
     all.filter(
-      r => r.kind === "candidate" && [0, 1, 2].includes(r.state) && towns.includes(r.town) && keysOf(r).has("tenfolk")
+      r => r.kind === "candidate" && states.includes(r.state) && towns.includes(r.town) && keysOf(r).has("tenfolk")
     ).length
   );
   const byClient = await people({ clients: [`company:${WORLD.bigClient}`], removed: "without", limit: 200 });

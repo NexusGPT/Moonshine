@@ -114,7 +114,7 @@ test("an unreachable database fails fast with `unavailable`; no configuration fa
   await dead.close();
   const none = createDatabase({});
   assert.equal(none.configured, false);
-  await assert.rejects(none.query("select 1"), e => e.code === "not-configured");
+  await assert.rejects(none.query("select 1"), e => e instanceof Error && "code" in e && e.code === "not-configured");
   assert.deepEqual(await readDatabaseHealth(none), { state: "not configured" });
 });
 

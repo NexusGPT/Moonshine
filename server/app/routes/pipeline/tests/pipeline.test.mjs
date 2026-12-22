@@ -224,6 +224,7 @@ describe("api-pipeline", () => {
         input: { recordId: r.body.undoId },
         log: { error() {} }
       }),
+      /** @param {{ code?: string, message: string }} e */
       e => e.code === "refused" && /5 minutes/.test(e.message)
     );
     assert.equal((await entry(entryOf(P.matheo))).stage, "In the CRM");
@@ -231,6 +232,7 @@ describe("api-pipeline", () => {
 
   it("the five screens answer ScreenRead<id>, each in one SQL query", async () => {
     await s.load("J21");
+    /** @type {[string, { safeParse: (value: unknown) => { success: boolean, error?: { issues?: unknown[] } } }, string][]} */
     const reads = [
       ["pipeline", pipelineReadSchema, ""],
       ["pipeline-list", pipelineListReadSchema, ""],

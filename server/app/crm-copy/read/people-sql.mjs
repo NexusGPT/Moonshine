@@ -24,7 +24,7 @@ export function bandsWithin(min, max) {
   return BAND_FLOORS.filter(([, y]) => (min == null || y >= min) && (max == null || y <= max)).map(([code]) => code);
 }
 
-/** The condition "this consultant is free from today to today + days". @param {Params} P @param {number} days */
+/** The condition "this consultant is free from today to today + days". @param {Pick<Params, "add">} P @param {number} days */
 function freeWithin(P, days) {
   const from = P.add(todayIso()),
     to = P.add(plusDays(todayIso(), days));
@@ -95,7 +95,7 @@ export function orderOf(req, P) {
 }
 
 /** The condition of each view, for `views`: counted in one pass over the lines the other filters keep.
-    @param {PeopleBody} req @param {Params} P */
+    @param {PeopleBody} req @param {Pick<Params, "add">} P */
 export function viewFilters(req, P) {
   const except = req.exceptIds.length ? `p.id <> all(${P.add(req.exceptIds)}::text[])` : "true";
   return {

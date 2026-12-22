@@ -86,7 +86,7 @@ export function createStreamHub({
   function drop(/** @type {Conn} */ conn, /** @type {string} */ why) {
     if (conn.closed) return;
     conn.closed = true;
-    clearInterval(conn.timer);
+    if (conn.timer) clearInterval(conn.timer);
     const p = people.get(conn.personId);
     if (p) p.conns.delete(conn);
     if (sessions.get(conn.sid) === conn) sessions.delete(conn.sid);

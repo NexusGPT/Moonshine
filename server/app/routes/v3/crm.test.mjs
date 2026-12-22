@@ -15,7 +15,12 @@ const BASE = "/api/v3/crm";
 let fake;
 const env = { ...process.env };
 
-/** `email`: the email of the caller's session (the edge header); `query`: extra query fields. */
+/**
+ * `email`: the email of the caller's session (the edge header); `query`: extra query fields.
+ * @param {string} method
+ * @param {string} sub
+ * @param {{ body?: unknown, id?: string, signedIn?: boolean, email?: string, query?: { [field: string]: string } }} [o]
+ */
 async function call(method, sub, { body, id, signedIn = true, email, query } = {}) {
   const path = sub ? `${BASE}/${sub}` : BASE;
   const route = routes.find(r => r.method === method && r.path === path);
@@ -36,6 +41,7 @@ async function call(method, sub, { body, id, signedIn = true, email, query } = {
     req: { headers },
     query: qs,
     readJson: async () => body,
+    /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
     fail: (code, message, field = null) => {
       throw new ApiError(code, message, field);
     }
@@ -402,6 +408,7 @@ test("no live CRM (CRM_MODE sample; real with nothing wired too): every route an
 });
 
 test("an unreadable CRM answer gives available false and no partial data", async () => {
+  /** @type {[string, unknown, () => ReturnType<typeof call>][]} */
   const cases = [
     ["searchCandidates", { meta: {} }, () => call("POST", "people", { body: { kind: "candidates" } })],
     [
@@ -525,7 +532,8 @@ test("the detail reads are kept 5 minutes in memory, at most 200 entries", async
 test("a caller must be signed in; a wrong body or id is a 400 with no call", async () => {
   assert.equal((await call("GET", "", { signedIn: false })).status, 401);
   assert.equal((await call("POST", "people", { body: { kind: "bench" }, signedIn: false })).status, 401);
-  for (const [m, s, o, field] of [
+  /** @type {[string, string, { body?: unknown, id?: string }, string][]} */
+  const wrong = [
     ["POST", "needs", { body: { state: "mine" } }, "state"],
     ["POST", "people", { body: { kind: "everyone" } }, "kind"],
     ["POST", "clients", { body: { page: 0 } }, "page"],
@@ -533,7 +541,8 @@ test("a caller must be signed in; a wrong body or id is a 400 with no call", asy
     ["GET", "person", { id: "7" }, "id"],
     ["GET", "need", { id: "candidate:7" }, "id"],
     ["GET", "history", {}, "id"]
-  ]) {
+  ];
+  for (const [m, s, o, field] of wrong) {
     const r = await call(m, s, o);
     assert.equal(r.status, 400, `${s} ${JSON.stringify(r.body)}`);
     assert.equal(r.body.error.field, field);

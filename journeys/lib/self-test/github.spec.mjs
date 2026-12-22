@@ -5,6 +5,7 @@ import { test, expect, step } from "../journey.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import assert from "node:assert/strict";
 import { REPO } from "../repo-copy.mjs";
 
 const git = (cwd, args) =>
@@ -16,6 +17,7 @@ const git = (cwd, args) =>
 test("self-test L6: a local stand-in of the public repository's host", async ({ app, page }) => {
   let gh;
   let pushOut = "";
+  assert.ok(app.runDir);
   const work = path.join(app.runDir, `github-self-test-${Date.now()}`);
   await step("SELF#1", "the runner offers app.github.copy, a repository on this Mac", async () => {
     expect(typeof app.github?.copy, "self-test L6: app.github.copy is a function").toBe("function");
@@ -47,7 +49,9 @@ test("self-test L6: a local stand-in of the public repository's host", async ({ 
     );
   });
   await step("SELF#3", "the page opens the pull request, shows its checks and files, and merges it", async () => {
-    const address = /http:\/\/127\.0\.0\.1:\d+\/pull\/new\/\S+/.exec(pushOut)[0];
+    const found = /http:\/\/127\.0\.0\.1:\d+\/pull\/new\/\S+/.exec(pushOut);
+    assert.ok(found);
+    const address = found[0];
     await page.goto(address);
     await expect(
       page.getByText(/public repository/i).first(),

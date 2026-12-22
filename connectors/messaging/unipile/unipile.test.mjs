@@ -249,7 +249,7 @@ test("with no address set: listThreads answers no threads, connect.test fails wi
   assert.match(t.reason, /APP_UNIPILE_DSN/);
   assert.equal((await c.send(EXAMPLE)).state, "dry-run");
   await assert.rejects(
-    () => c.connect.link({}),
+    () => c.connect.link(),
     e => e instanceof ConnectorError && e.code === "not-connected"
   );
   assert.equal(double.requests.length, 0);
@@ -269,11 +269,12 @@ test("connect.link: one hosted sign-in link for the messaging account, through a
   const real = console.error;
   console.error = (...a) => logged.push(a.join(" "));
   try {
-    const out = await create({ env: env() }).connect.link({});
+    const out = await create({ env: env() }).connect.link();
     assert.match(out.url, /^https:\/\//);
     assert.match(out.expiresAt, /^\d{4}-\d{2}-\d{2}T/);
     const req = double.requests.find(r => r.line === "POST /api/v1/hosted/accounts/link");
     assert.ok(req, "the link was asked with a POST");
+    assert.ok(typeof req.body === "object" && req.body && "type" in req.body && "providers" in req.body);
     assert.equal(req.body.type, "create");
     assert.deepEqual(req.body.providers, ["LINKEDIN", "OUTLOOK"]);
   } finally {
@@ -284,7 +285,7 @@ test("connect.link: one hosted sign-in link for the messaging account, through a
 
 test("channels: e-mail, the network's messages and its invitations", async () => {
   assert.deepEqual(
-    (await create({ env: env() }).channels({})).map(c => c.id),
+    (await create({ env: env() }).channels()).map(c => c.id),
     ["email", "linkedin", "invitation"]
   );
 });

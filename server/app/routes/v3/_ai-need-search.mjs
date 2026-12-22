@@ -4,12 +4,13 @@
 import { protectedTraitOf } from "./ai-reasons.mjs";
 /** @typedef {{ value: string, from: string }} Found */
 /** @typedef {{ value: string, level: string | null, from: string }} FoundLanguage */
-/** @typedef {{ concept: string, from: string, fr: string[], nl: string[], en: string[], offered?: boolean }} KeywordGroup */
+/** @typedef {{ concept: string, from?: string, fr: string[], nl: string[], en: string[], offered?: boolean }} KeywordGroup */
 /** @typedef {{ min: number | null, max: number | null, from: string }} Years */
 /** The answer of the step write-keywords in its declared form (shapeFault tests the top level at run time).
+    The plan is not tested: _ai-core-check.mjs specialtyOf reads it only when it is an object.
     @typedef {{ noSearch: boolean, location: Found[], pastCompanies: Found[], currentCompanies: Found[], schools: Found[],
       fieldsOfStudy: Found[], languages: FoundLanguage[], keywords: KeywordGroup[], years: Years | null, notes: string[],
-      plan?: { mainFunction?: { fr?: string, nl?: string, en?: string } } }} NeedSearchAnswer */
+      plan?: unknown }} NeedSearchAnswer */
 /** @typedef {{ location: Found[], languages: FoundLanguage[], keywords: KeywordGroup[], pastCompanies: Found[], currentCompanies: Found[],
       schools: Found[], fieldsOfStudy: Found[], years: { min: number | null, max: number | null, from: string } | null, notes: string[] }} NeedSearch */
 
@@ -36,7 +37,7 @@ export const loose = (/** @type {unknown} */ s) =>
 const words = (/** @type {string} */ s) => s.split(/\s+/).filter(Boolean).length;
 
 /** null when the answer has its declared form, else the fault (names a key, never a value). */
-export function shapeFault(/** @type {{ [key: string]: unknown }} */ out) {
+export function shapeFault(/** @type {unknown} */ out) {
   if (!isObj(out)) return "the answer is not an object";
   if (typeof out.noSearch !== "boolean") return "noSearch is not true or false";
   for (const k of LIST_KEYS) if (!Array.isArray(out[k])) return `${k} is not a list`;
@@ -124,8 +125,10 @@ export function mapNeedSearch(out, text, lists) {
       continue;
     }
     if (!fromOk(from) || !fair(concept, from)) continue;
-    const group = { concept };
+    /** @type {Pick<KeywordGroup, "fr" | "nl" | "en">} */
+    const group = { fr: [], nl: [], en: [] };
     for (const lang of LANGS) {
+      /** @type {string[]} */
       const terms = [];
       for (const t of Array.isArray(g[lang]) ? g[lang] : []) {
         const term = str(t).replace(/\s+/g, " ");
@@ -146,8 +149,7 @@ export function mapNeedSearch(out, text, lists) {
       dropped.words += 1;
       continue;
     }
-    group.from = from;
-    keywords.push(group);
+    keywords.push({ concept, ...group, from });
   }
 
   /** @type {NeedSearch["years"]} */
@@ -155,7 +157,8 @@ export function mapNeedSearch(out, text, lists) {
   if (isObj(out.years)) {
     const { min, max } = out.years;
     const from = str(out.years.from);
-    const bound = (/** @type {unknown} */ n) => n === null || n === undefined || (Number.isInteger(n) && n >= 0);
+    /** @param {unknown} n @returns {n is number | null | undefined} */
+    const bound = n => n === null || n === undefined || (typeof n === "number" && Number.isInteger(n) && n >= 0);
     if (
       !from ||
       !bound(min) ||

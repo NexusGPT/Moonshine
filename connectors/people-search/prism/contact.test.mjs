@@ -67,7 +67,10 @@ test("contact: nothing found is null, never an empty text", async () => {
 test("contact: the paid switch off, or an id the service never gave, asks nothing", async () => {
   S.calls.length = 0;
   const off = await create({ settings: {}, env: env({ [LIVE_VAR]: "0" }) });
-  await assert.rejects(off.contact({ id: ID }), e => e.code === "not-connected" && e.message.includes(LIVE_VAR));
+  await assert.rejects(
+    off.contact({ id: ID }),
+    e => e instanceof Error && "code" in e && e.code === "not-connected" && e.message.includes(LIVE_VAR)
+  );
   const on = await create({ settings: {}, env: env() });
   await assert.rejects(on.contact({ id: "pdl-42" }), { code: "not-found" });
   assert.equal(S.calls.length, 0);
@@ -82,5 +85,8 @@ test("contact: no credits left is the core's out-of-credits sentence; a lookup a
     body: { error: { code: "too_many_running", message: "A lookup for this person is already running." } },
     headers: { "retry-after": "5" }
   });
-  await assert.rejects(c.contact({ id: ID }), e => e.code === "busy" && e.retryAfter === 5);
+  await assert.rejects(
+    c.contact({ id: ID }),
+    e => e instanceof Error && "code" in e && "retryAfter" in e && e.code === "busy" && e.retryAfter === 5
+  );
 });

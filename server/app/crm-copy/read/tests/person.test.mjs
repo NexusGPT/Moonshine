@@ -11,6 +11,7 @@ import * as personRead from "../person.mjs";
 
 const plainText = v => (personRead.plainText ? personRead.plainText(v) : assert.fail("person.mjs has no plainText"));
 /** Statements of one GET /copy/person on commit 67ca29f, measured by R5 on that commit (route checks included). */
+/** @type {{ [id: string]: number }} */
 const STATEMENTS_67CA29F = { "candidate:990001": 4, "candidate:990004": 3, "candidate:777": 4 };
 
 const cap = captureConsole();
@@ -86,6 +87,7 @@ test("5 a planted date of birth, civility or picture is in no field of the answe
       `${id}: a date of birth or a picture is in the answer`
     );
   }
+  /** @type {import("../../../db/database.mjs").Rows<{ t: string }>} */
   const {
     rows: [raw]
   } = await db.query("select raw_information::text as t from crm_person where id = $1", [WORLD.rawPerson]);
@@ -162,6 +164,7 @@ test("5 a consultant, a removed person, an unknown id, a wrong id", async () => 
 
 test("5 a declined proposal of the fake shows its reason by its label (the fake sends CRM's { typeOf, detail })", async () => {
   for (const state of [1, 5]) {
+    /** @type {import("../../../db/database.mjs").Rows<{ personId: string, opportunityId: string, stateReason: string }>} */
     const {
       rows: [p]
     } = await db.query(
@@ -236,8 +239,10 @@ const PLANTED = [
 ];
 const HTML_NOTE =
   '<div><style>p { color: red }</style><p style="color:blue">Caf&eacute; &amp; th&#233;&nbsp;&nbsp;notes</p><ul><li>one</li><li>two</li></ul>a<br>b</div>';
+/** @template T @param {(tx: import("../../../db/database.mjs").Queryable) => Promise<T>} fn @returns {Promise<T>} */
 async function planted(fn) {
-  let out;
+  /** @type {{ taken: { value: T } | null }} */
+  const out = { taken: null };
   try {
     await db.transaction(async tx => {
       for (const p of PLANTED) {
@@ -259,13 +264,14 @@ async function planted(fn) {
         ('995003', 13, 'candidate', '990001', $2, now() - interval '3 hours', now())`,
         [HTML_NOTE, `<p>${"w".repeat(3000)}</p>`]
       );
-      out = await fn(tx);
+      out.taken = { value: await fn(tx) };
       throw ROLLBACK;
     });
   } catch (e) {
     if (e !== ROLLBACK) throw e;
   }
-  return out;
+  if (!out.taken) throw new Error("the planted read did not run");
+  return out.taken.value;
 }
 const onePerson = (tx, id) => call(tx, "GET", `${BASE}/person`, { query: `id=${encodeURIComponent(id)}` });
 const span = p => p.positions.map(x => [x.title, x.from, x.to]);
@@ -355,7 +361,7 @@ test("R4 plainText: nested tags, a style block, a table, a list, broken HTML, en
     [42, null]
   ];
   for (const [html, want] of cases) assert.equal(plainText(html), want, JSON.stringify(html));
-  assert.equal(plainText("n".repeat(2600)).length, 2000);
+  assert.equal(plainText("n".repeat(2600))?.length, 2000);
   const slow = "<a".repeat(5000),
     t0 = performance.now();
   for (let i = 0; i < 100; i++) plainText(slow + i);

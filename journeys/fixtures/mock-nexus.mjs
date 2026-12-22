@@ -24,6 +24,7 @@
    {success,data:{success,toolId,action,result}}, error → {success:false,error:{code,message}}. */
 
 import http from "node:http";
+import { portOf } from "../../server/port-of.mjs";
 
 export const MOCK_ENRICH_VALUE = "MOCK_ENRICH_VALUE";
 
@@ -238,6 +239,7 @@ export function mockJudgeProfile(input) {
   return { marks, traits, factorMarks, reasonLine };
 }
 
+/** @param {{ taskDelayMs?: number, port?: number, apiKey?: string }} [options] */
 export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
   const events = []; // { seq, ts, op, args(base64 json) }
   const calls = []; // { method, path, apiKeyPresent, apiKeyMatches, body }
@@ -256,7 +258,7 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
     } catch {
       body = {};
     }
-    const url = new URL(req.url, "http://x");
+    const url = new URL(req.url ?? "", "http://x");
     const send = (status, o) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(o));
@@ -415,7 +417,7 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () =>
-      resolve({ server, port: server.address().port, events, calls, close: () => server.close() })
+      resolve({ server, port: portOf(server), events, calls, close: () => server.close() })
     );
   });
 }

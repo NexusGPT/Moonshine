@@ -12,6 +12,8 @@ export const PICTURE_ADDRESS =
   /^https?:\/\/(?:[^/?#]*licdn[^/?#]*(?:[/?#].*)?|[^?#]*\.(?:jpe?g|png|webp|gif)(?:[?#].*)?)$/i;
 
 /** @typedef {Record<string, unknown>} Fields */
+/** @typedef {string | number | boolean | null | undefined | JsonList | { [k: string]: JsonValue }} JsonValue */
+/** @typedef {JsonValue[]} JsonList */
 /** @param {unknown} v */
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 /** @param {unknown} v @param {number} lo @param {number} hi */
@@ -38,6 +40,8 @@ export function withoutPictures(v) {
   for (const [k, x] of Object.entries(v)) if (!PICTURE_KEY.test(k) && !pic(x)) out[k] = withoutPictures(x);
   return out;
 }
+/** The vendor's record as it is kept: it came from JSON.parse, so it holds only JSON. @param {unknown} v @returns {v is { [k: string]: JsonValue }} */
+const isKept = v => isRecord(v);
 /** Whole years from the earliest start to `now`, as yearsSince of people-search.mjs counts them (months; a missing month is January).
     @param {unknown} positions */
 export function yearsOf(positions, now = new Date()) {
@@ -75,6 +79,7 @@ function common(r, lite) {
     langs = records(r.languages).filter(l => str(l.name));
   const first = str(r.first_name),
     last = str(r.last_name);
+  const kept = withoutPictures(r);
   return {
     id: str(r.id),
     name: [first, last].filter(Boolean).join(" ") || null,
@@ -125,7 +130,7 @@ function common(r, lite) {
     companyLinkedin: null,
     companyFounded: null,
     companyAddress: null,
-    raw: withoutPictures(r),
+    raw: isKept(kept) ? kept : {},
     source: "renidly",
     handle: str(r.handle),
     headline: str(r.headline),

@@ -3,8 +3,10 @@
 
 import http from "node:http";
 import { performance } from "node:perf_hooks";
+/** @import { streamEventSchema } from "../../../../src/contracts/index.mjs" */
 import { createAppRouter } from "../../router.mjs";
 import { fakeDatabase } from "../../db/fake-database.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { PERSON_SQL } from "../../identity/person-query.mjs";
 
 /* The stream route asks the identity part who is calling, and that part runs ONE statement.
@@ -34,33 +36,40 @@ const fakeDb = {
   configured: false
 };
 
-/** Serves `roots` through createAppRouter on `port` (0 = any free port). */
+/** Serves `roots` through createAppRouter on `port` (0 = any free port).
+    @param {{ roots: string[], twin?: boolean, port?: number }} options */
 export async function serve({ roots, twin = true, port = 0 }) {
   const router = await createAppRouter({ db: fakeDb, roots, twin });
-  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
+  const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise((resolve, reject) => {
     srv.once("error", reject);
-    srv.listen(port, "127.0.0.1", resolve);
+    srv.listen(port, "127.0.0.1", () => resolve(undefined));
   });
-  const base = `http://127.0.0.1:${srv.address().port}`;
+  const address = srv.address();
+  const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   return {
     router,
     base,
-    call: (p, init) => fetch(base + p, init),
+    call: (/** @type {string} */ p, /** @type {RequestInit} */ init) => fetch(base + p, init),
     close: () =>
       new Promise(resolve => {
         srv.closeAllConnections();
-        srv.close(resolve);
+        srv.close(() => resolve(undefined));
       })
   };
 }
 
+/** @typedef {{ id: string | null, data: import("zod").infer<typeof streamEventSchema> | null, retry: number | null, raw: string, atMs: number }} Frame */
+
 /**
  * Opens GET <base>/api/stream and parses frames as they arrive.
  * Each frame: { id, data (parsed JSON or null), retry, raw, atMs (performance.now()) }.
+ * @param {string} base
+ * @param {{ person?: string, sid?: string, lastEventId?: string | number, query?: string }} [options]
  */
 export async function openStream(base, { person, sid, lastEventId, query = "" } = {}) {
   const ctl = new AbortController();
+  /** @type {{ [name: string]: string }} */
   const headers = {};
   if (person) headers["x-app-test-person"] = person;
   if (lastEventId !== undefined) headers["last-event-id"] = String(lastEventId);
@@ -68,13 +77,17 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
   if (sid) qs.set("sid", sid);
   const url = `${base}/api/stream?${qs}${query}`;
   const res = await fetch(url, { headers, signal: ctl.signal });
+  /** @type {Frame[]} */
   const frames = [];
+  /** @type {{ text: string, atMs: number }[]} */
   const chunks = [];
+  /** @type {{ pred: (f: Frame) => boolean, from: number, resolve: (f: Frame) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }[]} */
   const waiters = [];
   let ended = false;
-  let resolveEnd;
+  /** @type {() => void} */
+  let resolveEnd = () => {};
   const endedP = new Promise(r => {
-    resolveEnd = r;
+    resolveEnd = () => r(undefined);
   });
 
   const wake = () => {
@@ -112,6 +125,7 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
         while ((cut = buf.indexOf("\n\n")) !== -1) {
           const raw = buf.slice(0, cut);
           buf = buf.slice(cut + 2);
+          /** @type {Frame} */
           const f = { id: null, data: null, retry: null, raw, atMs: performance.now() };
           for (const line of raw.split("\n")) {
             const i = line.indexOf(":");
@@ -126,7 +140,7 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
         wake();
       }
     } catch (e) {
-      if (e.name !== "AbortError") throw e;
+      if (faultOf(e).name !== "AbortError") throw e;
     } finally {
       ended = true;
       resolveEnd();
@@ -140,9 +154,9 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
     chunks,
     ended: () => ended,
     endedP,
-    events: () => frames.filter(f => f.data && f.data.event !== "heartbeat").map(f => f.data),
+    events: () => frames.flatMap(f => (f.data && f.data.event !== "heartbeat" ? [f.data] : [])),
     /** Resolves with the first frame (from index `from`) matching `pred`, or rejects after `ms`. */
-    next(pred, ms = 2000, from = 0) {
+    next(/** @type {(f: Frame) => boolean} */ pred, ms = 2000, from = 0) {
       return new Promise((resolve, reject) => {
         const w = {
           pred,
@@ -162,10 +176,10 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
   };
 }
 
-export const sleep = ms => new Promise(r => setTimeout(r, ms));
+export const sleep = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms));
 
 /** Polls `fn` until it returns true, or throws after `ms`. */
-export async function until(fn, ms = 2000, label = "condition") {
+export async function until(/** @type {() => boolean} */ fn, ms = 2000, label = "condition") {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (fn()) return;

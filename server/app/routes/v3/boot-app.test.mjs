@@ -15,6 +15,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { portOf } from "../../../port-of.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +32,7 @@ const freePort = () =>
   new Promise(ok => {
     const s = net.createServer();
     s.listen(0, "127.0.0.1", () => {
-      const p = s.address().port;
+      const p = portOf(s);
       s.close(() => ok(p));
     });
   });
@@ -101,6 +102,7 @@ test("with no session, boot/app answers the settings' words and brand only, with
     last = await get("/api/v3/boot/app");
     assert.equal(last.status, 200);
   }
+  assert.ok(last);
   assert.deepEqual(await describing(since), [], "connector calls with no session");
   /* F3: the words and the brand only; which CRM, messaging and AI services the installation uses comes only with a session. */
   assert.deepEqual(Object.keys(last.body).sort(), ["brand", "words"], JSON.stringify(last.body).slice(0, 300));
@@ -113,6 +115,7 @@ test("with a session, the views and the channels are there, and 5 requests make 
     last = await get("/api/v3/boot/app", { cookie });
     assert.equal(last.status, 200);
   }
+  assert.ok(last);
   assert.ok(Array.isArray(last.body.crm?.views), JSON.stringify(last.body).slice(0, 300));
   assert.ok(last.body.connectors?.crm?.label, "with a session: the connectors' names and labels");
   assert.ok(Array.isArray(last.body.messaging?.channels));

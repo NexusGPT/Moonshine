@@ -16,6 +16,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 
+/** @type {{ [name: string]: [string, string, string, string, boolean] }} */
 /*LOC-BEGIN*/
 const LOC = {
   sbNeed: [

@@ -614,7 +614,7 @@ export interface CrmApi {
   /** a request of the CRM in the shape the screens list */
   asRequest(l?: CrmRequestLine | null): CrmRequestRow;
   /** a line of the CRM as a person of Moonshine */
-  toPerson(b: CrmLine): Person & { bo: PersonBo };
+  toPerson(b: Partial<CrmLine>): Person & { bo: PersonBo };
   /** adds the person to Moonshine, saved with the people; the same CRM id twice gives one person */
   add(b: CrmLine): Person | null;
   /** one CRM person in full */
@@ -727,6 +727,19 @@ export interface WriteMessageAnswer {
   sample?: boolean;
 }
 
+/** What the AI is asked about one person (the step judge-profile) */
+export interface ScorePersonBody {
+  person: { [field: string]: unknown };
+  needTitle: string;
+  criteria: { name: string; type: "hard" | "soft" }[];
+}
+
+/** The answer of the step judge-profile: one score per criterion, or a sample reading about somebody else */
+export interface ScorePersonAnswer {
+  sample?: boolean;
+  scores?: { status?: string; evidence?: string[] }[];
+}
+
 /** What screen-table.js keeps on the elements it draws and on the window (read back at the next pass, never by another file). */
 declare global {
   interface Element {
@@ -737,6 +750,10 @@ declare global {
     __go?: boolean;
     __edge?: boolean;
     __ro?: ResizeObserver;
+  }
+  interface IntersectionObserverInit {
+    /** the margin of the scrolled box (newer browsers; the lib of this compiler does not list it yet) */
+    scrollMargin?: string;
   }
   interface Window {
     /** a test sets it to [] to read the cost of each slide of a table */

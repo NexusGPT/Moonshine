@@ -7,6 +7,8 @@
    carries them as today). `search_text` never holds any of the four. */
 
 /** @import { Database, Queryable } from "../db/database.mjs" */
+/** What the found store writes through: a database (it has `transaction`), or a pg client (it has not: the store sends begin and commit itself).
+    @typedef {Queryable & Partial<Pick<Database, "transaction">>} FoundDb */
 import { statementsOf } from "../crm-copy/schema.mjs";
 
 export const FOUND_TABLES = ["found_person", "found_person_source"];
@@ -82,13 +84,13 @@ export async function applyFoundSchema(/** @type {Queryable} */ tx) {
   for (const statement of statementsOf(FOUND_SQL)) await tx.query(statement);
 }
 
-/** @type {WeakMap<Database, Promise<void>>} */
+/** @type {WeakMap<FoundDb, Promise<void>>} */
 const ready = new WeakMap();
 /** F8 a: a writer waits at most 2 s for the schema's lock (the backfill holds it for its whole transaction): then 55P03, a counted miss. */
 const WAIT_SQL = "select set_config('lock_timeout', '2000ms', true)";
 /** Makes the two tables when absent. Once per database object (an app database with `transaction`, or a pg client); a failure is not
     remembered, so the next call tries again. */
-export function ensureFoundSchema(/** @type {Database} */ db) {
+export function ensureFoundSchema(/** @type {FoundDb} */ db) {
   let p = ready.get(db);
   if (!p) {
     p = (

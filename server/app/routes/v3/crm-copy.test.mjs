@@ -42,6 +42,7 @@ const mode = m => {
   else process.env.CRM_MODE = m;
 };
 
+/** @type {[string, string, unknown, string][]} */
 const ROUTES = [
   ["GET", BASE, {}, ""],
   ["POST", `${BASE}/people`, {}, ""],
@@ -55,15 +56,18 @@ const ROUTES = [
 ];
 const callAll = (database, headers = PERSON) =>
   Promise.all(ROUTES.map(([m, p, body, query]) => call(database, m, p, { headers, body, query })));
+/** @param {import("../../db/database.mjs").Database} database */
 const counting = database => {
+  /** @type {string[]} */
   const seen = [];
   return {
+    ...database,
     seen,
+    /** @template R @param {string} text @param {unknown[]} [params] @returns {Promise<import("../../db/database.mjs").Rows<R>>} */
     query: (text, params) => {
       seen.push(String(text));
       return database.query(text, params);
-    },
-    transaction: fn => database.transaction(fn)
+    }
   };
 };
 const without = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)));
@@ -585,6 +589,7 @@ test("logos: a stop request through the route ends the run within one domain; th
 });
 
 /* ---- the doubles routes (crm-copy/doubles.mjs; its own tests hold the rules, these hold the routes) ---- */
+/** @type {[string, string, unknown][]} */
 const DOUBLES = [
   ["POST", `${BASE}/doubles/check`, { people: [{ ref: "a" }] }],
   ["POST", `${BASE}/doubles`, {}],

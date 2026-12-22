@@ -221,7 +221,7 @@ export function registerSettingKey(/** @type {string} */ provider, /** @type {()
 export async function usableKey(secret, row, provider) {
   const part = row && provider ? row[provider] : undefined;
   const box = part?.box;
-  if (box) return !!(secret && open(secret, provider, box) !== null);
+  if (box && provider) return !!(secret && open(secret, provider, box) !== null);
   try {
     return !!String((await ((provider && SETTING_KEYS[provider]) || (async () => ""))()) || "").trim();
   } catch {
@@ -244,7 +244,7 @@ export function unreadable(secret, row, provider) {
 export async function storedDefault(/** @type {Database} */ db) {
   if (masterSecret().error || !usable(db)) return null;
   const p = (await readRow(db)).people;
-  return p && PEOPLE.includes(p.provider) ? p : null;
+  return p && PEOPLE.some(x => x === p.provider) ? p : null;
 }
 
 /** Keeps a key (after its test). { ok } | { error }. */

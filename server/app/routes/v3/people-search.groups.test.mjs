@@ -115,20 +115,22 @@ before(async () => {
   process.env.APP_PDL_KEY_FILE = path.join(root, "pdl.key");
   delete process.env.APP_PDL_LIVE;
   delete process.env.APP_PDL_KEY;
-  globalThis.fetch = async (u, init) => {
+  globalThis.fetch = async (/** @type {string | URL | Request} */ u, /** @type {RequestInit | undefined} */ init) => {
     if (String(u) !== PS.VENDOR_URL) return realFetch(u, init);
-    sent.push(JSON.parse(init.body));
-    return {
-      ok: false,
-      status: 404,
-      text: async () => JSON.stringify({ status: 404, error: { type: "not_found", message: "none" } })
-    };
+    sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ status: 404, error: { type: "not_found", message: "none" } }), {
+      status: 404
+    });
   };
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "people-search.mjs loads in the router");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  server = http.createServer((req, res) => {
+    assert.ok(req.url);
+    router.handle(req, res, new URL(req.url, "http://127.0.0.1"));
+  });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 });
 after(async () => {
   globalThis.fetch = realFetch;

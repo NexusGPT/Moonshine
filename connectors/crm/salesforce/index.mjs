@@ -201,7 +201,7 @@ const codeOf = (/** @type {SfBody} */ body) =>
 /** @returns {{ [route: string]: { status: number, body: SfBody } }} */
 const loadReplies = () => JSON.parse(readFileSync(path.join(HERE, "recorded/replies.json"), "utf8")).replies;
 
-/** @param {{ address?: string | null, key?: string | null, own?: Own, fetch?: typeof globalThis.fetch,
+/** @param {{ address?: string | null, key?: string | null, own?: Own, fetch?: (url: string, init: RequestInit) => Promise<Pick<Response, "status" | "json">>,
       replies?: { [route: string]: { status: number, body: SfBody } } | null }} [given] */
 export function createSalesforce({
   address = null,

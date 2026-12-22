@@ -95,7 +95,7 @@ export function runnerOf(step, settings, override) {
   return override || settings?.ai_steps?.[step]?.runner || settings?.connectors?.["ai-steps"] || "canned";
 }
 
-/** @param {string} name @param {RunInput["input"]} input @param {{ settings?: Settings | null, runner?: string, connector?: AiStepsConnector }} [opts] */
+/** @param {string} name @param {RunInput["input"]} input @param {{ settings?: Settings | null, runner?: string, connector?: Pick<AiStepsConnector, "run"> }} [opts] */
 export async function runStep(name, input, { settings = loadSettings(), runner, connector } = {}) {
   const step = readStep(name);
   const which = runnerOf(name, settings, runner);

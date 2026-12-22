@@ -11,7 +11,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-
+import { portOf } from "../../../port-of.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
@@ -33,7 +33,10 @@ const cleanEnv = extra => {
     if (!(k in extra)) delete env[k];
   return env;
 };
+/** @param {string} method @param {string} p
+    @param {{ cookie?: string | null, body?: unknown, headers?: { [name: string]: string } }} [o] */
 async function call(method, p, { cookie, body } = {}) {
+  /** @type {{ [name: string]: string }} */
   const h = { origin: base };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -56,7 +59,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name}`;
   srv = await startServer({ serverFile: SERVER, root: ROOT, env: cleanEnv({ DATABASE_URL: u.toString() }) });
   child = srv.child;
@@ -119,7 +122,7 @@ test("on the real start the invitation code is in the one answer only: in no lin
     "the code in a line the server wrote"
   );
   /* the started server's database: every row of every table, as text */
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name}`;
   const c = new pg.Client({ connectionString: u.toString() });
   await c.connect();
@@ -156,7 +159,7 @@ test("the password minimum is 10, enforced by the server at the first account, a
   const name2 = `${name}_p`;
   await admin.query(`create database "${name2}"`);
   await admin.end();
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name2}`;
   let c2 = null,
     base2 = null;
@@ -242,7 +245,7 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
   const name3 = `${name}_w`;
   await admin.query(`create database "${name3}"`);
   await admin.end();
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name3}`;
   let s3 = null;
   try {
@@ -257,7 +260,9 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
     assert.match(text, CODE_LINE, `no setup code on the first start: ${text.slice(-1500)}`);
     assert.match(text, /database steps: 8 of 8 applied \(8 new\)/, "an empty database: the start applied every step");
     assert.equal(/setup code was not made/.test(text), false, text.slice(-1500));
-    const code = text.match(CODE_LINE)[1];
+    const found = text.match(CODE_LINE);
+    assert.ok(found);
+    const code = found[1];
     assert.equal((text.match(/SETUP CODE/g) ?? []).length, 1, "printed once");
     const post = async body => {
       const r = await fetch(`${s3.base}/api/auth/sign-up/email`, {
@@ -284,10 +289,10 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
 test("round 3: a port another process holds does not fail a start of these tests: the start goes again on a new free port", async () => {
   const net = await import("node:net");
   const held = net.createServer();
-  await new Promise(ok => held.listen(0, "127.0.0.1", ok));
-  const taken = held.address().port;
+  await new Promise(ok => held.listen(0, "127.0.0.1", () => ok(undefined)));
+  const taken = portOf(held);
   const { freePort } = await import("./start-server.mjs");
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name}`;
   let s = null;
   try {
@@ -302,7 +307,7 @@ test("round 3: a port another process holds does not fail a start of these tests
     assert.equal((await fetch(`${s.base}/api/health`)).status, 200);
   } finally {
     if (s) await stopServer(s.child);
-    await new Promise(ok => held.close(ok));
+    await new Promise(ok => held.close(() => ok(undefined)));
   }
 });
 

@@ -72,7 +72,7 @@ select
 /** @type {Record<string, string>} */
 const SCOPE_PREFIX = { "@": "people", "#": "needs", ">": "commands" };
 
-/** Reads a typed text: a leading @, # or > sets the scope (the drawing's scope keys). */
+/** Reads a typed text: a leading `@`, # or > sets the scope (the drawing's scope keys). */
 /** @param {unknown} raw @param {string | null | undefined} scope */
 export function readQuery(raw, scope) {
   const text = String(raw ?? "").trim();

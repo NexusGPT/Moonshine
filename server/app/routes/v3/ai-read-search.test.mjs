@@ -26,6 +26,7 @@ const V = (value, words, origin = "said", extra = {}) => ({
   intended_field: null,
   ...extra
 });
+/** @param {string} field @param {unknown[]} [include] @param {unknown[]} [exclude] @param {{ min: number | null, max: number | null, words: string, origin: string } | null} [range] */
 const C = (field, include = [], exclude = [], range = null) => ({ field, include, exclude, range });
 const PROTECTED = { words: "under 35", kind: "protected_trait", label: "age" };
 const OUT = {
@@ -422,6 +423,7 @@ test("S5 a failed step gives 200 { available: false, reason } in plain words nam
 });
 
 test("S5 an answer that is not the declared form gives available false naming what is wrong", async () => {
+  /** @type {[unknown, RegExp][]} */
   const cases = [
     [{ criteria: OUT.criteria }, /set_aside/],
     [{ criteria: "titles", set_aside: [] }, /criteria/],

@@ -1,5 +1,5 @@
-/* The Connections screen of two invented people in a browser, on the real start (node server/server.mjs, the shipped settings,
-   the local sign-in), on an empty scratch database ms_scratch_ownpage_<pid>_<hex> made from DATABASE_URL and dropped at the end.
+/* The Connections screen of two invented people in a browser, on the real start (node server/server.mjs, the shipped settings
+   with a messaging service that has accounts, the local sign-in), on an empty scratch database ms_scratch_ownpage_<pid>_<hex> made from DATABASE_URL and dropped at the end.
    Lena (the team lead) has her messaging account connected; the hourly check (schedule/connections-check.mjs, with a messaging
    connector whose test fails) finds it stopped. Lena's screen then shows the stop (its banner and Repair); Omar's screen shows
    nothing connected and no stop, and no answer his browser reads holds anything of Lena's accounts. On the Team tab Lena sees
@@ -10,7 +10,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import os from "node:os";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -37,7 +37,7 @@ async function scratch() {
   await admin.query(`create database "${name}"`);
   await admin.end();
   made.push(name);
-  const u = new URL(process.env.DATABASE_URL);
+  const u = new URL(process.env.DATABASE_URL ?? "");
   u.pathname = `/${name}`;
   return u.toString();
 }
@@ -56,6 +56,16 @@ const cleanEnv = extra => {
     if (!(k in extra)) delete env[k];
   return env;
 };
+
+/* The shipped settings with a messaging service that has accounts (no key: it reaches nothing): the dry run has none to stop. */
+function settingsWithAccounts() {
+  const shipped = readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8"),
+    text = shipped.replace("messaging: dry-run", "messaging: unipile"),
+    file = path.join(mkdtempSync(path.join(os.tmpdir(), "ms-ownpage-")), "settings.yaml");
+  assert.notEqual(text, shipped, "the shipped settings name the dry run");
+  writeFileSync(file, text);
+  return file;
+}
 
 async function launch() {
   const { chromium } = require("playwright");
@@ -128,7 +138,11 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     return;
   }
   const url = await scratch();
-  const srv = await startServer({ serverFile: SERVER, root: ROOT, env: cleanEnv({ DATABASE_URL: url }) });
+  const srv = await startServer({
+    serverFile: SERVER,
+    root: ROOT,
+    env: cleanEnv({ DATABASE_URL: url, MOONSHINE_SETTINGS: settingsWithAccounts() })
+  });
   const db = createDatabase({ connectionString: url, applicationName: "own-page-test" });
   const contexts = [];
   try {

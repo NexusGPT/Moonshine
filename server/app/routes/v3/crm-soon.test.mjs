@@ -3,7 +3,10 @@
 // database). Every name, id and date is invented.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
+/** @import { Ctx } from "../../router.mjs" */
 import { routes } from "./crm.mjs";
 import { wireCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { readPeople } from "../../../../src/contracts/crm-connector.mjs";
@@ -12,7 +15,7 @@ const PATH = "/api/v3/crm/people";
 const env = { ...process.env };
 const NOW = new Date("2026-12-04T12:00:00Z");
 
-/** A CRM resource row, every value invented. */
+/** A CRM resource row, every value invented. @param {number} id @param {number} state @param {{ [key: string]: unknown }} [a] */
 const res = (id, state, a = {}) => ({
   id: String(id),
   type: "resource",
@@ -34,10 +37,13 @@ const res = (id, state, a = {}) => ({
   relationships: {}
 });
 
+/** What the faked tool reads of a search. @typedef {{ resourceStates?: number, maxResults: number, page: number, keywords?: string, sort?: string, order?: string }} SearchInput */
 /** A faked CRM tool: searchResources answers the rows of the asked state, page by page (maxResults a page). */
+/** @param {{ mission?: ReturnType<typeof res>[], bench?: ReturnType<typeof res>[], meta?: boolean }} [o] */
 function fakeTool({ mission = [], bench = [], meta = true } = {}) {
+  /** @type {{ action: string, input: SearchInput }[]} */
   const calls = [];
-  async function execute(action, input) {
+  async function execute(/** @type {string} */ action, /** @type {SearchInput} */ input) {
     calls.push({ action, input: structuredClone(input) });
     if (action !== "searchResources") return { errors: [{ status: "400" }] };
     const rows = input.resourceStates === 2 ? mission : input.resourceStates === 1 ? bench : [];
@@ -57,25 +63,39 @@ const deps = (tool, now = NOW) => ({ execute: tool.execute, now: () => now });
 /** "YYYY-MM-DD" of a day counted from 2026-12-04. */
 const day = n => new Date(Date.UTC(2026, 11, 4 + n)).toISOString().slice(0, 10);
 
+const refuseDb = async () => {
+  throw new Error("the CRM people route reads no database");
+};
+/** @param {unknown} body */
 async function call(body) {
   const route = routes.find(r => r.method === "POST" && r.path === PATH);
+  assert.ok(route, `no route POST ${PATH}`);
+  const req = Object.assign(new IncomingMessage(new Socket()), {
+    headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" }
+  });
+  /** @type {Ctx} */
   const ctx = {
+    req,
+    res: new ServerResponse(req),
+    url: new URL(`http://x${PATH}`),
+    db: { configured: false, query: refuseDb, transaction: refuseDb, close: refuseDb },
     requestId: "test-req",
     twin: false,
     params: {},
-    req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } },
     query: new URLSearchParams(""),
+    json: () => {},
     readJson: async () => body,
     fail: (code, message, field = null) => {
       throw new ApiError(code, message, field);
     }
   };
+  /** @type {string[]} */
   const logs = [];
   const keep = { error: console.error, log: console.log };
   console.error = (...a) => logs.push(a.map(String).join(" "));
   console.log = console.error;
   try {
-    return { status: 200, body: await route.handler(ctx), logs };
+    return { status: 200, body: JSON.parse(JSON.stringify(await route.handler(ctx))), logs };
   } catch (e) {
     if (!(e instanceof ApiError)) return { status: 500, body: { error: { message: String(e?.message ?? e) } }, logs };
     return {
@@ -132,7 +152,9 @@ test("S1 soon: Mission consultants whose availability day lies from today to tod
     ["resource:15", "resource:12"],
     "withinDays 1: the overdue line, then today and tomorrow only"
   );
-  assert.equal(tool.calls.at(-1).input.keywords, "planner", "q goes as CRM keywords");
+  const lastCall = tool.calls.at(-1);
+  assert.ok(lastCall);
+  assert.equal(lastCall.input.keywords, "planner", "q goes as CRM keywords");
   assert.deepEqual(
     [b.window, a.window],
     [
@@ -229,6 +251,7 @@ test("S2 bench-soon: the bench first (newest first, as today), then the free-soo
   assert.equal(a.total, 4);
   assert.deepEqual([a.scanned, a.complete, a.undated], [3, true, 0]);
   const bench = tool.calls.find(c => c.input.resourceStates === 1);
+  assert.ok(bench);
   assert.deepEqual(
     [bench.input.sort, bench.input.order, bench.input.page, bench.input.maxResults],
     ["creationDate", "desc", 1, 50]

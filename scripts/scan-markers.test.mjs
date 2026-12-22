@@ -61,7 +61,7 @@ test("in a public copy with no scripts/cut/, the scan runs, finds the CRM word b
   assert.match(r.lines[crm], /\s1\s+zero at rename$/);
   assert.equal(r.lines[crm + 1].trim(), "docs/guide.md");
   assert.match(
-    r.lines.at(-1),
+    r.lines.at(-1) ?? "",
     /^files read \d+; not checked: the cut's mapped files \(no scripts\/cut\/ in this copy\)$/
   );
 });
@@ -75,7 +75,7 @@ test("in a public copy with nothing to find, the scan exits 0 and its last line 
     r.lines.join("\n")
   );
   assert.match(
-    r.lines.at(-1),
+    r.lines.at(-1) ?? "",
     /^files read \d+; not checked: the cut's mapped files \(no scripts\/cut\/ in this copy\)$/
   );
 });
@@ -85,5 +85,5 @@ test("in this repository the scan still counts the cut's mapped files", {
   skip: !existsSync(path.join(ROOT, "scripts/cut"))
 }, () => {
   const r = scan(ROOT, "--classes", "cut");
-  assert.match(r.lines.at(-1), /^files read \d+; mapped files read \d+ of \d+$/);
+  assert.match(r.lines.at(-1) ?? "", /^files read \d+; mapped files read \d+ of \d+$/);
 });

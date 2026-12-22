@@ -54,8 +54,12 @@ console.log(`seed migrations: ${r.stdout.trim().split("\n").at(-1)}`);
 // 2. The seed server's own tables: its state table and the CRM copy (the module that holds both SQL texts).
 const schemaFile = join(dirname(dirname(seedMigrations[0])), `${crm}-copy`, "schema.mjs");
 const schema = await import(pathToFileURL(schemaFile).href);
-const copySql = Object.entries(schema).find(([k, v]) => k.endsWith("_COPY_SQL") && typeof v === "string")[1];
-const stateTable = /create table if not exists (\w+)/.exec(schema.STATE_SQL)[1];
+const copyEntry = Object.entries(schema).find(([k, v]) => k.endsWith("_COPY_SQL") && typeof v === "string");
+if (!copyEntry) throw new Error("the copy's schema module holds no _COPY_SQL text");
+const copySql = copyEntry[1];
+const stateMatch = /create table if not exists (\w+)/.exec(schema.STATE_SQL);
+if (!stateMatch) throw new Error("the copy's schema module holds no STATE_SQL table");
+const stateTable = stateMatch[1];
 const db = new pg.Client({ connectionString: url });
 await db.connect();
 try {

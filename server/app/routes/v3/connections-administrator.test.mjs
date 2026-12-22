@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portOf } from "../../../port-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FX = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
@@ -53,9 +54,9 @@ before(async () => {
   process.env.APP_PDL_BASE = P.pdlBase;
   useSignIn(signIn, "stand-in");
   const router = await createAppRouter({ db: fakeDb(), twin: false, roots: [here] });
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${portOf(server)}`;
 });
 after(async () => {
   useSignIn(null);
@@ -66,6 +67,7 @@ after(async () => {
   guard.restore();
 });
 
+/** @param {string} method @param {string} p @param {{ session?: string | null, body?: unknown, headers?: { [name: string]: string } }} [o] */
 async function ask(method, p, { session, body, headers = {} } = {}) {
   const r = await fetch(base + p, {
     method,
@@ -100,12 +102,14 @@ test("a recruiter's session is refused, whatever the request says about itself",
   assert.equal(list.status, 200, "everyone signed in reads the list");
   assert.equal(list.body.me.admin, false);
   const forged = { "x-administrator": "true", "x-vibe-auth-via": "session", "x-vibe-user-id": "acc-inv-1" };
-  for (const [method, p, body] of [
+  /** @type {[string, string, unknown?][]} */
+  const attempts = [
     ["PUT", "/api/v3/connections/pdl/key", { key: INVENTED.pdl, administrator: true }],
     ["DELETE", "/api/v3/connections/pdl/key"],
     ["PUT", "/api/v3/connections/default", { provider: "renidly" }],
     ["POST", "/api/v3/connections/renidly/test"]
-  ]) {
+  ];
+  for (const [method, p, body] of attempts) {
     const r = await ask(method, p, { session: "inv-session-recruiter", body, headers: forged });
     assert.ok(r.status === 403 || r.status === 400, `${method} ${p}: ${r.status}`);
     if (r.status === 400) assert.doesNotMatch(r.text, /"ok":\s*true/);

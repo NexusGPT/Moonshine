@@ -37,6 +37,7 @@ let base;
 let root;
 
 /* ---- invented people: [id, first, last, removed] ---- */
+/** @type {[string, string, string, boolean?][]} */
 const PEOPLE = [
   ["candidate:8101", "Quillan", "Ostergaard"],
   ["candidate:8102", "Maribeth", "Vantongeren"],
@@ -108,12 +109,14 @@ async function addPeople() {
     );
   }
 }
-const photoRows = async () =>
-  (
-    await db.query(
-      "select key, value::text as v from app_state where left(key, 21) = '@server/person-photo.' order by key"
-    )
-  ).rows;
+const photoRows = async () => {
+  /** @type {import("../db/database.mjs").Rows<{ key: string, v: string }>} */
+  const { rows } = await db.query(
+    "select key, value::text as v from app_state where left(key, 21) = '@server/person-photo.' order by key"
+  );
+  return rows;
+};
+/** @param {string} p @param {{ [name: string]: string }} [headers] */
 const get = async (p, headers = PERSON) => {
   const r = await fetch(base + p, { headers });
   const body = Buffer.from(await r.arrayBuffer());
@@ -150,9 +153,10 @@ before(async () => {
   fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
-  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 });
 after(async () => {
   cap.restore();
@@ -406,7 +410,9 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
 /* ---------------- A5 ---------------- */
 test("A5 who may call: no sign-in, or a session with no user id, is refused; the app's own token reads", async () => {
   await PP.savePersonPhoto(db, { person: "candidate:8101", bytes: RED, at: DAY });
-  for (const h of [{}, { "x-vibe-auth-via": "session" }]) {
+  /** @type {{ [name: string]: string }[]} */
+  const refused = [{}, { "x-vibe-auth-via": "session" }];
+  for (const h of refused) {
     const r = await get(`${BASE}/person/photo?person=candidate:8101`, h);
     assert.deepEqual([r.status, r.json && r.json.error.code], [401, "unauthenticated"], JSON.stringify(h));
     assert.ok(!r.body.includes(RED.subarray(8, 40)), "nothing of the picture");
@@ -448,16 +454,18 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
       `${label}: picture bytes or its stamp are in the body`
     );
   };
+  /** A body that also carries a picture stamp: the readers must leave it out. @template T @param {T} body */
+  const withPhoto = body => ({ ...body, photo: stamp });
   clean(
     "score-person (judge-profile task, _ai-map.mjs scorePersonInput)",
     scorePersonInput(
-      { person, criteria: [{ name: "Planning", type: "hard" }], needTitle: "Invented need", photo: stamp },
+      withPhoto({ person, criteria: [{ name: "Planning", type: "hard" }], needTitle: "Invented need" }),
       DAY
     )
   );
   clean(
     "write-message (write-message task, _ai-map.mjs writeMessageInput)",
-    writeMessageInput({ person, need: { title: "Invented need" }, step: { intent: "first" }, photo: stamp }, DAY)
+    writeMessageInput(withPhoto({ person, need: { title: "Invented need" }, step: { intent: "first" } }), DAY)
   );
   clean(
     "reasons (reasons task, ai-reasons.mjs reasonsInput)",
@@ -489,7 +497,7 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   clean("search score (judge-profile task, jobs/search-score/judge.mjs judgeProfile)", sent);
   clean(
     "search score source (jobs/search-score/sources.mjs crmToProfile)",
-    crmToProfile({ id: "candidate:8101", name: "Quillan Ostergaard", photo: stamp, picture: b64 }, "candidate", DAY)
+    crmToProfile(withPhoto({ id: "candidate:8101", name: "Quillan Ostergaard", picture: b64 }), "candidate", DAY)
   );
   /* and the store itself is imported only by the copy's routes and the copy's people read */
   const importers = [];

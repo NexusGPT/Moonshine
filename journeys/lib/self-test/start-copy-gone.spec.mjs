@@ -6,14 +6,17 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 test("self-test L2: a failed test's copy is stopped and its database dropped", async ({ app, plant }) => {
+  const runDir = app.runDir;
+  if (!runDir) throw new Error("self-test L2: the runner gave no run folder");
   await step("SELF#1", "reads where the failed test's copy ran", async () => {
     expect(
-      existsSync(path.join(app.runDir, "self-test-start-copy.json")),
+      existsSync(path.join(runDir, "self-test-start-copy.json")),
       "self-test L2: the failed test wrote where its copy ran"
     ).toBe(true);
   });
   await step("SELF#2", "the copy's app does not answer and its database is gone", async () => {
-    const was = JSON.parse(readFileSync(path.join(app.runDir, "self-test-start-copy.json"), "utf8"));
+    const was = JSON.parse(readFileSync(path.join(runDir, "self-test-start-copy.json"), "utf8"));
+    /** @type {string | number} */
     let status = "no answer";
     try {
       status = (await fetch(`${was.url}/api/healthz`, { signal: AbortSignal.timeout(3000) })).status;

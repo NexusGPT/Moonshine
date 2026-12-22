@@ -110,8 +110,7 @@ async function callJson(url, init, what) {
 
 /**
  * Builds the fixture `app` for one test.
- * @param {{ env: NodeJS.ProcessEnv, context?: import("@playwright/test").BrowserContext, testInfo: any }} o
- * @returns {Promise<{ app: object, teardown: () => Promise<string[]> }>}
+ * @param {{ env?: NodeJS.ProcessEnv, context?: import("@playwright/test").BrowserContext | null, browser?: import("@playwright/test").Browser | null, testInfo?: import("@playwright/test").TestInfo }} o
  */
 export async function buildApp({ env = process.env, context = null, browser = null, testInfo }) {
   const url = env.JOURNEYS_BASE_URL;
@@ -131,6 +130,8 @@ export async function buildApp({ env = process.env, context = null, browser = nu
 
   // L2
   let copies = 0;
+  /** @param {string} copyDir
+   * @param {{ settings?: string, databaseUrl?: string | null, env?: { [name: string]: string } }} [o] */
   app.startCopy = async (copyDir, { settings, databaseUrl = null, env: extraEnv = {} } = {}) => {
     const root = path.resolve(copyDir);
     if (!existsSync(path.join(root, "server", "server.mjs")))
@@ -139,14 +140,18 @@ export async function buildApp({ env = process.env, context = null, browser = nu
       symlinkSync("public", path.join(root, "dist"), "dir");
     copies += 1;
     const n = copies;
-    let db = null;
-    if (databaseUrl) assertLocal(databaseUrl);
-    else {
-      db = await createScratchDb({
+    /** @type {string} */
+    let dbUrl;
+    if (databaseUrl) {
+      assertLocal(databaseUrl);
+      dbUrl = databaseUrl;
+    } else {
+      const db = await createScratchDb({
         repoRoot: root,
         prefix: env.JOURNEYS_DB_PREFIX || "ms_journeys_",
         tag: `c${n}${tag}`.slice(0, 12)
       });
+      dbUrl = db.url;
       cleanups.push(async () => {
         await db.drop();
         return `scratch database ${db.name} dropped`;
@@ -163,11 +168,12 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     ensureEnv(dotEnvFile);
     const dotEnv = parseEnv(readFileSync(dotEnvFile, "utf8"));
     for (const k of ["DATABASE_URL", "PORT", "MOONSHINE_LISTEN"]) delete dotEnv[k];
+    /** @type {{ [name: string]: string }} */
     const childEnv = { ...dotEnv, ...extraEnv, MOONSHINE_TEST_HOOKS: "1" };
     if (settings) childEnv.MOONSHINE_SETTINGS = path.resolve(settings);
     let started;
     try {
-      started = await startApp({ root, databaseUrl: databaseUrl ?? db.url, port, logFile, env: childEnv });
+      started = await startApp({ root, databaseUrl: dbUrl, port, logFile, env: childEnv });
     } catch (e) {
       const tail = existsSync(logFile) ? readFileSync(logFile, "utf8").trim().split("\n").slice(-15).join("\n") : "";
       throw new Error(`${e.message}\n${tail}`);
@@ -182,7 +188,7 @@ export async function buildApp({ env = process.env, context = null, browser = nu
       const c = await stop();
       return `copy app ${started.url} stopped (exit ${c})`;
     });
-    return { url: started.url, databaseUrl: databaseUrl ?? db.url, pid: started.pid, logFile, stop };
+    return { url: started.url, databaseUrl: dbUrl, pid: started.pid, logFile, stop };
   };
 
   // L4, L5

@@ -3,6 +3,8 @@
    Invented data only.
    Run: node --test server/app/usecases/connections/tests/member-signin.test.mjs */
 
+/** @import { Database, Rows } from "../../../db/database.mjs" */
+/** @typedef {{ name?: string, code?: string, field?: string | null, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseActionInput } from "../../../../../src/contracts/index.mjs";
@@ -45,13 +47,16 @@ test("the callback cannot reach this app from this machine or a private network,
 });
 
 test("a sign-in whose callback could never arrive is refused, field origin, before any statement or request", async () => {
+  /** @type {Database} */
   const db = {
+    configured: true,
     query: async () => {
       throw new Error("a statement was made");
     },
     transaction: async () => {
       throw new Error("a statement was made");
-    }
+    },
+    close: async () => {}
   };
   const unipile = {
     requestSignInLink: async () => {
@@ -64,13 +69,22 @@ test("a sign-in whose callback could never arrive is refused, field origin, befo
       { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", env: SET },
       { unipile, publish() {} }
     ),
-    e => e.code === "unavailable" && e.field === "origin" && /APP_PUBLIC_URL/.test(e.message)
+    (/** @type {Thrown} */ e) => e.code === "unavailable" && e.field === "origin" && /APP_PUBLIC_URL/.test(e.message)
   );
 });
 
 test("a request that came to a public host signs in as before: the callback names that host", async () => {
+  /** @type {object[]} */
   const rows = [];
-  const query = async (sql, p) => {
+  /**
+   * @template R
+   * @overload
+   * @param {string} sql
+   * @param {unknown[]} [p]
+   * @returns {Promise<Rows<R>>}
+   */
+  /** @param {string} sql @param {unknown[]} [p] @returns {Promise<{ rows: object[], rowCount?: number }>} */
+  const query = async (sql, p = []) => {
     if (sql.startsWith("select * from connection where member_id")) return { rows: [...rows] };
     rows.push({
       id: p[0],
@@ -83,24 +97,29 @@ test("a request that came to a public host signs in as before: the callback name
     });
     return { rows: [rows.at(-1)] };
   };
-  let asked = null;
+  /** @type {{ asked: { notifyUrl: string, memberId: string, product: "LinkedIn" | "LinkedIn Recruiter" | "Outlook" } | null }} */
+  const seen = { asked: null };
   const unipile = {
-    requestSignInLink: async input => {
-      asked = input;
+    requestSignInLink: async (/** @type {NonNullable<typeof seen.asked>} */ input) => {
+      seen.asked = input;
       return {
         url: "https://example.com/hosted/invented",
         expiresAt: "2026-12-19T12:30:00Z",
         product: input.product,
-        kind: "create"
+        kind: /** @type {const} */ ("create")
       };
     }
   };
+  /** @type {Database} */
+  const db = { configured: true, query, transaction: fn => fn({ query }), close: async () => {} };
   const r = await requestSignIn(
-    { query, transaction: fn => fn({ query }) },
+    db,
     { memberId: "member-lena", product: "LinkedIn", origin: "https://moonshine.example.org", env: SET },
     { unipile, publish() {} }
   );
   assert.equal(r.link.url, "https://example.com/hosted/invented");
+  const asked = seen.asked;
+  assert.ok(asked);
   assert.match(asked.notifyUrl, /^https:\/\/moonshine\.example\.org\/api\/connections\/unipile-notify\?c=/);
   assert.equal(asked.memberId, "member-lena");
 });

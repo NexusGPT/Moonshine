@@ -4,13 +4,18 @@
 // only reads. The connector is a stub that counts its writes. No network, no database. Every value is invented.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
+/** @import { Ctx } from "../../router.mjs" */
 import { ConnectorError } from "../../../connectors/errors.mjs";
 
 /* The route file is loaded softly so that, before it exists, every test fails on its assertion (no route), not on an import crash. */
-let routes = [],
-  wireCrmWriter = () => {},
-  NO_WRITE = "",
+/** @type {typeof import("./crm-write.mjs").routes} */
+let routes = [];
+/** @type {typeof import("./crm-write.mjs").wireCrmWriter} */
+let wireCrmWriter = () => {};
+let NO_WRITE = "",
   KIND_OFF = "";
 try {
   ({ routes, wireCrmWriter, NO_WRITE, KIND_OFF } = await import("./crm-write.mjs"));
@@ -19,6 +24,9 @@ try {
 }
 
 const PATH = "/api/v3/crm/write";
+const refuseDb = async () => {
+  throw new Error("the CRM write route reads no database");
+};
 let writes = [];
 const held = new Set();
 const writing = {
@@ -34,16 +42,25 @@ const writing = {
 const reading = { label: "Invented CRM" };
 const env = { ...process.env };
 
+/** @param {string} method @param {{ body?: unknown, signedIn?: boolean }} [o] */
 async function call(method, { body, signedIn = true } = {}) {
   const route = routes.find(r => r.method === method && r.path === PATH);
   assert.ok(route, `no route ${method} ${PATH}`);
+  /** @type {{ status: number, body: unknown } | null} */
   let sent = null;
+  const req = Object.assign(new IncomingMessage(new Socket()), {
+    headers: signedIn ? { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } : {}
+  });
+  /** @type {Ctx} */
   const ctx = {
+    req,
+    res: new ServerResponse(req),
+    url: new URL(`http://x${PATH}`),
+    db: { configured: false, query: refuseDb, transaction: refuseDb, close: refuseDb },
     requestId: "test-req",
     twin: false,
     params: {},
     query: new URLSearchParams(""),
-    req: { headers: signedIn ? { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } : {} },
     readJson: async () => body,
     json: (status, b) => {
       sent = { status, body: b };
@@ -54,7 +71,8 @@ async function call(method, { body, signedIn = true } = {}) {
   };
   try {
     const value = await route.handler(ctx);
-    return sent ?? { status: 200, body: value };
+    const done = sent ?? { status: 200, body: value };
+    return { status: done.status, body: done.body === undefined ? undefined : JSON.parse(JSON.stringify(done.body)) };
   } catch (e) {
     if (!(e instanceof ApiError))
       return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } } };
@@ -136,12 +154,14 @@ test("W6 POST: note and state are not written; a connector that only reads answe
 
 test("W6 POST: the CRM's refusal is a 422, its silence a 503", async () => {
   wireCrmWriter(async () => ({
+    label: "Invented CRM",
     async writeCandidate() {
       throw new ConnectorError("refused", "invented refusal");
     }
   }));
   assert.equal((await call("POST", { body: good() })).status, 422);
   wireCrmWriter(async () => ({
+    label: "Invented CRM",
     async writeCandidate() {
       throw new ConnectorError("unavailable");
     }

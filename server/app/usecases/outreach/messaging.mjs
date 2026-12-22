@@ -5,6 +5,7 @@
 
 import messaging from "../../../connectors/contracts/messaging.mjs";
 import { OutreachError } from "./errors.mjs";
+import { faultOf } from "../../db/database.mjs";
 
 const { input: SEND_INPUT, output: SEND_OUTPUT } = messaging.functions.send;
 
@@ -16,9 +17,11 @@ export const SAY_SEND = {
 };
 
 /** A connector's error → the OutreachError a person reads (the connector's own words go to the log only). */
+/** @param {unknown} err */
 export function sendError(err) {
   if (err instanceof OutreachError) return err;
-  switch (err?.name === "ConnectorError" ? err.code : null) {
+  const fault = faultOf(err);
+  switch (fault.name === "ConnectorError" ? fault.code : null) {
     case "not-connected":
       return new OutreachError("refused", SAY_SEND.notConnected, null);
     case "refused":
@@ -33,10 +36,10 @@ export function sendError(err) {
 
 /**
  * The send port over one connector object: (input) -> { id, state: "sent"|"dry-run" } or throws OutreachError.
- * @param {() => Promise<{ send: Function }>} connectorOf  the messaging connector, read at call time
+ * @param {() => Promise<Pick<import("../../../connectors/registry.mjs").LoadedMap["messaging"]["connector"], "send">>} connectorOf  the messaging connector, read at call time
  */
 export function messagingSend(connectorOf) {
-  return async input => {
+  return async (/** @type {unknown} */ input) => {
     const asked = SEND_INPUT.safeParse(input);
     if (!asked.success)
       throw new OutreachError("internal", `${SAY_SEND.outsideContract}: the message is outside the send input`, null);
@@ -45,8 +48,10 @@ export function messagingSend(connectorOf) {
       answer = await (await connectorOf()).send(asked.data);
     } catch (err) {
       const out = sendError(err);
-      if (out !== err)
-        console.error(`[app:outreach] messaging send failed: ${err?.name ?? "Error"} ${err?.code ?? ""}`.trim());
+      if (out !== err) {
+        const fault = faultOf(err);
+        console.error(`[app:outreach] messaging send failed: ${fault.name ?? "Error"} ${fault.code ?? ""}`.trim());
+      }
       throw out;
     }
     const got = SEND_OUTPUT.safeParse(answer);

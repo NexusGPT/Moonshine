@@ -28,7 +28,9 @@
    leaves them out, so their pictures are never read); GET and PUT of such a key answer 403 forbidden and change nothing. */
 
 /** @import { Ctx } from "../../router.mjs" */
+/** @import { CallerCtx } from "../../identity/caller.mjs" */
 /** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
+/** What the state routes read of a request: no response, and a database that asks and opens a transaction. @typedef {Pick<Ctx, "requestId" | "twin" | "query" | "params" | "readJson" | "json" | "fail"> & Pick<CallerCtx, "req"> & { db: Queryable & Pick<Database, "transaction"> }} StateCtx */
 /** One row of app_state as the list reads it: the document is whatever a page saved. @typedef {{ key: string, value: unknown, at: string }} StateRow */
 /** The caller's own documents of a scope, by bare key. @typedef {{ [key: string]: { value: unknown, at: string } }} Own */
 /** Who is asking, as the routes of this file hold them. @typedef {{ userId: string | null, email: string | null, owner: string }} Me */
@@ -74,12 +76,12 @@ export const SERVER_SCOPES = Object.freeze(["server"]);
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
 /* The rows of the logo loader (crm-copy/client-logos.mjs PREFIX): never answered, read or written here. */
 export const LOADER_ONLY = "client-logo.";
-const loaderOnly = (/** @type {Ctx} */ ctx, /** @type {string} */ key) => {
+const loaderOnly = (/** @type {StateCtx} */ ctx, /** @type {string} */ key) => {
   if (key.startsWith(LOADER_ONLY)) ctx.fail("forbidden", "a client-logo key is written by the logo loader only", "key");
 };
 /* The key documents of the connectors (usecases/connections/connector-keys.mjs): server-only, by bare key or "@server/" name. */
 export const SERVER_ONLY = Object.freeze(["connector-keys", "provider-keys"]);
-const serverOnly = (/** @type {Ctx} */ ctx, /** @type {string} */ key) => {
+const serverOnly = (/** @type {StateCtx} */ ctx, /** @type {string} */ key) => {
   if (SERVER_ONLY.includes(key.replace(/^@server\//, "")))
     ctx.fail("forbidden", "the keys of the connectors stay on the server", "key");
 };
@@ -102,7 +104,7 @@ const rowKey = (/** @type {string} */ pre, /** @type {string} */ key, /** @type 
 export const LIST_SCOPED = `select key, value, updated_at::text as at from app_state where left(key, length($1)) = $1 and substr(key, length($1) + 1, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
 export const LIST_NORMAL = `select key, value, updated_at::text as at from app_state where left(key, 1) <> '@' and left(key, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
 /** The caller's own documents of a scope ("" normal): { <bare key>: { value, at } }, PERSONAL keys only. */
-export async function readOwn(/** @type {Database} */ db, /** @type {string} */ pre, /** @type {unknown} */ owner) {
+export async function readOwn(/** @type {Queryable} */ db, /** @type {string} */ pre, /** @type {unknown} */ owner) {
   const p = pre + ownPrefix(owner);
   /** @type {Rows<StateRow>} */
   const { rows } = await db.query(LIST_SCOPED, [p]);
@@ -140,7 +142,7 @@ export function listDocs(
 }
 
 /* The key prefixes of ?skip, or []. */
-function skipOf(/** @type {Ctx} */ ctx) {
+function skipOf(/** @type {StateCtx} */ ctx) {
   const s = ctx.query ? ctx.query.get("skip") : null;
   if (s == null || s === "") return [];
   const list = s.split(",");
@@ -154,7 +156,7 @@ function skipOf(/** @type {Ctx} */ ctx) {
 }
 
 /* The row prefix of the request's scope, or "" for the normal documents. */
-function scopeOf(/** @type {Ctx} */ ctx) {
+function scopeOf(/** @type {StateCtx} */ ctx) {
   const s = ctx.query ? ctx.query.get("scope") : null;
   if (s == null || s === "") return "";
   if (!SCOPE.test(s)) ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
@@ -166,7 +168,7 @@ function scopeOf(/** @type {Ctx} */ ctx) {
 /* On a GET too: create-if-not-exists of the start's own table, housekeeping a foreign page gains nothing from (no row, no call). */
 const ensure = ensureState;
 
-async function caller(/** @type {Ctx} */ ctx) {
+async function caller(/** @type {StateCtx} */ ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
@@ -189,8 +191,11 @@ export const OWNED_KEY = "x.sequences";
     answers to through its prototype (toString, constructor, __proto__ ...) or "prototype". Any other key is left alone. */
 export const safeKey = (/** @type {unknown} */ k) =>
   typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && !(k in Object.prototype) && k !== "prototype";
-const own = (o, /** @type {string} */ k) =>
-  o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null;
+/** @typedef {{ [k: string]: unknown }} Obj */
+/** @param {unknown} v @returns {v is Obj} */
+const isObj = v => !!v && typeof v === "object";
+const own = (/** @type {unknown} */ o, /** @type {string} */ k) =>
+  isObj(o) && Object.hasOwn(o, k) && isObj(o[k]) ? o[k] : null;
 /* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
 const stable = (/** @type {unknown} */ v) =>
   JSON.stringify(v, (k, x) =>
@@ -209,14 +214,17 @@ const stable = (/** @type {unknown} */ v) =>
     step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.mjs)
     fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
+/** @param {unknown} value @param {unknown} stored @param {string | null | undefined} writer */
 export function keepSequences(value, stored, writer) {
-  const inner = v => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
+  const inner = (/** @type {unknown} */ v) => (isObj(v) && isObj(v.d) ? v.d : v);
   const D = inner(value),
     S = inner(stored);
-  if (!D || typeof D !== "object") return value;
-  const what = s => stable(SENDS.map(k => s[k] ?? null));
+  if (!isObj(D)) return value;
+  const what = (/** @type {Obj} */ s) => stable(SENDS.map(k => s[k] ?? null));
   const before = new Map(
-    (Array.isArray(S?.list) ? S.list : []).filter(s => s && safeKey(String(s.id))).map(s => [String(s.id), s])
+    (isObj(S) && Array.isArray(S.list) ? S.list : [])
+      .filter(s => s && safeKey(String(s.id)))
+      .map(s => [String(s.id), s])
   );
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
@@ -241,7 +249,7 @@ export function keepSequences(value, stored, writer) {
    runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
    as for any key: a save on another version writes nothing and answers 409 with the current document. */
 async function putSequences(
-  /** @type {Ctx} */ ctx,
+  /** @type {StateCtx} */ ctx,
   /** @type {string} */ k,
   /** @type {string} */ key,
   /** @type {StateBody} */ body,
@@ -292,7 +300,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/state",
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {StateCtx} */ ctx) => {
       const me = await caller(ctx);
       const pre = scopeOf(ctx);
       const skip = skipOf(ctx);
@@ -306,7 +314,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/state/:key",
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {StateCtx} */ ctx) => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);
@@ -325,7 +333,7 @@ export const routes = [
   {
     method: "PUT",
     path: "/api/v3/state/:key",
-    handler: async (/** @type {Ctx} */ ctx) => {
+    handler: async (/** @type {StateCtx} */ ctx) => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);

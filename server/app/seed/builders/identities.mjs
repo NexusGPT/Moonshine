@@ -17,8 +17,10 @@ export const HELENE = "partner-helene";
 
 /** The in-group people of the fixture, as { id, name, role, teamId, unit }. */
 export function testPeople() {
-  return fixture("identities.json")
-    .people.filter(p => p.inGroup)
+  /** @type {{ people: { id: string, name: string, role: string, team: "Team Harbour" | "Team Delta", inGroup: boolean }[] }} */
+  const file = fixture("identities.json");
+  return file.people
+    .filter(p => p.inGroup)
     .map(p => ({
       id: p.id,
       name: p.name,
@@ -29,13 +31,16 @@ export function testPeople() {
     }));
 }
 
-export const nameOf = id => testPeople().find(p => p.id === id).name;
+export const nameOf = (/** @type {string} */ id) => testPeople().find(p => p.id === id).name;
 
 /**
  * Teams, member rows, memberships, preferences, onboarding and accounts of the test identities.
  * `per` overrides the options of one identity (see memberRows in org.mjs).
  */
-export function identities(/** @type {Moment} */ now, per = {}) {
+export function identities(
+  /** @type {Moment} */ now,
+  /** @type {{ [identity: string]: Parameters<typeof memberRows>[2] | undefined }} */ per = {}
+) {
   const people = testPeople();
   const partnerOf = (/** @type {string} */ team) =>
     people.find(p => p.team === team && p.role === "partner")?.id ?? null;

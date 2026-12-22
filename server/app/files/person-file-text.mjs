@@ -42,7 +42,7 @@ const codeOf = (/** @type {unknown} */ error) => {
 const isReadType = t => READ_TYPES.includes(t);
 
 /** Reads bytes of `type` through the connector: { ok: true, text } or { ok: false, code }. */
-/** @param {FileReadingConnector} connector @param {"pdf" | "docx"} type @param {Buffer} bytes @returns {Promise<{ ok: true, text: string } | { ok: false, code: string }>} */
+/** @param {Pick<FileReadingConnector, "read">} connector @param {"pdf" | "docx"} type @param {Buffer} bytes @returns {Promise<{ ok: true, text: string } | { ok: false, code: string }>} */
 async function readThrough(connector, type, bytes) {
   let r;
   try {
@@ -55,7 +55,7 @@ async function readThrough(connector, type, bytes) {
 }
 
 /** The `parse` of fileText for a file-reading connector. */
-/** @param {FileReadingConnector} connector @returns {TextOptions["parse"]} */
+/** @param {Pick<FileReadingConnector, "read">} connector @returns {TextOptions["parse"]} */
 export function readerParse(connector) {
   return async ({ bytes, name }) => {
     const type = (/\.([A-Za-z0-9]{1,5})$/.exec(String(name ?? "")) ?? [])[1]?.toLowerCase();
@@ -65,7 +65,7 @@ export function readerParse(connector) {
   };
 }
 /** The options of fileText for a file-reading connector: { parse, ready: true }. */
-export const readerOptions = (/** @type {FileReadingConnector} */ connector) => ({
+export const readerOptions = (/** @type {Pick<FileReadingConnector, "read">} */ connector) => ({
   parse: readerParse(connector),
   ready: true
 });
@@ -76,7 +76,7 @@ export async function settingsReaderOptions() {
 
 /** The text of a Word file (.docx) given as base64, through the connector: the text view of the need-file viewer.
     { ok: true, text } or { ok: false, code }: "unsupported" for another type or bytes that are not a Word file (no call). */
-/** @param {FileReadingConnector} connector @param {{ name?: string, base64?: string }} [file] */
+/** @param {Pick<FileReadingConnector, "read">} connector @param {{ name?: string, base64?: string }} [file] */
 export async function wordText(connector, { name, base64 } = {}) {
   const bytes = typeof base64 === "string" ? Buffer.from(base64, "base64") : null;
   if (!/\.docx$/i.test(String(name ?? "")) || !bytes || !hasSignature("docx", bytes))
@@ -168,7 +168,7 @@ export async function saveFileText(
 }
 
 /* The runs in flight: per database object, per file id. */
-/** @type {WeakMap<Database, Map<string, Promise<unknown>>>} */
+/** @type {WeakMap<Database, Map<string, ReturnType<typeof run>>>} */
 const flights = new WeakMap();
 
 /** @param {Database} db @param {string} id @param {Required<TextOptions>} options */

@@ -64,7 +64,16 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   const readme = () => readFileSync(path.join(copy, "README.md"), "utf8");
   const settingsFile = path.join(copy, "moonshine.settings.yaml");
   const promptFile = path.join(copy, STEP_DIR, "prompt.md");
+  /** @type {{ standIn: Awaited<ReturnType<typeof aiCasesStandIn>> | null, started: Awaited<ReturnType<typeof app.startCopy>> | null, keyVar: string, urlVar: string, casesRun: string }} */
   const st = { standIn: null, started: null, keyVar: "", urlVar: "", casesRun: "" };
+  const standInOf = () => {
+    if (!st.standIn) throw new Error("J4: the stand-in is used before the step that started it");
+    return st.standIn;
+  };
+  const startedOf = () => {
+    if (!st.started) throw new Error("J4: the app is used before the step that started it");
+    return st.started;
+  };
   git(copy, ["init", "-q"]);
   git(copy, ["add", "-A"]);
   git(copy, ["commit", "-q", "-m", "the copy as cloned"]);
@@ -105,6 +114,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     ).toBe(true);
     const link = /\[[^\]]*write keywords[^\]]*\]\(([^)#]+)\)/i.exec(where);
     expect(link, msg).toBeTruthy();
+    if (!link) throw new Error(msg);
     const target = path.resolve(copy, link[1]);
     expect(existsSync(target) && target.replace(/\/$/, "").endsWith(STEP_DIR), msg).toBe(true);
   });
@@ -177,11 +187,11 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(/write-keywords:\s*\{\s*runner:\s*canned/.test(before), msg).toBe(true);
     const after = before.replace(
       /(write-keywords:\s*\{\s*runner:\s*)canned[^}]*\}/,
-      `$1direct, model: ${st.standIn.model} }`
+      `$1direct, model: ${standInOf().model} }`
     );
     writeFileSync(settingsFile, after);
     // the address is the part before /chat/completions (connectors/ai-steps/direct/index.mjs); the stand-in answers POST /v1/chat/completions
-    writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar}=${st.standIn.url}/v1\n`);
+    writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar}=${standInOf().url}/v1\n`);
     const now = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*direct/.test(now), msg).toBe(true);
     expect((now.match(/runner:\s*canned/g) ?? []).length, msg).toBe(
@@ -207,6 +217,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
         .find(l => /run the cases/i.test(l)) ?? "";
     const found = /(pnpm run [^\n]*)/.exec(headLine);
     expect(found, msg).toBeTruthy();
+    if (!found) throw new Error(msg);
     const command = found[1].replace(/<step>/g, "write-keywords").trim();
     const n = caseFiles().length;
     const real = await run(copy, command);
@@ -248,7 +259,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(typeof app.startCopy, `J4#7: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.signIn, `J4#7: needs the runner part L3: ${L3}`).toBe("function");
     // the app of the copy, started at J4#6 with the direct runner (not the runner's own app)
-    await app.signIn(page, "A0", { url: st.started.url });
+    await app.signIn(page, "A0", { url: startedOf().url });
     await expect(page.getByText("Noor Example", { exact: true }).first(), msg).toBeVisible();
     // "Create new" button [data-s-new] and its menu item "Need" a[data-go=o01-newneed]: public/app/ui/screen.js:51 and 86; New need opens with the client search box [data-s-cq]: screen-newneed.js:360.
     await expect(page.locator("[data-s-cq]"), msg).toHaveCount(0);
@@ -279,6 +290,6 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const searchCard = page.locator("[data-s-scard]");
     for (const k of KEYWORDS) await expect(searchCard, msg).toContainText(k);
     await expect(searchCard.getByText(/Sample answer/), msg).toHaveCount(0);
-    await st.standIn.stop();
+    await standInOf().stop();
   });
 });

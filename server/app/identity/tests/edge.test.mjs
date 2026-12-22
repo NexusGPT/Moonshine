@@ -91,6 +91,7 @@ test("a move counts from its effective date: the latest membership in force wins
 });
 
 test("no route answers without an identity: no header, app-token, public, empty id, bad via", async () => {
+  /** @type {[string, { [name: string]: string }][]} */
   const cases = [
     ["no edge headers", {}],
     ["app-token", edge("", "app-token")],

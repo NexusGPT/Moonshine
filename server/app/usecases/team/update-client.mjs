@@ -26,7 +26,7 @@ export async function updateClient({ tx, me, input }) {
   const changes = [];
   for (const [field, column] of FIELDS) {
     if (input[field] === undefined) continue;
-    const after = field === "name" ? input.name.trim() : input[field];
+    const after = field === "name" ? (input.name ?? "").trim() : input[field];
     if (after === c[field]) continue;
     await tx.query(`update client set ${column} = $2 where id = $1`, [c.id, after]);
     changes.push(change("client", c.id, field, c[field], after));

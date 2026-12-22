@@ -44,7 +44,10 @@ import { SECTIONS } from "../../../../server/connectors/contracts/people-search.
 /** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").Criteria} Criteria */
 /** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").CriteriaPage} CriteriaPage */
 /** The filters of one part of a search body, by the service's field.
-    @typedef {Record<string, string | number | string[] | { language: string }[]>} Filters */
+    @typedef {{ locations?: string[], titles?: string[], title_timing?: string, exclude_titles?: string[], companies?: string[],
+      company_timing?: string, exclude_companies?: string[], languages?: { language: string }[], min_experience_years?: number,
+      max_experience_years?: number, universities?: string[], degrees?: string[], skills?: string[], industries?: string[],
+      seniority?: string[], company_size?: string[] }} Filters */
 
 /** The service's longest query and its most values of one field (its most languages: LANGS_MAX). */
 export const QUERY_MAX = 4000;
@@ -314,7 +317,7 @@ export function criteriaBody(criteria) {
   /** @type {[id: string, words: string][]} */
   const clauses = [];
   /** A list of the service holds at most `most` values: the rest is named, never sent.
-      @param {Filters} to @param {string} key @param {string} id @param {string[]} values @param {number} [most] */
+      @param {Filters} to @param {"titles" | "exclude_titles" | "companies" | "exclude_companies" | "universities" | "degrees" | "skills" | "industries"} key @param {string} id @param {string[]} values @param {number} [most] */
   const put = (to, key, id, values, most = FIELD_MAX) => {
     if (!values.length) return [];
     const sent = values.slice(0, most);
@@ -508,7 +511,8 @@ const count = v => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 
     does not say) -> { filtered, leftOutBy } of the contract: leftOutBy one line a requirement that left somebody out, in the screen's
     words; filtered the most of one line (a person who missed two requirements counts on both, so it is the fewest people that can have
     been left out). {} when the answer has no `removed` (a search before the service gave it).
-    @param {{ removed?: unknown } | null | undefined} r */
+    @param {{ removed?: unknown } | null | undefined} r
+    @returns {{ filtered?: number, leftOutBy?: { label: string, notMet: number, notShown: number }[] }} */
 export function leftOutOf(r) {
   if (!r || !Array.isArray(r.removed)) return {};
   const leftOutBy = records(r.removed)

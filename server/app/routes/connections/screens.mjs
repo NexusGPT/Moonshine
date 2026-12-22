@@ -21,12 +21,12 @@ import { requireMember, isoNow } from "./_http.mjs";
 /** The drawing's short account names (`&a=li|rec|ol`) and the product names. */
 /** @type {{ [short: string]: string | undefined }} */
 const SHORT = { li: "LinkedIn", rec: "LinkedIn Recruiter", ol: "Outlook", sn: "LinkedIn" };
-function productOf(/** @type {Ctx} */ ctx, /** @type {string} */ fallback) {
+function productOf(/** @type {Ctx} */ ctx, /** @type {(typeof PRODUCTS)[number]} */ fallback) {
   const raw = ctx.query.get("product") ?? ctx.query.get("a");
   if (raw === null) return fallback;
-  const product = SHORT[raw] ?? raw;
-  if (!PRODUCTS.some(p => p === product))
-    ctx.fail("invalid", `Unknown account "${raw}"; known: ${PRODUCTS.join(", ")}`, "product");
+  const asked = SHORT[raw] ?? raw;
+  const product = PRODUCTS.find(p => p === asked);
+  if (!product) ctx.fail("invalid", `Unknown account "${raw}"; known: ${PRODUCTS.join(", ")}`, "product");
   return product;
 }
 

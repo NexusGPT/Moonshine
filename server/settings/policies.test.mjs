@@ -66,5 +66,5 @@ test("the job function signature: the fixture timer calls run(name) and answers 
   );
   assert.deepEqual(await timer.tick("invented-job"), { ok: true });
   assert.deepEqual(ran, ["invented-job"]);
-  assert.deepEqual(await timer.stop(), { stopped: true });
+  assert.deepEqual(await timer.stop({}), { stopped: true });
 });

@@ -19,6 +19,7 @@ import { useSignIn } from "../../identity/signin.mjs";
 import { createRequestHandler } from "../../identity/gate.mjs";
 import { invitationCheck } from "../../identity/invitations.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
+import { portOf } from "../../../port-of.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -26,7 +27,9 @@ const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
 const PASSWORD = "Invented-pass-8830!";
 let adminUrl, name, db, raw, server, base, local, lead, teamId;
 
+/** @param {string} method @param {string} p @param {{ cookie?: string | null, body?: unknown, origin?: string }} [o] */
 async function call(method, p, { cookie, body, origin } = {}) {
+  /** @type {{ [name: string]: string }} */
   const h = { origin: origin ?? base };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -67,6 +70,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: u.toString() };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -74,12 +78,12 @@ before(async () => {
   raw = new pg.Client({ connectionString: u.toString() });
   await raw.connect();
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${portOf(server)}`;
   local = createLocal({
     settings: null,
-    env: { DATABASE_URL: u.toString(), PORT: String(server.address().port) },
+    env: { DATABASE_URL: u.toString(), PORT: String(portOf(server)) },
     mayJoin: invitationCheck(db, { env: {} }),
     limits: false
   });
@@ -89,7 +93,7 @@ before(async () => {
     app,
     signIn: local,
     productName: "Invented Product",
-    env: { PORT: String(server.address().port) }
+    env: { PORT: String(portOf(server)) }
   });
   const up = await signUp("lena.lead@example.com", "Lena Lead");
   assert.equal(up.status, 200, JSON.stringify(up.body));

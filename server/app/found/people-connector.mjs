@@ -102,12 +102,12 @@ export const connectorCalls = (/** @type {string} */ name, /** @type {string} */
 export const forgetConnectorCalls = () => CALLS.clear();
 /** Tests only: plant a function of a connector (a slow profile read, an answer out of credits); impl null: the connector has no such
     function; plantForTests() takes every plant out. */
-/** @type {Map<string, ((...args: unknown[]) => unknown) | null>} */
+/** @type {Map<string, ((...args: never[]) => unknown) | null>} */
 const PLANTED = new Map();
 export const plantForTests = (
-  /** @type {string | null} */ name,
-  /** @type {string} */ fn,
-  /** @type {((...args: unknown[]) => unknown) | null} */ impl
+  /** @type {string | null} */ name = null,
+  /** @type {string} */ fn = "",
+  /** @type {((...args: never[]) => unknown) | null} */ impl = null
 ) => {
   if (!name) PLANTED.clear();
   else PLANTED.set(`${name}.${fn}`, impl);

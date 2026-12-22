@@ -16,6 +16,7 @@
 import { test, expect, step } from "../lib/journey.mjs";
 import { createHash } from "node:crypto";
 
+/** @type {{ [name: string]: [string, string, string, string, boolean] }} */
 /*LOC-BEGIN*/
 const LOC = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],

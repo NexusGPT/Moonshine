@@ -150,7 +150,8 @@ export function matchIndex(/** @type {CopyPerson[]} */ people) {
  * person; 3. else a first name and last name (either order, next to each other) in the first NAME_WORDS words, of exactly ONE person (a name
  * of fewer than MIN_NAME_LETTERS letters is never used). Else unmatched: "several" when a step found more than one person, else "no-person".
  */
-/** @param {unknown} text @param {ReturnType<typeof matchIndex>} index */
+/** @param {unknown} text @param {ReturnType<typeof matchIndex>} index
+    @returns {{ reason: "no-text" | "no-person" | "several", person?: undefined, by?: undefined } | { person: string, by: "email" | "linkedin" | "name", reason?: undefined }} */
 export function matchText(text, index) {
   if (typeof text !== "string" || !text.trim()) return { reason: "no-text" };
   let several = false;

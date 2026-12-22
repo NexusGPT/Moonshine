@@ -40,6 +40,7 @@ test("T1 first run on 25,000 people: every count in the copy equals the fake's t
     got = await copyCounts(db);
   for (const o of OBJECTS) assert.equal(got[o], want[o], `${o}: the copy holds ${got[o]}, the fake has ${want[o]}`);
   const lines = OBJECTS.reduce((n, o) => n + want[o], 0);
+  /** @type {import("../../db/database.mjs").Rows<{ progress: import("../run-state.mjs").Progress, state: string }>} */
   const {
     rows: [run]
   } = await db.query("select progress, state from crm_sync_run where id = $1", [end.id]);
@@ -127,10 +128,11 @@ test("T12 nightly: after 3 changed, 2 new and 1 removed person, at most 10 full-
 
 test("T13 find speed: a planted person is found by a part of the name and by a skill word in under 100 ms in the database", async () => {
   await db.query("analyze crm_person");
-  const timed = async (label, sql) => {
+  const timed = async (/** @type {string} */ label, /** @type {string} */ sql) => {
     const wallStart = performance.now();
     const { rows } = await db.query(sql);
     const wall = performance.now() - wallStart;
+    /** @type {import("../../db/database.mjs").Rows<{ "QUERY PLAN": { "Execution Time": number }[] }>} */
     const {
       rows: [plan]
     } = await db.query(`explain (analyze, format json) ${sql}`);

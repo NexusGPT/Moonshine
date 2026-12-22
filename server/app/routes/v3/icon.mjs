@@ -100,7 +100,7 @@ export async function iconOf(/** @type {string} */ host, /** @type {{ company?: 
     .then(
       hit => {
         cache.set(key, { at: Date.now(), hit });
-        while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+        while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value ?? ""); // a key always holds a newline, so "" deletes nothing
         return hit;
       },
       e => {

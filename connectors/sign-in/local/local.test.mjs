@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { portOf } from "../../../server/port-of.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,7 @@ const keep = x => {
   return x;
 };
 
+/** @param {string} method @param {string} p @param {{ body?: unknown, cookie?: string }} [o] */
 async function http1(method, p, { body, cookie } = {}) {
   const headers = { origin: base };
   if (body) headers["content-type"] = "application/json";
@@ -60,6 +62,7 @@ describe("sign-in/local on a real Postgres scratch database", () => {
     await admin.connect();
     await admin.query(`create database "${scratchName}"`);
     await admin.end();
+    /** @type {{ [name: string]: string | undefined }} */
     const env = { ...process.env, DATABASE_URL: scratchUrl };
     delete env.APP_MIGRATE_ALLOW_REMOTE;
     const m = spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" });
@@ -68,12 +71,12 @@ describe("sign-in/local on a real Postgres scratch database", () => {
     await db.connect();
     create = (await import(pathToFileURL(UNDER_TEST).href)).default;
     server = http.createServer((req, res) => {
-      if (c && req.url.startsWith("/api/auth/")) return c.handler(req, res);
+      if (c && (req.url ?? "").startsWith("/api/auth/")) return c.handler(req, res);
       res.statusCode = 404;
       res.end();
     });
-    await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-    port = String(server.address().port);
+    await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+    port = String(portOf(server));
     base = `http://127.0.0.1:${port}`;
     // Every later sign-up of these tests is invited (guard.test.mjs tests the closed door).
     c = await create({ settings: null, env: { DATABASE_URL: scratchUrl, PORT: port }, mayJoin: async () => true });

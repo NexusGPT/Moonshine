@@ -191,6 +191,6 @@ export async function findLogo(
     bytes = null;
   }
   const type = typeOfBytes(bytes);
-  if (!type || bytes.length > MAX_BYTES) return { picture: null, via: VIA.noPicture };
+  if (!type || !bytes || bytes.length > MAX_BYTES) return { picture: null, via: VIA.noPicture };
   return { picture: { type, base64: bytes.toString("base64") }, via: VIA.page };
 }

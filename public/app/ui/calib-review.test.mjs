@@ -22,8 +22,9 @@ test("one answer, uncertainty, a tie and a mandatory reason cannot move the weig
 });
 
 test("rounding a proposal preserves the total and leaves unused criteria out", () => {
-  const split = [25, 0, 25, 25, 25].map((w0, id) => ({ id, name: id ? String(id) : "French", w0 }));
+  const split = [25, 0, 25, 25, 25].map((w0, id) => ({ id: String(id), name: id ? String(id) : "French", w0 }));
   const result = propose(split, [no, no]);
+  assert.ok(result);
   assert.equal(result.weights[0], 30);
   assert.equal(result.weights[1], 0);
   assert.equal(
@@ -43,8 +44,10 @@ function session(ids, reviews = []) {
       criteria,
       musts: [],
       reviews,
+      compare() {},
       renderProfile(el, person) {
         el.textContent = person.id;
+        return undefined;
       },
       onReview(records, weights) {
         writes.push({ records, weights });

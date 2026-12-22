@@ -39,9 +39,8 @@ const add = (/** @type {Map<string, Posting>} */ m, /** @type {string} */ k, /**
 export function buildIndex(people, { joinedFields = FIELDS } = {}) {
   const J = new Set(joinedFields);
   const n = people.length,
-    F = {};
-  for (const f of FIELDS)
-    F[f] = { post: new Map(), joined: new Map(), spaced: new Array(n), len: new Float64Array(n), avg: 0 };
+    field = () => ({ post: new Map(), joined: new Map(), spaced: new Array(n), len: new Float64Array(n), avg: 0 }),
+    F = { t: field(), s: field(), o: field(), c: field() };
   people.forEach((p, i) => {
     for (const f of FIELDS) {
       const raw = rawWords(p[f] ?? ""),
@@ -88,7 +87,8 @@ export function postingsOf(I, q) {
     key = raw.map(stem).join(" ");
   if (!raw.length) return null;
   if (I.cache.has(key)) return I.cache.get(key);
-  const out = {},
+  const empty = () => ({ ids: new Int32Array(0), tf: new Float64Array(0) }),
+    out = { t: empty(), s: empty(), o: empty(), c: empty(), df: 0 },
     any = new Set();
   for (const f of FIELDS) {
     const x = I.F[f],

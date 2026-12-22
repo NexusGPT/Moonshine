@@ -20,7 +20,7 @@ import { useSignIn } from "../signin.mjs";
 import { createRequestHandler } from "../gate.mjs";
 import { invitationCheck } from "../invitations.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
@@ -28,6 +28,8 @@ const PASSWORD = "Invented-pass-7714!";
 
 let adminUrl, name, url, db, raw, server, base, port, local, lead, teamId;
 
+/** @param {string} method @param {string} p
+    @param {{ headers?: { [name: string]: string }, body?: unknown, raw?: string }} [o] */
 async function send(method, p, { headers = {}, body, raw: rawBody } = {}) {
   const r = await fetch(base + p, {
     method,
@@ -58,6 +60,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -65,9 +68,9 @@ before(async () => {
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  port = server.address().port;
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  port = portOf(server);
   base = `http://127.0.0.1:${port}`;
   const appEnv = { DATABASE_URL: url, PORT: String(port) };
   local = createLocal({ settings: null, env: appEnv, mayJoin: invitationCheck(db) });
@@ -94,7 +97,7 @@ after(async () => {
   if (server)
     await new Promise(ok => {
       server.closeAllConnections?.();
-      server.close(ok);
+      server.close(() => ok(undefined));
     });
   await local?.close?.();
   if (raw) await raw.end();

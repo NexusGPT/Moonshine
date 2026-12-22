@@ -42,6 +42,7 @@ const real = { net: net.connect, tls: tls.connect };
 const logged = [];
 const keepConsole = { log: console.log, error: console.error, info: console.info, warn: console.warn };
 
+/** @param {string} method @param {string} p @param {{ cookie?: string | null, body?: string }} [options] */
 async function call(method, p, { cookie, body } = {}) {
   const h = { origin: base };
   if (cookie) h.cookie = cookie;
@@ -86,6 +87,7 @@ before(async () => {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: url };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -102,9 +104,10 @@ before(async () => {
   assert.equal(cs.email.name, "smtp");
 
   let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  const port = String(server.address().port);
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  const address = server.address();
+  const port = String(typeof address === "object" && address ? address.port : 0);
   base = `http://127.0.0.1:${port}`;
   process.env.BETTER_AUTH_URL = base;
   local = createLocal({ settings: null, env: { DATABASE_URL: url, PORT: port }, mayJoin: invitationCheck(db) });

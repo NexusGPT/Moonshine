@@ -56,7 +56,7 @@ describe("api-inbox", () => {
   before(async () => {
     s = await scratch();
     srv = await serve(s.db);
-    assert.deepEqual(srv.report.failed ?? [], [], "every inbox route file loads");
+    assert.deepEqual(srv.report().failed, [], "every inbox route file loads");
     for (const id of [LENA_MAIL, RUBEN_MAIL]) {
       /** @type {import("../../../db/database.mjs").Rows} */
       const r = await s.db.query("select id from connection where id = $1", [id]);
@@ -188,6 +188,7 @@ describe("api-inbox", () => {
       "insert into note (id, subject, author_id, text, mentions, at, sample) values ('note-zz-1', $1, $2, 'Asked for a call on Friday.', '[]', $3, true)",
       [JSON.stringify({ kind: "thread", id: threadId }), LENA, NOW]
     );
+    /** @type {[string, import("zod").ZodType][]} */
     const reads = [
       ["/api/screens/inbox", inboxReadSchema],
       [`/api/screens/inbox?thread=${threadId}`, inboxReadSchema],
@@ -255,7 +256,7 @@ describe("api-inbox", () => {
         at
       });
     }
-    const read = async (limits = DEFAULT_LIMITS) =>
+    const read = async (/** @type {import("../limits.mjs").Limits} */ limits = DEFAULT_LIMITS) =>
       (
         await readInbox(
           { db: s.db },

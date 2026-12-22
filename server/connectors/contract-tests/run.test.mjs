@@ -12,7 +12,9 @@ const failed = results => results.filter(r => !r.ok).map(r => `${r.test}: ${r.de
 test("email off: send() answers not-connected and every contract test passes", async () => {
   const results = await runContract("email", "off");
   assert.deepEqual(failed(results), []);
-  assert.match(results.find(r => r.test === "send").detail, /not-connected/);
+  const sent = results.find(r => r.test === "send");
+  assert.ok(sent);
+  assert.match(sent.detail, /not-connected/);
 });
 
 test("email smtp with no mail server and no password: every contract test passes", async () => {

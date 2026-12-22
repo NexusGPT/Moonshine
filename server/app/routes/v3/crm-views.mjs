@@ -17,6 +17,7 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { CrmConnector, Person, View } from "../../../connectors/contracts/crm.mjs" */
+/** What the routes use of the CRM connector. @typedef {Pick<CrmConnector, "label" | "views" | "viewPeople">} ViewsSource */
 import { faultOf } from "../../db/database.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
@@ -30,10 +31,10 @@ export const LIMITS = Object.freeze({ id: 200, after: 500 });
 
 /** The CRM connector of the installation, as the server's start loaded it (server/connectors/registry.mjs). */
 const fromSettings = async () => (await currentConnectors(loadSettings())).crm.connector;
-/** @type {() => Promise<CrmConnector | null | undefined>} */
+/** @type {() => Promise<ViewsSource | null | undefined>} */
 let connectorOf = fromSettings;
 /** Tests: the connector the routes use (a function answering it); null puts back the installation's. */
-export function wireCrmViews(/** @type {(() => Promise<CrmConnector | null | undefined>) | null | undefined} */ fn) {
+export function wireCrmViews(/** @type {(() => Promise<ViewsSource | null | undefined>) | null | undefined} */ fn) {
   connectorOf = typeof fn === "function" ? fn : fromSettings;
 }
 
@@ -56,9 +57,9 @@ const log = (
   );
 
 /** The views of the connector checked by the contract: { connector, views } or { connector?, views: [], error }.
-    @returns {Promise<{ connector?: CrmConnector | null, views: View[], error?: string }>} */
+    @returns {Promise<{ connector?: ViewsSource | null, views: View[], error?: string }>} */
 async function viewsOf(/** @type {Ctx} */ ctx, /** @type {string} */ route) {
-  /** @type {CrmConnector | null | undefined} */
+  /** @type {ViewsSource | null | undefined} */
   let c;
   try {
     c = await connectorOf();

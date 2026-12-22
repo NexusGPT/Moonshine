@@ -21,6 +21,7 @@
     @typedef {{ id: string, status: string, sample: boolean, connectionId: string, memberId: string, accountId: string | null,
       kept: { threadId?: unknown, accountId?: unknown } | null, rule: RuleOfContact | null, saidNo: string | null, crmDoNotContact: boolean }} Conversation */
 import { InboxError } from "./receive-message.mjs";
+import { faultOf } from "../../db/database.mjs";
 import { messageIdFor } from "./ids.mjs";
 import messaging from "../../../connectors/contracts/messaging.mjs";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.mjs";
@@ -56,6 +57,7 @@ export const SAY_REPLY = {
   gone: "Not sent: this conversation is no longer on your LinkedIn account.",
   outsideContract: "Not sent: the messaging connector answered outside its contract."
 };
+/** @type {{ [code: string]: [import("../../router.mjs").ErrorCode, string] | undefined }} */
 const ERROR_OF = {
   "not-connected": ["refused", SAY_REPLY.notConnected],
   refused: ["refused", SAY_REPLY.refused],
@@ -109,9 +111,10 @@ export async function replyMessage(
   try {
     answer = await connector.reply({ account: t.accountId, threadId: kept.threadId, text, key });
   } catch (err) {
-    const w = err?.name === "ConnectorError" ? ERROR_OF[err.code] : null;
+    const fault = faultOf(err);
+    const w = fault.name === "ConnectorError" ? ERROR_OF[String(fault.code)] : null;
     if (!w) throw err;
-    console.error(`${LOG} reply-message ${threadId}: the messaging connector answered ${err.code}`);
+    console.error(`${LOG} reply-message ${threadId}: the messaging connector answered ${fault.code}`);
     throw new InboxError(w[0], w[1], null);
   }
   const got = messaging.functions.reply.output.safeParse(answer);

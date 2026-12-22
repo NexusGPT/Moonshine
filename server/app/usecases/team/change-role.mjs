@@ -26,8 +26,11 @@ select count(*)::int as n from (
 export async function changeRole({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
   if (b.role === input.role) throw refuse("conflict", SAME_ROLE, "role");
-  if (b.role === "partner" && (await tx.query(LEADS_SQL, [b.teamId])).rows[0].n <= 1)
-    throw refuse("conflict", LAST_LEAD, "role");
+  if (b.role === "partner") {
+    /** @type {Rows<{ n: number }>} */
+    const leads = await tx.query(LEADS_SQL, [b.teamId]);
+    if (leads.rows[0].n <= 1) throw refuse("conflict", LAST_LEAD, "role");
+  }
   /** @type {Rows<{ d: string }>} */
   const day = await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d");
   const today = day.rows[0].d;

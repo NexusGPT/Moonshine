@@ -5,6 +5,7 @@
 
 import { test, expect, step } from "../journey.mjs";
 import { spawnSync } from "node:child_process";
+import assert from "node:assert/strict";
 import { REPO } from "../repo-copy.mjs";
 
 const git = args => spawnSync("git", ["-C", REPO, ...args], { encoding: "utf8" });
@@ -28,6 +29,7 @@ test("self-test L8: a tab with older page code", async ({ app, page }) => {
     const inOlder = await tab.page.goto(`${app.url}${urlPath}`);
     expect(await inOlder.text(), `self-test L8: the older tab reads ${changed} of the older commit`).toBe(olderText);
     const inNewer = await page.goto(`${app.url}${urlPath}`);
+    assert.ok(inNewer);
     expect(await inNewer.text(), `self-test L8: the app's own page reads ${changed} of HEAD`).toBe(newerText);
   });
   await step(

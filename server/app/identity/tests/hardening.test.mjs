@@ -20,7 +20,7 @@ import * as invitations from "../invitations.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import * as authLib from "../../../../connectors/sign-in/local/lib/auth.mjs";
 import { createHash } from "node:crypto";
-
+import { portOf } from "../../../port-of.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
@@ -69,13 +69,17 @@ async function scratch(tag) {
   await admin.query(`create database "${name}"`);
   await admin.end();
   made.push(name);
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, DATABASE_URL: u.toString() };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
   return u.toString();
 }
 
+/** @param {string} method @param {string} p
+    @param {{ cookie?: string | null, body?: unknown, headers?: { [name: string]: string } }} [o] */
 async function call(method, p, { cookie, body, headers = {} } = {}) {
+  /** @type {{ [name: string]: string }} */
   const h = { origin: base, ...headers };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -126,13 +130,13 @@ before(async () => {
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
   handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
+  base = `http://127.0.0.1:${portOf(server)}`;
   /* The default start: no limit setting (limits on), this machine only (no setup code). */
   local = createLocal({
     settings: null,
-    env: { DATABASE_URL: url, PORT: String(server.address().port) },
+    env: { DATABASE_URL: url, PORT: String(portOf(server)) },
     mayJoin: invitationCheck(db, { env: {} }),
     now
   });
@@ -142,7 +146,7 @@ before(async () => {
     app,
     signIn: local,
     productName: "Invented Product",
-    env: { PORT: String(server.address().port) }
+    env: { PORT: String(portOf(server)) }
   });
   welcomeSeen.push((await call("GET", "/api/welcome")).body);
   const up = await signUp("lena.lead@example.com", "Lena Lead");
@@ -160,7 +164,7 @@ after(async () => {
   if (server)
     await new Promise(ok => {
       server.closeAllConnections?.();
-      server.close(ok);
+      server.close(() => ok(undefined));
     });
   await local?.close?.();
   if (raw) await raw.end();
@@ -416,6 +420,7 @@ test("H5 the session token travels in the cookie only: no answer body of the sig
   const up = await signIn("lena.lead@example.com");
   assert.equal(up.status, 200, JSON.stringify(up.body));
   const raw1 = up.setCookie.find(s => /session_token=/.test(s));
+  assert.ok(raw1);
   assert.match(raw1, /; HttpOnly/i);
   assert.match(raw1, /; SameSite=Lax/i);
   const cookie = sessionPair(up.setCookie);
@@ -582,6 +587,7 @@ test("H7 the invitation check is asked once per sign-up; 50 sign-ups at the same
   const real = invitationCheck(pdb, { env: {} });
   let asked = 0;
   const counted = Object.assign(
+    /** @param {Parameters<typeof real>} a */
     async (...a) => {
       asked += 1;
       return real(...a);
@@ -714,9 +720,7 @@ test("round 2: a failure after remove-member's commit is logged and answered in 
     get: (t, k) =>
       k === "endAccount"
         ? async () => {
-            const e = new Error("invented outage");
-            e.code = "invented-down";
-            throw e;
+            throw Object.assign(new Error("invented outage"), { code: "invented-down" });
           }
         : Reflect.get(t, k, t)
   });
@@ -767,6 +771,7 @@ test("round 2: one account is the member of one team only (one member row per ac
       "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-second-row', $1, 'nexus', 'Lena Twice', null, false)",
       [acc]
     ),
+    /** @param {{ code?: string, constraint?: string, message: string }} e */
     e => e.code === "23505" && /member_identity_key/.test(e.constraint ?? e.message)
   );
   /* a person moves teams through membership rows of their one member row; the membership in force is the latest one */
@@ -781,9 +786,9 @@ test("round 2: one account is the member of one team only (one member row per ac
 
 test("round 2: a stranger who knows a colleague's e-mail closes it for the stranger's own address only, for 15 minutes; the colleague signs in from another address; the closed answer is the refusal itself", async () => {
   /* a second door on every interface: the stranger comes from ::1, the colleague from 127.0.0.1 (two socket addresses) */
-  const wide = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise(ok => wide.listen(0, "::", ok));
-  const port = wide.address().port;
+  const wide = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  await new Promise(ok => wide.listen(0, "::", () => ok(undefined)));
+  const port = portOf(wide);
   const hostOf = new URL(base).host;
   const from = (host, body) =>
     new Promise((ok, no) => {
@@ -847,7 +852,7 @@ test("round 2: a stranger who knows a colleague's e-mail closes it for the stran
   } finally {
     await new Promise(ok => {
       wide.closeAllConnections?.();
-      wide.close(ok);
+      wide.close(() => ok(undefined));
     });
   }
 });
@@ -926,11 +931,11 @@ test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behin
     door = null;
   try {
     door = http.createServer((req, res) => proxied.handler(req, res));
-    await new Promise(ok => door.listen(0, "127.0.0.1", ok));
-    const b2 = `http://127.0.0.1:${door.address().port}`;
+    await new Promise(ok => door.listen(0, "127.0.0.1", () => ok(undefined)));
+    const b2 = `http://127.0.0.1:${portOf(door)}`;
     proxied = createLocal({
       settings: null,
-      env: { DATABASE_URL: dbUrl, PORT: String(door.address().port), MOONSHINE_TRUSTED_PROXIES: "127.0.0.1" },
+      env: { DATABASE_URL: dbUrl, PORT: String(portOf(door)), MOONSHINE_TRUSTED_PROXIES: "127.0.0.1" },
       mayJoin: invitationCheck(db, { env: {} }),
       now
     });
@@ -948,7 +953,7 @@ test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behin
     if (door)
       await new Promise(ok => {
         door.closeAllConnections?.();
-        door.close(ok);
+        door.close(() => ok(undefined));
       });
     await proxied?.close?.();
   }

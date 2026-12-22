@@ -3,28 +3,43 @@
 // cursor of the next page. The connector is the fixture CRM connector, or a stub. No network, no database. Every value is invented.
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
+/** @import { Ctx } from "../../router.mjs" */
 import { ConnectorError } from "../../../connectors/errors.mjs";
 import fixture from "../../../connectors/fixtures/crm/index.mjs";
 import { routes, wireCrmViews } from "./crm-views.mjs";
 
 const SIGNED_IN = { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" };
 
+const refuseDb = async () => {
+  throw new Error("the CRM views routes read no database");
+};
+
+/** @param {string} path @param {{ query?: string, headers?: { [name: string]: string } }} [o] */
 async function call(path, { query = "", headers = SIGNED_IN } = {}) {
   const route = routes.find(r => r.method === "GET" && r.path === path);
   assert.ok(route, `no route GET ${path}`);
+  const req = Object.assign(new IncomingMessage(new Socket()), { headers });
+  /** @type {Ctx} */
   const ctx = {
+    req,
+    res: new ServerResponse(req),
+    url: new URL(`http://x${path}`),
+    db: { configured: false, query: refuseDb, transaction: refuseDb, close: refuseDb },
     requestId: "test-req",
     twin: false,
     params: {},
     query: new URLSearchParams(query),
-    req: { headers },
+    readJson: async () => undefined,
+    json: () => {},
     fail: (code, message, field = null) => {
       throw new ApiError(code, message, field);
     }
   };
   try {
-    return { status: 200, body: await route.handler(ctx) };
+    return { status: 200, body: JSON.parse(JSON.stringify(await route.handler(ctx))) };
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     return { status: ERROR_STATUS[e.code], body: { error: { code: e.code, field: e.field } } };
@@ -45,7 +60,7 @@ const PEOPLE = ["Neliah Brustor", "Tobiah Quellmar", "Ysolde Vantreck"].map((nam
 const paged = {
   label: "Invented CRM",
   views: async () => [{ id: "bench", label: "On the bench" }],
-  viewPeople: async ({ id, after }) => {
+  viewPeople: async (/** @type {{ id: string, after?: string }} */ { id, after }) => {
     if (id !== "bench") throw new ConnectorError("not-found");
     const from = after ? Number(after) : 0;
     return { items: PEOPLE.slice(from, from + 2), next: from + 2 < PEOPLE.length ? String(from + 2) : null };
@@ -64,7 +79,8 @@ test("views: the connector's views; [] for a connector that offers none; signed 
   });
   wireCrmViews(async () => ({ label: "Invented CRM" }));
   assert.deepEqual((await call("/api/v3/crm/views")).body, { views: [] });
-  wireCrmViews(async () => ({ label: "Invented CRM", views: async () => [{ id: "x" }] }));
+  /* a view with no label: the answer of the connector breaks the contract, read as JSON so it is not typed as a View */
+  wireCrmViews(async () => ({ label: "Invented CRM", views: async () => JSON.parse('[{"id":"x"}]') }));
   assert.deepEqual((await call("/api/v3/crm/views")).body, { views: [], error: "unavailable" });
   assert.equal((await call("/api/v3/crm/views", { headers: {} })).status, 401);
 });

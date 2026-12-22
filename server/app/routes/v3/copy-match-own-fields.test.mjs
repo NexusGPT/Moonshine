@@ -8,9 +8,12 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import pg from "pg";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { createDatabase } from "../../db/index.mjs";
 import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.mjs";
 import { ApiError } from "../../router.mjs";
+/** @import { Ctx, Route } from "../../router.mjs" */
 import { routes as MATCH } from "./copy-match.mjs";
 import { CODES } from "../../match/model.mjs";
 
@@ -21,21 +24,27 @@ const NAME = `app_own_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
 const SCREEN = new URL("../../../../public/app/ui/screen-search-own.js", import.meta.url);
 let db = null;
-const ctxOf = body => ({
-  req: { method: "POST", headers: PERSON },
-  url: new URL("http://x/api/v3/copy/match"),
-  res: {},
-  requestId: "t",
-  twin: false,
-  params: {},
-  query: new URLSearchParams(),
-  db,
-  readJson: async () => body,
-  json: () => {},
-  fail: (c, m, f = null) => {
-    throw new ApiError(c, m, f);
-  }
-});
+/** @param {unknown} body @returns {Ctx} */
+const ctxOf = body => {
+  const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers: PERSON });
+  return {
+    req,
+    url: new URL("http://x/api/v3/copy/match"),
+    res: new ServerResponse(req),
+    requestId: "t",
+    twin: false,
+    params: {},
+    query: new URLSearchParams(),
+    db,
+    readJson: async () => body,
+    json: () => {},
+    fail: (c, m, f = null) => {
+      throw new ApiError(c, m, f);
+    }
+  };
+};
+/** The answer of the route as the page reads it (JSON). @param {Route} route @param {unknown} body */
+const answerOf = async (route, body) => JSON.parse(JSON.stringify(await route.handler(ctxOf(body))));
 
 /* the fields the screen reads: [path, type] ("string?" = a text or null; "object?" = an object or null) */
 const R = process.env.OWN_RENAME || "";
@@ -144,7 +153,8 @@ test("R4 every field the Best matches screen reads is in the real answer of POST
     limit: 50
   };
   const m = MATCH.find(r => r.method === "POST" && r.path === "/api/v3/copy/match");
-  let a = await m.handler(ctxOf(body));
+  assert.ok(m);
+  let a = await answerOf(m, body);
   const t0 = Date.now();
   let built = false;
   while (a && a.building && Date.now() - t0 < 30000) {
@@ -152,7 +162,7 @@ test("R4 every field the Best matches screen reads is in the real answer of POST
     assert.equal(typeof a.retryAfterMs, "number", "a building answer gives retryAfterMs");
     assert.equal(a.available, true);
     await new Promise(r => setTimeout(r, 50));
-    a = await m.handler(ctxOf(body));
+    a = await answerOf(m, body);
   }
   assert.deepEqual(missing(a, ANSWER), [], "copy/match answer");
   assert.ok(a.people.length >= 1, "at least one invented person answered");

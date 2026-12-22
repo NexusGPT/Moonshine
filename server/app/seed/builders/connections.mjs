@@ -13,7 +13,7 @@ export const LINES = [
 export const connectionId = (/** @type {string} */ memberId, /** @type {string} */ key) => `conn-${memberId}-${key}`;
 
 /**
- * @param {Date} now
+ * @param {import("./time.mjs").Moment} now
  * @param {string} memberId
  * @param {string | Record<string,string>} state 'connected' | 'not connected' | 'stopped' | 'out of date', or per product
  * @param {{ stoppedAt?: string, stopReason?: string }} options
