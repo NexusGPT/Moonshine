@@ -18,17 +18,20 @@ import {
   TWIN_PERSON_RE
 } from "./constants.mjs";
 
+/** @param {string} s */
 const digest = s => createHash("sha256").update(String(s)).digest();
+/** @param {string} a @param {string} b */
 const sameSecret = (a, b) => timingSafeEqual(digest(a), digest(b));
 
-/** Logs one refused condition of the door, by name only. */
+/** Logs one refused condition of the door, by name only. @param {string} requestId @param {string} condition */
 export function refuseProbe(requestId, condition) {
   console.error(`[identity] req=${requestId} probe door refused: ${condition}`);
   return null;
 }
 
 /**
- * @param {import('node:http').IncomingMessage} req  an app-token caller's request
+ * @param {import("./signin.mjs").Asked} req  an app-token caller's request
+ * @param {string} requestId
  * @returns {string | null} the member id the caller asks to act as, or null (door closed or refused)
  */
 export function probeMemberId(req, requestId, env = process.env) {
@@ -45,7 +48,7 @@ export function probeMemberId(req, requestId, env = process.env) {
   return id;
 }
 
-/** The row conditions 4 to 6. @returns {string | null} the failed condition's name, or null when the row may be taken */
+/** The row conditions 4 to 6. @param {import("../../../src/contracts/types.ts").Member | null} member @returns {string | null} the failed condition's name, or null when the row may be taken */
 export function probeRowRefusal(member) {
   if (!member) return "no member row with that id";
   if (member.sample !== true) return "the member row is not a sample row";

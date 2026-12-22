@@ -30,6 +30,7 @@ export const fromThisMachine = req => LOCAL.has(String(req?.socket?.remoteAddres
 /* A header may close: a proxy on this machine makes every outside request arrive from 127.0.0.1, and says so in one
    of these headers. A request that carries one is refused, whatever its socket. */
 export const FORWARDING_HEADERS = ["x-forwarded-for", "forwarded", "x-real-ip"];
+/** @param {{ headers?: import("node:http").IncomingHttpHeaders }} req */
 export const forwarded = req => FORWARDING_HEADERS.some(h => req?.headers?.[h] !== undefined);
 /** The opening answers this request: from this machine's loopback, and not forwarded. */
 export const mayAnswer = req => fromThisMachine(req) && !forwarded(req);

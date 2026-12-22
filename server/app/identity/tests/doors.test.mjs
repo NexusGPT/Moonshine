@@ -9,6 +9,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAppRouter } from "../../router.mjs";
+import { fakeDatabase } from "../../db/fake-database.mjs";
 import { useSignIn, SESSION_COOKIE } from "../signin.mjs";
 import { twinSessionCookie } from "../twin-session.mjs";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
@@ -19,7 +20,7 @@ const PATH = "/api/screens/zz-whoami";
 const servers = [];
 
 async function serve(twin) {
-  const router = await createAppRouter({ db: { query: async () => ({ rows: [] }) }, twin, roots: [ROOT] });
+  const router = await createAppRouter({ db: fakeDatabase(), twin, roots: [ROOT] });
   const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
   await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
   servers.push(srv);
@@ -128,7 +129,7 @@ test("a failure of the sign-in connector answers 503 with a plain sentence, neve
   };
   useSignIn(broken, "broken");
   try {
-    const router = await createAppRouter({ db: { query: async () => ({ rows: [] }) }, twin: false, roots: [ROOT] });
+    const router = await createAppRouter({ db: fakeDatabase(), twin: false, roots: [ROOT] });
     const handle = createRequestHandler({
       app: router,
       signIn: broken,

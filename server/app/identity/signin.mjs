@@ -10,9 +10,23 @@
 
 export const SESSION_COOKIE = "moonshine.session";
 
+/** What the sign-in reads of a request: its headers. @typedef {{ headers: import("node:http").IncomingHttpHeaders }} Asked */
+/**
+ * The sign-in connector the start hands over (server/connectors/contracts/sign-in.mjs), as the identity part uses it.
+ * @typedef {{ id: string | number, email?: string | null, name?: string | null, administrator?: boolean }} Account
+ * @typedef {{
+ *   personOf: (asked: { session: string }) => Promise<Account | null>,
+ *   sessionOf?: (headers: import("node:http").IncomingHttpHeaders) => Promise<Account | null>,
+ *   sessionCookie?: () => string | null | Promise<string | null>,
+ *   endAccount?: (asked: { accountId: string }) => Promise<{ ended?: number } | null>,
+ *   label?: string,
+ *   start?: (asked: { returnTo: string }) => unknown
+ * }} SignIn
+ */
+/** @type {{ connector: SignIn, name: string | null } | null} */
 let active = null;
 
-/** The start hands over the sign-in connector (null: none, an in-process router of a test). */
+/** The start hands over the sign-in connector (null: none, an in-process router of a test). @param {SignIn | null} connector @param {string | null} [name] */
 export function useSignIn(connector, name = null) {
   active = connector ? { connector, name } : null;
 }
@@ -20,7 +34,7 @@ export function useSignIn(connector, name = null) {
 /** { connector, name } of the start, or null. */
 export const signInInUse = () => active;
 
-/** The raw value of one cookie of a request, or null (reading only; the connector writes its cookies). */
+/** The raw value of one cookie of a request, or null (reading only; the connector writes its cookies). @param {Asked | undefined} req @param {string} name */
 export function cookieValue(req, name) {
   const header = req?.headers?.cookie;
   if (typeof header !== "string") return null;
@@ -31,7 +45,7 @@ export function cookieValue(req, name) {
   return null;
 }
 
-/** The person of the request's session of the sign-in connector in use, or null. */
+/** The person of the request's session of the sign-in connector in use, or null. @param {Asked} req */
 export async function sessionPerson(req) {
   const c = active?.connector;
   if (!c) return null;
@@ -54,7 +68,7 @@ export async function sessionPerson(req) {
   return p ? { id: String(p.id), email: p.email ?? null, name: p.name ?? null, administrator: false } : null;
 }
 
-/** The connector's own account of a session person (role words of the connector), when it offers accountOf. */
+/** The connector's own account of a session person (role words of the connector), when it offers accountOf. @param {Asked} req */
 export async function accountOfRequest(req) {
   const c = active?.connector;
   if (!c || typeof c.sessionOf !== "function") return null;
