@@ -633,7 +633,7 @@ export const sequenceEnrolmentSchema: z.ZodObject<{
     }>>;
     sample: z.ZodBoolean;
 }, z.core.$strip>;
-export function accountIdOfOldName(v: any): any;
+export function accountIdOfOldName(v: unknown): unknown;
 export const connectionSchema: z.ZodObject<{
     id: z.ZodString;
     memberId: z.ZodString;
