@@ -45,12 +45,8 @@ import {
   readCheck,
   applyCheck
 } from "./_ai-core-check.mjs";
-import {
-  readNeedOutputSchema,
-  judgeProfileOutputSchema,
-  marksCoverCriteria
-} from "../../../../src/contracts/index.mjs";
-import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
+import { readNeedOutputSchema, judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.ts";
+import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.ts";
 import {
   askStep,
   failureOf,

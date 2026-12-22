@@ -10,7 +10,7 @@ import {
   settingsReadSchema,
   settingsAlertsReadSchema,
   onboardingReadSchema
-} from "../../../../../src/contracts/screens/api-settings.mjs";
+} from "../../../../../src/contracts/screens/api-settings.ts";
 
 const NOW = new Date();
 const LENA = "member-lena";

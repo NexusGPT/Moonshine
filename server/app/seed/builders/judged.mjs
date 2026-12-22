@@ -6,7 +6,7 @@
 /** @import { Moment } from "./time.mjs" */
 /** @typedef {ReturnType<typeof import("./people.mjs").toPerson>} Person */
 import { row } from "../rows.mjs";
-import { FACTORS } from "../../../../src/contracts/base.mjs";
+import { FACTORS } from "../../../../src/contracts/base.ts";
 import { eliaNeed, CRITERIA, criterionId } from "./need.mjs";
 import { castPeople, personRows, P } from "./people.mjs";
 import { fixture } from "./fixtures.mjs";

@@ -15,7 +15,7 @@ import {
   sequenceReadSchema,
   sequencePeopleReadSchema,
   followupsReadSchema
-} from "../../../../src/contracts/screens/api-sequences.mjs";
+} from "../../../../src/contracts/screens/api-sequences.ts";
 import { screenCaller, envelope } from "./_http.mjs";
 
 const sequenceId = (/** @type {Ctx} */ ctx) => ctx.query.get("id") || ctx.fail("invalid", SAY.noSequence, "id");

@@ -2,10 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import * as C from "../index.mjs";
-import { stepTables, recordCheck } from "./_records.mjs";
+import * as C from "../index.ts";
+import { stepTables, recordCheck } from "./_records.ts";
 
 const root = new URL("../../../", import.meta.url); // the repository: this file is src/contracts/probes/
 const json = (/** @type {string} */ p) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -172,7 +171,7 @@ test("INV-9 CRM and application rows are sample; every record carries the sample
 });
 
 // The records: the tables the database steps create, each with one schema, each schema with its table (the rule and
-// the named exceptions: ./_records.mjs). The open gaps are on the named list, so they stay visible and counted.
+// the named exceptions: ./_records.ts). The open gaps are on the named list, so they stay visible and counted.
 test("every table the database steps create has one schema, and every schema its table", () => {
   const tables = stepTables(fileURLToPath(new URL("server/app/migrations/", root)));
   const r = recordCheck({
@@ -323,13 +322,6 @@ test("the twin routes and the CRM undo window", () => {
 
 test("escaping: record text never becomes markup", () => {
   assert.equal(C.escapeHtml(`<img src=x onerror="a">&'`), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;");
-});
-
-test("generated declarations and types.ts are fresh", () => {
-  const r = execFileSync(process.execPath, [new URL("../scripts/gen.mjs", import.meta.url).pathname, "--check"], {
-    encoding: "utf8"
-  });
-  assert.match(r, /check: 0 stale/);
 });
 
 // ---- Delta 1: marks, factors, AI task shapes (docs/ai-tasks/task-shapes.md) ----

@@ -12,7 +12,7 @@ import {
   weeklyReviewReadSchema,
   candidateCrmReadSchema,
   homeReadSchema
-} from "../../../../src/contracts/screens/api-pipeline.mjs";
+} from "../../../../src/contracts/screens/api-pipeline.ts";
 import { readPipeline } from "../../usecases/pipeline/read-pipeline.mjs";
 import { readPipelineList } from "../../usecases/pipeline/read-pipeline-list.mjs";
 import { readWeeklyReview } from "../../usecases/pipeline/read-weekly-review.mjs";

@@ -13,7 +13,7 @@
 /** @import { Ctx } from "../../router.mjs" */
 /** @import { Database } from "../../db/database.mjs" */
 import { z } from "zod";
-import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { resolveCaller } from "../../identity/index.mjs";
 import { unauthenticatedWords } from "../../identity/gate.mjs";
 import { loadSettings } from "../../../settings/load.mjs";

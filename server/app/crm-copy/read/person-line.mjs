@@ -7,9 +7,9 @@ import {
   AVAILABILITY,
   NOT_STATED,
   coded
-} from "../../../../src/contracts/crm-connector.mjs";
-import { experienceOf, skillsOf } from "../../../../src/contracts/crm-connector.mjs";
-import { text, isoDay } from "../../../../src/contracts/crm-connector.mjs";
+} from "../../../../src/contracts/crm-connector.ts";
+import { experienceOf, skillsOf } from "../../../../src/contracts/crm-connector.ts";
+import { text, isoDay } from "../../../../src/contracts/crm-connector.ts";
 import { at } from "../common.mjs";
 import { fullName, dayOf, personRef } from "./common.mjs";
 import { linkedinOf } from "../person-linkedin.mjs"; /* lane person-linkedin: CRM's own link, else the one read from the person's files */

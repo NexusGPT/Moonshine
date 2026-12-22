@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "./tests/scratch-db.mjs";
 import { ensureCrmCopy } from "./schema.mjs";
 import { createAppRouter } from "../router.mjs";
-import { TEAM_TYPES, TEAM_MAX_STEPS } from "../../../src/contracts/crm-connector.mjs";
+import { TEAM_TYPES, TEAM_MAX_STEPS } from "../../../src/contracts/crm-connector.ts";
 import * as CT from "./team.mjs";
 import { TEST_HOST } from "../db/test-server.mjs";
 

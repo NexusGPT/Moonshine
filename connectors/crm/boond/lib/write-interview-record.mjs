@@ -9,7 +9,7 @@
       { dependsOn: { data: { id, type } } } } }; the answer's data.id is the action id.
    Out: { recordId, recordedAt (now, to the second), sample: false }. */
 
-import { crmWriteResultSchema } from "../../../../src/contracts/index.mjs";
+import { crmWriteResultSchema } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError, UNAVAILABLE_WORDS } from "../../sample/lib/errors.mjs";
 import { filled } from "../../sample/lib/rows.mjs";
 import { callCrm, getOrNull } from "./call.mjs";

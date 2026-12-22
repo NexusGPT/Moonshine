@@ -9,7 +9,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { HeadJson, PersonJson } from "./sql.mjs" */
-/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.mjs").sequencesPayloadSchema>} Payload */
+/** @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-sequences.ts").sequencesPayloadSchema>} Payload */
 import { ME_CTE } from "../settings/me.mjs";
 import { TIME_ZONE } from "./constants.mjs";
 import { ISO, WAIT, endOfDaySql, head, headSql, personFacts, personJsonSql } from "./sql.mjs";

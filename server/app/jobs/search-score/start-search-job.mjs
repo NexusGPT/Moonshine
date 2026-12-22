@@ -10,7 +10,7 @@
 /** @import { Database } from "../../db/database.mjs" */
 /** @import { Steps } from "./steps.mjs" */
 /** @import { Publish } from "../../usecases/types.ts" */
-import { ACTIONS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS } from "../../../../src/contracts/index.ts";
 import { writableNeed } from "../../usecases/need/need-access.mjs";
 import { openOrCreateJob } from "./job-store.mjs";
 import { launchJob } from "./run-job.mjs";

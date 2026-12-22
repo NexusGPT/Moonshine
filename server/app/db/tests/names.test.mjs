@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../../src/contracts/index.mjs";
+import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../../src/contracts/index.ts";
 import { camelKey, snakeKey, rowToWire, wireToColumns } from "../names.mjs";
 
 /** Field keys of a zod schema, through unions and wrappers. */

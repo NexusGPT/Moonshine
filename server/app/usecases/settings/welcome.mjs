@@ -10,7 +10,7 @@
 
 /** @import { Database, Queryable } from "../../db/database.mjs" */
 import { randomUUID } from "node:crypto";
-import { memberSchema, membershipSchema, teamSchema, ROLES } from "../../../../src/contracts/index.mjs";
+import { memberSchema, membershipSchema, teamSchema, ROLES } from "../../../../src/contracts/index.ts";
 import { IDENTITY_KIND } from "../../db/index.mjs";
 import { SettingsRefusal } from "./refusal.mjs";
 import { loadSettings } from "../../../settings/load.mjs";

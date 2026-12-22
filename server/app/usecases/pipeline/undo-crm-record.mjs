@@ -12,7 +12,7 @@
 /** @import { Me, ActionInput, CrmPort } from "../types.ts" */
 /** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
 import { refuse, change } from "../dashboard/action-error.mjs";
-import { decodeCrmRecordId as decodeRecordId } from "../../../../src/contracts/crm-connector.mjs";
+import { decodeCrmRecordId as decodeRecordId } from "../../../../src/contracts/crm-connector.ts";
 import { IN_CRM } from "./write-crm-record.mjs";
 
 /** @param {{ db: Database, crm: CrmPort, me: Me, input: ActionInput<"undo-crm-record">, log?: Pick<Console, "error"> }} args */

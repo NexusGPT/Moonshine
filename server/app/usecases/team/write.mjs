@@ -5,7 +5,7 @@
 /** @import { Queryable } from "../../db/database.mjs" */
 /** @import { JsonValue } from "../../../../src/contracts/types.ts" */
 import { randomUUID } from "node:crypto";
-import { RECORD_SCHEMAS } from "../../../../src/contracts/index.mjs";
+import { RECORD_SCHEMAS } from "../../../../src/contracts/index.ts";
 import { wireToColumns } from "../../db/index.mjs";
 import { ApiError } from "../../router.mjs";
 

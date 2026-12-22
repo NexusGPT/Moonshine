@@ -10,7 +10,7 @@
    Output: { recordId, recordedAt, sample: true }. recordId lets undoRecord put the row back
    (record-id.mjs). Every row is sample: true (the table refuses anything else). */
 
-import { crmWriteResultSchema } from "../../../../src/contracts/index.mjs";
+import { crmWriteResultSchema } from "../../../../src/contracts/index.ts";
 import { COLUMNS, filled } from "./rows.mjs";
 import { CrmAdapterError, storeFailure } from "./errors.mjs";
 import { encodeRecordId } from "./record-id.mjs";

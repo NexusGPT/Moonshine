@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { streamEventSchema } from "../../../../src/contracts/index.mjs";
+import { streamEventSchema } from "../../../../src/contracts/index.ts";
 import { KEEP_MS } from "../constants.mjs";
 import { serve, openStream, sleep } from "./_client.mjs";
 import { hub, clock, SHORT_HEARTBEAT_MS } from "./fixtures/short/stream.mjs";

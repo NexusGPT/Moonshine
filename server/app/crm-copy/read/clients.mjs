@@ -6,11 +6,11 @@ import {
   POSITIONING_SENT,
   ACTION_TYPE,
   coded
-} from "../../../../src/contracts/crm-connector.mjs";
+} from "../../../../src/contracts/crm-connector.ts";
 import { at } from "../common.mjs";
 import { countOf } from "../schema.mjs";
 import { params, namesOf, personRef, todayIso, Invalid } from "./common.mjs";
-import { text } from "../../../../src/contracts/crm-connector.mjs";
+import { text } from "../../../../src/contracts/crm-connector.ts";
 import { GO_STATES } from "./client-parts.mjs";
 import { readCurve, relationshipOf, placesOf } from "./relationship.mjs";
 

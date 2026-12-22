@@ -9,8 +9,8 @@ import {
   connectSigninReadSchema,
   connectionsTeamReadSchema,
   connectionHistoryReadSchema
-} from "../../../../../src/contracts/screens/api-connections.mjs";
-import { actionResultSchema } from "../../../../../src/contracts/index.mjs";
+} from "../../../../../src/contracts/screens/api-connections.ts";
+import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 import { MAILS_READ_ROUTE } from "../../../../../connectors/messaging/unipile/lib/constants.mjs";
 import { deps } from "../../../routes/connections/_deps.mjs";
 import { signToken, startHourlyTest, hourlyTestJob, CONNECTIONS } from "../index.mjs";

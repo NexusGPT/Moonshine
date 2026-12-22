@@ -10,7 +10,7 @@ import { publish } from "../../stream/index.mjs";
 import { tick, knownError, SAY, TICK_SECRET_HEADER, TICK_SECRET_VAR } from "../../usecases/sequences/index.mjs";
 import { writeMessageStep } from "../../usecases/outreach/write-step.mjs";
 import { readInput, refuse, stamp } from "./_http.mjs";
-import { ACTIONS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS } from "../../../../src/contracts/index.ts";
 
 const NAME = "tick-sequence-enrolment";
 const digest = (/** @type {string} */ v) => createHash("sha256").update(String(v)).digest();

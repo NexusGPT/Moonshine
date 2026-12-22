@@ -2,10 +2,10 @@
 // Names are the ruling's; do not rename.
 // Every task output is external input: parse it with these schemas before storing (never coerce).
 import { z } from "zod";
-import { idSchema, isoDateSchema, filledTextSchema, factorSchema, CRITERION_PRIORITIES } from "./base.mjs";
-import { markSchema, traitSchema, factorMarksSchema } from "./records.mjs";
+import { idSchema, isoDateSchema, filledTextSchema, factorSchema, CRITERION_PRIORITIES } from "./base.ts";
+import { markSchema, traitSchema, factorMarksSchema } from "./records.ts";
 
-const words = (/** @type {string} */ s) => s.trim().split(/\s+/).filter(Boolean).length;
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 /* Length limits of the AI tasks' free text. TARGET = what the task's prompt asks and what its eval scores
    (docs/ai-tasks/eval). REFUSE = what this contract refuses at run time: twice the target, a guard against a runaway
@@ -117,12 +117,11 @@ export const judgeProfileOutputSchema = z
   })
   .strict();
 
-/**
- * The check a schema alone cannot make: every input criterion id is marked exactly once, and no other id.
- * @param {{ criteria: { id: string }[] }} input
- * @param {{ marks: { criterionId: string }[] }} output
- */
-export const marksCoverCriteria = (input, output) => {
+/** The check a schema alone cannot make: every input criterion id is marked exactly once, and no other id. */
+export const marksCoverCriteria = (
+  input: { criteria: { id: string }[] },
+  output: { marks: { criterionId: string }[] }
+) => {
   const want = input.criteria.map(c => c.id).sort();
   const have = output.marks.map(m => m.criterionId).sort();
   return want.length === have.length && want.every((id, i) => id === have[i]);

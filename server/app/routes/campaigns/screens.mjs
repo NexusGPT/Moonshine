@@ -11,7 +11,7 @@ import {
   reviewQueueReadSchema,
   compareReadSchema,
   CAMPAIGN_SCOPES
-} from "../../../../src/contracts/screens/api-campaigns.mjs";
+} from "../../../../src/contracts/screens/api-campaigns.ts";
 import { readCampaigns } from "../../usecases/campaigns/read-campaigns.mjs";
 import { readCampaign } from "../../usecases/campaigns/read-campaign.mjs";
 import { readCampaignNew } from "../../usecases/campaigns/read-campaign-new.mjs";

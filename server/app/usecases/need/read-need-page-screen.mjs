@@ -9,7 +9,7 @@
 /** @import { NeedHeadRow } from "./derive.mjs" */
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").needPageReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.ts").needPageReadSchema>} Data */
 import { NEED_FROM, NEED_HEAD_COLUMNS, COUNTS, TARGET_NEED, VISIBLE_NEEDS } from "./sql-fragments.mjs";
 import { needHeadOf, stageCountsOf } from "./derive.mjs";
 

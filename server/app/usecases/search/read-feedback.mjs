@@ -10,8 +10,8 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.mjs").feedbackReadSchema>} Data */
-import { WORDS } from "../../../../src/contracts/index.mjs";
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.ts").feedbackReadSchema>} Data */
+import { WORDS } from "../../../../src/contracts/index.ts";
 import { VISIBLE_NEEDS_CTE, isoSql } from "./sql.mjs";
 import { productName } from "../../../settings/load.mjs";
 

@@ -21,8 +21,8 @@ import {
   alertsReadSchema,
   feedbackReadSchema,
   failuresReadSchema
-} from "../../../../../src/contracts/screens/api-search.mjs";
-import { actionResultSchema } from "../../../../../src/contracts/index.mjs";
+} from "../../../../../src/contracts/screens/api-search.ts";
+import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATE = join(HERE, "../../../migrations/run.mjs");

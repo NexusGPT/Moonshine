@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEVELS, FACTORS } from "../../../../../src/contracts/index.mjs";
+import { LEVELS, FACTORS } from "../../../../../src/contracts/index.ts";
 import { mapLevels, levelForWeight, fitWeights } from "../index.mjs";
 import { generatedPeople, answersFrom, allPairs } from "./helpers.mjs";
 

@@ -20,7 +20,7 @@ import {
   teamsReadSchema,
   memberReadSchema,
   rulesReadSchema
-} from "../../../../src/contracts/screens/api-team.mjs";
+} from "../../../../src/contracts/screens/api-team.ts";
 import { readTeam } from "../../usecases/team/read-team.mjs";
 import { readTeams } from "../../usecases/team/read-teams.mjs";
 import { readMember } from "../../usecases/team/read-member.mjs";

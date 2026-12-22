@@ -7,7 +7,7 @@
 /** @typedef {[string, RowValue]} Row */
 /** @typedef {{ table: string, rows: RowValue[] }} PreparedTable */
 /** @typedef {{ tables: PreparedTable[], counts: { [table: string]: number } }} Prepared */
-import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.mjs";
+import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.ts";
 import { snakeKey, needsIdentityKind, IDENTITY_KIND } from "../db/index.mjs";
 
 /** @type {{ [record: string]: import("zod").ZodType<RowValue> | undefined }} */

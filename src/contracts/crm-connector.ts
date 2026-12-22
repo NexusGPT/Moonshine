@@ -17,7 +17,7 @@ export const CRM_CONNECTOR_VAR = "CRM_CONNECTOR";
 /** The folder name of the CRM connector the server uses. */
 export function crmConnectorName(env = process.env) {
   const set = String(env[CRM_CONNECTOR_VAR] ?? "").trim();
-  const has = (/** @type {string} */ d) => existsSync(fileURLToPath(new URL(`./${d}/lib/select.mjs`, CRM_DIR)));
+  const has = (d: string) => existsSync(fileURLToPath(new URL(`./${d}/lib/select.mjs`, CRM_DIR)));
   if (set) {
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(set) || !has(set))
       throw new Error(`[crm] ${CRM_CONNECTOR_VAR} names no folder of connectors/crm/ with lib/select.mjs`);
@@ -33,9 +33,9 @@ export function crmConnectorName(env = process.env) {
 }
 
 /** The file URL of a file of the CRM connector, from its folder (for example "lib/v3/tests/fake-v3.mjs"). */
-export const crmConnectorUrl = (/** @type {string} */ rel) => new URL(`./${crmConnectorName()}/${rel}`, CRM_DIR).href;
+export const crmConnectorUrl = (rel: string) => new URL(`./${crmConnectorName()}/${rel}`, CRM_DIR).href;
 
-const load = (/** @type {string} */ rel) => import(crmConnectorUrl(rel));
+const load = (rel: string) => import(crmConnectorUrl(rel));
 const [select, constants, codes, common, person, team, ids, v3, tool, wiring] = await Promise.all([
   load("lib/select.mjs"),
   load("lib/constants.mjs"),

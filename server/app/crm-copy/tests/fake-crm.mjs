@@ -22,7 +22,7 @@
               [{ at, key }], answered (the keys of the calls not refused).
      markers  PLANT.dateOfBirth ("1888-" year), PLANT.thumbnail ("invented.invalid/pic"), PLANT.civilityKey ... */
 
-import { rateLimitedError, toolStatusFailure } from "../../../../src/contracts/crm-connector.mjs";
+import { rateLimitedError, toolStatusFailure } from "../../../../src/contracts/crm-connector.ts";
 import { virtualClock } from "./_helpers.mjs";
 import { FREE_MAIL } from "../domain.mjs";
 /* A contact at a free mail service: an invented name at a domain of the code's own list (the cut wrote these as example.com,

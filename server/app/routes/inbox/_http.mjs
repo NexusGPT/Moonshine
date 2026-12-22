@@ -2,7 +2,7 @@
 /** @import { Ctx } from "../../router.mjs" */
 import { requirePerson } from "../../identity/index.mjs";
 import { InboxError } from "../../usecases/inbox/index.mjs";
-import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { productName } from "../../../settings/load.mjs";
 
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");

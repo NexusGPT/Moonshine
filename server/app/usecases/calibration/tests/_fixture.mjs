@@ -10,7 +10,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.mjs";
 import { createAppRouter } from "../../../router.mjs";
 import { loadState } from "../../../seed/index.mjs";
-import { FACTORS } from "../../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../../src/contracts/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");

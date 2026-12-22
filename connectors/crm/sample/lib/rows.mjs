@@ -2,7 +2,7 @@
    shapes. Every value leaves through its contract schema: a row the schema refuses is a store
    defect and throws `internal`, never a half-shaped answer. */
 
-import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.mjs";
+import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.ts";
 import { CrmAdapterError } from "./errors.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 

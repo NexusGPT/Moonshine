@@ -10,9 +10,9 @@
    The one I/O of this file is the step runner every AI route calls (askStep): server/ai/step.mjs runStep, the step's
    folder ai-steps/<step>/ and the runner the settings name for it. The tests swap it (useStepRunner). */
 
-/** @import * as Tasks from "../../../../src/contracts/ai-tasks.mjs" */
+/** @import * as Tasks from "../../../../src/contracts/ai-tasks.ts" */
 /** @import { RunInput } from "../../../connectors/contracts/ai-steps.mjs" */
-import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
+import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.ts";
 import { z } from "zod";
 import { runStep } from "../../../ai/step.mjs";
 import { productName } from "../../../settings/load.mjs";

@@ -5,7 +5,7 @@
      supplier" or "at most 2 profiles" gives "Two profiles at most"; no such phrase gives null.
    - stage counts: every stage of STAGES present, 0 when no pipeline_entry row holds it. */
 
-import { STAGES } from "../../../../src/contracts/index.mjs";
+import { STAGES } from "../../../../src/contracts/index.ts";
 
 export const TITLE_MAX_CHARS = 120;
 const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];

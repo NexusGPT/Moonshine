@@ -4,12 +4,12 @@
    In: { db, me, scope, now, figure }. Out: contract dashADrillPayloadSchema. The people are exactly
    the rows the figure counts: the same scope CTEs and the same filter. */
 
-import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { TEAM_DECISION_LABELS } from "../../../../src/contracts/screens/api-dashboard.ts";
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Me } from "../types.ts" */
 /** @import { Scope } from "./scope-sql.mjs" */
 /** One person of the payload, before the team decision gets its label.
-    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.mjs").dashDrillPersonSchema>} DrillPerson
+    @typedef {import("zod").output<typeof import("../../../../src/contracts/screens/api-dashboard.ts").dashDrillPersonSchema>} DrillPerson
     @typedef {Omit<DrillPerson, "teamDecision"> & { teamDecision: Omit<NonNullable<DrillPerson["teamDecision"]>, "label"> | null }} DrillRow */
 import { SCOPE_CTES, iso, needTitle, personName, scopeParams } from "./scope-sql.mjs";
 

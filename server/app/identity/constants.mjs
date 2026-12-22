@@ -1,6 +1,6 @@
 /* Every constant of the identity part, once. Role and access words come from the contract. */
 
-import { ROLES, WORDS, TWIN_API, twinSignInResponseSchema } from "../../../src/contracts/index.mjs";
+import { ROLES, WORDS, TWIN_API, twinSignInResponseSchema } from "../../../src/contracts/index.ts";
 
 /* The three edge headers the platform writes on every allowed request (edge-identity.md).
    No other x-vibe-* header is ever read: a name the edge does not write is client-controlled. */

@@ -1,5 +1,5 @@
 // Routes: the two calibration actions. Thin: scope, input check with the contract, use case, answer, then the event.
-import { ACTIONS, parseActionInput } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, parseActionInput } from "../../../../src/contracts/index.ts";
 import { publish } from "../../stream/index.mjs";
 import { savePairAnswer, CalibrationRefusal } from "../../usecases/calibration/save-pair-answer.mjs";
 import { setFactorLevel } from "../../usecases/calibration/set-factor-level.mjs";

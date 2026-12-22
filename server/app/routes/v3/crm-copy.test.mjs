@@ -16,7 +16,7 @@ import { call, BASE, PERSON, refused, assertShape, timed, checkSpeed } from "../
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(
-  pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.mjs")).href
+  pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
 const { REASONS } = await import(pathToFileURL(path.join(here, "crm-sync.mjs")).href);
 const logos = await import(pathToFileURL(path.join(here, "../../logos/logos.mjs")).href);

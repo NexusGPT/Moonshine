@@ -1,13 +1,13 @@
 /* The four screen reads of connected accounts (thin: identity, one use case, the envelope). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+import { PRODUCTS } from "../../../../src/contracts/index.ts";
 import {
   connectionsReadSchema,
   connectSigninReadSchema,
   connectionsTeamReadSchema,
   connectionHistoryReadSchema
-} from "../../../../src/contracts/screens/api-connections.mjs";
+} from "../../../../src/contracts/screens/api-connections.ts";
 import {
   readConnections,
   readConnectSignin,

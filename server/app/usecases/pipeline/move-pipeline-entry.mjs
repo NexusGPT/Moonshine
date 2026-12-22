@@ -11,7 +11,7 @@
 /** @import { Me, DbArgs, ActionInput } from "../types.ts" */
 /** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
 import { refuse, change } from "../dashboard/action-error.mjs";
-import { PRESENTED_MAX, THIRD_PRESENTATION_REFUSAL } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { PRESENTED_MAX, THIRD_PRESENTATION_REFUSAL } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 const PRESENTING = ["Presented", "Accepted"];
 

@@ -8,7 +8,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.mjs").paletteReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-search.ts").paletteReadSchema>} Data */
 import { VISIBLE_NEEDS_CTE, fold, foldSql, needTitleSql } from "./sql.mjs";
 import { GO_TO, IDLE_GO, IDLE_DO, LIMITS, commands, NO_RESULT_LINE, noResultChoices } from "./palette-catalogue.mjs";
 

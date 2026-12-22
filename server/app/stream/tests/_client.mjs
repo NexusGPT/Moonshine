@@ -3,7 +3,7 @@
 
 import http from "node:http";
 import { performance } from "node:perf_hooks";
-/** @import { streamEventSchema } from "../../../../src/contracts/index.mjs" */
+/** @import { streamEventSchema } from "../../../../src/contracts/index.ts" */
 import { createAppRouter } from "../../router.mjs";
 import { fakeDatabase } from "../../db/fake-database.mjs";
 import { faultOf } from "../../db/database.mjs";

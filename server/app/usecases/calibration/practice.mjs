@@ -3,7 +3,7 @@
 // can calibrate first. Pure and deterministic: the same need always gets the same profiles and pairs, no AI call,
 // nothing stored. Practice people live only in the calibration use cases: never in person, score, People,
 // campaigns or outreach. Their answers are stored in pair_answer with their `pp-` ids, like any answer.
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 import { MIN_PEOPLE_TO_CALIBRATE } from "./constants.mjs";
 
 /** Pairs asked in the round, then the pairs an `unsure` may add (the same budget as a real round: 10, then at most 6). */

@@ -1,5 +1,5 @@
 // The constants of the ranking and the hard rules. Each value lives here and nowhere else.
-import { LEVELS } from "../../../../src/contracts/index.mjs";
+import { LEVELS } from "../../../../src/contracts/index.ts";
 
 /** A calibrated weight replaces it. */
 export const LEVEL_WEIGHTS = Object.freeze({ Critical: 4, Important: 2, Minor: 1, Ignored: 0 });

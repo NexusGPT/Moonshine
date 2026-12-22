@@ -34,7 +34,7 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { resolveCaller } from "../../identity/caller.mjs";
-import { wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
+import { wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { z } from "zod";
 import { objectOf } from "../_body.mjs";
 import { copyReady, Invalid, NOT_HELD, EMPTY_COPY, parseWith } from "../../crm-copy/read/common.mjs";

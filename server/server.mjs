@@ -22,7 +22,7 @@ import { faultOf } from "./app/db/database.mjs";
 import { createAppRouter } from "./app/router.mjs";
 import { publish as publishAppEvent } from "./app/stream/index.mjs";
 import { resumeOpenJobs, defaultSteps as searchJobSteps } from "./app/jobs/search-score/index.mjs";
-import { wireCrmAtBoot, crmMode } from "../src/contracts/crm-connector.mjs";
+import { wireCrmAtBoot, crmMode } from "../src/contracts/crm-connector.ts";
 import { prepareTables } from "./app/crm-copy/schema.mjs";
 import { loadSettings, settingsFile, SettingsError } from "./settings/load.mjs";
 import { currentConnectors, connectWindowFile } from "./connectors/registry.mjs";

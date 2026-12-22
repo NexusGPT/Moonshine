@@ -1,5 +1,5 @@
 // The 8 factors with their level now: the stored row, or the ranking's level for a factor with no row.
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 import { UNSET_FACTOR_LEVEL } from "../../domain/ranking/constants.mjs";
 
 /**

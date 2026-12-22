@@ -3,8 +3,8 @@
    the database; each row is parsed with the contract's connection schema, and a row of
    another member is refused before any request. */
 
-import { connectionSchema } from "../../../../src/contracts/index.mjs";
-import { accountIdOfOldName } from "../../../../src/contracts/records.mjs";
+import { connectionSchema } from "../../../../src/contracts/index.ts";
+import { accountIdOfOldName } from "../../../../src/contracts/records.ts";
 import { NO_RECRUITER_SEAT } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 import { productName } from "../../../../server/settings/load.mjs";

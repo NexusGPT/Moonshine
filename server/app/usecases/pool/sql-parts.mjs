@@ -6,7 +6,7 @@
    day(expr)   a date as YYYY-MM-DD.
    POOL_CTES   the pool lines with every value a line shows; $1 is the caller's member id. */
 
-import { STAGES } from "../../../../src/contracts/index.mjs";
+import { STAGES } from "../../../../src/contracts/index.ts";
 
 const FOLD_FROM = "ÀÁÂÃÄÅàáâãäåÈÉÊËèéêëÌÍÎÏìíîïÒÓÔÕÖòóôõöÙÚÛÜùúûüÇçÑñÝýÿ-’'";
 const FOLD_TO = "AAAAAAaaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNnYyy   ";

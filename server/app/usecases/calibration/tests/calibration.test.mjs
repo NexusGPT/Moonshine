@@ -2,11 +2,11 @@
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test 'server/app/usecases/calibration/tests/*.test.mjs' */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { FACTORS, LEVELS } from "../../../../../src/contracts/index.mjs";
+import { FACTORS, LEVELS } from "../../../../../src/contracts/index.ts";
 import {
   calibrationReadSchema,
   calibrationResultsReadSchema
-} from "../../../../../src/contracts/screens/api-calibration.mjs";
+} from "../../../../../src/contracts/screens/api-calibration.ts";
 import { scratch, loadNeed, serve, call, ruleOfThumb, NEED, SMALL_NEED, LENA } from "./_fixture.mjs";
 
 let s;

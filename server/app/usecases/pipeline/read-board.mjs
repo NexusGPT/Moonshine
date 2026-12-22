@@ -9,11 +9,11 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Me, Payload } from "../types.ts" */
 /** @import { Scope } from "./sql-parts.mjs" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").pipelineReadSchema>} PipelineData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.ts").pipelineReadSchema>} PipelineData */
 import { CARD_CTES, cardParams } from "./sql-parts.mjs";
 import { WEEK_CTE, DEFAULT_INTERVIEW_TARGET } from "../team/sql-parts.mjs";
-import { PRESENTED_MAX, STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
-import { STAGES } from "../../../../src/contracts/base.mjs";
+import { PRESENTED_MAX, STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.ts";
+import { STAGES } from "../../../../src/contracts/base.ts";
 
 const SQL = `with ${CARD_CTES}, ${WEEK_CTE}
 select

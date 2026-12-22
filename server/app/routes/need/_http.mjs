@@ -5,10 +5,10 @@
      ActionResult; a refusal answers { ok: false, action, error } with the error's HTTP status. */
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 import { requireRole } from "../../identity/index.mjs";
 import { runStep, publish } from "./_deps.mjs";
-import { ACTIONS, parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, parseActionInput, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { NeedActionError } from "../../usecases/need/need-access.mjs";
 import { isoNow } from "../../usecases/need/action-result.mjs";
 

@@ -12,7 +12,7 @@ import { ensureCrmCopy } from "../../schema.mjs";
 import { plain } from "../../common.mjs";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } from "./_call.mjs";
-import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs";
+import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));

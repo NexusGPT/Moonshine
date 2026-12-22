@@ -7,7 +7,7 @@
 /** @import { Steps } from "../../jobs/search-score/steps.mjs" */
 import { dayIn, minutesIn, isWeekday, scheduleMinutes } from "./clock.mjs";
 import { runCampaign } from "./run-campaign.mjs";
-import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.ts";
 
 const DUE_SQL = `select c.id, c.need_id, c.schedule,
     (select b.member_id from campaign_member b where b.campaign_id = c.id and b.is_owner limit 1) as owner_member_id,

@@ -3,7 +3,7 @@
    A START ask (no words, no filter: only a view, the removed choice, the days of free60 and the ids to leave out) takes its total and its view
    counts from the kept counts (kept.mjs): counted once per version of the copy, then zero counting statements. Any filter counts as before. */
 
-import { CANDIDATE_STATE, RESOURCE_STATE } from "../../../../src/contracts/crm-connector.mjs";
+import { CANDIDATE_STATE, RESOURCE_STATE } from "../../../../src/contracts/crm-connector.ts";
 import { plain } from "../common.mjs";
 import { namesOf, todayIso } from "./common.mjs";
 import { copyVersion, keptValue } from "./kept.mjs";

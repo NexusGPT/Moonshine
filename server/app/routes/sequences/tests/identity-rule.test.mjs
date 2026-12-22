@@ -11,7 +11,7 @@ import {
   sequenceReadSchema,
   sequencePeopleReadSchema,
   followupsReadSchema
-} from "../../../../../src/contracts/screens/api-sequences.mjs";
+} from "../../../../../src/contracts/screens/api-sequences.ts";
 
 const NOW = new Date();
 const LENA = "member-lena";

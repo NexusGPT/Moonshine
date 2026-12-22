@@ -14,7 +14,7 @@ import { copyCounts, OBJECTS, virtualClock } from "../../crm-copy/tests/_helpers
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
 const { wireCrmExecute } = await import(
-  pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.mjs")).href
+  pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
 let M = null,
   loadErr = null;

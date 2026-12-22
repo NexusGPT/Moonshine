@@ -4,7 +4,7 @@
 
 /** @import { Change, JsonValue } from "../../../../src/contracts/types.ts" */
 /** @import { Publish } from "../types.ts" */
-import { ACTIONS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS } from "../../../../src/contracts/index.ts";
 
 const LOG = "[app:need]";
 

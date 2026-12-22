@@ -10,7 +10,7 @@
 import { readPeopleData } from "./read-statement.mjs";
 import { shapeList } from "./shape-list.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
-import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.ts";
 
 /** @param {ListRaw} raw @param {string | null} needId */
 export function listPayload(raw, needId) {

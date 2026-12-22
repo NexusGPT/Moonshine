@@ -13,7 +13,7 @@
    above any id given before a restart or before the person's entry was swept, as long as
    a person gets fewer than one event per millisecond on average. */
 
-import { streamEventSchema } from "../../../src/contracts/index.mjs";
+import { streamEventSchema } from "../../../src/contracts/index.ts";
 import { HEARTBEAT_MS, KEEP_EVENTS, KEEP_MS, SWEEP_MS } from "./constants.mjs";
 import { firstFlush, frameOf, streamHeaders } from "./sse.mjs";
 

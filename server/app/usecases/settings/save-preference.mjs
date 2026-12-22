@@ -13,7 +13,7 @@
 /** @import { ActionInput } from "../types.ts" */
 /** @import { Preference } from "../../../../src/contracts/types.ts" */
 import { isDeepStrictEqual } from "node:util";
-import { preferenceSchema } from "../../../../src/contracts/index.mjs";
+import { preferenceSchema } from "../../../../src/contracts/index.ts";
 import { DEFAULT_PREFERENCE, PREFERENCE_FIELDS, SIGNATURE_MAX } from "./constants.mjs";
 import { clockMinutes } from "./clock.mjs";
 import { SettingsRefusal } from "./refusal.mjs";

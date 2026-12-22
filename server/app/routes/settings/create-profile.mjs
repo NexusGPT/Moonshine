@@ -15,7 +15,7 @@
 import { faultOf } from "../../db/database.mjs";
 /** @import { Database } from "../../db/database.mjs" */
 import { z } from "zod";
-import { ERROR_STATUS, changeSchema, screenIdSchema } from "../../../../src/contracts/index.mjs";
+import { ERROR_STATUS, changeSchema, screenIdSchema } from "../../../../src/contracts/index.ts";
 import { readPerson, requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { SettingsRefusal } from "../../usecases/settings/index.mjs";

@@ -13,7 +13,7 @@
 import { readPeopleData } from "./read-statement.mjs";
 import { recordOf } from "./record.mjs";
 import { ruleText } from "./shape-list.mjs";
-import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.ts";
 
 export const NOTES_EMPTY_LINE = "No note yet. Write what the team should know about this person.";
 

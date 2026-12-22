@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 /** The 70 screens of the plan (contracts_spec.screen_reads), in the plan's order. */
-export const SCREEN_IDS = /** @type {const} */ ([
+export const SCREEN_IDS = [
   "need",
   "need-criteria",
   "needs",
@@ -62,7 +62,7 @@ export const SCREEN_IDS = /** @type {const} */ ([
   "alerts",
   "feedback",
   "failures"
-]);
+] as const;
 export const screenIdSchema = z.enum(SCREEN_IDS);
 /** The test twin's own screen (exists only with APP_TWIN=1; not a product screen, has no screen read). */
 export const TWIN_SCREEN_ID = "test-sign-in";
@@ -76,20 +76,20 @@ export const CHECK_ID_RE = new RegExp(`^C-(${SLUG})-([1-9]\\d*)$`);
 export const JOURNEY_ID_RE = /^J([1-9]\d*)#([1-9]\d*)$/;
 
 /** `#/a/<screen id>` */
-export const routeFor = (/** @type {string} */ screen) => `#/a/${screen}`;
+export const routeFor = (screen: string) => `#/a/${screen}`;
 /** `GET /api/screens/<screen id>` */
-export const screenApiFor = (/** @type {string} */ screen) => `/api/screens/${screen}`;
+export const screenApiFor = (screen: string) => `/api/screens/${screen}`;
 /** `POST /api/actions/<verb>-<record>` */
-export const actionApiFor = (/** @type {string} */ action) => `/api/actions/${action}`;
+export const actionApiFor = (action: string) => `/api/actions/${action}`;
 /** data-testid `<screen id>-<part>`; part is lower-case words joined by "-". */
-export const testIdFor = (/** @type {string} */ screen, /** @type {string} */ part) => {
+export const testIdFor = (screen: string, part: string) => {
   if (!new RegExp(`^${SLUG}$`).test(part))
     throw new Error(`test id part "${part}" breaks the grammar <screen id>-<part>`);
   return `${screen}-${part}`;
 };
 export const STREAM_API = "/api/stream";
-export const TWIN_API = /** @type {const} */ ({
+export const TWIN_API = {
   identities: "/api/test/identities",
   signIn: "/api/test/sign-in",
   reset: "/api/test/reset"
-});
+} as const;

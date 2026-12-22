@@ -8,9 +8,9 @@
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
 /** @import { PipelineEntry } from "../../../../src/contracts/types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.mjs").peopleReadSchema>} ListData */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.mjs").candidateReadSchema>} CandidateData */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.mjs").candidateNotesReadSchema>} NotesData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.ts").peopleReadSchema>} ListData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.ts").candidateReadSchema>} CandidateData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-people.ts").candidateNotesReadSchema>} NotesData */
 /** One person of the need as PEOPLE_JSON writes it: the row's own fields, before the rank, the status and the counts.
     @typedef {Pick<ListData["rows"][number], "person" | "reasonLine" | "score" | "marks" | "sources" | "decision" | "stage" | "lastContactAt" |
       "lastContactBy" | "sample" | "decisionReason" | "decisionBy" | "decisionAt" | "traits" | "factorMarks" | "crm"> & {

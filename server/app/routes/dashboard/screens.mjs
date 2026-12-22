@@ -11,7 +11,7 @@ import {
   dashABuildReadSchema,
   dashAReviewReadSchema,
   DASH_FIGURE_RE
-} from "../../../../src/contracts/screens/api-dashboard.mjs";
+} from "../../../../src/contracts/screens/api-dashboard.ts";
 import { readDashA } from "../../usecases/dashboard/read-dash-a.mjs";
 import { readDashADrill } from "../../usecases/dashboard/read-dash-a-drill.mjs";
 import { readDashABuild } from "../../usecases/dashboard/read-dash-a-build.mjs";

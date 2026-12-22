@@ -6,7 +6,7 @@
 
 <p align="center">Open source. Free to self host. Works with any CRM.</p>
 
-<p align="center">MIT licence &nbsp;·&nbsp; Node 22 or later &nbsp;·&nbsp; No API key needed to start</p>
+<p align="center">MIT licence &nbsp;·&nbsp; Node 22.18 or later &nbsp;·&nbsp; No API key needed to start</p>
 
 ## What is it, and who is it for
 
@@ -32,7 +32,7 @@ For the builder who forks it: every outside service sits behind a connector you 
 
 Two ways. Both start on an invented sample agency, with no key.
 
-**With a container tool.** You need Node 22 or later and Docker or Podman, running.
+**With a container tool.** You need Node 22.18 or later and Docker or Podman, running.
 
 ```bash
 pnpm run up
@@ -40,7 +40,7 @@ pnpm run up
 
 The first start writes its secrets into `.env` (git ignores it; the values are never printed), starts the app and a Postgres 17 from `docker-compose.yml`, runs the database steps and the sample seed, then prints `Moonshine is open at http://localhost:4000`. Stop it with `pnpm run up --down`; the data stays in its volume.
 
-**With your own Postgres.** You need Node 22 or later and a Postgres server.
+**With your own Postgres.** You need Node 22.18 or later and a Postgres server.
 
 ```bash
 pnpm install

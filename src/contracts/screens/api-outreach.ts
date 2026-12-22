@@ -1,6 +1,5 @@
 // Moonshine contracts, lane api-outreach: the payloads of the screens `outreach` and `outreach-send`,
 // and the shapes of the AI task `app-write-message` (no shared file holds them yet: see the handoff).
-// Regenerate after an edit: node src/contracts/scripts/gen.mjs --file screens/api-outreach.mjs
 import { z } from "zod";
 import {
   idSchema,
@@ -16,9 +15,9 @@ import {
   SOURCE_KINDS,
   CONNECTION_STATES,
   PRODUCTS
-} from "../base.mjs";
-import { markSchema } from "../records.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { markSchema } from "../records.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const languageSchema = z.enum(LANGUAGES);
 const languageNameSchema = z.enum(["English", "French", "Dutch"]);

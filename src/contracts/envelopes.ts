@@ -26,16 +26,15 @@ import {
   ONBOARDING_STATUSES,
   CONNECTION_STATES,
   ALERT_KINDS,
-  PARTNER_PERMISSIONS,
+  type PARTNER_PERMISSIONS,
   factorSchema
-} from "./base.mjs";
-import { screenIdSchema } from "./screens.mjs";
-import { listStateSchema, preferenceSchema } from "./records.mjs";
-/** @typedef {import('./base.mjs').JsonValue} JsonValue */
+} from "./base.ts";
+import { screenIdSchema } from "./screens.ts";
+import { listStateSchema, preferenceSchema } from "./records.ts";
 
 // ---- Error ----
 
-export const ERROR_CODES = /** @type {const} */ ([
+export const ERROR_CODES = [
   "invalid",
   "unauthenticated",
   "forbidden",
@@ -44,9 +43,9 @@ export const ERROR_CODES = /** @type {const} */ ([
   "refused",
   "unavailable",
   "internal"
-]);
+] as const;
 /** HTTP status per error code. */
-export const ERROR_STATUS = /** @type {const} */ ({
+export const ERROR_STATUS = {
   invalid: 400,
   unauthenticated: 401,
   forbidden: 403,
@@ -55,7 +54,7 @@ export const ERROR_STATUS = /** @type {const} */ ({
   refused: 422,
   unavailable: 503,
   internal: 500
-});
+} as const;
 /** The one error shape. `field` names the input field at fault, or null. `message` is shown to the person as is. */
 export const apiErrorSchema = z
   .object({ code: z.enum(ERROR_CODES), message: filledTextSchema, field: z.string().nullable() })
@@ -72,11 +71,8 @@ export const screenReadEnvelopeSchema = z
   .object({ screen: screenIdSchema, at: isoTimeSchema, data: jsonValueSchema })
   .strict();
 /** Build the read schema of one screen from its payload schema. */
-/**
- * @template {z.ZodTypeAny} D
- * @param {D} data
- */
-export const screenReadSchema = data => z.object({ screen: screenIdSchema, at: isoTimeSchema, data }).strict();
+export const screenReadSchema = <D extends z.ZodTypeAny>(data: D) =>
+  z.object({ screen: screenIdSchema, at: isoTimeSchema, data }).strict();
 
 // ---- Actions ----
 
@@ -89,21 +85,20 @@ const decisionInput = z.discriminatedUnion("kind", [
     .strict(),
   z.object({ needId: idSchema, personId: idSchema, kind: z.literal("skip"), reason: filledTextSchema }).strict()
 ]);
-/**
- * @template {z.ZodRawShape} T
- * @param {T} shape
- */
-const o = shape => z.object(shape).strict();
+const o = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();
 
 /**
- * @template {z.ZodTypeAny} T
- * @param {string} record the data-map record the action writes (the end of its name)
- * @param {readonly string[]} screens the screens whose read changes
- * @param {boolean} undoable
- * @param {null | typeof PARTNER_PERMISSIONS[number]} permission partner-only group, or null (Member and partner)
- * @param {T} input
+ * @param record the data-map record the action writes (the end of its name)
+ * @param screens the screens whose read changes
+ * @param permission partner-only group, or null (Member and partner)
  */
-const act = (record, screens, undoable, permission, input) => ({ record, screens, undoable, permission, input });
+const act = <T extends z.ZodTypeAny>(
+  record: string,
+  screens: readonly string[],
+  undoable: boolean,
+  permission: null | (typeof PARTNER_PERMISSIONS)[number],
+  input: T
+) => ({ record, screens, undoable, permission, input });
 
 /** The closed list of actions a click or the assistant may run. Name = `<verb>-<record>`. */
 export const ACTIONS = {
@@ -434,9 +429,8 @@ export const ACTIONS = {
     o({ name: filledTextSchema, needId: idSchema.nullable(), workspacePath: filledTextSchema })
   )
 };
-/** @typedef {keyof typeof ACTIONS} ActionNameKey */
-/** @param {string} name @returns {name is ActionNameKey} */
-const isActionName = name => Object.hasOwn(ACTIONS, name);
+export type ActionNameKey = keyof typeof ACTIONS;
+const isActionName = (name: string): name is ActionNameKey => Object.hasOwn(ACTIONS, name);
 export const ACTION_NAMES = Object.keys(ACTIONS).filter(isActionName);
 export const actionNameSchema = z.enum(ACTION_NAMES);
 
@@ -464,30 +458,15 @@ export const actionResultSchema = z.discriminatedUnion("ok", [
     .strict(),
   z.object({ ok: z.literal(false), action: actionNameSchema, error: apiErrorSchema }).strict()
 ]);
-/**
- * @template {z.ZodType} S
- * @param {S} schema
- * @param {unknown} input
- */
-const safeParseWith = (schema, input) => schema.safeParse(input);
-/**
- * Parse one action's input; never coerces.
- * @template {ActionNameKey} N
- * @param {N} name
- * @param {unknown} input
- * @returns {z.ZodSafeParseResult<z.output<(typeof ACTIONS)[N]["input"]>>}
- */
-export const parseActionInput = (name, input) => safeParseWith(ACTIONS[name].input, input);
+/** The same table, said name by name, so the input of one action keeps its own type. */
+const INPUTS: { [N in ActionNameKey]: { input: z.ZodType<z.output<(typeof ACTIONS)[N]["input"]>> } } = ACTIONS;
+/** Parse one action's input; never coerces. */
+export const parseActionInput = <N extends ActionNameKey>(name: N, input: unknown) =>
+  INPUTS[name].input.safeParse(input);
 
 // ---- Live stream ----
 
-/**
- * @template {string} N
- * @template {z.ZodRawShape} P
- * @param {N} name
- * @param {P} payload
- */
-const ev = (name, payload) =>
+const ev = <N extends string, P extends z.ZodRawShape>(name: N, payload: P) =>
   z
     .object({
       seq: z.number().int().positive(),
@@ -532,7 +511,7 @@ export const streamEventSchema = z.discriminatedUnion("event", [
   }),
   ev("alert.raised", { alertId: idSchema, kind: z.enum(ALERT_KINDS) })
 ]);
-export const STREAM_EVENT_NAMES = /** @type {const} */ ([
+export const STREAM_EVENT_NAMES = [
   "heartbeat",
   "record.changed",
   "pipeline-entry.moved",
@@ -546,7 +525,7 @@ export const STREAM_EVENT_NAMES = /** @type {const} */ ([
   "campaign-run.finished",
   "search-job.progress",
   "alert.raised"
-]);
+] as const;
 export const HEARTBEAT_SECONDS = 15;
 
 // ---- Test twin (only with APP_TWIN=1; 404 otherwise) ----
@@ -602,13 +581,13 @@ export const crmWriteResultSchema = z
 /** undoRecord succeeds inside this many minutes after recordedAt, and is refused after. */
 export const CRM_UNDO_MINUTES = 5;
 /** True when an undo of a record made at `recordedAt` is still allowed at `now`. */
-export const crmUndoAllowed = (/** @type {string} */ recordedAt, /** @type {string} */ now) =>
+export const crmUndoAllowed = (recordedAt: string, now: string) =>
   Date.parse(now) - Date.parse(recordedAt) <= CRM_UNDO_MINUTES * 60_000 && Date.parse(now) >= Date.parse(recordedAt);
 
 // ---- Shared numbers: one definition each, one query each ----
 
 /** Each figure shown in more than one place. Computed at read from its table; never stored as a count. */
-export const SHARED_NUMBERS = /** @type {const} */ ({
+export const SHARED_NUMBERS = {
   "stage-count": {
     from: "pipeline_entry",
     lane: "api-pipeline",
@@ -650,7 +629,7 @@ export const SHARED_NUMBERS = /** @type {const} */ ({
     lane: "api-inbox",
     definition: "Threads owned by the member, status open, whose latest message has direction in."
   }
-});
+} as const;
 
 // ---- Escaping ----
 
@@ -659,7 +638,7 @@ export const SHARED_NUMBERS = /** @type {const} */ ({
  * React renders it as a text child. Code that builds HTML as a string (a PDF, a mail body, an SSE log line)
  * passes every such value through escapeHtml. dangerouslySetInnerHTML is never used on record text.
  */
-export const escapeHtml = (/** @type {string} */ text) =>
+export const escapeHtml = (text: string) =>
   text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

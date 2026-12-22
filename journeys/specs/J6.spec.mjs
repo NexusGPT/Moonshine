@@ -239,7 +239,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   // an open request: state 5 "Open" (0 and 5 are the open states of the CRM connector's codes; 1 is not open)
   // the newest request comes first in the list (the copy sorts by the date the CRM received it): Platform engineer is the newer one
   await plant.rows("crm_opportunity", [
-    // state 5: an open request of the CRM (OPEN_OPPORTUNITY_STATES, 0 and 5, of src/contracts/crm-connector.mjs)
+    // state 5: an open request of the CRM (OPEN_OPPORTUNITY_STATES, 0 and 5, of src/contracts/crm-connector.ts)
     {
       crm_id: String(oppA),
       title: "Platform engineer",

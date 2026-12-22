@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 /** @import { Entry } from "./files.mjs" */
 import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
 import contract from "../../../server/connectors/contracts/crm.mjs";
-import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelopes.mjs";
+import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelopes.ts";
 import { matchesAllWords } from "./lib/fold.mjs";
 import { readFiles, historyOf } from "./files.mjs";
 import { VIEWS } from "./views.mjs";

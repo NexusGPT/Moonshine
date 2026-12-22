@@ -17,7 +17,7 @@ import {
   inboxReadSchema,
   inboxMailReadSchema,
   candidateConversationReadSchema
-} from "../../../../../src/contracts/screens/api-inbox.mjs";
+} from "../../../../../src/contracts/screens/api-inbox.ts";
 
 const LENA = "member-lena";
 const RUBEN = "member-ruben";

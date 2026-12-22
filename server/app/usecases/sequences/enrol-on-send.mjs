@@ -13,7 +13,7 @@
    Out: { enrolment, sequenceId, created } or null (no need). Sends nothing. */
 
 /** @import { Queryable, Rows } from "../../db/database.mjs" */
-import { sequenceEnrolmentSchema } from "../../../../src/contracts/index.mjs";
+import { sequenceEnrolmentSchema } from "../../../../src/contracts/index.ts";
 import { DEFAULT_SEQUENCE, IDS, TIME_ZONE } from "./constants.mjs";
 
 const SEQUENCE_SQL = `select s.id, s.default_delay_days from sequence s where s.need_id = $1 order by s.id limit 1`;

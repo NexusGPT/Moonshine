@@ -17,8 +17,8 @@ import {
   PRODUCTS,
   CONNECTION_STATES,
   DRAFT_STATUSES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 /** The person shown in a row or a pane: name parts, headline, place. */
 export const inboxPersonSchema = z

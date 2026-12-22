@@ -1,8 +1,8 @@
 /* The actions of connected accounts: connect-connection (a sign-in link), test-connection. */
 
 /** @import { Ctx } from "../../router.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
-import { ACTIONS, actionResultSchema, parseActionInput } from "../../../../src/contracts/index.mjs";
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
+import { ACTIONS, actionResultSchema, parseActionInput } from "../../../../src/contracts/index.ts";
 import { requestSignIn, testConnection } from "../../usecases/connections/index.mjs";
 import { deps, ports } from "./_deps.mjs";
 import { requireMember, actionFailed, isoNow, originOf } from "./_http.mjs";

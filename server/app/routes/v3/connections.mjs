@@ -16,7 +16,7 @@
 import { resolveCaller } from "../../identity/caller.mjs";
 import { faultOf } from "../../db/database.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
-import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
+import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import {
   masterSecret,
   open as openBox,

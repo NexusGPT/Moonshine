@@ -8,7 +8,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.mjs").clientReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-need.ts").clientReadSchema>} Data */
 import { ISO } from "./sql-fragments.mjs";
 import { CLIENT_NOTES_JSON, CLIENT_PIPELINE } from "./read-need-criteria-screen.mjs";
 import { titleOf } from "./derive.mjs";

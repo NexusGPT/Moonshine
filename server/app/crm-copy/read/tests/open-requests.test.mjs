@@ -11,10 +11,10 @@ import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
 import { createFakeCrm } from "../../tests/fake-crm.mjs";
 import { ensureCrmCopy } from "../../schema.mjs";
 import { plain } from "../../common.mjs";
-import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.mjs";
+import { OPEN_OPPORTUNITY_STATES } from "../../../../../src/contracts/crm-connector.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } from "./_call.mjs";
-import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.mjs";
+import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 process.env.APP_PDL_LIVE_FILE = "/nonexistent/switch";

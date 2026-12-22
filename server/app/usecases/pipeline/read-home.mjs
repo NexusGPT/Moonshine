@@ -21,11 +21,11 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Me, Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.mjs").homeReadSchema>} HomeData */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-pipeline.ts").homeReadSchema>} HomeData */
 import { SCOPE_CTES, iso, needTitle } from "../dashboard/scope-sql.mjs";
 import { WEEK_CTE, INFORCE_CTE, MOVES_CTE, memberRowsCte, DEFAULT_INTERVIEW_TARGET } from "../team/sql-parts.mjs";
-import { STAGES, PRODUCTS } from "../../../../src/contracts/base.mjs";
-import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
+import { STAGES, PRODUCTS } from "../../../../src/contracts/base.ts";
+import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.ts";
 
 const SQL = `with ${SCOPE_CTES}, ${WEEK_CTE}, ${INFORCE_CTE}, ${MOVES_CTE}, ${memberRowsCte("i.team_id = $3::text")},
 mine as (select * from pipeline_entry x

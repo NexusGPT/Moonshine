@@ -6,8 +6,8 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").compareReadSchema>} Data */
-import { COMPARE_MAX } from "../../../../src/contracts/screens/api-campaigns.mjs";
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.ts").compareReadSchema>} Data */
+import { COMPARE_MAX } from "../../../../src/contracts/screens/api-campaigns.ts";
 import { NEED_TITLE, NEW_SINCE_CTE, LATEST_DECISION_CTE } from "./sql-parts.mjs";
 import { MARKS_JSON } from "./marks-sql.mjs";
 import { CampaignRefusal } from "./refusal.mjs";

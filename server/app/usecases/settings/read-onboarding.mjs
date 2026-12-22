@@ -9,11 +9,11 @@
    `not connected`. */
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
-import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+import { PRODUCTS } from "../../../../src/contracts/index.ts";
 /** @import { MeRow } from "./me.mjs" */
 /** @import { Payload } from "../types.ts" */
 /** @import { Preference } from "../../../../src/contracts/types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.mjs").onboardingReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-settings.ts").onboardingReadSchema>} Data */
 import { ME_CTE, PERSON_COLUMNS, PARTNER_JOIN, personBlock, accessOf } from "./me.mjs";
 import { DEFAULT_PREFERENCE, ONBOARDING_STEPS } from "./constants.mjs";
 

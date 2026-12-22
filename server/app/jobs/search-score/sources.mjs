@@ -7,7 +7,7 @@
    Every person carries `sample: true` and a `source` kind. A profile's `key` is its person id. */
 
 import { castPeople } from "../../seed/builders/people.mjs";
-import { createCrmPort } from "../../../../src/contracts/crm-connector.mjs";
+import { createCrmPort } from "../../../../src/contracts/crm-connector.ts";
 
 /** @import { Database } from "../../db/database.mjs" */
 /** @import { Person, CrmAdapter } from "../../../../src/contracts/types.ts" */

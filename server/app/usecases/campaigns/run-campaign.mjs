@@ -16,7 +16,7 @@
 /** @import { Publish } from "../types.ts" */
 /** @import { Steps } from "../../jobs/search-score/steps.mjs" */
 import { startSearchJob, jobEnded } from "../../jobs/search-score/index.mjs";
-import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.ts";
 import { dayIn } from "./clock.mjs";
 /** @import { Rows } from "../../db/database.mjs" */
 import { openRun, failRun, takeNeedPeople, poolRun, campaignMemberIds } from "./run-store.mjs";

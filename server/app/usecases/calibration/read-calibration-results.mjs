@@ -1,5 +1,5 @@
 // Use case: the payload of the screen `calibration-results` (what counts, who moves) for one need.
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 import { orderPeople, markCounts } from "../../domain/ranking/order.mjs";
 import { readNeedData } from "./read-need-data.mjs";
 import { fitLevels, readDifferently } from "./fit-levels.mjs";

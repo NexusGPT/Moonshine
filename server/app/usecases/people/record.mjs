@@ -10,7 +10,7 @@
 /** @import { ListRaw, RecordRaw } from "./read-statement.mjs" */
 import { listPayload } from "./read-people.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
-import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.ts";
 import { productName } from "../../../settings/load.mjs";
 
 /** @param {ListRaw & RecordRaw} raw @param {string | null} needId */

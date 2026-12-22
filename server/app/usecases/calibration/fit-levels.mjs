@@ -1,6 +1,6 @@
 // Fit the factor levels of one need from its answers. Pure: the calibration domain, used as built.
 import { fitWeights, mapLevels, levelForWeight, latestAnswers } from "../../domain/calibration/index.mjs";
-import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { FACTORS } from "../../../../src/contracts/index.ts";
 
 /** The people as the calibration domain reads them. */
 export const domainPeople = (/** @type {import('./read-need-data.mjs').PersonRow[]} */ people) =>

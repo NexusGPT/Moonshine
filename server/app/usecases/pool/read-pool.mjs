@@ -9,7 +9,7 @@
    Out: the `pool` payload (poolPayloadSchema). */
 
 import { POOL_CTES, LINE_JSON, fold } from "./sql-parts.mjs";
-import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
+import { SOURCE_KINDS } from "../../../../src/contracts/index.ts";
 
 const TAB_SQL = `(
   $3 = 'all'

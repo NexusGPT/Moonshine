@@ -2,7 +2,7 @@
    `p` is crm_person. The same WHERE serves the page, the count, the views and the facets, so they cannot disagree. */
 
 import { params, todayIso, plusDays } from "./common.mjs";
-import { experienceOf, yearsTotal } from "../../../../src/contracts/crm-connector.mjs";
+import { experienceOf, yearsTotal } from "../../../../src/contracts/crm-connector.ts";
 
 const ISO_DAY = `'^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$'`;
 const AVAIL = "coalesce(p.real_availability, p.availability)";

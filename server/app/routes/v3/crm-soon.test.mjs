@@ -8,8 +8,8 @@ import { Socket } from "node:net";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
 /** @import { Ctx } from "../../router.mjs" */
 import { routes } from "./crm.mjs";
-import { wireCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
-import { readPeople } from "../../../../src/contracts/crm-connector.mjs";
+import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
+import { readPeople } from "../../../../src/contracts/crm-connector.ts";
 
 const PATH = "/api/v3/crm/people";
 const env = { ...process.env };

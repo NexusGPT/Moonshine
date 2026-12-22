@@ -7,8 +7,8 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { ConnectionRow } from "./read-connections.mjs" */
-import { connectionsTeamPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
-import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+import { connectionsTeamPayloadSchema } from "../../../../src/contracts/screens/api-connections.ts";
+import { PRODUCTS } from "../../../../src/contracts/index.ts";
 import { NEEDS_SIGN_IN } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 

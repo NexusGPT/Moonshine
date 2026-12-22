@@ -23,7 +23,7 @@
 /** @import { Entry } from "../usecases/outreach/opt-out-outbox.mjs" */
 import { faultOf } from "../db/database.mjs";
 import { handleOfValue } from "../found/identity.mjs";
-import { crmMode } from "../../../src/contracts/crm-connector.mjs";
+import { crmMode } from "../../../src/contracts/crm-connector.ts";
 import { JOB_WRITER } from "./docs.mjs";
 import { recordSaidNo, readOutbox, setEntry } from "../usecases/outreach/opt-out-outbox.mjs";
 

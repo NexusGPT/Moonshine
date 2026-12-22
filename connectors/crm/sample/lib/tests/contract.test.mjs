@@ -13,7 +13,7 @@ import {
   crmWriteResultSchema,
   apiErrorSchema,
   CRM_UNDO_MINUTES
-} from "../../../../../src/contracts/index.mjs";
+} from "../../../../../src/contracts/index.ts";
 
 const harnessUrl = process.env.CRM_HARNESS
   ? pathToFileURL(process.env.CRM_HARNESS).href

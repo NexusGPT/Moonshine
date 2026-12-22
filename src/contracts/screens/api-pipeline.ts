@@ -12,23 +12,23 @@ import {
   PRODUCTS,
   CONNECTION_STATES,
   ONBOARDING_STATUSES
-} from "../base.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const count = z.number().int().nonnegative();
 const nullableText = z.string().nullable();
 const nameRef = z.object({ id: idSchema, name: filledTextSchema }).strict();
 
 /** Scopes of the pipeline reads: the caller, the caller's team, every member. Default `me`. */
-export const PIPELINE_SCOPES = /** @type {const} */ (["me", "team", "all"]);
+export const PIPELINE_SCOPES = ["me", "team", "all"] as const;
 /** Days without a move after which a card is stuck (J21.1 "no move for 7 days"). */
 export const STUCK_DAYS = 7;
 /** Signed choice 12: at most two people presented per client request (need). */
 export const PRESENTED_MAX = 2;
 /** The refusal of a third presentation: the contract word, after the drawing's "Two profiles at most." */
 export const THIRD_PRESENTATION_REFUSAL = "Two profiles at most. Ask the client for a third place";
-/** The test id part of each stage column: `pipeline-column-<key>`. @type {Record<typeof STAGES[number], string>} */
-export const STAGE_KEYS = {
+/** The test id part of each stage column: `pipeline-column-<key>`. */
+export const STAGE_KEYS: Record<(typeof STAGES)[number], string> = {
   Sourced: "sourced",
   Contacted: "contacted",
   Replied: "replied",

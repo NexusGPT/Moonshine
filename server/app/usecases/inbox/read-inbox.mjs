@@ -1,7 +1,7 @@
 /* Use case: the Inbox feed (screen `inbox`) in ONE statement: every thread the caller may read and
    every application (applications reach every member), newest activity first, the counts per source,
    the caller's accounts, and the open thread or application. $5 open thread id, $6 open application id. */
-import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
+import { SOURCE_KINDS } from "../../../../src/contracts/index.ts";
 import {
   VISIBLE_THREADS,
   contactJson,

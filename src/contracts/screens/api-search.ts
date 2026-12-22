@@ -1,5 +1,5 @@
 // Moonshine contracts, lane api-search: the payloads of the screens palette, shortcuts, alerts, feedback, failures.
-// Owned by the api-search lane. After an edit: node src/contracts/scripts/gen.mjs --file screens/api-search.mjs
+// Owned by the api-search lane.
 import { z } from "zod";
 import {
   idSchema,
@@ -12,9 +12,9 @@ import {
   PRODUCTS,
   CONNECTION_STATES,
   NEED_STATUSES
-} from "../base.mjs";
-import { screenIdSchema } from "../screens.mjs";
-import { screenReadSchema } from "../envelopes.mjs";
+} from "../base.ts";
+import { screenIdSchema } from "../screens.ts";
+import { screenReadSchema } from "../envelopes.ts";
 
 const nullableText = z.string().nullable();
 /** A place a row opens: a screen and, when it opens on one record, that record's id. */
@@ -22,7 +22,7 @@ export const searchTargetSchema = z.object({ screen: screenIdSchema, id: idSchem
 
 // ---- palette: one search over needs and people ----
 
-export const PALETTE_SCOPES = /** @type {const} */ (["all", "people", "needs", "commands"]);
+export const PALETTE_SCOPES = ["all", "people", "needs", "commands"] as const;
 export const paletteGoSchema = z
   .object({ label: filledTextSchema, keys: z.string(), detail: z.string(), open: searchTargetSchema })
   .strict();
@@ -137,7 +137,7 @@ export const alertsReadSchema = screenReadSchema(
 
 // ---- feedback: toasts, the confirm box, the banner ----
 
-export const TOAST_KINDS = /** @type {const} */ (["done", "saved", "warning", "failure"]);
+export const TOAST_KINDS = ["done", "saved", "warning", "failure"] as const;
 export const toastRuleSchema = z
   .object({
     kind: z.enum(TOAST_KINDS),
@@ -201,7 +201,7 @@ export const feedbackReadSchema = screenReadSchema(
 
 // ---- failures: what still works and what to do ----
 
-export const FAILURE_KINDS = /** @type {const} */ (["offline", "session", "notfound", "noaccess", "crash", "update"]);
+export const FAILURE_KINDS = ["offline", "session", "notfound", "noaccess", "crash", "update"] as const;
 export const failureCardSchema = z
   .object({
     kind: z.enum(FAILURE_KINDS),

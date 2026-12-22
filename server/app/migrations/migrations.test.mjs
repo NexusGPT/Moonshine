@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { createRequire } from "node:module";
-import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.mjs";
+import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.ts";
 import { checkTarget, listScripts } from "./runner.mjs";
 import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 

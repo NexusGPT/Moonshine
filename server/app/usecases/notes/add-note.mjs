@@ -15,7 +15,7 @@
 import { randomUUID } from "node:crypto";
 import { raiseAlert } from "../settings/index.mjs";
 import { PeopleRefusal } from "../people/refusal.mjs";
-import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.ts";
 import { productName } from "../../../settings/load.mjs";
 
 /** @type {Record<"person" | "client" | "thread", string>} */

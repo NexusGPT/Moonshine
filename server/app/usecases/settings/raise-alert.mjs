@@ -13,7 +13,7 @@
 /** @import { Alert, Preference } from "../../../../src/contracts/types.ts" */
 /** @import { Publish } from "../types.ts" */
 import { randomUUID } from "node:crypto";
-import { alertSchema } from "../../../../src/contracts/index.mjs";
+import { alertSchema } from "../../../../src/contracts/index.ts";
 import { DEFAULT_PREFERENCE, DEFAULT_TIME_ZONE } from "./constants.mjs";
 import { heldUntil } from "./alert-hold.mjs";
 import { isoSeconds } from "./clock.mjs";

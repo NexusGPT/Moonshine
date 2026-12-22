@@ -5,13 +5,13 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { STAGES } from "../../../../../src/contracts/base.mjs";
+import { STAGES } from "../../../../../src/contracts/base.ts";
 import {
   dashAReadSchema,
   dashADrillReadSchema,
   dashABuildReadSchema,
   dashAReviewReadSchema
-} from "../../../../../src/contracts/screens/api-dashboard.mjs";
+} from "../../../../../src/contracts/screens/api-dashboard.ts";
 import { scratch, serve, call } from "./_harness.mjs";
 
 const LENA = "member-lena";

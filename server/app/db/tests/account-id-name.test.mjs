@@ -3,7 +3,7 @@
    only. No database: the contract's reader and the database layer's name bridge (server/app/db/names.mjs). Invented values. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStoredConnection, connectionSchema } from "../../../../src/contracts/records.mjs";
+import { readStoredConnection, connectionSchema } from "../../../../src/contracts/records.ts";
 import { wireToColumns, rowToWire } from "../names.mjs";
 
 const OLD = {

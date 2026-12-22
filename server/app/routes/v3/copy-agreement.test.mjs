@@ -27,7 +27,7 @@ import { ApiError } from "../../router.mjs";
 import { routes as copyRoutes } from "./crm-copy.mjs";
 import { routes as crmRoutes } from "./crm.mjs";
 import { routes as bootRoutes } from "./boot.mjs";
-import { wireCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
+import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { readdirSync, statSync } from "node:fs";
 import { savePersonFile } from "../../files/person-files.mjs";
 import * as logos from "../../logos/logos.mjs";

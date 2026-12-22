@@ -7,8 +7,8 @@
 /** What a team use case answers: what changed, who to tell, and the parts a member reads once.
     @typedef {{ changes: { record: string, id: string }[], touched: string[], events?: { to: string, event: { event: string, payload: object } }[],
       undoId?: string | null, once?: unknown, afterCommit?: () => Promise<unknown>, afterCommitFailed?: string }} Out */
-import { ACTIONS, actionResultSchema } from "../../../../src/contracts/index.mjs";
-import { TEAM_LANE_ACTIONS } from "../../../../src/contracts/screens/api-team.mjs";
+import { ACTIONS, actionResultSchema } from "../../../../src/contracts/index.ts";
+import { TEAM_LANE_ACTIONS } from "../../../../src/contracts/screens/api-team.ts";
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { nowIso } from "../../usecases/team/write.mjs";

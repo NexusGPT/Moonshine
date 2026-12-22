@@ -14,7 +14,7 @@
    Out: the `pool-merge` payload (poolMergePayloadSchema). */
 
 import { POOL_CTES, fold, iso, day } from "./sql-parts.mjs";
-import { MERGE_FACTS, CRM_FACTS, MERGE_UNDO_MINUTES } from "../../../../src/contracts/screens/api-pool.mjs";
+import { MERGE_FACTS, CRM_FACTS, MERGE_UNDO_MINUTES } from "../../../../src/contracts/screens/api-pool.ts";
 
 const LINKEDIN_KINDS = ["campaign search", "LinkedIn inbound", "LinkedIn job post"];
 

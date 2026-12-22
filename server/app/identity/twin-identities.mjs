@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { twinIdentitiesResponseSchema } from "../../../src/contracts/index.mjs";
+import { twinIdentitiesResponseSchema } from "../../../src/contracts/index.ts";
 import { ApiError } from "../router.mjs";
 import { faultOf } from "../db/database.mjs";
 import { TWIN_IDENTITIES_FILE } from "./constants.mjs";

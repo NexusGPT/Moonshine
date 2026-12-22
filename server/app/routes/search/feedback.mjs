@@ -3,8 +3,8 @@
    one draft (usecases/search/read-feedback.mjs). */
 
 /** @import { Ctx } from "../../router.mjs" */
-import { idSchema } from "../../../../src/contracts/index.mjs";
-import { feedbackReadSchema } from "../../../../src/contracts/screens/api-search.mjs";
+import { idSchema } from "../../../../src/contracts/index.ts";
+import { feedbackReadSchema } from "../../../../src/contracts/screens/api-search.ts";
 import { readFeedback } from "../../usecases/search/read-feedback.mjs";
 import { signedInMember, screenRead } from "./_screen.mjs";
 

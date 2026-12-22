@@ -2,7 +2,7 @@
    membership in force (latest effective_from on or before today, a move counts from its
    effective date) and its team. Scoped by the caller's own identity: it can return no one else. */
 
-import { memberSchema, teamSchema, roleSchema } from "../../../src/contracts/index.mjs";
+import { memberSchema, teamSchema, roleSchema } from "../../../src/contracts/index.ts";
 
 /** @import { Member } from "../../../src/contracts/types.ts" */
 /** The person of an identity: role and team are null when no membership is in force, or its team row is missing.

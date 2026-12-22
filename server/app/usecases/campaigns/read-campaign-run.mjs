@@ -6,7 +6,7 @@
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
 /** @import { Payload } from "../types.ts" */
-/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.mjs").campaignRunReadSchema>} Data */
+/** @typedef {Payload<typeof import("../../../../src/contracts/screens/api-campaigns.ts").campaignRunReadSchema>} Data */
 import { RUN_JSON, CAMPAIGN_NAME, NEW_SINCE_CTE, LATEST_DECISION_CTE, iso } from "./sql-parts.mjs";
 import { CampaignRefusal } from "./refusal.mjs";
 

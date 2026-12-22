@@ -6,11 +6,11 @@
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
 /** @import { Database, Queryable } from "../../db/database.mjs" */
-/** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
+/** @import { ActionNameKey } from "../../../../src/contracts/index.ts" */
 /** What a campaign use case is given. @template {ActionNameKey} N
     @typedef {{ memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string, nowDate: Date, db: Database }} Args */
 /** What it answers: the changes, and the record event to publish. @typedef {{ changes: unknown, event?: { record: string, id: string } }} Out */
-import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.ts";
 import { requireRole } from "../../identity/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { CampaignRefusal } from "../../usecases/campaigns/refusal.mjs";

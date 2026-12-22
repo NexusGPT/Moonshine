@@ -1,7 +1,7 @@
 /* The measures a tile can show: which splits each takes, the chart Moonshine proposes and why.
    The words come from the contract (DASH_MEASURES, DASH_SPLITS); this file adds the rules. */
 
-import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.ts";
 
 /**
  * measure -> { splits (null = no split allowed), proposedSplit, proposedChart, why }

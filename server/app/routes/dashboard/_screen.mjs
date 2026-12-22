@@ -4,8 +4,8 @@
 
 /** @import { Ctx } from "../../router.mjs" */
 import { requireRole } from "../../identity/index.mjs";
-import { screenApiFor } from "../../../../src/contracts/screens.mjs";
-import { DASH_SCOPES } from "../../../../src/contracts/screens/api-dashboard.mjs";
+import { screenApiFor } from "../../../../src/contracts/screens.ts";
+import { DASH_SCOPES } from "../../../../src/contracts/screens/api-dashboard.ts";
 
 /** Now as ISO UTC without milliseconds. */
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");

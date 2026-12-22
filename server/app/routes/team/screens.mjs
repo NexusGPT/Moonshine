@@ -7,13 +7,13 @@
 
 /** @import { MemberPerson } from "../../identity/person.mjs" */
 /** @import { Ctx } from "../../router.mjs" */
-import { idSchema } from "../../../../src/contracts/index.mjs";
+import { idSchema } from "../../../../src/contracts/index.ts";
 import {
   teamReadSchema,
   teamsReadSchema,
   memberReadSchema,
   rulesReadSchema
-} from "../../../../src/contracts/screens/api-team.mjs";
+} from "../../../../src/contracts/screens/api-team.ts";
 import { RULE_REASONS } from "../../domain/ranking/constants.mjs";
 import { requireRole } from "../../identity/index.mjs";
 import { nowIso } from "../../usecases/team/write.mjs";

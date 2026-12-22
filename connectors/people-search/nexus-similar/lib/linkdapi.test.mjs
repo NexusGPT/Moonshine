@@ -4,7 +4,7 @@ import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createLinkdapi, handleOf, ACTIONS } from "./index.mjs";
 import { LinkdapiError } from "./classify.mjs";
-import { executeFirmTool } from "../../../../src/contracts/crm-connector.mjs";
+import { executeFirmTool } from "../../../../src/contracts/crm-connector.ts";
 
 const TOOL = "tool-invented-7",
   CRED = "cred-invented-7";

@@ -9,7 +9,7 @@
 /** @import { PeopleArgs } from "./read-statement.mjs" */
 import { readPeopleData } from "./read-statement.mjs";
 import { listPayload } from "./read-people.mjs";
-import { PEOPLE_STATUSES, PEOPLE_STAGES } from "../../../../src/contracts/screens/api-people.mjs";
+import { PEOPLE_STATUSES, PEOPLE_STAGES } from "../../../../src/contracts/screens/api-people.ts";
 
 export const FACT_FIELDS = [
   ["name", "Name"],

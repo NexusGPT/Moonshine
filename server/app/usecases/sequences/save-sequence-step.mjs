@@ -9,7 +9,7 @@
 /** @import { Database, Queryable, Rows } from "../../db/database.mjs" */
 /** @import { ActionInput } from "../types.ts" */
 /** @import { Change, SequenceStep } from "../../../../src/contracts/types.ts" */
-import { sequenceStepSchema } from "../../../../src/contracts/index.mjs";
+import { sequenceStepSchema } from "../../../../src/contracts/index.ts";
 import { SequenceError } from "./errors.mjs";
 import { IDS, SAY } from "./constants.mjs";
 

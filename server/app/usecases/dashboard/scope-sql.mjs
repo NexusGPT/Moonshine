@@ -11,7 +11,7 @@
    - waiting: ldo rows of kind keep with no team_decision row for that need and person
             (the seed's reading of "waiting for a team decision", seed handoff finding 4). */
 
-/** @typedef {(typeof import("../../../../src/contracts/screens/api-dashboard.mjs").DASH_SCOPES)[number]} Scope */
+/** @typedef {(typeof import("../../../../src/contracts/screens/api-dashboard.ts").DASH_SCOPES)[number]} Scope */
 /** @import { Me } from "../types.ts" */
 
 export const SCOPE_CTES = `

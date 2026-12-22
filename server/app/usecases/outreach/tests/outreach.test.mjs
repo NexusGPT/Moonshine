@@ -25,7 +25,7 @@ import { useStepRunner } from "../write-step.mjs";
 import { readOutreach } from "../read-outreach.mjs";
 import { readOutreachSend } from "../read-outreach-send.mjs";
 import { withSignature } from "../write-drafts.mjs";
-import { writeMessageInputSchema } from "../../../../../src/contracts/screens/api-outreach.mjs";
+import { writeMessageInputSchema } from "../../../../../src/contracts/screens/api-outreach.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "../../../routes/outreach");
