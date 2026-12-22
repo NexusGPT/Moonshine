@@ -118,7 +118,7 @@ export function partnerOf(person, byId) {
   return null;
 }
 
-/** @param {{ execute: any }} deps @param {{ callerEmail?: string | null }} [opts] the email of the caller's session
+/** @param {{ execute: import("../call.mjs").Execute }} deps @param {{ callerEmail?: string | null }} [opts] the email of the caller's session
     @returns {Promise<{ total: number, people: object[], teams: object[] }>} */
 export async function readTeam(deps, { callerEmail = null } = {}) {
   const seen = new Map();

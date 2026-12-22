@@ -167,7 +167,7 @@ test("a refusal of the tool throws a ConnectorError with the contract's word", a
   };
   await assert.rejects(
     findLogo({ company: "Brivane" }, { execute: standIn(thrown).execute, fetchPicture: async () => null }),
-    e => e.code === "rate-limited"
+    { code: "rate-limited" }
   );
 });
 
@@ -185,7 +185,7 @@ test("with no live setting the connector answers from the recorded invented repl
 
 test("the input is checked: an empty company is ConnectorError invalid", async () => {
   const c = await create({ env: {} });
-  await assert.rejects(c.find({ company: "" }), e => e.code === "invalid");
+  await assert.rejects(c.find({ company: "" }), { code: "invalid" });
 });
 
 test("connect.test with no live setting answers failed with a reason, and calls nothing", async () => {

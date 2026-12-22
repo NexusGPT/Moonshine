@@ -13,7 +13,7 @@
    Guide: docs/connectors/people-search.md. */
 
 import { z } from "zod";
-import { id, maybeText, position, language } from "./_shapes.mjs";
+import { contract, id, maybeText, position, language } from "./_shapes.mjs";
 
 export const SECTIONS = Object.freeze(["ind", "func", "level", "csize", "ctype", "loc", "lang"]);
 
@@ -27,8 +27,9 @@ export const LIMITS = Object.freeze({
   evidence: 1000,
   checks: 50
 });
+/** @type {readonly ["met", "not_met", "not_shown"]} */
 export const VERDICTS = Object.freeze(["met", "not_met", "not_shown"]);
-const upTo = n => z.string().min(1).max(n);
+const upTo = (/** @type {number} */ n) => z.string().min(1).max(n);
 /** One requirement (a must: the search leaves out who misses it) or preference (never leaves anyone out) of the search, judged on the
     profile: label in the service's words; not_met: the profile says otherwise; not_shown: the profile does not say. */
 export const fitCheck = z
@@ -132,7 +133,7 @@ const exampleCriteria = {
   yearsMin: null
 };
 
-export default {
+const spec = contract({
   kind: "people-search",
   functions: {
     search: {
@@ -150,7 +151,9 @@ export default {
       input: z.object({ id }).strict(),
       output: rawPerson,
       from: "search",
-      example: async c => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
+      example: async (/** @type {Searches} */ c) => ({
+        id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id
+      }),
       missing: { id: "no-such-profile" },
       words: "the full profile of one person found by search(); an unknown id throws ConnectorError not-found"
     },
@@ -168,7 +171,9 @@ export default {
         .object({ email: z.string().min(3).max(320).nullable(), phone: z.string().min(3).max(50).nullable() })
         .strict(),
       from: "search",
-      example: async c => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
+      example: async (/** @type {Searches} */ c) => ({
+        id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id
+      }),
       missing: { id: "no-such-profile" },
       words:
         "optional: the e-mail and the phone of one person found by search(), each null when none was found; it is paid, so the core asks it only on a person's own click and keeps the answer, never asking twice; an unknown id throws ConnectorError not-found"
@@ -185,7 +190,9 @@ export default {
         .strict(),
       output: z.object({ people: z.array(rawPerson) }).strict(),
       from: "search",
-      example: async c => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
+      example: async (/** @type {Searches} */ c) => ({
+        id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id
+      }),
       words:
         'optional: people similar to one profile. A similar run gives each call three optional parts a connector may use or ignore (the run leaves the same people out after the call in any case): exclude, the ids the run has seen or was given to leave out; size, the most people the run still takes; place, the places a person must live in, any one of them, each as written ("Town, Country", a town or a country); languages, the languages a person must speak, any one of them. A connector refuses (invalid) more places than it can ask, never drops them'
     },
@@ -227,4 +234,19 @@ export default {
         "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why (approximate: true for one it asks only loosely, as words of its text or a nearby value); filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both)"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {z.infer<typeof rawPerson>} RawPerson */
+/** @typedef {z.infer<typeof fit>} Fit */
+/** @typedef {z.infer<typeof fitCheck>} FitCheck */
+/** @typedef {z.infer<typeof CRITERIA>} Criteria */
+/** @typedef {z.infer<typeof criteriaField>} CriteriaField */
+/** @typedef {z.infer<typeof spec.functions.search.input>} SearchInput */
+/** @typedef {z.infer<typeof spec.functions.search.output>} SearchPage */
+/** @typedef {z.infer<typeof spec.functions.searchCriteria.input>} CriteriaInput */
+/** @typedef {z.infer<typeof spec.functions.searchCriteria.output>} CriteriaPage */
+/** @typedef {z.infer<typeof spec.functions.similar.input>} SimilarInput */
+/** What an example is built from: the search of the connector the contract runs on. @typedef {{ search: (input: SearchInput) => Promise<{ people: { id: string }[] }> }} Searches */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} PeopleSearchConnector */

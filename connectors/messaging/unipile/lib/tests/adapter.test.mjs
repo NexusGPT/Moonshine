@@ -28,6 +28,7 @@ import { startDouble } from "./double.mjs";
 
 const KEY = "unipile_test_KEYCANARY_5d1e";
 /** The double's address: it listens on port 0 and this reads the port it got. */
+/** @type {string} */
 let DSN;
 const LINK_CANARY = "LINKCANARY_q7Zk2pWmA9";
 const env = () => ({ APP_UNIPILE_DSN: DSN, APP_UNIPILE_API_KEY: KEY });
@@ -64,8 +65,11 @@ const MIRA = [
   row("conn-mira-new", "member-mira", "linkedin", "LinkedIn", null)
 ];
 
+/** @type {Awaited<ReturnType<typeof startDouble>>} */
 let double;
+/** @type {string[]} */
 const logged = [];
+/** @type {string[]} */
 const thrown = [];
 const real = { error: console.error, log: console.log, warn: console.warn, info: console.info };
 

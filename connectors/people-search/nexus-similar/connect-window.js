@@ -2,6 +2,7 @@
    The tool and its sign-in are set on the server; the window takes the Nexus key (shown by its last 4 characters only)
    and tests it. It answers once: connected, failed with the reason, or closed.
    ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the similar-people search",

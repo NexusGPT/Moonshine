@@ -13,7 +13,8 @@ export const BASE_VAR = "APP_PRISM_BASE";
 export const BASE = "https://tryprism.com/api/v1";
 const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
 
-/** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */
+/** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged.
+    @param {Record<string, string | undefined>} env */
 export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/prism.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;

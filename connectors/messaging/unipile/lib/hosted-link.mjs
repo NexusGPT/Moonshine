@@ -27,7 +27,7 @@ export async function requestSignInLink(input, env = process.env) {
     failureUrl = null,
     now = new Date()
   } = input ?? {};
-  const provider = PRODUCT_PROVIDER[product];
+  const provider = Object.hasOwn(PRODUCT_PROVIDER, product) ? PRODUCT_PROVIDER[product] : null;
   if (!provider)
     throw new UnipileAdapterError(
       "invalid",
@@ -40,8 +40,10 @@ export async function requestSignInLink(input, env = process.env) {
   }
 
   const expiresAt = new Date(now.getTime() + LINK_MINUTES * 60000).toISOString();
+  /** @type {"create" | "reconnect"} */
+  const kind = reconnect ? "reconnect" : "create";
   const body = {
-    type: reconnect ? "reconnect" : "create",
+    type: kind,
     providers: [provider],
     api_url: baseUrl(requireEnv(DSN_VAR, env)),
     expiresOn: expiresAt,
@@ -59,5 +61,5 @@ export async function requestSignInLink(input, env = process.env) {
   if (typeof answer.url !== "string" || !/^https?:\/\//.test(answer.url)) {
     throw new UnipileAdapterError("internal", `Unipile answered the ${product} sign-in link without a url`);
   }
-  return { url: answer.url, expiresAt, product, kind: body.type };
+  return { url: answer.url, expiresAt, product, kind };
 }

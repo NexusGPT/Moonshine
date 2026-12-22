@@ -28,12 +28,14 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { isRecord } from "../../_lib/outside.mjs";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { renidlyGet } from "./lib/connector/call.mjs";
 import { toPerson } from "./lib/connector/person.mjs";
 import { queriesOf } from "./lib/connector/sections.mjs";
 import { replayFetch, NOBODY } from "./recorded/replay.mjs";
+import { nextOf } from "./lib/answers.mjs";
 import { renidlyPlan } from "./lib/plan.mjs";
 import { advanceRenidly, runState, hasMore } from "./lib/run.mjs";
 import { mapSearchRow } from "./lib/map.mjs";
@@ -51,7 +53,10 @@ export const COSTS = Object.freeze({ search: 1, profile: 1 });
 /** The criteria searches whose reading state is kept for their next page; the oldest goes first. */
 export const MEMO_MAX = 200;
 
-/** The server's setting of the key: the file named by APP_RENIDLY_KEY_FILE, else APP_RENIDLY_API_KEY; "" when neither. Never logged. */
+/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} PeopleSearchConnector */
+/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").CriteriaInput} CriteriaInput */
+/** The server's setting of the key: the file named by APP_RENIDLY_KEY_FILE, else APP_RENIDLY_API_KEY; "" when neither. Never logged.
+    @param {Record<string, string | undefined>} env */
 export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/renidly.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
@@ -64,7 +69,7 @@ export function settingKey(env) {
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 
-/** The key typed on the Connections screen, from the core's key store; "" when none or no database. */
+/** The key typed on the Connections screen, from the core's key store; "" when none or no database. @param {unknown} db */
 async function typedKey(db) {
   if (!db) return "";
   const { providerKey } = await import("../../../server/app/adapters/providers/store.mjs");
@@ -72,6 +77,7 @@ async function typedKey(db) {
   return k.from === "typed" && !k.error ? k.key : "";
 }
 
+/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
 export default async function create({ settings = null, env = process.env, db = null } = {}) {
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
@@ -80,10 +86,13 @@ export default async function create({ settings = null, env = process.env, db = 
     recorded ? "recorded-replies" : keyFor({ typed: await typedKey(db), env: settingKey(env) }).key;
   /* the recorded replies cost nothing: the switch guards the provider only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
+  /** @param {string} route @param {Record<string, string | number | boolean>} query @param {string | null} [key] */
   const get = async (route, query, key) => renidlyGet({ base, key: key ?? (await keyNow()), route, query, fetch });
   /* the cursor of each page after the first, by query: the provider pages by cursor, the contract by number */
+  /** @type {Map<string, string>} */
   const cursors = new Map();
 
+  /** @param {import("./lib/plan.mjs").Params} params @param {number} page */
   async function searchOne(params, page) {
     const at = JSON.stringify(params);
     const cursor = page > 1 ? cursors.get(`${at}#${page}`) : null;
@@ -95,26 +104,31 @@ export default async function create({ settings = null, env = process.env, db = 
     const r = await get("/people/search", { ...params, limit: PAGE, ...(cursor ? { cursor } : {}) });
     if (!Array.isArray(r.data))
       throw new ConnectorError("unavailable", "the people search answered without a list of people");
-    const pg = r.pagination || {},
-      next =
-        typeof pg.next_cursor === "string" && pg.next_cursor && pg.has_more === true && r.data.length
-          ? pg.next_cursor
-          : null;
+    const after = nextOf(r.pagination, r.data.length),
+      next = after.more ? after.next : null;
     if (next) cursors.set(`${at}#${page + 1}`, next);
     return { rows: r.data, next: next ? page + 1 : null };
   }
 
   /* the reading state of a criteria search before each page it may be asked: `<criteria>#<page>` -> { run, seen, notSearched } */
+  /** @typedef {{ run: import("./lib/run.mjs").Run, seen: string[], notSearched: ReturnType<typeof renidlyPlan>["notSearched"] }} Reading */
+  /** @type {Map<string, Reading>} */
   const reads = new Map();
-  const keep = (k, v) => {
+  const keep = (/** @type {string} */ k, /** @type {Reading} */ v) => {
     reads.delete(k);
     reads.set(k, v);
-    while (reads.size > MEMO_MAX) reads.delete(reads.keys().next().value);
+    for (const oldest of reads.keys()) {
+      if (reads.size <= MEMO_MAX) break;
+      reads.delete(oldest);
+    }
   };
-  async function searchCriteria({ criteria, page = 1 } = {}) {
+  /** @param {CriteriaInput} asked */
+  async function searchCriteria({ criteria, page = 1 }) {
     if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-    if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1");
+    if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
+      throw new ConnectorError("invalid", "page is a whole number from 1");
     const at = JSON.stringify(criteria ?? null);
+    /** @type {Reading} */
     let st;
     if (page === 1) {
       const plan = renidlyPlan(criteria && typeof criteria === "object" ? criteria : {});
@@ -126,12 +140,13 @@ export default async function create({ settings = null, env = process.env, db = 
         notSearched: plan.notSearched
       };
     } else {
-      if (!reads.has(`${at}#${page}`))
+      const kept = reads.get(`${at}#${page}`);
+      if (!kept)
         throw new ConnectorError(
           "invalid",
           `page ${page} of this search was not reached yet: ask page ${page - 1} first`
         );
-      st = structuredClone(reads.get(`${at}#${page}`));
+      st = structuredClone(kept);
     }
     const { run, notSearched } = st,
       seen = new Set(st.seen),
@@ -139,22 +154,23 @@ export default async function create({ settings = null, env = process.env, db = 
       filteredBefore = run.rq.filtered;
     run.max = page * PAGE;
     run.status = "running";
+    /** @param {import("./lib/plan.mjs").Params} params @param {string | null} cursor
+        @returns {Promise<import("./lib/client.mjs").Page>} */
     const read = async (params, cursor) => {
       const r = await get("/people/search", { ...params, limit: PAGE, ...(cursor ? { cursor } : {}) }, key);
       if (!Array.isArray(r.data))
         throw new ConnectorError("unavailable", "the people search answered without a list of people");
-      const pg = r.pagination || {},
-        next = typeof pg.next_cursor === "string" && pg.next_cursor ? pg.next_cursor : null;
-      return { ok: true, rows: r.data, next, more: pg.has_more === true && !!next && r.data.length > 0 };
+      return { ok: true, rows: r.data, ...nextOf(r.pagination, r.data.length) };
     };
     const deps = {
       read,
-      map: row => ({ ...mapSearchRow(row), raw: row }),
+      map: (/** @type {unknown} */ row) => ({ ...mapSearchRow(row), raw: row }),
       seen,
       loadRest: async () => [],
       saveRest: async () => {},
       save: async () => {}
     };
+    /** @type {{ raw: unknown }[]} */
     const got = [];
     while (!got.length && run.status === "running") got.push(...(await advanceRenidly(run, 1, deps)));
     const next = hasMore(run) && !run.budgetStop ? page + 1 : null;
@@ -173,7 +189,8 @@ export default async function create({ settings = null, env = process.env, db = 
     };
   }
 
-  return {
+  /** @satisfies {PeopleSearchConnector} */
+  const connector = {
     label: "Renidly",
     connect: {
       async test({ key } = {}) {
@@ -187,15 +204,17 @@ export default async function create({ settings = null, env = process.env, db = 
         }
       }
     },
-    async search({ sections = {}, keywords, page = 1 } = {}) {
+    async search({ sections = {}, keywords, page = 1 }) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      if (!Number.isInteger(page) || page < 1)
+      if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
         throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
       const queries = queriesOf({ sections, keywords });
       if (queries.length > 1 && page > 1)
         throw new ConnectorError("invalid", "a search of several values per section has one page");
-      const seen = new Set(),
-        people = [];
+      const seen = new Set();
+      /** @type {import("../../../server/connectors/contracts/people-search.mjs").RawPerson[]} */
+      const people = [];
+      /** @type {number | null} */
       let next = null;
       for (const q of queries) {
         const r = await searchOne(q.params, page);
@@ -214,13 +233,14 @@ export default async function create({ settings = null, env = process.env, db = 
       if (typeof id !== "string" || !id.trim()) throw new ConnectorError("invalid", "an id is needed");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = await get("/people/profile", { id: id.trim() });
-      if (!r.data || typeof r.data !== "object" || Array.isArray(r.data)) throw new ConnectorError("not-found");
+      if (!isRecord(r.data)) throw new ConnectorError("not-found");
       return toPerson(r.data);
     },
     async cost({ action }) {
-      if (!Object.hasOwn(COSTS, action))
+      if (action !== "search" && action !== "profile")
         throw new ConnectorError("invalid", "this people search offers search and profile");
       return { amount: COSTS[action], unit: "credits" };
     }
   };
+  return connector;
 }

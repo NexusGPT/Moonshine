@@ -453,7 +453,7 @@ test("what the service cannot search is named in notSearched with why, and never
     assert.equal(words.includes(w), false, w);
   assert.throws(
     () => criteriaBody(criteria({ zip: f(["9000 Ghent"]) })),
-    e => e.code === "invalid",
+    { code: "invalid" },
     "nothing the service can use"
   );
 });
@@ -554,11 +554,7 @@ test("years: whole years of 0 to 60, the first no more than the second, sent as 
   );
   assert.deepEqual([yrs(null, 0).min_experience_years, yrs([0, null]).max_experience_years], [undefined, undefined]);
   for (const [range, yearsMin] of [[[15, 5]], [[5, 70]], [[-1, 5]], [[2.5, 5]], [null, 61]]) {
-    assert.throws(
-      () => yrs(range, yearsMin),
-      e => e.code === "invalid",
-      JSON.stringify([range, yearsMin])
-    );
+    assert.throws(() => yrs(range, yearsMin), { code: "invalid" }, JSON.stringify([range, yearsMin]));
   }
 });
 
@@ -568,8 +564,5 @@ test("the sentence: a clause too long is named and left out; a search whose sent
   assert.equal(kept.body.query, "Find people who work as Planner.");
   assert.deepEqual(ns(kept), [["key", null]]);
   assert.ok(QUERY_MAX < `with ${long.join(" or ")}`.length);
-  assert.throws(
-    () => criteriaBody(criteria({ key: f(long, { groups: [long] }) })),
-    e => e.code === "invalid"
-  );
+  assert.throws(() => criteriaBody(criteria({ key: f(long, { groups: [long] }) })), { code: "invalid" });
 });

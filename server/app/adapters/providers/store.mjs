@@ -122,6 +122,8 @@ export function entryOf(row, provider) {
 /**
  * V2: a provider's key for the server's own callers.
  *   from "typed": the key typed on the Connections page; "setting": fallback() gave it; "none": neither (key "").
+ * @param {string} provider @param {() => string | Promise<string>} [fallback] @param {unknown} [db]
+ * @returns {Promise<{ key: string, from: string, error?: undefined } | { key?: undefined, from: string, error: string }>}
  */
 export async function providerKey(provider, fallback = async () => "", db) {
   const base = async () => {

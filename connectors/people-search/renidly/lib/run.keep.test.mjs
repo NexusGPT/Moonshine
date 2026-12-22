@@ -27,8 +27,7 @@ const runOn = async (rows, exclude = [], af = after) => {
   run.rq.rest = rows.length;
   run.rq.queries[0].exhausted = true;
   const got = await advanceRenidly(run, 0, {
-    key: "none",
-    opts: {},
+    map: mapSearchRow,
     seen: new Set(),
     loadRest: async () => rows.slice(),
     saveRest: async () => {},
@@ -58,8 +57,8 @@ test("K7 a keyword group sent to the vendor in the query is not checked again on
     keywords: [],
     yearsMin: null,
     fields: {
-      titles: { inc: ["Cloud engineer"], exc: [] },
-      key: { inc: ["kubernetes"], exc: [], groups: [["kubernetes"]] }
+      titles: { inc: ["Cloud engineer"], exc: [], range: null },
+      key: { inc: ["kubernetes"], exc: [], range: null, groups: [["kubernetes"]] }
     }
   });
   assert.ok(

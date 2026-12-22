@@ -8,7 +8,7 @@ import { historyOf } from "./map-other.mjs";
 
 const ACTION = { candidate: "getCandidateActions", resource: "getResourceActions" };
 
-/** @param {{ execute: any }} deps @param {string} id */
+/** @param {{ execute: import("../call.mjs").Execute }} deps @param {string} id */
 export async function readHistory(deps, id) {
   const { kind, crmId } = personKey(id);
   const a = await callCrm(deps, ACTION[kind], { id: crmId });

@@ -3,10 +3,11 @@
    Guide: docs/connectors/scheduled-jobs.md. */
 
 import { z } from "zod";
+import { contract } from "./_shapes.mjs";
 
 export const jobResult = z.object({ ok: z.boolean(), note: z.string().optional() }).strict();
 
-export default {
+const spec = contract({
   kind: "scheduled-jobs",
   functions: {
     start: {
@@ -33,4 +34,9 @@ export default {
       words: "stop every timer this connector started"
     }
   }
-};
+});
+export default spec;
+
+/** @typedef {z.infer<typeof jobResult>} JobResult */
+
+/** @typedef {import("./_shapes.mjs").ConnectorOf<typeof spec>} ScheduledJobsConnector */

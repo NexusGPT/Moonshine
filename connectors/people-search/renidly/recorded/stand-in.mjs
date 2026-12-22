@@ -8,14 +8,24 @@
 import http from "node:http";
 import { reply, recorded } from "./replay.mjs";
 
+/** @typedef {{ status: number, file?: string, body?: unknown }} Scripted */
 export async function startStandIn() {
-  const S = { calls: [], script: [], recorded };
+  const S = {
+    /** @type {{ path: string, q: Record<string, string>, key: string | string[] | null }[]} */
+    calls: [],
+    /** @type {Scripted[]} */
+    script: [],
+    recorded,
+    base: "",
+    stop: () => Promise.resolve()
+  };
+  /** @param {http.ServerResponse} res @param {number} status @param {unknown} body @param {Record<string, string>} [headers] */
   const send = (res, status, body, headers = {}) => {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(typeof body === "string" ? body : JSON.stringify(body));
   };
   const server = http.createServer((req, res) => {
-    const u = new URL(req.url, "http://127.0.0.1"),
+    const u = new URL(req.url ?? "/", "http://127.0.0.1"),
       q = Object.fromEntries(u.searchParams);
     S.calls.push({ path: u.pathname, q, key: req.headers["x-renidly-apikey"] || null });
     if (u.pathname.startsWith("/moved/"))
@@ -27,12 +37,13 @@ export async function startStandIn() {
     const r = reply(u.pathname.slice(PREFIX.length), q);
     return send(res, r.status, r.body);
   });
-  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
-  S.base = `http://127.0.0.1:${server.address().port}/api/data/v1`;
+  await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(null)));
+  const at = server.address();
+  S.base = `http://127.0.0.1:${typeof at === "object" && at ? at.port : 0}/api/data/v1`;
   S.stop = () =>
     new Promise(ok => {
       server.closeAllConnections();
-      server.close(ok);
+      server.close(() => ok());
     });
   return S;
 }

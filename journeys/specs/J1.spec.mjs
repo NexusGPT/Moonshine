@@ -420,7 +420,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#7", async () => {
     expect(typeof app.startCopy, `J1#7: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    const msg = "J1: expected: the people of the new need, ranked; no step asked for a key";
+    const msg = "J1: expected: the people of the new need, not scored without an AI; no step asked for a key";
     // "Open the need" button [data-go=o01-need] (screen-newneed.js:926). The Need page draws its table with div rows: header row .o01tr.th, one row [data-t-row] per person,
     // cells .bc (public/app/ui/screen-table.js:242 and 246); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
     await expect(page.locator("[data-t-row]"), msg).toHaveCount(0);
@@ -431,13 +431,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const heads = await page.locator(".o01tr.th:not(.grp)").first().locator(".bc").allTextContents();
     const col = heads.findIndex(h => /score/i.test(h));
     expect(col >= 0, msg).toBe(true);
+    // a new installation has no AI connected: nobody has a score, and the cell says why; no number is made up
     const cells = await page.locator(`[data-t-row] > .bc:nth-child(${col + 1})`).allTextContents();
-    const scores = cells.map(c => Number((/\d+/.exec(c) ?? [NaN])[0]));
-    expect(scores.length > 0 && scores.every(s => !Number.isNaN(s)), msg).toBe(true);
-    expect(
-      scores.every((s, i) => i === 0 || s <= scores[i - 1]),
-      msg
-    ).toBe(true);
+    expect(cells.length > 0 && cells.every(c => c.trim() === "–"), msg).toBe(true);
+    await expect(page.locator("[data-t-row] [data-noscore]").first(), msg).toHaveAttribute("data-tip", /Connect one/);
     state.keyBoxes += await keyBoxCount();
     expect(state.keyBoxes, msg).toBe(0);
     // the Searches page counts the people the first run put in the need: the search's own line, the same number as the need's table

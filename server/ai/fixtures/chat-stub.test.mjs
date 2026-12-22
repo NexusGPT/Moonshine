@@ -58,13 +58,13 @@ test("fixture-echo still echoes", async () => {
 test("over HTTP on port 0: /chat/completions answers like the stub, /models answers, a request without a key is refused", async () => {
   const srv = await startChatStubServer({ port: 0 });
   try {
-    const c = readStep("write-rule").cases[0];
+    const c = readStep("write-reasons").cases[0];
     const r = await fetch(srv.url + "/chat/completions", {
       method: "POST",
       headers: { authorization: "Bearer invented", "content-type": "application/json" },
       body: JSON.stringify({
         model: "stub",
-        messages: [{ role: "user", content: JSON.stringify({ step: "write-rule", input: c.input }) }]
+        messages: [{ role: "user", content: JSON.stringify({ step: "write-reasons", input: c.input }) }]
       })
     });
     assert.equal(r.status, 200);

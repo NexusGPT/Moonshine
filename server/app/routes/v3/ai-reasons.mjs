@@ -26,14 +26,15 @@ import { resolveCaller } from "../../identity/caller.mjs";
 import { bodyOf } from "../_body.mjs";
 import { REASONS_LIMITS, reasonsBodySchema } from "./_ai-reasons-body.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
-import { dropNullKeys, fold, holdsInstruction } from "./_ai-formula.mjs";
 import { productName } from "../../../settings/load.mjs";
+import { fold, holdsInstruction, withoutNulls } from "./_ai-words.mjs";
 
 const STEP = "write-reasons";
 /** Under the 20 s the screen allows, with room for the route's own work. Tests shorten it. */
 export const REASONS_TIMING = { timeoutMs: 18000 };
 export const REASONS_CACHE_MS = 60000;
 export { REASONS_LIMITS, reasonsBodySchema } from "./_ai-reasons-body.mjs";
+
 const L = REASONS_LIMITS;
 const LOG = "[app:v3-ai-reasons]";
 
@@ -519,7 +520,7 @@ const filled = (v, max) => typeof v === "string" && v.trim() !== "" && v.length 
  */
 export function checkReasonsAnswer(raw, body) {
   if (!isObj(raw)) return { ok: false };
-  const out = dropNullKeys(raw);
+  const out = withoutNulls(raw);
   const texts0 = out.texts === undefined ? [] : out.texts;
   const added0 = out.added === undefined ? [] : out.added;
   if (!Array.isArray(texts0) || !Array.isArray(added0) || Object.keys(out).some(k => k !== "texts" && k !== "added"))

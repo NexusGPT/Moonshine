@@ -14,9 +14,8 @@ export const recordKey = (kind, crmId) => `${kind}:${crmId}`;
 /** @returns {{ kind: 'candidate'|'resource', crmId: string } | null} null: not a CRM record id (an Moonshine id). */
 export function parseKey(personId) {
   const m = /^(candidate|resource):([^\s:]+)$/.exec(String(personId));
-  return m && KINDS.includes(/** @type {any} */ (m[1]))
-    ? { kind: /** @type {'candidate'|'resource'} */ (m[1]), crmId: m[2] }
-    : null;
+  const kind = m && KINDS.find(k => k === m[1]);
+  return kind ? { kind, crmId: m[2] } : null;
 }
 
 /** "YYYY-MM-DD" when the text starts with a calendar date, else null. */

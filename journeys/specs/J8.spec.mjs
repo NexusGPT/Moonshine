@@ -91,28 +91,20 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
   const n1 = ids.next();
   const needUid = `need-${n1}`;
   // the need's two criteria, kept as the page's writer keeps them (plant.criteria, as J7 plants): the must-have "Python in production"
-  // and one scored criterion. Each rule is one part read by the app (decide.js read) on the Languages section, which the planted people
-  // do not have: no line to send, so the judge is never asked (data.js judgePerson) and the part reads the person's planted reading
-  // (p.readings[key], 0 to 10). The must-have holds at 5 or more; the scored criterion gives the score, its reading times ten.
+  // and one scored criterion; what the AI found for each person is planted with the person (plant.found).
   const crit = [
     {
       id: "c1",
       name: "Python in production",
       must: true,
-      def: "Python in production (invented definition)",
-      assess: ["Read Python in production (invented rule)"],
-      keys: [],
-      rule: { parts: [{ kind: "read", key: "py", secs: ["lang"], min: 5 }] }
+      def: "Python in production (invented definition)"
     },
     {
       id: "c2",
       name: "Cloud platforms",
       must: false,
       w: 100,
-      def: "Cloud platforms (invented definition)",
-      assess: ["Read Cloud platforms (invented rule)"],
-      keys: [],
-      rule: { parts: [{ kind: "read", key: "dp", secs: ["lang"] }] }
+      def: "Cloud platforms (invented definition)"
     }
   ];
   await plant.doc(
@@ -150,9 +142,9 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     ])
   );
   await plant.doc("ui.table", { views: ["All people", "Best matches", "To contact", "By status"] });
-  // the readings: P01 to P06 hold the must-have, P07 to P10 do not; the score is the reading of "Cloud platforms" times ten
-  // (90, 80, 80, 70, 60, 60, 50, 50, 40, 30): P01 to P04 stand in "Best matches" (score 70 or more), P07 and P08 tie at 50
-  const DP = [9, 8, 8, 7, 6, 6, 5, 5, 4, 3];
+  // P01 to P06 hold the must-have, P07 to P10 do not; "Cloud platforms" gives the score: 100, then three at 70 (P01 to P04 stand in
+  // "Best matches", 70 or more), then 30 (P07 and P08 tie), then 0
+  const CLOUD = ["met", ...Array(3).fill("probable"), ...Array(4).fill("not_stated"), "not_met", "not_met"];
   await plant.data({
     invented: true,
     people: people.map((p, i) => ({
@@ -161,7 +153,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
       headline: p.headline,
       email: p.email,
       stage: "Sourced",
-      readings: { py: i < 6 ? 10 : 0, dp: DP[i] }
+      evaluation: plant.found({ c1: i < 6 ? "met" : "not_met", c2: CLOUD[i] })
     }))
   });
   const rows = () => page.locator(sel("row"));
@@ -282,7 +274,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const at = p => names.findIndex(t => t.includes(p.name));
     expect(at(people[6]), m + " (P07, 12 years, before P08, 6 years)").toBeLessThan(at(people[7]));
     // the table opens sorted by score, high first (the view "All people", screen-need.js views): a click on Score turns that order round
-    expect(at(people[1]), m + " (by score, low first after the click: P02, 80, before P01, 90)").toBeLessThan(
+    expect(at(people[1]), m + " (by score, low first after the click: P02, 70, before P01, 100)").toBeLessThan(
       at(people[0])
     );
   });

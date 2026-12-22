@@ -5,6 +5,7 @@
    The key, the DSN and any hosted sign-in link are scrubbed from every log line and
    every error message. `label` names the call in messages instead of the path. */
 
+import { faultWords } from "../../../_lib/outside.mjs";
 import { DSN_VAR, KEY_HEADER, KEY_VAR, LOG, SEND_ROUTES, TIMEOUT_MS } from "./constants.mjs";
 import { baseUrl, requireEnv } from "./config.mjs";
 import { UnipileAdapterError, vendorReason } from "./errors.mjs";
@@ -39,24 +40,28 @@ export function outboundSendCount() {
   return outboundSends;
 }
 
+/** @param {string} method @param {string} path */
 export function isSendRoute(method, path) {
   return SEND_ROUTES.some(r => r.method === method && r.re.test(path));
 }
 
 const LINK_RE = /https?:\/\/account\.unipile\.com\/\S+/gi;
 
+/** @param {(string | undefined)[]} secrets */
 function scrubber(secrets) {
   const live = secrets.filter(s => typeof s === "string" && s.length >= 4);
-  return text => {
+  return (/** @type {unknown} */ text) => {
     let out = String(text ?? "");
-    for (const s of live) out = out.split(s).join("[hidden]");
+    for (const s of live) if (s) out = out.split(s).join("[hidden]");
     return out.replace(LINK_RE, "[sign-in link]");
   };
 }
 
 /**
  * @param {string} path  route path starting with /api/v1
- * @param {{ method?: string, query?: Record<string, string|number|undefined>, json?: unknown, form?: Record<string, unknown>, label?: string }} opts
+ * @param {{ method?: string, query?: Record<string, string|number|null|undefined>, json?: unknown, form?: Record<string, unknown>, label?: string }} [opts]
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {Promise<Record<string, unknown>>} the parsed body: the caller reads it with its own schema (answers.mjs)
  */
 export async function callUnipile(
   path,
@@ -75,6 +80,7 @@ export async function callUnipile(
   for (const [k, v] of Object.entries(query ?? {}))
     if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
 
+  /** @type {Record<string, string>} */
   const headers = { [KEY_HEADER]: key, accept: "application/json" };
   let body;
   if (json !== undefined) {
@@ -94,15 +100,14 @@ export async function callUnipile(
     res = await fetch(url, { method, headers, body, redirect: "error", /* provider-keys F1 */ signal: ctrl.signal });
     text = await res.text();
   } catch (err) {
-    const reason = ctrl.signal.aborted
-      ? `no answer within ${TIMEOUT_MS} ms`
-      : scrub(err?.cause?.message ?? err?.message ?? err);
+    const reason = ctrl.signal.aborted ? `no answer within ${TIMEOUT_MS} ms` : scrub(faultWords(err));
     console.error(`${LOG} ${label}: Unipile unreachable: ${reason}`);
     throw new UnipileAdapterError("unavailable", `Unipile is unreachable for ${label}: ${reason}`);
   } finally {
     clearTimeout(timer);
   }
 
+  /** @type {Record<string, unknown> | null} */
   let parsed = null;
   try {
     parsed = text ? JSON.parse(text) : null;
@@ -131,9 +136,11 @@ export async function callUnipile(
 }
 
 /** multipart/form-data as the send routes document it; a nested object becomes `key[sub]` fields
-    (the docs' `linkedin[api]`, `linkedin[inmail]`), an array repeats its key. */
+    (the docs' `linkedin[api]`, `linkedin[inmail]`), an array repeats its key.
+    @param {Record<string, unknown>} form */
 function toFormData(form) {
   const fd = new FormData();
+  /** @param {string} k @param {unknown} v */
   const put = (k, v) => {
     if (v === undefined || v === null) return;
     if (Array.isArray(v)) for (const item of v) put(k, item);

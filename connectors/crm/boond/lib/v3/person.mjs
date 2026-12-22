@@ -11,7 +11,7 @@ const ACTIONS = {
   resource: ["getResourceInformation", "getResourceTechnicalData"]
 };
 
-/** @param {{ execute: any, now: () => Date }} deps @param {string} id */
+/** @param {{ execute: import("../call.mjs").Execute, now: () => Date }} deps @param {string} id */
 export async function readPerson(deps, id) {
   const { kind, crmId } = personKey(id);
   const at = deps.now().getTime();

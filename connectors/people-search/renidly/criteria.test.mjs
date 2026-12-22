@@ -183,19 +183,18 @@ test("a page that keeps somebody ends with that call; the next page goes on with
 test("the paid switch and the key are search()'s: off or without a key nothing is asked; a page not reached and a criteria set with nothing to search are refused", async () => {
   S.calls.length = 0;
   const off = await live({ [LIVE_VAR]: "0" });
-  await assert.rejects(
-    off.searchCriteria({ criteria: criteria() }),
-    e => e.code === "not-connected" && /APP_RENIDLY_LIVE/.test(e.message)
-  );
+  await assert.rejects(off.searchCriteria({ criteria: criteria() }), {
+    code: "not-connected",
+    message: /APP_RENIDLY_LIVE/
+  });
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
-  await assert.rejects(none.searchCriteria({ criteria: criteria() }), e => e.code === "not-connected");
+  await assert.rejects(none.searchCriteria({ criteria: criteria() }), { code: "not-connected" });
   assert.equal(S.calls.length, 0);
   const c = await live();
-  await assert.rejects(
-    c.searchCriteria({ criteria: criteria({ titles: ["Never asked"] }), page: 2 }),
-    e => e.code === "invalid"
-  );
-  await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: [] }) }), e => e.code === "invalid");
+  await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: ["Never asked"] }), page: 2 }), {
+    code: "invalid"
+  });
+  await assert.rejects(c.searchCriteria({ criteria: criteria({ titles: [] }) }), { code: "invalid" });
   assert.equal(S.calls.length, 0);
   await c.searchCriteria({ criteria: criteria() });
   assert.equal(S.calls.at(-1).key, KEY, "the environment's key in the header, as search() sends it");
@@ -208,7 +207,7 @@ test("a failed call keeps the page as it was: the same page asked again reads fr
   await c.searchCriteria({ criteria: crit });
   S.calls.length = 0;
   S.script.push({ status: 503, body: "busy" }, pageOf([row(51)]));
-  await assert.rejects(c.searchCriteria({ criteria: crit, page: 2 }), e => e.code === "unavailable");
+  await assert.rejects(c.searchCriteria({ criteria: crit, page: 2 }), { code: "unavailable" });
   const p2 = await c.searchCriteria({ criteria: crit, page: 2 });
   assert.deepEqual([p2.people.map(p => p.id), searches().map(x => x.cursor)], [["rn-inv-c51"], ["f2", "f2"]]);
 });

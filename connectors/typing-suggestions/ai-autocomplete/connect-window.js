@@ -1,6 +1,7 @@
 /* The Connect window of the ai-autocomplete typing suggestions, built from the kit only (public/app/_kit/connect-kit.js).
    One key box (a public key pk_v1_..., or a secret key sk_v1_... with the product set on the server); a kept key shows only
    its last 4 characters. Test sends the typed key to the server, which tries it. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Typing suggestions: ai-autocomplete.com",

@@ -23,7 +23,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.mjs");
 
-let adminUrl, name, url, dir, settingsPath, srv;
+/** @type {string} */
+let settingsPath;
+let adminUrl, name, url, dir, srv;
 
 function cleanEnv(extra) {
   const e = { ...process.env, ...extra };
@@ -144,8 +146,10 @@ test("the timer of the settings is started with the jobs and calls one in the ru
 });
 
 test("a second start on the same database writes nothing", async () => {
-  // Stopped before the rows are read: a job of the running server may still be writing one.
+  /* stopped before the first look, and started again with a timer that is not due: a job writes on its own (a step of the
+     sample is sent in the sending hours), and only what the start itself writes is asked here */
   await stopServer(srv.child);
+  writeFileSync(settingsPath, sampleSettings().replace("every_minutes: 1", "every_minutes: 1440"));
   const before = await q(
     "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
     [MARK]

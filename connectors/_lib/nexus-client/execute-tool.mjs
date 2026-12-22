@@ -12,6 +12,7 @@
    Every send is a dry run (docs/CONSTRAINTS.md): an action whose key names a send,
    an invitation or an InMail is refused here before any call. */
 
+import { isRecord, records } from "../outside.mjs";
 import { callNexus, unwrap } from "./client.mjs";
 import { requireEnv, toolEnvVars } from "./config.mjs";
 import { NexusAdapterError } from "./errors.mjs";
@@ -21,6 +22,8 @@ export const SEND_ACTION_RE = /(^|[-_.:])(send|invite|invitation|inmail)([-_.:]|
 const STRING_FAILURE_RE =
   /^(Pipedream action failed:|Pipedream action returned an error:|The action completed but returned no data)/;
 
+/** @param {string} tool @param {string} action @param {object} [input] @param {{ timeoutMs?: number }} [opts]
+    @param {Record<string, string | undefined>} [env] */
 export async function executeTool(tool, action, input = {}, { timeoutMs = 120000 } = {}, env = process.env) {
   const { tool: toolVar, credential: credentialVar } = toolEnvVars(tool);
   if (typeof action !== "string" || action.trim() === "")
@@ -39,20 +42,21 @@ export async function executeTool(tool, action, input = {}, { timeoutMs = 120000
     { method: "POST", body: { action, input, credentialId }, timeoutMs, label },
     env
   );
-  const data = unwrap(body);
-  if (data?.success === false) {
+  const answer = unwrap(body);
+  const data = isRecord(answer) ? answer : {};
+  if (data.success === false) {
     const reason = typeof data.error === "string" ? data.error : JSON.stringify(data.error ?? data);
     console.error(`${LOG} ${label}: the tool answered success false: ${reason.slice(0, 2000)}`);
     throw new NexusAdapterError("refused", `The tool refused ${label}: ${reason}`, { nexusBody: body });
   }
-  const result = data?.result;
-  const osErrors = Array.isArray(result?.os) ? result.os.filter(o => o?.k === "error") : [];
+  const result = data.result;
+  const osErrors = records(isRecord(result) ? result.os : null).filter(o => o.k === "error");
   if (osErrors.length > 0) {
     const reason = osErrors
-      .map(o =>
-        typeof o.err === "string"
-          ? o.err
-          : [o.err?.name, o.err?.message].filter(Boolean).join(": ") || JSON.stringify(o.err)
+      .map(({ err }) =>
+        typeof err === "string"
+          ? err
+          : (isRecord(err) ? [err.name, err.message].filter(Boolean).join(": ") : "") || JSON.stringify(err)
       )
       .join("; ");
     console.error(`${LOG} ${label}: the tool reported an error: ${JSON.stringify(osErrors).slice(0, 2000)}`);

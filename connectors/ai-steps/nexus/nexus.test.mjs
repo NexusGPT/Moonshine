@@ -424,7 +424,7 @@ test("planTasks: one task per step folder of ai-steps/, with its prompt, schemas
     plan.map(t => t.step),
     STEP_FOLDERS
   );
-  assert.equal(plan.length, 12);
+  assert.equal(plan.length, 9);
   for (const t of plan) {
     assert.equal(t.name, `moonshine-${t.step}`);
     assert.equal(t.variable, taskVar(t.step));
@@ -434,7 +434,7 @@ test("planTasks: one task per step folder of ai-steps/, with its prompt, schemas
   }
 });
 
-/** The plan of the twelve folders with an invented schema where a folder has none yet (the folders' lane fills them). */
+/** The plan of the nine folders with an invented schema where a folder has none yet (the folders' lane fills them). */
 const readyPlan = () =>
   planTasks().map(t => ({
     ...t,
@@ -551,14 +551,14 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
       plan: readyPlan(),
       model: MODEL
     });
-    assert.equal(made.length, 12);
+    assert.equal(made.length, 9);
     assert.deepEqual(
       made.find(t => t.step === "read-need"),
       { step: "read-need", variable: "NEXUS_TASK_READ_NEED", id: "task-kept", kept: true }
     );
-    assert.equal(s.calls.length, 11);
+    assert.equal(s.calls.length, 8);
     assert.ok(s.calls.every(c => c.method === "POST" && c.path === "/api/public/v1/skills/tasks"));
-    assert.equal(s.created.length, 11, "the stand-in took every body");
+    assert.equal(s.created.length, 8, "the stand-in took every body");
     assert.deepEqual(
       made.filter(t => !t.kept).map(t => t.id),
       s.created.map(t => t.id)
@@ -590,7 +590,7 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
   }
 });
 
-test("the stand-in takes the body of every one of the 12 step folders: no unresolved reference and no prefixItems", async () => {
+test("the stand-in takes the body of every one of the 9 step folders: no unresolved reference and no prefixItems", async () => {
   const s = await startTaskApiStub({ keys: [KEY] });
   try {
     const refused = [];
@@ -603,7 +603,7 @@ test("the stand-in takes the body of every one of the 12 step folders: no unreso
       }
     }
     assert.deepEqual(refused, []);
-    assert.equal(s.created.length, 12);
+    assert.equal(s.created.length, 9);
     const names = (node, out = new Set()) => {
       if (Array.isArray(node)) node.forEach(n => names(n, out));
       else if (node && typeof node === "object")

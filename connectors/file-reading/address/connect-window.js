@@ -1,6 +1,7 @@
 /* The Connect window of the file reader at an address, built from the kit only (public/app/_kit/connect-kit.js).
    The address is set on the server (APP_FILE_PARSER_URL); the token is typed here or set there (APP_FILE_PARSER_TOKEN).
    It answers once: connected, failed with the reason, or closed. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect the file reader",

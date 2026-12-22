@@ -140,27 +140,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const n4 = ids.next();
   const needUid = `need-${n4}`;
   // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search.
-  // Negotiation is computed by the decision model (decide.js calc, measure "found", as J13): the number of the words of NEGO the person lists as skills,
-  // so the people the search finds differ on it (2, 1 or 0) and the choices of J21#6 can tell its weight; Retail sales reads the same for everyone
+  // the choices of J21#6 follow the words of NEGO the person lists as skills (2, 1 or 0); no AI is connected, so nobody has a score
   const NEGO = ["reporting", "project data"];
-  const negoRule = {
-    parts: [
-      {
-        kind: "calc",
-        measure: "found",
-        secs: ["skills"],
-        groups: NEGO.map(w => ({ words: [w] })),
-        steps: [
-          { at: 0, s: 0 },
-          { at: 1, s: 5 },
-          { at: 2, s: 10 }
-        ]
-      }
-    ],
-    gate: "all",
-    mix: "avg",
-    rules: []
-  };
   await plant.doc(
     "x.needs",
     await plant.criteria([
@@ -180,28 +161,21 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
             name: "Retail sales",
             must: false,
             w: 50,
-            def: "Sells to shops (invented)",
-            assess: [],
-            keys: []
+            def: "Sells to shops (invented)"
           },
           {
             id: "c2",
             name: "Negotiation",
             must: false,
             w: 50,
-            def: "Negotiates prices and terms (invented)",
-            assess: [],
-            keys: [],
-            rule: negoRule
+            def: "Negotiates prices and terms (invented)"
           },
           {
             id: "m1",
             name: "Drives",
             must: true,
             w: 0,
-            def: "Holds a driving licence (invented)",
-            assess: [],
-            keys: []
+            def: "Holds a driving licence (invented)"
           }
         ],
         note: "invented record for journey J21"

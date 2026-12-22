@@ -7,12 +7,15 @@
    judgeProfileOutputSchema, …) the output is parsed by it; an output outside it is
    `internal`, with the schema's issues in the message. */
 
+import { isRecord } from "../outside.mjs";
 import { callNexus, unwrap } from "./client.mjs";
 import { requireEnv, taskEnvVar } from "./config.mjs";
 import { NexusAdapterError } from "./errors.mjs";
 
 const LOG = "[app:nexus]";
 
+/** @param {string} name @param {unknown} input @param {{ schema?: import("zod").ZodType, timeoutMs?: number }} [opts]
+    @param {Record<string, string | undefined>} [env] */
 export async function runTask(name, input, { schema, timeoutMs = 120000 } = {}, env = process.env) {
   const taskId = requireEnv(taskEnvVar(name), env);
   const label = `the AI task "${name}"`;
@@ -22,16 +25,17 @@ export async function runTask(name, input, { schema, timeoutMs = 120000 } = {}, 
     env
   );
   const data = unwrap(body);
-  let output = data?.output ?? body?.output;
+  let output = (isRecord(data) ? data.output : null) ?? (isRecord(body) ? body.output : null);
   if (output === undefined || output === null) {
     console.error(`${LOG} ${label}: the answer holds no output: ${JSON.stringify(body).slice(0, 500)}`);
     throw new NexusAdapterError("internal", `Nexus answered ${label} without an output`, { nexusBody: body });
   }
   if (typeof output === "string") {
+    const text = output;
     try {
-      output = JSON.parse(output);
+      output = JSON.parse(text);
     } catch {
-      console.error(`${LOG} ${label}: the output is not JSON: ${output.slice(0, 500)}`);
+      console.error(`${LOG} ${label}: the output is not JSON: ${text.slice(0, 500)}`);
       throw new NexusAdapterError("internal", `The output of ${label} is not JSON`, { nexusBody: body });
     }
   }

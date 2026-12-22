@@ -11,6 +11,8 @@
 
 import { CrmAdapterError, UNAVAILABLE_WORDS } from "../../sample/lib/errors.mjs";
 import { MAX_ROWS, MAX_PAGE } from "./constants.mjs";
+import { isRecord } from "../../../_lib/outside.mjs";
+import { codeOf } from "../../../../server/connectors/errors.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 
 const LOG = "[crm]";
@@ -19,6 +21,7 @@ const SEARCH_RE = /^search/;
 /** A missing setting of the firm's tool client: its message names variables only, so it is passed on as it is. */
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;
 /** Error codes a log line may name; any other code text could carry a body and is logged as "other". */
+/** @type {Set<unknown>} */
 const SAFE_CODES = new Set([
   "unavailable",
   "refused",
@@ -35,7 +38,9 @@ const SAFE_CODES = new Set([
   "EAI_AGAIN"
 ]);
 
-/** The status of the first upstream error, as text, or null. */
+/** The CRM's tool, as the server or a test wires it; null: none. @typedef {((action: string, input: object) => Promise<unknown>) | null} Execute */
+
+/** The status of the first upstream error, as text, or null. @param {unknown} errors */
 const upstreamStatus = errors => {
   const first = Array.isArray(errors) ? errors[0] : null;
   const s = first && (first.status ?? first.code);
@@ -43,7 +48,7 @@ const upstreamStatus = errors => {
 };
 
 /**
- * @param {{ execute: ((action: string, input: object) => Promise<any>) | null }} deps
+ * @param {{ execute: ((action: string, input: object) => Promise<unknown>) | null }} deps
  * @param {string} action
  * @param {Record<string, unknown>} input
  * @returns {Promise<{ data: any, included: any[], meta: any }>}
@@ -61,20 +66,17 @@ export async function callCrm({ execute }, action, input) {
   try {
     result = await execute(action, sent);
   } catch (e) {
-    const thrown = e !== null && typeof e === "object" ? e : {};
-    const code = "code" in thrown ? thrown.code : undefined;
-    console.error(
-      `${LOG} ${action}: the tool call failed, code ${typeof code === "string" && SAFE_CODES.has(code) ? code : "other"}`
-    );
+    const code = codeOf(e);
+    console.error(`${LOG} ${action}: the tool call failed, code ${SAFE_CODES.has(code) ? code : "other"}`);
     // The firm's tool client throws "not-found" for an HTTP 404 of the tool endpoint (an id CRM does not hold) and
     // "refused" for a 401 or 403 of that endpoint, which the person cannot fix: it reads as CRM not answering.
     if (code === "not-found") throw new CrmAdapterError("not-found", "CRM does not hold this record.");
-    const message = String(("message" in thrown ? thrown.message : null) ?? "");
+    const message = isRecord(e) ? String(e.message ?? "") : "";
     if (code === "unavailable" && NOT_SET_UP_RE.test(message))
       throw new CrmAdapterError("unavailable", message.slice(0, 300));
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   }
-  if (!result || typeof result !== "object") {
+  if (!isRecord(result)) {
     console.error(`${LOG} ${action}: the answer is not an object`);
     throw new CrmAdapterError("internal", UNREADABLE);
   }
@@ -98,7 +100,8 @@ export async function callCrm({ execute }, action, input) {
   };
 }
 
-/** A get that answers null for a record CRM does not hold. */
+/** A get that answers null for a record CRM does not hold.
+    @param {{ execute: Execute }} deps @param {string} action @param {Record<string, unknown>} input */
 export async function getOrNull(deps, action, input) {
   try {
     return await callCrm(deps, action, input);

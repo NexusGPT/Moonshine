@@ -1,6 +1,7 @@
 /* The Connect window of the Nexus sign-in, built from the kit only (public/app/_kit/connect-kit.js).
    No key: the Nexus edge signs people in and names them to the app. The window says so and tests that the copy is
    marked as behind the edge. ctx: { state, brand, call(path, body), done(answer) }. */
+/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Sign-in: through Nexus",

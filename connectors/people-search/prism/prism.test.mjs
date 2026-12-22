@@ -127,11 +127,7 @@ test("nothing of a chain is kept in the connector: a new one (a restart) goes on
   S.calls.length = 0;
   const c = await live();
   for (const page of [2, "../balance", `${one.next}/x`, `${one.next}.0`, "per_a1b2c3d4e5f6a7b8c9d0e1f2"]) {
-    await assert.rejects(
-      c.search({ sections: {}, keywords: "planner", page }),
-      e => e.code === "invalid",
-      String(page)
-    );
+    await assert.rejects(c.search({ sections: {}, keywords: "planner", page }), { code: "invalid" }, String(page));
   }
   assert.equal(S.calls.length, 0, "no call for a page this connector did not name");
 });
@@ -198,7 +194,7 @@ test("a brief outage is sent once more with the same key: a 502, 503 or 504, a d
   }
   S.calls.length = 0;
   S.script.push({ status: 503, body: "" }, { drop: true });
-  await assert.rejects(c.search(q), e => e.code === "unavailable" && /could not be reached/.test(e.message));
+  await assert.rejects(c.search(q), { code: "unavailable", message: /could not be reached/ });
   assert.equal(S.calls.length, 2, "once more, never twice");
   for (const once of [
     { status: 200, body: failed("timed_out") },
@@ -212,7 +208,7 @@ test("a brief outage is sent once more with the same key: a 502, 503 or 504, a d
   }
   S.calls.length = 0;
   S.script.push({ status: 402, truncate: true });
-  await assert.rejects(c.search(q), e => e.code === "refused" && /answered 402/.test(e.message));
+  await assert.rejects(c.search(q), { code: "refused", message: /answered 402/ });
   assert.equal(S.calls.length, 1, "a 402 whose body is cut off is a 402: never sent again");
 });
 
@@ -276,12 +272,12 @@ test("similar(): the run's exclude (the service's own ids, the last 1000) and it
   );
   await assert.rejects(
     c.similar({ id: ID, place: Array.from({ length: 26 }, (_, n) => `Invented town ${n}`) }),
-    e => e.code === "invalid" && /25 or fewer/.test(e.message),
+    { code: "invalid", message: /25 or fewer/ },
     "more places than the service takes are refused, never dropped"
   );
   await assert.rejects(
     c.similar({ id: ID, place: ["x".repeat(201)] }),
-    e => e.code === "invalid",
+    { code: "invalid" },
     "a place longer than the service takes is refused"
   );
   assert.equal(S.calls.length, 1, "a refused call asks nothing");
@@ -318,7 +314,7 @@ test("a run's page key: the paid ask carries it as its Idempotency-Key; a poll t
   const running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
   S.calls.length = 0;
   S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
-  await assert.rejects(c.search(q), e => e.code === "busy", "the search goes on at the service: a wait, not a failure");
+  await assert.rejects(c.search(q), { code: "busy" }, "the search goes on at the service: a wait, not a failure");
   S.script.push({ status: 200, body: page });
   assert.equal((await c.search(q)).people.length, 3);
   const asks = S.calls.filter(x => x.method === "POST");
@@ -332,7 +328,7 @@ test("a run's page key: the paid ask carries it as its Idempotency-Key; a poll t
     status: 202,
     body: { ...running, status: "failed", failure: { code: "search_failed", message: "invented" } }
   });
-  await assert.rejects(c.search(q), e => e.code === "unavailable", "a search that failed is not a wait");
+  await assert.rejects(c.search(q), { code: "unavailable" }, "a search that failed is not a wait");
 });
 
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {
@@ -588,10 +584,7 @@ test("a language's level is the profile's own, in the words the person screens s
 test("the error codes: too_many_running waits Retry-After; a 500 is sent once more with the same key; a 402 never; unauthorized on the window's test", async () => {
   const c = await live();
   S.script.push({ status: 429, file: "error-429.json", headers: { "retry-after": "12" } });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    e => e.code === "busy" && /12 seconds/.test(e.message)
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "busy", message: /12 seconds/ });
   S.calls.length = 0;
   S.script.push({ status: 500, file: "error-500.json" });
   const r = await c.search({ sections: {}, keywords: "planner" });
@@ -600,10 +593,10 @@ test("the error codes: too_many_running waits Retry-After; a 500 is sent once mo
   assert.equal(S.calls[0].idem, S.calls[1].idem);
   S.calls.length = 0;
   S.script.push({ status: 402, file: "error-402.json" });
-  await assert.rejects(
-    c.search({ sections: {}, keywords: "planner" }),
-    e => e.code === "refused" && /no credits left/.test(e.message)
-  );
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), {
+    code: "refused",
+    message: /no credits left/
+  });
   assert.equal(S.calls.length, 1);
   S.script.push({ status: 401, file: "error-401.json" });
   const t = await c.connect.test({ key: KEY.replace("5512", "0000") });
@@ -611,7 +604,7 @@ test("the error codes: too_many_running waits Retry-After; a 500 is sent once mo
   assert.match(t.reason, /wrong or revoked/);
   assert.equal(t.reason.includes(KEY), false);
   assert.deepEqual(await c.connect.test({}), { state: "connected" });
-  await assert.rejects(c.similar({ id: "rn-inv-1" }), e => e.code === "invalid" && /per_/.test(e.message));
+  await assert.rejects(c.similar({ id: "rn-inv-1" }), { code: "invalid", message: /per_/ });
 });
 
 test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_running, with the Retry-After seconds; another 429 or 409 is not", async () => {
@@ -629,8 +622,8 @@ test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_ru
     { status: 409, body: { error: { code: "idempotency_key_reused", message: "Invented words." } } },
     { status: 429, body: "" }
   );
-  await assert.rejects(c.search(q), e => e.code === "refused");
-  await assert.rejects(c.search(q), e => e.code === "rate-limited");
+  await assert.rejects(c.search(q), { code: "refused" });
+  await assert.rejects(c.search(q), { code: "rate-limited" });
   /* a code with another status than its own is read by that status: never busy */
   for (const [status, code, word] of [
     [500, "too_many_running", "unavailable"],

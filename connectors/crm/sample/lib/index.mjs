@@ -17,7 +17,7 @@ import { undoRecord } from "./undo-record.mjs";
 export { CrmAdapterError, UNAVAILABLE_WORDS } from "./errors.mjs";
 
 /**
- * @param {{ db: { query: Function, transaction: Function }, now?: () => Date }} options
+ * @param {{ db?: { query: Function, transaction: Function }, now?: () => Date }} options
  * @returns {import('../../../../src/contracts/types.ts').CrmAdapter}
  */
 export function createCrmSampleAdapter({ db, now = () => new Date() }) {
