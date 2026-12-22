@@ -12,7 +12,7 @@ check-decide.mjs | dropped: the word rules are gone; the AI reads each person (p
 check-full-through.mjs | green
 check-gate-note.mjs | dropped: the gate note of the full profile is not in Moonshine (no data-sr-gate in public/app/ui; a person who fails a must-have shows the ring tip "Out of the list: fails a must-have" in the table), and the script feeds the answer of a named outside people search
 check-open-rule.mjs | green
-check-page-store.mjs | todo: check-page-store
+check-page-store.mjs | dropped: how a stored document is read moved to public/app/ui/store-read.test.mjs, which the checks run; the line a failed start read shows is checked by J32 step 1; a visitor with no session is sent to Welcome, checked by J31 step 1
 check-password-min.mjs | dropped: checked by server/app/identity/tests/hardening-start.test.mjs (the password minimum is 10, enforced by the server at the first account, an invited sign-up and a password change), which the checks run
 check-view-uses.mjs | green
 drive-ai-sample-line.mjs | todo: drive-ai-sample-line
@@ -37,7 +37,7 @@ drive-crit-redraft.mjs | green
 drive-criteria-check.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-crm-write.mjs | green
-drive-dash-names.mjs | green
+drive-dash-names.mjs | dropped: a name that may be cut carries its whole text in its tip, checked by J33 step 3; not carried over: measured layout (which names of 16 and 20 letters show whole at 1280 and 1440, the head's legend and switch, row heights, the room under a card)
 drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), J19 step 2 (split per need, expand), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (week and source split), J19 step 6 (edit mode, resize, remove) and J19 step 7 (add Reply rate, kept after reload)
 drive-empty-spacing.mjs | green
 drive-empty-sweep.mjs | green
@@ -53,13 +53,13 @@ drive-found-once.mjs | green
 drive-found-twins.mjs | todo: drive-found-twins
 drive-home-first.mjs | green
 drive-icons.mjs | green
-drive-inbox-made.mjs | green
-drive-inbox-threads.mjs | green
+drive-inbox-made.mjs | dropped: checked by J32 steps 2, 3 and 5 (a started thread stays with its person in any order of the people, shows under nobody once the person is gone, and opening a page writes nothing) and by public/app/ui/inbox-who.test.mjs (the sample's entries, an entry with a place only, a need that is gone), which the checks run
+drive-inbox-threads.mjs | dropped: checked by J33 steps 5, 6 and 7 (a colleague's thread read beside one's own, a new thread, the filter by who holds a thread)
 drive-inbox.mjs | dropped: checked by J16 step 1 (my turn rows), J16 step 2 (one conversation open), J16 step 3 (U drafts), J16 step 4 (dry-run send, E done), J16 step 5 (add to a need) and J16 step 6 (every conversation)
 drive-index.mjs | dropped: checked by J19 step 1 (Dashboard tiles), J7 step 7 (next person), J14 step 1 (full profile) and J20 step 6 (person page); its search step feeds the answer of a named outside people search
 drive-job-blocks.mjs | green
 drive-job-width.mjs | green
-drive-labels-two.mjs | green
+drive-labels-two.mjs | dropped: checked by J33 step 3 (a client nobody holds) and J33 step 4 (the group labels over the People columns), and by J32 step 1 (the foot of the Clients list when a page of it does not answer)
 drive-long-text.mjs | green
 drive-need-6a.mjs | dropped: checked by J21 step 1 (the four tabs, an empty need's three ways), J21 step 3 (the New client pop-up), J21 step 4 (the Searches tab), J21 step 5 (the funnel folds, a step filters People), J21 step 7 (the People tab) and J21 step 11 (the filled need) (journeys/specs/J21.spec.mjs)
 drive-need-added-person.mjs | green
@@ -116,22 +116,22 @@ drive-search-widen.mjs | dropped: the Widen row shows only when one named outsid
 drive-search.mjs | dropped: checked by J9 step 1 (the sentence lights its fields), J9 step 2 (the file, back to the sentence), J9 step 6 (run the search) and J10 step 1 to J10 step 6 (the hand-made search, its sections and chips); its other steps read the lists of one named network
 drive-searches.mjs | green
 drive-sequences.mjs | dropped: checked by J15 step 1 to J15 step 9 (list and panel, timeline, step editor, wait of 4 days, dry-run preview, stop a person, ready sequences, checks, start)
-drive-service-names.mjs | green
+drive-service-names.mjs | dropped: checked by J33 steps 1 and 2 (every screen says the service names the settings give, and none of an outside service when they give none)
 drive-sidebar.mjs | dropped: checked by J23 step 1 to J23 step 7 (journeys/specs/J23.spec.mjs, steps J23#1 to J23#7: client lines, the open need and its four lines, the "+" New need for this client, the top search, the collapsed bar)
 drive-signout.mjs | dropped: checked by J31 step 5 to J31 step 7 and J31 step 11 (journeys/specs/J31.spec.mjs: the account menu of the person chip by mouse and keyboard, Escape and a click outside, the collapsed side bar, a failing sign-out, a change not saved yet with Stay, the sign-out by keyboard, Welcome after it and after Back, no request leaving the machine); the menu's measured place (6 px above the chip, its width, at three window sizes) is not carried over
 drive-similar-pop.mjs | dropped: checked by J30 step 1, J30 step 2, J30 step 3, J30 step 4 and J30 step 5 (journeys/specs/J30.spec.mjs: the three ways to give a seed and up to 5 profiles, the parts and their editor, the depth and its pyramid, the cap with the server estimate and the foot, Use this search kept after a reload)
 drive-similar-wire.mjs | green
-drive-small-texts.mjs | green
-drive-small-three.mjs | green
+drive-small-texts.mjs | dropped: checked by J33 step 3 (the foot of the Clients list, a client page with no client, "In the CRM since", the foot of Contacts) and J33 step 4 (the group labels over the Clients columns); not carried over: measured layout (the Outreach funnel head on Home, the places of the Clients tiles)
+drive-small-three.mjs | dropped: the sample marks of "Sends this week" on Team are checked by J33 step 3; the cards of Connections it looked for are no longer drawn (Connections is checked by J2 step 8 and J17); not carried over: measured layout (the Next run card of Searches, the style of the sample mark)
 drive-stale-page-need.mjs | green
-drive-stale-page-real.mjs | green
+drive-stale-page-real.mjs | dropped: checked by server/app/routes/v3/state-scope.test.mjs (two pages over the real route and its 409), journeys/seed-drives/store-merge.test.mjs (both add, no growth) and journeys/seed-drives/needs-pointer-property.test.mjs (a pointer to a need that is gone names no need), which the checks run
 drive-start.mjs | green
-drive-stored-places.mjs | green
+drive-stored-places.mjs | dropped: checked by J32 steps 3 and 5 (a client's conversations) and J32 steps 4 and 5 (a note of a person's page), with the people in another order and with the person gone, and J32 step 2 (a stored holder who is not the reader is "A colleague")
 drive-table-speed.mjs | green
 drive-team.mjs | dropped: checked by J18 step 1 (figures, member panel), J18 step 2 (keys), J18 step 3 (invite, dry run), J18 step 4 and J18 step 5 (rules of contact, the wait) and J18 step 6 (bring a person back)
 drive-tips.mjs | green
 drive-welcome.mjs | dropped: checked by J31 step 1 to J31 step 4 and J31 step 8 to J31 step 11 (journeys/specs/J31.spec.mjs: the five states of Welcome and their words, the faults of the fields, the refusals, the busy button, the first account and its team by keyboard, a session with no team, sign-in again, the invited account with its code, the entrance that runs once, less motion, no outside service named); the brand on Welcome is also J5 step 5; its measured phone layout (390x844) is not carried over
-drive-words.mjs | green
+drive-words.mjs | dropped: checked by J33 steps 1 and 2 (every screen says the settings' role and stage words, else the product's own)
 drive-writer-wait.mjs | dropped: its steps W1 and W4 compare the waiting scene with a drawing folder (design/boards/32-writer-animation, outside this repository) at the same moments; that folder is not in the repository
 drive-years-line.mjs | green
 drive-yes-reason.mjs | green
@@ -139,7 +139,7 @@ found-once.test.mjs | green
 need-keys-uid.test.mjs | green
 needs-pointer-property.test.mjs | green
 reload-all.mjs | dropped: checked by the save-and-reload of J9 step 6, J8 step 9, J12 step 4, J12 step 8, J11 step 2, J14 step 5, J15 step 4, J16 step 4, J17 step 1, J18 step 3, J18 step 5, J19 step 7, J6 step 7, J20 step 8 and J24 step 5
-save-check.mjs | green
+save-check.mjs | dropped: checked by J32 steps 2 and 4 and J16 step 5 (what a page saves is in the database and is read again)
 store-gen.test.mjs | green
 store-merge.test.mjs | green
 store-savebody.test.mjs | green

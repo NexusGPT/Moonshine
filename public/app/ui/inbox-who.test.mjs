@@ -10,9 +10,11 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
-function inbox(saved, fetch = undefined) {
+/** @param {object} saved the stored x.inbox @param {((url: string) => Promise<object>) | undefined} [fetch]
+    @param {{ need: string, client: string, i: number }[]} [needs] */
+function inbox(saved, fetch = undefined, needs = []) {
   const win = {
-    O01: () => ({ real: true, needs: [] }),
+    O01: () => ({ real: true, needs }),
     O01LOGO: () => "",
     O01CLOCK: { todayIn: () => "10:00" },
     APPSERVICE: {
@@ -22,7 +24,10 @@ function inbox(saved, fetch = undefined) {
       networkName: "network account",
       emailName: "e-mail account"
     },
-    AppStore: { get: (k, make) => (k === "x.inbox" ? saved : make()), save() {} }
+    AppStore: {
+      get: (/** @type {string} */ k, /** @type {() => unknown} */ make) => (k === "x.inbox" ? saved : make()),
+      save() {}
+    }
   };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-inbox.js")),
@@ -44,7 +49,7 @@ const K = {
   T: { members: [{ n: "Ilse Marvent" }] },
   idx: () => 0
 };
-const entry = o => ({
+const entry = (/** @type {object} */ o) => ({
   unread: false,
   own: 0,
   status: "waiting",
@@ -99,6 +104,7 @@ test("in real mode a conversation of the app's database (a reply the messaging c
       lastMessage: null
     }
   ];
+  /** @type {string[]} */
   const asked = [],
     I = inbox({ c: {} }, async url => {
       asked.push(url);
@@ -115,4 +121,42 @@ test("in real mode a conversation of the app's database (a reply the messaging c
   );
   assert.equal(I.waiting(K), 1, "the person waits on an answer");
   assert.equal(T[0].mine, true, "the member's own conversation is theirs, as the server says");
+});
+
+/* a thread a person started on the page (`made`) stores the id of the person it is with, the mode and the need's place */
+const started = (/** @type {object} */ made, conversation = {}) => ({
+  c: { "nt-1": entry({ msgs: [], ...conversation }) },
+  made: [{ id: "nt-1", p: 0, ch: "ol", need: 0, ...made }]
+});
+const names = (/** @type {{ name: string }[]} */ T) => Array.from(T, t => t.name);
+
+test("a started thread shows under the person whose id it stored, in any order of the people", () => {
+  const saved = () => started({ who: "id:sample-2", mode: "real" });
+  assert.deepEqual(names(inbox(saved()).threads(K)), ["Orla Vennick"]);
+  assert.deepEqual(names(inbox(saved()).threads({ ...K, P: [...K.P].reverse() })), ["Orla Vennick"]);
+  assert.equal(inbox(saved()).waiting(K), 1);
+});
+
+test("a started thread whose person is gone, that stored a place only, or that the sample page started shows nowhere and waits for nobody", () => {
+  for (const [why, made] of Object.entries({
+    gone: { who: "id:sample-9", mode: "real" },
+    "a place only": {},
+    "of the sample": { who: "id:sample-2", mode: "sample" }
+  })) {
+    const saved = started(made),
+      before = JSON.stringify(saved),
+      I = inbox(saved);
+    assert.equal(I.threads(K).length, 0, why);
+    assert.equal(I.waiting(K), 0, why);
+    assert.equal(JSON.stringify(saved), before, `${why}: the stored document stays as it is`);
+  }
+});
+
+test("a started thread whose need is gone shows with no need, never under another one", () => {
+  const needs = [{ need: "Data engineer", client: "Brivane Group", i: 0 }];
+  const at = (/** @type {number} */ place) =>
+    inbox(started({ who: "id:sample-2", mode: "real", need: place }, { need: place }), undefined, needs).threads(K)[0]
+      .need;
+  assert.equal(at(0), 0);
+  assert.equal(at(9), null);
 });

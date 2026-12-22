@@ -30,7 +30,9 @@
     "J28",
     "J29",
     "J30",
-    "J31"
+    "J31",
+    "J32",
+    "J33"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -257,6 +259,18 @@
     "J31#8": "signs in again by keyboard; opens Welcome",
     "J31#9": "the invited person creates an account with the code",
     "J31#10": "meets a fault, a refusal and another state; asks for less motion",
-    "J31#11": "looks for anything that left the machine"
+    "J31#11": "looks for anything that left the machine",
+    "J32#1": "opens the app while the CRM's state, a stored document or the whole start read cannot be read",
+    "J32#2": "starts a second thread with a person from the Inbox",
+    "J32#3": "opens the Inbox and the client's conversations again, the people now in another order",
+    "J32#4": "writes a note on a person's page and opens it again, the people now in another order",
+    "J32#5": "opens the Inbox, the client, a person and Home once the person has gone",
+    "J33#1": "reads every screen with the settings' own role, stage and service names",
+    "J33#2": "reads every screen when the settings name no service",
+    "J33#3": "reads the labels of Clients, a client nobody holds, a client, Team and the Dashboard",
+    "J33#4": "hides columns of the Clients and People lists until a group has one, then shows all",
+    "J33#5": "reads a colleague's thread beside their own in the Inbox",
+    "J33#6": "opens the colleague's thread, then starts a new thread by e-mail",
+    "J33#7": "keeps only the threads a colleague holds, then clears the filter"
   }
 }

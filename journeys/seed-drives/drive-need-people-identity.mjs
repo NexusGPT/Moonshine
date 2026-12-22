@@ -1,5 +1,5 @@
 // node journeys/v3/drive-need-people-identity.mjs   The people of a need are kept by identity, never by their place in the list of people
-// The store is answered inside the page (as journeys/v3/drive-inbox-made.mjs does): boot 404, state GET = the scenario, PUTs kept in memory,
+// The store is answered inside the page in the test itself: boot 404, state GET = the scenario, PUTs kept in memory,
 // the mode answer (real, CRM not connected; or sample), the accounts, the copy's request read (not reached); every other non-GET /api is
 // answered 503; nothing leaves this computer.
 // Real mode over the five invented people of fixtures/inbox-made-people.json (invented CRM ids) plus one more invented person made here, and the

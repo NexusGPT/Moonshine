@@ -63,7 +63,7 @@ The journey id ranges, one per test lane (a journey spec is `journeys/specs/J<n>
 | tests-needs | J6, J7, J8, J21, J22, J23, J29 |
 | tests-search | J9, J10, J11, J30 |
 | tests-criteria-people | J12, J13, J14, J20, J24, J26 |
-| tests-outreach-team | J15, J16, J17, J18, J19, J25, J28 |
+| tests-outreach-team | J15, J16, J17, J18, J19, J25, J28, J32, J33 |
 
 Check: every `data-` attribute name written in `public/app/**/*.js` follows the grammar; the table equals the spec
 files the test lanes own in `docs/lane-dag.json`; no journey is in two ranges; every spec file present is in a range.
