@@ -1138,7 +1138,7 @@ export function start() {
       });
       return [...m]
         .map(([p, ts]) => ({ p, ts, rank: Math.min(...ts.map((/** @type {Thread} */ t) => RANK[turnOf(t)])) }))
-        .sort((a, b) => a.rank - b.rank);
+        .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
     };
     const threadsOf = (/** @type {number} */ p) =>
       (TH || []).filter((/** @type {Thread} */ t) => t.p === p && !C(t).archived);
@@ -2438,12 +2438,9 @@ export function start() {
       let i = D.indexOf(p);
       if (i < 0 && p && p.id != null) i = D.findIndex(x => x && x.id === p.id);
       if (i < 0 && p) {
-        const model = D[0] || p,
-          q = {};
-        Object.keys(model).forEach(k => {
-          q[k] = p[k] !== undefined ? JSON.parse(JSON.stringify(p[k])) : Array.isArray(model[k]) ? [] : null;
-        });
-        D.push(q);
+        const had = new Map(Object.entries(p)),
+          q = Object.entries(D[0] || p).map(([k, x]) => [k, had.get(k) ?? (Array.isArray(x) ? [] : null)]);
+        D.push(JSON.parse(JSON.stringify(Object.fromEntries(q))));
         i = D.length - 1;
         X.save("data");
       }

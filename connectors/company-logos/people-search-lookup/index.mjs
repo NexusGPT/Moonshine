@@ -47,7 +47,8 @@ export default function create({ settings = null, env = process.env, execute, fe
   return {
     label: LABEL,
     connect: {
-      async test(/** @type {{ key?: string }} */ { key } = {}) {
+      /** @param {{ key?: string }} [given] @returns {Promise<{ state: "connected" } | { state: "failed", reason: string }>} */
+      async test({ key } = {}) {
         if (!live) return { state: "failed", reason: RECORDED_REASON };
         const k = keyFor({ typed: key, env: env?.NEXUS_API_KEY });
         const t =

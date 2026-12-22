@@ -29,6 +29,7 @@ if (process.env.SECTIONS !== "0") {
   const firsts = sectionFirstValues(SECTIONS);
   for (const s of SECTIONS) {
     try {
+      if (!firsts[s].value) throw new Error("the page file lists.js has no value for it");
       const r = await c.search({ sections: { [s]: [firsts[s].value] } });
       check(`section ${s} (${firsts[s].label}): "${firsts[s].value}" answers people`, r.people.length > 0, "nobody");
     } catch (e) {

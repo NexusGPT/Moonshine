@@ -240,7 +240,7 @@ export function start() {
         fld("title", "Title", "briefcase", str(p.headline || p.title || (pos[0] && pos[0].title)), { who: true }),
         fld("town", "Town", "map-pin", town, { who: true }),
         fld("country", "Country", "globe", country, { who: true }),
-        fld("email", "Email", "mail", str(p.email || (p.contact && p.contact.email))),
+        fld("email", "Email", "mail", str(p.email || p.contact?.workEmail || p.contact?.emails?.[0]?.address)),
         fld("source", "Source", "link", linkOf(p) ? "LinkedIn" : "Moonshine", {
           pick: ["LinkedIn", "Moonshine", "Referral", "Other"]
         }) /* Moonshine's choice: where the person was found; "LinkedIn" only with a link CRM may take (linkOf) */,

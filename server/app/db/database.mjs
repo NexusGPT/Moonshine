@@ -62,7 +62,7 @@ export class DatabaseError extends Error {
  * The part of the driver's client and pool used here: the "pg" package ships no types of its own. Its rows keep the
  * column names of the table.
  * @typedef {<R = Record<string, unknown>>(query: string | { text: string, values?: unknown[] }, values?: unknown[]) => Promise<{ rows: R[], rowCount: number | null }>} PgQuery
- * @typedef {{ query: PgQuery, connect: () => Promise<void>, end: () => Promise<void> }} PgClient
+ * @typedef {{ query: PgQuery, connect: () => Promise<unknown>, end: () => Promise<void> }} PgClient
  * @typedef {{ query: PgQuery, release: () => void }} PgPoolClient
  * @typedef {{
  *   query: PgQuery,

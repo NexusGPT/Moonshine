@@ -215,8 +215,8 @@ test("A1 errors through the real executeFirmTool (stubbed fetch, invented key): 
   const seen = [];
   let reply = null;
   globalThis.fetch = async (url, init) => {
-    seen.push({ url, body: JSON.parse(init.body) });
-    return { ok: reply.status < 400, status: reply.status, text: async () => JSON.stringify(reply.body) };
+    seen.push({ url, body: JSON.parse(String(init?.body)) });
+    return new Response(JSON.stringify(reply.body), { status: reply.status });
   };
   try {
     const L = createLinkdapi({ toolId: TOOL, credentialId: CRED, execute: a => executeFirmTool(a, {}, env) });

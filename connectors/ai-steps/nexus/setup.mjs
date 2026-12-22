@@ -81,6 +81,16 @@ export function settingLines(/** @type {{ step: string, variable: string, id: st
 
 /** @param {Json | undefined} v @returns {v is Schema} */
 const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** A JSON object, or a stop: for a value the code knows to be one. */
+const asMap = (/** @type {Json | undefined} */ v) => {
+  if (!isMap(v)) throw new TypeError("a JSON object was expected");
+  return v;
+};
+/** A JSON list, or a stop: for a value the code knows to be one. */
+const asList = (/** @type {Json | undefined} */ v) => {
+  if (!Array.isArray(v)) throw new TypeError("a JSON list was expected");
+  return v;
+};
 const filled = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
 
 /** The field map the service takes for a schema: its "properties", every nested level kept; {} when it has none. */
@@ -124,7 +134,7 @@ export function writeOut(/** @type {Json} */ schema, /** @type {string} */ step)
         );
       counts.refs += 1;
       const { $ref, ...own } = node;
-      return { ...walk(defOf(ref), [...path, ref]), ...walk(own, path) };
+      return { ...asMap(walk(defOf(ref), [...path, ref])), ...asMap(walk(own, path)) };
     }
     /** @type {Schema} */
     const out = {};
@@ -136,7 +146,7 @@ export function writeOut(/** @type {Json} */ schema, /** @type {string} */ step)
     if (Array.isArray(node.prefixItems)) {
       counts.lists += 1;
       const closed = node.items === false;
-      const forms = [...walk(node.prefixItems, path), ...(isMap(node.items) ? [out.items] : [])];
+      const forms = [...node.prefixItems.map(n => walk(n, path)), ...(isMap(node.items) ? [out.items] : [])];
       const unique = forms.filter((f, i) => forms.findIndex(g => JSON.stringify(g) === JSON.stringify(f)) === i);
       out.items = unique.length === 1 ? unique[0] : { anyOf: unique };
       if (closed) {
@@ -164,7 +174,7 @@ const distinct = (/** @type {Json[]} */ list) => list.filter((v, i) => list.find
 export function alternativesOf(/** @type {Json} */ schema) {
   /** @type {(node: Json) => number} */
   const visit = node => {
-    if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
+    if (Array.isArray(node)) return node.reduce((/** @type {number} */ n, x) => n + visit(x), 0);
     if (!isMap(node)) return 0;
     let n = 0;
     for (const [k, v] of Object.entries(node)) {
@@ -196,6 +206,16 @@ const isObjectForm = (/** @type {Json} */ f) => same(typesOf(f), ["object"]);
 /** One form for a list of alternative forms: equal forms are that form; fixed values become the list of them all (enum);
     object forms become one object holding every property (merged the same way), required only when every one requires
     it, closed when every one is closed; array forms keep their items merged; other forms become their types only. */
+/** The forms that are objects holding the key and whose types include the type; types[i] are the types of forms[i]. */
+function formsWith(
+  /** @type {Json[]} */ forms,
+  /** @type {(Json[] | null)[]} */ types,
+  /** @type {string} */ type,
+  /** @type {string} */ key
+) {
+  return forms.flatMap((f, i) => (isMap(f) && types[i]?.includes(type) && isMap(f[key]) ? [f] : []));
+}
+
 /** @param {Json[]} forms @returns {Json} */
 function mergeForms(forms) {
   const unique = distinct(forms);
@@ -212,17 +232,19 @@ function mergeForms(forms) {
   if (all.includes("number")) all = all.filter(t => t !== "integer");
   /** @type {Schema} */
   const out = { type: all.length === 1 ? all[0] : all };
-  const objects = unique.filter((f, i) => types[i].includes("object") && isMap(f.properties));
+  const objects = formsWith(unique, types, "object", "properties");
   if (objects.length) {
     /** @type {{ [name: string]: Json[] }} */
     const props = {};
-    for (const f of objects) for (const [k, v] of Object.entries(f.properties)) (props[k] ??= []).push(v);
+    for (const f of objects) for (const [k, v] of Object.entries(asMap(f.properties))) (props[k] ??= []).push(v);
     if (objects.every(f => f.additionalProperties === false)) out.additionalProperties = false;
-    const required = (objects[0].required ?? []).filter(n => objects.every(f => (f.required ?? []).includes(n)));
+    const required = asList(objects[0].required ?? []).filter(n =>
+      objects.every(f => asList(f.required ?? []).includes(n))
+    );
     if (required.length) out.required = required;
     out.properties = Object.fromEntries(Object.entries(props).map(([k, fs]) => [k, mergeForms(fs)]));
   }
-  const arrays = unique.filter((f, i) => types[i].includes("array") && isMap(f.items));
+  const arrays = formsWith(unique, types, "array", "items");
   if (arrays.length) out.items = mergeForms(arrays.map(f => f.items));
   return out;
 }
@@ -251,7 +273,7 @@ export function simplify(/** @type {Json} */ schema) {
       for (const g of GROUPS) {
         if (!Array.isArray(out[g]) || !(every || out[g].every(isObjectForm))) continue;
         const { [g]: forms, ...rest } = out;
-        return { ...rest, ...mergeForms(forms) };
+        return { ...rest, ...asMap(mergeForms(asList(forms))) };
       }
       return out;
     };
@@ -309,7 +331,7 @@ const MODEL_SENTENCE = `the model of the tasks is not set: give --model-name <na
 
 /** The model of the tasks: the two flags, else the settings file's connector_settings.ai-steps.nexus. Never a name of the
     code. -> { modelName, modelProvider } with "" for a part that is not set. */
-/** @param {{ argv?: string[], settings?: import("../../../server/connectors/contracts/_shapes.mjs").Settings | null }} [given] */
+/** @param {{ argv?: string[], settings?: Pick<import("../../../server/connectors/contracts/_shapes.mjs").Settings, "connector_settings"> | null }} [given] */
 export function modelOf({ argv = [], settings = null } = {}) {
   const own = settings?.connector_settings?.["ai-steps"]?.nexus ?? {};
   return {
@@ -335,7 +357,7 @@ export function bodyLines(/** @type {{ [key: string]: Json | undefined }} */ bod
         : `${JSON.stringify(v).length} characters`;
   const lines = [];
   for (const [k, v] of Object.entries(body)) {
-    if (k === "generation") for (const [g, gv] of Object.entries(v)) lines.push(`generation.${g} (${size(gv)})`);
+    if (k === "generation") for (const [g, gv] of Object.entries(asMap(v))) lines.push(`generation.${g} (${size(gv)})`);
     else lines.push(v ? `${k} (${size(v)})` : `${k} (not set)`);
   }
   return lines;
@@ -350,10 +372,10 @@ export function formatsLine(/** @type {Exclude<Formats, { stopped: string }>} */
 }
 
 const at = (/** @type {Json | undefined} */ v, /** @type {string} */ k) => (isMap(v) ? v[k] : undefined);
+/** @param {Json | undefined} v @returns {v is string} */
+const named = v => typeof v === "string" && v.trim() !== "";
 const idOf = (/** @type {Json} */ b) =>
-  [at(b, "id"), at(at(b, "task"), "id"), at(unwrap(b), "id"), at(at(unwrap(b), "task"), "id")].find(
-    v => typeof v === "string" && v.trim() !== ""
-  ) ?? null;
+  [at(b, "id"), at(at(b, "task"), "id"), at(unwrap(b), "id"), at(at(unwrap(b), "task"), "id")].find(named) ?? null;
 
 /** Makes the tasks not set yet; answers [{ step, variable, id, kept }]. model: { modelName, modelProvider }. */
 /** @param {{ env?: import("../../../server/connectors/contracts/_shapes.mjs").Env, plan?: Task[], model?: { modelName?: string, modelProvider?: string }, log?: (line: string) => void }} [given] */

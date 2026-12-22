@@ -152,7 +152,7 @@ export function checkedLookup(resolve = systemLookup) {
           );
         else cb(null, list[0].address, list[0].family);
       })
-      .catch(e => cb(e));
+      .catch(e => cb(e, ""));
   };
 }
 

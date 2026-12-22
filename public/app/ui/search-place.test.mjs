@@ -14,7 +14,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (ctx, f) => vm.runInContext(scriptOf(path.join(HERE, f)), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
    people search's lists (lists.js), when a test names them */
-/** @param {{ defaultPlace?: unknown, needs?: object[], searches?: object[], lists?: object, wizard?: boolean, asked?: unknown[], picker?: boolean }} [o] */
+/** @param {{ defaultPlace?: unknown, needs?: object[], searches?: object[], lists?: object, wizard?: boolean, asked?: unknown[], picker?: boolean }} [o]
+    @returns {{ [global: string]: ReturnType<typeof JSON.parse> }} the window: the globals the page files set are read as the platform gives them */
 function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [], picker = false } = {}) {
   const X = { needs, searches, groups: [] };
   const win = {

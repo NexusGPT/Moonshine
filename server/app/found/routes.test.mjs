@@ -44,7 +44,8 @@ function fakeDb() {
         return { rows: [] };
       }
       if (/^select to_regclass/.test(s)) return { rows: [{ crm: false, state: true }] };
-      if (/^select exists/.test(s)) return { rows: [{ ...rule(params) }] };
+      if (/^select exists/.test(s))
+        return { rows: [{ ...rule([params[0], params[1], params[2], params[3], params[4], params[5]]) }] };
       /* the claim of a paid read (people-run.mjs CLAIM_SQL, UNCLAIM_SQL): one holder a key */
       if (/^insert into app_state \(key, value\) values/.test(s) && /do nothing returning 1/.test(s)) {
         if (rows.has(params[0])) return { rows: [] };

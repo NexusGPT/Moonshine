@@ -16,8 +16,9 @@
  * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
  * @typedef {{ colour?: string }} Brand
  * @typedef {{ kind: string, name: string, state?: object, brand?: Brand, done?: (answer: unknown) => void }} OpenCtx
+ * @typedef {{ open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
-(function (root) {
+(function (/** @type {Pick<Window, "document" | "fetch"> & { ConnectKit?: Kit }} */ root) {
   "use strict";
   const doc = () => root.document;
   /**

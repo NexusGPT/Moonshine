@@ -6,7 +6,7 @@
 /** @import { Queryable } from "../../db/database.mjs" */
 /** What a team use case answers: what changed, who to tell, and the parts a member reads once.
     @typedef {{ changes: { record: string, id: string }[], touched: string[], events?: { to: string, event: { event: string, payload: object } }[],
-      undoId?: string | null, once?: unknown, afterCommit?: () => Promise<void>, afterCommitFailed?: string }} Out */
+      undoId?: string | null, once?: unknown, afterCommit?: () => Promise<unknown>, afterCommitFailed?: string }} Out */
 import { ACTIONS, actionResultSchema } from "../../../../src/contracts/index.mjs";
 import { TEAM_LANE_ACTIONS } from "../../../../src/contracts/screens/api-team.mjs";
 import { requireRole } from "../../identity/index.mjs";
@@ -14,8 +14,12 @@ import { publish } from "../../stream/index.mjs";
 import { nowIso } from "../../usecases/team/write.mjs";
 import { faultOf } from "../../db/database.mjs";
 
-/** Every action of the team lane, by name: the contract's own entry first. @type {{ [name: string]: { permission?: string, screens: readonly string[], input: import("zod").ZodType } | undefined }} */
-const SPECS = { ...TEAM_LANE_ACTIONS, ...ACTIONS };
+const ALL = { ...TEAM_LANE_ACTIONS, ...ACTIONS };
+/** What each action's input format reads, by the action's name.
+    @typedef {{ [N in keyof typeof ALL]: import("zod").output<(typeof ALL)[N]["input"]> }} Inputs */
+/** Every action of the team lane, by name: the contract's own entry first.
+    @type {{ [N in keyof Inputs]: { permission?: string | null, screens: readonly string[], input: import("zod").ZodType<Inputs[N]> } }} */
+const SPECS = ALL;
 
 /** The reasons a member reads when refused, per partner-only group. */
 /** @type {{ [permission: string]: string | undefined }} */
@@ -24,8 +28,8 @@ export const PARTNER_REASONS = {
   "manage-rules-of-contact": "Only a partner changes rules."
 };
 
-/** @param {string} name the action name
-    @param {(args: { tx: Queryable, me: import("../../identity/person.mjs").MemberPerson, input: unknown, at: string }) => Promise<Out>} run the use case */
+/** @template {keyof Inputs} N @param {N} name the action name
+    @param {(args: { tx: Queryable, me: import("../../identity/person.mjs").MemberPerson, input: Inputs[N], at: string }) => Promise<Out>} run the use case */
 export function actionRoute(name, run) {
   const spec = SPECS[name];
   if (!spec) throw new Error(`team actions: unknown action ${name}`);

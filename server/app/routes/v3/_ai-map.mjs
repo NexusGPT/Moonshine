@@ -35,7 +35,7 @@ const LANGUAGE_NAMES = LANGUAGES;
       skills?: string[], languages?: (string | { name?: string, level?: string })[],
       currentRole?: string, currentCompany?: string, title?: string, company?: string }} ScreenPerson */
 /** The step of a message as a screen sends it. @typedef {{ intent?: string, number?: number | string, channel?: string, text?: string }} ScreenStep */
-/** @typedef {{ person?: ScreenPerson, step?: ScreenStep, language?: string, need?: { title?: string, sector?: string },
+/** @typedef {{ person?: ScreenPerson, step?: ScreenStep, language?: string | null, need?: { title?: string, sector?: string },
       template?: string | { text?: string }, criteria?: (string | ScreenCriterion)[], signature?: string }} WriteMessageBody */
 /** What askStep and the runners put on the error they throw. @typedef {{ timedOut?: unknown, name?: unknown, code?: unknown, message?: unknown }} StepFailure */
 
@@ -106,15 +106,23 @@ export const needTextSchema = z
   .refine(t => t.trim() !== "", { error: "text is required" })
   .max(LIMITS.textChars, { error: `text is at most ${LIMITS.textChars} characters` });
 
-/** A field an AI step takes whole: an object or a list, at most LIMITS.jsonChars characters as JSON. */
-export function jsonFieldSchema(/** @type {string} */ field, /** @type {string} */ kind) {
-  const required = `${field} is required (${kind === "array" ? "a list" : "an object"})`;
-  const fits = (/** @type {unknown} */ v) => JSON.stringify(v).length <= LIMITS.jsonChars;
-  const tooLong = { error: `${field} is at most ${LIMITS.jsonChars} characters as JSON` };
-  return kind === "array"
-    ? z.array(z.unknown(), { error: required }).refine(fits, tooLong)
-    : z.record(z.string(), z.unknown(), { error: required }).refine(fits, tooLong);
-}
+/* The screens' own shapes: the readers of this file (str, list, told) take any value in a field, so a wrong one is
+   read as missing and nothing more is refused here. */
+/** @type {z.ZodType<ScreenPerson>} */
+const screenPerson = z.custom();
+/** @type {z.ZodType<ScreenCriterion>} */
+const screenCriterion = z.custom();
+/** @type {z.ZodType<WriteMessageBody["need"]>} */
+export const screenNeed = z.custom();
+/** A field an AI step takes whole is at most LIMITS.jsonChars characters as JSON. */
+const fits = (/** @type {unknown} */ v) => JSON.stringify(v).length <= LIMITS.jsonChars;
+export const personFieldSchema = z
+  .record(z.string(), z.unknown(), { error: "person is required (an object)" })
+  .refine(fits, { error: `person is at most ${LIMITS.jsonChars} characters as JSON` })
+  .pipe(screenPerson);
+export const criteriaFieldSchema = z
+  .array(screenCriterion, { error: "criteria is required (a list)" })
+  .refine(fits, { error: `criteria is at most ${LIMITS.jsonChars} characters as JSON` });
 
 /* ---- read-need ---- */
 

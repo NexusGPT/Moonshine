@@ -6,7 +6,7 @@
 /** @typedef {{ [F in keyof NewNeedState]?: NewNeedState[F] extends Set<infer V> ? V[] : NewNeedState[F] } & { made?: { at: number | null, frun: NewNeedState["frun"] | null } }} NewNeedDraft */
 /** @typedef {{ [field: string]: NewNeedFieldValue }} NNFields */
 /** @typedef {{ id?: string, title?: string, client?: { name?: string }, received?: string, place?: string, team?: string, hasText?: boolean, text?: string | null }} CopyRequest */
-/** @typedef {{ id?: string | number, name: string, needs?: number | string, openNeeds?: number | string, logo?: string | { [size: string]: string } | null, sector?: string }} CopyClient */
+/** @typedef {{ id?: string | number, name: string, needs?: number | string, openNeeds?: number | string, logo?: string | { [size: string]: string } | null, sector?: string, town?: string | null, state?: { label?: string | null } | null }} CopyClient */
 /** @typedef {{ id: string, short?: string | null, name?: string, title?: string | null, city?: string | null, country?: string | null, hasCv?: boolean, experience?: { label?: string } | null, skills?: CopyLabel[], languages?: CopyLabel[] }} MatchLine */
 /** @typedef {string | { name?: string, language?: string, label?: string, title?: string }} CopyLabel */
 /** @typedef {{ title?: string, company?: string, from?: string | number | null, to?: string | number | null, description?: string }} CopyPosition */
@@ -33,7 +33,7 @@ import { O01CRPOP } from "./screen-criteria.js";
 import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.js";
 import { O01TEAM } from "./screen-team.js";
 import { APP } from "../_kit/app.js";
-import { shared } from "./shared.js";
+import { DRAFT, shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 import { field, near, one, oneOf, qsa } from "./dom.js";
 
@@ -388,7 +388,7 @@ export function start() {
         name: S.title.trim() || "New need",
         src: [...S.src].join(" and ") || "LinkedIn",
         ic: "search",
-        draft: true,
+        ...DRAFT,
         way: "newneed",
         need: null,
         at: new Date().toISOString(),
@@ -396,8 +396,7 @@ export function start() {
         ...(S.boolTxt != null ? { bool: S.boolTxt } : {})
       };
       const i = draftAt(X);
-      if (i >= 0) X.searches[i] = it;
-      else X.searches.push(it);
+      X.searches[i < 0 ? X.searches.length : i] = it;
       X.save("searches");
       /* written at once: the form's own draft (ui.newneed) is saved on every redraw, and each save would push the shared write further */
       if (AppStore && typeof AppStore.flush === "function") AppStore.flush().catch(() => {});
@@ -532,7 +531,8 @@ export function start() {
           if (v) {
             g.inc = [...v.inc];
             g.exc = [...(v.exc || [])];
-            g.range = v.range || null;
+            /* no top: the end of the field's scale, as the field itself keeps it */
+            g.range = v.range ? [v.range[0] ?? g.min ?? 0, v.range[1] ?? g.max ?? 0] : null;
           }
         });
       if (Array.isArray(X.searches)) {
@@ -1778,8 +1778,11 @@ export function start() {
           : clients(X).filter(
               c => !q || c.name.toLowerCase().includes(q) || c.teams.some(t => t.toLowerCase().includes(q))
             );
+      const count = (/** @type {unknown} */ list, /** @type {string} */ word) =>
+        Array.isArray(list) ? `${list.length} ${word}${list.length > 1 ? "s" : ""}` : `0 ${word}`;
+      /** @param {Pick<CopyClient, "name" | "state" | "town"> & { needs?: Need[] | number | string, isClient?: boolean, teams?: string[] }} c */
       const card = c =>
-        `<div class="o01nn-cl ${S.client === c.name && !S.pool ? "on" : ""}" data-s-client="${K.esc(c.name)}">${logo(K, X, c.name, "lg")}<span class="t"><b>${K.esc(c.name)}</b><small>${XR ? K.esc([c.isClient ? "Client in the CRM" : (c.state && c.state.label) || "Company in the CRM", c.town].filter(Boolean).join(" · ")) : `${c.needs.length} need${c.needs.length > 1 ? "s" : ""} · ${c.teams.length} team${c.teams.length > 1 ? "s" : ""}`}</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
+        `<div class="o01nn-cl ${S.client === c.name && !S.pool ? "on" : ""}" data-s-client="${K.esc(c.name)}">${logo(K, X, c.name, "lg")}<span class="t"><b>${K.esc(c.name)}</b><small>${XR ? K.esc([c.isClient ? "Client in the CRM" : (c.state && c.state.label) || "Company in the CRM", c.town].filter(Boolean).join(" · ")) : `${count(c.needs, "need")} · ${count(c.teams, "team")}`}</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
       const pool = `<div class="o01nn-cl pool ${S.pool ? "on" : ""}" data-s-pool><span class="tile lg t-soft">${K.ic("users")}</span><span class="t"><b>No client</b><small>People for the pool</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
       const other =
         S.client && !cOf(X, S.client) && !(XR && RC.list.some(x => x.name === S.client)) && !S.pool
@@ -4147,9 +4150,8 @@ export function start() {
         headline: p.headline || "",
         location: p.location || "",
         current: [p.title, p.company].filter(Boolean).join(" at "),
-        company: p.company || "",
         skills: Array.isArray(p.skills) ? p.skills : [],
-        languages: Array.isArray(p.languages) ? p.languages : [],
+        languages: (Array.isArray(p.languages) ? p.languages : []).map(l => ({ name: l })),
         positions: exp.map(e => ({
           title: e.title || "",
           company: e.company || "",
@@ -5276,7 +5278,7 @@ export function start() {
                 ic: g.ic,
                 inc: [],
                 exc: [],
-                sug: [...(g.sug || (g.opts || []).map(o => o[0]))],
+                sug: [...(g.sug || (g.opts || []).map(o => String(o[0])))],
                 b: 0,
                 be: 0
               });

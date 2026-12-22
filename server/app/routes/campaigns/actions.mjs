@@ -33,7 +33,7 @@ export const routes = [
       const unitAnswer = await db.query("select unit from member where id = $1", [c.ownerMemberId ?? args.memberId]);
       const { rows } = unitAnswer;
       const out = await runCampaign({
-        db,
+        db: args.db,
         campaign: {
           id: c.id,
           needId: c.needId,

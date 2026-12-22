@@ -36,7 +36,7 @@ export interface AiRead {
   research?: { term: string; question?: string }[];
   reasons?: { why: string }[];
   /** a reading it is not sure of: a dashed chip with Keep and Not this */
-  unsure?: { field: string; side?: string; value?: string; words?: string }[];
+  unsure?: { field: string; side?: string; value: string; words?: string }[];
   /** what is in no field of the search: set aside, or a soft trait */
   aside?: { kind: string; label?: string; words?: string }[];
   added?: { [fieldId: string]: string[] };
@@ -129,8 +129,10 @@ export interface SearchFit {
   [key: string]: unknown;
 }
 
-/** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.mjs). */
-export type CrmLine = ReturnType<typeof import("../server/app/crm-copy/read/person-line.mjs").personLine>;
+/** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.mjs); a list line also carries the stamp of the kept photo (read/people.mjs). */
+export type CrmLine = ReturnType<typeof import("../server/app/crm-copy/read/person-line.mjs").personLine> & {
+  photo?: string | null;
+};
 
 /** The token of one run of a search, only ever compared by identity. */
 export type RunToken = { [key: string]: never };

@@ -354,7 +354,13 @@ export function start() {
           a = await copy("clients", { q: ci.value.trim(), limit: 8, offset: 0 });
         if (tok !== S.tok) return;
         S.list =
-          a && Array.isArray(a.clients) ? a.clients.map(c => ({ name: c.name, id: c.id, town: c.town || "" })) : [];
+          a && Array.isArray(a.clients)
+            ? a.clients.map((/** @type {{ name: string, id: string, town: string | null }} */ c) => ({
+                name: c.name,
+                id: c.id,
+                town: c.town || ""
+              }))
+            : [];
         S.i = S.list.length ? 0 : -1;
         drawL();
         show(true);

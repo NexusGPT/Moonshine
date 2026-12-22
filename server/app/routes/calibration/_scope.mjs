@@ -3,7 +3,7 @@ import { requireRole } from "../../identity/index.mjs";
 
 /**
  * What these routes read of a request.
- * @typedef {{ db: import("../../usecases/calibration/read-need-data.mjs").AppDb, query: URLSearchParams, readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} Ctx
+ * @typedef {import("../../router.mjs").Ctx} Ctx
  */
 
 /**

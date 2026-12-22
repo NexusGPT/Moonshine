@@ -17,7 +17,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-/** @import { Database } from "../server/app/db/database.mjs" */
+/** @import { Queryable } from "../server/app/db/database.mjs" */
 import pg from "pg";
 import { saveClientLogo, REASONS } from "../server/app/logos/client-logos.mjs";
 import { ensureState } from "../server/app/crm-copy/schema.mjs";
@@ -52,7 +52,7 @@ export const countsLine = (counts, /** @type {boolean} */ dry) =>
 /**
  * Runs the loading over `results` (the text of the jsonl file) and `folder`; `db` answers query(text, params) -> { rows }.
  * Returns the counts (emptyCounts). `today` is "YYYY-MM-DD".
- * @param {{ db: Database, folder: string, results: string, dry?: boolean, today?: string }} run
+ * @param {{ db: Queryable, folder: string, results: string, dry?: boolean, today?: string }} run
  */
 export async function loadClientLogos({
   db,
@@ -121,9 +121,10 @@ export async function loadClientLogos({
 function poolDb(/** @type {string} */ connectionString) {
   const pool = new pg.Pool({ connectionString, max: 2, application_name: "load-client-logos" });
   return {
-    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => ({
-      rows: (await pool.query(text, params)).rows
-    }),
+    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => {
+      const { rows, rowCount } = await pool.query(text, params);
+      return { rows, rowCount: rowCount ?? 0 };
+    },
     close: () => pool.end()
   };
 }

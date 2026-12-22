@@ -9,7 +9,20 @@
 import { O01MODE } from "./data.js";
 import { shared } from "./shared.js";
 
-export let O01COPY, O01COPYMAKE;
+/** @typedef {ReturnType<typeof JSON.parse>} CopyJson an answer of the server, as the platform parses it */
+/** @typedef {CopyQuery | { [field: string]: string | number | boolean | null | undefined | (string | number)[] }} CopyAsk what a screen asks: the server refuses what it cannot read */
+/** @typedef {{
+ *   mode: string, status(): Promise<CopyJson>, people(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>,
+ *   person(id: string): Promise<CopyJson>, clients(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>,
+ *   client(key: CopyKey): Promise<CopyJson>, proposals(id: string, offset?: number): Promise<CopyJson>,
+ *   activity(id: string, offset?: number): Promise<CopyJson>,
+ *   sync: { start(kind?: string): Promise<CopyJson>, stop(): Promise<CopyJson> },
+ *   peek(kind: string, key?: CopyKey): CopyJson, forget(): void, sample: { set(state: string): boolean, state: string | null, delay: number }
+ * }} CopyReader */
+/** @type {CopyReader} */
+export let O01COPY;
+/** @type {(opt: { mode?: string, fetch?: (url: string, init: RequestInit) => Promise<Response> }) => CopyReader} */
+export let O01COPYMAKE;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {

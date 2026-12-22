@@ -155,7 +155,10 @@ test("refused before any request: no such conversation, a sample, no thread of t
     assert.equal(m.asked.length, 0);
   }
   await assert.rejects(
-    replyMessage({ db: rows(), publish: () => {}, messaging: { send: async () => ({}) } }, ASK),
+    replyMessage(
+      { db: rows(), publish: () => {}, messaging: Object.assign(JSON.parse("{}"), { send: async () => ({}) }) },
+      ASK
+    ),
     (/** @type {Thrown} */ e) => e.code === "refused"
   );
 });

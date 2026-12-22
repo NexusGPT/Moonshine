@@ -71,6 +71,7 @@ export const SWITCH_OFF =
   "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested and not kept";
 export const SWITCH_OFF_STORED =
   "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested";
+/** @returns {Promise<{ ok: true, note?: string, off?: undefined, reason?: undefined } | { ok: false, reason: string, off?: boolean, note?: undefined }>} */
 export async function checkKey(
   /** @type {string} */ provider,
   /** @type {string} */ key,

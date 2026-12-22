@@ -698,11 +698,9 @@ export function start() {
     const threadOf = (/** @type {Person} */ p) => {
       const D = p && p.id != null ? inbox() : null;
       if (!D || typeof D !== "object") return null;
-      const t =
-        D[p.id] && typeof D[p.id] === "object" && Array.isArray(D[p.id].replies)
-          ? D[p.id]
-          : Object.values(D.c || {}).find(x => x && x.who === "id:" + p.id && Array.isArray(x.replies));
-      return t || null;
+      const own = Reflect.get(D, p.id); /* a conversation kept under the person's own id */
+      if (Array.isArray(own?.replies)) return own;
+      return Object.values(D.c || {}).find(x => x && x.who === "id:" + p.id && Array.isArray(x.replies)) || null;
     };
     function thread(
       /** @type {App} */ K,

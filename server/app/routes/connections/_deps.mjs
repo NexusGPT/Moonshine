@@ -14,7 +14,8 @@ export const deps = {
   messaging: async () => (await currentConnectors(loadSettings())).messaging?.connector ?? null,
   env: process.env,
   now: () => new Date(),
-  /** The self test started by the last sign-in callback (awaited by tests; its result is a test line). */
+  /** The self test started by the last sign-in callback (awaited by tests; its result is a test line).
+      @type {Promise<unknown> | null} */
   lastSelfTest: null
 };
 

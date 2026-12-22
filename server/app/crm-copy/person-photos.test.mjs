@@ -471,8 +471,8 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
     "reasons (reasons task, ai-reasons.mjs reasonsInput)",
     reasonsInput(
       {
-        need: { title: "Invented need", criteria: [{ id: "c1", name: "Planning", kind: "skill" }] },
-        reasons: [{ kind: "good", text: "plans well" }],
+        need: { title: "Invented need", criteria: JSON.parse('[{"id":"c1","name":"Planning","kind":"skill"}]') },
+        reasons: JSON.parse('[{"kind":"good","text":"plans well"}]'),
         person,
         photo: stamp
       },
@@ -490,8 +490,11 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
         reasonLine: "x"
       };
     },
-    ctx: { needTitle: "Invented need", criteria: [{ id: "c1", text: "Planning", priority: "must-have" }] },
-    person,
+    ctx: {
+      needTitle: "Invented need",
+      criteria: [{ id: "c1", text: "Planning", priority: "must-have", factor: null }]
+    },
+    person: JSON.parse(JSON.stringify(person)) /* a wire person, foreign fields and all */,
     asOf: DAY
   });
   clean("search score (judge-profile task, jobs/search-score/judge.mjs judgeProfile)", sent);

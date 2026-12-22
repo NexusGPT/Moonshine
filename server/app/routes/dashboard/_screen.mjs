@@ -11,7 +11,7 @@ import { DASH_SCOPES } from "../../../../src/contracts/screens/api-dashboard.mjs
 export const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** @param {string} screen @param {import("zod").ZodType} readSchema
-    @param {(given: { ctx: Ctx, db: Ctx["db"], me: import("../../identity/person.mjs").MemberPerson, now: string, scope: string }) => unknown} read */
+    @param {(given: { ctx: Ctx, db: Ctx["db"], me: import("../../identity/person.mjs").MemberPerson, now: string, scope: (typeof DASH_SCOPES)[number] }) => unknown} read */
 export function screenRoute(screen, readSchema, read) {
   return {
     method: "GET",
@@ -19,9 +19,9 @@ export function screenRoute(screen, readSchema, read) {
     handler: async (/** @type {Ctx} */ ctx) => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
-      const scope = ctx.query.get("scope") ?? "team";
-      if (!DASH_SCOPES.some(s => s === scope))
-        ctx.fail("invalid", `scope must be one of ${DASH_SCOPES.join(", ")}`, "scope");
+      const given = ctx.query.get("scope") ?? "team";
+      const scope = DASH_SCOPES.find(s => s === given);
+      if (!scope) ctx.fail("invalid", `scope must be one of ${DASH_SCOPES.join(", ")}`, "scope");
       if (scope === "team" && !me.team) ctx.fail("refused", "You have no team yet: choose Me.", "scope");
       const at = nowIso();
       const data = await read({ ctx, db: ctx.db, me, scope, now: at });

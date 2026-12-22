@@ -894,7 +894,7 @@ test("round 2: GET /api/welcome gives the sign-in connector's own label, and no 
       .map(w => `${k}: ${w}`)
   );
   assert.deepEqual(leaks, []);
-  await all["sign-in"]?.connector?.close?.();
+  for (const c of [all["sign-in"]?.connector]) if (c && "close" in c && typeof c.close === "function") await c.close();
 });
 
 test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behind it do not lock each other; without it, a forged X-Forwarded-For changes nothing", async () => {

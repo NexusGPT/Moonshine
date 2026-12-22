@@ -1136,9 +1136,9 @@ export function start() {
               type: c.factor,
               ic: c.factor === "Studies" ? "graduation-cap" : "briefcase"
             }
-          : { id: c.id, name: c.short, ...specOf(c.id) }
+          : { id: c.id, name: c.short, def: "", type: "", ic: "", ...specOf(c.id) }
       ),
-      ...(REAL ? [] : [{ id: "i1", ...specOf("i1") }])
+      ...(REAL ? [] : [{ id: "i1", name: "", def: "", type: "", ic: "", ...specOf("i1") }])
     ]; /* REAL: no sample intrinsic either */
     const scored = crit.filter(c => !c.must),
       musts = crit.filter(c => c.must);
@@ -1321,7 +1321,7 @@ export function start() {
           );
     const hideSearches = (/** @type {Search[]} */ L) =>
       !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need) ?? -1) || sampleSearch0(s)));
-    const hideCrm = (/** @type {Needs["crm"]} */ L) =>
+    const hideCrm = (/** @type {Needs["crm"][number][]} */ L) =>
       !REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c)));
     const hideWeeks = (/** @type {Needs["weeks"]} */ W) =>
       !REAL ||
@@ -1334,15 +1334,168 @@ export function start() {
             get: (t, k, r) =>
               k === "linkedin" || k === "app" ? t[k].map(() => 0) : k === "recent" ? 0 : Reflect.get(t, k, r)
           });
-    O01X = {
+    /* ---- CRM (docs/CRM-MAP.md sections 3 and 4): read-only routes; each helper resolves to the contract's answer or { available: false, reason },
+     never an invented value. In sample mode and with nostore=1 no helper calls: it resolves { available: false, reason }. */
+    const off = (/** @type {string | null} */ why) => Promise.resolve({ available: false, reason: why });
+    const call = async (/** @type {string} */ method, /** @type {string} */ route, /** @type {object} */ body = {}) => {
+      if (!ST || ST.off) return off("store off");
+      if (!REAL) return off("sample mode: the CRM is not read");
+      if (!CRM) return off(noCrmWhy());
+      try {
+        const r = await fetch(
+          "/api/v3/crm/" + route,
+          method === "GET"
+            ? { method }
+            : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) }
+        );
+        let j = null;
+        try {
+          j = await r.json();
+        } catch (e) {
+          /* no JSON body */
+        }
+        if (!r.ok)
+          return {
+            available: false,
+            reason: (j && j.error && (j.error.message || j.error.code)) || "The CRM did not answer (" + r.status + ")"
+          };
+        if (!j || typeof j !== "object") return { available: false, reason: "The CRM did not answer" };
+        if (j.available === false) return { available: false, reason: String(j.reason || "The CRM did not answer") };
+        return j;
+      } catch (e) {
+        return { available: false, reason: "The CRM did not answer" };
+      }
+    };
+    const q = (/** @type {unknown} */ id) => "?id=" + encodeURIComponent(String(id || ""));
+    const yr = (/** @type {unknown} */ v) => {
+      if (v == null || v === "") return null;
+      if (typeof v === "number") return v;
+      const m = String(v).match(/\d{4}/);
+      return m ? +m[0] : null;
+    };
+    const day = (/** @type {string | number | Date | null | undefined} */ d) => {
+      const t = d ? new Date(d) : null;
+      return t && !isNaN(t.getTime()) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
+    };
+    /* the contract's Person (or PersonLine) to the people shape the screens read; a missing value stays null or [] */
+    /** @param {CrmPerson} b */
+    const toPerson = b => {
+      b = b || {};
+      const pos = (b.positions || []).filter(Boolean).map(x => ({
+        title: x.title || null,
+        company: x.company || "",
+        from: yr(x.from),
+        to: x.to == null || x.to === "" ? "now" : yr(x.to),
+        location: x.location || "",
+        description: x.description || ""
+      }));
+      const name = b.name || "",
+        parts = String(name || "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean),
+        title = (pos[0] && pos[0].title) || b.title || null;
+      return {
+        id: b.id || "",
+        name,
+        short: b.short || name,
+        initials: parts.length
+          ? (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase()
+          : "",
+        headline: b.title || "",
+        current: title ? title + (pos[0] && pos[0].company ? " at " + pos[0].company : "") : "",
+        location: [b.city, b.country].filter(Boolean).join(", "),
+        years_total: b.years_total != null ? b.years_total : null,
+        positions: pos,
+        education: (b.education || [])
+          .filter(Boolean)
+          .map(e => ({ degree: e.degree || "", school: "", from: null, to: null })),
+        skills: (b.skills || []).filter(Boolean).map(String),
+        languages: (b.languages || [])
+          .filter(Boolean)
+          .map(l => (typeof l === "string" ? { name: l } : { name: l.name || "", level: l.level || undefined })),
+        certifications: [],
+        linkedin: b.linkedin || "",
+        linkedinFrom: b.linkedinFrom || null,
+        summary: b.summary || "",
+        picture: null,
+        img: null,
+        open_to_work: null,
+        evaluation: [],
+        to_check: [],
+        reason: "",
+        score: null,
+        rank: null,
+        stage: null,
+        kept: false,
+        src: "crm",
+        bo: {
+          id: b.id || null,
+          kind: b.kind || null,
+          state: b.state || null,
+          since: b.since || null,
+          owner: b.owner || null,
+          availability: b.availability != null ? b.availability : null,
+          overdue: b.overdue === true,
+          doNotContact: b.doNotContact === true
+        }
+      }; /* overdue: the server's flag, the availability date is past (CRM may not be up to date) */
+    };
+    /* adds a CRM person to Moonshine, saved with the people ("data"); the same CRM id twice gives one person (updated in place) */
+    const add = (/** @type {CrmPerson} */ b) => {
+      const n = toPerson(b);
+      if (!n.bo.id) return null;
+      const had = K.P.find(p => p && p.bo && p.bo.id === n.bo.id);
+      if (had) {
+        const keepApp = { stage: had.stage, kept: had.kept, verdicts: had.verdicts };
+        Object.assign(had, n, Object.fromEntries(Object.entries(keepApp).filter(([, v]) => v !== undefined)));
+      } else K.P.push(n);
+      const p = had || n;
+      model.decide(p);
+      ST.save("data");
+      return p;
+    };
+    /* an open CRM request in the shape the screens list today ({ t, c, d, on }), plus its id and place */
+    const asRequest = (/** @type {CrmRequestLine | null | undefined} */ l) => {
+      l = l || {};
+      const d = day(l.received);
+      return {
+        t: l.title || "",
+        c: (l.client && l.client.name) || "",
+        d: d ? "Received " + d : "",
+        on: false,
+        id: l.id || null,
+        place: l.place || null
+      };
+    };
+    /* X.crm stays the list of open CRM requests the screens read (empty in real mode); these helpers hang on it */
+    const crmApi = {
+      available: CRM,
+      mode: MODE.mode || "sample",
+      reason: CRM ? null : noCrmWhy(),
+      needs: (/** @type {CrmQuery} */ a = {}) =>
+        call("POST", "needs", { state: a.state || "open", q: a.q || "", page: a.page || 1 }),
+      need: (/** @type {unknown} */ id) => call("GET", "need" + q(id)),
+      people: (/** @type {CrmQuery} */ a = {}) =>
+        call("POST", "people", { kind: a.kind || "candidates", q: a.q || "", page: a.page || 1 }),
+      person: (/** @type {unknown} */ id) => call("GET", "person" + q(id)),
+      history: (/** @type {unknown} */ id) => call("GET", "history" + q(id)),
+      clients: (/** @type {CrmQuery} */ a = {}) => call("POST", "clients", { q: a.q || "", page: a.page || 1 }),
+      toPerson,
+      add,
+      asRequest,
+      team: () => call("GET", "team")
+    };
+    /** @satisfies {Partial<Needs>} the first part of X; the rest of this function adds the other members before it returns */
+    const start = {
       needs,
-      open: needs[UI.open] || needs.find(() => true),
+      open: needs[UI.open] || needs[needs.findIndex(() => true)],
       ui: UI,
       funnel,
       weeks: hideWeeks(keep("weeks", weeks)),
       tasks: hideTasks(keep("tasks", tasks)),
       searches: hideSearches(keep("searches", searches)),
-      crm: hideCrm(keep("crm", crm)),
+      crm: Object.assign(hideCrm(keep("crm", crm)), crmApi),
       groups: keep("groups", groups),
       sum,
       spec: SPEC,
@@ -1358,6 +1511,7 @@ export function start() {
       /* X.judge(people, need): the AI reads these people against the need's criteria (default: the open need); resolves when it is done */
       judge: (ps, n) => readPeople(ps || [], n)
     };
+    O01X = Object.assign(Object.create(Object.prototype), start);
     const X = O01X;
     const critUse = (/** @type {Need} */ n) => {
       const st = stateOf(n);
@@ -1502,6 +1656,8 @@ export function start() {
     const SEEDN = REAL ? 0 : K.NEEDS().length,
       SAMPLE_AT = "2026-12-01T09:00:00.000Z";
     const meName = (/** @type {Need | null | undefined} */ n) => {
+      /* a member is { n, i }; name and short are read in case a member was kept from a person's line (nothing in this app writes them) */
+      /** @type {Partial<Need["own"][number]> & { name?: string, short?: string }} */
       const o = ((n && n.own) || []).find(b => b && b.me) || ((n && n.own) || [])[0] || {};
       return o.n || o.name || o.short || "the member of the need";
     };
@@ -1551,162 +1707,6 @@ export function start() {
         critOK(n)
           ? ""
           : `<p class="muted" data-critline style="display:flex;align-items:center;gap:8px;margin:0">${K.ic("scale")}<span>Scores appear when the assessment criteria of this need are confirmed.</span><a class="lnk" data-go="o01-criteria">Review the criteria</a></p>`
-    });
-    /* ---- CRM (docs/CRM-MAP.md sections 3 and 4): read-only routes; each helper resolves to the contract's answer or { available: false, reason },
-     never an invented value. In sample mode and with nostore=1 no helper calls: it resolves { available: false, reason }. */
-    const bo =
-      X.crm; /* stays the list of open CRM requests the screens read (empty in real mode); the helpers hang on it */
-    const off = (/** @type {string | null} */ why) => Promise.resolve({ available: false, reason: why });
-    const call = async (/** @type {string} */ method, /** @type {string} */ route, /** @type {object} */ body = {}) => {
-      if (!ST || ST.off) return off("store off");
-      if (!REAL) return off("sample mode: the CRM is not read");
-      if (!CRM) return off(noCrmWhy());
-      try {
-        const r = await fetch(
-          "/api/v3/crm/" + route,
-          method === "GET"
-            ? { method }
-            : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) }
-        );
-        let j = null;
-        try {
-          j = await r.json();
-        } catch (e) {
-          /* no JSON body */
-        }
-        if (!r.ok)
-          return {
-            available: false,
-            reason: (j && j.error && (j.error.message || j.error.code)) || "The CRM did not answer (" + r.status + ")"
-          };
-        if (!j || typeof j !== "object") return { available: false, reason: "The CRM did not answer" };
-        if (j.available === false) return { available: false, reason: String(j.reason || "The CRM did not answer") };
-        return j;
-      } catch (e) {
-        return { available: false, reason: "The CRM did not answer" };
-      }
-    };
-    const q = (/** @type {unknown} */ id) => "?id=" + encodeURIComponent(String(id || ""));
-    const yr = (/** @type {unknown} */ v) => {
-      if (v == null || v === "") return null;
-      if (typeof v === "number") return v;
-      const m = String(v).match(/\d{4}/);
-      return m ? +m[0] : null;
-    };
-    const day = (/** @type {string | number | Date | null | undefined} */ d) => {
-      const t = d ? new Date(d) : null;
-      return t && !isNaN(t.getTime()) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
-    };
-    /* the contract's Person (or PersonLine) to the people shape the screens read; a missing value stays null or [] */
-    /** @param {CrmPerson} b */
-    const toPerson = b => {
-      b = b || {};
-      const pos = (b.positions || []).filter(Boolean).map(x => ({
-        title: x.title || null,
-        company: x.company || null,
-        industry: null,
-        from: yr(x.from),
-        to: x.to == null || x.to === "" ? "now" : yr(x.to),
-        location: x.location || null,
-        description: x.description || ""
-      }));
-      const name = b.name || null,
-        parts = String(name || "")
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean),
-        title = (pos[0] && pos[0].title) || b.title || null;
-      return {
-        id: b.id || null,
-        name,
-        short: b.short || name,
-        initials: parts.length
-          ? (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase()
-          : "",
-        headline: b.title || null,
-        current: title ? title + (pos[0] && pos[0].company ? " at " + pos[0].company : "") : null,
-        location: [b.city, b.country].filter(Boolean).join(", ") || null,
-        years_total: b.years_total != null ? b.years_total : null,
-        positions: pos,
-        education: (b.education || [])
-          .filter(Boolean)
-          .map(e => ({ degree: e.degree || null, field: null, school: null, from: null, to: null })),
-        skills: (b.skills || []).filter(Boolean).map(String),
-        languages: (b.languages || [])
-          .filter(Boolean)
-          .map(l =>
-            typeof l === "string" ? { name: l, level: null } : { name: l.name || null, level: l.level || null }
-          ),
-        certifications: [],
-        linkedin: b.linkedin || null,
-        linkedinFrom: b.linkedinFrom || null,
-        summary: b.summary || null,
-        picture: null,
-        img: null,
-        open_to_work: null,
-        evaluation: [],
-        to_check: [],
-        reason: "",
-        score: null,
-        rank: null,
-        stage: null,
-        kept: false,
-        src: "crm",
-        bo: {
-          id: b.id || null,
-          kind: b.kind || null,
-          state: b.state || null,
-          since: b.since || null,
-          owner: b.owner || null,
-          availability: b.availability != null ? b.availability : null,
-          overdue: b.overdue === true,
-          doNotContact: b.doNotContact === true
-        }
-      }; /* overdue: the server's flag, the availability date is past (CRM may not be up to date) */
-    };
-    /* adds a CRM person to Moonshine, saved with the people ("data"); the same CRM id twice gives one person (updated in place) */
-    const add = (/** @type {CrmPerson} */ b) => {
-      const n = toPerson(b);
-      if (!n.bo.id) return null;
-      const had = K.P.find(p => p && p.bo && p.bo.id === n.bo.id);
-      if (had) {
-        const keepApp = { stage: had.stage, kept: had.kept, verdicts: had.verdicts };
-        Object.assign(had, n, Object.fromEntries(Object.entries(keepApp).filter(([, v]) => v !== undefined)));
-      } else K.P.push(n);
-      const p = had || n;
-      model.decide(p);
-      ST.save("data");
-      return p;
-    };
-    /* an open CRM request in the shape the screens list today ({ t, c, d, on }), plus its id and place */
-    const asRequest = (/** @type {CrmRequestLine | null | undefined} */ l) => {
-      l = l || {};
-      const d = day(l.received);
-      return {
-        t: l.title || "",
-        c: (l.client && l.client.name) || "",
-        d: d ? "Received " + d : "",
-        on: false,
-        id: l.id || null,
-        place: l.place || null
-      };
-    };
-    Object.assign(bo, {
-      available: CRM,
-      mode: MODE.mode || "sample",
-      reason: CRM ? null : noCrmWhy(),
-      needs: (/** @type {CrmQuery} */ a = {}) =>
-        call("POST", "needs", { state: a.state || "open", q: a.q || "", page: a.page || 1 }),
-      need: (/** @type {unknown} */ id) => call("GET", "need" + q(id)),
-      people: (/** @type {CrmQuery} */ a = {}) =>
-        call("POST", "people", { kind: a.kind || "candidates", q: a.q || "", page: a.page || 1 }),
-      person: (/** @type {unknown} */ id) => call("GET", "person" + q(id)),
-      history: (/** @type {unknown} */ id) => call("GET", "history" + q(id)),
-      clients: (/** @type {CrmQuery} */ a = {}) => call("POST", "clients", { q: a.q || "", page: a.page || 1 }),
-      toPerson,
-      add,
-      asRequest,
-      team: () => call("GET", "team")
     });
     /* What the search held of the person is stored ONCE, by the person's own id, in the shared document "x.found":
        { "<id>": { person: { name, headline, current, positions, education, certifications, skills, languages, location, place, years_total, contact, cm, ct,
@@ -2204,7 +2204,7 @@ export function start() {
             Object.assign(TM, { st: "off", reason: noCrmWhy() });
             return;
           }
-          return bo.team().then(j => {
+          return X.crm.team().then(j => {
             if (!j || j.available === false) Object.assign(TM, { st: "fail", reason: (j && j.reason) || FAIL });
             else {
               teamSet(j);

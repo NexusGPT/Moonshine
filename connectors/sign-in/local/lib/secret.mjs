@@ -16,7 +16,8 @@ const MADE_LENGTH = 64;
 
 /** { secret, source: "environment" | "database" } or { reason } (never the secret in a reason). */
 /** @returns {Promise<{ reason: string } | { secret: string, source: string }>} */
-/** @param {{ env: import("../../../../server/connectors/contracts/_shapes.mjs").Env, pool: import("../../../../server/connectors/contracts/_shapes.mjs").Db }} given */
+/** @param {{ env: import("../../../../server/connectors/contracts/_shapes.mjs").Env, pool: import("../../../../server/connectors/contracts/_shapes.mjs").Db }} given
+    @returns {Promise<{ reason: string } | { secret: string, source: string }>} */
 export async function sessionSecret({ env, pool }) {
   const typed = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";
   if (typed) {

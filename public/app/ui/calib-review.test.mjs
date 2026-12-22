@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { createReview, propose } from "./calib-review.js";
+import { el } from "../../../server/page-of.mjs";
 
 const criteria = [
   { id: "a", name: "French", w0: 50 },
@@ -35,7 +36,7 @@ test("rounding a proposal preserves the total and leaves unused criteria out", (
 
 function session(ids, reviews = []) {
   const dom = new JSDOM("<main></main>");
-  const root = dom.window.document.querySelector("main");
+  const root = el(dom.window.document, "main");
   root.scrollIntoView = () => {};
   const writes = [];
   const ctl = createReview(
@@ -56,19 +57,21 @@ function session(ids, reviews = []) {
     text => String(text).replaceAll("<", "&lt;")
   );
   ctl.mount(root);
-  const click = action => root.querySelector(`[data-review="${action}"]`).click();
+  const click = action => el(root, `[data-review="${action}"]`).click();
   return { root, click, writes };
 }
 
 test("two rejections survive a reorder and never imply a winner or an automatic edit", () => {
   const { root, click, writes } = session(["one", "two"]);
   for (const id of ["one", "two"]) {
-    assert.equal(root.querySelector("[data-cd-col]").textContent, id);
+    assert.equal(el(root, "[data-cd-col]").textContent, id);
     click("no");
     click("reason");
-    const note = root.querySelector("textarea");
+    const note = el(root, "textarea");
+    const win = note.ownerDocument.defaultView;
+    assert.ok(win && note instanceof win.HTMLTextAreaElement);
     note.value = `<img> ${id}`;
-    note.oninput({ target: note });
+    note.dispatchEvent(new win.Event("input"));
     click("save");
   }
   assert.equal(writes.length, 2);
@@ -95,8 +98,8 @@ test("an unfinished review cannot be lost by switching views or undoing another 
   click("unsure");
   for (const action of ["undo", "summary", "compare"]) {
     click(action);
-    assert.equal(root.querySelector("[data-review-warning]").hidden, false);
-    assert.equal(root.querySelector("[data-cd-col]").textContent, "two");
+    assert.equal(el(root, "[data-review-warning]").hidden, false);
+    assert.equal(el(root, "[data-cd-col]").textContent, "two");
     assert.equal(writes.length, 1);
   }
   click("clear");
@@ -112,5 +115,5 @@ test("one person is enough and undo restores the verdict and reasons", () => {
   click("undo");
   assert.deepEqual(writes.at(-1).records, []);
   for (const action of ["yes", "reason"])
-    assert.equal(root.querySelector(`[data-review="${action}"]`).getAttribute("aria-pressed"), "true");
+    assert.equal(el(root, `[data-review="${action}"]`).getAttribute("aria-pressed"), "true");
 });

@@ -14,7 +14,7 @@
    idempotent and carry the documents' own times). A dry run on a database without the tables leaves no table. The host must be 127.0.0.1 or localhost
    unless APP_BACKFILL_ALLOW_REMOTE=1. Exit codes: 0 done, 1 refused or failed (rolled back), 2 bad usage. */
 
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
 /** @import { Json, FoundRecord, Part } from "./store.mjs" */
 /** What the app_state documents read here hold: each source has some of these fields (a run's document, a page's, a full profile's).
     @typedef {{ [k: string]: Json | undefined, people?: FoundRecord[], person?: FoundRecord, email?: Part, phone?: Part, readAt?: string,
@@ -62,7 +62,7 @@ const partsOf = d => ({
 export const SOURCES = ["pages", "runfull", "store", "found", "pdlraw"];
 
 /** The backfill on an open client (pg.Client: one connection, so the transaction holds every statement). -> the counts. */
-export async function backfill(/** @type {Database} */ db, { dryRun = false } = {}) {
+export async function backfill(/** @type {Queryable} */ db, { dryRun = false } = {}) {
   /** @type {{ read: { [source: string]: { documents: number, rows: number } }, inserted: number, updated: number, sources: number,
       skipped: { [code: string]: number } }} */
   const c = {

@@ -112,6 +112,8 @@ import { parseFile, parserReady } from "../../../../connectors/file-reading/addr
 export const logosBodySchema = z
   .object({ stop: z.boolean({ error: "stop is true or false" }).nullish() }, { error: "the body is an object" })
   .transform(b => ({ stop: b.stop === true }));
+/** @param {string | null} v @returns {v is string} */
+const isFileId = v => v !== null;
 /** The body of POST /person/file/text: the id of a kept file. */
 export const fileTextBodySchema = z.preprocess(
   objectOf,
@@ -120,7 +122,7 @@ export const fileTextBodySchema = z.preprocess(
       .unknown()
       .optional()
       .transform(parseFileId)
-      .refine(Boolean, { error: "id is the 16 hex characters of a kept file" })
+      .refine(isFileId, { error: "id is the 16 hex characters of a kept file" })
   })
 );
 
@@ -274,9 +276,12 @@ export const routes = [
         photoStamps(ctx.db)
       ]); /* the set: kept a minute (person-photos.mjs) */
       if (!r) return notHeld("person");
-      r.person.photo = photos.get(r.person.id) ?? null; /* lane person-photos: the stamp of a kept picture, or null */
+      const person = {
+        ...r.person,
+        photo: photos.get(r.person.id) ?? null
+      }; /* lane person-photos: the stamp of a kept picture, or null */
       readLog("person", "ok", { ms, history: r.history.length });
-      return { mode: MODE, available: true, ...r };
+      return { mode: MODE, available: true, ...r, person };
     }
   },
   {
@@ -507,12 +512,12 @@ export const routes = [
         return { syncedAt, ...(await readClient(ctx.db, found.row)) };
       });
       if (!r) return notHeld("client");
-      const { pick, ...answer } = r;
+      const { pick, ...answer } = "pick" in r ? r : { ...r, pick: false };
       readLog(
         "client",
         pick ? "pick" : "ok",
         pick
-          ? { ms, matches: r.matches.length }
+          ? { ms, matches: "matches" in r ? r.matches.length : 0 }
           : {
               ms,
               contacts: r.contacts.length,

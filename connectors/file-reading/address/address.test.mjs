@@ -13,6 +13,7 @@ import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { URL_VAR, TOKEN_VAR } from "./lib/index.mjs";
 import { startFakeParser, deadAddress, FAKE_TOKEN, resultOf } from "./lib/tests/fake-parser.mjs";
+import { el, input, fetchInto } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -202,10 +203,7 @@ test("connect.test(): connected when the service answers the token; failed with 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => {
-    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
-    return { json: async () => answer };
-  };
+  dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
@@ -225,45 +223,42 @@ test("the Connect window: built from the kit only, it names no route and shows o
   assert.doesNotMatch(src, /\/api\//);
   assert.doesNotMatch(src, /document\.|innerHTML|fetch\(/);
   const { doc } = await render({ state: "connected" });
-  assert.equal(doc.querySelector(".ck-key").getAttribute("type"), "password");
-  assert.equal(doc.querySelector(".ck-last4").textContent, "Kept key ends in 9q2w");
+  assert.equal(el(doc, ".ck-key").getAttribute("type"), "password");
+  assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 9q2w");
   assert.ok(!doc.body.innerHTML.includes("invented9q2w"));
-  assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur/);
+  assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1, "one main button");
-  assert.match(doc.querySelector(".ck-body").textContent, new RegExp(URL_VAR), "it says where the address comes from");
+  assert.match(el(doc, ".ck-body").textContent, new RegExp(URL_VAR), "it says where the address comes from");
 });
 
 test("the Connect window answers connected after a test that passes", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-key").value = "invented-typed-key";
-  doc.querySelector(".ck-test").click();
+  input(doc, ".ck-key").value = "invented-typed-key";
+  el(doc, ".ck-test").click();
   await settle();
   assert.deepEqual(calls, [
     { url: "/api/v3/connections/file-reading/address/test", method: "POST", body: { key: "invented-typed-key" } }
   ]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("the Connect window answers failed with the reason after a test that fails", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the reader refused the token" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await settle();
-  assert.equal(
-    doc.querySelector(".ck-state").textContent,
-    "Not connected: the test failed: the reader refused the token"
-  );
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the reader refused the token");
   assert.deepEqual(done, [{ result: "failed", reason: "the reader refused the token" }]);
 });
 
 test("the Connect window answers closed when it is closed, and answers once", async () => {
   let { doc, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await settle();
-  doc.querySelector(".ck-close").click();
+  el(doc, ".ck-close").click();
   assert.deepEqual(done, [{ result: "connected" }], "a window that answered connected answers nothing more");
   ({ doc, done } = await render({ state: "connected" }));
-  doc.querySelector(".ck-close").click();
+  el(doc, ".ck-close").click();
   assert.equal(doc.querySelector("[data-ck-veil]"), null, "the window is gone");
   assert.deepEqual(done, [{ result: "closed" }]);
 });

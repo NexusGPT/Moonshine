@@ -7,6 +7,9 @@ import { contract } from "./_shapes.mjs";
 
 export const jobResult = z.object({ ok: z.boolean(), note: z.string().optional() }).strict();
 
+/** @type {z.ZodType<(name: string) => Promise<z.infer<typeof jobResult>>>} */
+const runJob = z.custom(f => typeof f === "function");
+
 const spec = contract({
   kind: "scheduled-jobs",
   functions: {
@@ -19,7 +22,7 @@ const spec = contract({
               .object({ name: z.string().regex(/^[a-z0-9-]{1,40}$/), everyMinutes: z.number().int().min(1).max(1440) })
               .strict()
           ),
-          run: z.function()
+          run: runJob
         })
         .strict(),
       output: z.object({ running: z.array(z.string()) }).strict(),

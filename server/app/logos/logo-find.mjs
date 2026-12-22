@@ -21,7 +21,7 @@
    one-key read leave those out), so neither the state nor the boot answer ever carries one.
    Log: "[app:logo-find] <code> <counts>": codes and numbers only, never a client's name, id, web site or a picture. */
 
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
 /** @import { CompanyLogosConnector } from "../../connectors/contracts/company-logos.mjs" */
 /** What a lookup is given: the connector and its name, and the clock and the cap. @typedef {{ connector?: CompanyLogosConnector, name?: string | null, now?: () => Date, limit?: number }} FindOptions */
 import { saveClientLogo, PREFIX as LOGO_PREFIX } from "./client-logos.mjs";
@@ -60,7 +60,7 @@ export function logoFindLog(/** @type {string} */ code, /** @type {{ [name: stri
 /** A "none" mark for one client (not removed): { ok: true } or { ok: false, reason: "bad-id" | "why" | "no-client" }. ONE statement. */
 /** @returns {Promise<{ ok: true } | { ok: false, reason: string }>} */
 export async function saveNoneMark(
-  /** @type {Database} */ db,
+  /** @type {Queryable} */ db,
   /** @type {unknown} */ clientId,
   /** @type {string} */ why,
   /** @type {string} */ at,

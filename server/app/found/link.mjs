@@ -9,7 +9,8 @@
    lowest id among the marked ones when one is marked, else the lowest id, so that a reader who follows crm_person_id also meets the mark.
    Writes only found_person (under the store's lock). Never logs. */
 
-/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
+/** @import { FoundDb } from "./schema.mjs" */
 /** The two functions the caller hands in (either may be missing: the call refuses then).
     @typedef {{ ALLOWED_SQL?: (all: boolean, withState: boolean) => string, matchLinkSql?: (column: string, id: string) => string }} Rule */
 /** A CRM person's line: its link text, id, whether the link is its own, and its mark. @typedef {{ link: string, id: string, own: boolean, dnc: boolean }} CrmLine */
@@ -74,7 +75,7 @@ const CHECKED_SQL = "update found_person set crm_checked_at = $1::timestamptz";
 
 /** linkCrm(db, { ALLOWED_SQL, matchLinkSql }) -> { linked, changed, doNotContact, people: [{ key, crmPersonId, basis, doNotContact, changed }] };
     { skipped: "no-crm-copy" } with no crm_person. db: a pg client or the app's database (with transaction). */
-/** @param {Database} db @param {Rule} rule */
+/** @param {FoundDb} db @param {Rule} rule */
 export async function linkCrm(db, rule) {
   crmHandleSql(rule || {}); /* refuses before any statement when the comparison is not given */
   /** @type {Rows<{ crm: boolean, state: boolean }>} */

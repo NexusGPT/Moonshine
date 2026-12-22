@@ -18,13 +18,26 @@ import { readDashABuild } from "../../usecases/dashboard/read-dash-a-build.mjs";
 import { readDashAReview } from "../../usecases/dashboard/read-dash-a-review.mjs";
 import { screenRoute } from "./_screen.mjs";
 
-const figureOf = (/** @type {Ctx} */ ctx, /** @type {boolean} */ required) => {
+/**
+ * @overload
+ * @param {Ctx} ctx
+ * @param {true} required
+ * @returns {string}
+ */
+/**
+ * @overload
+ * @param {Ctx} ctx
+ * @param {boolean} required
+ * @returns {string | null}
+ */
+/** @param {Ctx} ctx @param {boolean} required */
+function figureOf(ctx, required) {
   const figure = ctx.query.get("figure");
   if (figure === null && !required) return null;
   if (!figure || !DASH_FIGURE_RE.test(figure))
     ctx.fail("invalid", "figure must be stage:<Stage>, kept, waiting or need:<id>", "figure");
   return figure;
-};
+}
 
 const pickOf = (/** @type {Ctx} */ ctx) => {
   const measure = ctx.query.get("measure");

@@ -15,6 +15,7 @@ import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { SECRET_VAR, SECRET_HEADER, PATH_PREFIX } from "./index.mjs";
 import { portOf } from "../../../server/port-of.mjs";
+import { el, input } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -259,8 +260,8 @@ describe("connect-window", () => {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
     const calls = [];
     dom.window.fetch = async (url, init) => {
-      calls.push({ url, body: JSON.parse(init.body) });
-      return { json: async () => answer };
+      calls.push({ url, body: JSON.parse(String(init?.body)) });
+      return Response.json(answer);
     };
     dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8"));
     const mod = await import(pathToFileURL(WIN).href);
@@ -284,18 +285,18 @@ describe("connect-window", () => {
 
   it("shows the secret box with only the last 4 characters, the header name in words, and a darkened, blurred backdrop", async () => {
     const { doc } = await render({ state: "connected" });
-    assert.equal(doc.querySelector(".ck-key").getAttribute("type"), "password");
-    assert.equal(doc.querySelector(".ck-last4").textContent, "Kept key ends in wxyz");
+    assert.equal(el(doc, ".ck-key").getAttribute("type"), "password");
+    assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in wxyz");
     assert.ok(!doc.body.innerHTML.includes("invented9wxyz"));
     assert.match(doc.body.textContent, new RegExp(SECRET_HEADER));
-    assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur/);
+    assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
     assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
   });
 
   it("answers connected after a passing test, through the connector's own route", async () => {
     const { doc, calls, done } = await render({ state: "connected" });
-    doc.querySelector(".ck-key").value = "invented-typed-secret-0001";
-    doc.querySelector(".ck-test").click();
+    input(doc, ".ck-key").value = "invented-typed-secret-0001";
+    el(doc, ".ck-test").click();
     await settle();
     assert.deepEqual(calls, [
       { url: "/api/v3/connections/scheduled-jobs/caller/test", body: { key: "invented-typed-secret-0001" } }
@@ -305,15 +306,15 @@ describe("connect-window", () => {
 
   it("answers failed with the reason after a failing test, and shows the reason", async () => {
     const { doc, done } = await render({ state: "failed", reason: "the secret is shorter than 16 characters" });
-    doc.querySelector(".ck-test").click();
+    el(doc, ".ck-test").click();
     await settle();
     assert.deepEqual(done, [{ result: "failed", reason: "the secret is shorter than 16 characters" }]);
-    assert.match(doc.querySelector(".ck-state").textContent, /shorter than 16 characters/);
+    assert.match(el(doc, ".ck-state").textContent, /shorter than 16 characters/);
   });
 
   it("answers closed when closed", async () => {
     const { doc, done } = await render({ state: "connected" });
-    doc.querySelector(".ck-close").click();
+    el(doc, ".ck-close").click();
     assert.deepEqual(done, [{ result: "closed" }]);
     assert.equal(doc.querySelector("[data-ck-veil]"), null);
   });

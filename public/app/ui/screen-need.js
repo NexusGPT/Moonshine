@@ -2104,7 +2104,7 @@ export function start() {
       } else {
         const f = X.needs.findIndex(Boolean);
         X.ui.open = f < 0 ? 0 : f;
-        X.open = f < 0 ? undefined : X.needs[f];
+        X.open = X.needs[f]; /* no need at all: none is open */
         X.ui.openKey = X.open ? navigationKey(X.open) : "";
       }
       X.save("ui");
@@ -3010,6 +3010,7 @@ export function start() {
       beforeEdit: (/** @type {{ ids: number[]; field: string; value: string }} */ { ids, field, value }) =>
         reasonBefore(ids, field, value),
       remove: OFF ? undefined : (/** @type {number[]} */ ids) => drop(APP, ids),
+      person: r => r,
       views: [
         {
           id: "all",
@@ -3394,7 +3395,7 @@ export function start() {
         const C = T.state._C || [];
         return [
           { id: "name", l: "Name", t: "text" },
-          ...C.filter(c => c.t).map(c => ({ id: c.id, l: c.l, t: c.t, opts: c.opts || null, must: !!c.must }))
+          ...C.flatMap(c => (c.t ? [{ id: c.id, l: c.l, t: c.t, opts: c.opts || null, must: !!c.must }] : []))
         ];
       }
     };
@@ -4807,10 +4808,8 @@ export function start() {
     function undoUse(/** @type {App} */ K, /** @type {Needs} */ X, /** @type {Need} */ n) {
       const u = Q.undo;
       if (!u) return;
-      Object.keys(u.v).forEach(k => {
-        if (u.had.includes(k)) n[k] = u.v[k];
-        else delete n[k];
-      });
+      Object.assign(n, u.v);
+      for (const k of Object.keys(u.v).filter(k => !u.had.includes(k))) Reflect.deleteProperty(n, k);
       Q.filled = null;
       Q.undo = null;
       X.save("needs");

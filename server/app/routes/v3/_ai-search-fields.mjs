@@ -48,7 +48,7 @@ const offered = (/** @type {string[]} */ words) =>
 
 /** The writer's search -> the page's criteria map; `required`: how many of its first groups are required (absent: all). */
 export function searchToFields(
-  /** @type {NeedSearch | null} */ search,
+  /** @type {Partial<NeedSearch> | null} */ search,
   /** @type {{ required?: number }} */ { required } = {}
 ) {
   const s = search && typeof search === "object" && !Array.isArray(search) ? search : null;

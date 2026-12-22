@@ -114,34 +114,27 @@ export const plantForTests = (
 };
 /** @param {string} name @param {object} conn @returns {PeopleSearchConnector} */
 function counted(name, conn) {
-  if (!wrapped.has(conn)) {
-    /* the target is an empty object, so a frozen connector's own properties set no rule on what the door answers */
-    wrapped.set(
-      conn,
-      new Proxy(
-        {},
-        {
-          get(_, k) {
-            const key = `${name}.${String(k)}`,
-              v = PLANTED.has(key) ? PLANTED.get(key) : Reflect.get(conn, k);
-            if (typeof v !== "function") return v === null ? undefined : v;
-            return (/** @type {unknown[]} */ ...a) => {
-              CALLS.set(key, (CALLS.get(key) || 0) + 1);
-              return v.apply(conn, a);
-            };
-          },
-          has: (_, k) =>
-            PLANTED.has(`${name}.${String(k)}`) ? PLANTED.get(`${name}.${String(k)}`) !== null : k in conn,
-          ownKeys: () => Reflect.ownKeys(conn),
-          getOwnPropertyDescriptor: (_, k) =>
-            k in conn
-              ? { value: Reflect.get(conn, k), enumerable: true, configurable: true, writable: true }
-              : undefined
-        }
-      )
-    );
-  }
-  return wrapped.get(conn);
+  const kept = wrapped.get(conn);
+  if (kept) return kept;
+  /* the target is an empty object, so a frozen connector's own properties set no rule on what the door answers */
+  /** @type {PeopleSearchConnector} */
+  const door = new Proxy(Object.create(Object.prototype), {
+    get(_, k) {
+      const key = `${name}.${String(k)}`,
+        v = PLANTED.has(key) ? PLANTED.get(key) : Reflect.get(conn, k);
+      if (typeof v !== "function") return v === null ? undefined : v;
+      return (/** @type {unknown[]} */ ...a) => {
+        CALLS.set(key, (CALLS.get(key) || 0) + 1);
+        return v.apply(conn, a);
+      };
+    },
+    has: (_, k) => (PLANTED.has(`${name}.${String(k)}`) ? PLANTED.get(`${name}.${String(k)}`) !== null : k in conn),
+    ownKeys: () => Reflect.ownKeys(conn),
+    getOwnPropertyDescriptor: (_, k) =>
+      k in conn ? { value: Reflect.get(conn, k), enumerable: true, configurable: true, writable: true } : undefined
+  });
+  wrapped.set(conn, door);
+  return door;
 }
 
 /** @param {unknown} v @returns {string[]} */
@@ -308,7 +301,7 @@ export const OUT_OF_CREDITS =
 /** @param {unknown} error @returns {{ code: ErrorCode, message: string, outOfCredits?: boolean }} */
 export function failOf(error) {
   const err = faultOf(error);
-  if (err && err.name === "KeyFault") return { code: "unavailable", message: err.message };
+  if (err && err.name === "KeyFault") return { code: "unavailable", message: err.message ?? "" };
   if (err && err.name === "ConnectorError" && err.code === "refused" && /credit/i.test(String(err.message || "")))
     return { code: "refused", message: OUT_OF_CREDITS, outOfCredits: true };
   /** @type {[ErrorCode, string]} */

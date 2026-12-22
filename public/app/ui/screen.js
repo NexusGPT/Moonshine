@@ -7,7 +7,7 @@
 /** @typedef {[label: string, ic: string, re: RegExp, max?: number]} Det */
 /** @typedef {{ v: string, ic: string, tag?: string, typed?: number }} Alt */
 /** @typedef {{ draft(k: string | null | undefined): string, setDraft(k: string | null | undefined, v: string): void, simOf(k?: string | null): object | null,
- *   host(k: string | null | undefined, text: string, fresh?: boolean): void, hostClear(): void, run(k: string | null | undefined, text: string): void,
+ *   host(k: string | null | undefined, text?: string, fresh?: boolean): void, hostClear(): void, run(k: string | null | undefined, text: string): void,
  *   box(K: App, ta: HTMLTextAreaElement | null | undefined, hl: HTMLElement | null | undefined): void }} SearchFor */
 /** @typedef {SimilarSettings & { seeds: SimSeed[] }} SimSet */
 /** @typedef {{ none?: boolean, over?: number, down?: boolean, refused?: string, places?: string, free?: boolean, likely?: number, ceiling?: number, available?: boolean }} SimCost */
@@ -32,7 +32,7 @@ import { O01INBOX } from "./screen-inbox.js";
 import { O01TEAM } from "./screen-team.js";
 import { O01FIG } from "./screen-dash.js";
 import { APP } from "../_kit/app.js";
-import { shared } from "./shared.js";
+import { DRAFT, shared } from "./shared.js";
 import { mountSetupCard, setupCard } from "./setup-card.js";
 import { nameOf } from "./verdicts.js";
 import { near, oneOf, one, qsa, hit as hits, field as textField, must } from "./dom.js";
@@ -1611,11 +1611,11 @@ export function start() {
         }
         return;
       }
-      /** @type {Partial<Search>} */
+      /** @type {Search} */
       const d =
         i >= 0
           ? X.searches[i]
-          : { draft: true, way: "similar", need, at: null, name: "Find similar (draft)", fields: {} };
+          : { ...DRAFT, way: "similar", need, at: null, name: "Find similar (draft)", fields: {}, src: "", ic: "" };
       d.seeds = seeds;
       d.depth = s.depth;
       d.max = s.max;
@@ -1624,7 +1624,8 @@ export function start() {
       ); /* the parts as the window shows them (a part left out: none), the depth, the cap */
       if (K) {
         const v = spVals(K, s);
-        d.fields = Object.fromEntries(SPP.map(([k]) => [k, s.off[k] ? [] : v[k]]));
+        /* a draft keeps each part as a plain list of values; the search made of it has fields */
+        Object.assign(d, { fields: Object.fromEntries(SPP.map(([k]) => [k, s.off[k] ? [] : v[k]])) });
       }
       d.edited = new Date().toISOString();
       if (i < 0) X.searches.push(d);

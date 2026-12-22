@@ -5,10 +5,10 @@
    manages its own transactions). */
 
 /** @import { Ctx, ErrorCode } from "../../router.mjs" */
-/** @import { Queryable } from "../../db/database.mjs" */
+/** @import { Database, Queryable } from "../../db/database.mjs" */
 /** @import { ActionNameKey } from "../../../../src/contracts/index.mjs" */
 /** What a campaign use case is given. @template {ActionNameKey} N
-    @typedef {{ memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string, nowDate: Date }} Args */
+    @typedef {{ memberId: string, input: import("zod").output<(typeof ACTIONS)[N]["input"]>, now: string, nowDate: Date, db: Database }} Args */
 /** What it answers: the changes, and the record event to publish. @typedef {{ changes: unknown, event?: { record: string, id: string } }} Out */
 import { ACTIONS, parseActionInput, actionResultSchema, ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import { requireRole } from "../../identity/index.mjs";
@@ -42,7 +42,7 @@ export const actionRoute = (action, run, { tx = true } = {}) => ({
       return refuse(ctx, action, "invalid", issue.message, issue.path.length ? String(issue.path[0]) : null);
     }
     const now = nowOf(ctx);
-    const args = { memberId: me.member.id, input: parsed.data, now: isoSecond(now), nowDate: now };
+    const args = { memberId: me.member.id, input: parsed.data, now: isoSecond(now), nowDate: now, db: ctx.db };
     let out;
     try {
       out = tx ? await ctx.db.transaction(t => run(t, args)) : await run(ctx.db, args);

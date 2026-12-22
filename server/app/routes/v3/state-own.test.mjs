@@ -8,6 +8,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { createDatabase } from "../../db/index.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { routes as stateRoutes } from "./state.mjs";
@@ -34,18 +36,22 @@ const TEAM = pick(connRoutes, "GET", "/api/v3/connections/team-accounts").handle
 const ANA = { id: "u-ana-invented", email: "ana.invented@example.com" };
 const BO = { id: "u-bo-invented", email: "bo.invented@example.com" };
 
-/** @param {{ id: string, email: string }} who @param {{ key?: string, body?: unknown }} [o] */
+/** @import { Ctx } from "../../router.mjs" */
+/** @param {{ id: string, email: string }} who @param {{ key?: string, body?: unknown }} [o] @returns {Ctx} */
 function ctxOf(who, { key = "", body } = {}) {
+  const req = Object.assign(new IncomingMessage(new Socket()), {
+    method: body ? "PUT" : "GET",
+    headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": who.id, "x-vibe-user-email": who.email }
+  });
   return {
     requestId: "own-test",
     twin: false,
     db,
     query: new URLSearchParams(),
     params: { key },
-    req: {
-      method: body ? "PUT" : "GET",
-      headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": who.id, "x-vibe-user-email": who.email }
-    },
+    req,
+    res: new ServerResponse(req),
+    url: new URL("http://x/"),
     readJson: async () => body,
     json: (status, b) => {
       throw Object.assign(new Error("json " + status), { sent: { status, body: b } });

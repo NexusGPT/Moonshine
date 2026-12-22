@@ -163,8 +163,10 @@ test("INV-9 CRM and application rows are sample; every record carries the sample
   assert.ok(C.crmRecordSchema.safeParse({ ...br, sample: true }).success);
   assert.equal(C.crmRecordSchema.safeParse({ ...br, sample: false }).success, false);
   for (const [name, s] of Object.entries(C.RECORD_SCHEMAS)) {
-    const opts = s._def.options ?? s._def.schema?._def.options ?? null;
-    const shapes = opts ? opts.map(x => x.shape) : [(s._def.schema ?? s).shape];
+    const shapes =
+      "options" in s._def
+        ? s._def.options.map(x => ("shape" in x ? x.shape : undefined))
+        : ["shape" in s ? s.shape : undefined];
     for (const sh of shapes) assert.ok(sh && "sample" in sh, `${name} carries sample`);
   }
 });

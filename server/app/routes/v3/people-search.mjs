@@ -25,7 +25,7 @@
 /** @typedef {{ role: string, value?: undefined, subrole?: undefined }} ByRole */
 /** @typedef {{ subrole: string, value?: undefined, role?: undefined }} BySub */
 /** One record of a month's usage. @typedef {{ at: Date | string | number, userId?: string | null, vendor?: string, size?: number,
-    profiles?: number, contacts?: number, total?: number | null, status?: number, ms?: number, calls?: number, people?: number,
+    profiles?: number, contacts?: number, total?: number | null, status?: number, ms?: number, calls?: number, people?: number, kind?: string,
     credits?: number }} UsageRecord */
 /** What a widen asks for, checked (widenOf). @typedef {{ kind: string, value: string, industry?: string,
     profile?: { title: string, country: string | null, industry: string | null, skills: string[] } }} Widen */

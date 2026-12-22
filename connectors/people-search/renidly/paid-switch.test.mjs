@@ -55,7 +55,7 @@ test("renidly: with a key set and the paid switch off, search and getProfile ans
     const c = await createRenidly({ settings: {}, env });
     const before = requests;
     await assert.rejects(
-      c.search({ keywords: "invented planner" }),
+      c.search(JSON.parse('{ "keywords": "invented planner" }')),
       e => e instanceof ConnectorError && e.code === "not-connected" && e.message.includes(RENIDLY_LIVE),
       `switch ${JSON.stringify(off)}`
     );
@@ -76,7 +76,7 @@ test("renidly: with a key set and the paid switch off, search and getProfile ans
     }
   });
   const before = requests;
-  const r = await on.search({ keywords: "invented planner" });
+  const r = await on.search(JSON.parse('{ "keywords": "invented planner" }'));
   assert.deepEqual(r.people, []);
   assert.equal(requests - before, 1);
 });

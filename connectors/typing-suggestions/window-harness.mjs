@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
+import { el, input } from "../../server/page-of.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
@@ -28,11 +29,11 @@ export async function mountWindow(
     urls = [],
     /** @type {unknown[]} */
     done = [];
-  dom.window.fetch = async (/** @type {string} */ url, /** @type {{ body: string }} */ init) => {
-    urls.push(url);
+  dom.window.fetch = async (url, init) => {
+    urls.push(String(url));
     const p = String(url).split("/").pop() ?? "";
-    calls.push([p, JSON.parse(init.body)]);
-    return { json: async () => answers[p] ?? { state: "failed", reason: "no answer in the test" } };
+    calls.push([p, JSON.parse(String(init?.body))]);
+    return Response.json(answers[p] ?? { state: "failed", reason: "no answer in the test" });
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(file).href);
@@ -53,12 +54,12 @@ export async function mountWindow(
     text: () => doc.body.textContent,
     keyBoxes: doc.querySelectorAll(".ck-key").length,
     typeKey: (/** @type {string} */ v) => {
-      doc.querySelector(".ck-key").value = v;
+      input(doc, ".ck-key").value = v;
     },
     pressTest: async () => {
-      doc.querySelector(".ck-test").click();
+      el(doc, ".ck-test").click();
       for (let i = 0; i < 5; i++) await settle();
     },
-    close: () => doc.querySelector(".ck-close").click()
+    close: () => el(doc, ".ck-close").click()
   };
 }

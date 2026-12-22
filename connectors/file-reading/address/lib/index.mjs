@@ -93,7 +93,7 @@ function resultOf(/** @type {Json} */ body) {
  * Asks the service for the text of one file. `deps`: { env, fetch, timeoutMs } (the defaults: process.env, the global fetch, TIMEOUT_MS).
  * Never throws: every failure is { ok: false, code }.
  */
-/** @param {{ bytes?: Buffer, name?: unknown }} [file] @param {{ env?: Env, fetch?: typeof globalThis.fetch, timeoutMs?: number }} [deps] @returns {Promise<ParseResult>} */
+/** @param {{ bytes?: Buffer<ArrayBuffer>, name?: unknown, ocr?: unknown }} [file] @param {{ env?: Env, fetch?: typeof globalThis.fetch, timeoutMs?: number }} [deps] @returns {Promise<ParseResult>} */
 export async function parseFile({ bytes, name } = {}, deps = {}) {
   const { env = process.env, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS } = deps;
   const started = performance.now();
@@ -105,7 +105,8 @@ export async function parseFile({ bytes, name } = {}, deps = {}) {
   };
   const settings = parserSettings(env);
   if (!settings) return out("not-set");
-  if (!size) return out("empty"); /* the service's own code for no bytes, answered without a call */
+  if (!Buffer.isBuffer(bytes) || !size)
+    return out("empty"); /* the service's own code for no bytes, answered without a call */
   const query = new URLSearchParams();
   const sent = extensionName(name);
   if (sent) query.set("name", sent);

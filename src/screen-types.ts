@@ -20,6 +20,7 @@ import type {
   BoRef,
   CalibReview,
   CopySample,
+  CritAdd,
   CritSpec,
   CrmApi,
   NewNeedFollowUp,
@@ -82,13 +83,13 @@ export interface Person {
   location: string;
   current: string;
   summary: string;
-  picture: string | null;
-  img: string | null;
+  picture?: string | null;
+  img?: string | null;
   linkedin: string;
   positions: Position[];
   education: Education[];
   languages: { name: string; level?: string }[];
-  certifications: { name: string; by?: string }[];
+  certifications?: { name: string; by?: string }[];
   skills: string[];
   source?: string;
   years_total: number | null;
@@ -96,9 +97,10 @@ export interface Person {
   to_check: string[];
   score: number | null;
   reason: string;
-  rank: number;
-  stage: string | null;
-  kept: boolean;
+  /** its place in the list; a person of the CRM or of a search has none */
+  rank?: number | null;
+  stage?: string | null;
+  kept?: boolean;
   skipped?: boolean;
   open_to_work?: boolean | null;
   /** false when a must-have is not met (data.js model.decide) */
@@ -106,9 +108,9 @@ export interface Person {
   bo?: {
     id?: string | number | null;
     kind?: string | null;
-    state?: { label?: string } | null;
+    state?: { label?: string | null } | null;
     since?: string | null;
-    owner?: { name?: string } | null;
+    owner?: { name?: string | null } | null;
     availability?: string | null;
     overdue?: boolean;
     doNotContact?: boolean;
@@ -417,10 +419,11 @@ export interface App {
   pill(text: string, tone: string, icon?: string): string;
   ring(p: Pick<Person, "score">, size?: number): string;
   marks(p: Person): string;
-  city(p: Pick<Person, "location">): string;
+  city(p: Partial<Pick<Person, "location">>): string;
   img(p: Partial<Person>): string;
   first(p: Pick<Person, "short">): string;
-  idx(p: Person): number;
+  /** its place in the people list, -1 for a person that is not in it (a panel's own person) */
+  idx(p: Person | { bo?: { id: string | null } }): number;
   names(ps: Person[]): string;
   stage(p: Person): string;
   STG: { [stage: string]: string[] };
@@ -483,7 +486,8 @@ export interface Search {
   fresh: number;
   state: string;
   id?: string;
-  at?: string;
+  /** null on the draft of a Find similar window */
+  at?: string | null;
   /** the member's confirmation of the search */
   ok?: Confirmation | null;
   need?: number | null;
@@ -639,7 +643,8 @@ export interface Needs {
   critSample(): boolean;
   critReload(): void;
   critTaken(id: string): boolean;
-  addCrit(list: Partial<Criterion>[]): Criterion[];
+  /** `importance` and `origin` are any word of the clarify card: only "important", "nice" and "assumed" are kept (else "stated") */
+  addCrit(list: CritAdd[]): Criterion[];
   critOK(n?: Need): Confirmation | null;
   confirmCrit(n?: Need): void;
   searchOK(s: Search): Confirmation | null;
@@ -669,7 +674,7 @@ export interface Needs {
   foundDocs(): { key: string; n: number; chars: number }[];
   foundLimits: { FOUND_DOC_CHARS: number; FOUND_PER_DOC: number };
   keepFound(
-    p: Person,
+    p: Pick<Person, "id"> & Partial<Person>,
     marks?: { search?: string; gender?: string | null; birthYear?: number | null }
   ): Promise<Person | null>;
   hideSequences<T extends object>(list: T[]): T[];

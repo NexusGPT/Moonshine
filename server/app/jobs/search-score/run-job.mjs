@@ -18,10 +18,13 @@ import { MAX_PARALLEL } from "./constants.mjs";
 const LOG = "[app:search-job]";
 
 /** The jobs running in THIS process, by id: a second start returns the running one, a resume skips it. */
+/** @type {Map<string, Promise<void>>} */
 const running = new Map();
 
 export const isRunningHere = (/** @type {string} */ jobId) => running.has(jobId);
 export const runningJobs = () => [...running.keys()];
+/** Resolves when the job no longer runs in this process (at once when it does not). It never rejects. */
+export const jobEnded = (/** @type {string} */ jobId) => Promise.resolve(running.get(jobId));
 
 /** @param {Publish} publish @param {SearchJob} job @param {number} profilesDone @param {string} status */
 function progress(publish, job, profilesDone, status) {
@@ -51,7 +54,7 @@ async function pool(items, limit, fn) {
 /** @param {{ db: Database, job: SearchJob, publish: Publish, steps: Steps, limit: number }} args */
 async function execute({ db, job, publish, steps, limit }) {
   await markRunning(db, job.id);
-  const ctx = steps.prepare ? await steps.prepare({ db, job }) : null;
+  const ctx = await steps.prepare({ db, job });
   const profiles = await steps.findProfiles({ db, job, ctx });
   const written = await steps.alreadyWritten({ db, job, ctx, profiles });
   const todo = profiles.filter(p => !written.has(p.key));
@@ -81,7 +84,8 @@ async function execute({ db, job, publish, steps, limit }) {
  * @param {{ db: Database, job: SearchJob, publish: Publish, steps: Steps, limit?: number }} args
  */
 export function launchJob({ db, job, publish, steps, limit = MAX_PARALLEL }) {
-  if (running.has(job.id)) return running.get(job.id);
+  const started = running.get(job.id);
+  if (started) return started;
   const p = (async () => {
     await new Promise(r => setImmediate(r));
     try {

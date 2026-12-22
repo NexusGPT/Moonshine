@@ -22,7 +22,7 @@ export function check(/** @type {string} */ what, /** @type {unknown} */ ok, det
   console.log(`${ok ? "pass" : "FAIL"}  ${what}${!ok && detail ? `: ${detail}` : ""}`);
 }
 /** The answer has the contract's shape of `fn` and no protected part. */
-export function shaped(/** @type {string} */ fn, /** @type {unknown} */ out) {
+export function shaped(/** @type {keyof typeof contract.functions} */ fn, /** @type {unknown} */ out) {
   const p = contract.functions[fn].output.safeParse(out);
   check(`${fn}() answers the contract's shape`, p.success, p.success ? "" : p.error.issues[0]?.message);
   check(`${fn}() answers no private part`, protectedPaths(out).length === 0, protectedPaths(out).join(", "));

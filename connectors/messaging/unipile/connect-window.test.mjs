@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
+import { el } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -25,18 +26,33 @@ async function render(answers) {
     opened = [],
     done = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    calls.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) });
     const p = String(url).split("/").pop() ?? "";
-    return { json: async () => answers[p] };
+    return Response.json(answers[p]);
   };
-  dom.window.open = (url, name, features) => {
-    opened.push({ url, features });
-    return { closed: false, close() {} };
-  };
+  /* a fake pop-up window: only what the kit reads of it */
+  Object.defineProperty(dom.window, "open", {
+    value: (
+      /** @type {string | URL | undefined} */ url,
+      /** @type {string | undefined} */ _name,
+      /** @type {string | undefined} */ features
+    ) => {
+      opened.push({ url, features });
+      return { closed: false, close() {} };
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
   dom.window.eval(readFileSync(KIT, "utf8"));
   /* the window's module runs as in a page: its document and window are this page's, until the next render */
   globalThis.document = dom.window.document;
-  globalThis.window = dom.window;
+  Object.defineProperty(globalThis, "window", {
+    value: dom.window,
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
   const mod = await import(pathToFileURL(WIN).href);
   dom.window.ConnectKit.open(mod, {
     kind: "messaging",
@@ -46,7 +62,11 @@ async function render(answers) {
     done: a => done.push(a)
   });
   const doc = dom.window.document;
-  const button = words => [...doc.querySelectorAll("button")].find(b => b.textContent === words);
+  const button = (/** @type {string} */ words) => {
+    const b = [...doc.querySelectorAll("button")].find(b => b.textContent === words);
+    assert.ok(b, `the page draws the ${words} button`);
+    return b;
+  };
   return { doc, calls, opened, done, button, dom };
 }
 
@@ -59,13 +79,13 @@ test("connect-window.js is beside index.mjs, names no route and reads no key", (
 
 test("the window is the kit's pop-up: the page behind is darkened and blurred; one main button", async () => {
   const { doc, button } = await render({});
-  const veil = doc.querySelector("[data-ck-veil]").getAttribute("style");
+  const veil = el(doc, "[data-ck-veil]").getAttribute("style") ?? "";
   assert.match(veil, /backdrop-filter:blur\(6px\)/);
   assert.match(veil, /background:rgba\(15,17,21,\.5\)/);
   assert.ok(button("Sign in"), "the Sign in button");
   assert.ok(button("Test"), "the Test button");
   assert.equal(doc.querySelectorAll("[data-main]").length, 1, "one main button");
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
 });
 
 test("Sign in asks the connector's own link route and opens the hosted sign-in in a pop-up", async () => {
@@ -90,7 +110,7 @@ test("after the sign-in, Test answers connected", async () => {
     calls.map(c => c.url),
     ["/api/v3/connections/messaging/unipile/test"]
   );
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
@@ -101,7 +121,7 @@ test("a failed test answers failed with the reason, in words", async () => {
   button("Test").click();
   await tick();
   assert.equal(
-    doc.querySelector(".ck-state").textContent,
+    el(doc, ".ck-state").textContent,
     "Not connected: the test failed: no messaging account is signed in yet"
   );
   assert.deepEqual(done, [{ result: "failed", reason: "no messaging account is signed in yet" }]);
@@ -119,8 +139,9 @@ test("a link the server could not make answers failed with the reason, and opens
 
 test("the close button answers closed, once", async () => {
   const { doc, done } = await render({});
-  doc.querySelector(".ck-close").click();
-  doc.querySelector(".ck-close")?.click();
+  const close = el(doc, ".ck-close");
+  close.click();
+  close.click();
   assert.deepEqual(done, [{ result: "closed" }]);
   assert.equal(doc.querySelector("[data-ck-veil]"), null);
 });

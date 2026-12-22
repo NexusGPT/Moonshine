@@ -111,7 +111,7 @@
  * }} RecInput a recording given by the meeting recorder */
 /** @typedef {{
  *   documentId(need: Partial<Need>): string | number,
- *   openFiles(o: { id?: string, files: DocFile[], key?: string, slot: HTMLElement, K?: App, onChange?: (kind: string, detail?: Detail) => void }): { open(key: string): void, close(): void, mode(): string, destroy(): void } | null,
+ *   openFiles(o: { id?: string, files: (Omit<DocFile, "kind"> & { kind?: string })[], key?: string, slot: HTMLElement, K?: App, onChange?: (kind: string, detail?: Detail) => void }): { open(key: string): void, close(): void, mode(): string, destroy(): void } | null,
  *   mount(el: NedHost, ctx: Ctx): NeedInst | undefined,
  *   unmount(el: NedHost): void,
  *   addNote(needId: unknown, text: unknown, tag?: string): DocNote | null,
@@ -1286,8 +1286,9 @@ export function start() {
        * @param {boolean | AddEventListenerOptions} [o]
        */
       const on = (t, ev, fn, o) => {
-        t.addEventListener(ev, fn, o);
-        cleanup.push(() => t.removeEventListener(ev, fn, o));
+        const heard = { handleEvent: fn };
+        t.addEventListener(ev, heard, o);
+        cleanup.push(() => t.removeEventListener(ev, heard, o));
       };
       /**
        * @param {string} k
@@ -3332,7 +3333,7 @@ export function start() {
         /** @type {Proposals | undefined} */
         let p;
         try {
-          p = R.proposals(id);
+          p = R.proposals(String(id));
         } catch (e) {
           return null;
         }
@@ -3467,7 +3468,7 @@ export function start() {
         });
         for (const k of keys) {
           try {
-            await R.decide(id, k, accept);
+            await R.decide(String(id), k, accept);
           } catch (e) {
             notice(`${APPBRAND.name} could not apply that line. Nothing was changed by it.`);
             break;
@@ -3974,9 +3975,9 @@ export function start() {
           }
           if (V !== v) return;
         }
-        if (k === "pdf") viewPdf(v, body, it.file);
-        else if (k === "image") viewImg(v, body, it.file);
-        else if (k === "text") viewText(v, body, it.file);
+        if (k === "pdf" && it.file) viewPdf(v, body, it.file);
+        else if (k === "image" && it.file) viewImg(v, body, it.file);
+        else if (k === "text" && it.file) viewText(v, body, it.file);
         else if (isMedia(k)) viewMedia(v, body, it);
         else if ((k === "slides" || k === "doc") && it.file) {
           const old = legacyOf(it.name, k);
@@ -5450,9 +5451,9 @@ export function start() {
           d.blocks.splice(ni < 0 ? d.blocks.length : ni, 0, b);
           fresh = true;
         }
-        ["source", "externalId", "link", "title", "startedAt", "durationSec", "summary", "syncedAt"].forEach(k => {
-          if (rec[k] !== undefined) b[k] = rec[k];
-        });
+        /* through JSON: these fields only, and what the recording does not give is left out */
+        const kept = ["source", "externalId", "link", "title", "startedAt", "durationSec", "summary", "syncedAt"];
+        Object.assign(b, JSON.parse(JSON.stringify(rec, kept)));
         if (!b.source) b.source = "nexus-recorder";
         if (Array.isArray(rec.actions)) {
           const old = new Map((b.actions || []).map(a => [a.id, a]));

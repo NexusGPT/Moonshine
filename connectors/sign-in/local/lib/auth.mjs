@@ -220,7 +220,8 @@ const addressOfRequest = (/** @type {{ request?: Request, headers?: Headers }} *
 /** The options passed to betterAuth(). pool: a pg Pool on the app's database; secret: the signing secret.
     limits: false only from a test of the connector's own (never from a setting); now: the clock of the limits. */
 /** @param {{ pool: Db, checkPool?: Db, secret: string | undefined, where?: Where, appName?: string, env?: Env,
-      mayJoin?: MayJoin | null, limits?: boolean, now?: () => number, slowMs?: number }} given */
+      mayJoin?: MayJoin | null, limits?: boolean, now?: () => number, slowMs?: number }} given
+    @returns {import("better-auth").BetterAuthOptions} */
 export function authOptions({
   pool,
   checkPool = pool,

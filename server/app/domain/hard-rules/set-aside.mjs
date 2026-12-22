@@ -3,6 +3,7 @@
 import { worksAtClient } from "./works-at-client.mjs";
 import { mustHaveContradicted } from "./must-have-contradicted.mjs";
 
+/** @typedef {NonNullable<ReturnType<typeof worksAtClient>> | NonNullable<ReturnType<typeof mustHaveContradicted>>} Hit */
 /**
  * In: the person (id, experiences, marks), the need's criteria, the client list, and the ids of the
  * people a member brought back for this need (`ruled-out.broughtBack` not null).
@@ -16,6 +17,7 @@ import { mustHaveContradicted } from "./must-have-contradicted.mjs";
  *   clients: import('./works-at-client.mjs').Client[],
  *   broughtBack: Iterable<string>,
  * }} input
+ * @returns {{ setAside: false, broughtBack: boolean, hits: Hit[], rule?: undefined, reason?: undefined } | { setAside: true, rule: string, reason: string, hits: Hit[] }}
  */
 export const setAside = ({ person, criteria, clients, broughtBack }) => {
   const hits = [

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
+import { el } from "../../../server/page-of.mjs";
 
 const KIT = readFileSync(new URL("../../../public/app/_kit/connect-kit.js", import.meta.url), "utf8");
 
@@ -14,8 +15,8 @@ async function openWindow(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: "http://127.0.0.1/" });
   const calls = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, method: init.method });
-    return { json: async () => answer };
+    calls.push({ url: String(url), method: init?.method });
+    return Response.json(answer);
   };
   dom.window.eval(KIT);
   globalThis.document = dom.window.document;
@@ -36,7 +37,7 @@ test("connected: the Test button calls the connector's own test path and the win
   const w = await openWindow({ state: "connected" });
   assert.ok(w.doc.querySelector("[data-ck-veil]"), "the pop-up is drawn by the kit");
   assert.match(w.doc.body.textContent, /No key is needed/);
-  w.doc.querySelector(".ck-test").click();
+  el(w.doc, ".ck-test").click();
   await settle();
   assert.deepEqual(w.calls, [{ url: "/api/v3/connections/company-logos/site/test", method: "POST" }]);
   assert.deepEqual(w.done, [{ result: "connected" }]);
@@ -44,16 +45,17 @@ test("connected: the Test button calls the connector's own test path and the win
 
 test("failed: the window shows the reason and answers failed with it", async () => {
   const w = await openWindow({ state: "failed", reason: "the reader is switched off" });
-  w.doc.querySelector(".ck-test").click();
+  el(w.doc, ".ck-test").click();
   await settle();
   assert.deepEqual(w.done, [{ result: "failed", reason: "the reader is switched off" }]);
-  assert.match(w.doc.querySelector(".ck-state").textContent, /switched off/);
+  assert.match(el(w.doc, ".ck-state").textContent, /switched off/);
 });
 
 test("closed: the close button answers closed, once", async () => {
   const w = await openWindow({ state: "connected" });
-  w.doc.querySelector(".ck-close").click();
-  w.doc.querySelector(".ck-close")?.click();
+  const close = el(w.doc, ".ck-close");
+  close.click();
+  close.click();
   assert.deepEqual(w.done, [{ result: "closed" }]);
   assert.equal(w.doc.querySelector("[data-ck-veil]"), null);
 });

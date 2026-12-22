@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
+import { el, input } from "../../page-of.mjs";
 
 const ROOT = new URL("../../../", import.meta.url);
 const read = f => readFileSync(new URL(f, ROOT), "utf8");
@@ -45,7 +46,9 @@ function load({
   w.APPBOOT = {
     app: { words: { roles, stages: ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"] } }
   };
-  w.XMLHttpRequest = class {
+  /* a fake request: only what the screen reads of one */
+  const FakeRequest = class {
+    /** @param {string} method @param {string} url */
     open(method, url) {
       this.method = method;
       this.url = url;
@@ -61,6 +64,12 @@ function load({
       }
     }
   };
+  Object.defineProperty(w, "XMLHttpRequest", {
+    value: FakeRequest,
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
   const saved = {};
   const store = { "x.team": team === undefined ? undefined : JSON.parse(JSON.stringify(team)) };
   w.AppStore = {
@@ -122,7 +131,7 @@ function load({
   w.APP = K;
   const S = w.SCREENS["o01-team"];
   const draw = st => {
-    const v = w.document.getElementById("view");
+    const v = el(w.document, "#view");
     v.innerHTML = `<div class="scr v-o01-team">${S.html(K, st)}</div>`;
     return v;
   };
@@ -187,13 +196,14 @@ test("the sample team (nothing stored): the kit's own member is drawn as you, un
   const { draw } = load({});
   const me = draw("loaded").querySelector(".o01tm-tr:not(.o01tm-th) .o01tm-who b em");
   assert.ok(me, "one member is marked you");
+  assert.ok(me.parentElement);
   assert.match(me.parentElement.textContent, /^Lena/);
 });
 
 test("a new installation: the wait card shows the settings' first value, read from the reader's route", () => {
   const { draw, asked } = load({});
   const v = draw("rules");
-  assert.equal(v.querySelector('[data-rule="wait"] .o01tm-tt b').textContent, "30 days");
+  assert.equal(el(v, '[data-rule="wait"] .o01tm-tt b').textContent, "30 days");
   assert.ok(asked.includes("GET /api/v3/rules/contact"), asked.join(", "));
 });
 
@@ -201,21 +211,21 @@ test("the team saved a wait: the screen shows it, not the file's value", () => {
   const { draw } = load({
     team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: { ...RULES, wait: 14 }, seq: 0 }
   });
-  assert.equal(draw("rules").querySelector('[data-rule="wait"] .o01tm-tt b').textContent, "14 days");
+  assert.equal(el(draw("rules"), '[data-rule="wait"] .o01tm-tt b').textContent, "14 days");
 });
 
 test("a save of something else writes no wait of the screen's own into x.team", () => {
   const { w, draw, saved } = load({});
   const v = draw("loaded");
-  w.SCREENS["o01-team"].mount(v.querySelector(".scr"), w.APP);
+  w.SCREENS["o01-team"].mount(el(v, ".scr"), w.APP);
   w.SCREENS["o01-team"].key("i", {}, w.APP); /* open the invite form */
-  const root = w.document.getElementById("view");
+  const root = el(w.document, "#view");
   root.innerHTML = `<div class="scr v-o01-team">${w.SCREENS["o01-team"].html(w.APP, "loaded")}</div>`;
-  w.SCREENS["o01-team"].mount(root.querySelector(".scr"), w.APP);
-  const mail = root.querySelector("[data-s-mail]");
+  w.SCREENS["o01-team"].mount(el(root, ".scr"), w.APP);
+  const mail = input(root, "[data-s-mail]");
   mail.value = "new.member@example.com";
   mail.dispatchEvent(new w.Event("input", { bubbles: true }));
-  root.querySelector("[data-s-send]").click();
+  el(root, "[data-s-send]").click();
   assert.ok(saved["x.team"], "the invitation is saved in x.team");
   assert.equal(saved["x.team"].invites.length, 1);
   assert.equal("wait" in saved["x.team"].rules, false, "no wait was chosen by anyone");
@@ -225,7 +235,7 @@ test("the route is absent: the screen still draws a wait (the product's first va
   const { draw, asked } = load({ first: null });
   draw("rules");
   draw("rules");
-  assert.match(draw("rules").querySelector('[data-rule="wait"] .o01tm-tt b').textContent, /^\d+ days$/);
+  assert.match(el(draw("rules"), '[data-rule="wait"] .o01tm-tt b').textContent, /^\d+ days$/);
   assert.equal(asked.filter(a => a === "GET /api/v3/rules/contact").length, 1);
 });
 
@@ -245,6 +255,6 @@ test("a second message 14 days after a first one late in the month falls on a re
   const { draw } = load({
     team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: { ...RULES, wait: 30 }, seq: 0 }
   });
-  const text = draw("rules").querySelector('[data-rule="wait"]').textContent;
+  const text = el(draw("rules"), '[data-rule="wait"]').textContent;
   assert.doesNotMatch(text, /\b(3[2-9]|[4-9]\d) (November|December)/);
 });

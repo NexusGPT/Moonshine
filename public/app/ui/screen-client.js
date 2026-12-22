@@ -1025,7 +1025,7 @@ export function start() {
           row: row(
             ib(ACT[String((r.type && r.type.label) || "").toLowerCase()] || "activity"),
             esc((r.type && r.type.label) || "Activity") +
-              (r.about && r.about.name && r.about.kind !== "client" ? ` · ${esc(r.about.name)}` : ""),
+              (r.about && r.about.name && r.about.kind !== "company" ? ` · ${esc(r.about.name)}` : ""),
             esc(`${r.by && r.by.name ? r.by.name + ": " : ""}${String(r.text || "").slice(0, 150)}`),
             `<span class="o01cl2-when">${short((r.at ?? "").slice(0, 10))}</span>`,
             `data-cl2-act`

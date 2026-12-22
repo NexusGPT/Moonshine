@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { el } from "../../../server/page-of.mjs";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -83,7 +84,7 @@ test("offered: one button, nothing asked before the click; the click asks the ru
   assert.deepEqual(asked, [
     ["/api/v3/people-search/contact", { runId: "run-invented-1", id: "per_a1b2c3d4e5f6a7b8c9d0e1f2" }]
   ]);
-  const now = w.document.querySelector("[data-ct-box]");
+  const now = el(w.document, "[data-ct-box]");
   assert.match(now.textContent, /ines\.vandaal@example\.com/);
   assert.match(now.textContent, /\+44 7700 900123/);
   assert.equal(now.querySelector("[data-ct-ask]"), null, "asked once: no button again");
@@ -97,7 +98,7 @@ test('nothing found: "No email or phone found" and no button', async () => {
   ]);
   box.querySelector("[data-ct-ask]").click();
   await settle();
-  const now = w.document.querySelector("[data-ct-box]");
+  const now = el(w.document, "[data-ct-box]");
   assert.match(now.textContent, /No email or phone found for this person/);
   assert.equal(now.querySelector("[data-ct-ask]"), null);
 });
@@ -108,9 +109,9 @@ test("a refusal is said in the server's words, with Try again", async () => {
   const { box } = drawn(w, person(), [400, { error: { code: "refused", message: words, field: null } }]);
   box.querySelector("[data-ct-ask]").click();
   await settle();
-  const now = w.document.querySelector("[data-ct-box]");
-  assert.equal(now.querySelector("[data-ct-fail]").textContent, words);
-  assert.match(now.querySelector("[data-ct-ask]").textContent, /Try again/);
+  const now = el(w.document, "[data-ct-box]");
+  assert.equal(el(now, "[data-ct-fail]").textContent, words);
+  assert.match(el(now, "[data-ct-ask]").textContent, /Try again/);
 });
 
 test("a person read again with the contact details kept for them shows them at once, with no button", () => {

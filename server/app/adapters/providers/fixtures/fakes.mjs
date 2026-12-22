@@ -36,8 +36,9 @@ export function guardFetch() {
   /** @type {string[]} */
   const outside = [];
   const realConnect = net.Socket.prototype.connect;
-  net.Socket.prototype.connect = function guarded(...args) {
+  net.Socket.prototype.connect = function guarded(/** @type {unknown[]} */ ...args) {
     const a = Array.isArray(args[0]) ? args[0] : args;
+    /** @type {net.TcpNetConnectOpts & { path?: string, hostname?: string } | null} */
     const o = a[0] && typeof a[0] === "object" ? a[0] : null;
     const host = o
       ? o.path
@@ -56,7 +57,7 @@ export function guardFetch() {
       );
       return this;
     }
-    return realConnect.apply(this, args);
+    return Reflect.apply(realConnect, this, args);
   };
   globalThis.fetch = async (url, init) => {
     /* the host as fetch reads it (WHATWG URL): "http://127.0.0.1:person3@example.com/" is other.host, refused */

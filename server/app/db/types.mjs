@@ -35,7 +35,7 @@ const PARSERS = {
   }
 };
 
-/** The `types` option of the Moonshine pool. @type {{ getTypeParser: (oid: number, format?: string) => (text: string) => unknown }} */
+/** The `types` option of the Moonshine pool. @type {{ getTypeParser: (oid: number, format?: "text" | "binary") => (text: string) => unknown }} */
 export const appTypes = {
   getTypeParser(oid, format) {
     if (format !== "binary" && PARSERS[oid]) return PARSERS[oid];

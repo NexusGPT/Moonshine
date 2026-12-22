@@ -6,6 +6,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { Socket } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAppRouter } from "../../router.mjs";
@@ -155,27 +156,19 @@ test("the twin's identity is refused to a request from another machine", async (
   try {
     const { router } = await serve(true);
     const out = { status: 0, body: "" };
-    const res = {
-      headersSent: false,
-      writableEnded: false,
-      writeHead(s) {
-        out.status = s;
-        this.headersSent = true;
-        return this;
-      },
-      setHeader() {},
-      end(b) {
-        out.body += b ?? "";
-        this.writableEnded = true;
-      }
-    };
-    const req = {
+    const socket = Object.defineProperty(new Socket(), "remoteAddress", { value: "10.0.0.5" });
+    const req = Object.assign(new http.IncomingMessage(socket), {
       method: "GET",
       url: PATH,
-      headers: { "x-app-test-person": "member-door-1" },
-      socket: { remoteAddress: "10.0.0.5" }
+      headers: { "x-app-test-person": "member-door-1" }
+    });
+    const res = new http.ServerResponse(req);
+    res.end = b => {
+      out.body += b ?? "";
+      return res;
     };
     await router.handle(req, res, new URL(PATH, "http://x"));
+    out.status = res.headersSent ? res.statusCode : 0;
     assert.equal(out.status, 401, `answered ${out.status} ${out.body}`);
   } finally {
     delete process.env.MOONSHINE_TEST_HOOKS;

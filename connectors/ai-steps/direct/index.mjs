@@ -72,7 +72,7 @@ export function readAnswer(/** @type {unknown} */ text) {
 }
 
 async function answer(
-  /** @type {Chat} */ chat,
+  /** @type {Chat | undefined} */ chat,
   /** @type {string | undefined} */ model,
   /** @type {RunInput} */ { step, prompt, input, outputSchema }
 ) {
@@ -87,6 +87,7 @@ async function answer(
   /** @type {string[]} */
   let issues = [];
   for (let ask = 1; ask <= ASKS; ask++) {
+    if (!chat) throw new TypeError("no chat is set");
     const { content } = await chat.complete({ model, messages });
     const out = readAnswer(content);
     issues = out === undefined ? ["(the answer): is not one JSON object"] : schemaIssues(out, outputSchema);

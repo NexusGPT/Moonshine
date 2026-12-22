@@ -351,7 +351,7 @@ export function start() {
           id: a.id,
           at: a.at,
           who: (a.by && a.by.name) || "CRM",
-          title: a.about && a.about.kind !== "client" && a.about.name ? a.about.name : "About the client",
+          title: a.about && a.about.kind !== "company" && a.about.name ? a.about.name : "About the client",
           text: a.text
         }))
         .concat(

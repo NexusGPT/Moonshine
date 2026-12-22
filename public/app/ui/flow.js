@@ -4,9 +4,9 @@
         O01FLOW.col(K, label, icon, value, valueOfTheStepBefore, attributes, picked)   the column drawn over the ribbon.
         O01FLOW.paint(colour)   the kit's blue (#0078d7) as var(--chart), the charts' colour of the settings (product.chart, _kit/brand.js); any other colour as given. */
 /** @import { App } from "../../../src/screen-types.ts" */
-/** @typedef {{ col: string, v: number[] }} FlowLayer */
+/** @typedef {{ col: string | undefined, v: number[] }} FlowLayer (a need drawn before it has its colour has none: the stop colour then reads "undefined") */
 /** @typedef {{ h?: number, min?: number, pad?: number | null, solid?: boolean, glow?: boolean, cls?: string, align?: string }} FlowOptions */
-/** @typedef {{ svg(layers: FlowLayer[], o?: FlowOptions): string, col(K: App, label: string, icon: string, v: number, prev: number, attrs?: string, on?: boolean): string, paint(c: string): string }} Flow */
+/** @typedef {{ svg(layers: FlowLayer[], o?: FlowOptions): string, col(K: App, label: string, icon: string, v: number, prev: number, attrs?: string, on?: boolean): string, paint(c: string | undefined): string | undefined }} Flow */
 /** @type {Flow} */
 export let O01FLOW;
 
@@ -14,7 +14,7 @@ export let O01FLOW;
 export function start() {
   O01FLOW = (function () {
     let uid = 0;
-    const paint = (/** @type {string} */ c) => (String(c).toLowerCase() === "#0078d7" ? "var(--chart)" : c);
+    const paint = (/** @type {string | undefined} */ c) => (String(c).toLowerCase() === "#0078d7" ? "var(--chart)" : c);
     /**
      * @param {FlowLayer[]} layers
      * @param {FlowOptions} o

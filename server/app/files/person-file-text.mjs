@@ -20,7 +20,7 @@
 /** @import { FileReadingConnector } from "../../connectors/contracts/file-reading.mjs" */
 /** What a parse answers: the text of the file, or why not.
     @typedef {{ ok: true, text: string, format: string, characters: number, ocr: boolean } | { ok: false, code: string }} Parsed */
-/** What a parse is given: the file's bytes, its name, and whether it may read by sight. @typedef {{ bytes: Buffer, name?: string | null, ocr?: string }} ToParse */
+/** What a parse is given: the file's bytes, its name, and whether it may read by sight. @typedef {{ bytes: Buffer<ArrayBuffer>, name?: string | null, ocr?: string }} ToParse */
 /** What fileText is given. @typedef {{ parse: (file: ToParse) => Promise<Parsed>, ready: boolean, now?: () => Date }} TextOptions */
 import { PREFIX as FILE_PREFIX, readPersonFile, isShownPerson, hasSignature } from "./person-files.mjs";
 import { loadSettings } from "../../settings/load.mjs";
@@ -171,7 +171,8 @@ export async function saveFileText(
 /** @type {WeakMap<Database, Map<string, ReturnType<typeof run>>>} */
 const flights = new WeakMap();
 
-/** @param {Database} db @param {string} id @param {Required<TextOptions>} options */
+/** @param {Database} db @param {string} id @param {Required<TextOptions>} options
+    @returns {Promise<{ refused: "not-found" | "hidden" | "broken", code?: undefined, answer?: undefined, counts?: undefined } | { refused?: undefined, code: string, answer: { [field: string]: unknown }, counts?: { [name: string]: unknown } }>} */
 async function run(db, id, { parse, ready, now }) {
   const s = await readTextState(db, id);
   if (!s.held) return { refused: "not-found" };

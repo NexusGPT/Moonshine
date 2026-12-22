@@ -9,6 +9,7 @@ import pg from "pg";
 import { FOUND_SQL, FOUND_TABLES, ensureFoundSchema } from "./schema.mjs";
 import { statementsOf } from "../crm-copy/schema.mjs";
 import { scratch, counting } from "./_harness.mjs";
+/** @import { Queryable } from "../db/database.mjs" */
 
 const DROP = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "drop.sql"), "utf8");
 const made = [];
@@ -144,11 +145,14 @@ describe("found store schema", () => {
   it("K3 a failure is thrown, not remembered: the next call tries again", async () => {
     const S = await make({ found: false });
     let refuse = true;
+    /** @type {Queryable} */
+    const real = S.db;
+    /** @type {Queryable} */
     const flaky = {
       query: (t, p) =>
         refuse && /^create /i.test(String(t).trim())
           ? Promise.reject(Object.assign(new Error("permission denied"), { code: "42501" }))
-          : S.db.query(t, p)
+          : real.query(t, p)
     };
     await assert.rejects(ensureFoundSchema(flaky), /** @param {{ code?: string }} e */ e => e.code === "42501");
     assert.deepEqual(

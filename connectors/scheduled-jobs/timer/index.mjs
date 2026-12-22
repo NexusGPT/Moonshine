@@ -36,6 +36,7 @@ export default function create({ env = process.env, db = null } = {}) {
     own = pool;
     pool.on("error", () => {}); // an idle connection that drops: the next statement opens another
   }
+  /** @type {Pg | null} */
   const database = db ?? own;
   const timer = createTimer({ db: database });
   return {

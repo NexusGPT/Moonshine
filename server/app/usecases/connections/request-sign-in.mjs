@@ -62,8 +62,8 @@ const INSERT_SQL = `insert into connection (id, member_id, provider, product, pr
 
 /**
  * @param {Database} db
- * @param {{ memberId: string, product: string, origin: string, now?: Date, env?: NodeJS.Dict<string> }} input
- * @param {{ unipile: Pick<UnipilePort, never> & { requestSignInLink: (input: object, env: NodeJS.Dict<string>) => Promise<{ url: string, expiresAt: string, product: string, kind: "create" | "reconnect" }> }, publish: Publish, messaging?: (() => Promise<unknown>) | null, wait?: (ms: number) => Promise<unknown> }} ports
+ * @param {{ memberId: string, product: "LinkedIn" | "LinkedIn Recruiter" | "Outlook", origin: string, now?: Date, env?: NodeJS.Dict<string> }} input
+ * @param {{ unipile: Pick<UnipilePort, never> & { requestSignInLink: (input: Parameters<typeof import("../../../../connectors/messaging/unipile/lib/hosted-link.mjs").requestSignInLink>[0], env: NodeJS.Dict<string>) => Promise<{ url: string, expiresAt: string, product: string, kind: "create" | "reconnect" }> }, publish: Publish, messaging?: (() => Promise<unknown>) | null, wait?: (ms: number) => Promise<unknown> }} ports
  */
 export async function requestSignIn(
   db,

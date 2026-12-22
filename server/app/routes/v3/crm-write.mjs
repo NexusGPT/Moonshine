@@ -77,8 +77,12 @@ const filledText = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : n
 const PERSON = "person is an object with an id";
 const FIELDS = "fields is an object with at least one field";
 const LEFT = "leftOut is a list of field keys";
-/** @param {{ leftOut?: string[] | null, fields: Record<string, unknown> }} b */
-const overlap = b => (b.leftOut ?? []).filter(k => Object.hasOwn(b.fields, k));
+/** The fields a body both sends and leaves out. @param {unknown} b @returns {string[]} */
+const overlap = b => {
+  if (!isObj(b) || !Array.isArray(b.leftOut)) return [];
+  const { fields, leftOut } = b;
+  return isObj(fields) ? leftOut.filter(k => Object.hasOwn(fields, k)) : [];
+};
 
 /** The body of a write to the CRM: the kind of record, the person, the fields to write and the keys left out. */
 export const crmWriteBodySchema = z

@@ -56,7 +56,9 @@ import {
   failureOf,
   stepReason,
   needTextSchema,
-  jsonFieldSchema,
+  screenNeed,
+  personFieldSchema,
+  criteriaFieldSchema,
   readNeedInput,
   mapReadNeed,
   scorePersonInput,
@@ -262,7 +264,7 @@ export const readNeedBodySchema = z.preprocess(objectOf, z.looseObject({ text: n
 /** The body of score-person: the person and the criteria to score them on. */
 export const scorePersonBodySchema = z.preprocess(
   objectOf,
-  z.looseObject({ person: jsonFieldSchema("person", "object"), criteria: jsonFieldSchema("criteria", "array") })
+  z.looseObject({ person: personFieldSchema, criteria: criteriaFieldSchema })
 );
 /** @typedef {z.infer<typeof scorePersonBodySchema>} ScorePersonBody */
 
@@ -270,9 +272,8 @@ export const scorePersonBodySchema = z.preprocess(
 export const writeMessageBodySchema = z.preprocess(
   objectOf,
   z.looseObject({
-    person: jsonFieldSchema("person", "object"),
-    need: z
-      .unknown()
+    person: personFieldSchema,
+    need: screenNeed
       .refine(n => n == null || JSON.stringify(n).length <= 60000, {
         error: "need is at most 60000 characters as JSON"
       })
