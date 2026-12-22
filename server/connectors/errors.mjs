@@ -34,7 +34,7 @@ export class ConnectorError extends Error {
 /** The error word a caught value carries, or undefined. @param {unknown} e */
 export const codeOf = e => (typeof e === "object" && e !== null && "code" in e ? e.code : undefined);
 /** The sentence of a caught value. @param {unknown} e */
-export const messageOf = e => (e instanceof Error ? e.message : String(e));
+export const messageOf = e => String((typeof e === "object" && e !== null && "message" in e ? e.message : null) ?? e);
 
 /* The loader's error: one line, "connector <kind>/<name> did not load: <reason>". */
 export class ConnectorLoadError extends Error {

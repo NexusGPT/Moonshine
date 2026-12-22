@@ -67,10 +67,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
 import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
+import { asText } from "../../_lib/outside.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
 import {
   Account,
   Added,
+  AddedRow,
   Campaign,
   CampaignPerson,
   Link,
@@ -78,6 +80,7 @@ import {
   Message,
   Page,
   ServiceEvent,
+  SkippedRow,
   Started,
   Thread
 } from "./lib/answers.mjs";
@@ -232,7 +235,7 @@ export default function create({ settings = null, env = process.env, db = null, 
 
   /** @param {string} id @param {unknown} type */
   async function accountState(id, type) {
-    /** @type {string | undefined} */
+    /** @type {unknown} */
     let status = "disconnected";
     if (type !== "account.disconnected")
       try {
@@ -240,7 +243,7 @@ export default function create({ settings = null, env = process.env, db = null, 
       } catch (e) {
         if (codeOf(e) !== "not-found") throw e;
       }
-    return STATE_OF[status ?? ""] ?? ["out of date", "the messaging service names a state this app does not know"];
+    return STATE_OF[String(status)] ?? ["out of date", "the messaging service names a state this app does not know"];
   }
 
   /* a received message, read from its thread: the thread's last message when it is the one, else its messages, newest
@@ -276,7 +279,7 @@ export default function create({ settings = null, env = process.env, db = null, 
       at: filled(m.sent_at) ? m.sent_at : head.at,
       type: "reply",
       ...who,
-      text: m.text ?? "",
+      text: typeof m.text === "string" ? m.text : "",
       optOut: m.intent === "do_not_contact"
     };
   }
@@ -448,9 +451,9 @@ export default function create({ settings = null, env = process.env, db = null, 
           with: [t.participant?.name, t.participant?.person, t.participant?.profile_url].find(filled) ?? "someone",
           channel: "network",
           last: {
-            at: t.last_message?.at ?? t.updated_at ?? "",
+            at: asText(t.last_message?.at) ?? t.updated_at ?? "",
             from: t.last_message?.from === "them" ? "them" : "me",
-            text: t.last_message?.text ?? ""
+            text: asText(t.last_message?.text) ?? ""
           }
         }));
       return { threads };
@@ -598,18 +601,21 @@ export default function create({ settings = null, env = process.env, db = null, 
           people: ok.map(p => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) }))
         })
       );
-      const added = (r.added ?? []).map(a => ({ id: a.id ?? "", person: a.person ?? "" }));
-      const skipped = (r.skipped ?? []).map(x => ({
-        person: x.person ?? "",
-        reason: SKIP_OF[x.reason ?? ""] ?? x.reason ?? ""
-      }));
+      const added = (r.added ?? []).map(x => AddedRow.parse(x)).map(a => ({ id: a.id ?? "", person: a.person ?? "" }));
+      const skipped = (r.skipped ?? [])
+        .map(one => SkippedRow.parse(one))
+        .map(x => ({
+          person: x.person ?? "",
+          reason: SKIP_OF[x.reason ?? ""] ?? x.reason ?? ""
+        }));
       /* asked again after an answer that was lost: the people it took then are read back, with their ids */
       if (skipped.some(x => x.reason === "already-in")) {
         for (const one of await every(`/campaigns/${enc(campaignId)}/people`)) {
-          const x = CampaignPerson.parse(one);
-          const k = skipped.findIndex(y => y.reason === "already-in" && y.person === x.person);
-          if (k >= 0 && filled(x.id) && x.person !== undefined) {
-            added.push({ id: x.id, person: x.person });
+          const x = CampaignPerson.parse(one),
+            person = asText(x.person);
+          const k = skipped.findIndex(y => y.reason === "already-in" && y.person === person);
+          if (k >= 0 && filled(x.id) && person !== undefined) {
+            added.push({ id: x.id, person });
             skipped.splice(k, 1);
           }
         }
@@ -642,8 +648,8 @@ export default function create({ settings = null, env = process.env, db = null, 
         ? Account.parse(await call("PATCH", `/accounts/${enc(accountId)}`, change))
         : a;
       return {
-        invitations: now.daily_limit ?? want.daily_limit,
-        messages: now.message_daily_limit ?? want.message_daily_limit
+        invitations: Number(now.daily_limit ?? want.daily_limit),
+        messages: Number(now.message_daily_limit ?? want.message_daily_limit)
       };
     },
     async removePerson({ campaignId, personId }) {

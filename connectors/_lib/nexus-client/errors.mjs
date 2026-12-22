@@ -32,6 +32,7 @@ export function nexusReason(body) {
   if (typeof body === "string") return body.trim() || null;
   if (!isRecord(body)) return null;
   const err = body.error;
+  if (Array.isArray(err)) return JSON.stringify(err);
   if (isRecord(err)) {
     const code = typeof err.code === "string" ? err.code : null;
     const msg = typeof err.message === "string" ? err.message : null;

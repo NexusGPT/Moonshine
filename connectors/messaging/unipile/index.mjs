@@ -160,10 +160,11 @@ export default function create({ env = process.env } = {}) {
         query: { limit: PAGE_SIZE, cursor },
         what: "the messages of one chat"
       });
-      const items = itemsOf(msgs, Message.nullable());
-      if (!items) throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
-      for (const m of items) {
-        if (!m) continue;
+      if (!Array.isArray(msgs.items))
+        throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
+      for (const x of msgs.items) {
+        if (!x) continue;
+        const m = Message.parse(x);
         if (!after(m.timestamp, since)) return false;
         if (!m.is_sender) return true;
       }
@@ -238,7 +239,7 @@ export default function create({ env = process.env } = {}) {
     });
     const items = itemsOf(answer, Mail);
     if (!items) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
-    /** @type {Map<string | undefined, { m: (typeof items)[number], at: string }>} */
+    /** @type {Map<unknown, { m: (typeof items)[number], at: string }>} */
     const newest = new Map();
     for (const m of items) {
       if (m.account_id !== account.id) continue;

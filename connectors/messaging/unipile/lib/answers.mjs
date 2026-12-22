@@ -29,7 +29,7 @@ export const Message = z.object({ id: str, account_id: raw, is_sender: raw, text
 const Attendee = z.object({ display_name: str, identifier: raw });
 export const Mail = z
   .object({
-    id: str,
+    id: raw,
     account_id: raw,
     thread_id: str,
     date: raw,
@@ -39,8 +39,8 @@ export const Mail = z
     to_attendees: maybe(z.array(maybe(Attendee)))
   })
   .catch({});
-/** A person of a Recruiter search. */
-export const Hit = z.object({ id: raw, name: str, headline: str }).catch({});
+/** A person of a Recruiter search; a row that is no record refuses the answer. */
+export const Hit = z.object({ id: raw, name: str, headline: str });
 export const Profile = z
   .object({
     provider_id: str,
