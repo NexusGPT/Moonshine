@@ -205,8 +205,8 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await openField(page, "keywords", M);
     const box = sel(page, "manual:keywords");
     await expect(box, M).toBeVisible();
-    await expect(page.getByText("AND", { exact: false }).first(), M).toBeVisible();
-    await expect(page.getByText("OR", { exact: false }).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText("AND", { exact: false }).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText("OR", { exact: false }).first(), M).toBeVisible();
     await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/skips|ignores/i); // the note on the words the search ignores
     await box.fill("Python AND (Airflow OR Dagster)");
     await box.press("Tab"); // the page takes the expression when it changes (screen.js, "change" on [data-s-kexpr])
