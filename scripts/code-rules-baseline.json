@@ -1,7 +1,7 @@
 {
   "file-lines": {
     "connectors/ai-steps/nexus/nexus.test.mjs": 80,
-    "connectors/messaging/prism/prism.test.mjs": 200,
+    "connectors/messaging/prism/prism.test.mjs": 160,
     "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 422,
     "journeys/seed-drives/_vendor-live/drive-renidly-run.mjs": 3,
     "journeys/seed-drives/drive-brief-type.mjs": 408,
@@ -78,22 +78,8 @@
     "src/contracts/screens/api-team.d.mts": 303
   },
   "no-any": {
-    "connectors/crm/boond/lib/call.mjs": 5,
-    "connectors/crm/boond/lib/get-record.mjs": 1,
-    "connectors/crm/boond/lib/index.mjs": 1,
-    "connectors/crm/boond/lib/list-bench.mjs": 1,
-    "connectors/crm/boond/lib/list-past-candidates.mjs": 1,
-    "connectors/crm/boond/lib/map.mjs": 3,
-    "connectors/crm/boond/lib/select.mjs": 1,
-    "connectors/crm/boond/lib/undo-record.mjs": 1,
-    "connectors/crm/boond/lib/v3/clients.mjs": 1,
-    "connectors/crm/boond/lib/v3/history.mjs": 1,
-    "connectors/crm/boond/lib/v3/need.mjs": 1,
-    "connectors/crm/boond/lib/v3/needs.mjs": 1,
-    "connectors/crm/boond/lib/v3/people.mjs": 1,
-    "connectors/crm/boond/lib/v3/person.mjs": 1,
-    "connectors/crm/boond/lib/v3/team.mjs": 1,
-    "connectors/crm/boond/lib/write-interview-record.mjs": 1,
+    "connectors/crm/boond/lib/call.mjs": 3,
+    "connectors/crm/boond/lib/map.mjs": 2,
     "connectors/crm/salesforce/index.mjs": 1,
     "connectors/people-search/prism/criteria.test.mjs": 1,
     "connectors/people-search/prism/lib/query.mjs": 2,
@@ -151,13 +137,6 @@
     "src/contracts/records.d.mts": 3
   },
   "no-casts": {
-    "connectors/crm/boond/lib/call.mjs": 1,
-    "connectors/crm/boond/lib/constants.mjs": 1,
-    "connectors/crm/boond/lib/map.mjs": 2,
-    "connectors/crm/boond/lib/select.mjs": 2,
-    "connectors/crm/boond/lib/undo-record.mjs": 1,
-    "connectors/crm/boond/lib/v3/ids.mjs": 1,
-    "connectors/crm/sample/lib/undo-record.mjs": 1,
     "scripts/check-code-rules.mjs": 1,
     "scripts/check-code-rules.test.mjs": 1,
     "server/app/domain/calibration/fit-weights.mjs": 2,

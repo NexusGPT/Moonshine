@@ -24,7 +24,7 @@ export function mapAccountState(account, product) {
   if (!account) return { state: "not connected", vendorStatus: null, reason: "Unipile holds no account with this id" };
   if (product === "LinkedIn Recruiter") {
     const features = account.connection_params?.im?.premiumFeatures;
-    if (!features || !features.includes("recruiter")) {
+    if (!features?.includes("recruiter")) {
       return { state: "not connected", vendorStatus: null, reason: "No Recruiter seat found on this LinkedIn account" };
     }
   }

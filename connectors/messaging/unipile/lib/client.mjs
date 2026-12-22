@@ -5,6 +5,7 @@
    The key, the DSN and any hosted sign-in link are scrubbed from every log line and
    every error message. `label` names the call in messages instead of the path. */
 
+import { faultWords } from "../../../_lib/outside.mjs";
 import { DSN_VAR, KEY_HEADER, KEY_VAR, LOG, SEND_ROUTES, TIMEOUT_MS } from "./constants.mjs";
 import { baseUrl, requireEnv } from "./config.mjs";
 import { UnipileAdapterError, vendorReason } from "./errors.mjs";
@@ -133,10 +134,6 @@ export async function callUnipile(
   }
   return parsed;
 }
-
-/** Why a request got no answer: the cause fetch names, else the error itself. @param {unknown} err */
-export const faultWords = err =>
-  err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : err;
 
 /** multipart/form-data as the send routes document it; a nested object becomes `key[sub]` fields
     (the docs' `linkedin[api]`, `linkedin[inmail]`), an array repeats its key.

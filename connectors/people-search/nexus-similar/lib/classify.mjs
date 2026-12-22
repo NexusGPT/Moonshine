@@ -10,6 +10,10 @@
    - the call answers, and the vendor's own answer { success, statusCode, message, errors, data } says no: statusCode 402, or a
      message about payment or credits, is "payment"; 429 or 5xx is "busy"; any other refusal, or no `data`, is "error". */
 
+import { isRecord } from "../../../_lib/outside.mjs";
+
+/** @typedef {"payment" | "busy" | "error"} Code */
+/** @type {readonly Code[]} */
 export const CODES = Object.freeze(["payment", "busy", "error"]);
 const PAYMENT_RE =
   /payment required|insufficient (credit|balance|fund)|no (credit|credits) left|out of credits|not enough credits/i;
@@ -25,14 +29,17 @@ export class LinkdapiError extends Error {
   }
 }
 
+/** @param {number} s @returns {Code} */
 const codeOfStatus = s => (s === 402 ? "payment" : s === 429 || (s >= 500 && s <= 599) ? "busy" : "error");
 
-/** The code of an error thrown by the firm's tool call: { code, status }. */
+/** The code of an error thrown by the firm's tool call: { code, status }.
+    @param {unknown} err @returns {{ code: Code, status: number | null }} */
 export function codeOfThrow(err) {
-  const ts = Number.isInteger(err?.toolStatus) ? err.toolStatus : null;
-  if (ts !== null) return { code: codeOfStatus(ts), status: ts };
-  if (err?.rateLimited === true) return { code: "busy", status: 429 };
-  const m = /\(http-error (\d{3})\)/.exec(String(err?.message ?? ""));
+  const e = isRecord(err) ? err : {},
+    ts = e.toolStatus;
+  if (typeof ts === "number" && Number.isInteger(ts)) return { code: codeOfStatus(ts), status: ts };
+  if (e.rateLimited === true) return { code: "busy", status: 429 };
+  const m = /\(http-error (\d{3})\)/.exec(String(e.message ?? ""));
   if (m) {
     const s = Number(m[1]);
     return { code: s >= 500 ? "busy" : "error", status: s };
@@ -40,10 +47,11 @@ export function codeOfThrow(err) {
   return { code: "error", status: null };
 }
 
-/** The code of a vendor answer that says no, or null when it carries data: { code, status } | null. */
+/** The code of a vendor answer that says no, or null when it carries data: { code, status } | null.
+    @param {unknown} result @returns {{ code: Code, status: number | null } | null} */
 export function codeOfResult(result) {
-  const r = result && typeof result === "object" ? result : {};
-  const status = Number.isInteger(r.statusCode) ? r.statusCode : null;
+  const r = isRecord(result) ? result : {};
+  const status = typeof r.statusCode === "number" && Number.isInteger(r.statusCode) ? r.statusCode : null;
   const said = typeof r.message === "string" ? r.message : "";
   const refused = r.success === false || (status !== null && status >= 400);
   if (refused) {

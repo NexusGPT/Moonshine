@@ -26,8 +26,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { maybe, raw, str } from "../../../../_lib/outside.mjs";
-import { faultWords } from "../client.mjs";
+import { faultWords, maybe, raw, str } from "../../../../_lib/outside.mjs";
 import { resolveCaller } from "../../../../../server/app/identity/caller.mjs";
 import { providerKey } from "../../../../../server/app/adapters/providers/store.mjs";
 

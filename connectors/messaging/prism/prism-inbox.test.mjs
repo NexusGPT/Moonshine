@@ -1,5 +1,5 @@
 /* The messaging connector "prism", its Inbox functions, on a stand-in fetch: reply() answers a conversation from the member's own
-   account; optOut() puts a person on the team's own do-not-contact list. Every request is recorded and answered here; nothing leaves
+   account; optOut() puts a person on the team's own do-not-contact list; events() finds a reply in its thread. Every request is recorded and answered here; nothing leaves
    this machine. Invented data only.
    Run: node --test connectors/messaging/prism/prism-inbox.test.mjs */
 
@@ -29,7 +29,7 @@ const ACC = (/** @type {string} */ id, status = "active") => ({
 const ASK = { account: "acc_mine", threadId: "thr_1", text: "Invented answer.", key: "reply-invented-key-0001" };
 
 /** A request as the stand-in saw it: the body and the answers are JSON of any shape.
-    @typedef {{ method: string, path: string, body: ReturnType<typeof JSON.parse>, idem: string | null }} Asked */
+    @typedef {{ method: string, path: string, query: Record<string, string>, body: ReturnType<typeof JSON.parse>, idem: string | null }} Asked */
 /** @typedef {(c: Asked) => [status: number, body: unknown]} Reply */
 /** An input no typed caller can write, as text from outside could bring it. @param {unknown} v */
 const fromOutside = v => JSON.parse(JSON.stringify(v));
@@ -43,6 +43,7 @@ globalThis.fetch = async (/** @type {string | URL | Request} */ url, /** @type {
   const c = {
     method: init?.method ?? "GET",
     path: u.pathname.replace("/api/v1", ""),
+    query: Object.fromEntries(u.searchParams),
     body: init?.body ? JSON.parse(String(init?.body)) : undefined,
     idem: new Headers(init?.headers).get("idempotency-key")
   };
@@ -166,4 +167,72 @@ test("listOf: the list optOut() writes to now, as a short fingerprint of the key
     code: "not-connected"
   });
   assert.equal(calls.length, 0);
+});
+
+test("a reply beyond the thread's first page is found page after page; one not found is reply-unread, never another event", async () => {
+  const page = (/** @type {string | null} */ n, /** @type {string[]} */ ids) => ({
+    data: ids.map(id => ({
+      id: null,
+      message_id: id,
+      direction: "inbound",
+      text: `Invented ${id}.`,
+      sent_at: "2026-12-18T09:00:00.000Z",
+      intent: id === "tmg_old" ? "do_not_contact" : null,
+      attachments: []
+    })),
+    next_cursor: n
+  });
+  reply = x => {
+    if (x.path === "/events")
+      return [
+        200,
+        {
+          data: ["tmg_old", "tmg_none"].map((m, i) => ({
+            id: `evt_${i}`,
+            type: "message.received",
+            created_at: "2026-12-18T10:00:00.000Z",
+            data: { account_id: "acc_1", thread_id: "thr_1", message_id: m }
+          })),
+          has_more: false
+        }
+      ];
+    if (x.path === "/threads/thr_1")
+      return [
+        200,
+        {
+          id: "thr_1",
+          account_id: "acc_1",
+          participant: { name: "Ines Vandaal", profile_url: null, member_id: null, person: TO },
+          last_message: {
+            message_id: "tmg_new",
+            at: "2026-12-18T10:00:00.000Z",
+            from: "them",
+            text: "New.",
+            intent: null,
+            attachments: []
+          },
+          updated_at: "2026-12-18T10:00:00.000Z"
+        }
+      ];
+    if (x.path === "/threads/thr_1/messages")
+      return [200, x.query.cursor ? page(null, ["tmg_old"]) : page("c2", ["tmg_new"])];
+    return [404, { error: { code: "not_found", message: "no route" } }];
+  };
+  const out = await live().events({});
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  assert.deepEqual(
+    out.events.map(e =>
+      e.type === "reply"
+        ? [e.type, e.messageId, e.optOut]
+        : [e.type, "messageId" in e ? e.messageId : undefined, undefined]
+    ),
+    [
+      ["reply", "tmg_old", true],
+      ["reply-unread", "tmg_none", undefined]
+    ]
+  );
+  assert.ok(
+    calls.some(x => x.query.cursor === "c2"),
+    "the second page was read"
+  );
 });

@@ -11,7 +11,7 @@ import { parseKey, toPerson, toRecord, latestInterview } from "./map.mjs";
 const GET = { candidate: "getCandidate", resource: "getResource" };
 export const ACTIONS_OF = { candidate: "getCandidateActions", resource: "getResourceActions" };
 
-/** @param {{ execute: any }} deps @param {string} personId */
+/** @param {{ execute: import("./call.mjs").Execute }} deps @param {string} personId */
 export async function getRecord(deps, personId) {
   const id = filled(personId, "personId");
   const key = parseKey(id);

@@ -11,7 +11,7 @@ import { MAX_ROWS, RESOURCE_STATE_BENCH } from "./constants.mjs";
 
 const norm = s => String(s).trim().toLowerCase();
 
-/** @param {{ execute: any, units?: Record<string, Record<string, number>> }} deps @param {{ unit: string }} args */
+/** @param {{ execute: import("./call.mjs").Execute, units?: Record<string, Record<string, number>> }} deps @param {{ unit: string }} args */
 export async function listBench(deps, args) {
   const unit = filled(args?.unit, "unit");
   const named = Object.entries(deps.units ?? {}).find(([name]) => norm(name) === norm(unit));

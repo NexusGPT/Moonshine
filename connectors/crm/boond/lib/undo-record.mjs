@@ -18,13 +18,15 @@ import { ACTIONS_OF } from "./get-record.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 
 const GONE = "This CRM record no longer exists, or a later record replaced it.";
+/** @param {string} code @param {string} message @param {string | null} [field]
+    @returns {{ ok: false, error: import('../../../../src/contracts/types.ts').ApiError }} */
 const no = (code, message, field = null) => ({
-  ok: /** @type {false} */ (false),
+  ok: false,
   error: new CrmAdapterError(code, message, { field }).toApiError()
 });
 
 /**
- * @param {{ execute: any, now: () => Date, writes: boolean }} deps @param {string} recordId
+ * @param {{ execute: import("./call.mjs").Execute, now: () => Date, writes: boolean }} deps @param {string} recordId
  * @returns {Promise<{ ok: true } | { ok: false, error: import('../../../../src/contracts/types.ts').ApiError }>}
  */
 export async function undoRecord(deps, recordId) {

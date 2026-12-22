@@ -5,12 +5,16 @@
    reason Nexus gave, never a bare status text. `nexusStatus` and `nexusBody` keep the
    status and the parsed body Nexus sent, for the server log. */
 
+import { isRecord } from "../outside.mjs";
+
 export class NexusAdapterError extends Error {
-  /** @param {'unavailable'|'refused'|'internal'|'invalid'} code */
+  /** @param {'unavailable'|'refused'|'internal'|'invalid'} code @param {string} message
+      @param {{ nexusStatus?: number | null, nexusBody?: unknown }} [nexus] */
   constructor(code, message, { nexusStatus = null, nexusBody = null } = {}) {
     super(message);
     this.name = "NexusAdapterError";
     this.code = code;
+    /** @type {string | null} */
     this.field = null;
     this.nexusStatus = nexusStatus;
     this.nexusBody = nexusBody;
@@ -23,12 +27,12 @@ export class NexusAdapterError extends Error {
 }
 
 /** The reason Nexus gave in an error body (`{ error: { code, message } }`, `{ error, message }`
-    or a plain string), or null when the body holds none. */
+    or a plain string), or null when the body holds none. @param {unknown} body */
 export function nexusReason(body) {
   if (typeof body === "string") return body.trim() || null;
-  if (!body || typeof body !== "object") return null;
+  if (!isRecord(body)) return null;
   const err = body.error;
-  if (err && typeof err === "object") {
+  if (isRecord(err)) {
     const code = typeof err.code === "string" ? err.code : null;
     const msg = typeof err.message === "string" ? err.message : null;
     if (code && msg) return `${code}: ${msg}`;

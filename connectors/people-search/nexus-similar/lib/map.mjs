@@ -6,22 +6,35 @@
    personOfFull(rec)  the full profile (lib/index.mjs enrich: { entityId, handle, firstName, lastName, headline, geo,
                       fullPositions, educations, skills, languages }) -> rawPerson */
 
+import { isRecord, records } from "../../../_lib/outside.mjs";
+
+/** @typedef {import("../../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
+/** @typedef {Record<string, unknown>} Fields */
+/** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** @param {unknown} v @returns {unknown[]} */
 const list = v => (Array.isArray(v) ? v : []);
 
-export const profileUrl = handle =>
-  text(handle) ? `https://www.linkedin.com/in/${encodeURIComponent(text(handle))}/` : null;
+/** @param {unknown} handle */
+export const profileUrl = handle => {
+  const h = text(handle);
+  return h ? `https://www.linkedin.com/in/${encodeURIComponent(h)}/` : null;
+};
 
-const nameOf = p => [text(p?.firstName), text(p?.lastName)].filter(Boolean).join(" ") || null;
+/** @param {Fields} p */
+const nameOf = p => [text(p.firstName), text(p.lastName)].filter(Boolean).join(" ") || null;
 
-/** { year, month? } -> "YYYY-MM-01", else null. */
-export function dayOf(d) {
-  const y = Number(d?.year);
+/** { year, month? } -> "YYYY-MM-01", else null. @param {unknown} v */
+export function dayOf(v) {
+  const d = isRecord(v) ? v : {};
+  const y = Number(d.year);
   if (!Number.isInteger(y) || y < 1900 || y > 2200) return null;
-  const m = Number.isInteger(Number(d?.month)) && d.month >= 1 && d.month <= 12 ? Number(d.month) : 1;
+  const month = Number(d.month),
+    m = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 1;
   return `${y}-${String(m).padStart(2, "0")}-01`;
 }
 
+/** @param {string} id @param {string} name @returns {RawPerson} */
 const empty = (id, name) => ({
   id,
   name,
@@ -34,8 +47,9 @@ const empty = (id, name) => ({
   languages: []
 });
 
+/** @param {Fields} p */
 export function personOfLight(p) {
-  const id = text(p?.urn) ?? text(p?.entityId);
+  const id = text(p.urn) ?? text(p.entityId);
   const name = nameOf(p);
   if (!id || !name) return null;
   return {
@@ -46,27 +60,29 @@ export function personOfLight(p) {
   };
 }
 
+/** @param {Fields} rec @returns {RawPerson} */
 export function personOfFull(rec) {
-  const id = text(rec?.entityId) ?? text(rec?.urn);
+  const id = text(rec.entityId) ?? text(rec.urn) ?? "",
+    geo = isRecord(rec.geo) ? rec.geo : {};
   return {
     ...empty(id, nameOf(rec) ?? id),
     headline: text(rec.headline),
-    location: text(rec.geo?.full) ?? ([text(rec.geo?.city), text(rec.geo?.country)].filter(Boolean).join(", ") || null),
+    location: text(geo.full) ?? ([text(geo.city), text(geo.country)].filter(Boolean).join(", ") || null),
     url: profileUrl(rec.handle ?? rec.publicIdentifier),
-    positions: list(rec.fullPositions)
-      .filter(x => text(x?.title))
-      .map(x => ({ title: text(x.title), company: text(x.companyName), from: dayOf(x.start), to: dayOf(x.end) })),
-    education: list(rec.educations)
-      .filter(x => text(x?.schoolName))
-      .map(x => ({ school: text(x.schoolName), degree: text(x.degree), field: text(x.fieldOfStudy) })),
+    positions: records(rec.fullPositions)
+      .filter(x => text(x.title))
+      .map(x => ({ title: text(x.title) ?? "", company: text(x.companyName), from: dayOf(x.start), to: dayOf(x.end) })),
+    education: records(rec.educations)
+      .filter(x => text(x.schoolName))
+      .map(x => ({ school: text(x.schoolName) ?? "", degree: text(x.degree), field: text(x.fieldOfStudy) })),
     skills: list(rec.skills)
-      .map(s => text(typeof s === "string" ? s : s?.name))
-      .filter(Boolean),
+      .map(s => text(isRecord(s) ? s.name : s))
+      .filter(x => x !== null),
     languages: list(rec.languages)
       .map(l =>
-        typeof l === "string"
-          ? { name: text(l), level: null }
-          : { name: text(l?.language ?? l?.name), level: text(l?.proficiency) }
+        isRecord(l)
+          ? { name: text(l.language ?? l.name) ?? "", level: text(l.proficiency) }
+          : { name: text(l) ?? "", level: null }
       )
       .filter(l => l.name)
   };

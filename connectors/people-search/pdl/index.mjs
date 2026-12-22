@@ -27,6 +27,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor, last4 } from "../../../server/connectors/keys.mjs";
+import { isRecord, records } from "../../_lib/outside.mjs";
 import { planOf } from "./lib/query.mjs";
 import { personOf } from "./lib/map.mjs";
 import { answer } from "./lib/stand-in.mjs";
@@ -36,7 +37,10 @@ import RECORDS from "./recorded/records.mjs";
 export const LIVE_VAR = "APP_PDL_LIVE";
 export const KEY_VAR = "APP_PDL_KEY";
 export const KEY_FILE_VAR = "APP_PDL_KEY_FILE";
-/** The server's setting of the key: the file named by APP_PDL_KEY_FILE, else APP_PDL_KEY; "" when neither. Never logged. */
+/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").SearchInput} SearchInput */
+/** @typedef {import("./lib/client.mjs").Ask} Ask */
+/** The server's setting of the key: the file named by APP_PDL_KEY_FILE, else APP_PDL_KEY; "" when neither. Never logged.
+    @param {Record<string, string | undefined>} env */
 export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/pdl.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
@@ -56,26 +60,32 @@ const SWITCH_OFF = `the paid switch is off on this server (${LIVE_VAR} is not 1)
 const NO_KEY = `no key: type the key here, or set ${KEY_VAR} on the server`;
 const SEEN_MAX = 5000;
 
+/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
 export default function create({ env = process.env } = {}) {
-  let typed = null,
-    tested = false;
+  /** @type {string | null} */
+  let typed = null;
+  let tested = false;
   const live = () => env[LIVE_VAR] === "1";
   const key = () => keyFor({ typed, env: settingKey(env) });
   const pageSize = () => {
     const n = Number(env.APP_PDL_PAGE_SIZE);
     return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE_SIZE;
   };
+  /** @type {Map<string, Map<number, string>>} */
   const tokens = new Map(); /* query and size -> Map(page -> the vendor's scroll token of that page) */
+  /** @type {Map<string, Record<string, unknown>>} */
   const seen = new Map(); /* id -> the vendor record a search answered (a profile of it costs nothing more) */
-  const remember = r => {
-    if (r?.id == null) return;
+  const remember = (/** @type {Record<string, unknown>} */ r) => {
+    if (r.id == null) return;
     const id = String(r.id);
     seen.delete(id);
     seen.set(id, r);
-    if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value);
+    const [oldest] = seen.keys();
+    if (seen.size > SEEN_MAX && oldest !== undefined) seen.delete(oldest);
   };
 
-  /** One call: the stand-in when the paid switch is off, else the vendor with the key. */
+  /** One call: the stand-in when the paid switch is off, else the vendor with the key.
+      @param {Ask} req @param {string} [withKey] @returns {Promise<{ status: number, json: unknown }>} */
   async function call(req, withKey) {
     if (!live()) return answer(RECORDS, req);
     const k = withKey ?? key().key;
@@ -83,8 +93,9 @@ export default function create({ env = process.env } = {}) {
     return transportOf({ base: baseOf(env.APP_PDL_BASE), key: k })(req);
   }
 
+  /** @param {Partial<SearchInput>} [asked] */
   async function search({ sections = {}, keywords, page = 1 } = {}) {
-    if (!Number.isInteger(page) || page < 1)
+    if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
       throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
     const { query } = planOf({ sections, keywords });
     const size = pageSize(),
@@ -99,49 +110,50 @@ export default function create({ env = process.env } = {}) {
     });
     if (r.status === 404) return { people: [], total: 0, next: null };
     if (r.status < 200 || r.status > 299) throw refusalOf(r.status, r.json);
-    if (!Array.isArray(r.json?.data))
+    const json = isRecord(r.json) ? r.json : {};
+    if (!Array.isArray(json.data))
       throw new ConnectorError("unavailable", "the people search answered without a list of people");
-    const data = r.json.data.filter(x => x && typeof x === "object" && x.id != null);
+    const data = records(json.data).filter(x => x.id != null);
     data.forEach(remember);
-    const total = Number.isInteger(r.json.total) ? r.json.total : null;
-    const more =
-      typeof r.json.scroll_token === "string" &&
-      r.json.scroll_token &&
-      data.length > 0 &&
-      (total == null || page * size < total);
-    if (more) {
-      if (!tokens.has(at)) tokens.set(at, new Map());
-      tokens.get(at).set(page + 1, r.json.scroll_token);
-    }
+    const total = typeof json.total === "number" && Number.isInteger(json.total) ? json.total : null;
+    const scroll = typeof json.scroll_token === "string" ? json.scroll_token : "",
+      more = scroll && data.length > 0 && (total == null || page * size < total);
+    if (more) tokens.set(at, (tokens.get(at) ?? new Map()).set(page + 1, scroll));
     return { people: data.map(personOf), total, next: more ? page + 1 : null };
   }
 
+  /** @param {{ id: string }} asked */
   async function getProfile({ id }) {
-    if (seen.has(id)) return personOf(seen.get(id));
+    const held = seen.get(id);
+    if (held) return personOf(held);
     const r = await call({ method: "GET", path: "/person/enrich", query: { pdl_id: id } });
     if (r.status === 404) throw new ConnectorError("not-found");
     if (r.status < 200 || r.status > 299) throw refusalOf(r.status, r.json);
-    if (!r.json?.data || typeof r.json.data !== "object") throw new ConnectorError("not-found");
-    remember(r.json.data);
-    return personOf(r.json.data);
+    const data = isRecord(r.json) ? r.json.data : null;
+    if (!isRecord(data)) throw new ConnectorError("not-found");
+    remember(data);
+    return personOf(data);
   }
 
+  /** @param {Partial<SearchInput>} [input] */
   async function run(input = {}, { max = RUN_MAX } = {}) {
+    /** @type {import("../../../server/connectors/contracts/people-search.mjs").RawPerson[]} */
     const people = [];
-    let page = 1,
-      pages = 0,
-      total = null;
-    while (page && people.length < max) {
-      const r = await search({ ...input, page });
+    /** @type {{ page: number | null, total: number | null }} */
+    const at = { page: 1, total: null };
+    let pages = 0;
+    while (at.page && people.length < max) {
+      const r = await search({ ...input, page: at.page });
       pages++;
-      total = r.total;
+      at.total = r.total;
       people.push(...r.people.slice(0, max - people.length));
-      page = r.next;
+      at.page = r.next;
     }
-    return { people, total, pages };
+    return { people, total: at.total, pages };
   }
 
   const connect = {
+    /** @param {{ key?: string }} [with_] @returns {Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput>} */
     async test({ key: given } = {}) {
       if (!live()) return { state: "failed", reason: SWITCH_OFF };
       const k = keyFor({ typed: given ?? typed, env: settingKey(env) }).key;
@@ -165,6 +177,7 @@ export default function create({ env = process.env } = {}) {
         return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test failed" };
       }
     },
+    /** @param {{ key?: string | null }} [with_] */
     use({ key: k } = {}) {
       typed = typeof k === "string" && k.trim() ? k.trim() : null;
       tested = false;
@@ -176,7 +189,8 @@ export default function create({ env = process.env } = {}) {
     }
   };
 
-  return {
+  /** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector & { run: typeof run, plan: (asked?: Partial<SearchInput>) => object }} */
+  const connector = {
     label: live() ? "People Data Labs" : "People Data Labs (recorded replies)",
     connect,
     search,
@@ -188,4 +202,5 @@ export default function create({ env = process.env } = {}) {
     run,
     plan: ({ sections = {}, keywords } = {}) => ({ notSearched: planOf({ sections, keywords }).notSearched })
   };
+  return connector;
 }

@@ -9,12 +9,17 @@
      no credits left; 429: rate-limited; 5xx: unavailable; any other: refused). Its message names the status and the
      vendor's error type only (the vendor's message may echo a person's e-mail or name; the seed's log rule). */
 
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
+import { isRecord } from "../../../_lib/outside.mjs";
+import { ConnectorError, codeOf } from "../../../../server/connectors/errors.mjs";
+
+/** One call. @typedef {{ method: string, path: string, query?: Record<string, string>, body?: Record<string, unknown> }} Ask */
+/** Its answer; json: an outside body, read by the caller. @typedef {{ status: number, json: unknown }} Answer */
 
 export const VENDOR_BASE = "https://api.peopledatalabs.com/v5";
 export const BASE_VAR = "APP_PDL_BASE";
 export const TIMEOUT_MS = 25000;
 
+/** @param {string | undefined} value */
 export function baseOf(value) {
   const raw = (typeof value === "string" && value.trim() ? value.trim() : VENDOR_BASE).replace(/\/+$/, "");
   let u;
@@ -31,8 +36,10 @@ export function baseOf(value) {
   return raw;
 }
 
+/** @param {number} status @param {unknown} json */
 export function refusalOf(status, json) {
-  const type = typeof json?.error?.type === "string" ? json.error.type : "no error type";
+  const error = isRecord(json) && isRecord(json.error) ? json.error : {};
+  const type = typeof error.type === "string" ? error.type : "no error type";
   const words = `the people search answered ${status} (${type})`;
   if (status === 402 || /credit|maximum|quota/i.test(type))
     return new ConnectorError("refused", `${words}: no credits left`);
@@ -42,6 +49,7 @@ export function refusalOf(status, json) {
   return new ConnectorError("refused", words);
 }
 
+/** @param {{ base: string, key: string }} server @returns {(ask: Ask) => Promise<Answer>} */
 export function transportOf({ base, key }) {
   return async ({ method, path, query, body }) => {
     const url = new URL(base + path);
@@ -71,7 +79,7 @@ export function transportOf({ base, key }) {
     } catch (e) {
       const why = ctrl.signal.aborted
         ? `no answer within ${TIMEOUT_MS / 1000} seconds`
-        : `the address could not be reached (${e?.cause?.code ?? "network"})`;
+        : `the address could not be reached (${codeOf(e instanceof Error ? e.cause : null) ?? "network"})`;
       throw new ConnectorError("unavailable", `the people search: ${why}`);
     } finally {
       clearTimeout(timer);

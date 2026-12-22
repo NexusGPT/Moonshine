@@ -9,7 +9,7 @@ import { callCrm } from "./call.mjs";
 import { toPerson, byLastInterview } from "./map.mjs";
 import { MAX_ROWS } from "./constants.mjs";
 
-/** @param {{ execute: any }} deps @param {{ text: string }} args */
+/** @param {{ execute: import("./call.mjs").Execute }} deps @param {{ text: string }} args */
 export async function listPastCandidates(deps, args) {
   const text = args?.text;
   if (typeof text !== "string")

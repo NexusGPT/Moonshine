@@ -12,6 +12,9 @@ export const num = maybe(z.number());
 export const bool = maybe(z.boolean());
 /** An outside record whose fields the caller checks one by one. @param {unknown} v @returns {v is Record<string, unknown>} */
 export const isRecord = v => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Why a request got no answer: the cause fetch names, else the error itself. @param {unknown} err */
+export const faultWords = err =>
+  err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : err;
 /** The records of a list, anything else in it left out. @param {unknown} v */
 export const records = v => (Array.isArray(v) ? v.filter(isRecord) : []);
 /** A value whose type the caller checks itself. */
