@@ -1,13 +1,13 @@
 /* A scratch database for the schedule tests: ms_scratch_core_schedule_<pid>_<hex> on the local Postgres of the lane
-   (the server DATABASE_URL names, server/app/db/test-server.mjs), made with the app's tables (its migrations, as the server's start
+   (the server DATABASE_URL names, server/app/db/test-server.ts), made with the app's tables (its migrations, as the server's start
    applies them: the sequences job reads members, their accounts and the rules of contact) and app_state, dropped at the end. It carries the
    mark of journeys/lib/scratch-db.mjs, so a stopped test process drops it and the next start drops what a killed one left. */
 
-import { createDatabase } from "../../db/index.mjs";
-import { ensureState } from "../../crm-copy/schema.mjs";
-import { up } from "../../migrations/runner.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureState } from "../../crm-copy/schema.ts";
+import { up } from "../../migrations/runner.ts";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
-import { TEST_SERVER } from "../../db/test-server.mjs";
+import { TEST_SERVER } from "../../db/test-server.ts";
 
 const SERVER = TEST_SERVER;
 

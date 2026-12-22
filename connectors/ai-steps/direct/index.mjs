@@ -1,14 +1,14 @@
 /* The direct AI runner: it answers an AI step with a model called through the common chat interface (lib/chat-http.mjs),
-   any provider that answers it. Contract: server/connectors/contracts/ai-steps.mjs; guide: docs/connectors/ai-steps.md.
+   any provider that answers it. Contract: server/connectors/contracts/ai-steps.ts; guide: docs/connectors/ai-steps.md.
 
    Where its settings come from (no value is ever written to a log or an error):
      the address   the environment, MOONSHINE_AI_DIRECT_ADDRESS (http or https, the part before /chat/completions)
-     the key       a key typed on Connections, else the environment's MOONSHINE_AI_DIRECT_KEY (keyFor, server/connectors/keys.mjs)
+     the key       a key typed on Connections, else the environment's MOONSHINE_AI_DIRECT_KEY (keyFor, server/connectors/keys.ts)
      the model     the step's own model of the settings (ai_steps.<step>.model, handed to run() as model), else the
                    environment's MOONSHINE_AI_DIRECT_MODEL
 
    run(): the request is checked against the contract and the input against the step's input format (a protected field,
-   server/connectors/protected.mjs, is refused); the model gets the step's prompt and output format as the system message
+   server/connectors/protected.ts, is refused); the model gets the step's prompt and output format as the system message
    and { step, input } as JSON in the user message. Its answer (JSON, a fenced block too) is checked against the step's
    output format; an answer outside it is asked again once, with what was wrong, then refused (ConnectorError invalid).
    The answer is the model's own: sample false.
@@ -18,15 +18,15 @@
    runner over HTTP; typedKey() answers the key typed on Connections, or nothing. */
 
 import { isDeepStrictEqual } from "node:util";
-import { runInput } from "../../../server/connectors/contracts/ai-steps.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { keyFor } from "../../../server/connectors/keys.mjs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
+import { runInput } from "../../../server/connectors/contracts/ai-steps.ts";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
 import { schemaIssues } from "./lib/json-schema.mjs";
 import { httpChat } from "./lib/chat-http.mjs";
 
-/** @import { Given, Env } from "../../../server/connectors/contracts/_shapes.mjs" */
-/** @import { RunInput } from "../../../server/connectors/contracts/ai-steps.mjs" */
+/** @import { Given, Env } from "../../../server/connectors/contracts/_shapes.ts" */
+/** @import { RunInput } from "../../../server/connectors/contracts/ai-steps.ts" */
 /** @import { Chat, Message } from "./lib/chat-http.mjs" */
 
 export const ENV = Object.freeze({

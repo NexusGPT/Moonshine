@@ -10,11 +10,11 @@ import { spawnSync } from "node:child_process";
 import { startServer, stopServer, freePort } from "./start-server.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { testDatabaseUrl } from "../../db/test-server.mjs";
+import { testDatabaseUrl } from "../../db/test-server.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 const P = String(await freePort());
 const LISTENED = new RegExp(` on :${P}`);
 

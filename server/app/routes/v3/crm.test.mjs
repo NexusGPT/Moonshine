@@ -2,8 +2,8 @@
 // tool of adapters/crm/v3/tests/fake-v3.mjs (no network, no database). Every value is invented.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, ERROR_STATUS } from "../../router.mjs";
-import { routes } from "./crm.mjs";
+import { ApiError, ERROR_STATUS } from "../../router.ts";
+import { routes } from "./crm.ts";
 import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { detailCache, readPerson, readNeed } from "../../../../src/contracts/crm-connector.ts";
 import { yearsTotal, positionsOf, languageLevel, experienceOf } from "../../../../src/contracts/crm-connector.ts";
@@ -15,6 +15,8 @@ const BASE = "/api/v3/crm";
 let fake;
 const env = { ...process.env };
 
+/* the answer as a page gets it: each check reads the fields of its own route */
+const asSent = answer => answer;
 /**
  * `email`: the email of the caller's session (the edge header); `query`: extra query fields.
  * @param {string} method
@@ -41,7 +43,7 @@ async function call(method, sub, { body, id, signedIn = true, email, query } = {
     req: { headers },
     query: qs,
     readJson: async () => body,
-    /** @param {import("../../router.mjs").ErrorCode} code @param {string} message @param {string | null} [field] */
+    /** @param {import("../../router.ts").ErrorCode} code @param {string} message @param {string | null} [field] */
     fail: (code, message, field = null) => {
       throw new ApiError(code, message, field);
     }
@@ -53,7 +55,7 @@ async function call(method, sub, { body, id, signedIn = true, email, query } = {
       logs.push(a.map(String).join(" "));
     };
   try {
-    return { status: 200, body: await route.handler(ctx), logs };
+    return { status: 200, body: asSent(await route.handler(ctx)), logs };
   } catch (e) {
     if (!(e instanceof ApiError))
       return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } }, logs };

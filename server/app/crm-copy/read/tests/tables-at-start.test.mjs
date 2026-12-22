@@ -1,5 +1,5 @@
 // node --test tables-at-start.test.mjs : T-tables. The tables a request used to make on its first use (app_state; the CRM copy's
-// eight tables) are made by the server's start (schema.mjs prepareTables, the exact call of server/server.mjs). After that work ended, the
+// eight tables) are made by the server's start (schema.ts prepareTables, the exact call of server/server.ts). After that work ended, the
 // first ask of the saved state route and of every CRM copy route runs ZERO create statements. The real server, started with no database
 // and with a database that never answers, still answers its health route at once (the start never waits on the tables).
 // Its own scratch database (makeScratch); the server runs as a child on APP_TABLES_TEST_PORT or a port the system gives as free, and is stopped by its pid.
@@ -10,14 +10,14 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
-import { prepareTables, ensureCrmCopy, ensureState } from "../../schema.mjs";
-import { withRequestScope, createDatabase } from "../../../db/index.mjs";
+import { prepareTables, ensureCrmCopy, ensureState } from "../../schema.ts";
+import { withRequestScope, createDatabase } from "../../../db/index.ts";
 import { call, BASE, ApiError } from "./_call.mjs";
-import { TEST_HOST } from "../../../db/test-server.mjs";
+import { TEST_HOST } from "../../../db/test-server.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../../../../..");
-const STATE = await import(pathToFileURL(path.join(REPO, "server/app/routes/v3/state.mjs")).href);
+const STATE = await import(pathToFileURL(path.join(REPO, "server/app/routes/v3/state.ts")).href);
 /** A port the system says is free now (a fixed port clashed with another test file of the same run: the workspace-files double holds 8817). */
 async function freePort() {
   const probe = net.createServer();
@@ -82,7 +82,7 @@ const stateCall = (method, p, { body, params = {} } = {}) => {
   return r.handler(ctx);
 };
 
-/* Every route of routes/v3/crm-copy.mjs, once, with a body it accepts. */
+/* Every route of routes/v3/crm-copy.ts, once, with a body it accepts. */
 /** @type {[string, string, { body?: unknown, query?: string }][]} */
 const COPY_ASKS = [
   ["GET", BASE, {}],
@@ -155,7 +155,7 @@ function boot(extraEnv) {
   const env = { ...process.env, PORT: String(PORT), ...extraEnv };
   delete env.NODE_ENV;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
-  const child = spawn(process.execPath, ["server/server.mjs"], { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["server/server.ts"], { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout.on("data", d => {
     log += d;

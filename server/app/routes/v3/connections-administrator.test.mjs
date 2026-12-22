@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FX = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
@@ -22,8 +22,8 @@ process.env.APP_KEYS_SECRET = SECRET_A;
 const keep = process.env.APP_ADMIN_USERS;
 delete process.env.APP_ADMIN_USERS; // a fresh installation names nobody in the setting
 
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
-const { useSignIn } = await import(pathToFileURL(path.join(here, "../../identity/signin.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
+const { useSignIn } = await import(pathToFileURL(path.join(here, "../../identity/signin.ts")).href);
 
 /* A stand-in sign-in connector: the session cookie names one of two invented accounts. */
 const ACCOUNTS = {

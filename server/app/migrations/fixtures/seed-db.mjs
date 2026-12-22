@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join, dirname } from "node:path";
-import { checkTarget } from "../runner.mjs";
+import { checkTarget } from "../runner.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +34,7 @@ checkTarget(url);
 
 // 1. The seed's six migrations, by the seed's runner (its own folder, its own installed driver).
 const seedMigrations = readdirSync(join(seed, "server"))
-  .map(d => join(seed, "server", d, "migrations", "run.mjs"))
+  .map(d => join(seed, "server", d, "migrations", "run.ts"))
   .filter(p => {
     try {
       readFileSync(p);
@@ -52,7 +52,7 @@ if (r.status !== 0) throw new Error(`seed migrations failed (exit ${r.status}): 
 console.log(`seed migrations: ${r.stdout.trim().split("\n").at(-1)}`);
 
 // 2. The seed server's own tables: its state table and the CRM copy (the module that holds both SQL texts).
-const schemaFile = join(dirname(dirname(seedMigrations[0])), `${crm}-copy`, "schema.mjs");
+const schemaFile = join(dirname(dirname(seedMigrations[0])), `${crm}-copy`, "schema.ts");
 const schema = await import(pathToFileURL(schemaFile).href);
 const copyEntry = Object.entries(schema).find(([k, v]) => k.endsWith("_COPY_SQL") && typeof v === "string");
 if (!copyEntry) throw new Error("the copy's schema module holds no _COPY_SQL text");

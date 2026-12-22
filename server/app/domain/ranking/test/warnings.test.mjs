@@ -2,10 +2,10 @@
 // a colleague's message this month gives a warning mark, a long notice gives a mark, and neither removes the person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankNeed } from "../rank-need.mjs";
-import { colleagueMessageThisMonth } from "../warnings/colleague-message.mjs";
-import { longNotice, noticeWeeks } from "../warnings/long-notice.mjs";
-import { thinProfile } from "../thin-profile.mjs";
+import { rankNeed } from "../rank-need.ts";
+import { colleagueMessageThisMonth } from "../warnings/colleague-message.ts";
+import { longNotice, noticeWeeks } from "../warnings/long-notice.ts";
+import { thinProfile } from "../thin-profile.ts";
 import { plainPerson, fixtureClients, mark } from "../../hard-rules/test/fixtures.mjs";
 
 const now = "2026-12-03T09:00:00Z";
@@ -19,7 +19,7 @@ const base = {
   now,
   timeZone
 };
-/** @typedef {import("../rank-need.mjs").PersonInput["messages"][number]} Message */
+/** @typedef {import("../rank-need.ts").PersonInput["messages"][number]} Message */
 /** @param {string} memberId @param {string} at @returns {Message} */
 const out = (memberId, at) => ({ at, direction: "out", memberId });
 
@@ -49,7 +49,7 @@ test("T5 only the person at a client is set aside; the colleague message and the
   );
   assert.equal(row("p-colleague").warnings[0].text, "A colleague wrote this calendar month");
   assert.deepEqual(
-    row("p-notice").warnings.map(w => [w.kind, w.weeks]),
+    row("p-notice").warnings.map(w => [w.kind, "weeks" in w ? w.weeks : null]),
     [["long-notice", 13]]
   );
   assert.deepEqual(row("p-plain").warnings, []);
@@ -102,7 +102,7 @@ test('T5d a thin profile is flagged from 2 marks "not stated" and changes no sco
     thin: true,
     notStated: 2
   });
-  /** @type {import("../../hard-rules/must-have-contradicted.mjs").Criterion[]} */
+  /** @type {import("../../hard-rules/must-have-contradicted.ts").Criterion[]} */
   const criteria = [
     { id: "c-1", priority: "nice-to-have" },
     { id: "c-2", priority: "nice-to-have" }

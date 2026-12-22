@@ -1,7 +1,7 @@
 /* The Connect window of the direct AI runner, built from the kit only (public/app/_kit/connect-kit.js).
    The key typed here is tested by the connector's connect.test (it reads the chat service's list of models); the address
    and the default model are settings of the server. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect a model",

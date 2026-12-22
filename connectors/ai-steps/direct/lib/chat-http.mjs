@@ -7,7 +7,7 @@
    Each throws ConnectorError: refused (401, 403, 404, another 4xx), rate-limited (429), unavailable (5xx, no answer in
    timeoutMs, nobody listening), invalid (a 200 without a message text). */
 
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../../server/connectors/errors.ts";
 
 /** One message of a chat. @typedef {{ role: string, content: string }} Message */
 /** The chat object a runner is made over. @typedef {{ complete: (given: { model: string | undefined, messages: Message[] }) => Promise<{ content: string }> }} Chat */

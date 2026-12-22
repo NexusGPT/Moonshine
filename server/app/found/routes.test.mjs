@@ -13,14 +13,14 @@ globalThis.fetch = async () => {
   throw new Error("a test asked an outside address");
 };
 const V3 = path.join(here, "../routes/v3");
-const { ApiError } = await import(pathToFileURL(path.join(here, "../router.mjs")).href);
-const PS = await import(pathToFileURL(path.join(V3, "people-search.mjs")).href);
-const RUN = await import(pathToFileURL(path.join(V3, "people-run.mjs")).href);
-const SIM = await import(pathToFileURL(path.join(V3, "similar.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(here, "../router.ts")).href);
+const PS = await import(pathToFileURL(path.join(V3, "people-search.ts")).href);
+const RUN = await import(pathToFileURL(path.join(V3, "people-run.ts")).href);
+const SIM = await import(pathToFileURL(path.join(V3, "similar.ts")).href);
 const ROUTES = [...PS.routes, ...RUN.routes, ...SIM.routes];
 
 /* the fake state table, and the answers of the contact rules' statements (`rule` decides per profile address) */
-/** The six values of ALLOWED_SQL (similar.mjs).
+/** The six values of ALLOWED_SQL (similar.ts).
     @typedef {[string | null, string[], string, string, boolean, string | null]} RuleParams */
 /** @type {(params: RuleParams) => { [column: string]: boolean }} */
 let rule = () => ({});
@@ -46,7 +46,7 @@ function fakeDb() {
       if (/^select to_regclass/.test(s)) return { rows: [{ crm: false, state: true }] };
       if (/^select exists/.test(s))
         return { rows: [{ ...rule([params[0], params[1], params[2], params[3], params[4], params[5]]) }] };
-      /* the claim of a paid read (people-run.mjs CLAIM_SQL, UNCLAIM_SQL): one holder a key */
+      /* the claim of a paid read (people-run.ts CLAIM_SQL, UNCLAIM_SQL): one holder a key */
       if (/^insert into app_state \(key, value\) values/.test(s) && /do nothing returning 1/.test(s)) {
         if (rows.has(params[0])) return { rows: [] };
         rows.set(params[0], JSON.stringify({ holder: params[1] }));
@@ -215,12 +215,12 @@ test("a similar run calls the connector's similar(); the contact rules of the te
 });
 
 test("no route reads a setting of the environment or reaches a vendor's own files: only the connector door", () => {
-  for (const f of ["people-search.mjs", "people-run.mjs", "similar.mjs"]) {
+  for (const f of ["people-search.ts", "people-run.ts", "similar.ts"]) {
     const src = readFileSync(path.join(V3, f), "utf8");
     assert.ok(!/process\.env/.test(src), `${f} reads process.env`);
     assert.ok(!/connectors\/people-search\//.test(src), `${f} imports a vendor folder`);
-    assert.ok(!/adapters\/providers\/store\.mjs/.test(src), `${f} reads the vendor choice`);
+    assert.ok(!/adapters\/providers\/store\.ts/.test(src), `${f} reads the vendor choice`);
     assert.ok(!/\bfetch\(/.test(src), `${f} calls an address itself`);
-    assert.match(src, /found\/people-connector\.mjs/, `${f} goes through the door`);
+    assert.match(src, /found\/people-connector\.ts/, `${f} goes through the door`);
   }
 });

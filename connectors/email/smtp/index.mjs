@@ -10,15 +10,15 @@
      from      the address the e-mails come from
      user      the user of the sign-in (unset: the from address)
      security  "tls" or "starttls" (unset: tls on port 465, starttls on any other)
-   The password is the connector's key: typed on Connections, else MOONSHINE_KEY_EMAIL_SMTP (server/connectors/registry.mjs).
-   Errors: ConnectorError with the words of server/connectors/errors.mjs. No answer, error or log line carries the
-   password, an address or the text of an e-mail. Contract: server/connectors/contracts/email.mjs. */
+   The password is the connector's key: typed on Connections, else MOONSHINE_KEY_EMAIL_SMTP (server/connectors/registry.ts).
+   Errors: ConnectorError with the words of server/connectors/errors.ts. No answer, error or log line carries the
+   password, an address or the text of an e-mail. Contract: server/connectors/contracts/email.ts. */
 
-import contract from "../../../server/connectors/contracts/email.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import contract from "../../../server/connectors/contracts/email.ts";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { sendMail, session } from "./lib/smtp.mjs";
 
-/** @import { Given, Own } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Given, Own } from "../../../server/connectors/contracts/_shapes.ts" */
 /** @typedef {{ host: string, port: number, from: string, user: string, security: string, password: string }} Connection */
 
 const NO_PASSWORD = "no password: type the mail server's password on Connections";

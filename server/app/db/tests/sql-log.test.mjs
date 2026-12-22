@@ -1,9 +1,9 @@
-/* Which statements write a [sql] line (server/app/db/sql-log.mjs): a failed or slow one always, every other one only with
+/* Which statements write a [sql] line (server/app/db/sql-log.ts): a failed or slow one always, every other one only with
    MOONSHINE_SQL_LOG=1. All are counted either way.
    Run: node --test server/app/db/tests/sql-log.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { noteStatement, statementCount, withRequestScope, SLOW_MS } from "../sql-log.mjs";
+import { noteStatement, statementCount, withRequestScope, SLOW_MS } from "../sql-log.ts";
 
 /** The lines three statements write (a quick one, a slow one, a failed one), with the setting at `value`.
  * @param {import("node:test").TestContext} t @param {string} value */

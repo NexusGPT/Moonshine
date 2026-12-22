@@ -18,10 +18,10 @@
 import { isDeepStrictEqual, parseEnv } from "node:util";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { readStep, readStepDir, runnerOf, StepError } from "../server/ai/step.mjs";
-import { loadSettings, SettingsError, ROOT } from "../server/settings/load.mjs";
-import { loadConnector } from "../server/connectors/registry.mjs";
-import { protectedPaths } from "../server/connectors/protected.mjs";
+import { readStep, readStepDir, runnerOf, StepError } from "../server/ai/step.ts";
+import { loadSettings, SettingsError, ROOT } from "../server/settings/load.ts";
+import { loadConnector } from "../server/connectors/registry.ts";
+import { protectedPaths } from "../server/connectors/protected.ts";
 import { CANNED_SENTENCE } from "../connectors/ai-steps/canned/index.mjs";
 import { schemaFaults, validate } from "./lib/json-schema.mjs";
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildQueue, rankPairs, choosePairs, MAX_EXTRA_PAIRS } from "../index.mjs";
+import { buildQueue, rankPairs, choosePairs, MAX_EXTRA_PAIRS } from "../index.ts";
 import { fixturePeople } from "./helpers.mjs";
 
 const key = p => `${p.personAId}|${p.personBId}`;

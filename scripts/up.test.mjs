@@ -133,5 +133,5 @@ test("Dockerfile: the screens are served from dist and the root opens them", () 
   assert.match(d, /^FROM node:\S+/m);
   assert.match(d, /dist/);
   assert.match(d, /\/app\/ui\/index\.html/);
-  assert.match(d, /server\/server\.mjs/);
+  assert.match(d, /server\/server\.ts/);
 });

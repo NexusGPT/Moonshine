@@ -10,9 +10,9 @@
      vendor's error type only (the vendor's message may echo a person's e-mail or name; the seed's log rule). */
 
 import { isRecord } from "../../../_lib/outside.mjs";
-import { ConnectorError, codeOf } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../../server/connectors/errors.ts";
 
-/** One call. @typedef {{ method: string, path: string, query?: Record<string, string>, body?: import("../../../../server/connectors/contracts/_shapes.mjs").JsonObject }} Ask */
+/** One call. @typedef {{ method: string, path: string, query?: Record<string, string>, body?: import("../../../../server/connectors/contracts/_shapes.ts").JsonObject }} Ask */
 /** Its answer; json: an outside body, read by the caller. @typedef {{ status: number, json: unknown }} Answer */
 
 export const VENDOR_BASE = "https://api.peopledatalabs.com/v5";

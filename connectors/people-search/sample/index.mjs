@@ -1,6 +1,6 @@
 /* The sample people search: the invented people of sample/roster.json, with the full profiles of people.json beside
    this file. No key, no network, no database: everything is read from these two files when the connector loads.
-   Contract: server/connectors/contracts/people-search.mjs (guide: docs/connectors/people-search.md).
+   Contract: server/connectors/contracts/people-search.ts (guide: docs/connectors/people-search.md).
 
    search({ sections, keywords, page })  the seven sections of "Select manually" take the values of the kept page file
        public/app/ui/lists.js (a section or a value not there: ConnectorError "invalid"). Two values of one section: either
@@ -18,8 +18,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { SECTIONS } from "../../../server/connectors/contracts/people-search.ts";
 import { O01PLACES, start as readPlaces } from "../../../public/app/ui/li-places.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +35,7 @@ const SPREAD = 3;
 const readJson = p => JSON.parse(readFileSync(p, "utf8"));
 /** @type {{ id: string, name: string, headline: string, location: string, company: string }[]} */
 const roster = readJson(path.join(ROOT, "sample/roster.json")).people;
-/** @typedef {import("../../../server/connectors/contracts/people-search.mjs").RawPerson} RawPerson */
+/** @typedef {import("../../../server/connectors/contracts/people-search.ts").RawPerson} RawPerson */
 /** @typedef {{ title: string, company?: string, from?: string, to?: string }} Past */
 /** @type {Record<string, { country?: string, since?: string, past: Past[], education: { school: string, degree?: string, field?: string }[],
       skills: string[], speaks: [string, string?][], facets: Record<string, string[]> }>} */
@@ -176,7 +176,7 @@ const one = id => {
   return p;
 };
 
-/** @satisfies {import("../../../server/connectors/contracts/people-search.mjs").PeopleSearchConnector} */
+/** @satisfies {import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector} */
 const connector = {
   label: "Sample people search (invented people)",
   sample: true,

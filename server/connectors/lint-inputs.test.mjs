@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { lintJsonSchema } from "./lint-inputs.mjs";
+import { lintJsonSchema } from "./lint-inputs.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const withOrigin = origin => ({
@@ -30,8 +30,8 @@ test("outputs: a closed list of fixed words passes, an open field or a number is
   assert.deepEqual(out({ required: ["birthdate"] }), ["birthdate"]);
 });
 
-test("node server/connectors/lint-inputs.mjs ai-steps passes", () => {
-  const r = spawnSync(process.execPath, ["server/connectors/lint-inputs.mjs", "ai-steps"], {
+test("node server/connectors/lint-inputs.ts ai-steps passes", () => {
+  const r = spawnSync(process.execPath, ["server/connectors/lint-inputs.ts", "ai-steps"], {
     cwd: ROOT,
     encoding: "utf8"
   });
@@ -42,7 +42,7 @@ test("node server/connectors/lint-inputs.mjs ai-steps passes", () => {
 test("the planted input field gender is still caught", () => {
   const r = spawnSync(
     process.execPath,
-    ["server/connectors/lint-inputs.mjs", "server/connectors/fixtures/lint-planted"],
+    ["server/connectors/lint-inputs.ts", "server/connectors/fixtures/lint-planted"],
     { cwd: ROOT, encoding: "utf8" }
   );
   assert.equal(r.status, 1);

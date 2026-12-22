@@ -1,4 +1,4 @@
-/* The real server (server/server.mjs) as a child process on a free port (start-server.mjs; round 3 of the hardening:
+/* The real server (server/server.ts) as a child process on a free port (start-server.mjs; round 3 of the hardening:
    before, the fixed port 8819 of APP_IDENTITY_TEST_PORT),
    DATABASE_URL unset. Without APP_TWIN the three twin routes answer 404; with APP_TWIN=1 the
    route file loads and lists the test people. Stops only the child it started, by its pid. */
@@ -19,7 +19,7 @@ function boot(extraEnv) {
   delete env.PORT;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
   let srv = null;
-  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then(
+  const ready = startServer({ serverFile: path.join(REPO, "server/server.ts"), root: REPO, env, waitMs: 20_000 }).then(
     s => {
       srv = s;
       BASE = s.base;

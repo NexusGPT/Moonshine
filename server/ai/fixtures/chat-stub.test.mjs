@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createChatStub, startChatStubServer, UNKNOWN_CASE } from "./chat-stub.mjs";
-import { readStep } from "../step.mjs";
+import { readStep } from "../step.ts";
 import { STEPS } from "../../../scripts/lib/steps.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

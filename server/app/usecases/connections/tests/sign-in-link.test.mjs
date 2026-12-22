@@ -1,16 +1,16 @@
-/* A LinkedIn sign-in through the messaging connector's own sign-in link (request-sign-in.mjs), on an in-memory stand-in of
+/* A LinkedIn sign-in through the messaging connector's own sign-in link (request-sign-in.ts), on an in-memory stand-in of
    the connection tables: no database, no Unipile variable, no callback. Invented data only.
    Run: node --test server/app/usecases/connections/tests/sign-in-link.test.mjs */
 
-/** @import { Database, Rows } from "../../../db/database.mjs" */
+/** @import { Database, Rows } from "../../../db/database.ts" */
 /** @typedef {{ id: string, memberId: string, provider: string, product: string, messagingAccountId: string | null, state: string }} ConnectionRow */
 /** @typedef {{ name?: string, code?: string, message: string }} Thrown */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ConnectorError } from "../../../../connectors/errors.mjs";
-import { requestSignIn, apiErrorOf, readConnectSignin, signsInItself } from "../index.mjs";
-import { PENDING_KEY } from "../request-sign-in.mjs";
-import { runMessagingEvents } from "../../../schedule/messaging-events.mjs";
+import { ConnectorError } from "../../../../connectors/errors.ts";
+import { requestSignIn, apiErrorOf, readConnectSignin, signsInItself } from "../index.ts";
+import { PENDING_KEY } from "../request-sign-in.ts";
+import { runMessagingEvents } from "../../../schedule/messaging-events.ts";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const LINK = { id: "cnl_1", url: "https://example.com/connect/cnl_1", expiresAt: "2026-12-19T12:30:00Z" };

@@ -5,9 +5,9 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ConnectorError, messageOf } from "../../../server/connectors/errors.mjs";
+import { ConnectorError, messageOf } from "../../../server/connectors/errors.ts";
 
-/** @typedef {import("../../../server/connectors/contracts/crm.mjs").Need} Need */
+/** @typedef {import("../../../server/connectors/contracts/crm.ts").Need} Need */
 /** A person of sample/roster.json. @typedef {{ id: string, name: string, headline?: string, email?: string, location?: string }} RosterPerson */
 /** The CRM's part of a person (data/people.json, by person id).
     @typedef {{ kind?: string, freeFrom?: string, skills?: string[],

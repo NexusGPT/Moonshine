@@ -3681,7 +3681,7 @@ export function start() {
         end: clDay(q.endDate || q.end),
         due: clDay(q.answerDue),
         expertise: clStr(q.expertise) && String(q.expertise).trim() !== "-1" ? clStr(q.expertise) : null,
-        /* job-blocks: CRM sends -1 for "none" in a list field; the copy keeps it as the text "-1" (crm-copy/common.mjs text) */ team:
+        /* job-blocks: CRM sends -1 for "none" in a list field; the copy keeps it as the text "-1" (crm-copy/common.ts text) */ team:
           clStr(q.team) && !NOTEAM.test(String(q.team)) ? clStr(q.team) : null,
         job: clStr(q.text) ? (q.textFrom === "criteria" || q.textFrom === "description" ? q.textFrom : null) : "none"
       };

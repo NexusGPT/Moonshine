@@ -1,4 +1,4 @@
-// node --test ai-read-search.test.mjs : POST /api/v3/ai/read-search against the FAKE step runner of _ai-fake-runner.mjs
+// node --test ai-read-search.test.mjs : POST /api/v3/ai/read-search against the FAKE step runner of _ai-fake-runner.ts
 // (no AI call, no live service). Every sentence and every name below is invented.
 // S1 request and step input · S2 the step's folder and time limit · S3 the value-by-value check · S4 protected traits ·
 // S5 the answer and the fall-back · S6 no sentence in a log line or an error text.
@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startFake, useFake, call, envelope, echoes } from "./_ai-fake-runner.mjs";
-import { StepError } from "../../../ai/step.mjs";
+import { startFake, useFake, call, envelope, echoes } from "./_ai-fake-runner.ts";
+import { StepError } from "../../../ai/step.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = "read-search";
@@ -51,7 +51,7 @@ const why = (r, field) => r.body.dropped.filter(d => d.field === field).map(d =>
 let fake, routes, mod;
 before(async () => {
   fake = await startFake();
-  mod = await import(pathToFileURL(process.env.READ_SEARCH_ROUTE_FILE || path.join(HERE, "ai-read-search.mjs")).href);
+  mod = await import(pathToFileURL(process.env.READ_SEARCH_ROUTE_FILE || path.join(HERE, "ai-read-search.ts")).href);
   ({ routes } = mod);
 });
 after(async () => {

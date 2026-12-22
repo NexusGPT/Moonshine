@@ -17,7 +17,7 @@ import { crmExecuteFromEnv } from "./lib/nexus/crm-wiring.mjs";
 import { FIRM_KEY_VAR } from "../../_lib/nexus-client/config.mjs";
 import { callCrm } from "./lib/call.mjs";
 import { isRecord } from "../../_lib/outside.mjs";
-import { codeOf } from "../../../server/connectors/errors.mjs";
+import { codeOf } from "../../../server/connectors/errors.ts";
 import { guardExecute, writesOn } from "./lib/connector/guard.mjs";
 import { recordedExecute } from "./lib/connector/recorded.mjs";
 import { listNeeds, getNeed, listPeople, getPerson, listClients } from "./lib/connector/reads.mjs";

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { needKey, personKey } from "../../../../../src/contracts/crm-connector.ts";
-import { parseOpenRequests, parseRequestId, parsePersonId } from "../requests.mjs";
+import { parseOpenRequests, parseRequestId, parsePersonId } from "../requests.ts";
 
 test("request, exclude and person reads accept the connector's text identifiers", () => {
   for (const raw of ["1", "need-brivane-1", "roster-1", "A_b-9", "1".repeat(40)]) {

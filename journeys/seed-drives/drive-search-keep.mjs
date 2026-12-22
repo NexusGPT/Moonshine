@@ -61,7 +61,7 @@ const RN = (i, full) => ({
   ...(full && i >= 100 && i < 105 ? { mismatch: [{ rule: "languages", language: "French" }] } : {})
 });
 const V = (value, words) => ({ value, words, origin: "said", sure: true, intended_field: null });
-/* the three runs of the evening: what the server answers for each start (people, and the counts of people-run.mjs progressOf) */
+/* the three runs of the evening: what the server answers for each start (people, and the counts of people-run.ts progressOf) */
 const RUNS = [
   {
     ids: [0, 100],

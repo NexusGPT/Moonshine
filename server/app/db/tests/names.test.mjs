@@ -1,10 +1,10 @@
-/* Column <-> wire names (server/app/db/names.mjs) against EVERY field of the contract's
+/* Column <-> wire names (server/app/db/names.ts) against EVERY field of the contract's
    record schemas (src/contracts): camel -> snake -> camel must give the field back. */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../../src/contracts/index.ts";
-import { camelKey, snakeKey, rowToWire, wireToColumns } from "../names.mjs";
+import { camelKey, snakeKey, rowToWire, wireToColumns } from "../names.ts";
 
 /** Field keys of a zod schema, through unions and wrappers. */
 function keysOf(schema) {

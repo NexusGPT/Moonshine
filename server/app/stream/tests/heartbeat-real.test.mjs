@@ -1,5 +1,5 @@
 /* The ONE test on the real 15 s heartbeat: the real route file and the process's hub, built
-   with HEARTBEAT_MS from constants.mjs. Waits for two heartbeats (about 30 s). */
+   with HEARTBEAT_MS from constants.ts. Waits for two heartbeats (about 30 s). */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { streamEventSchema } from "../../../../src/contracts/index.ts";
-import { HEARTBEAT_MS } from "../constants.mjs";
+import { HEARTBEAT_MS } from "../constants.ts";
 import { serve, openStream } from "./_client.mjs";
 
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "routes", "stream");

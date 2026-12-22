@@ -1,4 +1,4 @@
-/* The body helpers of the routes (server/app/routes/_body.mjs): bodyOf turns a schema's first issue into `invalid`
+/* The body helpers of the routes (server/app/routes/_body.ts): bodyOf turns a schema's first issue into `invalid`
    with its message and field; objectOf reads a missing body as {}. Then each route's body schema refuses what the
    route's hand check refused before it (AGENTS.md rule 7), in the same words and on the same field: the tables hold
    the old refusals, read through bodyOf as the routes read them (parseWith for the CRM copy's reads, whose gates log
@@ -6,27 +6,27 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { bodyOf, objectOf } from "./_body.mjs";
-import { parseWith, Invalid } from "../crm-copy/read/common.mjs";
-import { readSearchBodySchema } from "./v3/ai-read-search.mjs";
-import { writeSearchBodySchema } from "./v3/ai-write-search.mjs";
-import { reasonsBodySchema } from "./v3/_ai-reasons-body.mjs";
-import { inboxBodySchema } from "./v3/ai-inbox.mjs";
-import { readNeedBodySchema, scorePersonBodySchema, writeMessageBodySchema } from "./v3/ai.mjs";
-import { keyBodySchema, defaultBodySchema } from "./v3/connections.mjs";
-import { signInReportSchema, statusReportSchema } from "./connections/callbacks.mjs";
-import { crmWriteBodySchema } from "./v3/crm-write.mjs";
-import { peopleReadBodySchema } from "./v3/crm.mjs";
-import { fileTextBodySchema } from "./v3/crm-copy.mjs";
-import { matchBodySchema } from "./v3/copy-match.mjs";
-import { checkBodySchema, listBodySchema, decideBodySchema } from "../crm-copy/doubles.mjs";
-import { peopleBodySchema, openRequestsBodySchema } from "../crm-copy/read/requests.mjs";
-import { similarEstimateBodySchema, similarRunBodySchema } from "./v3/similar.mjs";
-import * as run from "./v3/_people-search-bodies.mjs";
-import { personFullBodySchema } from "./v3/person-full.mjs";
-import { sentenceBodySchema, suggestBodySchema } from "./v3/autocomplete.mjs";
-import { stateBodySchema } from "./v3/state.mjs";
-import { clockBodySchema } from "./test-hooks/hooks.mjs";
+import { bodyOf, objectOf } from "./_body.ts";
+import { parseWith, Invalid } from "../crm-copy/read/common.ts";
+import { readSearchBodySchema } from "./v3/ai-read-search.ts";
+import { writeSearchBodySchema } from "./v3/ai-write-search.ts";
+import { reasonsBodySchema } from "./v3/_ai-reasons-body.ts";
+import { inboxBodySchema } from "./v3/ai-inbox.ts";
+import { readNeedBodySchema, scorePersonBodySchema, writeMessageBodySchema } from "./v3/ai.ts";
+import { keyBodySchema, defaultBodySchema } from "./v3/connections.ts";
+import { signInReportSchema, statusReportSchema } from "./connections/callbacks.ts";
+import { crmWriteBodySchema } from "./v3/crm-write.ts";
+import { peopleReadBodySchema } from "./v3/crm.ts";
+import { fileTextBodySchema } from "./v3/crm-copy.ts";
+import { matchBodySchema } from "./v3/copy-match.ts";
+import { checkBodySchema, listBodySchema, decideBodySchema } from "../crm-copy/doubles.ts";
+import { peopleBodySchema, openRequestsBodySchema } from "../crm-copy/read/requests.ts";
+import { similarEstimateBodySchema, similarRunBodySchema } from "./v3/similar.ts";
+import * as run from "./v3/_people-search-bodies.ts";
+import { personFullBodySchema } from "./v3/person-full.ts";
+import { sentenceBodySchema, suggestBodySchema } from "./v3/autocomplete.ts";
+import { stateBodySchema } from "./v3/state.ts";
+import { clockBodySchema } from "./test-hooks/hooks.ts";
 
 class Refused extends Error {
   /** @param {string} code @param {string} message @param {string | null | undefined} field */

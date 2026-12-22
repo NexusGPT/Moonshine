@@ -82,7 +82,7 @@ flowchart LR
     R["Routes<br>server/app/routes"]
     C["Core<br>needs, people, searches, rules"]
     REG["Connector registry<br>server/connectors"]
-    RUN["AI step runner<br>server/ai/step.mjs"]
+    RUN["AI step runner<br>server/ai/step.ts"]
   end
   SET["Settings file<br>moonshine.settings.yaml"]
   STEPS["AI steps<br>ai-steps, one folder per step"]
@@ -176,14 +176,14 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 **Set up messaging.** Your own setup (`messaging: unipile`) or the managed option (`messaging: prism`): what each needs, what it sends and when, and what the managed option cannot do. Guide: [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
 
-**Change the brand and the words.** In `moonshine.settings.yaml`: `product` holds the name, the logo and the colours; `roles` the two role names; `stages` the six stage names; `contact_rules` the first rules of contact. Check it with `node server/settings/check.mjs`. Restart. Guide: [docs/guides/fork-for-your-agency.md](docs/guides/fork-for-your-agency.md).
+**Change the brand and the words.** In `moonshine.settings.yaml`: `product` holds the name, the logo and the colours; `roles` the two role names; `stages` the six stage names; `contact_rules` the first rules of contact. Check it with `node server/settings/check.ts`. Restart. Guide: [docs/guides/fork-for-your-agency.md](docs/guides/fork-for-your-agency.md).
 
 ## Where things are
 
 - `public/app/`: the screens, plain JavaScript and CSS.
-- `server/server.mjs`: the server's start. `server/app/`: the core, its routes and its database steps.
+- `server/server.ts`: the server's start. `server/app/`: the core, its routes and its database steps.
 - `server/connectors/`: the contract of each connector kind, its contract tests and the invented `fixture` connectors.
-- `server/ai/step.mjs`: reads an AI step's folder and hands it to the runner the settings name.
+- `server/ai/step.ts`: reads an AI step's folder and hands it to the runner the settings name.
 - `connectors/`: the connectors, one folder per kind, one folder per connector:
   - `connectors/ai-steps`: `connectors/ai-steps/canned`, `connectors/ai-steps/direct`, `connectors/ai-steps/nexus`.
   - `connectors/company-logos`: `connectors/company-logos/site`, `connectors/company-logos/people-search-lookup`.

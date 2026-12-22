@@ -1,8 +1,8 @@
 /* The fixture CRM connector: invented data only, held in memory. Every core lane tests against it; it is the
    smallest connector that passes the CRM contract (pnpm run test:connector crm fixture). */
-/** @import { CrmConnector, Need } from "../../contracts/crm.mjs" */
+/** @import { CrmConnector, Need } from "../../contracts/crm.ts" */
 
-import { ConnectorError } from "../../errors.mjs";
+import { ConnectorError } from "../../errors.ts";
 
 /** @type {Need[]} */
 const NEEDS = [

@@ -1,5 +1,5 @@
 /* The fixture typing-suggestions connector (invented test connector): suggestions from a short invented list. */
-/** @import { TypingSuggestionsConnector } from "../../contracts/typing-suggestions.mjs" */
+/** @import { TypingSuggestionsConnector } from "../../contracts/typing-suggestions.ts" */
 
 const WORDS = ["Planner", "Planning engineer", "Project planner", "Site engineer", "Cost engineer"];
 /** @type {TypingSuggestionsConnector} */

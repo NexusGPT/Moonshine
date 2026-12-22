@@ -221,7 +221,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   await plant.rows("crm_company", [
     { crm_id: String(co), name: "Sorrelune Systems", name_search: "sorrelune systems" }
   ]);
-  // the team of a request is the department of its contact (server/app/crm-copy/read/open-requests.mjs)
+  // the team of a request is the department of its contact (server/app/crm-copy/read/open-requests.ts)
   await plant.rows("crm_contact", [
     {
       crm_id: String(ct),
@@ -471,7 +471,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
         { message: m + " (the search: Saturday 12:00)" }
       )
       .toMatch(/Saturday[^]*12:00|12:00[^]*Saturday/);
-    // the first search per source: the people search writes one run document; the CRM writes none (it is read from the CRM copy, server/app/schedule/searches.mjs)
+    // the first search per source: the people search writes one run document; the CRM writes none (it is read from the CRM copy, server/app/schedule/searches.ts)
     await expect(
       page.locator("[data-s-frun]"),
       m + " (the first search of each source: the people search and the CRM)"

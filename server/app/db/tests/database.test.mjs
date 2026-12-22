@@ -10,11 +10,11 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { createDatabase, DatabaseError, readDatabaseHealth, withRequestScope, statementCount } from "../index.mjs";
+import { createDatabase, DatabaseError, readDatabaseHealth, withRequestScope, statementCount } from "../index.ts";
 
 const URL_ = process.env.DATABASE_URL;
 const SCHEMA = "zz_db_lane_probe";
-const INDEX = fileURLToPath(new URL("../index.mjs", import.meta.url));
+const INDEX = fileURLToPath(new URL("../index.ts", import.meta.url));
 let db;
 
 before(async () => {

@@ -8,7 +8,7 @@ A connector is a folder `connectors/<kind>/<name>/`. The settings file picks one
 
 For each kind:
 
-- the contract: `server/connectors/contracts/<kind>.mjs` (the functions and the exact shape of each answer);
+- the contract: `server/connectors/contracts/<kind>.ts` (the functions and the exact shape of each answer);
 - the guide: `docs/connectors/<kind>.md`, for example [docs/connectors/crm.md](../connectors/crm.md);
 - the contract tests: `server/connectors/contract-tests/<kind>.test.mjs`;
 - an invented example that passes them: `server/connectors/fixtures/<kind>/`.
@@ -53,7 +53,7 @@ A connector loaded with no settings of its own and no key answers every function
    cp server/connectors/fixtures/crm/index.mjs server/connectors/fixtures/crm/connect-window.js connectors/crm/my-crm/
    ```
 
-2. In `connectors/crm/my-crm/index.mjs`, change the import of `ConnectorError` to `../../../server/connectors/errors.mjs`.
+2. In `connectors/crm/my-crm/index.mjs`, change the import of `ConnectorError` to `../../../server/connectors/errors.ts`.
 3. Replace the invented lists with calls to your CRM: `listNeeds`, `getNeed`, `listPeople`, `getPerson`, `listClients`, and `views` if your CRM has saved views. Set `label` to the words the screens show. Turn your CRM's fields into the contract's: a day is `YYYY-MM-DD`, a time `YYYY-MM-DDThh:mm`, a field the contract does not name is dropped ([docs/connectors/crm.md](../connectors/crm.md) has every shape). Your CRM's page cursor is the answer's `next` and comes back as `after`. For the recorded replies, put each reply in a file of your folder keyed by its request, and answer from it when there is no key (`connectors/crm/folio/index.mjs`, function `get`).
 4. Run the contract tests until they pass:
 
@@ -62,9 +62,9 @@ A connector loaded with no settings of its own and no key answers every function
    ```
 
    Each test prints `pass` or `FAIL` with the function and the shape it expected. Green ends with `all pass` and the line to set.
-5. In `moonshine.settings.yaml`, under `connectors:`, set `crm: my-crm`. Check the file with `node server/settings/check.mjs` (it prints `settings: ok`), then restart.
+5. In `moonshine.settings.yaml`, under `connectors:`, set `crm: my-crm`. Check the file with `node server/settings/check.ts` (it prints `settings: ok`), then restart.
 
-   To try it on another settings file, name the file in `MOONSHINE_SETTINGS` (absolute, or from the repository's root): `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/settings/check.mjs`. `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/server.mjs --check` loads the nine connectors, prints `connector crm/my-crm loaded: <label>` and stops; the plain start does not print the connectors. On a started server, `GET /connectors/crm/my-crm/connect-window.js` answers 200 only when the settings chose `my-crm`.
+   To try it on another settings file, name the file in `MOONSHINE_SETTINGS` (absolute, or from the repository's root): `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/settings/check.ts`. `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/server.ts --check` loads the nine connectors, prints `connector crm/my-crm loaded: <label>` and stops; the plain start does not print the connectors. On a started server, `GET /connectors/crm/my-crm/connect-window.js` answers 200 only when the settings chose `my-crm`.
 
 Then, in the app: sign in as the administrator, open Setup › Connections, type the key on the CRM card and press Test. When the card says connected, press "Copy now": the card shows, per object (people, clients, needs), how many lines were read, written and failed, then the time of the last copy. People then lists your CRM's people. What the copy writes and when it marks a line removed: [docs/connectors/crm.md, "The copy"](../connectors/crm.md#the-copy).
 
@@ -72,11 +72,11 @@ You changed no file outside your folder and the settings file.
 
 ## Your own tests
 
-One file beside the connector, for example `connectors/crm/my-crm/my-crm.test.mjs`, run with `node --test connectors/crm/my-crm/my-crm.test.mjs` (name the file: `node --test` on a folder does not find the tests on every Node). Export a `createX({ key, base, fetch, ... })` beside the default `create` so a test passes a `fetch` that throws: the test then proves no call leaves. `server/connectors/protected.mjs` `protectedPaths(answer)` lists any gender, birth date or age in an answer.
+One file beside the connector, for example `connectors/crm/my-crm/my-crm.test.mjs`, run with `node --test connectors/crm/my-crm/my-crm.test.mjs` (name the file: `node --test` on a folder does not find the tests on every Node). Export a `createX({ key, base, fetch, ... })` beside the default `create` so a test passes a `fetch` that throws: the test then proves no call leaves. `server/connectors/protected.ts` `protectedPaths(answer)` lists any gender, birth date or age in an answer.
 
 ## Rules
 
 - A product's name stays inside its connector folder. The core and the screens say "CRM".
-- A failure throws `ConnectorError` with the words of `server/connectors/errors.mjs`. The screens never show a raw message of a connector.
+- A failure throws `ConnectorError` with the words of `server/connectors/errors.ts`. The screens never show a raw message of a connector.
 - Test data in your folder is invented, and says so in its first lines. Every person and company name in its JSON files is one of `sample/invented-names.json` (add plainly made-up names there). `node scripts/check-invented.mjs connectors/<kind>/<name>` checks it: it reads the fields `name`, `firstName`, `lastName`, `company`, `employer`, `client`, `organisation`, `organization` at any depth, so give your recorded replies those field names where the service has them, or the check reads nothing.
 - No answer carries a person's gender, birth date or age; the contract test `private-part` checks it.

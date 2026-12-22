@@ -1,15 +1,15 @@
-/* A service picked on Connections (connector-choice.mjs), on a scratch database of the server DATABASE_URL names, made and
+/* A service picked on Connections (connector-choice.ts), on a scratch database of the server DATABASE_URL names, made and
    dropped here; skipped, with the reason, when it is not set. Invented data only.
    Run: DATABASE_URL=... node --test server/app/usecases/connections/tests/connector-choice.test.mjs */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { runnerOf } from "../../../../ai/step.mjs";
-import { currentConnectors, forgetConnectors } from "../../../../connectors/registry.mjs";
-import { readSettings } from "../../../../settings/load.mjs";
-import { STATE_SQL } from "../../../crm-copy/schema.mjs";
-import { createDatabase } from "../../../db/database.mjs";
-import { testDatabaseUrl } from "../../../db/test-server.mjs";
-import { applyChoices, CHOICE_KEY, choicesOf, choose, PICKABLE, readChoices } from "../connector-choice.mjs";
+import { runnerOf } from "../../../../ai/step.ts";
+import { currentConnectors, forgetConnectors } from "../../../../connectors/registry.ts";
+import { readSettings } from "../../../../settings/load.ts";
+import { STATE_SQL } from "../../../crm-copy/schema.ts";
+import { createDatabase } from "../../../db/database.ts";
+import { testDatabaseUrl } from "../../../db/test-server.ts";
+import { applyChoices, CHOICE_KEY, choicesOf, choose, PICKABLE, readChoices } from "../connector-choice.ts";
 
 const SCRATCH = `ms_scratch_connector_choice_t${process.pid}`;
 const skip = process.env.DATABASE_URL ? false : "DATABASE_URL is not set";

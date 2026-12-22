@@ -234,7 +234,7 @@ export async function createScratchDb({
   const drop = await makeMarked(adminUrl, name);
   const url = urlFor(adminUrl, name);
   try {
-    const runner = await import(pathToFileURL(path.join(repoRoot, "server/app/migrations/runner.mjs")).href);
+    const runner = await import(pathToFileURL(path.join(repoRoot, "server/app/migrations/runner.ts")).href);
     const applied = await runner.up({ connectionString: url, allowRemote: false });
     return { name, url, drop, applied };
   } catch (e) {

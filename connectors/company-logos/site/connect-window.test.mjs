@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
-import { el } from "../../../server/page-of.mjs";
+import { el } from "../../../server/page-of.ts";
 
 const KIT = readFileSync(new URL("../../../public/app/_kit/connect-kit.js", import.meta.url), "utf8");
 

@@ -1,15 +1,15 @@
-/* POST /api/v3/ai/inbox (ai-inbox.mjs): the two readings of the Inbox, through the step runner.
+/* POST /api/v3/ai/inbox (ai-inbox.ts): the two readings of the Inbox, through the step runner.
    The canned runner (connectors/ai-steps/canned) answers from invented cases written here; no step folder, no model.
    Every reply, line, need and answer here is invented test data. */
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.mjs";
-import { startFake, loadRoutes, call, callsOf, envelope } from "./_ai-fake-runner.mjs";
+import { startFake, loadRoutes, call, callsOf, envelope } from "./_ai-fake-runner.ts";
 
 const fake = await startFake();
 after(() => fake.close());
-const routes = await loadRoutes(new URL("./ai-inbox.mjs", import.meta.url).pathname);
+const routes = await loadRoutes(new URL("./ai-inbox.ts", import.meta.url).pathname);
 
 const NEEDS = [
   {

@@ -1,5 +1,5 @@
 /* The logo of one company through the people-search tool (cut from the seed's client logo lookup,
-   server/app/logos/logo-find.mjs: its name cleaning, its queries, its strict match and its two tool actions).
+   server/app/logos/logo-find.ts: its name cleaning, its queries, its strict match and its two tool actions).
 
    findLogo({ company }, { execute, fetchPicture }) -> { picture: { type, base64 } | null, via }
      At most LOOKUPS_PER_COMPANY questions `Companies_Lookup { query }` (queriesOf); a result is accepted only when
@@ -10,7 +10,7 @@
      A refusal throws ConnectorError: 401, 402, 403 and other refusals "refused"; 429 "rate-limited"; 5xx, a time-out
      or a call that never answered "unavailable". The message is the contract's words, never the vendor's own. */
 
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../../server/connectors/errors.ts";
 
 export const ACTIONS = Object.freeze({ lookup: "Companies_Lookup", details: "Get_Company_Details_V2" });
 export const LOOKUPS_PER_COMPANY = 2;

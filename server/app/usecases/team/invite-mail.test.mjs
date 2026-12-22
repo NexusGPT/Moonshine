@@ -3,7 +3,7 @@
    the app's own address, and the Team screen's list (public/app/ui/screen-team.js, window.O01TLIST, drawn in jsdom
    against this server) says the code was sent; with the stand-in stopped, the invitation is made and the screen says
    the e-mail could not be sent. No log line holds the code or the address.
-   Run in-process with the start's own request handler (gate.mjs) and the local sign-in connector, on a scratch database
+   Run in-process with the start's own request handler (gate.ts) and the local sign-in connector, on a scratch database
    ms_scratch_e2_email_<pid>_<hex> made from DATABASE_URL and dropped at the end. Every connection to a host other than
    127.0.0.1 is refused by the test's guard. Invented names, e-mails at example.test. */
 
@@ -18,13 +18,13 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { JSDOM } from "jsdom";
-import { createAppRouter } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../../identity/signin.mjs";
-import { createRequestHandler } from "../../identity/gate.mjs";
-import { invitationCheck, hashCode, INVITE_PREFIX } from "../../identity/invitations.mjs";
-import { currentConnectors, forgetConnectors } from "../../../connectors/registry.mjs";
-import { loadSettings } from "../../../settings/load.mjs";
+import { createAppRouter } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../../identity/signin.ts";
+import { createRequestHandler } from "../../identity/gate.ts";
+import { invitationCheck, hashCode, INVITE_PREFIX } from "../../identity/invitations.ts";
+import { currentConnectors, forgetConnectors } from "../../../connectors/registry.ts";
+import { loadSettings } from "../../../settings/load.ts";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import { startStandIn } from "../../../../connectors/email/smtp/stand-in.mjs";
 import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
@@ -32,7 +32,7 @@ import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-6631!";
 const MAIL_PASSWORD = "invented-mail-password";
 const FROM = "moonshine.mail@example.test";

@@ -130,7 +130,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     docs: n3People.map(p => p.name),
     invented: true
   });
-  const coId = ids.next(); // the request's client: the copy lists a request only with a client it holds (server/app/crm-copy/read/open-requests.mjs)
+  const coId = ids.next(); // the request's client: the copy lists a request only with a client it holds (server/app/crm-copy/read/open-requests.ts)
   await plant.rows("crm_company", [{ crm_id: String(coId), name: "Brivane Group", name_search: "brivane group" }]);
   await plant.rows("crm_opportunity", [
     {
@@ -314,7 +314,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     expect(
       (run.docs ?? []).reduce((n, d) => n + (Number(d?.n) || 0), 0),
       M
-    ).toBe(total); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.mjs savePeople)
+    ).toBe(total); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.ts savePeople)
     // the run wrote its people as found people of the need (the first step): a person of the sample agency is that person (its roster id),
     // anyone else a found record (x.found.<k>); the need holds each once, at step 0, with the run that found it
     const foundOfN1 = async () => {

@@ -620,7 +620,7 @@ for (const vp of [
   const src = [
     "public/app/ui/crm-write.js",
     "public/app/ui/lane-crm-write.css",
-    "server/app/routes/v3/crm-write.mjs",
+    "server/app/routes/v3/crm-write.ts",
     "server/app/routes/v3/crm-write.test.mjs"
   ].map(f => {
     try {

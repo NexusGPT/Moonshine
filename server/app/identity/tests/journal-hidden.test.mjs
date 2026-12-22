@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 process.env.MOONSHINE_TEST_HOOKS = "1";
 delete process.env.NODE_ENV;
-const hooks = await import("../../test-hooks/hooks.mjs");
+const hooks = await import("../../test-hooks/hooks.ts");
 
 test('a connector call with a field named code (or setupCode, invitationCode, otp) is journaled with "(hidden)" in its place', () => {
   const since = hooks.journalSeq();

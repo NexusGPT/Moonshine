@@ -1,7 +1,7 @@
 /* Contract tests of the sequences part, against the REAL router over HTTP (a free port) on a scratch
    database `zz_api_sequences_<pid>_<hex>` (created, migrated, seeded with state J18 before each test, dropped).
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test 'server/app/usecases/sequences/tests/*.test.mjs'
-   AI: the step write-message through server/ai/step.mjs runStep with api-outreach's invented runner (every value invented).
+   AI: the step write-message through server/ai/step.ts runStep with api-outreach's invented runner (every value invented).
    Unipile: never called; outboundSendCount() must stay 0 and no message row is written by this part. */
 
 import { describe, it, before, after, beforeEach } from "node:test";
@@ -14,12 +14,12 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.mjs";
 import { startWriteMessageDouble } from "../../outreach/tests/_write-message-double.mjs";
-import { enrolOnSend, stopOnReply, DEFAULT_SEQUENCE } from "../index.mjs";
+import { enrolOnSend, stopOnReply, DEFAULT_SEQUENCE } from "../index.ts";
 import {
   sequencesReadSchema,
   sequenceReadSchema,
@@ -30,7 +30,7 @@ import { writeMessageInputSchema } from "../../../../../src/contracts/screens/ap
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "../../../routes/sequences");
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 const freePort = () =>
   new Promise((ok, no) => {
     const s = net.createServer();
@@ -168,7 +168,7 @@ describe("api-sequences", () => {
     assert.equal(await count("select count(*) as n from message_draft where id like 'fu-%'"), 2);
     assert.equal(await count("select count(*) as n from alert where kind = 'follow-up due'"), 2);
     // the tick module never imports a send
-    const src = readFileSync(path.resolve(HERE, "../tick.mjs"), "utf8");
+    const src = readFileSync(path.resolve(HERE, "../tick.ts"), "utf8");
     assert.doesNotMatch(src, /adapters\/unipile|sendMessage|sendDrafts/);
   });
 
@@ -384,7 +384,7 @@ describe("api-sequences", () => {
   it("D7 at the end of the suite: 0 outbound send calls, no send import in this part", () => {
     assert.equal(outboundSendCount(), 0);
     const dir = path.resolve(HERE, "..");
-    for (const f of readdirSync(dir).filter(x => x.endsWith(".mjs")))
+    for (const f of readdirSync(dir).filter(x => /\.(ts|mjs)$/.test(x)))
       assert.doesNotMatch(readFileSync(path.join(dir, f), "utf8"), /adapters\/unipile/, f);
   });
 });

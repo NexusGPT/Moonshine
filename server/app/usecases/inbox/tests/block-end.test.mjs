@@ -1,12 +1,12 @@
 /* The end of a refused contact's block ("no" + noBlockMonths months) on the screens equals the send rule's end
-   (contact-rule.mjs addMonths, months added in UTC) to the second, also when the months cross a summer or winter
+   (contact-rule.ts addMonths, months added in UTC) to the second, also when the months cross a summer or winter
    time change. The reads run on a connection whose time zone has such changes, so a sum done in local time shows.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/inbox/tests/block-end.test.mjs */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addThread, addMessage, addPerson } from "./_harness.mjs";
-import { createDatabase } from "../../../db/index.mjs";
-import { addMonths, contactBlock, readInbox, readConversation, DEFAULT_LIMITS } from "../index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { addMonths, contactBlock, readInbox, readConversation, DEFAULT_LIMITS } from "../index.ts";
 
 const LENA = "member-lena";
 const LENA_MAIL = "conn-member-lena-out";
@@ -76,7 +76,7 @@ describe("inbox block end: the screens and the send rule give one instant", () =
             { db: local },
             { memberId: LENA, now, limits: DEFAULT_LIMITS, threadId: thread, applicationId: null }
           )
-        ).openThread.contact.blockedUntil;
+        ).openThread?.contact.blockedUntil;
         if (rule !== want || conv !== want || pane !== want)
           differ.push(`${noAt}: rule ${want}, send check ${rule}, conversation ${conv}, inbox ${pane}`);
       }

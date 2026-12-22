@@ -6,12 +6,12 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 export const ROUTES_INBOX = path.resolve(HERE, "../../../routes/inbox");
 export const NOW = "2026-12-03T10:00:00Z";
 
@@ -90,7 +90,7 @@ export async function addThread(
     [id, connectionId, personId, channel, sourceKind, owner, status]
   );
 }
-/** @param {import("../../../db/database.mjs").Queryable} db @param {{ id: string, threadId: string, connectionId: string, direction: "in" | "out", at: string, text?: string, mode?: "live" | "dry run" | null }} message */
+/** @param {import("../../../db/database.ts").Queryable} db @param {{ id: string, threadId: string, connectionId: string, direction: "in" | "out", at: string, text?: string, mode?: "live" | "dry run" | null }} message */
 export async function addMessage(db, { id, threadId, connectionId, direction, at, text = "Sample text", mode = null }) {
   const sendMode = direction === "in" ? null : (mode ?? "dry run");
   const providerMessageId = direction === "in" || sendMode === "live" ? `u-${id}` : null;

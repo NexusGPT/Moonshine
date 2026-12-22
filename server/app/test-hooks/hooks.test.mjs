@@ -1,5 +1,5 @@
-/* Tests of the server's test opening (server/app/test-hooks/hooks.mjs, server/app/routes/test-hooks/hooks.mjs and the
-   journal wrap of server/connectors/registry.mjs). The opening is decided when the modules load, so each case runs in
+/* Tests of the server's test opening (server/app/test-hooks/hooks.ts, server/app/routes/test-hooks/hooks.ts and the
+   journal wrap of server/connectors/registry.ts). The opening is decided when the modules load, so each case runs in
    a child process of its own (this same file, with HOOKS_PROBE=1 and the environment of the case): the child builds
    the real router on the real route folder, loads the invented fixture connector through the real loader, asks its
    own address over HTTP and prints one JSON line. No database is needed (the router runs with none configured).
@@ -28,11 +28,11 @@ async function probe() {
       return null;
     }
   };
-  const hooks = await load("hooks", "hooks.mjs");
-  const routesMod = await load("routes", "../routes/test-hooks/hooks.mjs");
-  const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../router.mjs")).href);
-  const { createDatabase } = await import(pathToFileURL(path.join(HERE, "../db/index.mjs")).href);
-  const { loadConnector } = await import(pathToFileURL(path.join(HERE, "../../connectors/registry.mjs")).href);
+  const hooks = await load("hooks", "hooks.ts");
+  const routesMod = await load("routes", "../routes/test-hooks/hooks.ts");
+  const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../router.ts")).href);
+  const { createDatabase } = await import(pathToFileURL(path.join(HERE, "../db/index.ts")).href);
+  const { loadConnector } = await import(pathToFileURL(path.join(HERE, "../../connectors/registry.ts")).href);
   out.hooksOn = hooks ? hooks.hooksOn() : null;
   out.routeCount = routesMod ? routesMod.routes.length : null;
   if (hooks) hooks.registerJob("invented-job", async () => ({ ok: true, note: `ran at ${hooks.now().toISOString()}` }));

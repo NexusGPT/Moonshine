@@ -52,7 +52,7 @@ export function start() {
     });
     const n = (/** @type {unknown} */ v) => Number(v || 0).toLocaleString("en-US");
     /* renidly-full G4: the highest number of people of one run, the one copy the screens read (screen.js, screen-searches.js); it is the server's
-     RUN_MAX_LIMIT in server/app/routes/v3/people-run.mjs (docs/CONSTANTS.md row 18): change both together */
+     RUN_MAX_LIMIT in server/app/routes/v3/people-run.ts (docs/CONSTANTS.md row 18): change both together */
     O01RUNMAX = 10000;
     /* long-text F3: the length from which the stored text is folded, and the texts unfolded by "Show all" (kept across redraws) */
     const LONG_AT = 280,

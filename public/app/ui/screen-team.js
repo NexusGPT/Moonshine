@@ -181,7 +181,7 @@ export function start() {
       back: [],
       why: {}
     });
-    /* The first values of the rules of contact ("File starts, Team screen wins"): the reader's answer (server/app/rules/contact-rules.mjs,
+    /* The first values of the rules of contact ("File starts, Team screen wins"): the reader's answer (server/app/rules/contact-rules.ts,
      GET /api/v3/rules/contact), read once, the way ui/words.js reads the settings' words. With no answer: the product's own first values. */
     /** @type {{ daysBetweenContacts: number, contactOwnClientsPeople: boolean } | null} */
     let FIRST = null;

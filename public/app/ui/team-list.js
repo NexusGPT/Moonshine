@@ -1,5 +1,5 @@
 /* O01TLIST.html(K): the Team screen of a signed-in person: ONE list, "People of this team", read from the server's
- own record of members and memberships, GET /api/screens/team (usecases/team/read-team.mjs). Nothing else draws people
+ own record of members and memberships, GET /api/screens/team (usecases/team/read-team.ts). Nothing else draws people
  on this screen when a person is signed in (no sample document, no second list).
  A line: the initial, the name ("you" on the signed-in person's own line), the e-mail, the role in the settings' role
  words (APPWORDS, ui/words.js) and the state in words: "Active", "Invited" with the day the code ends,

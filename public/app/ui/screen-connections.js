@@ -266,7 +266,7 @@ export function start() {
 
     /* ---------- the Connections page ---------- */
     const API = "/api/v3/connections";
-    /* the kinds, in the order of the settings file (server/connectors/kinds.mjs), each with its icon and the short name of its tile */
+    /* the kinds, in the order of the settings file (server/connectors/kinds.ts), each with its icon and the short name of its tile */
     /** @type {{ [kind: string]: [string, string] }} */
     const KINDS = {
       "crm": ["database", "CRM"],
@@ -298,7 +298,7 @@ export function start() {
     };
     const keyOf = (/** @type {Card} */ c) => c.kind + "/" + c.name;
     /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
-     answers only the caller's: routes/v3/state.mjs PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
+     answers only the caller's: routes/v3/state.ts PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
      over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes.
      A card with noAccount (the sample people search, the dry run: no outside account) has no own account: the server's state stands. */
     /** @type {{ [kind: string]: string }} */

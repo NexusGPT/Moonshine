@@ -1,4 +1,4 @@
-/* The router (server/app/router.mjs) on fixture route folders, served by a real HTTP
+/* The router (server/app/router.ts) on fixture route folders, served by a real HTTP
    server on a free port. No database needed: a fake db stands in. */
 
 import { test, before, after } from "node:test";
@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.mjs";
-import { fakeDatabase } from "../fake-database.mjs";
-import { noteStatement } from "../sql-log.mjs";
+import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.ts";
+import { fakeDatabase } from "../fake-database.ts";
+import { noteStatement } from "../sql-log.ts";
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const GOOD = [path.join(FIX, "good-routes"), path.join(FIX, "good-proofs"), path.join(FIX, "missing-folder")];

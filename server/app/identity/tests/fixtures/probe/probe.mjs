@@ -1,7 +1,7 @@
 /* Test-only route file: stands for "an api part that calls the identity functions".
    Loaded only by the identity tests (their own roots), never by the real server. */
 
-import { requirePerson, requireRole, resolvePerson } from "../../../index.mjs";
+import { requirePerson, requireRole, resolvePerson } from "../../../index.ts";
 
 export const routes = [
   {

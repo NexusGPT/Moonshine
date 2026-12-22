@@ -1,5 +1,5 @@
 /* The line of a sample AI answer. With no AI connected an AI step answers from its own test cases (the canned runner); its
-   answer carries sample: true (server/ai/step.mjs runStep, the routes under server/app/routes/v3/ai*.mjs). Wherever a page
+   answer carries sample: true (server/ai/step.ts runStep, the routes under server/app/routes/v3/ai*.mjs). Wherever a page
    shows such an answer, this line stands beside it, with a way to Connections; never beside a model's answer (sample false).
    The words are the app's one copy of the sample-answer line, AiBadge.SAMPLE_LINE (public/app/ui/ai-badge.js).
 

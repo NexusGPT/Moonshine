@@ -27,8 +27,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { faultWords, maybe, raw, str } from "../../../../_lib/outside.mjs";
-import { resolveCaller } from "../../../../../server/app/identity/caller.mjs";
-import { providerKey } from "../../../../../server/app/adapters/providers/store.mjs";
+import { resolveCaller } from "../../../../../server/app/identity/caller.ts";
+import { providerKey } from "../../../../../server/app/adapters/providers/store.ts";
 
 export const BASE_VAR = "APP_UNIPILE_BASE";
 export const DEFAULT_BASE = "https://api.unipile.com/v2";
@@ -45,7 +45,7 @@ const PAGE = 100,
   TIMEOUT_MS = 20000;
 const LOG = "[app:v3-unipile]";
 /** What these routes read of a request.
-    @typedef {import("../../../../../server/app/router.mjs").Ctx} Ctx */
+    @typedef {import("../../../../../server/app/router.ts").Ctx} Ctx */
 /** @type {Readonly<Record<string, string | undefined>>} */
 const STATUS = Object.freeze({
   running: "connected",

@@ -5,11 +5,11 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
-import { createDatabase } from "../../db/index.mjs";
-import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.mjs";
-import { ApiError } from "../../router.mjs";
-import { routes as MATCH } from "./copy-match.mjs";
-import { routes as COPY } from "./crm-copy.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
+import { ApiError } from "../../router.ts";
+import { routes as MATCH } from "./copy-match.ts";
+import { routes as COPY } from "./crm-copy.ts";
 
 const ADMIN =
   process.env.MATCH_ADMIN_URL ??

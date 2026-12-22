@@ -4,10 +4,10 @@
 
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import contract from "../../../server/connectors/contracts/messaging.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import contract from "../../../server/connectors/contracts/messaging.ts";
 import create, { LIVE_VAR } from "./index.mjs";
-import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
+import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
 
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "prism", "msg", "k3y", "0042"].join("-");
@@ -513,7 +513,7 @@ test("campaigns: one request each; a role or a campaign carries the caller's own
     mustHaves: ["Invented must-have"],
     key: "invented-role-key-n1"
   };
-  /** @type {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"startCampaign">["steps"]} */
+  /** @type {import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"startCampaign">["steps"]} */
   const steps = [{ type: "invitation" }, { type: "message", text: "Invented hello.", delayHours: 24 }];
   assert.deepEqual(await c.ensureClient({ name: "Invented Client" }), { id: "cli_1" });
   assert.deepEqual(await c.ensureRole(role), { id: "rol_1" });
@@ -629,7 +629,7 @@ test("campaigns obey the live switch: off, a start, a fill and a resume ask noth
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "PATCH /campaigns/cmp_1": c => [200, { id: "cmp_1", status: c.body.status }]
   });
-  /** @type {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"startCampaign">["steps"]} */
+  /** @type {import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"startCampaign">["steps"]} */
   const steps = [{ type: "message", text: "Invented hello.", delayHours: 0 }];
   for (const v of [undefined, "", "1", "true"]) {
     const e = env();

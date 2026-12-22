@@ -9,14 +9,14 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
-import { portOf } from "../../../../port-of.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
+import { portOf } from "../../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES_PEOPLE = path.resolve(HERE, "..");
 const ROUTES_NOTES = path.resolve(HERE, "../../notes");
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 
 export async function scratch(state, now) {
   const adminUrl = process.env.DATABASE_URL;

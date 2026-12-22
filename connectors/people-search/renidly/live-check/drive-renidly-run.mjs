@@ -6,9 +6,9 @@
    Run: node connectors/people-search/renidly/live-check/drive-renidly-run.mjs */
 
 import { liveConnector, check, shaped, end } from "./_live.mjs";
-import { codeOf, messageOf } from "../../../../server/connectors/errors.mjs";
-import { sectionFirstValues } from "../../../../server/connectors/contract-tests/run.mjs";
-import { SECTIONS } from "../../../../server/connectors/contracts/people-search.mjs";
+import { codeOf, messageOf } from "../../../../server/connectors/errors.ts";
+import { sectionFirstValues } from "../../../../server/connectors/contract-tests/run.ts";
+import { SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
 
 const c = await liveConnector("drive-renidly-run");
 const ask = { sections: { loc: [process.env.LOC || "Belgium"] }, keywords: process.env.KEYWORDS || "planner" };

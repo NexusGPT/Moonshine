@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
-  RTF = process.argv[3] || path.join(here, "../../server/app/routes/v3/state.mjs");
+  RTF = process.argv[3] || path.join(here, "../../server/app/routes/v3/state.ts");
 const R = await import(pathToFileURL(RTF).href);
 let n = 0,
   bad = 0;

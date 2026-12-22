@@ -11,7 +11,7 @@ import {
   signinReadSchema
 } from "../../../../../src/contracts/screens/api-settings.ts";
 import { actionResultSchema, ALERT_KINDS } from "../../../../../src/contracts/index.ts";
-import { raiseAlert } from "../index.mjs";
+import { raiseAlert } from "../index.ts";
 import { scratch, serve, read, act, leftovers } from "./_harness.mjs";
 
 const LENA = "member-lena";

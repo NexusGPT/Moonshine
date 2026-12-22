@@ -1,4 +1,4 @@
-/* Tests of state 'demo' and its additive door (`run.mjs demo`), T1 to T6, on a scratch database
+/* Tests of state 'demo' and its additive door (`run.ts demo`), T1 to T6, on a scratch database
    `zz_seed_demo_<pid>_<hex>` this file creates, migrates and drops.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" APP_TWIN=1 node --test 'server/app/seed/**\/*.test.mjs'
    T4b runs the name scan when APP_NAME_LIST names the list (the file is read by the scan only). */
@@ -9,23 +9,23 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { randomBytes } from "node:crypto";
-import { createDatabase } from "../db/index.mjs";
+import { createDatabase } from "../db/index.ts";
 import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
-import { loadState, buildState } from "./index.mjs";
-import { prepareRows } from "./rows.mjs";
-import { seedDemo } from "./run.mjs";
-import { scan } from "./name-scan.mjs";
-import { DEMO_PERSON, DEMO_TEAM, SECOND_NEED, HOSTED_TEST_MEMBER } from "./states/demo.mjs";
-import { SAMPLE_NEED_ID } from "./states/base.mjs";
-import { readPersonByIdentity } from "../identity/person-query.mjs";
-import { readHome } from "../usecases/pipeline/read-home.mjs";
-import { readPipeline } from "../usecases/pipeline/read-pipeline.mjs";
-import { readPeople } from "../usecases/people/read-people.mjs";
-import { readCandidate } from "../usecases/people/read-candidate.mjs";
+import { loadState, buildState } from "./index.ts";
+import { prepareRows } from "./rows.ts";
+import { seedDemo } from "./run.ts";
+import { scan } from "./name-scan.ts";
+import { DEMO_PERSON, DEMO_TEAM, SECOND_NEED, HOSTED_TEST_MEMBER } from "./states/demo.ts";
+import { SAMPLE_NEED_ID } from "./states/base.ts";
+import { readPersonByIdentity } from "../identity/person-query.ts";
+import { readHome } from "../usecases/pipeline/read-home.ts";
+import { readPipeline } from "../usecases/pipeline/read-pipeline.ts";
+import { readPeople } from "../usecases/people/read-people.ts";
+import { readCandidate } from "../usecases/people/read-candidate.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MIGRATE = join(HERE, "../migrations/run.mjs");
-const SEED_RUN = join(HERE, "run.mjs");
+const MIGRATE = join(HERE, "../migrations/run.ts");
+const SEED_RUN = join(HERE, "run.ts");
 const ROOT = join(HERE, "../../..");
 const IDENT = `zz-demo-identity-${randomBytes(4).toString("hex")}`;
 

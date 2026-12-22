@@ -159,11 +159,11 @@ test("the repository copy leaves out .git, .env files and node_modules, and link
   writeFileSync(path.join(src, ".env"), "A=1");
   writeFileSync(path.join(src, ".env.local"), "A=1");
   writeFileSync(path.join(src, ".env.example"), "A=");
-  writeFileSync(path.join(src, "server", "server.mjs"), "x");
+  writeFileSync(path.join(src, "server", "server.ts"), "x");
   writeFileSync(path.join(src, "public", "app", "p.txt"), "p");
   const dest = path.join(tmp(), "copy");
   makeRepoCopy(dest, { source: src });
-  assert.ok(existsSync(path.join(dest, "server", "server.mjs")));
+  assert.ok(existsSync(path.join(dest, "server", "server.ts")));
   assert.ok(existsSync(path.join(dest, ".env.example")));
   for (const gone of [".git", ".env", ".env.local"]) assert.ok(!existsSync(path.join(dest, gone)), gone);
   assert.ok(lstatSync(path.join(dest, "node_modules")).isSymbolicLink());

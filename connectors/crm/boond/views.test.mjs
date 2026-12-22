@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import create from "./index.mjs";
-import contract from "../../../server/connectors/contracts/crm.mjs";
+import contract from "../../../server/connectors/contracts/crm.ts";
 import { VIEWS as SAMPLE_VIEWS } from "../sample/views.mjs";
 
 const F = contract.functions;

@@ -1,4 +1,4 @@
-/* Checks of levels.mjs (the similar search by levels, R53) with a FAKE vendor: no call leaves this machine, no database, invented
+/* Checks of levels.ts (the similar search by levels, R53) with a FAKE vendor: no call leaves this machine, no database, invented
    people only.
    node --test server/app/similar/ */
 import test from "node:test";
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { runSimilar, estimate, SimilarInputError, ceilingOf, DEPTH_MAX } from "./levels.mjs";
+import { runSimilar, estimate, SimilarInputError, ceilingOf, DEPTH_MAX } from "./levels.ts";
 
 const NOW = new Date("2026-12-06T10:00:00Z");
 const clock = () => NOW;
@@ -440,11 +440,11 @@ test("L5 estimate: { likely, ceiling } before any call; likely = max + similar c
 
 test("L7 no network, no database, no person's name in a log line", async () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
-  for (const f of ["levels.mjs", "map-renidly.mjs"]) {
+  for (const f of ["levels.ts", "map-renidly.ts"]) {
     const src = readFileSync(path.join(dir, f), "utf8");
     const imports = [...src.matchAll(/^\s*import\s[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]);
     assert.deepEqual(
-      imports.filter(x => x !== "./map-renidly.mjs"),
+      imports.filter(x => x !== "./map-renidly.ts"),
       [],
       `${f} imports only its sibling`
     );

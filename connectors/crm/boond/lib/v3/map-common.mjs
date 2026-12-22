@@ -1,7 +1,7 @@
 /* Shared pieces of the v3 maps. A value CRM does not give is null, never an invented value. */
 
 import { CrmAdapterError } from "../../../sample/lib/errors.mjs";
-import { productName } from "../../../../../server/settings/load.mjs";
+import { productName } from "../../../../../server/settings/load.ts";
 
 /** A row of the CRM tool's answer (JSON:API): what the connector reads of it, the attribute values as the CRM wrote them.
     @typedef {{ id: string | number, type?: string, attributes: { [name: string]: unknown },

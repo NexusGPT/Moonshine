@@ -9,12 +9,12 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import create from "./index.mjs";
-import contract from "../../../server/connectors/contracts/crm.mjs";
+import contract from "../../../server/connectors/contracts/crm.ts";
 import { guardExecute } from "./lib/connector/guard.mjs";
 import { recordedExecute } from "./lib/connector/recorded.mjs";
 import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.mjs";
-import { LISTS } from "../../../server/app/crm-copy/lists.mjs";
-import { portOf } from "../../../server/port-of.mjs";
+import { LISTS } from "../../../server/app/crm-copy/lists.ts";
+import { portOf } from "../../../server/port-of.ts";
 
 const FOLDER_WORD = path.basename(path.dirname(fileURLToPath(import.meta.url)));
 const F = contract.functions;

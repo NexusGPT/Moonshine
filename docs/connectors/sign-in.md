@@ -1,6 +1,6 @@
 # The Sign-in connector (kind `sign-in`)
 
-A Sign-in connector is the folder `connectors/sign-in/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`sign-in: <name>`). Its contract is `server/connectors/contracts/sign-in.mjs` (zod shapes); this guide is written from it.
+A Sign-in connector is the folder `connectors/sign-in/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`sign-in: <name>`). Its contract is `server/connectors/contracts/sign-in.ts` (zod shapes); this guide is written from it.
 
 start() says how a person signs in (the app's own form, or a redirect); signIn() checks an e-mail and a password; personOf() answers the person of a session.
 
@@ -35,7 +35,7 @@ the person of a session, or null.
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

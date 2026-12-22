@@ -1,11 +1,11 @@
 /* The contact-rules reader: the team's x.team document first, else the settings' first values.
    The database is an in-memory stand-in that answers the reader's one statement; every value is invented. */
 
-/** @import { Queryable, Rows } from "../app/db/database.mjs" */
+/** @import { Queryable, Rows } from "../app/db/database.ts" */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contactRules } from "../app/rules/contact-rules.mjs";
-import { loadSettings } from "./load.mjs";
+import { contactRules } from "../app/rules/contact-rules.ts";
+import { loadSettings } from "./load.ts";
 
 const settings = loadSettings("server/connectors/fixtures/settings.yaml");
 /** @param {unknown} [value] @returns {Queryable} */

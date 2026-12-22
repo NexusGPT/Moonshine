@@ -9,7 +9,7 @@ import { faultWords } from "../../../_lib/outside.mjs";
 import { DSN_VAR, KEY_HEADER, KEY_VAR, LOG, SEND_ROUTES, TIMEOUT_MS } from "./constants.mjs";
 import { baseUrl, requireEnv } from "./config.mjs";
 import { UnipileAdapterError, vendorReason } from "./errors.mjs";
-import { providerKey } from "../../../../server/app/adapters/providers/store.mjs";
+import { providerKey } from "../../../../server/app/adapters/providers/store.ts";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import nodePath from "node:path";

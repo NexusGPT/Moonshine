@@ -11,7 +11,7 @@
    that is not the service's result, or another refusal that is not the service's envelope; its status is in the log line).
    A log line holds the call's code and numbers (status, ms, bytes, characters): never the address, the token, the file name or its text. */
 
-/** @import { Env, Json } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Env, Json } from "../../../../server/connectors/contracts/_shapes.ts" */
 /** What parseFile answers. @typedef {{ ok: false, code: string } | { ok: true, text: string, format: string, characters: number, ocr: boolean }} ParseResult */
 
 export const URL_VAR = "APP_FILE_PARSER_URL";

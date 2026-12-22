@@ -5,13 +5,13 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
-import { createDatabase } from "../db/index.mjs";
-import { createContractCopy } from "./contract-copy.mjs";
+import { createDatabase } from "../db/index.ts";
+import { createContractCopy } from "./contract-copy.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
 import { createSample } from "../../../connectors/crm/sample/index.mjs";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.mjs";
-import { up as applyDatabaseSteps } from "../migrations/runner.mjs";
-import { testDatabaseUrl } from "../db/test-server.mjs";
+import { up as applyDatabaseSteps } from "../migrations/runner.ts";
+import { testDatabaseUrl } from "../db/test-server.ts";
 
 const SERVER = new URL(testDatabaseUrl("postgres"));
 const NAME = `${process.env.JOURNEYS_DB_PREFIX || "ms_scratch_"}crm_copy_engine_${process.pid}`;
@@ -63,7 +63,7 @@ const PEOPLE = [
 ];
 /** @type {string[]} */
 const lines = [];
-/** @type {import("./schema.mjs").Database} */
+/** @type {import("./schema.ts").Database} */
 let db;
 
 before(async () => {
@@ -79,7 +79,7 @@ after(async () => {
 const people = async () =>
   (await db.query("select id, first_name, last_name, removed_at from crm_person order by id")).rows;
 const lastRun = async () => {
-  /** @type {import("../db/database.mjs").Rows<{ state: string, progress: import("./contract-copy.mjs").Progress }>} */
+  /** @type {import("../db/database.ts").Rows<{ state: string, progress: import("./contract-copy.ts").Progress }>} */
   const { rows } = await db.query("select state, progress from crm_sync_run order by started_at desc limit 1");
   return rows[0];
 };

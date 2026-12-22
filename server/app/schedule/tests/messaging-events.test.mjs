@@ -1,17 +1,17 @@
-/* The messaging events job (messaging-events.mjs) on an in-memory stand-in of its tables and an invented connector: no
+/* The messaging events job (messaging-events.ts) on an in-memory stand-in of its tables and an invented connector: no
    database, no outside service. Invented data only.
    Run: node --test server/app/schedule/tests/messaging-events.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runMessagingEvents, CURSOR_KEY, READ_TRIES, UNREAD } from "../messaging-events.mjs";
-import { fakeDatabase } from "../../db/fake-database.mjs";
+import { runMessagingEvents, CURSOR_KEY, READ_TRIES, UNREAD } from "../messaging-events.ts";
+import { fakeDatabase } from "../../db/fake-database.ts";
 import prism from "../../../../connectors/messaging/prism/index.mjs";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const ADDRESS = "https://www.linkedin.com/in/ines-vandaal-invented";
 
-/** @typedef {import("../../../connectors/contracts/messaging.mjs").Event} Event */
+/** @typedef {import("../../../connectors/contracts/messaging.ts").Event} Event */
 /** app_state, connection, connection_event, person, message and thread, in memory: only the statements the job's use cases make. */
 function tables() {
   const t = {
@@ -36,7 +36,7 @@ function tables() {
    * @overload
    * @param {string} text
    * @param {unknown[]} [params]
-   * @returns {Promise<import("../../db/database.mjs").Rows<R>>}
+   * @returns {Promise<import("../../db/database.ts").Rows<R>>}
    */
   /** @param {string} sql @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {

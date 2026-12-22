@@ -1,7 +1,7 @@
 // The person id of the CV route: every id the CRM contract allows (personKey), text ones too, and nothing else. No database, no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCvPerson } from "./person-cv.mjs";
+import { parseCvPerson } from "./person-cv.ts";
 import { personKey } from "../../../src/contracts/crm-connector.ts";
 
 const allowed = v => {

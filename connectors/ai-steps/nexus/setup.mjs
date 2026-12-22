@@ -12,17 +12,17 @@
    The formats of a body are the step's schemas written out (writeOut): no "$ref" and no prefixItems, which the service
    refuses; a format with more than MAX_ALTERNATIVES alternative forms is sent simpler (simplify), as the model refuses
    one whose grammar is too large. The step folders are not changed, and the core checks every answer against them
-   (server/ai/step.mjs runStep). */
+   (server/ai/step.ts runStep). */
 
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.mjs";
-import { readStep, promptText } from "../../../server/ai/step.mjs";
-import { readSettings } from "../../../server/settings/load.mjs";
+import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.ts";
+import { readStep, promptText } from "../../../server/ai/step.ts";
+import { readSettings } from "../../../server/settings/load.ts";
 import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap } from "./client.mjs";
 
-/** @import { Json, JsonObject } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Json, JsonObject } from "../../../server/connectors/contracts/_shapes.ts" */
 /** @typedef {JsonObject} Schema */
 /** One task to make. @typedef {{ step: string, name: string, variable: string, folder: string, prompt: string,
       inputSchema: Schema | null, outputSchema: Schema | null, cases: number, missing: string[] }} Task */
@@ -331,7 +331,7 @@ const MODEL_SENTENCE = `the model of the tasks is not set: give --model-name <na
 
 /** The model of the tasks: the two flags, else the settings file's connector_settings.ai-steps.nexus. Never a name of the
     code. -> { modelName, modelProvider } with "" for a part that is not set. */
-/** @param {{ argv?: string[], settings?: Pick<import("../../../server/connectors/contracts/_shapes.mjs").Settings, "connector_settings"> | null }} [given] */
+/** @param {{ argv?: string[], settings?: Pick<import("../../../server/connectors/contracts/_shapes.ts").Settings, "connector_settings"> | null }} [given] */
 export function modelOf({ argv = [], settings = null } = {}) {
   const own = settings?.connector_settings?.["ai-steps"]?.nexus ?? {};
   return {
@@ -378,7 +378,7 @@ const idOf = (/** @type {Json} */ b) =>
   [at(b, "id"), at(at(b, "task"), "id"), at(unwrap(b), "id"), at(at(unwrap(b), "task"), "id")].find(named) ?? null;
 
 /** Makes the tasks not set yet; answers [{ step, variable, id, kept }]. model: { modelName, modelProvider }. */
-/** @param {{ env?: import("../../../server/connectors/contracts/_shapes.mjs").Env, plan?: Task[], model?: { modelName?: string, modelProvider?: string }, log?: (line: string) => void }} [given] */
+/** @param {{ env?: import("../../../server/connectors/contracts/_shapes.ts").Env, plan?: Task[], model?: { modelName?: string, modelProvider?: string }, log?: (line: string) => void }} [given] */
 export async function makeTasks({ env = process.env, plan = planTasks(), model = {}, log = () => {} } = {}) {
   const key = settingOf(env, KEY_VAR);
   const base = settingOf(env, BASE_VAR);
@@ -417,7 +417,7 @@ export async function makeTasks({ env = process.env, plan = planTasks(), model =
 
 export async function main(
   argv = process.argv.slice(2),
-  /** @type {import("../../../server/connectors/contracts/_shapes.mjs").Env} */ env = process.env
+  /** @type {import("../../../server/connectors/contracts/_shapes.ts").Env} */ env = process.env
 ) {
   const plan = planTasks();
   const model = modelOf({ argv, settings: readSettings().settings });

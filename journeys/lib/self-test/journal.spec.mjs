@@ -3,7 +3,7 @@
    the test opening (MOONSHINE_TEST_HOOKS=1, set by the runner only; see the head of journeys/lib/parts.mjs).
    Without that opening in the server this spec is RED at SELF#1 and SELF#4.
    The call made: GET /api/v3/boot/app asks the messaging connector for its channels and the CRM connector for its
-   views (server/app/routes/v3/boot.mjs). Those two only describe the connector: the server journals them as
+   views (server/app/routes/v3/boot.ts). Those two only describe the connector: the server journals them as
    outside: false, and app.journal.calls lists only outside calls (a send, a search), so it lists neither.
    No route of today's server makes an outside call, so a listed outside call is not shown by this self-test. */
 

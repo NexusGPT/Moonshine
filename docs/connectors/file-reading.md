@@ -1,6 +1,6 @@
 # The File reading connector (kind `file-reading`)
 
-A File reading connector is the folder `connectors/file-reading/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`file-reading: <name>`). Its contract is `server/connectors/contracts/file-reading.mjs` (zod shapes); this guide is written from it.
+A File reading connector is the folder `connectors/file-reading/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`file-reading: <name>`). Its contract is `server/connectors/contracts/file-reading.ts` (zod shapes); this guide is written from it.
 
 read() turns one file into text. The file comes as base64; the connector keeps nothing.
 
@@ -21,7 +21,7 @@ the text of one file; pages: the number of pages, or null when the type has none
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

@@ -1,5 +1,5 @@
 // The query is built the way the run route builds it (criteriaOf, then
-// widenQuery with no widen: people-run.mjs queryOf) and, for the answer, through the app's router over HTTP with the vendor faked.
+// widenQuery with no widen: people-run.ts queryOf) and, for the answer, through the app's router over HTTP with the vendor faked.
 // Invented words only; nothing is sent to the vendor. PEOPLE_SEARCH_FILE=<absolute path> tests another copy (a mutant must go red).
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,9 +22,9 @@ process.env.APP_RENIDLY_KEY_FILE = new URL("./no-such-renidly-key-file", import.
 }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FILE = process.env.PEOPLE_SEARCH_FILE || path.join(HERE, "people-search.mjs");
+const FILE = process.env.PEOPLE_SEARCH_FILE || path.join(HERE, "people-search.ts");
 const PS = await import(pathToFileURL(FILE).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.ts")).href);
 
 /* The fields of point 2 of the contract, written out here (not read from the module): a keyword is looked for in these and no other. */
 const FIELDS = ["job_title.text", "summary", "skills", "experience.title.name.text", "experience.summary"];
@@ -47,7 +47,7 @@ const body = (fields, keys = {}) => ({
   },
   size: 5
 });
-/** The vendor query of a body, built as people-run.mjs builds it. */
+/** The vendor query of a body, built as people-run.ts builds it. */
 const runQuery = b => {
   const { c } = PS.criteriaOf(b);
   return PS.widenQuery(c, null, []);
@@ -107,7 +107,7 @@ const realFetch = globalThis.fetch;
 const saved = {};
 before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-groups-root-"));
-  fs.symlinkSync(FILE, path.join(root, "people-search.mjs"));
+  fs.symlinkSync(FILE, path.join(root, "people-search.ts"));
   for (const k of ["APP_PDL_LIVE_FILE", "APP_PDL_KEY_FILE", "APP_PDL_LIVE", "APP_PDL_KEY"]) saved[k] = process.env[k];
   fs.writeFileSync(path.join(root, "pdl.live"), "");
   fs.writeFileSync(path.join(root, "pdl.key"), "invented-groups-key");
@@ -123,7 +123,7 @@ before(async () => {
     });
   };
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "people-search.mjs loads in the router");
+  assert.deepEqual(router.report().failed, [], "people-search.ts loads in the router");
   server = http.createServer((req, res) => {
     assert.ok(req.url);
     router.handle(req, res, new URL(req.url, "http://127.0.0.1"));

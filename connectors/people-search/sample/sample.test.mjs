@@ -10,10 +10,10 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import { el } from "../../../server/page-of.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { SECTIONS } from "../../../server/connectors/contracts/people-search.ts";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import { el } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

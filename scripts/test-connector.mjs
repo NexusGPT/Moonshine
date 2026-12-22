@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /* pnpm run test:connector <kind> <name>
-   Runs the contract tests of the kind (server/connectors/contract-tests/run.mjs) on the connector
+   Runs the contract tests of the kind (server/connectors/contract-tests/run.ts) on the connector
    connectors/<kind>/<name>/ ("fixture": server/connectors/fixtures/<kind>/; a name with a slash: that folder).
    Prints one line per test (pass, or FAIL with the function and the expected shape), then "all pass" and the
    settings line to set, and exits 0; or "<n> of <m> fail" and exits 1. */
 
-import { KINDS } from "../server/connectors/kinds.mjs";
-import { runContract } from "../server/connectors/contract-tests/run.mjs";
+import { KINDS } from "../server/connectors/kinds.ts";
+import { runContract } from "../server/connectors/contract-tests/run.ts";
 
 const [kind, name] = process.argv.slice(2);
 if (!KINDS.includes(kind) || !name) {

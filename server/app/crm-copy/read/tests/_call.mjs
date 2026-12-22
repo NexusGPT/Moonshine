@@ -6,10 +6,10 @@ import fs from "node:fs";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import os from "node:os";
-import { ApiError } from "../../../router.mjs";
-import { faultOf } from "../../../db/database.mjs";
+import { ApiError } from "../../../router.ts";
+import { faultOf } from "../../../db/database.ts";
 
-/** @import { Ctx, Route } from "../../../router.mjs" */
+/** @import { Ctx, Route } from "../../../router.ts" */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "../../..");
@@ -24,12 +24,12 @@ export const BASE = "/api/v3/copy";
 
 /** @type {unknown} */
 let loadErr = null;
-const M = await import(pathToFileURL(path.join(APP, "routes/v3/crm-copy.mjs")).href).catch(e => {
+const M = await import(pathToFileURL(path.join(APP, "routes/v3/crm-copy.ts")).href).catch(e => {
   loadErr = e;
   return null;
 });
 export const copyRoutes = () => {
-  if (!M) throw new Error("routes/v3/crm-copy.mjs is missing: " + faultOf(loadErr).message);
+  if (!M) throw new Error("routes/v3/crm-copy.ts is missing: " + faultOf(loadErr).message);
   return M;
 };
 /** @param {string} method @param {string} p */
@@ -40,7 +40,7 @@ export const route = (method, p) =>
 export const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
 /** One route call the way the router makes it: a fresh ctx; `body` for POST; `query` as a string "a=b&c=d" for GET.
     The answer is what the page reads; a test reads it as the JSON it is.
-    @param {import("../../../db/database.mjs").Database} db @param {string} method @param {string} p
+    @param {import("../../../db/database.ts").Database} db @param {string} method @param {string} p
     @param {{ headers?: import("node:http").IncomingHttpHeaders, body?: unknown, query?: string }} [request] */
 export async function call(db, method, p, { headers = PERSON, body = {}, query = "" } = {}) {
   const r = route(method, p);

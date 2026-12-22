@@ -24,7 +24,7 @@
 
 import { rateLimitedError, toolStatusFailure } from "../../../../src/contracts/crm-connector.ts";
 import { virtualClock } from "./_helpers.mjs";
-import { FREE_MAIL } from "../domain.mjs";
+import { FREE_MAIL } from "../domain.ts";
 /* A contact at a free mail service: an invented name at a domain of the code's own list (the cut wrote these as example.com,
    which is no free mail service, so the domain rule had nothing to refuse). */
 /** @param {number} n */
@@ -109,7 +109,7 @@ const UPDATE_BASE_MS = Date.parse("2026-03-01T08:00:00Z");
 
 /** A record of the fake as a list or a full record answers it.
     @typedef {{ id: string, type: string, attributes: Record<string, unknown>, relationships: object, removed?: boolean }} FakeRecord */
-/** @typedef {import("../call.mjs").CallInput & { period?: string, startDate?: string, endDate?: string }} FakeInput */
+/** @typedef {import("../call.ts").CallInput & { period?: string, startDate?: string, endDate?: string }} FakeInput */
 /** @typedef {ReturnType<typeof createFakeCrm>} FakeCrm */
 export function createFakeCrm({
   seed = 7,
@@ -127,7 +127,7 @@ export function createFakeCrm({
   /** @typedef {ReturnType<typeof mkPerson>} FakePerson */
   /** @type {Map<string, FakePerson>} */
   const people = new Map(); /* "candidate:1" -> { kind, id, list, info, tech, rel, infoRel, removed } */
-  /** @type {Record<import("../schema.mjs").PersonKind, FakePerson[]>} */
+  /** @type {Record<import("../schema.ts").PersonKind, FakePerson[]>} */
   const order = { candidate: [], resource: [] };
   /** @returns {Map<string, FakeRecord>} */
   const records = () => new Map();
@@ -166,7 +166,7 @@ export function createFakeCrm({
   const failures = [];
   let nextCandidateId = candidates + 1;
 
-  /** @param {import("../schema.mjs").PersonKind} kind @param {number} i */
+  /** @param {import("../schema.ts").PersonKind} kind @param {number} i */
   const mkPerson = (kind, i) => {
     const first = cap(pick(SYL) + pick(SYL) + "a"),
       last = cap(pick(SYL) + pick(SYL) + base26(i + (kind === "resource" ? 90000 : 0)));
@@ -459,7 +459,7 @@ export function createFakeCrm({
 
   /** @param {FakeRecord} row */
   const cloned = row => ({ ...row, attributes: JSON.parse(JSON.stringify(row.attributes)) });
-  /** The list lines of the people of a kind. @param {import("../schema.mjs").PersonKind} kind */
+  /** The list lines of the people of a kind. @param {import("../schema.ts").PersonKind} kind */
   const peopleOf = kind =>
     live(order[kind]).map(p => ({ id: p.id, type: p.kind, attributes: p.list, relationships: p.rel }));
   /** @param {string} action @returns {FakeRecord[] | null} */

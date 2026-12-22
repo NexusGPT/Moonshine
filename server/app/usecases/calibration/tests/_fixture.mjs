@@ -7,13 +7,13 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 import { FACTORS } from "../../../../../src/contracts/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 export const ROUTES = path.resolve(HERE, "../../../routes/calibration");
 export const NOW = new Date("2026-12-03T10:00:00Z");
 export const LENA = "member-lena";

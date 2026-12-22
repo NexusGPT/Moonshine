@@ -9,7 +9,7 @@
    message (CODES below). A code the page does not name is read by its HTTP status. A search that answers status "failed" is an
    error too ("unavailable"), with its failure. The error keeps what the service's support asks for: requestId (the Request-Id
    header, else the error's request_id), param, details and failure, on the ConnectorError. Only the request id is also named in
-   its sentence: the core reads a refusal's sentence for the word "credit" (server/app/found/people-connector.mjs failOf), and
+   its sentence: the core reads a refusal's sentence for the word "credit" (server/app/found/people-connector.ts failOf), and
    the service's own words or numbers must never decide that.
    A brief outage is sent once more with the same Idempotency-Key (the service never charges twice for one key, and frees the
    key of a failed search): a 500, 502, 503 or 504, a connection dropped before any answer came, and a search that failed with
@@ -19,7 +19,7 @@
 
 import { z } from "zod";
 import { maybe, raw, str } from "../outside.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 export const TIMEOUT_MS = 25000;
 /** The answers of a brief outage, sent once more with the same key. */
@@ -35,10 +35,10 @@ export function retryAfter(res) {
 const waitWords = s =>
   s == null ? "wait a moment and try again" : `wait ${s} second${s === 1 ? "" : "s"} and try again`;
 
-/** @typedef {import("../../../server/connectors/errors.mjs").ErrorCode} ErrorCode */
+/** @typedef {import("../../../server/connectors/errors.ts").ErrorCode} ErrorCode */
 /** The service's error codes (its developer page, "Errors and retries") -> the contract's error word and a plain sentence.
     Only insufficient_credits names credits: the core shows its out-of-credits sentence for a refusal that does
-    (server/app/found/people-connector.mjs failOf), and the two monthly limits are not fixed by adding credits.
+    (server/app/found/people-connector.ts failOf), and the two monthly limits are not fixed by adding credits.
     @type {Readonly<Record<string, [word: ErrorCode, says: (wait: number | null, who: string) => string, status?: number]>>} */
 export const CODES = Object.freeze({
   invalid_json: ["refused", (s, who) => `${who} could not read this request`],
@@ -63,7 +63,7 @@ export const CODES = Object.freeze({
   method_not_allowed: ["unavailable", (s, who) => `${who} does not take this request`],
   idempotency_key_reused: ["refused", (s, who) => `${who} refused a repeated request key`],
   /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or
-     charged, so a run waits and asks the same page again (server/connectors/errors.mjs); another status is read by its status */
+     charged, so a run waits and asks the same page again (server/connectors/errors.ts); another status is read by its status */
   rate_limited: ["busy", (s, who) => `too many requests to ${who}: ${waitWords(s)}`, 429],
   search_running: [
     "busy",

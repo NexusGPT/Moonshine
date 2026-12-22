@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { records } from "../../../_lib/outside.mjs";
-import { mapPerson, yearsSince } from "../../../../server/app/routes/v3/people-search.mjs";
+import { mapPerson, yearsSince } from "../../../../server/app/routes/v3/people-search.ts";
 import { mapSearchRow, mapFullRecord, yearsOf } from "./map.mjs";
 import { row, record } from "./fixtures/fake-renidly.mjs";
 

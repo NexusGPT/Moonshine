@@ -1677,7 +1677,7 @@ export function start() {
           : {})
       }; /* search-keep K7: what the full record misses, from the server */
     }
-    /* The named contact fields the server gives (people-search.mjs). An absent value stays null or []. Gender, birth year, birth date and
+    /* The named contact fields the server gives (people-search.ts). An absent value stays null or []. Gender, birth year, birth date and
      the whole record go to PRIV, never onto the person. */
     const strs = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
     const https = (/** @type {unknown} */ v) => {
@@ -1686,7 +1686,7 @@ export function start() {
     };
     function contactOf(/** @type {ServicePerson} */ x) {
       const pl = x.place && typeof x.place === "object" ? x.place : {};
-      /* the contact details kept for this person ("Get contact details", people-run.mjs readPeople): drawn at once, nothing asked again */
+      /* the contact details kept for this person ("Get contact details", people-run.ts readPeople): drawn at once, nothing asked again */
       const kept =
         x.contactKept && typeof x.contactKept === "object" && str(x.contactKept.askedAt) ? x.contactKept : null;
       return {
@@ -1774,7 +1774,7 @@ export function start() {
         !window.__appPdlAsk
           ? { t: "off" }
           : null));
-    /* The server marks it outOfCredits (people-run.mjs); a line kept before this change is known by the server's sentence. */
+    /* The server marks it outOfCredits (people-run.ts); a line kept before this change is known by the server's sentence. */
     const NOCREDIT =
       APPSERVICE.searchCap +
       ", the paid people database behind this search, has no credits left. Add credits on that account, then run the search again.";
@@ -2208,7 +2208,7 @@ export function start() {
         if (S.runId) S.runPrev = [...new Set([...(S.runPrev || []), S.runId])].slice(-20);
       }
       /* K2: sent as already held: the people THIS search holds (it was every paid-search person of the page, PDL). A full record is never
-       paid twice by the server's store (people-run.mjs STORE_PREFIX), not by this list; it only keeps the run from taking them again. */
+       paid twice by the server's store (people-run.ts STORE_PREFIX), not by this list; it only keeps the run from taking them again. */
       const exclude = [
         ...new Set(
           (S.people || [])
@@ -2542,7 +2542,7 @@ export function start() {
     }
     /* renidly-run: what a run answer adds to the run's progress: its source, the rows the connector's checks left out (progress.filtered), by
      check (progress.leftOutBy, lbOf) and the fields not searched with the server's reason, kept small ({ label, reason }). Every connector
-     that answers its checks or its fields not searched (people-run.mjs), renidly always; none of them: nothing (the screens as before) */
+     that answers its checks or its fields not searched (people-run.ts), renidly always; none of them: nothing (the screens as before) */
     /** @param {RunAnswer | null | undefined} j @returns {RunProgress} */
     const rnRun = j =>
       j &&
@@ -2576,7 +2576,7 @@ export function start() {
         .map(x => ({ label: str(x.label).slice(0, 300), notMet: +x.notMet || 0, notShown: +x.notShown || 0 }));
     const lbText = (/** @type {LeftOut} */ x) =>
       `${x.label} (${nf(x.notMet)} not met${x.notShown ? `, ${nf(x.notShown)} not shown on the profile` : ""})`;
-    /* search-keep K3: the counts a renidly run answers (people-run.mjs progressOf): lines read, people already in this search, left out by rule, the budget */
+    /* search-keep K3: the counts a renidly run answers (people-run.ts progressOf): lines read, people already in this search, left out by rule, the budget */
     const rnCounts = (/** @type {RunAnswerProgress} */ q) => ({
       read: Number(q.read) || 0,
       excluded: Number(q.excluded) || 0,

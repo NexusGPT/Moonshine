@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contactRules } from "./contact-rules.mjs";
-import { routes } from "./route.mjs";
+import { contactRules } from "./contact-rules.ts";
+import { routes } from "./route.ts";
 
 /* the settings part the reader reads, as loadSettings() gives it (invented values) */
 const settings = {

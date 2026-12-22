@@ -7,7 +7,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import contract from "../../../server/connectors/contracts/people-search.mjs";
+import contract from "../../../server/connectors/contracts/people-search.ts";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 import { criteriaBody, bodyOf, placesOf, sizesOf, FIELD_MAX, QUERY_MAX } from "./lib/query.mjs";

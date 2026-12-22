@@ -9,9 +9,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import create, { BEHIND_EDGE_VAR, PASSWORD_REASON } from "./index.mjs";
-import { el, fetchInto } from "../../../server/page-of.mjs";
+import { el, fetchInto } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -49,7 +49,7 @@ test("off the edge (the switch unset or not 1) the edge headers give nobody, and
 });
 
 test("behind the edge connect.test answers connected; a key given is not needed and not kept", async () => {
-  /** @type {{ test: (input?: import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestInput) => Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput> }} */
+  /** @type {{ test: (input?: import("../../../server/connectors/contracts/_shapes.ts").ConnectTestInput) => Promise<import("../../../server/connectors/contracts/_shapes.ts").ConnectTestOutput> }} */
   const connect = create({ env: ON }).connect;
   assert.deepEqual(await connect.test(), { state: "connected" });
   assert.deepEqual(await connect.test({ key: "invented-key-0000" }), { state: "connected" });

@@ -195,7 +195,7 @@ const SAYS_CONNECTED = "J17: expected: the cards say connected";
 test("J17: Connect my accounts and repair one that stopped", async ({ page, app, ids, plant }) => {
   const n = ids.next();
   // plant after the sign-in: first use for R1 (no account connected), the CRM set for the installation (screen-connections.js:52).
-  // x.connections is the person's own document: one row per person, "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
+  // x.connections is the person's own document: one row per person, "own/<user id>/x.connections" (server/app/routes/v3/state.ts PERSONAL)
   const acc = (kind, state) => ({
     kind,
     state,

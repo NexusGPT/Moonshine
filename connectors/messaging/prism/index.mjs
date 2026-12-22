@@ -1,6 +1,6 @@
 /* The messaging connector "prism" (kind "messaging"): the team's LinkedIn accounts, each signed in by its own member on the
    service's own sign-in page, and the messages, invitations and replies sent and read through its API. LinkedIn only.
-   Contract: server/connectors/contracts/messaging.mjs (guide docs/connectors/messaging.md).
+   Contract: server/connectors/contracts/messaging.ts (guide docs/connectors/messaging.md).
 
    create({ settings, env, db, key }) answers the connector:
      send({ channel, to, text, account }) -> { id, state: "dry-run" } and no request unless the live switch APP_LIVE_SENDS is
@@ -62,10 +62,10 @@
    Every request goes through the call both connectors share (connectors/_lib/prism-client/call.mjs: the key in the
    Authorization header only, no redirect, a brief outage sent once more with the same Idempotency-Key), its sentences
    naming the messaging service. Loaded without settings (the kind's contract
-   tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
+   tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.ts. */
 
 import { createHash, randomUUID } from "node:crypto";
-import { ConnectorError, codeOf } from "../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
 import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { asText } from "../../_lib/outside.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
@@ -85,8 +85,8 @@ import {
   Thread
 } from "./lib/answers.mjs";
 
-/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
-/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").Event} Event */
+/** @typedef {import("../../../server/connectors/contracts/messaging.ts").MessagingConnector} MessagingConnector */
+/** @typedef {import("../../../server/connectors/contracts/messaging.ts").Event} Event */
 /** @typedef {import("./lib/answers.mjs").EventDataRead} EventDataRead */
 
 export const LIVE_VAR = "APP_LIVE_SENDS";
@@ -159,7 +159,7 @@ const addressOf = p => {
   return v && !/linkedin\.com\//i.test(v) ? `https://www.linkedin.com/in/${v.trim()}` : v;
 };
 
-/** @param {import("../../../server/connectors/contracts/_shapes.mjs").Given} [given] */
+/** @param {import("../../../server/connectors/contracts/_shapes.ts").Given} [given] */
 export default function create({ settings = null, env = process.env, db = null, key = null } = {}) {
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   /* the live switch, read at each call: send(), and a campaign started, filled or resumed (each sends) */
@@ -168,7 +168,7 @@ export default function create({ settings = null, env = process.env, db = null, 
     if (settings == null) return null;
     if (key) return key;
     if (db) {
-      const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.mjs");
+      const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.ts");
       const k = await typedKeyOf(db, "people-search", "prism", { env });
       if (k) return k;
     }
@@ -442,7 +442,7 @@ export default function create({ settings = null, env = process.env, db = null, 
         limit: String(PAGE),
         ...(since ? { since: new Date(since).toISOString() } : {})
       });
-      /** @type {import("../../../server/connectors/contracts/messaging.mjs").Thread[]} */
+      /** @type {import("../../../server/connectors/contracts/messaging.ts").Thread[]} */
       const threads = (Page.parse(await call("GET", `/threads?${q}`)).data ?? [])
         .map(t => Thread.parse(t))
         .flatMap(({ id, ...t }) => (filled(id) ? [{ id, ...t }] : []))

@@ -1,7 +1,7 @@
-// node --test ai-need-search.test.mjs : the pure checks of _ai-need-search.mjs (the search of read-need). Invented texts only.
+// node --test ai-need-search.test.mjs : the pure checks of _ai-need-search.ts (the search of read-need). Invented texts only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapNeedSearch, shapeFault, loose, KEYWORD_MAX_WORDS } from "./_ai-need-search.mjs";
+import { mapNeedSearch, shapeFault, loose, KEYWORD_MAX_WORDS } from "./_ai-need-search.ts";
 
 const LISTS = {
   languages: ["English", "Dutch", "French"],

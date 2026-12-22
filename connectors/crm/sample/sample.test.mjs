@@ -10,11 +10,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { protectedPaths } from "../../../server/connectors/protected.mjs";
-import crmContract from "../../../server/connectors/contracts/crm.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { protectedPaths } from "../../../server/connectors/protected.ts";
+import crmContract from "../../../server/connectors/contracts/crm.ts";
 import create, { createSample } from "./index.mjs";
-import { el } from "../../../server/page-of.mjs";
+import { el } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

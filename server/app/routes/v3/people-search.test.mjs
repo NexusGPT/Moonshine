@@ -20,8 +20,8 @@ process.env.APP_RENIDLY_KEY_FILE = new URL("./no-such-renidly-key-file", import.
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { mapPerson, routes } = await import(pathToFileURL(path.join(here, "people-search.mjs")).href);
-const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+const { mapPerson, routes } = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
+const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 
 for (const [given, want] of [
   ["acme-corp.com", "acme-corp.com"],
@@ -396,7 +396,7 @@ async function driveRoute(answer, status = 200) {
 /* P7 changed: it was "still at most 5 people". */
 
 /* Invented values only. */
-const { buildQuery: bq5, FIELD_MAP } = await import(pathToFileURL(path.join(here, "people-search.mjs")).href);
+const { buildQuery: bq5, FIELD_MAP } = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 const LEGACY_QUERY = {
   "bool": {
     "must": [
@@ -544,7 +544,7 @@ test("V3 a range sends both ends: years of experience and years in the current c
 
 const vm = (await import("node:vm")).default;
 const { readFileSync } = await import("node:fs");
-const R6 = await import(pathToFileURL(path.join(here, "people-search.mjs")).href);
+const R6 = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 const LISTS = (() => {
   const ctx = { window: {} };
   vm.createContext(ctx);
@@ -1056,7 +1056,7 @@ test("Z7 a request without fields builds exactly the old query (titles, companie
 });
 test("Z4 the degree levels are read from degree-levels.json at run time; no degree value is copied into the route", () => {
   assert.deepEqual(R6.degreeLevels(), JSON.parse(readFileSync(path.join(here, "degree-levels.json"), "utf8")).levels);
-  const src = readFileSync(path.join(here, "people-search.mjs"), "utf8");
+  const src = readFileSync(path.join(here, "people-search.ts"), "utf8");
   for (const v of Object.values(DEGREE.levels).flat().slice(0, 40))
     assert.ok(!src.includes(JSON.stringify(v)), "the route source holds no degree value: " + v);
 });
@@ -1141,7 +1141,7 @@ test("Z5 a company or past company is its exact name or the name followed by mor
 });
 test("Z3 the study categories are read from study-categories.json; no study value is copied into the route", () => {
   assert.deepEqual(R6.STUDY_CATEGORIES, STUDY.categories);
-  const src = readFileSync(path.join(here, "people-search.mjs"), "utf8");
+  const src = readFileSync(path.join(here, "people-search.ts"), "utf8");
   /* a copy is a run of a category's values; a single word may also be a vendor industry (for example "telecommunications" in VENDOR_VALUES) */
   for (const [name, vals] of Object.entries(STUDY.categories))
     if (vals.length >= 2)
@@ -1619,7 +1619,7 @@ test("A3 (c) an empty fields object is refused (400) with the new message; nothi
 });
 
 /* ---------------- Usage: every paid call leaves one record; GET /api/v3/people-search/usage gives the month's total ----------------
-   Store: the server state table of state.mjs (app_state, one JSON document per key), document "@server/people-search-usage.<YYYY-MM>" (UTC month),
+   Store: the server state table of state.ts (app_state, one JSON document per key), document "@server/people-search-usage.<YYYY-MM>" (UTC month),
    { records: [ { at, userId, size, profiles, total, status, ms } ] }. Here an in-memory table stands for it; the vendor is faked, nothing is billed. */
 const USAGE_FIELDS = ["at", "userId", "size", "profiles", "total", "status", "ms"].sort();
 const monthNow = () => new Date().toISOString().slice(0, 7);
@@ -1869,7 +1869,7 @@ test("R5 the employer kind is OR'd with the title phrases: exact clause for when
 
 /* A school, a degree or years alone make no query of search(): a connector with searchCriteria() is judged on the criteria themselves. */
 test("C2 a school alone reaches a connector with searchCriteria(); one without it refuses it as before, with no call", async () => {
-  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.mjs")).href);
+  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.ts")).href);
   const pc = await DOOR.peopleConnector({ check: false }),
     asked = [];
   const body = { criteria: { fields: { school: { inc: ["Invented school of planning"] } } } };
@@ -1897,7 +1897,7 @@ test("C2 a school alone reaches a connector with searchCriteria(); one without i
 /* The need's search through the one door: a connector with searchCriteria() is asked by the criteria and its notSearched and filtered are
    answered; without it, search() as before and neither key appears. */
 test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSearched, filtered and leftOutBy reach the answer; without it, search() and no new key", async () => {
-  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.mjs")).href);
+  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.ts")).href);
   const pc = await DOOR.peopleConnector({ check: false }),
     asked = [];
   const P = {

@@ -1,6 +1,6 @@
 /* The SQL errors of a run, counted by table.
    With MOONSHINE_SQL_LOG=1 (app-server.mjs sets it) the app logs one line per statement: "[sql] req=<id> n=<n> ms=<ms> <outcome> <statement text>",
-   where the outcome is "ok" or "error:<code>" (server/app/db/sql-log.mjs). This reads those lines
+   where the outcome is "ok" or "error:<code>" (server/app/db/sql-log.ts). This reads those lines
    from the server log and groups the failed ones by the table the statement names. */
 
 const LINE = /^\[sql\] req=(\S+) n=(\d+) ms=([\d.]+) (\S+) (.*)$/;

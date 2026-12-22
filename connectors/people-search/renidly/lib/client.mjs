@@ -20,9 +20,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { isRecord, records } from "../../../_lib/outside.mjs";
 import { Answer, nextOf } from "./answers.mjs";
-import { codeOf, messageOf } from "../../../../server/connectors/errors.mjs";
-import { logSafe } from "../../../../server/app/routes/v3/people-search.mjs";
-import { providerKey, registerSettingKey } from "../../../../server/app/adapters/providers/store.mjs";
+import { codeOf, messageOf } from "../../../../server/connectors/errors.ts";
+import { logSafe } from "../../../../server/app/routes/v3/people-search.ts";
+import { providerKey, registerSettingKey } from "../../../../server/app/adapters/providers/store.ts";
 
 export const VENDOR_VAR = "APP_PEOPLE_VENDOR";
 export const RENIDLY_BASE = "https://renidly.com/api/data/v1";
@@ -40,7 +40,7 @@ const LOG = "[app:v3-renidly]";
     @typedef {{ ok: false, kind: string, status: number | null, reason: string, retryAfter?: string | null }} Refusal */
 /** One page of a search. @typedef {{ ok: true, rows: unknown[], next: string | null, more: boolean }} Page */
 /** What a caller gives a call: where its usage goes, who asks, and the hooks of a paid part and of the wait (tests).
-    @typedef {{ record: (usage: import("../../../../server/app/routes/v3/people-search.mjs").UsageRecord) => unknown, userId?: string | null, requestId?: string, attempt?: () => Promise<unknown>,
+    @typedef {{ record: (usage: import("../../../../server/app/routes/v3/people-search.ts").UsageRecord) => unknown, userId?: string | null, requestId?: string, attempt?: () => Promise<unknown>,
       wait?: (retryAfter: string | null | undefined) => number }} CallOptions */
 /** @typedef {Record<string, string | number | boolean | null | undefined>} Query */
 
@@ -75,12 +75,12 @@ export async function renidlySettingKey() {
 }
 registerSettingKey("renidly", renidlySettingKey);
 /** The key the server uses (provider-keys V2): the key typed on the Connections page, else the setting; "" when neither, or when a typed key
-    does not open on this server (renidlyAccess says why). Never logged. @param {import("../../../../server/app/db/database.mjs").Database | null} [db] */
+    does not open on this server (renidlyAccess says why). Never logged. @param {import("../../../../server/app/db/database.ts").Database | null} [db] */
 export async function renidlyKey(db) {
   const k = await providerKey("renidly", renidlySettingKey, db);
   return k.error ? "" : k.key;
 }
-/** @param {import("../../../../server/app/db/database.mjs").Database | null} [db] @returns {Promise<{ key: string, error?: undefined } | { key?: undefined, error: string }>} */
+/** @param {import("../../../../server/app/db/database.ts").Database | null} [db] @returns {Promise<{ key: string, error?: undefined } | { key?: undefined, error: string }>} */
 export async function renidlyAccess(db) {
   if (!switchedOn())
     return {

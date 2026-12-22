@@ -20,21 +20,21 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { createDatabase } from "../../db/index.mjs";
-/** @import { Ctx, Route } from "../../router.mjs" */
-/** @import { Database } from "../../db/database.mjs" */
-import { ApiError } from "../../router.mjs";
-import { routes as copyRoutes } from "./crm-copy.mjs";
-import { routes as crmRoutes } from "./crm.mjs";
-import { routes as bootRoutes } from "./boot.mjs";
+import { createDatabase } from "../../db/index.ts";
+/** @import { Ctx, Route } from "../../router.ts" */
+/** @import { Database } from "../../db/database.ts" */
+import { ApiError } from "../../router.ts";
+import { routes as copyRoutes } from "./crm-copy.ts";
+import { routes as crmRoutes } from "./crm.ts";
+import { routes as bootRoutes } from "./boot.ts";
 import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { readdirSync, statSync } from "node:fs";
-import { savePersonFile } from "../../files/person-files.mjs";
-import * as logos from "../../logos/logos.mjs";
+import { savePersonFile } from "../../files/person-files.ts";
+import * as logos from "../../logos/logos.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PERSON = {
   "x-vibe-auth-via": "session",
   "x-vibe-user-id": "u-invented-copy",
@@ -243,7 +243,7 @@ test("3: an empty copy gives the empty answer on the six addresses (tables with 
 const routeFiles = d =>
   readdirSync(d).flatMap(n => {
     const p = path.join(d, n);
-    return statSync(p).isDirectory() ? routeFiles(p) : n.endsWith(".mjs") && !n.endsWith(".test.mjs") ? [p] : [];
+    return statSync(p).isDirectory() ? routeFiles(p) : /\.(ts|mjs)$/.test(n) && !n.endsWith(".test.mjs") ? [p] : [];
   });
 test("3: no route file under server/app/routes answers the sample-mode sentence", () => {
   const files = routeFiles(path.resolve(HERE, ".."));

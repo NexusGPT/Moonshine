@@ -9,7 +9,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.mjs";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
-import { settingsSchema } from "../../../server/settings/schema.mjs";
+import { settingsSchema } from "../../../server/settings/schema.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -336,7 +336,7 @@ test("\"step 1 goes today/tomorrow from HH:MM\" reads the clock of the sending h
 });
 
 test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {
-  const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.mjs");
+  const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.ts");
   const s = { id: "s1", real: true, steps: [{ ch: "inv" }, { ch: "msg" }] },
     r = { steps: {} };
   applyMove(s, r, "Europe/Brussels", { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });

@@ -1,5 +1,5 @@
 {
-  "note": "Invented data: made-up CRM records for tests (the same as server/app/seed/builders/crm.mjs); no real person.",
+  "note": "Invented data: made-up CRM records for tests (the same as server/app/seed/builders/crm.ts); no real person.",
   "sample": true,
   "bench": [
     {

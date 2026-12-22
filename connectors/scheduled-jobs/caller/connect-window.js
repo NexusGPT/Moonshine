@@ -1,7 +1,7 @@
 /* The Connect window of the outside caller, built from the kit (public/app/_kit/connect-kit.js). A scheduler outside
    this app starts each job with a POST and the app's secret in a header; the window keeps that secret (only its last
    4 characters are shown back) and tests it. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Scheduled jobs: started from outside",

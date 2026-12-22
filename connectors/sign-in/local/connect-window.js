@@ -1,7 +1,7 @@
 /* The Connect window of the local sign-in, built from the kit only (public/app/_kit/connect-kit.js).
    The local sign-in needs no key: its accounts live in the app's own database. The window says so and tests that the
    accounts tables answer. ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Sign-in: accounts of this app",

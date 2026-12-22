@@ -6,12 +6,12 @@ import { createFakeCrm } from "./fake-crm.mjs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
 import { copyCounts, engineOf, fullRun, virtualClock, OBJECTS, startRun } from "./_helpers.mjs";
 
-const { createSyncEngine, BEAT_MS } = await loadEngine("run.mjs");
-const { createPace, paceSettings, PaceHalt } = await loadEngine("pace.mjs");
+const { createSyncEngine, BEAT_MS } = await loadEngine("run.ts");
+const { createPace, paceSettings, PaceHalt } = await loadEngine("pace.ts");
 const cap = captureConsole();
 /** @type {import("./scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("../schema.mjs").Database} */
+/** @type {import("../schema.ts").Database} */
 let db;
 
 before(async () => {
@@ -45,7 +45,7 @@ const need = x => {
 };
 /** @param {string} id */
 const runRow = async id => {
-  /** @type {import("../../db/database.mjs").Rows<{ state: string, progress: import("../run-state.mjs").Progress, cursor: { phase: string, object: string, page: number, after: string } }>} */
+  /** @type {import("../../db/database.ts").Rows<{ state: string, progress: import("../run-state.ts").Progress, cursor: { phase: string, object: string, page: number, after: string } }>} */
   const { rows } = await db.query("select state, progress, cursor from crm_sync_run where id = $1", [id]);
   return rows[0];
 };
@@ -302,7 +302,7 @@ test("T-pace-5 the heartbeat moves during a pause: written at least every 30 s o
   });
   const clock = virtualClock();
   const beats = [];
-  /** @type {import("../schema.mjs").Database} */
+  /** @type {import("../schema.ts").Database} */
   const watched = {
     ...db,
     query: (sql, args) => {

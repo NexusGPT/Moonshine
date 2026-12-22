@@ -1,11 +1,11 @@
-/* Versioned screen file addresses (server/static-version.mjs and the static part of server/server.mjs).
+/* Versioned screen file addresses (server/static-version.ts and the static part of server/server.ts).
    Part one runs the module's pure functions on a temp folder: local script and stylesheet addresses get
    ?v=<first 10 hex of the sha1 of the file>, the same content keeps its version, a changed content gets
    another, an outside, data:, query or missing address stays as it is, and every other byte of the page
-   is kept. Part two starts the real server (server/server.mjs) on a free port with no database and no
+   is kept. Part two starts the real server (server/server.ts) on a free port with no database and no
    Nexus key (no outside call), and asks it for the screen page and a script, with and without ?v=.
    It needs the built folder dist/ (it is not built here).
-   Run: node --test server/static-version.test.mjs  (or, to test another module: node server/static-version.test.mjs <a static-version.mjs>) */
+   Run: node --test server/static-version.test.mjs  (or, to test another module: node server/static-version.test.mjs <a static-version.ts>) */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -18,8 +18,8 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
-const arg = process.argv.slice(2).find(a => a.endsWith(".mjs") && !a.endsWith(".test.mjs"));
-const file = arg ? path.resolve(arg) : path.join(HERE, "static-version.mjs");
+const arg = process.argv.slice(2).find(a => a.endsWith(".ts") && !a.endsWith(".test.mjs"));
+const file = arg ? path.resolve(arg) : path.join(HERE, "static-version.ts");
 const M = await import(pathToFileURL(file).href);
 const sha10 = b => crypto.createHash("sha1").update(b).digest("hex").slice(0, 10);
 
@@ -142,7 +142,7 @@ async function startServer() {
     NEXUS_BASE_URL: "http://127.0.0.1:9",
     NODE_ENV: "development"
   };
-  server = spawn(process.execPath, ["--no-warnings", path.join(ROOT, "server", "server.mjs")], {
+  server = spawn(process.execPath, ["--no-warnings", path.join(ROOT, "server", "server.ts")], {
     cwd: ROOT,
     env,
     stdio: ["ignore", "pipe", "pipe"]

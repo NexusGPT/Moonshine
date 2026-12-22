@@ -2,10 +2,10 @@
    Run: node --test server/app/found/store.test.mjs (own scratch database) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { savePage, saveFull, searchTextOf } from "./store.mjs";
-import { ensureFoundSchema } from "./schema.mjs";
-import { scratch, storeSnapshot, counting, pdlRecord, renidlyRow, renidlyFull, PIC } from "./_harness.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { savePage, saveFull, searchTextOf } from "./store.ts";
+import { ensureFoundSchema } from "./schema.ts";
+import { scratch, storeSnapshot, counting, pdlRecord, renidlyRow, renidlyFull, PIC } from "./_harness.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.mjs";
 
 let S;

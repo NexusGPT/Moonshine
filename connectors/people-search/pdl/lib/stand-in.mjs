@@ -13,7 +13,7 @@
 import http from "node:http";
 import { REFUSALS } from "../recorded/replies.mjs";
 
-/** @import { Json, JsonObject } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Json, JsonObject } from "../../../../server/connectors/contracts/_shapes.ts" */
 /** What the stand-in saw of one request. @typedef {{ method: string | undefined, path: string, body: JsonObject | null, keyOk: boolean }} Seen */
 
 const SCROLL = "inv-scroll-";

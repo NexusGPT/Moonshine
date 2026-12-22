@@ -5,7 +5,7 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { promptText } from "../../../server/ai/step.mjs";
+import { promptText } from "../../../server/ai/step.ts";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -13,11 +13,11 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { startTaskApiStub, alternativesOf, MAX_ALTERNATIVES } from "../../../server/ai/fixtures/task-api-stub.mjs";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import create, { taskVar } from "./index.mjs";
 import { planTasks, settingLines, makeTasks, modelOf } from "./setup.mjs";
-import { portOf } from "../../../server/port-of.mjs";
-import { el, input, fetchInto } from "../../../server/page-of.mjs";
+import { portOf } from "../../../server/port-of.ts";
+import { el, input, fetchInto } from "../../../server/page-of.ts";
 
 /** The body a stand-in took, as JSON gives it. @param {{ body: unknown }} created */
 const bodyOf = created => JSON.parse(JSON.stringify(created.body));

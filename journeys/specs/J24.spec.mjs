@@ -128,7 +128,7 @@ async function plantHead({ plant, ids }) {
       comments: "Interview with Brivane Group"
     }
   ]);
-  // an action is about a person by its kind and its plain crm_id (server/app/crm-copy/read/person.mjs:57)
+  // an action is about a person by its kind and its plain crm_id (server/app/crm-copy/read/person.ts:57)
   await plant.rows("crm_action", [
     {
       crm_id: String(act),
@@ -296,7 +296,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     const [last] = await plant.sql(
       "select started_by, ended_at, progress from crm_sync_run order by started_at desc limit 1"
     );
-    expect(["R1", CAST.R1.email], m).toContain(last.started_by); // started by R1: its id (the built-in copy) or its e-mail (the copy through a CRM connector, routes/v3/crm-sync.mjs)
+    expect(["R1", CAST.R1.email], m).toContain(last.started_by); // started by R1: its id (the built-in copy) or its e-mail (the copy through a CRM connector, routes/v3/crm-sync.ts)
     expect(last.ended_at, m).not.toBeNull();
     expect(Object.keys(last.progress ?? {}).length, m).toBeGreaterThan(0); // per-object counts
     // the person waits: the page shows the end of the copy on its next read of the copy's status

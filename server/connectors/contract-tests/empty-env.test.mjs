@@ -2,7 +2,7 @@
    real key) never make `pnpm run test:connector` call a live service. Every outside request is counted through fetch. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runContract } from "./run.mjs";
+import { runContract } from "./run.ts";
 
 test("with a key-shaped value and an address in the shell, the contract run of crm folio makes 0 outside requests", async () => {
   const keep = { key: process.env.MOONSHINE_KEY_CRM_FOLIO, url: process.env.MOONSHINE_FOLIO_URL },

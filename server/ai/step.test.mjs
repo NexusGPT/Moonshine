@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStep, runStep, promptText } from "./step.mjs";
+import { readStep, runStep, promptText } from "./step.ts";
 import { createChatStub } from "./fixtures/chat-stub.mjs";
 import { createFixtureRunner } from "../connectors/fixtures/ai-steps/index.mjs";
-import { loadSettings } from "../settings/load.mjs";
+import { loadSettings } from "../settings/load.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** @param {string[]} args */
@@ -113,9 +113,9 @@ test("the task API stub: a run answers the task's invented output; no key is ref
 });
 
 test("the protected-attribute lint passes the fixtures and stops on the planted field gender", () => {
-  const ok = run(["server/connectors/lint-inputs.mjs", "server/connectors/fixtures", "server/ai/fixtures"]);
+  const ok = run(["server/connectors/lint-inputs.ts", "server/connectors/fixtures", "server/ai/fixtures"]);
   assert.equal(ok.code, 0, ok.lines.join("\n"));
-  const bad = run(["server/connectors/lint-inputs.mjs", "server/connectors/fixtures/lint-planted"]);
+  const bad = run(["server/connectors/lint-inputs.ts", "server/connectors/fixtures/lint-planted"]);
   assert.equal(bad.code, 1);
   assert.match(bad.lines.join("\n"), /person\.gender is a protected field/);
 });

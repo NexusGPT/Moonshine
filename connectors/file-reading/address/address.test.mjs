@@ -10,10 +10,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { URL_VAR, TOKEN_VAR } from "./lib/index.mjs";
 import { startFakeParser, deadAddress, FAKE_TOKEN, resultOf } from "./lib/tests/fake-parser.mjs";
-import { el, input, fetchInto } from "../../../server/page-of.mjs";
+import { el, input, fetchInto } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

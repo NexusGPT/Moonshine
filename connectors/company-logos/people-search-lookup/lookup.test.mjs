@@ -8,7 +8,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import create from "./index.mjs";
 import { cleanName, queriesOf, strictMatch, typeOfBytes, findLogo, ACTIONS, MAX_BYTES } from "./lib/lookup.mjs";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",

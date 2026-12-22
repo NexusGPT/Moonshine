@@ -61,7 +61,7 @@
       "reason": "The date in a test title is the test's own data (the night the clocks change), not a build note."
     },
     {
-      "file": "server/app/routes/v3/people-search.mjs",
+      "file": "server/app/routes/v3/people-search.ts",
       "classes": ["firm role words"],
       "reason": "The map of the standard seniority levels of a people search (unpaid to owner) to the search's own codes holds one level word that the first client also used as a role word. One place; any other use of that word in this file is a fault."
     },

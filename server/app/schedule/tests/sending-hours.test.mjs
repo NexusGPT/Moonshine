@@ -3,9 +3,9 @@
    Run: node --test server/app/schedule/tests/sending-hours.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueSteps, runSequences, usedOn } from "../sequences.mjs";
-import { applyMove } from "../sequence-campaigns.mjs";
-import { inHours } from "../when.mjs";
+import { dueSteps, runSequences, usedOn } from "../sequences.ts";
+import { applyMove } from "../sequence-campaigns.ts";
+import { inHours } from "../when.ts";
 
 const IN = (/** @type {string} */ time_zone, start = "09:00", end = "17:00") => ({ start, end, time_zone });
 /** @returns {Pick<import("../stored-docs.ts").PersonRun, "steps">} */

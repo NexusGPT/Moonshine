@@ -124,7 +124,7 @@ function connectorSource(url, wrongShape, keyVar) {
   return [
     `// Invented connector of the agency Talmerei Systems (journey test J2). Reads the stand-in at ${url}.`,
     `import { readFileSync } from "node:fs";`,
-    `import { ConnectorError } from "../../../server/connectors/errors.mjs";`,
+    `import { ConnectorError } from "../../../server/connectors/errors.ts";`,
     `const base = ${JSON.stringify(url)};`,
     `const recorded = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8"));`,
     `export default function create({ env = process.env, key: given = null } = {}) {`,
@@ -405,7 +405,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
         { message: msg }
       )
       .toBe(true);
-    // x.connections is the person's own document, one row per person: "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
+    // x.connections is the person's own document, one row per person: "own/<user id>/x.connections" (server/app/routes/v3/state.ts PERSONAL)
     const connsText = async () =>
       JSON.stringify(
         (
@@ -442,7 +442,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       .poll(async () => (await dbOf().sql("select * from crm_sync_run"))[0]?.state, { message: msg })
       .toBe("done");
     const runs = await dbOf().sql("select * from crm_sync_run");
-    // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.mjs)
+    // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.ts)
     const people = runs[0].progress?.objects?.people ?? {};
     expect([people.read, people.written, people.failed].map(Number), msg).toEqual([3, 3, 0]);
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);

@@ -1,4 +1,4 @@
-/* GET /api/v3/rules/contact is mounted (server/app/routes/v3/contact-rules.mjs re-exports server/app/rules/route.mjs):
+/* GET /api/v3/rules/contact is mounted (server/app/routes/v3/contact-rules.ts re-exports server/app/rules/route.ts):
    the rules of contact as the reader answers them, here the settings' first values (no saved team value). The database
    is a fake in memory; the caller is the in-process test's headers. */
 import { test, after } from "node:test";
@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.mjs")).href);
-const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 
 const servers = [];
 after(async () => {

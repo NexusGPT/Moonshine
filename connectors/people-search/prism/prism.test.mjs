@@ -4,9 +4,9 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.mjs";
-import { failOf } from "../../../server/app/found/people-connector.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.ts";
+import { failOf } from "../../../server/app/found/people-connector.ts";
 import create, {
   KEY_VAR,
   BASE_VAR,
@@ -19,7 +19,7 @@ import create, {
 } from "./index.mjs";
 import { photoOf } from "./lib/person.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
-import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
+import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
 
 {
   const real = globalThis.fetch;

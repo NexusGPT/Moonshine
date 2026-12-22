@@ -827,7 +827,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "personRow"),
       "J15: expected: the people are in the sequence, every send a dry run"
     ).toHaveCount(8);
-    await app.clock.runJob("sequences"); // the job of the due steps (server/app/schedule/index.mjs:17): the sends run now, every one a dry run
+    await app.clock.runJob("sequences"); // the job of the due steps (server/app/schedule/index.ts:17): the sends run now, every one a dry run
     expect(
       (await app.journal.calls("messaging")).length,
       "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)"

@@ -1,10 +1,10 @@
 /* The messaging account id of a connection is named messagingAccountId in the core (no vendor's name). A connection document
    stored under the old name, unipileAccountId, still reads; a save writes the neutral column, read back under the new name
-   only. No database: the contract's reader and the database layer's name bridge (server/app/db/names.mjs). Invented values. */
+   only. No database: the contract's reader and the database layer's name bridge (server/app/db/names.ts). Invented values. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStoredConnection, connectionSchema } from "../../../../src/contracts/records.ts";
-import { wireToColumns, rowToWire } from "../names.mjs";
+import { wireToColumns, rowToWire } from "../names.ts";
 
 const OLD = {
   id: "conn-invented-1",

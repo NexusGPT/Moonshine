@@ -1,13 +1,13 @@
 /* The test scope of the state store (?scope=<name> on GET and PUT /api/v3/state).
    A write in a test scope leaves the normal document byte-equal; a read in the normal scope never returns a
    test document; a read in a test scope returns only that scope's documents, under their bare keys.
-   The handlers run against an in-memory table that answers the three statements of state.mjs, on their
+   The handlers run against an in-memory table that answers the three statements of state.ts, on their
    SQL text: the real database is not used here.
    Two writers (last part): a PUT carries the version it read ("base"); a stale one is refused with 409 and the current
    document; store.js merges (records by id or key, the writer's own changed fields win) and retries once. Two pages run
    store.js in a vm against these handlers: page A adds a need and a person, page B (older copy) changes a need's state
    and a person's stage; a third page then reads both.
-   Run: node --test server/app/routes/v3/state-scope.test.mjs  (or: node <this file> <a state.mjs> <a store.js>) */
+   Run: node --test server/app/routes/v3/state-scope.test.mjs  (or: node <this file> <a state.ts> <a store.js>) */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -15,8 +15,8 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 
-const arg = process.argv.slice(2).find(a => a.endsWith(".mjs") && !a.endsWith(".test.mjs"));
-const file = arg ? path.resolve(arg) : path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs");
+const arg = process.argv.slice(2).find(a => a.endsWith(".ts") && !a.endsWith(".test.mjs"));
+const file = arg ? path.resolve(arg) : path.join(path.dirname(fileURLToPath(import.meta.url)), "state.ts");
 const sarg = process.argv.slice(2).find(a => a.endsWith(".js"));
 const storeFile = sarg
   ? path.resolve(sarg)
@@ -461,9 +461,9 @@ const R4 = {
   },
   "x.people-raw.k2": { v: 1, d: { people: [], priv: {} } }
 };
-/* the router's own code-to-status table (router.mjs ERROR_STATUS), so a not-found answers 404 as in the app */
+/* the router's own code-to-status table (router.ts ERROR_STATUS), so a not-found answers 404 as in the app */
 const { ERROR_STATUS } = await import(
-  pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../router.mjs")).href
+  pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../router.ts")).href
 );
 async function call4(route, ctx) {
   try {

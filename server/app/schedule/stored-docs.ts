@@ -1,9 +1,9 @@
-/* The documents of app_state the scheduled jobs read and write, by their key (docs.mjs readDoc and updateDoc). Types only.
+/* The documents of app_state the scheduled jobs read and write, by their key (docs.ts readDoc and updateDoc). Types only.
    Each holds what the jobs read of it; the page or the job that writes it keeps more. */
 import type { Need, Person, Position } from "../../../src/screen-types.ts";
-import type { personOf } from "../found/people-connector.mjs";
-import type { MessagingInput } from "../../connectors/contracts/messaging.mjs";
-import type { StepRecord } from "./when.mjs";
+import type { personOf } from "../found/people-connector.ts";
+import type { MessagingInput } from "../../connectors/contracts/messaging.ts";
+import type { StepRecord } from "./when.ts";
 
 /** A document as a page's store saves it: its version and the document. */
 export type Envelope<T> = { v?: number | string; d: T };
@@ -72,7 +72,7 @@ export type CampaignRecord = {
   pendingRole?: { key: string; input: Role } | null;
   pendingCampaign?: { key: string; input: Campaign; owner: string; ownerName: string | null } | null;
 } & ({ unsafe?: false; held?: Why } | { unsafe: true; held: Why });
-/** A sequence's records: each person's run by their id, and its campaign's (sequence-campaigns.mjs CAMPAIGN). */
+/** A sequence's records: each person's run by their id, and its campaign's (sequence-campaigns.ts CAMPAIGN). */
 export type SequenceRuns = { [person: string]: PersonRun } & { "@campaign"?: CampaignRecord };
 export type SequencesDoc = {
   list: Sequence[];
@@ -81,7 +81,7 @@ export type SequencesDoc = {
 };
 
 /* ---------- the people and the needs ---------- */
-/** A person as the jobs read one. twice, removed: marks of peopleOf (sequences.mjs), never stored. */
+/** A person as the jobs read one. twice, removed: marks of peopleOf (sequences.ts), never stored. */
 export type JobPerson = Partial<
   Pick<Person, "name" | "short" | "firstName" | "linkedin" | "email" | "contact" | "stage" | "xf">
 > & {

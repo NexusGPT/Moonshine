@@ -1,8 +1,8 @@
 /* Shared pieces of the tests of the import engine (the file name starts with "_": not a test file). */
 
-import { countsOf } from "../schema.mjs";
+import { countsOf } from "../schema.ts";
 
-/** @import { Queryable } from "../schema.mjs" */
+/** @import { Queryable } from "../schema.ts" */
 
 export const OBJECTS = ["company", "contact", "opportunity", "candidate", "resource", "positioning", "action"];
 /** @type {Record<string, string>} */
@@ -30,7 +30,7 @@ export const copyCounts = db =>
 
 /** Every table of the copy as text, one string per table: for the "never stored" and the "never printed" checks. @param {Queryable} db @param {string} table */
 export async function tableText(db, table) {
-  /** @type {import("../../db/database.mjs").Rows<{ text: string | null }>} */
+  /** @type {import("../../db/database.ts").Rows<{ text: string | null }>} */
   const { rows } = await db.query(`select string_agg(t::text, E'\\n') as text from ${table} t`);
   return rows[0].text ?? "";
 }
@@ -93,8 +93,8 @@ export function virtualClock(startMs = Date.parse("2026-12-06T09:00:00Z")) {
 /** What a run needs of a clock. @typedef {Pick<Clock, "now" | "sleep">} RunClock */
 /** The engine of a test: the fake as the CRM tool, no waiting between retries, and the fake's and the engine's clock a
     virtualClock (the pace waits no real time).
-    @param {typeof import("../run.mjs").createSyncEngine} createSyncEngine @param {import("../schema.mjs").Database} db
-    @param {{ execute: import("../call.mjs").Execute, clock?: RunClock, useClock?: (clock: RunClock) => void }} fake
+    @param {typeof import("../run.ts").createSyncEngine} createSyncEngine @param {import("../schema.ts").Database} db
+    @param {{ execute: import("../call.ts").Execute, clock?: RunClock, useClock?: (clock: RunClock) => void }} fake
     @param {Partial<NodeJS.ProcessEnv>} [env] @param {RunClock} [clock] */
 export function engineOf(createSyncEngine, db, fake, env = {}, clock = fake.clock ?? virtualClock()) {
   fake.clock = clock;
@@ -109,7 +109,7 @@ export function engineOf(createSyncEngine, db, fake, env = {}, clock = fake.cloc
   });
 }
 
-/** @typedef {Pick<ReturnType<typeof import("../run.mjs").createSyncEngine>, "start" | "runLoop">} Runner */
+/** @typedef {Pick<ReturnType<typeof import("../run.ts").createSyncEngine>, "start" | "runLoop">} Runner */
 /** Starts a run without its loop, and answers its id; an error when it did not start. @param {Runner} engine @param {string} [kind] */
 export async function startRun(engine, kind = "first") {
   const s = await engine.start({ kind, by: "test", autorun: false });

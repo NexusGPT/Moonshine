@@ -1,4 +1,4 @@
-// The door of the people-search routes to the connector of the settings (people-connector.mjs), against the contracts' fixture
+// The door of the people-search routes to the connector of the settings (people-connector.ts), against the contracts' fixture
 // connector (server/connectors/fixtures/people-search/). No outside call: the fixture holds invented people in memory.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,9 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 process.env.MOONSHINE_SETTINGS = path.join(here, "../../connectors/fixtures/settings.yaml");
-const D = await import(pathToFileURL(path.join(here, "people-connector.mjs")).href);
-const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.mjs")).href);
-const { LIMITS } = await import(pathToFileURL(path.join(here, "../../connectors/contracts/people-search.mjs")).href);
+const D = await import(pathToFileURL(path.join(here, "people-connector.ts")).href);
+const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.ts")).href);
+const { LIMITS } = await import(pathToFileURL(path.join(here, "../../connectors/contracts/people-search.ts")).href);
 
 test("the settings' people-search connector is the one loaded: the fixture's label and its functions", async () => {
   const c = await D.peopleConnector();
@@ -76,7 +76,7 @@ test("a raw person becomes the app's person: no gender, no birth date, no age; t
 });
 
 test("a raw person's profile address is the app person's linkedin: the field the Searches screen and the found store read", async () => {
-  const { pageFinds } = await import(pathToFileURL(path.join(here, "store.mjs")).href);
+  const { pageFinds } = await import(pathToFileURL(path.join(here, "store.ts")).href);
   const raw = {
     id: "ps-9",
     name: "Invented Person",
@@ -90,7 +90,7 @@ test("a raw person's profile address is the app person's linkedin: the field the
   };
   const p = D.personOf(raw, "fixture");
   assert.equal(p.linkedin, raw.url);
-  assert.equal(p.url, raw.url, "similar.mjs's contact rules read url");
+  assert.equal(p.url, raw.url, "similar.ts's contact rules read url");
   assert.equal(pageFinds("fixture", [p]).finds[0].linkedin, raw.url, "the found store keeps the address");
   assert.equal(D.personOf({ ...raw, url: null }, "fixture").linkedin, null);
 });
@@ -192,7 +192,7 @@ test("personOf refuses what the contract refuses: a picture that is not a plain 
 
 test("a found person's picture and the search's fit reach no AI step: score-person and write-message read named fields only", async () => {
   const { scorePersonInput, writeMessageInput } = await import(
-    pathToFileURL(path.join(here, "../routes/v3/_ai-map.mjs")).href
+    pathToFileURL(path.join(here, "../routes/v3/_ai-map.ts")).href
   );
   const p = D.personOf(FULL, "fixture");
   const inputs = [

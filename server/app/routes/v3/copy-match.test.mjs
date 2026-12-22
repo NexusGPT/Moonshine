@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { createDatabase } from "../../db/index.mjs";
-import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.mjs";
-import { ApiError } from "../../router.mjs";
-/** @import { Ctx } from "../../router.mjs" */
-import { routes, RETRY_MS, TOO_LITTLE_MEMORY } from "./copy-match.mjs";
-import { indexFor, forgetIndex, buildMatchIndex, useGuard } from "../../match/store.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
+import { ApiError } from "../../router.ts";
+/** @import { Ctx } from "../../router.ts" */
+import { routes, RETRY_MS, TOO_LITTLE_MEMORY } from "./copy-match.ts";
+import { indexFor, forgetIndex, buildMatchIndex, useGuard } from "../../match/store.ts";
 
 const ADMIN =
   process.env.MATCH_ADMIN_URL ??

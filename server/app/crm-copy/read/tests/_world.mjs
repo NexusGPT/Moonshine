@@ -6,12 +6,12 @@
 
 import pg from "pg";
 import os from "node:os";
-import { createDatabase } from "../../../db/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
 import { createFakeCrm } from "../../tests/fake-crm.mjs";
 import { engineOf, fullRun } from "../../tests/_helpers.mjs";
-import { ensureCrmCopy } from "../../schema.mjs";
-import { createSyncEngine } from "../../run.mjs";
-import { TEST_HOST } from "../../../db/test-server.mjs";
+import { ensureCrmCopy } from "../../schema.ts";
+import { createSyncEngine } from "../../run.ts";
+import { TEST_HOST } from "../../../db/test-server.ts";
 
 const HOST = TEST_HOST;
 const LOCK = 726650077;
@@ -54,7 +54,7 @@ const alive = pid => {
   }
 };
 
-/** @param {import("../../schema.mjs").Queryable} db */
+/** @param {import("../../schema.ts").Queryable} db */
 async function plant(db) {
   await db.query("update crm_person set removed_at = now() where id = any($1::text[])", [WORLD.removedPeople]);
   /* requests of the last 12 months of a few clients, for the relationship level (state 1 = GO): N and F of each below; one old, one removed, one with no date, two on each side of the window */
@@ -176,9 +176,9 @@ async function build(name) {
   return db;
 }
 
-/** @param {import("../../schema.mjs").Queryable} db */
+/** @param {import("../../schema.ts").Queryable} db */
 async function livingUsers(db) {
-  /** @type {import("../../../db/database.mjs").Rows<{ pid: number }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ pid: number }>} */
   const { rows } = await db.query("select pid from zz_world_users");
   return rows.filter(u => alive(u.pid));
 }
@@ -190,7 +190,7 @@ export async function enterWorld() {
   await admin.connect();
   try {
     await admin.query("select pg_advisory_lock($1)", [LOCK]);
-    /** @type {import("../../schema.mjs").Database | null} */
+    /** @type {import("../../schema.ts").Database | null} */
     let db = null;
     const { rows } = await admin.query("select 1 from pg_database where datname = $1", [name]);
     if (rows.length) {

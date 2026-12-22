@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitWeights, choosePairs } from "../index.mjs";
+import { fitWeights, choosePairs } from "../index.ts";
 import { generatedPeople, answersFrom, allPairs, orderOf, fixturePeople, person } from "./helpers.mjs";
 
 const KNOWN = [
@@ -27,7 +27,7 @@ test("CAL-12 weights are never negative, even for a factor the member holds agai
   const signed = [5, -3, 3, 8, 2, 6, 4, 7];
   const byId = new Map(people.map(p => [p.personId, p]));
   const lin = p => p.factorMarks.reduce((s, m, i) => s + signed[i] * m.mark, 0);
-  /** @type {import("../answers.mjs").Answer[]} */
+  /** @type {import("../answers.ts").Answer[]} */
   const answers = allPairs(people).flatMap((pair, k) => {
     const a = lin(byId.get(pair.personAId));
     const b = lin(byId.get(pair.personBId));
@@ -43,7 +43,7 @@ test("CAL-13 unsure answers are left out of the fit", () => {
   const people = fixturePeople();
   const pairs = choosePairs(people).pairs;
   const answers = answersFrom(pairs, people, KNOWN[0]);
-  /** @type {import("../answers.mjs").Answer[]} */
+  /** @type {import("../answers.ts").Answer[]} */
   const older = pairs.slice(0, 3).map((p, i) => ({
     id: `u-${i}`,
     ...p,
@@ -54,7 +54,7 @@ test("CAL-13 unsure answers are left out of the fit", () => {
   }));
   const withUnsure = answers.concat(older);
   // The unsure rows are older answers on 3 pairs; they lose to the later a/b answers on those pairs.
-  /** @type {import("../answers.mjs").Answer[]} */
+  /** @type {import("../answers.ts").Answer[]} */
   const freshUnsure = [
     { id: "u-x", personAId: "test-person-04", personBId: "test-person-07", pick: "unsure", at: "2026-12-03T08:00:00Z" }
   ];
@@ -70,7 +70,7 @@ test("CAL-14 fewer than 4 usable answers: no fit, and the result says so", () =>
   const people = fixturePeople();
   const pairs = choosePairs(people).pairs;
   const three = answersFrom(pairs.slice(0, 3), people, KNOWN[0]);
-  /** @type {import("../answers.mjs").Answer[]} */
+  /** @type {import("../answers.ts").Answer[]} */
   const unsure = [{ id: "u-1", ...pairs[5], pick: "unsure", at: "2026-12-03T08:00:00Z" }];
   const fit = fitWeights({ people, answers: three.concat(unsure) });
   assert.equal(fit.status, "not-enough-answers");

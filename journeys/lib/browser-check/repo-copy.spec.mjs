@@ -11,7 +11,7 @@ test("browser check: a terminal step works on its own copy of the repository", a
   let copy;
   await step("SELF#1", "makes a copy of the repository for the step", async () => {
     copy = repoCopy();
-    expect(existsSync(path.join(copy, "server", "server.mjs")), "repo copy: the server file is there").toBe(true);
+    expect(existsSync(path.join(copy, "server", "server.ts")), "repo copy: the server file is there").toBe(true);
     expect(existsSync(path.join(copy, ".git")), "repo copy: no .git folder").toBe(false);
     expect(lstatSync(path.join(copy, "node_modules")).isSymbolicLink(), "repo copy: node_modules is a link").toBe(true);
   });

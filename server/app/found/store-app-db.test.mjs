@@ -5,10 +5,10 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { savePage } from "./store.mjs";
-import { scratch } from "./_harness.mjs";
-import { createDatabase } from "../db/index.mjs";
-import { personOf } from "./people-connector.mjs";
+import { savePage } from "./store.ts";
+import { scratch } from "./_harness.ts";
+import { createDatabase } from "../db/index.ts";
+import { personOf } from "./people-connector.ts";
 import { toPerson } from "../../../connectors/people-search/prism/lib/person.mjs";
 
 const page = JSON.parse(

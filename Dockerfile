@@ -16,4 +16,4 @@ RUN rm -rf dist && cp -r public dist \
 
 ENV NODE_ENV=production
 USER node
-CMD ["node", "server/server.mjs"]
+CMD ["node", "server/server.ts"]

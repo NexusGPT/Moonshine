@@ -1,4 +1,4 @@
-/* The settings check, run as a person runs it: node server/settings/check.mjs [file].
+/* The settings check, run as a person runs it: node server/settings/check.ts [file].
    The planted files under server/settings/fixtures/ are invented data. */
 
 import { test } from "node:test";
@@ -6,14 +6,14 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readSettings } from "./load.mjs";
-import { looksLikeKey, settingsSchema } from "./schema.mjs";
+import { readSettings } from "./load.ts";
+import { looksLikeKey, settingsSchema } from "./schema.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const check = (/** @type {string[]} */ ...args) => {
   const env = { ...process.env };
   delete env.MOONSHINE_SETTINGS;
-  const r = spawnSync(process.execPath, ["server/settings/check.mjs", ...args], { cwd: ROOT, env, encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["server/settings/check.ts", ...args], { cwd: ROOT, env, encoding: "utf8" });
   return { code: r.status, out: (r.stdout + r.stderr).trim() };
 };
 

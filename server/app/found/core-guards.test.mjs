@@ -1,7 +1,7 @@
 /* The guards of money and people's data that hold for EVERY people-search connector, because they live in the core's one door
-   (people-connector.mjs) and its routes (people-run.mjs, similar.mjs), not in a connector. Each is run against the fixture connector
+   (people-connector.ts) and its routes (people-run.ts, similar.ts), not in a connector. Each is run against the fixture connector
    (server/connectors/fixtures/people-search) and the sample connector (connectors/people-search/sample), on a real Postgres:
-   a scratch database of this file (app_found_scratch_*, _harness.mjs, with the app's migrations), dropped at the end.
+   a scratch database of this file (app_found_scratch_*, _harness.ts, with the app's migrations), dropped at the end.
    - pay once: a second "Get full info" of the same person makes no getProfile() call and costs 0
    - the claim: two presses at the same moment make ONE getProfile() call
    - one run per click key: two starts with the same key at the same moment are ONE run
@@ -27,22 +27,22 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scratch } from "./_harness.mjs";
+import { scratch } from "./_harness.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const V3 = path.join(HERE, "../routes/v3");
 globalThis.fetch = async () => {
   throw new Error("a test asked an outside address");
 };
-const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.mjs")).href);
-const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.mjs")).href);
-const { ConnectorError } = await import(pathToFileURL(path.join(HERE, "../../connectors/errors.mjs")).href);
-const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.mjs")).href);
-const RUN = await import(pathToFileURL(path.join(V3, "people-run.mjs")).href);
-const PS = await import(pathToFileURL(path.join(V3, "people-search.mjs")).href);
-const SIM = await import(pathToFileURL(path.join(V3, "similar.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.ts")).href);
+const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.ts")).href);
+const { ConnectorError } = await import(pathToFileURL(path.join(HERE, "../../connectors/errors.ts")).href);
+const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.ts")).href);
+const RUN = await import(pathToFileURL(path.join(V3, "people-run.ts")).href);
+const PS = await import(pathToFileURL(path.join(V3, "people-search.ts")).href);
+const SIM = await import(pathToFileURL(path.join(V3, "similar.ts")).href);
 const ROUTES = [...PS.routes, ...RUN.routes, ...SIM.routes];
-const MIGRATE = path.resolve(HERE, "../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../migrations/run.ts");
 const SETTINGS = {
   fixture: path.join(HERE, "../../connectors/fixtures/settings.yaml"),
   sample: path.join(HERE, "settings-sample.test.yaml")

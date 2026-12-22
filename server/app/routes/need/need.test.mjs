@@ -1,6 +1,6 @@
 /* Contract tests of the need part, over real HTTP on the real router, on a scratch database
    `zz_api_need_<pid>_<hex>` this file creates, migrates (6 scripts), loads with seed state J4 and drops.
-   The AI step read-need runs through server/ai/step.mjs runStep with an invented fixture runner (the fixed rule
+   The AI step read-need runs through server/ai/step.ts runStep with an invented fixture runner (the fixed rule
    mockReadNeed of the journeys' fixtures) or the canned runner; no outside address is called.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test 'server/app/routes/need/**\/*.test.mjs' */
 
@@ -13,12 +13,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pg from "pg";
-import { createDatabase } from "../../db/index.mjs";
-import { createAppRouter } from "../../router.mjs";
-import { loadState } from "../../seed/index.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { createAppRouter } from "../../router.ts";
+import { loadState } from "../../seed/index.ts";
 import { mockReadNeed } from "../../../../journeys/fixtures/mock-nexus.mjs";
-import { runStep, StepError, promptText } from "../../../ai/step.mjs";
-import { useStepRunner } from "./_deps.mjs";
+import { runStep, StepError, promptText } from "../../../ai/step.ts";
+import { useStepRunner } from "./_deps.ts";
 import {
   needReadSchema,
   needCriteriaReadSchema,
@@ -27,9 +27,9 @@ import {
   clientReadSchema
 } from "../../../../src/contracts/screens/api-need.ts";
 import { actionResultSchema } from "../../../../src/contracts/index.ts";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const NEED_TEXT = readFileSync(path.resolve(HERE, "../../../../journeys/fixtures/app/need-hollisant.txt"), "utf8");
 const NOW = new Date("2026-12-03T10:00:00Z");
 const LENA = { "x-app-test-person": "member-lena" };

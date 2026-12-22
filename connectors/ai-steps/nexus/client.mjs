@@ -5,13 +5,13 @@
      NEXUS_BASE_URL     the address of the service (the part before /api)
      NEXUS_API_KEY      the key; a key typed in Connections wins (keyFor)
      NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `pnpm run setup:nexus-ai`
-   callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.mjs. A message
+   callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.ts. A message
    names a variable or a status, never a key or a value of the environment; a refusal adds the service's own message
    (serviceMessage), with the key and every long token masked. */
 
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 
-/** @import { Env, Json } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Env, Json } from "../../../server/connectors/contracts/_shapes.ts" */
 
 export const KEY_VAR = "NEXUS_API_KEY";
 export const BASE_VAR = "NEXUS_BASE_URL";

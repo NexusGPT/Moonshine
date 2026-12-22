@@ -105,7 +105,7 @@ export function start() {
     const SVL = (/** @type {string} */ k) =>
       k === "email" ? APPSERVICE.emailName : APPSERVICE.networkName; /* after "your" and "No" */
     /* a conversation Send answers for real: from the app's database (srv), on the reader's own account (mine), while the messaging connection
-     answers conversations itself and real sending is on (boot.mjs app.messaging.replies and .live) */
+     answers conversations itself and real sending is on (boot.ts app.messaging.replies and .live) */
     const liveReply = (/** @type {Thread} */ t) =>
       !!(t && t.srv && t.mine && APPSERVICE.replies === true && APPSERVICE.live === true);
     const LIVE_LINE = () =>

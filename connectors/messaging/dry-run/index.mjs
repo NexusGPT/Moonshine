@@ -1,7 +1,7 @@
 /* The dry-run messaging connector (kind "messaging", name "dry-run"): the default. It connects without a key and sends
    nothing, ever: a network message, an invitation, a paid message and an e-mail each answer state "dry-run" and write a dry-run record
    of what would have been sent. No request leaves this machine; no switch turns real sending on here (a connector for
-   an outside service does that behind its own switch). Contract: server/connectors/contracts/messaging.mjs; guide:
+   an outside service does that behind its own switch). Contract: server/connectors/contracts/messaging.ts; guide:
    docs/connectors/messaging.md. From the seed's send gate (connectors/messaging/unipile/lib/send-gate.mjs, gateSend):
    its "dry run" branch only, which answers what would be sent and makes no request.
 
@@ -18,8 +18,8 @@
    A send with a channel outside the four, or an empty address or text, throws ConnectorError "invalid". */
 
 import { randomUUID } from "node:crypto";
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.ts";
 
 /* The four channels, [id, label]. Written as pairs: scripts/check-policies.mjs (service-names) reads each
    `label: "..."` of an index.mjs as the name of an outside service, and these labels are plain words of the screens.
@@ -37,7 +37,7 @@ export const CHANNELS = Object.freeze(
 const WITH_SUBJECT = new Set(["paid", "email"]);
 const KEEP = 500;
 
-/** @typedef {import("../../../server/connectors/contracts/messaging.mjs").MessagingConnector} MessagingConnector */
+/** @typedef {import("../../../server/connectors/contracts/messaging.ts").MessagingConnector} MessagingConnector */
 /** @param {unknown} v @returns {v is string} */
 const filled = v => typeof v === "string" && v.trim() !== "";
 
@@ -53,7 +53,7 @@ export default function create() {
     noAccount: true,
     connect: { test: async () => ({ state: "connected" }) },
 
-    /** @param {import("../../../server/connectors/contracts/messaging.mjs").MessagingInput<"send"> & { subject?: string }} input */
+    /** @param {import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"send"> & { subject?: string }} input */
     async send(input) {
       /** @type {Partial<typeof input>} */
       const given = input && typeof input === "object" ? input : {};

@@ -5,7 +5,7 @@
    The contract of the eight other tabs is O01CLIENT (below). It is frozen: a part may gain an option, never lose one.
    New classes carry the prefix o01cl2- (o01cl- is the side bar's); the cards reuse the need page's classes (o01nt-cd, o01nt-ch, o01nt-props, o01nt-none, o01nt-sk). */
 /** @import { App, CopyAnswer, InboxDoc, Needs, Need, Screen } from "../../../src/screen-types.ts" */
-/** @typedef {Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/client.mjs").readClient>> & { syncedAt?: string | null, available?: true, empty?: undefined, unnamed?: undefined, reason?: undefined, matches?: undefined }} ClientFound */
+/** @typedef {Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/client.ts").readClient>> & { syncedAt?: string | null, available?: true, empty?: undefined, unnamed?: undefined, reason?: undefined, matches?: undefined }} ClientFound */
 /** @typedef {{ client?: undefined, available?: boolean, empty?: boolean, unnamed?: boolean, reason?: string, matches?: { id: string, name: string, town: string | null }[] }} ClientMissing */
 /** @typedef {ClientFound | ClientMissing} ClientAnswer */
 /** @typedef {ClientFound["needs"][number]} BoNeed */

@@ -1,7 +1,7 @@
 /* Test-only route file (loaded only by doors.test.mjs through its own root): answers who the identity part says
    is calling, with no database read. */
 
-import { resolveCaller } from "../../../index.mjs";
+import { resolveCaller } from "../../../index.ts";
 
 export const routes = [
   {

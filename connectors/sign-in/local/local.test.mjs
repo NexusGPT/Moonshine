@@ -13,12 +13,12 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { portOf } from "../../../server/port-of.mjs";
+import { portOf } from "../../../server/port-of.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
-const MIGRATE = path.join(ROOT, "server/app/migrations/run.mjs");
+const MIGRATE = path.join(ROOT, "server/app/migrations/run.ts");
 const UNDER_TEST = process.env.SIGN_IN_UNDER_TEST
   ? path.resolve(process.env.SIGN_IN_UNDER_TEST)
   : path.join(HERE, "index.mjs");

@@ -1,8 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "server/app/routes/**/*.mjs",
-    "server/connectors/contracts/*.mjs",
+    "server/app/routes/**/*.ts",
+    "server/connectors/contracts/*.ts",
     "server/connectors/fixtures/*/index.mjs",
     "server/app/migrations/fixtures/*.mjs",
     "connectors/*/*/index.mjs",
@@ -22,7 +22,7 @@
     "server/**/tests/fixtures/**/*.mjs",
     "server/app/adapters/providers/fixtures/*.mjs",
     "server/app/usecases/connections/tests/key-echo/index.mjs",
-    "server/app/migrations/run.mjs",
+    "server/app/migrations/run.ts",
     "server/app/crm-copy/tests/seed-team-dev.mjs",
     "server/app/jobs/search-score/tests/_child-run.mjs",
     "connectors/_lib/nexus-client/tests/key-scenario.mjs",

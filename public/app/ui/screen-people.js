@@ -33,7 +33,7 @@
 /** @typedef {{ read: number, total: number, written: number }} CopyCount */
 /** @typedef {{ heartbeatAt?: string, progress?: { objects?: { candidate?: CopyCount, resource?: CopyCount }, speed?: { projectedEnd?: string } } }} CopyRun */
 /** @typedef {{ available?: boolean, reason?: string, run?: CopyRun | null, staleRun?: CopyRun | null, syncedAt?: string, lastFailed?: { endedAt: string }, counts?: { candidate?: number, resource?: number, fullPeople?: number, removedPeople?: number } }} CopyStatus The status of the copy of the CRM. */
-/** @typedef {NonNullable<Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/person.mjs").readPerson>>>["person"] & { photo?: string | null }} CopyPerson A person of the copy as the person route gives them: the line and what the full record adds. */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/person.ts").readPerson>>>["person"] & { photo?: string | null }} CopyPerson A person of the copy as the person route gives them: the line and what the full record adds. */
 /** @typedef {{ loading?: boolean, fail?: string, id?: string, person?: CopyPerson, history?: { kind?: string, at?: string, by?: { name?: string }, need?: { title?: string, client?: { name: string } }, outcome?: { label?: string }, reason?: string, text?: string, type?: { label?: string } }[], syncedAt?: string }} CopyRecord The answer of the copy for one person. */
 /** @typedef {{ ref: string, pair: string, copy?: Line, employer?: string, why?: string[] }} Pair A possible duplicate: a person of Moonshine and a record of the CRM. */
 /** @typedef {{ log: [number, string, string][], st: CopyStatus | null, copyAt: string | null, busy: boolean, lines: Map<number, Line>, pages: Map<number, Line[]>, pend: Set<number>, byId: Map<string | null | undefined, Line>, total: number, rmN: number, shown: number, asks: number, ready: boolean, q: Question, stt: TableState, took: number, A: Person[], all: number, views0: { [view: string]: number } | null, sc: { [label: string]: number | undefined | { code: number | undefined, kind: string } }, oid: { [name: string]: string | undefined }, poll: ReturnType<typeof setInterval> | 0, words: string[], cen: string | null, person: CopyRecord | null, bmP: Person[] | null, bmN: number, bm: Map<string | number, Person>, fail: string, bmV?: number, gone?: { total: number, people: Line[] } | null, v0busy?: boolean, raw?: CopyStatus, pollN?: number, caTried?: boolean, sync?: string | null, hlR?: number, hl?: number, chR?: number, chRO?: ResizeObserver, chN?: number, chSeen?: WeakSet<Element>, aw?: number, ownW?: number, ownOver?: number, pph?: number, settleT?: ReturnType<typeof setTimeout>, fitM?: number, fitR?: number, rz?: number, nums?: Map<string, string>, pcF?: string, pcH?: string }} CopyState The state of the list of the copy. */
@@ -1623,7 +1623,7 @@ export function start() {
     };
     /* the status of the copy: the tile, the banner, the polling while an import runs */
     /* The server calls a heartbeat
-     older than 60 s stale and its next tick resumes that run (crm-copy/run.mjs STALE_HEARTBEAT_SECONDS); after three of them the page shows
+     older than 60 s stale and its next tick resumes that run (crm-copy/run.ts STALE_HEARTBEAT_SECONDS); after three of them the page shows
      the import as paused, not running. CP.raw is the answer as it came; CP.st the same answer with such a run moved to staleRun. */
     const STALE_MS = 180000;
     const really = (/** @type {CopyRun | null | undefined} */ r) => {

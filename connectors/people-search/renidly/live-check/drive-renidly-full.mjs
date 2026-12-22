@@ -5,7 +5,7 @@
    Run: node connectors/people-search/renidly/live-check/drive-renidly-full.mjs */
 
 import { liveConnector, check, shaped, end } from "./_live.mjs";
-import { codeOf } from "../../../../server/connectors/errors.mjs";
+import { codeOf } from "../../../../server/connectors/errors.ts";
 
 const c = await liveConnector("drive-renidly-full");
 const s = await c.search({ sections: {}, keywords: process.env.KEYWORDS || "planner" });

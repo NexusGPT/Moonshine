@@ -7,7 +7,7 @@ import { connectionSchema } from "../../../../src/contracts/index.ts";
 import { accountIdOfOldName } from "../../../../src/contracts/records.ts";
 import { NO_RECRUITER_SEAT } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
-import { productName } from "../../../../server/settings/load.mjs";
+import { productName } from "../../../../server/settings/load.ts";
 
 /** @param {string} memberId */
 function requireMember(memberId) {

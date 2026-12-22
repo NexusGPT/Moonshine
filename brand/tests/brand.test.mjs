@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
-import { el } from "../../server/page-of.mjs";
+import { el } from "../../server/page-of.ts";
 
 /** The port a listening server holds. @param {import("node:net").Server} s */
 const portOf = s => {
@@ -198,9 +198,9 @@ async function bootWith(product) {
   const file = path.join(TMP, `settings-${made.length}-${Date.now()}.yaml`);
   writeFileSync(file, `# Invented test settings (brand lane test).\n${fixture}`);
   process.env.MOONSHINE_SETTINGS = file;
-  const { forgetSettings } = await import(path.join(ROOT, "server/settings/load.mjs"));
+  const { forgetSettings } = await import(path.join(ROOT, "server/settings/load.ts"));
   forgetSettings();
-  const { createAppRouter } = await import(path.join(ROOT, "server/app/router.mjs"));
+  const { createAppRouter } = await import(path.join(ROOT, "server/app/router.ts"));
   const router = await createAppRouter({ db: null, twin: false, roots: [path.join(ROOT, "server/app/routes/v3")] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));

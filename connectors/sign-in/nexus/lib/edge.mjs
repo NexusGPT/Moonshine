@@ -1,5 +1,5 @@
 /* The person of a request from the headers the Nexus edge writes, the seed's rule kept as it was
-   (server/app/identity/constants.mjs:7-14, the three names and the three values of via; server/app/identity/caller.mjs:87-92,
+   (server/app/identity/constants.ts:7-14, the three names and the three values of via; server/app/identity/caller.ts:87-92,
    a person is via "session" with a user id). This file keeps its own copy: a connector imports no core identity file.
 
    The edge writes these three names on every request it lets through, over whatever the browser sent. No other

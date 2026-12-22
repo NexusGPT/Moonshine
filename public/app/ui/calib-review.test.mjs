@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { createReview, propose } from "./calib-review.js";
-import { el } from "../../../server/page-of.mjs";
+import { el } from "../../../server/page-of.ts";
 
 const criteria = [
   { id: "a", name: "French", w0: 50 },

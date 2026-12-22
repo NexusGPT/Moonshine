@@ -1,8 +1,8 @@
 /* Invented people only. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapRenidly, PROFILE_BASE, dateOf, profileAddress } from "./map-renidly.mjs";
-import { mapPerson } from "../routes/v3/people-search.mjs";
+import { mapRenidly, PROFILE_BASE, dateOf, profileAddress } from "./map-renidly.ts";
+import { mapPerson } from "../routes/v3/people-search.ts";
 
 const NOW = new Date("2026-12-06T10:00:00Z");
 const RECORD = {

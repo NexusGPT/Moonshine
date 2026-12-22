@@ -1,10 +1,10 @@
 /* A raw record of the provider (a search row or a full record) -> the contract's person (rawPerson of
-   server/connectors/contracts/people-search.mjs). An allow-list: only the fields named here are read, so the private part
+   server/connectors/contracts/people-search.ts). An allow-list: only the fields named here are read, so the private part
    of a record (a gender, a birth date, an age, or any field the provider adds later) and every picture address are dropped
    here, before anything is kept or stored. Pure: no network, no log. */
 
 import { isRecord, records } from "../../../../_lib/outside.mjs";
-import { protectedPaths } from "../../../../../server/connectors/protected.mjs";
+import { protectedPaths } from "../../../../../server/connectors/protected.ts";
 
 /** @param {unknown} v */
 const str = v => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -34,7 +34,7 @@ const placeOf = r => {
   );
 };
 
-/** @param {unknown} raw @returns {import("../../../../../server/connectors/contracts/people-search.mjs").RawPerson} */
+/** @param {unknown} raw @returns {import("../../../../../server/connectors/contracts/people-search.ts").RawPerson} */
 export function toPerson(raw) {
   const r = isRecord(raw) ? raw : {};
   const id = str(r.id) ?? str(r.handle) ?? "";

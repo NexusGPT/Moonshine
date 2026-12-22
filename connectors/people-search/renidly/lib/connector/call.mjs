@@ -9,7 +9,7 @@
    No error text holds the key, the body or a person. */
 
 import { Answer } from "../answers.mjs";
-import { ConnectorError, codeOf, messageOf } from "../../../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf, messageOf } from "../../../../../server/connectors/errors.ts";
 
 export const TIMEOUT_MS = 25000;
 const CREDITS = /credit/i;

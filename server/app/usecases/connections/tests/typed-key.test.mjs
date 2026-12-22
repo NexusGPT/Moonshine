@@ -10,8 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../../adapters/providers/fixtures/fakes.mjs")).href);
-const { windowCall, KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.mjs")).href);
-const { loadConnector } = await import(pathToFileURL(path.join(here, "../../../../connectors/registry.mjs")).href);
+const { windowCall, KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.ts")).href);
+const { loadConnector } = await import(pathToFileURL(path.join(here, "../../../../connectors/registry.ts")).href);
 
 const NAME = path.join(here, "key-echo");
 const KEY = "invented-typed-key-4471";

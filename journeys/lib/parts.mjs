@@ -19,7 +19,7 @@
                                                answers GET /api/test-hooks with { clock: true } and/or { journal: true }.
                                                The runner starts every app it starts with MOONSHINE_TEST_HOOKS=1; a
                                                normal start never sets it, so a normal app answers 404 there and the
-                                               parts stay absent. The server side: server/app/test-hooks/hooks.mjs.
+                                               parts stay absent. The server side: server/app/test-hooks/hooks.ts.
      L6 app.github.copy()                     journeys/lib/github.mjs: a bare repository on this Mac and a page
                                                server on 127.0.0.1; { remoteUrl, url, pullRequest(branch),
                                                publicFile(path), stop() }; never a call to GitHub
@@ -134,8 +134,8 @@ export async function buildApp({ env = process.env, context = null, browser = nu
    * @param {{ settings?: string, databaseUrl?: string | null, env?: { [name: string]: string } }} [o] */
   app.startCopy = async (copyDir, { settings, databaseUrl = null, env: extraEnv = {} } = {}) => {
     const root = path.resolve(copyDir);
-    if (!existsSync(path.join(root, "server", "server.mjs")))
-      throw new Error(`app.startCopy: ${copyDir} holds no server/server.mjs`);
+    if (!existsSync(path.join(root, "server", "server.ts")))
+      throw new Error(`app.startCopy: ${copyDir} holds no server/server.ts`);
     if (!existsSync(path.join(root, "dist")) && existsSync(path.join(root, "public")))
       symlinkSync("public", path.join(root, "dist"), "dir");
     copies += 1;

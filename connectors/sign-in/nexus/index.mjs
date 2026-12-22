@@ -1,7 +1,7 @@
 /* The Nexus sign-in (kind "sign-in", name "nexus"): a copy hosted on Nexus, where the Nexus edge signs people in
    before a request reaches the app and writes who they are in three headers (lib/edge.mjs, the seed's edge-header
    identity). The app keeps no account, no password and no session of its own. Contract:
-   server/connectors/contracts/sign-in.mjs (guide docs/connectors/sign-in.md).
+   server/connectors/contracts/sign-in.ts (guide docs/connectors/sign-in.md).
 
    create({ env }) answers the connector:
      start({ returnTo })          -> { kind: "redirect", url } to the app's public address (APP_PUBLIC_URL), where the
@@ -10,7 +10,7 @@
      signIn({ email, password })  -> { ok: false, reason }: no password is checked here
      personOf({ session })        -> null: the session is the edge's, the app holds none
      sessionOf(nodeHeaders)       -> { id, email, name, administrator: false } | null: the person the edge names
-                                     (server/app/identity/signin.mjs reads every request's person through it)
+                                     (server/app/identity/signin.ts reads every request's person through it)
      connect.test({ key? })       -> connected when the copy is marked as behind the edge; no key is needed
 
    The edge headers are trusted only when MOONSHINE_BEHIND_NEXUS_EDGE is "1": a copy reached without the edge would
@@ -20,13 +20,13 @@
 import { personOfHeaders } from "./lib/edge.mjs";
 
 export const BEHIND_EDGE_VAR = "MOONSHINE_BEHIND_NEXUS_EDGE";
-/** The app's public address (server/app/usecases/connections/constants.mjs PUBLIC_URL_VAR). */
+/** The app's public address (server/app/usecases/connections/constants.ts PUBLIC_URL_VAR). */
 export const PUBLIC_URL_VAR = "APP_PUBLIC_URL";
 export const PASSWORD_REASON =
   "this copy is hosted on Nexus: sign in through Nexus at this app's own address; no password is checked here";
 export const OFF_EDGE_REASON = `this copy is not marked as behind the Nexus edge: set ${BEHIND_EDGE_VAR}=1 on a copy every request of which comes through the edge, then restart`;
 
-/** @import { Given, Env } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Given, Env } from "../../../server/connectors/contracts/_shapes.ts" */
 
 const behindEdge = (/** @type {Env | undefined} */ env) => String(env?.[BEHIND_EDGE_VAR] ?? "").trim() === "1";
 
@@ -48,7 +48,7 @@ export default function create({ env = process.env } = {}) {
     label: "Nexus sign-in",
 
     connect: {
-      /** @returns {Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput>} */
+      /** @returns {Promise<import("../../../server/connectors/contracts/_shapes.ts").ConnectTestOutput>} */
       async test() {
         return behindEdge(env) ? { state: "connected" } : { state: "failed", reason: OFF_EDGE_REASON };
       }

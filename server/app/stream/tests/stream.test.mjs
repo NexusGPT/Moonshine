@@ -1,5 +1,5 @@
 /* GET /api/stream and publish(), through the REAL route file
-   (server/app/routes/stream/stream.mjs), the real router and the process's one hub,
+   (server/app/routes/stream/stream.ts), the real router and the process's one hub,
    over real HTTP. Invented people only. Each server listens on a free port chosen by the
    system (port 8815 of the brief was held by another program when this was written). */
 
@@ -9,8 +9,8 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { streamEventSchema } from "../../../../src/contracts/index.ts";
-import { publish, streamStats, StreamEventError } from "../index.mjs";
-import { KEEP_EVENTS, RETRY_MS } from "../constants.mjs";
+import { publish, streamStats, StreamEventError } from "../index.ts";
+import { KEEP_EVENTS, RETRY_MS } from "../constants.ts";
 import { serve, openStream, sleep, until } from "./_client.mjs";
 
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "routes", "stream");

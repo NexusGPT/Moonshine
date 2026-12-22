@@ -1,7 +1,7 @@
 /* renidly is the repo's FAKE on a free
    127.0.0.1 port (adapters/renidly/fixtures/fake-renidly.mjs), every call counted; the find-similar tool is a fake behind an invalid address
    (as similar.test.mjs); any other outside address throws. The database is a scratch database of this file (app_found_scratch_*, made by
-   _harness.mjs with the app's tables and the migrations, dropped at the end). Invented people and keys only.
+   _harness.ts with the app's tables and the migrations, dropped at the end). Invented people and keys only.
    The store "cannot be reached" case: the routes get a database object that answers every statement as the real one EXCEPT those that name
    found_person (they fail with 42501, permission denied), so today's writes work and every store write fails.
    Run: node --test server/app/found/wiring.test.mjs */
@@ -12,21 +12,21 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scratch } from "./_harness.mjs";
-import { mayContact } from "./store.mjs";
+import { scratch } from "./_harness.ts";
+import { mayContact } from "./store.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const V3 = path.join(HERE, "../routes/v3");
-const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.mjs")).href);
-const RUN = await import(pathToFileURL(path.join(V3, "people-run.mjs")).href);
-const PS = await import(pathToFileURL(path.join(V3, "people-search.mjs")).href);
-const PF = await import(pathToFileURL(path.join(V3, "person-full.mjs")).href);
-const SIM = await import(pathToFileURL(path.join(V3, "similar.mjs")).href);
+const { ApiError } = await import(pathToFileURL(path.join(HERE, "../router.ts")).href);
+const RUN = await import(pathToFileURL(path.join(V3, "people-run.ts")).href);
+const PS = await import(pathToFileURL(path.join(V3, "people-search.ts")).href);
+const PF = await import(pathToFileURL(path.join(V3, "person-full.ts")).href);
+const SIM = await import(pathToFileURL(path.join(V3, "similar.ts")).href);
 const FIX = path.join(HERE, "../../../connectors/people-search/renidly/lib/fixtures");
 const { startFake, row, record } = await import(pathToFileURL(path.join(FIX, "fake-renidly.mjs")).href);
-const MIGRATE = path.resolve(HERE, "../migrations/run.mjs");
-const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.mjs")).href);
-const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.mjs")).href);
+const MIGRATE = path.resolve(HERE, "../migrations/run.ts");
+const DOOR = await import(pathToFileURL(path.join(HERE, "people-connector.ts")).href);
+const { forgetSettings } = await import(pathToFileURL(path.join(HERE, "../../settings/load.ts")).href);
 const FIXTURE_SETTINGS = path.join(HERE, "../../connectors/fixtures/settings.yaml");
 
 let S, F, db, realFetch, dir;

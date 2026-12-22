@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCAN = join(dirname(fileURLToPath(import.meta.url)), "name-scan.mjs");
+const SCAN = join(dirname(fileURLToPath(import.meta.url)), "name-scan.ts");
 let tmp;
 let tree;
 

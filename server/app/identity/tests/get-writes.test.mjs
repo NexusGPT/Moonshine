@@ -1,4 +1,4 @@
-/* No GET route changes anything a foreign page could gain from. A GET is outside the origin rule of gate.mjs, and a page of
+/* No GET route changes anything a foreign page could gain from. A GET is outside the origin rule of gate.ts, and a page of
    another site can make a person's browser send one with the cookie. Every GET route whose route file, or a module it
    imports directly, holds a write (insert, update ... set, delete, create table, a transaction) must be written below with
    the decision taken after reading it. A new GET route in such a file fails this test until it is read and written here.
@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEFAULT_ROUTE_ROOTS } from "../../router.mjs";
+import { DEFAULT_ROUTE_ROOTS } from "../../router.ts";
 
 const READ = "reads only (read by hand)";
 const HOUSEKEEPING_DDL = "housekeeping: create-if-not-exists of the start's own tables; no row, no call";
@@ -74,13 +74,14 @@ const files = d => {
   for (const x of n) {
     const p = path.join(d, x);
     if (statSync(p).isDirectory()) o.push(...files(p));
-    else if (x.endsWith(".mjs") && !x.startsWith("_") && !x.endsWith(".test.mjs")) o.push(p);
+    else if (/\.(ts|mjs)$/.test(x) && !x.startsWith("_") && !x.endsWith(".test.mjs")) o.push(p);
   }
   return o;
 };
 const importsOf = f =>
   [
     ...readFileSync(f, "utf8")
+      .replace(/^import type [^;]*;/gm, "")
       .replace(/\/\*\*[^*]*@import[^*]*\*\//g, "")
       .matchAll(/from\s+"(\.[^"]+)"/g)
   ]

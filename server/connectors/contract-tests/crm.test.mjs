@@ -1,6 +1,6 @@
-/* The crm contract tests (server/connectors/contracts/crm.mjs) on the connector CONNECTOR names, else the fixture.
+/* The crm contract tests (server/connectors/contracts/crm.ts) on the connector CONNECTOR names, else the fixture.
    Run: node --test server/connectors/contract-tests/crm.test.mjs   (CONNECTOR=<name> for another connector) */
-import { kindTests } from "./_kind-test.mjs";
+import { kindTests } from "./_kind-test.ts";
 
 kindTests("crm", [
   ["crm-wrong-shape", "listNeeds", "listNeeds() answered a wrong shape: expected"],

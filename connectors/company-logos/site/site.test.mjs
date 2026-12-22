@@ -8,8 +8,8 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { portOf } from "../../../server/port-of.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { portOf } from "../../../server/port-of.ts";
 
 let site = {};
 try {

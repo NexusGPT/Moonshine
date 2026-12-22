@@ -13,9 +13,9 @@ import {
   homeReadSchema,
   STAGE_KEYS
 } from "../../../../../src/contracts/screens/api-pipeline.ts";
-import { readPipeline } from "../../../usecases/pipeline/read-pipeline.mjs";
-import { readHome } from "../../../usecases/pipeline/read-home.mjs";
-import { undoCrmRecord } from "../../../usecases/pipeline/undo-crm-record.mjs";
+import { readPipeline } from "../../../usecases/pipeline/read-pipeline.ts";
+import { readHome } from "../../../usecases/pipeline/read-home.ts";
+import { undoCrmRecord } from "../../../usecases/pipeline/undo-crm-record.ts";
 import { createCrmSampleAdapter } from "../../../../../connectors/crm/sample/lib/index.mjs";
 import { scratch, serve, call, spyEvents, counting } from "./_harness.mjs";
 

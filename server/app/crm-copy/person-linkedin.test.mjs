@@ -9,15 +9,15 @@ import path from "node:path";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { makeScratch, captureConsole } from "./tests/scratch-db.mjs";
-import { createDatabase } from "../db/index.mjs";
-import { ensureCrmCopy, ensureState, STATE_SQL } from "./schema.mjs";
-import { createAppRouter } from "../router.mjs";
-import * as PL from "./person-linkedin.mjs";
-import { readPeople } from "./read/people.mjs";
-import { parsePeople } from "./read/requests.mjs";
-import { viewFilters } from "./read/people-sql.mjs";
+import { createDatabase } from "../db/index.ts";
+import { ensureCrmCopy, ensureState, STATE_SQL } from "./schema.ts";
+import { createAppRouter } from "../router.ts";
+import * as PL from "./person-linkedin.ts";
+import { readPeople } from "./read/people.ts";
+import { parsePeople } from "./read/requests.ts";
+import { viewFilters } from "./read/people-sql.ts";
 import { SHAPES, assertShape, checkSpeed, timed } from "./read/tests/_call.mjs";
-import { TEST_HOST } from "../db/test-server.mjs";
+import { TEST_HOST } from "../db/test-server.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -31,7 +31,7 @@ const cap = captureConsole();
 const savedMode = process.env.CRM_MODE;
 /** @type {import("./tests/scratch-db.mjs").Scratch} */
 let scratch;
-/** @type {import("./schema.mjs").Database} */
+/** @type {import("./schema.ts").Database} */
 let db;
 /** @type {http.Server} */
 let server;
@@ -80,7 +80,7 @@ async function addPeople() {
   }
 }
 const linkRows = async () => {
-  /** @type {import("../db/database.mjs").Rows<{ key: string, v: string }>} */
+  /** @type {import("../db/database.ts").Rows<{ key: string, v: string }>} */
   const { rows } = await db.query(
     "select key, value::text as v from app_state where left(key, 24) = '@server/person-linkedin.' order by key"
   );
@@ -113,9 +113,9 @@ before(async () => {
   await ensureCrmCopy(db);
   await ensureState(db); /* as the server start does (prepareTables) */
   root = fs.mkdtempSync(path.join(os.tmpdir(), "person-linkedin-root-"));
-  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   const address = server.address();
@@ -287,7 +287,7 @@ test("L6 no copy route filters or counts on 'has a LinkedIn link': the views, th
   );
   for (const [k, cond] of Object.entries(v)) assert.ok(!/linkedin/i.test(cond), `the view ${k} reads a link: ${cond}`);
   assert.equal(SHAPES.facets.join(","), "state?,skill?,town?,owner?", "the facets of the People list");
-  for (const f of ["read/people-sql.mjs", "read/requests.mjs", "read/people.mjs", "read/kept.mjs"]) {
+  for (const f of ["read/people-sql.ts", "read/requests.ts", "read/people.ts", "read/kept.ts"]) {
     assert.ok(
       !/linkedin/i.test(fs.readFileSync(path.join(here, f), "utf8").replace(/person-linkedin|withFileLink/g, "")),
       `${f} reads a LinkedIn column: a filter or a count on it must count the file link too`
@@ -312,7 +312,7 @@ test("L7 ONE statement per save; the list's statement reads the stored link by i
   /* the page statement: captured as readPeople sends it, on a database object whose app_state is made */
   /** @type {[string, unknown[] | undefined][]} */
   const seen = [];
-  /** @type {import("../db/database.mjs").Database} */
+  /** @type {import("../db/database.ts").Database} */
   const spy = {
     ...db,
     query: (t, p) => {
@@ -356,7 +356,7 @@ test("L9 display only: the store is imported only by the copy's read modules and
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
         if (e.name !== "node_modules") walk(p);
-      } else if (/\.m?js$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && !/\/tests?\//.test(p)) files.push(p);
+      } else if (/\.(ts|m?js)$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && !/\/tests?\//.test(p)) files.push(p);
     }
   };
   walk(SERVER);
@@ -371,9 +371,9 @@ test("L9 display only: the store is imported only by the copy's read modules and
       return [f, specs.filter(s => s.startsWith(".")).map(s => path.resolve(path.dirname(f), s))];
     })
   );
-  const target = path.join(here, "person-linkedin.mjs");
+  const target = path.join(here, "person-linkedin.ts");
   const reach = new Set([target]);
-  const SIMILAR = path.join(APP, "routes/v3/similar.mjs");
+  const SIMILAR = path.join(APP, "routes/v3/similar.ts");
   for (let grew = true; grew; ) {
     grew = false;
     for (const [f, deps] of importsOf)
@@ -387,46 +387,46 @@ test("L9 display only: the store is imported only by the copy's read modules and
   assert.deepEqual(
     rel,
     [
-      "crm-copy/doubles.mjs",
-      "crm-copy/read/people.mjs",
-      "crm-copy/read/person-line.mjs",
-      "crm-copy/read/person.mjs",
-      "routes/v3/copy-match.mjs",
-      "routes/v3/crm-copy.mjs",
-      "routes/v3/similar.mjs"
+      "crm-copy/doubles.ts",
+      "crm-copy/read/people.ts",
+      "crm-copy/read/person-line.ts",
+      "crm-copy/read/person.ts",
+      "routes/v3/copy-match.ts",
+      "routes/v3/crm-copy.ts",
+      "routes/v3/similar.ts"
     ],
     "only the copy's read modules and the copy's routes import the store, directly or through another module"
   );
-  for (const f of rel.filter(x => x !== "routes/v3/similar.mjs"))
+  for (const f of rel.filter(x => x !== "routes/v3/similar.ts"))
     assert.ok(
-      !/(unipile|outreach|sequence|campaign|chat|inbox|score|search|similar|judge|reasons|write-message|_ai-|ai\.mjs|jobs\/)/.test(
+      !/(unipile|outreach|sequence|campaign|chat|inbox|score|search|similar|judge|reasons|write-message|_ai-|ai\.ts|jobs\/)/.test(
         f
       ),
       `${f} sends, drafts, scores or searches`
     );
-  const sim = fs.readFileSync(path.join(APP, "routes/v3/similar.mjs"), "utf8");
+  const sim = fs.readFileSync(path.join(APP, "routes/v3/similar.ts"), "utf8");
   assert.match(
     sim,
-    /^import \{ matchLinkSql \} from "\.\.\/\.\.\/crm-copy\/person-linkedin\.mjs";/m,
-    "similar.mjs imports matchLinkSql alone"
+    /^import \{ matchLinkSql \} from "\.\.\/\.\.\/crm-copy\/person-linkedin\.ts";/m,
+    "similar.ts imports matchLinkSql alone"
   );
-  assert.equal(sim.split("matchLinkSql(").length - 1, 1, "matchLinkSql is used once in similar.mjs");
+  assert.equal(sim.split("matchLinkSql(").length - 1, 1, "matchLinkSql is used once in similar.ts");
   const allowed = sim.slice(sim.indexOf("export const ALLOWED_SQL"), sim.indexOf("export async function contactRules"));
   assert.ok(allowed.includes("matchLinkSql("), "that one use is inside the rule of contact (ALLOWED_SQL)");
   // The two jobs that send a sequence's steps ask contactRules before each send, so a person on the do-not-contact
   // list is never written to. They get its yes or no only: never ALLOWED_SQL, never the module whole.
-  const SENDERS = new Set(["schedule/sequences.mjs", "schedule/sequence-campaigns.mjs"]);
+  const SENDERS = new Set(["schedule/sequences.ts", "schedule/sequence-campaigns.ts"]);
   for (const [f, deps] of importsOf) {
     if (f === SIMILAR || !deps.includes(SIMILAR)) continue;
     const rel = path.relative(APP, f);
     const names = [
-      ...fs.readFileSync(f, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["'][^"']*similar\.mjs["']/g)
+      ...fs.readFileSync(f, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["'][^"']*similar\.ts["']/g)
     ].flatMap(m => m[1].split(",").map(x => x.trim().split(/\s+as\s+/)[0]));
     const contactOk = SENDERS.has(rel) || !names.includes("contactRules");
     assert.ok(
       !names.includes("ALLOWED_SQL") &&
         contactOk &&
-        !/import\s+\*\s+as\s+\w+\s+from\s*["'][^"']*similar\.mjs/.test(fs.readFileSync(f, "utf8")),
+        !/import\s+\*\s+as\s+\w+\s+from\s*["'][^"']*similar\.ts/.test(fs.readFileSync(f, "utf8")),
       `${rel} imports the rule of contact: ${names.join(", ")}`
     );
   }
@@ -486,7 +486,7 @@ test("L11 speed: page 400 of 50 sorted by name, 25,000 invented people and 5,000
     120
   );
 
-  /** @type {import("../db/database.mjs").Database} */
+  /** @type {import("../db/database.ts").Database} */
   const spy = { ...db, query: (q, p) => db.query(q, p), transaction: fn => db.transaction(fn) };
   /** @type {[string, unknown[] | undefined][]} */
   const seen = [];

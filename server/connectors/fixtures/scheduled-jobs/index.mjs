@@ -1,6 +1,6 @@
 /* The fixture scheduled-jobs connector (invented test connector): a timer that keeps the jobs it was given and
    runs a job only when a test calls tick(name). It never runs anything by itself. */
-/** @import { ScheduledJobsConnector } from "../../contracts/scheduled-jobs.mjs" */
+/** @import { ScheduledJobsConnector } from "../../contracts/scheduled-jobs.ts" */
 
 /** @type {string[]} */
 let jobs = [];

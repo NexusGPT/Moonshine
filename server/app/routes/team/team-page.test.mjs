@@ -1,4 +1,4 @@
-/* The Team screen in a browser, on the real start (node server/server.mjs, the shipped settings, the local sign-in), on an
+/* The Team screen in a browser, on the real start (node server/server.ts, the shipped settings, the local sign-in), on an
    empty scratch database ms_scratch_tpage_<pid>_<hex> made from DATABASE_URL and dropped at the end: the full screen of a
    signed-in team lead (the head with its 5 figures, the members of the server with their roles and states, a member beside
    the list, the Rules of contact tab), with the invitation and its code shown once, Change role, Remove, the last team lead
@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const pg = require("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-9940!";
 const PICS = process.env.TEAM_PAGE_PICS || "";
 const made = [];

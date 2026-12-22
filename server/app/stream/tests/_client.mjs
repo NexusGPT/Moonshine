@@ -4,10 +4,10 @@
 import http from "node:http";
 import { performance } from "node:perf_hooks";
 /** @import { streamEventSchema } from "../../../../src/contracts/index.ts" */
-import { createAppRouter } from "../../router.mjs";
-import { fakeDatabase } from "../../db/fake-database.mjs";
-import { faultOf } from "../../db/database.mjs";
-import { PERSON_SQL } from "../../identity/person-query.mjs";
+import { createAppRouter } from "../../router.ts";
+import { fakeDatabase } from "../../db/fake-database.ts";
+import { faultOf } from "../../db/database.ts";
+import { PERSON_SQL } from "../../identity/person-query.ts";
 
 /* The stream route asks the identity part who is calling, and that part runs ONE statement.
    This test database answers that statement only: a member whose id is the test person's id, with

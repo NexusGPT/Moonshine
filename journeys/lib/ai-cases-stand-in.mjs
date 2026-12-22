@@ -11,7 +11,7 @@
    Answers { url, model, calls(), stop() }. The listener does not keep the process alive. Invented answers only. */
 
 import { createServer } from "node:http";
-/** @import { Json } from "../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Json } from "../../server/connectors/contracts/_shapes.ts" */
 import { isDeepStrictEqual } from "node:util";
 import { listenLocal } from "./stand-ins.mjs";
 

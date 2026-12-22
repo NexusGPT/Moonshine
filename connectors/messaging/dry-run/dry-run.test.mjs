@@ -10,9 +10,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.mjs";
-import { el } from "../../../server/page-of.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.ts";
+import { el } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");

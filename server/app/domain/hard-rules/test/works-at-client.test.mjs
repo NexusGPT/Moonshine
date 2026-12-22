@@ -1,12 +1,12 @@
 // Done-when 1: a person employed at a client is ruled out with the rule's reason.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setAside } from "../set-aside.mjs";
-import { worksAtClient } from "../works-at-client.mjs";
-import { foldCompanyName } from "../company-name.mjs";
+import { setAside } from "../set-aside.ts";
+import { worksAtClient } from "../works-at-client.ts";
+import { foldCompanyName } from "../company-name.ts";
 import { fixturePeople, fixtureClients } from "./fixtures.mjs";
 
-/** @param {{ id: string, experiences: import("../works-at-client.mjs").Experience[] }} person @param {string[]} [broughtBack] */
+/** @param {{ id: string, experiences: import("../works-at-client.ts").Experience[] }} person @param {string[]} [broughtBack] */
 const run = (person, broughtBack = []) =>
   setAside({ person: { ...person, marks: [] }, criteria: [], clients: fixtureClients(), broughtBack });
 

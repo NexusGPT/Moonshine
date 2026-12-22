@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 
-/** @typedef {import("../doubles.mjs").CheckBody["people"][number]} Searched */
+/** @typedef {import("../doubles.ts").CheckBody["people"][number]} Searched */
 /** A searched person as the page sends it. @param {string} ref @param {Partial<Searched> & Record<string, unknown>} [person] */
 export const found = (ref, { name = null, linkedin = null, mails = [], employer = null, ...more } = {}) => ({
   ref,
@@ -12,7 +12,7 @@ export const found = (ref, { name = null, linkedin = null, mails = [], employer 
   employer,
   ...more
 });
-/** @param {Awaited<ReturnType<typeof import("../doubles.mjs").checkPeople>>} answer @param {string} ref */
+/** @param {Awaited<ReturnType<typeof import("../doubles.ts").checkPeople>>} answer @param {string} ref */
 export const resultOf = (answer, ref) => {
   const r = answer.results.find(r => r.ref === ref);
   assert.ok(r, `no result for ${ref}`);

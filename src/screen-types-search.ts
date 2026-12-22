@@ -129,8 +129,8 @@ export interface SearchFit {
   [key: string]: unknown;
 }
 
-/** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.mjs); a list line also carries the stamp of the kept photo (read/people.mjs). */
-export type CrmLine = ReturnType<typeof import("../server/app/crm-copy/read/person-line.mjs").personLine> & {
+/** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.ts); a list line also carries the stamp of the kept photo (read/people.ts). */
+export type CrmLine = ReturnType<typeof import("../server/app/crm-copy/read/person-line.ts").personLine> & {
   photo?: string | null;
 };
 

@@ -16,13 +16,13 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
-import { loadSettings, forgetSettings } from "../../../../settings/load.mjs";
-import { currentConnectors, forgetConnectors } from "../../../../connectors/registry.mjs";
-import { ConnectorError } from "../../../../connectors/errors.mjs";
-import messagingContract from "../../../../connectors/contracts/messaging.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
+import { loadSettings, forgetSettings } from "../../../../settings/load.ts";
+import { currentConnectors, forgetConnectors } from "../../../../connectors/registry.ts";
+import { ConnectorError } from "../../../../connectors/errors.ts";
+import messagingContract from "../../../../connectors/contracts/messaging.ts";
 
 /* The network guard: on before anything connects. */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -52,7 +52,7 @@ net.Socket.prototype.connect = function guarded(...args) {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "../../../routes/outreach");
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 const FIXTURE_SETTINGS = path.resolve(HERE, "../../../../connectors/fixtures/settings.yaml");
 const LENA = "member-lena";
 const DRAFTS = ["draft-matheo", "draft-ines", "draft-pieter-jan"];
@@ -154,10 +154,10 @@ describe("send-message through the messaging connector of the settings", () => {
   });
 
   it("the send route names no vendor's connector: it reaches messaging through the registry", () => {
-    const route = readFileSync(path.join(ROUTES, "actions.mjs"), "utf8");
-    const usecase = readFileSync(path.resolve(HERE, "../send-drafts.mjs"), "utf8");
-    assert.doesNotMatch(route, /connectors\/messaging\//, "actions.mjs imports a messaging connector's own files");
-    assert.match(route, /connectors\/registry\.mjs/, "actions.mjs loads the connector through the registry");
+    const route = readFileSync(path.join(ROUTES, "actions.ts"), "utf8");
+    const usecase = readFileSync(path.resolve(HERE, "../send-drafts.ts"), "utf8");
+    assert.doesNotMatch(route, /connectors\/messaging\//, "actions.ts imports a messaging connector's own files");
+    assert.match(route, /connectors\/registry\.ts/, "actions.ts loads the connector through the registry");
     assert.doesNotMatch(usecase, /unipile/i);
   });
 

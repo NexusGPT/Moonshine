@@ -1,9 +1,9 @@
-/* GET /api/v3/boot/app on the real start (node server/server.mjs, the shipped settings: local sign-in, the fixture CRM and
+/* GET /api/v3/boot/app on the real start (node server/server.ts, the shipped settings: local sign-in, the fixture CRM and
    messaging connectors), with the test opening on (MOONSHINE_TEST_HOOKS=1) so its journal shows every connector call.
    - With no session: the settings' words, brand and the connectors' own names and labels; no view, no channel; 5 requests
      make 0 connector calls.
    - With a session: the views and the channels are there; 5 requests make the describing calls once per connector (kept a
-     short time in the server's memory, boot.mjs DESCRIBE_KEEP_MS).
+     short time in the server's memory, boot.ts DESCRIBE_KEEP_MS).
    A free port of its own; a scratch database ms_scratch_copysrv_b<pid>_<hex> made from DATABASE_URL (the start applies its
    steps), dropped at the end. Invented e-mail at example.com. */
 
@@ -15,12 +15,12 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 let name,
   child,
   base,

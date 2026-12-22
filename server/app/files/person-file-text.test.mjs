@@ -1,6 +1,6 @@
 // POST /api/v3/copy/person/file/text { id } (a POST since it may call the parser service and keep its answer: a GET that a foreign page
 // could trigger does neither) through the real router over HTTP, a FAKE parser service started here (adapters/file-parser/
-// tests/fake-parser.mjs), invented people and invented files written through person-files.mjs savePersonFile. A scratch database made and
+// tests/fake-parser.mjs), invented people and invented files written through person-files.ts savePersonFile. A scratch database made and
 // dropped by the test (tests/scratch-db.mjs). Each case asserts what the caller gets AND what the fake service received.
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -10,11 +10,11 @@ import path from "node:path";
 import http from "node:http";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { makeScratch, captureConsole } from "./scratch-db.mjs";
-import { ensureCrmCopy, ensureState } from "../crm-copy/schema.mjs";
-import { createAppRouter } from "../router.mjs";
-import * as PF from "./person-files.mjs";
-import * as PT from "./person-file-text.mjs";
+import { makeScratch, captureConsole } from "./scratch-db.ts";
+import { ensureCrmCopy, ensureState } from "../crm-copy/schema.ts";
+import { createAppRouter } from "../router.ts";
+import * as PF from "./person-files.ts";
+import * as PT from "./person-file-text.ts";
 import { parseFile, URL_VAR, TOKEN_VAR } from "../../../connectors/file-reading/address/lib/index.mjs";
 import {
   startFakeParser,
@@ -23,7 +23,7 @@ import {
   resultOf
 } from "../../../connectors/file-reading/address/lib/tests/fake-parser.mjs";
 import { SHAPES, assertShape } from "../crm-copy/read/tests/_call.mjs";
-import { portOf } from "../../port-of.mjs";
+import { portOf } from "../../port-of.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
 const SERVER = path.resolve(APP, "..");
@@ -105,9 +105,9 @@ before(async () => {
   await ensureCrmCopy(db);
   await ensureState(db);
   root = fs.mkdtempSync(path.join(os.tmpdir(), "person-file-text-root-"));
-  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.mjs"), path.join(root, "crm-copy.mjs"));
+  fs.symlinkSync(path.join(APP, "routes/v3/crm-copy.ts"), path.join(root, "crm-copy.ts"));
   const router = await createAppRouter({ db, twin: false, roots: [root] });
-  assert.deepEqual(router.report().failed, [], "crm-copy.mjs loads");
+  assert.deepEqual(router.report().failed, [], "crm-copy.ts loads");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
@@ -373,7 +373,7 @@ test("P8 only the copy's route file imports the new modules; no score, search or
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
         if (e.name !== "node_modules") walk(p);
-      } else if (/\.m?js$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && !/\/tests?\//.test(p)) files.push(p);
+      } else if (/\.(ts|m?js)$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && !/\/tests?\//.test(p)) files.push(p);
     }
   };
   walk(SERVER);
@@ -389,7 +389,7 @@ test("P8 only the copy's route file imports the new modules; no score, search or
     })
   );
   for (const target of [
-    path.join(here, "person-file-text.mjs"),
+    path.join(here, "person-file-text.ts"),
     path.resolve(SERVER, "../connectors/file-reading/address/lib/index.mjs")
   ]) {
     const direct = [...importsOf]
@@ -398,7 +398,7 @@ test("P8 only the copy's route file imports the new modules; no score, search or
       .sort();
     assert.deepEqual(
       direct,
-      ["routes/v3/crm-copy.mjs"],
+      ["routes/v3/crm-copy.ts"],
       `${path.relative(APP, target)}: only the copy's route file imports it`
     );
     const reach = new Set([target]);
@@ -413,9 +413,7 @@ test("P8 only the copy's route file imports the new modules; no score, search or
     reach.delete(target);
     for (const f of [...reach].map(x => path.relative(APP, x)))
       assert.ok(
-        !/(score|search|similar|judge|reasons|write-message|_ai-|ai\.mjs|ai-|jobs\/|campaign|outreach|sequence)/.test(
-          f
-        ),
+        !/(score|search|similar|judge|reasons|write-message|_ai-|ai\.ts|ai-|jobs\/|campaign|outreach|sequence)/.test(f),
         `${f} scores, searches or runs an AI task and reaches ${path.relative(APP, target)}`
       );
   }

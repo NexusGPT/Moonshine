@@ -1,6 +1,6 @@
 # check-keywords
 
-Reviews the core of a people search term by term: keep, or drop with one reason. It replaces the setting `ATLAS_TASK_CORE_CHECK_ID` (the seed's core-check task); the route that calls it is `server/app/routes/v3/_ai-core-check.mjs`.
+Reviews the core of a people search term by term: keep, or drop with one reason. It replaces the setting `ATLAS_TASK_CORE_CHECK_ID` (the seed's core-check task); the route that calls it is `server/app/routes/v3/_ai-core-check.ts`.
 
 | File | What it holds |
 |---|---|

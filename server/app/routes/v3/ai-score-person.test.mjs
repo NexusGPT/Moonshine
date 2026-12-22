@@ -1,10 +1,10 @@
 // node --test ai-score-person.test.mjs : POST /api/v3/ai/score-person against a FAKE step runner (no AI call).
-// Every person is invented. AI_ROUTE_FILE=<path> tests another copy of ai.mjs.
+// Every person is invented. AI_ROUTE_FILE=<path> tests another copy of ai.ts.
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { startFake, useFake, loadRoutes, call, envelope, STEPS } from "./_ai-fake-runner.mjs";
-import { STEP_TIMING } from "./ai.mjs";
-import { StepError } from "../../../ai/step.mjs";
+import { startFake, useFake, loadRoutes, call, envelope, STEPS } from "./_ai-fake-runner.ts";
+import { STEP_TIMING } from "./ai.ts";
+import { StepError } from "../../../ai/step.ts";
 
 const NAME = "score-person";
 const PERSON = {

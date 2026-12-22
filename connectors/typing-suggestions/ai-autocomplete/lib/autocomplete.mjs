@@ -1,5 +1,5 @@
 /* The client of Intent-1 (ai-autocomplete.com, by magicx): which search fields a typed sentence names, and the words it
-   suggests. Used by the connector (../index.mjs); the core route POST /api/v3/autocomplete (server/app/routes/v3/autocomplete.mjs)
+   suggests. Used by the connector (../index.mjs); the core route POST /api/v3/autocomplete (server/app/routes/v3/autocomplete.ts)
    reaches it only through the connector. Cut from the older app's sentence route (docs/RENAME-MAP.md:44).
 
    The service:
@@ -39,9 +39,9 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { ConnectorError, messageOf } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError, messageOf } from "../../../../server/connectors/errors.ts";
 
-/** @import { Env } from "../../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Env } from "../../../../server/connectors/contracts/_shapes.ts" */
 /** One piece the service read from the typed text; each part is checked as it is used. @typedef {{ type?: unknown, text?: unknown, value?: unknown, state?: unknown, source?: unknown }} Segment */
 /** What /api/suggest answers: only the parts read here. @typedef {{ data?: { input?: Segment[], suggestions?: (string | Segment)[] } } | null | undefined} Answer */
 /** The credentials of one call, or why there are none. @typedef {{ kind: "recorded", bearer: string, secrets: string[] } | { kind: "public", bearer: string, secrets: string[] }

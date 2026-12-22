@@ -2,7 +2,7 @@
 // Meaning: every kind of record the app stores has exactly one schema, and no schema describes a record that does
 // not exist. The list of records is what the database steps make (server/app/migrations/sql/*.up.sql, read in name
 // order: a table a later step drops or renames counts as its last state), plus the ledger the steps' runner makes
-// (server/app/migrations/runner.mjs, LEDGER_SQL).
+// (server/app/migrations/runner.ts, LEDGER_SQL).
 // THE NAMING RULE: a schema key names its table with each "-" written "_" (key 'member-industry' <-> table
 // member_industry); no plural form is used. The schemas are the keys of RECORD_SCHEMAS and TECHNICAL_SCHEMAS.
 // Every name the rule does not link is in EXCEPTIONS below, by hand, with its reason.
@@ -27,7 +27,7 @@ export function stepTables(migrationsDir: string) {
       }
     }
   };
-  const runner = readFileSync(join(migrationsDir, "runner.mjs"), "utf8");
+  const runner = readFileSync(join(migrationsDir, "runner.ts"), "utf8");
   const ledger = /LEDGER_SQL = `([^`]*)`/.exec(runner);
   if (ledger) read(ledger[1]);
   const sqlDir = join(migrationsDir, "sql");
@@ -53,7 +53,7 @@ export const EXCEPTIONS = [
   { table: "session", kind: "not a record", reason: "the sign-in library's sessions (step 0008)" },
   { table: "user", kind: "not a record", reason: "the sign-in library's users (step 0008)" },
   { table: "verification", kind: "not a record", reason: "the sign-in library's verification tokens (step 0008)" },
-  { table: "app_migration", kind: "not a record", reason: "the steps' own bookkeeping (runner.mjs LEDGER_SQL)" },
+  { table: "app_migration", kind: "not a record", reason: "the steps' own bookkeeping (runner.ts LEDGER_SQL)" },
   {
     table: "app_state",
     kind: "not a record",

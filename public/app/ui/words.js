@@ -203,7 +203,7 @@ export function start() {
       replies: false,
       searchContact: false
     };
-    /* whether the messaging connection sends for real now (its live(), boot.mjs app.messaging.live); null when not known */
+    /* whether the messaging connection sends for real now (its live(), boot.ts app.messaging.live); null when not known */
     const live = app.messaging && typeof app.messaging.live === "boolean" ? app.messaging.live : null;
     for (const k of Object.keys(SBASE)) {
       const g = given[k];
@@ -215,11 +215,11 @@ export function start() {
       });
     }
     APPSERVICE.live = live;
-    /* whether the messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns) */
+    /* whether the messaging connection runs each sequence as its own campaign (boot.ts app.messaging.campaigns) */
     APPSERVICE.campaigns = !!(app.messaging && app.messaging.campaigns === true);
-    /* whether the messaging connection answers a conversation of the Inbox itself (boot.mjs app.messaging.replies) */
+    /* whether the messaging connection answers a conversation of the Inbox itself (boot.ts app.messaging.replies) */
     APPSERVICE.replies = !!(app.messaging && app.messaging.replies === true);
-    /* whether the people search gives a found person's e-mail and phone on a click (boot.mjs app.search.contact) */
+    /* whether the people search gives a found person's e-mail and phone on a click (boot.ts app.search.contact) */
     APPSERVICE.searchContact = !!(app.search && app.search.contact === true);
   })();
 }

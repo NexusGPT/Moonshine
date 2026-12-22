@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { mountWindow } from "../window-harness.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));

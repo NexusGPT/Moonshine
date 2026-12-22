@@ -2,9 +2,9 @@
 
 These rules outrank every lane brief. Each rule has an id; `node scripts/check-policies.mjs` runs one check per rule
 and prints one PASS or FAIL line per rule (`--rule <id>` for one; `--root <folder>` to check another copy). It exits 1
-when one fails. The connector contracts are in `server/connectors/contracts/<kind>.mjs` (guides: `docs/connectors/`);
+when one fails. The connector contracts are in `server/connectors/contracts/<kind>.ts` (guides: `docs/connectors/`);
 the AI step contract is `docs/ai-steps.md`; the settings file is `moonshine.settings.yaml` (schema:
-`server/settings/schema.mjs`).
+`server/settings/schema.ts`).
 
 ## Rule: encoding
 
@@ -39,7 +39,7 @@ Check: the text of the line is in exactly one file of `public/`, `server/` and `
 ## Rule: dry-run
 
 A message not sent because real sending is off shows the dry-run text: `DRY_RUN_TEXT` of
-`server/connectors/contracts/messaging.mjs`, one constant.
+`server/connectors/contracts/messaging.ts`, one constant.
 Check: its text is in exactly one file of `public/`, `server/` and `connectors/`.
 
 ## Rule: error-words
@@ -47,7 +47,7 @@ Check: its text is in exactly one file of `public/`, `server/` and `connectors/`
 A route answers an error with one of these codes (the router's `ERROR_STATUS`, plus `upgrade-required` of the state
 route): `invalid`, `unauthenticated`, `forbidden`, `not-found`, `conflict`, `refused`, `unavailable`, `internal`,
 `upgrade-required`. A screen shows its own error state for each, in words; it never shows a raw message of a
-connector. Connectors throw `ConnectorError` with the words of `server/connectors/errors.mjs`. An empty list says what
+connector. Connectors throw `ConnectorError` with the words of `server/connectors/errors.ts`. An empty list says what
 is empty and what to do, in words.
 Check: every `ctx.fail("<code>"` and every `code: "<code>"` of `server/app/routes/**` (tests left out) is in the list.
 
@@ -71,12 +71,12 @@ files the test lanes own in `docs/lane-dag.json`; no journey is in two ranges; e
 ## Rule: signatures
 
 - Job function: `run(name) -> Promise<{ ok: boolean, note?: string }>`; the timer of the settings calls it
-  (`server/connectors/contracts/scheduled-jobs.mjs`).
+  (`server/connectors/contracts/scheduled-jobs.ts`).
 - Contact-rules reader: `contactRules({ db, settings }) -> Promise<{ daysBetweenContacts, maxOpenNeedsPerPerson,
-  contactOwnClientsPeople, from }>` in `server/app/rules/contact-rules.mjs`: the team's rules (`x.team`), else the first
+  contactOwnClientsPeople, from }>` in `server/app/rules/contact-rules.ts`: the team's rules (`x.team`), else the first
   values of the settings (`from`: "team" or "settings").
 - Key precedence: a key typed on the Connections screen wins over the environment's copy; the card names the source
-  (`keyFor` of `server/connectors/keys.mjs`). A key is never in the settings file or in a connector folder.
+  (`keyFor` of `server/connectors/keys.ts`). A key is never in the settings file or in a connector folder.
 Check: the scheduled-jobs contract test passes on the fixture timer and its job runs through `run(name)`;
 `contactRules` is a function of one argument; `keyFor` answers the typed key first.
 

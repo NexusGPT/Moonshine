@@ -1,6 +1,6 @@
 # The Scheduled jobs connector (kind `scheduled-jobs`)
 
-A Scheduled jobs connector is the folder `connectors/scheduled-jobs/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`scheduled-jobs: <name>`). Its contract is `server/connectors/contracts/scheduled-jobs.mjs` (zod shapes); this guide is written from it.
+A Scheduled jobs connector is the folder `connectors/scheduled-jobs/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`scheduled-jobs: <name>`). Its contract is `server/connectors/contracts/scheduled-jobs.ts` (zod shapes); this guide is written from it.
 
 The job function signature: run(name) -> Promise<{ ok: boolean, note?: string }>. The timer calls run(name) for each job when it is due, every everyMinutes; stop() stops every timer the connector started.
 
@@ -28,7 +28,7 @@ stop every timer this connector started.
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

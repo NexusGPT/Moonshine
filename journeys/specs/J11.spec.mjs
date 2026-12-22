@@ -107,7 +107,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
   }));
   const DISTINCT = new Set([...ghentPeople.map(p => p.id), ...crmLines.map(l => l.id)]).size; // the people found, each counted once (M17, ruling of 9 December 2026)
   // the Ghent search as the page's writer stores a search with a sentence (screen.js addRead): way and text, at (the time it was made, from
-  // which "every n months" counts) and its fields; the searches job (server/app/schedule/searches.mjs) searches with these fields
+  // which "every n months" counts) and its fields; the searches job (server/app/schedule/searches.ts) searches with these fields
   // its criteria confirmed as the page keeps a confirmation (data.js confirmSearch: ok = { at, by }), so Run now runs it at once (J11.3)
   const OK = { at: "2026-12-01T09:00:00.000Z", by: "" };
   const sentence = {
@@ -256,7 +256,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await expect(rowOf(page, GHENT).getByText(/3 months/), M).toBeVisible(); // reload check
     expect(JSON.stringify((await storedSearch(GHENT))?.sched ?? ""), M).toMatch(/3.*month|month.*3/i);
     expect(JSON.stringify((await storedSearch(GHENT)) ?? ""), M).toContain("12:00");
-    // the timer is the server's job "searches" (server/app/schedule/index.mjs JOB_NAMES): with the clock at the search's next time, it starts the run
+    // the timer is the server's job "searches" (server/app/schedule/index.ts JOB_NAMES): with the clock at the search's next time, it starts the run
     await app.clock.set("2027-03-01T12:05:00");
     await app.clock.runJob("searches");
     await expect.poll(runDocs, { message: M, timeout: 20000 }).toBeGreaterThan(5);

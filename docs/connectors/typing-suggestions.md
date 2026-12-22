@@ -1,6 +1,6 @@
 # The Typing suggestions connector (kind `typing-suggestions`)
 
-A Typing suggestions connector is the folder `connectors/typing-suggestions/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`typing-suggestions: <name>`). Its contract is `server/connectors/contracts/typing-suggestions.mjs` (zod shapes); this guide is written from it.
+A Typing suggestions connector is the folder `connectors/typing-suggestions/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`typing-suggestions: <name>`). Its contract is `server/connectors/contracts/typing-suggestions.ts` (zod shapes); this guide is written from it.
 
 suggest() answers up to ten words for the text typed in a field.
 
@@ -21,7 +21,7 @@ up to ten suggestions for the text typed in a field.
 
 ## Errors
 
-A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with one of these codes:
 
 - `not-connected`: the connector has no key or no sign-in yet: open Connections
 - `refused`: the outside service refused the key or the request

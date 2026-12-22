@@ -43,7 +43,7 @@ export const factorLevels = (levels, setBy = "member", weights = {}) =>
 /** A mark with an invented profile line (null for `not stated`). */
 export const mark = (
   /** @type {string} */ criterionId,
-  /** @type {import("../must-have-contradicted.mjs").Mark["status"]} */ status
+  /** @type {import("../must-have-contradicted.ts").Mark["status"]} */ status
 ) => ({
   criterionId,
   status,
@@ -53,7 +53,7 @@ export const mark = (
 /** A plain person for rankNeed: no client job, no notice, no message. */
 export const plainPerson = (
   /** @type {string} */ id,
-  /** @type {Partial<import('../../ranking/rank-need.mjs').PersonInput>} */ over = {}
+  /** @type {Partial<import('../../ranking/rank-need.ts').PersonInput>} */ over = {}
 ) => ({
   id,
   experiences: [{ title: "Contract Manager", company: "Invented Fennimoor BV", endDate: null }],

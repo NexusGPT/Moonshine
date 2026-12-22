@@ -3,9 +3,9 @@
    Run: node --test server/connectors/contract-tests/run.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runContract, passesNotConnected } from "./run.mjs";
-import { ConnectorError } from "../errors.mjs";
-import email from "../contracts/email.mjs";
+import { runContract, passesNotConnected } from "./run.ts";
+import { ConnectorError } from "../errors.ts";
+import email from "../contracts/email.ts";
 
 const failed = results => results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`);
 

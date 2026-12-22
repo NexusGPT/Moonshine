@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portOf } from "../../../../../../server/port-of.mjs";
+import { portOf } from "../../../../../../server/port-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
@@ -19,7 +19,7 @@ const { executeTool } = await import(
 );
 const { createCrmPort, wireCrmExecute } = await import(pathToFileURL(path.join(CRM, "select.mjs")).href);
 const { createCopyCaller, CopyError } = await import(
-  pathToFileURL(path.resolve(ADAPTER, "../../../../../server/app/crm-copy/call.mjs")).href
+  pathToFileURL(path.resolve(ADAPTER, "../../../../../server/app/crm-copy/call.ts")).href
 );
 
 const FIRST = "first-test-key-4c1d";

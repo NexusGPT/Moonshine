@@ -1,4 +1,4 @@
-/* The real server (server/server.mjs) as a child process on a free port of its own (identity/tests/start-server.mjs: the
+/* The real server (server/server.ts) as a child process on a free port of its own (identity/tests/start-server.mjs: the
    system gives the port, and the start goes again on another one when another process took it first).
    The stream route asks the identity part who is calling, and that part reads the database.
    DATABASE_URL unset: the router loads the stream route file without failure, nobody gets 401,
@@ -30,7 +30,7 @@ function boot(extraEnv) {
   delete env.PORT;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
   let srv = null;
-  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then(
+  const ready = startServer({ serverFile: path.join(REPO, "server/server.ts"), root: REPO, env, waitMs: 20_000 }).then(
     x => {
       srv = x;
       BASE = x.base;
@@ -41,7 +41,7 @@ function boot(extraEnv) {
 }
 
 test("the real server loads the stream route and serves it on the twin", { timeout: 40_000 }, async () => {
-  // The test person needs both switches: APP_TWIN=1 and the test opening MOONSHINE_TEST_HOOKS=1 (server/app/identity/test-opening.mjs).
+  // The test person needs both switches: APP_TWIN=1 and the test opening MOONSHINE_TEST_HOOKS=1 (server/app/identity/test-opening.ts).
   const s = boot({ DATABASE_URL: undefined, APP_TWIN: "1", MOONSHINE_TEST_HOOKS: "1" });
   try {
     await s.ready;

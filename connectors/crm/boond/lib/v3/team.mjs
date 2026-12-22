@@ -9,7 +9,7 @@
                  me (true on the caller's own line, else false) }
    No email leaves this read (lane team-no-email): CRM's email1 is read only to find the caller. `me` is true on at most
    ONE person: the one whose email1 (trimmed, case ignored) equals `callerEmail`, the email of the caller's SESSION
-   (routes/v3/crm.mjs passes resolveCaller's email, never a query or a body). No caller email: nobody is me. Two or
+   (routes/v3/crm.ts passes resolveCaller's email, never a query or a body). No caller email: nobody is me. Two or
    more people with that email: the first by id is me (both ids numbers: as numbers; else as text), and one log line
    gives the count only.
    Team:       { id (the director's id), partnerId (the same id), name (the director's first and last name), members: [ids] }

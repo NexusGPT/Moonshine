@@ -1,7 +1,7 @@
 /* The invitation of a local installation (option 1): the team lead's add-member takes an e-mail; the member row is the
    pending invitation (identity = the lower-cased e-mail, identity_kind "local-pending", which no session matches); the
    sign-in connector's invitation check (mayJoin) reads such a row; the first sign-in of an account with that e-mail binds
-   the row to the account. Run in-process with the start's own request handler (gate.mjs) and the local sign-in
+   the row to the account. Run in-process with the start's own request handler (gate.ts) and the local sign-in
    connector, on a scratch database ms_scratch_coreid_i<pid>_<hex> made from DATABASE_URL and dropped at the end.
    Invented names, e-mails at example.com. */
 
@@ -12,18 +12,18 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { createAppRouter } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../signin.mjs";
-import { createRequestHandler } from "../gate.mjs";
-import { invitationCheck } from "../invitations.mjs";
-import { readPersonByIdentity } from "../person-query.mjs";
+import { createAppRouter } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../signin.ts";
+import { createRequestHandler } from "../gate.ts";
+import { invitationCheck } from "../invitations.ts";
+import { readPersonByIdentity } from "../person-query.ts";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-6631!";
 
 let adminUrl, scratch, url, db, raw, server, base, local, lead, teamId;

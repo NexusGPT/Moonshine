@@ -1,6 +1,6 @@
 /* No door: once the start has handed over a sign-in connector (useSignIn), no header, query, other cookie or
    environment name gives an identity; only a session of that connector does. The test identity (twin) needs the
-   four guards of test-opening.mjs. No database: the route of fixtures/whoami answers the caller.
+   four guards of test-opening.ts. No database: the route of fixtures/whoami answers the caller.
    Connector: the contract's fixture sign-in connector (server/connectors/fixtures/sign-in/, invented person). */
 
 import { test, before, after } from "node:test";
@@ -9,12 +9,12 @@ import http from "node:http";
 import { Socket } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAppRouter } from "../../router.mjs";
-import { fakeDatabase } from "../../db/fake-database.mjs";
-import { useSignIn, SESSION_COOKIE } from "../signin.mjs";
-import { twinSessionCookie } from "../twin-session.mjs";
+import { createAppRouter } from "../../router.ts";
+import { fakeDatabase } from "../../db/fake-database.ts";
+import { useSignIn, SESSION_COOKIE } from "../signin.ts";
+import { twinSessionCookie } from "../twin-session.ts";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "fixtures", "whoami");
 const PATH = "/api/screens/zz-whoami";
@@ -121,7 +121,7 @@ test("the twin's identity is refused to a forwarded request (x-forwarded-for, fo
 });
 
 test("a failure of the sign-in connector answers 503 with a plain sentence, never the database's own words", async () => {
-  const { createRequestHandler } = await import("../gate.mjs");
+  const { createRequestHandler } = await import("../gate.ts");
   const broken = {
     ...fixture,
     sessionOf: async () => {

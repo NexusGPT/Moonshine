@@ -5,9 +5,9 @@ import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { ApiError, ERROR_STATUS } from "../../router.mjs";
-/** @import { Ctx } from "../../router.mjs" */
-import { routes } from "./crm.mjs";
+import { ApiError, ERROR_STATUS } from "../../router.ts";
+/** @import { Ctx } from "../../router.ts" */
+import { routes } from "./crm.ts";
 import { wireCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { readPeople } from "../../../../src/contracts/crm-connector.ts";
 

@@ -1,13 +1,13 @@
 /* Contract tests of the outreach part, against the REAL router over HTTP (port 0, the port it got read back) on a scratch
    database `ms_scratch_core_messaging_outreach_<pid>_<hex>` (created, migrated, seeded with state J22, dropped).
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/outreach/tests/outreach.test.mjs
-   AI: the step write-message runs through server/ai/step.mjs runStep with the invented runner of
+   AI: the step write-message runs through server/ai/step.ts runStep with the invented runner of
    _write-message-double.mjs, or the fixture settings' runner; no model and no outside address.
    Unipile: never called; every send is a dry run and outboundSendCount() must stay 0. */
 
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-/** @import { Queryable } from "../../../db/database.mjs" */
+/** @import { Queryable } from "../../../db/database.ts" */
 import http from "node:http";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -15,21 +15,21 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { createDatabase } from "../../../db/index.mjs";
-import { createAppRouter } from "../../../router.mjs";
-import { loadState } from "../../../seed/index.mjs";
+import { createDatabase } from "../../../db/index.ts";
+import { createAppRouter } from "../../../router.ts";
+import { loadState } from "../../../seed/index.ts";
 import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.mjs";
 import { startWriteMessageDouble } from "./_write-message-double.mjs";
-import { StepError, promptText } from "../../../../ai/step.mjs";
-import { useStepRunner } from "../write-step.mjs";
-import { readOutreach } from "../read-outreach.mjs";
-import { readOutreachSend } from "../read-outreach-send.mjs";
-import { withSignature } from "../write-drafts.mjs";
+import { StepError, promptText } from "../../../../ai/step.ts";
+import { useStepRunner } from "../write-step.ts";
+import { readOutreach } from "../read-outreach.ts";
+import { readOutreachSend } from "../read-outreach-send.ts";
+import { withSignature } from "../write-drafts.ts";
 import { writeMessageInputSchema } from "../../../../../src/contracts/screens/api-outreach.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "../../../routes/outreach");
-const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.ts");
 const FIXTURE_SETTINGS = path.resolve(HERE, "../../../../connectors/fixtures/settings.yaml");
 const startNexus = (opts = {}) => startWriteMessageDouble(opts);
 const LENA = "member-lena";

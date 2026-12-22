@@ -9,9 +9,9 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import create, { TOOL_VAR, CREDENTIAL_VAR, inputOfSearch } from "./index.mjs";
 import { replay, REPLIES } from "./lib/recorded.mjs";
-import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import { portOf } from "../../../server/port-of.mjs";
-import { el, input } from "../../../server/page-of.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import { portOf } from "../../../server/port-of.ts";
+import { el, input } from "../../../server/page-of.ts";
 
 const KEY = "invented-nexus-key-0042";
 const quiet = async fn => {

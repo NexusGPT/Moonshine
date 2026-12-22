@@ -1,6 +1,6 @@
 /* Every route is closed: every route the server registers (the route files of server/app/routes/** and
    server/app/proofs/**, read the way the router reads them) is asked with no session through the request handler
-   of the start (gate.mjs createRequestHandler, the one server/server.mjs uses), with the sign-in connector of a
+   of the start (gate.ts createRequestHandler, the one server/server.ts uses), with the sign-in connector of a
    start handed over (the contract's fixture). Each must answer 401, except the short allow list below.
    A new open route fails this test until it is written in ALLOWED here.
    The test opening's addresses (/api/test-hooks and below): this file runs with the opening OFF, where their route file
@@ -18,15 +18,15 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.mjs";
-import { createDatabase } from "../../db/index.mjs";
-import { useSignIn } from "../signin.mjs";
-import { createRequestHandler } from "../gate.mjs";
+import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.ts";
+import { createDatabase } from "../../db/index.ts";
+import { useSignIn } from "../signin.ts";
+import { createRequestHandler } from "../gate.ts";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
+const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 
 /** The routes answered before a sign-in. Each line: why it may be open. */
 const ALLOWED = new Map([
@@ -48,7 +48,7 @@ function routeFiles(dir) {
   for (const n of readdirSync(dir)) {
     const p = path.join(dir, n);
     if (statSync(p).isDirectory()) out.push(...routeFiles(p));
-    else if (n.endsWith(".mjs") && !n.startsWith("_") && !n.endsWith(".test.mjs")) out.push(p);
+    else if (/\.(ts|mjs)$/.test(n) && !n.startsWith("_") && !n.endsWith(".test.mjs")) out.push(p);
   }
   return out;
 }
@@ -153,7 +153,7 @@ test("every route the server registers answers 401 with no session, except the a
 });
 
 test("the start's request handler holding no sign-in connector answers 401 on a closed route, whatever headers come", async () => {
-  useSignIn(null); // an in-process router's caller.mjs would read the headers below
+  useSignIn(null); // an in-process router's caller.ts would read the headers below
   try {
     const app = await createAppRouter({ db, twin: false });
     const bare = createRequestHandler({ app, signIn: null });

@@ -1,6 +1,6 @@
 /* The timer of the scheduled-jobs connector "timer", cut from the starter's job scheduler (its 1 s tick that never
    throws out of the interval, its stale-run rule) and fitted to the scheduled-jobs contract
-   (server/connectors/contracts/scheduled-jobs.mjs): run(name) -> Promise<{ ok, note? }>.
+   (server/connectors/contracts/scheduled-jobs.ts): run(name) -> Promise<{ ok, note? }>.
 
    Due times: a job of everyMinutes is due at each multiple of its period counted from 1970-01-01 00:00 UTC
    (everyMinutes 60: on the hour; 1440: at midnight UTC), the same moments in every process. The first due time is the
@@ -21,12 +21,12 @@
      now       the clock (Date.now); holder: the name of this process in the lease (pid and a random part) */
 
 import { randomBytes } from "node:crypto";
-import scheduledJobs, { jobResult } from "../../../../server/connectors/contracts/scheduled-jobs.mjs";
-import { ConnectorError, codeOf, messageOf } from "../../../../server/connectors/errors.mjs";
-import { STATE_SQL } from "../../../../server/app/crm-copy/schema.mjs";
+import scheduledJobs, { jobResult } from "../../../../server/connectors/contracts/scheduled-jobs.ts";
+import { ConnectorError, codeOf, messageOf } from "../../../../server/connectors/errors.ts";
+import { STATE_SQL } from "../../../../server/app/crm-copy/schema.ts";
 
 /** One job of the timer. @typedef {{ name: string, everyMinutes: number }} Job */
-/** What start() is given. @typedef {{ jobs: Job[], run: (name: string) => Promise<import("../../../../server/connectors/contracts/scheduled-jobs.mjs").JobResult> }} StartInput */
+/** What start() is given. @typedef {{ jobs: Job[], run: (name: string) => Promise<import("../../../../server/connectors/contracts/scheduled-jobs.ts").JobResult> }} StartInput */
 /** The lease document of one due time. @typedef {{ due: number, holder: string, state: "running" | "done" | "failed", leasedAt: number, until: number, finishedAt?: number, note?: string }} Lease */
 /** The part of the database the timer uses. @typedef {{ query: <R extends { [column: string]: unknown }>(text: string, params?: unknown[]) => Promise<{ rows: R[], rowCount?: number | null }> }} Pg */
 

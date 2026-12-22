@@ -1,4 +1,4 @@
-/* The icon reader of a company's own web site (moved here from server/app/routes/v3/icon.mjs, the seed's icon route),
+/* The icon reader of a company's own web site (moved here from server/app/routes/v3/icon.ts, the seed's icon route),
    fitted to the company-logos contract: a picture is png, jpg or webp (an ICO file gives its PNG picture, when it holds
    one); GIF, SVG and a bitmap-only ICO are no picture.
 

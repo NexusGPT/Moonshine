@@ -21,7 +21,7 @@ test("pnpm test runs the brand's, the sample data's and the root scripts' tests"
 
 test("every file a script line names exists", () => {
   for (const [name, line] of Object.entries(scripts)) {
-    for (const f of line.split(/\s+/).filter(w => /^[\w./-]+\.(mjs|js)$/.test(w)))
+    for (const f of line.split(/\s+/).filter(w => /^[\w./-]+\.(ts|mjs|js)$/.test(w)))
       assert.ok(existsSync(path.join(ROOT, f)), `${name}: ${f}`);
   }
 });

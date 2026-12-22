@@ -1,6 +1,6 @@
 // node --test server/app/routes/v3/ai-search-required.test.mjs : the required and offered keyword groups of the two routes that answer
 // searchFields require 1 group, write-search's fields 3; the others are offered in key.more. Through the app's router over HTTP, both AI
-// steps faked by the FAKE step runner of _ai-fake-runner.mjs (no AI call). Invented texts only.
+// steps faked by the FAKE step runner of _ai-fake-runner.ts (no AI call). Invented texts only.
 // AI_ROUTE_FILE / WRITE_SEARCH_ROUTE_FILE=<absolute path> test another copy (beside this file, its name starting with "_").
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -9,13 +9,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startFake, useFake, envelope, STEPS, SEARCH_STEP } from "./_ai-fake-runner.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { startFake, useFake, envelope, STEPS, SEARCH_STEP } from "./_ai-fake-runner.ts";
+import { portOf } from "../../../port-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const AI_FILE = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.mjs");
-const WS_FILE = process.env.WRITE_SEARCH_ROUTE_FILE || path.join(HERE, "ai-write-search.mjs");
-const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.mjs")).href);
+const AI_FILE = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.ts");
+const WS_FILE = process.env.WRITE_SEARCH_ROUTE_FILE || path.join(HERE, "ai-write-search.ts");
+const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../router.ts")).href);
 
 const TEXT =
   "Invented job: a bid manager in Ghent for tenders, public procurement, BIM, rail and cost control, French required.";
@@ -63,8 +63,8 @@ let fake, server, base, root;
 before(async () => {
   fake = await startFake();
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-required-root-"));
-  fs.symlinkSync(AI_FILE, path.join(root, "ai.mjs"));
-  fs.symlinkSync(WS_FILE, path.join(root, "ai-write-search.mjs"));
+  fs.symlinkSync(AI_FILE, path.join(root, "ai.ts"));
+  fs.symlinkSync(WS_FILE, path.join(root, "ai-write-search.ts"));
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "the route files load in the router");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));

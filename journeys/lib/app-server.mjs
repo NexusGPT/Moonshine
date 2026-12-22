@@ -1,4 +1,4 @@
-/* Starts the app (server/server.mjs of a repository copy) on a scratch database, in the pages' sample
+/* Starts the app (server/server.ts of a repository copy) on a scratch database, in the pages' sample
    mode: no test person, APP_TWIN off. Waits until /api/healthz answers, stops by the pid it started. */
 
 import { spawn } from "node:child_process";
@@ -39,7 +39,7 @@ export async function startApp({ root, databaseUrl, port, logFile, env = {} }) {
   const childEnv = { ...process.env, MOONSHINE_SQL_LOG: "1", ...env, PORT: String(port), DATABASE_URL: databaseUrl };
   if (env.APP_TWIN !== "1") delete childEnv.APP_TWIN; // no test identity unless the caller asks for it (runner part L3, the fixture way)
   delete childEnv.NODE_ENV;
-  const child = spawn(process.execPath, [path.join(root, "server/server.mjs")], {
+  const child = spawn(process.execPath, [path.join(root, "server/server.ts")], {
     cwd: root,
     env: childEnv,
     stdio: ["ignore", fd, fd]

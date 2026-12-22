@@ -23,7 +23,7 @@
    Exit codes: 0 ok (schema diff: equal) · 1 a refusal, a failure or a schema difference · 2 bad usage or a refused target. */
 
 import { createRequire } from "node:module";
-import { checkTarget, listScripts, MigrationError, LEDGER_SQL } from "../server/app/migrations/runner.mjs";
+import { checkTarget, listScripts, MigrationError, LEDGER_SQL } from "../server/app/migrations/runner.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 

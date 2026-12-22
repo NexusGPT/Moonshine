@@ -1,8 +1,8 @@
 /* A person's own accounts (x.connections) are that person's alone: two invented people on one scratch database.
    Ana connects her messaging account, the hourly check finds it stopped; Bo's page then reads no own document at all
    (nothing connected, no stop), an older shared row under the bare key is never answered, and the Team screen's route gives
-   each member two states and no e-mail, from the member's connection rows. The handlers of routes/v3/state.mjs, routes/v3/connections.mjs and the job of
-   schedule/connections-check.mjs run against a real Postgres database of the test's own (ms_scratch_ownacc_<pid>_<hex>),
+   each member two states and no e-mail, from the member's connection rows. The handlers of routes/v3/state.ts, routes/v3/connections.ts and the job of
+   schedule/connections-check.ts run against a real Postgres database of the test's own (ms_scratch_ownacc_<pid>_<hex>),
    dropped at the end. Run: node --test server/app/routes/v3/state-own.test.mjs */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -10,12 +10,12 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { createDatabase } from "../../db/index.mjs";
-import { ensureState } from "../../crm-copy/schema.mjs";
-import { routes as stateRoutes } from "./state.mjs";
-import { routes as connRoutes } from "./connections.mjs";
-import { runConnectionsCheck } from "../../schedule/connections-check.mjs";
-import { TEST_SERVER } from "../../db/test-server.mjs";
+import { createDatabase } from "../../db/index.ts";
+import { ensureState } from "../../crm-copy/schema.ts";
+import { routes as stateRoutes } from "./state.ts";
+import { routes as connRoutes } from "./connections.ts";
+import { runConnectionsCheck } from "../../schedule/connections-check.ts";
+import { TEST_SERVER } from "../../db/test-server.ts";
 
 const SERVER = TEST_SERVER;
 const NAME = `ms_scratch_ownacc_${process.pid}_${randomBytes(3).toString("hex")}`;
@@ -36,7 +36,7 @@ const TEAM = pick(connRoutes, "GET", "/api/v3/connections/team-accounts").handle
 const ANA = { id: "u-ana-invented", email: "ana.invented@example.com" };
 const BO = { id: "u-bo-invented", email: "bo.invented@example.com" };
 
-/** @import { Ctx } from "../../router.mjs" */
+/** @import { Ctx } from "../../router.ts" */
 /** @param {{ id: string, email: string }} who @param {{ key?: string, body?: unknown }} [o] @returns {Ctx} */
 function ctxOf(who, { key = "", body } = {}) {
   const req = Object.assign(new IncomingMessage(new Socket()), {
@@ -69,6 +69,7 @@ const acc = (kind, state) => ({
   lim: [80, 150, 150],
   rules: { spread: true, wait: true }
 });
+const innerOf = stored => stored.d;
 const docWith = li => ({
   v: 1,
   d: {
@@ -122,7 +123,7 @@ test("two people: the first connects an account and it stops; the second sees no
   ]);
 
   const put = await PUT(ctxOf(ANA, { key: "x.connections", body: { value: docWith("ok"), base: null, gen: 2 } }));
-  assert.ok(put);
+  assert.ok(put && "ok" in put);
   assert.equal(put.ok, true);
 
   const team1 = await TEAM(ctxOf(BO));
@@ -138,9 +139,9 @@ test("two people: the first connects an account and it stops; the second sees no
   assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
 
   const ana = await GET(ctxOf(ANA));
-  assert.ok(ana);
+  assert.ok(ana && "docs" in ana);
   assert.ok(ana.docs["x.connections"]);
-  const mine = ana.docs["x.connections"].d;
+  const mine = innerOf(ana.docs["x.connections"]);
   assert.equal(mine.accounts.li.state, "down", "Ana's own account stopped");
   assert.ok(
     mine.log.some(l => l.ev === "stop"),
@@ -148,7 +149,7 @@ test("two people: the first connects an account and it stops; the second sees no
   );
 
   const bo = await GET(ctxOf(BO));
-  assert.ok(bo);
+  assert.ok(bo && "docs" in bo);
   assert.equal(bo.docs["x.connections"], undefined, "Bo reads no own document: nothing connected, no stop");
   assert.ok(!JSON.stringify(bo).includes("invented: the account stopped"), "Bo's answer holds nothing of Ana's stop");
   await assert.rejects(
@@ -158,13 +159,17 @@ test("two people: the first connects an account and it stops; the second sees no
 
   await PUT(ctxOf(BO, { key: "x.connections", body: { value: docWith("off"), base: null, gen: 2 } }));
   const boAgain = await GET(ctxOf(BO));
-  assert.ok(boAgain?.docs["x.connections"]);
-  const bo2 = boAgain.docs["x.connections"].d;
+  assert.ok(boAgain && "docs" in boAgain && boAgain.docs["x.connections"]);
+  const bo2 = innerOf(boAgain.docs["x.connections"]);
   assert.equal(bo2.accounts.li.state, "off");
   assert.deepEqual(bo2.log, []);
   const anaAgain = await GET(ctxOf(ANA));
-  assert.ok(anaAgain?.docs["x.connections"]);
-  assert.equal(anaAgain.docs["x.connections"].d.accounts.li.state, "down", "Bo's save leaves Ana's document as it was");
+  assert.ok(anaAgain && "docs" in anaAgain && anaAgain.docs["x.connections"]);
+  assert.equal(
+    innerOf(anaAgain.docs["x.connections"]).accounts.li.state,
+    "down",
+    "Bo's save leaves Ana's document as it was"
+  );
 
   const team2 = await TEAM(ctxOf(ANA));
   assert.deepEqual(team2.people, {

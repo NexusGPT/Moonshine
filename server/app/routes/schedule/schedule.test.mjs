@@ -1,4 +1,4 @@
-/* The outside caller's address POST /api/schedule/<job> (routes/schedule/jobs.mjs) through the real router over HTTP
+/* The outside caller's address POST /api/schedule/<job> (routes/schedule/jobs.ts) through the real router over HTTP
    (port 0, the port read back), on the fixture settings' connectors and a scratch database. Every value is invented.
    Run: node --test server/app/routes/schedule/schedule.test.mjs */
 
@@ -8,11 +8,11 @@ import http from "node:http";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createAppRouter } from "../../router.mjs";
-import { forgetConnectors } from "../../../connectors/registry.mjs";
+import { createAppRouter } from "../../router.ts";
+import { forgetConnectors } from "../../../connectors/registry.ts";
 import { scratchDatabase, putDoc, getDoc } from "../../schedule/tests/_scratch.mjs";
-import { setScheduleClockForTests } from "./jobs.mjs";
-import { portOf } from "../../../port-of.mjs";
+import { setScheduleClockForTests } from "./jobs.ts";
+import { portOf } from "../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SECRET = `invented-schedule-secret-${randomBytes(4).toString("hex")}`;
 const NOW = new Date(2026, 11, 9, 12, 3);

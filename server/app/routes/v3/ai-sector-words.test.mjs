@@ -1,12 +1,12 @@
 // node --test ai-sector-words.test.mjs : sector-words T2 and T3. A group "Sector: <name>" of the keyword writer gets its words from the
-// app's table (server/app/keywords/sector-words.mjs) through mapNeedSearch; the table's own rules. Invented texts only, no call to any service.
+// app's table (server/app/keywords/sector-words.ts) through mapNeedSearch; the table's own rules. Invented texts only, no call to any service.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapNeedSearch } from "./_ai-need-search.mjs";
-import { searchToFields } from "./_ai-search-fields.mjs";
-import { protectedTraitOf } from "./ai-reasons.mjs";
+import { mapNeedSearch } from "./_ai-need-search.ts";
+import { searchToFields } from "./_ai-search-fields.ts";
+import { protectedTraitOf } from "./ai-reasons.ts";
 
-const TABLE_FILE = "../../keywords/sector-words.mjs";
+const TABLE_FILE = "../../keywords/sector-words.ts";
 const table = async () => {
   try {
     return await import(TABLE_FILE);
@@ -60,7 +60,7 @@ const sec = (name, from, words = ["x1", "x2", "x3", "x4"]) => ({
   en: words,
   from
 });
-/** @param {import("./_ai-need-search.mjs").KeywordGroup[]} kw */
+/** @param {import("./_ai-need-search.ts").KeywordGroup[]} kw */
 const map = kw => {
   const m = mapNeedSearch({ ...base, keywords: kw }, TEXT, LISTS);
   assert.ok(m.search);
@@ -328,9 +328,9 @@ test("U2 a language list keeps at least 6 words after the removals", async () =>
       assert.ok(s[l].length >= 6 && s[l].length <= 16, `${s.key} ${l}: ${s[l].length}`);
 });
 
-/* drop is keyed by the term in lower case (keyOf, _ai-core-check.mjs:42). */
+/* drop is keyed by the term in lower case (keyOf, _ai-core-check.ts:42). */
 test("U4 the core check's applyCheck leaves a sector group as the table gave it", async () => {
-  const { applyCheck } = await import("./_ai-core-check.mjs");
+  const { applyCheck } = await import("./_ai-core-check.ts");
   const s = mapNeedSearch(
     { ...base, keywords: [core, pbi, sec("banking", "Banking experience is a plus")] },
     TEXT,

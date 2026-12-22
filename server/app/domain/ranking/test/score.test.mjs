@@ -2,8 +2,8 @@
 // Plus the score formula: 100 × Σ(weight × mark / 4) / Σ(weight), rounded.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankNeed } from "../rank-need.mjs";
-import { scorePerson } from "../score.mjs";
+import { rankNeed } from "../rank-need.ts";
+import { scorePerson } from "../score.ts";
 import { plainPerson, factorMarks, factorLevels } from "../../hard-rules/test/fixtures.mjs";
 
 // Known fixture: the lawyer is strong on studies, the engineer on experience.

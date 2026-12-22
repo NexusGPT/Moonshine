@@ -2,11 +2,11 @@
    end. It is the ONLY database the tests use. The app's own database is never opened, read or changed: the maintenance database
    "postgres" is connected only to create and to drop the scratch one, by its exact name.
 
-   The server: the one DATABASE_URL names (server/app/db/test-server.mjs). */
+   The server: the one DATABASE_URL names (server/app/db/test-server.ts). */
 
 import pg from "pg";
-import { createDatabase, faultOf } from "../../db/index.mjs";
-import { TEST_HOST } from "../../db/test-server.mjs";
+import { createDatabase, faultOf } from "../../db/index.ts";
+import { TEST_HOST } from "../../db/test-server.ts";
 
 const HOST = TEST_HOST;
 
@@ -40,7 +40,7 @@ export function captureConsole() {
 export async function makeScratch() {
   const name = `app_crm_scratch_${process.pid}`;
   if (!/^app_crm_scratch_[0-9]+$/.test(name)) throw new Error("bad scratch name");
-  /** @type {import("../../db/database.mjs").PgClient} */
+  /** @type {import("../../db/database.ts").PgClient} */
   const admin = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
   await admin.connect();
   try {
@@ -55,7 +55,7 @@ export async function makeScratch() {
     db,
     async drop() {
       await db.close();
-      /** @type {import("../../db/database.mjs").PgClient} */
+      /** @type {import("../../db/database.ts").PgClient} */
       const a = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
       await a.connect();
       try {

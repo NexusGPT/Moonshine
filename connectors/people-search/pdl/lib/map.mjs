@@ -1,7 +1,7 @@
-/* One People Data Labs person record -> the people-search contract's person (server/connectors/contracts/people-search.mjs
+/* One People Data Labs person record -> the people-search contract's person (server/connectors/contracts/people-search.ts
    rawPerson). Only the contract's fields are read: the private part of the record (gender, birth year and date, e-mails,
    phones, interests, the raw record) is never copied, so no answer of this connector carries it.
-   From the seed's mapPerson (server/app/routes/v3/people-search.mjs), which kept that part; here it is dropped. */
+   From the seed's mapPerson (server/app/routes/v3/people-search.ts), which kept that part; here it is dropped. */
 
 import { isRecord, records } from "../../../_lib/outside.mjs";
 
@@ -34,7 +34,7 @@ const LEVELS = {
   5: "native or bilingual"
 };
 
-/** @param {unknown} record @returns {import("../../../../server/connectors/contracts/people-search.mjs").RawPerson} */
+/** @param {unknown} record @returns {import("../../../../server/connectors/contracts/people-search.ts").RawPerson} */
 export function personOf(record) {
   const r = isRecord(record) ? record : {};
   const title = titleCase(str(r.job_title)),

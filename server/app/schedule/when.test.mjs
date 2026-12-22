@@ -1,9 +1,9 @@
-/* When a scheduled search and a sequence step are due (server/app/schedule/when.mjs). Pure: no database, no clock.
+/* When a scheduled search and a sequence step are due (server/app/schedule/when.ts). Pure: no database, no clock.
    Run: node --test server/app/schedule/when.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.mjs";
+import { searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.ts";
 
 /** @import { Schedule } from "./stored-docs.ts" */
 const at = s => new Date(s); /* local time: the screens draw the schedule in the server's local time too */

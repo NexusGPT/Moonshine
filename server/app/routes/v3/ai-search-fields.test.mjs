@@ -1,15 +1,15 @@
-// node --test server/app/routes/v3/ai-search-fields.test.mjs : searchToFields (_ai-search-fields.mjs), bar line G7 of
+// node --test server/app/routes/v3/ai-search-fields.test.mjs : searchToFields (_ai-search-fields.ts), bar line G7 of
 // The input is an invented task answer in the writer's real shape, checked by
 // mapNeedSearch first (as the routes do). SEARCH_FIELDS_FILE=<absolute path> tests another copy (a mutant must go red).
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mapNeedSearch } from "./_ai-need-search.mjs";
+import { mapNeedSearch } from "./_ai-need-search.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const { searchToFields } = await import(
-  pathToFileURL(process.env.SEARCH_FIELDS_FILE || path.join(HERE, "_ai-search-fields.mjs")).href
+  pathToFileURL(process.env.SEARCH_FIELDS_FILE || path.join(HERE, "_ai-search-fields.ts")).href
 );
 
 const LISTS = {

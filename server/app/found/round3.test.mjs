@@ -4,14 +4,14 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
-import { savePage, saveFull } from "./store.mjs";
-import { applyFoundSchema } from "./schema.mjs";
-import { afterPage } from "./hooks.mjs";
-import { linkCrm } from "./link.mjs";
-import { backfill } from "./backfill.mjs";
-import { scratch } from "./_harness.mjs";
-import { ALLOWED_SQL } from "../routes/v3/similar.mjs";
-import { matchLinkSql } from "../crm-copy/person-linkedin.mjs";
+import { savePage, saveFull } from "./store.ts";
+import { applyFoundSchema } from "./schema.ts";
+import { afterPage } from "./hooks.ts";
+import { linkCrm } from "./link.ts";
+import { backfill } from "./backfill.ts";
+import { scratch } from "./_harness.ts";
+import { ALLOWED_SQL } from "../routes/v3/similar.ts";
+import { matchLinkSql } from "../crm-copy/person-linkedin.ts";
 
 let S;
 const RULE = { ALLOWED_SQL, matchLinkSql };

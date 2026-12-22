@@ -1,7 +1,7 @@
 /* The built-in file reading (kind "file-reading", name "builtin"): the text of a PDF, a Word file or a text file, read
    inside the app by two open libraries pinned in package.json (README.md names them and their licences): pdfjs-dist for
    PDF and mammoth for Word (.docx). No file leaves this machine and nothing is kept. Contract:
-   server/connectors/contracts/file-reading.mjs (guide docs/connectors/file-reading.md).
+   server/connectors/contracts/file-reading.ts (guide docs/connectors/file-reading.md).
 
    read({ name, type: "pdf" | "docx" | "txt", base64 }) -> { text, pages }
      pdf: the text of each page, pages apart by a blank line; pages: the number of pages
@@ -13,7 +13,7 @@
    shape), "unsupported" (another type), "empty" (no bytes), "too-big" (over MAX_BYTES), "unreadable" (the bytes are not
    a file of that type, or a locked PDF), "needs-ocr" (a scan). Its message is in words and names no file and no text. */
 
-import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 /** The largest file read: 10 MB (a resume or a brief is far smaller). */
 export const MAX_BYTES = 10 * 1024 * 1024;

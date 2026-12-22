@@ -1,7 +1,7 @@
 /* The Connect window of the Nexus AI runner, built from the kit only (public/app/_kit/connect-kit.js): the key box
    (only its last 4 characters are ever shown), the Test button and the state line, and how the tasks are made.
    ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
     title: "Connect Nexus AI tasks",

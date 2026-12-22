@@ -1,6 +1,6 @@
 /* The scheduled-jobs connector "timer": runs the jobs the core gives to start() at their due times, inside the app's
    server, one run per due time across every server process on one database (a lease document in app_state).
-   Contract: server/connectors/contracts/scheduled-jobs.mjs (guide docs/connectors/scheduled-jobs.md); the timer
+   Contract: server/connectors/contracts/scheduled-jobs.ts (guide docs/connectors/scheduled-jobs.md); the timer
    itself: lib/jobs.mjs.
 
    create({ settings, env, db }) answers the connector:
@@ -16,13 +16,13 @@ import { createRequire } from "node:module";
 import { createTimer } from "./lib/jobs.mjs";
 
 /** @import { Pg, StartInput } from "./lib/jobs.mjs" */
-/** @import { Env } from "../../../server/connectors/contracts/_shapes.mjs" */
+/** @import { Env } from "../../../server/connectors/contracts/_shapes.ts" */
 
 const pg = createRequire(import.meta.url)("pg");
 const NO_DATABASE = "no database: set DATABASE_URL so that two server processes never run one due job twice";
 const NO_ANSWER = "the database did not answer: check DATABASE_URL and that the database server runs";
 
-/** @param {Pick<import("../../../server/connectors/contracts/_shapes.mjs").Given, "settings" | "env" | "db">} [given] */
+/** @param {Pick<import("../../../server/connectors/contracts/_shapes.ts").Given, "settings" | "env" | "db">} [given] */
 export default function create({ env = process.env, db = null } = {}) {
   /** @type {(Pg & { end: () => Promise<void>, on: (event: string, listener: () => void) => void }) | null} */
   let own = null;

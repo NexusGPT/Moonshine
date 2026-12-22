@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { heldUntil, arrivesAt, DEFAULT_TIME_ZONE, DEFAULT_QUIET_HOURS } from "../index.mjs";
+import { heldUntil, arrivesAt, DEFAULT_TIME_ZONE, DEFAULT_QUIET_HOURS } from "../index.ts";
 
 const NIGHT = { from: "19:00", to: "08:00" };
 const BRU = "Europe/Brussels";

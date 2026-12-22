@@ -49,9 +49,9 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: the settings file is valid
-        run: node server/settings/check.mjs
+        run: node server/settings/check.ts
       - name: the nine connectors load
-        run: node server/server.mjs --check
+        run: node server/server.ts --check
       - name: the rules of docs/CONTRACT.md
         run: node scripts/check-policies.mjs
       - name: the tests of these checks and of the export

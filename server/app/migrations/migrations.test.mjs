@@ -13,12 +13,12 @@ import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.ts";
-import { checkTarget, listScripts } from "./runner.mjs";
+import { checkTarget, listScripts } from "./runner.ts";
 import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RUN = join(HERE, "run.mjs");
+const RUN = join(HERE, "run.ts");
 
 // Typed here on purpose, from docs/DATA-MAP.md's "table / migration" column (and search_job in 0006),
 // so a script that drifts from the map fails this file.

@@ -6,10 +6,10 @@ import { PLANT } from "../../tests/fake-crm.mjs";
 import { POSITIONING_REASON } from "../../../../../src/contracts/crm-connector.ts";
 import { enterWorld, WORLD } from "./_world.mjs";
 import { call, BASE, assertShape, allKeys, textOf, refused, SHAPES } from "./_call.mjs";
-import { withRequestScope, statementCount } from "../../../db/index.mjs";
-import * as personRead from "../person.mjs";
+import { withRequestScope, statementCount } from "../../../db/index.ts";
+import * as personRead from "../person.ts";
 
-const plainText = v => (personRead.plainText ? personRead.plainText(v) : assert.fail("person.mjs has no plainText"));
+const plainText = v => (personRead.plainText ? personRead.plainText(v) : assert.fail("person.ts has no plainText"));
 /** Statements of one GET /copy/person on commit 67ca29f, measured by R5 on that commit (route checks included). */
 /** @type {{ [id: string]: number }} */
 const STATEMENTS_67CA29F = { "candidate:990001": 4, "candidate:990004": 3, "candidate:777": 4 };
@@ -17,7 +17,7 @@ const STATEMENTS_67CA29F = { "candidate:990001": 4, "candidate:990004": 3, "cand
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
-/** @type {import("../../schema.mjs").Database} */
+/** @type {import("../../schema.ts").Database} */
 let db;
 before(async () => {
   world = await enterWorld();
@@ -87,7 +87,7 @@ test("5 a planted date of birth, civility or picture is in no field of the answe
       `${id}: a date of birth or a picture is in the answer`
     );
   }
-  /** @type {import("../../../db/database.mjs").Rows<{ t: string }>} */
+  /** @type {import("../../../db/database.ts").Rows<{ t: string }>} */
   const {
     rows: [raw]
   } = await db.query("select raw_information::text as t from crm_person where id = $1", [WORLD.rawPerson]);
@@ -164,7 +164,7 @@ test("5 a consultant, a removed person, an unknown id, a wrong id", async () => 
 
 test("5 a declined proposal of the fake shows its reason by its label (the fake sends CRM's { typeOf, detail })", async () => {
   for (const state of [1, 5]) {
-    /** @type {import("../../../db/database.mjs").Rows<{ personId: string, opportunityId: string, stateReason: string }>} */
+    /** @type {import("../../../db/database.ts").Rows<{ personId: string, opportunityId: string, stateReason: string }>} */
     const {
       rows: [p]
     } = await db.query(
@@ -239,7 +239,7 @@ const PLANTED = [
 ];
 const HTML_NOTE =
   '<div><style>p { color: red }</style><p style="color:blue">Caf&eacute; &amp; th&#233;&nbsp;&nbsp;notes</p><ul><li>one</li><li>two</li></ul>a<br>b</div>';
-/** @template T @param {(tx: import("../../../db/database.mjs").Queryable) => Promise<T>} fn @returns {Promise<T>} */
+/** @template T @param {(tx: import("../../../db/database.ts").Queryable) => Promise<T>} fn @returns {Promise<T>} */
 async function planted(fn) {
   /** @type {{ taken: { value: T } | null }} */
   const out = { taken: null };

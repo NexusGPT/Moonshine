@@ -1,7 +1,7 @@
-/* The five functions of the CRM contract (server/connectors/contracts/crm.mjs) on the seed's reads of this folder
+/* The five functions of the CRM contract (server/connectors/contracts/crm.ts) on the seed's reads of this folder
    (../v3/*.mjs, ../call.mjs: one page of at most MAX_ROWS rows a call, the error mapping, log lines without a body).
    Each function takes deps { execute, now, signal } and answers the contract's shape; a failure is a ConnectorError
-   with a word of server/connectors/errors.mjs.
+   with a word of server/connectors/errors.ts.
 
    Paging: `after` is the next page's number as text ("2", "3", ...); `next` is null on the last page.
    Ids: a need is "opportunity:<CRM id>", a person "candidate:<CRM id>" or "resource:<CRM id>", a client
@@ -18,7 +18,7 @@
    A person's civility, birth date or age is never read into an answer. */
 
 /** @import { Execute } from "../call.mjs" */
-import { ConnectorError, codeOf } from "../../../../../server/connectors/errors.mjs";
+import { ConnectorError, codeOf } from "../../../../../server/connectors/errors.ts";
 import { callCrm } from "../call.mjs";
 import { MAX_ROWS, MAX_PAGE } from "../constants.mjs";
 import { readNeeds, readNeed, readPerson } from "../v3/index.mjs";

@@ -1,4 +1,4 @@
-/* The invitation code on the real start (node server/server.mjs, the shipped settings, MOONSHINE_TEST_HOOKS=1 so the test
+/* The invitation code on the real start (node server/server.ts, the shipped settings, MOONSHINE_TEST_HOOKS=1 so the test
    opening's journal records every connector call): the code add-member shows once is in no line the server writes and in
    no entry of the journal (the sign-in kind keeps the count of its arguments, never their values). A free port of its own;
    a scratch database ms_scratch_hard_s<pid>_<hex> made from DATABASE_URL (the start applies its steps), dropped at the end.
@@ -11,11 +11,11 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { portOf } from "../../../port-of.mjs";
+import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
-const SERVER = path.join(ROOT, "server/server.mjs");
+const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5520!";
 let name, child, base, srv;
 const out = () => srv.output();

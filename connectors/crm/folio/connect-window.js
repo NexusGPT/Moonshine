@@ -1,7 +1,7 @@
 /* The Connect window of the Folio CRM, built from the kit only (public/app/_kit/connect-kit.js).
    With no key the connector answers from its recorded invented replies; a key is tested against Folio's address.
    ctx: { state, brand, call(path, body), done(answer) }. */
-/** @type {import("../../../server/connectors/contracts/_shapes.mjs").Mount} */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({ title: "Connect Folio", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
   const words = document.createElement("p");

@@ -319,7 +319,7 @@ export function plantFor(databaseUrl) {
       return api.doc("data", whole, updatedBy);
     },
     /** A page document in the envelope the page reads for that key: { v: <the page's version>, d: value }. A person's own
-        document "own/<user id>/<key>" (server/app/routes/v3/state.mjs PERSONAL) takes the version and shape of <key>. */
+        document "own/<user id>/<key>" (server/app/routes/v3/state.ts PERSONAL) takes the version and shape of <key>. */
     async doc(rowKey, value, updatedBy = "journey-plant") {
       const pv = versionsNow();
       const key = rowKey.replace(/^own\/[^/]+\//, "");

@@ -27,7 +27,7 @@ Every person, company, e-mail address and phone number in a file, a test or a pi
 
 ## 3. Where things live
 
-- A connector is a folder `connectors/<kind>/<name>/`. Its contract is `server/connectors/contracts/<kind>.mjs`; its guide is `docs/connectors/<kind>.md`. A change to a connector stays inside its folder and the settings file. See [docs/guides/write-a-connector.md](docs/guides/write-a-connector.md).
+- A connector is a folder `connectors/<kind>/<name>/`. Its contract is `server/connectors/contracts/<kind>.ts`; its guide is `docs/connectors/<kind>.md`. A change to a connector stays inside its folder and the settings file. See [docs/guides/write-a-connector.md](docs/guides/write-a-connector.md).
 - An AI step is a folder `ai-steps/<step>/`: its prompt, its input and output formats, its cases. See [docs/guides/edit-a-prompt.md](docs/guides/edit-a-prompt.md) and [docs/ai-steps.md](docs/ai-steps.md).
 - The core names no vendor. A product's name stays inside its connector folder.
 
