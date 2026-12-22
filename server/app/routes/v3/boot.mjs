@@ -170,7 +170,7 @@ export async function appPart({ withSession = false } = {}) {
         const { name, label, connector } = connectors[k];
         return [k, { name, label, ...(connector.sample === true ? { sample: true } : {}) }];
       })
-    ) /* sample: a stand-in (invented data, nothing sent, no AI); the page says so above every screen */,
+    ) /* sample: a stand-in (invented data, nothing sent, no AI); the page says so in its top bar */,
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
     messaging: {
       channels: channels.list,
