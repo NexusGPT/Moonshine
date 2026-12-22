@@ -16,6 +16,7 @@ export function cannedAnswer({ input, cases = [] }) {
 
 export default {
   label: "Canned answers (no AI)",
+  sample: true,
   connect: { test: async () => ({ state: "connected" }) },
   run: async req => cannedAnswer(req)
 };

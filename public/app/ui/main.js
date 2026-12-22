@@ -53,6 +53,7 @@ import * as clientTabs from "./client-tabs.js";
 import * as clientTabsRecords from "./client-tabs-records.js";
 import * as screenClients from "./screen-clients.js";
 import * as kitApp from "../_kit/app.js";
+import * as sampleStrip from "./sample-strip.js";
 import * as shell from "./shell.js";
 import * as crmWrite from "./crm-write.js";
 import * as emptyPopups from "./empty-popups.js";
@@ -116,6 +117,7 @@ const modules = [
   clientTabsRecords,
   screenClients,
   kitApp,
+  sampleStrip,
   shell,
   crmWrite,
   emptyPopups
@@ -218,5 +220,6 @@ clientTabsRecords.start();
 screenClients.start();
 kitApp.start();
 shell.start();
+sampleStrip.start();
 crmWrite.start();
 emptyPopups.start();

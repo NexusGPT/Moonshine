@@ -109,6 +109,7 @@ export function createSample({
 
   return {
     label: "Sample CRM",
+    sample: true,
     connect: {
       async test() {
         try {

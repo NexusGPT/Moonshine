@@ -37,6 +37,7 @@ For each kind:
 - An environment variable of your own (Folio: `MOONSHINE_FOLIO_URL`) still works; prefer `own` for a value that is not a secret.
 - `connect.needsKey`: the Connections card says "waits for its key" when the window draws a key box and there is no key. Set `connect: { needsKey: false, ... }` when the connector works without one (recorded replies). Set `connect: { needsKey: true, ... }` when it needs a key and its window has no key box (a folder copied from `connectors/crm/sample/`, whose window says no key is needed): the card then waits for its key, and the key typed in the card's key box reaches the connector. A connector that also reads a key of its own (a setting of the server it names) sets `needsKey` to a function that answers true while it has none, with no outside call: the card then does not wait for a key the server already gives it.
 - `off: true`: the connector does nothing (the `off` e-mail and typing-suggestions connectors). Its Connections card says "switched off", never "connected".
+- `sample: true`: the connector is a stand-in (invented data, nothing sent, no AI). While the settings name one, a line above every screen says which parts are not real.
 - `noAccount: true`: the connector reaches no outside account (the sample people search, the dry run), so a person has none of their own to connect: its card says the connector's state, and never asks the person to connect an account.
 
 ## With no key, no outside call

@@ -144,6 +144,7 @@ const one = id => {
 
 export default {
   label: "Sample people search (invented people)",
+  sample: true,
   /* invented people, no outside account: nothing for a person to connect (the Connections card says connected) */
   noAccount: true,
   connect: {
