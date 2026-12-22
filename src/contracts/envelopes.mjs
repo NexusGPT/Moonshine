@@ -435,7 +435,9 @@ export const ACTIONS = {
   )
 };
 /** @typedef {keyof typeof ACTIONS} ActionNameKey */
-export const ACTION_NAMES = /** @type {[ActionNameKey, ...ActionNameKey[]]} */ (Object.keys(ACTIONS));
+/** @param {string} name @returns {name is ActionNameKey} */
+const isActionName = name => Object.hasOwn(ACTIONS, name);
+export const ACTION_NAMES = Object.keys(ACTIONS).filter(isActionName);
 export const actionNameSchema = z.enum(ACTION_NAMES);
 
 /** One change an action made: what, the value before and after (both required). */
@@ -462,9 +464,20 @@ export const actionResultSchema = z.discriminatedUnion("ok", [
     .strict(),
   z.object({ ok: z.literal(false), action: actionNameSchema, error: apiErrorSchema }).strict()
 ]);
-/** Parse one action's input; never coerces. */
-export const parseActionInput = (/** @type {ActionNameKey} */ name, /** @type {unknown} */ input) =>
-  ACTIONS[name].input.safeParse(input);
+/**
+ * @template {z.ZodType} S
+ * @param {S} schema
+ * @param {unknown} input
+ */
+const safeParseWith = (schema, input) => schema.safeParse(input);
+/**
+ * Parse one action's input; never coerces.
+ * @template {ActionNameKey} N
+ * @param {N} name
+ * @param {unknown} input
+ * @returns {z.ZodSafeParseResult<z.output<(typeof ACTIONS)[N]["input"]>>}
+ */
+export const parseActionInput = (name, input) => safeParseWith(ACTIONS[name].input, input);
 
 // ---- Live stream ----
 
@@ -562,7 +575,7 @@ export const twinSignInResponseSchema = z
     path: ["memberId"]
   });
 /** One state per journey: J1 to J27. */
-export const TWIN_STATES = /** @type {const} */ (Array.from({ length: 27 }, (_, i) => `J${i + 1}`));
+export const TWIN_STATES = Array.from({ length: 27 }, (_, i) => `J${i + 1}`);
 export const twinStateSchema = z.string().regex(/^J([1-9]|1\d|2[0-7])$/);
 /** POST /api/test/reset (needs no session). */
 export const twinResetRequestSchema = z.object({ state: twinStateSchema }).strict();

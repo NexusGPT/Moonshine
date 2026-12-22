@@ -122,7 +122,8 @@ function rng(/** @type {string} */ seed) {
   };
   return {
     next,
-    pick: (/** @type {any[]} */ xs) => xs[Math.floor(next() * xs.length)],
+    /** @template T @param {T[]} xs @returns {T} */
+    pick: xs => xs[Math.floor(next() * xs.length)],
     chance: (/** @type {number} */ p) => next() < p
   };
 }
@@ -287,9 +288,16 @@ function optionsOf(/** @type {ReturnType<typeof readNeed>} */ need, /** @type {n
   };
 }
 
+/**
+ * @typedef {typeof FACTORS[number]} Factor
+ * @typedef {ReturnType<typeof optionsOf>} Options
+ * @typedef {{ [F in Factor]: Options[F][number] }} Choice  one option per factor: one practice profile
+ * @typedef {{ [F in Factor]: Choice[F][] }} Choices
+ */
+
 /** The factors worth asking about first: those the need's criteria name, then the others. */
-function factorOrder(/** @type {{ factor: string | null }[]} */ criteria) {
-  const named = [...new Set(criteria.map(c => c.factor).filter(Boolean))];
+function factorOrder(/** @type {{ factor: Factor | null }[]} */ criteria) {
+  const named = [...new Set(criteria.map(c => c.factor).filter(f => f !== null))];
   return [...named, ...FACTORS.filter(f => !named.includes(f))];
 }
 
@@ -297,7 +305,8 @@ function factorOrder(/** @type {{ factor: string | null }[]} */ criteria) {
  * Write the practice round of one need.
  * Out: `{ people: PersonRow[], queue: { pairs: [{ personAId, personBId }], baseCount } }`, the people in the
  * shape readNeedData gives (person, marks per criterion, the 8 factor marks with their basis lines).
- * @param {{ needId: string, needText: string | null, criteria: { id: string, text: string, priority: string, factor: string | null }[], now: Date }} input
+ * @param {{ needId: string, needText: string | null, criteria: import('./read-need-data.mjs').CriterionRow[], now: Date }} input
+ * @returns {{ people: import('./read-need-data.mjs').PersonRow[], queue: { pairs: { personAId: string, personBId: string }[], baseCount: number } }}
  */
 export function practiceRound({ needId, needText, criteria, now }) {
   const r = rng(`practice:${needId}`);
@@ -305,10 +314,19 @@ export function practiceRound({ needId, needText, criteria, now }) {
   const need = readNeed(needText, criteria);
   const all = optionsOf(need, nowYear);
   const mustFactors = new Set(criteria.filter(c => c.priority === "must-have" && c.factor).map(c => c.factor));
-  /** @type {Record<string, any[]>} */
-  const opts = Object.fromEntries(
-    Object.entries(all).map(([f, os]) => [f, mustFactors.has(f) ? os.filter(o => o.mark !== null && o.mark >= 2) : os])
-  );
+  /** @template {{ mark: number | null }} O @param {Factor} f @param {O[]} os */
+  const allowed = (f, os) => (mustFactors.has(f) ? os.filter(o => o.mark !== null && o.mark >= 2) : os);
+  /** @type {Choices} */
+  const opts = {
+    experience: allowed("experience", all.experience),
+    studies: allowed("studies", all.studies),
+    languages: allowed("languages", all.languages),
+    location: allowed("location", all.location),
+    certifications: allowed("certifications", all.certifications),
+    sector: allowed("sector", all.sector),
+    seniority: allowed("seniority", all.seniority),
+    availability: allowed("availability", all.availability)
+  };
   const order = factorOrder(criteria);
   const usedNames = new Set();
   const name = () => {
@@ -322,25 +340,48 @@ export function practiceRound({ needId, needText, criteria, now }) {
     }
   };
 
-  /** The middle option of a factor (or a stated-nothing one, sometimes, as on real profiles). */
-  const base = (/** @type {string} */ f) => {
-    const os = opts[f];
-    const unstated = os.find(o => o.mark === null);
-    const mayHide = (f === "availability" || f === "certifications") && unstated;
-    if (mayHide && r.chance(0.45)) return unstated;
+  /**
+   * The middle option of a factor (or a stated-nothing one, sometimes, as on real profiles, where `mayHide`).
+   * @template {{ mark: number | null }} O
+   * @param {O[]} os
+   * @param {boolean} [mayHide]
+   * @returns {O}
+   */
+  const base = (os, mayHide = false) => {
+    const unstated = mayHide && os.find(o => o.mark === null);
+    if (unstated && r.chance(0.45)) return unstated;
     const stated = os.filter(o => o.mark !== null);
     return stated[Math.min(1, stated.length - 1) + (r.chance(0.5) && stated.length > 2 ? 1 : 0)];
   };
-  /** A better and a worse option of a factor than the base, for the pair to differ on. */
-  const spread = (/** @type {string} */ f) => {
-    const stated = opts[f].filter(o => o.mark !== null);
+  /**
+   * A better and a worse option of a factor than the base, for the pair to differ on.
+   * @template {{ mark: number | null }} O
+   * @param {O[]} os
+   * @returns {[O, O]}
+   */
+  const spread = os => {
+    const stated = os.filter(o => o.mark !== null);
     const hi = stated[0];
-    const lo = [...stated].reverse().find(o => o.mark < hi.mark) ?? stated[stated.length - 1];
+    const lo =
+      [...stated].reverse().find(o => o.mark !== null && hi.mark !== null && o.mark < hi.mark) ??
+      stated[stated.length - 1];
     return [hi, lo];
+  };
+  /**
+   * Make a pair differ on one factor: `better` takes the better option, `worse` the worse one.
+   * @template {Factor} F
+   * @param {F} f
+   * @param {Choice} better
+   * @param {Choice} worse
+   */
+  const differ = (f, better, worse) => {
+    const [hi, lo] = spread(opts[f]);
+    better[f] = hi;
+    worse[f] = lo;
   };
 
   /** One practice person from a choice of option per factor. */
-  const person = (/** @type {number} */ n, /** @type {Record<string, any>} */ pick) => {
+  const person = (/** @type {number} */ n, /** @type {Choice} */ pick) => {
     const [firstName, lastName] = name();
     const company = r.pick(COMPANIES);
     const exp = pick.experience,
@@ -368,8 +409,8 @@ export function practiceRound({ needId, needText, criteria, now }) {
         description: null
       });
     }
-    const langNames = pick.languages.langs.map((/** @type {any} */ l) => l.name);
-    /** @type {Record<string, { mark: number | null, basisLine: string | null }>} */
+    const langNames = pick.languages.langs.map(l => l.name);
+    /** @type {Record<Factor, { mark: number, basisLine: string } | { mark: null, basisLine: null }>} */
     const fm = {
       experience: { mark: exp.mark, basisLine: `${title}, ${company}` },
       studies:
@@ -419,17 +460,21 @@ export function practiceRound({ needId, needText, criteria, now }) {
     // Pairs 1-4 differ on one factor; the others trade one factor against another, which says how much each counts.
     const f = order[i % order.length];
     const g = order[(i + 1 + Math.floor(i / order.length)) % order.length];
-    const shared = Object.fromEntries(Object.keys(opts).map(k => [k, base(k)]));
+    /** @type {Choice} */
+    const shared = {
+      experience: base(opts.experience),
+      studies: base(opts.studies),
+      languages: base(opts.languages),
+      location: base(opts.location),
+      certifications: base(opts.certifications, true),
+      sector: base(opts.sector),
+      seniority: base(opts.seniority),
+      availability: base(opts.availability, true)
+    };
     const a = { ...shared },
       b = { ...shared };
-    const [fHi, fLo] = spread(f);
-    a[f] = fHi;
-    b[f] = fLo;
-    if (i >= 4 && g !== f) {
-      const [gHi, gLo] = spread(g);
-      a[g] = gLo;
-      b[g] = gHi;
-    }
+    differ(f, a, b);
+    if (i >= 4 && g !== f) differ(g, b, a);
     if (r.chance(0.5)) {
       const t = { ...a };
       Object.assign(a, b);

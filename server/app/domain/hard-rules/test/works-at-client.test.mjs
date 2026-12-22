@@ -6,7 +6,8 @@ import { worksAtClient } from "../works-at-client.mjs";
 import { foldCompanyName } from "../company-name.mjs";
 import { fixturePeople, fixtureClients } from "./fixtures.mjs";
 
-const run = (/** @type {any} */ person, broughtBack = /** @type {string[]} */ ([])) =>
+/** @param {{ id: string, experiences: import("../works-at-client.mjs").Experience[] }} person @param {string[]} [broughtBack] */
+const run = (person, broughtBack = []) =>
   setAside({ person: { ...person, marks: [] }, criteria: [], clients: fixtureClients(), broughtBack });
 
 test("T1 a person employed at a client is ruled out with the rule's reason; the 11 others are not", () => {

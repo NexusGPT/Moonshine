@@ -111,9 +111,9 @@ export const poolPayloadSchema: z.ZodObject<{
         }>>;
         tab: z.ZodEnum<{
             all: "all";
+            sourced: "sourced";
             bench: "bench";
             interviewed: "interviewed";
-            sourced: "sourced";
         }>;
         q: z.ZodNullable<z.ZodString>;
     }, z.core.$strict>;
@@ -122,15 +122,15 @@ export const poolPayloadSchema: z.ZodObject<{
         bench: z.ZodNumber;
         interviewed: z.ZodNumber;
         sourced: z.ZodNumber;
-        bySource: z.ZodObject<{
-            "campaign search": z.ZodNumber;
-            "proactive email": z.ZodNumber;
-            "website form": z.ZodNumber;
-            "LinkedIn inbound": z.ZodNumber;
-            "LinkedIn job post": z.ZodNumber;
-            CRM: z.ZodNumber;
-            reply: z.ZodNumber;
-        }, z.core.$strict>;
+        bySource: z.ZodRecord<z.ZodEnum<{
+            "campaign search": "campaign search";
+            "proactive email": "proactive email";
+            "website form": "website form";
+            "LinkedIn inbound": "LinkedIn inbound";
+            "LinkedIn job post": "LinkedIn job post";
+            CRM: "CRM";
+            reply: "reply";
+        }>, z.ZodNumber>;
         crmRecords: z.ZodNumber;
         inView: z.ZodNumber;
         contactedInView: z.ZodNumber;
@@ -311,9 +311,9 @@ export const poolReadSchema: z.ZodObject<{
             }>>;
             tab: z.ZodEnum<{
                 all: "all";
+                sourced: "sourced";
                 bench: "bench";
                 interviewed: "interviewed";
-                sourced: "sourced";
             }>;
             q: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
@@ -322,15 +322,15 @@ export const poolReadSchema: z.ZodObject<{
             bench: z.ZodNumber;
             interviewed: z.ZodNumber;
             sourced: z.ZodNumber;
-            bySource: z.ZodObject<{
-                "campaign search": z.ZodNumber;
-                "proactive email": z.ZodNumber;
-                "website form": z.ZodNumber;
-                "LinkedIn inbound": z.ZodNumber;
-                "LinkedIn job post": z.ZodNumber;
-                CRM: z.ZodNumber;
-                reply: z.ZodNumber;
-            }, z.core.$strict>;
+            bySource: z.ZodRecord<z.ZodEnum<{
+                "campaign search": "campaign search";
+                "proactive email": "proactive email";
+                "website form": "website form";
+                "LinkedIn inbound": "LinkedIn inbound";
+                "LinkedIn job post": "LinkedIn job post";
+                CRM: "CRM";
+                reply: "reply";
+            }>, z.ZodNumber>;
             crmRecords: z.ZodNumber;
             inView: z.ZodNumber;
             contactedInView: z.ZodNumber;

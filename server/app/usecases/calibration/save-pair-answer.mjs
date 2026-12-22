@@ -32,11 +32,11 @@ export class CalibrationRefusal extends Error {
  * 4. if the round is now done: fit + map the levels (a level set by the member stays), store the levels that moved,
  *    and recompute every score of the need when a level moved.
  * Out: `{ answerId, changes, fitted }`.
- * @param {{ transaction: Function }} db
+ * @param {import('./read-need-data.mjs').AppDb} db
  * @param {{ scope: { memberId: string, role: string, teamId: string | null }, input: { needId: string, personAId: string, personBId: string, pick: 'a' | 'b' | 'unsure' }, now: Date }} args
  */
 export async function savePairAnswer(db, { scope, input, now }) {
-  return db.transaction(async (/** @type {{ query: Function }} */ tx) => {
+  return db.transaction(async tx => {
     await tx.query(LOCK_SQL, [`calibration:${input.needId}`]);
     const raw = await readNeedData(tx, { ...scope, needId: input.needId });
     if (!raw) throw new CalibrationRefusal("not-found", CAL_WORDS.noNeed, "needId");

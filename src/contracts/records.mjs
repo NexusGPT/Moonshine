@@ -423,8 +423,8 @@ export const sequenceEnrolmentSchema = z.object({
 /** messagingAccountId: the id of the account the messaging service gave. A connection document stored before carries it
     as unipileAccountId: readStoredConnection moves that name to messagingAccountId (the new name wins when both are there),
     then parses; nothing writes the old name. */
-export const accountIdOfOldName = v => {
-  if (!v || typeof v !== "object" || Array.isArray(v) || !Object.hasOwn(v, "unipileAccountId")) return v;
+export const accountIdOfOldName = (/** @type {unknown} */ v) => {
+  if (!v || typeof v !== "object" || Array.isArray(v) || !("unipileAccountId" in v)) return v;
   const { unipileAccountId, ...rest } = v;
   return Object.hasOwn(rest, "messagingAccountId") ? rest : { ...rest, messagingAccountId: unipileAccountId };
 };
@@ -444,7 +444,7 @@ export const connectionSchema = z
   })
   .strict();
 /** A stored connection document, old field name included, read as the contract's connection. */
-export const readStoredConnection = doc => connectionSchema.parse(accountIdOfOldName(doc));
+export const readStoredConnection = (/** @type {unknown} */ doc) => connectionSchema.parse(accountIdOfOldName(doc));
 /** What one test read: own profile, one Recruiter search, the 5 newest mails. */
 export const connectionTestDetailSchema = z.object({
   reads: z.array(z.object({ what: filledTextSchema, ok: z.boolean(), note: nullableText })).min(1)

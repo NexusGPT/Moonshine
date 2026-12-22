@@ -633,7 +633,7 @@ export const sequenceEnrolmentSchema: z.ZodObject<{
     }>>;
     sample: z.ZodBoolean;
 }, z.core.$strip>;
-export function accountIdOfOldName(v: any): any;
+export function accountIdOfOldName(v: unknown): unknown;
 export const connectionSchema: z.ZodObject<{
     id: z.ZodString;
     memberId: z.ZodString;
@@ -659,7 +659,7 @@ export const connectionSchema: z.ZodObject<{
     inmailCreditsLeft: z.ZodNullable<z.ZodNumber>;
     sample: z.ZodBoolean;
 }, z.core.$strict>;
-export function readStoredConnection(doc: any): {
+export function readStoredConnection(doc: unknown): {
     id: string;
     memberId: string;
     provider: "linkedin" | "microsoft";

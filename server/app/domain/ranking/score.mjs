@@ -7,6 +7,9 @@ import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from "./constants.
  * @typedef {{ factor: string, importance: string, weight: number, setBy: 'model' | 'member' }} FactorLevel
  */
 
+/** @param {string} word @returns {word is typeof LEVELS[number]} */
+const isLevel = word => LEVELS.some(l => l === word);
+
 /**
  * The weight one factor counts with.
  * In: the need's factor-level row for that factor, or undefined when there is none.
@@ -18,11 +21,10 @@ import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from "./constants.
  */
 export const factorWeight = row => {
   if (row === undefined) return { level: UNSET_FACTOR_LEVEL, weight: LEVEL_WEIGHTS[UNSET_FACTOR_LEVEL] };
-  if (!LEVELS.includes(/** @type {any} */ (row.importance)))
-    throw new TypeError(`unknown level "${row.importance}" for factor ${row.factor}`);
+  if (!isLevel(row.importance)) throw new TypeError(`unknown level "${row.importance}" for factor ${row.factor}`);
   if (row.importance === "Ignored") return { level: "Ignored", weight: 0 };
   if (row.setBy === "model") return { level: row.importance, weight: row.weight };
-  return { level: row.importance, weight: LEVEL_WEIGHTS[/** @type {keyof typeof LEVEL_WEIGHTS} */ (row.importance)] };
+  return { level: row.importance, weight: LEVEL_WEIGHTS[row.importance] };
 };
 
 /**
@@ -40,7 +42,7 @@ export const scorePerson = ({ factorMarks, factorLevels }) => {
   let den = 0;
   const factors = FACTORS.map(factor => {
     const { level, weight } = factorWeight(levelOf.get(factor));
-    const mark = markOf.has(factor) ? /** @type {number | null} */ (markOf.get(factor)) : null;
+    const mark = markOf.get(factor) ?? null;
     if (level !== "Ignored" && typeof mark === "number") {
       num += weight * (mark / FACTOR_MARK_MAX);
       den += weight;
