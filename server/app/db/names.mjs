@@ -14,6 +14,7 @@
    - message `provider_message_id` <-> `providerMessageId`;
    - connection `provider_account_id` <-> `messagingAccountId` (the id of the account the messaging service gave).
    Each column exists in one table only. */
+/** @type {Record<string, string>} */
 const FIELD_OF_COLUMN = {
   identity: "nexusIdentity",
   provider_message_id: "providerMessageId",
@@ -21,6 +22,7 @@ const FIELD_OF_COLUMN = {
 };
 /* a field name a stored document may still carry: written to its neutral column, never read back under that name */
 const OLD_FIELD_NAMES = { unipileAccountId: "provider_account_id" };
+/** @type {Record<string, string>} */
 const COLUMN_OF_FIELD = {
   ...Object.fromEntries(Object.entries(FIELD_OF_COLUMN).map(([c, f]) => [f, c])),
   ...OLD_FIELD_NAMES
@@ -29,31 +31,35 @@ const COLUMN_OF_FIELD = {
 /** The kind of every identity Moonshine writes today: the login identity a Nexus session carries. */
 export const IDENTITY_KIND = "nexus";
 
-/** True when a column list writes a member's identity without its kind: the writer adds `identity_kind`. */
+/** True when a column list writes a member's identity without its kind: the writer adds `identity_kind`.
+    @param {string[]} columns */
 export const needsIdentityKind = columns => columns.includes("identity") && !columns.includes("identity_kind");
 
-/** `owner_member_id` -> `ownerMemberId`. */
+/** `owner_member_id` -> `ownerMemberId`. @param {string} snake */
 export function camelKey(snake) {
   if (Object.hasOwn(FIELD_OF_COLUMN, snake)) return FIELD_OF_COLUMN[snake];
   return snake.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
 }
 
-/** `ownerMemberId` -> `owner_member_id`. */
+/** `ownerMemberId` -> `owner_member_id`. @param {string} camel */
 export function snakeKey(camel) {
   if (Object.hasOwn(COLUMN_OF_FIELD, camel)) return COLUMN_OF_FIELD[camel];
   return camel.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 }
 
-/** A database row with snake_case keys -> a wire object with camelCase keys. */
+/** A database row with snake_case keys -> a wire object with camelCase keys. @param {Record<string, unknown>} row */
 export function rowToWire(row) {
+  /** @type {Record<string, unknown>} */
   const out = {};
   for (const [k, v] of Object.entries(row)) out[camelKey(k)] = v;
   return out;
 }
 
-/** A wire object with camelCase keys -> column names and values, in key order. */
+/** A wire object with camelCase keys -> column names and values, in key order. @param {object} obj */
 export function wireToColumns(obj) {
+  /** @type {string[]} */
   const columns = [];
+  /** @type {unknown[]} */
   const values = [];
   for (const [k, v] of Object.entries(obj)) {
     columns.push(snakeKey(k));

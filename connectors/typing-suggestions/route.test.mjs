@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAppRouter } from "../../server/app/router.mjs";
+import { fakeDatabase } from "../../server/app/db/fake-database.mjs";
 import { forgetSettings, ROOT } from "../../server/settings/load.mjs";
 import { forgetConnectors } from "../../server/connectors/registry.mjs";
 
@@ -55,7 +56,7 @@ before(async () => {
   const roots = path.join(dir, "routes");
   mkdirSync(roots);
   symlinkSync(ROUTE, path.join(roots, "autocomplete.mjs"));
-  const router = await createAppRouter({ db: { query: async () => ({ rows: [] }) }, twin: false, roots: [roots] });
+  const router = await createAppRouter({ db: fakeDatabase(), twin: false, roots: [roots] });
   app = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
   await new Promise(ok => app.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${app.address().port}`;

@@ -7,6 +7,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAppRouter, DEFAULT_ROUTE_ROOTS } from "../../router.mjs";
+import { fakeDatabase } from "../fake-database.mjs";
 import { noteStatement } from "../sql-log.mjs";
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -14,18 +15,15 @@ const GOOD = [path.join(FIX, "good-routes"), path.join(FIX, "good-proofs"), path
 const BAD = [path.join(FIX, "bad-routes")];
 
 const notConfigured = {
-  configured: false,
-  query: async () => {
+  ...fakeDatabase(() => {
     throw new Error("not configured");
-  }
+  }),
+  configured: false
 };
-const fakeDb = {
-  configured: true,
-  query: async text => {
-    noteStatement(text, 0.1);
-    return { rows: [{ now: "2026-12-03T08:12:00.000Z" }], rowCount: 1 };
-  }
-};
+const fakeDb = fakeDatabase(text => {
+  noteStatement(text, 0.1);
+  return [{ now: "2026-12-03T08:12:00.000Z" }];
+});
 
 async function serve(router) {
   const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
