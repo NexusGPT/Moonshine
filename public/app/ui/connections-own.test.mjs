@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
+import { connectorPick } from "./connector-pick.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -30,6 +31,7 @@ function screen(answers, saved = null) {
   const win = {
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
+    connectorPick,
     AppStore: {
       off: false,
       get: (k, make) => (k === "x.connections" && saved ? saved : make()),

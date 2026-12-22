@@ -1,6 +1,7 @@
 # Moonshine settings, in plain words.
 #
 # Restart to apply: the app reads this file when it starts (pnpm run up).
+# An administrator can also pick a service on Connections: that pick wins over the connectors named here.
 # Check it: node server/settings/check.mjs
 # Run the cases of an AI step after you change its runner or model: pnpm run cases <step>
 #

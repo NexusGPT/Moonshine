@@ -17,6 +17,7 @@ import { APPBRAND, APPSERVICE } from "./words.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { connectorPick } from "./connector-pick.js";
 
 export let O01CONN;
 
@@ -384,6 +385,7 @@ export function start() {
         K.redraw();
       }
     };
+    const PICK = connectorPick({ redraw, reload: () => location.reload(), say: safeMsg });
     function load() {
       if (OFFLINE) {
         N.cards = N.cards || SAMPLE();
@@ -413,13 +415,7 @@ export function start() {
       } catch (e) {
         return { status: 0, j: null };
       }
-      let j = null;
-      try {
-        j = await r.json();
-      } catch (e) {
-        j = null;
-      }
-      return { status: r.status, j };
+      return { status: r.status, j: await r.json().catch(() => null) };
     }
     const why = (r, fb) => safeMsg(r && r.j && (r.j.reason || (r.j.error && r.j.error.message)), fb);
     /* Test: the key of the field (or the key the server keeps when the field is empty), sent once; the field is emptied */
@@ -866,16 +862,16 @@ export function start() {
               : c.state === "not connected"
                 ? "Your own account is not connected yet. Press Connect: its window tests it and connects it."
                 : c.state === "switched off"
-                  ? "Switched off in the settings file: it does nothing. Name another connector of this kind there to use one."
+                  ? "Switched off: it does nothing. The administrator picks a service to use one."
                   : c.last4
                     ? `Connected with the key that ends in ${c.last4}.`
                     : "Connected.";
       return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}${c.state === "stopped" ? " o01cx-down" : ""}" data-cx-card="${K.esc(k)}">
       <div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>
-      <p class="o01cx-why">${K.esc(reason)}</p>
+      <p class="o01cx-why">${K.esc(reason)}</p>${typer && !OFFLINE ? PICK.html(K, c.kind) : ""}
       ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
       ${
-        c.state === "switched off"
+        c.state === "switched off" || PICK.waits(c.kind)
           ? ""
           : can
             ? `<div class="o01cx-key"><label class="o01cx-in-k">${K.ic("key-round")}<input type="password" autocomplete="off" spellcheck="false" data-cx-key="${K.esc(k)}" aria-label="Key of ${K.esc(c.kindWords || c.kind)}" placeholder="${c.last4 ? "•••• " + K.esc(String(c.last4).slice(-4)) : typer ? "Paste the key" : "The administrator types the key"}" ${shut ? "disabled" : ""}></label>
@@ -1099,7 +1095,7 @@ export function start() {
         return `<div class="o01cx"><div class="o01cx-head"><div><h3>Connections</h3><p>The accounts of each member of your team</p></div></div>${tabs}${teamTab(K)}</div>`;
       }
       return `<div class="o01cx">
-      <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}, as named in the settings file${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
+      <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
         <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all data-phone-main ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${tabs}
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
@@ -1228,6 +1224,7 @@ export function start() {
             return redraw();
           }
         });
+        PICK.listen(root);
         /* a member line opens with Enter or Space too */
         root.addEventListener("keydown", e => {
           const r = e.target.closest && e.target.closest("[data-cn-row]");

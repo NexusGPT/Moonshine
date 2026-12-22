@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, loadSettings } from "../settings/load.mjs";
-import { loadConnector } from "../connectors/registry.mjs";
+import { inUse, loadConnector } from "../connectors/registry.mjs";
 import { runOutput } from "../connectors/contracts/ai-steps.mjs";
 import { lintJsonSchema } from "../connectors/lint-inputs.mjs";
 import { validate } from "../../scripts/lib/json-schema.mjs";
@@ -95,7 +95,8 @@ export function runnerOf(step, settings, override) {
 export async function runStep(name, input, { settings = loadSettings(), runner, connector } = {}) {
   const step = readStep(name);
   const which = runnerOf(name, settings, runner);
-  const c = connector ?? (await loadConnector("ai-steps", which, { settings })).connector;
+  const c =
+    connector ?? ((await inUse("ai-steps", which)) ?? (await loadConnector("ai-steps", which, { settings }))).connector;
   const out = await c.run({
     step: name,
     prompt: step.prompt,

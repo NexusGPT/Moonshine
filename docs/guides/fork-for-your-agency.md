@@ -4,7 +4,7 @@ Keep your agency's copy apart from Moonshine by three things only: its settings 
 
 ## The settings file
 
-`moonshine.settings.yaml`, at the root. The app reads it when it starts: restart to apply. Another file: `MOONSHINE_SETTINGS=<path> pnpm run up`.
+`moonshine.settings.yaml`, at the root. The app reads it when it starts: restart to apply. For most parts an administrator can also pick the service on Connections, with no restart: a pick wins over this file, and picking the file's own service forgets it. Sign-in and scheduled jobs are set here only. Another file: `MOONSHINE_SETTINGS=<path> pnpm run up`.
 
 | Part | What you set |
 |---|---|

@@ -3056,6 +3056,39 @@
   display: flex;
   gap: 8px;
 }
+/* the service of a part, picked inside its card (connector-pick.js) */
+.o01cx-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.o01cx-pick label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.o01cx-pick select {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.o01cx-pick select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .o01cx-in-k {
   flex: 1;
   height: 38px;

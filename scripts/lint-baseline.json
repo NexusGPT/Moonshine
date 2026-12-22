@@ -520,7 +520,7 @@
     "public/app/ui/reason.js": 5,
     "public/app/ui/screen-client.js": 5,
     "public/app/ui/screen-clients.js": 10,
-    "public/app/ui/screen-connections.js": 6,
+    "public/app/ui/screen-connections.js": 5,
     "public/app/ui/screen-criteria.js": 14,
     "public/app/ui/screen-dash.js": 4,
     "public/app/ui/screen-inbox.js": 8,

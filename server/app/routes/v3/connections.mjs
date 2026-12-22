@@ -39,6 +39,7 @@ import { loadSettings, productName } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.mjs";
+import { choicesOf, choose } from "../../usecases/connections/connector-choice.mjs";
 import { readTeamAccounts } from "../../usecases/connections/team-accounts.mjs";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.mjs";
@@ -56,6 +57,15 @@ import { bodyOf, objectOf } from "../_body.mjs";
           forwarded to connect[fn] of the connector the settings chose for that kind; any other connector or kind answers
           404, a function that is not a connect function 403. A window may name itself in the header x-connect-window "<kind>/<name>": a call for another answers 403.
           test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4. */
+/* The service of each part (usecases/connections/connector-choice.mjs), admin only:
+   GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads }] } } }
+   PUT  /api/v3/connections/choice   { kind, name } -> { ok, kind, name, label }: in use at once; the settings file's own
+          connector forgets the pick; one that does not load is refused and changes nothing. */
+export const choiceBodySchema = z.preprocess(
+  objectOf,
+  z.strictObject({ kind: z.string().max(40), name: z.string().max(40) }, { error: "send { kind, name }" })
+);
+/** What these two routes read of a request. @typedef {{ db: import("../../usecases/connections/connector-choice.mjs").Db, requestId: string, readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} Ctx */
 const WINDOW_HEADER = "x-connect-window";
 async function connectorsOf() {
   return currentConnectors(loadSettings());
@@ -391,6 +401,34 @@ export const routes = [
         store: { ...st, ...(def.note ? { peopleSetting: def.note } : {}) },
         me: a
       };
+    }
+  },
+  {
+    method: "GET",
+    path: "/api/v3/connections/choices",
+    handler: async (/** @type {Ctx} */ ctx) => {
+      await writer(ctx);
+      await connectorsOf();
+      return { kinds: await choicesOf(loadSettings()) };
+    }
+  },
+  {
+    method: "PUT",
+    path: "/api/v3/connections/choice",
+    handler: async (/** @type {Ctx} */ ctx) => {
+      const who = await writer(ctx);
+      const { kind, name } = await bodyOf(ctx, choiceBodySchema);
+      if (!dbUsable(ctx)) ctx.fail("unavailable", "a pick cannot be kept on this server: it has no database");
+      await ensureState(ctx.db);
+      await connectorsOf();
+      try {
+        const r = await choose({ db: ctx.db, settings: loadSettings(), kind, name, by: who });
+        logWrite(ctx, who, `${kind}/${name}`, "pick");
+        return { ok: true, ...r };
+      } catch (e) {
+        if (e instanceof ConnectionRefusal) ctx.fail(e.code, e.message, e.field);
+        throw e;
+      }
     }
   },
   {
