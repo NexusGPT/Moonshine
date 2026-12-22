@@ -293,7 +293,7 @@ test("a kept link that expired is let go, by the watch and by the job; one still
 });
 
 test("a connector with no sign-in link, or another product: today's flow, which needs Unipile's variables", async () => {
-  /** @type {[unknown, string][]} */
+  /** @type {[unknown, "LinkedIn" | "Outlook"][]} */
   const cases = [
     [{ send: async () => ({}) }, "LinkedIn"],
     [connector([]), "Outlook"]

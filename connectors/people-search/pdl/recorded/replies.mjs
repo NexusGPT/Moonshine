@@ -1,6 +1,7 @@
 /* Recorded replies of the People Data Labs connector: the vendor's refusals, written by hand in its reply shape
    ({ status, error: { type, message } }). Invented data: no reply here was recorded from a live call. */
 
+/** @type {{ [status: number]: { status: number, error: { type: string, message: string } } }} */
 export const REFUSALS = {
   400: { status: 400, error: { type: "invalid_request_error", message: "the query could not be read" } },
   401: { status: 401, error: { type: "authentication_error", message: "the API key is not valid" } },

@@ -295,7 +295,7 @@ export function start() {
       r.sort((a, b) => {
         const x = g(a),
           y = g(b);
-        return (x < y ? -1 : x > y ? 1 : a.rank - b.rank) * S.sort.d;
+        return (x < y ? -1 : x > y ? 1 : (a.rank ?? 0) - (b.rank ?? 0)) * S.sort.d;
       });
       if (S.group) {
         const grp = FF[S.group],

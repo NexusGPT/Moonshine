@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
+import { el, input } from "../page-of.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
@@ -16,8 +17,8 @@ async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body) });
-    return { json: async () => answer };
+    calls.push({ url, body: JSON.parse(String(init?.body)) });
+    return Response.json(answer);
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
@@ -45,29 +46,29 @@ test("a render shows the key box with only the last 4 characters, the Test butto
   assert.ok(key, "key box");
   assert.equal(key.getAttribute("type"), "password");
   assert.equal(key.getAttribute("placeholder"), "•••• 7abc");
-  assert.equal(doc.querySelector(".ck-last4").textContent, "Kept key ends in 7abc");
+  assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 7abc");
   assert.ok(!doc.body.innerHTML.includes("invented7abc"), "the whole key is never in the page");
-  assert.equal(doc.querySelector(".ck-test").textContent, "Test");
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected yet");
-  const veil = doc.querySelector("[data-ck-veil]").getAttribute("style");
+  assert.equal(el(doc, ".ck-test").textContent, "Test");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  const veil = el(doc, "[data-ck-veil]").getAttribute("style") ?? "";
   assert.match(veil, /backdrop-filter:blur\(6px\)/);
   assert.match(veil, /background:rgba\(15,17,21,\.5\)/);
 });
 
 test("Test calls the connector's own route only, shows the state in words and answers connected once", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-key").value = "invented-key";
-  doc.querySelector(".ck-test").click();
+  input(doc, ".ck-key").value = "invented-key";
+  el(doc, ".ck-test").click();
   await new Promise(r => setTimeout(r, 20));
   assert.deepEqual(calls, [{ url: "/api/v3/connections/crm/fixture/test", body: { key: "invented-key" } }]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("a failed test shows the reason and answers nothing yet", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the key was refused" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await new Promise(r => setTimeout(r, 20));
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the key was refused");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the key was refused");
   assert.deepEqual(done, []);
 });

@@ -39,7 +39,9 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@playwright/test": "1.63.0",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "22.20.8",
+    "@types/pg": "^8.23.1",
     "jsdom": "31.0.1",
     "knip": "6.44.1",
     "playwright": "1.63.0",

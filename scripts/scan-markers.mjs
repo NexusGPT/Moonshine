@@ -24,8 +24,15 @@ import { existsSync, readFileSync, readdirSync, lstatSync } from "node:fs";
 import { join, dirname, basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const cutWords = await import("./cut/words.mjs").catch(() => null);
-const cutMapped = await import("./cut/mapped.mjs").catch(() => null);
+/* The two modules of the cut, read by a name held in a constant so that a copy without the folder has nothing to resolve. */
+/** @typedef {{ crmWord: (repo: string) => string }} CutWords */
+/** @typedef {{ effectiveMapped: (repo: string) => string[] }} CutMapped */
+const WORDS = "./cut/words.mjs";
+const MAPPED = "./cut/mapped.mjs";
+/** @type {CutWords | null} */
+const cutWords = await import(WORDS).catch(() => null);
+/** @type {CutMapped | null} */
+const cutMapped = await import(MAPPED).catch(() => null);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const NO_CUT = "not checked: the cut's mapped files (no scripts/cut/ in this copy)";
 
@@ -401,7 +408,7 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   if (counts.has("CRM product word outside connectors/crm/<crm>") && !CRM.length)
     notChecked.push("not checked: the CRM product word (no CRM connector folder)");
   if (repoMode && !cutMapped) notChecked.push(NO_CUT);
-  else if (repoMode) {
+  else if (repoMode && cutMapped) {
     const set = new Set(files);
     const mapped = cutMapped.effectiveMapped(REPO);
     mappedTotal = mapped.length;

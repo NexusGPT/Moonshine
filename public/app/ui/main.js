@@ -118,11 +118,10 @@ const modules = [
   emptyPopups
 ];
 window.moonshine = new Proxy(Object.create(null), {
-  get: (_, name) => (name in shared ? shared[name] : modules.find(m => name in m)?.[name]),
+  get: (_, name) => Reflect.get(name in shared ? shared : (modules.find(m => name in m) ?? {}), name),
   // a test may set a shared value (a hand-off one screen leaves another); every other export belongs to its module
   set: (_, name, value) => {
-    shared[name] = value;
-    return true;
+    return Reflect.set(shared, name, value);
   }
 });
 

@@ -152,7 +152,7 @@ test("F3 a kept type the contract does not read (an old Word file) answers unsup
 
 test("F4 a connector that throws answers its error word (else unavailable); an answer outside the contract answers malformed; nothing is kept and no text of it is logged", async () => {
   const id = await keep("candidate:9501", "cv_inv_9501_4.pdf", pdf(4));
-  /** @type {[() => Promise<{ text: unknown, pages: number }>, string][]} */
+  /** @type {[() => Promise<{ text: string, pages: number }>, string][]} */
   const cases = [
     [
       async () => {
@@ -166,12 +166,13 @@ test("F4 a connector that throws answers its error word (else unavailable); an a
       },
       "unavailable"
     ],
-    [async () => ({ text: 5, pages: 1 }), "malformed"],
-    [async () => ({ text: "x", pages: 1, extra: "far service text" }), "malformed"]
+    [async () => JSON.parse('{"text":5,"pages":1}'), "malformed"],
+    [async () => JSON.parse('{"text":"x","pages":1,"extra":"far service text"}'), "malformed"]
   ];
   for (const [read, reason] of cases) {
     cap.lines.length = 0;
-    const r = await PT.fileText(db, id, PT.readerOptions({ label: "x", read }));
+    const connector = { label: "x", read };
+    const r = await PT.fileText(db, id, PT.readerOptions(connector));
     assert.deepEqual(r.answer, { available: false, reason });
     assert.ok(!cap.lines.join("\n").includes("far service"));
   }

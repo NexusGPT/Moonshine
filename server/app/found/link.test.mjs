@@ -83,7 +83,7 @@ describe("found store CRM link", () => {
   it("L3 a second call changes nothing; no CRM copy answers skipped", async () => {
     const r = await linkCrm(S.db, RULE);
     assert.deepEqual([r.linked, r.changed], [3, 0]);
-    await assert.rejects(linkCrm(S.db), /needs ALLOWED_SQL/);
+    await assert.rejects(linkCrm(S.db, JSON.parse("null")), /needs ALLOWED_SQL/);
     const bare = await scratch("linkbare", { app: false });
     try {
       assert.deepEqual(await linkCrm(bare.db, RULE), {

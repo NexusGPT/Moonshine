@@ -13,6 +13,7 @@ import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
 import { protectedPaths } from "../../../server/connectors/protected.mjs";
+import { el } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -179,8 +180,8 @@ async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body) });
-    return { json: async () => answer };
+    calls.push({ url, body: JSON.parse(String(init?.body)) });
+    return Response.json(answer);
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   globalThis.document = dom.window.document;
@@ -208,20 +209,20 @@ test("the Connect window: built from the kit, it names no route and asks for no 
 test("the Connect window answers connected after a passing test, through its own route", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
   assert.equal(doc.querySelector(".ck-key"), null, "no key box: the sample needs no key");
-  assert.ok(doc.querySelector("[data-ck-veil]").getAttribute("style").includes("backdrop-filter:blur"));
-  doc.querySelector(".ck-test").click();
+  assert.ok((el(doc, "[data-ck-veil]").getAttribute("style") ?? "").includes("backdrop-filter:blur"));
+  el(doc, ".ck-test").click();
   await settle();
   assert.deepEqual(calls, [{ url: "/api/v3/connections/people-search/sample/test", body: {} }]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("the Connect window answers failed with the reason after a failing test", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the invented roster could not be read" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await settle();
   assert.equal(
-    doc.querySelector(".ck-state").textContent,
+    el(doc, ".ck-state").textContent,
     "Not connected: the test failed: the invented roster could not be read"
   );
   assert.deepEqual(done, [{ result: "failed", reason: "the invented roster could not be read" }]);
@@ -229,6 +230,6 @@ test("the Connect window answers failed with the reason after a failing test", a
 
 test("the Connect window answers closed when it is closed", async () => {
   const { doc, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-close").click();
+  el(doc, ".ck-close").click();
   assert.deepEqual(done, [{ result: "closed" }]);
 });

@@ -104,7 +104,7 @@ export const strictMatch = (/** @type {string} */ query, /** @type {unknown} */ 
   return a.length > 0 && a === cleanName(displayName);
 };
 
-/** The contract's type of a picture from its first bytes: "png", "jpg", "webp", or null. */
+/** The contract's type of a picture from its first bytes, or null. @returns {"png" | "jpg" | "webp" | null} */
 export function typeOfBytes(/** @type {unknown} */ b) {
   if (!Buffer.isBuffer(b)) return null;
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";

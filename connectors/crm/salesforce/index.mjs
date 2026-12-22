@@ -164,6 +164,11 @@ const read = (/** @type {SfRecord} */ record, /** @type {string} */ name) =>
   name
     .split(".")
     .reduce((/** @type {SfValue} */ r, k) => (r == null || typeof r !== "object" ? null : (r[k] ?? null)), record);
+/** A text in lower case; a value that is not a text stops here, as a name of a record must be one. */
+const lowerOf = (/** @type {SfValue} */ v) => {
+  if (typeof v !== "string") throw new TypeError("the name of a record is not a text");
+  return v.toLowerCase();
+};
 const text = (/** @type {unknown} */ v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /** A text put inside a SOQL string literal: backslash and quote escaped; for LIKE, % and _ too. */
@@ -398,7 +403,7 @@ export function createSalesforce({
       throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     const role = m[1] === "contact" ? "person" : "lead";
     const page = await query(select(role, where(role)), m[2] ? locator(m[2]) : null);
-    const items = page.records.map(personOf(role)).filter(p => words.every(w => p.name.toLowerCase().includes(w)));
+    const items = page.records.map(personOf(role)).filter(p => words.every(w => lowerOf(p.name).includes(w)));
     const next = page.next ? `${m[1]}:${page.next}` : role === "person" && leadPeople ? "lead:" : null;
     return { items, next };
   }
@@ -490,7 +495,7 @@ export function createSalesforce({
 export default function create({ own = {}, env = process.env, key = null } = {}) {
   const { address = null, ...rest } = own ?? {};
   return createSalesforce({
-    address: address || env.MOONSHINE_SALESFORCE_URL || null,
+    address: (address && String(address)) || env.MOONSHINE_SALESFORCE_URL || null,
     key: key || env.MOONSHINE_KEY_CRM_SALESFORCE || null,
     own: rest
   });

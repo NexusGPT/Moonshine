@@ -119,7 +119,7 @@ export function writeRefusal(req, origins) {
  * @param {{
  *   app: { handle: (req: Ctx["req"], res: Ctx["res"], url: URL) => unknown },
  *   signIn?: (import("./signin.mjs").SignIn & OwnHandler) | null,
- *   scheduledJobs?: OwnHandler | null, twin?: boolean, roots?: string[], productName?: string,
+ *   scheduledJobs?: (import("../../connectors/contracts/scheduled-jobs.mjs").ScheduledJobsConnector & OwnHandler) | null, twin?: boolean, roots?: string[], productName?: string,
  *   env?: Partial<NodeJS.ProcessEnv>
  * }} deps
  */

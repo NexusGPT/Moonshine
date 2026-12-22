@@ -18,55 +18,77 @@ import { REFUSALS } from "../recorded/replies.mjs";
 
 const SCROLL = "inv-scroll-";
 
-/** Every value at a dotted path, arrays flattened. */
+/** A JSON object, or a stop: what a clause of the query is made of. @param {Json | undefined} v */
+const mapOf = v => {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error("the stand-in reads an object here");
+  return v;
+};
+/** The list at a name of a clause, [] when it has none. @param {Json | undefined} v @returns {Json[]} */
+const listOf = v => {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new Error("the stand-in reads a list here");
+  return v;
+};
+
+/** Every value at a dotted path, arrays flattened. @param {Json} rec @param {string} field */
 export function valuesAt(rec, field) {
+  /** @type {Json[]} */
   let cur = [rec];
   for (const part of field.split(".")) {
     cur = cur
       .flatMap(v => (Array.isArray(v) ? v : [v]))
-      .filter(v => v && typeof v === "object")
-      .map(v => v[part])
+      .filter(v => v !== null && typeof v === "object" && !Array.isArray(v))
+      .map(v => mapOf(v)[part])
       .filter(v => v !== undefined && v !== null);
   }
   return cur.flatMap(v => (Array.isArray(v) ? v : [v])).filter(v => v !== undefined && v !== null);
 }
-const low = v => String(v).toLowerCase();
-const words = v =>
+const low = (/** @type {Json} */ v) => String(v).toLowerCase();
+const words = (/** @type {Json} */ v) =>
   low(v)
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
-const one = clause => Object.entries(clause)[0];
+const one = (/** @type {Json | undefined} */ clause) => Object.entries(mapOf(clause))[0];
+/** The text a match clause looks for: the value, or the "query" of an object value. */
+const textOf = (/** @type {Json} */ want) => (typeof want === "object" ? mapOf(want).query : want);
 
+/** @param {Json} rec @param {Json} q @returns {boolean} */
 export function matches(rec, q) {
   const [kind, arg] = one(q);
   if (kind === "bool") {
-    const all = [...(arg.must ?? []), ...(arg.filter ?? [])];
+    const b = mapOf(arg);
+    const all = [...listOf(b.must), ...listOf(b.filter)];
     if (!all.every(c => matches(rec, c))) return false;
-    if ((arg.must_not ?? []).some(c => matches(rec, c))) return false;
-    const should = arg.should ?? [];
-    const min = arg.minimum_should_match ?? (all.length ? 0 : 1);
+    if (listOf(b.must_not).some(c => matches(rec, c))) return false;
+    const should = listOf(b.should);
+    const min = Number(b.minimum_should_match ?? (all.length ? 0 : 1));
     return !should.length || should.filter(c => matches(rec, c)).length >= min;
   }
   const [field, want] = one(arg);
   const vals = valuesAt(rec, field).filter(v => typeof v !== "object" && v !== true);
   if (kind === "term") return vals.some(v => low(v) === low(want));
-  if (kind === "terms") return vals.some(v => want.map(low).includes(low(v)));
+  if (kind === "terms") return vals.some(v => listOf(want).map(low).includes(low(v)));
   if (kind === "match") {
-    const w = words(typeof want === "object" ? want.query : want);
+    const w = words(textOf(want));
     return vals.some(v => words(v).some(x => w.includes(x)));
   }
-  if (kind === "match_phrase")
-    return vals.some(v => low(v).includes(low(typeof want === "object" ? want.query : want)));
+  if (kind === "match_phrase") return vals.some(v => low(v).includes(low(textOf(want))));
   if (kind === "prefix") return vals.some(v => low(v).startsWith(low(want)));
-  if (kind === "exists") return valuesAt(rec, arg.field).length > 0;
-  if (kind === "range")
+  if (kind === "exists") {
+    const f = mapOf(arg).field;
+    if (typeof f !== "string") throw new TypeError("the field of an exists clause is not a text");
+    return valuesAt(rec, f).length > 0;
+  }
+  if (kind === "range") {
+    const range = mapOf(want);
     return vals.some(
       v =>
-        (want.gte == null || v >= want.gte) &&
-        (want.lte == null || v <= want.lte) &&
-        (want.gt == null || v > want.gt) &&
-        (want.lt == null || v < want.lt)
+        (range.gte == null || v >= range.gte) &&
+        (range.lte == null || v <= range.lte) &&
+        (range.gt == null || v > range.gt) &&
+        (range.lt == null || v < range.lt)
     );
+  }
   throw new Error(`the stand-in does not read the clause ${kind}`);
 }
 

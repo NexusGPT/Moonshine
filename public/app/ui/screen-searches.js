@@ -1655,6 +1655,7 @@ export function start() {
         summary: str(x.summary),
         education: Array.isArray(x.education) ? x.education : [],
         evaluation: [],
+        to_check: [],
         reason: "",
         score: null,
         ...contactOf(x),
@@ -1663,10 +1664,8 @@ export function start() {
         ...(x.fit && typeof x.fit === "object"
           ? { fit: x.fit }
           : {}) /* the search's picture and its own fit (screen-searches-prof.js fit) */,
-        wdp: {
-          industry: str(x.industry) || null,
-          seniority: str(x.seniority) || null
-        } /* for the widen actions and Find similar only (kept apart from the fields the rules read) */,
+        /* for the widen actions and Find similar only (kept apart from the fields the rules read) */
+        wdp: { industry: str(x.industry) || null, seniority: str(x.seniority) || null },
         ...(x.source === "renidly" && O01SRP && O01SRP.rnContact
           ? { contact: O01SRP.rnContact(x, contactOf(x).contact) }
           : {}) /* renidly-info B5: what a "Get full info" press stored (confidence, asked parts) */,

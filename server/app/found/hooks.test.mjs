@@ -96,7 +96,7 @@ describe("found store hooks", () => {
       ...mapRenidly(rec, {
         level: 1,
         from: "urn:li:fsd_profile:ZZSEED",
-        seed: 0,
+        seed: null,
         now: new Date("2026-12-08T00:00:00Z")
       }),
       id: rec.entityId

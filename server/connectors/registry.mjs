@@ -108,7 +108,7 @@ export async function loadConnector(
 
 export async function loadConnectors(/** @type {Settings} */ settings, /** @type {Deps} */ deps = {}) {
   /** @type {LoadedMap} */
-  const out = {};
+  const out = Object.create(Object.prototype); /* one entry per kind is added here, none is left out */
   for (const kind of KINDS)
     out[kind] = await loadConnector(kind, settings.connectors[kind] ?? OPTIONAL_KINDS[kind], { ...deps, settings });
   return out;

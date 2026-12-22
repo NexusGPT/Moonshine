@@ -16,7 +16,7 @@
    A log line holds a route, a code and numbers: never a person's name, a file name or bytes. This file reaches no network. */
 
 /** @import { Ctx } from "../router.mjs" */
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
 /** A person of the CRM copy, as the match index reads it. @typedef {{ id: string, firstName?: unknown, lastName?: unknown, emails?: unknown, linkedinUrl?: unknown }} CopyPerson */
 /** @typedef {Map<string, Set<string>>} Keyed */
 import { createHash } from "node:crypto";
@@ -217,7 +217,7 @@ const DRY_SQL = `select exists (select 1 from crm_person where id = $1 and remov
  * or { ok: false, reason } ("no-person" | "type" | "too-big" | "at"). `dry`: every check and no write (stored then means "would be").
  */
 export async function savePersonFile(
-  /** @type {Database} */ db,
+  /** @type {Queryable} */ db,
   /** @type {{ person?: unknown, name?: unknown, bytes?: unknown, at?: unknown }} */ file,
   { dry = false } = {}
 ) {
@@ -295,7 +295,7 @@ const READ_SQL = `with m as (select value from app_state where key = $1 and valu
 
 /** A kept, shown file: { name, type, body } or null (none, hidden, or no table); { broken: true } when its pieces do not give back its bytes. ONE statement. */
 /** @param {Database} db @param {string} id
-    @returns {Promise<{ name: string, type: string, body: Buffer, broken?: undefined } | { broken: true, name?: undefined, type?: undefined, body?: undefined } | null>} */
+    @returns {Promise<{ name: string, type: string, body: Buffer<ArrayBuffer>, broken?: undefined } | { broken: true, name?: undefined, type?: undefined, body?: undefined } | null>} */
 export async function readPersonFile(db, id) {
   /** @type {Rows<{ name: string, type: string, size: number, sha: string, data: string | null }>["rows"][number] | undefined} */
   let row;

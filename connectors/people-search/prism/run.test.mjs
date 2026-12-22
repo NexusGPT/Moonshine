@@ -10,6 +10,8 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
@@ -93,9 +95,12 @@ beforeEach(async () => {
 async function call(method, p, body, params = {}) {
   const r = [...RUN.routes, ...SIM.routes].find(x => x.method === method && x.path === p);
   assert.ok(r, `${method} ${p} is a route`);
+  const req = new IncomingMessage(new Socket());
+  req.headers = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" };
   const answer = await r.handler({
-    req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } },
-    res: {},
+    req,
+    res: new ServerResponse(req),
+    url: new URL(`http://127.0.0.1${p}`),
     requestId: "prism-run",
     twin: false,
     params,

@@ -66,7 +66,7 @@ export function action(name, usecase) {
       return await usecase({ db: ctx.db, memberId, input: parsed.data, runStep, publish });
     } catch (e) {
       if (!(e instanceof NeedActionError)) throw e;
-      if (e.stepError) console.error(`${LOG} ${name}: ${e.code}: ${e.stepError}`);
+      if ("stepError" in e && e.stepError) console.error(`${LOG} ${name}: ${e.code}: ${e.stepError}`);
       return refusal(ctx, name, e.code, e.message, e.field ?? null);
     }
   };

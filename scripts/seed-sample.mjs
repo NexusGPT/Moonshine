@@ -116,7 +116,7 @@ export function sampleRows(dir = STATE_DIR) {
 /** @typedef {{ query: Queryable["query"] }} Conn */
 /** @typedef {Conn & { totalCount?: number, connect?: () => Promise<Conn & { release(): void }> }} Pool */
 /** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }.
-    @param {Pool} pool
+    @param {Pool | import("pg").Client} pool
     @param {{ dir?: string, crmFile?: string, requestsFile?: string, now?: Date }} [options]
     @returns {Promise<{ wrote: number, why?: string, people?: number, companies?: number, contacts?: number, requests?: number }>} */
 export async function seedSample(
@@ -124,7 +124,8 @@ export async function seedSample(
   { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE, now = new Date() } = {}
 ) {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
-  const lent = typeof pool.totalCount === "number" && pool.connect ? await pool.connect() : null,
+  const lent =
+      "totalCount" in pool && typeof pool.totalCount === "number" && pool.connect ? await pool.connect() : null,
     db = lent ?? pool;
   try {
     return await seedOn(db, dir, crmFile, requestsFile, daysFrom(now));

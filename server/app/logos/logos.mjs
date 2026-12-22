@@ -202,7 +202,7 @@ async function work(
     `read` is the icon reader (a function of a domain); `now` the clock. */
 export async function startReading(
   /** @type {Database} */ db,
-  /** @type {{ read?: Reader, now?: () => Date, parallel?: number }} */ {
+  /** @type {{ read?: Reader | null, now?: () => Date, parallel?: number }} */ {
     read,
     now = () => new Date(),
     parallel = PARALLEL

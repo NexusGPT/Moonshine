@@ -180,18 +180,19 @@ describe("Moonshine seed: state demo and its additive door", () => {
     assert.equal(p.role, "partner");
     assert.equal(p.team.id, DEMO_TEAM);
     assert.equal(p.team.partnerId, DEMO_PERSON);
-    const me = { member: p.member, team: p.team, role: p.role };
-    const home = await readHome({ db, me, now });
+    const me = { member: p.member, team: p.team, role: p.role, access: "test" };
+    const at = now.toISOString();
+    const home = await readHome({ db, me, now: at });
     const stages = home.stageCounts.filter(s => s.count > 0).length;
     assert.ok(stages >= 5, `home: ${stages} stages above 0`);
-    assert.ok(home.stuck >= 3 || home.stuck?.count >= 3, `home stuck ${JSON.stringify(home.stuck)}`);
+    assert.ok(home.stuck >= 3, `home stuck ${JSON.stringify(home.stuck)}`);
     assert.ok(home.newPeople.total >= 3, `home new people ${home.newPeople.total}`);
     assert.ok(home.repliesWaiting >= 1 && home.openNeeds >= 1 && home.unreadAlerts >= 1, JSON.stringify(home));
     assert.ok(home.team !== null, "home has no team part for the partner");
-    const board = await readPipeline({ db, me, scope: "me", now, needId: undefined });
+    const board = await readPipeline({ db, me, scope: "me", now: at, needId: null });
     assert.ok(board.columns.filter(c => c.count > 0).length >= 5, "pipeline: fewer than 5 stages");
     assert.ok((board.stuck.count ?? board.stuck) >= 3, `pipeline stuck ${JSON.stringify(board.stuck)}`);
-    const team = await readPipeline({ db, me, scope: "team", now, needId: undefined });
+    const team = await readPipeline({ db, me, scope: "team", now: at, needId: null });
     assert.ok(
       team.needs.length >= 2 || team.columns.some(c => c.cards.some(x => x.needId === SECOND_NEED)),
       "team scope lacks the second need"

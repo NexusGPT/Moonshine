@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
+import { el } from "../../server/page-of.mjs";
 
 /** The port a listening server holds. @param {import("node:net").Server} s */
 const portOf = s => {
@@ -149,7 +150,7 @@ test("the kit with brand.js and the boot answer: the name, the mark, the title, 
     );
     assert.equal(doc.documentElement.style.getPropertyValue("--brand"), "#336699");
     const icon = doc.querySelector("link[rel=icon]");
-    assert.ok(icon && icon.getAttribute("href").startsWith("data:image/svg+xml"), "the page icon is the small mark");
+    assert.ok(icon && icon.getAttribute("href")?.startsWith("data:image/svg+xml"), "the page icon is the small mark");
     assert.ok(!doc.body.innerHTML.includes("Moonshine"), "no product-name literal is drawn");
   }
 });
@@ -159,9 +160,9 @@ test("a logo in the boot answer: the kit shows it, no mark is drawn, and it is t
   const { w, doc, errors } = render("06", app);
   await settle(w);
   assert.deepEqual(errors, []);
-  assert.equal(doc.querySelector(".side img.logo").getAttribute("src"), "/brand/test-logo.svg");
+  assert.equal(el(doc, ".side img.logo").getAttribute("src"), "/brand/test-logo.svg");
   assert.equal(doc.querySelectorAll(".side [data-brand-mark] svg").length, 0);
-  assert.equal(doc.querySelector("link[rel=icon]").getAttribute("href"), "/brand/test-logo.svg");
+  assert.equal(el(doc, "link[rel=icon]").getAttribute("href"), "/brand/test-logo.svg");
   assert.equal(doc.documentElement.style.getPropertyValue("--brand-accent"), "#224466");
 });
 

@@ -97,7 +97,7 @@ test("a request that came to a public host signs in as before: the callback name
     });
     return { rows: [rows.at(-1)] };
   };
-  /** @type {{ asked: { notifyUrl: string, memberId: string, product: "LinkedIn" | "LinkedIn Recruiter" | "Outlook" } | null }} */
+  /** @type {{ asked: Parameters<typeof import("../../../../../connectors/messaging/unipile/lib/hosted-link.mjs").requestSignInLink>[0] | null }} */
   const seen = { asked: null };
   const unipile = {
     requestSignInLink: async (/** @type {NonNullable<typeof seen.asked>} */ input) => {
@@ -120,6 +120,7 @@ test("a request that came to a public host signs in as before: the callback name
   assert.equal(r.link.url, "https://example.com/hosted/invented");
   const asked = seen.asked;
   assert.ok(asked);
+  assert.ok(asked.notifyUrl);
   assert.match(asked.notifyUrl, /^https:\/\/moonshine\.example\.org\/api\/connections\/unipile-notify\?c=/);
   assert.equal(asked.memberId, "member-lena");
 });

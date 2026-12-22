@@ -51,7 +51,6 @@ async function readPdf(/** @type {Buffer} */ bytes) {
   const { getDocument, VerbosityLevel } = await pdfLib();
   const task = getDocument({
     data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
-    isEvalSupported: false,
     disableFontFace: true,
     useSystemFonts: false,
     useWorkerFetch: false,

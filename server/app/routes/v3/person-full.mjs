@@ -276,7 +276,7 @@ export const routes = [
       let s = await stored(ctx.db, p.vendorId, handle);
       if (s) return { ...answerOf(s, 0), ...(await foundToo(ctx.db, s, p.vendorId, handle)) };
       const acc = await renidlyAccess(ctx.db);
-      if (acc.error) ctx.fail("unavailable", /switched off/.test(acc.error) ? SAY.off : SAY.noKey);
+      if (acc.error !== undefined) ctx.fail("unavailable", /switched off/.test(acc.error) ? SAY.off : SAY.noKey);
       const holder = randomUUID(),
         ck = `${ASK_PREFIX}${p.vendorId ? p.vendorId : "h:" + handle}.record`;
       let held = false;

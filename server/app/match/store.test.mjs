@@ -4,10 +4,20 @@ import assert from "node:assert/strict";
 import { settingsFrom, memoryLimit, memoryCheck, indexFor, forgetIndex, heldIndexes, GUARD_SHARE } from "./store.mjs";
 import { loadModel, MODEL_FILE } from "./model.mjs";
 import fs from "node:fs";
+/** @import { Rows } from "../db/database.mjs" */
 
 const MB = 1048576;
 const fakeDb = version => {
-  const db = { version, query: async () => ({ rows: [{ copyVersion: db.version, running: false }] }) };
+  /**
+   * @template R
+   * @overload
+   * @param {string} text
+   * @param {unknown[]} [params]
+   * @returns {Promise<Rows<R>>}
+   */
+  /** @returns {Promise<{ rows: object[], rowCount: number }>} */
+  const query = async () => ({ rows: [{ copyVersion: db.version, running: false }], rowCount: 1 });
+  const db = { version, query };
   return db;
 };
 const quiet = () => {};
@@ -79,7 +89,7 @@ test("N3 a refused guard builds nothing and logs one line with the numbers", asy
   const r = await indexFor(fakeDb("v1"), {
     build: async () => {
       builds++;
-      return {};
+      return JSON.parse("{}");
     },
     guard: () => ({ ok: false, rss: 300 * MB, gain: 150 * MB, limit: 512 * MB }),
     log: l => lines.push(l)
@@ -99,7 +109,7 @@ test("N4 one build at a time per PROCESS: a second database asking while a build
       release = () => res({ n: builds });
     });
   };
-  const ok = () => ({ ok: true });
+  const ok = () => ({ ok: true, rss: 0, gain: 0, limit: null });
   const a = await indexFor(fakeDb("v1"), { build, guard: ok }),
     b = await indexFor(fakeDb("v1"), { build, guard: ok });
   assert.ok(a.building && b.building);
@@ -112,15 +122,15 @@ test("N4 one build at a time per PROCESS: a second database asking while a build
 test("N4 a new version of the copy: the older index is dropped BEFORE the new build starts (never two indexes held)", async () => {
   forgetIndex();
   const db = fakeDb("v1"),
-    ok = () => ({ ok: true });
+    ok = () => ({ ok: true, rss: 0, gain: 0, limit: null });
   let seenDuringBuild = null;
-  await indexFor(db, { build: async () => ({ v: 1 }), guard: ok, wait: true });
+  await indexFor(db, { build: async () => JSON.parse('{"v":1}'), guard: ok, wait: true });
   assert.deepEqual(heldIndexes(), { held: 1, building: false });
   db.version = "v2";
   const r = await indexFor(db, {
     build: async () => {
       seenDuringBuild = heldIndexes();
-      return { v: 2 };
+      return JSON.parse('{"v":2}');
     },
     guard: ok,
     wait: true

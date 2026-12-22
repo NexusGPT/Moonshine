@@ -169,7 +169,7 @@ const READ_SQL = `select m.value->>'type' as type, (m.value->>'size')::int as si
 /** @typedef {{ type: PhotoType, sha: string, body: Buffer }} Photo */
 /** A kept picture: { type, sha, body } or null (none, or no table); { broken: true } when its bytes do not match its sha. ONE statement.
     @param {Queryable} db @param {string} person
-    @returns {Promise<Photo | { broken: true } | null>} */
+    @returns {Promise<(Photo & { broken?: undefined }) | { broken: true, type?: undefined, sha?: undefined, body?: undefined } | null>} */
 export async function readPersonPhoto(db, person) {
   /** @type {import("../db/database.mjs").Rows<{ type: string | null, size: number | null, sha: string | null, data: string | null }>} */
   let kept;

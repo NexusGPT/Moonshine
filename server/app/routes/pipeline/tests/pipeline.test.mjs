@@ -38,10 +38,12 @@ const get = (who, p) => call(srv.base, who, "GET", p);
 const post = (who, action, body) => call(srv.base, who, "POST", `/api/actions/${action}`, body);
 const entry = async id =>
   (await s.db.query("select stage, stage_dates, interview_at, notes from pipeline_entry where id = $1", [id])).rows[0];
+/** @param {string} memberId @param {"member" | "partner"} [role] @param {string} [teamId] */
 const meOf = async (memberId, role = "member", teamId = "team-harbour") => ({
-  member: { id: memberId },
+  member: { id: memberId, nexusIdentity: `nexus-${memberId}`, name: memberId, unit: null, sample: true },
   role,
-  team: { id: teamId }
+  team: { id: teamId, name: "Harbour", entityId: "entity-test", partnerId: null, sample: true },
+  access: "test"
 });
 const cardNames = col => col.cards.map(c => c.personId);
 

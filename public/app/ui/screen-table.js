@@ -26,7 +26,7 @@
  */
 /**
  * @template R
- * @typedef {{ id: string, g?: string, l: string, w?: number, t: string, u?: string, qo?: number, dir?: string[], cl?: string,
+ * @typedef {{ id: string, g?: string, l: string, w?: number, t?: string, u?: string, qo?: number, dir?: string[], cl?: string,
  *   quick?: boolean, group?: boolean, must?: boolean, opts?: string[], gl?: (v: string) => string, fl?: string, ql?: string, th?: string,
  *   v: (r: R) => TCell, td?: (r: R, rank?: number) => string }} TCol
  */
@@ -41,7 +41,7 @@
  *   need(a: number, b: number): void, query(st: TRemoteAsk): void, every?(): Promise<R[]>, can: { filter?: string[], find?: string[], sort?: string[] },
  *   count(): number | string, of(): string, emptyTitle(): string, emptyText(): string, foot(first: number): string,
  *   viewCount(id: string): number | string, facet(id: string, text: string, st: TRemoteAsk): Promise<TFacet | null | undefined>,
- *   menuNote?(id: string, fx: TFacet): string }} TRemote
+ *   menuNote?(id: string, fx: TFacet): string | undefined }} TRemote
  */
 /**
  * What a page gives the table.
@@ -49,7 +49,7 @@
  * @typedef {{ id: string, title?: string, file?: string, oneLabel?: boolean, store?: string, cols(K: App): TCol<R>[], name: TName<R>,
  *   rows(K: App): R[], key(r: R): string | number, tie?(a: R, b: R): number, last?: { col: string, is(r: R): boolean | number },
  *   sel?(): string | number | null, open(id: string | number): void, redraw(): void, views?: TSaved[], bulk?(K: App, n: number): string,
- *   remote?: TRemote<R>, remove?(ids: (string | number)[]): void, editable?: string[],
+ *   remote?: TRemote<R>, remove?(ids: (string | number)[]): void, person?(r: R): import("../../../src/screen-types.ts").Person, editable?: string[],
  *   edit?(ids: (string | number)[], field: string, value: string, how?: string): unknown,
  *   beforeEdit?(o: { ids: (string | number)[], field: string, value: string }): boolean | Promise<boolean>,
  *   afterSlide?(): void, afterFill?(): void, banner?(K: App): string, head?(K: App): string, roll?(ps: R[]): string, rowCls?(r: R): string | undefined, hidden?(r: R, f: TFilter[]): boolean,
@@ -542,7 +542,7 @@ export function start() {
                   const c = colById(C, f.c) || fc[0];
                   return `<div class="o01nt-fr"><span class="w">${i ? "and" : "Where"}</span>
           <select data-t-fc="${i}">${fc.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${K.esc(x.l)}</option>`).join("")}</select>
-          <select data-t-fo="${i}">${OPS[c.t].map(([o, l]) => `<option value="${o}" ${o === f.op ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <select data-t-fo="${i}">${OPS[c.t ?? "text"].map(([o, l]) => `<option value="${o}" ${o === f.op ? "selected" : ""}>${l}</option>`).join("")}</select>
           ${f.op === "in" && [f.v].flat().length > 1 ? `<span class="o01nt-nv e">${K.esc([f.v].flat().join(", "))}</span>` : val(f, i, c)}
           <button class="btn icon xs" data-t-fx="${i}" data-tip="Remove this filter">${K.ic("x")}</button></div>`;
                 })
@@ -628,7 +628,7 @@ export function start() {
           .join("")}</div>`;
       }
       function rmPop(/** @type {App} */ K) {
-        const ps = base(K).filter(p => S.tick.has(spec.key(p)));
+        const ps = base(K).flatMap(r => (S.tick.has(spec.key(r)) && spec.person?.(r)) || []);
         return `<div class="o01nt-pop o01nt-svp r"><b>Remove ${ps.length} people from this need?</b><div class="o01nt-rml">${ps.map(p => `<span>${K.av(p, 22)}${K.esc(p.short)}</span>`).join("")}</div>
         <small>${K.ic("info")}They stay in People and in the CRM. Their messages are kept.</small>
         <footer><button class="btn sm" data-t-menu="rm">Cancel</button><button class="btn sm o01nt-bad" data-t-rmok>Remove ${ps.length}</button></footer></div>`;
@@ -1260,7 +1260,7 @@ export function start() {
           f = { ...S.f[i], ...patch },
           c = colById(C, f.c);
         if (patch.c && c) {
-          f.op = OPS[c.t][0][0];
+          f.op = OPS[c.t ?? "text"][0][0];
           f.v = c.t === "enum" ? opts(K, c)[0] || "" : "";
         }
         if (patch.op && (patch.op === "in" || patch.op === "out") && Array.isArray(f.v)) f.v = f.v[0];
@@ -1308,18 +1308,18 @@ export function start() {
           const full = rm() ? "Find a name, a title, a skill" : "Search, or type a value to filter",
             cs = getComputedStyle(qi),
             cx = (fitCx = fitCx || document.createElement("canvas").getContext("2d"));
-          cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          if (cx) cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const fits = (/** @type {string} */ words) => !cx || cx.measureText(words).width <= room;
           const room = qi.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
-          qi.placeholder =
-            cx.measureText(full).width <= room
-              ? full
-              : cx.measureText(rm() ? "Find a name or a skill" : "Search or filter").width <= room
-                ? rm()
-                  ? "Find a name or a skill"
-                  : "Search or filter"
-                : rm()
-                  ? "Find a person"
-                  : "Search";
+          qi.placeholder = fits(full)
+            ? full
+            : fits(rm() ? "Find a name or a skill" : "Search or filter")
+              ? rm()
+                ? "Find a name or a skill"
+                : "Search or filter"
+              : rm()
+                ? "Find a person"
+                : "Search";
         }
         const qm = one(card, ".o01nt-qmw");
         if (qm) {
@@ -1516,7 +1516,7 @@ export function start() {
           } else if (d.tFadd != null) {
             const C = cols(K),
               c = C.find(x => x.id === "status") || C[0];
-            S.f.push({ c: c.id, op: OPS[c.t][0][0], v: c.t === "enum" ? opts(K, c)[0] : "" });
+            S.f.push({ c: c.id, op: OPS[c.t ?? "text"][0][0], v: c.t === "enum" ? opts(K, c)[0] : "" });
           } else if (d.tFx != null) S.f.splice(+d.tFx, 1);
           else if (d.tFclr != null) S.f = [];
           else if (d.tSadd != null) {

@@ -145,6 +145,8 @@ export function createTimer({
     /** @type {Partial<Lease>} */
     let end;
     try {
+      // stop() may have cleared it since the claim: the call then failed with this very message
+      if (!run) throw new TypeError("run is not a function");
       const out = await run(job.name);
       const ok = jobResult.safeParse(out);
       end = ok.success

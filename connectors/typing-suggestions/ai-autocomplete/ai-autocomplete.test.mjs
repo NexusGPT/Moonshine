@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { mountWindow } from "../window-harness.mjs";
 import { portOf } from "../../../server/port-of.mjs";
+import { el } from "../../../server/page-of.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RECORDED = path.join(here, "recorded/replies.json");
@@ -289,7 +290,7 @@ test("the Connect window: a key box showing only the last 4, Test sends the type
     answers: { test: { state: "connected" } }
   });
   assert.equal(w.keyBoxes, 1);
-  assert.equal(w.doc.querySelector(".ck-key").getAttribute("placeholder"), "•••• Q7x9");
+  assert.equal(el(w.doc, ".ck-key").getAttribute("placeholder"), "•••• Q7x9");
   w.typeKey(FAKE_PUB);
   await w.pressTest();
   assert.deepEqual(w.calls, [["test", { key: FAKE_PUB }]]);

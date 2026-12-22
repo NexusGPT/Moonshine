@@ -45,7 +45,16 @@ function storage() {
 
 /* the server: rows { key: { value, at } }; refuse: key -> a status every PUT of it answers; hold: PUTs wait until released */
 function server() {
-  const S = { rows: {}, tick: 0, puts: [], refuse: {}, hold: false, held: [] };
+  const S = {
+    rows: {},
+    tick: 0,
+    /** @type {{ key: string, body: ReturnType<typeof JSON.parse> }[]} */
+    puts: [],
+    refuse: {},
+    hold: false,
+    /** @type {{ key: string, answer: () => void, fail: () => void }[]} */
+    held: []
+  };
   S.set = (key, value) => {
     S.rows[key] = { value: jsonb(JSON.parse(JSON.stringify(value))), at: "t" + ++S.tick };
   };

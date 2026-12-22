@@ -49,7 +49,7 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
 
   return {
     label: "Company web sites",
-    connect: { test: async () => ({ state: "connected" }) },
+    connect: { test: async () => ({ state: /** @type {const} */ ("connected") }) },
     async find(/** @type {unknown} */ input) {
       const p = INPUT.safeParse(input);
       if (!p.success) throw new ConnectorError("invalid");

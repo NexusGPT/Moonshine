@@ -23,22 +23,28 @@ const refusedHosts = [];
 const real = { net: net.connect, tls: tls.connect };
 const hostOf = a => (a && typeof a === "object" ? (a.socket ? "127.0.0.1" : a.host) : undefined);
 before(() => {
-  net.connect = (...a) => {
-    const h = hostOf(a[0]);
-    if (h !== "127.0.0.1") {
-      refusedHosts.push(h);
-      throw new Error(`test guard: ${h} is not this machine`);
+  /* the guards take the options form of the call, the one the connector uses; the overloads of the library are not
+     assignable from one function, so the property is set by its descriptor */
+  Object.defineProperty(net, "connect", {
+    value: (/** @type {[net.NetConnectOpts, (() => void)?]} */ ...a) => {
+      const h = hostOf(a[0]);
+      if (h !== "127.0.0.1") {
+        refusedHosts.push(h);
+        throw new Error(`test guard: ${h} is not this machine`);
+      }
+      return real.net(...a);
     }
-    return real.net(...a);
-  };
-  tls.connect = (...a) => {
-    const h = hostOf(a[0]);
-    if (h !== "127.0.0.1") {
-      refusedHosts.push(h);
-      throw new Error(`test guard: ${h} is not this machine`);
+  });
+  Object.defineProperty(tls, "connect", {
+    value: (/** @type {[tls.ConnectionOptions, (() => void)?]} */ ...a) => {
+      const h = hostOf(a[0]);
+      if (h !== "127.0.0.1") {
+        refusedHosts.push(h);
+        throw new Error(`test guard: ${h} is not this machine`);
+      }
+      return real.tls(...a);
     }
-    return real.tls(...a);
-  };
+  });
 });
 after(() => {
   net.connect = real.net;

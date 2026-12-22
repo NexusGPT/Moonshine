@@ -47,7 +47,7 @@ net.Socket.prototype.connect = function guarded(...args) {
     );
     return this;
   }
-  return realConnect.apply(this, args);
+  return Reflect.apply(realConnect, this, args);
 };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

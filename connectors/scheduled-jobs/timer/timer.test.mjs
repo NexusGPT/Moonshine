@@ -62,7 +62,7 @@ test("a run that throws or answers a wrong shape is kept as failed; the timer go
     run: async () => {
       n += 1;
       if (n === 1) throw new Error("invented failure");
-      if (n === 2) return { done: 1 };
+      if (n === 2) return JSON.parse('{ "done": 1 }');
       return { ok: true, note: "fine" };
     }
   });
@@ -120,7 +120,7 @@ test("start refuses an input of a wrong shape with ConnectorError invalid", asyn
     t.start({ jobs: [{ name: "zero-invented", everyMinutes: 0 }], run: async () => ({ ok: true }) }),
     { code: "invalid" }
   );
-  await assert.rejects(t.start({ jobs: [], run: "not a function" }), { code: "invalid" });
+  await assert.rejects(t.start({ jobs: [], run: JSON.parse('"not a function"') }), { code: "invalid" });
 });
 
 test("the connector: label, start/stop of the contract, connect.test without a database answers failed with a reason", async () => {

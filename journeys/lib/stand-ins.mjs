@@ -18,6 +18,7 @@
      refuses connections); start() opens it again on the same address. */
 
 import { createServer } from "node:http";
+/** @import { Json } from "../../server/connectors/contracts/_shapes.mjs" */
 
 export const BLOCKED_PORTS = new Set([
   1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,
@@ -115,6 +116,7 @@ async function makeStandIn(kind, handle) {
 }
 
 /** L4: a local AI provider speaking the common chat interface, answering from invented answers: per step an answer, or a function of the step's input. */
+/** @param {{ key?: string | null, model?: string, answers?: { [step: string]: Json | ((input: Json) => Json) } }} [given] */
 export async function aiStandIn({ key = null, model = "invented-model", answers = {} } = {}) {
   const names = Object.keys(answers);
   const s = await makeStandIn("ai", ({ req, url, json }) => {

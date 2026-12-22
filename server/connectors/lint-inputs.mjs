@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 /** @import { JsonNode } from "./protected.mjs" */
-/** @import { z } from "zod" */
+import { z } from "zod";
 import { isProtectedKey, isPictureKey } from "./protected.mjs";
 import { KINDS } from "./kinds.mjs";
 
@@ -57,7 +57,8 @@ export function lintJsonSchema(schema, at = [], { output = false, pictures = fal
         }
       } else if (k === "required" && Array.isArray(v)) {
         for (const p of v)
-          if (hit(p) && !allowed.has(p) && !out.includes([...at, p].join("."))) out.push([...at, p].join("."));
+          if (typeof p === "string" && hit(p) && !allowed.has(p) && !out.includes([...at, p].join(".")))
+            out.push([...at, p].join("."));
       } else out.push(...lintJsonSchema(v, at, opts));
     }
   }
@@ -67,29 +68,19 @@ export function lintJsonSchema(schema, at = [], { output = false, pictures = fal
 /* Protected field names of a zod shape (objects, arrays, unions, optionals), as dotted paths. */
 /** @param {z.core.$ZodType} schema @param {string[]} [at] @returns {string[]} */
 export function lintZod(schema, at = []) {
-  const d = schema?._zod?.def;
-  if (!d) return [];
-  switch (d.type) {
-    case "object":
-      return Object.entries(d.shape).flatMap(([k, v]) => [
-        ...(isProtectedKey(k) ? [[...at, k].join(".")] : []),
-        ...lintZod(v, [...at, k])
-      ]);
-    case "array":
-      return lintZod(d.element, at);
-    case "optional":
-    case "nullable":
-    case "default":
-      return lintZod(d.innerType, at);
-    case "pipe":
-      return [...lintZod(d.in, at), ...lintZod(d.out, at)];
-    case "record":
-      return lintZod(d.valueType, at);
-    case "union":
-      return d.options.flatMap(o => lintZod(o, at));
-    default:
-      return [];
-  }
+  const { core } = z;
+  if (schema instanceof core.$ZodObject)
+    return Object.entries(schema._zod.def.shape).flatMap(([k, v]) => [
+      ...(isProtectedKey(k) ? [[...at, k].join(".")] : []),
+      ...lintZod(v, [...at, k])
+    ]);
+  if (schema instanceof core.$ZodArray) return lintZod(schema._zod.def.element, at);
+  if (schema instanceof core.$ZodOptional || schema instanceof core.$ZodNullable || schema instanceof core.$ZodDefault)
+    return lintZod(schema._zod.def.innerType, at);
+  if (schema instanceof core.$ZodPipe) return [...lintZod(schema._zod.def.in, at), ...lintZod(schema._zod.def.out, at)];
+  if (schema instanceof core.$ZodRecord) return lintZod(schema._zod.def.valueType, at);
+  if (schema instanceof core.$ZodUnion) return schema._zod.def.options.flatMap(o => lintZod(o, at));
+  return [];
 }
 
 /** The protected fields of a contract's input and output shapes, as "<kind>.<fn> input|output: <path>". */

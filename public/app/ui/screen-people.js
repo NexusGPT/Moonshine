@@ -26,17 +26,17 @@
 /** @typedef {{ person: string | number | null, w: number | null, removed: { [id: string]: Removal }, crm: string[], seq: string[], dups: { [id: string]: { a: string, keep: { [field: string]: string | undefined }, rec?: string, at: string } }, added?: Person[] }} MyDoc What a person changes on this page, kept by person id. */
 /** @typedef {{ [field: string]: string | undefined }} NewPerson The form of a new person. */
 /** @typedef {{ last: string, person: number | null, openKey: number | string | null, sheet: string | null, top: number, keep: boolean, quiet: boolean, M: Map<number, Place[]> | null, removed: Map<number, Removal>, crm: Set<number>, seq: Set<number>, add: { ids: number[], to: number, st: number }, dup: { i: number, pick: { [field: string]: string | undefined }, done: Set<number> }, rm: number[], np: NewPerson, saved: string, bdp: { [id: string]: Line }, bdq: { state: string, reason: string }, pnNew?: boolean, shNew?: boolean, pnT?: ReturnType<typeof setTimeout> | 0, phw?: number, sqName?: string }} Memory The memory of this page. */
-/** @template P @typedef {{ id: string, g?: string, l: string, ql?: string, fl?: string, qo?: number, cl?: string, w?: number, t?: string, u?: string, quick?: boolean, group?: boolean, opts?: (string | number)[], dir?: string[], v(p: P): string | number | string[], gl?(v: string): string, td(p: P): string }} Col A column of the table. */
+/** @template P @typedef {{ id: string, g?: string, l: string, ql?: string, fl?: string, qo?: number, cl?: string, w?: number, t?: string, u?: string, quick?: boolean, group?: boolean, opts?: string[], dir?: string[], v(p: P): string | number | string[], gl?(v: string): string, td(p: P): string }} Col A column of the table. */
 /** @typedef {{ c: string, v: string | number | string[], op?: string, f?: string }} Filter */
 /** @typedef {{ q: string, f: Filter[], view: string, sort: { k: string, d: number }[], saved?: { id: string }[] }} TableState */
 /** @typedef {{ removed?: string, view?: string, withinDays?: number, sort?: string, dir?: string, ids?: (string | number)[], exceptIds?: (string | number)[], q?: string, states?: (number | string)[], kind?: string, skills?: (string | number)[], towns?: (string | number)[], owners?: string[], maxYears?: number | null, minYears?: number | null }} Question What the copy is asked. */
 /** @typedef {{ read: number, total: number, written: number }} CopyCount */
 /** @typedef {{ heartbeatAt?: string, progress?: { objects?: { candidate?: CopyCount, resource?: CopyCount }, speed?: { projectedEnd?: string } } }} CopyRun */
 /** @typedef {{ available?: boolean, reason?: string, run?: CopyRun | null, staleRun?: CopyRun | null, syncedAt?: string, lastFailed?: { endedAt: string }, counts?: { candidate?: number, resource?: number, fullPeople?: number, removedPeople?: number } }} CopyStatus The status of the copy of the CRM. */
-/** @typedef {NonNullable<Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/person.mjs").readPerson>>>["person"]} CopyPerson A person of the copy as the person route gives them: the line and what the full record adds. */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof import("../../../server/app/crm-copy/read/person.mjs").readPerson>>>["person"] & { photo?: string | null }} CopyPerson A person of the copy as the person route gives them: the line and what the full record adds. */
 /** @typedef {{ loading?: boolean, fail?: string, id?: string, person?: CopyPerson, history?: { kind?: string, at?: string, by?: { name?: string }, need?: { title?: string, client?: { name: string } }, outcome?: { label?: string }, reason?: string, text?: string, type?: { label?: string } }[], syncedAt?: string }} CopyRecord The answer of the copy for one person. */
 /** @typedef {{ ref: string, pair: string, copy?: Line, employer?: string, why?: string[] }} Pair A possible duplicate: a person of Moonshine and a record of the CRM. */
-/** @typedef {{ log: [number, string, string][], st: CopyStatus | null, copyAt: string | null, busy: boolean, lines: Map<number, Line>, pages: Map<number, Line[]>, pend: Set<number>, byId: Map<string | null | undefined, Line>, total: number, rmN: number, shown: number, asks: number, ready: boolean, q: Question, stt: TableState, took: number, A: Person[], all: number, views0: { [view: string]: number } | null, sc: { [label: string]: number | { code: number, kind: string } }, oid: { [name: string]: string }, poll: ReturnType<typeof setInterval> | 0, words: string[], cen: string | null, person: CopyRecord | null, bmP: Person[] | null, bmN: number, bm: Map<string | number, Person>, fail: string, bmV?: number, gone?: { total: number, people: Line[] } | null, v0busy?: boolean, raw?: CopyStatus, pollN?: number, caTried?: boolean, sync?: string | null, hlR?: number, hl?: number, chR?: number, chRO?: ResizeObserver, chN?: number, chSeen?: WeakSet<Element>, aw?: number, ownW?: number, ownOver?: number, pph?: number, settleT?: ReturnType<typeof setTimeout>, fitM?: number, fitR?: number, rz?: number, nums?: Map<string, string>, pcF?: string, pcH?: string }} CopyState The state of the list of the copy. */
+/** @typedef {{ log: [number, string, string][], st: CopyStatus | null, copyAt: string | null, busy: boolean, lines: Map<number, Line>, pages: Map<number, Line[]>, pend: Set<number>, byId: Map<string | null | undefined, Line>, total: number, rmN: number, shown: number, asks: number, ready: boolean, q: Question, stt: TableState, took: number, A: Person[], all: number, views0: { [view: string]: number } | null, sc: { [label: string]: number | undefined | { code: number | undefined, kind: string } }, oid: { [name: string]: string | undefined }, poll: ReturnType<typeof setInterval> | 0, words: string[], cen: string | null, person: CopyRecord | null, bmP: Person[] | null, bmN: number, bm: Map<string | number, Person>, fail: string, bmV?: number, gone?: { total: number, people: Line[] } | null, v0busy?: boolean, raw?: CopyStatus, pollN?: number, caTried?: boolean, sync?: string | null, hlR?: number, hl?: number, chR?: number, chRO?: ResizeObserver, chN?: number, chSeen?: WeakSet<Element>, aw?: number, ownW?: number, ownOver?: number, pph?: number, settleT?: ReturnType<typeof setTimeout>, fitM?: number, fitR?: number, rz?: number, nums?: Map<string, string>, pcF?: string, pcH?: string }} CopyState The state of the list of the copy. */
 import { APPBOOT, AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { O01CLOCK, O01LOGO, O01MODE } from "./data.js";
@@ -49,7 +49,7 @@ import { O01PCOPY, O01PFULL } from "./screen-person.js";
 import { O01SEQ } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { AppCrmWrite } from "./crm-write.js";
-import { shared } from "./shared.js";
+import { noDetails, shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 
 /** @type {PeopleApi} */
@@ -473,7 +473,7 @@ export function start() {
       const X = data(K),
         na = `<span class="o01na">Not stated</span>`,
         pos = (/** @type {Person} */ p) => (p.positions || [])[0] || {};
-      /** @param {string | undefined} v @param {string} [tip] */
+      /** @param {string | null | undefined} v @param {string} [tip] */
       const e = (v, tip) => (v ? `<span class="e" data-tip="${K.esc(tip || v)}">${K.esc(v)}</span>` : na);
       const two = (/** @type {string | undefined} */ x, /** @type {string | undefined} */ y) =>
         x
@@ -855,7 +855,7 @@ export function start() {
         return { status: 0, j: null };
       }
     };
-    const dMails = (/** @type {Person} */ p) => {
+    const dMails = (/** @type {Partial<Person>} */ p) => {
       const c = p.contact || {};
       return [
         ...new Set(
@@ -921,7 +921,8 @@ export function start() {
       }
     }
     /* the values of a pair, line by line: [field, label, icon, the Moonshine value, the CRM value]; the e-mail is the reason of a link by mail, the same on both */
-    const dFields = (/** @type {App} */ K, /** @type {Person} */ p, /** @type {Pair} */ pr) => {
+    /** @returns {[string, string, string, string, string][]} */
+    const dFields = (/** @type {App} */ K, /** @type {Partial<Person>} */ p, /** @type {Pair} */ pr) => {
       /** @type {Partial<Line>} */
       const c = pr.copy || {},
         /** @type {Partial<Position>} */
@@ -1196,12 +1197,12 @@ export function start() {
         const xs = [f.v].flat();
         if (f.c === "state") {
           const ys = xs.map(x => CP.sc[x]).filter(x => x != null);
-          q.states = ys.map(y => (typeof y === "object" ? y.code : y));
+          q.states = ys.map(y => (typeof y === "object" ? y.code : y)).filter(y => y !== undefined);
           const k = ys.find(y => typeof y === "object");
           if (k) q.kind = k.kind;
         } else if (f.c === "skills") q.skills = xs;
         else if (f.c === "loc") q.towns = xs;
-        else if (f.c === "owner") q.owners = xs.map(x => CP.oid[x]).filter(Boolean);
+        else if (f.c === "owner") q.owners = xs.flatMap(x => CP.oid[x] || []);
         else if (f.c === "avail") {
           const a = AV.find(x => x[0] === xs[0]);
           if (a) {
@@ -1590,7 +1591,7 @@ export function start() {
         if (!kind) return { items: [], note: "" };
         /** @type {CopyAnswer | null} */
         const r = await OC.people({ ...qOf(K, st), limit: 0, facets: [kind], facetQ: text || undefined }, "pp-f");
-        if (!r || r.stale) return { stale: true };
+        if (!r || r.stale) return { stale: true, items: [] };
         const fx = (r.facets || {})[kind] || [];
         const both =
           kind === "state" ? fx.filter(o => fx.some(x => x !== o && x.code === o.code && x.kind !== o.kind)) : [];
@@ -1600,15 +1601,15 @@ export function start() {
                 const dup = both.includes(o),
                   v = dup
                     ? o.label + ", " + (o.kind === "resource" || o.kind === "consultant" ? "consultants" : "candidates")
-                    : o.label;
+                    : (o.label ?? "");
                 CP.sc[String(v)] = o.kind
                   ? { code: o.code, kind: o.kind === "resource" ? "consultant" : o.kind }
                   : o.code;
                 return { v, n: o.n };
               })()
             : kind === "owner"
-              ? ((CP.oid[String(o.name)] = o.id), { v: o.name, n: o.n })
-              : { v: o.v, n: o.n }
+              ? ((CP.oid[String(o.name)] = o.id), { v: o.name ?? "", n: o.n })
+              : { v: o.v ?? "", n: o.n }
         );
         return { items, note: "", menuNote: true };
       },
@@ -1903,7 +1904,7 @@ export function start() {
           ? `<span class="pill t-${tone(n.state.label)}"><span class="o01pp-pt">${K.esc(n.state.label === "Bench" ? "On the bench" : n.state.label)}</span></span>`
           : !isL(p) && !(p.bo && p.bo.id)
             ? `<span class="o01na o01pp-nobo">Not in the CRM</span>`
-            : stPill(K, furthest(K, p));
+            : stPill(K, isL(p) ? 0 : furthest(K, p));
       };
       const avail = (/** @type {Row | Line} */ p) => {
         const a = nms(p).availability;
@@ -2833,9 +2834,10 @@ export function start() {
           : {
               l: "Name",
               w: 284,
-              v: (/** @type {Person} */ p) => String(p.short || ""),
-              q: (/** @type {Person} */ p) => [p.name, p.short, APP ? APP.city(p) : ""].join(" "),
-              td: (/** @type {Person} */ p, /** @type {number} */ rank) => {
+              v: (/** @type {Row | Line} */ p) => (isL(p) ? "" : String(p.short || "")),
+              q: (/** @type {Row | Line} */ p) => (isL(p) ? [] : [p.name, p.short, APP ? APP.city(p) : ""]).join(" "),
+              td: (/** @type {Row | Line} */ p, /** @type {number | undefined} */ rank) => {
+                if (isL(p)) return ""; /* the lines of the copy are drawn by nameCopy */
                 const K = APP,
                   dup = dupLeft(K).includes(real(p));
                 return `<em class="o01nt-rk num" data-tip="Rank by best score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(String(((p.positions || [])[0] || {}).title || K.city(p)))}</small></span>${dnc(K, p) ? DNC(K) : ""}<span class="pf">${dup ? `<button class="o01pp-dupi" data-pp-dupof="${idx(K, real(p))}" data-tip="Possible duplicate: review">${K.ic("copy")}</button>` : ""}${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${APPSERVICE.search}">${K.ic("linkedin")}</a>` : ""}${inB(K, p) ? `<i data-tip="In the CRM">${K.ic("database")}</i>` : ""}</span>`;
@@ -3326,6 +3328,7 @@ export function start() {
         `<span class="muted">${K.ic("info")}The person joins People and the need of each "Add to a need"</span><span class="sp"></span><button class="btn" data-pp-shut>Cancel</button><button class="btn pri" data-pp-newok>${K.ic("plus")}Add the person</button>`
       );
     }
+    /** @returns {Person | null} */
     function addPerson(/** @type {App} */ K) {
       const N = Q.np,
         nm = String(N.name || "").trim();
@@ -3333,17 +3336,13 @@ export function start() {
         K.toast("Type a name first");
         return null;
       }
-      const t = K.P[0] || {},
-        p = {},
-        v = (/** @type {string} */ k) => String(N[k] || "").trim(),
+      const v = (/** @type {string} */ k) => String(N[k] || "").trim(),
         title = v("title"),
         co = v("company"),
         at = [title, co].filter(Boolean).join(" at ");
-      Object.keys(t).forEach(k => {
-        const x = t[k];
-        p[k] = Array.isArray(x) ? [] : typeof x === "boolean" ? false : typeof x === "string" ? "" : null;
-      });
-      Object.assign(p, {
+      /** @type {Person} */
+      const p = {
+        ...noDetails(),
         id: "app-" + Date.now().toString(36),
         name: nm,
         short: nm,
@@ -3362,7 +3361,7 @@ export function start() {
         kept: false,
         stage: "",
         rank: K.P.length + 1
-      });
+      };
       const X = data(K);
       K.D.people.push(p);
       p.score = X.model.score(p);
@@ -3543,7 +3542,9 @@ export function start() {
         );
       const i = Math.min(Q.dup.i, DB.pairs.length - 1),
         pr = DB.pairs[i],
+        /** @type {Partial<Line>} */
         c = pr.copy || {},
+        /** @type {Partial<Person>} */
         p = K.P.find(x => x && x.id === pr.ref) || {},
         byHand = p.source === "manual" || (!p.pdl && !/^pdl-/.test(String(p.id || "")) && p.src !== "pdl"),
         w = pr.why || [],

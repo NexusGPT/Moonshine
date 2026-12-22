@@ -249,7 +249,7 @@ async function describe(
   /** @type {Ctx} */ ctx,
   /** @type {Provider} */ p,
   /** @type {Awaited<ReturnType<typeof readRow>>} */ row,
-  /** @type {string} */ people,
+  /** @type {string | null | undefined} */ people,
   /** @type {{ admin: boolean }} */ a
 ) {
   const base = {
@@ -293,7 +293,7 @@ async function describe(
   }
   if (e.typed) {
     const m = masterSecret(),
-      box = row[p.id] && row[p.id].box;
+      box = row[p.id]?.box;
     if (m.secret && box && openBox(m.secret, p.id, box) === null) {
       const isDefault = p.kind === "people search" && people === p.id;
       let tail = `Searches with ${p.name} answer this fault until it is fixed`;
@@ -385,13 +385,9 @@ async function cardsOf(/** @type {Ctx} */ ctx, /** @type {{ admin: boolean }} */
 async function one(/** @type {Ctx} */ ctx, /** @type {string} */ id, /** @type {{ admin: boolean }} */ a) {
   const st = storeReady(ctx),
     row = await rowOf(ctx, st);
-  return describe(
-    ctx,
-    CATALOG.find(p => p.id === id),
-    row,
-    (await listDefault(ctx.db)).people,
-    a
-  );
+  const provider = CATALOG.find(p => p.id === id);
+  if (!provider) throw new Error(`no provider ${id}`); /* the routes check the id first (keyedId) */
+  return describe(ctx, provider, row, (await listDefault(ctx.db)).people, a);
 }
 
 export const routes = [

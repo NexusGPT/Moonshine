@@ -193,12 +193,12 @@ test("a message to a profile that is not a connection yet throws not-yet: no cha
 
 test("a send with a wrong shape or an unknown channel throws invalid, with no request", async () => {
   const c = create({ env: env({ APP_LIVE_SENDS: "on" }) });
-  for (const bad of [
-    { channel: "email", to: "", text: "x" },
-    { channel: "fax", to: "a", text: "x" },
-    { channel: "email", to: "not-an-address", text: "x" },
+  for (const bad of JSON.parse(`[
+    { "channel": "email", "to": "", "text": "x" },
+    { "channel": "fax", "to": "a", "text": "x" },
+    { "channel": "email", "to": "not-an-address", "text": "x" },
     null
-  ]) {
+  ]`)) {
     await assert.rejects(
       () => c.send(bad),
       e => e instanceof ConnectorError && e.code === "invalid",

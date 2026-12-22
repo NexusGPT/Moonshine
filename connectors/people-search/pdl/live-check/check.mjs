@@ -22,7 +22,8 @@ import { protectedPaths } from "../../../../server/connectors/protected.mjs";
 export const LIVE_PAGE = 5;
 const MB = 1048576;
 
-/** @param {{ env?: import("../../../../server/connectors/contracts/_shapes.mjs").Env, keywords?: string, say?: (line: string) => void }} [given] */
+/** @param {{ env?: import("../../../../server/connectors/contracts/_shapes.mjs").Env, keywords?: string, say?: (line: string) => void }} [given]
+    @returns {Promise<{ ran: false, reason: string } | { ran: true, checks: { ok: boolean, words: string }[] }>} */
 export async function checkLive({ env = process.env, keywords = "planner", say = () => {} } = {}) {
   if (env.APP_PDL_LIVE !== "1" || !(typeof env.APP_PDL_KEY === "string" && env.APP_PDL_KEY.trim())) {
     return {

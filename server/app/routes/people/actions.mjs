@@ -11,6 +11,7 @@ import { saveSavedView, deleteSavedView } from "../../usecases/people/save-saved
 export const routes = [
   actionRoute("save-decision", async (tx, args) => {
     const out = await saveDecision(tx, args);
+    /** @type {{ to: string, event: { event: string, payload: object } }[]} */
     const events = [
       {
         to: args.memberId,

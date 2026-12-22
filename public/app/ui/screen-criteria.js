@@ -6,6 +6,7 @@
 /** @typedef {{ id?: string, name: string, desc: string, type: string, w: number, keep: boolean }} CritDraft  the criterion in the window */
 /** @typedef {{ add(o: { name: string, desc: string, type: string, w: number, lib?: boolean }): string, redraw(): void }} CritHost
     the New need step that holds the window: add gives "" or a refusal line */
+/** @typedef {Pick<KeyboardEvent, "key" | "preventDefault" | "target">} PopKey the key press popKey reads (a screen may send its own Escape) */
 /** @typedef {{ draft: CritDraft | null, isNew: boolean, pick: boolean, q: string, host?: CritHost, added?: number, line?: string, drawn?: boolean }} CritPop */
 /** @typedef {SavedCriterion} CritSaved  a criterion ready to reuse */
 import { APPBRAND, APPSERVICE } from "./words.js";
@@ -19,7 +20,7 @@ import { nameOf, saidOf } from "./verdicts.js";
 /** @type {boolean | undefined} */
 export let O01CRFIT;
 /** @type {{ open(K: App, X: Needs, host: CritHost): void, on(): boolean, html(K: App, X: Needs): string, inside(el: EventTarget | null): boolean,
- *   click(e: MouseEvent, K: App, X: Needs): void, input(e: Event, K: App): void, change(e: Event): void, key(e: KeyboardEvent, K: App, X: Needs): void,
+ *   click(e: MouseEvent, K: App, X: Needs): void, input(e: Event, K: App): void, change(e: Event): void, key(e: PopKey, K: App, X: Needs): void,
  *   close(K: App): void }} */
 export let O01CRPOP;
 
@@ -532,7 +533,7 @@ export function start() {
       const t = e.target;
       if (C.pop?.draft && t instanceof HTMLInputElement && t.dataset.ch === "keep") C.pop.draft.keep = t.checked;
     };
-    function popKey(/** @type {KeyboardEvent} */ e, /** @type {App} */ K, /** @type {Needs} */ X) {
+    function popKey(/** @type {PopKey} */ e, /** @type {App} */ K, /** @type {Needs} */ X) {
       const P = C.pop;
       if (!P) return;
       if (e.key === "Escape") {

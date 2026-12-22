@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { BEHIND_EDGE_VAR, PASSWORD_REASON } from "./index.mjs";
+import { el, fetchInto } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -48,8 +49,10 @@ test("off the edge (the switch unset or not 1) the edge headers give nobody, and
 });
 
 test("behind the edge connect.test answers connected; a key given is not needed and not kept", async () => {
-  assert.deepEqual(await create({ env: ON }).connect.test(), { state: "connected" });
-  assert.deepEqual(await create({ env: ON }).connect.test({ key: "invented-key-0000" }), { state: "connected" });
+  /** @type {{ test: (input?: import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestInput) => Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput> }} */
+  const connect = create({ env: ON }).connect;
+  assert.deepEqual(await connect.test(), { state: "connected" });
+  assert.deepEqual(await connect.test({ key: "invented-key-0000" }), { state: "connected" });
 });
 
 test("sessionOf without headers answers null", async () => {
@@ -82,12 +85,16 @@ test("start: with the app's public address, a redirect to it and the page asked;
 });
 
 test("signIn never checks a password here: ok false with the reason in words", async () => {
-  const r = await create({ env: ON }).signIn({ email: "ines.vandaal@example.test", password: "invented-password" });
+  /** @type {{ signIn: (input: { email: string, password: string }) => Promise<unknown> }} */
+  const c = create({ env: ON });
+  const r = await c.signIn({ email: "ines.vandaal@example.test", password: "invented-password" });
   assert.deepEqual(r, { ok: false, reason: PASSWORD_REASON });
 });
 
 test("personOf answers null: the session is the edge's, the app keeps none", async () => {
-  assert.equal(await create({ env: ON }).personOf({ session: "user_invented_ysolde" }), null);
+  /** @type {{ personOf: (input: { session: string }) => Promise<unknown> }} */
+  const c = create({ env: ON });
+  assert.equal(await c.personOf({ session: "user_invented_ysolde" }), null);
 });
 
 test("the label names the way in", () => {
@@ -101,10 +108,7 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => {
-    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
-    return { json: async () => answer };
-  };
+  dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
@@ -126,32 +130,32 @@ test("connect-window: the window draws through the kit, names no route, and asks
   const { doc } = await render({ state: "connected" });
   assert.equal(doc.querySelector(".ck-key"), null, "no key box");
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1, "one main button");
-  assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur\(6px\)/);
-  assert.match(doc.querySelector(".ck-body").textContent, /Nexus/);
+  assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur\(6px\)/);
+  assert.match(el(doc, ".ck-body").textContent, /Nexus/);
 });
 
 test("connect-window: Test calls the connector's own route and answers connected", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await tick();
   assert.deepEqual(calls, [{ url: "/api/v3/connections/sign-in/nexus/test", method: "POST", body: {} }]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("connect-window: a failed test shows the reason and answers failed with it", async () => {
   const reason = `the copy is not marked as behind the Nexus edge: set ${BEHIND_EDGE_VAR}=1`;
   const { doc, done } = await render({ state: "failed", reason });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await tick();
-  assert.equal(doc.querySelector(".ck-state").textContent, `Not connected: the test failed: ${reason}`);
+  assert.equal(el(doc, ".ck-state").textContent, `Not connected: the test failed: ${reason}`);
   assert.deepEqual(done, [{ result: "failed", reason }]);
 });
 
 test("connect-window: the close button answers closed", async () => {
   const { doc, done } = await render({ state: "connected" }, { state: "connected" });
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
-  doc.querySelector(".ck-close").click();
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
+  el(doc, ".ck-close").click();
   assert.deepEqual(done, [{ result: "closed" }]);
   assert.equal(doc.querySelector("[data-ck-veil]"), null, "the pop-up is gone");
 });

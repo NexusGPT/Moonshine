@@ -110,6 +110,7 @@ const run = (...args) => execFileSync(process.execPath, [SCRIPT, ...args], { cwd
 test("the seed writes the documents on an empty database, reports the figures, and a second run writes nothing", {
   skip: typeof admin === "string" ? `no database server: ${admin}` : false
 }, async () => {
+  assert.ok(typeof admin !== "string", "the test runs only when the server answered");
   const name = `ms_scratch_sample_data_t${process.pid}`;
   await admin.query(`drop database if exists ${name}`);
   await admin.query(`create database ${name}`);
@@ -153,6 +154,7 @@ test("the seed writes the documents on an empty database, reports the figures, a
 test("a database that already holds a page document is left as it is", {
   skip: typeof admin === "string" ? `no database server: ${admin}` : false
 }, async () => {
+  assert.ok(typeof admin !== "string", "the test runs only when the server answered");
   const name = `ms_scratch_sample_data_u${process.pid}`;
   await admin.query(`drop database if exists ${name}`);
   await admin.query(`create database ${name}`);

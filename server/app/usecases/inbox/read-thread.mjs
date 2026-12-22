@@ -13,6 +13,7 @@ select json_build_object(
 
 /** @param {{ db: import("../../db/database.mjs").Database }} ports @param {{ memberId: string, now: string, limits: import("./limits.mjs").Limits, threadId: string }} input */
 export async function readThread({ db }, { memberId, now, limits, threadId }) {
+  /** @type {import("../../db/database.mjs").Rows<{ data: { thread: object | null, [field: string]: unknown } }>} */
   const { rows } = await db.query(THREAD_SQL, [memberId, now, limits.silenceCount, limits.noBlockMonths, threadId]);
   return rows[0].data;
 }

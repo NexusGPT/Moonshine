@@ -3,6 +3,9 @@
 
 export const TEAM_EMAIL_DOMAIN = "example.invalid";
 
+/** A relationship of a resource row. @typedef {{ data: { id: string, type: string } | null }} Link */
+/** The relationships of a resource row; a row may hold no mainManager at all. @typedef {{ mainManager?: Link, hrManager: Link, agency: Link, pole: Link }} Relationships */
+
 /** One resource row of the shape; `manager` is a CRM id or null (no mainManager relationship data). */
 export const teamRow = (id, firstName, lastName, typeOf, manager, extra = {}) => ({
   id,
@@ -23,6 +26,7 @@ export const teamRow = (id, firstName, lastName, typeOf, manager, extra = {}) =>
     phone2: "",
     ...extra
   },
+  /** @type {Relationships} */
   relationships: {
     mainManager: { data: manager === null ? null : { id: manager, type: "resource" } },
     hrManager: { data: null },
@@ -54,6 +58,7 @@ export function teamFixtures() {
 
 export function startFakeTeam(byType = teamFixtures()) {
   const calls = [];
+  /** @type {{ fail: Error | { errors: { status: string, title?: string, detail?: string }[] } | null }} */
   const state = { fail: null };
   async function execute(action, input = {}) {
     calls.push({ action, input: structuredClone(input) });

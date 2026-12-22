@@ -14,7 +14,7 @@
    This file reaches no network: its only import is the statement counter of the database layer. */
 
 /** @import { Ctx } from "../router.mjs" */
-/** @import { Database, Rows } from "../db/database.mjs" */
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
 import { statementCount } from "../db/sql-log.mjs";
 
 export const PREFIX = "client-logo.";
@@ -177,7 +177,7 @@ const HELD_SQL = "select exists (select 1 from crm_company where crm_id = $1 and
  */
 /** @returns {Promise<{ ok: true, changed: boolean | null } | { ok: false, reason: string }>} */
 export async function saveClientLogo(
-  /** @type {Database} */ db,
+  /** @type {Queryable} */ db,
   /** @type {unknown} */ clientId,
   /** @type {{ type?: unknown, bytes?: unknown, via?: unknown, at?: unknown }} */ picture,
   { dry = false } = {}

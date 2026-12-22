@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
+import { el } from "../page-of.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
@@ -89,7 +90,7 @@ test("words.js: the roles and the six stages of the boot answer; the brand", () 
 
 test("the signed-out side line names the recruiter role of the settings", () => {
   const { doc } = render("06");
-  assert.match(doc.querySelector("[data-me-sub]").textContent, /^Invented recruiter word · /);
+  assert.match(el(doc, "[data-me-sub]").textContent, /^Invented recruiter word · /);
 });
 
 test("the chart colour of the boot answer is the charts' colour, apart from the brand colour", () => {

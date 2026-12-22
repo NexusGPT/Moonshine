@@ -155,7 +155,8 @@ test("hosted sign-in link: one member, one product, the documented body; reconne
     "forbidden"
   );
   await rejects(
-    () => requestSignInLink({ memberId: "member-lena", accounts: LENA, product: "Sales Navigator" }, env()),
+    () =>
+      requestSignInLink({ memberId: "member-lena", accounts: LENA, product: JSON.parse('"Sales Navigator"') }, env()),
     "invalid"
   );
   assert.equal(requestsSince(m).length, 0);
@@ -178,9 +179,10 @@ test("account states: each vendor state maps to the contract's connection state"
     (await readAccountStates({ memberId: "member-tom", accounts: TOM }, env())).map(s => [s.connectionId, s.state])
   );
   assert.deepEqual(tom, { "conn-tom-li": "connected", "conn-tom-rec": "connected" });
-  const table = ["OK", "CREDENTIALS", "PERMISSIONS", "ERROR", "STOPPED", "CONNECTING"].map(
-    s => mapAccountState({ sources: [{ id: "x", status: s }] }, "LinkedIn").state
-  );
+  const table = ["OK", "CREDENTIALS", "PERMISSIONS", "ERROR", "STOPPED", "CONNECTING"].map(s => {
+    const account = { sources: [{ id: "x", status: s }] };
+    return mapAccountState(account, "LinkedIn").state;
+  });
   assert.deepEqual(table, ["connected", "stopped", "stopped", "out of date", "out of date", "out of date"]);
 });
 
@@ -350,21 +352,24 @@ test("a dry run returns what would be sent (target, channel, text, account) and 
 test("a switched-on, confirmed live send passes the gate and still sends nothing here: no key, no request", async () => {
   const n = double.requests.length;
   for (const send of [sendMessage, sendInvitation, sendInMail, sendEmail]) {
-    const input = {
-      memberId: send === sendInMail ? "member-tom" : "member-lena",
-      accounts: send === sendInMail ? TOM : LENA,
-      connectionId: "conn-lena-li",
-      unipileChatId: "chat-001",
-      providerId: "p",
-      attendeeProviderId: "p",
-      to: { email: "ines.vandaal@example.test" },
-      subject: "s",
-      text: "t",
-      mode: "live",
-      confirm: CONFIRM
-    };
     await rejects(
-      () => send(input, { APP_UNIPILE_DSN: DSN, APP_LIVE_SENDS: "on" }),
+      () =>
+        send(
+          {
+            memberId: send === sendInMail ? "member-tom" : "member-lena",
+            accounts: send === sendInMail ? TOM : LENA,
+            connectionId: "conn-lena-li",
+            unipileChatId: "chat-001",
+            providerId: "p",
+            attendeeProviderId: "p",
+            to: { email: "ines.vandaal@example.test" },
+            subject: "s",
+            text: "t",
+            mode: "live",
+            confirm: CONFIRM
+          },
+          { APP_UNIPILE_DSN: DSN, APP_LIVE_SENDS: "on" }
+        ),
       "unavailable",
       /APP_UNIPILE_API_KEY/
     );

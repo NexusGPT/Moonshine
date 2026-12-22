@@ -15,7 +15,7 @@ import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
 import { must } from "./dom.js";
 
-/** @typedef {{ id: string, name?: string, type?: string, label?: string, size?: number, at?: string }} PFile */
+/** @typedef {{ id: string, name: string, type?: string, label?: string, size: number, at?: string }} PFile */
 /** @typedef {{ st: string, files: PFile[], fresh?: boolean }} FileSlot */
 /** one CV record of the copy's answer: text read from a person's CV */
 /** @typedef {{ language?: string, level?: string }} CvLang */
@@ -44,7 +44,7 @@ import { must } from "./dom.js";
 /** @typedef {{ when(f: unknown, t: unknown): string, newest(xs: PcJob[] | PcJob | null | undefined): PcJob[], clip(K: App, text: string, n: number, key?: string, cap?: boolean): string, job(K: App, x: PcJob, cut?: number, key?: string): string, mount(root: HTMLElement | null): void, list(v: unknown): PcJob[], files?: FilesApi, cv?: CvApi, photo?: PhotoApi }} PcApi */
 /** @typedef {{ block(person: string, max?: number, extra?: string): string, mount(root: HTMLElement | null): void, count(person: string): number, esc(): boolean, state: { [person: string]: FileSlot }, open(person: string, fid: string): void, dl(fid: string, name?: string, cls?: string): string }} FilesApi */
 /** @typedef {{ slot(person: string, mode?: string): string, mount(root: HTMLElement | null): void, focus(person: string): void, state: { [person: string]: CvSlot } }} CvApi */
-/** @typedef {{ circle(person: string, photo: string | null, size: number, letters: string, cls: string, lazy?: boolean): string, scan(root: ParentNode | null): void }} PhotoApi */
+/** @typedef {{ circle(person: string, photo: string | null | undefined, size: number, letters: string, cls: string, lazy?: boolean): string, scan(root: ParentNode | null): void }} PhotoApi */
 /** @type {PcApi} */
 export let O01PCOPY;
 /** @type {{ panel(K: App, p: Person | { bo: { id: string | null }, linkedin: string | null, linkedinFrom: string | null | undefined }): string, state: object }} */
@@ -176,7 +176,7 @@ export function start() {
       const back = () => {
         if (document.querySelector("#view .scr.v-o01-person")) again(K);
       };
-      Promise.resolve(C.person(id)).then(
+      Promise.resolve(C.person(String(id))).then(
         a => {
           if (a && a.available !== false && a.person) {
             const q = a.person;
@@ -854,7 +854,7 @@ export function start() {
       /** @param {boolean} [lazy] */
       function circle(
         /** @type {string} */ person,
-        /** @type {string | null} */ photo,
+        /** @type {string | null | undefined} */ photo,
         /** @type {number} */ size,
         /** @type {string} */ letters,
         /** @type {string} */ cls,
@@ -1375,7 +1375,7 @@ export function start() {
             `<div class="o01pn-g"><span class="tile t-soft">${K.ic("graduation-cap")}</span><div class="o01pn-gb">${x.school || !REAL(K) ? `<b>${E(x.school || "")}</b>${x.degree || x.field ? `<small class="o01pn-co">${[x.degree, x.field].filter(Boolean).map(E).join(", ")}</small>` : ""}` : `<b>${[x.degree, x.field].filter(Boolean).map(E).join(", ") || NS}</b>`}<small>${E(x.from && x.to ? `${x.from} to ${x.to}` : String(x.from || x.to || ""))}</small></div></div>`
         )
         .join("");
-      const sk = p.skills || [],
+      const /** @type {(string | { name?: string })[]} */ sk = p.skills || [],
         lg = p.languages || [];
       return (
         FX.block(K, p) +

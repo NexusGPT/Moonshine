@@ -66,12 +66,23 @@ before(async () => {
   /* the guard: 127.0.0.1 only; the stand-in's certificate is trusted for that address alone */
   const host = a =>
     a && typeof a === "object" ? (a.socket ? "127.0.0.1" : a.host) : a === undefined ? undefined : String(a);
-  net.connect = (...a) => {
-    const h = typeof a[0] === "object" ? host(a[0]) : a[1];
+  const guardedNet = (
+    /** @type {net.NetConnectOpts | number} */ first,
+    /** @type {string | (() => void) | undefined} */ second,
+    /** @type {(() => void) | undefined} */ third
+  ) => {
+    const h = typeof first === "object" ? host(first) : second;
     if (h !== "127.0.0.1" && h !== "localhost" && h !== undefined)
       throw new Error(`test guard: ${h} is not this machine`);
-    return real.net(...a);
+    if (typeof first === "object") return real.net(first, typeof second === "function" ? second : undefined);
+    return real.net(
+      first,
+      typeof second === "string" ? second : undefined,
+      third ?? (typeof second === "function" ? second : undefined)
+    );
   };
+  /* installed by defineProperty: node:net's connect is overloaded, and one guard answers all its forms */
+  Object.defineProperty(net, "connect", { value: guardedNet, writable: true, configurable: true, enumerable: true });
   tls.connect = (...a) => {
     const o = a[0];
     if (host(o) !== "127.0.0.1") throw new Error(`test guard: ${host(o)} is not this machine`);
@@ -157,8 +168,11 @@ function teamScreen() {
   w.APPBRAND = { name: "Invented Product" };
   w.APPWORDS = { roleOf: r => (r === "lead" ? "Team lead" : "Recruiter") };
   w.fetch = async (p, init = {}) => {
-    const r = await call(init.method || "GET", p, { cookie: lead, body: init.body });
-    return { ok: r.status < 300, status: r.status, json: async () => r.body };
+    const r = await call(init.method || "GET", String(p), {
+      cookie: lead,
+      body: typeof init.body === "string" ? init.body : undefined
+    });
+    return Response.json(r.body, { status: r.status });
   };
   w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.js")));
   const K = {

@@ -130,6 +130,7 @@ export async function startStandIn({
           return say("250 2.1.0 ok");
         case "RCPT":
           if (refuse === "rcpt") return say("550 5.1.1 no such recipient");
+          if (!mail) throw new TypeError("RCPT came before MAIL");
           mail.to = arg.replace(/^TO:<|>$/gi, "");
           return say("250 2.1.5 ok");
         case "DATA":

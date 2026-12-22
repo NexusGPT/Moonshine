@@ -63,7 +63,7 @@ export interface BoRef {
   reference?: string | null;
   start?: string | null;
   startText?: string | null;
-  owner?: { name?: string } | null;
+  owner?: { name?: string | null } | null;
 }
 
 /** What the CRM copy said about the request of a need (kept on the need as `bq`). */
@@ -561,9 +561,9 @@ export interface PersonBo {
   id: string | null;
   kind: string | null;
   /** the CRM's own words, or a record with a label */
-  state: { label?: string } | null;
+  state: { label?: string | null } | null;
   since: string | null;
-  owner: { name?: string } | null;
+  owner: { name?: string | null } | null;
   availability: string | null;
   overdue: boolean;
   doNotContact: boolean;
@@ -689,7 +689,7 @@ export interface InboxConv {
   person?: number;
   replies: { from?: string; text?: string; at?: string }[];
   seq?: { name?: string; done?: number; stoppedOnReply?: boolean };
-  dry?: (string | { t: string; at?: string })[];
+  dry?: (string | { t: string; at?: string; dry?: boolean })[];
   draft?: string | null;
   /** who a conversation started on the page is with ("bo:<CRM id>" or "id:<person id>") */
   who?: string;
@@ -758,5 +758,19 @@ declare global {
   interface Window {
     /** a test sets it to [] to read the cost of each slide of a table */
     __slideMs?: number[];
+  }
+}
+
+/** What X.addCrit takes of a criterion. */
+export type CritAdd = Omit<Partial<Criterion>, "importance" | "origin"> & { importance?: string; origin?: string };
+
+declare module "./screen-types.ts" {
+  interface Person {
+    /** read by the Searches columns beside `phones`; no screen sets it today (a found person keeps its mails in `contact`) */
+    emails?: (string | { address?: string })[];
+  }
+  interface Need {
+    /** read by the Intake notes row of a need's settings (screen.js); nothing in this app writes it (a need's notes live in its document, need-doc.js), so the row always says none */
+    notes?: unknown[];
   }
 }

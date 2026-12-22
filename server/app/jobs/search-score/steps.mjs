@@ -11,7 +11,7 @@
    The score is the ranking part's own number: imported, never computed here. */
 
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { SearchJob } from "../../../../src/contracts/types.ts" */
+/** @import { SearchJob, Mark, Trait, FactorMark } from "../../../../src/contracts/types.ts" */
 /** @import { NeedContext } from "./need-context.mjs" */
 /** @import { Profile, SearchPerson } from "./sources.mjs" */
 /** @import { Publish } from "../../usecases/types.ts" */
@@ -32,7 +32,8 @@ import { TIME_ZONE, NOT_SCORED_PREFIX, PEOPLE_SCREENS } from "./constants.mjs";
 
 const LOG = "[app:search-job]";
 
-/** The evaluation of a profile the judge could not score. @param {{ id: string }[]} criteria @param {unknown} reason */
+/** The evaluation of a profile the judge could not score. @param {{ id: string }[]} criteria @param {unknown} reason
+    @returns {{ marks: Mark[], traits: Trait[], factorMarks: FactorMark[], reasonLine: string }} */
 export function notScoredEvaluation(criteria, reason) {
   return {
     marks: criteria.map(c => ({ criterionId: c.id, status: "not stated", profileLine: null })),

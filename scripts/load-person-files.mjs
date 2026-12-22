@@ -25,7 +25,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
-/** @import { Database, Rows } from "../server/app/db/database.mjs" */
+/** @import { Queryable, Rows } from "../server/app/db/database.mjs" */
 import pg from "pg";
 import {
   savePersonFile,
@@ -223,7 +223,7 @@ async function walk(folder, rel = "") {
  * Runs the loading over `folder`; `db` answers query(text, params) -> { rows }; `textOf(fullPath, type)` gives a file's text or null.
  * `limitBytes`: stop once this run stored that many bytes; `only`: a Set of person keys. Returns { counts, unmatched: [[reason, relPath], ...] }.
  * The people's names and addresses are read once and stay in memory.
- * @param {{ db: Database, folder: string, dry?: boolean, textOf?: (file: string, type: string) => Promise<string | null>, limitBytes?: number | null, only?: Set<string> | null, workers?: number }} run
+ * @param {{ db: Queryable, folder: string, dry?: boolean, textOf?: (file: string, type: string) => Promise<string | null>, limitBytes?: number | null, only?: Set<string> | null, workers?: number }} run
  */
 export async function loadPersonFiles({
   db,
@@ -338,9 +338,10 @@ export async function loadPersonFiles({
 function poolDb(/** @type {string} */ connectionString) {
   const pool = new pg.Pool({ connectionString, max: WORKERS + 1, application_name: "load-person-files" });
   return {
-    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => ({
-      rows: (await pool.query(text, params)).rows
-    }),
+    query: async (/** @type {string} */ text, /** @type {unknown[]} */ params = []) => {
+      const { rows, rowCount } = await pool.query(text, params);
+      return { rows, rowCount: rowCount ?? 0 };
+    },
     close: () => pool.end()
   };
 }

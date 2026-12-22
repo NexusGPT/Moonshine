@@ -15,7 +15,7 @@
 /** @import { Database } from "../../db/database.mjs" */
 /** @import { Publish } from "../types.ts" */
 /** @import { Steps } from "../../jobs/search-score/steps.mjs" */
-import { startSearchJob, launchJob } from "../../jobs/search-score/index.mjs";
+import { startSearchJob, jobEnded } from "../../jobs/search-score/index.mjs";
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 import { dayIn } from "./clock.mjs";
 /** @import { Rows } from "../../db/database.mjs" */
@@ -101,8 +101,7 @@ export async function runCampaign({ db, campaign, now, manual, publish, steps })
     await announce({ db, publish, campaignId: campaign.id, runId });
     return { created: true, runId, done: Promise.resolve() };
   }
-  // The job runs in this process now: launchJob hands back its running promise (it never rejects).
-  const searching = launchJob({ db, job: { id: jobId }, publish, steps });
-  const done = Promise.resolve(searching).then(() => finishNeedRun({ db, campaign, runId, jobId, publish }));
+  // startSearchJob started the job in this process: the run is finished once it ends.
+  const done = jobEnded(jobId).then(() => finishNeedRun({ db, campaign, runId, jobId, publish }));
   return { created: true, runId, jobId, done };
 }

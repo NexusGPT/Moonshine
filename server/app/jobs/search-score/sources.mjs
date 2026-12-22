@@ -10,7 +10,7 @@ import { castPeople } from "../../seed/builders/people.mjs";
 import { createCrmPort } from "../../../../src/contracts/crm-connector.mjs";
 
 /** @import { Database } from "../../db/database.mjs" */
-/** @import { Person } from "../../../../src/contracts/types.ts" */
+/** @import { Person, CrmAdapter } from "../../../../src/contracts/types.ts" */
 /** A person of a search; `extraLines` are more facts for the judge, one per line.
     @typedef {Person & { extraLines?: string[] }} SearchPerson
     A person a source found, with the source's kind and detail; `key` is the person id.
@@ -36,7 +36,7 @@ export async function linkedinSample() {
 }
 
 /** A CRM person as a thin contract person: name split at the first space, no job history. */
-/** @param {{ id: string, name: string, unit?: string | null, benchEnd?: string | null, lastInterview?: string | null }} b
+/** @param {{ id: string, name: string, unit?: string | null, benchEnd?: string | null, lastInterview?: string | null, sample?: boolean }} b
     @param {string} kind @param {string} fetchedAt @returns {Profile} */
 export function crmToProfile(b, kind, fetchedAt) {
   const name = b.name.trim();
@@ -70,6 +70,7 @@ export function crmToProfile(b, kind, fetchedAt) {
 
 /** @param {{ db: Database, unit: string | null, now: () => Date }} args @returns {Promise<Profile[]>} */
 export async function crmSample({ db, unit, now }) {
+  /** @type {CrmAdapter} */
   const crm = createCrmPort({ db }); // CRM_MODE: "sample" (default) or "real"
   const at = now().toISOString();
   const bench = unit ? await crm.listBench({ unit }) : [];

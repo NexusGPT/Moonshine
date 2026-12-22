@@ -125,13 +125,26 @@ export function withoutTokens(v) {
   return v;
 }
 
+/** @typedef {import("node:http").OutgoingHttpHeaders | import("node:http").OutgoingHttpHeader[]} Heads */
+/** @typedef {[(string | Heads)?, Heads?]} Rest */
+/** @typedef {(error?: Error | null) => void} Done */
+/** @param {unknown} x @returns {x is Done} */
+const isDone = x => typeof x === "function";
+/** The bytes of a written chunk: a text in the encoding given (when it is one), else the bytes as they are.
+    @param {string | Uint8Array} chunk @param {BufferEncoding | Done} [enc] */
+const bytes = (chunk, enc) =>
+  typeof chunk === "string" ? Buffer.from(chunk, typeof enc === "string" ? enc : undefined) : Buffer.from(chunk);
+
 /** The library's Node answer (better-call: setHeader..., writeHead(status), write..., end), its JSON body passed
     through withoutTokens before it leaves: the head waits until the body is whole. */
+/** @param {import("node:http").ServerResponse} res */
 function strippingTokens(res) {
+  /** @type {Buffer[]} */
   const chunks = [];
   const head = res.writeHead.bind(res),
     write = res.write.bind(res),
     end = res.end.bind(res);
+  /** @type {number | null} */
   let status = null;
   const json = () => /application\/json/i.test(String(res.getHeader("content-type") ?? ""));
   const flushHead = () => {
@@ -141,21 +154,25 @@ function strippingTokens(res) {
       head(st);
     }
   };
-  res.writeHead = (st, ...rest) => {
-    if (rest.length || !json()) return head(st, ...rest);
+  res.writeHead = (/** @type {number} */ st, /** @type {Rest} */ ...rest) => {
+    if (rest.length || !json()) return typeof rest[0] === "string" ? head(st, rest[0], rest[1]) : head(st, rest[0]);
     status = st;
     return res;
   };
+  /** @param {string | Uint8Array} chunk @param {BufferEncoding | Done} [enc] @param {Done} [cb] */
   res.write = (chunk, enc, cb) => {
-    if (status === null) return write(chunk, enc, cb);
-    if (chunk) chunks.push(Buffer.from(chunk, typeof enc === "string" ? enc : undefined));
+    if (status === null) return typeof enc === "string" ? write(chunk, enc, cb) : write(chunk, isDone(enc) ? enc : cb);
+    if (chunk) chunks.push(bytes(chunk, enc));
     (typeof enc === "function" ? enc : cb)?.();
     return true;
   };
+  /** @param {string | Uint8Array | Done} [chunk] @param {BufferEncoding | Done} [enc] @param {Done} [cb] */
   res.end = (chunk, enc, cb) => {
-    if (status === null) return end(chunk, enc, cb);
-    if (chunk && typeof chunk !== "function")
-      chunks.push(Buffer.from(chunk, typeof enc === "string" ? enc : undefined));
+    if (status === null) {
+      if (isDone(chunk)) return end(chunk);
+      return typeof enc === "string" ? end(chunk, enc, cb) : end(chunk, isDone(enc) ? enc : cb);
+    }
+    if (chunk && typeof chunk !== "function") chunks.push(bytes(chunk, enc));
     let out = Buffer.concat(chunks);
     try {
       out = Buffer.from(JSON.stringify(withoutTokens(JSON.parse(out.toString("utf8")))));
@@ -164,10 +181,7 @@ function strippingTokens(res) {
     }
     res.setHeader("content-length", String(out.length));
     flushHead();
-    return end(
-      out,
-      [chunk, enc, cb].find(x => typeof x === "function")
-    );
+    return end(out, [chunk, enc, cb].find(isDone));
   };
   return res;
 }
@@ -441,7 +455,9 @@ export default function create({
       const id = String(accountId ?? "");
       if (!id) return { ok: false, ended: 0 };
       const ctx = await s.auth.$context;
-      const before = (await s.pool.query('select count(*)::int as n from session where "userId" = $1', [id])).rows[0].n;
+      const before = Number(
+        (await s.pool.query('select count(*)::int as n from session where "userId" = $1', [id])).rows[0].n
+      );
       await ctx.internalAdapter.deleteUserSessions(id);
       if (await ctx.internalAdapter.findUserById(id)) await ctx.internalAdapter.deleteUser(id);
       return { ok: true, ended: before };

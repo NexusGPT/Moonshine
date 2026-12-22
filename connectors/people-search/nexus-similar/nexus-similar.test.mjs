@@ -11,6 +11,7 @@ import create, { TOOL_VAR, CREDENTIAL_VAR, inputOfSearch } from "./index.mjs";
 import { replay, REPLIES } from "./lib/recorded.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { portOf } from "../../../server/port-of.mjs";
+import { el, input } from "../../../server/page-of.mjs";
 
 const KEY = "invented-nexus-key-0042";
 const quiet = async fn => {
@@ -45,7 +46,7 @@ test("recorded replies: with no tool ids set, search, getProfile, similar and co
   const one = await c.getProfile({ id: s.people[0].id });
   assert.equal(one.id, s.people[0].id);
   assert.ok(
-    one.positions.length >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(one.positions[0].from),
+    one.positions.length >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(one.positions[0].from)),
     JSON.stringify(one.positions)
   );
   assert.ok(one.education.length >= 1 && one.skills.length >= 1 && one.languages.length >= 1);
@@ -107,6 +108,7 @@ test("replay: an action and input with no recorded reply answers the tool's own 
 });
 
 /* The stand-in of the Nexus tool route on 127.0.0.1: answers from the recorded replies, or the status `fail` asks for. */
+/** @param {number | string | null} [fail] */
 async function standIn(fail = null) {
   const seen = [];
   const server = http.createServer((req, res) => {
@@ -212,8 +214,8 @@ async function openWindow(answer) {
   dom.window.eval(readFileSync(new URL("../../../public/app/_kit/connect-kit.js", import.meta.url), "utf8"));
   const calls = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body) });
-    return { json: async () => answer };
+    calls.push({ url, body: JSON.parse(String(init?.body)) });
+    return Response.json(answer);
   };
   const prev = globalThis.document;
   globalThis.document = dom.window.document;
@@ -235,8 +237,8 @@ test("connect window: Test with a key answers connected", async () => {
   const w = await openWindow({ state: "connected" });
   const d = w.dom.window.document;
   assert.ok(d.querySelector("[data-ck-veil]"), "the pop-up darkens the page behind it");
-  d.querySelector(".ck-key").value = "invented-typed-key-7777";
-  d.querySelector(".ck-test").click();
+  input(d, ".ck-key").value = "invented-typed-key-7777";
+  el(d, ".ck-test").click();
   await tick();
   await tick();
   assert.deepEqual(w.calls, [
@@ -248,12 +250,12 @@ test("connect window: Test with a key answers connected", async () => {
 test("connect window: a failed test answers failed with the reason; the close button answers closed", async () => {
   const w = await openWindow({ state: "failed", reason: "the key was refused" });
   const d = w.dom.window.document;
-  d.querySelector(".ck-test").click();
+  el(d, ".ck-test").click();
   await tick();
   await tick();
   assert.deepEqual(w.answers, [{ result: "failed", reason: "the key was refused" }]);
-  assert.match(d.querySelector(".ck-state").textContent, /the key was refused/);
+  assert.match(el(d, ".ck-state").textContent, /the key was refused/);
   const v = await openWindow({ state: "connected" });
-  v.dom.window.document.querySelector(".ck-close").click();
+  el(v.dom.window.document, ".ck-close").click();
   assert.deepEqual(v.answers, [{ result: "closed" }]);
 });

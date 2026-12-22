@@ -105,7 +105,8 @@ async function personPart(/** @type {Ctx} */ ctx) {
 }
 
 /* One part: { status, body } as its own route would answer it (the router's error shape on a refusal). */
-/** @template T @param {Ctx} ctx @param {() => T} run */
+/** @template T @param {Ctx} ctx @param {() => T} run
+    @returns {Promise<{ status: 200, body: Awaited<T> } | { status: number, body: { error: { code: string, message: string | undefined, field: string | null | undefined } } }>} */
 async function part(ctx, run) {
   try {
     return { status: 200, body: await run() };
@@ -139,7 +140,12 @@ async function part(ctx, run) {
    server/settings/load.mjs and server/connectors/registry.mjs, as the server's start loaded them. */
 export const DESCRIBE_KEEP_MS = 60_000;
 const DESCRIBED = new Map(); /* "<kind>/<name>.<fn>" -> { at, value: Promise<{ list, error? }> } */
-async function described(/** @type {import("../../../connectors/registry.mjs").Loaded} */ c, /** @type {string} */ fn) {
+/** The optional describing functions a connector may have: the CRM's views, the messaging connector's channels and live. */
+/** @typedef {{ views?: (input: {}) => Promise<unknown>, channels?: (input: {}) => Promise<unknown>, live?: (input: {}) => Promise<unknown> }} Describing */
+async function described(
+  /** @type {{ kind: string, name: string, connector: Describing }} */ c,
+  /** @type {keyof Describing} */ fn
+) {
   const key = `${c.kind}/${c.name}.${fn}`,
     held = DESCRIBED.get(key);
   if (held && Date.now() - held.at < DESCRIBE_KEEP_MS) return held.value;
@@ -234,7 +240,7 @@ export const routes = [
         crm,
         signin,
         person,
-        ...(app ? { app: app.status === 200 ? app.body : { error: app.body.error } } : {})
+        ...(app ? { app: "error" in app.body ? { error: app.body.error } : app.body } : {})
       };
     }
   },

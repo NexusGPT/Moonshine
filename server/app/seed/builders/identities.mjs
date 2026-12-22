@@ -31,7 +31,11 @@ export function testPeople() {
     }));
 }
 
-export const nameOf = (/** @type {string} */ id) => testPeople().find(p => p.id === id).name;
+export const nameOf = (/** @type {string} */ id) => {
+  const person = testPeople().find(p => p.id === id);
+  if (!person) throw new Error(`no test person ${id}`);
+  return person.name;
+};
 
 /**
  * Teams, member rows, memberships, preferences, onboarding and accounts of the test identities.

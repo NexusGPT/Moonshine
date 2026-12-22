@@ -17,6 +17,10 @@ import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { taskVar } from "./index.mjs";
 import { planTasks, settingLines, makeTasks, modelOf } from "./setup.mjs";
 import { portOf } from "../../../server/port-of.mjs";
+import { el, input, fetchInto } from "../../../server/page-of.mjs";
+
+/** The body a stand-in took, as JSON gives it. @param {{ body: unknown }} created */
+const bodyOf = created => JSON.parse(JSON.stringify(created.body));
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -180,7 +184,7 @@ test("no key, no address or no task id for the step: not-connected, naming the v
 
 test("an input outside the contract's shape is invalid and makes no call", async () => {
   const before = api.calls.length;
-  await rejectsCode(create({ env: envOf() }).run({ step: "Not A Step", input: {} }), "invalid");
+  await rejectsCode(create({ env: envOf() }).run(JSON.parse('{ "step": "Not A Step", "input": {} }')), "invalid");
   assert.equal(api.calls.length, before);
 });
 
@@ -351,10 +355,7 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected", last4: "invented9xyz" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => {
-    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
-    return { json: async () => answer };
-  };
+  dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
@@ -376,35 +377,32 @@ test("the window draws through the kit only and names no route", () => {
 
 test("the window shows a key box with the last 4 characters only, the Test button, the state line, and how tasks are made", async () => {
   const { doc } = await render({ state: "connected" });
-  assert.equal(doc.querySelector(".ck-key").getAttribute("type"), "password");
-  assert.equal(doc.querySelector(".ck-last4").textContent, "Kept key ends in 9xyz");
+  assert.equal(el(doc, ".ck-key").getAttribute("type"), "password");
+  assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 9xyz");
   assert.ok(!doc.body.innerHTML.includes("invented9xyz"));
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
   assert.match(doc.body.textContent, /pnpm run setup:nexus-ai/);
-  assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur/);
+  assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
 });
 
 test("Test posts the typed key to the connector's own test route and answers connected once", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-key").value = "invented-typed-key";
-  doc.querySelector(".ck-test").click();
+  input(doc, ".ck-key").value = "invented-typed-key";
+  el(doc, ".ck-test").click();
   await new Promise(r => setTimeout(r, 20));
   assert.deepEqual(calls, [
     { url: "/api/v3/connections/ai-steps/nexus/test", method: "POST", body: { key: "invented-typed-key" } }
   ]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("a failed test shows the reason in words and answers nothing yet", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the service refused the key" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await new Promise(r => setTimeout(r, 20));
-  assert.equal(
-    doc.querySelector(".ck-state").textContent,
-    "Not connected: the test failed: the service refused the key"
-  );
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the service refused the key");
   assert.deepEqual(done, []);
 });
 
@@ -570,7 +568,7 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
     );
     const judgeTask = s.created.find(c => c.body.name === "moonshine-judge-profile");
     assert.ok(judgeTask);
-    const one = judgeTask.body;
+    const one = bodyOf(judgeTask);
     assert.deepEqual(Object.keys(one).sort(), [
       "description",
       "generation",
@@ -588,10 +586,9 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
     );
     assert.equal(one.prompt, promptText(readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8")));
     assert.ok(!("prompt" in one.generation));
-    assert.deepEqual(
-      one.generation.jsonInputSchema,
-      readyPlan().find(t => t.step === "judge-profile").inputSchema.properties
-    );
+    const judgePlan = readyPlan().find(t => t.step === "judge-profile");
+    assert.ok(judgePlan);
+    assert.deepEqual(one.generation.jsonInputSchema, judgePlan.inputSchema.properties);
   } finally {
     await s.close();
   }
@@ -626,15 +623,16 @@ test("the stand-in takes the body of every one of the 9 step folders: no unresol
       return out;
     };
     for (const c of s.created) {
-      const text = JSON.stringify(c.body.generation);
+      const text = JSON.stringify(bodyOf(c).generation);
       assert.ok(
         !text.includes('"$ref"') && !text.includes('"prefixItems"'),
         `${c.body.name} still holds $ref or prefixItems`
       );
       const t = planTasks().find(p => `moonshine-${p.step}` === c.body.name);
+      assert.ok(t);
       for (const [own, sent] of [
-        [t.inputSchema, c.body.generation.jsonInputSchema],
-        [t.outputSchema, c.body.generation.jsonOutputSchema]
+        [t.inputSchema, bodyOf(c).generation.jsonInputSchema],
+        [t.outputSchema, bodyOf(c).generation.jsonOutputSchema]
       ]) {
         assert.ok(
           alternativesOf(sent) <= MAX_ALTERNATIVES,
@@ -648,7 +646,9 @@ test("the stand-in takes the body of every one of the 9 step folders: no unresol
         );
       }
     }
-    const judge = s.created.find(c => c.body.name === "moonshine-judge-profile").body.generation.jsonOutputSchema;
+    const judgeCreated = s.created.find(c => c.body.name === "moonshine-judge-profile");
+    assert.ok(judgeCreated);
+    const judge = bodyOf(judgeCreated).generation.jsonOutputSchema;
     assert.ok(alternativesOf(judge) <= MAX_ALTERNATIVES);
   } finally {
     await s.close();
@@ -691,7 +691,8 @@ test("a step's schema with a nested object and an array reaches the stand-in as 
     assert.deepEqual(made, [
       { step: "fixture-echo", variable: "NEXUS_TASK_FIXTURE_ECHO", id: "task-made-1", kept: false }
     ]);
-    const g = s.created[0].body.generation;
+    assert.ok(s.created[0]);
+    const g = bodyOf(s.created[0]).generation;
     assert.deepEqual(g.jsonInputSchema, inputSchema.properties);
     assert.deepEqual(g.jsonOutputSchema, outputSchema.properties);
     assert.deepEqual(g.jsonInputSchema.person.properties.place.properties.city, { type: "string" });

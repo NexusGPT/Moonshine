@@ -287,11 +287,12 @@ const versionOfFile = staticVersion.createVersioner({ statSync: (await import("n
 async function send(
   /** @type {http.ServerResponse} */ res,
   /** @type {number} */ code,
-  body,
+  /** @type {unknown} */ body,
   type = "application/json",
   /** @type {string | null} */ filePath = null
 ) {
-  const data = type === "application/json" ? JSON.stringify(body) : body;
+  const asIs = type !== "application/json" && (typeof body === "string" || Buffer.isBuffer(body));
+  const data = asIs ? body : JSON.stringify(body);
   // API JSON is NEVER browser-cacheable: a max-age here serves stale lists/timelines
   // for 60s after every write — the "moved card still in the old column" class
   // (measured by this repo's own journey suite).

@@ -16,6 +16,7 @@
    account, so a person has none of their own to connect on the page. */
 
 /** @import { Database, Rows } from "../../db/database.mjs" */
+/** @import { ErrorCode } from "../../router.mjs" */
 /** What is kept of one connector's key and its last test (the row's value, one entry per "<kind>/<name>").
     @typedef {{ box?: { n: string, t: string, c: string }, last4?: string | null, by?: string | null, at?: string,
       test?: { state: string, reason?: string, at?: string } }} Entry
@@ -47,7 +48,7 @@ export const KEY_MAX = 512;
 export const FN = /^[a-z0-9-]{1,40}$/;
 
 export class ConnectionRefusal extends Error {
-  /** @param {string} code @param {string} message @param {string | null} [field] */
+  /** @param {ErrorCode} code @param {string} message @param {string | null} [field]| null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.code = code;

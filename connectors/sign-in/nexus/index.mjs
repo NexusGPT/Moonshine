@@ -48,6 +48,7 @@ export default function create({ env = process.env } = {}) {
     label: "Nexus sign-in",
 
     connect: {
+      /** @returns {Promise<import("../../../server/connectors/contracts/_shapes.mjs").ConnectTestOutput>} */
       async test() {
         return behindEdge(env) ? { state: "connected" } : { state: "failed", reason: OFF_EDGE_REASON };
       }
@@ -74,7 +75,7 @@ export default function create({ env = process.env } = {}) {
       return null;
     },
 
-    async sessionOf(/** @type {import("node:http").IncomingHttpHeaders} */ nodeHeaders) {
+    async sessionOf(/** @type {import("node:http").IncomingHttpHeaders | null | undefined} */ nodeHeaders) {
       if (!behindEdge(env)) return null;
       const p = personOfHeaders(nodeHeaders);
       return p ? { ...p, administrator: false } : null;

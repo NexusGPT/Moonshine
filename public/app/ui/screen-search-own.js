@@ -10,7 +10,7 @@
 /** @import { App, CrmLine, Need, Person, Search, SearchCol, SearchRec } from "../../../src/screen-types.ts" */
 /** @typedef {CrmLine & { rank?: number, hasCv?: boolean, reasons?: string[] }} MatchLine */
 /** @typedef {{ available?: boolean, building?: boolean, retryAfterMs?: number, reason?: string, total?: number, indexed?: { people?: number, withCv?: number }, people?: MatchLine[], _st?: number, _err?: unknown }} MatchAnswer */
-/** @typedef {{ put: (K: App, S: SearchRec, keys: string[]) => void, redraw: (K: App) => void, clock: () => string, read: (K: App, S: SearchRec) => void, cur: () => SearchRec | null, words?: (K: App, S: SearchRec) => unknown }} OwnSeam */
+/** @typedef {{ put: (K: App, S: SearchRec, keys: (keyof SearchRec)[]) => void, redraw: (K: App) => void, clock: () => string, read: (K: App, S: SearchRec) => void, cur: () => SearchRec | null, words?: (K: App, S: SearchRec) => unknown }} OwnSeam */
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
@@ -73,6 +73,7 @@ export function start() {
       S.olines = S.omode === "best" && Array.isArray(it.blines) ? it.blines.slice() : null;
     }
     const linesOf = (/** @type {SearchRec} */ S) => S.blines || S.olines || [];
+    /** @type {(keyof SearchRec)[]} */
     const KEYS = ["omode", "ocv", "omatch", "oidx", "blines", "btotal", "bpage", "last", "found"];
     /* M2: the switch, and the toggle "Only with a CV" (Best matches only) */
     function sw(/** @type {App} */ K, /** @type {SearchRec} */ S) {

@@ -209,11 +209,13 @@ export function pipelineRow(
 export function eliaJudged(/** @type {Moment} */ now, { pipeline = true } = {}) {
   const people = castPeople();
   const ranked = people.filter(p => p.id !== P.zoe);
+  const zoe = people.find(p => p.id === P.zoe);
+  if (!zoe) throw new Error("the cast has no Zoe");
   return [
     ...castClients(),
     ...eliaNeed({ id: ELIA_NEED, ownerMemberId: LENA, createdAt: daysAgo(now, 1) }),
     ...personRows(people),
-    ...judgedRows(now, ELIA_NEED, [...ranked, people.find(p => p.id === P.zoe)]),
+    ...judgedRows(now, ELIA_NEED, [...ranked, zoe]),
     row("ruled-out", {
       id: `ro-${ELIA_NEED}-${P.zoe}`,
       needId: ELIA_NEED,

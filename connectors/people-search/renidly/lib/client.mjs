@@ -40,7 +40,7 @@ const LOG = "[app:v3-renidly]";
     @typedef {{ ok: false, kind: string, status: number | null, reason: string, retryAfter?: string | null }} Refusal */
 /** One page of a search. @typedef {{ ok: true, rows: unknown[], next: string | null, more: boolean }} Page */
 /** What a caller gives a call: where its usage goes, who asks, and the hooks of a paid part and of the wait (tests).
-    @typedef {{ record: (usage: object) => unknown, userId?: string | null, requestId?: string, attempt?: () => Promise<unknown>,
+    @typedef {{ record: (usage: import("../../../../server/app/routes/v3/people-search.mjs").UsageRecord) => unknown, userId?: string | null, requestId?: string, attempt?: () => Promise<unknown>,
       wait?: (retryAfter: string | null | undefined) => number }} CallOptions */
 /** @typedef {Record<string, string | number | boolean | null | undefined>} Query */
 

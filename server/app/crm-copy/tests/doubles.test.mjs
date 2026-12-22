@@ -26,8 +26,8 @@ const BY = "u-invented";
 const ROWS = "select count(*) as n from app_state where left(key, 20) = '@server/crm-doubles.'";
 const rowCount = async () =>
   (await db.query("select to_regclass('app_state') as t")).rows[0].t ? Number((await db.query(ROWS)).rows[0].n) : 0;
-const tables = async () =>
-  (await db.query("select tablename from pg_tables where schemaname = 'public' order by 1")).rows.map(r => r.tablename);
+const TABLES = "select tablename from pg_tables where schemaname = 'public' order by 1";
+const tables = async () => (await db.query(TABLES)).rows.map(r => String(r.tablename));
 
 /** Plants one person of the copy. `jobs`: [{ company, end }] (end null or absent = still there).
     @param {string} id @param {string} first @param {string} last
@@ -677,7 +677,7 @@ test("a person's age, gender, origin, religion, health, family, picture or civil
 
 test("a wrong input is refused with the field's name", async () => {
   const bad = (fn, field) =>
-    assert.rejects(Promise.resolve().then(fn), e => e instanceof D.Invalid && Reflect.get(e, "field") === field, field);
+    assert.rejects(Promise.resolve().then(fn), e => e instanceof D.Invalid && Object(e).field === field, field);
   await bad(() => D.parseCheck({}), "people");
   await bad(() => D.parseCheck({ people: [] }), "people");
   await bad(() => D.parseCheck({ people: "x" }), "people");

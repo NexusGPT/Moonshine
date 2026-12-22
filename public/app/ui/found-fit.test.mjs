@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { el } from "../../../server/page-of.mjs";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -55,7 +56,7 @@ test("the kit's circle: an https picture over the letters, sent with no referrer
   const w = page(),
     box = w.document.createElement("div");
   box.innerHTML = w.APP.av({ initials: "IP", picture: PIC }, 40);
-  const im = box.querySelector("img");
+  const im = el(box, "img");
   assert.equal(im.getAttribute("src"), PIC);
   assert.equal(im.getAttribute("referrerpolicy"), "no-referrer");
   im.dispatchEvent(new w.Event("error"));
@@ -64,7 +65,7 @@ test("the kit's circle: an https picture over the letters, sent with no referrer
   box.innerHTML = w.APP.av({ initials: "IP" }, 40);
   assert.deepEqual([box.querySelector("img"), box.textContent], [null, "IP"], "no picture: the letters");
   box.innerHTML = w.APP.av({ initials: "IP", picture: 'https://pics.example.com/a"onload="x' }, 40);
-  assert.equal(box.querySelector("img").getAttribute("onload"), null, "an address is written as text");
+  assert.equal(el(box, "img").getAttribute("onload"), null, "an address is written as text");
 });
 
 test("the screen's person of a server person keeps its https picture and the search's fit; a plain http picture is left out", () => {
@@ -86,17 +87,17 @@ test("the fit box: the search's own number as Search fit, its reason and one lin
     K = w.APP,
     box = w.document.createElement("div");
   box.innerHTML = w.O01SRP.fit(K, { fit: fitOf() });
-  assert.equal(box.querySelector("[data-search-fit-score]").textContent, "83");
+  assert.equal(el(box, "[data-search-fit-score]").textContent, "83");
   assert.match(box.textContent, /out of 100, from Invented Search/);
   assert.equal(
-    box.querySelector("[data-search-fit-reason]").textContent,
+    el(box, "[data-search-fit-reason]").textContent,
     "Invented reason: plans <b>site</b> works.",
     "the reason is text"
   );
   assert.equal(box.querySelector("b b"), null);
-  const lines = [...box.querySelectorAll("[data-search-fit-check]")];
+  const lines = [...box.querySelectorAll("[data-search-fit-check]")].filter(l => l instanceof w.HTMLElement);
   assert.deepEqual(
-    lines.map(l => [l.dataset.searchFitCheck, l.querySelector(".e").textContent, !!l.querySelector("small")]),
+    lines.map(l => [l.dataset.searchFitCheck, el(l, ".e").textContent, !!l.querySelector("small")]),
     [
       ["met", "locations: Belgium", false],
       ["not_shown", "seniority: senior", true],

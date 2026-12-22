@@ -5,7 +5,7 @@
    app_state and the CRM copy (crm-copy/schema.mjs STATE_SQL, CRM_COPY_SQL) and this module's ensureFoundSchema.
    The server: the one DATABASE_URL names (server/app/db/test-server.mjs). Invented people only. */
 
-/** @import { Database } from "../db/database.mjs" */
+/** @import { Queryable } from "../db/database.mjs" */
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
@@ -72,7 +72,7 @@ export async function scratch(/** @type {string} */ _tag, /** @type {{ app?: boo
 }
 
 /** Every row of the two tables, as text, in order (to compare a state before and after). */
-export async function storeSnapshot(/** @type {Database} */ db) {
+export async function storeSnapshot(/** @type {Queryable} */ db) {
   const a = await db.query(
     `select to_jsonb(f) - 'search_text' as r, search_text::text as t from found_person f order by key`
   );
@@ -81,10 +81,10 @@ export async function storeSnapshot(/** @type {Database} */ db) {
 }
 
 /** A db wrapper that counts the statements sent. */
-export function counting(/** @type {Database} */ db) {
+export function counting(/** @type {Queryable} */ db) {
   const w = {
     n: 0,
-    /** @type {Database["query"]} */
+    /** @type {Queryable["query"]} */
     query: (...a) => {
       w.n += 1;
       return db.query(...a);

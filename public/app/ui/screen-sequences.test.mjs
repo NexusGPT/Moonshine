@@ -14,7 +14,7 @@ import { settingsSchema } from "../../../server/settings/schema.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
 const BRUSSELS = { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" };
-/** @param {boolean | null} [live] */
+/** @param {boolean | null} [live] @param {boolean} [campaigns] @param {typeof BRUSSELS} [sending] @param {{ Date: new () => Date, Intl: typeof Intl }} [page] */
 function sequences(live = null, campaigns = false, sending = BRUSSELS, page = { Date, Intl }) {
   const win = {
     APPSERVICE: {
@@ -317,8 +317,8 @@ test("words.js hands the screen the hours of the boot answer; with no answer, th
 test("\"step 1 goes today/tomorrow from HH:MM\" reads the clock of the sending hours' zone, whatever the browser's clock", () => {
   const FIXED = Date.parse("2026-12-21T15:30:00Z"); /* 16:30 in Brussels: step 1 can still go today, from 16:40 */
   class Fake extends Date {
-    constructor(...a) {
-      super(...(a.length ? a : [FIXED]));
+    constructor(a = FIXED) {
+      super(a);
     }
     static now() {
       return FIXED;

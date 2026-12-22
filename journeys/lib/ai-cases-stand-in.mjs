@@ -11,6 +11,7 @@
    Answers { url, model, calls(), stop() }. The listener does not keep the process alive. Invented answers only. */
 
 import { createServer } from "node:http";
+/** @import { Json } from "../../server/connectors/contracts/_shapes.mjs" */
 import { isDeepStrictEqual } from "node:util";
 import { listenLocal } from "./stand-ins.mjs";
 
@@ -30,6 +31,7 @@ function askOf(json) {
   return null;
 }
 
+/** @param {{ key?: string | null, model?: string, cases?: { [step: string]: { input: Json, expected: Json }[] }, answers?: { [step: string]: Json } }} [given] */
 export async function aiCasesStandIn({ key = null, model = "invented-model", cases = {}, answers = {} } = {}) {
   const calls = [];
   const sockets = new Set();

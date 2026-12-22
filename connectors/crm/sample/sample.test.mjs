@@ -14,6 +14,7 @@ import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { protectedPaths } from "../../../server/connectors/protected.mjs";
 import crmContract from "../../../server/connectors/contracts/crm.mjs";
 import create, { createSample } from "./index.mjs";
+import { el } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -259,7 +260,7 @@ test("the Connect window: Test answers connected, or failed with the reason; the
     assert.ok(doc.querySelector("[data-ck-veil]"), "the kit's frame darkens and blurs the page");
     assert.equal(doc.querySelectorAll("button.ck-test").length, 1, "one main button");
     assert.match(doc.body.textContent, /invented/i, "the window says the data is invented");
-    doc.querySelector("button.ck-test").click();
+    el(doc, "button.ck-test").click();
     await new Promise(r => setTimeout(r, 10));
     assert.deepEqual(ok.calls, [["test", {}]]);
     assert.deepEqual(ok.done, [{ result: "connected" }]);
@@ -269,7 +270,7 @@ test("the Connect window: Test answers connected, or failed with the reason; the
 
   const bad = await mountWindow({ state: "failed", reason: "the sample files did not read" });
   try {
-    bad.dom.window.document.querySelector("button.ck-test").click();
+    el(bad.dom.window.document, "button.ck-test").click();
     await new Promise(r => setTimeout(r, 10));
     assert.deepEqual(bad.done, [{ result: "failed", reason: "the sample files did not read" }]);
   } finally {
@@ -278,7 +279,7 @@ test("the Connect window: Test answers connected, or failed with the reason; the
 
   const shut = await mountWindow({ state: "connected" });
   try {
-    shut.dom.window.document.querySelector("button.ck-close").click();
+    el(shut.dom.window.document, "button.ck-close").click();
     assert.deepEqual(shut.done, [{ result: "closed" }]);
   } finally {
     shut.restore();

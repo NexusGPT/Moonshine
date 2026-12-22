@@ -194,7 +194,7 @@ export function start() {
         rec = c.rec;
       acts(c).forEach(a => {
         const k = KIND(typeOf(a)),
-          who = a.about && a.about.kind !== "client" && a.about.name ? ` · ${esc(a.about.name)}` : "",
+          who = a.about && a.about.kind !== "company" && a.about.name ? ` · ${esc(a.about.name)}` : "",
           ico = /call/i.test(typeOf(a)) ? "phone" : AI[k][0];
         ev.push(
           mk(

@@ -25,6 +25,11 @@ const NEEDS = [
     description: null
   }
 ];
+/** A person of the fixture CRM; the gender and the birth date are kept only to prove the copy leaves them out.
+    @typedef {{ id: string, name: string, headline: string | null, email: string | null, location: string | null, skills: string[],
+      positions: { title: string, company: string, from: string, to: string | null }[], history: { at: string, kind: string, text: string }[],
+      gender?: string, birthDate?: string }} FixturePerson */
+/** @type {FixturePerson[]} */
 const PEOPLE = [
   {
     id: "person-1",
@@ -69,7 +74,7 @@ const one = (list, id) => {
 /** A fixture CRM made with its own people, paged: { connector, people } (the list can be changed between two calls).
     pageSize: the lines of one page of listPeople (the cursor `after` is the offset, as text); failPage: a page number (1, 2...)
     whose listPeople throws ConnectorError "unavailable", or null. The clients and needs are the fixture's own. */
-/** @param {{ people?: (typeof PEOPLE)[number][], pageSize?: number, failPage?: number | null }} [opts] */
+/** @param {{ people?: FixturePerson[], pageSize?: number, failPage?: number | null }} [opts] */
 export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = null } = {}) {
   const held = { people: people.slice(), failPage };
   const paged = (/** @type {(typeof PEOPLE)[number][]} */ list, /** @type {string | undefined} */ after) => {

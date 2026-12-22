@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.mjs";
+import { el } from "../../../server/page-of.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -206,8 +207,8 @@ async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
   dom.window.fetch = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body) });
-    return { json: async () => answer };
+    calls.push({ url, body: JSON.parse(String(init?.body)) });
+    return Response.json(answer);
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
@@ -233,32 +234,32 @@ test("the window is under 30 lines, names no route and draws through the kit (no
 test("the window says no key is needed and nothing leaves; it shows no key box; the page behind is darkened and blurred", async () => {
   const { doc } = await render({ state: "connected" });
   assert.equal(doc.querySelector(".ck-key"), null, "a dry run needs no key");
-  assert.match(doc.querySelector(".ck-body").textContent, /No key is needed/);
-  assert.match(doc.querySelector(".ck-body").textContent, /nothing leaves/);
+  assert.match(el(doc, ".ck-body").textContent, /No key is needed/);
+  assert.match(el(doc, ".ck-body").textContent, /nothing leaves/);
   assert.equal(doc.querySelectorAll(".ck-test").length, 1, "one main button");
-  assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur\(6px\)/);
+  assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur\(6px\)/);
 });
 
 test("Test calls the connector's own route and answers connected once", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await tick();
   assert.deepEqual(calls, [{ url: "/api/v3/connections/messaging/dry-run/test", body: {} }]);
-  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("a failed test answers failed with the reason, shown in words", async () => {
   const { doc, done } = await render({ state: "failed", reason: "an invented reason" });
-  doc.querySelector(".ck-test").click();
+  el(doc, ".ck-test").click();
   await tick();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: an invented reason");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: an invented reason");
   assert.deepEqual(done, [{ result: "failed", reason: "an invented reason" }]);
 });
 
 test("closing the window answers closed", async () => {
   const { doc, done } = await render({ state: "connected" });
-  doc.querySelector(".ck-close").click();
+  el(doc, ".ck-close").click();
   assert.deepEqual(done, [{ result: "closed" }]);
   assert.equal(doc.querySelector("[data-ck-veil]"), null);
 });

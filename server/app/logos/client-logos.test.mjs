@@ -226,6 +226,7 @@ test("S2 each refusal writes nothing and returns its reason", async () => {
     ["7700124", "Dramuth Brothers", true]
   ]);
   const ok = { type: "png", bytes: PIC.png(64), via: "page", at: DAY };
+  /** @type {[string, string | number, { type?: unknown, bytes?: unknown, via?: unknown, at?: unknown }, string][]} */
   const cases = [
     ["type bmp", "7700123", { ...ok, type: "bmp" }, "type"],
     ["type svg", "7700123", { ...ok, type: "svg" }, "type"],
