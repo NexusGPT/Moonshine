@@ -6,18 +6,22 @@
      The answer is the latest time of the schedule after since and at or before now, else null. The counts of
      "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
      search keeps its rhythm whatever day the timer reads it. An hourly search runs from the hour of at to 18:00.
-   stepDue(sequence, run, now, counts?) -> index | null
+   stepDue(sequence, run, now, hours, counts?) -> index | null
      sequence is an item of x.sequences.list, run its record of one person (runs[<sequence>][<person>]). The next
      step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at
-     once; a later step is due its d days after the day of the step before, from 09:00 (screen-sequences.js: "every later
-     step at 09:00"). A step with a condition ("Once the invitation is accepted") waits too until the run is marked
+     once; a later step is due its d days after the day of the step before, from the start of the sending hours. Hours are
+     the settings' sending_hours { start, end, time_zone }, and a day is a day of that zone, whatever the server's clock.
+     A step with a condition ("Once the invitation is accepted") waits too until the run is marked
      accepted (run.accepted), which sequences.mjs writes once the messaging connector says the person is connected.
      A stopped person has nothing due.
-   awaitsAcceptance(sequence, run, now, counts?) -> index | null: that step with a condition, its day come, not accepted yet.
-   WINDOW: sends go between 09:00 and 17:00 (screen-sequences.js WIN), Brussels time (sequences.mjs). */
+   awaitsAcceptance(sequence, run, now, hours, counts?) -> index | null: that step with a condition, its day come, not accepted yet.
+   inHours(t, hours): whether a send may go at that time.
+   zonePlace(zone): the zone's place in words, "New York" of "America/New_York". */
+
+import { dayIn, minutesIn } from "../usecases/campaigns/clock.mjs";
+import { clockMinutes } from "../usecases/settings/clock.mjs";
 
 const DAY_MS = 864e5;
-export const WINDOW = Object.freeze(["09:00", "17:00"]);
 const HOUR_END = 18;
 const MAX_DAYS = 800;
 const MONTHS = [
@@ -115,8 +119,18 @@ export function searchDue(f, { since, now, anchor } = {}) {
   return null;
 }
 
+/** @typedef {{ start: string, end: string, time_zone: string }} Hours the settings' sending_hours */
+/** Whether a time is inside the sending hours. @param {Date} t @param {Hours} hours */
+export const inHours = (t, hours) => {
+  const m = minutesIn(t, hours.time_zone);
+  return m >= clockMinutes(hours.start) && m <= clockMinutes(hours.end);
+};
+/** @param {string} zone */
+export const zonePlace = zone => zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
+
 /* The next step of a run once its day has come, { i, cond }, else null. */
-function nextStep(sequence, run, now, counts) {
+/** @param {Hours} hours */
+function nextStep(sequence, run, now, hours, counts) {
   const steps = Array.isArray(sequence?.steps) ? sequence.steps : [];
   if (run && run.stopped) return null;
   const done = run && run.steps && typeof run.steps === "object" ? run.steps : {};
@@ -127,19 +141,23 @@ function nextStep(sequence, run, now, counts) {
   const step = steps[next];
   const before = new Date(done[next - 1].on);
   if (!valid(before)) return null;
-  const due = dayOf(before);
-  due.setDate(due.getDate() + (Number(step.d) > 0 ? Number(step.d) : 0));
-  const [h, mi] = hm(WINDOW[0]);
-  due.setHours(h, mi, 0, 0);
-  return now >= due ? { i: next, cond: !!step.cond } : null;
+  const zone = hours.time_zone,
+    wait = Number(step.d) > 0 ? Math.trunc(Number(step.d)) : 0,
+    past =
+      (Date.parse(dayIn(now, zone)) - Date.parse(dayIn(before, zone))) / DAY_MS - wait; /* whole days since its day */
+  return past > 0 || (past === 0 && minutesIn(now, zone) >= clockMinutes(hours.start))
+    ? { i: next, cond: !!step.cond }
+    : null;
 }
 
-export function stepDue(sequence, run, now, counts = Boolean) {
-  const n = nextStep(sequence, run, now, counts);
+/** @param {Hours} hours */
+export function stepDue(sequence, run, now, hours, counts = Boolean) {
+  const n = nextStep(sequence, run, now, hours, counts);
   return n && (!n.cond || run?.accepted === true) ? n.i : null;
 }
 
-export function awaitsAcceptance(sequence, run, now, counts = Boolean) {
-  const n = nextStep(sequence, run, now, counts);
+/** @param {Hours} hours */
+export function awaitsAcceptance(sequence, run, now, hours, counts = Boolean) {
+  const n = nextStep(sequence, run, now, hours, counts);
   return n && n.cond && run?.accepted !== true ? n.i : null;
 }

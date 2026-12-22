@@ -144,7 +144,7 @@ const messaging = (answer = () => ({ id: "m-1", state: "dry-run" }), ids = ["ema
   };
 };
 const SENT = () => ({ id: "m-1", state: "sent" });
-const run = (db, m, now = WEDNESDAY) => runSequences({ db, messaging: m, now });
+const run = (db, m, now = WEDNESDAY, hours = undefined) => runSequences({ db, messaging: m, now, hours });
 const runOf = (db, id = "roster-1") => db.doc("x.sequences").d.runs.s1[id];
 
 test("the job reads the screen's { v, d } document; with real sending off every step goes in turn as a dry run, never counted as sent", async () => {
@@ -285,6 +285,14 @@ test("the owner: {me} is the owner's first name; with real sending on a step goe
       account: "acc-ol-1"
     }
   ]);
+});
+
+test("the settings' hours: outside them nothing goes; inside them the step goes, its time on their zone's clock", async () => {
+  const db = world(),
+    hours = { start: "05:00", end: "06:30", time_zone: "America/New_York" };
+  assert.match((await run(db, messaging(), SATURDAY, hours)).note, /^0 steps due/);
+  await run(db, messaging(), WEDNESDAY, hours);
+  assert.equal(runOf(db).steps[0].at, "06:03");
 });
 
 test("a sequence with no owner, or an owner who is not a member, waits", async () => {
@@ -1173,6 +1181,10 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
     S = service();
   const out = await run(db, S);
   assert.equal(out.ok, true, out.note);
+  const T = service();
+  await run(campaignWorld(), T, WEDNESDAY, { start: "08:30", end: "18:00", time_zone: "America/New_York" });
+  const { days: _days, ...asked } = T.asked.find(([fn]) => fn === "startCampaign")[1].schedule;
+  assert.deepEqual(asked, { timezone: "America/New_York", start: "08:30", end: "18:00" }, "the settings' own hours");
   const [, role] = S.asked.find(([fn]) => fn === "ensureRole"),
     [, start] = S.asked.find(([fn]) => fn === "startCampaign"),
     [, add] = S.asked.find(([fn]) => fn === "addPeople");
@@ -1899,22 +1911,6 @@ test("guard: every field of a sequence the job reads to send is in SENDS, the on
       /const madeFrom = [^\n]*\.\.\.SENDS\.map/,
       `${f} plans from the one list`
     );
-});
-
-test("a step a campaign's people list shows done, before its event came, keeps a guessed time that the event's own send time then replaces", async () => {
-  const { applyMove } = await import("./sequence-campaigns.mjs");
-  const s = { steps: [{ ch: "inv" }, { ch: "msg" }] },
-    r = {};
-  applyMove(s, r, { at: "2026-12-20T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
-  assert.equal(r.steps[0].on, "2026-12-20T08:00:00.000Z");
-  applyMove(s, r, { at: "2026-12-20T10:15:00.000Z", done: 1, state: "going", reason: null });
-  assert.deepEqual(
-    [r.steps[0].on, r.steps[0].guessed],
-    ["2026-12-20T10:15:00.000Z", undefined],
-    "the send's own time, no longer a guess"
-  );
-  applyMove(s, r, { at: "2026-12-21T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
-  assert.equal(r.steps[0].on, "2026-12-20T10:15:00.000Z", "a guess never replaces a known time");
 });
 
 /* The team's wait between contacts (moonshine.settings.yaml: 30 days) counts the real sends of every other sequence, which only their

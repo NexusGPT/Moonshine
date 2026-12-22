@@ -15,6 +15,7 @@ Keep your agency's copy apart from Moonshine by three things only: its settings 
 | `connectors` | the connector of each kind (see [write-a-connector.md](write-a-connector.md)) |
 | `ai_steps` | the runner of each AI step (see [edit-a-prompt.md](edit-a-prompt.md)) |
 | `timer` | how often the scheduled jobs run, in minutes |
+| `sending_hours` | when sequences send: `start` and `end`, each "HH:MM" with the start before the end, and `time_zone`, a name of the IANA list such as `America/New_York`. The daily limits, "Weekdays only" and the days on the Sequences screen follow that zone. One zone for the whole installation, not one per person. Unset: 09:00 to 17:00, `Europe/Brussels` |
 | `search` | `defaultPlace`: where a people search looks when neither the search nor its need names a place, for example a country, read as a place typed in a search is (one the people search's place list does not hold is not used); empty: everywhere |
 
 The Team screen can change the role names and the rules of contact later; its words win over the file's.
