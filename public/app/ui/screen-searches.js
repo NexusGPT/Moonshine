@@ -21,6 +21,7 @@ import { O01SO } from "./screen-search-own.js";
 import { O01RUNMAX } from "./screen-search-read.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { saidOf } from "./verdicts.js";
 
 export let O01DFLTPLACE,
   O01LISTOUT,
@@ -44,7 +45,7 @@ export let O01DFLTPLACE,
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     /* a stored search's runs, sound (store.js listOf): a list of [label, count] pairs; any other value is read as no run (round 3) */
     const RUNS = v =>
       AppStore && typeof AppStore.listOf === "function"
@@ -684,7 +685,7 @@ export function start() {
     /* ---------------- the fields of a search, and a real search over the people in Moonshine ---------------- */
     const ST = () => AppStore;
     /* The score of a person in the open need, or null while its assessment criteria are not confirmed (data.js). */
-    /* A person from People Data Labs: the score computed by the decision model (decide.js, through X.model.decide). */
+    /* A person from People Data Labs: their score in the open need, once the AI has read them (X.model.decide). */
     const sc = (K, p) =>
       p.pdl ? (p.computed && Number.isFinite(p.score) && data(K).critOK() ? p.score : null) : data(K).scoreOf(p);
     const decideAll = (K, list) =>
@@ -702,15 +703,8 @@ export function start() {
       });
     const ring = (K, p, n) =>
       p.pdl && sc(K, p) != null
-        ? `<span class="o01sr-cmp" data-computed data-tip="Computed from the profile by the decision model, no AI">${K.ring(p, n)}</span>`
-        : p.pdl || (sc(K, p) == null && data(K).critOK())
-          ? data(K)
-              .noScore(n)
-              .replace(/data-tip="[^"]*"/, 'data-tip="Not scored yet"')
-          : data(K).ringOf(
-              p,
-              n
-            ); /* own-match r2 (R2): a person with no score shows the quiet mark, never the word null */
+        ? `<span class="o01sr-cmp" data-computed data-tip="Read by the AI on the criteria of this need">${K.ring(p, n)}</span>`
+        : data(K).ringOf(p, n);
     /* ---- real profiles from People Data Labs, asked by the server (POST /api/v3/people-search) after "Confirm and search" ----
      Kept in memory on the search only (never in data.js, never saved). A person from it has a negative number on this page. */
     const PDL = [];
@@ -724,13 +718,12 @@ export function start() {
     const RAWV = 1;
     const newRawKey = () => "x.people-raw." + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const privOf = p => (p && p.id && PRIV.get(p.id)) || null;
-    /* A short signature of the assessment criteria, rules and weights: a list line keeps its saved score only while it is unchanged. */
+    /* A short signature of the assessment criteria and weights: a list line keeps its saved score only while it is unchanged. */
     const critSig = X => {
       const M2 = X && X.model;
       if (!M2) return "";
       const t = JSON.stringify([
         (M2.crit || []).map(c => [c.id, c.name, c.def, !!c.must]),
-        M2.rules || {},
         (M2.S && M2.S.w) || {},
         M2.S && M2.S.neutral
       ]);
@@ -772,6 +765,7 @@ export function start() {
         ct: O01SRC && O01SRC.tel(p) ? 1 : 0,
         score: Number.isFinite(p.score) ? p.score : null,
         gate: p.gate,
+        verdicts: p.verdicts,
         computed: !!p.computed,
         sig: SIG0
       };
@@ -785,12 +779,13 @@ export function start() {
     function fillRn(K, p, x) {
       const id = p.id,
         runId = p.runId,
+        verdicts = p.verdicts,
         q = keepPriv(x, pdlPerson(x, 0));
       q.id = id;
       Object.keys(p).forEach(k => {
         delete p[k];
       });
-      Object.assign(p, q, { runId });
+      Object.assign(p, q, { runId, verdicts });
       decideAll(K, [p]);
     }
     function loadRn(K, S, p) {
@@ -1064,10 +1059,11 @@ export function start() {
             if (!p || !p.lite) return;
             const f = full.find(x => x && x.id === p.id);
             if (!f) return;
+            const verdicts = p.verdicts; /* what the AI found stays: the same profile is not read twice */
             Object.keys(p).forEach(k => {
               delete p[k];
             });
-            Object.assign(p, JSON.parse(JSON.stringify(f)), { pdl: true, rawKey: S.pdlRawKey });
+            Object.assign(p, JSON.parse(JSON.stringify(f)), { pdl: true, rawKey: S.pdlRawKey, verdicts });
             done.push(p);
           });
           decideAll(K, done);
@@ -2947,7 +2943,7 @@ export function start() {
         c.hidden = false;
       });
       const lim = cs.getBoundingClientRect().right + 0.5;
-      let hid = [];
+      const hid = [];
       chips.forEach(c => {
         if (c.getBoundingClientRect().right > lim) {
           c.hidden = true;
@@ -3209,16 +3205,11 @@ export function start() {
       });
       X.save("searches");
     }
-    /* A computed part is run by the rule engine in the page (decide.js);
-     a read part (a judgement) is answered by a Nexus decision task on the decision model, kept by data.js per need, criterion and part.
-     No language model reads or scores a person. howOf(r) names who decided a reading; partsOf(r) lists each part of a criterion. */
-    /* ---- the judge: one path, data.js ----
-     A read part is answered by data.js: X.judge(people, need) asks the judge route of the server in the background (store on, criteria
-     confirmed, at most 4 at a time) and saves each reading on the person per need, criterion and part. This screen only asks for the people
-     it shows and redraws the person named by the window event "app:readings". It writes no reading and calls no judge route itself. */
+    /* The AI's reading of a person has one path, data.js: X.judge(people, need) asks for it in the background and keeps it on the person.
+     This screen only asks for the people it shows, and redraws the person named by the window event "app:readings". ---- */
     /* ---- a search on CRM in real mode (REAL-MODE.md, N10): after the criteria are confirmed, X.crm.people({ kind, q }) lists at most 50
      people a page; each listed person is read in full in the background (X.crm.person, then X.crm.add: 2 CRM calls each, at most 10 at
-     a time) and scored by the rule engine like any profile. "Show more" asks the next page. No write to CRM. ---- */
+     a time) and read by the AI like any profile. "Show more" asks the next page. No write to CRM. ---- */
     const BREAD = new Set(),
       BQ = [];
     let BRUN = 0,
@@ -3356,16 +3347,6 @@ export function start() {
       if (sel && !sel.lite && !seen.has(sel)) ps.push(sel);
       if (ps.length) X.judge(ps, X.open);
     }
-    const partsOf = r => (r && r.r && Array.isArray(r.r.parts) ? r.r.parts.filter(Boolean) : []);
-    const howOf = r => {
-      if (!r || !r.computed) return r ? pc(r.sure) + "% sure" : "";
-      const ps = partsOf(r),
-        rd = ps.filter(x => x.kind === "read"),
-        cl = ps.filter(x => x.kind !== "read");
-      if (!rd.length) return "computed";
-      const j = rd.some(x => x.pending) ? "not judged yet" : "judged by the decision model";
-      return cl.length ? "computed, " + j : j;
-    };
     /* One source for "new" and "already in the need" after a run: a person of the run is in the need when its stage is Selected or further,
      or when it was added from this screen; every other person of the run is new to the need. */
     /* need-found (W2, W5): in real mode a search's need is its own (the stored search's "need", its place in the list of needs). A person is "in the need"
@@ -3454,11 +3435,10 @@ export function start() {
           ? X.model.outOf(p)
           : X.model.musts.some(c => {
               const r = X.model.read(p, c);
-              return r.status === "not_met" && !(r.r && r.r.pending);
+              return r.status === "not_met";
             }))
       );
     }; /* Part C: outOf keeps the answer per person (data.js) */
-    /* A must-have whose judged part has no answer yet is not a "No": the person stays in the list until the decision model has answered. */
     /* Add to the need: a person of Moonshine still "To review" becomes kept in the need (K.D, saved as "data"), so the need and its pipeline show it.
      A person further on (contacted, replied) keeps the stage. A person from People Data Labs stays on this screen only. */
     const keepInNeed = K => {
@@ -4437,26 +4417,12 @@ export function start() {
     /* The match part: each must-have with its mark and a word, each nice-to-have with its value, weight and points (the value counted
      with how sure the reading is, times the weight: data.js model.pts), then the sum of the points that makes the score. */
     function matchParts(K, X, p, v) {
-      /* The numbers of the Score table of Criteria, from the same functions (X.model.read, counts, pts, score; computed readings come from
-       AppDecide through X.model.read). One row per criterion; the sum line holds the match number, shown once with the ring. */
+      /* The numbers of the Score table of Criteria, from the same functions (X.model.read, pts, score). One row per criterion; the sum
+       line holds the match number, shown once with the ring. */
       const MD = X.model,
         W = MD.scored.reduce((a, c) => a + (MD.S.w[c.id] || 0), 0);
       let sum = 0;
-      const word = (r, c) =>
-        `<span class="o01sr-mw" data-mark>${r.computed ? (c && c.must ? (r.pending || (r.r && r.r.pending && r.status !== "met") ? "Not stated" : yn(r)) : r.v + "/10") : (EV[r.status] || EV.not_stated)[0]}<small>${howOf(r)}</small></span>`;
-      /* a criterion with a judged part: one line per part, the rule's result and the judgement of the decision model (or "not judged yet") */
-      const partLine = (r, c) => {
-        const outs = r && r.r && r.r.parts ? r.r.parts : [],
-          rule = (c && X.model.ruleOf(c)) || {};
-        if (!outs.some(x => x && x.kind === "read")) return "";
-        const st = x =>
-          !x.pending
-            ? `Judged by the decision model: level ${x.v}`
-            : x.skipped
-              ? "Judgement: nothing to read"
-              : "Judgement: not judged yet";
-        return `<div class="o01sr-pl" data-parts>${outs.map((x, i) => (!x ? "" : x.kind === "read" ? `<span data-part="read">${st(x)}</span>` : `<span data-part="calc">Rule: ${K.esc(x.label || "")}</span>`)).join("")}</div>`;
-      };
+      const word = r => `<span class="o01sr-mw" data-mark>${saidOf(r)}</span>`;
       const link = c =>
         `<a class="lnk o01sr-hl" data-go="o01-criteria" data-arg="crit=${K.esc(encodeURIComponent(c.id))}&p=${K.esc(encodeURIComponent(p.id))}">How this is computed</a>`;
       const rows = MD.crit
@@ -4464,22 +4430,21 @@ export function start() {
           const r = MD.read(p, c);
           if (c.must) {
             const out = r.status === "not_met";
-            return `<div class="o01sr-cr" data-crit-row="${K.esc(c.id)}"><div class="h"><b>${K.esc(c.name)}</b><span class="sp"></span>${word(r, c)}</div>
-          <div class="o01sr-pr num"><span data-kind>Must-have</span><span data-w>gate, no weight</span><span data-v>${r.v}/10, ${yn(r)}</span><b>${out ? "out of the list" : "stays in the list"}</b></div>
-          ${partLine(r, c)}<p>${K.esc(r.ev)}</p>${link(c)}</div>`;
+            return `<div class="o01sr-cr" data-crit-row="${K.esc(c.id)}"><div class="h"><b>${K.esc(c.name)}</b><span class="sp"></span>${word(r)}</div>
+          <div class="o01sr-pr num"><span data-kind>Must-have</span><span data-w>gate, no weight</span><span data-v>${yn(r)}</span><b>${out ? "out of the list" : "stays in the list"}</b></div>
+          <p>${K.esc(r.ev)}</p>${link(c)}</div>`;
           }
           const w = MD.S.w[c.id] || 0,
-            ca = MD.counts(p, c),
             pt = MD.pts(p, c);
           sum += pt;
-          return `<div class="o01sr-cr" data-crit-row="${K.esc(c.id)}"><div class="h"><b>${K.esc(c.name)}</b><span class="sp"></span>${word(r, c)}</div>
-        <div class="o01sr-pr num"><span data-kind>Nice-to-have</span><span data-w>${w}% weight</span><span data-v>${r.v}/10</span>${r.computed ? "" : `<span>counts as ${ca.toFixed(1)}</span>`}<b data-pts>+${pt.toFixed(1)} points</b></div>
-        ${partLine(r, c)}<p>${K.esc(r.ev)}</p>${link(c)}</div>`;
+          return `<div class="o01sr-cr" data-crit-row="${K.esc(c.id)}"><div class="h"><b>${K.esc(c.name)}</b><span class="sp"></span>${word(r)}</div>
+        <div class="o01sr-pr num"><span data-kind>Nice-to-have</span><span data-w>${w}% weight</span><span data-v>counts as ${MD.counts(p, c)}</span><b data-pts>+${pt.toFixed(1)} points</b></div>
+        <p>${K.esc(r.ev)}</p>${link(c)}</div>`;
         })
         .join("");
       const calc = W ? Math.round((sum * 100) / W) : 0;
       const sumLine = `<div class="o01sr-sum" data-sum><span>Sum of the points <b class="num">${sum.toFixed(1)}</b> of ${W}${W === 100 ? "" : `, × 100 ÷ ${W}`}</span><span>Match <b class="num" data-match>${v}</b> out of 100</span></div>${calc !== v ? `<p class="muted o01sr-gl">A must-have fails, so the match is ${v}.</p>` : ""}
-      <p class="muted o01sr-fx">${MD.crit.every(c => MD.read(p, c).computed) ? "Result = the value the formula computes. Points = weight × result ÷ 10." : `Counts as = sure × result + (1 − sure) × ${MD.S.neutral}. Points = weight × counts as ÷ 10.`}</p>`;
+      <p class="muted o01sr-fx">Met counts as 10, likely as 7, not stated as ${MD.S.neutral}, not met as 0. Points = weight × that number ÷ 10.</p>`;
       return `${rows}${sumLine}`;
     }
 
@@ -4680,7 +4645,7 @@ export function start() {
       const sfit = O01SRP.fit(K, p);
       return `<aside class="o01pn person o01sr-pp"><header>${K.av(p, 40)}<div class="tt"><b>${K.esc(p.short || p.name || "Name not stated")}${dnc(K, p) ? ` <span class="pill t-bad o01sr-dnc" data-dnc>Do not contact</span>` : ""}</b><small>${K.esc(p.current)}</small></div>${sc(K, p) == null && !X.critOK() ? O01SRS.ring(K, 34) : ring(K, p, 34)}</header>
       <div class="o01pt2">${s >= 1 ? `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>` : inNeed(K, p) ? `<span class="pill t-ink">${K.ic("bookmark")}${K.esc(AW.stage(1))}</span>` : `<span class="pill t-info">${K.ic("search")}In this search</span>`}<span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span><span class="sp"></span><button class="btn icon sm" data-sr-nav="-1" data-tip="Previous  K">${K.ic("chevron-up")}</button><button class="btn icon sm" data-sr-nav="1" data-tip="Next  J">${K.ic("chevron-down")}</button><button class="btn icon sm" data-sr-full data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-sr-close data-tip="Back to the list  Esc">${K.ic("x")}</button></div>
-      <div class="o01pb">${sc(K, p) == null || (p.pdl && !p.reason) ? "" : `<p class="o01why">${K.ic("sparkles")}<span>${K.esc(p.reason)}</span></p>`}
+      <div class="o01pb">${sc(K, p) == null || !p.reason ? "" : `<p class="o01why">${K.ic("sparkles")}<span>${K.esc(p.reason)}</span></p>`}
         <div class="o01sr-fnd">${K.ic(S.ic)}<span>Found by <b>${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</b>, ${K.esc(S.foundAt(p))}</span>${S.isNew(p) ? `<span class="pill t-info">New</span>` : ""}</div>
         ${sfit ? `<div class="o01lab">Search fit</div>${sfit}` : ""}
         ${isWd(S) && p.pdl && S.at != null ? simBox(K, p, i) : ""}
@@ -4689,7 +4654,7 @@ export function start() {
           .map(c => {
             const r = MD.read(p, c),
               v = EV[r.status] || EV.not_stated;
-            return `<div class="o01cr" data-reading><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? yn(r) : r.v + "/10"}</span><span class="o01sure num" data-tip="${r.computed ? "Computed from the profile by the decision model, no AI" : `How sure ${K.esc(APPBRAND.name)} is of this reading`}">${howOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${MD.S.w[c.id]}%">+${MD.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
+            return `<div class="o01cr" data-reading><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? yn(r) : r.v + "/10"}</span><span class="o01sure">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${MD.S.w[c.id]}%">+${MD.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
           })
           .join("")}
         <div class="o01sr-pv ${fresh ? "o01sr-pvin" : ""}" data-pv="${K.esc(p.id)}">${panelBlocks(K, S, p)}</div></div>
@@ -5503,6 +5468,7 @@ export function start() {
             if (!S) return;
             const p = S.people.find(x => x && x.id === id);
             if (!p) return;
+            if (p.pdl) decideAll(K, [p]);
             if (p.pdl && S.at != null) savePdl(K, S);
             clearTimeout(tid);
             tid = setTimeout(() => {
@@ -5827,7 +5793,7 @@ export function start() {
             if (ps.length && S.at != null) savePdl(K, S);
             R.critPan = false;
             R.fillRings = true;
-            K.toast(`${nIn0(K, S)} people scored on ${X.model.crit.length} assessment criteria`);
+            K.toast(`${nIn0(K, S)} people to read on ${X.model.crit.length} assessment criteria`);
             again(K);
             R.fillRings = false;
             return;

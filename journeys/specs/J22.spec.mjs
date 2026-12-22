@@ -149,8 +149,6 @@ const hit = async (loc, m, method, ...args) => {
   await loc[method](...args);
 };
 
-const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
-
 test("J22: Give a reason with each Select and each Skip", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people; // P05 is the 5th of the roster, P10 the 10th
   const [p05, p06, p07, p08, p09, p10] = people.slice(4);
@@ -163,9 +161,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     name,
     must: false,
     w,
-    def: `${name} (invented definition)`,
-    assess: [`Read ${name} (invented rule)`],
-    keys: []
+    def: `${name} (invented definition)`
   });
   await plant.doc(
     "x.needs",
@@ -187,6 +183,20 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
       }
     ])
   ); // the criteria confirmed, as confirmCrit stores it (data.js:465): the people are scored
+  // what the AI found for P01 to P10 on the three criteria: the scores go down from P01 to P10
+  const [Y, L, O, N] = ["met", "probable", "not_stated", "not_met"];
+  const FOUND = [
+    [Y, Y, Y],
+    [Y, Y, L],
+    [Y, L, L],
+    [Y, L, O],
+    [L, L, L],
+    [L, L, N],
+    [L, O, N],
+    [L, N, N],
+    [O, O, N],
+    [N, N, N]
+  ];
   await plant.data({
     invented: true,
     people: people.map((p, i) => ({
@@ -194,7 +204,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
       name: p.name,
       headline: p.headline,
       email: p.email,
-      score: SCORES[i],
+      evaluation: plant.found({ c1: FOUND[i][0], c2: FOUND[i][1], c3: FOUND[i][2] }),
       stage: "Sourced"
     }))
   });

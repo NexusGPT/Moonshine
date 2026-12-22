@@ -66,11 +66,6 @@
       "reason": "The map of the standard seniority levels of a people search (unpaid to owner) to the search's own codes holds one level word that the first client also used as a role word. One place; any other use of that word in this file is a fault."
     },
     {
-      "file": "journeys/seed-drives/check-decide-level.mjs",
-      "classes": ["firm role words"],
-      "reason": "The rule engine's check of seniority words: it writes, as a seniority word of the engine's closed list (public/app/ui/decide.js), the one standard level word that the first client also used as a role word. Three places, each the seniority word itself; any other use of that word in this file is a fault."
-    },
-    {
       "file": "public/app/ui/data.js",
       "classes": ["firm role words"],
       "reason": "The people search's list of seniority levels is a standard list of that search (Entry, Senior, Manager, Director, VP, CXO and two more). One of its levels is a common word that the role-word class also counts. Here it is a value of the search filter, not a role of the app; an earlier rename had replaced it by mistake and the list is restored."

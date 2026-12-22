@@ -11,14 +11,13 @@ export const AI_STEPS = Object.freeze([
   "check-keywords",
   "judge-profile",
   "write-message",
-  "judge-criterion",
   "read-search",
   "write-reasons",
-  "write-rule",
-  "check-rule",
   "read-reply",
   "fit-application"
 ]);
+/* Steps of earlier versions: a settings file that still names one starts, and the setting is not read. */
+const RETIRED_STEPS = ["judge-criterion", "write-rule", "check-rule"];
 export const RUNNERS = Object.freeze(["canned", "nexus", "direct", "fixture"]);
 export const SECRET_SENTENCE = "a secret does not go in the settings file: use the environment or Connections";
 
@@ -100,7 +99,7 @@ export const settingsSchema = z
     ai_steps: z
       .object(
         Object.fromEntries(
-          AI_STEPS.map(s => [
+          [...AI_STEPS, ...RETIRED_STEPS].map(s => [
             s,
             z
               .object({

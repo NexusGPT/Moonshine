@@ -197,10 +197,10 @@ async function toCriteria(p, text) {
   await p.waitForTimeout(2200);
 }
 const stepOf = p => p.evaluate(() => (document.querySelector("#view .scr .o01nn") || {}).dataset?.step || "none");
-async function addByWin(p, kind, name) {
+async function addByWin(p, name) {
   await p.click("#view [data-s-addwin] >> nth=0");
   await p.waitForTimeout(400);
-  await p.click(`#view [data-cr-win] [data-tpl="${kind}"]`);
+  await p.click(`#view [data-cr-win] [data-owntop]`);
   await p.waitForTimeout(400);
   await p.fill('#view [data-cr-win] [data-in="name"]', name);
   await p.click('#view [data-cr-win] [data-a="save"]');
@@ -362,7 +362,6 @@ for (const sz of [
     /* a hand-typed scored criterion with a long label */
     await addByWin(
       p,
-      "found",
       "Hand typed " + "x".repeat(130)
     ); /* was: the chip "A scored criterion", then the name typed in the row */
     await createNeed(p);
@@ -638,11 +637,10 @@ try {
   const st = { read: READ_WHAT },
     p = await openReal([1440, 900], st);
   await toCriteria(p, "");
-  await addByWin(p, "flag", "Invented hand must-have");
-  await addByWin(p, "found", "Invented hand scored one");
+  await addByWin(p, "Invented hand must-have");
+  await addByWin(p, "Invented hand scored one");
   await addByWin(
     p,
-    "found",
     "Invented hand scored two"
   ); /* was: the three chips, each click with .catch, so their absence went unseen */
   await createNeed(p);

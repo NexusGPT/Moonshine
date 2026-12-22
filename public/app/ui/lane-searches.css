@@ -2046,18 +2046,6 @@ html.still .o01sr-skl {
   white-space: nowrap;
 }
 
-/* a criterion with a judged part: the rule part and the judgement of the decision model, one line each */
-.o01sr-pl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
-  color: var(--text);
-}
-.o01sr-pl span[data-part="read"] {
-  font-weight: 550;
-}
-
 /* real mode: a CRM search (the words sent, its state line), the empty state, the "Do not contact" and "reading" labels */
 .o01sr-bq {
   display: inline-flex;

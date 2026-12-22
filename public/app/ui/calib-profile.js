@@ -2,7 +2,7 @@
      O01CALPROF.render(el, person, opts) -> { el, setBlind(bool), setAssessment(weights), openAssessment(bool), destroy() }
      O01CALPROF.pair(elA, elB, pa, pb, opts) -> { a, b, setBlind, setAssessment, openAssessment, level(), destroy() }
    person: { id, name, title, place, years, about, roles: [{ t, c, y, d }], edu: [text], langs: [text], skills: [text],
-             scores: { C: 0..10 }, musts: { M: bool }, proof: { C|M: [words found in the profile] } }
+             scores: { C: 0..10 }, musts: { M: bool }, proof: { C|M: [the line the AI quoted] }, unread: the AI has not read them }
    opts: { blind, label, criteria: [{ id, name }], musts: [{ id, name }], weights: { C: w }, open, onToggle(open) }
    The match of "Current assessment" is CalibEngine.score(person, weights) (calib-engine.js), each criterion's percent its reading times 10. */
 export let O01CALPROF;
@@ -11,8 +11,7 @@ import { CalibEngine } from "./calib-engine.js";
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
-    "use strict";
+  (() => {
     const esc = t =>
       String(t == null ? "" : t).replace(
         /[&<>"]/g,
@@ -42,6 +41,8 @@ export function start() {
         : "";
     }
     function asmHtml(p, o, open) {
+      if (p.unread)
+        return `<div class="pk-asm" data-asm><div class="pk-asm-row"><span class="pk-asm-app">${MARK}</span><span class="pk-asm-word" data-unread>Not read by the AI yet: judge on the profile</span></div></div>`;
       const w = o.weights || {},
         m = score(p, w),
         crit = o.criteria || [],

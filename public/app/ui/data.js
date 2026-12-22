@@ -8,20 +8,18 @@ import { APPBOOT, AppStore } from "./store.js";
 import { APPSERVICE, APPWORDS } from "./words.js";
 import { TEAM } from "../_kit/alts.js";
 import { O01LOGOS } from "./logos/index.js";
-import { AppDecide } from "./decide.js";
+import { O01NEEDPPL } from "./screen-need.js";
 import { O01SEQSAMPLE } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
-import { guessRule } from "./rules-guess.js";
-import { NORULE, ruleWriter, unscored } from "./rules-write.js";
+import { NOAI, UNREAD, profileReader, verdictOf } from "./verdicts.js";
 
 export let O01CLOCK,
   O01CO,
   O01FOUNDRAW,
   O01FOUNDRAWS,
   O01ICON,
-  O01JSAMPLE,
   O01KEPT,
   O01LOGO,
   O01M,
@@ -235,7 +233,7 @@ export function start() {
     };
     return { todayAt, todayIn };
   })();
-  shared.O01 = function (K) {
+  shared.O01 = K => {
     if (O01X)
       return O01X; /* one copy for every screen: a field or a criterion changed on one screen shows on the others */
     /* Kept in the database (store.js): needs, weeks, tasks, searches, crm, groups, the weights (model) and the criteria texts (spec).
@@ -1022,66 +1020,22 @@ export function start() {
         groups
       ); /* need-search-own r12: the fields as written above, before a person changed any (a seed need's own copy starts from them) */
     /*
-     A scored criterion has a definition, a way to assess, keywords, a 0 to 10 scale with examples, and a weight.
-     counts as = sure x value + (1 - sure) x unsure value; points = weight x counts as / 10; the score of a person is the sum, 0 to 100.
-     REAL: the four criteria of the need and each person's evidence status and evidence line.
-     SAMPLE: the intrinsic "Negotiation" and its readings, the value and the sureness behind a status, the weights,
-     every text of definition, assessment and scale. */
+     A scored criterion has a definition and a weight; points = weight x what the AI found (0 to 10, READ below) / 10; the score of a
+     person is the sum, 0 to 100. */
     const MS = (O01M = O01M || keep("model", { neutral: 3, w: { c3: 40, c4: 25, i1: 35 }, from: "team" }));
-    /* I think we can add more and more of those: 0, 1, 2 ... 10";
-     "the user being able to add more information on each of those scalings". A level is [value, text, detail]. SAMPLE texts. */
+    /* what each scored criterion of the sample need means, and the edits made on Criteria (spec); keys: read by a tab still open on the
+     version before, which stops without it */
     const SPEC = keep("spec", {
       c3: {
         type: "Experience",
         ic: "hard-hat",
         def: "Years of work on infrastructure projects: rail, road, energy grid, water or large buildings.",
-        assess: [
-          "Count the years of each role on an infrastructure project",
-          "A contractor, an operator or an engineering firm of the sector counts in full",
-          "A support role far from the project counts for half"
-        ],
-        keys: ["infrastructure", "rail", "grid", "EPC", "civil works", "FIDIC"],
-        scale: [
-          [0, "No project in the sector", ""],
-          [1, "A thesis or a course on the sector", ""],
-          [2, "One internship on a project", ""],
-          [3, "One short assignment near the sector", ""],
-          [4, "1 year on one project", ""],
-          [5, "2 to 3 years on one type of project", "Example: 3 years on a rail renewal as contract engineer"],
-          [6, "4 years on one type of project", ""],
-          [7, "5 years or more on one type of project", ""],
-          [8, "5 years or more, two types of project", "Example: 4 years on a grid project, then 3 on a rail project"],
-          [9, "8 years or more, two types of project", ""],
-          [10, "8 years or more, in a lead role", "Example: contract lead of a high-voltage line for 9 years"]
-        ]
+        keys: []
       },
       c4: {
         type: "Languages",
         ic: "languages",
-        def: "Works in French and in Dutch with site teams and with the client.",
-        assess: [
-          "Read the languages section first",
-          "Then the language of the profile and of the roles",
-          "A role held in Flanders or in Wallonia is a weaker signal"
-        ],
-        keys: ["French", "Dutch", "bilingual", "Nederlands", "français"],
-        scale: [
-          [0, "One of the two is missing", ""],
-          [1, "One fluent, a few words of the other", ""],
-          [2, "One fluent, the other at beginner level", ""],
-          [3, "One fluent, the other at school level", "Example: Dutch listed as elementary on the profile"],
-          [4, "One fluent, the other read with ease", ""],
-          [5, "One fluent, the other in daily work", ""],
-          [6, "Both in daily work, one with effort", ""],
-          [7, "Both in daily work, writes in one only", ""],
-          [
-            8,
-            "Both in daily work",
-            "Example: roles held in Brussels and in Antwerp, both languages listed as professional"
-          ],
-          [9, "Both in daily work and in contract writing", ""],
-          [10, "Both native or bilingual", ""]
-        ]
+        def: "Works in French and in Dutch with site teams and with the client."
       },
       i1: {
         type: "Intrinsic",
@@ -1089,29 +1043,9 @@ export function start() {
         name: "Negotiation",
         inferred: true,
         def: "Holds a position against a contractor or a client and reaches a settlement.",
-        assess: [
-          "Roles that settle claims, variations or prices",
-          "Results named in the profile: amounts, settlements, disputes closed",
-          "Purchasing or sales years count as a weaker signal"
-        ],
-        keys: ["claim settlement", "variation order", "dispute", "negotiation", "procurement"],
-        scale: [
-          [0, "No role with a counterpart", ""],
-          [1, "Sits in meetings with a counterpart", ""],
-          [2, "Prepares files for a negotiator", ""],
-          [3, "Supports a negotiator", ""],
-          [4, "Negotiates small points with a lead present", ""],
-          [5, "Negotiates small variations alone", "Example: variation orders agreed without escalation"],
-          [6, "Negotiates the variations of a whole contract", ""],
-          [7, "Leads the commercial talks of a project", ""],
-          [8, "Leads claim settlements", "Example: three claims settled with the main contractor"],
-          [9, "Settles large claims, with results named", ""],
-          [10, "Closes disputes of large contracts, with results named", ""]
-        ]
+        keys: []
       }
     });
-    const READ = { met: [10, 0.95], probable: [7, 0.7], not_stated: [4, 0.4], not_met: [1, 0.9] };
-    const hsh = s => [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const crit = [
       ...(K.D.criteria || []).map(c =>
         c.kind === "must"
@@ -1192,475 +1126,65 @@ export function start() {
       scored.splice(0, scored.length, ...cs.filter(c => !c.must).sort((a, b) => at(a) - at(b)));
       SS = st.S;
     };
-    /* ---- the decision model on the real profile (decide.js: no AI, no network).
-     A person of the paid search has no evaluation line: every criterion is COMPUTED here from the profile, with its reason.
-     The seed people too: their stored evaluation is only the fallback without decide.js. RULES: one rule per criterion, saved with the state.
-     SAMPLE: the step values of each rule (which number of years gives which level). */
-    const DEC = AppDecide,
-      G = (...w) => ({ words: w }),
-      ST2 = a => a.map(([at, s]) => ({ at, s }));
-    const RULES = keep("rules", {
-      c1: {
-        gate: "any",
-        parts: [
-          {
-            kind: "calc",
-            measure: "flag",
-            secs: ["edu"],
-            groups: [
-              G(
-                "master",
-                "msc",
-                "m.sc",
-                "mastere",
-                "maitrise",
-                "ingenieur",
-                "engineer",
-                "mba",
-                "llm",
-                "licentiaat",
-                "dea",
-                "dess"
-              )
-            ],
-            join: "and",
-            min: 1
-          },
-          { kind: "calc", measure: "total", min: 8 }
-        ]
-      },
-      c2: {
-        parts: [{ kind: "calc", measure: "years", groups: [G("contract", "claim", "contrat")], join: "and", min: 5 }]
-      },
-      c3: {
-        parts: [
-          {
-            kind: "calc",
-            measure: "years",
-            groups: [G(...SPEC.c3.keys, "construction", "metro", "railway", "tunnel", "energy", "highway")],
-            join: "and",
-            steps: ST2([
-              [0, 0],
-              [1, 4],
-              [2, 5],
-              [4, 6],
-              [5, 7],
-              [8, 9],
-              [10, 10]
-            ])
-          }
-        ]
-      },
-      c4: {
-        parts: [
-          {
-            kind: "calc",
-            measure: "found",
-            secs: ["lang", "about"],
-            groups: [G("french", "francais"), G("dutch", "nederlands", "neerlandais", "flemish")],
-            steps: ST2([
-              [0, 0],
-              [1, 4],
-              [2, 9]
-            ])
-          }
-        ]
-      },
-      i1: {
-        parts: [
-          {
-            kind: "calc",
-            measure: "found",
-            secs: ["exp", "about", "skills"],
-            groups: [...SPEC.i1.keys, "settlement", "variation", "claim"].map(k => G(k)),
-            steps: ST2([
-              [0, 2],
-              [1, 5],
-              [2, 7],
-              [3, 8],
-              [4, 9]
-            ])
-          }
-        ]
-      }
-    });
-    /* The rule of a criterion. With none written, it is guessed from its words only on sample data (GUESS: invented people and no AI); a real
-     person is never scored on a guess: the criterion waits (WAITS), counts for nothing, fails nobody, and the AI writes its rule. */
-    const cons = (APPBOOT && APPBOOT.app && APPBOOT.app.connectors) || {},
-      GUESS = !REAL || (cons["ai-steps"]?.sample === true && cons["people-search"]?.sample === true),
-      WAITS = Object.freeze({ parts: Object.freeze([]) }),
-      waits = c => ruleOf(c) === WAITS;
-    const ruleOf = c => (RULES[c.id]?.parts?.length ? RULES[c.id] : GUESS ? guessRule(c, G, ST2) : WAITS);
-    /* Its `reading` (0 to 10) is what decide.js reads for the part.
-     Saved with the person: p.judged[<need>][<criterion id>][<part key>] = { sig, reading, at }; sig = question + levels + lines, so a changed
-     question, level text or profile line asks again and the same signature never asks twice. At most 4 calls at a time, in the background,
-     never with nostore=1, only after the criteria of the need are confirmed. available false, an error or a timeout: the part stays
-     "not judged yet" and the next open of the page may try once more. A screen learns of a new reading by the window event
-     "app:readings" (detail { id }). */
+    /* ---- the AI's reading of a person against the open need's criteria (verdicts.js), the only source of a score.
+     The sample need's invented people carry their verdicts in their own record (evaluation) and are never read. A person of the need
+     with no reading of these criteria yet is asked for in the background once the criteria are confirmed (askFor): never everyone the page
+     holds, only who is in the need, or whom a screen names (X.judge). A screen learns of a new reading by "app:readings" ({ id }). */
     const needKey = n => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
-    const jcut = t =>
-      String(t == null ? "" : t)
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 1000);
-    const jlines = (p, out) => {
-      /* the lines of the sections a read part names; with "only", the roles decide.js kept (out.roles) */
-      const roles = (p.positions || p.roles || []).filter(Boolean),
-        L = [];
-      const role = x =>
-        jcut(
-          `${x.title || x.t || "Role"}${x.company || x.c ? " at " + (x.company || x.c) : ""} (${x.from || x.y0 || "?"} to ${x.to || x.y1 || "today"})${x.description || x.d ? ": " + (x.description || x.d) : ""}`
-        );
-      (out.secs && out.secs.length ? out.secs : ["exp"]).forEach(sec => {
-        if (sec === "exp")
-          (out.roles || roles.map((_, i) => i)).forEach(i => {
-            if (roles[i]) L.push(role(roles[i]));
-          });
-        else if (sec === "cur") {
-          if (roles[0]) L.push(role(roles[0]));
-        } else if (sec === "about") [p.headline, p.summary, p.about].filter(Boolean).forEach(t => L.push(jcut(t)));
-        else if (sec === "skills") (p.skills || []).forEach(t => L.push(jcut(typeof t === "string" ? t : t && t.name)));
-        else if (sec === "lang")
-          (p.languages || []).forEach(l =>
-            L.push(jcut(typeof l === "string" ? l : [l && l.name, l && l.level].filter(Boolean).join(", ")))
-          );
-        else if (sec === "edu")
-          (p.education || []).forEach(e =>
-            L.push(
-              jcut(
-                typeof e === "string"
-                  ? e
-                  : [e.degree, e.field, e.school, e.from && e.to ? `${e.from} to ${e.to}` : ""]
-                      .filter(Boolean)
-                      .join(", ")
-              )
-            )
-          );
-        else if (sec === "loc") {
-          if (p.location) L.push(jcut(p.location));
-        }
-      });
-      return L.filter(Boolean).slice(0, 300);
+    const noAi = APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
+    const verdict = (p, c) => {
+      const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
+      return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);
     };
-    const jparts = (p, c) => {
-      /* the read parts of a criterion for one person, each with its request and its signature */
-      const rule = ruleOf(c),
-        rp = (rule.parts || [])
-          .map((pt, i) => [pt, i])
-          .filter(([pt]) => pt && pt.kind === "read" && pt.on !== false && pt.key);
-      if (!rp.length || !DEC) return [];
-      const r0 = DEC.crit({ ...rule, id: c.id, type: c.must ? "must" : "nice" }, p, { readings: {} });
-      return rp.map(([pt, i]) => {
-        const o = r0.parts[i] || {},
-          lines = o.skipped ? [] : jlines(p, o);
-        const levels = (pt.levels || [])
-          .filter(l => l && Number.isFinite(+l.s))
-          .map(l => ({ s: Math.max(1, Math.min(10, Math.round(+l.s))), t: String(l.t || "") }));
-        const question = String(pt.ask || c.def || c.name || "")
-          .trim()
-          .slice(0, 400);
-        return {
-          pt,
-          key: pt.key,
-          lines,
-          levels,
-          question,
-          kind: c.must ? "must" : "nice",
-          sig: hsh(JSON.stringify([question, levels, lines])).toString(36) + "." + lines.length
-        };
-      });
-    };
-    const jsaved = (p, c, nk) => ((p.judged || {})[nk] || {})[c.id] || {};
-    /* the judge's reading of this criterion came from its canned sample (the line "Sample answer" is drawn beside it) */
-    O01JSAMPLE = (p, c) => {
-      try {
-        return !!(p && c && jsaved(p, c, needKey(openNeed())).sample);
-      } catch (e) {
-        return false;
-      }
-    };
-    const jread = (p, c) => {
-      /* the saved readings of this need that still match their signature */
-      const parts = jparts(p, c);
-      if (!parts.length) return null;
-      const got = jsaved(p, c, needKey(openNeed())),
-        out = {};
-      let missing = false;
-      parts.forEach(j => {
-        const e = got[j.key];
-        if (e && e.sig === j.sig && e.reading != null) out[j.key] = e.reading;
-        else missing = true;
-      });
-      if (missing) jsoon(p);
-      return out;
-    };
-    /* rules the AI writes for the open need's confirmed criteria: saved, then every person is decided again */
-    const writeRules = ruleWriter({
-      todo: () =>
-        !ST.off && !cons["ai-steps"]?.sample && O01X?.critOK?.(openNeed())
-          ? (O01X.critOf?.(openNeed()) ?? crit).filter(waits)
-          : [],
-      ask: body => ST.ai("write-formula", body),
-      keep: (id, rule) => {
-        RULES[id] = rule;
-        O01X.save("rules");
-        GSIG = null;
-        for (const p of K.P)
-          window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: model.decide(p).id } }));
+    const reader = profileReader({
+      ask: body => ST.ai("score-person", body),
+      read: p => {
+        model.decide(p);
+        ST.save(K.P.includes(p) ? "data" : "x.searches");
+        window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: p.id } }));
       }
     });
-    const JQ = [],
-      JIN = new Set(),
-      JTRIED = new Set(),
-      JWAIT = new Set(),
-      JIDLE = [];
-    let JRUN = 0,
-      JT = null;
-    const jsoon = p => {
-      if (ST.off) return;
-      JWAIT.add(p);
-      if (!JT)
-        JT = setTimeout(() => {
-          JT = null;
-          const ps = [...JWAIT];
-          JWAIT.clear();
-          ps.forEach(q => judgePerson(q));
-        }, 0);
-    };
-    const jdone = () => {
-      if (!JRUN && !JQ.length && !JT) JIDLE.splice(0).forEach(f => f());
-    };
-    function judgePerson(p, n) {
-      n = n || openNeed();
-      if (ST.off || !p || !p.id || !(O01X && O01X.critOK && O01X.critOK(n))) return jdone();
-      const nk = needKey(n);
-      (O01X && O01X.critOf ? O01X.critOf(n) : crit).forEach(c =>
-        jparts(p, c).forEach(j => {
-          const e = jsaved(p, c, nk)[j.key],
-            k = [p.id, nk, c.id, j.key, j.sig].join("|");
-          if ((e && e.sig === j.sig) || JIN.has(k) || JTRIED.has(k)) return;
-          if (!j.lines.length || !j.question || (j.kind === "nice" && j.levels.length < 2)) {
-            JTRIED.add(k);
-            return;
-          } /* no line to send: no call, the part reads "not stated" */
-          JIN.add(k);
-          JQ.push({ p, c, j, nk, k });
-        })
-      );
-      jpump();
-      jdone();
-    }
-    function jpump() {
-      while (JRUN < 4 && JQ.length) {
-        const t = JQ.shift();
-        JRUN++;
-        const body = { kind: t.j.kind, question: t.j.question, levels: t.j.levels, lines: t.j.lines };
-        Promise.race([
-          ST.ai("judge", body),
-          new Promise((_, no) => setTimeout(() => no(new Error("the judge took too long")), 30000))
-        ])
-          .then(a => {
-            if (
-              !a ||
-              a.available === false ||
-              a.stated === false ||
-              a.reading == null ||
-              !Number.isFinite(+a.reading)
-            ) {
-              JTRIED.add(t.k);
-              return;
-            }
-            const p = t.p;
-            p.judged = p.judged || {};
-            const byN = (p.judged[t.nk] = p.judged[t.nk] || {}),
-              byC = (byN[t.c.id] = byN[t.c.id] || {});
-            byC[t.j.key] = {
-              sig: t.j.sig,
-              reading: Math.max(0, Math.min(10, +a.reading)),
-              at: new Date().toISOString()
-            };
-            byC.sample = a.sample === true; /* the judge answered from its canned sample */
-            model.decide(p);
-            if (K.P.includes(p)) ST.save("data");
-            else ST.save("x.searches");
-            try {
-              window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: p.id } }));
-            } catch (e) {
-              /* no window event */
-            }
-          })
-          .catch(() => {
-            JTRIED.add(t.k);
-          })
-          .finally(() => {
-            JIN.delete(t.k);
-            JRUN--;
-            jpump();
-            jdone();
-          });
-      }
-    }
-    /* Part C, Step 0: two caches, kept beside the people (WeakMap: nothing is added to a person, nothing is saved).
-     PROF: the decision model's shape of a person, built once per person; it is dropped when a field of the person changes (each field is
-     compared by reference; score, gate, judged and readings are not part of it) and when model.decide(p) runs (a new judged answer).
-     GATE: whether a person fails a must-have of the open need, kept with the signature of the must-haves (their ids and rules) and of
-     the open need; it is dropped when that signature changes, when the person's shape or readings change, and on model.decide(p).
-     CACHE = false (model.cache(false)) computes everything again each time: the identical-results test compares both. */
-    let CACHE = true,
-      GSIG = null;
-    const PROF = new WeakMap(),
-      GATE = new WeakMap(),
-      NOFP = new Set(["score", "gate", "judged", "readings"]);
-    const fpOf = p =>
-      Object.keys(p)
-        .filter(k => !NOFP.has(k))
-        .map(k => [k, p[k]]);
-    const fpSame = (a, b) => a.length === b.length && a.every((x, i) => x[0] === b[i][0] && x[1] === b[i][1]);
-    /* the fields are compared once per task: inside one task a person's profile is read many times (each criterion, each sort) */
-    let TICK = 0,
-      TQ = false;
-    const tick = () => {
-      if (!TQ) {
-        TQ = true;
-        Promise.resolve().then(() => {
-          TICK++;
-          TQ = false;
-        });
-      }
-      return TICK;
-    };
-    const profOf = p => {
-      if (!CACHE || !DEC.profile) return p;
-      const t = tick(),
-        e = PROF.get(p);
-      if (e && e.t === t) return e.P;
-      const fp = fpOf(p);
-      if (e && fpSame(e.fp, fp)) {
-        e.t = t;
-        return e.P;
-      }
-      const P = DEC.profile(p);
-      PROF.set(p, { fp, P, t });
-      return P;
-    };
-    const gsig = () => {
-      if (GSIG == null) {
-        GSIG = JSON.stringify([needKey(openNeed()), crit.filter(c => c.must).map(c => [c.id, ruleOf(c)])]);
-        Promise.resolve().then(() => {
-          GSIG = null;
-        });
-      }
-      return GSIG;
-    };
-    /* gateOf(p): fails a must-have (a "not_met" reading). outOf(p): the same, leaving out a must-have whose judged part waits for its answer
-     (the search screen's "Out of the list"). Both come from one reading of the must-haves, kept as above. */
-    const gates = p => {
-      const ms = crit.filter(c => c.must).map(c => read(p, c));
-      return {
-        v: ms.some(r => r.status === "not_met"),
-        o: ms.some(r => r.status === "not_met" && !(r.r && r.r.pending))
-      };
-    };
-    const gateRec = p => {
-      if (!CACHE) return gates(p);
-      const sig = gsig(),
-        P = DEC ? profOf(p) : null,
-        e = GATE.get(p);
-      if (e && e.sig === sig && e.P === P && e.rd === p.readings) return e.g;
-      const g = gates(p);
-      GATE.set(p, { sig, P, rd: p.readings, g });
-      return g;
-    };
-    const gateOf = p => !!p && gateRec(p).v,
-      outOf = p => !!p && gateRec(p).o;
-    const forget = p => {
-      PROF.delete(p);
-      GATE.delete(p);
-    };
-    const computed = (p, c) => {
-      if (waits(c)) return unscored(cons["ai-steps"]?.sample === true);
-      const jr = jread(p, c);
-      const r = DEC.crit({ ...ruleOf(c), id: c.id, type: c.must ? "must" : "nice" }, profOf(p), {
-          readings: jr ? { ...(p.readings || {}), ...jr } : p.readings || {}
-        }),
-        ev = r.parts
-          .filter(Boolean)
-          .map(o => o.why)
-          .join(" · ");
-      /* A source that gives no text for the sections a rule reads (no languages, no About): the reading says so. It is not a proven "no". */
-      const rule = ruleOf(c),
-        RAW = {
-          about: q => q.summary,
-          lang: q => (q.languages || []).length,
-          skills: q => (q.skills || []).length,
-          edu: q => (q.education || []).length,
-          loc: q => q.location,
-          exp: q => (q.positions || []).length,
-          cur: q => (q.positions || []).length
-        },
-        blank =
-          rule.parts.length > 0 &&
-          rule.parts.every(
-            pt => pt.kind === "calc" && pt.secs && pt.secs.length && pt.secs.every(k => RAW[k] && !RAW[k](p))
+    const readPeople = (ps, n = openNeed()) =>
+      ST.off || noAi || n !== openNeed() || !O01X?.critOK?.(n)
+        ? Promise.resolve()
+        : reader(
+            ps.filter(p => p?.id && crit.some(c => !verdict(p, c))),
+            { key: needKey(n), title: n.need || "" },
+            crit
           );
-      if (blank)
+    const WAIT = new Set();
+    /* a person drawn with no score: read when they are in the need */
+    const askFor = p => {
+      if (!WAIT.size)
+        setTimeout(() => {
+          const mine = new Set(O01NEEDPPL?.of(openNeed())?.people);
+          readPeople([...WAIT].filter(q => mine.has(q)));
+          WAIT.clear();
+        }, 0);
+      WAIT.add(p);
+    };
+    const gateOf = p => !!p && musts.some(c => verdict(p, c)?.status === "not_met");
+    const READ = { met: 10, probable: 7, not_stated: null, not_met: 0 };
+    const read = (p, c) => {
+      const e = verdict(p, c);
+      if (!e)
         return {
-          v: c.must ? 1 : 0,
+          v: 0,
           sure: 0,
           status: "not_stated",
-          ev: `Not stated: the profile gives no ${[...new Set(rule.parts.flatMap(pt => pt.secs))].map(k => (DEC.SEC || {})[k] || k).join(", ")}. Counted as 0.`,
+          ev: noAi ? "Not read: connect an AI on Connections." : "Not read yet: the AI reads each person of the need.",
           computed: true,
-          nodata: true,
-          r
+          pending: true
         };
-      if (c.must && !r.pass && r.pending && !(r.fired || []).length) {
-        /* a judged part with no answer yet: the must-have is open, never a no */
-        const live = r.parts.filter(Boolean),
-          open = ruleOf(c).gate === "any" ? true : live.filter(o => !o.pending).every(o => o.pass);
-        if (open)
-          return {
-            v: 1,
-            sure: 1,
-            status: "not_stated",
-            ev: ev + " · not judged yet",
-            computed: true,
-            pending: true,
-            r
-          };
-      }
-      if (c.must) return { v: r.pass ? 10 : 1, sure: 1, status: r.pass ? "met" : "not_met", ev, computed: true, r };
-      const v = Math.round(r.score);
+      const v = READ[e.status];
       return {
-        v,
-        sure: 1,
-        status: v >= 7 ? "met" : v >= 4 ? "probable" : v > 0 ? "not_stated" : "not_met",
-        ev,
+        v: v ?? 0,
+        sure: v == null ? 0 : 1,
+        status: e.status,
+        ev: e.ev || "The profile says nothing on this point.",
         computed: true,
-        r
-      };
-    };
-    const read = (p, c) => {
-      /* The formula decides for EVERY person, seed or paid search: every criterion has a rule (RULES[c.id], or on sample data a guessed one).
-       The stored evaluation of the data file below is only the fallback when the decision model (decide.js) is absent. */
-      if (DEC) return computed(p, c);
-      if (c.inferred) {
-        const h = hsh(p.id + (c.id === "i1" ? "n" : c.id)),
-          v = 5 + (h % 5); /* SAMPLE reading of an intrinsic or of a criterion added on the screen */
-        return {
-          v,
-          sure: (50 + ((h >>> 4) % 6) * 5) / 100,
-          status: v >= 8 ? "met" : v >= 6 ? "probable" : "not_stated",
-          ev: "Inferred from the roles and their descriptions."
-        };
-      }
-      const e = (p.evaluation || []).find(x => x.criterion === c.id) || {},
-        r = READ[e.status] || READ.not_stated;
-      return {
-        v: r[0],
-        sure: r[1],
-        status: e.status || "not_stated",
-        ev: e.evidence || "The profile says nothing on this point. The value is inferred from the whole profile."
+        r: { parts: [{ kind: "read", why: e.ev }] }
       };
     };
     const cnts = (p, c, n = SS.neutral) => {
@@ -1668,13 +1192,11 @@ export function start() {
       return r.sure * r.v + (1 - r.sure) * n;
     };
     const pts = (p, c, w = SS.w, n = SS.neutral) => (w[c.id] * cnts(p, c, n)) / 10;
-    /* over the criteria that have a rule; null (no score) while every scored one waits for its rule */
+    /* null (no score) until the AI has read the person */
     const score = (p, w = SS.w, n = SS.neutral) => {
-      if (crit.some(waits)) writeRules();
-      const has = scored.filter(c => !waits(c)),
-        all = has.reduce((a, c) => a + (w[c.id] || 0), 0);
-      if (scored.length && !has.length) return null;
-      return all ? Math.round((has.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / all) : 0;
+      if (crit.some(c => !verdict(p, c))) return null;
+      const all = scored.reduce((a, c) => a + (w[c.id] || 0), 0);
+      return all ? Math.round((scored.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / all) : 0;
     };
     const apply = () =>
       K.P.forEach(p => {
@@ -1691,17 +1213,10 @@ export function start() {
       pts,
       score,
       apply,
-      rules: RULES,
-      ruleOf,
-      /* the computed decision for one person: sets and returns the score; the musts are read with model.read(p, c) */
+      /* the decision for one person: sets and returns the score; the musts are read with model.read(p, c) */
       gateOf,
-      outOf,
-      cache: on => {
-        CACHE = on !== false;
-        GSIG = null;
-      },
+      outOf: gateOf,
       decide: p => {
-        forget(p);
         p.score = score(p);
         p.gate = musts.every(c => read(p, c).status !== "not_met");
         return p;
@@ -1748,7 +1263,7 @@ export function start() {
       sum,
       spec: SPEC,
       save: k => {
-        if (k === "model" || k === "spec" || k === "rules") {
+        if (k === "model" || k === "spec") {
           critBack();
           if (CUR !== SAM && CUR !== NOST) ST.save("x.needs");
         }
@@ -1756,19 +1271,8 @@ export function start() {
           return ST.save("x.needs"); /* r12: a need's own search criteria are kept with the need */
         ST.save(k === "data" ? "data" : "x." + k);
       },
-      /* the judge: X.judge(people, need) asks for every read part with no answer (default: the open need); X.judgeIdle() resolves when none runs */
-      judge: (ps, n) => {
-        (ps || K.P).forEach(p => judgePerson(p, n));
-        return new Promise(f => {
-          JIDLE.push(f);
-          jdone();
-        });
-      },
-      judgeIdle: () =>
-        new Promise(f => {
-          JIDLE.push(f);
-          jdone();
-        })
+      /* X.judge(people, need): the AI reads these people against the need's criteria (default: the open need); resolves when it is done */
+      judge: (ps, n) => readPeople(ps || [], n)
     });
     const critUse = n => {
       const st = stateOf(n);
@@ -1777,7 +1281,6 @@ export function start() {
       CUR = st;
       critFill(st);
       model.S = st.S;
-      GSIG = null;
       apply();
     };
     Object.defineProperty(X, "model", {
@@ -1924,7 +1427,6 @@ export function start() {
       n = n || X.open;
       if (!n) return null;
       n.critOK = { at: new Date().toISOString(), by: meName(n) };
-      writeRules();
       X.save("needs");
       return n.critOK;
     };
@@ -1942,14 +1444,20 @@ export function start() {
     ) =>
       `<span data-noscore data-tip="${why}" style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;color:var(--sub);font-weight:500">–</span>`;
     Object.assign(X, {
+      noAi,
       critOK,
       confirmCrit,
       searchOK,
       confirmSearch,
       okDate,
       noScore,
-      scoreOf: (p, n) => (critOK(n) ? p.score : null),
-      ringOf: (p, s, n) => (!critOK(n) ? noScore(s) : p.score == null ? noScore(s, NORULE) : K.ring(p, s)),
+      scoreOf: (p, n) => {
+        if (!critOK(n)) return null;
+        if (p.score == null) askFor(p);
+        return p.score;
+      },
+      ringOf: (p, s, n) =>
+        !critOK(n) ? noScore(s) : X.scoreOf(p, n) == null ? noScore(s, noAi ? NOAI : UNREAD) : K.ring(p, s),
       critLine: n =>
         critOK(n)
           ? ""
@@ -2000,7 +1508,7 @@ export function start() {
       const t = d ? new Date(d) : null;
       return t && !isNaN(t) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
     };
-    /* the contract's Person (or PersonLine) to the people shape the screens and decide.js read; a missing value stays null or [] */
+    /* the contract's Person (or PersonLine) to the people shape the screens read; a missing value stays null or [] */
     const toPerson = b => {
       b = b || {};
       const pos = (b.positions || []).filter(Boolean).map(x => ({
@@ -2072,7 +1580,7 @@ export function start() {
       if (!n.bo.id) return null;
       const had = K.P.find(p => p && p.bo && p.bo.id === n.bo.id);
       if (had) {
-        const keepApp = { stage: had.stage, kept: had.kept, judged: had.judged, readings: had.readings };
+        const keepApp = { stage: had.stage, kept: had.kept, verdicts: had.verdicts };
         Object.assign(had, n, Object.fromEntries(Object.entries(keepApp).filter(([, v]) => v !== undefined)));
       } else K.P.push(n);
       const p = had || n;
@@ -2109,7 +1617,7 @@ export function start() {
       team: () => call("GET", "team")
     });
     /* What the search held of the person is stored ONCE, by the person's own id, in the shared document "x.found":
-       { "<id>": { person: { name, headline, current, positions, education, skills, languages, location, place, years_total, contact, cm, ct,
+       { "<id>": { person: { name, headline, current, positions, education, certifications, skills, languages, location, place, years_total, contact, cm, ct,
          linkedin, open_to_work, ... }, gender, birthYear, search: "<the search's name>", at: "<ISO time>", by: "<who added it>" } }
      Real mode only. At load, each stored record joins the people of the page (K.P) as a person { pdl: true, xf: 1, src: "found", search }; the
      gender and the birth year stay in the record (X.foundOf(id)), never on the person the rule engine reads. Moonshine's own marks on such a person
@@ -2153,6 +1661,7 @@ export function start() {
       "skills",
       "summary",
       "education",
+      "certifications",
       "contact",
       "firstName",
       "lastName",
@@ -2176,7 +1685,7 @@ export function start() {
         src: "found",
         search: r.search || null,
         foundAt: r.at || null,
-        evaluation: [],
+        evaluation: r.person?.evaluation ?? [] /* the sample's people come read */,
         to_check: [],
         reason: "",
         score: null,
@@ -2416,6 +1925,8 @@ export function start() {
             FASIDE.splice(i, 1);
           }
         }
+        if (p.verdicts && !marks.verdicts)
+          marks.verdicts = p.verdicts; /* read as a person of the search: not read again */
         const now =
           K.P.find(x => x && x.xf && String(x.id) === id) || K.P.find(x => x && !x.xf && x.pdl && String(x.id) === id);
         if (now) {
@@ -2703,7 +2214,7 @@ export function start() {
           typeof s.name === "string" &&
           s.name.endsWith(", first touch") &&
           TITLES.has(nm(s.name.slice(0, -", first touch".length)))
-        : Object.prototype.hasOwnProperty.call(SEQ0, s.id) && s.name === SEQ0[s.id][0] && s.ready === SEQ0[s.id][1]) &&
+        : Object.hasOwn(SEQ0, s.id) && s.name === SEQ0[s.id][0] && s.ready === SEQ0[s.id][1]) &&
       sampleSame(s);
     /* lane need-people B4: a sample sequence is hidden only while the person has not made it their own: its steps (JSON of the stored steps), its state and its count of people
      equal the sample's (O01SEQSAMPLE, screen-sequences.js: the steps build() writes, as JSON text, the state and the people count it sets). Edited steps, another state or other
@@ -2914,32 +2425,15 @@ export function start() {
 
   /* One marked block;
    nothing else in this file is changed. Nice-to-haves share the weights equally with the scored criteria already there.
-                    list: [{ name, source, must, parts, mix, gate, rules }]. Returns the new criteria. X.confirmCrit() confirms them. withinDays comes from the call; else from the search
+                    list: [{ name, source, must }]. Returns the new criteria. X.confirmCrit() confirms them. withinDays comes from the call; else from the search
                     open on the search screen (?s=<its place>) when it is of that kind; else from the newest search of that kind. */
   (() => {
     const O = shared.O01;
-    shared.O01 = function (K) {
+    shared.O01 = K => {
       const X = O(K);
       if (!X || X.__bsb4) return X;
       X.__bsb4 = true;
-      const NEWR = [
-          "Read the roles and their descriptions",
-          "Count what the sentence names",
-          "A weaker signal counts for half"
-        ],
-        jc = o => JSON.parse(JSON.stringify(o));
-      const wordsOf = parts =>
-        [
-          ...new Set(
-            (parts || [])
-              .filter(p => p && p.kind === "calc")
-              .flatMap(p =>
-                (p.groups || [])
-                  .filter(g => g && !g.not)
-                  .flatMap(g => (g.words || []).map(w => String(w).trim()).filter(Boolean))
-              )
-          )
-        ].slice(0, 8);
+      const jc = o => JSON.parse(JSON.stringify(o));
       {
         const S = X.spec,
           MS = O01M;
@@ -2967,13 +2461,11 @@ export function start() {
             const nid = X.critNewId ? X.critNewId() : null;
             let k = 1;
             while (!nid && m.crit.some(x => x.id === "n" + k)) k++;
-            /* crit-clear C3: a criterion drafted from the job text keeps its label uncut, what as its definition (else the quote sentence) and
-           as its one "how it is read" line, and its quote and origin; a hand-typed one is cut at 120 and gets the three fixed lines, as before */
+            /* crit-clear C3: a criterion drafted from the job text keeps its label uncut, what as its definition (else the quote sentence),
+           its quote and origin; a hand-typed one is cut at 120 */
             const dr = !!p.drafted,
               what = dr ? String(p.what || "").trim() : "";
-            const name = dr ? String(p.name).trim() : String(p.name).trim().slice(0, 120),
-              parts = Array.isArray(p.parts) ? jc(p.parts) : [],
-              kw = wordsOf(parts);
+            const name = dr ? String(p.name).trim() : String(p.name).trim().slice(0, 120);
             const c = {
               id: nid || "n" + k,
               name,
@@ -2982,18 +2474,9 @@ export function start() {
               type: "Your criterion",
               ic: p.must ? "shield-check" : "pen-line",
               src: "Written from your sentence",
-              assess: what ? [what] : [...NEWR],
               ...(dr
                 ? { what, quote: String(p.quote || "").trim(), origin: p.origin === "assumed" ? "assumed" : "stated" }
                 : {}),
-              keys: kw.length
-                ? kw
-                : name
-                    .toLowerCase()
-                    .split(/[^a-z0-9À-ɏ]+/)
-                    .filter(w => w.length > 2)
-                    .slice(0, 8),
-              lv: [0, 3, 5, 8, 10].map(n => ({ n, t: "" })),
               inferred: true,
               isNew: true
             };
@@ -3004,13 +2487,6 @@ export function start() {
             m.crit.push(c);
             out.push(c);
             if (X.critPool) X.critPool(c);
-            if (parts.length)
-              m.rules[c.id] = {
-                parts,
-                gate: p.gate || "all",
-                mix: p.mix || "avg",
-                rules: Array.isArray(p.rules) ? jc(p.rules) : []
-              };
           });
         const sc = m.scored,
           nw = out.filter(c => !c.must);
@@ -3034,7 +2510,6 @@ export function start() {
           S._add = [...(Array.isArray(S._add) ? S._add : []), ...out.map(c => jc(c))];
           X.save("spec");
         }
-        if (out.some(c => m.rules[c.id])) X.save("rules");
         X.save("model");
         m.apply();
         if (!X.real) X.save("data");

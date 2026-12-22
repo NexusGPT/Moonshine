@@ -36,7 +36,7 @@ test("node server/connectors/lint-inputs.mjs ai-steps passes", () => {
     encoding: "utf8"
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout.trim(), /^lint-inputs: ok, 24 schema files and \d+ contracts read$/);
+  assert.match(r.stdout.trim(), /^lint-inputs: ok, 18 schema files and \d+ contracts read$/);
 });
 
 test("the planted input field gender is still caught", () => {
