@@ -8,6 +8,7 @@ import { O01ME } from "../ui/data.js";
 import { O01INBOX } from "../ui/screen-inbox.js";
 import { APPSIDEBAR } from "../ui/shell.js";
 import { shared } from "../ui/shared.js";
+import { sampleTag } from "../ui/sample-tag.js";
 
 export let APP;
 
@@ -425,7 +426,7 @@ export function start() {
           : `${(A.side || {}).search === false ? `<button class="btn" data-act="cmd">${ic("search")}<span class="lbl">Search</span>${kbd("mod K")}</button>` : ""}<button class="ib" data-act="help" data-tip="Shortcuts  ?">${ic("keyboard")}</button><span class="vsep"></span>`;
       const sc = SC[S.view];
       if (sc)
-        return `<div class="crumbs">${ic(sc.icon || "square", "lead")}${sc.crumbs ? sc.crumbs(K, S.state) : `<b>${esc(sc.title || S.view)}</b>`}</div><div class="tacts">${tools}${sc.acts ? sc.acts(K, S.state) : ""}</div>`;
+        return `<div class="crumbs">${ic(sc.icon || "square", "lead")}${sc.crumbs ? sc.crumbs(K, S.state) : `<b>${esc(sc.title || S.view)}</b>`}</div>${sampleTag()}<div class="tacts">${tools}${sc.acts ? sc.acts(K, S.state) : ""}</div>`;
       return `<div class="crumbs">${A.nav === "rail" ? logo() + `<span class="vsep"></span>` : ic(dash ? "layout-dashboard" : home ? "house" : "users", "lead")}${crumbs}</div><div class="tacts">${tools}${acts}</div>`;
     }
 
@@ -1050,8 +1051,7 @@ export function start() {
       return `<aside class="fpanel"><div class="fph"><b>Filters</b>${S.filters.length ? `<a class="lnk" data-act="clearf">Clear</a>` : ""}</div>${sec("STATUS", ["stage", "match"])}${sec("CRITERIA", ["c1", "c2"])}${sec("PROFILE", ["city", "lang"])}</aside>`;
     }
     function peopleHTML() {
-      const vs = VIEWS(),
-        kept = P.filter(p => stage(p) === "Kept").length;
+      const vs = VIEWS();
       const cnt = v => P.filter(p => v.fs.every(f => test(p, f))).length;
       const sortL = (FIELDS.find(f => f.id === S.sort.f) || {}).label || "Match";
       return `<div class="people pv-${A.table}">

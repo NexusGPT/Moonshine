@@ -324,7 +324,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // (public/app/ui/screen-connections.js:394), so no row is on Home and rows are on the screen.
     // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.js, strip())
     await expect(page.locator("[data-cx-tile]"), msg).toHaveCount(0);
-    await page.locator('a[data-go="o01-connections"]').click();
+    await page.locator('.side a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
   });
 
