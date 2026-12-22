@@ -608,17 +608,18 @@ export function start() {
             }
           });
         }
-        /* a people search with no list of its own whose people the page holds as found people (x.found: each record names its search): those
-         people are its people; found is their count, new the ones its need holds at the first step, so the tiles and the row count the same people */
+        /* a people search with no list of its own whose people the page holds as found people: those the first run of a new need put in it (runIn,
+         n.added names the run), or with no run those whose record names the search (x.found); they are its people, found is their
+         count, new the ones its need holds at the first step, so the tiles and the row count the same people */
         if (
           RL &&
           s.src !== "CRM" &&
           s.src !== "Moonshine" &&
           !(Array.isArray(it.pdlPeople) && it.pdlPeople.length) &&
-          !s.run
+          (!s.run || it.runIn === true)
         ) {
           const nm0 = str(it.name || s.name),
-            own = nm0 ? K.P.filter(p => p && p.xf && str(p.search) === nm0) : [];
+            own = K.P.filter(p => p?.xf && (s.run ? inRun(X, it.need, s.run.id, p) : nm0 && str(p.search) === nm0));
           if (own.length) {
             s.people = own;
             s.found = own.length;
@@ -1038,32 +1039,6 @@ export function start() {
         }
       }, 0);
     };
-    /* F2, F4, F5, F7: the line in the run line's place; F10: the muted line under it */
-    const rdLine = (K, S) => {
-      const st = S && RD.get(S);
-      if (!st || st.wait) return "";
-      const n = st.all.filter(p => !p.lite).length,
-        M = st.all.length,
-        f = v => Number(v || 0).toLocaleString("en-US");
-      if (!st.end)
-        return `<span class="o01sr-runl o01sr-rnl o01sr-rdl" data-rd-line><span>Reading the full records: <b class="num o01sr-rnn" data-rd-n>${f(n)}</b> of <b class="num" data-rd-m>${f(M)}</b></span><i class="o01sr-runb o01sr-rdb"><u style="width:${M ? Math.round((n / M) * 100) : 0}%"></u></i>${st.stop ? "" : `<button class="btn xs" data-rd-stop>${K.ic("square")}Stop</button>`}</span>`;
-      const left = st.all.filter(p => p.lite && !st.fail.has(p)).length,
-        k = st.fail.size,
-        cls = `o01sr-runl o01sr-rnl o01sr-rdl done${rnIn("rd|" + S.at + "|" + n + "|" + k + "|" + st.out + st.stop)}`;
-      if (st.out)
-        return `<span class="${cls} o01sr-rdx" data-rd-end data-rd-out>${K.ic("circle-alert")}<span>${K.esc(NOCREDIT_RN)} <b class="num">${f(n)}</b> of ${f(M)} full records read; the others stay short lines.</span></span>`;
-      if (st.stop && left)
-        return `<span class="${cls}" data-rd-end data-rd-stopped><span><b class="num">${f(n)}</b> read</span><button class="btn xs" data-rd-rest>${K.ic("play")}Read the ${f(left)} full ${left === 1 ? "record" : "records"} left</button></span>`;
-      if (k)
-        return `<span class="${cls}" data-rd-end data-rd-failed><span><b class="num">${f(n)}</b> read, <b class="num">${f(k)}</b> could not be read</span><button class="btn xs" data-rd-again>${K.ic("rotate-cw")}Try again</button></span>`;
-      return `<span class="${cls}" data-rd-end><span><b class="num">${f(n)}</b> ${n === 1 ? "person" : "people"} read and scored</span></span>`;
-    };
-    const rdNote = (K, S) => {
-      const st = S && RD.get(S);
-      return st && !st.wait
-        ? `<p class="muted o01sr-fx o01sr-rdnote" data-rd-note>${K.ic("info")}Full records are read while this search is open.</p>`
-        : "";
-    };
     function loadFull(K, S, p) {
       if (p && p.vendor === "renidly") return loadRn(K, S, p);
       if (!S || !S.pdlRawKey || S.fullState === "wait" || S.fullState === "done" || S.fullState === "fail")
@@ -1382,9 +1357,13 @@ export function start() {
             .toLowerCase()
             .startsWith(l + " area,")
         );
-      return x ? x.v : null;
+      return x
+        ? x.v
+        : (id === "loc" && O01PK?.townOf?.(v)) || null; /* a town the list has not: the picker's name for it */
     };
     O01LISTVAL = listVal;
+    /** Whether the run put the person in the need. @param {{ needs: Array<{ added?: Array<{ id: unknown, run?: string }> }> }} X @param {number} i @param {string} run @param {{ id: unknown }} p */
+    const inRun = (X, i, run, p) => !!X.needs[i]?.added?.some(a => a?.run === run && str(a.id) === str(p.id));
     const listIn = (id, inc) =>
       LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
     const listOut = crit =>
@@ -5085,12 +5064,6 @@ export function start() {
     const cutText = c => {
       const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
       return `Left out by the limits of the people search (8 groups, 40 words a group, 60 characters a word): ${[c.groups ? pl(c.groups, "group", "groups") : "", c.words ? pl(c.words, "word", "words") : "", c.long ? pl(c.long, "word too long", "words too long") : ""].filter(Boolean).join(", ")}.`;
-    };
-    const cutLine = (K, S) => {
-      const c = S.kwCut;
-      if (!c || !(c.groups || c.words || c.long)) return "";
-      const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-      return `<p class="muted o01sr-kwc" data-kw-cut>${K.ic("info")}Left out by the limits of the people search (8 groups, 40 words a group, 60 characters a word): ${[c.groups ? pl(c.groups, "group", "groups") : "", c.words ? pl(c.words, "word", "words") : "", c.long ? pl(c.long, "word too long", "words too long") : ""].filter(Boolean).join(", ")}.</p>`;
     };
     const nIn0 = (K, S) => rowsOf(K, S).filter(p => !isOut(K, p)).length;
 

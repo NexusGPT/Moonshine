@@ -4,7 +4,7 @@
    when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
    own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no
    suggestion chosen adds what was typed, as before. The list is drawn under the field in a fixed layer on the body (nothing of the page moves).
-   O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value) }. valuesOf: the values a field's Enter
+   O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value), townOf(value) }. valuesOf: the values a field's Enter
    adds: a picked place whole ("Ghent, Belgium" is one place), else what was typed, cut at each comma or semicolon; every screen's Enter
    reads it. nameOf: the picker's own name for a value, or null: a place the picker offers is a place of the people search, and every
    screen sends it as it is written, whatever the page's own place list holds (screen-searches.js listVal). */
@@ -185,6 +185,11 @@ export function start() {
       const p = index().find(x => x.f === f);
       return p ? p.name : null;
     };
-    O01PK = { suggest, kindOf, valuesOf, nameOf, MAX };
+    /* the picker's name for a town written alone or with its country ("Ghent", "Ghent, Belgium"), the most carried one, or null */
+    const townOf = (/** @type {unknown} */ v) => {
+      const f = fold(v).replace(`, ${fold(data().country.name)}`, "");
+      return (f && index().find((/** @type {{ f: string }} */ x) => x.f.startsWith(`${f}, `))?.name) || null;
+    };
+    O01PK = { suggest, kindOf, valuesOf, nameOf, townOf, MAX };
   })();
 }

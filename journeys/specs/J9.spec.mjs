@@ -177,7 +177,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   // the sample people search holds construction staff and needs every word of the title and the keywords in a person
   const SENTENCE = "Engineer in Ghent with Airflow, speaks Dutch";
   // the sentence that runs (J9#6): one criterion removed (the skill Airflow), one added (the industry construction)
-  const RUN_SENTENCE = "Engineer in Ghent with construction, speaks Dutch";
+  const RUN_SENTENCE = "Engineer in Belgium with construction, speaks Dutch"; // the country: a town now finds its own people only, too few to watch a run
   let total = 0; // the people the run finds: "<n> of <total> read"
   const runDocs = async () =>
     Number(
