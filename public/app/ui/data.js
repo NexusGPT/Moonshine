@@ -1221,7 +1221,7 @@ export function start() {
     };
     const reader = profileReader({
       ask: body => ST.ai("score-person", body),
-      read: p => {
+      read: (/** @type {Person} */ p) => {
         model.decide(p);
         ST.save(K.P.includes(p) ? "data" : "x.searches");
         window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: p.id } }));

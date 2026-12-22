@@ -86,8 +86,9 @@ export function verdictsFrom(a, criteria) {
 }
 
 /** Reads people against a need in the background, a few at a time, each one once per page for the same criteria and profile.
-    @param {{ ask: (body: Ask) => Promise<Answer | null>, read: (p: Person) => void, now?: () => Date }} o read: the person has new verdicts
-    @returns {(people: Person[], need: { key: string, title: string }, criteria: Criterion[]) => Promise<void>} */
+    @template {Person} P
+    @param {{ ask: (body: Ask) => Promise<Answer | null>, read: (p: P) => void, now?: () => Date }} o read: the person has new verdicts
+    @returns {(people: P[], need: { key: string, title: string }, criteria: Criterion[]) => Promise<void>} */
 export function profileReader({ ask, read, now = () => new Date() }) {
   const asked = new Set();
   /** @type {Array<() => Promise<void>>} */
