@@ -28,14 +28,16 @@ test("no line when nothing is a stand-in, or when the server did not say", () =>
   assert.equal(stripWords(undefined), null);
 });
 
+/** @type {Array<[string, string, boolean]>} */
+const DECLARED = [
+  ["crm", "sample", true],
+  ["people-search", "sample", true],
+  ["messaging", "dry-run", true],
+  ["ai-steps", "canned", true],
+  ["people-search", "pdl", false],
+  ["ai-steps", "direct", false]
+];
 test("the stand-in connectors say so, a real one does not", async () => {
-  for (const [kind, name, want] of /** @type {Array<[string, string, boolean]>} */ ([
-    ["crm", "sample", true],
-    ["people-search", "sample", true],
-    ["messaging", "dry-run", true],
-    ["ai-steps", "canned", true],
-    ["people-search", "pdl", false],
-    ["ai-steps", "direct", false]
-  ]))
+  for (const [kind, name, want] of DECLARED)
     assert.equal((await loadConnector(kind, name)).connector.sample === true, want, `${kind}/${name}`);
 });
