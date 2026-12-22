@@ -102,13 +102,7 @@ const LOC = {
   ],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
   peopleBack: ["css", '[data-go="o01-need"]', 'screen-criteria.js:789|data-go="o01-need"', "criteria-list", true],
-  toCheck: [
-    "text",
-    "Must-have to check",
-    "screen-need.js:2533|Must-have to check",
-    "need-people",
-    true
-  ],
+  toCheck: ["text", "Must-have to check", "screen-need.js:2533|Must-have to check", "need-people", true],
   rowRing: [
     "css",
     ".o01tb.ppl [data-t-row] .ring b",
