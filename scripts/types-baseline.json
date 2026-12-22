@@ -581,7 +581,7 @@
     "server/app/identity/tests/test-hooks-door.test.mjs": 5,
     "server/app/identity/tests/twin.test.mjs": 51,
     "server/app/identity/tests/wire-schedule.test.mjs": 25,
-    "server/app/identity/tests/wire-start.test.mjs": 30,
+    "server/app/identity/tests/wire-start.test.mjs": 28,
     "server/app/identity/tests/writes.test.mjs": 56,
     "server/app/identity/twin-identities.mjs": 5,
     "server/app/identity/twin-routes.mjs": 19,
