@@ -2530,7 +2530,7 @@ export function start() {
           t: "num",
           v: p => X.scoreOf(p),
           td: p =>
-            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="Out of the list: fails a must-have (${K.esc(mustsOf(K, p, "not_met"))})">${GATE_WORD}</span>` : mustRankOf(K, p) === 1 ? `<span class="pill t-soft o01gate" data-tip="The profile does not say: ${K.esc(mustsOf(K, p, "not_stated"))}">Must-have to check</span>` : ""}`
+            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="Out of the list: fails a must-have (${K.esc(mustsOf(K, p, "not_met"))})">${GATE_WORD}</span>` : mustRankOf(K, p) === 1 ? `<span class="pill t-warn o01gate" data-tip="The profile does not say: ${K.esc(mustsOf(K, p, "not_stated"))}">Must-have to check</span>` : ""}`
         },
         ...crit,
         {
