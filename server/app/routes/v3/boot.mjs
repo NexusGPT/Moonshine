@@ -14,8 +14,9 @@
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
      { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
-       crm: { views }, messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
-       messaging and search only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
+       crm: { views }, messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact },
+       sending: { start, end, zone, place } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
+       messaging, search and sending only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
      part alone. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -27,6 +28,7 @@ import { LIST_SCOPED, LIST_NORMAL, SERVER_SCOPES, readOwn, listDocs, ownerOf } f
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
+import { zonePlace } from "../../schedule/when.mjs";
 
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
@@ -182,7 +184,13 @@ export async function appPart({ withSession = false } = {}) {
     search: {
       defaultPlace: settings.search?.defaultPlace ?? "",
       contact: typeof connectors["people-search"].connector.contact === "function"
-    } /* contact: it gives a found person's e-mail and phone, on a click */
+    } /* contact: it gives a found person's e-mail and phone, on a click */,
+    sending: {
+      start: settings.sending_hours.start,
+      end: settings.sending_hours.end,
+      zone: settings.sending_hours.time_zone,
+      place: zonePlace(settings.sending_hours.time_zone)
+    } /* the hours the sequences job sends in; place: the zone in words, as "Brussels" */
   };
 }
 

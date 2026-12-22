@@ -56,10 +56,17 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
         now: now(),
         clock: now,
         name: connectors?.messaging?.name ?? null,
+        hours: settings?.sending_hours,
         load: name => loadConnector("messaging", name, { settings, db })
       }),
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
-    "messaging-events": () => runMessagingEvents({ db, messaging: connectorOf(connectors, "messaging"), now: now() }),
+    "messaging-events": () =>
+      runMessagingEvents({
+        db,
+        messaging: connectorOf(connectors, "messaging"),
+        now: now(),
+        hours: settings?.sending_hours
+      }),
     "opt-outs": () => runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
   };
   return async function run(name) {

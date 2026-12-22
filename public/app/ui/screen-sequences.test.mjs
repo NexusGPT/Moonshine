@@ -9,10 +9,13 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.mjs";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
+import { settingsSchema } from "../../../server/settings/schema.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
-function sequences(live = null, campaigns = false) {
+const BRUSSELS = { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" };
+/** @param {boolean | null} [live] */
+function sequences(live = null, campaigns = false, sending = BRUSSELS, page = { Date, Intl }) {
   const win = {
     APPSERVICE: {
       networkHead: "The network",
@@ -28,11 +31,12 @@ function sequences(live = null, campaigns = false) {
     },
     APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
     APPBRAND: { name: "Moonshine" },
+    APPSENDING: sending,
     addEventListener() {}
   };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-sequences.js")),
-    vm.createContext({ window: win, document: { addEventListener() {} } })
+    vm.createContext({ window: win, document: { addEventListener() {} }, ...page })
   );
   return win.O01SEQ;
 }
@@ -226,6 +230,8 @@ test("the sending hours say Weekdays only while the rule Weekdays only is on", (
   assert.equal(Q.hours({}), "Weekdays, 09:00 to 17:00, Brussels time", "the rule's own default is on");
   assert.equal(Q.hours({ rules: [true, true, true, false] }), "Weekdays, 09:00 to 17:00, Brussels time");
   assert.equal(Q.hours({ rules: [true, false, true, false] }), "Every day, 09:00 to 17:00, Brussels time");
+  const ny = sequences(true, false, { start: "08:30", end: "18:00", zone: "America/New_York", place: "New York" });
+  assert.equal(ny.hours({}), "Weekdays, 08:30 to 18:00, New York time", "the settings' own hours and zone");
 });
 
 test("a running sequence whose campaign does not send says Waiting with the campaign's own why, never Running; the own setup and a campaign that sends say Running", () => {
@@ -296,7 +302,19 @@ test("the Replied count of a sequence that runs for real is the people its runs 
   assert.ok(!/\$\{s\.replied\}/.test(src), "no list or panel draws the stored figure directly");
 });
 
-test('"step 1 goes today/tomorrow from HH:MM" reads Brussels time, whatever the browser\'s clock', () => {
+test("words.js hands the screen the hours of the boot answer; with no answer, the settings' own defaults", () => {
+  const sendingOf = (/** @type {object} */ app) => {
+    const win = { APPBOOT: { app }, APPSENDING: BRUSSELS };
+    vm.runInContext(scriptOf(path.join(HERE, "words.js")), vm.createContext({ window: win }));
+    return { ...win.APPSENDING };
+  };
+  const ny = { start: "08:30", end: "18:00", zone: "America/New_York", place: "New York" };
+  assert.deepEqual(sendingOf({ sending: ny }), ny);
+  const h = settingsSchema.shape.sending_hours.parse(undefined);
+  assert.deepEqual(sendingOf({}), { start: h.start, end: h.end, zone: h.time_zone, place: "Brussels" });
+});
+
+test("\"step 1 goes today/tomorrow from HH:MM\" reads the clock of the sending hours' zone, whatever the browser's clock", () => {
   const FIXED = Date.parse("2026-12-21T15:30:00Z"); /* 16:30 in Brussels: step 1 can still go today, from 16:40 */
   class Fake extends Date {
     constructor(...a) {
@@ -306,35 +324,22 @@ test('"step 1 goes today/tomorrow from HH:MM" reads Brussels time, whatever the 
       return FIXED;
     }
   }
-  const win = {
-    APPSERVICE: {
-      networkHead: "The network",
-      network: "the network",
-      networkCap: "The network",
-      networkName: "network",
-      email: "e-mail",
-      emailHead: "E-mail",
-      emailCap: "E-mail",
-      emailName: "e-mail",
-      live: true,
-      campaigns: false
-    },
-    APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
-    APPBRAND: { name: "Moonshine" },
-    addEventListener() {}
-  };
-  vm.runInContext(
-    scriptOf(path.join(HERE, "screen-sequences.js")),
-    vm.createContext({ window: win, document: { addEventListener() {} }, Date: Fake, Intl })
+  const at = (/** @type {typeof BRUSSELS} */ sending) =>
+    sequences(true, false, sending, { Date: Fake, Intl }).firstStep();
+  assert.match(at(BRUSSELS), /today from 16:40\.$/);
+  assert.match(at({ ...BRUSSELS, zone: "America/New_York" }), /today from 10:40\.$/);
+  assert.match(
+    at({ ...BRUSSELS, zone: "Asia/Tokyo" }),
+    /today from 09:00\.$/,
+    "00:30 there: the window opens later today"
   );
-  assert.match(win.O01SEQ.firstStep(), /today from 16:40\.$/);
 });
 
 test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {
   const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.mjs");
   const s = { id: "s1", real: true, steps: [{ ch: "inv" }, { ch: "msg" }] },
     r = { steps: {} };
-  applyMove(s, r, { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
+  applyMove(s, r, "Europe/Brussels", { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
   assert.equal(r.stopped, "replied", "replied, not taken out");
   assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
   assert.equal(sequences(true, true).line({ esc: x => x }, r)?.st, "Stopped: they replied");

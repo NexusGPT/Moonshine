@@ -33,6 +33,8 @@ import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
 import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.mjs";
 import { createSample } from "../connectors/crm/sample/index.mjs";
 import { testDatabaseUrl } from "../server/app/db/test-server.mjs";
+import { dayIn } from "../server/app/usecases/campaigns/clock.mjs";
+import { loadSettings } from "../server/settings/load.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
@@ -56,10 +58,10 @@ const MONTHS = "January February March April May June July August September Octo
 const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?Z)?$/;
 const IN_WORDS = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")})\\b`, "g");
 
-/** The whole days from SAMPLE_DAY to the day of `now` on Brussels' clock, the clock of the sample's times (sends at 09:00). */
-const BRUSSELS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" });
-/** @param {Date} now */
-export const daysFrom = now => Math.round((Date.parse(BRUSSELS_DAY.format(now)) - Date.parse(SAMPLE_DAY)) / 864e5);
+/** The whole days from SAMPLE_DAY to the day of `now` in the time zone of the settings' sending_hours, as the Sequences screen
+    counts its days. @param {Date} now @param {string} [zone] */
+export const daysFrom = (now, zone = loadSettings().sending_hours.time_zone) =>
+  Math.round((Date.parse(dayIn(now, zone)) - Date.parse(SAMPLE_DAY)) / 864e5);
 
 /** @typedef {{ [key: string]: Json }} JsonObject */
 /** @typedef {Array<Json>} JsonArray */

@@ -1,34 +1,21 @@
-import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
+import { localParts } from "../settings/clock.mjs";
 
-const parts = now =>
-  Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: CAMPAIGN_TIME_ZONE,
-      weekday: "short",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    })
-      .formatToParts(now)
-      .map(p => [p.type, p.value])
-  );
+/** @param {number} n */
+const pad = n => String(n).padStart(2, "0");
 
-/** The day of `now` in Brussels, YYYY-MM-DD. */
-export const brusselsDay = now => {
-  const p = parts(now);
-  return `${p.year}-${p.month}-${p.day}`;
+/** The day of `now` in a time zone, YYYY-MM-DD. @param {Date} now @param {string} zone */
+export const dayIn = (now, zone) => {
+  const p = localParts(now.getTime(), zone);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 };
 
-/** Monday to Friday in Brussels (signed choice 9: campaigns run on weekdays). */
-export const isWeekday = now => !["Sat", "Sun"].includes(parts(now).weekday);
+/** Monday to Friday in a time zone (signed choice 9: campaigns run on weekdays). @param {Date} now @param {string} zone */
+export const isWeekday = (now, zone) => ![0, 6].includes(new Date(dayIn(now, zone)).getUTCDay());
 
-/** Minutes since midnight in Brussels. */
-export const brusselsMinutes = now => {
-  const p = parts(now);
-  return Number(p.hour) * 60 + Number(p.minute);
+/** Minutes since midnight in a time zone. @param {Date} now @param {string} zone */
+export const minutesIn = (now, zone) => {
+  const p = localParts(now.getTime(), zone);
+  return p.hour * 60 + p.minute;
 };
 
 /** The time a schedule text names ("Weekdays at 08:30" -> 510); no time in the text: 0 (due all day). */
