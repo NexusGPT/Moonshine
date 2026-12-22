@@ -6,7 +6,8 @@
    connect timeout, and the next request tries again.
 
    Every statement goes through `query` (or a transaction's `query`), which
-   - logs one `[sql]` line and counts it for the current request (sql-log.mjs),
+   - counts it for the current request, and logs it when it failed, was slow or
+     MOONSHINE_SQL_LOG=1 (sql-log.mjs),
    - renames columns to wire fields (names.mjs) and converts values (types.mjs),
    - on failure logs the REAL Postgres message and code, then throws a DatabaseError whose
      `code` is a docs/CONTRACT.md error code (`unavailable` or `internal`). */

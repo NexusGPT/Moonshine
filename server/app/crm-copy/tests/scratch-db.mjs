@@ -10,8 +10,9 @@ import { TEST_HOST } from "../../db/test-server.mjs";
 
 const HOST = TEST_HOST;
 
-/** Console lines of a run, kept in memory. The statement lines of the database layer ("[sql] ...") are kept but not printed. */
+/** Console lines of a run, kept in memory. The statement lines of the database layer ("[sql] ...") are turned on, kept, and not printed. */
 export function captureConsole() {
+  process.env.MOONSHINE_SQL_LOG = "1";
   /** @type {string[]} */
   const lines = [];
   const orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
