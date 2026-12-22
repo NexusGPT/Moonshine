@@ -20,6 +20,14 @@ function rows({ people = [], crm = [], crmTable = true } = {}) {
   const said = [];
   const t = { state: new Map(), asked: said };
   const entries = () => t.state.get(KEY)?.entries ?? (t.state.get(KEY) ? (t.state.get(KEY).entries = {}) : null);
+  /**
+   * @template R
+   * @overload
+   * @param {string} text
+   * @param {unknown[]} [params]
+   * @returns {Promise<import("../../db/database.mjs").Rows<R>>}
+   */
+  /** @param {string} sql @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {
     const s = sql.replace(/\s+/g, " ").trim();
     t.asked.push(s);

@@ -5,15 +5,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runMessagingEvents, CURSOR_KEY, READ_TRIES, UNREAD } from "../messaging-events.mjs";
+import { fakeDatabase } from "../../db/fake-database.mjs";
 import prism from "../../../../connectors/messaging/prism/index.mjs";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const ADDRESS = "https://www.linkedin.com/in/ines-vandaal-invented";
 
+/** @typedef {import("../../../connectors/contracts/messaging.mjs").Event} Event */
 /** app_state, connection, connection_event, person, message and thread, in memory: only the statements the job's use cases make. */
 function tables() {
   const t = {
     state: new Map(),
+    /** @type {{ connection: string, kind: string, reason: string | null }[]} */
     events: [],
     messages: new Map(),
     threads: new Map(),
@@ -28,6 +31,14 @@ function tables() {
     ]
   };
   const handle = u => /linkedin\.com\/in\/([^/?#]+)/.exec(String(u).toLowerCase())?.[1];
+  /**
+   * @template R
+   * @overload
+   * @param {string} text
+   * @param {unknown[]} [params]
+   * @returns {Promise<import("../../db/database.mjs").Rows<R>>}
+   */
+  /** @param {string} sql @returns {Promise<{ rows?: object[], rowCount?: number }>} */
   const query = async (sql, p = []) => {
     const s = sql.trimStart();
     if (s.startsWith("create table if not exists app_state")) return { rows: [] };
@@ -76,10 +87,9 @@ function tables() {
     if (s.startsWith("select * from connection where provider_account_id"))
       return { rows: t.connections.filter(c => c.messagingAccountId === p[0]).map(c => ({ ...c })) };
     if (s.startsWith("update connection set state")) {
-      Object.assign(
-        t.connections.find(c => c.id === p[0]),
-        { state: p[1] }
-      );
+      const row = t.connections.find(c => c.id === p[0]);
+      assert.ok(row);
+      Object.assign(row, { state: p[1] });
       return { rowCount: 1 };
     }
     if (s.startsWith("insert into connection_event")) {
@@ -88,9 +98,10 @@ function tables() {
     }
     throw new Error(`a statement the stand-in does not know: ${s.slice(0, 60)}`);
   };
-  return { ...t, query, transaction: fn => fn({ query }), t };
+  return { ...t, configured: true, query, transaction: fn => fn({ query }), close: async () => {}, t };
 }
 
+/** @returns {Extract<Event, { type: "reply" }>} */
 const said = (id, text, extra = {}) => ({
   id,
   at: "2026-12-18T10:00:00.000Z",
@@ -104,6 +115,7 @@ const said = (id, text, extra = {}) => ({
   ...extra
 });
 /** A connector whose events() answers the pages given, by the `after` asked. */
+/** @param {{ [after: string]: { events: Event[], after: string | null, more: boolean } }} pages */
 const connector = pages => {
   const asked = [];
   return {
@@ -117,12 +129,10 @@ const connector = pages => {
 
 test("a messaging connector with no events: nothing to do, no statement", async () => {
   const out = await runMessagingEvents({
-    db: {
-      query: () => {
-        throw new Error("asked");
-      }
-    },
-    messaging: { send: async () => ({}) },
+    db: fakeDatabase(() => {
+      throw new Error("asked");
+    }),
+    messaging: { send: async () => ({ id: "m-1", state: "dry-run" }) },
     now: NOW
   });
   assert.deepEqual(out, { ok: true, note: "the messaging connector has no events to read" });
@@ -304,6 +314,7 @@ test("the cursor: each page goes on from the last, it is kept, and the next tick
 
 test("an account's state: the connection takes it once, with one event; anything else is counted and left", async () => {
   const db = tables();
+  /** @type {Extract<Event, { type: "account" }>} */
   const stopped = {
     id: "evt_5",
     at: "2026-12-18T11:00:00.000Z",
@@ -361,7 +372,8 @@ test("a person of a sequence's campaign who moved: the steps that went are done 
     }
   };
   db.state.set("x.sequences", seqs);
-  const move = (id, personId, done, state, reason = null, campaignId = "cmp_1") => ({
+  /** @returns {Extract<Event, { type: "campaign-person" }>} */
+  const move = (id, personId, done, state, /** @type {string | null} */ reason = null, campaignId = "cmp_1") => ({
     id,
     at: "2026-12-18T09:30:00.000Z",
     type: "campaign-person",
@@ -415,6 +427,7 @@ test("a person of a sequence's campaign who moved: the steps that went are done 
 
 test("a reply not read yet is never passed over: the cursor stays before it, and after READ_TRIES tries it lands in the Inbox to be read", async () => {
   const db = tables();
+  /** @type {Extract<Event, { type: "reply-unread" }>} */
   const unread = {
     id: "evt_1",
     at: "2026-12-18T10:00:00.000Z",

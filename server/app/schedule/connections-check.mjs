@@ -14,9 +14,14 @@
 
 import { readDoc, updateDoc } from "./docs.mjs";
 import { OWN } from "../routes/v3/state.mjs";
+/** @import { ConnectionsDoc, Stored } from "./stored-docs.ts" */
+/** A connector as its test is asked. @typedef {{ connect?: { test?: (input: {}) => Promise<{ state: string, reason?: string | null }> } }} Tested */
+/** The loaded connectors, by kind. @typedef {{ [kind: string]: { name?: string | null, connector?: Tested | null } | undefined }} TestedMap */
 import { ensureState } from "../crm-copy/schema.mjs";
+import { faultOf } from "../db/database.mjs";
 
 export const KEY = "x.connections";
+/** The key of one person's own row. @typedef {`own/${string}/x.connections`} OwnKey */
 /* the own rows of every person, in the normal documents (a test scope's rows start with "@") */
 const OWN_ROWS = `select key from app_state where left(key, ${OWN.length}) = '${OWN}' and right(key, ${KEY.length + 1}) = '/${KEY}' order by key`;
 /* the screen's own accounts (screen-connections.js OWN), id -> connector kind */
@@ -27,16 +32,18 @@ const TEST_MS = 15000;
 const FALLBACK = "the hourly check could not reach the account";
 
 /* the stored document is { v, d } (the page's store); an older one is the document itself */
-const inner = value => (value && typeof value === "object" && value.d && typeof value.d === "object" ? value.d : value);
+const inner =
+  /** @overload @param {Stored<ConnectionsDoc> | undefined} value @returns {ConnectionsDoc | undefined} */ /** @param {{ d?: unknown } | undefined} value @returns {unknown} */ value =>
+    value && typeof value === "object" && value.d && typeof value.d === "object" ? value.d : value;
 
-/** One test of a connector: { ok, reason? }. */
+/** One test of a connector: { ok, reason? }. @param {Tested | null | undefined} connector */
 export async function testAccount(connector) {
   const test = connector?.connect?.test;
   if (typeof test !== "function") return { ok: false, reason: "the connector has no test" };
   let timer;
   try {
     const r = await Promise.race([
-      Promise.resolve(test.call(connector.connect, {})),
+      Promise.resolve(test.call(connector?.connect, {})),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("the test did not end")), TEST_MS);
       })
@@ -44,18 +51,19 @@ export async function testAccount(connector) {
     if (r && r.state === "connected") return { ok: true };
     return { ok: false, reason: String(r?.reason || FALLBACK).split("\n")[0] };
   } catch (e) {
-    return { ok: false, reason: String(e?.message || FALLBACK).split("\n")[0] };
+    return { ok: false, reason: String(faultOf(e).message || FALLBACK).split("\n")[0] };
   } finally {
     clearTimeout(timer);
   }
 }
 
 /**
- * @param {{ db: import("../db/database.mjs").Queryable, connectors: object, now?: Date }} o
+ * @param {{ db: import("../db/database.mjs").Queryable, connectors?: TestedMap | null, now?: Date }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runConnectionsCheck({ db, connectors, now = new Date() }) {
   await ensureState(db);
+  /** @type {import("../db/database.mjs").Rows<{ key: OwnKey }>} */
   const { rows } = await db.query(OWN_ROWS);
   let checked = 0,
     people = 0;
@@ -77,16 +85,19 @@ export async function runConnectionsCheck({ db, connectors, now = new Date() }) 
 }
 
 /* one person's own document: { checked, stopped: [id] } */
+/** @param {{ db: import("../db/database.mjs").Queryable, key: OwnKey, connectors?: TestedMap | null, now: Date }} given */
 async function checkOne({ db, key, connectors, now }) {
   const cur = await readDoc(db, key);
   const D = inner(cur?.value);
   if (!D || !D.accounts || typeof D.accounts !== "object") return { checked: 0, stopped: [] };
+  const { accounts } = D;
   const due = Object.entries(OWN_ACCOUNTS).filter(([id]) => {
-    const a = D.accounts[id];
+    const a = accounts[id];
     return a && CONNECTED.has(a.state) && !a.paused;
   });
   if (!due.length) return { checked: 0, stopped: [] };
   const at = now.toISOString();
+  /** @type {{ id: string, kind: string, name: string | null, ok: boolean, reason?: string }[]} */
   const results = [];
   for (const [id, kind] of due) {
     const entry = connectors?.[kind];

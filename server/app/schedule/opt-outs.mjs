@@ -21,6 +21,7 @@
 /** @import { Queryable, Rows } from "../db/database.mjs" */
 /** @import { MessagingConnector } from "../../connectors/contracts/messaging.mjs" */
 /** @import { Entry } from "../usecases/outreach/opt-out-outbox.mjs" */
+import { faultOf } from "../db/database.mjs";
 import { handleOfValue } from "../found/identity.mjs";
 import { crmMode } from "../../../src/contracts/crm-connector.mjs";
 import { JOB_WRITER } from "./docs.mjs";
@@ -65,7 +66,9 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
     (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
   let entries = await readOutbox(db);
   let captured = 0;
-  for (const r of (await db.query(SAID_NO_SQL(withCrm))).rows) {
+  /** @type {Rows<{ url: string, why: string }>} */
+  const said = await db.query(SAID_NO_SQL(withCrm));
+  for (const r of said.rows) {
     const h = handleOfValue(r.url);
     if (
       h &&
@@ -87,13 +90,13 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
     try {
       list = (await messaging.listOf({}))?.id ?? null;
     } catch (err) {
-      if (err?.name !== "ConnectorError") throw err;
+      if (faultOf(err).name !== "ConnectorError") throw err;
       stop = "key";
     }
   }
   const again = (/** @type {Entry} */ e) => e.state === "sent" && list != null && e.list !== list;
   const due = Object.entries(entries)
-    .filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(e.nextAt) > t)) || again(e)))
+    .filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(String(e.nextAt)) > t)) || again(e)))
     .sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)));
   const parkedAll = () => Object.values(entries).filter(e => e?.state === "parked").length;
   let added = 0,
@@ -114,9 +117,10 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
       entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null, ...(went != null ? { list: went } : {}) };
       added++;
     } catch (err) {
-      if (err?.name !== "ConnectorError") throw err;
-      if (Object.hasOwn(STOPS, err.code)) {
-        stop = err.code;
+      const { name, code = "" } = faultOf(err);
+      if (name !== "ConnectorError") throw err;
+      if (Object.hasOwn(STOPS, code)) {
+        stop = code;
         break;
       }
       const tries = (e.state === "sent" ? 0 : Number(e.tries) || 0) + 1;

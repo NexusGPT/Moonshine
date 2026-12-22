@@ -32,9 +32,19 @@
    The cursor, the id of the last event read, is the app_state row CURSOR_KEY, written after each page: the next tick reads
    on from it. An event read twice writes nothing twice (each use case keeps one of each). At most PAGES pages a tick. */
 
-/** @import { Database } from "../db/database.mjs" */
+/** @import { Database, Queryable, Rows } from "../db/database.mjs" */
+/** @import { Hosted } from "../usecases/connections/request-sign-in.mjs" */
+/** @import { AnyMessaging, Event } from "../../connectors/contracts/messaging.mjs" */
+/** @import { JobPerson, LeftReply, SequencesDoc, Why } from "./stored-docs.ts" */
+/** The database with its transactions. @typedef {Queryable & Pick<Database, "transaction">} EventsDb */
+/** What the job uses of a messaging connector. @typedef {Partial<Pick<AnyMessaging, "send" | "events" | "removePerson">> & ({ signInLink?: undefined, readSignInLink?: undefined } | Hosted)} EventsMessaging */
+/** A reply as it lands in the Inbox. @typedef {Omit<Extract<Event, { type: "reply" }>, "type">} Reply */
+/** The people of the documents and the sequences' run records, read when a reply needs them.
+    @typedef {() => Promise<{ people: Map<string, JobPerson>, runs: SequencesDoc["runs"] }>} Docs */
+/** Why a reply is left out. @typedef {{ why: Why, id?: undefined, newPerson?: undefined }} NoOne */
 /** @import { Publish } from "../usecases/types.ts" */
 import { readDoc, JOB_WRITER } from "./docs.mjs";
+import { faultOf } from "../db/database.mjs";
 import { receiveMessage } from "../usecases/inbox/receive-message.mjs";
 import { closeThread } from "../usecases/inbox/close-thread.mjs";
 import { keepServiceThread } from "../usecases/inbox/reply-message.mjs";
@@ -66,15 +76,18 @@ const PERSON_ID_SQL = "select 1 from person where id = $1";
 /** Who a reply at this handle comes from: the one person row at it; with none, the one person of the sequences' documents at it, or
     of a run record that joined a campaign at it, with the person row to write ({ id, newPerson }); else { why }, never a guess.
     The documents only link the handle to an id: a page can write them, so no field of theirs is copied. The row holds the name the
-    messaging service gave the sender (the reply's thread participant), the sender's address and nothing else, never sample. */
-async function senderOf(/** @type {Database} */ db, /** @type {string} */ handle, docs, e, /** @type {Date} */ now) {
-  const rows = (await db.query(PEOPLE_SQL, [handle])).rows;
+    messaging service gave the sender (the reply's thread participant), the sender's address and nothing else, never sample.
+    @param {Queryable} db @param {string} handle @param {Docs} docs @param {Reply} e @param {Date} now
+    @returns {Promise<NoOne | { id: string, newPerson: object | null, why?: undefined }>} */
+async function senderOf(db, handle, docs, e, now) {
+  /** @type {Rows<{ id: string }>} */
+  const { rows } = await db.query(PEOPLE_SQL, [handle]);
   if (rows.length === 1) return { id: rows[0].id, newPerson: null };
   if (rows.length > 1) return { why: "two people have its LinkedIn handle" };
   /* the identities at this handle, one per id: each person of the documents with it now, and each id a run record joined a campaign
      at it, only while the documents give that id no other handle now (an id that has another handle now is someone else) */
   const { people, runs } = await docs(),
-    ids = new Set();
+    /** @type {Set<string>} */ ids = new Set();
   for (const [id, p] of people) if (!p.twice && handleOf(p) === handle) ids.add(id);
   for (const seq of Object.keys(runs).filter(safeKey))
     for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) {
@@ -113,9 +126,13 @@ async function senderOf(/** @type {Database} */ db, /** @type {string} */ handle
   };
 }
 
-/** One reply: { written, refused } or { left: why }. An error of the Inbox's own (a reply it refuses) leaves the reply out. */
-async function reply(/** @type {Database} */ db, publish, e, docs, /** @type {Date} */ now) {
-  const conn = (await db.query(CONNECTION_SQL, [e.accountId])).rows[0];
+/** One reply: { written, refused } or { left: why }. An error of the Inbox's own (a reply it refuses) leaves the reply out.
+    @param {EventsDb} db @param {Publish} publish @param {Reply} e @param {Docs} docs @param {Date} now
+    @returns {Promise<{ written: boolean, refused: boolean, left?: undefined } | { left: string, written?: undefined, refused?: undefined }>} */
+async function reply(db, publish, e, docs, now) {
+  /** @type {Rows<{ id: string, memberId: string }>} */
+  const { rows } = await db.query(CONNECTION_SQL, [e.accountId]);
+  const conn = rows[0];
   if (!conn) return { left: "no connection of this app has its account" };
   const handle = handleOfValue(e.from?.profileUrl);
   if (!handle) return { left: "its sender has no LinkedIn handle" };
@@ -140,24 +157,25 @@ async function reply(/** @type {Database} */ db, publish, e, docs, /** @type {Da
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
   } catch (err) {
-    if (err?.name === "InboxError") return { left: "the Inbox refused it" };
+    if (faultOf(err).name === "InboxError") return { left: "the Inbox refused it" };
     throw err;
   }
 }
 
+/** @type {<O extends object, K extends keyof O>(o: O | null | undefined, k: K) => O[K] | undefined} */
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
 
 /** An opt-out from this handle: each run record of a sequence whose person joined its campaign at it is stopped as said no and
     taken out of the campaign; the sequences job takes out anyone else the campaign holds at it, reading its list
     (sequence-campaigns.mjs). How many records were stopped. */
 async function saidNo(
-  /** @type {Database} */ db,
-  /** @type {import("../../connectors/contracts/messaging.mjs").MessagingConnector} */ messaging,
+  /** @type {Queryable} */ db,
+  /** @type {EventsMessaging} */ messaging,
   /** @type {string | null} */ handle
 ) {
   if (!handle) return 0;
   let stopped = 0,
-    out = [];
+    /** @type {{ seq: string, id: string, campaign: string, enrolment: string }[]} */ out = [];
   await updateDoc(db, KEY, V => {
     const runs = own(inner(V), "runs") ?? {};
     stopped = 0;
@@ -181,8 +199,8 @@ async function saidNo(
   return stopped;
 }
 /** The campaign's moves of one page on the run records of x.sequences, in one write: the number of people it named.
-    @param {string} zone */
-async function moved(/** @type {Database} */ db, events, zone) {
+    @param {Queryable} db @param {Extract<Event, { type: "campaign-person" }>[]} events @param {string} zone */
+async function moved(db, events, zone) {
   if (!events.length) return 0;
   let named = 0;
   await updateDoc(db, KEY, V => {
@@ -194,9 +212,10 @@ async function moved(/** @type {Database} */ db, events, zone) {
       const people = seq && own(runs, seq),
         person = people && Object.keys(people).find(k => safeKey(k) && own(people, k)?.enrolment === e.personId);
       const s = person && (Array.isArray(D.list) ? D.list : []).find(x => x && x.id === seq);
-      if (!s) continue;
+      const r = s && own(people, person);
+      if (!r) continue;
       named++;
-      applyMove(s, own(people, person), zone, e);
+      applyMove(s, r, zone, e);
       s.sent = sentOf(D, seq);
     }
     return named ? V : null;
@@ -205,7 +224,7 @@ async function moved(/** @type {Database} */ db, events, zone) {
 }
 
 /**
- * @param {{ db: Database, messaging: import("../../connectors/contracts/messaging.mjs").MessagingConnector, publish?: Publish, now?: Date, hours?: { time_zone: string } }} o
+ * @param {{ db: Database, messaging: EventsMessaging, publish?: Publish, now?: Date, hours?: { time_zone: string } }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runMessagingEvents({ db, messaging, publish = streamPublish, now = new Date(), hours }) {
@@ -219,15 +238,17 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
   if (typeof messaging.readSignInLink === "function")
     n.accounts += await resumeSignIns(db, messaging, { publish, now });
   /* the sequences' people and run records, read once a run and only when a reply needs them */
+  /** @type {ReturnType<Docs> | null} */
   let read = null;
+  /** @type {Docs} */
   const docs = () =>
     (read ??= (async () => ({
       people: await peopleOf(db),
       runs: own(inner((await readDoc(db, KEY))?.value), "runs") ?? {}
     }))());
   const wasLeft = Array.isArray(kept?.value?.left) ? kept.value.left : [],
-    leftOut = [];
-  const leave = (e, /** @type {string} */ why) => {
+    /** @type {LeftReply[]} */ leftOut = [];
+  const leave = (/** @type {Reply | Omit<Reply, "text" | "optOut">} */ e, /** @type {string} */ why) => {
     n.left++;
     leftOut.push({ id: e.id, at: e.at, threadId: e.threadId ?? null, accountId: e.accountId ?? null, why });
     console.log(`${LOG} the reply ${e.id} of the thread ${e.threadId ?? "(none)"} is left out: ${why}`);

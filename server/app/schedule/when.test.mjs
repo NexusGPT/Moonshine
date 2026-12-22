@@ -5,9 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.mjs";
 
+/** @import { Schedule } from "./stored-docs.ts" */
 const at = s => new Date(s); /* local time: the screens draw the schedule in the server's local time too */
 
 test("a daily search at 12:00 is due once the tick passes 12:00, not before, not twice", () => {
+  /** @type {Schedule} */
   const f = { rep: "day", n: 1, at: "12:00" };
   assert.equal(searchDue(f, { since: at("2026-12-09T11:50"), now: at("2026-12-09T11:55") }), null);
   assert.deepEqual(
@@ -18,6 +20,7 @@ test("a daily search at 12:00 is due once the tick passes 12:00, not before, not
 });
 
 test("every 3 days counts from the anchor's day", () => {
+  /** @type {Schedule} */
   const f = { rep: "day", n: 3, at: "07:00" },
     anchor = at("2026-12-01T10:00");
   assert.equal(searchDue(f, { since: at("2026-12-03T00:00"), now: at("2026-12-03T08:00"), anchor }), null);
@@ -28,12 +31,14 @@ test("every 3 days counts from the anchor's day", () => {
 });
 
 test("weekly: only the chosen days (0 is Monday), every n weeks from the anchor's week", () => {
+  /** @type {Schedule} */
   const f = { rep: "week", n: 1, days: [5], at: "12:00" }; /* Saturday */
   assert.equal(searchDue(f, { since: at("2026-12-11T00:00"), now: at("2026-12-11T13:00") }), null); /* a Friday */
   assert.deepEqual(
     searchDue(f, { since: at("2026-12-12T11:00"), now: at("2026-12-12T12:01") }),
     at("2026-12-12T12:00")
   );
+  /** @type {Schedule} */
   const two = { rep: "week", n: 2, days: [1], at: "09:00" },
     anchor = at("2026-11-30T10:00"); /* the anchor's week starts Monday 30 November */
   assert.deepEqual(
@@ -44,6 +49,7 @@ test("weekly: only the chosen days (0 is Monday), every n weeks from the anchor'
 });
 
 test("monthly on a day of the month, every n months from the anchor's month", () => {
+  /** @type {Schedule} */
   const f = { rep: "month", n: 3, dom: 9, at: "12:00" },
     anchor = at("2026-12-01T10:00");
   assert.deepEqual(
@@ -58,6 +64,7 @@ test("monthly on a day of the month, every n months from the anchor's month", ()
 });
 
 test("hourly runs from the hour of at to 18:00, every n hours", () => {
+  /** @type {Schedule} */
   const f = { rep: "hour", n: 2, at: "08:30" };
   assert.deepEqual(
     searchDue(f, { since: at("2026-12-09T10:00"), now: at("2026-12-09T10:31") }),
@@ -104,7 +111,11 @@ test("a schedule the job cannot read is never due", () => {
     { rep: "year", n: 1, at: "09:00" },
     { rep: "week", n: 1, days: [], at: "09:00" }
   ])
-    assert.equal(searchDue(f, { since: at("2026-12-01T00:00"), now: at("2026-12-09T23:00") }), null, JSON.stringify(f));
+    assert.equal(
+      searchDue(JSON.parse(JSON.stringify(f)), { since: at("2026-12-01T00:00"), now: at("2026-12-09T23:00") }),
+      null,
+      JSON.stringify(f)
+    ); /* as the stored document gives it */
 });
 
 const seq = {

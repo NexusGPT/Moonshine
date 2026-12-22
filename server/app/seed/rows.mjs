@@ -56,8 +56,8 @@ export function prepareRows(rows) {
     const key = `${table}:${value.id}`;
     if (seen.has(key)) throw new SeedError(`id given twice: ${key}`);
     seen.add(key);
-    let list = byTable.get(table);
-    if (!list) byTable.set(table, (list = []));
+    const list = byTable.get(table) ?? [];
+    byTable.set(table, list);
     list.push(parsed.data);
   }
   const tables = [...byTable].map(([table, list]) => ({ table, rows: list }));

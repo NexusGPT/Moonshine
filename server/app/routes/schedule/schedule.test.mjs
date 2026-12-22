@@ -12,7 +12,7 @@ import { createAppRouter } from "../../router.mjs";
 import { forgetConnectors } from "../../../connectors/registry.mjs";
 import { scratchDatabase, putDoc, getDoc } from "../../schedule/tests/_scratch.mjs";
 import { setScheduleClockForTests } from "./jobs.mjs";
-
+import { portOf } from "../../../port-of.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SECRET = `invented-schedule-secret-${randomBytes(4).toString("hex")}`;
 const NOW = new Date(2026, 11, 9, 12, 3);
@@ -76,12 +76,12 @@ describe("POST /api/schedule/<job>", () => {
     await scratch.db.query(MEMBER_SQL);
     const router = await createAppRouter({ db: scratch.db, roots: [HERE] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise(r => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${server.address().port}`;
+    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
+    await new Promise(r => server.listen(0, "127.0.0.1", () => r(undefined)));
+    base = `http://127.0.0.1:${portOf(server)}`;
   });
   after(async () => {
-    await new Promise(r => server.close(r));
+    await new Promise(r => server.close(() => r(undefined)));
     if (scratch) await scratch.drop();
     setScheduleClockForTests(null);
     forgetConnectors();

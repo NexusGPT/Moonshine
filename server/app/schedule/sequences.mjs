@@ -61,8 +61,27 @@
    campaign (sequence-campaigns.mjs). With another connector, the campaigns an earlier one made are paused first, through
    that one (pauseLeft); a sequence whose campaign could not be paused sends nothing here. */
 
+/** @import { Queryable, Rows } from "../db/database.mjs" */
+/** @import { MessagingConnector, AllOrNone, CampaignPart } from "../../connectors/contracts/messaging.mjs" */
+/** @import { Hours } from "./when.mjs" */
+/** @import { CampaignRecord, JobNeed, JobPerson, PersonRun, SentStep, Sequence, SequencesDoc, SequenceStep, Stored, Why } from "./stored-docs.ts" */
+/** What the job uses of a messaging connector: its sends and checks, and its campaigns when it runs them.
+    @typedef {Pick<MessagingConnector, "send" | "live" | "channels" | "repliedSince" | "connectedWith" | "setDailyLimits"> & AllOrNone<CampaignPart>} SequenceMessaging */
+/** A step due of a document that may miss a part. @typedef {{ list?: (Pick<Sequence, "id" | "state" | "rules"> & { steps: { d?: number | string, cond?: string | boolean }[] })[], enrolled?: { [sequence: string]: string[] }, runs?: { [sequence: string]: { [person: string]: import("./when.mjs").Run } } }} DueDoc */
+/** One step due for one person: the sequence's id, the person's and the step's place. @typedef {{ seq: string, person: string, i: number }} DueStep */
+/** A member's connection row, as the job reads it. @typedef {{ product: string, state: string, messagingAccountId: string | null, sample: boolean }} AccountRow */
+/** A sequence's owner. @typedef {{ member: string, name: string, accounts: AccountRow[] }} Owner */
+/** What a run plans from.
+    @typedef {{ now: Date, live: boolean, owners: Map<string, Owner | null>, needs: JobNeed[], people: Map<string, JobPerson>, offered: Set<string>, sectors: Map<JobNeed, string> }} PlanCtx */
+/** Held, and why; stop: they replied. @typedef {{ why: Why, stop?: boolean, ch?: undefined, channel?: undefined, to?: undefined, text?: undefined, account?: undefined }} Held */
+/** What goes, where and from which account; why: a check after the plan held it.
+    @typedef {{ why?: Why | null, stop?: boolean, ch: string, channel: string, to: string, text: string, account?: string, replyChecked?: boolean, replyAt?: number, relationChecked?: boolean, already?: string }} Going */
+/** @typedef {DueStep & { from: string }} PlanOf */
+/** @typedef {PlanOf & Going} GoingPlan */
+/** @typedef {(PlanOf & Held) | GoingPlan} Plan */
 import { stepDue, awaitsAcceptance, inHours, zonePlace } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
+import { faultOf } from "../db/database.mjs";
 import { dayIn, minutesIn, isWeekday } from "../usecases/campaigns/clock.mjs";
 import { loadSettings } from "../../settings/load.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
@@ -77,6 +96,7 @@ export const KEY = "x.sequences";
 export const REMOVED = "removed on the People screen";
 const LOG = "[app:schedule] sequences:";
 /* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
+/** @type {{ [step: string]: string[] | undefined, msg: string[] }} */
 const CHANNEL_OF = {
   out: ["email"],
   inv: ["invitation"],
@@ -87,10 +107,12 @@ const DAY_MS = 864e5;
 const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
 /* the Team screen's limits a day per account until the team saves its own (screen-team.js R0), by the screen's step channel */
 export const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 };
+/** @type {{ [step: string]: string | undefined }} */
 const LIMIT_OF = { out: "mail" };
 /* a stage at or past Replied (words.js KEYS; "Interview" is the kit's own key) */
 const REPLIED = /^(replied|interview|interviewed|submitted)$/i;
 /* the product of a member's own account (connection.product) each channel goes from */
+/** @type {{ [channel: string]: string | undefined }} */
 const PRODUCT_OF = {
   email: "Outlook",
   network: "LinkedIn",
@@ -102,19 +124,40 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
 /* the words the screens write where a person has no name or a need no title (screen-searches.js, screen-need.js) */
 const NO_VALUE = new Set(["Name not given", "New need"]);
+/** @param {number} n */
 const pad = n => String(n).padStart(2, "0");
+/** @param {unknown} v */
 export const str = v => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
-export const inner = V => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
+export const inner =
+  /**
+   * @template {object} T
+   * @overload
+   * @param {Stored<T>} V
+   * @returns {T}
+   */
+  /**
+   * @template {object} T
+   * @overload
+   * @param {Stored<T> | null | undefined} V
+   * @returns {T | null | undefined}
+   */
+  /** @param {{ d?: unknown } | null | undefined} V @returns {unknown} */
+  V => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
+/** @param {Pick<Sequence, "rules">} s @param {number} k */
 export const ruleOn = (s, k) =>
   (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) ===
   true; /* each rule its own default */
+/** @param {Pick<SentStep, "dry" | "failed" | "already"> | null | undefined} r */
 export const went = r => !!r && r.dry === false && !r.failed && !r.already;
 /* a step that reached the person: a real send, or an invitation step they had no need of (already: connected or invited) */
+/** @param {SentStep | null | undefined} r */
 const reached = r => !!r && r.dry === false && !r.failed;
 /** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
-const countsIn = live => r => !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
+const countsIn = (/** @type {boolean} */ live) => (/** @type {import("./when.mjs").StepRecord | undefined} */ r) =>
+  !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
 
-/** The step's text with the values filled: { text }, or { why } when a {variable} keeps no value. */
+/** The step's text with the values filled: { text }, or { why } when a {variable} keeps no value.
+    @param {SequenceStep} step @param {{ [name: string]: string }} values @returns {{ text: string, why?: undefined } | { why: Why, text?: undefined }} */
 export function textOf(step, values) {
   const text = (String(step?.b ?? "").trim() || String(step?.subj ?? "").trim()).replace(
     /\{(\w+)\}/g,
@@ -126,9 +169,11 @@ export function textOf(step, values) {
 
 /** The campaigns a messaging connector the settings no longer name made (their records' by) are paused through it, loaded
     for that alone; one that cannot be loaded or answer leaves its sequences held (unsafe), so no step goes twice. */
+/** @param {Queryable} db @param {Date} now @param {string | null | undefined} name
+    @param {((name: string) => Promise<{ connector: SequenceMessaging } | null>) | null | undefined} load */
 async function pauseLeft(db, now, name, load) {
   const runs = inner((await readDoc(db, KEY))?.value)?.runs ?? {},
-    by = new Map();
+    /** @type {Map<string, string[]>} */ by = new Map();
   for (const [seq, people] of Object.entries(runs)) {
     const c = people?.[CAMPAIGN];
     if (c?.by && c.by !== name && (c.campaign || c.pendingCampaign)) by.set(c.by, [...(by.get(c.by) ?? []), seq]);
@@ -147,18 +192,23 @@ async function pauseLeft(db, now, name, load) {
       continue;
     }
     await updateDoc(db, KEY, V => {
-      for (const seq of seqs)
-        Object.assign(inner(V).runs[seq][CAMPAIGN], {
+      for (const seq of seqs) {
+        const record = inner(V).runs[seq][CAMPAIGN];
+        if (!record) throw new TypeError(`the campaign's record of ${seq} is gone`);
+        Object.assign(record, {
           unsafe: true,
           held: `its campaign at the earlier messaging connection may still be sending: give that connection its key on Connections`
         });
+      }
       return V;
     });
   }
 }
 
-/** [{ seq, person, i }] of the document now, in this mode (countsIn). @param {Date} now @param {import("./when.mjs").Hours} hours */
+/** [{ seq, person, i }] of the document now, in this mode (countsIn). 
+    @param {DueDoc | null | undefined} D @param {Date} now @param {boolean} live @param {Hours} hours @returns {DueStep[]} */
 export function dueSteps(D, now, live, hours, which = stepDue) {
+  /** @type {DueStep[]} */
   const out = [];
   if (!D || !Array.isArray(D.list)) return out;
   for (const s of D.list) {
@@ -170,6 +220,7 @@ export function dueSteps(D, now, live, hours, which = stepDue) {
       (ruleOn(s, 1) && !isWeekday(now, hours.time_zone))
     )
       continue;
+    /** @type {<O extends object>(o: O | null | undefined, k: string) => o is O} */
     const has = (o, k) => !!o && typeof o === "object" && Object.hasOwn(o, k),
       runs = has(D.runs, s.id) ? D.runs[s.id] : {};
     for (const person of has(D.enrolled, s.id) && Array.isArray(D.enrolled[s.id]) ? D.enrolled[s.id] : []) {
@@ -185,10 +236,10 @@ export function dueSteps(D, now, live, hours, which = stepDue) {
     each person added on the People screen ("ui.people" added, screen-people.js addPerson and ensureP) whose id no line of "data"
     holds, as the page puts them among its people (screen-people.js inject). An id held twice is { twice: true }. A person removed
     on the People screen ("ui.people" removed, by id: screen-people.js keep) is marked removed: true, whatever else holds them. */
-export async function peopleOf(db) {
-  const found = new Map(),
-    seen = new Map(),
-    saw = id => seen.set(id, (seen.get(id) ?? 0) + 1);
+export async function peopleOf(/** @type {Queryable} */ db) {
+  const /** @type {Map<string, JobPerson>} */ found = new Map(),
+    /** @type {Map<string, number>} */ seen = new Map(),
+    saw = (/** @type {string} */ id) => seen.set(id, (seen.get(id) ?? 0) + 1);
   for (let k = -1; ; k++) {
     const m = inner((await readDoc(db, k < 0 ? "x.found" : `x.found.${k}`))?.value);
     if (m && typeof m === "object" && !Array.isArray(m)) {
@@ -233,8 +284,15 @@ export async function peopleOf(db) {
   return people;
 }
 
+/** A member's connection rows. @param {Queryable} db @param {string | undefined} memberId */
+async function accountsOf(db, memberId) {
+  /** @type {Rows<AccountRow>} */
+  const { rows } = await db.query("select * from connection where member_id = $1 order by id", [memberId]);
+  return rows;
+}
 /** The owners of the sequences of these steps, by the user id the server bound: { name, accounts } of the member (their
-    connection rows), or null when no member has that id. */
+    connection rows), or null when no member has that id.
+    @param {Queryable} db @param {SequencesDoc} D @param {{ seq: string }[]} due @returns {Promise<Map<string, Owner | null>>} */
 export async function ownersOf(db, D, due) {
   const out = new Map();
   for (const id of new Set(
@@ -249,7 +307,7 @@ export async function ownersOf(db, D, due) {
       member && {
         member: member.id,
         name: member.name,
-        accounts: (await db.query("select * from connection where member_id = $1 order by id", [member.id])).rows
+        accounts: await accountsOf(db, member.id)
       }
     );
   }
@@ -261,24 +319,28 @@ export async function ownersOf(db, D, due) {
    (crm-copy/read/client.mjs). Not the request's snapshot kept on the need (bq), not a client found by its name. */
 const SECTOR_SQL = `select c.expertise_area as sector from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null
   where o.crm_id = $1 and o.removed_at is null`;
+/** @param {Queryable} db @param {JobNeed | null | undefined} need */
 export async function sectorOf(db, need) {
   const id = /^opportunity:(.+)$/.exec(str(need?.boId))?.[1];
   if (!id) return "";
   try {
+    /** @type {Rows<{ sector: string | null }>} */
     const { rows } = await db.query(SECTOR_SQL, [id]),
       v = rows.length === 1 ? str(rows[0].sector) : "";
     return v === "-1" ? "" : v; /* the CRM's "-1" is none (screen-need.js bqSnap) */
   } catch (e) {
-    if (e?.pgCode === "42P01" || e?.code === "42P01") return ""; /* no copy of the CRM */
+    if (faultOf(e).pgCode === "42P01" || faultOf(e).code === "42P01") return ""; /* no copy of the CRM */
     throw e;
   }
 }
 
 /* What a plan was made from (who sends, and what it sends: SENDS, of the steps the one planned): a claim on a sequence that
    changed since is refused */
+/** @param {{ [field: string]: unknown, steps?: SequenceStep[] } | null | undefined} s @param {number} i */
 const madeFrom = (s, i) => JSON.stringify([s?.owner, ...SENDS.map(k => (k === "steps" ? s?.steps?.[i] : s?.[k]))]);
 
-/** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
+/** The sequence's need, by its uid only (a need's place moves): { need }, or { why }.
+    @param {Sequence} s @param {JobNeed[]} needs @returns {{ need: JobNeed | null, why?: undefined } | { why: Why, need?: undefined }} */
 export function needOf(s, needs) {
   if (s.need == null && s.needId == null) return { need: null }; /* a need id alone still names its need */
   const m = s.needId == null ? [] : needs.filter(n => n && n.uid != null && String(n.uid) === String(s.needId));
@@ -289,7 +351,8 @@ export function needOf(s, needs) {
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
 }
 
-/** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.js mails), else their profile link. */
+/** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.js mails), else their profile link.
+    @param {JobPerson} p @param {string} channel */
 export function addressOf(p, channel) {
   if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
   const c = p.contact || {};
@@ -301,7 +364,8 @@ export function addressOf(p, channel) {
   );
 }
 
-/** The values of a step's {variables} for one person: theirs, their need's and the first name of the sequence's owner. */
+/** The values of a step's {variables} for one person: theirs, their need's and the first name of the sequence's owner.
+    @param {JobPerson} p @param {JobNeed | null | undefined} need @param {string} sector @param {{ name: string }} owner @returns {{ [name: string]: string }} */
 export function valuesOf(p, need, sector, owner) {
   const pos = (Array.isArray(p.positions) && p.positions[0]) || {};
   return {
@@ -314,13 +378,14 @@ export function valuesOf(p, need, sector, owner) {
   };
 }
 
-/** What one due step does: { ch, channel, to, text }, or { why } it is held. */
+/** What one due step does: { ch, channel, to, text }, or { why } it is held.
+    @param {Sequence} s @param {PersonRun | undefined} run @param {DueStep} d @param {PlanCtx} ctx @returns {Held | Going} */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now }) {
   if (people.get(d.person)?.removed) return { why: REMOVED };
   if (people.get(d.person)?.twice) return { why: "two people share this id" };
   const p = people.get(d.person);
   if (p && REPLIED.test(str(p.stage))) return { why: "the person replied", stop: true };
-  if (run?.wait && now - Date.parse(run.wait) < DAY_MS) return { why: run.held || "not yet" };
+  if (run?.wait && +now - Date.parse(run.wait) < DAY_MS) return { why: run.held || "not yet" };
   if (ruleOn(s, 3)) return { why: 'waiting for approval: the rule "Ask me before each send" is on' };
   if (s.owner == null) return { why: "edit and save this sequence to send it from your own account" };
   const owner = owners.get(String(s.owner));
@@ -341,7 +406,7 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now 
   if (!to) return { why: channel === "email" ? "no e-mail address" : "no profile link" };
   /* a person stays on the account their earlier steps of this product went from: never moved to another mid-sequence */
   const was = Object.values(run?.steps ?? {}).find(
-    x => reached(x) && x.account && PRODUCT_OF[x.channel] === PRODUCT_OF[channel]
+    x => reached(x) && x.account && PRODUCT_OF[String(x.channel)] === PRODUCT_OF[channel]
   )?.account;
   const line = owner.accounts.find(
     a =>
@@ -356,10 +421,17 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now 
       why: `their earlier steps went from another ${PRODUCT_OF[channel] ?? channel} account than the owner's connected one, and a person is never moved to another account mid-sequence: that account signs in again, or start a new sequence for them`
     };
   if (live && !line) return { why: `the owner's own ${PRODUCT_OF[channel] ?? channel} account is not connected` };
-  return { ch: step.ch, channel, to, text: t.text, ...(line ? { account: line.messagingAccountId } : {}) };
+  return {
+    ch: step.ch,
+    channel,
+    to,
+    text: t.text,
+    ...(line?.messagingAccountId ? { account: line.messagingAccountId } : {})
+  };
 }
 
-/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
+/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now.
+    @param {JobPerson} p @param {string | null} url @param {string | null} email */
 export const ruleOf = (p, url, email) => ({
   url,
   email,
@@ -371,7 +443,8 @@ export const ruleOf = (p, url, email) => ({
 /** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
     Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
     address, or a profile on the network, whose messages are read); a record that does not keep them holds the step (the
-    connector would have to guess). */
+    connector would have to guess).
+    @param {Pick<MessagingConnector, "repliedSince">} messaging @param {PersonRun | undefined} run @param {Pick<PlanCtx, "offered">} ctx @returns {Promise<{ why: Why, stop?: boolean } | null>} */
 async function replyOf(messaging, run, { offered }) {
   const real = Object.values(run?.steps ?? {})
     .filter(reached)
@@ -380,7 +453,7 @@ async function replyOf(messaging, run, { offered }) {
   if (typeof messaging.repliedSince !== "function")
     return { why: "the messaging connector cannot tell whether they replied" };
   const since = real[0].on,
-    asks = new Map();
+    /** @type {Map<string, SentStep>} */ asks = new Map();
   for (const r of real) asks.set(JSON.stringify([r.ch === "out", r.to, r.account]), r);
   for (const r of asks.values()) {
     const channel = r.ch === "out" ? r.channel : CHANNEL_OF.msg.find(id => offered.has(id));
@@ -397,7 +470,8 @@ async function replyOf(messaging, run, { offered }) {
 /** Before an invitation goes for real: is the person a connection already, or invited already (connectedWith)? The plan's
     already ("connected": no invitation, the step done and accepted; "invited": none again, the step counts as sent and waits
     for acceptance as usual), or its hold when the check fails or the connector cannot tell (no connectedWith, or an answer
-    with no explicit connected false and invited true or false). */
+    with no explicit connected false and invited true or false).
+    @param {Pick<MessagingConnector, "connectedWith">} messaging @param {Going} p @returns {Promise<{ why: Why } | { relationChecked: true, already?: string }>} */
 async function relationOf(messaging, p) {
   if (typeof messaging.connectedWith !== "function")
     return { why: "this connection can't confirm who is already connected" };
@@ -412,14 +486,16 @@ async function relationOf(messaging, p) {
   }
 }
 /** The people whose next step waits only for an accepted invitation, asked of the connector once a day with the address and
-    the account the step before went with: { accepted, waiting: [with why] }. */
+    the account the step before went with: { accepted, waiting: [with why] }.
+    @param {Pick<MessagingConnector, "connectedWith">} messaging @param {SequencesDoc} D @param {DueStep[]} waits @param {Date} now */
 async function acceptanceOf(messaging, D, waits, now) {
-  const accepted = [],
-    waiting = [];
+  const /** @type {DueStep[]} */ accepted = [],
+    /** @type {(DueStep & { why: Why })[]} */ waiting = [];
   for (const d of waits) {
     const run = D.runs[d.seq][d.person],
       before = run.steps?.[d.i - 1];
-    if (run.wait && now - Date.parse(run.wait) < DAY_MS) continue;
+    if (run.wait && +now - Date.parse(run.wait) < DAY_MS) continue;
+    /** @type {Why} */
     let why = "waiting for the invitation to be accepted";
     try {
       if (typeof messaging.connectedWith !== "function")
@@ -440,12 +516,14 @@ async function acceptanceOf(messaging, D, waits, now) {
   return { accepted, waiting };
 }
 /* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
+/** @param {SentStep | null | undefined} x */
 const inFlight = x => !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
 /* "Skip people contacted in 90 days" (screen-sequences.js rules[2], on unless turned off): a real send, or a claim not answered
    yet, of another sequence to the same person (their id, or the same address) in the last 90 days holds the step. The timer's
    own records are this contact history: Outreach's (thread and message rows) are read by the rules of contact through the
    person table, which the people of the Sequences screen are not in. */
 const RECENT_MS = 90 * 864e5;
+/** @param {SequencesDoc | null | undefined} D @param {{ seq: string, person: string, to?: string }} p @param {Date} now */
 export const contactedElsewhere = (D, p, now) =>
   Object.entries(D?.runs ?? {}).some(
     ([seq, people]) =>
@@ -456,25 +534,27 @@ export const contactedElsewhere = (D, p, now) =>
             x =>
               (went(x) || inFlight(x)) &&
               (person === p.person || (p.to && x.to === p.to)) &&
-              now - Date.parse(x.on) < RECENT_MS
+              +now - Date.parse(x.on) < RECENT_MS
           ) || joinedIn(r, person, p, now)
       )
   );
 /* a person who joined a sequence's campaign in the last 90 days: contacted by that sequence (sequence-campaigns.mjs) */
+/** @param {PersonRun | CampaignRecord | null | undefined} r @param {string} person @param {{ person: string, to?: string }} p @param {Date} now */
 const joinedIn = (r, person, p, now) =>
   !!r &&
   typeof r.enrolment === "string" &&
   (person === p.person || (p.to && r.to === p.to)) &&
-  now - Date.parse(r.joinedOn) < RECENT_MS;
+  +now - Date.parse(String(r.joinedOn)) < RECENT_MS;
 export const ELSEWHERE = "contacted in the last 90 days by another sequence";
 /* when a plan's step came due: the step before's day plus its wait (the first step: at once) */
+/** @param {SequencesDoc} D @param {DueStep} p */
 const dueOf = (D, p) => {
   const prev = D.runs?.[p.seq]?.[p.person]?.steps?.[p.i - 1],
     s = D.list.find(x => x.id === p.seq);
   return p.i && prev ? Date.parse(prev.on) + (Number(s?.steps?.[p.i]?.d) || 0) * 864e5 : 0;
 };
 /** The real sends of this day of the zone, and the claims not answered yet, by the Team screen's limit key.
-    @param {Date} now @param {string} zone */
+    @param {Pick<SequencesDoc, "runs">} D @param {Date} now @param {string} zone */
 export function usedOn(D, now, zone) {
   const day = dayIn(now, zone),
     used = Object.fromEntries(Object.keys(LIMITS).map(k => [k, 0]));
@@ -485,10 +565,15 @@ export function usedOn(D, now, zone) {
           used[LIMIT_OF[x.ch] ?? x.ch] += 1;
   return used;
 }
+/** @param {SequencesDoc | null | undefined} D @param {DueStep} d */
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
+/** @param {SequencesDoc} D @param {string} seq */
 export const sentOf = (D, seq) =>
   Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
+/** clock: the time at each send; name: the messaging connector's; load: another connector by its name.
+    @param {{ db: Queryable, messaging: SequenceMessaging, now: Date, clock?: () => Date, name?: string | null, load?: Parameters<typeof pauseLeft>[3], hours?: Hours }} o
+    @returns {Promise<{ ok: boolean, note: string }>} */
 export async function runSequences({ db, messaging, now, clock = () => now, name = null, load = null, hours }) {
   hours ??= loadSettings().sending_hours;
   if (typeof messaging.startCampaign === "function")
@@ -497,13 +582,15 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
   const started = Date.now(),
     zone = hours.time_zone;
   const m = minutesIn(now, zone),
-    open = (t, s) => inHours(t, hours) && (!ruleOn(s, 1) || isWeekday(t, zone));
+    open = (/** @type {Date} */ t, /** @type {Sequence} */ s) =>
+      inHours(t, hours) && (!ruleOn(s, 1) || isWeekday(t, zone));
   if (!inHours(now, hours)) {
     const words = `${hours.start} to ${hours.end}, ${zonePlace(zone)} time`;
     return { ok: true, note: `outside the send window (${words}): nothing sent` };
   }
   const live = typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
   const D0 = inner((await readDoc(db, KEY))?.value);
+  if (!D0) return { ok: true, note: "0 steps due" };
   const asks = await acceptanceOf(messaging, D0, dueSteps(D0, now, live, hours, awaitsAcceptance), now);
   for (const a of asks.accepted) {
     D0.runs[a.seq][a.person].accepted = true;
@@ -512,24 +599,28 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
   const due = dueSteps(D0, now, live, hours);
   if (!due.length && !asks.waiting.length) return { ok: true, note: "0 steps due" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
+  /** @type {PlanCtx} */
   const ctx = {
     now,
     live,
     owners: await ownersOf(db, D0, due),
     needs: Array.isArray(needs) ? needs : [],
     people: await peopleOf(db),
-    offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map(c => c.id) : [])
+    offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map(c => c.id) : []),
+    sectors: new Map()
   };
-  ctx.sectors = new Map();
+  const listed = (/** @type {DueStep} */ d) => {
+    const s = D0.list.find(x => x.id === d.seq);
+    if (!s) throw new TypeError(`the sequence ${d.seq} is not in the list`);
+    return s;
+  };
   for (const d of due) {
-    const n = needOf(
-      D0.list.find(s => s.id === d.seq),
-      ctx.needs
-    ).need;
+    const n = needOf(listed(d), ctx.needs).need;
     if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n));
   }
+  /** @type {Plan[]} */
   const plans = due.map(d => {
-    const s = D0.list.find(x => x.id === d.seq),
+    const s = listed(d),
       camp = D0.runs?.[d.seq]?.[CAMPAIGN];
     return {
       ...d,
@@ -538,28 +629,22 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
     };
   });
   /* the rules of contact on the very address a step goes to: null, or why they refuse it */
-  const rules = plans.some(p => !p.why) ? await contactRules(db, now) : null;
+  const rules = plans.some(p => !p.why)
+    ? await contactRules(db, now)
+    : { refusal: () => Promise.reject(new TypeError("the rules of contact were not read")) };
+  /** @type {(p: GoingPlan) => Promise<Why | null>} */
   const refused = async p => {
     const who = ctx.people.get(p.person),
       id = handleOf(who),
       mail = p.channel === "email";
-    return !id
+    return !id || !who
       ? "who this is is unknown, so the rules of contact cannot be checked"
       : !mail && handleOfValue(p.to) !== id
         ? "this person's LinkedIn details don't agree"
         : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")), p.seq);
   };
   for (const p of plans) if (!p.why) p.why = await refused(p);
-  for (const p of plans)
-    if (
-      !p.why &&
-      ruleOn(
-        D0.list.find(x => x.id === p.seq),
-        2
-      ) &&
-      contactedElsewhere(D0, p, now)
-    )
-      p.why = ELSEWHERE;
+  for (const p of plans) if (!p.why && ruleOn(listed(p), 2) && contactedElsewhere(D0, p, now)) p.why = ELSEWHERE;
   plans.sort(
     (a, b) => dueOf(D0, a) - dueOf(D0, b)
   ); /* one step a person a run: the earliest due goes, the others wait */
@@ -572,7 +657,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
   let going = 0;
   const going1 = new Set();
   for (const p of plans) {
-    const k = LIMIT_OF[p.ch] ?? p.ch;
+    const k = LIMIT_OF[String(p.ch)] ?? String(p.ch);
     if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX || going1.has(p.person)) continue;
     going1.add(p.person);
     used0[k] += 1;
@@ -586,15 +671,15 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
   }
   const on = now.toISOString(),
     at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`,
-    key = d => `${d.seq}\n${d.person}\n${d.i}`;
+    key = (/** @type {DueStep} */ d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
-  let claimed = [],
-    held = [],
+  let /** @type {GoingPlan[]} */ claimed = [],
+    /** @type {(DueStep & { why: Why })[]} */ held = [],
     holding = 0;
   let marked = false;
   await updateDoc(db, KEY, V => {
     const D = inner(V),
-      mark = d => D.runs?.[d.seq]?.[d.person];
+      mark = (/** @type {DueStep} */ d) => D.runs?.[d.seq]?.[d.person];
     marked = false;
     for (const a of asks.accepted) {
       const r = mark(a);
@@ -620,10 +705,11 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
     const once = new Set();
     for (const p of plans) {
       const s = D.list.find(x => x.id === p.seq);
-      if (!still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
+      if (!s || !still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
       const r = (((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} }),
-        k = LIMIT_OF[p.ch] ?? p.ch;
+        k = LIMIT_OF[String(p.ch)] ?? String(p.ch);
       if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.js runLine) */
+      /** @type {Why | null} */
       const why = p.why || (used[k] >= lim[k] ? `the team's limit of ${lim[k]} a day is reached` : null);
       if (why) {
         holding++;
@@ -636,6 +722,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
       const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
       if (
+        p.why ||
         claimed.length >= PER_SEND_MAX ||
         (p.i > 0 && !p.replyChecked) ||
         (live && p.channel === "invitation" && !p.relationChecked) ||
@@ -682,7 +769,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
     console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
   /* right before each send, on fresh data: still this claim, this sequence unchanged and active, its need open, the person
      not stopped, inside the window */
-  const goes = async p => {
+  const goes = async (/** @type {GoingPlan} */ p) => {
     const D = inner((await readDoc(db, KEY))?.value),
       s = D?.list?.find(x => x.id === p.seq),
       r = D?.runs?.[p.seq]?.[p.person];
@@ -717,13 +804,9 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
       )
     )
       return false;
-    if (p.i > 0 && !(p.replyAt >= started) && (await replyOf(messaging, r, ctx))) return false;
+    if (p.i > 0 && !(Number(p.replyAt) >= started) && (await replyOf(messaging, r, ctx))) return false;
     if (!p.account) return true; /* a dry run goes from no account */
-    const lines = (
-      await db.query("select * from connection where member_id = $1 order by id", [
-        ctx.owners.get(String(s.owner))?.member
-      ])
-    ).rows;
+    const lines = await accountsOf(db, ctx.owners.get(String(s.owner))?.member);
     return lines.some(
       a =>
         a.product === PRODUCT_OF[p.channel] &&
@@ -732,11 +815,11 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
         !a.sample
     );
   };
-  const sent = [],
-    failed = [],
-    dryRuns = [],
-    late = [],
-    waiting = [];
+  const /** @type {DueStep[]} */ sent = [],
+    /** @type {(DueStep & { failed: string })[]} */ failed = [],
+    /** @type {DueStep[]} */ dryRuns = [],
+    /** @type {DueStep[]} */ late = [],
+    /** @type {(DueStep & { why: string })[]} */ waiting = [];
   for (const p of claimed) {
     if (!(await goes(p))) {
       late.push(p);
@@ -755,7 +838,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
         : dryRuns
       ).push(p);
     } catch (e) {
-      if (e?.code === "not-yet") waiting.push({ ...p, why: String(e.message).split("\n")[0] });
+      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: String(faultOf(e).message).split("\n")[0] });
       else
         failed.push({ ...p, failed: String(e instanceof Error ? e.message : e).split("\n")[0] || "the send failed" });
     }

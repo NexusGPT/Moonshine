@@ -8,7 +8,7 @@ import { applyMove } from "../sequence-campaigns.mjs";
 import { inHours } from "../when.mjs";
 
 const IN = (/** @type {string} */ time_zone, start = "09:00", end = "17:00") => ({ start, end, time_zone });
-/** @returns {{ steps: Record<string, { at: string, on: string, guessed?: boolean }> }} */
+/** @returns {Pick<import("../stored-docs.ts").PersonRun, "steps">} */
 const record = () => ({ steps: {} });
 
 test("the window is open from start to end on the zone's clock, across a change to summer time", () => {
@@ -26,8 +26,13 @@ test("the window is open from start to end on the zone's clock, across a change 
 
 test("a step whose day comes after the window has closed waits for the next day's window", async () => {
   const MORNING = IN("Europe/Brussels", "09:00", "11:00"),
-    db = { query: async () => ({ rows: [] }) },
-    at = (/** @type {string} */ t) => runSequences({ db, messaging: {}, now: new Date(t), hours: MORNING });
+    db = { query: async () => ({ rows: [], rowCount: 0 }) },
+    messaging = {
+      send: async () => {
+        throw new Error("nothing is sent");
+      }
+    },
+    at = (/** @type {string} */ t) => runSequences({ db, messaging, now: new Date(t), hours: MORNING });
   assert.equal(
     (await at("2026-12-09T11:03:00Z")).note,
     "outside the send window (09:00 to 11:00, Brussels time): nothing sent"

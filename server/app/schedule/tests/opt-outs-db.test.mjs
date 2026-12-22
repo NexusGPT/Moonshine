@@ -26,7 +26,7 @@ describe("opt-outs on a database: who said no", () => {
         "insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ($1, 'conn-zz', $2, 'LinkedIn', null, $3, $4, $5)",
         [id, personId, LENA, status, sample]
       );
-    const rule = (id, personId, scope, teamId = null) =>
+    const rule = (id, personId, scope, /** @type {string | null} */ teamId = null) =>
       s.db.query(
         "insert into rule_of_contact (id, target, reason, scope, team_id, set_by, at, sample) values ($1, $2, 'Invented reason', $3, $4, $5, $6, false)",
         [id, JSON.stringify({ kind: "person", personId }), scope, teamId, LENA, NOW.toISOString()]
@@ -98,7 +98,12 @@ describe("opt-outs on a database: who said no", () => {
     await s.db.transaction(tx =>
       addRuleOfContact({
         tx,
-        me: { member: { id: LENA }, team: { id: "team-zz" } },
+        me: {
+          member: { id: LENA, nexusIdentity: "invented-lena", name: "Lena Invented", unit: null, sample: false },
+          team: { id: "team-zz", name: "Invented team", entityId: "invented", partnerId: null, sample: false },
+          role: "member",
+          access: "member"
+        },
         input: {
           target: { kind: "person", personId: "p-lifted" },
           reason: "Invented reason",

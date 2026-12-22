@@ -2015,7 +2015,7 @@ export function start() {
     const simNeed = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const it = itemOf(K, S),
         n = needOfS(K, S),
-        id = n && n.id;
+        id = n?.id;
       return typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(id)
         ? id
         : "need-" + (it && it.need != null ? it.need : "none");

@@ -119,8 +119,7 @@ export function importMapOf(
   const imports = {};
   const seen = new Set();
   const queue = [...entries];
-  let file;
-  while ((file = queue.shift()) !== undefined) {
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
     if (seen.has(file)) continue;
     seen.add(file);
     let text;

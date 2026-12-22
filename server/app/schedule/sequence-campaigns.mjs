@@ -32,8 +32,21 @@
    adopted, paused or stopped: another installation's, or another tool's, on the same key are left alone.
    Only ids the state route keeps (safeKey) are read or written. */
 
-/** @import { Database } from "../db/database.mjs" */
+/** @import { Queryable, Rows } from "../db/database.mjs" */
+/** @import { MessagingInput } from "../../connectors/contracts/messaging.mjs" */
+/** @import { PlanCtx, Owner, SequenceMessaging } from "./sequences.mjs" */
+/** @import { CampaignRecord, JobNeed, JobPerson, PersonRun, Sequence, SequencesDoc, SequenceRuns, Why } from "./stored-docs.ts" */
+/** A step of a campaign. @typedef {{ type: "invitation", text?: undefined } | { type: "message", text: string, delayHours: number }} CampaignStep */
+/** Why a whole sequence waits. @typedef {{ why: Why, steps?: undefined, owner?: undefined, account?: undefined, need?: undefined }} Waits */
+/** What a campaign goes with. @typedef {{ why?: undefined, steps: CampaignStep[], owner: Owner, account: string, need: JobNeed }} Goes */
+/** The connector as this job uses it: one that runs campaigns. @typedef {SequenceMessaging & Required<Pick<SequenceMessaging, "startCampaign">>} CampaignConnector */
+/** @typedef {MessagingInput<"setCampaignStatus">["status"]} CampaignStatus */
+/** The fields of a record to write, null to take one away. @typedef {{ [field: string]: unknown }} Fields */
+/** A person wanted in a campaign, and the address they join at. @typedef {{ id: string, p: JobPerson, to: string }} Wanted */
+/** What settle found of a sequence's campaign, and what it must be now.
+    @typedef {{ s: Sequence | null, rec: CampaignRecord, runs: SequenceRuns, want: CampaignStatus, h: Waits | (Omit<Goes, "why"> & { why?: Why | null }) | null, status: string | null | undefined }} Settled */
 import { createHash, randomUUID } from "node:crypto";
+import { faultOf } from "../db/database.mjs";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
 import { safeKey, SENDS } from "../routes/v3/state.mjs";
@@ -63,7 +76,9 @@ export const CAMPAIGN = "@campaign";
    a campaign that does not (another installation, or another tool, on the same key) */
 export const INSTALL_KEY = "@server/install";
 export const MESSAGES_MAX = 10;
+/** @type {("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[]} */
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/** @type {{ [step: string]: string }} */
 const NOT_TAKEN = { out: "an e-mail", inm: "a paid message" };
 const OFF = "real sending is off: the campaign starts once it is on";
 const DAY_MS = 864e5;
@@ -72,6 +87,7 @@ const STOPPED = "its campaign was stopped: start a new sequence";
    its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
    are asked again a day later. Any other reason waits until the sequence or the person changes (the run keeps it on their
    record as refused, with what it was asked from). A reason not named here is asked again a day later, with its words. */
+/** @type {{ [reason: string]: { stop?: string, why?: Why, again?: boolean } }} */
 const SKIPPED = {
   "said-no": { stop: "said no" },
   "in-another-campaign": { why: "in another campaign of the team: asked again once a day", again: true },
@@ -84,8 +100,10 @@ const CLIENT_SQL = `select c.name from crm_opportunity o join crm_company c on c
   where o.crm_id = $1 and o.removed_at is null`;
 const LOG = "[app:schedule] sequences as campaigns:";
 
-/** The campaign's steps from the sequence's: { steps }, or { why } a campaign cannot take them. */
+/** The campaign's steps from the sequence's: { steps }, or { why } a campaign cannot take them.
+    @param {Pick<Sequence, "steps">} s @returns {{ steps: CampaignStep[], why?: undefined } | { why: Why, steps?: undefined }} */
 export function stepsOf(s) {
+  /** @type {CampaignStep[]} */
   const steps = [];
   for (const [i, x] of (Array.isArray(s.steps) ? s.steps : []).entries()) {
     const delayHours = Math.max(0, Math.round((Number(x?.d) || 0) * 24));
@@ -116,20 +134,22 @@ export function stepsOf(s) {
 }
 
 /** The need's client: by the ids of its request in the copy of the CRM, else the one the need names; "" when none. */
-async function clientOf(/** @type {Database} */ db, need) {
+async function clientOf(/** @type {Queryable} */ db, /** @type {JobNeed} */ need) {
   const id = /^opportunity:(.+)$/.exec(str(need?.boId))?.[1];
   if (id) {
     try {
+      /** @type {Rows<{ name: string | null }>} */
       const { rows } = await db.query(CLIENT_SQL, [id]);
       if (rows.length === 1 && str(rows[0].name)) return str(rows[0].name);
     } catch (e) {
-      if (e?.pgCode !== "42P01" && e?.code !== "42P01") throw e;
+      if (faultOf(e).pgCode !== "42P01" && faultOf(e).code !== "42P01") throw e;
     }
   }
   return str(need?.client);
 }
 
-/** Why the whole sequence waits, or null; with the owner's account and the need when it goes. */
+/** Why the whole sequence waits, or null; with the owner's account and the need when it goes.
+    @param {Sequence} s @param {Pick<PlanCtx, "needs" | "owners">} ctx @returns {Waits | Goes} */
 function holdOf(s, ctx) {
   if (ruleOn(s, 3)) return { why: 'a campaign sends without asking: turn off "Ask me before each send"' };
   const st = stepsOf(s);
@@ -140,7 +160,7 @@ function holdOf(s, ctx) {
   const line = owner.accounts.find(
     a => a.product === "LinkedIn" && a.state === "connected" && a.messagingAccountId && !a.sample
   );
-  if (!line) return { why: "the owner's own LinkedIn account is not connected" };
+  if (!line?.messagingAccountId) return { why: "the owner's own LinkedIn account is not connected" };
   const n = needOf(s, ctx.needs);
   if (n.why) return n;
   if (!n.need) return { why: "a campaign is for one need: link the sequence to its need" };
@@ -148,8 +168,10 @@ function holdOf(s, ctx) {
 }
 
 /* an own property of an object of the document, never one it answers to through its prototype */
+/** @type {<O extends object, K extends keyof O>(o: O | null | undefined, k: K) => O[K] | undefined} */
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
-/** The campaign was started from another account than the owner's own one now: the sequence waits, saying what happened. */
+/** The campaign was started from another account than the owner's own one now: the sequence waits, saying what happened.
+    @type {(rec: CampaignRecord, s: Sequence, h: Goes) => Why | null} */
 const rebound = (rec, s, h) => {
   if (!rec.campaign) return null;
   const from = rec.ownerName || "another member",
@@ -161,32 +183,38 @@ const rebound = (rec, s, h) => {
     : null;
 };
 /** A key of one Moonshine object and what is asked of it: the same object asking the same thing again, the same key. */
-const keyOf = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+const keyOf = (/** @type {unknown[]} */ ...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 /* what a campaign was planned from: who sends and what it sends (SENDS), and the name it is started with (its label at the
    service, which no person written to reads); a sequence changed since is read again at the next run */
+/** @param {{ [field: string]: unknown } | null | undefined} s */
 const madeFrom = s => JSON.stringify([s?.owner, s?.name, ...SENDS.map(k => s?.[k])]);
 /* a step of this sequence that reached the person for real through the own setup (a campaign's own steps are by "campaign") */
-const reachedBy = r =>
+const reachedBy = (/** @type {PersonRun | undefined} */ r) =>
   Object.values(own(r, "steps") ?? {}).some(x => x && x.dry === false && !x.failed && x.by !== "campaign");
 
-/** This installation's id: made once, kept in app_state, never taken from a page. */
-async function installOf(/** @type {Database} */ db) {
+/** This installation's id: made once, kept in app_state, never taken from a page. With none it throws: a search for campaigns
+    without it would answer other installations' campaigns too. */
+async function installOf(/** @type {Queryable} */ db) {
   const kept = (await readDoc(db, INSTALL_KEY))?.value?.id;
   if (typeof kept === "string" && kept) return kept;
   await db.query(
     "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing",
     [INSTALL_KEY, JSON.stringify({ id: randomUUID() }), JOB_WRITER]
   );
-  return (await readDoc(db, INSTALL_KEY))?.value?.id;
+  const made = (await readDoc(db, INSTALL_KEY))?.value?.id;
+  if (typeof made !== "string" || !made) throw new Error(`${INSTALL_KEY} holds no id: no campaign is touched`);
+  return made;
 }
 
 /** One version-checked write of one sequence's records, now: recs is a Map of a person id (or CAMPAIGN) to its fields; a
-    field null is taken away. Only ids the state route keeps are written. */
-async function save(/** @type {Database} */ db, seq, recs) {
+    field null is taken away. Only ids the state route keeps are written.
+    @param {Queryable} db @param {string} seq @param {Map<string, Fields>} recs */
+async function save(db, seq, recs) {
   if (!safeKey(seq) || !recs.size) return;
   await updateDoc(db, KEY, V => {
     const D = inner(V),
       runs = own(D, "runs") ?? (D.runs = {}),
+      /** @type {{ [person: string]: Fields }} */
       bySeq = own(runs, seq) ?? (runs[seq] = {});
     for (const [person, v] of recs) {
       if (person !== CAMPAIGN && !safeKey(person)) continue;
@@ -199,14 +227,16 @@ async function save(/** @type {Database} */ db, seq, recs) {
     return V;
   });
 }
-const one = (/** @type {string} */ person, v) => new Map([[person, v]]);
+const one = (/** @type {string} */ person, /** @type {Fields} */ v) => new Map([[person, v]]);
 
 /** The sequence, its need and its owner's account read again, right before a call that starts, fills or resumes sending:
-    { D, s, h } when it still goes as planned (from, account), else { why }. */
-async function freshOf(/** @type {Database} */ db, seq, plan) {
+    { D, s, h } when it still goes as planned (from, account), else { why }.
+    @param {Queryable} db @param {string} seq @param {{ from: string, account: string }} plan
+    @returns {Promise<{ why: Why } | { D: SequencesDoc, s: Sequence, h: Goes, why?: undefined }>} */
+async function freshOf(db, seq, plan) {
   const D = inner((await readDoc(db, KEY))?.value),
     s = (Array.isArray(D?.list) ? D.list : []).find(x => x && x.id === seq);
-  if (!s || s.state !== "active" || madeFrom(s) !== plan.from)
+  if (!D || !s || s.state !== "active" || madeFrom(s) !== plan.from)
     return { why: "the sequence changed: it is read again at the next run" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
   const h = holdOf(s, { needs: Array.isArray(needs) ? needs : [], owners: await ownersOf(db, D, [{ seq }]) });
@@ -218,7 +248,8 @@ async function freshOf(/** @type {Database} */ db, seq, plan) {
 
 /** A person's place in a campaign shown on their run record (the screen's line): each step that went done, by the campaign and
     not a dry run; replied stops them as replied; an end for another reason stops them with its words. zone: the time zone of the settings' sending_hours, the clock of a record's "HH:MM".
-    @param {string} zone */
+    @param {Pick<Sequence, "steps">} s @param {Partial<PersonRun>} r @param {string} zone
+    @param {{ at: string, done: number, state: string, reason: string | null, guessed?: boolean }} move */
 export function applyMove(s, r, zone, { at, done, state, reason, guessed = false }) {
   const steps = own(r, "steps") ?? (r.steps = {}),
     m = minutesIn(new Date(at), zone),
@@ -244,6 +275,8 @@ export function applyMove(s, r, zone, { at, done, state, reason, guessed = false
 
 /* Each run is level-triggered: it reads what the service holds now and puts it right, and never trusts what an earlier run
    asked of it. cleanup: a messaging connector the settings no longer name (runSequences): its campaigns are paused only. */
+/** @param {{ db: Queryable, messaging: CampaignConnector, now: Date, name?: string | null, cleanup?: boolean, hours?: import("./when.mjs").Hours }} o
+    @returns {Promise<{ ok: boolean, note: string }>} */
 export async function runCampaigns({
   db,
   messaging,
@@ -257,41 +290,45 @@ export async function runCampaigns({
     (Array.isArray(D0?.list) ? D0.list : []).filter(s => s && safeKey(String(s.id))).map(s => [String(s.id), s])
   );
   const live = !cleanup && typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
-  const failed = [],
+  const /** @type {string[]} */ failed = [],
     n = { started: 0, joined: 0, held: 0, moved: 0, out: 0 },
-    limited = new Set();
+    /** @type {Set<string>} */ limited = new Set();
   /* the campaigns the service holds that this installation made, by the sequence each keeps in its metadata */
   const install = await installOf(db),
-    tagged = new Map();
+    /** @type {Map<string, { id: string, status: string, metadata: { [name: string]: string } }[]>} */ tagged =
+      new Map();
   try {
     for (const c of typeof messaging.findCampaigns === "function"
       ? (await messaging.findCampaigns({ metadata: { install } })).campaigns
       : []) {
       const seq = c.metadata?.sequence;
-      if (safeKey(seq ?? "")) (tagged.get(seq) ?? tagged.set(seq, []).get(seq)).push(c);
+      if (safeKey(seq ?? "")) tagged.set(seq, [...(tagged.get(seq) ?? []), c]);
     }
   } catch (e) {
     failed.push(`the campaigns could not be listed: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
   }
-  const recorded = Object.keys(own(D0, "runs") ?? {}).filter(k => safeKey(k) && own(own(D0.runs, k), CAMPAIGN));
+  const recorded = Object.keys(own(D0, "runs") ?? {}).filter(k => safeKey(k) && own(own(own(D0, "runs"), k), CAMPAIGN));
   const seqs = [...new Set([...(cleanup ? [] : listed.keys()), ...recorded, ...tagged.keys()])];
   if (!seqs.length)
     return { ok: failed.length === 0, note: failed.length ? `failed: ${failed.join("; ")}` : "no sequence" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
   const ctx = {
     needs: Array.isArray(needs) ? needs : [],
-    owners: await ownersOf(
-      db,
-      D0,
-      [...listed.keys()].map(seq => ({ seq }))
-    ),
+    owners: D0
+      ? await ownersOf(
+          db,
+          D0,
+          [...listed.keys()].map(seq => ({ seq }))
+        )
+      : new Map(),
     people: await peopleOf(db)
   };
   const rules = await contactRules(db, now);
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {},
-    lim = (/** @type {string} */ k) => (Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : LIMITS[k]);
-  const why = e => String(e instanceof Error ? e.message : e).split("\n")[0];
+    lim = (/** @type {keyof typeof LIMITS} */ k) => (Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : LIMITS[k]);
+  const why = (/** @type {unknown} */ e) => String(e instanceof Error ? e.message : e).split("\n")[0];
   /* 1. safety first, every sequence before any other work: each campaign goes to the status wanted now */
+  /** @type {Map<string, Settled>} */
   const plans = new Map();
   for (const seq of seqs) {
     try {
@@ -325,13 +362,14 @@ export async function runCampaigns({
 
   /** The people wanted in a sequence's campaign on these records, by handle: enrolled, not stopped, one person with a profile
       link whose handle is theirs, allowed by the rules of contact on that link. A handle that any enrolled record (whatever its
-      person id) is not wanted at is not wanted, whatever another record says: a stop wins. */
+      person id) is not wanted at is not wanted, whatever another record says: a stop wins.
+      @param {string} seq @param {SequencesDoc | null | undefined} D @param {(id: string, x: Why) => void} [hold] */
   async function wantedOf(seq, D, hold = () => {}) {
     const runs = own(own(D, "runs"), seq) ?? {},
       list = own(D?.enrolled, seq),
-      wanted = new Map(),
-      refused = new Map(),
-      blocked = new Set();
+      /** @type {Map<string | null, Wanted>} */ wanted = new Map(),
+      /** @type {Map<string | null, Why>} */ refused = new Map(),
+      /** @type {Set<string>} */ blocked = new Set();
     for (const id of (Array.isArray(list) ? list : []).map(String).filter(safeKey)) {
       const p = ctx.people.get(id),
         r = own(runs, id),
@@ -353,7 +391,7 @@ export async function runCampaigns({
                   ? "this person's LinkedIn details don't agree"
                   : await rules.refusal(ruleOf(p, k, addressOf(p, "email")), seq);
       if (!x) {
-        wanted.set(k, { id, p, to });
+        if (k && p && to) wanted.set(k, { id, p, to });
         continue;
       }
       if (x !== true) hold(id, x);
@@ -367,7 +405,7 @@ export async function runCampaigns({
     return { wanted, refused };
   }
 
-  async function setStatus(seq, id, /** @type {string} */ to) {
+  async function setStatus(/** @type {string} */ seq, /** @type {string} */ id, /** @type {CampaignStatus} */ to) {
     await messaging.setCampaignStatus({ campaignId: id, status: to });
     n.moved++;
     return to;
@@ -375,16 +413,17 @@ export async function runCampaigns({
 
   /** The status a sequence's campaign must have now, put right at the service: active only while real sending is on, the
       sequence runs with no hold and from the account the campaign was bound to; stopped for a sequence archived or gone; else
-      paused. Any other campaign the service holds for the sequence is stopped. */
+      paused. Any other campaign the service holds for the sequence is stopped.
+      @param {string} seq @returns {Promise<Settled>} */
   async function settle(seq) {
     const s = listed.get(seq) ?? null,
-      runs = own(D0.runs, seq) ?? {},
+      runs = own(D0?.runs, seq) ?? {},
       rec = { ...(own(runs, CAMPAIGN) ?? {}) };
     const theirs = (tagged.get(seq) ?? []).filter(c => c.status !== "stopped");
     const h0 = !cleanup && s?.state === "active" ? holdOf(s, ctx) : null,
       p = rec.pendingCampaign;
     const lost = !rec.campaign && p && theirs.find(c => c.metadata.key === p.key);
-    if (lost && h0 && !h0.why && (p.owner !== String(s.owner) || p.input.accountId !== h0.account)) {
+    if (lost && s && h0 && !h0.why && (p.owner !== String(s.owner) || p.input.accountId !== h0.account)) {
       /* asked for another owner or account than now: stopped below */
       rec.pendingCampaign = null;
       await save(db, seq, one(CAMPAIGN, { pendingCampaign: null }));
@@ -405,9 +444,11 @@ export async function runCampaigns({
       );
     }
     for (const c of theirs) if (c.id !== rec.campaign) await setStatus(seq, c.id, "stopped");
-    const h = h0 && !h0.why ? { ...h0, why: rebound(rec, s, h0) } : h0;
+    const h = s && h0 && !h0.why ? { ...h0, why: rebound(rec, s, h0) } : h0;
+    /** @type {CampaignStatus} */
     const want =
       !s || s.state === "archived" ? "stopped" : live && s.state === "active" && h && !h.why ? "active" : "paused";
+    /** @type {string | null} */
     let status = null;
     if (typeof rec.campaign === "string") {
       status = await messaging.readCampaign({ campaignId: rec.campaign }).then(
@@ -425,18 +466,20 @@ export async function runCampaigns({
   /** Who is in the campaign, read from the service: everyone active there who is no longer wanted (not enrolled, stopped on the
       page, refused by the rules of contact on their profile link, not one person, compared by LinkedIn handle) is taken out; a
       list that cannot be read, or a taking out that fails, keeps the campaign paused. Only while it may run: the campaign
-      made once, resumed, and the people wanted who are not in it at all (never one who ended in it) join. */
+      made once, resumed, and the people wanted who are not in it at all (never one who ended in it) join.
+      @param {string} seq @param {Settled} settled @returns {Promise<void>} */
   async function fill(seq, { s, rec, runs, want, h, status }) {
     if (!s || s.state === "archived") return;
-    const enrolled = (Array.isArray(own(D0.enrolled, seq)) ? own(D0.enrolled, seq) : []).map(String).filter(safeKey),
-      runOf = id => own(runs, id);
-    const holds = new Map(),
-      hold = (id, x) => {
+    const ids = own(D0?.enrolled, seq),
+      enrolled = (Array.isArray(ids) ? ids : []).map(String).filter(safeKey),
+      runOf = (/** @type {string} */ id) => own(runs, id);
+    const /** @type {Map<string, Fields>} */ holds = new Map(),
+      hold = (/** @type {string} */ id, /** @type {Why} */ x) => {
         if (runOf(id)?.held !== x) holds.set(id, { held: x });
         n.held++;
       };
     /* a campaign paused for a failure keeps why on its record, so the screen never shows it running */
-    const pause = async x => {
+    const pause = async (/** @type {Why} */ x) => {
       if (rec.campaign && status !== "paused" && status !== "stopped")
         status = await setStatus(seq, rec.campaign, "paused");
       if (rec.campaign && x) await save(db, seq, one(CAMPAIGN, { status, held: x }));
@@ -445,13 +488,14 @@ export async function runCampaigns({
     const waitWhy =
       s.state !== "active" ? null : want !== "active" ? (h?.why ?? OFF) : status === "stopped" ? STOPPED : null;
     const { wanted, refused } = await wantedOf(seq, D0, hold);
+    /** @type {Map<string | null, { id: string, person: string, active: boolean, done: number, state: string, reason: string | null, joinedAt: string | null }>} */
     let present = new Map();
     /* right before a resume or an add: the records read again, and an active member no longer wanted on them taken out first;
        null when one could not be (the campaign is paused then) */
-    const freshOut = async f => {
+    const freshOut = async (/** @type {{ D: SequencesDoc }} */ f) => {
       const w = await wantedOf(seq, f.D);
       for (const [k, m] of present) {
-        if (!m.active || w.wanted.has(k)) continue;
+        if (!m.active || w.wanted.has(k) || !rec.campaign) continue;
         try {
           await messaging.removePerson({ campaignId: rec.campaign, personId: m.id });
           m.active = false;
@@ -489,6 +533,7 @@ export async function runCampaigns({
         if (k) present.set(k, m);
       }
       /* the run records show the service's list: each member on the record of the person with their handle */
+      /** @type {Map<string, Fields>} */
       const show = new Map();
       for (const id of Object.keys(runs).filter(safeKey).concat(enrolled)) {
         const p = ctx.people.get(id),
@@ -540,17 +585,23 @@ export async function runCampaigns({
        90 days, with the values of the steps' {variables} */
     const used = [...new Set(h.steps.flatMap(x => (x.text ?? "").match(/\{\w+\}/g) ?? []))].map(v => v.slice(1, -1));
     const sector = await sectorOf(db, h.need),
-      joining = [];
+      /** @type {(Wanted & { variables: { [name: string]: string } })[]} */ joining = [];
     /* what a join is asked from: a refusal kept with it waits until the sequence or the person's values change */
-    const askedOf = (to, variables) => keyOf(madeFrom(s), to, variables);
-    const refusedOf = (r, to, variables) => {
+    const askedOf = (/** @type {string} */ to, /** @type {{ [name: string]: string }} */ variables) =>
+      keyOf(madeFrom(s), to, variables);
+    const refusedOf = (
+      /** @type {PersonRun | undefined} */ r,
+      /** @type {string} */ to,
+      /** @type {{ [name: string]: string }} */ variables
+    ) => {
       const f = own(r, "refused");
-      return f && f.of === askedOf(to, variables) && (!f.again || now - Date.parse(f.at) < DAY_MS) ? f.why : null;
+      return f && f.of === askedOf(to, variables) && (!f.again || +now - Date.parse(f.at) < DAY_MS) ? f.why : null;
     };
     for (const w of going) {
       const values = valuesOf(w.p, h.need, sector, h.owner),
         missing = used.filter(k => !values[k]),
         variables = Object.fromEntries(used.map(k => [k, values[k]]));
+      /** @type {Why | null} */
       const x = reachedBy(runOf(w.id))
         ? "already contacted by this sequence"
         : ruleOn(s, 2) && contactedElsewhere(D0, { seq, person: w.id, to: w.to }, now)
@@ -613,6 +664,8 @@ export async function runCampaigns({
         key: pending.key,
         metadata: { install, sequence: seq, key: pending.key }
       });
+      if (!("status" in c))
+        return pause(OFF); /* a dry run: real sending went off since this run began; the ask stays pending */
       Object.assign(rec, {
         campaign: c.id,
         owner: pending.owner,
@@ -648,6 +701,7 @@ export async function runCampaigns({
     if (f.why) return pause(f.why);
     const w = await freshOut(f);
     if (!w) return save(db, seq, holds);
+    /** @type {typeof joining} */
     const go = [];
     for (const j of joining.slice(0, 500)) {
       /* shortcut: the service takes 500 people a call; more join at the next run */
@@ -655,13 +709,13 @@ export async function runCampaigns({
       if (ruleOn(s, 2) && contactedElsewhere(f.D, { seq, person: j.id, to: j.to }, now)) hold(j.id, ELSEWHERE);
       else go.push(j);
     }
-    if (go.length) {
+    if (go.length && rec.campaign) {
       const r = await messaging.addPeople({
         campaignId: rec.campaign,
         people: go.map(({ to, variables }) => ({ person: to, ...(Object.keys(variables).length ? { variables } : {}) }))
       });
       for (const j of go) {
-        const a = (r.added ?? []).find(x => handleOfValue(x.person) === handleOfValue(j.to));
+        const a = (("added" in r ? r.added : null) ?? []).find(x => handleOfValue(x.person) === handleOfValue(j.to));
         if (a) {
           holds.set(j.id, {
             enrolment: a.id ?? null,
@@ -673,8 +727,10 @@ export async function runCampaigns({
           n.joined++;
           continue;
         }
-        const k = (r.skipped ?? []).find(x => handleOfValue(x.person) === handleOfValue(j.to)),
-          m = Object.hasOwn(SKIPPED, k?.reason ?? "") ? SKIPPED[k.reason] : null;
+        const k = (("skipped" in r ? r.skipped : null) ?? []).find(
+            x => handleOfValue(x.person) === handleOfValue(j.to)
+          ),
+          m = Object.hasOwn(SKIPPED, k?.reason ?? "") ? SKIPPED[k?.reason ?? ""] : null;
         console.log(`${LOG} ${seq} ${j.id} not taken: ${k?.reason ?? "no answer"}`);
         if (m?.stop) {
           holds.set(j.id, { stopped: m.stop, held: null, refused: null });
