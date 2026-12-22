@@ -144,11 +144,12 @@ test("the timer of the settings is started with the jobs and calls one in the ru
 });
 
 test("a second start on the same database writes nothing", async () => {
+  // Stopped before the rows are read: a job of the running server may still be writing one.
+  await stopServer(srv.child);
   const before = await q(
     "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
     [MARK]
   );
-  await stopServer(srv.child);
   srv = await start();
   assert.match(srv.output(), /sample data: wrote nothing/, srv.output().slice(-3000));
   const again = await q(

@@ -19,11 +19,9 @@ const base = {
   now,
   timeZone
 };
-const out = (/** @type {string} */ memberId, /** @type {string} */ at) => ({
-  at,
-  direction: /** @type {const} */ ("out"),
-  memberId
-});
+/** @typedef {import("../rank-need.mjs").PersonInput["messages"][number]} Message */
+/** @param {string} memberId @param {string} at @returns {Message} */
+const out = (memberId, at) => ({ at, direction: "out", memberId });
 
 test("T5 only the person at a client is set aside; the colleague message and the long notice are marks on kept rows", () => {
   const people = [
@@ -59,7 +57,7 @@ test("T5 only the person at a client is set aside; the colleague message and the
 });
 
 test("T5b the colleague mark reads the calendar month in the time zone, and never the viewer's own message", () => {
-  const call = (/** @type {any[]} */ messages, nowAt = now) =>
+  const call = (/** @type {Message[]} */ messages, nowAt = now) =>
     colleagueMessageThisMonth({ messages, viewerMemberId: "member-me", now: nowAt, timeZone });
   assert.equal(call([out("member-colleague", "2026-11-28T10:00:00Z")]), null, "last month");
   assert.equal(call([out("member-me", "2026-12-02T10:00:00Z")]), null, "own message");

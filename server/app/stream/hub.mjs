@@ -86,10 +86,11 @@ export function createStreamHub({
   /**
    * Sends one event to every live connection of `personId` and keeps it for a reconnect.
    * @param {string} personId
-   * @param {{ event: string, payload: object }} event  a contract event name (never "heartbeat") and its payload
+   * @param {{ event?: string, payload?: object }} [event]  a contract event name (never "heartbeat") and its payload;
+   *   one left out is refused by the contract check, like every bad event
    * @returns the StreamEvent as sent ({ seq, event, at, to, payload })
    */
-  function publish(personId, { event, payload } = /** @type {any} */ ({})) {
+  function publish(personId, { event, payload } = {}) {
     if (typeof personId !== "string" || personId === "") throw new StreamEventError("publish needs a person id");
     if (event === "heartbeat") throw new StreamEventError("heartbeats are sent by the hub, never published");
     const { p, envelope } = stamp(personId, event, payload);

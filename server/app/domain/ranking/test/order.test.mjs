@@ -28,7 +28,8 @@ const base = {
   now: "2026-12-03T09:00:00Z",
   timeZone: "Europe/Brussels"
 };
-const ids = (/** @type {any[]} */ peopleIn) => rankNeed({ ...base, people: peopleIn }).ranked.map(r => r.personId);
+const ids = (/** @type {import("../rank-need.mjs").PersonInput[]} */ peopleIn) =>
+  rankNeed({ ...base, people: peopleIn }).ranked.map(r => r.personId);
 
 test("T3 the same marks and levels always give the same order, whatever the input order", () => {
   const expected = ["p-a", "p-b", "p-c", "p-d", "p-e", "p-null"];

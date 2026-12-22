@@ -33,9 +33,11 @@ export const UNAVAILABLE_WORDS = "CRM did not answer. Kept here, retry later.";
  */
 export function storeFailure(where, e) {
   if (e instanceof CrmAdapterError) return e;
-  const err = /** @type {{ code?: string, pgCode?: string, message?: string }} */ (e ?? {});
-  console.error(`[crm-sample] ${where} failed: ${err.code ?? "-"} ${err.pgCode ?? ""} ${err.message ?? String(e)}`);
-  if (err.code === "unavailable" || err.code === "not-configured")
-    return new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
+  const err = e !== null && typeof e === "object" ? e : {};
+  const code = "code" in err ? err.code : null;
+  const pgCode = "pgCode" in err ? err.pgCode : null;
+  const message = "message" in err ? err.message : null;
+  console.error(`[crm-sample] ${where} failed: ${code ?? "-"} ${pgCode ?? ""} ${message ?? String(e)}`);
+  if (code === "unavailable" || code === "not-configured") return new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   return new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
 }

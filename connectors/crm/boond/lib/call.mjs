@@ -61,14 +61,15 @@ export async function callCrm({ execute }, action, input) {
   try {
     result = await execute(action, sent);
   } catch (e) {
-    const code = /** @type {{ code?: unknown }} */ (e ?? {}).code;
+    const thrown = e !== null && typeof e === "object" ? e : {};
+    const code = "code" in thrown ? thrown.code : undefined;
     console.error(
-      `${LOG} ${action}: the tool call failed, code ${SAFE_CODES.has(/** @type {any} */ (code)) ? code : "other"}`
+      `${LOG} ${action}: the tool call failed, code ${typeof code === "string" && SAFE_CODES.has(code) ? code : "other"}`
     );
     // The firm's tool client throws "not-found" for an HTTP 404 of the tool endpoint (an id CRM does not hold) and
     // "refused" for a 401 or 403 of that endpoint, which the person cannot fix: it reads as CRM not answering.
     if (code === "not-found") throw new CrmAdapterError("not-found", "CRM does not hold this record.");
-    const message = String(/** @type {{ message?: unknown }} */ (e ?? {}).message ?? "");
+    const message = String(("message" in thrown ? thrown.message : null) ?? "");
     if (code === "unavailable" && NOT_SET_UP_RE.test(message))
       throw new CrmAdapterError("unavailable", message.slice(0, 300));
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);

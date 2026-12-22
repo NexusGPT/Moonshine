@@ -31,8 +31,8 @@ const MARKS = (() => {
     })
   );
 })();
-export const markOf = (/** @type {number} */ i, /** @type {string} */ f) =>
-  MARKS[i][FACTORS.indexOf(/** @type {any} */ (f))];
+export const markOf = (/** @type {number} */ i, /** @type {typeof FACTORS[number]} */ f) =>
+  MARKS[i][FACTORS.indexOf(f)];
 export const personId = (/** @type {string} */ need, /** @type {number} */ i) =>
   `${need}-p${String(i).padStart(2, "0")}`;
 
@@ -132,9 +132,10 @@ export async function serve(db) {
   if (router.report?.failed?.length) throw new Error(`route files failed: ${JSON.stringify(router.report.failed)}`);
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const { port } = /** @type {any} */ (server.address());
+  const at = server.address();
+  if (!at || typeof at === "string") throw new Error("the test server has no port");
   return {
-    base: `http://127.0.0.1:${port}`,
+    base: `http://127.0.0.1:${at.port}`,
     close: () =>
       new Promise(resolve => {
         server.closeAllConnections();
