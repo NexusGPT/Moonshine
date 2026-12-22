@@ -62,12 +62,11 @@ if (!process.argv.includes("--update")) {
       for (const l of errorsOf.get(file) ?? []) console.log(`  ${l}`);
 }
 const says = { types: "every file passes the type check of tsconfig.json; the files listed may only lose errors" };
-process.exit(
-  ratchet({
-    counts,
-    file: BASELINE,
-    command: "node scripts/check-types.mjs",
-    update: process.argv.includes("--update"),
-    says
-  })
-);
+// not process.exit: it cuts a long list short when the output is a pipe
+process.exitCode = ratchet({
+  counts,
+  file: BASELINE,
+  command: "node scripts/check-types.mjs",
+  update: process.argv.includes("--update"),
+  says
+});
