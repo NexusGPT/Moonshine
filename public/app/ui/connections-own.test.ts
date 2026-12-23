@@ -11,6 +11,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
+import { accountCard, messagingService } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +42,7 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   const asked: { url: string; method: string; body: unknown }[] = [],
     opened: string[] = [],
     timers: (() => void)[] = [],
+    steps: string[] = [],
     windows: { card: Card; deps: WindowDeps }[] = [];
   const fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
@@ -57,6 +59,10 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     APP: { redraw() {}, toast: (t: string) => toasts.push(t) },
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
+    accountCard,
+    messagingService,
+    signInNext: () => steps.push("kept"),
+    offerSignIn: async () => steps.push("offered"),
     connectorChoices,
     connectorGroups,
     connectorRow,
@@ -127,6 +133,7 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     asked,
     opened,
     timers,
+    steps,
     windows,
     /* a click on the element whose data-* holds a value, as the page's one listener reads it */
     clickOn: (name: string, value: string) =>
@@ -157,6 +164,7 @@ const own: (state: string, extra?: { [field: string]: unknown }) => Answer =
         stoppedAt: null,
         stopReason: null,
         unipile: { ok: true, missing: [] },
+        ready: true,
         sample: false,
         ...extra
       }
@@ -188,8 +196,67 @@ test("the member's own account: not connected shows Connect, stopped shows Sign 
   assert.match(html, /Needs signing in again/);
   assert.match(html, />Sign in again</);
   html = await drawn(screen(base("connected")));
-  assert.match(html, /Your own account is connected/);
+  assert.match(html, /Messages are sent from your account/);
   assert.doesNotMatch(html, /data-cx-me /);
+});
+
+test("no card while no messaging service signs anyone in: its button could not work. A teammate reads why", async () => {
+  const none = own("not connected", { ready: false });
+  const as = (admin: boolean) =>
+    screen(
+      base("not connected", {
+        "GET /api/v3/connections": () => [200, { cards: [], me: { admin } }],
+        "GET /api/screens/connect-signin?a=li": none
+      })
+    );
+  const admin = await drawn(as(true));
+  assert.doesNotMatch(admin, /data-cx-me/);
+  assert.match(admin, /No connector is connected yet/, "the rest of the page is there");
+  const member = await drawn(as(false));
+  assert.match(member, /Your administrator hasn(’|')t connected messaging yet/);
+  assert.doesNotMatch(member, /data-cx-me /);
+});
+
+test("the card names the service whose page the person signs in on", async () => {
+  const at = async (card: object) =>
+    drawn(
+      screen(
+        base("not connected", {
+          "GET /api/v3/connections": () => [200, { cards: [card], me: { admin: true } }]
+        })
+      )
+    );
+  const real = { ...cardOf("messaging", "Messaging", "invented", "connected"), label: "Harbour: messages and email" };
+  assert.match(await at(real), /You sign in on Harbour(’|'|&#39;)s page: this app never sees your password/);
+  assert.match(await at({ ...real, sample: true }), /You sign in on the messaging service(’|'|&#39;)s page/);
+});
+
+test("messaging just connected: the sign-in is offered next, and also after the reload a new service needs", async () => {
+  const cards = [cardOf("messaging", "Messaging", "practice", "connected", { noAccount: true })];
+  const t = screen(
+    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    NEVER_OPENED()
+  );
+  await drawn(t);
+  t.steps.length = 0;
+  t.clickOn("cxOpen", "messaging/practice");
+  await tick();
+  await tick();
+  await t.windows[0].deps.answered({ result: "failed", changed: false });
+  assert.deepEqual(
+    t.steps.filter(s => s === "kept"),
+    [],
+    "nothing connected"
+  );
+  t.steps.length = 0;
+  await t.windows[0].deps.answered({ result: "connected", changed: false });
+  assert.deepEqual(t.steps, ["kept", "offered"]);
+  t.steps.length = 0;
+  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  assert.deepEqual([t.steps, t.at.reloads], [["kept"], 1], "the page that loads next offers it");
+  const next = screen(base("not connected"));
+  await drawn(next);
+  assert.deepEqual(next.steps, ["offered"]);
 });
 
 test("Connect asks the action for a link with the product only, opens it, and reads the line again until it is connected", async () => {
@@ -235,7 +302,7 @@ test("Connect asks the action for a link with the product only, opens it, and re
   t.timers.shift()?.();
   await tick();
   await tick();
-  assert.match(t.s.html(K), /Your own account is connected/);
+  assert.match(t.s.html(K), /Messages are sent from your account/);
 });
 
 test("a server with no public address says so in plain words; a server not set up for sign-in says so too", async () => {
@@ -348,7 +415,7 @@ test("a failed first read is asked again: by refresh, and by Try again", async (
   assert.match(await drawn(u), /data-cx-me-again/);
   answer = own("connected");
   await u.press("[data-cx-me-again]");
-  assert.match(u.s.html(K), /Your own account is connected/);
+  assert.match(u.s.html(K), /Messages are sent from your account/);
   assert.equal(u.asked.filter(a => a.url.startsWith("/api/screens/connect-signin")).length, 2);
 });
 
@@ -356,7 +423,7 @@ test("a sample row is never shown connected: no connected line, and Connect stay
   const html = await drawn(
     screen(base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) }))
   );
-  assert.doesNotMatch(html, /Your own account is connected/);
+  assert.doesNotMatch(html, /Messages are sent from your account/);
   assert.match(html, />Sample</);
   assert.match(html, /data-cx-me [^>]*>Connect</);
 });

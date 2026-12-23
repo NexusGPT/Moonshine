@@ -7,7 +7,7 @@ import type { Queryable, Rows } from "../../db/database.ts";
 import type { Connection } from "../../../../src/contracts/types.ts";
 import { connectSigninPayloadSchema } from "../../../../src/contracts/screens/api-connections.ts";
 import { LINE_OF, NEEDS_SIGN_IN } from "./constants.ts";
-import { unipileStatus } from "./config.ts";
+import { firstMissingForSignIn, unipileStatus } from "./config.ts";
 
 export const SIGNIN_SQL = `
 select c.id, c.state, c.provider_account_id, c.sample, s.at as stop_at, s.reason as stop_reason
@@ -54,6 +54,7 @@ export async function readConnectSignin(
     stoppedAt: waiting ? (row.stopAt ?? null) : null,
     stopReason: waiting ? (row.stopReason ?? null) : null,
     unipile,
+    ready: own || !firstMissingForSignIn(env),
     sample: row?.sample ?? false
   });
 }

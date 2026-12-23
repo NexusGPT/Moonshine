@@ -51,7 +51,6 @@ export type Per = { [object: string]: Counted | string | undefined };
 export type Progress = Per & { objects?: Per };
 export type Run = { progress?: Progress; state?: string; endedAt?: string; ended_at?: string };
 export type TeamLine = { memberId?: string; id?: string; name?: string; access?: string; inviteEndsAt?: string | null };
-export type MeData = { state: string; sample?: boolean; product?: string; stoppedAt?: string };
 export type MemberAccounts = { network?: boolean; email?: boolean };
 export type Body = {
   ok?: boolean;
@@ -89,6 +88,7 @@ import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
+import { accountCard, messagingService, offerSignIn, signInNext, type MeData, type OwnAccount } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
 export let O01CONN: { refresh(): Promise<AccountRow[]>; accounts(): AccountRow[]; live(kind: string): boolean };
@@ -571,12 +571,14 @@ export function start() {
       const answered = async (a: { result: string; changed: boolean }) => {
         /* another service took the place of c, which may be a sample with no account of its own */
         if (a.result === "connected") await keepOwn(a.changed ? { ...c, noAccount: false } : c, true, "connect");
+        if (a.result === "connected" && c.kind === "messaging") signInNext();
         N.stale ||= a.changed;
         if (readAgain()) return;
         if (a.result === "connected" && APP) APP.toast(`${nameOf(c)}: connected`);
         if (a.result === "unopened") N.says[k] = "Its window could not open here. Try again.";
         await load();
         if (a.result === "failed") return;
+        if (c.kind === "messaging") await nextStep();
         const row = document.querySelector(`[data-cx-open="${CSS.escape(k)}"]`);
         if (row instanceof HTMLElement && !document.querySelector("[data-ck-veil]")) row.focus();
       };
@@ -808,20 +810,14 @@ export function start() {
      every 5 seconds until the account is connected or the link expires. A read that fails forgets the last answer; a failed
      read is asked again by refresh(), by Try again and when the screen is drawn anew. A sample row is never connected.
      Never with nostore=1. ---------- */
-    const ME: {
-      d: MeData | null;
-      failed: boolean;
-      reading: Promise<void> | null;
-      busy: boolean;
-      msg: { ok: boolean; t: string } | null;
-      link: string | null;
-      wait: ReturnType<typeof setTimeout> | 0;
-    } = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: 0 };
-    const ME_STATE: { [state: string]: [string, string] } = {
-      "connected": ["good", "Connected"],
-      "stopped": ["bad", "Needs signing in again"],
-      "out of date": ["bad", "Needs signing in again"],
-      "not connected": ["warn", "Not connected"]
+    const ME: OwnAccount & { reading: Promise<void> | null; wait: ReturnType<typeof setTimeout> | 0 } = {
+      d: null,
+      failed: false,
+      reading: null,
+      busy: false,
+      msg: null,
+      link: null,
+      wait: 0
     };
     const loadMe = () =>
       ME.reading ||
@@ -846,7 +842,7 @@ export function start() {
         () =>
           loadMe().then(() => {
             if (meOn()) {
-              ME.msg = { ok: true, t: "Connected." };
+              ME.msg = null; /* the card says it is connected */
               ME.link = null;
               return redraw();
             }
@@ -855,6 +851,15 @@ export function start() {
         5000
       );
     }
+    /* messaging was connected just now: the person's own sign-in comes next */
+    const nextStep = () =>
+      offerSignIn({
+        kit: windowKit,
+        me: () => loadMe().then(() => ME.d),
+        network: APPSERVICE.networkHead,
+        service: messagingService(cardsNow()),
+        signIn
+      });
     async function signIn() {
       if (ME.busy || !ME.d) return;
       ME.busy = true;
@@ -893,29 +898,6 @@ export function start() {
       followMe(Date.parse(link.expiresAt || "") || Date.now() + 30 * 6e4);
       redraw();
     }
-    function meBlock(K: App) {
-      if (OFFLINE) return "";
-      if (!ME.d && !ME.failed) loadMe();
-      const head = `<div class="o01cx-lab">Your ${K.esc(APPSERVICE.networkHead)} account</div>`;
-      if (!ME.d)
-        return `<section class="o01cx-card" data-cx-me-card>${head}<p class="${ME.failed ? "o01cx-err" : "o01cx-wait"}" role="${ME.failed ? "alert" : "status"}">${ME.failed ? "Your account could not be read here." : "Reading your account…"}</p>${ME.failed ? `<button class="o01cx-btn" data-cx-me-again>Try again</button>` : ""}</section>`;
-      const on = meOn(),
-        smp = !!ME.d.sample,
-        again = !smp && (ME.d.state === "stopped" || ME.d.state === "out of date");
-      const s = smp ? ["warn", "Sample"] : ME_STATE[ME.d.state] || ["warn", cap1(ME.d.state)];
-      const line = on
-        ? "Your own account is connected: sends go from it."
-        : smp
-          ? "A sample account is drawn here: connect your own to send from it."
-          : again
-            ? `It stopped${ME.d.stoppedAt ? " at " + when(ME.d.stoppedAt) : ""}. Sign in again to send from it.`
-            : "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.";
-      return `<section class="o01cx-card" data-cx-me-card><div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>Your ${K.esc(APPSERVICE.networkHead)} account</b></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
-      <p class="o01cx-why">${K.esc(line)}</p>
-      ${on ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
-      ${ME.msg ? `<p class="o01cx-msg ${ME.msg.ok ? "ok" : "no"}" role="status">${K.esc(ME.msg.t)}</p>` : ""}</section>`;
-    }
-
     /* ---------- drawing ---------- */
     const when = (v: string | null | undefined) => {
       const d = v ? new Date(v) : null;
@@ -1030,7 +1012,9 @@ export function start() {
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.label || sel.c.name)}</small></aside>` : ""}</section></div>`;
     }
     function page(K: App) {
-      if (!N.cards)
+      const me = OFFLINE || ME.d || ME.failed;
+      if (!me) loadMe();
+      if (!N.cards || !me)
         return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
       const cards = cardsNow();
       const tabs = `<div class="o01cx-tabs" role="tablist" aria-label="Connections">${[
@@ -1051,7 +1035,7 @@ export function start() {
         <button class="o01cx-btn" data-cx-all ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       <div class="o01cx-cols"><div class="o01cx-left">
-        ${meBlock(K)}
+        ${OFFLINE ? "" : accountCard(K, ME, { admin: N.me?.admin !== false, network: APPSERVICE.networkHead, cards, when })}
         ${connectorGroups(K, cards, c => row(K, c))}
       </div>${right(K, cards)}</div></div>`;
     }
@@ -1071,7 +1055,7 @@ export function start() {
         if (N.stale) setTimeout(readAgain);
         if (!N.asked) {
           N.asked = true;
-          load();
+          load().then(nextStep);
         }
         return page(K);
       },
