@@ -1,7 +1,7 @@
 /* Test harness of the found store. Each test file makes its OWN scratch database, app_found_scratch_<process id>_<n>, on the local
-   Postgres and drops it at the end, the way the CRM copy's tests do (server/app/crm-copy/tests/scratch-db.mjs): the maintenance
+   Postgres and drops it at the end, the way the CRM copy's tests do (server/app/crm-copy/tests/scratch-db.ts): the maintenance
    database "postgres" is connected only to create and to drop it by its exact name. No other database is opened, read or changed, so
-   migrations.test.mjs and seed.test.mjs never see these tables. The schema comes from the REAL statements: the app's start statement for
+   migrations.test.ts and seed.test.ts never see these tables. The schema comes from the REAL statements: the app's start statement for
    app_state and the CRM copy (crm-copy/schema.ts STATE_SQL, CRM_COPY_SQL) and this module's ensureFoundSchema.
    The server: the one DATABASE_URL names (server/app/db/test-server.ts). Invented people only. */
 

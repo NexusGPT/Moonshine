@@ -8,7 +8,7 @@
      readSentence({ text, identified?, session?, language? })   -> { source, fields, identified, session }
                                                                    (optional; the core route POST /api/v3/autocomplete asks it)
      connect.test({ key? })                                     -> { state: "connected" } | { state: "failed", reason }
-   Tested on recorded, invented replies (recorded/replies.json) and a stand-in on 127.0.0.1: ai-autocomplete.test.mjs. */
+   Tested on recorded, invented replies (recorded/replies.json) and a stand-in on 127.0.0.1: ai-autocomplete.test.ts. */
 
 import { createClient } from "./lib/autocomplete.ts";
 

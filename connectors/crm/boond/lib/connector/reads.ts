@@ -1,5 +1,5 @@
 /* The five functions of the CRM contract (server/connectors/contracts/crm.ts) on the seed's reads of this folder
-   (../v3/*.mjs, ../call.ts: one page of at most MAX_ROWS rows a call, the error mapping, log lines without a body).
+   (../v3/*.ts, ../call.ts: one page of at most MAX_ROWS rows a call, the error mapping, log lines without a body).
    Each function takes deps { execute, now, signal } and answers the contract's shape; a failure is a ConnectorError
    with a word of server/connectors/errors.ts.
 

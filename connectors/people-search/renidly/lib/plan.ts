@@ -104,7 +104,7 @@ export const languageName = (v: unknown) => LANGUAGE_OF.get(fold(v)) ?? String(v
 /* Keyed by the folded name. */
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { moduleAsScript } from "../../../../scripts/lib/module-as-script.mjs";
+import { moduleAsScript } from "../../../../scripts/lib/module-as-script.ts";
 export const LI_PLACES_FILE = new URL("../../../../public/app/ui/li-places.js", import.meta.url);
 function readPlaces(): { cc: string; names: Map<string, string> } {
   try {

@@ -95,7 +95,7 @@ export const PAGE = 100;
 export const READ_PAGES = 20;
 /* the most a LinkedIn account sends a day at the service (its account answer's daily_limit and message_daily_limit) */
 const MOST = { invitations: 29, messages: 100 };
-/* [id, label] pairs, the dry-run connector's ids: scripts/check-policies.mjs (service-names) reads each `label: "..."` of an
+/* [id, label] pairs, the dry-run connector's ids: scripts/check-policies.ts (service-names) reads each `label: "..."` of an
    index.mjs as a service's name, and the page draws a phrase as its neutral words */
 export const CHANNELS = Object.freeze(
   [

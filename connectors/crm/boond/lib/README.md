@@ -68,7 +68,7 @@ When the firm's tool client says a setting is missing, it throws `unavailable` w
 ## Tests
 
 - Contract test, both adapters:
-  - Real: `CRM_HARNESS="$PWD/server/app/adapters/crm/tests/harness-real.mjs" node --test server/app/adapters/crm-sample/tests/contract.test.mjs`
-  - Sample: `DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/adapters/crm-sample/tests/contract.test.mjs`
-- Tests of this adapter only: `node --test server/app/adapters/crm/tests/real.test.mjs`.
-- Fixtures are in `tests/fake-crm.mjs`. Every name, unit and date in them is invented.
+  - Real: `CRM_HARNESS="$PWD/server/app/adapters/crm/tests/harness-real.mjs" node --test server/app/adapters/crm-sample/tests/contract.test.ts`
+  - Sample: `DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/adapters/crm-sample/tests/contract.test.ts`
+- Tests of this adapter only: `node --test server/app/adapters/crm/tests/real.test.ts`.
+- Fixtures are in `tests/fake-crm.ts`. Every name, unit and date in them is invented.

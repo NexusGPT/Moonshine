@@ -21,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.ts";
 
-/* The four channels, [id, label]. Written as pairs: scripts/check-policies.mjs (service-names) reads each
+/* The four channels, [id, label]. Written as pairs: scripts/check-policies.ts (service-names) reads each
    `label: "..."` of an index.mjs as the name of an outside service, and these labels are plain words of the screens.
    The ids are the page's (public/app/ui/words.js reads "network" and "email"); a label written as a phrase ("a ...", "an ...")
    is read by the page as no name, so the screens draw their neutral words. */

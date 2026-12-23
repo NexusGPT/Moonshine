@@ -1,0 +1,5 @@
+/* The company-logos contract tests (server/connectors/contracts/company-logos.ts) on the connector CONNECTOR names, else the fixture.
+   Run: node --test server/connectors/contract-tests/company-logos.test.ts   (CONNECTOR=<name> for another connector) */
+import { kindTests } from "./_kind-test.ts";
+
+kindTests("company-logos", [["company-logos-wrong-shape", "find", "find() answered a wrong shape: expected"]]);

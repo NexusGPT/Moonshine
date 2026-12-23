@@ -5,8 +5,8 @@
                      Unset: the one folder there that has lib/select.ts. None or more than one: an error that
                      says to set CRM_CONNECTOR.
 
-   A community connector keeps the same file layout (lib/select.ts, lib/constants.ts, lib/v3/*.mjs,
-   lib/nexus/*.mjs) and the same exported names. Tests load a connector's test helpers with crmConnectorUrl(). */
+   A community connector keeps the same file layout (lib/select.ts, lib/constants.ts, lib/v3/*.ts,
+   lib/nexus/*.ts) and the same exported names. Tests load a connector's test helpers with crmConnectorUrl(). */
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,7 @@ export function crmConnectorName(env = process.env) {
   return found[0];
 }
 
-/** The file URL of a file of the CRM connector, from its folder (for example "lib/v3/tests/fake-v3.mjs"). */
+/** The file URL of a file of the CRM connector, from its folder (for example "lib/v3/tests/fake-v3.ts"). */
 export const crmConnectorUrl = (rel: string) => new URL(`./${crmConnectorName()}/${rel}`, CRM_DIR).href;
 
 const load = (rel: string) => import(crmConnectorUrl(rel));

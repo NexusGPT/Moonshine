@@ -1,4 +1,4 @@
-# Test settings of server/app/identity/tests/start.test.mjs (invented data): the shipped file with sign-in: local.
+# Test settings of server/app/identity/tests/start.test.ts (invented data): the shipped file with sign-in: local.
 #
 # Restart to apply: the app reads this file when it starts (pnpm run up).
 # Check it: node server/settings/check.ts

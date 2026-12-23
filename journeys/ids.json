@@ -1,5 +1,5 @@
 {
-  "note": "Record numbers a journey test may use. Each test file owns one range and takes its numbers with ids.next() (journeys/lib/ids.mjs): no two files can hand out the same number. A seam spec adds its own entry under 'seams' (see journeys/seams/README.md). Check: node journeys/lib/ids-check.mjs",
+  "note": "Record numbers a journey test may use. Each test file owns one range and takes its numbers with ids.next() (journeys/lib/ids.ts): no two files can hand out the same number. A seam spec adds its own entry under 'seams' (see journeys/seams/README.md). Check: node journeys/lib/ids-check.ts",
   "size": 10000,
   "ranges": {
     "SELF": {
@@ -10,182 +10,182 @@
     "J1": {
       "from": 1010000,
       "to": 1019999,
-      "owner": "journeys/specs/J1.spec.mjs"
+      "owner": "journeys/specs/J1.spec.ts"
     },
     "J2": {
       "from": 1020000,
       "to": 1029999,
-      "owner": "journeys/specs/J2.spec.mjs"
+      "owner": "journeys/specs/J2.spec.ts"
     },
     "J3": {
       "from": 1030000,
       "to": 1039999,
-      "owner": "journeys/specs/J3.spec.mjs"
+      "owner": "journeys/specs/J3.spec.ts"
     },
     "J4": {
       "from": 1040000,
       "to": 1049999,
-      "owner": "journeys/specs/J4.spec.mjs"
+      "owner": "journeys/specs/J4.spec.ts"
     },
     "J5": {
       "from": 1050000,
       "to": 1059999,
-      "owner": "journeys/specs/J5.spec.mjs"
+      "owner": "journeys/specs/J5.spec.ts"
     },
     "J6": {
       "from": 1060000,
       "to": 1069999,
-      "owner": "journeys/specs/J6.spec.mjs"
+      "owner": "journeys/specs/J6.spec.ts"
     },
     "J7": {
       "from": 1070000,
       "to": 1079999,
-      "owner": "journeys/specs/J7.spec.mjs"
+      "owner": "journeys/specs/J7.spec.ts"
     },
     "J8": {
       "from": 1080000,
       "to": 1089999,
-      "owner": "journeys/specs/J8.spec.mjs"
+      "owner": "journeys/specs/J8.spec.ts"
     },
     "J9": {
       "from": 1090000,
       "to": 1099999,
-      "owner": "journeys/specs/J9.spec.mjs"
+      "owner": "journeys/specs/J9.spec.ts"
     },
     "J10": {
       "from": 1100000,
       "to": 1109999,
-      "owner": "journeys/specs/J10.spec.mjs"
+      "owner": "journeys/specs/J10.spec.ts"
     },
     "J11": {
       "from": 1110000,
       "to": 1119999,
-      "owner": "journeys/specs/J11.spec.mjs"
+      "owner": "journeys/specs/J11.spec.ts"
     },
     "J12": {
       "from": 1120000,
       "to": 1129999,
-      "owner": "journeys/specs/J12.spec.mjs"
+      "owner": "journeys/specs/J12.spec.ts"
     },
     "J13": {
       "from": 1130000,
       "to": 1139999,
-      "owner": "journeys/specs/J13.spec.mjs"
+      "owner": "journeys/specs/J13.spec.ts"
     },
     "J14": {
       "from": 1140000,
       "to": 1149999,
-      "owner": "journeys/specs/J14.spec.mjs"
+      "owner": "journeys/specs/J14.spec.ts"
     },
     "J15": {
       "from": 1150000,
       "to": 1159999,
-      "owner": "journeys/specs/J15.spec.mjs"
+      "owner": "journeys/specs/J15.spec.ts"
     },
     "J16": {
       "from": 1160000,
       "to": 1169999,
-      "owner": "journeys/specs/J16.spec.mjs"
+      "owner": "journeys/specs/J16.spec.ts"
     },
     "J17": {
       "from": 1170000,
       "to": 1179999,
-      "owner": "journeys/specs/J17.spec.mjs"
+      "owner": "journeys/specs/J17.spec.ts"
     },
     "J18": {
       "from": 1180000,
       "to": 1189999,
-      "owner": "journeys/specs/J18.spec.mjs"
+      "owner": "journeys/specs/J18.spec.ts"
     },
     "J19": {
       "from": 1190000,
       "to": 1199999,
-      "owner": "journeys/specs/J19.spec.mjs"
+      "owner": "journeys/specs/J19.spec.ts"
     },
     "J20": {
       "from": 1200000,
       "to": 1209999,
-      "owner": "journeys/specs/J20.spec.mjs"
+      "owner": "journeys/specs/J20.spec.ts"
     },
     "J21": {
       "from": 1210000,
       "to": 1219999,
-      "owner": "journeys/specs/J21.spec.mjs"
+      "owner": "journeys/specs/J21.spec.ts"
     },
     "J22": {
       "from": 1220000,
       "to": 1229999,
-      "owner": "journeys/specs/J22.spec.mjs"
+      "owner": "journeys/specs/J22.spec.ts"
     },
     "J23": {
       "from": 1230000,
       "to": 1239999,
-      "owner": "journeys/specs/J23.spec.mjs"
+      "owner": "journeys/specs/J23.spec.ts"
     },
     "J24": {
       "from": 1240000,
       "to": 1249999,
-      "owner": "journeys/specs/J24.spec.mjs"
+      "owner": "journeys/specs/J24.spec.ts"
     },
     "J25": {
       "from": 1250000,
       "to": 1259999,
-      "owner": "journeys/specs/J25.spec.mjs"
+      "owner": "journeys/specs/J25.spec.ts"
     },
     "J26": {
       "from": 1260000,
       "to": 1269999,
-      "owner": "journeys/specs/J26.spec.mjs"
+      "owner": "journeys/specs/J26.spec.ts"
     },
     "J28": {
       "from": 1280000,
       "to": 1289999,
-      "owner": "journeys/specs/J28.spec.mjs"
+      "owner": "journeys/specs/J28.spec.ts"
     },
     "J29": {
       "from": 1290000,
       "to": 1299999,
-      "owner": "journeys/specs/J29.spec.mjs"
+      "owner": "journeys/specs/J29.spec.ts"
     },
     "J30": {
       "from": 1300000,
       "to": 1309999,
-      "owner": "journeys/specs/J30.spec.mjs"
+      "owner": "journeys/specs/J30.spec.ts"
     },
     "J31": {
       "from": 1310000,
       "to": 1319999,
-      "owner": "journeys/specs/J31.spec.mjs"
+      "owner": "journeys/specs/J31.spec.ts"
     },
     "J32": {
       "from": 1320000,
       "to": 1329999,
-      "owner": "journeys/specs/J32.spec.mjs"
+      "owner": "journeys/specs/J32.spec.ts"
     },
     "J33": {
       "from": 1330000,
       "to": 1339999,
-      "owner": "journeys/specs/J33.spec.mjs"
+      "owner": "journeys/specs/J33.spec.ts"
     },
     "J34": {
       "from": 1340000,
       "to": 1349999,
-      "owner": "journeys/specs/J34.spec.mjs"
+      "owner": "journeys/specs/J34.spec.ts"
     },
     "J35": {
       "from": 1350000,
       "to": 1359999,
-      "owner": "journeys/specs/J35.spec.mjs"
+      "owner": "journeys/specs/J35.spec.ts"
     },
     "J36": {
       "from": 1360000,
       "to": 1369999,
-      "owner": "journeys/specs/J36.spec.mjs"
+      "owner": "journeys/specs/J36.spec.ts"
     },
     "J37": {
       "from": 1370000,
       "to": 1379999,
-      "owner": "journeys/specs/J37.spec.mjs"
+      "owner": "journeys/specs/J37.spec.ts"
     }
   },
   "seams": {}

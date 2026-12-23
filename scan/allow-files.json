@@ -36,7 +36,7 @@
       "reason": "The cut's reword rules: each pattern names a phrase about the build's owner or lead that the cut removes from the copied files; the product files hold none."
     },
     {
-      "file": "scripts/cut/scrub.test.mjs",
+      "file": "scripts/cut/scrub.test.ts",
       "classes": ["owner and lead quotes"],
       "reason": "Planted inputs of the reword test (a build note that the test shows is removed)."
     },
@@ -56,7 +56,7 @@
       "reason": "The cut's own tooling: the rulings it applies, each with its reason. scripts/cut/** is not part of the public export."
     },
     {
-      "file": "server/app/usecases/settings/tests/alert-hold.test.mjs",
+      "file": "server/app/usecases/settings/tests/alert-hold.test.ts",
       "classes": ["owner and lead quotes"],
       "reason": "The date in a test title is the test's own data (the night the clocks change), not a build note."
     },

@@ -308,7 +308,7 @@ export function start() {
       keepP.forEach(p => K.P.push(p));
     } /* K.P is the kit's D.people: emptied in place of its invented people */
     /* The sample agency's own people (the seed's lines of "data": id "sample-<n>" with a roster id) and its need (marked seed "sample" by
-     scripts/seed-sample.mjs) show only while the settings name the sample CRM connector. Under another CRM they are kept aside: shown in
+     scripts/seed-sample.ts) show only while the settings name the sample CRM connector. Under another CRM they are kept aside: shown in
      no list, the people written back as read at every save of "data" (SASIDE, added by the people list's toJSON), never deleted. */
     const sampleP = (/** @type {Person} */ p) =>
         !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string",

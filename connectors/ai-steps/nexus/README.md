@@ -50,6 +50,6 @@ words. A step whose `NEXUS_TASK_<STEP>` is set is kept. Each creation body:
 
 ## Test it
 
-`node --test connectors/ai-steps/nexus/nexus.test.mjs` runs everything against the stand-in
-`server/ai/fixtures/task-api-stub.mjs` on 127.0.0.1, which answers the addresses above and 404 on any other.
+`node --test connectors/ai-steps/nexus/nexus.test.ts` runs everything against the stand-in
+`server/ai/fixtures/task-api-stub.ts` on 127.0.0.1, which answers the addresses above and 404 on any other.
 `node connectors/ai-steps/nexus/cases-on-stub.ts <step>` runs one step's cases on the stand-in.

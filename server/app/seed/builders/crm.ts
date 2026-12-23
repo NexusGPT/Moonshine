@@ -1,6 +1,6 @@
 /* Sample CRM records: the 4 bench consultants and 3 past candidates of the cast C6
    (journeys/fixtures/app/crm-sample.json), held here as well because the hosted image ships no
-   journeys/ folder. seed.test.mjs fails when the two drift apart. CRM rows are sample: true only. */
+   journeys/ folder. seed.test.ts fails when the two drift apart. CRM rows are sample: true only. */
 
 import { row } from "../rows.ts";
 

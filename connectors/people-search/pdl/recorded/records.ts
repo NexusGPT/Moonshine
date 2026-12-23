@@ -1,7 +1,7 @@
 /* Recorded replies of the People Data Labs connector: the person records the stand-in (../lib/stand-in.ts) answers,
    written by hand in the vendor's record shape (lower case, as the vendor answers). Invented data: every person is one
    of sample/invented-names.json "people", every company and school one of its "names" (recorded/names.json lists them
-   for scripts/check-invented.mjs). Nothing here was recorded from a live call. The private part (gender, birth date,
+   for scripts/check-invented.ts). Nothing here was recorded from a live call. The private part (gender, birth date,
    e-mail, phone) is the vendor's withheld mark `true`: no value of it is kept. */
 
 const withheld = {

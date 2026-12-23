@@ -1,9 +1,9 @@
 /* The fixture AI runner (invented test connector): a runner of the "direct" kind. It sends the step's prompt and
-   input to a chat interface and reads the answer as JSON. The chat is the stub of server/ai/fixtures/chat-stub.mjs
+   input to a chat interface and reads the answer as JSON. The chat is the stub of server/ai/fixtures/chat-stub.ts
    unless the create function is given another one ({ chat }); it never calls an outside service. */
 
 /** @import { AiStepsConnector } from "../../contracts/ai-steps.ts" */
-import { createChatStub } from "../../../ai/fixtures/chat-stub.mjs";
+import { createChatStub } from "../../../ai/fixtures/chat-stub.ts";
 
 /** @param {{ chat?: ReturnType<typeof createChatStub> }} [opts] @returns {AiStepsConnector} */
 export function createFixtureRunner({ chat = createChatStub() } = {}) {

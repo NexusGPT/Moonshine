@@ -31,7 +31,7 @@ const { output, sample } = await runStep("read-need", { text });
   contract; a wrong shape throws `StepError`).
 - The caller never names a runner, a model, a task id or a key: they are settings. A page shows `sample: true` with
   the sample-answer line (`AiBadge.place`).
-- The core imports no file of `connectors/_lib/nexus-client/`: `node scripts/check-policies.mjs --rule core-nexus`
+- The core imports no file of `connectors/_lib/nexus-client/`: `node scripts/check-policies.ts --rule core-nexus`
   lists every place that still does (it is red until the core lanes have moved their calls to `runStep`).
 
 ## The runners
@@ -82,6 +82,6 @@ Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm ru
 ## Fixtures for the runner and step lanes
 
 - `server/ai/fixtures/fixture-echo/`: a step folder (three cases).
-- `server/ai/fixtures/chat-stub.mjs`: the common chat interface, `complete({ model, messages })` -> `{ content }`, with invented answers.
-- `server/ai/fixtures/task-api-stub.mjs`: the Nexus task API on 127.0.0.1 (`/api/public/v1/skills/tasks`, header `api-key`), with invented answers; any other address answers 404.
+- `server/ai/fixtures/chat-stub.ts`: the common chat interface, `complete({ model, messages })` -> `{ content }`, with invented answers.
+- `server/ai/fixtures/task-api-stub.ts`: the Nexus task API on 127.0.0.1 (`/api/public/v1/skills/tasks`, header `api-key`), with invented answers; any other address answers 404.
 - `server/connectors/fixtures/ai-steps/`: a runner of the direct kind over the chat stub: `pnpm run cases fixture-echo --runner fixture` prints "3 of 3 pass".

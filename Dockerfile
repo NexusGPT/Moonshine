@@ -1,4 +1,4 @@
-# The Moonshine app: Node and the app's own files. scripts/up.mjs (pnpm run up) builds it and starts it beside a
+# The Moonshine app: Node and the app's own files. scripts/up.ts (pnpm run up) builds it and starts it beside a
 # Postgres (docker-compose.yml); the secrets come from .env at start, never from the image.
 FROM node:24.22.2-bookworm-slim
 

@@ -1,7 +1,7 @@
 /* The Nexus AI runner: it runs one AI step as one Nexus AI task. The task of each step is made once from the step's
    folder by `pnpm run setup:nexus-ai` (setup.ts), which prints the NEXUS_TASK_<STEP> lines to set; then run() sends
    only the input: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute { input }, header "api-key" (the
-   stand-in: server/ai/fixtures/task-api-stub.mjs), and answers the task's output with sample: false. A model named
+   stand-in: server/ai/fixtures/task-api-stub.ts), and answers the task's output with sample: false. A model named
    for the step in the settings file (ai_steps.<step>.model) goes in modelOverride { modelName, modelProvider }, the
    provider from connector_settings.ai-steps.nexus.model_provider. The address and the key come from the environment
    (client.ts); the key typed in Connections is tested by connect.test({ key }) on GET /skills/tasks?limit=1.

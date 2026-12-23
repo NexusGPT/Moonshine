@@ -18,7 +18,7 @@ crm: sample
 | `data/positionings.json` | a person put forward on a need: proposed, interview, placed or refused |
 | `data/actions.json` | calls, mails, meetings and notes about a person |
 
-Every name, company, e-mail and text is invented (`node scripts/check-invented.mjs connectors/crm/sample`). No file has a gender, a birth date, an age or a picture.
+Every name, company, e-mail and text is invented (`node scripts/check-invented.ts connectors/crm/sample`). No file has a gender, a birth date, an age or a picture.
 
 ## What it answers
 
@@ -33,8 +33,8 @@ Every name, company, e-mail and text is invented (`node scripts/check-invented.m
 
 ```sh
 pnpm run test:connector crm sample          # the kind's contract tests: ends with "all pass"
-node --test connectors/crm/sample/sample.test.mjs
-node scripts/check-invented.mjs connectors/crm/sample
+node --test connectors/crm/sample/sample.test.ts
+node scripts/check-invented.ts connectors/crm/sample
 ```
 
 No database and no network are needed.

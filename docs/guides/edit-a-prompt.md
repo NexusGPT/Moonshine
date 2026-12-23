@@ -11,7 +11,7 @@ Every AI step is a folder `ai-steps/<step>/`. There are nine: `read-need`, `writ
 | `output.schema.json` | the JSON schema of the output |
 | `cases/*.json` | one case per file: `{ "input": {...}, "expected": {...} }` |
 
-Check a folder without running anything: `node scripts/cases.mjs --check-folder <step>` prints one line per format and per case, then for example `read-need: folder ok, 7 of 7 cases hold`. The full rules are in [docs/ai-steps.md](../ai-steps.md).
+Check a folder without running anything: `node scripts/cases.ts --check-folder <step>` prints one line per format and per case, then for example `read-need: folder ok, 7 of 7 cases hold`. The full rules are in [docs/ai-steps.md](../ai-steps.md).
 
 ## Change a prompt
 

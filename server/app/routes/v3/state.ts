@@ -202,7 +202,7 @@ const stable = (v: unknown) =>
     sequences job's plans are made from them (schedule/sequences.ts and sequence-campaigns.ts madeFrom, with the owner).
     The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
     owner's values; in campaign mode the campaign's name stays inside the team's own account at the service, which fills a
-    step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.mjs)
+    step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.ts)
     fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
 export function keepSequences(value: unknown, stored: unknown, writer: string | null | undefined) {
