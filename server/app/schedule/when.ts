@@ -81,7 +81,7 @@ export const closingPassed = (closes: unknown, now: Date) => {
 export function searchDue(
   f: import("./stored-docs.ts").Schedule | null | undefined,
   { since, now, anchor }: { since?: Date | null; now?: Date; anchor?: Date | null } = {}
-) {
+): Date | null {
   if (!f || typeof f !== "object" || !valid(now)) return null;
   const start = f.first ? new Date(f.first) : null;
   if (valid(start) && !(valid(since) && since >= start))

@@ -696,7 +696,8 @@ export function start() {
         else X.searches.push(it);
         S.dsig = null;
         /* asked by its scheduled runs as the first run asks it: read once the search has its place in the list */
-        if (XR && S.srch) it.ask = reqOf(lcFields(S.srch).f, X.searches.indexOf(it), S.place || "").criteria;
+        if (XR && S.srch)
+          Object.assign(it, { ask: reqOf(lcFields(S.srch).f, X.searches.indexOf(it), S.place || "").criteria });
         X.save("searches");
         S.madeAt = di >= 0 ? di : X.searches.length - 1;
         if (rd) X.save("needs");
@@ -1752,14 +1753,13 @@ export function start() {
       return k === 0 ? `Today, ${DN[d.getDay()]}` : k === 1 ? `Tomorrow, ${DN[d.getDay()]}` : DN[d.getDay()];
     }; /* the tile's calendar mark holds the month and the date */
     const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    const isoDay = (d: Date) => d.toLocaleDateString("en-CA");
     /* the schedule set here, as the Searches screen and the server's searches job read it */
     function schedNow(): Sched {
       const tomorrow = dayAhead(1, 7),
         now = S.first === "now";
       if (!S.rep) {
         const d = now ? new Date() : tomorrow;
-        return { rep: "once", n: 1, date: isoDay(d), at: hm(d) };
+        return { rep: "once", n: 1, date: d.toLocaleDateString("en-CA"), at: hm(d) };
       }
       const days = [...S.days].map(d => (d + 6) % 7).sort(),
         some = S.unit !== "month" && days.length < 7,
@@ -1770,16 +1770,16 @@ export function start() {
         at: S.unit === "hour" ? "07:00" : S.time,
         ...(week ? { days } : some ? { only: days } : {}),
         ...(S.unit === "month" ? { dom: new Date().getDate() } : {}),
-        ...(now ? {} : { first: `${isoDay(tomorrow)}T07:00` }),
+        ...(now ? {} : { first: `${tomorrow.toLocaleDateString("en-CA")}T07:00` }),
         ...(S.until === "close" ? { until: "close" } : {})
       };
     }
     function runs() {
-      const end =
-          S.until === "close" && !(XR && !S.closes) ? (XR ? new Date(S.closes + "T23:59") : sampleClose()) : null,
-        now = new Date(),
+      const now = new Date(),
         first = S.first === "now" ? now : dayAhead(1, 7),
-        list = [first, ...nextDates(schedNow(), 400, now).filter(t => t > first && (!end || t <= end))].slice(0, 400);
+        close = XR ? S.closes && new Date(S.closes + "T23:59") : sampleClose(),
+        next = nextDates(schedNow(), 400, now).filter(t => t > first && !(S.until === "close" && close && t > close)),
+        list = [first, ...next].slice(0, 400);
       return { list, more: list.length };
     }
     const UNITL: { [unit: string]: string } = { hour: "hour", day: "day", week: "week", month: "month" };
