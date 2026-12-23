@@ -3,7 +3,6 @@
 //   nkey (reason.ts), nkey(K) and keyN (screen-need.ts, the calibration keys), keyOf (screen-dash.ts).
 // The migration is the one data.ts runs at load (store.ts uid() on each need with no uid), on a list WITH `id` on some needs and one WITHOUT any.
 // Check: every reader gives every need the same key before and after. Last line "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";

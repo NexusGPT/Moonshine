@@ -6,7 +6,6 @@
 // real database.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";

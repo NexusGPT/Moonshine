@@ -98,7 +98,7 @@
     "connectors/messaging/unipile/connect-window.js": 2,
     "connectors/messaging/unipile/lib/client.ts": 2,
     "connectors/people-search/nexus-similar/lib/linkdapi.test.ts": 1,
-    "connectors/people-search/renidly/lib/plan.ts": 18,
+    "connectors/people-search/renidly/lib/plan.ts": 17,
     "connectors/people-search/renidly/lib/run.ts": 4,
     "journeys/lib/self-test/plant-doc.spec.ts": 1,
     "journeys/seed-drives/_vendor-live/drive-pdl-store.mjs": 18,

@@ -8,7 +8,6 @@
 // rename or edit lost (a field both sides changed is a conflict: this page's value wins, as for any field). Then the judge's named cases and the
 // two-page save paths (no base, two old lists racing on uids, a pointer written in the new numbering, an item equal to one of the page's own).
 // the judge's S5a to S5f as fixed cases, and random runs where old-code tabs save at any moment (before, between and after new pages' load and step).
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
