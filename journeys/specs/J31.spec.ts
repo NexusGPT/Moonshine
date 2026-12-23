@@ -654,7 +654,9 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     await expect(page.locator("#f h1"), msg).toBeVisible();
     expect(OUTSIDE_NAMES.exec(await page.locator("body").innerText())?.[0] ?? "", msg).toBe("");
     const html = await page.content();
-    expect(/https?:\/\/(?!127\.0\.0\.1|localhost|www\.w3\.org)[^\s"')]*/.exec(html)?.[0] ?? "", msg).toBe("");
+    // the footer's links to this repository's own pages are opened by a person, never by the page
+    const away = /https?:\/\/(?!127\.0\.0\.1|localhost|www\.w3\.org|github\.com\/NexusGPT\/moonshine\/blob\/)[^\s"')]*/;
+    expect(away.exec(html)?.[0] ?? "", msg).toBe("");
     expect(outside, `${msg} (requests aborted)`).toBe(0);
     expect(
       [...scripts].filter(([, asked]) => asked.size > 1).map(([file]) => file),
