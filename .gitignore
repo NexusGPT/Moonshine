@@ -10,3 +10,5 @@ tracker-*.txt
 live-prompts.md
 docs/PROCESS-LOG.jsonl
 tracker-*.tsv
+# the screens built by Vite
+dist/

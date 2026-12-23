@@ -48,7 +48,7 @@ createdb moonshine
 DATABASE_URL=postgres://localhost:5432/moonshine pnpm start
 ```
 
-The first start applies the database steps, writes the sample agency into the empty database and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C. Its log names only the database statements that fail or are slow; `MOONSHINE_SQL_LOG=1` writes them all.
+`pnpm start` builds the screens with Vite, then starts the app. The first start applies the database steps, writes the sample agency into the empty database and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C. Its log names only the database statements that fail or are slow; `MOONSHINE_SQL_LOG=1` writes them all.
 
 Then open `http://127.0.0.1:4000` (or the port you set). The Welcome screen opens. Create the first account (a password of 10 characters or more), name your team, and the app opens. If you leave in between, sign in with that account and the team step comes back. The sample agency holds one client, one need and ten invented people.
 
@@ -180,7 +180,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## Where things are
 
-- `public/app/`: the screens, plain JavaScript and CSS.
+- `public/app/`: the screens, plain JavaScript and CSS, built into `dist/` by Vite (`vite.config.ts`). To change them, run `pnpm run dev` beside a running app: the page updates as you save.
 - `server/server.ts`: the server's start. `server/app/`: the core, its routes and its database steps.
 - `server/connectors/`: the contract of each connector kind, its contract tests and the invented `fixture` connectors.
 - `server/ai/step.ts`: reads an AI step's folder and hands it to the runner the settings name.
