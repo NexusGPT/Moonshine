@@ -201,7 +201,7 @@ test("3: with no CRM setting, rows planted in the copy's tables (people, a clien
     ["person/files", "GET", "/api/v3/copy/person/files", {}, "person=candidate:9001", "cv_invented_9001.pdf"],
     ["person/file", "GET", "/api/v3/copy/person/file", {}, `id=${fileId}`, "invented cv body"]
   ];
-  const missing = [];
+  const missing: string[] = [];
   for (const [what, method, p, body, query, mark] of EIGHT) {
     const r = await call(copyRoutes, dbs.a.db, method, p, { body, query });
     if (!JSON.stringify(r.body).includes(mark)) missing.push(`${what}: ${JSON.stringify(r.body).slice(0, 160)}`);
@@ -213,7 +213,7 @@ test("3: with no CRM setting, rows planted in the copy's tables (people, a clien
    changes"): the tables made by the app's steps and holding no row: the lists with no line and a total of 0, one record "not held";
    no table at all: { available: false, empty: true, reason }. Never the sample-mode sentence. */
 test("3: an empty copy gives the empty answer on the six addresses (tables with no row, and no table at all)", async () => {
-  const wrong = [];
+  const wrong: string[] = [];
   const lists = { people: "people", clients: "clients", requests: "requests", team: "people" };
   for (const [what, method, p, body, query] of SIX) {
     const r = await call(copyRoutes, dbs.e.db, method, p, { body, query });
@@ -259,7 +259,7 @@ test("3: no route file under server/app/routes answers the sample-mode sentence"
 });
 
 test("F2: with no CRM setting the logos reading starts for a signed-in person (a stand-in reader, no outside call) and is refused with 401 with no session", async () => {
-  const asked = [];
+  const asked: string[] = [];
   logos.setLogoReader(async domain => {
     asked.push(domain);
     return null;

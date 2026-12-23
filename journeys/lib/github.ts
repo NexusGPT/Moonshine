@@ -52,7 +52,7 @@ const esc = s =>
   String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const PARALLEL = 4;
 
-function git(gitDir, args, input) {
+function git(gitDir, args, input?) {
   const r = spawnSync("git", [...WHO, `--git-dir=${gitDir}`, ...args], { encoding: "utf8", input, maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`github stand-in: git ${args[0]} failed: ${String(r.stderr).trim()}`);
   return r.stdout;
@@ -124,7 +124,7 @@ export function workflowJobs(text: string): Job[] {
       job.matrix = { key: m[1], job: m[2], output: m[3] };
     else if ((m = /^(\s+)(?:- )?run:\s*(.*)$/.exec(l))) {
       if (m[2].trim() === "|") {
-        const block = [];
+        const block: string[] = [];
         const indent = m[1].length + (l.includes("- run:") ? 2 : 0);
         while (i + 1 < lines.length && (lines[i + 1].trim() === "" || lines[i + 1].search(/\S/) > indent))
           block.push(lines[(i += 1)].trim());
@@ -182,7 +182,7 @@ function secretScan(bare, branch, work) {
   const paths = listOf("paths");
   const allowed = listOf("regexes");
   const diff = git(bare, ["diff", "-U0", "main", `refs/heads/${branch}`]);
-  const found = [];
+  const found: string[] = [];
   let file = "";
   let line = 0;
   for (const l of diff.split("\n")) {
@@ -391,7 +391,7 @@ export async function githubCopy({ dir, repo = REPO }) {
 
   const server = createServer(async (req, res) => {
     const u = new URL(req.url ?? "", "http://127.0.0.1");
-    const html = (status, title, body, opts) => {
+    const html = (status, title, body, opts?) => {
       res.writeHead(status, { "content-type": "text/html; charset=utf-8" });
       res.end(page(title, body, opts));
     };

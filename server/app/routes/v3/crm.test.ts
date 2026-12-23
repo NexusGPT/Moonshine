@@ -52,7 +52,7 @@ async function call(
       throw new ApiError(code, message, field);
     }
   };
-  const logs = [];
+  const logs: string[] = [];
   const keep = { error: console.error, log: console.log, warn: console.warn, info: console.info };
   for (const k of Object.keys(keep))
     console[k] = (...a) => {

@@ -39,7 +39,7 @@ const FROM = "moonshine.mail@example.test";
 
 let adminUrl, name, url, db, raw, server, base, local, lead, teamId, standIn;
 const real = { net: net.connect, tls: tls.connect };
-const logged = [];
+const logged: string[] = [];
 const keepConsole = { log: console.log, error: console.error, info: console.info, warn: console.warn };
 
 async function call(method: string, p: string, { cookie, body }: { cookie?: string | null; body?: string } = {}) {

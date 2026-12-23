@@ -262,7 +262,7 @@ test("connect.test: connected with the right key, failed with a reason (and no k
 });
 
 test("connect.link: one hosted sign-in link for the messaging account, through a POST; the link is answered, not logged", async () => {
-  const logged = [];
+  const logged: string[] = [];
   const real = console.error;
   console.error = (...a) => logged.push(a.join(" "));
   try {

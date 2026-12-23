@@ -71,7 +71,7 @@ export async function serve(db) {
 
 /** Every event published while the spy is on: [{ to, event, payload }]. */
 export function spyEvents() {
-  const seen = [];
+  const seen: { event?: string; payload?: unknown; to: string }[] = [];
   const real = streamHub.publish;
   streamHub.publish = (to, ev) => {
     seen.push({ to, ...ev });
@@ -100,7 +100,7 @@ export const counting = (db: import("../../../db/database.ts").Database) => {
 };
 
 /** A call as one test person (header x-app-test-person = their nexus identity). */
-export async function call(base, person, method, pathname, body) {
+export async function call(base, person, method, pathname, body?) {
   const t0 = performance.now();
   const res = await fetch(`${base}${pathname}`, {
     method,

@@ -93,7 +93,7 @@ const connectorError = code => Object.assign(new Error(`invented ${code}`), { na
 test("the member's own conversation: the message goes from their own account into the service's thread, and lands in the conversation", async () => {
   const db = rows(),
     m = messaging(),
-    published = [];
+    published: string[][] = [];
   const out = await replyMessage({ db, publish: (to, e) => published.push([to, e.event]), messaging: m }, ASK);
   assert.deepEqual(m.asked, [{ account: "acc_lena", threadId: "thr_svc_1", text: "Invented answer.", key: ASK.key }]);
   assert.equal(out.sendMode, "live");

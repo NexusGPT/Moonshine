@@ -79,7 +79,7 @@ test("a wrong kind of key in the public file is not sent as a public key: the se
 });
 
 test("a refused public key: refused, one call, the key in no text and no log", async () => {
-  const logs = [],
+  const logs: string[] = [],
     err = console.error;
   console.error = (...a) => logs.push(a.join(" "));
   const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, () =>

@@ -13,7 +13,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.SIMILAR_SEEDS_FILE || path.join(HERE, "screen-searches.js");
-function page(X, more) {
+function page(X?, more?) {
   const win = {
     APPBOOT: { app: { words: {}, brand: {} } },
     O01: () => X || { needs: [], searches: [], groups: [] },

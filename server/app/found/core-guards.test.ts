@@ -70,7 +70,7 @@ after(async () => {
   forgetSettings();
 });
 
-async function call(method, p, body, { params = {}, user = "u-guard" } = {}) {
+async function call(method, p, body?, { params = {}, user = "u-guard" } = {}) {
   const r = ROUTES.find(x => x.method === method && x.path === p);
   if (!r) throw new Error(`no route ${method} ${p}`);
   return r.handler({
@@ -88,8 +88,8 @@ async function call(method, p, body, { params = {}, user = "u-guard" } = {}) {
     }
   });
 }
-const fails = (code, re) => e => e instanceof ApiError && e.code === code && (!re || re.test(e.message));
-const lines = [];
+const fails = (code, re?) => e => e instanceof ApiError && e.code === code && (!re || re.test(e.message));
+const lines: string[] = [];
 const keepLogs = () => {
   const o = { log: console.log, error: console.error };
   for (const k of Object.keys(o))

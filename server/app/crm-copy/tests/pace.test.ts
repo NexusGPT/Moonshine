@@ -301,7 +301,7 @@ test("T-pace-5 the heartbeat moves during a pause: written at least every 30 s o
     actions: 3
   });
   const clock = virtualClock();
-  const beats = [];
+  const beats: number[] = [];
   const watched: import("../schema.ts").Database = {
     ...db,
     query: (sql, args) => {

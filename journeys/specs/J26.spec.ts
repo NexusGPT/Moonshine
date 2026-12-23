@@ -63,7 +63,7 @@ function pdf2() {
   objs[3] = stream("Invented resume, page 1 of an invented person");
   objs[5] = stream("Invented resume, page 2 of an invented person");
   let out = "%PDF-1.4\n";
-  const off = [];
+  const off: number[] = [];
   objs.forEach((o, i) => {
     off.push(out.length);
     out += `${i + 1} 0 obj\n${o}\nendobj\n`;
@@ -152,7 +152,7 @@ async function plantHead({ plant, ids }) {
 test("J26: Read a person's resume and files on the profile", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
   const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1], { exact: true }));
-  const requested = [];
+  const requested: string[] = [];
   page.on("request", r => requested.push(r.url()));
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");

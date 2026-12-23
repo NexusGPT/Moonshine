@@ -53,7 +53,7 @@ test("key precedence: a key typed on Connections wins over the environment's; th
 
 test("the job function signature: the fixture timer calls run(name) and answers { ok }", async () => {
   const timer = (await import("../connectors/fixtures/scheduled-jobs/index.mjs")).default;
-  const ran = [];
+  const ran: string[] = [];
   assert.deepEqual(
     await timer.start({
       jobs: [{ name: "invented-job", everyMinutes: 5 }],

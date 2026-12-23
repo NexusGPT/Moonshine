@@ -62,7 +62,7 @@ async function probe() {
   await new Promise(r => server.listen(0, "0.0.0.0", () => r(undefined)));
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
-  const ask = async (host, method, p, body) => {
+  const ask = async (host, method, p, body?) => {
     try {
       const r = await fetch(`http://${host}:${port}${p}`, {
         method,

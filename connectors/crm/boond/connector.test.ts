@@ -19,7 +19,7 @@ import { portOf } from "../../../server/port-of.ts";
 const FOLDER_WORD = path.basename(path.dirname(fileURLToPath(import.meta.url)));
 const F = contract.functions;
 const realFetch = globalThis.fetch;
-const outside = [];
+const outside: string[] = [];
 
 before(() => {
   globalThis.fetch = (url, init) => {

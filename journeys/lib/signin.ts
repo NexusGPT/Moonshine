@@ -89,7 +89,7 @@ async function post(request, base, path, body) {
 /** A0 (the first account, team lead) invites who.email into A0's team: sign-in, the team read, add-member. Its own
     cookie jar (plain fetch), so the page's context keeps no A0 session. A 409 "already invited" is accepted. */
 async function inviteByFirstAccount(base, who) {
-  const call = async (method, path, body, cookie) => {
+  const call = async (method, path, body, cookie?) => {
     const r = await fetch(`${base}${path}`, {
       method,
       headers: { origin: base, "content-type": "application/json", ...(cookie ? { cookie } : {}) },
@@ -132,7 +132,7 @@ async function inviteByFirstAccount(base, who) {
 /** The first account A0 on an empty installation, through plain fetch (its own cookies): sign-up, then the Welcome team. */
 async function firstAccountByFetch(base) {
   const a0 = CAST.A0;
-  const go = async (path, body, cookie) =>
+  const go = async (path, body, cookie?) =>
     fetch(`${base}${path}`, {
       method: "POST",
       headers: { origin: base, "content-type": "application/json", ...(cookie ? { cookie } : {}) },

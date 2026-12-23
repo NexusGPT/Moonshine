@@ -35,7 +35,7 @@ const TWIN_ROUTES = [
   ["POST", "/api/test/reset", { state: "J1" }]
 ];
 
-async function send(method, p, body) {
+async function send(method, p, body?) {
   const res = await fetch(`${BASE}${p}`, {
     method,
     headers: body === undefined ? {} : { "content-type": "application/json" },

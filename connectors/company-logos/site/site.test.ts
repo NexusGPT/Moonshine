@@ -45,7 +45,7 @@ function ico(png) {
 /* the stub site: pages[host][path] = { status, type, body, location } */
 export type Page = { status?: number; type?: string; body?: string | Buffer; location?: string };
 let pages: { [host: string]: { [path: string]: Page } } = {};
-let asked = [];
+let asked: string[] = [];
 let dns = {};
 const stub = http.createServer((req, res) => {
   const host = String(req.headers.host || "");

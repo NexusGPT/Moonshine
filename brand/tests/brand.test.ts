@@ -45,7 +45,7 @@ const APP: Boot = {
 };
 
 function render(alt: string, app: Boot | null = APP) {
-  const errors = [];
+  const errors: string[] = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(String(e.message || e).split("\n")[0]));
   const dom = new JSDOM(
@@ -183,7 +183,7 @@ test("brand/README.md tells a builder where the logo goes and to restart to appl
 
 /* ---- the boot answer, from a settings file naming another name, logo and colour ---- */
 const TMP = mkdtempSync(path.join(os.tmpdir(), "ms-brand-"));
-const made = [];
+const made: string[] = [];
 after(() => {
   rmSync(TMP, { recursive: true, force: true });
   for (const f of made) rmSync(f, { force: true });

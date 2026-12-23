@@ -80,7 +80,7 @@ test("N3 the memory guard: the cgroup limit when it can be read; no limit, no re
 test("N3 a refused guard builds nothing and logs one line with the numbers", async () => {
   forgetIndex();
   let builds = 0;
-  const lines = [];
+  const lines: string[] = [];
   const r = await indexFor(fakeDb("v1"), {
     build: async () => {
       builds++;

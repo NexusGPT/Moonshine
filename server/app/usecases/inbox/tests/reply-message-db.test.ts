@@ -166,7 +166,7 @@ describe("a LinkedIn address written with capitals is the same person, in every 
       [LENA]
     );
     await keepServiceThread(s.db, "thr-zz-cap", { threadId: "thr_svc_cap", accountId: "acc_zz" });
-    const asked = [];
+    const asked: { account: string; threadId: string; text: string; key: string }[] = [];
     await assert.rejects(
       replyMessage(
         {

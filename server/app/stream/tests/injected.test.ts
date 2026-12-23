@@ -22,7 +22,7 @@ after(async () => {
 
 test("heartbeats come every interval, each a contract heartbeat for that person with a rising seq", async () => {
   const s = await openStream(srv.base, { person: "person-finn", sid: "sid-heartbeat-short" });
-  const beats = [];
+  const beats: unknown[] = [];
   for (let i = 0; i < 5; i++)
     beats.push(
       await s.next(

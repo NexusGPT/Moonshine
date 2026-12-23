@@ -14,7 +14,7 @@ import * as M from "./state.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUT = M.routes.find(r => r.method === "PUT");
 function dbOf() {
-  const calls = [];
+  const calls: string[] = [];
   return {
     calls,
     transaction(fn) {

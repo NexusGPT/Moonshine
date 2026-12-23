@@ -363,7 +363,7 @@ test("P7 two callers that ask for one file at once: ONE call to the service, the
 
 /* ---------------- P8 ---------------- */
 test("P8 only the copy's route file imports the new modules; no score, search or AI module reaches them", () => {
-  const files = [];
+  const files: string[] = [];
   const walk = dir => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);

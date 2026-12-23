@@ -102,5 +102,5 @@ export async function call(
   };
 }
 
-export const read = (base, screen, as) => call(base, "GET", `/api/screens/${screen}`, { as });
+export const read = (base, screen, as?) => call(base, "GET", `/api/screens/${screen}`, { as });
 export const act = (base, action, as, body) => call(base, "POST", `/api/actions/${action}`, { as, body });

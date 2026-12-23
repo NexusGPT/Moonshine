@@ -340,7 +340,7 @@ test("L7 ONE statement per save; the list's statement reads the stored link by i
 
 /* ---------------- L9 ---------------- */
 test("L9 display only: the store is imported only by the copy's read modules and routes; no module that sends, drafts, scores or searches reaches it", async () => {
-  const files = [];
+  const files: string[] = [];
   const walk = dir => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);

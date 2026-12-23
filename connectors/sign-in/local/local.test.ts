@@ -275,7 +275,7 @@ describe("sign-in/local on a real Postgres scratch database", () => {
   });
 
   it("the server log does not tell an unknown e-mail from a wrong password", async () => {
-    const lines = [];
+    const lines: string[] = [];
     const keepWarn = console.warn,
       keepLog = console.log,
       keepError = console.error;

@@ -71,7 +71,7 @@ async function call(method, p, body, { user = "u-run" } = {}) {
   };
   return r.handler(ctx);
 }
-const fails = (code, words) => e => e instanceof ApiError && e.code === code && (!words || words.test(e.message));
+const fails = (code, words?) => e => e instanceof ApiError && e.code === code && (!words || words.test(e.message));
 const PLACE = { criteria: { fields: { loc: { inc: ["Antwerp"] } } } };
 const FOUND = { email: "saskia.ondervel@example.com", phone: "+44 7700 900456" };
 

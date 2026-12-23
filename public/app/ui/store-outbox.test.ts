@@ -146,7 +146,7 @@ function page(S, ls, opts = {}) {
   };
 }
 
-const box = (ls, scope) => {
+const box = (ls, scope?) => {
   const s = ls.getItem("app-store.outbox" + (scope ? "." + scope : ""));
   return s ? JSON.parse(s) : {};
 };

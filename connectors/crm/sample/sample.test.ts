@@ -77,7 +77,16 @@ test("listPeople answers the 10 people of sample/roster.json, with their names, 
 
 test("listPeople pages with next and after, and query filters by name without case or accents", async () => {
   const c = createSample({ now: TODAY, pageSize: 3 });
-  const seen = [];
+  const seen: {
+    history: { at: string; kind: string; text: string }[];
+    id: string;
+    name: string;
+    headline: string | null;
+    email: string | null;
+    location: string | null;
+    skills: string[];
+    positions: { title: string; company: string | null; from: string | null; to: string | null }[];
+  }[] = [];
   let after;
   let pages = 0;
   do {

@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 const file = args.includes("--file") ? args[args.indexOf("--file") + 1] : IDS_FILE;
 const usedFile = args.includes("--used") ? args[args.indexOf("--used") + 1] : null;
 
-const problems = [];
+const problems: string[] = [];
 let duplicates = 0;
 
 const raw = readFileSync(file, "utf8");

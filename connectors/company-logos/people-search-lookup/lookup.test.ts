@@ -82,7 +82,7 @@ test("a matched company: one lookup, one details call, its page picture as base6
     [ACTIONS.details]: ({ id }) =>
       ok({ company: { id, name: "Brivane", images: { logo: "https://pics.invalid/brivane.png" } } })
   });
-  const asked = [];
+  const asked: string[] = [];
   const out = await findLogo(
     { company: "Brivane" },
     {

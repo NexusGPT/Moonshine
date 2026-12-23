@@ -40,7 +40,7 @@ const one = (database, id) =>
   call(database, "GET", `${BASE}/request`, { query: id === undefined ? "" : `id=${encodeURIComponent(id)}` });
 const list = (database, body) => call(database, "POST", `${BASE}/requests`, { body });
 const counting = database => {
-  const seen = [];
+  const seen: string[] = [];
   return {
     seen,
     query: (text, params) => {

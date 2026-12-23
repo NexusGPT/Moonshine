@@ -67,7 +67,7 @@ describe("opt-outs on a database: who said no", () => {
     });
     assert.deepEqual(asked.sort(), [at("crm-marked-invented"), at("firm-rule-invented"), at("refused-invented")]);
     assert.match(out.note, /^3 people added to your team's do-not-contact list/);
-    const again = [];
+    const again: string[] = [];
     await runOptOuts({
       db: s.db,
       messaging: {

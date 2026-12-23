@@ -179,7 +179,7 @@ test("(d) two people with the caller's email: the first by id is me, and one log
   const readTeam = await load();
   const f = teamFixtures();
   f[2][40] = teamRow("B40", "Memberfirst40", "Memberlast40", 2, "S1", { email1: "noor.brink@example.invalid" });
-  const lines = [];
+  const lines: string[] = [];
   const keep = console.error;
   console.error = (...a) => {
     lines.push(a.map(String).join(" "));

@@ -70,7 +70,7 @@ function realPdf(line) {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
   ];
   let out = "%PDF-1.4\n";
-  const offs = [];
+  const offs: number[] = [];
   objs.forEach((o, i) => {
     offs.push(out.length);
     out += `${i + 1} 0 obj\n${o}\nendobj\n`;
@@ -435,7 +435,7 @@ const BYTES = {
 };
 function inventFolder() {
   const dir = fs.mkdtempSync(path.join(tmp, "folder-"));
-  const put = (rel, bytes, day) => {
+  const put = (rel, bytes, day?) => {
     const p = path.join(dir, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, bytes);

@@ -7,7 +7,7 @@ import { readStep } from "../../../server/ai/step.ts";
 /* A small JSON-schema check: type (or list of types), enum, required, properties, additionalProperties:false,
    items, minLength, minimum, pattern. Returns a list of problems. */
 function check(schema, v, at = "$") {
-  const bad = [];
+  const bad: string[] = [];
   const types = schema.type === undefined ? null : [].concat(schema.type);
   const typeOf = x => (x === null ? "null" : Array.isArray(x) ? "array" : Number.isInteger(x) ? "integer" : typeof x);
   if (types && !types.some(t => t === typeOf(v) || (t === "number" && typeof v === "number")))

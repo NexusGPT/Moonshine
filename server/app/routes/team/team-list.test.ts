@@ -46,11 +46,11 @@ async function call(
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie() };
 }
 const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
-const signUp = (email, who, code) =>
+const signUp = (email, who, code?) =>
   call("POST", "/api/auth/sign-up/email", {
     body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) }
   });
-const invite = (email, who, role, cookie = lead) =>
+const invite = (email, who, role?, cookie = lead) =>
   call("POST", "/api/actions/add-member", {
     cookie,
     body: { name: who, email, teamId, industries: [], ...(role ? { role } : {}) }

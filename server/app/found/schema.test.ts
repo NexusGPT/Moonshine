@@ -13,7 +13,7 @@ import type { Queryable } from "../db/database.ts";
 
 const DROP = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "drop.sql"), "utf8");
 const made = [];
-const make = async opts => {
+const make = async (opts?) => {
   const s = await scratch("schema", opts);
   made.push(s);
   return s;

@@ -19,7 +19,7 @@ const JOBS = ["crm-copy", "searches", "sequences"];
 const servers = [];
 let asked = 0,
   routed = 0;
-const ran = [];
+const ran: string[] = [];
 
 const signIn = {
   personOf: async () => {

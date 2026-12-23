@@ -656,7 +656,7 @@ test("W3 company size and industry: a value with no vendor equivalent is neither
 
 test("W4 every app list value has a vendor value or a not-searched decision, in one table", () => {
   assert.ok(R6.LIST_MAP && R6.VENDOR_VALUES, "the route has LIST_MAP and VENDOR_VALUES");
-  const missing = [];
+  const missing: string[] = [];
   for (const id of ["level", "func", "csize", "ind"])
     for (const v of appValues(id)) if (!Object.hasOwn(R6.LIST_MAP[id] || {}, v)) missing.push(`${id}: ${v}`);
   assert.deepEqual(missing, []);

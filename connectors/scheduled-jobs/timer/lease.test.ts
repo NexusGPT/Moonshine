@@ -50,7 +50,7 @@ describe("the timer's lease on one database", () => {
 
   it("two timers on one database and one clock: one run per due time; the lease document says who ran it", async () => {
     const clock = { t: 59_500 };
-    const runs = [];
+    const runs: string[][] = [];
     const mk = who => createTimer({ db: pool, minuteMs: 1000, tickMs: 0, now: () => clock.t, holder: who, log: quiet });
     const a = mk("a"),
       b = mk("b");

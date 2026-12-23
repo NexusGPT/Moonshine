@@ -7,7 +7,7 @@ import { fixturePeople, person } from "./helpers.ts";
 function oracleRanked(people) {
   const ids = people.map(p => p.personId).sort();
   const byId = new Map(people.map(p => [p.personId, new Map(p.factorMarks.map(m => [m.factor, m.mark]))]));
-  const out = [];
+  const out: string[] = [];
   for (let i = 0; i < ids.length; i += 1) {
     for (let j = i + 1; j < ids.length; j += 1) {
       let d = 0;

@@ -25,7 +25,7 @@ test("dueOf: the start of the period a moment falls in", () => {
 
 test("start answers the running names; a job runs once per due time, never before its first due time", async () => {
   const clock = clockAt(10_500);
-  const calls = [];
+  const calls: string[] = [];
   const t = createTimer({ minuteMs: MIN, now: clock.now, tickMs: 0, log: quiet });
   const r = await t.start({
     jobs: [

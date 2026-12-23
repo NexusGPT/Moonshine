@@ -62,7 +62,7 @@ after(async () => {
 
 test("with a sign-in connector in use, no header, query or other cookie gives an identity (twin off)", async () => {
   const { base } = await serve(false);
-  const opened = [];
+  const opened: string[] = [];
   for (const [name, headers] of Object.entries(DOORS)) {
     const r = await get(base, headers);
     if (r.status !== 401) opened.push(`${name}: ${r.status} ${JSON.stringify(r.body)}`);

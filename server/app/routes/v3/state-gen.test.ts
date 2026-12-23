@@ -9,7 +9,7 @@ import * as M from "./state.ts";
 
 const PUT = M.routes.find(r => r.method === "PUT");
 function dbOf() {
-  const calls = [];
+  const calls: string[] = [];
   return {
     calls,
     transaction(fn) {

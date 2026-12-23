@@ -11,7 +11,7 @@ import { REPO } from "../repo-copy.ts";
 
 function waitingSteps() {
   const dir = path.join(REPO, "journeys", "specs");
-  const rows = [];
+  const rows: { id: string; asks: { expr: string; part: string }[] }[] = [];
   for (const f of readdirSync(dir)
     .filter(x => x.endsWith(".spec.ts"))
     .sort()) {
@@ -49,7 +49,7 @@ test("self-test: the runner parts the journey tests ask for", async ({ app }) =>
     expect(rows.length, "self-test: the journey tests hold steps that ask for a runner part").toBeGreaterThan(0);
   });
   await step("SELF#2", "evaluates each step's own expression against the fixture app", async () => {
-    const wrong = [];
+    const wrong: string[] = [];
     for (const r of rows) {
       const seen = r.asks.map(a => ({ ...a, type: typeOf(app, a.expr) }));
       console.log(`${r.id}\t${seen.map(a => `${a.part} ${a.expr}=${a.type}`).join("; ")}`);

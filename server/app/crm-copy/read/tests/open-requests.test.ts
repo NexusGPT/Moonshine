@@ -52,7 +52,7 @@ const requests = (database, body) => call(database, "POST", `${BASE}/requests`, 
 const ids = a => a.requests.map(r => r.id);
 const OPEN = `(${OPEN_OPPORTUNITY_STATES.join(",")})`;
 const counting = database => {
-  const seen = [];
+  const seen: string[] = [];
   return {
     seen,
     query: (text, params) => {

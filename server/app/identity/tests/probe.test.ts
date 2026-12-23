@@ -110,7 +110,7 @@ test("T6 via session with the probe headers: the session's own person, probe hea
 
 test("T7 no secret value and no person header value appears in the log", async () => {
   process.env[SETTING] = SECRET;
-  const lines = [];
+  const lines: string[] = [];
   const orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
   for (const k of Object.keys(orig))
     console[k] = (...a) => {

@@ -102,7 +102,7 @@ test("a file over the size limit is refused before it is read", async () => {
 test("nothing leaves the machine while reading: no fetch is made", async () => {
   const c = await connector();
   const real = globalThis.fetch;
-  const sent = [];
+  const sent: string[] = [];
   globalThis.fetch = async u => {
     sent.push(String(u));
     throw new Error("no call leaves");

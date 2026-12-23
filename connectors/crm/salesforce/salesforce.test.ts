@@ -28,7 +28,7 @@ function fakeFetch({
   token?: () => Reply | Error;
   data?: (url: string) => Reply | Error;
 } = {}) {
-  const calls = [];
+  const calls: { url: string; init: {} }[] = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
     const r = String(url).endsWith("/services/oauth2/token") ? token() : data(String(url));
@@ -279,7 +279,7 @@ test("the token is asked once and kept; an ended session signs in again once, th
 });
 
 test("the key never leaves: the secret goes only in the body of the token request, never in an answer, an error or a log", async () => {
-  const said = [];
+  const said: string[] = [];
   const keep = { log: console.log, error: console.error, warn: console.warn };
   console.log = console.error = console.warn = (...a) => said.push(a.join(" "));
   try {
@@ -288,7 +288,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
         url.includes("Account") ? LIVE.limitExceeded : { status: 200, body: { totalSize: 0, done: true, records: [] } }
     });
     const c = live(f);
-    const errors = [];
+    const errors: string[] = [];
     for (const run of [() => c.listClients({}), () => c.listNeeds({}), () => c.getPerson({ id: "no-such-person" })]) {
       try {
         said.push(JSON.stringify(await run()));

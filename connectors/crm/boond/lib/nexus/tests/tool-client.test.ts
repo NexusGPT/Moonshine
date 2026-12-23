@@ -178,7 +178,7 @@ test("a key file that cannot be read: 'not set up', no request, no path content 
 test("neither key reaches a log line or an error text, when Nexus echoes both", async () => {
   const echo = () => ({ status: 500, body: { error: { message: `bad keys ${FIRST} and ${FIRM}` } } });
   A.reply = echo;
-  const errors = [];
+  const errors: string[] = [];
   try {
     for (const call of [
       () => callFirmNexus("/probe", { method: "GET" }),

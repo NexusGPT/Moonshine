@@ -113,7 +113,7 @@ test("the error words: 429 rate-limited, 5xx unavailable, an unknown id not-foun
 test("the live checks run only with a key: without one each says so, exits 0 and calls nobody", async () => {
   const { execFileSync } = await import("node:child_process");
   const env = { PATH: process.env.PATH, [BASE_VAR]: "http://192.0.2.1:9" };
-  for (const f of ["drive-renidly-full.mjs", "drive-renidly-info.mjs", "drive-renidly-run.mjs"]) {
+  for (const f of ["drive-renidly-full.ts", "drive-renidly-info.ts", "drive-renidly-run.ts"]) {
     const out = execFileSync(process.execPath, [new URL(`./live-check/${f}`, import.meta.url).pathname], {
       env,
       encoding: "utf8",

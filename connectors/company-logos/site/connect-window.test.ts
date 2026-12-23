@@ -13,7 +13,7 @@ const KIT = readFileSync(new URL("../../../public/app/_kit/connect-kit.js", impo
 /** Opens the window in a fresh page; answer: what the server answers to the Test call. */
 async function openWindow(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: "http://127.0.0.1/" });
-  const calls = [];
+  const calls: { url: string; method: string | undefined }[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url: String(url), method: init?.method });
     return Response.json(answer);

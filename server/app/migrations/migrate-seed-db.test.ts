@@ -34,7 +34,7 @@ const words = () => ["--old-crm-word", CRM_WORD, "--old-role-word", ROLE_WORD];
 /** Every table of every user schema with its row count and a hash of its rows; every column, constraint and index. */
 async function snapshot(db) {
   const user = "n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast')";
-  const out = [];
+  const out: string[] = [];
   const tabs = (
     await db.query(
       `select n.nspname s, c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${user} and c.relkind = 'r' order by 1, 2`

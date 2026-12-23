@@ -60,7 +60,7 @@ describe("inbox block end: the screens and the send rule give one instant", () =
         (await local.query("select current_setting('timezone') as z")).rows[0].z,
       ZONE
     );
-    const differ = [];
+    const differ: string[] = [];
     for (let m = 0; m < 12; m++) {
       for (const d of [1, 16]) {
         const noAt = Z(Date.UTC(2027, m, d, 9));

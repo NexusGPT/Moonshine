@@ -7,7 +7,7 @@ import * as FP from "./index.ts";
 import { startFakeParser, deadAddress, FAKE_TOKEN, SERVICE_ERRORS, resultOf } from "./tests/fake-parser.ts";
 
 let fake;
-const lines = [];
+const lines: string[] = [];
 const origLog = console.log;
 const BYTES = Buffer.concat([
   Buffer.from("%PDF-1.4\n"),

@@ -133,7 +133,7 @@ test("on the real start the invitation code is in the one answer only: in no lin
         "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
       )
     ).rows.map(t => t.table_name);
-    const hits = [];
+    const hits: string[] = [];
     for (const t of tables) {
       const n = (
         await c.query(`select count(*)::int as n from "${t}" x where x::text ilike any ($1)`, [
@@ -164,7 +164,7 @@ test("the password minimum is 10, enforced by the server at the first account, a
   u.pathname = `/${name2}`;
   let c2 = null,
     base2 = null;
-  const post2 = async (p, body, cookie) => {
+  const post2 = async (p, body, cookie?) => {
     const r = await fetch(base2 + p, {
       method: "POST",
       headers: { origin: base2, "content-type": "application/json", ...(cookie ? { cookie } : {}) },

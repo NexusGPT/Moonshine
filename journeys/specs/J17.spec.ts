@@ -179,7 +179,7 @@ const LOC = {
   }
 };
 // LOC-END
-const at = (page, k, arg) => page.locator(typeof LOC[k].sel === "function" ? LOC[k].sel(arg) : LOC[k].sel);
+const at = (page, k, arg?) => page.locator(typeof LOC[k].sel === "function" ? LOC[k].sel(arg) : LOC[k].sel);
 let MSG = "";
 // every wait for a screen element is inside an expect() with the row's message (rule T14), also the one before a click or a fill
 const go = async loc => {

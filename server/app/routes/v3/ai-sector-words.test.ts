@@ -314,7 +314,7 @@ test("U2 the table holds no bare generic word of the stop list, no kind of emplo
   const T = await table();
   assert.ok(T, "the table file exists");
   const stop = new Set([...STOP, ...NOT_SECTOR].map(norm)),
-    hits = [];
+    hits: string[] = [];
   for (const s of T.SECTORS)
     for (const l of ["fr", "nl", "en"]) for (const w of s[l]) if (stop.has(norm(w))) hits.push(`${s.key} ${l} "${w}"`);
   assert.deepEqual(hits, []);

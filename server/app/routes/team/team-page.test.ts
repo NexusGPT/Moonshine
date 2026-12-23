@@ -23,7 +23,7 @@ const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-9940!";
 const PICS = process.env.TEAM_PAGE_PICS || "";
-const made = [];
+const made: string[] = [];
 let browser = null,
   why = "";
 
@@ -107,7 +107,7 @@ async function app(tag) {
   assert.equal(team.status, 200, JSON.stringify(team.body));
   return { srv, ctx, post, teamId: team.body.teamId };
 }
-async function joinAs(a, email, who, role) {
+async function joinAs(a, email, who, role?) {
   const inv = await a.post(a.ctx, "/api/actions/add-member", {
     name: who,
     email,

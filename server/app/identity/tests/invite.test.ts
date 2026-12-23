@@ -48,7 +48,7 @@ async function call(
 }
 const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
 /* Hardening: an invited sign-up carries the code add-member showed once (before: no code). */
-const signUp = (email, who, code) =>
+const signUp = (email, who, code?) =>
   call("POST", "/api/auth/sign-up/email", {
     body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) }
   });

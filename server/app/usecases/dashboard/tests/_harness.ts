@@ -70,7 +70,7 @@ export async function serve(db) {
 }
 
 /** A call as one test person (header x-app-test-person = their nexus identity). */
-export async function call(base, person, method, pathname, body) {
+export async function call(base, person, method, pathname, body?) {
   const t0 = performance.now();
   const res = await fetch(`${base}${pathname}`, {
     method,

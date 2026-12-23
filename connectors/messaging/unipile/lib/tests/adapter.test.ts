@@ -70,7 +70,7 @@ const thrown: string[] = [];
 const real = { error: console.error, log: console.log, warn: console.warn, info: console.info };
 
 /** Runs fn, expects an UnipileAdapterError, keeps its message for the leak check. */
-async function rejects(fn, code, message) {
+async function rejects(fn, code, message?) {
   try {
     await fn();
   } catch (err) {

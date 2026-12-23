@@ -35,6 +35,9 @@ import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 import os from "node:os";
 import path from "node:path";
+/** One call the app made to an outside service, as server/app/test-hooks/hooks.ts lists it. */
+export type JournalCall = { seq: number; kind: string; name: string; [field: string]: unknown };
+
 import { startApp } from "./app-server.ts";
 import { createScratchDb, assertLocal } from "./scratch-db.ts";
 import { aiStandIn, serviceStandIn, listenLocal } from "./stand-ins.ts";
@@ -123,22 +126,26 @@ export async function buildApp({
   const url = env.JOURNEYS_BASE_URL;
   if (!url) throw new Error("no running app: start the tests with node journeys/run.ts (JOURNEYS_BASE_URL is not set)");
   const runDir = env.JOURNEYS_RUN_DIR ?? null;
-  const app = { url, databaseUrl: env.JOURNEYS_DATABASE_URL ?? null, runDir };
-  const cleanups = [];
-  const problems = [];
+  const databaseUrl = env.JOURNEYS_DATABASE_URL ?? null;
+  const cleanups: (() => Promise<string>)[] = [];
+  const problems: string[] = [];
   const tag = `t${testInfo?.workerIndex ?? 0}${String(testInfo?.testId ?? "x").slice(0, 6)}`;
 
   // L1
-  if (env.JOURNEYS_CONTROL_URL) {
-    app.restart = async () =>
-      callJson(`${env.JOURNEYS_CONTROL_URL}/restart`, { method: "POST", body: "{}" }, "app.restart");
-  }
+  const restart = env.JOURNEYS_CONTROL_URL
+    ? async () => callJson(`${env.JOURNEYS_CONTROL_URL}/restart`, { method: "POST", body: "{}" }, "app.restart")
+    : undefined;
 
   // L2
   let copies = 0;
-  /** @param {string} copyDir
-   * @param {{ settings?: string, databaseUrl?: string | null, env?: { [name: string]: string } }} [o] */
-  app.startCopy = async (copyDir, { settings, databaseUrl = null, env: extraEnv = {} } = {}) => {
+  const startCopy = async (
+    copyDir: string,
+    {
+      settings,
+      databaseUrl = null,
+      env: extraEnv = {}
+    }: { settings?: string; databaseUrl?: string | null; env?: { [name: string]: string } } = {}
+  ) => {
     const root = path.resolve(copyDir);
     if (!existsSync(path.join(root, "server", "server.ts")))
       throw new Error(`app.startCopy: ${copyDir} holds no server/server.ts`);
@@ -197,7 +204,7 @@ export async function buildApp({
 
   // L4, L5
   const services = new Map();
-  app.standIn = {
+  const standIn = {
     ai: async (options = {}) => {
       const s = await aiStandIn(options);
       cleanups.unshift(async () => {
@@ -259,7 +266,7 @@ export async function buildApp({
   const pageContexts = context ? [context] : [];
   await slowContext(context, env);
   const installed = new WeakSet();
-  let pageClockAt = null;
+  let pageClockAt: Date | null = null;
   const setPageClock = async (ctx, at) => {
     if (!installed.has(ctx)) {
       await ctx.clock.install({ time: at ?? new Date() });
@@ -267,9 +274,14 @@ export async function buildApp({
     }
     await ctx.clock.setSystemTime(at ?? new Date());
   };
+  type Clock = {
+    set: (isoTime: string | null) => Promise<{ now: string; server?: boolean }>;
+    runJob?: (name: string) => ReturnType<typeof callJson>;
+  };
+  let clock: Clock | undefined;
   if (offered.clock === true || pageContexts.length) {
     let moved = false;
-    app.clock = {
+    clock = {
       set: async isoTime => {
         moved = isoTime != null;
         const at = isoTime == null ? null : new Date(isoTime);
@@ -286,7 +298,7 @@ export async function buildApp({
       }
     };
     if (offered.clock === true) {
-      app.clock.runJob = async name =>
+      clock.runJob = async name =>
         callJson(
           `${url}/api/test-hooks/jobs/${encodeURIComponent(name)}/run`,
           { method: "POST", body: "{}" },
@@ -304,10 +316,11 @@ export async function buildApp({
       return "clock put back";
     });
   }
+  let journal: { since: number; calls: (kind: string) => Promise<JournalCall[]> } | undefined;
   if (offered.journal === true) {
     const first = await callJson(`${url}/api/test-hooks/journal`, {}, "app.journal");
     const since = Number(first.seq ?? 0);
-    app.journal = {
+    journal = {
       since,
       // only the calls that reach an outside service (a send, a search); the describing ones (channels, views, cost) are left out
       calls: async kind =>
@@ -323,7 +336,7 @@ export async function buildApp({
 
   // L6: a local stand-in only (journeys/lib/github.ts), never a call to GitHub
   let githubs = 0;
-  app.github = {
+  const github = {
     copy: async () => {
       githubs += 1;
       const dir = path.join(runDir ?? os.tmpdir(), `github-${tag}-${githubs}`);
@@ -341,11 +354,10 @@ export async function buildApp({
   };
 
   // L3: the real sign-in by default, the fixture way only for the cast persons listed in journeys/lib/signin.ts
-  const { signIn, signOut } = signInPart({ appUrl: url, databaseUrl: app.databaseUrl });
-  app.signIn = signIn;
-  app.signOut = signOut;
-  if (browser) {
-    app.secondPerson = async (account, options = {}) => {
+  const { signIn, signOut } = signInPart({ appUrl: url, databaseUrl });
+  const secondPerson =
+    browser &&
+    (async (account: string, options: Parameters<typeof signIn>[2] = {}) => {
       const ctx = await browser.newContext({ baseURL: url });
       await slowContext(ctx, env);
       pageContexts.push(ctx);
@@ -357,12 +369,12 @@ export async function buildApp({
       const page = await ctx.newPage();
       const who = await signIn(page, account, options);
       return { page, ...who };
-    };
-  }
+    });
 
   // L8
-  if (context) {
-    app.olderTab = async versionRef => {
+  const olderTab =
+    context &&
+    (async (versionRef: string) => {
       const dir = mkdtempSync(path.join(runDir ?? os.tmpdir(), "older-tab-"));
       cleanups.push(async () => {
         rmSync(dir, { recursive: true, force: true });
@@ -395,11 +407,10 @@ export async function buildApp({
         }
       );
       return { page, ref };
-    };
-  }
+    });
 
   const teardown = async () => {
-    const done = [];
+    const done: string[] = [];
     for (const c of cleanups) {
       try {
         done.push(await c());
@@ -409,6 +420,21 @@ export async function buildApp({
     }
     if (problems.length) throw new Error(`runner parts: cleanup problems: ${problems.join("; ")}`);
     return done;
+  };
+  const app = {
+    url,
+    databaseUrl,
+    runDir,
+    restart,
+    startCopy,
+    standIn,
+    clock,
+    journal,
+    github,
+    signIn,
+    signOut,
+    secondPerson,
+    olderTab
   };
   return { app, teardown };
 }

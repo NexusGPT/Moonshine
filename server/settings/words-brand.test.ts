@@ -20,7 +20,7 @@ const APP = {
 };
 
 function render(alt: string, app: typeof APP | null = APP) {
-  const errors = [];
+  const errors: string[] = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(String(e.message || e)));
   const dom = new JSDOM(

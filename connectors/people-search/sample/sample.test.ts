@@ -99,7 +99,7 @@ test("every value of every one of the seven sections answers people, and always 
 
 test("a value a person holds finds that person; two sections narrow, two values of one section widen", async () => {
   const c = await load();
-  const ids = async (sections, keywords) => (await c.search({ sections, keywords })).people.map(p => p.id);
+  const ids = async (sections, keywords?) => (await c.search({ sections, keywords })).people.map(p => p.id);
   assert.ok((await ids({ loc: ["Antwerp Area, Belgium"] })).includes("roster-2"));
   assert.ok((await ids({ lang: ["Dutch"] })).includes("roster-1"));
   const civil = await ids({ ind: ["Civil Engineering"] });

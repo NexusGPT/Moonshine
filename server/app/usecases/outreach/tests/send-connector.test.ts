@@ -26,7 +26,7 @@ import messagingContract from "../../../../connectors/contracts/messaging.ts";
 
 /* The network guard: on before anything connects. */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
-const outsideSockets = [];
+const outsideSockets: string[] = [];
 const realConnect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function guarded(...args) {
   const a = Array.isArray(args[0]) ? args[0] : args;
@@ -67,7 +67,7 @@ let messaging;
 let realSend;
 const sends = [];
 
-async function call(method, route, body) {
+async function call(method, route, body?) {
   const res = await fetch(`${base}${route}`, {
     method,
     headers: { "x-app-test-person": LENA, ...(body === undefined ? {} : { "content-type": "application/json" }) },

@@ -340,8 +340,8 @@ test("A6 a text person id the CRM contract allows is read: 200, and no record he
 });
 
 test("A7 fairness: only the copy's routes import the CV module, and no other server file names its keys", () => {
-  const importers = [],
-    namers = [];
+  const importers: string[] = [],
+    namers: string[] = [];
   const walk = dir => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);

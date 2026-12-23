@@ -42,7 +42,7 @@ function load({
     runScripts: "outside-only"
   });
   const w = dom.window;
-  const asked = [];
+  const asked: string[] = [];
   w.APPBOOT = {
     app: { words: { roles, stages: ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"] } }
   };

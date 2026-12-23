@@ -18,7 +18,7 @@ import { scratchName, assertLocal } from "./scratch-db.ts";
 import { aiStandIn, serviceStandIn, BLOCKED_PORTS } from "./stand-ins.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const made = [];
+const made: string[] = [];
 const tmp = () => {
   const d = mkdtempSync(path.join(tmpdir(), "journeys-lib-"));
   made.push(d);

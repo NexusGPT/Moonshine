@@ -44,7 +44,7 @@ const siteStandIn = {
 };
 const SIGNED = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1", "x-vibe-user-email": "member@example.test" };
 
-let calls = [];
+let calls: string[] = [];
 let site = {};
 let dnsMap = {};
 const fakeGet = async (url: string, { maxBytes = Infinity }: { maxBytes?: number } = {}) => {

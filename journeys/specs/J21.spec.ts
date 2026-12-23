@@ -122,7 +122,7 @@ function twoPagePdf() {
     "<< /Length 0 >>\nstream\n\nendstream"
   ];
   let out = "%PDF-1.4\n% invented brief for journey J21\n";
-  const at = [];
+  const at: number[] = [];
   objs.forEach((o, i) => {
     at.push(out.length);
     out += `${i + 1} 0 obj\n${o}\nendobj\n`;

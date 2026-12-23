@@ -45,7 +45,7 @@ const create = async (deps = {}) =>
 
 /** Counts every socket a test opens and every fetch it asks for, on any host; refuses them before any packet. */
 function networkGuard() {
-  const opened = [];
+  const opened: string[] = [];
   const realConnect = net.Socket.prototype.connect,
     realFetch = globalThis.fetch;
   net.Socket.prototype.connect = function guarded(...args) {

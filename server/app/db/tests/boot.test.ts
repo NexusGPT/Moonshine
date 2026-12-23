@@ -59,7 +59,7 @@ function boot(extraEnv) {
 
 /** Files under the repo (not node_modules, .git, dist) changed after `since`. */
 function filesChangedSince(since) {
-  const out = [];
+  const out: string[] = [];
   const walk = dir => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (["node_modules", ".git", "dist", ".worktrees"].includes(e.name)) continue;

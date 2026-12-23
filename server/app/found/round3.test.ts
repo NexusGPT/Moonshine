@@ -302,7 +302,7 @@ describe("found store round 3", () => {
     try {
       await A.query("begin");
       await applyFoundSchema(A); /* the backfill holds the schema's lock for its whole transaction */
-      const log = [],
+      const log: string[] = [],
         t0 = Date.now();
       const p = afterPage(
         B,

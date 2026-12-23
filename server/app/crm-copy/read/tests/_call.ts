@@ -113,7 +113,7 @@ export function allKeys(v: unknown, out: Set<string> = new Set()): Set<string> {
 
 /** 20 calls; the slowest but one, in ms. */
 export async function timed(fn: () => unknown, n: number = 20) {
-  const ms = [];
+  const ms: number[] = [];
   for (let i = 0; i < n; i++) {
     const t = performance.now();
     await fn();

@@ -152,7 +152,7 @@ export function findSpecs(args, repo = REPO) {
       : [];
   if (!args.length)
     return [...inDir(path.join(repo, "journeys", "specs")), ...inDir(path.join(repo, "journeys", "seams"))];
-  const out = [];
+  const out: string[] = [];
   for (const a of args) {
     const asJourney = /^J\d+$/.test(a) ? path.join(repo, "journeys", "specs", `${a}.spec.ts`) : null;
     const abs = asJourney ?? path.resolve(a);

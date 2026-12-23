@@ -79,7 +79,7 @@ async function ask(
   const text = await r.text();
   return { status: r.status, text, body: text ? JSON.parse(text) : null };
 }
-const lines = [];
+const lines: string[] = [];
 const o = { log: console.log, error: console.error, warn: console.warn };
 before(async () => {
   P = await startProviders();

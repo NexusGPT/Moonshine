@@ -44,7 +44,7 @@ const ALLOWED = new Map([
 let adminUrl, name, db, server, base;
 
 function routeFiles(dir) {
-  const out = [];
+  const out: string[] = [];
   for (const n of readdirSync(dir)) {
     const p = path.join(dir, n);
     if (statSync(p).isDirectory()) out.push(...routeFiles(p));
@@ -119,7 +119,7 @@ test("every route the server registers answers 401 with no session, except the a
 }, async () => {
   const routes = await allRoutes();
   assert.ok(routes.length > 100, `${routes.length} routes found`);
-  const open = [];
+  const open: string[] = [];
   const allowedSeen = new Set();
   for (const r of routes) {
     const p = r.path.replace(/:([A-Za-z0-9_]+)/g, "zz-$1");

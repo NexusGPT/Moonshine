@@ -297,7 +297,7 @@ test("a PUT that read no document (base null) is refused when one exists meanwhi
 });
 
 // A page: store.js in its own vm, its GET answered from the handlers, its PUTs sent to the handlers.
-async function openPage(db, scope) {
+async function openPage(db, scope?) {
   const g = await call(GET, ctxOf(db, { scope }));
   const ctx = {
     console,
@@ -473,7 +473,7 @@ async function call4(route, ctx) {
   }
 }
 const ONE = () => M.routes.find(r => r.method === "GET" && r.path === "/api/v3/state/:key");
-const ctxQ = (db, query, key) => ({
+const ctxQ = (db, query, key?) => ({
   ...ctxOf(db, { key }),
   query: new URLSearchParams(query),
   req: { method: "GET", headers: ctxOf(db).req.headers }

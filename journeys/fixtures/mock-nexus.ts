@@ -179,7 +179,7 @@ export function mockJudgeProfile(input) {
   const managerLine = seniorityPool.find(l => /manager/i.test(l)) ?? null;
   const openLine = lines.find(l => /open to/i.test(l)) ?? null;
 
-  const fm = (mark, basisLine) => (mark === null ? { mark: null, basisLine: null } : { mark, basisLine });
+  const fm = (mark, basisLine?) => (mark === null ? { mark: null, basisLine: null } : { mark, basisLine });
   const byFactor = {
     experience: fm(years >= 10 ? 4 : years >= 5 ? 3 : years >= 2 ? 2 : months > 0 ? 1 : null, relevant[0] ?? null),
     studies: masterLine
@@ -249,7 +249,13 @@ export function startMockNexus({
   apiKey?: string;
 } = {}) {
   const events = []; // { seq, ts, op, args(base64 json) }
-  const calls = []; // { method, path, apiKeyPresent, apiKeyMatches, body }
+  const calls: {
+    method: string | undefined;
+    path: string;
+    apiKeyPresent: boolean;
+    apiKeyMatches: boolean | null;
+    body: {};
+  }[] = []; // { method, path, apiKeyPresent, apiKeyMatches, body }
   const nextSeq = () => (events.length ? Math.max(...events.map(e => e.seq)) : 0) + 1;
   const sessions = new Map(); // sessionId → { messages: [{type, content}] }
   let sid = 0;

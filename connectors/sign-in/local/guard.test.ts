@@ -177,7 +177,7 @@ describe("sign-in/local: who may reach it", () => {
   });
 
   it("the base address is never taken from a request: no start warning, and the connector says which address it accepts", async () => {
-    const lines = [];
+    const lines: string[] = [];
     const keep = [console.warn, console.log, console.error];
     console.warn = console.log = console.error = (...a) => lines.push(a.map(String).join(" "));
     let x;
@@ -261,7 +261,7 @@ describe("sign-in/local: who may reach it", () => {
     }, async () => {
       const x = await connector(dbs.e.url);
       const t0 = Date.now();
-      const bad = [];
+      const bad: string[] = [];
       const reasons = { http: new Set(), function: new Set() };
       for (const how of ["http", "function"]) {
         for (let t = 1; t <= times; t++) {

@@ -1,5 +1,5 @@
 // node --test journeys/seed-drives/tests-md.test.ts
-// docs/TESTS.md holds one line per carried script (every .mjs of this folder and of _vendor-live, but this file and the runner) and
+// docs/TESTS.md holds one line per carried script (every .mjs and .ts of this folder and of _vendor-live, but this file and the runner) and
 // each line ends in exactly one outcome: "green", "dropped: <reason>" or "todo: <todo id>". No line says red.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SELF = new Set(["run-sample.mjs", "tests-md.test.ts"]);
 const scripts = [
-  ...fs.readdirSync(here).filter(f => f.endsWith(".mjs") && !SELF.has(f)),
+  ...fs.readdirSync(here).filter(f => /\.(mjs|ts)$/.test(f) && !SELF.has(f)),
   ...fs
     .readdirSync(path.join(here, "_vendor-live"))
     .filter(f => f.endsWith(".mjs"))

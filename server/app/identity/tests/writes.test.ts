@@ -140,7 +140,7 @@ test("the four ways of the reading are refused with 403 and write nothing", asyn
       { referer: "https://evil.example.com/page", "content-type": "application/json" }
     ]
   ];
-  const wrong = [];
+  const wrong: string[] = [];
   for (const [why, email, headers] of ways) {
     const r = await invite(email, headers);
     if (r.status !== 403 || (await invited(email)) !== 0)
@@ -165,7 +165,7 @@ test("the app's own page is accepted: its Origin, or with no Origin its Referer"
 });
 
 function routeFiles(dir) {
-  const out = [];
+  const out: string[] = [];
   let names = [];
   try {
     names = readdirSync(dir);
@@ -195,7 +195,7 @@ test("every route that changes something refuses a foreign Origin, with the lead
       if (!r.twin && !["GET", "HEAD", "OPTIONS"].includes(r.method)) writes.push(r);
   }
   assert.ok(writes.length > 50, `${writes.length} routes that change something`);
-  const accepted = [];
+  const accepted: string[] = [];
   for (const r of writes) {
     const p = r.path.replace(/:([A-Za-z0-9_]+)/g, "zz-$1");
     const res = await send(r.method, p, {

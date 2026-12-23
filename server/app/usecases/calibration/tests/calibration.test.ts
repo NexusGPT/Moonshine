@@ -11,8 +11,8 @@ import { scratch, loadNeed, serve, call, ruleOfThumb, NEED, SMALL_NEED, LENA } f
 
 let s;
 let srv;
-const screen = (id, q = `?needId=${NEED}`, as) => call(srv.base, "GET", `/api/screens/${id}${q}`, { as });
-const answer = (body, as) =>
+const screen = (id, q = `?needId=${NEED}`, as?) => call(srv.base, "GET", `/api/screens/${id}${q}`, { as });
+const answer = (body, as?) =>
   call(srv.base, "POST", "/api/actions/save-pair-answer", { body: { needId: NEED, ...body }, as });
 const setLevel = (factor, importance) =>
   call(srv.base, "POST", "/api/actions/set-factor-level", { body: { needId: NEED, factor, importance } });
@@ -25,7 +25,7 @@ const levelRows = async () =>
     .rows;
 
 /** Answer the current question with `pick` (or the rule of thumb); returns the action answer. */
-async function answerCurrent(pick) {
+async function answerCurrent(pick?) {
   const r = await screen("calibration");
   const cur = r.body.data.current;
   assert.ok(cur, `no current question: ${JSON.stringify(r.body.data.counter)}`);

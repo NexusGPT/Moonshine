@@ -17,7 +17,7 @@
     "journeys/seed-drives/drive-search-own.mjs": 57,
     "journeys/seed-drives/drive-search-top.mjs": 45,
     "journeys/seed-drives/drive-yes-reason.mjs": 682,
-    "journeys/seed-drives/needs-pointer-property.test.mjs": 190,
+    "journeys/seed-drives/needs-pointer-property.test.ts": 190,
     "journeys/specs/J15.spec.ts": 17,
     "public/app/_data/data.js": 886,
     "public/app/_kit/app.js": 1147,

@@ -90,7 +90,7 @@ const envOf = (o = {}) => ({
   APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: NO_FILE,
   ...o
 });
-const secretEnv = o => envOf({ APP_AUTOCOMPLETE_KEY_FILE: keyFile, APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT, ...o });
+const secretEnv = (o?) => envOf({ APP_AUTOCOMPLETE_KEY_FILE: keyFile, APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT, ...o });
 const codeOf = async p => {
   try {
     await p;
@@ -226,7 +226,7 @@ test("no key or no product: not-connected with its reason, and no call", async (
 });
 
 test("a refused key: refused, with the key scrubbed from the error and the log; a failed service: unavailable; no answer in time: unavailable", async () => {
-  const logs = [],
+  const logs: string[] = [],
     err = console.error;
   console.error = (...a) => logs.push(a.join(" "));
   try {

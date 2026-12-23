@@ -54,7 +54,7 @@ beforeEach(() => {
   process.env.APP_RENIDLY_LIVE = "1"; /* the paid switches on: these tests follow a key to the provider */
 });
 
-const ctxOf = (db, body) => ({
+const ctxOf = (db, body?) => ({
   req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-inv-1" } },
   res: {},
   requestId: "t",
@@ -68,7 +68,7 @@ const ctxOf = (db, body) => ({
     throw new ApiError(c, m, f);
   }
 });
-const call = (routes, method, p, db, body) =>
+const call = (routes, method, p, db, body?) =>
   routes.find(x => x.method === method && x.path === p).handler(ctxOf(db, body));
 const typedRow = (secret: string, extra: import("./store.ts").Row = {}) => ({
   renidly: {
@@ -181,7 +181,7 @@ const route = (method, p) => PR.routes.find(x => x.method === method && x.path =
 test("V2 / round 2 F4: a key is never in a log line or an error text: renidly, People Data Labs and Unipile, on a refused key, a provider error, a database fault and a wrong secret", async () => {
   process.env.APP_ADMIN_USERS = "u-inv-1";
   process.env.APP_UNIPILE_DSN = P.unipileDsn;
-  const lines = [],
+  const lines: string[] = [],
     o = { log: console.log, error: console.error, warn: console.warn };
   for (const k of Object.keys(o))
     console[k] = (...a) => lines.push(a.map(x => (x instanceof Error ? x.stack : String(x))).join(" "));
@@ -266,7 +266,7 @@ test("round 2 F1: a provider call that carries a key does not follow a redirect"
 
 test("round 2 F4: the test guard reads the host as fetch does: http://127.0.0.1:1@other.invalid/ is refused", async () => {
   const saved = globalThis.fetch,
-    reached = [];
+    reached: string[] = [];
   globalThis.fetch = async u => {
     reached.push(String(u));
     return new Response("{}");

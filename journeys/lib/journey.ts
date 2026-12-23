@@ -49,7 +49,7 @@ export function signedWords(
 }
 
 /** The title Playwright shows (and the reporter reads): "J3#4 runs git push". */
-export function stepTitle(id, words) {
+export function stepTitle(id, words?) {
   parseStepId(id);
   const w = words ?? signedWords().get(id);
   if (!w)
@@ -61,7 +61,7 @@ export function stepTitle(id, words) {
 
 /* The survey (node journeys/run.ts --survey sets JOURNEYS_SURVEY_FILE): every step is written to that file as it ends,
    { journey, step, hold, message? }, and a failed step does not end the journey: the next step runs. */
-function surveyLine(id, hold, error) {
+function surveyLine(id, hold, error?) {
   const file = process.env.JOURNEYS_SURVEY_FILE;
   if (!file) return;
   const { journey, number } = parseStepId(id);
@@ -186,7 +186,7 @@ async function reportFailure(id: string) {
   console.log(out.join("\n"));
 }
 
-export function step(id, wordsOrBody, maybeBody) {
+export function step(id, wordsOrBody, maybeBody?) {
   const given = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
   if (typeof given !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
@@ -256,7 +256,7 @@ const fixtures: import("@playwright/test").Fixtures<
     await p.close();
   },
   repoCopy: async ({ app }, use, testInfo) => {
-    const made = [];
+    const made: string[] = [];
     await use(() => {
       const dest = path.join(app.runDir ?? REPO, "copies", `${testInfo.workerIndex}-${testInfo.testId}-${made.length}`);
       mkdirSync(path.dirname(dest), { recursive: true });

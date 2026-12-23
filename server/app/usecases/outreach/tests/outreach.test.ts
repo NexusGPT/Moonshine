@@ -45,7 +45,7 @@ let db;
 let server;
 let base;
 let nexus;
-const outside = [];
+const outside: string[] = [];
 
 async function call(method: string, route: string, { person = LENA, body }: { person?: string; body?: unknown } = {}) {
   const res = await fetch(`${base}${route}`, {

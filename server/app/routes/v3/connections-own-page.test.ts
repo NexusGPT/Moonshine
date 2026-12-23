@@ -26,7 +26,7 @@ const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
 const STOP = "invented: the account stopped";
-const made = [];
+const made: string[] = [];
 let browser = null,
   why = "";
 
@@ -108,7 +108,7 @@ const acc = (kind, state) => ({
 const shot = async (page, name) => {
   if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: false });
 };
-async function connections(ctx, seen) {
+async function connections(ctx, seen?) {
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 1440, height: 900 });
   if (seen)

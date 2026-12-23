@@ -466,7 +466,7 @@ test("L7 no network, no database, no person's name in a log line", async () => {
     );
   }
   const realFetch = globalThis.fetch,
-    out = [];
+    out: string[] = [];
   let fetched = 0;
   globalThis.fetch = async () => {
     fetched++;

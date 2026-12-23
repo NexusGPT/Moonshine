@@ -54,8 +54,8 @@ async function call(method: string, path: string, { as = LENA, body }: { as?: st
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
 }
-const get = (path, as) => call("GET", path, { as });
-const ins = (sql, params) => db.query(sql, params);
+const get = (path, as?) => call("GET", path, { as });
+const ins = (sql, params?) => db.query(sql, params);
 
 describe("api-search", () => {
   before(async () => {
@@ -278,7 +278,7 @@ describe("api-search", () => {
     const t0 = performance.now();
     assert.equal((await get("/api/screens/palette?q=Contract")).status, 200);
     const first = performance.now() - t0;
-    const times = [];
+    const times: number[] = [];
     for (let i = 0; i < 30; i += 1) {
       const t = performance.now();
       const r = await get(`/api/screens/palette?q=${["Hollisant", "matheo", "claims", "Ines"][i % 4]}`);

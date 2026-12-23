@@ -94,7 +94,7 @@ describe("Moonshine seed: state demo and its additive door", () => {
     const r = demoRun(scratchUrl, { APP_DEMO_IDENTITY: IDENT });
     assert.equal(r.code, 0, r.text);
     const after = await fullSnapshot();
-    const changed = [];
+    const changed: string[] = [];
     for (const [key, j] of before) {
       if (!after.has(key)) changed.push(`${key} gone`);
       else if (after.get(key) !== j) {

@@ -14,7 +14,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PIC = "https://pics.example.com/invented-person.jpg";
 /* the page's scripts in their order of index.html (app.js last), in a jsdom that runs a picture's own onerror */
-function page(label) {
+function page(label?) {
   const dom = new JSDOM(
     `<!doctype html><html><head></head><body data-alt="06" data-view="o01-home"><div id="app"></div></body></html>`,
     {

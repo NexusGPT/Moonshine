@@ -75,7 +75,7 @@ test("smtp: the contract tests with no settings and no password: send() answers 
 });
 
 test("smtp: one e-mail over STARTTLS reaches the stand-in with its words; the answer is the id only; nothing is logged", async () => {
-  const logged = [],
+  const logged: string[] = [],
     keep = { log: console.log, error: console.error, info: console.info, warn: console.warn };
   for (const k of Object.keys(keep)) console[k] = (...a) => logged.push(a.join(" "));
   let out;

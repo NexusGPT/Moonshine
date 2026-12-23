@@ -54,7 +54,7 @@ export const isCounting = line =>
   !isLogoCount(line) &&
   (/from crm_(person|company|contact|opportunity|positioning|action)\b/i.test(line) || line.endsWith("…"));
 /** One route call inside its own request scope: { answer, statements: [the [sql] lines of that request] }. */
-async function ask(method, path, body) {
+async function ask(method, path, body?) {
   const id = `kept${++seq}`;
   const answer = await withRequestScope(id, () => call(db, method, path, { body }));
   return { answer, statements: cap.lines.filter(l => l.startsWith(`[sql] req=${id} `)) };

@@ -59,7 +59,7 @@ const prism = (extra = {}) =>
     }
   });
 /* a new connector in the core's door: nothing of an earlier one is left, as after a restart */
-const plant = async extra => {
+const plant = async (extra?) => {
   const c = await prism(extra);
   DOOR.plantForTests("fixture", "search", c.search);
   DOOR.plantForTests("fixture", "searchCriteria", c.searchCriteria);
@@ -92,7 +92,7 @@ beforeEach(async () => {
   await plant();
 });
 
-async function call(method, p, body, params = {}) {
+async function call(method, p, body?, params = {}) {
   const r = [...RUN.routes, ...SIM.routes].find(x => x.method === method && x.path === p);
   assert.ok(r, `${method} ${p} is a route`);
   const req = new IncomingMessage(new Socket());

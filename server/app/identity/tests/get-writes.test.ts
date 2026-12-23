@@ -64,7 +64,7 @@ export const MOVED = new Map([
 
 const WRITE = /\binsert\s+into\b|\bupdate\s+\w+\s+set\b|\bdelete\s+from\b|\bcreate\s+table\b|\.transaction\(/i;
 const files = d => {
-  const o = [];
+  const o: string[] = [];
   let n = [];
   try {
     n = readdirSync(d);

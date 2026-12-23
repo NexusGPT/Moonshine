@@ -62,7 +62,7 @@ export async function startHarness() {
   const db = createDatabase({ connectionString: url, applicationName: "app-connections-test" });
 
   // Log tap: every console line of this process, to check no key, secret or link is written.
-  const logs = [];
+  const logs: string[] = [];
   const orig = { log: console.log, error: console.error, warn: console.warn };
   for (const k of Object.keys(orig))
     console[k] = (...a) => {
@@ -77,7 +77,7 @@ export async function startHarness() {
   const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   const double = await startDouble({ port: DOUBLE_PORT, apiKey: KEY });
 
-  const published = [];
+  const published: { event: string; payload: object; to: string }[] = [];
   deps.publish = (to, ev) => {
     const out = realPublish(to, ev);
     published.push({ to, ...ev });
@@ -86,7 +86,7 @@ export async function startHarness() {
   deps.now = () => NOW;
   deps.env = {};
 
-  const bodies = [];
+  const bodies: string[] = [];
   async function call(
     method: string,
     path: string,

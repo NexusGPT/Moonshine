@@ -41,11 +41,11 @@ const { invitationCheck } = invitations;
 
 let handleApi = null;
 let dbUrl = null;
-const welcomeSeen =
+const welcomeSeen: null[] =
   []; /* GET /api/welcome on the empty installation, then between the first sign-up and the first team */
 let firstCookie,
   adminUrl,
-  made = [],
+  made: string[] = [],
   db,
   raw,
   server,
@@ -58,7 +58,8 @@ const now = () => T;
 const tick = ms => {
   T += ms;
 };
-const bodies = []; /* every answer body of the run, searched for the session token (H5) */
+const bodies: { p: string; text: string }[] =
+  []; /* every answer body of the run, searched for the session token (H5) */
 
 async function scratch(tag) {
   const name = `ms_scratch_hard_${tag}${process.pid}_${randomBytes(3).toString("hex")}`;
@@ -97,12 +98,12 @@ async function call(
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie(), ms };
 }
 const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
-const signUp = (email, who, code, headers) =>
+const signUp = (email, who, code?, headers?) =>
   call("POST", "/api/auth/sign-up/email", {
     body: { email, password: PASSWORD, name: who, ...(code === undefined ? {} : { code }) },
     headers
   });
-const signIn = (email, password = PASSWORD, headers) =>
+const signIn = (email, password = PASSWORD, headers?) =>
   call("POST", "/api/auth/sign-in/email", { body: { email, password }, headers });
 const accounts = async email =>
   (await raw.query('select count(*)::int as n from "user" where email = $1', [email])).rows[0].n;
@@ -178,7 +179,7 @@ after(async () => {
 test("H1 a network start: the first sign-up needs the setup code printed once on the console; none on this machine only", async () => {
   const url = await scratch("w");
   const wdb = createDatabase({ connectionString: url, applicationName: "hardening-wide" });
-  const printed = [];
+  const printed: string[] = [];
   const waitPrint = async (list, n) => {
     for (let i = 0; i < 100 && list.length < n; i++) await new Promise(r => setTimeout(r, 20));
   };
@@ -241,7 +242,7 @@ test("H1 a network start: the first sign-up needs the setup code printed once on
       assert.equal(JSON.stringify([none, wrong, old, ok, used]).includes(code), false, "the setup code in an answer");
     }
     /* a start with an account: no code printed */
-    const later = [];
+    const later: string[] = [];
     const d = invitationCheck(wdb, { env: { MOONSHINE_LISTEN: "all" }, print: l => later.push(l) });
     await new Promise(r => setTimeout(r, 300));
     assert.deepEqual(later, []);
@@ -251,7 +252,7 @@ test("H1 a network start: the first sign-up needs the setup code printed once on
     await wdb.close();
   }
   /* this machine only: no code asked (the lead of before() signed up with none), and none printed */
-  const quiet = [];
+  const quiet: string[] = [];
   const e = invitationCheck(db, { env: {}, print: l => quiet.push(l) });
   assert.equal(await e.first({}), true);
   assert.deepEqual(quiet, []);
@@ -354,7 +355,7 @@ test("H3 not invited, an account that exists, a wrong code: one status, one sent
   };
   const seen = {};
   for (const [k, [mail]] of Object.entries(cases)) {
-    const times = [];
+    const times: number[] = [];
     for (let i = 0; i < 4; i++) {
       tick(16 * 60_000);
       const r = await signUp(mail, "Some Name", "WXYZ-WXYZ-WXYZ");
@@ -380,7 +381,7 @@ test("H3 not invited, an account that exists, a wrong code: one status, one sent
 
 test("H4 the limits, on with no setting: 10 a minute by the socket's address (a header changes nothing), 5 refusals by e-mail, and the person gets in after the wait", async () => {
   fresh();
-  const got = [];
+  const got: number[] = [];
   for (let i = 0; i < 12; i++) {
     const r = await signIn(`guess.${i}@example.com`, "Wrong-pass-1111!", {
       "x-forwarded-for": `198.51.100.${i}`,
@@ -687,7 +688,7 @@ test("once: only add-member with an e-mail passes a part shown once; the code is
       "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
     )
   ).rows.map(t => t.table_name);
-  const hits = [];
+  const hits: string[] = [];
   for (const t of tables) {
     const n = (
       await raw.query(`select count(*)::int as n from "${t}" x where x::text ilike any ($1)`, [
@@ -818,7 +819,7 @@ test("round 2: a stranger who knows a colleague's e-mail closes it for the stran
     });
   try {
     fresh();
-    const wrong = [];
+    const wrong: unknown[] = [];
     for (let i = 0; i < 5; i++) {
       tick(1000);
       wrong.push(await from("::1", { email: "lena.lead@example.com", password: "Wrong-pass-3333!" }));

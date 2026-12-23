@@ -50,7 +50,7 @@ let app,
   base,
   standIn,
   standBase,
-  logs = [];
+  logs: string[] = [];
 const err = console.error;
 
 before(async () => {

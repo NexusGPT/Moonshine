@@ -59,7 +59,7 @@ const judgeProfileOutputSchema = z
 
 /** The profile as the app renders it for the judge task: one fact per line, prefixed by its part. */
 function profileLines(p) {
-  const lines = [];
+  const lines: string[] = [];
   if (p.headline) lines.push(`headline: ${p.headline}`);
   if (p.location) lines.push(`location: ${[p.location.city, p.location.country].filter(Boolean).join(", ")}`);
   for (const e of p.experiences ?? [])
@@ -86,7 +86,7 @@ const ENV = {
 const env = () => ({ ...ENV });
 
 let mock;
-const silenced = [];
+const silenced: string[] = [];
 const realError = console.error;
 before(async () => {
   mock = await startMockNexus({ port: PORT, apiKey: KEY, taskDelayMs: 0 });

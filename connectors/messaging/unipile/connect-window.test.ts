@@ -22,7 +22,7 @@ const tick = () => new Promise(r => setTimeout(r, 20));
 async function render(answers: { [path: string]: unknown }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [],
-    opened = [],
+    opened: { url: string | URL | undefined; features: string | undefined }[] = [],
     done = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) });

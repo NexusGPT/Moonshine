@@ -44,7 +44,7 @@ const ANSWER = {
 };
 
 let fake, server, base, root;
-const logs = [];
+const logs: string[] = [];
 const keep = { error: console.error, log: console.log, warn: console.warn, info: console.info };
 before(async () => {
   fake = await startFake();

@@ -64,7 +64,7 @@ const writerSearch = (w: NeedSearchAnswer = WRITER, text: string = TEXT) => mapN
 const V = (term, keep, reason = keep ? "ok" : "generic") => ({ term, keep, reason });
 
 let fake, server, base, root, checkReply;
-const logs = [];
+const logs: string[] = [];
 const keep = { error: console.error, log: console.log, warn: console.warn, info: console.info };
 before(async () => {
   fake = await startFake();

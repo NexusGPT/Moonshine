@@ -596,7 +596,7 @@ test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the se
 test("the stand-in takes the body of every one of the 9 step folders: no unresolved reference and no prefixItems", async () => {
   const s = await startTaskApiStub({ keys: [KEY] });
   try {
-    const refused = [];
+    const refused: string[] = [];
     for (const t of planTasks()) {
       assert.deepEqual(t.missing, [], `${t.folder} is not complete`);
       try {

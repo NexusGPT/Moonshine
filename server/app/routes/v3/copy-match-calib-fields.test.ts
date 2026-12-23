@@ -17,7 +17,7 @@ const ADMIN =
 const NAME = `app_calib_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
 let db = null;
-const ctxOf = (method, url, body) => ({
+const ctxOf = (method, url, body?) => ({
   req: { method, headers: PERSON },
   url: new URL("http://x" + url),
   res: {},

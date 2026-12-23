@@ -33,7 +33,7 @@ async function serve(connector) {
   return { port: portOf(server), close: () => new Promise(ok => server.close(ok)) };
 }
 
-function send(port, method, p, headers = {}, body) {
+function send(port, method, p, headers = {}, body?) {
   const data = body === undefined ? null : JSON.stringify(body);
   const h = { ...headers };
   if (data) {

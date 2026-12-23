@@ -104,7 +104,7 @@ const COPY_ASKS: [string, string, { body?: unknown; query?: string }][] = [
 test("T-tables after the start's work, the first ask of the saved state route and of every CRM copy route runs zero create statements", async () => {
   const made = await prepareTables(db, { copy: true });
   assert.deepEqual(made, { state: "ok", copy: "ok" });
-  const report = [];
+  const report: string[] = [];
   const get = await scoped(() => stateCall("GET", "/api/v3/state"));
   const put = await scoped(() =>
     stateCall("PUT", "/api/v3/state/:key", { body: { value: { n: 1 } }, params: { key: "tables-test" } })

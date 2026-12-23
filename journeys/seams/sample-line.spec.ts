@@ -45,7 +45,7 @@ function caseAnswers() {
 
 /* a control of the walk: clicked or filled within 20 s, else the walk stops with the place and the control named */
 const FAST = 20000;
-async function act(place, locator, what, fill) {
+async function act(place, locator, what, fill?) {
   try {
     if (fill === undefined) await locator.click({ timeout: FAST });
     else await locator.fill(fill, { timeout: FAST });

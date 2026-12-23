@@ -130,7 +130,7 @@ test("a messaging connector with no events: nothing to do, no statement", async 
 
 test("replies land in the Inbox of the account's member, matched by the LinkedIn handle; anyone else is left out, never guessed", async () => {
   const db = tables(),
-    published = [];
+    published: string[][] = [];
   const c = connector({
     "": {
       events: [

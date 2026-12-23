@@ -64,7 +64,7 @@ beforeEach(() => {
   db = fakeDb();
   rule = () => ({});
 });
-async function call(method, p, body, { params = {}, query = "", user = "u-run" } = {}) {
+async function call(method, p, body?, { params = {}, query = "", user = "u-run" } = {}) {
   const r = ROUTES.find(x => x.method === method && x.path === p);
   if (!r) throw new Error(`no route ${method} ${p}`);
   const ctx = {

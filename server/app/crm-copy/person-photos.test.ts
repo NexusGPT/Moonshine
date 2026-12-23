@@ -495,7 +495,7 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
     crmToProfile(withPhoto({ id: "candidate:8101", name: "Quillan Ostergaard", picture: b64 }), "candidate", DAY)
   );
   /* and the store itself is imported only by the copy's routes and the copy's people read */
-  const importers = [];
+  const importers: string[] = [];
   const walk = dir => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);

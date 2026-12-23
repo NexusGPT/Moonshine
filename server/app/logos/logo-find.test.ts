@@ -48,7 +48,7 @@ test('with the default settings the logo search goes through the free connector 
   const named = await LF.logoConnector();
   assert.equal(named.name, "site");
   /* that connector, on a counting transport: every request it makes, and every call of the paid tool */
-  const asked = [];
+  const asked: string[] = [];
   const site = makeSite({
     get: async url => {
       asked.push(new URL(url).hostname);

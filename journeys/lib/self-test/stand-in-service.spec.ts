@@ -10,7 +10,7 @@ const PEOPLE = [
   { id: "s2", name: "Quillon Varga", email: "quillon.varga@example.com" }
 ];
 
-const reach = async (url, init) => {
+const reach = async (url, init?) => {
   try {
     const r = await fetch(url, { ...init, signal: AbortSignal.timeout(3000) });
     return r.status;

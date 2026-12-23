@@ -11,7 +11,7 @@ import create, { createHubspot, namesOf, plainText } from "./index.ts";
 const noCall = () => {
   throw new Error("the connector called out");
 };
-const hubspot = own => createHubspot({ fetch: noCall, own });
+const hubspot = (own?) => createHubspot({ fetch: noCall, own });
 const INVENTED_KEY = "invented-pat-na1-0000-hubspot-test-key"; /* invented, key-shaped */
 const isError = code => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === code;
 
@@ -263,7 +263,7 @@ test("live, the key goes in the Authorization header only and the paging cursor 
 });
 
 test("the key never leaves: not in an error, a test answer, an answer or the log", async () => {
-  const lines = [];
+  const lines: string[] = [];
   const keep = { log: console.log, error: console.error, warn: console.warn };
   console.log = console.error = console.warn = (...a) => lines.push(a.join(" "));
   try {
