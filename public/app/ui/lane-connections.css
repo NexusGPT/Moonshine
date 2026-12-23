@@ -3077,10 +3077,10 @@
   flex: 1;
   min-width: 0;
   height: 38px;
-  padding: 0 10px;
+  padding: 0 28px 0 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background-color: #fff;
   color: var(--text);
   font: inherit;
   font-weight: 400;
@@ -3189,16 +3189,16 @@
   color: var(--sub);
 }
 .o01cx-rb .nm {
-  width: 110px;
   color: var(--text);
-  flex: none;
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .o01cx-rb .st {
   color: var(--sub);
-  flex: 1;
+  flex: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3395,9 +3395,12 @@
   grid-template-columns: 1fr auto;
   gap: 4px 10px;
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .o01cx-kv2 span {
   color: var(--sub);
+  text-align: left;
 }
 /* an own account the hourly check found stopped: the banner, the red card, what waits, Repair in a pop-up, the hourly checks of 7 days */
 .o01cx-ban {

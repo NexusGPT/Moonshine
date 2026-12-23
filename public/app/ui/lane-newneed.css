@@ -25,6 +25,8 @@
 }
 .o01nn-clarify select.btn {
   width: 184px;
+  padding-right: 28px;
+  background: #fff var(--arrow) no-repeat right 10px center;
   display: block;
 }
 .o01nn-clarify .o01nn-hint .ic {
