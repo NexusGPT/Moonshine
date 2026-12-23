@@ -182,4 +182,8 @@ test("the run is asked to leave out the people an earlier search of the same nee
     ask.includes("const held = simHeld(K, S);") && ask.includes("exclude: held"),
     "the run's request leaves out what the need holds"
   );
+  assert.ok(
+    ask.includes("S.runKey ||= pressKey();") && ask.includes("key: S.runKey"),
+    "the run's request carries the key of its press, kept until the server answers"
+  );
 });

@@ -124,6 +124,8 @@ export function fakeDb(rows: Map<string, unknown> = new Map()) {
         rows.set(String(params[0]), next);
         return { rows: [], rowCount: 1 };
       }
+      /* a run goes on until it is stopped (people-run.ts goesOn) */
+      if (/^update app_state .* <> 'stopped' returning 1$/.test(s)) return { rows: [{}], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     },
     async transaction(fn) {

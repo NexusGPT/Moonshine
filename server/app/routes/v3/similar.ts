@@ -5,14 +5,16 @@
         200 { likely, ceiling, unit, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call. likely and ceiling are
         the connector's credits (found/people-connector.ts similarCostOf: the ceiling grows with max); all null for a connector with no cost.
    POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), depth? (DEPTH_MIN to DEPTH_MAX, default 1),
-        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id] }. Each call of similar() is given
+        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id], key? (the click key
+        of one press, as a people search's: the same press again answers the run it started, never a second paid one) }. Each call of similar() is given
         the people the run has seen (its seeds, its exclude and everyone answered so far) as exclude, the room left as size and the
         filter's places as place (placesOf), so a connector that uses them is never paid for a person the run would drop.
         200 { available: false, reason } when the connector has no similar(): no call, nothing kept.
         200 { runId, need, status: "running", available: true, progress: { calls, answered, credits, kept }, people: [], from: 0 }: the run goes on in this
         server process; the screen reads it with GET.
-   GET  /api/v3/similar/run/:id?from=N&count=M
-        200 { runId, need, status: running|done|failed, available: true, progress, people (from place N, at most M, default and most 1,000),
+   POST /api/v3/people-search/run/stop stops it (people-run.ts): no later call is asked, the people already found are kept.
+   GET  /api/v3/similar/run/:id?from=N&count=M   the caller's own run; another person's is not-found
+        200 { runId, need, status: running|done|stopped|failed, available: true, progress, people (from place N, at most M, default and most 1,000),
         from, total, dropped: { rule, known }, rules: { daysBetweenContacts, contactOwnClientsPeople, from }, notApplied: [{ rule, value, line }],
         error? }. A read makes no call. calls: the similar() calls asked; answered: those the connector answered; credits: answered x the
         connector's cost({ action: "similar" }), plus each call the connector took but could not read (paidUnread, said in note). The run goes level by level: level 1 asks similar() of each seed, level N+1 asks it of
@@ -79,7 +81,7 @@ import { bodyOf, objectOf } from "../_body.ts";
 import { faultOf } from "../../db/database.ts";
 import { SAID_NO_MONTHS } from "../../usecases/outreach/constants.ts";
 import { contactRules as teamRules } from "../../rules/contact-rules.ts";
-import { chunks } from "./people-run.ts";
+import { chunks, CLICK_RE, goesOn, ownsRun, samePress, saveRun as saveRunAs } from "./people-run.ts";
 import { connectorOf } from "./people-search.ts";
 import { personOf, failOf, costOf, similarCostOf } from "../../found/people-connector.ts";
 import { handleOfValue, handleSql } from "../../found/identity.ts";
@@ -217,6 +219,7 @@ export const similarEstimateBodySchema = z.preprocess(
 );
 export type SimilarEstimateBody = z.infer<typeof similarEstimateBodySchema>;
 
+const KEY = "key is the click key of one press: 8 to 80 letters, digits, - or _";
 /** The body of a run: the need it is for, its seeds, its limits, its filter and the people it leaves out. */
 export const similarRunBodySchema = z.preprocess(
   objectOf,
@@ -227,7 +230,8 @@ export const similarRunBodySchema = z.preprocess(
     ...bodyFields,
     exclude: idListOf(10000, "exclude must be a list of ids")
       .nullish()
-      .transform(e => e ?? [])
+      .transform(e => e ?? []),
+    key: z.string({ error: KEY }).regex(CLICK_RE, { error: KEY }).nullish()
   })
 );
 export type SimilarRunBody = z.infer<typeof similarRunBodySchema>;
@@ -372,7 +376,7 @@ const put = (db: Database, key: string, value: unknown) =>
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
     [key, JSON.stringify(value), "similar-run"]
   );
-const saveRun = (db: Database, id: string, run: SimilarRun) => put(db, RUN_PREFIX + id, run);
+const saveRun = (db: Database, id: string, run: SimilarRun) => saveRunAs(db, id, run, "similar-run");
 async function savePeople(db: Database, id: string, run: SimilarRun, people: Person[]) {
   run.docs = [];
   for (const part of chunks(people)) {
@@ -467,6 +471,10 @@ async function work(db: Database, id: string, run: SimilarRun, pc: SimilarDoor) 
           break;
         }
         await beat();
+        if (!(await goesOn(db, id))) {
+          stop = true;
+          break;
+        }
         let r;
         /* one key and one body a call, kept for its retries: the service answers the same search, paid once */
         const ask = {
@@ -625,6 +633,8 @@ export const routes = [
       if (!canSimilar(pc)) return { available: false, reason: NO_SIMILAR };
       const id = randomUUID(),
         at = new Date().toISOString();
+      const was = b.key ? await samePress(ctx, who, b.key, id, rid => loadRun(ctx.db, rid)) : null;
+      if (was) return answerOf(was.id, was.run, [], 0);
       const run: SimilarRun = {
         v: 2,
         kind: "similar",
@@ -656,11 +666,11 @@ export const routes = [
     method: "GET",
     path: "/api/v3/similar/run/:id",
     handler: async (ctx: Ctx) => {
-      await caller(ctx);
+      const who = await caller(ctx);
       const id = String(ctx.params?.id || "");
       if (!ID_RE.test(id)) ctx.fail("invalid", "runId is not a run of this server", "id");
       const run = await loadRun(ctx.db, id);
-      if (!run) ctx.fail("not-found", "this run is not known on this server");
+      if (!run || !ownsRun(who, run)) ctx.fail("not-found", "this run is not known on this server");
       /* A write on a GET, kept as housekeeping: a run left "running" by a stopped server is marked failed (no outside call, no cost). */
       if (run.status === "running" && !pending.has(id) && Date.now() - Date.parse(run.at) > STALE_MS) {
         run.status = "failed";

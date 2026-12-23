@@ -249,7 +249,7 @@
     "server/app/routes/v3/copy-match-own-fields.test.ts": 1,
     "server/app/routes/v3/crm-sync.test.ts": 1,
     "server/app/routes/v3/crm-sync.ts": 1,
-    "server/app/routes/v3/people-run.ts": 5,
+    "server/app/routes/v3/people-run.ts": 4,
     "server/app/routes/v3/people-search.test.ts": 12,
     "server/app/routes/v3/people-search.ts": 9,
     "server/app/routes/v3/person-full.test.ts": 4,

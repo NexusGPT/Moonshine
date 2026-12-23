@@ -89,6 +89,31 @@ describe("the jobs on the safe side", () => {
     assert.deepEqual((await getDoc(db, "x.searches"))?.value[0].ids, ["ps-1"]);
   });
 
+  it("each search is saved before the next one is asked: a stop of the server between them loses and pays nothing again", async () => {
+    const { db } = scratch,
+      item = (name: string) => ({
+        name,
+        src: "People search",
+        f: { rep: "day", n: 1, at: "12:00" },
+        at: new Date(+NOW - 864e5).toISOString(),
+        fields: { key: { inc: [name] } }
+      });
+    await putDoc(db, "x.searches", [item("one"), item("two")]);
+    const saved: (string[] | undefined)[] = [];
+    const search = async () => {
+      saved.push((await getDoc(db, "x.searches"))?.value[0].ids);
+      return { people: [PERSON], total: 1, next: null };
+    };
+    const out = await runSearches({
+      db,
+      peopleSearch: { label: "Invented", connect: { test: never }, search, getProfile: never },
+      now: NOW,
+      periodMinutes: 5
+    });
+    assert.equal(out.note, "2 searches run");
+    assert.deepEqual(saved, [undefined, ["ps-1"]]);
+  });
+
   it("no sequences document while the service still runs our campaign: it is stopped", async () => {
     const S = service();
     await runCampaigns({ db: scratch.db, messaging: S.connector, now: NOW });

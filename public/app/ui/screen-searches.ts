@@ -137,7 +137,7 @@ import { O01SRL } from "./screen-searches-crit.ts";
 import { O01SRS } from "./screen-searches-score.ts";
 import { O01SRP } from "./screen-searches-prof.ts";
 import { O01SO } from "./screen-search-own.ts";
-import { O01RUNMAX, tellStop } from "./screen-search-read.ts";
+import { O01RUNMAX, pressKey, tellStop } from "./screen-search-read.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
@@ -2107,7 +2107,7 @@ export function start() {
       else if (S.pdlMiss && S.pdlMiss.t === "run") S.pdlMiss = null;
       if (S.runP) S.runP.done = true;
       endState(S, st || (msg ? "failed" : "done"));
-      put(K, S, ["pdlMiss", "state"]);
+      put(K, S, ["pdlMiss", "state", "runKey"]);
       if (R.run && R.run.s === i) {
         stopTimer();
         R.run = null;
@@ -2130,7 +2130,11 @@ export function start() {
       S.runP = { taken: 0, total: null, done: false, status: "running", src: "similar" };
       const flt = simFilter(sim);
       const held = simHeld(K, S);
+      /* a press with no answer yet keeps its key, as a people search's: one paid run a press */
+      S.runKey ||= pressKey();
+      put(K, S, ["runKey"]);
       const body = {
+        key: S.runKey,
         need: simNeed(K, S),
         seeds,
         depth: Math.max(1, Math.min(10, Number(sim.depth) || 4)),
@@ -2153,6 +2157,8 @@ export function start() {
           return { ok: r.ok, st: r.status, j };
         })
         .then(({ ok, st, j }) => {
+          if (S.o01skStop) return tellStop(j?.runId);
+          if (j && st < 500 && st !== 409) S.runKey = "";
           if (!ok || !j)
             return simEnd(
               K,
@@ -2197,7 +2203,7 @@ export function start() {
           };
           addRunPeople(K, i, ps, false, id);
           if (S.run) S.run.kind = "similar";
-          put(K, S, ["run"]);
+          put(K, S, ["run", "runKey"]);
           if (R.run && R.run.s === i) {
             stopTimer();
             R.run = null;
@@ -2210,7 +2216,7 @@ export function start() {
               i,
               `The similar search stopped: ${String(j.error || "the server gave no reason").replace(/[.\s]+$/, "")}`
             );
-          simEnd(K, i, null, "done");
+          simEnd(K, i, null, j.status);
         });
     }
     function askPDL(K: App, i: number, more?: boolean, key?: string) {
@@ -2258,19 +2264,12 @@ export function start() {
       S.runLost = false;
       /* search-keep K6: one run of a search at a time (a click while it starts or runs starts nothing; the click key makes the server start one) */
       S.o01skGo = true;
-      const ckey =
-        key ||
-        (!more && S.runKey) ||
-        "k" +
-          Date.now().toString(36) +
-          Math.random().toString(36).slice(2, 10); /* a press with no answer yet keeps its key */
+      const ckey = key || (!more && S.runKey) || pressKey(); /* a press with no answer yet keeps its key */
       /* the click key is kept with the search before the server is asked: a page opened again before the answer asks with the same key and gets the same run */
       if (!more) {
         S.runKey = ckey;
         put(K, S, ["runKey"]);
-      }
-      /* K4: a new run clears the earlier reading round's counter; K1: the run before it stays readable after a reload (prev) */
-      if (!more) {
+        /* K4: a new run clears the earlier reading round's counter; K1: the run before it stays readable after a reload (prev) */
         RD.delete(S);
         if (S.runId) S.runPrev = [...new Set([...(S.runPrev || []), S.runId])].slice(-20);
       }
@@ -2536,8 +2535,8 @@ export function start() {
       R.runGo = false;
       S.o01skStop = true;
       if (S.o01skCancel) S.o01skCancel();
+      tellStop(S.runId, S.runKey);
       S.runKey = "";
-      tellStop(S.runId);
       S.o01skGo = false;
       S.runP = { ...(S.runP || {}), status: "stopped", done: true };
       if (S.run) {
@@ -5197,6 +5196,7 @@ export function start() {
         else if (
           S0 &&
           S0.runKey &&
+          S0.pdlMiss?.t !== "run" /* a similar search the server did not answer: only a press asks it again */ &&
           !(S0.run && S0.run.id) &&
           !S0.people.length &&
           !S0.o01skGo &&

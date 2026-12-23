@@ -26,7 +26,8 @@
                  as getProfile() is; what it did not find is null. The core asks it once a person, on a click, and keeps the answer.
    cost()        the service's credits: 1 a person a fast search returns (a search or a similar call: at most a page, the page
                  size), 1 a profile refreshed; the similar run's credit ceiling counts them.
-   Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
+   Every request that uses credits sends an Idempotency-Key: the run's own for a search or a similar call, the person's for a profile
+   or a contact lookup (lookupKey), else a new UUID; a brief outage is sent once more with the same key
    (connectors/_lib/prism-client/call.ts). The error codes of the service become the contract's error words there, with the service's references.
 
    The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), searchCriteria(), getProfile() and similar() call the service;
@@ -88,6 +89,10 @@ const PLACE_MAX = 200;
 const IDEM = /^[\x21-\x7e]{1,255}$/;
 /** The service's credits (its prices): a person a fast search returns, and a profile refreshed. */
 export const CREDITS = Object.freeze({ person: 1, refresh: 1 });
+/** The Idempotency-Key of one person's profile or contact lookup: the same all day (UTC), so a "Try again" after a lost answer is
+    answered by the lookup already paid, and a lookup on a later day is a new one.
+    shortcut: a retry over midnight UTC is a new lookup, keep the key with the ask in the core if that ever costs. */
+const lookupKey = (what: "profile" | "contact", id: string) => `${what}-${id}-${new Date().toISOString().slice(0, 10)}`;
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
 const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
 
@@ -284,7 +289,10 @@ export default async function create({ settings = null, env = process.env, db = 
         );
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = Refreshed.parse(
-        await call("POST", `/people/${pid}/refresh`, undefined, { timeoutMs: SEARCH_TIMEOUT_MS })
+        await call("POST", `/people/${pid}/refresh`, undefined, {
+          timeoutMs: SEARCH_TIMEOUT_MS,
+          idem: lookupKey("profile", pid)
+        })
       );
       if (!isRecord(r.person)) throw new ConnectorError("not-found");
       return toPerson(r.person, base);
@@ -354,7 +362,14 @@ export default async function create({ settings = null, env = process.env, db = 
           "no person with this id at the people search: its ids are per_ and 24 hex characters"
         );
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      const r = Contact.parse(await call("POST", `/people/${pid}/contact`, { fields: ["email", "phone"] }));
+      const r = Contact.parse(
+        await call(
+          "POST",
+          `/people/${pid}/contact`,
+          { fields: ["email", "phone"] },
+          { idem: lookupKey("contact", pid) }
+        )
+      );
       return { email: r.email?.trim() || null, phone: r.phone?.trim() || null };
     }
   } satisfies import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector;
