@@ -41,7 +41,7 @@ import { O01SRL } from "./screen-searches-crit.js";
 import { O01SRS } from "./screen-searches-score.js";
 import { O01SRP } from "./screen-searches-prof.js";
 import { O01SO } from "./screen-search-own.js";
-import { O01RUNMAX } from "./screen-search-read.js";
+import { O01RUNMAX, tellStop } from "./screen-search-read.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { saidOf } from "./verdicts.js";
@@ -2224,6 +2224,9 @@ export function start() {
       let wait;
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let end;
+      /* the id of this run, once an answer named it; stopped before that: the start's answer is still read, for the id to stop */
+      let rid = more ? S.runId : undefined;
+      let cut = false;
       const live = () => S.o01skTok === tok;
       const later = (
         /** @type {(id: string | null | undefined) => void} */ f,
@@ -2307,7 +2310,8 @@ export function start() {
           })
           .then(({ ok, st, j }) => {
             clearTimeout(to);
-            if (!live()) return;
+            if (cut && !rid) tellStop(j?.runId);
+            if (!live() || (cut && !(ok && valid(j)))) return;
             if (st === 409 || st >= 500 || (ok && !valid(j)))
               return unsure(runId || (more ? S.runId : null)); /* the run may be read at the server */
             if (!ok) {
@@ -2327,7 +2331,7 @@ export function start() {
           })
           .catch(() => {
             clearTimeout(to);
-            if (!live()) return;
+            if (!live() || cut) return;
             unsure(runId || (more ? S.runId : null));
           });
       }; /* no answer: a lost connection or none in time */
@@ -2345,7 +2349,7 @@ export function start() {
                 pages: 1
               }
             }; /* an answer with no progress (one page): the run is done */
-        S.runId = j.runId || S.runId;
+        rid = S.runId = j.runId || S.runId;
         S.runKey = "";
         S.runAt = j.at;
         S.runP = { ...j.progress, status: S.o01skStop === true ? "stopped" : j.status, ...rnRun(j) };
@@ -2432,10 +2436,11 @@ export function start() {
       S.o01skStop = false;
       R.runGo = true;
       S.o01skCancel = () => {
-        if (live()) S.o01skTok = null;
+        cut = true;
         clearTimeout(wait);
         clearTimeout(end);
-        if (cur) cur.abort();
+        if (rid && live()) S.o01skTok = null;
+        if (rid && cur) cur.abort();
       }; /* Stop: no ask is made after it */
       fresh();
       step(null);
@@ -2475,13 +2480,7 @@ export function start() {
       S.o01skStop = true;
       if (S.o01skCancel) S.o01skCancel();
       S.runKey = "";
-      const id = S.runId;
-      if (id)
-        fetch("/api/v3/people-search/run/stop", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ runId: id })
-        }).catch(() => {});
+      tellStop(S.runId);
       S.o01skGo = false;
       S.runP = { ...(S.runP || {}), status: "stopped", done: true };
       if (S.run) {
@@ -6373,6 +6372,7 @@ export function start() {
           if (evHit(e, "[data-run-stop]")) {
             e.preventDefault();
             e.stopPropagation();
+            if (e.detail > 1) return; /* the second click of a double click on Run now, which Stop has replaced */
             runStop(K, S);
             return again(K);
           }
@@ -6918,6 +6918,7 @@ export function start() {
             return again(K);
           }
           if (t.hasAttribute("data-sr-stop")) {
+            if (e.detail > 1) return; /* the second click of a double click on Run now */
             const S = R.run && M.L[R.run.s];
             if (S && S.o01skGo) runStop(K, S);
             stopTimer();
