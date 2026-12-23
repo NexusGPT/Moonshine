@@ -140,7 +140,7 @@ import { O01SO } from "./screen-search-own.ts";
 import { O01RUNMAX, pressKey, tellStop } from "./screen-search-read.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
-import { dayNth, nextDay, storedRun, timeWords } from "./need-dates.ts";
+import { dayNth, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import { saidOf } from "./verdicts.ts";
 import { must, oneOf, qsa } from "./dom.ts";
 
@@ -289,7 +289,10 @@ export function start() {
       week: ["week", "weeks"],
       month: ["month", "months"]
     };
-    function schedText(f: Sched) {
+    function schedText(f: Sched): string {
+      if (f.until) return `${schedText({ ...f, until: undefined })}, until the need closes`;
+      if (f.only && f.rep !== "week" && f.rep !== "month")
+        return `${schedText({ ...f, only: undefined })}, only ${f.only.map(i => DAY[i]).join(", ")}`;
       if (f.rep === "once") return `Once, ${timeWords(f.date || "")}`;
       const ev = f.n > 1 ? `Every ${f.n} ${UNIT[f.rep][1]}` : `Every ${UNIT[f.rep][0]}`;
       if (f.rep === "hour") return `${ev}, ${f.at} to 18:00`;
@@ -335,41 +338,8 @@ export function start() {
       if (/\bdays?\b/.test(lo)) return { rep: "day", n, at };
       return null;
     }
-    /* The next runs, counted from the clock. A week or a month count starts at the week or the month of the clock. */
-    function nextDates(f: Sched, k = 3) {
-      if (f.rep === "once") return [];
-      const NOW = new Date(),
-        out = [],
-        [hh, mm] = f.at.split(":").map(Number),
-        mon0 = new Date(NOW);
-      mon0.setDate(NOW.getDate() - wd(NOW));
-      mon0.setHours(0, 0, 0, 0);
-      for (let d = 0; d < 800 && out.length < k; d++) {
-        const day = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + d);
-        const hours =
-          f.rep === "hour"
-            ? Array.from({ length: 24 }, (_, h) => h).filter(h => h >= hh && h <= 18 && (h - hh) % f.n === 0)
-            : [hh];
-        let ok = true;
-        if (f.rep === "day") ok = d % f.n === 0;
-        if (f.rep === "week")
-          ok =
-            (f.days || []).includes(wd(day)) && Math.floor((day.getTime() - mon0.getTime()) / (7 * 864e5)) % f.n === 0;
-        if (f.rep === "month")
-          ok =
-            day.getDate() === f.dom &&
-            ((day.getFullYear() - NOW.getFullYear()) * 12 + day.getMonth() - NOW.getMonth()) % f.n === 0;
-        if (!ok) continue;
-        for (const h of hours) {
-          const t = new Date(day);
-          t.setHours(h, mm, 0, 0);
-          if (t > NOW && out.length < k) out.push(t);
-        }
-      }
-      return out;
-    }
-    function nextRuns(f: Sched, k = 3) {
-      return f.rep === "once" ? [timeWords(f.date || "")] : nextDates(f, k).map(whenText);
+    function nextRuns(f: Sched, made: number) {
+      return f.rep === "once" ? [timeWords(f.date || "")] : nextDates(f, 3, made).map(whenText);
     }
     function whenText(t: Date) {
       const NOW = new Date();
@@ -393,8 +363,8 @@ export function start() {
         ? `${DAY[wd(t)]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`
         : `${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}`;
     }
-    const nextOf = (f: Sched | null | undefined) => {
-      const t = f && f.rep !== "once" ? nextDates(f, 1)[0] : null;
+    const nextOf = (f: Sched | null | undefined, made: number) => {
+      const t = f && f.rep !== "once" ? nextDates(f, 1, made)[0] : null;
       return t ? shortText(t) : "None";
     };
     /* The schedule of a stored search: its own, else the one its words read as (readSched), else every Monday at 07:00 */
@@ -416,9 +386,7 @@ export function start() {
             it.draft !== true &&
             (n == null || it.need == null || +it.need === n)
         )
-        .map(it => schedOf(it))
-        .filter(f => f.rep !== "once")
-        .map(f => nextDates(f, 1)[0])
+        .map(it => nextDates(schedOf(it), 1, Date.parse(it.at || ""))[0])
         .filter(Boolean)
         .sort((a, b) => a.getTime() - b.getTime());
       return ts.length ? shortText(ts[0]) : "None";
@@ -3469,6 +3437,7 @@ export function start() {
         it = itemOf(K, S);
       if (!it) return;
       Object.assign(it, Object.fromEntries(keys.map(k => [k, S[k] == null ? S[k] : JSON.parse(JSON.stringify(S[k]))])));
+      if (it.f && X.real) it.ask = pdlBody(S).criteria; /* what its scheduled runs ask */
       X.save("searches");
     }
     /* The AI's reading of a person has one path, data.ts: X.judge(people, need) asks for it in the background and keeps it on the person.
@@ -4167,7 +4136,7 @@ export function start() {
       const nx = (ts => (ts.length ? shortText(ts[0]) : "None"))(
         LS.map(([S]) => S)
           .filter(S => !S.paused && !S.draft && S.f.rep !== "once")
-          .map(S => nextDates(S.f, 1)[0])
+          .map(S => nextDates(S.f, 1, S.created || 0)[0])
           .filter(Boolean)
           .sort((a, b) => a.getTime() - b.getTime())
       ); /* the earliest, as nextOfNeed */
@@ -4197,7 +4166,7 @@ export function start() {
           .map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", ")))
           .join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f, S.created || 0))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -4337,7 +4306,7 @@ export function start() {
           ([S]) => !S.draft && S.at != null && !S.archived
         ),
         narc = M.L.filter(S => S.archived).length;
-      const nx = nextOf(L[0].f);
+      const nx = nextOf(L[0].f, L[0].created || 0);
       const kp: [string, string | number, string, string][] = [
         ["People found", M.top.length, "users", `${L[1].people.length} also in the CRM`],
         ["New today", nw.length, "sparkles", "Marked with a blue dot"],
@@ -4354,7 +4323,7 @@ export function start() {
           .map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", ")))
           .join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f, S.created || 0))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -4412,7 +4381,7 @@ export function start() {
       ];
       const isPre = (p: Partial<Sched>) =>
         f.rep === p.rep && f.n === p.n && (!p.days || (f.days || []).join() === p.days.join());
-      const nx = nextRuns(f, 3);
+      const nx = nextRuns(f, S.created || 0);
       const line = (l: string, body: string) => `<div class="o01sr-sr"><span>${l}</span><div>${body}</div></div>`;
       return `<div class="o01ov" data-sr-shut><div class="o01sheet o01sr-sh" data-sr-in>
       <header><span class="tile sm t-soft">${K.ic("calendar-clock")}</span><h2>Schedule</h2><span class="muted o01sr-shn" data-tip="${K.esc(O01SNAME ? O01SNAME(S) : S.name)}">${K.ic(S.ic)}${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</span><span class="sp"></span><button class="btn icon sm" data-sr-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
@@ -5217,7 +5186,9 @@ export function start() {
           `<span>${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</span>`,
           `<span>${K.esc(S.sched)}</span>`,
           `<span data-lastrun>${/^not run/i.test(S.last || "") || !S.last ? "Not run yet" : "Last run " + K.esc(timeWords(S.last).replace(/^(Today|Yesterday|Earlier)\b/, w => w.toLowerCase()))}</span>`,
-          S.f.rep !== "once" && !S.paused && !S.draft ? `<span>Next run ${K.esc(nextOf(S.f))}</span>` : ""
+          S.f.rep !== "once" && !S.paused && !S.draft
+            ? `<span>Next run ${K.esc(nextOf(S.f, S.created || 0))}</span>`
+            : ""
         ]
           .filter(Boolean)
           .join(dot);
@@ -6619,7 +6590,7 @@ export function start() {
             if (AppStore && typeof AppStore.flush === "function")
               AppStore.flush(); /* a pause is kept at once, not after the store's pause between saves */
             K.toast(
-              `${O01SNAME ? O01SNAME(S) : S.name}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextOf(S.f)}`
+              `${O01SNAME ? O01SNAME(S) : S.name}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextOf(S.f, S.created || 0)}`
             );
             return again(K);
           }
@@ -6633,6 +6604,7 @@ export function start() {
             const f = R.draft;
             if (!f) return;
             f.rep = d.srRep;
+            delete f.only; /* this sheet shows no days for an hourly or daily schedule */
             if (f.rep === "once") f.date = f.date || nextDay(1).toLocaleDateString("en-CA");
             if (f.rep === "week" && !f.days?.length) f.days = [0];
             f.dom = f.dom || 1;
@@ -6654,6 +6626,7 @@ export function start() {
               { rep: "month", n: 4 }
             ][+d.srPre];
             if (!R.draft) return;
+            delete R.draft.only;
             Object.assign(R.draft, P, P.days ? { days: [...P.days] } : {});
             if (R.draft.rep === "week" && !R.draft.days?.length) R.draft.days = [0];
             return again(K);
@@ -6685,6 +6658,7 @@ export function start() {
             const S = M.L[R.sched ?? -1];
             if (!R.draft) return;
             S.f = { ...R.draft, days: [...(R.draft.days || [])] };
+            if (S.f.rep === "once") delete S.f.first;
             S.sched = schedText(S.f);
             if (S.f.rep !== "once" && S.state === "Done") S.state = "Scheduled";
             put(K, S, ["f", "sched", "state"]);

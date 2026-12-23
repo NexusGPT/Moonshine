@@ -96,16 +96,17 @@ export type JobPerson = Partial<
 };
 export type FoundDoc = { [person: string]: { person?: JobPerson } };
 export type PeoplePageDoc = { added?: JobPerson[]; removed?: { [person: string]: unknown } };
-export type JobNeed = Partial<Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText">>;
+export type JobNeed = Partial<Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText" | "closes">>;
 export type TeamDoc = { rules?: { lim?: { [channel: string]: number } } };
 
 /* ---------- x.searches ---------- */
 /** When a search runs again (the screen's Sched, by what it repeats). */
-export type Schedule =
+export type Schedule = (
   | { rep: "once"; at: string; date?: string }
-  | { rep: "hour" | "day"; at: string; n: number }
+  | { rep: "hour" | "day"; at: string; n: number; only?: number[] }
   | { rep: "week"; at: string; n: number; days: number[] }
-  | { rep: "month"; at: string; n: number; dom: number };
+  | { rep: "month"; at: string; n: number; dom: number }
+) & { first?: string; until?: "close" };
 /** A value of a search's field: its text, or a record that names it. */
 export type SearchValue = string | { label?: string; value?: string; name?: string };
 /** A search of the list (the screen's Search), with what its last scheduled run wrote. */
@@ -115,13 +116,16 @@ export type StoredSearch = {
   need?: number | string | null;
   src?: string;
   f?: Schedule | null;
+  /** what "Run now" sends for it */
+  ask?: { [field: string]: unknown };
   paused?: boolean;
+  archived?: boolean;
   /** when it was made */
   at?: string;
   ranAt?: string;
   state?: string;
   ids?: string[];
-  run?: { people?: ReturnType<typeof personOf>[] } | null;
+  run?: { id?: string; people?: ReturnType<typeof personOf>[] } | null;
   fields?: { [field: string]: { inc?: SearchValue[] } | undefined };
   criteria?: { [list: string]: SearchValue[] | undefined };
 };
@@ -165,5 +169,6 @@ export type StoredDocs = {
   [own: `own/${string}/x.connections`]: Stored<ConnectionsDoc>;
   "@server/messaging-events": EventsCursor;
   "@server/install": { id: string };
+  [run: `@server/people-run.${string}`]: { ids?: string[] };
   [chain: `@server/search-chain.${string}`]: SearchChain;
 };

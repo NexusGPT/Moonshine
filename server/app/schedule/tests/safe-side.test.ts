@@ -114,6 +114,81 @@ describe("the jobs on the safe side", () => {
     assert.deepEqual(saved, [undefined, ["ps-1"]]);
   });
 
+  it("a search archived, or of a need closed, paused, filled, gone or past its closing day, asks and pays nothing", async () => {
+    const { db } = scratch,
+      item = (name: string, more: object) => ({
+        name,
+        src: "People search",
+        f: { rep: "day", n: 1, at: "12:00", until: "close" },
+        at: new Date(+NOW - 864e5).toISOString(),
+        fields: { key: { inc: [name] } },
+        ...more
+      });
+    await putDoc(db, "x.needs", [
+      { state: "running", closes: "9 December" },
+      { state: "closed" },
+      { state: "paused" },
+      { state: "filled" },
+      { state: "running", closes: "8 December" }
+    ]);
+    await putDoc(db, "x.searches", [
+      item("runs", { need: 0 }),
+      item("archived", { need: 0, archived: true }),
+      ...[1, 2, 3, 4, 9].map(need => item(`need ${need}`, { need }))
+    ]);
+    const asked: (string | undefined)[] = [];
+    const out = await runSearches({
+      db,
+      peopleSearch: {
+        label: "Invented",
+        connect: { test: never },
+        search: async q => {
+          asked.push(q.keywords);
+          return { people: [], total: 0, next: null };
+        },
+        getProfile: never
+      },
+      now: NOW,
+      periodMinutes: 5
+    });
+    assert.equal(out.note, "1 search run");
+    assert.deepEqual(asked, ["runs"]);
+  });
+
+  it("a scheduled run asks what Run now asks, and leaves out the people that run already bought", async () => {
+    const { db } = scratch;
+    await putDoc(db, "@server/people-run.first", { ids: ["ps-0"] });
+    await putDoc(db, "x.searches", [
+      {
+        name: "Own run",
+        src: "LinkedIn and CRM",
+        f: { rep: "day", n: 1, at: "12:00" },
+        at: new Date(+NOW - 864e5).toISOString(),
+        run: { id: "first" },
+        fields: { titles: { inc: ["Planner"] } },
+        ask: { titles: ["Planner"], locations: ["Belgium"], yearsMin: 5 }
+      }
+    ]);
+    const asked: unknown[] = [];
+    const out = await runSearches({
+      db,
+      peopleSearch: {
+        label: "Invented",
+        connect: { test: never },
+        search: never,
+        searchCriteria: async ({ criteria, exclude }) => {
+          asked.push([criteria.titles, criteria.locations, criteria.yearsMin, exclude]);
+          return { people: [PERSON], total: 1, next: null };
+        },
+        getProfile: never
+      },
+      now: NOW,
+      periodMinutes: 5
+    });
+    assert.equal(out.note, "1 search run");
+    assert.deepEqual(asked, [[["Planner"], ["Belgium"], 5, ["ps-0"]]]);
+  });
+
   it("no sequences document while the service still runs our campaign: it is stopped", async () => {
     const S = service();
     await runCampaigns({ db: scratch.db, messaging: S.connector, now: NOW });
