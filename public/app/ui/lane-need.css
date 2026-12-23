@@ -309,6 +309,7 @@
 }
 .o01nt-pop footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -479,10 +480,13 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 8px;
-  background: #fff;
+  background-color: #fff;
   font: inherit;
   color: var(--ink);
   outline: 0;
+}
+.o01nt-fr select {
+  padding-right: 28px;
 }
 .o01nt-fr select:focus,
 .o01nt-fr input:focus {

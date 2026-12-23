@@ -374,7 +374,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     });
     await card.locator("[data-cx-key]").fill(KEY);
     await card.locator("[data-cx-test]").click();
-    await expect(row, msg).toContainText(/connected/i);
+    await expect(row, msg).toBeVisible();
+    await expect(page.locator('[data-cx-tile="crm/talmerei"]'), msg).toHaveAttribute("aria-label", /: Connected$/);
     await row.click();
     await expect(card, msg).toContainText(/connected/i);
     await expect(card, msg).not.toContainText(/waits for its key/i);
@@ -389,7 +390,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       own = ((await card.textContent()) ?? "").replace(list, "").toLowerCase();
     for (const word of st.productWords) expect(own, msg).not.toContain(word);
     await page.reload();
-    await expect(row, msg).toContainText(/connected/i);
+    await expect(row, msg).toBeVisible();
+    await expect(page.locator('[data-cx-tile="crm/talmerei"]'), msg).toHaveAttribute("aria-label", /: Connected$/);
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
     const keysText = async () =>
       JSON.stringify(

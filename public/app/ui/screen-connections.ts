@@ -1018,7 +1018,7 @@ export function start() {
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t;
     };
     const lineOf = (c: Card) =>
-      c.state === "failed" ? "The last test failed" : c.testedAt ? `Tested ${when(c.testedAt)}` : c.label || "";
+      c.state === "failed" ? "The last test failed" : c.testedAt ? `Tested ${when(c.testedAt)}` : "";
     function card(K: App, c: Card, attn: boolean) {
       const k = keyOf(c),
         m = N.msg[k],
@@ -1037,13 +1037,13 @@ export function start() {
               : c.state === "not connected"
                 ? "Your own account is not connected yet. Press Connect: its window tests it and connects it."
                 : c.state === "switched off"
-                  ? "Switched off: it does nothing. The administrator picks a service to use one."
+                  ? `${typer ? "Pick a service" : "An administrator picks a service"} to turn it on.`
                   : c.last4
                     ? `Connected with the key that ends in ${c.last4}.`
-                    : "Connected.";
+                    : "";
       return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}${c.state === "stopped" ? " o01cx-down" : ""}" data-cx-card="${K.esc(k)}">
-      <div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>
-      <p class="o01cx-why">${K.esc(reason)}</p>${typer && !OFFLINE ? PICK.html(K, c.kind) : ""}
+      ${attn ? `<div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>` : ""}
+      ${reason ? `<p class="o01cx-why">${K.esc(reason)}</p>` : ""}${typer && !OFFLINE ? PICK.html(K, c.kind) : ""}
       ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
       ${
         c.state === "switched off" || PICK.waits(c.kind)
@@ -1091,7 +1091,7 @@ export function start() {
     function row(K: App, c: Card) {
       const k = keyOf(c),
         open = N.open === k;
-      return `<div class="o01cx-row ${open ? "open" : ""}"><button class="o01cx-rb" data-cx-row="${K.esc(k)}" aria-expanded="${open}"><span class="k">${K.ic(icOf(c.kind))}${K.esc(cap1(c.kindWords || c.kind))}</span><span class="nm">${K.esc(c.name)}</span><span class="st">${K.esc(lineOf(c))}</span>${chip(K, c)}${K.ic(open ? "chevron-up" : "chevron-down", "ch")}</button>${open ? card(K, c, false) : ""}</div>`;
+      return `<div class="o01cx-row ${open ? "open" : ""}"><button class="o01cx-rb" data-cx-row="${K.esc(k)}" aria-expanded="${open}"><span class="k">${K.ic(icOf(c.kind))}${K.esc(cap1(c.kindWords || c.kind))}</span><span class="nm">${K.esc(c.state === "switched off" ? "" : c.label || c.name)}</span><span class="st">${K.esc(lineOf(c))}</span>${K.ic(open ? "chevron-up" : "chevron-down", "ch")}</button>${open ? card(K, c, false) : ""}</div>`;
     }
     /* the right column, from the cards only: nothing is counted that the server did not answer */
     const WORKS = [
