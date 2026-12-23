@@ -1328,7 +1328,7 @@ export function start() {
                 .map(c => {
                   const r = M.read(p, c),
                     v = EV[r.status] || EV.not_stated;
-                  return `<div class="o01cr" data-s-crow="${c.id}" data-s-g="${v[1] === "good" || v[1] === "info" ? 1 : 0}"><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? lvl(r) : r.v + "/10"}</span><span class="o01sure num" data-tip="How sure ${K.esc(APPBRAND.name)} is of this reading">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${M.S.w[c.id]}%">+${M.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
+                  return `<div class="o01cr" data-s-crow="${c.id}" data-s-g="${v[1] === "good" || v[1] === "info" ? 1 : 0}"><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01sure num" data-tip="How sure ${K.esc(APPBRAND.name)} is of this reading">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${M.S.w[c.id]}%">+${M.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
                 })
                 .join("")
         }

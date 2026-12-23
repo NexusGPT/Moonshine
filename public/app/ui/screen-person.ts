@@ -1160,8 +1160,6 @@ export function start() {
         ].join("");
       }
       function inner(K: App, w: FxWho) {
-        if (!w.li)
-          return sec(`<p class="o01pn-none" data-pfx-none>No ${APPSERVICE.searchName} address on this person.</p>`);
         if (w.lf === "file")
           return sec(
             `<p class="o01pn-none" data-pfx-none>The ${APPSERVICE.searchName} address of this person was read from a file, not from the CRM: no full info is read for it.</p>`
@@ -1186,7 +1184,9 @@ export function start() {
       }
       const block = (K: App, p: Person | FxPanelPerson) => {
         const w = who(K, p);
-        return `<section class="card o01pn-s o01pf-fxs" data-pfx-block="${esc(w.key)}">${inner(K, w)}</section>`;
+        return !w.li
+          ? ""
+          : `<section class="card o01pn-s o01pf-fxs" data-pfx-block="${esc(w.key)}">${inner(K, w)}</section>`;
       };
       const head = (K: App, p: Person | FxPanelPerson) => btn(K, who(K, p), "page");
       /* the panel of People: its person, or { bo: { id }, linkedin, linkedinFrom } of a person of the copy */

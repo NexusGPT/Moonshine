@@ -171,6 +171,19 @@ function watchContext(context: import("@playwright/test").BrowserContext) {
   for (const page of context.pages()) watchPage(page);
   context.on("page", watchPage);
 }
+/* An empty value drawn as text ("null" where a score goes): no step may end on a page that shows one. */
+const BROKEN = /^(null|NaN)$|\bundefined\b|\bNaN (of|days|years|%)|\[object \w+\]/;
+async function brokenTextCheck(id: string) {
+  for (const page of seen.context?.pages() ?? []) {
+    if (page.isClosed() || !/^https?:/.test(page.url())) continue;
+    const text = await page.evaluate(() => document.body?.innerText ?? "").catch(() => ""); // a page on its way to another address
+    const line = text.split("\n").find(l => BROKEN.test(l.trim()));
+    if (line === undefined) continue;
+    const { journey, number } = parseStepId(id);
+    throw new Error(`${journey} step ${number} (${id}): the page ${page.url()} shows a broken value: "${line.trim()}"`);
+  }
+}
+
 async function reportFailure(id: string) {
   const out = [`  | ${id} failed; what the browser did:`];
   for (const page of seen.context ? seen.context.pages() : []) {
@@ -190,13 +203,12 @@ export function step(id, wordsOrBody, maybeBody?) {
   const given = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
   if (typeof given !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
-  const body = FORBID
-    ? async () => {
-        const r = await given();
-        await forbidCheck(id);
-        return r;
-      }
-    : given;
+  const body = async () => {
+    const r = await given();
+    await brokenTextCheck(id);
+    await forbidCheck(id);
+    return r;
+  };
   const reported = async () => {
     try {
       return await body();

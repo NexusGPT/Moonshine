@@ -323,7 +323,6 @@ export function start() {
     const real = (p: Row) => p._src || p;
     const pid = (id: number | string) => (typeof id === "number" ? id : +String(id).split("-")[0]);
     const uniq = <T>(a: T[]) => [...new Set(a)];
-    const hsh = (s: string) => [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const faces = (K: App, ps: Person[], sz: number, mx: number) =>
       K.faces
         ? K.faces(ps, sz, mx)
@@ -544,9 +543,13 @@ export function start() {
      Speed: the places of the open needs are worked out ONCE per draw (OPN, kept until the task ends, as BMC below), never once per cell. */
     const msAll = (K: App, p: Row) => {
       const X = data(K);
-      return [...(members(K).get(idx(K, real(p))) || [])]
-        .sort((a, b) => b.t - a.t)
-        .map(m => (X.critOK(X.needs[m.n]) ? m : { ...m, sc: null, nc: true }));
+      return (
+        [...(members(K).get(idx(K, real(p))) || [])]
+          .sort((a, b) => b.t - a.t)
+          /* the open need's score is the AI's reading, as its own page shows it; else the one kept in `added` */
+          .map(m => (m.n === X.open?.i ? { ...m, sc: real(p).score ?? m.sc } : m))
+          .map(m => (X.critOK(X.needs[m.n]) ? m : { ...m, sc: null, nc: true }))
+      );
     };
     let OPN: Set<number> | null = null;
     const openAt = (K: App) => {
@@ -2875,7 +2878,6 @@ export function start() {
                 .join("")}</div>`
             : ""
         }
-        <button class="o01pp-pna" data-pp-addone="${K.esc(id)}">${K.ic("plus")}${kp && ms(K, kp).length ? "Add to another need" : "Add to a need"}</button>
         <div class="o01lab">Profile</div>
         <div class="o01pp-facts"><span>${K.ic("clock")}<b>${K.esc((P.experience && P.experience.code !== -1 && !xpNone(P.experience.label) && P.experience.label) || "Not stated")}</b><small>experience</small></span><span>${K.ic("database")}<b>CRM</b><small>source</small></span><span>${K.ic("user")}<b>${K.esc((P.owner && P.owner.name) || "Not stated")}</b><small>owner</small></span></div>
         ${R ? pcBlocks(K, R.person, id) : ""}
@@ -3209,8 +3211,8 @@ export function start() {
         l = lastOf(K, sa),
         rl = RL(K),
         no = dnc(K, p);
-      return `<aside class="o01pn person o01pp-pn ${Q.pnNew ? "o01pp-slide" : ""}"><i class="o01pp-rz" data-pp-rz data-tip="Drag to resize"></i><header>${K.av(p, 42)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></div>${no ? DNC(K) : ""}${COPY ? (CP.A.indexOf(p) > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${CP.A.indexOf(p) + 1} of ${fmt(REMOTE.cN())}</span>` : "") : at > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${at + 1} of ${uniq(ids).length}</span>` : ""}${(b => sc(b.sc, 36, b.nc))(bestM(K, p))}</header>
-      <div class="o01pt2">${stPill(K, s)}<span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span>${COPY && p.linkedin ? `<a class="o01pp-li" href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-pp-li="${K.esc(p.linkedinFrom || "")}" data-tip="${liTip(p)}" aria-label="Open in ${APPSERVICE.search}">${K.ic("linkedin")}</a>` : ""}<span class="sp"></span><button class="btn icon sm" data-pp-nav="-1" data-tip="Previous  K" title="Previous person" aria-label="Previous person">${K.ic("chevron-up")}</button><button class="btn icon sm" data-pp-nav="1" data-tip="Next  J" title="Next person" aria-label="Next person">${K.ic("chevron-down")}</button><button class="btn icon sm" data-go="o01-person" data-arg="p=${idx(K, p)}" data-tip="Expand to the full profile" title="Full profile" aria-label="Full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-pp-close data-tip="Close  Esc" title="Close" aria-label="Close">${K.ic("x")}</button></div>${O01PFULL ? O01PFULL.panel(K, p) : ""}
+      return `<aside class="o01pn person o01pp-pn ${Q.pnNew ? "o01pp-slide" : ""}"><i class="o01pp-rz" data-pp-rz data-tip="Drag to resize"></i><header>${K.av(p, 42)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></div>${no ? DNC(K) : ""}${COPY ? (CP.A.indexOf(p) > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${CP.A.indexOf(p) + 1} of ${fmt(REMOTE.cN())}</span>` : "") : at > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${at + 1} of ${uniq(ids).length}</span>` : ""}${m.length === 1 ? "" : (b => sc(b.sc, 36, b.nc))(bestM(K, p))}</header>
+      <div class="o01pt2">${m.length === 1 ? "" : stPill(K, s)}<span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span>${COPY && p.linkedin ? `<a class="o01pp-li" href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-pp-li="${K.esc(p.linkedinFrom || "")}" data-tip="${liTip(p)}" aria-label="Open in ${APPSERVICE.search}">${K.ic("linkedin")}</a>` : ""}<span class="sp"></span><button class="btn icon sm" data-pp-nav="-1" data-tip="Previous  K" title="Previous person" aria-label="Previous person">${K.ic("chevron-up")}</button><button class="btn icon sm" data-pp-nav="1" data-tip="Next  J" title="Next person" aria-label="Next person">${K.ic("chevron-down")}</button><button class="btn icon sm" data-go="o01-person" data-arg="p=${idx(K, p)}" data-tip="Expand to the full profile" title="Full profile" aria-label="Full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-pp-close data-tip="Close  Esc" title="Close" aria-label="Close">${K.ic("x")}</button></div>${O01PFULL ? O01PFULL.panel(K, p) : ""}
       <div class="o01pb">
         <div class="o01lab">In needs<span class="cntb">${m.length}</span></div>
         <div class="o01pp-pnl">${m
@@ -3220,8 +3222,7 @@ export function start() {
               c = shutPill(K, n);
             return `<a class="o01pp-pnn${c ? " o01pp-shut" : ""}" data-go="o01-need" data-pp-need="${x.n}">${LG(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small data-tip="Added ${K.esc(x.at)}">${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></span>${c || stPill(K, x.s)}${sc(x.sc, 30, x.nc)}</a>`;
           })
-          .join("")}
-          <button class="o01pp-pna" data-pp-addone="${idx(K, p)}">${K.ic("plus")}Add to another need</button></div>
+          .join("")}</div>
         <div class="o01lab">Profile</div>
         <div class="o01pp-facts">
           <span>${K.ic("clock")}<b>${p.years_total != null ? p.years_total + " years" : "Not stated"}</b><small>experience</small></span>
@@ -3247,7 +3248,7 @@ export function start() {
             : ""
         }
         <div class="o01lab">Contact</div>
-        <div class="o01pp-rowl"><span class="tile sm t-soft">${K.ic(sa >= 3 ? "reply" : sa >= 2 ? "send" : "message-square")}</span><span class="t"><b>${l[0]}</b><small>${l[1] || `${K.esc(APPBRAND.name)} has not written to this person`}</small></span>${no ? "" : (rl ? seqOf(K, p).length || Q.seq.has(idx(K, p)) : sa >= 2 || Q.seq.has(idx(K, p))) ? K.pill("In a sequence", "sky", "workflow") : `<button class="btn xs" data-pp-seq="${idx(K, p)}">${K.ic("plus")}Sequence</button>`}</div>
+        <div class="o01pp-rowl"><span class="tile sm t-soft">${K.ic(sa >= 3 ? "reply" : sa >= 2 ? "send" : "message-square")}</span><span class="t"><b>${l[0]}</b>${l[1] || sa < 2 ? `<small>${l[1] || `${K.esc(APPBRAND.name)} has not written to this person`}</small>` : ""}</span>${no ? "" : (rl ? seqOf(K, p).length || Q.seq.has(idx(K, p)) : sa >= 2 || Q.seq.has(idx(K, p))) ? K.pill("In a sequence", "sky", "workflow") : `<button class="btn xs" data-pp-seq="${idx(K, p)}">${K.ic("plus")}Sequence</button>`}</div>
         <div class="o01lab">CRM</div>
         <div class="o01pp-rowl"><span class="tile sm ${inB(K, p) ? "t-ink" : "t-soft"}">${K.ic("database")}</span>${rl ? `<span class="t"><b>${inB(K, p) ? K.esc(recId(K, p)) : "Not in the CRM"}</b><small>${inB(K, p) ? K.esc([p.bo?.state && p.bo.state.label, longDay(p.bo?.since) ? "in the CRM since " + longDay(p.bo?.since) : ""].filter(Boolean).join(", ")) : NOW}</small></span>${inB(K, p) ? "" : `<button class="btn xs" disabled data-tip="${NOW}">${K.ic("plus")}Add</button>`}` : `<span class="t"><b>${inB(K, p) ? recId(K, p) : "Not in the CRM"}</b><small>${inB(K, p) ? (COPY ? "From the CRM" : Q.crm.has(idx(K, p)) ? "Record created today" : "Record since " + (2021 + (idx(K, p) % 4))) : `This person is only in ${K.esc(APPBRAND.name)}.`}</small></span>${COPY ? "" : inB(K, p) ? `<a class="lnk" data-pp-bopen="${idx(K, p)}">Open in the CRM<span class="o01pp-smp">sample</span></a>` : `<button class="btn xs" data-pp-crm="${idx(K, p)}">${K.ic("plus")}Add</button>`}`}</div>
       </div>
