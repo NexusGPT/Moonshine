@@ -35,7 +35,7 @@ const TYPE = Object.fromEntries(TEAM_TYPES.map(({ type, role }) => [role, type])
 /* ---- invented people: [crm id, first, last, role or a type number, manager, emails, removed, kind] ---- */
 const D = (n, f, l, m = null, e = []) => [n, f, l, "director", m, e];
 const S = (n, f, l, m, e = []) => [n, f, l, "senior_member", m, e];
-const B = (n, f, l, m, e = []) => [n, f, l, "member", m, e];
+const B = (n, f, l, m, e: string[] = []) => [n, f, l, "member", m, e];
 const CHAIN = Array.from({ length: TEAM_MAX_STEPS + 1 }, (_, i) =>
   B(String(401 + i), "Chainy", `Linkward${String(i).padStart(2, "0")}`, i === TEAM_MAX_STEPS ? "101" : String(402 + i))
 );

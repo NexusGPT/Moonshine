@@ -33,6 +33,12 @@ async function serve(connector) {
   return { port: portOf(server), close: () => new Promise(ok => server.close(ok)) };
 }
 
+type Reply = {
+  status: number | undefined;
+  headers: http.IncomingHttpHeaders;
+  text: string;
+  json: { error?: string } | null;
+};
 function send(port, method, p, headers = {}, body?) {
   const data = body === undefined ? null : JSON.stringify(body);
   const h = { ...headers };
@@ -40,7 +46,7 @@ function send(port, method, p, headers = {}, body?) {
     h["content-type"] = "application/json";
     h["content-length"] = Buffer.byteLength(data);
   }
-  return new Promise((ok, no) => {
+  return new Promise<Reply>((ok, no) => {
     const r = http.request({ host: "127.0.0.1", port, path: p, method, headers: h }, res => {
       let text = "";
       res.setEncoding("utf8");
@@ -59,8 +65,8 @@ function send(port, method, p, headers = {}, body?) {
 
 describe("POST /api/schedule/<job>", () => {
   let c, srv;
-  const ran = [];
-  let hold = null;
+  const ran: string[] = [];
+  let hold: Promise<unknown> | null = null;
   before(async () => {
     c = await create({ env: { [SECRET_VAR]: SECRET } });
     await c.start({
@@ -84,7 +90,7 @@ describe("POST /api/schedule/<job>", () => {
       const before = ran.length;
       const r = await send(srv.port, "POST", PATH_PREFIX + job);
       assert.equal(r.status, 401);
-      assert.equal(r.json.error, "unauthenticated");
+      assert.equal(r.json?.error, "unauthenticated");
       assert.equal(ran.length, before);
     });
     it(`${job}: a wrong secret answers 401 and runs nothing`, async () => {
@@ -110,7 +116,7 @@ describe("POST /api/schedule/<job>", () => {
   it("a job that throws answers 500 internal, without the job's message", async () => {
     const r = await send(srv.port, "POST", PATH_PREFIX + "searches", { [SECRET_HEADER]: SECRET });
     assert.equal(r.status, 500);
-    assert.equal(r.json.error, "internal");
+    assert.equal(r.json?.error, "internal");
     assert.ok(!r.text.includes("invented failure"));
   });
 
@@ -118,7 +124,7 @@ describe("POST /api/schedule/<job>", () => {
     assert.equal((await send(srv.port, "POST", PATH_PREFIX + "no-such-job")).status, 401);
     const r = await send(srv.port, "POST", PATH_PREFIX + "no-such-job", { [SECRET_HEADER]: SECRET });
     assert.equal(r.status, 404);
-    assert.equal(r.json.error, "not-found");
+    assert.equal(r.json?.error, "not-found");
   });
 
   it("a GET changes nothing: 405 with Allow: POST", async () => {
@@ -136,7 +142,7 @@ describe("POST /api/schedule/<job>", () => {
       origin: "http://127.0.0.1:9"
     });
     assert.equal(r.status, 403);
-    assert.equal(r.json.error, "forbidden");
+    assert.equal(r.json?.error, "forbidden");
     assert.equal(ran.length, before);
   });
 
@@ -151,7 +157,7 @@ describe("POST /api/schedule/<job>", () => {
     hold = null;
     release();
     assert.equal(second.status, 409);
-    assert.equal(second.json.error, "conflict");
+    assert.equal(second.json?.error, "conflict");
     assert.equal((await first).status, 200);
   });
 });
@@ -198,7 +204,7 @@ describe("no secret set, a short secret, after stop()", () => {
     try {
       const r = await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: SECRET });
       assert.equal(r.status, 503);
-      assert.equal(r.json.error, "unavailable");
+      assert.equal(r.json?.error, "unavailable");
       assert.equal(n, 0);
     } finally {
       await srv.close();
@@ -257,14 +263,14 @@ describe("connect-window", () => {
   const WIN = path.join(HERE, "connect-window.js");
   async function render(answer) {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-    const calls = [];
+    const calls: { url: RequestInfo | URL; body: unknown }[] = [];
     dom.window.fetch = async (url, init) => {
       calls.push({ url, body: JSON.parse(String(init?.body)) });
       return Response.json(answer);
     };
     dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8"));
     const mod = await import(pathToFileURL(WIN).href);
-    const done = [];
+    const done: unknown[] = [];
     dom.window.ConnectKit.open(mod, {
       kind: "scheduled-jobs",
       name: "caller",

@@ -73,7 +73,7 @@ const rejectsCode = async (p, code) => {
 
 /** A stand-in on 127.0.0.1 port 0 that answers every request with one status and body, and keeps the calls. */
 async function fixed(status, body) {
-  const calls = [];
+  const calls: { method: string | undefined; path: string | undefined; body: unknown }[] = [];
   const server = http.createServer((q, s) => {
     let raw = "";
     q.on("data", c => {
@@ -357,7 +357,7 @@ async function render(answer, state = { state: "not-connected", last4: "invented
   dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "ai-steps",
     name: "nexus",
@@ -407,7 +407,7 @@ test("a failed test shows the reason in words and answers nothing yet", async ()
 
 /* ---- the set-up command ---- */
 function runNode(args, env) {
-  return new Promise(resolve => {
+  return new Promise<{ code: number | null; out: string }>(resolve => {
     const p = spawn(process.execPath, args, { cwd: ROOT, env: { PATH: process.env.PATH, ...env } });
     let out = "";
     p.stdout.on("data", c => {
@@ -746,7 +746,7 @@ test("cases-on-stub runs pnpm run cases of a step on the Nexus runner against th
   const lines = r.out.trim().split("\n");
   const caseLines = lines.filter(l => /^(pass|FAIL) {2}case /.test(l));
   assert.equal(caseLines.length, 3, r.out);
-  assert.match(lines.at(-1), /^\d of 3 pass$/);
+  assert.match(lines.at(-1) ?? "", /^\d of 3 pass$/);
   assert.ok(
     caseLines.some(l => l.startsWith("pass  case a-sentence")),
     r.out

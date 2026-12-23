@@ -18,7 +18,7 @@ const USED = existsSync(path.join(ROOT, "scan/invented-names-used.json"))
   ? JSON.parse(readFileSync(path.join(ROOT, "scan/invented-names-used.json"), "utf8")).names || []
   : [];
 const companies = new Set([...(LIST.names || []), ...USED]);
-const people = new Set(LIST.people || []);
+const people = new Set<string>(LIST.people || []);
 const firsts = new Set([...people].map(p => p.split(" ")[0]));
 const lasts = new Set([...people].map(p => p.split(" ").slice(1).join(" ")));
 const COMPANY = new Set(["company", "employer", "client", "organisation", "organization"]);

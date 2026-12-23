@@ -65,7 +65,7 @@ let server;
 let base;
 let messaging;
 let realSend;
-const sends = [];
+const sends: { channel: string; text: string }[] = [];
 
 async function call(method, route, body?) {
   const res = await fetch(`${base}${route}`, {
@@ -75,8 +75,8 @@ async function call(method, route, body?) {
   });
   return { status: res.status, body: await res.json() };
 }
-const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
-const count = async (sql, params = []) => Number((await one(sql, params)).n);
+const one = async (sql, params: string[] = []) => (await db.query(sql, params)).rows[0];
+const count = async (sql, params: string[] = []) => Number((await one(sql, params)).n);
 const confirm = () => ({ confirmed: true, by: LENA, at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
 const approve = async ids =>
   assert.equal((await call("POST", "/api/actions/approve-message-draft", { draftIds: ids })).status, 200);

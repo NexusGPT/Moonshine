@@ -18,7 +18,7 @@ const SATURDAY_0900 = "2026-12-05T08:00:00Z";
 const SUNDAY_0900 = "2026-12-06T08:00:00Z";
 const HOLLISANT = "camp-hollisant";
 
-const count = async (db, sql, params = []) => Number((await db.query(sql, params)).rows[0].n);
+const count = async (db, sql: string, params: unknown[] = []) => Number((await db.query(sql, params)).rows[0].n);
 
 async function withDb(state, fn) {
   const s = await scratch(state);

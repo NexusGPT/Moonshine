@@ -114,7 +114,7 @@ test("the label says CRM and never the product's name", async () => {
 });
 
 test("the writes switch: off by default, a write action is refused before any call; on, it passes; a send is always refused", async () => {
-  const calls = [];
+  const calls: string[] = [];
   const inner = async (action, input) => {
     calls.push(action);
     return { data: { id: "1" } };
@@ -145,7 +145,12 @@ test("the recorded replies answer like the tool: an unknown id throws not-found,
 /* A stand-in of the Nexus tool route (POST /api/public/v1/tools/<tool id>/execute) on 127.0.0.1, port 0. It answers
    the recorded replies in the Nexus envelope, or `status` with an error body when set. */
 async function standIn() {
-  const seen = [];
+  const seen: {
+    method: string | undefined;
+    url: string | undefined;
+    key: string | string[] | undefined;
+    body: { credentialId?: string };
+  }[] = [];
   let status = 200;
   const server = http.createServer(async (req, res) => {
     let body = "";

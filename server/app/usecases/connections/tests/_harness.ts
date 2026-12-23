@@ -21,7 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATE = join(HERE, "../../../migrations/run.ts");
 export const ROUTES = join(HERE, "../../../routes/connections");
 const freePort = () =>
-  new Promise((ok, no) => {
+  new Promise<number>((ok, no) => {
     const s = net.createServer();
     s.once("error", no);
     s.listen(0, "127.0.0.1", () => {
@@ -107,7 +107,7 @@ export async function startHarness() {
     published.length = 0;
     double.requests.length = 0;
   }
-  const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+  const rows = async (sql, params: unknown[] = []) => (await db.query(sql, params)).rows;
 
   async function close() {
     for (const k of Object.keys(orig)) console[k] = orig[k];

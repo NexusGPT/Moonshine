@@ -11,7 +11,7 @@ let scratch: import("./scratch-db.ts").Scratch;
 let db: import("../schema.ts").Database;
 let fake: import("./fake-crm.ts").FakeCrm;
 let engine: ReturnType<typeof createSyncEngine>;
-const t0 = {};
+const t0: { afterFirst?: object } = {};
 
 before(async () => {
   scratch = await makeScratch();

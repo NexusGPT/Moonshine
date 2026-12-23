@@ -40,7 +40,7 @@ describe("found store hooks", () => {
 
   it("H1 People Data Labs page (people-run.ts advance: page.map(mapPerson)): every person stored, no miss", async () => {
     const page = [1, 2].map(n => mapPerson(pdlRecord(n)));
-    const log = [];
+    const log: string[] = [];
     const r = await afterPage(S.db, { runId: RUN, vendor: "pdl", userId: "u-1", searchKey: null, people: page }, l =>
       log.push(l)
     );
@@ -110,7 +110,7 @@ describe("found store hooks", () => {
   });
 
   it("H4 a database where the tables cannot be made: no throw, one log line per call with no person data, the misses counted", async () => {
-    const log = [];
+    const log: string[] = [];
     const page = [6, 7, 8].map(n => mapPerson(pdlRecord(n)));
     const r = await afterPage(bare.db, { runId: RUN, vendor: "pdl", people: page }, l => log.push(l));
     assert.deepEqual(r, { saved: 0, storeMisses: 3 });
@@ -128,7 +128,7 @@ describe("found store hooks", () => {
   });
 
   it("H5 a failing database (its error message quotes a person), no database, a bad input, a log that throws: never a throw", async () => {
-    const log = [];
+    const log: string[] = [];
     const failing = {
       query: async () => {
         throw Object.assign(new Error("duplicate value Zorvan Quillet zq@invented.example"), { code: "23505" });

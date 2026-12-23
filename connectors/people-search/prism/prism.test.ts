@@ -344,7 +344,7 @@ test("a run's page key: the paid ask carries it as its Idempotency-Key; a poll t
 
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {
   const c = await live(),
-    said = {};
+    said: { [code: string]: { message: string; outOfCredits: boolean } } = {};
   const details = { credits_needed: 25, credits_used: 990, credits_limit: 1000 };
   for (const code of ["insufficient_credits", "spending_limit_reached", "monthly_cap_reached"]) {
     S.script.push({

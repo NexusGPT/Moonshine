@@ -14,6 +14,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import type { Browser, BrowserContext } from "playwright";
 import { startServer, stopServer } from "../../identity/tests/start-server.ts";
 
 const require = createRequire(import.meta.url);
@@ -24,7 +25,7 @@ const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-9940!";
 const PICS = process.env.TEAM_PAGE_PICS || "";
 const made: string[] = [];
-let browser = null,
+let browser: Browser | null = null,
   why = "";
 
 async function scratch(tag) {
@@ -88,6 +89,7 @@ async function app(tag) {
     root: ROOT,
     env: cleanEnv({ DATABASE_URL: await scratch(tag) })
   });
+  assert.ok(browser);
   const ctx = await browser.newContext({ baseURL: srv.base, permissions: ["clipboard-read", "clipboard-write"] });
   const post = async (c, p, body) => {
     const r = await c.request.post(p, { data: body, headers: { origin: srv.base }, failOnStatusCode: false });
@@ -119,6 +121,7 @@ async function joinAs(a, email, who, role?) {
   return inv;
 }
 async function signUpWith(a, email, who, code) {
+  assert.ok(browser);
   const c = await browser.newContext({ baseURL: a.srv.base });
   const up = await a.post(c, "/api/auth/sign-up/email", { email, password: PASSWORD, name: who, code });
   assert.equal(up.status, 200, JSON.stringify(up.body));
@@ -179,7 +182,7 @@ test("the full Team screen of a signed-in team lead: head, 5 figures, the member
     return;
   }
   const a = await app("t");
-  let rexCtx = null;
+  let rexCtx: BrowserContext | null = null;
   try {
     /* the team of one, before anyone is invited */
     let page = await teamPage(a.ctx);
@@ -248,6 +251,7 @@ test("the full Team screen of a signed-in team lead: head, 5 figures, the member
       null,
       { timeout: 10_000 }
     );
+    assert.ok(rexCtx);
     assert.equal(
       (await rexCtx.request.get("/api/screens/settings", { failOnStatusCode: false })).status(),
       401,

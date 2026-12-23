@@ -97,7 +97,19 @@ async function plantSmall() {
     ('82004', $1, 'Bo', null, '   ', '', null, null, null)`,
     [C.held, C.gone]
   );
-  const req = (id, company, state, extra = {}) =>
+  const req = (
+    id,
+    company,
+    state,
+    extra: {
+      contact?: string;
+      text?: string;
+      expertise?: string;
+      areas?: unknown[];
+      tools?: unknown[];
+      removed?: boolean;
+    } = {}
+  ) =>
     small.query(
       `insert into crm_opportunity (crm_id, company_id, state, title, reference, contact_id, crm_created_at, description, expertise_area, activity_areas, tools, removed_at)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12)`,

@@ -17,6 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5520!";
+type Started = Awaited<ReturnType<typeof startServer>>;
 let name, child, base, srv;
 const out = () => srv.output();
 const cleanEnv = extra => {
@@ -43,7 +44,7 @@ async function call(
   if (body) h["content-type"] = "application/json";
   const r = await fetch(base + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {
@@ -162,8 +163,8 @@ test("the password minimum is 10, enforced by the server at the first account, a
   await admin.end();
   const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name2}`;
-  let c2 = null,
-    base2 = null;
+  let c2: Started["child"] | null = null,
+    base2 = "";
   const post2 = async (p, body, cookie?) => {
     const r = await fetch(base2 + p, {
       method: "POST",
@@ -171,7 +172,7 @@ test("the password minimum is 10, enforced by the server at the first account, a
       body: JSON.stringify(body)
     });
     const text = await r.text();
-    let json = null;
+    let json;
     try {
       json = JSON.parse(text);
     } catch {
@@ -248,7 +249,7 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
   await admin.end();
   const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name3}`;
-  let s3 = null;
+  let s3: Started | null = null;
   try {
     const CODE_LINE = /\[sign-in\] SETUP CODE of the first account[^:]*: ([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4})/;
     s3 = await startServer({
@@ -265,10 +266,11 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
     assert.ok(found);
     const code = found[1];
     assert.equal((text.match(/SETUP CODE/g) ?? []).length, 1, "printed once");
+    const { base: base3 } = s3;
     const post = async body => {
-      const r = await fetch(`${s3.base}/api/auth/sign-up/email`, {
+      const r = await fetch(`${base3}/api/auth/sign-up/email`, {
         method: "POST",
-        headers: { origin: s3.base, "content-type": "application/json" },
+        headers: { origin: base3, "content-type": "application/json" },
         body: JSON.stringify(body)
       });
       return { status: r.status, body: await r.json().catch(() => null) };
@@ -295,7 +297,7 @@ test("round 3: a port another process holds does not fail a start of these tests
   const { freePort } = await import("./start-server.ts");
   const u = new URL(String(process.env.DATABASE_URL));
   u.pathname = `/${name}`;
-  let s = null;
+  let s: Started | null = null;
   try {
     s = await startServer({
       serverFile: SERVER,

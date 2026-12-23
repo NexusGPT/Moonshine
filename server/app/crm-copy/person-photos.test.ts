@@ -471,7 +471,7 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
       DAY
     )
   );
-  let sent = null;
+  let sent: import("../jobs/search-score/judge.ts").JudgeInput | null = null;
   await judgeProfile({
     runTask: async (task, input) => {
       sent = input;

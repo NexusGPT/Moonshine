@@ -54,9 +54,9 @@ function routeFiles(dir) {
 }
 
 async function allRoutes() {
-  const list = [];
+  const list: { method: string; path: string }[] = [];
   for (const root of DEFAULT_ROUTE_ROOTS) {
-    let files = [];
+    let files: string[] = [];
     try {
       files = routeFiles(root);
     } catch {
@@ -92,8 +92,8 @@ before(async () => {
   db = createDatabase({ connectionString: u.toString(), applicationName: "routes-closed-test" });
   const app = await createAppRouter({ db, twin: false });
   useSignIn(fixture, "fixture");
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ReturnType<typeof createRequestHandler> | null = null;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
   // The app's own address is this server (its port): a change sent from it passes the origin rule and meets the session rule.

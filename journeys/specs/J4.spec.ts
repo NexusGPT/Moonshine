@@ -27,7 +27,7 @@ const section = (md, headingRe) => {
   const lines = md.split("\n");
   const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
-  const out = [];
+  const out: string[] = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 };
@@ -38,7 +38,7 @@ const git = (cwd, args) =>
   });
 /* A command in its own process, awaited without blocking this one: the AI stand-in answers from this process. */
 const run = (cwd, command, extraEnv = {}) =>
-  new Promise(resolve => {
+  new Promise<{ out: string; code: number | null }>(resolve => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
     const child = spawn("bash", ["-c", command], {
       cwd,

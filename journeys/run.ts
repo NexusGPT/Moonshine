@@ -72,6 +72,8 @@ import { startControl } from "./lib/control.ts";
 import { slowLine } from "./lib/slow.ts";
 import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.ts";
 
+type StepLine = { journey: string; step: number; hold?: boolean; message?: string };
+
 const SELF = fileURLToPath(import.meta.url);
 const say = line => console.log(line);
 
@@ -79,10 +81,17 @@ export const PASSING_FILE = path.join(REPO, "journeys", "passing.json");
 
 /** The survey of a run: the step lines written by the journeys (journeys/lib/journey.ts) against the steps each
     journey has (the journey list, or journeys/steps.json). A step with no line did not run: it does not hold. */
-export function surveyOf(lines, steps, journeys) {
-  const byJourney = new Map(journeys.map(j => [j, new Map()]));
-  for (const l of lines) if (byJourney.has(l.journey)) byJourney.get(l.journey).set(l.step, l);
-  const rows = [];
+export function surveyOf(lines: StepLine[], steps, journeys: string[]) {
+  const byJourney = new Map(journeys.map(j => [j, new Map<number, StepLine>()]));
+  for (const l of lines) if (byJourney.has(l.journey)) byJourney.get(l.journey)?.set(l.step, l);
+  const rows: {
+    journey: string;
+    steps: number;
+    hold: number;
+    failed: number[];
+    notRun: number[];
+    messages: Record<string, string>;
+  }[] = [];
   let hold = 0;
   let all = 0;
   for (const j of journeys) {
@@ -90,7 +99,7 @@ export function surveyOf(lines, steps, journeys) {
       .filter(k => k.startsWith(`${j}#`))
       .map(k => Number(k.split("#")[1]))
       .sort((a, b) => a - b);
-    const seen = byJourney.get(j);
+    const seen = byJourney.get(j) ?? new Map<number, StepLine>();
     const holds = numbers.filter(n => seen.get(n)?.hold === true);
     const failed = numbers.filter(n => seen.get(n)?.hold === false);
     const notRun = numbers.filter(n => !seen.has(n));
@@ -102,7 +111,7 @@ export function surveyOf(lines, steps, journeys) {
       hold: holds.length,
       failed,
       notRun,
-      messages: Object.fromEntries(failed.map(n => [n, seen.get(n).message ?? ""]))
+      messages: Object.fromEntries(failed.map(n => [n, seen.get(n)?.message ?? ""]))
     });
   }
   return { rows, hold, all };
@@ -170,7 +179,7 @@ export function findSpecs(args, repo = REPO) {
 }
 
 function runChild(cmd, args, { env, cwd, logFile }) {
-  return new Promise(resolve => {
+  return new Promise<number>(resolve => {
     const log = createWriteStream(logFile, { flags: "a" });
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
     const tee = chunk => {
@@ -195,14 +204,15 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
   const dir = path.join(runDir, name);
   mkdirSync(dir, { recursive: true });
   const serverLog = path.join(dir, "server.log");
-  let db = null;
-  let app = null;
-  let control = null;
-  let messaging = null;
+  let db: Awaited<ReturnType<typeof createScratchDb>> | null = null;
+  let app: Awaited<ReturnType<typeof startApp>> | null = null;
+  let control: Awaited<ReturnType<typeof startControl>> | null = null;
+  let messaging: Awaited<ReturnType<typeof serviceStandIn>> | null = null;
   let code = 2;
   let untie = () => {};
   try {
-    db = await createScratchDb({ repoRoot: copy.root, prefix });
+    const scratch = await createScratchDb({ repoRoot: copy.root, prefix });
+    db = scratch;
     // Stopped by a signal or an uncaught error: what this journey started stops, then its database is dropped.
     untie = atStop(async () => {
       if (control) await control.close();
@@ -225,9 +235,9 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
     control = await startControl({
       standIns: messaging ? { messaging } : {},
       restart: async () => {
-        const old = app.pid;
-        await app.stop();
-        app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
+        const old = app?.pid;
+        await app?.stop();
+        app = await startApp({ root: copy.root, databaseUrl: scratch.url, port, logFile: serverLog, env: appEnv });
         say(`journeys: ${name}: app restarted on ${app.url} (pid ${old} -> ${app.pid})`);
         return { url: app.url, pid: app.pid };
       }
@@ -317,7 +327,7 @@ async function main() {
         return 2;
       }
       say("journeys: taking a place in the browser queue");
-      const code = await new Promise(resolve => {
+      const code = await new Promise<number>(resolve => {
         const c = spawn("bash", [queue, process.execPath, SELF, ...args], {
           stdio: "inherit",
           env: { ...process.env, JOURNEYS_QUEUED: "1", SLOTS: process.env.SLOTS || "4" }
@@ -428,7 +438,7 @@ async function main() {
     `journeys: all: ${merged.counts.passed} passed, ${merged.counts.failed} failed, ${merged.counts.skipped} did not run`
   );
   if (!args.includes("--passing")) {
-    let list = [];
+    let list: string[] = [];
     try {
       list = passingList();
     } catch (e) {

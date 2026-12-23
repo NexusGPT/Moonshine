@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runMessagingEvents, CURSOR_KEY, READ_TRIES, UNREAD } from "../messaging-events.ts";
 import { fakeDatabase } from "../../db/fake-database.ts";
+import type { Rows } from "../../db/database.ts";
 import prism from "../../../../connectors/messaging/prism/index.ts";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
@@ -13,31 +14,40 @@ const ADDRESS = "https://www.linkedin.com/in/ines-vandaal-invented";
 
 export type Event = import("../../../connectors/contracts/messaging.ts").Event;
 /** app_state, connection, connection_event, person, message and thread, in memory: only the statements the job's use cases make. */
+type Person = {
+  id: string;
+  profileUrl: string;
+  firstName?: unknown;
+  lastName?: unknown;
+  headline?: unknown;
+  sample?: unknown;
+};
 function tables() {
+  const people: Person[] = [
+    { id: "person-ines", profileUrl: "https://www.linkedin.com/in/Ines-Vandaal-Invented/" },
+    { id: "person-twin-a", profileUrl: "linkedin.com/in/same-handle-invented" },
+    { id: "person-twin-b", profileUrl: "https://linkedin.com/in/same-handle-invented" }
+  ];
+  const events: { connection: unknown; kind: unknown; reason: unknown }[] = [];
   const t = {
     state: new Map(),
-    events: [] satisfies { connection: string; kind: string; reason: string | null }[],
+    events,
     messages: new Map(),
     threads: new Map(),
     published: [],
     connections: [
       { id: "conn-lena", memberId: "member-lena", product: "LinkedIn", messagingAccountId: "acc_1", state: "connected" }
     ],
-    people: [
-      { id: "person-ines", profileUrl: "https://www.linkedin.com/in/Ines-Vandaal-Invented/" },
-      { id: "person-twin-a", profileUrl: "linkedin.com/in/same-handle-invented" },
-      { id: "person-twin-b", profileUrl: "https://linkedin.com/in/same-handle-invented" }
-    ]
+    people
   };
   const handle = u => /linkedin\.com\/in\/([^/?#]+)/.exec(String(u).toLowerCase())?.[1];
-  function query<R>(text: string, params?: unknown[]): Promise<import("../../db/database.ts").Rows<R>>;
-  async function query(sql: string, p = []): Promise<{ rows?: object[]; rowCount?: number }> {
+  async function answer(sql: string, p: unknown[]): Promise<{ rows?: object[]; rowCount?: number }> {
     const s = sql.trimStart();
     if (s.startsWith("create table if not exists app_state")) return { rows: [] };
     if (s.startsWith("select value, updated_at"))
       return { rows: t.state.has(p[0]) ? [{ value: t.state.get(p[0]), at: "x" }] : [] };
     if (s.startsWith("insert into app_state") || s.startsWith("update app_state")) {
-      t.state.set(p[0], JSON.parse(p[1]));
+      t.state.set(p[0], JSON.parse(String(p[1])));
       return { rowCount: 1 };
     }
     if (s.startsWith("select id, member_id from connection"))
@@ -50,7 +60,14 @@ function tables() {
       return { rows: t.people.filter(x => x.id === p[0]).map(() => ({ one: 1 })) };
     if (s.startsWith("insert into person")) {
       if (!t.people.some(x => x.id === p[0]))
-        t.people.push({ id: p[0], firstName: p[1], lastName: p[2], headline: p[3], profileUrl: p[5], sample: p[11] });
+        t.people.push({
+          id: String(p[0]),
+          firstName: p[1],
+          lastName: p[2],
+          headline: p[3],
+          profileUrl: String(p[5]),
+          sample: p[11]
+        });
       return { rowCount: 1 };
     }
     if (s.startsWith("select member_id from connection"))
@@ -90,6 +107,9 @@ function tables() {
     }
     throw new Error(`a statement the stand-in does not know: ${s.slice(0, 60)}`);
   }
+  /* answers as plain JSON, as a real client gives them */
+  const query = async <R>(text: string, params: unknown[] = []): Promise<Rows<R>> =>
+    JSON.parse(JSON.stringify(await answer(text, params)));
   return { ...t, configured: true, query, transaction: fn => fn({ query }), close: async () => {}, t };
 }
 
@@ -107,8 +127,12 @@ const said = (id, text, extra = {}): Extract<Event, { type: "reply" }> => ({
 });
 /** A connector whose events() answers the pages given, by the `after` asked. */
 const connector = (pages: { [after: string]: { events: Event[]; after: string | null; more: boolean } }) => {
-  const asked = [];
+  const asked: (string | null)[] = [];
+  const later: {
+    removePerson?: (input: { campaignId: string; personId: string }) => Promise<{ id: string; status: string }>;
+  } = {};
   return {
+    ...later,
     asked,
     events: async input => {
       asked.push(input.after ?? null);
@@ -551,7 +575,7 @@ test("an opt-out from someone of a found list, not in the person table, stops th
       }
     }
   });
-  const removed = [],
+  const removed: unknown[] = [],
     c = connector({
       "": {
         events: [

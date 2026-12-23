@@ -30,7 +30,8 @@ test("(a) three pages of members, the senior members and the directors: every pe
     ["searchResources", 8, 1],
     ["searchResources", 3, 1]
   ]);
-  for (const c of fake.calls) assert.ok(c.input.maxResults <= 50, "a call asks at most 50 rows");
+  for (const c of fake.calls)
+    assert.ok(c.input.maxResults !== undefined && c.input.maxResults <= 50, "a call asks at most 50 rows");
   assert.equal(r.total, 126);
   assert.equal(r.people.length, 126);
   assert.equal(new Set(r.people.map(p => p.id)).size, 126, "no person twice");

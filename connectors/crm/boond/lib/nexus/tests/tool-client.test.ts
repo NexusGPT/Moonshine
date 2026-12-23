@@ -26,30 +26,34 @@ const FIRM_FROM_FILE = "firm-file-test-key-5a7f";
 const VARS = ["NEXUS_API_KEY", "NEXUS_BASE_URL", "CRM_RELAY_API_KEY", "CRM_RELAY_KEY_FILE", "CRM_RELAY_BASE_URL"];
 
 export type Seen = { url: string | undefined; key: string | string[] | undefined };
+type Fake = {
+  seen: Seen[];
+  reply: (seen: Seen) => { status: number; body: unknown };
+  server: http.Server;
+  url: string;
+};
 function fake() {
-  const f = {
-    seen: [] satisfies Seen[],
-    reply: (() => ({ status: 200, body: { data: { ok: true } } })) satisfies (seen: Seen) => {
-      status: number;
-      body: unknown;
-    }
+  const f: Fake = {
+    seen: [],
+    reply: () => ({ status: 200, body: { data: { ok: true } } }),
+    server: http.createServer((req, res) => {
+      let raw = "";
+      req.on("data", c => {
+        raw += c;
+      });
+      req.on("end", () => {
+        const seen = { url: req.url, key: req.headers["api-key"] };
+        f.seen.push(seen);
+        const r = f.reply(seen);
+        res.writeHead(r.status, { "content-type": "application/json" });
+        res.end(JSON.stringify(r.body));
+      });
+    }),
+    url: ""
   };
-  f.server = http.createServer((req, res) => {
-    let raw = "";
-    req.on("data", c => {
-      raw += c;
-    });
-    req.on("end", () => {
-      const seen = { url: req.url, key: req.headers["api-key"] };
-      f.seen.push(seen);
-      const r = f.reply(seen);
-      res.writeHead(r.status, { "content-type": "application/json" });
-      res.end(JSON.stringify(r.body));
-    });
-  });
   return f;
 }
-const listen = f =>
+const listen = (f: Fake) =>
   new Promise(ok =>
     f.server.listen(0, "127.0.0.1", () => {
       f.url = `http://127.0.0.1:${portOf(f.server)}`;

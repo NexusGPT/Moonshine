@@ -18,7 +18,7 @@ test("self-test L7: the page's own clock follows the test clock", async ({ app, 
       Math.abs((await pageNow(page)) - Date.now()),
       "self-test L7: before, the page's now is the real time"
     ).toBeLessThan(60_000);
-    await app.clock.set(SET);
+    await app.clock?.set(SET);
     const d1 = (await pageNow(page)) - Date.parse(SET);
     expect(d1 >= 0 && d1 < 60_000, `self-test L7: the page's now is the set time (${d1} ms after it)`).toBe(true);
     await page.reload();
@@ -26,7 +26,7 @@ test("self-test L7: the page's own clock follows the test clock", async ({ app, 
     expect(d2 >= 0 && d2 < 60_000, `self-test L7: after a reload, still the set time (${d2} ms after it)`).toBe(true);
   });
   await step("SELF#3", "put back: the page shows the real time again", async () => {
-    await app.clock.set(null);
+    await app.clock?.set(null);
     expect(
       Math.abs((await pageNow(page)) - Date.now()),
       "self-test L7: put back, the page's now is the real time"

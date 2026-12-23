@@ -21,7 +21,7 @@ async function openWindow(answer) {
   dom.window.eval(KIT);
   globalThis.document = dom.window.document;
   const mod = await import("./connect-window.js");
-  const done = [];
+  const done: unknown[] = [];
   const frame = dom.window.ConnectKit.open(mod, {
     kind: "company-logos",
     name: "site",

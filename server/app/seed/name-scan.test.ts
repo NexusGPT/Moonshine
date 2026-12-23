@@ -18,7 +18,7 @@ const list = (name, lines) => {
   writeFileSync(p, lines.join("\n"), "utf8");
   return p;
 };
-const run = (listPath, args = []) => {
+const run = (listPath, args: string[] = []) => {
   const env = { ...process.env };
   delete env.APP_NAME_LIST;
   if (listPath !== undefined) env.APP_NAME_LIST = listPath;

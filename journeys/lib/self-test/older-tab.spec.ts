@@ -25,6 +25,7 @@ test("self-test L8: a tab with older page code", async ({ app, page }) => {
     expect(typeof app.olderTab, "self-test L8: app.olderTab is a function").toBe("function");
   });
   await step("SELF#2", "the older tab gets the older page code; the app's own page gets the newer", async () => {
+    assert.ok(app.olderTab);
     tab = await app.olderTab(older);
     const inOlder = await tab.page.goto(`${app.url}${urlPath}`);
     expect(await inOlder.text(), `self-test L8: the older tab reads ${changed} of the older commit`).toBe(olderText);
@@ -45,6 +46,7 @@ test("self-test L8: a tab with older page code", async ({ app, page }) => {
     }
   );
   await step("SELF#4", "the word older names the parent of the repository's HEAD", async () => {
+    assert.ok(app.olderTab);
     const t2 = await app.olderTab("older");
     expect(t2.ref, "self-test L8: older is HEAD^").toBe(git(["rev-parse", "HEAD^"]).stdout.trim());
   });

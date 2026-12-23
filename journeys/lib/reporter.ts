@@ -20,11 +20,9 @@ const clean = s => String(s ?? "").replace(ANSI, "");
 const rel = f => (f ? path.relative(REPO, f) : "");
 
 export default class JourneyReporter {
-  constructor() {
-    this.stepsFailed = new Map(); // test id -> first named step that failed
-    this.rows = [];
-    this.counts = { passed: 0, failed: 0, skipped: 0 };
-  }
+  stepsFailed = new Map(); // test id -> first named step that failed
+  rows: object[] = [];
+  counts = { passed: 0, failed: 0, skipped: 0 };
 
   printsToStdio() {
     return true;

@@ -402,7 +402,7 @@ export async function makeTasks({
       `a step folder is not complete, no task made: ${unready.map(t => `${t.folder} has no ${t.missing.join(", ")}`).join("; ")}`
     );
   const bodies = new Map(plan.filter(t => !settingOf(env, t.variable)).map(t => [t.step, bodyOf(t, model)]));
-  const made = [];
+  const made: { step: string; variable: string; id: string; kept: boolean }[] = [];
   for (const t of plan) {
     const kept = settingOf(env, t.variable);
     if (kept) {

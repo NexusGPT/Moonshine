@@ -20,6 +20,17 @@ const SCRIPT = path.join(ROOT, "scripts", "seed-sample.ts");
 const files = readdirSync(HERE)
   .filter(f => f.endsWith(".json"))
   .sort();
+type Thread = {
+  status?: string;
+  snooze?: unknown;
+  archived?: unknown;
+  replies?: unknown[];
+  application?: unknown;
+  msgs?: { by: unknown }[];
+  who: string;
+};
+type Step = { ch: string; at: string; on: string };
+type Run = { steps: { [i: string]: Step } };
 const docs = Object.fromEntries(
   files.map(f => {
     const j = JSON.parse(readFileSync(path.join(HERE, f), "utf8"));
@@ -69,7 +80,7 @@ test("the sample: 10 roster people marked sample, one open need named Data engin
   assert.equal(needs[0].found, 10);
   assert.equal(docs["x.sequences"].d.list.length, 1);
   assert.equal(docs["x.sequences"].d.enrolled[docs["x.sequences"].d.list[0].id].length >= 3, true);
-  const threads = Object.values(docs["x.inbox"].d.c);
+  const threads = Object.values<Thread>(docs["x.inbox"].d.c);
   assert.ok(threads.filter(t => t.status === "waiting" && !t.snooze && !t.archived).length >= 2);
   assert.ok(threads.some(t => (t.replies ?? []).length > 0));
   assert.equal(threads.filter(t => t.application).length, 1);
@@ -213,17 +224,17 @@ test("the sample sequence's runs are in the sequences job's shape, and the peopl
   const seq = list[0];
   assert.deepEqual(Object.keys(runs), [seq.id], "runs[<sequence>][<person>] (server/app/schedule/sequences.ts)");
   const mine = runs[seq.id];
-  for (const [person, run] of Object.entries(mine)) {
+  for (const [person, run] of Object.entries<Run>(mine)) {
     assert.ok(enrolled[seq.id].includes(person), `${person} is enrolled`);
-    for (const [i, step] of Object.entries(run.steps)) {
+    for (const [i, step] of Object.entries<Step>(run.steps)) {
       assert.equal(step.ch, seq.steps[Number(i)].ch, `${person} step ${i}: the channel of the sequence's step`);
       assert.match(step.at, /^\d{2}:\d{2}$/, `${person} step ${i}: at is the hour`);
       assert.ok(!Number.isNaN(Date.parse(step.on)), `${person} step ${i}: on is the day it went`);
     }
   }
-  const sent = Object.values(mine).reduce((n, r) => n + Object.keys(r.steps).length, 0);
+  const sent = Object.values<Run>(mine).reduce((n, r) => n + Object.keys(r.steps).length, 0);
   assert.equal(sent, seq.sent, "the steps recorded are the sequence's sent");
-  const wrote = Object.values(docs["x.inbox"].d.c)
+  const wrote = Object.values<Thread>(docs["x.inbox"].d.c)
     .filter(t => (t.msgs ?? []).some((m: { by: unknown }) => m.by === "them"))
     .map(t => t.who.replace(/^id:/, ""))
     .filter(p => enrolled[seq.id].includes(p))

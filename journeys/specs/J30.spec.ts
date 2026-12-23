@@ -339,7 +339,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     const ofThis = async () =>
       (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'"))
         .map(r => r.value?.d ?? r.value)
-        .flatMap(d => (d && typeof d === "object" ? Object.values(d) : []))
+        .flatMap(d => (d && typeof d === "object" ? Object.values<{ search?: string }>(d) : []))
         .filter(r => r && r.search === s.name).length;
     await expect.poll(ofThis, { message: TWO, timeout: 5000 }).toBeGreaterThan(0);
   });

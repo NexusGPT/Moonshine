@@ -10,13 +10,14 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
+type Inbox = { threads(k: object): { name: string; [field: string]: unknown }[]; waiting(k: object): number };
 /** @param saved the stored x.inbox */
 function inbox(
   saved: object,
   fetch: ((url: string) => Promise<object>) | undefined = undefined,
   needs: { need: string; client: string; i: number }[] = []
 ) {
-  const win = {
+  const win: { [name: string]: unknown; O01INBOX?: Inbox } = {
     O01: () => ({ real: true, needs }),
     O01LOGO: () => "",
     O01CLOCK: { todayIn: () => "10:00" },
@@ -42,6 +43,7 @@ function inbox(
       fetch
     })
   );
+  assert.ok(win.O01INBOX);
   return win.O01INBOX;
 }
 const K = {

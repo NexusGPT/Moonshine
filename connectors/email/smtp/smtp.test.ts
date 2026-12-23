@@ -19,7 +19,7 @@ const USER = "moonshine.mail@example.test";
 const TO = "ines.vandaal@example.test";
 
 /* The guard: a connection to any host but 127.0.0.1 throws before a packet leaves. */
-const refusedHosts = [];
+const refusedHosts: string[] = [];
 const real = { net: net.connect, tls: tls.connect };
 const hostOf = a => (a && typeof a === "object" ? (a.socket ? "127.0.0.1" : a.host) : undefined);
 before(() => {

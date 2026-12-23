@@ -17,11 +17,11 @@ test("self-test L1: the app restarts on the same scratch database", async ({ app
     "SELF#3",
     "restarts the app and finds it answering, with another process, on the same address",
     async () => {
-      const before = await app.restart();
+      const before = await app.restart?.();
       expect(typeof before?.pid, "self-test L1: restart answers the new process number").toBe("number");
-      const again = await app.restart();
-      expect(again.pid, "self-test L1: a second restart starts a new process").not.toBe(before.pid);
-      expect(again.url, "self-test L1: the app keeps its address").toBe(app.url);
+      const again = await app.restart?.();
+      expect(again?.pid, "self-test L1: a second restart starts a new process").not.toBe(before?.pid);
+      expect(again?.url, "self-test L1: the app keeps its address").toBe(app.url);
       let gone = false;
       try {
         process.kill(before.pid, 0);

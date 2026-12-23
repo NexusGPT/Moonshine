@@ -409,9 +409,17 @@ export function fixtures() {
   return { candidates, resources, info, tech, opportunities, oppInfo, companies, actions };
 }
 
+type Input = {
+  id?: string;
+  keywords?: string;
+  maxResults?: number;
+  opportunityStates?: unknown;
+  resourceStates?: unknown;
+};
+
 export function startFakeV3() {
   const f = fixtures();
-  const calls = [];
+  const calls: { action: string; input: Input }[] = [];
   const override = {};
   const notFound = () => ({ errors: [{ status: "404", title: "Not Found" }] });
   const list = (rows, input, included) => ({
@@ -420,7 +428,7 @@ export function startFakeV3() {
     included
   });
   const kw = (input, s) => !input.keywords || s.toLowerCase().includes(String(input.keywords).toLowerCase());
-  async function execute(action, input = {}) {
+  async function execute(action, input: Input = {}) {
     calls.push({ action, input: structuredClone(input) });
     if (action in override) {
       const o = override[action];
@@ -438,8 +446,8 @@ export function startFakeV3() {
         return list(rows, input, [AGENCY, MANAGER, ...COMPANIES]);
       }
       case "getOpportunityInformation":
-        return f.oppInfo[input.id]
-          ? { meta: {}, data: f.oppInfo[input.id], included: [AGENCY, MANAGER, ...COMPANIES] }
+        return f.oppInfo[String(input.id)]
+          ? { meta: {}, data: f.oppInfo[String(input.id)], included: [AGENCY, MANAGER, ...COMPANIES] }
           : notFound();
       case "searchCandidates":
         return list(

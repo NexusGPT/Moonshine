@@ -83,8 +83,8 @@ const tickAt = (at: string, secret: string | null = SECRET) =>
     body: { at },
     headers: secret === null ? {} : { "x-app-tick-secret": secret }
   });
-const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
-const count = async (sql, params = []) => Number((await one(sql, params)).n);
+const one = async (sql, params: string[] = []) => (await db.query(sql, params)).rows[0];
+const count = async (sql, params: string[] = []) => Number((await one(sql, params)).n);
 const soon = () => new Date(Date.now() + 60_000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const publish = () => call("POST", "/api/actions/publish-sequence", { body: { sequenceId: SEQ } });
 
@@ -362,7 +362,22 @@ describe("api-sequences", () => {
       [`/api/screens/sequence-people?id=${SEQ}`, sequencePeopleReadSchema],
       ["/api/screens/followups", followupsReadSchema]
     ];
-    const out = {};
+    type Screen = {
+      rows: {
+        label: string;
+        replyRate: { replied: number };
+        person: { name: string };
+        due: boolean;
+        followUp?: { status: string };
+        stopped: string;
+        account?: { product: string };
+      }[];
+      dueToday: unknown[];
+      steps: unknown[];
+      sequence: { defaultDelayDays: number };
+      stoppedCounts: { replied: number };
+    };
+    const out: Record<string, Screen> = {};
     for (const [route, schema] of reads) {
       const r = await call("GET", route);
       assert.equal(r.status, 200, `${route}: ${JSON.stringify(r.body)}`);

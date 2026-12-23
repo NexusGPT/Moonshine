@@ -16,9 +16,10 @@ const INVENTED_KEY = "invented-pat-na1-0000-hubspot-test-key"; /* invented, key-
 const isError = code => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === code;
 
 /** Every page of a listing, from the first to the one whose next is null. */
-async function allPages(fn) {
-  const items = [];
-  let after;
+type Item = { id: string; state?: string };
+async function allPages(fn: (a: { after?: string }) => Promise<{ items: Item[]; next: string | null }>) {
+  const items: Item[] = [];
+  let after: string | undefined;
   for (let i = 0; i < 10; i++) {
     const r = await fn(after ? { after } : {});
     items.push(...r.items);
@@ -175,7 +176,7 @@ test("no answer carries gender, birth date or age, and no function the contract 
 
 /** A fetch that answers one status and body, and keeps each request it saw. */
 function fakeFetch(status, body) {
-  const seen = [];
+  const seen: { url: string; init: { method: string; headers: { authorization: string } } }[] = [];
   const fn = async (url, init) => {
     seen.push({ url: String(url), init });
     return { status, json: async () => body };
@@ -303,7 +304,7 @@ test("the key comes from the environment the registry hands over, and a typed ke
 
 /** A fetch that answers by route: answer(method, path, body, url) -> [status, body]; keeps each request it saw. */
 function routeFetch(answer) {
-  const seen = [];
+  const seen: { method: string; path: string; url: string; body: { inputs: { id: string }[] } }[] = [];
   const fn = async (url, init) => {
     const u = new URL(String(url));
     const body = init.body ? JSON.parse(init.body) : null;
@@ -337,7 +338,9 @@ test("correction 1: a 429 as documented (errorType, no category) is rate-limited
 test("correction 2: each recorded owner answer has the fields the documentation requires, type PERSON", async () => {
   const { readFileSync } = await import("node:fs");
   const replies = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).replies;
-  const owners = Object.entries(replies).filter(([k]) => k.startsWith("GET /crm/v3/owners/"));
+  const owners = Object.entries<{ body: { type: string } }>(replies).filter(([k]) =>
+    k.startsWith("GET /crm/v3/owners/")
+  );
   assert.equal(owners.length, 2);
   for (const [k, r] of owners) {
     for (const field of ["archived", "createdAt", "id", "type", "updatedAt"])

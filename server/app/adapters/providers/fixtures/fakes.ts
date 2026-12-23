@@ -80,11 +80,21 @@ export function guardFetch() {
   };
 }
 
+type FakeDb = {
+  rows: Map<string, unknown>;
+  statements: string[];
+  calls: { sql: string; params: unknown[] }[];
+  configured: boolean;
+  broken: boolean;
+  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[]; rowCount: number }>;
+  transaction(fn: (tx: FakeDb) => unknown): Promise<unknown>;
+};
+
 /** A fake database over one shared Map (two objects over the same Map = two servers, one database). */
 export function fakeDb(rows: Map<string, unknown> = new Map()) {
   const statements: string[] = [];
   const calls: { sql: string; params: unknown[] }[] = [];
-  const db = {
+  const db: FakeDb = {
     rows,
     statements,
     calls,
@@ -116,7 +126,7 @@ export function fakeDb(rows: Map<string, unknown> = new Map()) {
       }
       return { rows: [], rowCount: 0 };
     },
-    async transaction(fn: (tx: typeof db) => unknown) {
+    async transaction(fn) {
       return fn(db);
     }
   };

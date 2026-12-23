@@ -35,7 +35,7 @@ function lived() {
     { name: "of no need", need: null }
   ];
   d["x.tasks"].push({ t: "Call the client", s: "Own", need: "2" });
-  for (const c of Object.values(d["x.inbox"].c)) if (c.need === 0) c.need = 1;
+  for (const c of Object.values<{ need: number }>(d["x.inbox"].c)) if (c.need === 0) c.need = 1;
   d["x.inbox"].c.mine = { who: "id:roster-1", need: 2, msgs: [] };
   d["x.sequences"].list[0].need = 1;
   d["x.sequences"].list.push({ id: "own", need: 2, people: 2 });

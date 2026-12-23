@@ -49,7 +49,7 @@ async function call(method: string, pathname: string, who: string | null | undef
 }
 const act = (name, who, body) => call("POST", `/api/actions/${name}`, who, body);
 const screen = (id, who, qs = "") => call("GET", `/api/screens/${id}${qs}`, who);
-const count = async (table, where = "true", params = []) =>
+const count = async (table, where = "true", params: unknown[] = []) =>
   Number((await db.query(`select count(*)::int as n from ${table} where ${where}`, params)).rows[0].n);
 
 /** The Monday after today, in the database's calendar. */

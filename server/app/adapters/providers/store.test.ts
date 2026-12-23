@@ -185,7 +185,7 @@ test("V2 / round 2 F4: a key is never in a log line or an error text: renidly, P
     o = { log: console.log, error: console.error, warn: console.warn };
   for (const k of Object.keys(o))
     console[k] = (...a) => lines.push(a.map(x => (x instanceof Error ? x.stack : String(x))).join(" "));
-  const seen = {};
+  const seen: { [tag: string]: number } = {};
   const run = async (tag, fn) => {
     const n = lines.length;
     try {
@@ -220,7 +220,7 @@ test("V2 / round 2 F4: a key is never in a log line or an error text: renidly, P
   }
   for (const [tag, n] of Object.entries(seen)) assert.ok(n > 0, "a line was read on " + tag);
   assert.equal(Object.keys(seen).length, 13);
-  for (const k of Object.values(INVENTED)) assert.ok(!lines.some(l => l.includes(k)), "no key in a line");
+  for (const k of Object.values<string>(INVENTED)) assert.ok(!lines.some(l => l.includes(k)), "no key in a line");
   for (const p of ["renidly", "pdl", "unipile"])
     assert.ok(
       P.calls.some(c => c.provider === p && c.key === INVENTED[p + "Error"]),
@@ -315,7 +315,7 @@ test("round 3 G2c: each call that carries a key refuses a redirect: the Unipile 
   const pdlBase = process.env.APP_PDL_BASE;
   delete process.env.APP_PDL_BASE; /* the pdl connector at its own address, answered by the stub below */
   const inner = globalThis.fetch,
-    seen = [];
+    seen: (string | undefined)[] = [];
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://api.peopledatalabs.com/")) return inner(url, init);
     seen.push(init?.redirect ?? "follow");
@@ -365,7 +365,7 @@ test("round 4 H1: the test guard refuses net.connect, net.createConnection, http
         r("timeout");
       }, 2000);
     });
-  const got = [];
+  const got: [string, unknown, string[]][] = [];
   const probes: [string, () => Promise<unknown>][] = [
     ["net.connect", () => settle(net.connect({ host: "127.0.0.2", port: 5999 }))],
     ["net.createConnection", () => settle(net.createConnection(5999, "127.0.0.2"))],

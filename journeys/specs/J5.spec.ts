@@ -30,7 +30,7 @@ const section = (md, headingRe) => {
   const lines = md.split("\n");
   const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
-  const out = [];
+  const out: string[] = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 };
@@ -166,7 +166,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
   await step("J5#5", async () => {
     const msg = "J5: expected: Home opens with the agency's name, logo and colour";
     expect(typeof app.startCopy, `J5#5: needs the runner part L2: ${L2}`).toBe("function");
-    await page.goto(st.started.url);
+    await page.goto(st.started?.url ?? "");
     // WELCOME (public/app/welcome/welcome.js): the brand of the settings in #pname and #mark; the fields name, email, password;
     // after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
     await expect(page.locator("#pname"), msg).toHaveText(WANT.name);
@@ -248,7 +248,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     // one is a line [data-cx-row] that opens its card. Test keeps a typed key on the server (no separate save).
     await page.locator('.side a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
-    const bodies = [];
+    const bodies: Promise<string>[] = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));
     });

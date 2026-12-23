@@ -12,6 +12,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import type { Rows } from "../../db/database.ts";
 import { createDatabase } from "../../db/index.ts";
 import { createAppRouter } from "../../router.ts";
 import { portOf } from "../../../port-of.ts";
@@ -23,7 +24,7 @@ const PERSON = {
   "x-vibe-user-id": "u-invented-boot",
   "x-vibe-user-email": "ines.vandaal@example.test"
 };
-let S = null;
+let S: Awaited<ReturnType<typeof scratch>>;
 
 async function scratch() {
   const adminUrl = process.env.DATABASE_URL;
@@ -66,6 +67,19 @@ async function scratch() {
 const get = async (p, headers = {}) => {
   const r = await fetch(S.base + p, { headers });
   return { status: r.status, body: await r.json(), sql: r.headers.get("x-app-sql") };
+};
+/** Records the keys of the app_state rows every statement reads, when `match` takes them, until the caller puts the query back. */
+const spyKeys = (match: (key: string) => boolean) => {
+  const seen: string[] = [];
+  const query = S.db.query;
+  S.db.query = async <R>(text: string, params?: unknown[]): Promise<Rows<R>> => {
+    const r = await query<R>(text, params);
+    for (const row of r.rows)
+      if (typeof row === "object" && row !== null && "key" in row && typeof row.key === "string" && match(row.key))
+        seen.push(row.key);
+    return r;
+  };
+  return seen;
 };
 const put = (key, value, q = "") =>
   fetch(`${S.base}/api/v3/state/${key}${q}`, {
@@ -201,13 +215,8 @@ async function withLogoRows(fn) {
 
 test("B5 the state and boot answers never carry a client-logo key, in any scope and whatever skip says; the statement reads none of their rows", async () => {
   await withLogoRows(async () => {
-    const seen = [];
-    const query = S.db.query;
-    S.db.query = async (text, params) => {
-      const r = await query.call(S.db, text, params);
-      for (const row of r.rows) if (typeof row.key === "string" && row.key.includes("client-logo.")) seen.push(row.key);
-      return r;
-    };
+    const query = S.db.query,
+      seen = spyKeys(key => key.includes("client-logo."));
     try {
       for (const q of [
         "",
@@ -246,13 +255,8 @@ test("B7 the state and boot answers never carry a none mark of the logo lookup, 
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'logo-find') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(k.includes("ui.") ? { v: 1, d: {} } : MARK)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows) if (typeof row.key === "string" && row.key.startsWith(NONE_PREFIX)) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.startsWith(NONE_PREFIX));
   try {
     for (const q of [
       "",
@@ -332,11 +336,11 @@ test("B8 GET /api/v3/boot?scope=server is refused (400 invalid, field scope) bef
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'people-run') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(k.startsWith("@t9") ? { v: 1, d: {} } : RUN)]
     );
-  const statements = [],
+  const statements: string[] = [],
     query = S.db.query;
-  S.db.query = async (text, params) => {
+  S.db.query = async <R>(text: string, params?: unknown[]) => {
     if (/app_state/.test(text)) statements.push(text);
-    return query.call(S.db, text, params);
+    return query<R>(text, params);
   };
   try {
     for (const q of ["?scope=server", "?scope=server&skip=x.", "?skip=ui.&scope=server"]) {
@@ -388,13 +392,8 @@ test("B9 a person-file key is answered by neither route: no scope and another sc
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'person-files') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(v)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows) if (typeof row.key === "string" && row.key.includes("person-file.")) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.includes("person-file."));
   const carries = body =>
     JSON.stringify(body).includes("person-file.") ||
     JSON.stringify(body).includes("Invented Person CV") ||
@@ -466,13 +465,8 @@ test("B10 a person-photo key is answered by neither route: no scope and another 
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'person-photos') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(v)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows) if (typeof row.key === "string" && row.key.includes("person-photo.")) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.includes("person-photo."));
   const carries = body => {
     const t = JSON.stringify(body);
     return t.includes("person-photo.") || t.includes(BYTES.d) || t.includes(REC.sha);
@@ -533,13 +527,8 @@ test("B11 a person-cv or person-cvs key is answered by neither route: no scope a
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'person-cv') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(v)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows) if (typeof row.key === "string" && row.key.includes("person-cv")) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.includes("person-cv"));
   const carries = body => {
     const t = JSON.stringify(body);
     return t.includes("person-cv") || t.includes("Quillmoor") || t.includes("Invented planner");
@@ -600,14 +589,8 @@ test("B12 a person-linkedin key is answered by neither route: no scope and anoth
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'person-linkedin') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(v)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows)
-      if (typeof row.key === "string" && row.key.includes("person-linkedin.")) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.includes("person-linkedin."));
   const carries = body => {
     const t = JSON.stringify(body);
     return t.includes("person-linkedin") || t.includes("orsolya-q-from-cv") || t.includes("cv_invented_8301");
@@ -672,14 +655,8 @@ test("B13 a person-file-text key is answered by neither route: no scope and anot
       "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'person-file-text') on conflict (key) do update set value = excluded.value",
       [k, JSON.stringify(v)]
     );
-  const seen = [],
-    query = S.db.query;
-  S.db.query = async (text, params) => {
-    const r = await query.call(S.db, text, params);
-    for (const row of r.rows)
-      if (typeof row.key === "string" && row.key.includes("person-file-text.")) seen.push(row.key);
-    return r;
-  };
+  const query = S.db.query,
+    seen = spyKeys(key => key.includes("person-file-text."));
   const carries = body => {
     const t = JSON.stringify(body);
     return t.includes("person-file-text") || t.includes("Quillon Varga") || t.includes("candidate:8401");

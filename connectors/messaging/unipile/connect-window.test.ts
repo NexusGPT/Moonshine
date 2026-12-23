@@ -21,9 +21,9 @@ const tick = () => new Promise(r => setTimeout(r, 20));
 /** Renders the window with the server answering `answers[path]` for each call. */
 async function render(answers: { [path: string]: unknown }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [],
+  const calls: { url: string; method: string | undefined; body: unknown }[] = [],
     opened: { url: string | URL | undefined; features: string | undefined }[] = [],
-    done = [];
+    done: unknown[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) });
     const p = String(url).split("/").pop() ?? "";
@@ -93,7 +93,7 @@ test("Sign in asks the connector's own link route and opens the hosted sign-in i
   );
   assert.equal(opened.length, 1);
   assert.equal(opened[0].url, LINK);
-  assert.match(opened[0].features, /popup/);
+  assert.match(opened[0].features ?? "", /popup/);
   assert.deepEqual(done, [], "the window answers only after the test");
 });
 

@@ -109,7 +109,7 @@ test("replay: an action and input with no recorded reply answers the tool's own 
 
 /* The stand-in of the Nexus tool route on 127.0.0.1: answers from the recorded replies, or the status `fail` asks for. */
 async function standIn(fail: number | string | null = null) {
-  const seen = [];
+  const seen: { url: string | undefined; key: string | string[] | undefined; body: unknown }[] = [];
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", d => {
@@ -210,7 +210,7 @@ test("live path: the tool's 402, 429, 503 and Nexus's 401 become refused, rate-l
 async function openWindow(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: "http://127.0.0.1/" });
   dom.window.eval(readFileSync(new URL("../../../public/app/_kit/connect-kit.js", import.meta.url), "utf8"));
-  const calls = [];
+  const calls: { url: RequestInfo | URL; body: unknown }[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, body: JSON.parse(String(init?.body)) });
     return Response.json(answer);
@@ -218,7 +218,7 @@ async function openWindow(answer) {
   const prev = globalThis.document;
   globalThis.document = dom.window.document;
   const mod = await import("./connect-window.js");
-  const answers = [];
+  const answers: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "people-search",
     name: "nexus-similar",

@@ -145,14 +145,14 @@ test("the kind's contract tests all pass (pnpm run test:connector file-reading b
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [];
+  const calls: { url: RequestInfo | URL; body: unknown }[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, body: JSON.parse(String(init?.body)) });
     return Response.json(answer);
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "file-reading",
     name: "builtin",

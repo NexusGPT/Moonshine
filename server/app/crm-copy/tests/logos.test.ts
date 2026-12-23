@@ -52,7 +52,7 @@ const kept = async () =>
 
 /** A reader that answers from a table: a hit, null (no icon) or "throw". It records every domain asked. */
 function reader(answers) {
-  const calls = [];
+  const calls: string[] = [];
   const read = async domain => {
     calls.push(domain);
     const a = answers[domain];
@@ -155,7 +155,7 @@ test("3 at most 4 domains are asked at once; a stop request asks no new domain a
       `site-${String(i + 1).padStart(2, "0")}.example`
     ])
   );
-  const waiting = [];
+  const waiting: { domain: string; release: () => void }[] = [];
   let inflight = 0,
     max = 0;
   const read = domain =>
@@ -302,7 +302,7 @@ test("6 nothing is asked when the reader is not given; nothing is made", async (
 });
 
 test("6 the real reader's adapter asks the app's icon reader only for a plain public host name; a reserved ending is answered none without a call", async () => {
-  const asked = [];
+  const asked: string[] = [];
   const iconOf = async host => {
     asked.push(host);
     return { type: "image/png", body: Buffer.from("x") };

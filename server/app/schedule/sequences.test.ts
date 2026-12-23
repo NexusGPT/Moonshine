@@ -15,75 +15,26 @@ import { startDouble } from "../../../connectors/messaging/unipile/lib/tests/dou
 
 import type { Hours } from "./when.ts";
 import type { JobPerson, PersonRun, Sequence } from "./stored-docs.ts";
+import type { SequenceMessaging } from "./sequences.ts";
+import { memoryDb } from "./tests/_memory-db.ts";
+import type { MemberRow } from "./tests/_memory-db.ts";
 /** What the stand-in answers a send. */
 export type Answer = { id: string; state: "sent" | "dry-run" };
-/** The account rows and the name of a member. */
-export type MemberRow = { id: string; name: string; accounts: ReturnType<typeof LINE>[] };
+/** What the stand-in is asked to send. */
+type Sent = { channel: string; to: string; text: string; account?: string };
+/** The connector's stand-in; the checks are there once a test gives it them. */
+type Stub = {
+  sends: Sent[];
+  asked: Parameters<NonNullable<SequenceMessaging["repliedSince"]>>[0][];
+  checked: Parameters<NonNullable<SequenceMessaging["connectedWith"]>>[0][];
+  live: () => Promise<{ live: boolean }>;
+  channels: () => Promise<{ id: string; label: string }[]>;
+  send: (input: Sent) => Promise<Answer>;
+  repliedSince?: SequenceMessaging["repliedSince"];
+  connectedWith?: SequenceMessaging["connectedWith"];
+};
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
-
-/* "@members": the members by user id, { <user id>: { id, name, accounts: [connection rows] } }: the job's two reads of them;
-   "@sectors": the copy of the CRM, { <request number>: the sector of its client } */
-function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs }) {
-  const rows = new Map(Object.entries(docs).map(([key, value]) => [key, { value, at: "0" }]));
-  const byId = new Map(Object.values(members).map(m => [m.id, m]));
-  let n = 0;
-  function query<R>(sql: string, params?: unknown[]): Promise<import("../db/database.ts").Rows<R>>;
-  async function query(sql: string, params = []): Promise<{ rows: object[]; rowCount?: number }> {
-    const [key, value, , at] = params;
-    if (/^select value, updated_at/.test(sql)) return { rows: rows.has(key) ? [structuredClone(rows.get(key))] : [] };
-    if (/^update app_state/.test(sql)) {
-      if (params.length > 3 && rows.get(key)?.at !== at) return { rowCount: 0, rows: [] };
-      rows.set(key, { value: JSON.parse(value), at: String(++n) });
-      return { rowCount: 1, rows: [{ at: String(n) }] };
-    }
-    /* the state route's read of the stored version and its save without base (a page) */
-    if (/^select value from app_state where key/.test(sql))
-      return { rows: rows.has(key) ? [{ value: structuredClone(rows.get(key)?.value) }] : [] };
-    if (/^\s*insert into app_state .* do (update|nothing)/s.test(sql)) {
-      if (/do nothing/.test(sql) && rows.has(key)) return { rows: [] };
-      rows.set(key, { value: JSON.parse(value), at: String(++n) });
-      return { rows: [{ at: String(n) }] };
-    }
-    if (/from member b/.test(sql)) {
-      const m = members[key];
-      return {
-        rows: m
-          ? [
-              {
-                id: m.id,
-                nexusIdentity: key,
-                name: m.name,
-                unit: null,
-                sample: false,
-                membershipRole: null,
-                teamId: null
-              }
-            ]
-          : []
-      };
-    }
-    if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
-    if (/from crm_opportunity o join crm_company c/.test(sql))
-      return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
-    /* the contact rules' one read per person (routes/v3/similar.ts ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
-         reads as do not contact in the CRM */
-    if (/as crmdnc/.test(sql))
-      return {
-        rows: [
-          { crmdnc: String(key).includes("dnc") || db.dnc.has(key), crmdncmail: String(params[5]).includes("dnc") }
-        ]
-      };
-    return { rows: [] };
-  }
-  const db = {
-    doc: key => rows.get(key)?.value,
-    dnc: new Set() /* handles the CRM marks do not contact from now on */,
-    transaction: async fn => fn({ query: (sql, params) => db.query(sql, params) }),
-    query
-  };
-  return db;
-}
 
 /* A sequence of two e-mails for people with an address, stored as the Sequences screen stores it. */
 const YSOLDE = {
@@ -153,13 +104,15 @@ const messaging = (
   }) => Answer | Promise<Answer> = () => ({ id: "m-1", state: "dry-run" }),
   ids: string[] = ["email", "network"],
   live: boolean = false
-) => {
-  const sends = [];
+): Stub => {
+  const sends: Sent[] = [];
   return {
     sends,
+    asked: [],
+    checked: [],
     live: async () => ({ live }),
     channels: async () => ids.map(id => ({ id, label: id })),
-    send: async input => {
+    send: async (input: Sent) => {
       sends.push(input);
       return answer(input);
     }
@@ -449,8 +402,8 @@ test("a sequence's people or runs keyed by a name an object's prototype answers 
     "roster-1"
   ]; /* no run of theirs yet: runs.s1["__proto__"] would be Object.prototype */
   await run(db, m);
-  assert.equal({}.held, undefined);
-  assert.equal({}.steps, undefined);
+  assert.equal("held" in Object.prototype, false);
+  assert.equal("steps" in Object.prototype, false);
   assert.equal("held" in Object, false);
   assert.deepEqual(
     m.sends.map(x => x.to),
@@ -695,7 +648,6 @@ const SENT_STEP1: { [person: string]: PersonRun } = {
 };
 const asking = replied => {
   const m = messaging(SENT, undefined, true);
-  m.asked = [];
   m.repliedSince = async q => {
     m.asked.push(q);
     return replied(q);
@@ -936,7 +888,6 @@ test("a message that waits for an accepted invitation goes only once the connect
   let accepted = false;
   const m = asking(() => ({ replied: false }));
   m.channels = async () => ["email", "linkedin", "invitation"].map(id => ({ id, label: id }));
-  m.checked = [];
   m.connectedWith = async q => {
     m.checked.push(q);
     return { connected: accepted, invited: false };
@@ -997,12 +948,11 @@ test("a network message to a person who is not a connection (not-yet) is not rec
 });
 /* An invitation step about to go for real, with the connector's answer about the person (connectedWith). */
 const inviting = (
-  answer: (asked: number) => unknown,
+  answer: (asked: number) => { connected: boolean; invited?: boolean },
   send: (input: { to: string }) => Answer | Promise<Answer> = SENT
 ) => {
   const m = asking(() => ({ replied: false }));
   m.channels = async () => ["email", "linkedin", "invitation"].map(id => ({ id, label: id }));
-  m.checked = [];
   m.connectedWith = async q => {
     m.checked.push(q);
     return answer(m.checked.length);
@@ -1102,19 +1052,38 @@ test("through the own accounts' connector: a profile that states its relationshi
 /* ---------- a messaging connector that runs campaigns of steps itself: each sequence goes as its campaign ----------
    The service is a stand-in that holds what a real one holds (its campaigns, their status and people); the tests read what
    it holds after a run, as the job does: level-triggered. */
+type Camp = {
+  id: string;
+  status: string;
+  accountId?: string;
+  metadata?: { [key: string]: string };
+  people: { id: string; person: string; status: string }[];
+};
+/** What the stand-in is asked: the fields the tests read. */
+type Call = {
+  key: string;
+  status?: string;
+  schedule: { days?: string[]; [field: string]: unknown };
+  people: { person: string }[];
+};
 const service = (live = true) => {
-  const asked = [],
-    campaigns = new Map(),
-    keys = new Map(),
+  const asked: [string, Call][] = [],
+    campaigns = new Map<string, Camp>(),
+    keys = new Map<string, string>(),
     ask = (fn, f) => async x => {
       asked.push([fn, x]);
       return f(x);
+    },
+    camp = (id: string) => {
+      const c = campaigns.get(id);
+      assert.ok(c);
+      return c;
     };
-  const S = {
+  const base = {
     asked,
     campaigns,
     on: live,
-    live: async () => ({ live: S.on }),
+    live: async (): Promise<{ live: boolean }> => ({ live: S.on }),
     channels: async () => [
       { id: "network", label: "n" },
       { id: "invitation", label: "i" }
@@ -1125,19 +1094,20 @@ const service = (live = true) => {
     ensureClient: ask("ensureClient", () => ({ id: "cli_1" })),
     ensureRole: ask("ensureRole", () => ({ id: "rol_1" })),
     startCampaign: ask("startCampaign", x => {
-      if (!keys.has(x.key)) {
-        const id = `cmp_${keys.size + 1}`;
+      let id = keys.get(x.key);
+      if (!id) {
+        id = `cmp_${keys.size + 1}`;
         keys.set(x.key, id);
         campaigns.set(id, { id, status: "active", accountId: x.accountId, metadata: x.metadata, people: [] });
       }
-      return { id: keys.get(x.key), status: campaigns.get(keys.get(x.key)).status };
+      return { id, status: camp(id).status };
     }),
     readCampaign: ask("readCampaign", ({ campaignId }) => ({
       id: campaignId,
-      status: campaigns.get(campaignId).status
+      status: camp(campaignId).status
     })),
     setCampaignStatus: ask("setCampaignStatus", ({ campaignId, status }) => {
-      campaigns.get(campaignId).status = status;
+      camp(campaignId).status = status;
       return { id: campaignId, status };
     }),
     findCampaigns: ask("findCampaigns", ({ metadata }) => ({
@@ -1146,7 +1116,7 @@ const service = (live = true) => {
         .map(c => ({ id: c.id, status: c.status, metadata: c.metadata ?? {} }))
     })),
     listPeople: ask("listPeople", ({ campaignId }) => ({
-      people: campaigns.get(campaignId).people.map(x => ({
+      people: camp(campaignId).people.map(x => ({
         id: x.id,
         person: x.person,
         active: x.status === "active",
@@ -1157,7 +1127,7 @@ const service = (live = true) => {
       }))
     })),
     addPeople: ask("addPeople", ({ campaignId, people }) => {
-      const c = campaigns.get(campaignId);
+      const c = camp(campaignId);
       return {
         added: people.map(x => {
           const e = { id: `enr_${c.people.length}`, person: x.person, status: "active" };
@@ -1168,12 +1138,19 @@ const service = (live = true) => {
       };
     }),
     removePerson: ask("removePerson", ({ campaignId, personId }) => {
-      campaigns.get(campaignId).people.find(x => x.id === personId).status = "stopped";
+      const person = camp(campaignId).people.find(x => x.id === personId);
+      assert.ok(person);
+      person.status = "stopped";
       return { id: personId, status: "stopped" };
     })
   };
   /* a campaign the service holds already, as an earlier run made it */
-  S.hold = (id, status, people = [], metadata = { sequence: "s1", key: "k-earlier" }) =>
+  const hold = (
+    id: string,
+    status: string,
+    people: [string, string, string?][] = [],
+    metadata: { [key: string]: string } = { sequence: "s1", key: "k-earlier" }
+  ) =>
     campaigns.set(id, {
       id,
       status,
@@ -1181,6 +1158,8 @@ const service = (live = true) => {
       metadata,
       people: people.map(([pid, person, st = "active"]) => ({ id: pid, person, status: st }))
     });
+  const later: { setDailyLimits?: SequenceMessaging["setDailyLimits"] } = {};
+  const S = { ...base, hold, ...later };
   return S;
 };
 const NEEDS = {
@@ -1205,11 +1184,16 @@ const BOUND = {
   ownerName: "Ines"
 };
 const fns = m => m.asked.map(([fn]) => fn);
-const statusOf = (S, id = "cmp_1") => S.campaigns.get(id).status;
+const callOf = (S, name: string) => {
+  const call = S.asked.find(([fn]) => fn === name);
+  assert.ok(call);
+  return call[1];
+};
+const statusOf = (S, id = "cmp_1") => S.campaigns.get(id)?.status;
 const inIt = (S, id = "cmp_1") =>
   S.campaigns
     .get(id)
-    .people.filter(x => x.status === "active")
+    ?.people.filter(x => x.status === "active")
     .map(x => x.person);
 
 test("a connector that runs campaigns: the timer sends no step; the sequence's client, role and campaign are made once and its people join by their profile link", async () => {
@@ -1219,11 +1203,11 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
   assert.equal(out.ok, true, out.note);
   const T = service();
   await run(campaignWorld(), T, WEDNESDAY, { start: "08:30", end: "18:00", time_zone: "America/New_York" });
-  const { days: _days, ...asked } = T.asked.find(([fn]) => fn === "startCampaign")[1].schedule;
+  const { days: _days, ...asked } = callOf(T, "startCampaign").schedule;
   assert.deepEqual(asked, { timezone: "America/New_York", start: "08:30", end: "18:00" }, "the settings' own hours");
-  const [, role] = S.asked.find(([fn]) => fn === "ensureRole"),
-    [, start] = S.asked.find(([fn]) => fn === "startCampaign"),
-    [, add] = S.asked.find(([fn]) => fn === "addPeople");
+  const role = callOf(S, "ensureRole"),
+    start = callOf(S, "startCampaign"),
+    add = callOf(S, "addPeople");
   const { key: roleKey, ...roleAsked } = role,
     { key: campaignKey, ...started } = start;
   assert.deepEqual(roleAsked, {
@@ -1441,7 +1425,9 @@ test("a person the campaign does not take is held with the campaign's own reason
   assert.deepEqual(asked(), ["2", "4"], "a day later, only the refusals that can change by themselves; said no never");
   S.asked.length = 0;
   const d = db.doc("data").d;
-  d.people.find(x => x.id === "roster-3").firstName = "Ysoldé";
+  const third = d.people.find(x => x.id === "roster-3");
+  assert.ok(third);
+  third.firstName = "Ysoldé";
   await run(db, S, new Date(WEDNESDAY.getTime() + 2 * 864e5));
   assert.deepEqual(asked(), ["2", "3", "4"], "the person's values changed: asked again");
 });
@@ -1608,8 +1594,8 @@ test("a campaign is never lost: its id is written as soon as it comes, though an
   const out = await run(db, S);
   assert.equal(out.ok, false);
   const runs = db.doc("x.sequences").d.runs;
-  assert.equal(runs.s1["@campaign"].campaign, "cmp_1");
-  assert.equal(runs.s2["@campaign"].campaign, undefined);
+  assert.equal(runs.s1["@campaign"]?.campaign, "cmp_1");
+  assert.equal(runs.s2["@campaign"]?.campaign, undefined);
   db.doc("x.sequences").d.list = [];
   S.on = false;
   await run(db, S);
@@ -1633,7 +1619,7 @@ test("right before a call that starts sending, the sequence, its need and the ac
   };
   await run(db, S);
   assert.equal(S.campaigns.size, 0);
-  assert.equal(db.doc("x.sequences").d.runs.s1["@campaign"].role, "rol_1", "what was made is kept");
+  assert.equal(db.doc("x.sequences").d.runs.s1["@campaign"]?.role, "rol_1", "what was made is kept");
 });
 
 test("each sequence has its own campaign, by its own key, even with the same steps and name; pausing one never touches the other", async () => {
@@ -1645,10 +1631,12 @@ test("each sequence has its own campaign, by its own key, even with the same ste
   db.doc("x.sequences").d.list[2].rules = [true, true, false, false]; /* s3 does not skip people contacted elsewhere */
   await run(db, S);
   const runs = db.doc("x.sequences").d.runs,
-    a = runs.s1["@campaign"].campaign,
-    b = runs.s3["@campaign"].campaign;
+    a = runs.s1["@campaign"]?.campaign,
+    b = runs.s3["@campaign"]?.campaign;
   assert.notEqual(a, b);
-  db.doc("x.sequences").d.list.find(s => s.id === "s3").state = "paused";
+  const third = db.doc("x.sequences").d.list.find(s => s.id === "s3");
+  assert.ok(third);
+  third.state = "paused";
   await run(db, S);
   assert.deepEqual([statusOf(S, a), statusOf(S, b)], ["active", "paused"]);
 });
@@ -1694,7 +1682,7 @@ test("the team's daily limits reach the owner's account, with the switch off too
       "x.team": { v: 1, d: { rules: { lim: { inv: 15, msg: 30, inm: 25, mail: 60 } } } }
     }),
     S = service(false),
-    limits = [];
+    limits: unknown[] = [];
   S.setDailyLimits = async input => {
     limits.push(input);
     return { invitations: input.invitations, messages: input.messages };
@@ -1712,7 +1700,8 @@ test("an ask kept as pending goes again only when it asks the same: another acco
     throw new Error("the answer was lost");
   };
   await run(db, S);
-  const oldKey = db.doc("x.sequences").d.runs.s1["@campaign"].pendingCampaign.key;
+  const oldKey = db.doc("x.sequences").d.runs.s1["@campaign"]?.pendingCampaign?.key;
+  assert.ok(oldKey);
   /* the same ask again: the same key; the campaign it made is found by it */
   S.startCampaign = start;
   const again = memoryDb({
@@ -1723,7 +1712,7 @@ test("an ask kept as pending goes again only when it asks the same: another acco
     "@server/install": db.doc("@server/install")
   });
   await run(again, S);
-  assert.equal(again.doc("x.sequences").d.runs.s1["@campaign"].campaign, "cmp_1");
+  assert.equal(again.doc("x.sequences").d.runs.s1["@campaign"]?.campaign, "cmp_1");
   assert.equal(S.campaigns.size, 1);
   /* the owner's account signed in again as another: the old ask is never reused, what it made is stopped */
   S.startCampaign = async x => {
@@ -1745,12 +1734,13 @@ test("an ask kept as pending goes again only when it asks the same: another acco
   await run(moved, S3);
   assert.equal(statusOf(S3, "cmp_old"), "stopped");
   const rec = moved.doc("x.sequences").d.runs.s1["@campaign"];
+  assert.ok(rec);
   assert.deepEqual(
     [rec.account, rec.owner, rec.pendingCampaign],
     ["acc-li-2", "user-1", undefined],
     "bound to the account it was asked from"
   );
-  assert.equal(S3.campaigns.get(rec.campaign).accountId, "acc-li-2");
+  assert.equal(S3.campaigns.get(rec.campaign ?? "")?.accountId, "acc-li-2");
 });
 
 /* ---------- level-triggered: what the service holds is read and put right, whatever an earlier run asked of it ---------- */
@@ -1778,7 +1768,7 @@ test("(a) the messaging connector switched to another: a running campaign is pau
       throw new Error("no key");
     }
   });
-  assert.equal(cut.doc("x.sequences").d.runs.s1["@campaign"].unsafe, true);
+  assert.equal(cut.doc("x.sequences").d.runs.s1["@campaign"]?.unsafe, true);
   assert.deepEqual(mm2.sends, [], "no step goes while its campaign may still be sending");
 });
 
@@ -1882,7 +1872,7 @@ test("only this installation's campaigns are touched: another installation's, wi
     [statusOf(S, "cmp_theirs"), statusOf(S, "cmp_untagged"), statusOf(S, "cmp_ours")],
     ["active", "active", "stopped"]
   );
-  assert.deepEqual(S.asked.find(([fn]) => fn === "findCampaigns")[1], { metadata: { install: "install-ours" } });
+  assert.deepEqual(callOf(S, "findCampaigns"), { metadata: { install: "install-ours" } });
 });
 
 test("this installation's id is made once on the server and kept", async () => {
@@ -1911,7 +1901,7 @@ const NOT_SENDS = {
   sent: "the job's own count of real sends"
 };
 test("guard: every field of a sequence the job reads to send is in SENDS, the one list that decides its owner and its plans; the name is not", () => {
-  const read = new Set();
+  const read = new Set<string>();
   for (const f of ["sequences.ts", "sequence-campaigns.ts", "when.ts"]) {
     for (const m of readFileSync(new URL(`./${f}`, import.meta.url), "utf8").matchAll(
       /\b(?:s|sequence)\??\.([A-Za-z_]\w*)/g

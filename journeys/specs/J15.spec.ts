@@ -484,7 +484,7 @@ const STAGES = [
 
 /* The people document: the shape of the page's own sample file (public/app/_data/data.js), with the people of sample/roster.json. */
 function plantedData(roster, needTitle) {
-  const win = {};
+  const win: { DATA?: object } = {};
   new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: needTitle, client: "Brivane Group", unit: "Data platform" };
@@ -719,7 +719,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       "Not sent: dry run"
     );
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       "J15: expected: the step marked checked (no send in the journal)"
     ).toBe(0);
     await go(at(page, "looksRight"));
@@ -827,9 +827,9 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "personRow"),
       "J15: expected: the people are in the sequence, every send a dry run"
     ).toHaveCount(8);
-    await app.clock.runJob("sequences"); // the job of the due steps (server/app/schedule/index.ts:17): the sends run now, every one a dry run
+    await app.clock?.runJob?.("sequences"); // the job of the due steps (server/app/schedule/index.ts:17): the sends run now, every one a dry run
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)"
     ).toBe(0);
     await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)

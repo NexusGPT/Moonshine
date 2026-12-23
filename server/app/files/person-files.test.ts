@@ -692,7 +692,7 @@ const hide = (id, person) =>
     [PF.PREFIX + id, person]
   );
 const watchStatements = async fn => {
-  const seen = [],
+  const seen: [string, unknown][] = [],
     query = db.query;
   db.query = async (text, params) => {
     seen.push([String(text), params]);

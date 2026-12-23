@@ -205,7 +205,7 @@ const put = async (loc, text) => {
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 /* The people document in the shape of the page's own sample file; the last two people work at the client of the need (the client rule rules them out). */
 function plantedData(roster, ruledOutNames) {
-  const win = {};
+  const win: { DATA?: object } = {};
   new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
@@ -419,7 +419,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await expect(at(page, "toast"), MSG).toContainText("dry run");
     await expect(at(page, "memberRows").filter({ hasText: "new.member@example.com" }), MSG).toContainText("nvited");
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       "J18: expected: the member listed as invited; nothing leaves (no send in the journal)"
     ).toBe(0);
     await page.reload();
@@ -564,7 +564,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await go(at(page, "connRemind"));
     await expect(at(page, "connToast"), MSG).toContainText("Not sent: dry run");
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       "J18: expected: the reminder shows as a dry run (no send in the journal)"
     ).toBe(0);
   });

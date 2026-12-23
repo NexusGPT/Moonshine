@@ -533,7 +533,7 @@ for (const name of ["fixture", "sample"]) {
 
     it("busy is a wait: the run stays running and asks nothing before the connector's retryAfter; after it, the same page again; the RUN_WAITS-th busy in a row fails the run in plain words, the people read kept", async () => {
       const person = one("busy"),
-        asked = [];
+        asked: number[] = [];
       let busy = 1;
       DOOR.plantForTests(name, "search", async ({ page }) => {
         asked.push(page);

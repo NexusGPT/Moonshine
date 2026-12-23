@@ -100,8 +100,8 @@ test("N4 one build at a time per PROCESS: a second database asking while a build
     release = () => {};
   const build = () => {
     builds++;
-    return new Promise(res => {
-      release = () => res({ n: builds });
+    return new Promise<Awaited<ReturnType<typeof import("./store.ts").buildMatchIndex>>>(res => {
+      release = () => res(JSON.parse(`{"n":${builds}}`));
     });
   };
   const ok = () => ({ ok: true, rss: 0, gain: 0, limit: null });
@@ -118,7 +118,7 @@ test("N4 a new version of the copy: the older index is dropped BEFORE the new bu
   forgetIndex();
   const db = fakeDb("v1"),
     ok = () => ({ ok: true, rss: 0, gain: 0, limit: null });
-  let seenDuringBuild = null;
+  let seenDuringBuild: ReturnType<typeof heldIndexes> | null = null;
   await indexFor(db, { build: async () => JSON.parse('{"v":1}'), guard: ok, wait: true });
   assert.deepEqual(heldIndexes(), { held: 1, building: false });
   db.version = "v2";

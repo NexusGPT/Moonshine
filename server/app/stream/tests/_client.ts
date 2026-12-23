@@ -168,7 +168,7 @@ export async function openStream(
     events: () => frames.flatMap(f => (f.data && f.data.event !== "heartbeat" ? [f.data] : [])),
     /** Resolves with the first frame (from index `from`) matching `pred`, or rejects after `ms`. */
     next(pred: (f: Frame) => boolean, ms = 2000, from = 0) {
-      return new Promise((resolve, reject) => {
+      return new Promise<Frame>((resolve, reject) => {
         const w = {
           pred,
           from,

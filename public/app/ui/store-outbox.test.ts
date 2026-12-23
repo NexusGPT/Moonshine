@@ -43,31 +43,56 @@ function storage() {
   };
 }
 
+type Doc = { items: { id: string; name: string }[]; t: string; n: number };
+type Store = {
+  get(k: string, d: Partial<Doc>): Doc;
+  save(k: string): void;
+  flush(): Promise<void>;
+  clearOutbox(): void;
+};
+type Ctx = { [k: string]: unknown; AppStore?: Store };
+type Opts = { clock?: { now: number }; search?: string; me?: { userId: string | null; email: string } };
+type Row = { value: { d: Doc }; at: string };
+type Put = { key: string; body: { base?: string | null; value: { d: { t: string } } } };
+type Held = { key: string; answer: () => void; fail: () => void };
+
+type Server = {
+  rows: Record<string, Row>;
+  tick: number;
+  puts: Put[];
+  refuse: Record<string, number>;
+  hold: boolean;
+  held: Held[];
+  set(key: string, value: unknown): void;
+  apply(key: string, b: Put["body"]): [number, object];
+  release(i?: number, drop?: boolean): void;
+};
+
 /* the server: rows { key: { value, at } }; refuse: key -> a status every PUT of it answers; hold: PUTs wait until released */
 function server() {
-  const S = {
+  const S: Server = {
     rows: {},
     tick: 0,
-    puts: [] satisfies { key: string; body: ReturnType<typeof JSON.parse> }[],
+    puts: [],
     refuse: {},
     hold: false,
-    held: [] satisfies { key: string; answer: () => void; fail: () => void }[]
-  };
-  S.set = (key, value) => {
-    S.rows[key] = { value: jsonb(JSON.parse(JSON.stringify(value))), at: "t" + ++S.tick };
-  };
-  S.apply = (key, b) => {
-    if (S.refuse[key]) return [S.refuse[key], { error: { code: "refused" } }];
-    const cur = S.rows[key];
-    if ("base" in b && (cur ? cur.at : null) !== b.base)
-      return [409, { error: { code: "conflict" }, current: cur || { value: null, at: null } }];
-    S.set(key, b.value);
-    return [200, { ok: true, key, at: S.rows[key].at }];
-  };
-  S.release = (i = 0, drop = false) => {
-    const h = S.held.splice(i, 1)[0];
-    if (drop) h.fail();
-    else h.answer();
+    held: [],
+    set(key, value) {
+      S.rows[key] = { value: jsonb(JSON.parse(JSON.stringify(value))), at: "t" + ++S.tick };
+    },
+    apply(key, b) {
+      if (S.refuse[key]) return [S.refuse[key], { error: { code: "refused" } }];
+      const cur = S.rows[key];
+      if ("base" in b && (cur ? cur.at : null) !== b.base)
+        return [409, { error: { code: "conflict" }, current: cur || { value: null, at: null } }];
+      S.set(key, b.value);
+      return [200, { ok: true, key, at: S.rows[key].at }];
+    },
+    release(i = 0, drop = false) {
+      const h = S.held.splice(i, 1)[0];
+      if (drop) h.fail();
+      else h.answer();
+    }
   };
   return S;
 }
@@ -82,15 +107,15 @@ const settle = async () => {
 };
 
 /* page(S, ls, opts): store.js started in a new context; opts.me the signed-in person, opts.now the clock, opts.search the address */
-function page(S, ls, opts = {}) {
-  const listeners = {},
+function page(S: Server, ls, opts: Opts = {}) {
+  const listeners: Record<string, ((e: object) => void)[]> = {},
     clock = opts.clock || { now: Date.now() };
   class PageDate extends Date {
     static now() {
       return clock.now;
     }
   }
-  const ctx = {
+  const ctx: Ctx = {
     console,
     URLSearchParams,
     JSON,
@@ -104,6 +129,9 @@ function page(S, ls, opts = {}) {
     clearTimeout() {},
     addEventListener: (t, f) => (listeners[t] = listeners[t] || []).push(f),
     XMLHttpRequest: class {
+      url = "";
+      status = 0;
+      responseText = "";
       open(m, url) {
         this.url = url;
       }
@@ -136,6 +164,7 @@ function page(S, ls, opts = {}) {
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
   const A = ctx.AppStore;
+  assert.ok(A);
   return {
     A,
     ctx,

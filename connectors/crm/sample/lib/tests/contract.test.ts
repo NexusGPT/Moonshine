@@ -20,9 +20,11 @@ const harnessUrl = process.env.CRM_HARNESS
   : new URL("./harness-sample.ts", import.meta.url).href;
 const MINUTE = 60_000;
 
-let h: Awaited<ReturnType<typeof import("./harness-sample.ts").openHarness>>;
+let h: Awaited<ReturnType<typeof import("./harness-sample.ts").openHarness>> & {
+  capabilities?: { createsPerson?: boolean };
+};
 let crm;
-let k;
+let k: typeof h.known;
 
 const ids = list => list.map(p => p.id).sort();
 const strictPerson = p => {

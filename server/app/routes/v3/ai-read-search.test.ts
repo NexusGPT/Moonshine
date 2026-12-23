@@ -26,12 +26,15 @@ const V = (value, words, origin = "said", extra = {}) => ({
   intended_field: null,
   ...extra
 });
-const C = (
-  field: string,
-  include: unknown[] = [],
-  exclude: unknown[] = [],
-  range: { min: number | null; max: number | null; words: string; origin: string } | null = null
-) => ({ field, include, exclude, range });
+type Crit = {
+  field: string;
+  include: unknown[];
+  exclude: unknown[];
+  range: { min: number | null; max: number | null; words: string; origin: string } | null;
+  when?: string;
+};
+type MakeCrit = (field: string, include?: unknown[], exclude?: unknown[], range?: Crit["range"]) => Crit;
+const C: MakeCrit = (field, include = [], exclude = [], range = null) => ({ field, include, exclude, range });
 const PROTECTED = { words: "under 35", kind: "protected_trait", label: "age" };
 const OUT = {
   criteria: [
@@ -634,7 +637,7 @@ test("R-again (g) never more than two calls", async () => {
 /* ---------------- R-level: an added title of another level is not sure ---------------- */
 
 /** One call with a titles criterion: said values (their own words) and added values [value, sure] on the first said words. */
-async function titles(said, added, extra = []) {
+async function titles(said, added, extra: Crit[] = []) {
   const sentence = said.join(", ");
   const include = [...said.map(t => V(t, t)), ...added.map(([value, sure]) => V(value, said[0], "added", { sure }))];
   reply({ criteria: [C("titles", include), ...extra], set_aside: [] });

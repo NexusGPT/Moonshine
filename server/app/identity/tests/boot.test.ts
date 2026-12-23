@@ -11,14 +11,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-let BASE = null;
+let BASE: string | null = null;
 
 function boot(extraEnv) {
   const env = { ...process.env, ...extraEnv };
   delete env.NODE_ENV;
   delete env.PORT;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
-  let srv = null;
+  let srv: Awaited<ReturnType<typeof startServer>> | null = null;
   const ready = startServer({ serverFile: path.join(REPO, "server/server.ts"), root: REPO, env, waitMs: 20_000 }).then(
     s => {
       srv = s;

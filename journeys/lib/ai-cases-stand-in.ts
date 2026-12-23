@@ -11,6 +11,7 @@
    Answers { url, model, calls(), stop() }. The listener does not keep the process alive. Invented answers only. */
 
 import { createServer } from "node:http";
+import type { Socket } from "node:net";
 import type { Json } from "../../server/connectors/contracts/_shapes.ts";
 import { isDeepStrictEqual } from "node:util";
 import { listenLocal } from "./stand-ins.ts";
@@ -31,6 +32,8 @@ function askOf(json) {
   return null;
 }
 
+type Reply = { status: number; body: object; note?: { step: string; case: string } };
+
 export async function aiCasesStandIn({
   key = null,
   model = "invented-model",
@@ -42,9 +45,9 @@ export async function aiCasesStandIn({
   cases?: { [step: string]: { input: Json; expected: Json }[] };
   answers?: { [step: string]: Json };
 } = {}) {
-  const calls = [];
-  const sockets = new Set();
-  const answer = (req, json) => {
+  const calls: { kind: string; method?: string; path: string; status: number; model: string | null }[] = [];
+  const sockets = new Set<Socket>();
+  const answer = (req, json): Reply => {
     if (key && keyOf(req) !== key)
       return { status: 401, body: { error: { message: "invalid key", type: "invalid_request_error" } } };
     const ask = askOf(json);
@@ -69,10 +72,10 @@ export async function aiCasesStandIn({
     };
   };
   const server = createServer((req, res) => {
-    const parts = [];
+    const parts: Buffer[] = [];
     req.on("data", c => parts.push(c));
     req.on("end", () => {
-      let json = null;
+      let json;
       try {
         json = JSON.parse(Buffer.concat(parts).toString("utf8") || "null");
       } catch {

@@ -195,7 +195,7 @@ const put = async (loc, text) => {
 
 /* The people document in the shape of the page's own sample file. P01 and P02 are Selected (kept) in N1; the other eight are to review. */
 function plantedData(roster) {
-  const win = {};
+  const win: { DATA?: object; DATA_VERSION?: number } = {};
   new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
@@ -259,7 +259,7 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
      The people of a need are its added entries { id, s } (s: the step, 1 Selected), as People and the person page store them (screen-need.js addedOf). */
   /* each add carries its date (x.found ← J1.2: when the person was found): P01 and P05 this week, the others three weeks ago */
   const ago = days => new Date(Date.now() - days * 864e5).toISOString();
-  const add = (ids, sel, week = []) =>
+  const add = (ids: number[], sel: number[], week: number[] = []) =>
     ids.map(k => ({ id: roster[k].id, s: sel.includes(k) ? 1 : 0, at: week.includes(k) ? ago(1) : ago(21) }));
   await plant.doc("x.needs", [
     needOf(0, "Data engineer", "Brivane Group", r1, {
@@ -468,7 +468,9 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     ).toHaveCount(0);
     // read until the page's write has landed (the store writes a moment after the change)
     const mine = async () =>
-      Object.values((await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d.by)[0];
+      Object.values<{ tiles: { id: string; sz?: string }[] }>(
+        (await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d.by
+      )[0];
     await expect
       .poll(async () => (await mine()).tiles.map(t => t.id), {
         message:

@@ -15,11 +15,12 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function wordsBase() {
-  const ctx = { window: {} };
+  const ctx: { window: { APPWORDS?: { stages: string[] } } } = { window: {} };
   vm.runInNewContext(
     scriptOf(path.join(ROOT, "public/app/ui/words.js")),
     ctx
   ); /* no boot answer, no server: the base list */
+  assert.ok(ctx.window.APPWORDS);
   return [...ctx.window.APPWORDS.stages];
 }
 

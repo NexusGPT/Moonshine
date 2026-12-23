@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.ts");
 /** A free port, and another one when another process took it first (start-server.ts; round 3 of the hardening). */
-let BASE = null;
+let BASE: string | null = null;
 
 async function withServer(extra, fn) {
   const env = { ...process.env };

@@ -21,7 +21,7 @@ function fakeDb() {
   const rows = new Map();
   return {
     rows,
-    query: async (sql, params = []) => {
+    query: async (sql, params) => {
       const s = sql.replace(/\s+/g, " ").trim();
       if (/^select value from app_state where key = \$1/.test(s))
         return { rows: rows.has(params[0]) ? [{ value: JSON.parse(rows.get(params[0])) }] : [] };

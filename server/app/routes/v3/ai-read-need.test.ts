@@ -282,7 +282,7 @@ const asksToday = r => {
 };
 
 test("search 1: both tasks are asked for the same text at the same time, and the answer holds title, criteria, fields and search", async () => {
-  const sent = {};
+  const sent: { search?: number; read?: number } = {};
   fake.reply = req => {
     sent[req.step === SEARCH_STEP ? "search" : "read"] = Date.now();
     return { ...answerOf(SEARCH_OUT)(req), delayMs: 400 };

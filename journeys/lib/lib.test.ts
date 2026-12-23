@@ -79,7 +79,7 @@ test("ids.json: every journey and every seam has a range of its own, none overla
     assert.ok(ranges[i].from > ranges[i - 1].to, `${ranges[i - 1].key} and ${ranges[i].key}`);
 });
 
-function idsCheck(file, extra = []) {
+function idsCheck(file, extra: string[] = []) {
   return spawnSync(process.execPath, [path.join(here, "ids-check.ts"), "--file", file, ...extra], {
     encoding: "utf8"
   });

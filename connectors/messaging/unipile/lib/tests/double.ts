@@ -32,7 +32,7 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
     req.on("end", () => {
       const url = new URL(req.url ?? "", "http://127.0.0.1");
       const line = `${req.method} ${url.pathname}`;
-      let body = null;
+      let body: unknown = null;
       try {
         body = raw && /json/.test(req.headers["content-type"] ?? "") ? JSON.parse(raw) : raw || null;
       } catch {

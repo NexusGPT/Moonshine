@@ -40,7 +40,7 @@ const NULL_DATE = ["stop", "close", "read_yourself", "fix_record", "add_to_need"
 /* a small checker for the subset of JSON schema these two files use */
 function check(schema, v, at, errs) {
   if (schema.enum && !schema.enum.includes(v)) errs.push(`${at}: ${JSON.stringify(v)} is not in the enum`);
-  const types = [].concat(schema.type ?? []);
+  const types: string[] = [].concat(schema.type ?? []);
   if (types.length) {
     const t = v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
     if (!types.includes(t)) {

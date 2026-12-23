@@ -148,7 +148,7 @@ test("T2 runTask judge-profile parses a JSON-string output; person 01 gets the h
     { id: "c-exp", text: "5 years in contract or claim management", priority: "must-have", factor: "experience" },
     { id: "c-infra", text: "infrastructure projects", priority: "nice-to-have", factor: null }
   ];
-  const totals = [];
+  const totals: { id: string; sum: number; met: number; reason: string }[] = [];
   for (const p of PEOPLE) {
     const out = await runTask(
       "judge-profile",
@@ -274,7 +274,7 @@ test("T7 no id of a task, agent, deployment, tool or credential is a constant in
 
 /** Run a child node process WITHOUT blocking this one (the mock answers from this process). */
 const runChild = (args, childEnv) =>
-  new Promise((resolve, reject) => {
+  new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(process.execPath, args, { env: childEnv });
     let stdout = "";
     let stderr = "";
@@ -298,7 +298,7 @@ const runChild = (args, childEnv) =>
 test("T8 the key never reaches a browser-bound value or a log line, even when Nexus echoes it", async () => {
   const child = await runChild([path.join(HERE, "key-scenario.ts")], { PATH: process.env.PATH, ...env() });
   assert.equal(child.status, 0, child.stderr);
-  const results = JSON.parse(child.stdout.trim().split("\n").at(-1));
+  const results = JSON.parse(child.stdout.trim().split("\n").at(-1) ?? "");
   assert.deepEqual(
     results.map(r => [r.label, r.ok]),
     [

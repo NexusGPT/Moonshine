@@ -22,7 +22,7 @@ const WIN = path.join(HERE, "connect-window.js");
 const ROSTER = JSON.parse(readFileSync(path.join(ROOT, "sample/roster.json"), "utf8")).people;
 const load = async () => (await import(pathToFileURL(path.join(HERE, "index.ts")).href)).default;
 const listsOf = () => {
-  const ctx = { window: {} };
+  const ctx: { window: { O01LISTS?: Window["O01LISTS"] } } = { window: {} };
   vm.runInNewContext(readFileSync(path.join(ROOT, "public/app/ui/lists.js"), "utf8"), ctx);
   return ctx.window.O01LISTS;
 };
@@ -58,7 +58,7 @@ test("the people are the invented roster: the same ids, names, headlines and pla
   const c = await load();
   const all = await c.search({ sections: {}, page: 1 });
   assert.equal(all.total, ROSTER.length);
-  const ids = [];
+  const ids: string[] = [];
   for (let page = 1; page; ) {
     const r = await c.search({ sections: {}, page });
     ids.push(...r.people.map(p => p.id));
@@ -83,6 +83,7 @@ test("the people are the invented roster: the same ids, names, headlines and pla
 test("every value of every one of the seven sections answers people, and always the same people", async () => {
   const c = await load();
   const L = listsOf();
+  assert.ok(L);
   for (const s of SECTIONS) {
     for (const { v } of L[s].values) {
       const a = await c.search({ sections: { [s]: [v] } });
@@ -174,7 +175,7 @@ test("cost answers the cost per profile in the connector's own unit word; a sear
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [];
+  const calls: { url: RequestInfo | URL; body: unknown }[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, body: JSON.parse(String(init?.body)) });
     return Response.json(answer);
@@ -182,7 +183,7 @@ async function render(answer) {
   dom.window.eval(readFileSync(KIT, "utf8"));
   globalThis.document = dom.window.document;
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "people-search",
     name: "sample",

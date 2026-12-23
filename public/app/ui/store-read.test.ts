@@ -24,6 +24,8 @@ function storeOver(docs: { [key: string]: unknown }) {
     clearTimeout() {},
     addEventListener() {},
     XMLHttpRequest: class {
+      status = 0;
+      responseText = "";
       open() {}
       send() {
         this.status = 200;

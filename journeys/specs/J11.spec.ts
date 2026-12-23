@@ -257,8 +257,8 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     expect(JSON.stringify((await storedSearch(GHENT))?.sched ?? ""), M).toMatch(/3.*month|month.*3/i);
     expect(JSON.stringify((await storedSearch(GHENT)) ?? ""), M).toContain("12:00");
     // the timer is the server's job "searches" (server/app/schedule/index.ts JOB_NAMES): with the clock at the search's next time, it starts the run
-    await app.clock.set("2027-03-01T12:05:00");
-    await app.clock.runJob("searches");
+    await app.clock?.set("2027-03-01T12:05:00");
+    await app.clock?.runJob?.("searches");
     await expect.poll(runDocs, { message: M, timeout: 20000 }).toBeGreaterThan(5);
   });
 
@@ -273,7 +273,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await rowOf(page, GHENT).locator(LOC["searches:runNow"]).click();
     await expect(sel(page, "results:stop").first(), M).toBeVisible(); // the run line
     await expect(sel(page, "results:count").first(), M).toContainText("3"); // 3 rows read
-    await app.restart();
+    await app.restart?.();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // it ends by itself
     expect(await runDocs(), M).toBe(before + 1); // one click, one run
     const names = (await sel(page, "results:name").allInnerTexts()).map(t => t.trim());
@@ -362,7 +362,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     const doc = v =>
       (v && typeof v === "object" && !Array.isArray(v) && v.d && typeof v.d === "object" ? v.d : v) || {};
     const foundId = found
-      .flatMap(v => Object.entries(doc(v)))
+      .flatMap(v => Object.entries<{ person?: { name?: string; short?: string } }>(doc(v)))
       .find(([, r]) => r?.person?.name === firstPerson || r?.person?.short === firstPerson)?.[0];
     expect(typeof foundId, M).toBe("string");
     // the need holds the person (x.needs: the need's added, screen-searches.js addPeople), never the table pipeline_entry
@@ -379,7 +379,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await expect.poll(async () => entryOf(await needAdded())?.s, { message: M + " (step 1 after S)" }).toBe(1);
     // status home: the people document "data": the person's line carries no later step, so the person stands at the first step of the need's
     // funnel, the plan's stage word "Sourced" (screen-need.js:76)
-    const lines = [];
+    const lines: { stage?: string }[] = [];
     const walk = o => {
       if (o && typeof o === "object") {
         if (String(o.id) === foundId && o.xf) lines.push(o);

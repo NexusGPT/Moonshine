@@ -42,7 +42,7 @@ const textRows = async () =>
     .rows;
 /** The fixture connector, with each call's input kept. */
 const watched = (c = fixtureReader) => {
-  const inputs = [];
+  const inputs: { name: string; type: string; base64: string }[] = [];
   return {
     inputs,
     connector: {
@@ -108,10 +108,11 @@ test("F1 a PDF and a Word file are read through the fixture file-reading connect
   }
   assert.equal(w.inputs.length, 2);
   /* the bytes come through the server: the connector gets the kept file's own bytes, in the contract's input, and no address */
-  for (const [input, bytes, type] of [
+  const kept: [(typeof w.inputs)[number], Buffer, string][] = [
     [w.inputs[0], pdfBytes, "pdf"],
     [w.inputs[1], docxBytes, "docx"]
-  ]) {
+  ];
+  for (const [input, bytes, type] of kept) {
     assert.equal(contract.functions.read.input.safeParse(input).success, true, JSON.stringify(Object.keys(input)));
     assert.deepEqual([input.name, input.type], [`file.${type}`, type], "the file's own name never leaves");
     assert.ok(Buffer.from(input.base64, "base64").equals(bytes));

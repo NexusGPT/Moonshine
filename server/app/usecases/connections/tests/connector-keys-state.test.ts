@@ -11,7 +11,7 @@ const { fakeDb } = await import(pathToFileURL(path.join(here, "../../../adapters
 const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../../router.ts")).href);
 const { KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.ts")).href);
 
-const servers = [];
+const servers: http.Server[] = [];
 after(async () => {
   for (const s of servers) await new Promise(ok => s.close(ok));
 });

@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import type { Browser, BrowserContext } from "playwright";
 import { startServer, stopServer } from "../../identity/tests/start-server.ts";
 import { createDatabase } from "../../db/index.ts";
 import { runConnectionsCheck } from "../../schedule/connections-check.ts";
@@ -27,7 +28,7 @@ const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
 const STOP = "invented: the account stopped";
 const made: string[] = [];
-let browser = null,
+let browser: Browser | null = null,
   why = "";
 
 async function scratch() {
@@ -144,7 +145,7 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     env: cleanEnv({ DATABASE_URL: url, MOONSHINE_SETTINGS: settingsWithAccounts() })
   });
   const db = createDatabase({ connectionString: url, applicationName: "own-page-test" });
-  const contexts = [];
+  const contexts: BrowserContext[] = [];
   try {
     const lena = await browser.newContext({ baseURL: srv.base });
     contexts.push(lena);
@@ -217,7 +218,7 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.equal((await lp.locator("[data-cx-repair]").count()) > 0, true, "Lena's screen: Repair");
     await shot(lp, "connections-lena-stopped-1440.png");
 
-    const seen = [];
+    const seen: Promise<string>[] = [];
     const op = await connections(omar, seen);
     await op.waitForTimeout(800);
     assert.equal(await op.locator(".o01cx-ban").count(), 0, "Omar's screen: no stop banner");

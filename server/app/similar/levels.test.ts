@@ -476,7 +476,7 @@ test("L7 no network, no database, no person's name in a log line", async () => {
     realErr = console.error,
     realWarn = console.warn;
   console.log = console.error = console.warn = (...a) => out.push(a.join(" "));
-  const lines = [];
+  const lines: string[] = [];
   try {
     const v = fakeVendor({
       auto: tree(3),

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import type { Database } from "../../db/database.ts";
 import { createDatabase } from "../../db/index.ts";
 import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
 import { ApiError } from "../../router.ts";
@@ -23,7 +24,7 @@ const ADMIN =
 const NAME = `app_own_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
 const SCREEN = new URL("../../../../public/app/ui/screen-search-own.js", import.meta.url);
-let db = null;
+let db: Database;
 const ctxOf = (body: unknown): Ctx => {
   const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers: PERSON });
   return {

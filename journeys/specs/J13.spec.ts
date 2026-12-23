@@ -130,7 +130,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
   const pair = async () =>
     (await L("card").locator(LOC.name[1]).allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim());
   const tick = name => L("liked").filter({ hasText: name });
-  let before0 = null,
+  let before0: ReturnType<typeof needOf> | null = null,
     choices = 0;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
@@ -229,7 +229,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     await expect.poll(async () => weightsOf(needOf(await stored("x.needs"))), { message: m }).toEqual(WEIGHTS);
     await expect
       .poll(async () => needOf(await stored("x.needs")).calib?.picks ?? [], { message: m })
-      .toEqual(before0.calib?.picks ?? []);
+      .toEqual(before0?.calib?.picks ?? []);
     /* the calibration proposes each learned weight; with answers it reads as near chance it keeps the start weights unless the
        recruiter accepts them ("Start weights kept: ..."): the recruiter accepts every weight, then applies */
     for (const b of await page.locator('[data-ce-kind="weight"] [data-ce-acc]').all()) await b.click();

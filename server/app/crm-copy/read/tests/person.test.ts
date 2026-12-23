@@ -392,7 +392,7 @@ test("R5 the read runs no more statements than on 67ca29f and adds no table and 
   process.stderr.write(
     `STATEMENTS person read: ${JSON.stringify(counts)} (67ca29f: ${JSON.stringify(STATEMENTS_67CA29F)})\n`
   );
-  for (const [id, n] of Object.entries(counts))
+  for (const [id, n] of Object.entries<number>(counts))
     assert.ok(n <= STATEMENTS_67CA29F[id], `${id}: ${n} statements, ${STATEMENTS_67CA29F[id]} on 67ca29f`);
   assert.equal(after.n, before.n, "no new column or table");
 });

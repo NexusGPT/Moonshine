@@ -93,9 +93,9 @@ async function withAdmin(adminUrl, fn) {
 }
 
 /* What runs when the process is stopped: the drops of the databases it made and what a runner adds (its app). */
-const stops = new Set();
+const stops = new Set<() => Promise<void>>();
 let signalsSet = false;
-let stopping = null;
+let stopping: Promise<void> | null = null;
 
 function stopAll() {
   if (!stopping) {
@@ -152,7 +152,7 @@ async function makeMarked(adminUrl, name) {
     await c.query(`create database ${name}`);
     await c.query(`comment on database ${name} is ${quote(scratchMark())}`);
   });
-  let dropping = null;
+  let dropping: Promise<void> | null = null;
   let untie = () => {};
   const drop = () => {
     if (!dropping) {
@@ -183,7 +183,7 @@ export async function reapOrphans({
       "select datname, shobj_description(oid, 'pg_database') as mark from pg_database where datname like $1 order by 1",
       [`${prefix.replace(/_/g, "\\_")}%`]
     );
-    const dropped = [];
+    const dropped: string[] = [];
     for (const { datname, mark } of r.rows) {
       const m = readMark(mark);
       if (!m || m.host !== host || m.pid === process.pid || processRuns(m.pid)) continue;

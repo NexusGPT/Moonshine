@@ -67,7 +67,7 @@ function page({
     run(ctx, f);
   return win;
 }
-const cr = (id, inc, exc = []) => ({ id, inc, exc, range: null });
+const cr = (id, inc, exc: string[] = []) => ({ id, inc, exc, range: null });
 const crit = (o = {}) => Object.entries(o).map(([id, inc]) => cr(id, inc));
 /* the request body as it goes to the server: serialized */
 const sent = (w, S) => JSON.stringify(w.O01PDL.bodyOf(S));
@@ -279,7 +279,7 @@ test("a field asked only loosely is said so, never as 'not searched' or 'not use
 });
 
 test("a new need's count and its first run ask the same request, the default place in both: the need's place, else the settings' one", async () => {
-  const asked = [],
+  const asked: { criteria: unknown }[] = [],
     w = page({ defaultPlace: "Portugal", wizard: true, asked }),
     f = { titles: { inc: ["Planner"] } };
   for (const [place, want] of [
@@ -298,13 +298,13 @@ test("one page's answer keeps its checks' lines, a page with nobody too, and say
   const w = page(),
     R = w.O01RUNWHY,
     lines = [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }];
-  const empty = {};
+  const empty: { pdlMiss?: unknown } = {};
   assert.equal(R.page(empty, { source: "inv-search", people: [], filtered: 5, leftOutBy: lines }, 0), true);
   assert.equal(
     R.text(empty.pdlMiss),
     "No new person: the people search left out the people it found for your filters: Locations: Ghent (4 not met, 1 not shown on the profile)."
   );
-  const full = {};
+  const full: { runP?: unknown } = {};
   R.page(full, { source: "inv-search", people: [{}, {}], filtered: 5, leftOutBy: lines }, 2);
   assert.match(R.notes(K, { at: 0, runP: full.runP }), /Locations: Ghent \(4 not met, 1 not shown on the profile\)/);
   assert.equal("pdlMiss" in full, false, "people on the page: no 'nobody' sentence");
@@ -367,7 +367,7 @@ test("a town the list does not hold goes under the picker's name for it, written
 });
 
 test("a place the picker offered is used as written, whatever the page's own place list holds: never named as not used", async () => {
-  const asked = [],
+  const asked: { criteria: { locations: string[] } }[] = [],
     w = page({ picker: true, wizard: true, asked }),
     at = "Leuven, Flemish Region",
     S = { crit: crit({ titles: ["Planner"], loc: [at] }) };

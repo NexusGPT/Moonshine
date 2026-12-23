@@ -62,9 +62,19 @@ async function shows(place, locator, what, ms) {
   });
 }
 
+type Visit = {
+  readNeed?: { status: number; sample?: boolean };
+  words?: string;
+  P1?: number;
+  P2?: number;
+  P3?: number;
+  P4?: number;
+  P6?: number;
+};
+
 /* one visit; returns the number of lines at each place */
 async function visit(page, base, signIn) {
-  const at = {};
+  const at: Visit = {};
   const count = sel => page.locator(sel).count();
   await signIn();
   await page.goto(base + "/app/ui/index.html?view=o01-newneed", { waitUntil: "load" });
@@ -85,7 +95,7 @@ async function visit(page, base, signIn) {
   await page.waitForTimeout(1500);
   at.P2 = await page.locator("#view section.card").filter({ hasText: "Assessment criteria" }).locator(LINE).count();
   at.P3 = await count(`#view [data-s-scard] ${LINE}`);
-  if (at.readNeed.sample) {
+  if (at.readNeed?.sample) {
     // Canned criteria belong to another job. Confirm an excerpt before editing the saved brief.
     await expect(page.locator("[data-s-w]")).toHaveCount(0);
     await page.getByRole("combobox", { name: /French and Dutch/ }).selectOption("important");
@@ -107,7 +117,7 @@ async function visit(page, base, signIn) {
   }
   await page.goto(base + "/app/ui/index.html?view=o01-need", { waitUntil: "load" });
   await act("P4", page.locator('#view [role=tab][data-s-tab="brief"]'), "the need page: the Brief tab"); // a need with people opens on People
-  if (!at.readNeed.sample) await expect(page.getByText("A later start is possible.", { exact: false })).toBeVisible();
+  if (!at.readNeed?.sample) await expect(page.getByText("A later start is possible.", { exact: false })).toBeVisible();
   await act("P4", page.locator("[data-ned-edit]").first(), "the need page: Edit of the document");
   await act("P4", page.locator("[data-o01cc-redraft]").first(), 'the need page: "Draft again from the job text"');
   await shows("P4", page.locator(".o01cc-dlg"), "the need document's redraft dialog", 30000);
@@ -130,12 +140,12 @@ test("sample-line: the sample-answer line beside every AI answer of the canned r
   test.setTimeout(480000); // the second app (a copy of the repository on its own database) takes minutes to start
   expect(typeof app.signIn, "sample-line: needs the runner part L3 (app.signIn)").toBe("function");
   expect(typeof app.startCopy, "sample-line: needs the runner part L2 (app.startCopy)").toBe("function");
-  const PLACES = ["P1", "P2", "P3", "P4", "P6"];
+  const PLACES = ["P1", "P2", "P3", "P4", "P6"] as const;
 
   await step("sample-line#1", "the canned runner (the default settings): the line once at each place", async () => {
     const at = await visit(page, "", () => app.signIn(page, "R1"));
     console.log("sample-line canned " + JSON.stringify(at));
-    expect(at.readNeed.sample, "the canned runner answers read-need with sample: true").toBe(true);
+    expect(at.readNeed?.sample, "the canned runner answers read-need with sample: true").toBe(true);
     for (const p of PLACES) expect(at[p], `sample-line: the line once at ${p} (canned)`).toBe(1);
     expect(at.words, "the line's words, the one copy of ai-badge.js").toMatch(/^Sample answer/);
   });
@@ -177,8 +187,8 @@ test("sample-line: the sample-answer line beside every AI answer of the canned r
           " stand-in calls " +
           JSON.stringify(ai.calls().map(c => c.step ?? c.note?.step ?? null))
       );
-      expect(at.readNeed.status, "a model answered read-need").toBe(200);
-      expect(at.readNeed.sample, "a model's answer is not a sample").toBe(false);
+      expect(at.readNeed?.status, "a model answered read-need").toBe(200);
+      expect(at.readNeed?.sample, "a model's answer is not a sample").toBe(false);
       for (const p of PLACES) expect(at[p], `sample-line: no line at ${p} (direct)`).toBe(0);
     }
   );

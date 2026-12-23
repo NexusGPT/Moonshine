@@ -16,7 +16,7 @@ const ok = data => ({ success: true, statusCode: 200, message: "ok", errors: nul
 
 /* the fake firm tool: answers by action from `table`; records each call */
 function fakeTool(table) {
-  const calls = [];
+  const calls: unknown[] = [];
   const execute = async args => {
     calls.push(JSON.parse(JSON.stringify(args)));
     const r = table[args.action];
@@ -187,7 +187,7 @@ test("A1 errors: payment is { code: 'payment' }, a rate limit or a 5xx is 'busy'
       const f = fakeTool({ [ACTIONS[kind]]: answer });
       const L = createLinkdapi({ toolId: TOOL, credentialId: CRED, execute: f.execute });
       const arg = kind === "resolve" ? `https://www.linkedin.com/in/${HANDLE}` : "ACoAInvented02";
-      let err = null;
+      let err: LinkdapiError | null = null;
       try {
         await L[kind](arg);
       } catch (e) {
@@ -212,11 +212,11 @@ test("A1 errors: payment is { code: 'payment' }, a rate limit or a 5xx is 'busy'
 test("A1 errors through the real executeFirmTool (stubbed fetch, invented key): the tool endpoint's 402, 429 and 503 map to payment, busy, busy", async () => {
   const env = { CRM_RELAY_API_KEY: "firm-invented-key-1", CRM_RELAY_BASE_URL: "http://nexus.invalid" };
   const realFetch = globalThis.fetch;
-  const seen = [];
-  let reply = null;
+  const seen: { url: RequestInfo | URL; body: unknown }[] = [];
+  let reply: { status: number; body: object } | null = null;
   globalThis.fetch = async (url, init) => {
     seen.push({ url, body: JSON.parse(String(init?.body)) });
-    return new Response(JSON.stringify(reply.body), { status: reply.status });
+    return new Response(JSON.stringify(reply?.body), { status: reply?.status });
   };
   try {
     const L = createLinkdapi({ toolId: TOOL, credentialId: CRED, execute: a => executeFirmTool(a, {}, env) });
@@ -234,7 +234,7 @@ test("A1 errors through the real executeFirmTool (stubbed fetch, invented key): 
       [400, "error"]
     ]) {
       reply = fail(s);
-      let err = null;
+      let err: { code?: string } | null = null;
       try {
         await L.similar("ACoAInvented01");
       } catch (e) {

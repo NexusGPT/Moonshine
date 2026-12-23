@@ -40,10 +40,16 @@ globalThis.fetch = (u, o) => {
 };
 
 /* The stand-in: answers the recorded replies; `mode` changes its behaviour per test. */
-let server,
-  base,
-  mode = {},
-  calls = [];
+type Call = { path: string | undefined; auth: string | undefined; body: Body; raw: string };
+type Body = {
+  product_id: string;
+  data: { raw_query: string; identified_params: unknown };
+  meta: { request_at: string; request_id: string; session_id: string; language: string };
+};
+let server: http.Server,
+  base: string,
+  mode: { hang?: boolean; refuseToken?: boolean; expireOnce?: boolean; status?: number } = {},
+  calls: Call[] = [];
 before(async () => {
   server = http.createServer(async (req, res) => {
     let body = "";

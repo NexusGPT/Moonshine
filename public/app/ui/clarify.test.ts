@@ -5,8 +5,27 @@ import vm from "node:vm";
 import type { NewNeedCriterion } from "../../../src/screen-types.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
-const win = {};
+type Follow = { text: string; answer: string };
+type Pick = { list: object[]; reviews?: { id: string; verdict: string }[]; applied?: number; w0?: { a: number } };
+type S = {
+  jd: string;
+  ai: string;
+  aiSample: boolean;
+  ac: NewNeedCriterion[];
+  calls: NewNeedCriterion[];
+  w: { [id: string]: number };
+  pick?: Pick | null;
+  extra?: string;
+};
+type Clarify = {
+  rows(s: S): NewNeedCriterion[];
+  decide(s: S, row: NewNeedCriterion | undefined, choice: string, normalize: () => void): void;
+  card(k: { ic(): string; esc(s: string): string }, s: S): string;
+  questions(previous: Follow[], incoming: unknown): Follow[];
+};
+const win: { NeedClarification?: Clarify } = {};
 vm.runInNewContext(scriptOf(new URL("./clarify.js", import.meta.url)), { window: win });
+assert.ok(win.NeedClarification);
 const { rows, decide, card, questions } = win.NeedClarification;
 
 test("only matching follow-ups retain their answers on a fresh reading", () => {
@@ -22,7 +41,7 @@ test("only matching follow-ups retain their answers on a fresh reading", () => {
   assert.equal(questions(held, undefined).length, 0);
 });
 const criteriaList = (): NewNeedCriterion[] => [];
-const state = () => ({
+const state = (): S => ({
   jd: "French required. Dutch preferred. Available within 30 days. No degree required.",
   ai: "ok",
   aiSample: true,

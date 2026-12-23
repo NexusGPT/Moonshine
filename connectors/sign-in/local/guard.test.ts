@@ -27,13 +27,23 @@ const PASSWORD = "Invented-pass-7310!";
    ("the first account of this app is taken: ask your team lead for an invitation, or sign in if you have an account"). */
 const INVITE = /This sign-up is not open\. Ask your team lead for an invitation code\./;
 
-let create,
-  adminUrl,
-  server,
-  port,
-  target = null;
-const dbs = {};
-const made = [];
+type Connector = {
+  handler: http.RequestListener;
+  close?: () => Promise<void>;
+  signUp: (who: { email: string; password: string; name: string }) => Promise<SignUp>;
+};
+type Scratch = Awaited<ReturnType<typeof scratch>>;
+type Reply = { status: number | undefined; body: Body; setCookie: string[] };
+type SignUp = { ok: boolean; reason: string; role: string; administrator: boolean };
+type Body = string | { message?: string } | null;
+
+let create: (opts: object) => Promise<Connector>,
+  adminUrl: string,
+  server: http.Server,
+  port: number,
+  target: Connector | null = null;
+const dbs: Record<string, Scratch> = {};
+const made: Connector[] = [];
 
 async function scratch(tag) {
   const name = `ms_scratch_signin_g${process.pid}_${randomBytes(3).toString("hex")}_${tag}`;
@@ -75,14 +85,14 @@ function send(method, p, headers = {}, body) {
     h["content-type"] = "application/json";
     h["content-length"] = Buffer.byteLength(data);
   }
-  return new Promise((ok, no) => {
+  return new Promise<Reply>((ok, no) => {
     const r = http.request({ host: "127.0.0.1", port, path: p, method, headers: h }, res => {
       let text = "";
       res.on("data", c => {
         text += c;
       });
       res.on("end", () => {
-        let json = null;
+        let json: Body = null;
         try {
           json = JSON.parse(text);
         } catch {
@@ -105,8 +115,9 @@ const emptyUsers = async d => {
 
 describe("sign-in/local: who may reach it", () => {
   before(async () => {
-    adminUrl = process.env.DATABASE_URL;
-    assert.ok(adminUrl, "DATABASE_URL is not set: these tests need the local Postgres");
+    const url = process.env.DATABASE_URL;
+    assert.ok(url, "DATABASE_URL is not set: these tests need the local Postgres");
+    adminUrl = url;
     create = (await import(pathToFileURL(UNDER_TEST).href)).default;
     server = http.createServer((req, res) => {
       if (target && (req.url ?? "").startsWith("/api/auth/")) return target.handler(req, res);
@@ -248,7 +259,8 @@ describe("sign-in/local: who may reach it", () => {
     return r
       .filter(a => a.status !== 200)
       .map(
-        a => `${a.status >= 400 && a.status < 500 ? "refused" : a.status}: ${a.body?.message ?? JSON.stringify(a.body)}`
+        a =>
+          `${a.status && a.status >= 400 && a.status < 500 ? "refused" : a.status}: ${(typeof a.body === "object" ? a.body?.message : undefined) ?? JSON.stringify(a.body)}`
       );
   }
 
@@ -365,13 +377,14 @@ describe("sign-in/local: who may reach it", () => {
     );
     assert.equal(h1.status, 403, `status ${h1.status}`);
     assert.deepEqual([h2.status, h2.body], [h1.status, h1.body]);
-    assert.match(h1.body.message, INVITE); // before: JSON.stringify(h1.body) matched the old words
+    assert.ok(typeof h1.body === "object");
+    assert.match(h1.body?.message ?? "", INVITE); // before: JSON.stringify(h1.body) matched the old words
     const no = await connector(dbs.f.url, {}, { mayJoin: async () => false });
     assert.deepEqual(
       await no.signUp({ email: "not.invited@example.com", password: PASSWORD, name: "Not Invited" }),
       fresh
     );
-    const asked = [];
+    const asked: string[] = [];
     const yes = await connector(
       dbs.f.url,
       {},

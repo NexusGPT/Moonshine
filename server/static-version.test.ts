@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
 import crypto from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -127,8 +127,8 @@ const freePort = () =>
       s.close(() => ok(p));
     });
   });
-let server = null,
-  base = null;
+let server: ChildProcess | null = null,
+  base: string | null = null;
 async function startServer() {
   if (base) return base;
   const port = await freePort();
@@ -142,11 +142,12 @@ async function startServer() {
     NEXUS_BASE_URL: "http://127.0.0.1:9",
     NODE_ENV: "development"
   };
-  server = spawn(process.execPath, ["--no-warnings", path.join(ROOT, "server", "server.ts")], {
+  const child = spawn(process.execPath, ["--no-warnings", path.join(ROOT, "server", "server.ts")], {
     cwd: ROOT,
     env,
     stdio: ["ignore", "pipe", "pipe"]
   });
+  server = child;
   let log = "";
   await new Promise((ok, no) => {
     const t = setTimeout(() => no(new Error("the server did not start in 20 s:\n" + log)), 20000);
@@ -157,9 +158,9 @@ async function startServer() {
         ok(undefined);
       }
     };
-    server.stdout.on("data", on);
-    server.stderr.on("data", on);
-    server.once("exit", c => {
+    child.stdout.on("data", on);
+    child.stderr.on("data", on);
+    child.once("exit", c => {
       clearTimeout(t);
       no(new Error("the server exited " + c + ":\n" + log));
     });

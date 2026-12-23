@@ -5,6 +5,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import type { Database } from "../../db/database.ts";
 import { createDatabase } from "../../db/index.ts";
 import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
 import { ApiError } from "../../router.ts";
@@ -16,7 +17,7 @@ const ADMIN =
   (process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").replace(/\/[^/]*$/, "/postgres");
 const NAME = `app_calib_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
-let db = null;
+let db: Database;
 const ctxOf = (method, url, body?) => ({
   req: { method, headers: PERSON },
   url: new URL("http://x" + url),

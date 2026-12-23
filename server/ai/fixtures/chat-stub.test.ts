@@ -24,7 +24,7 @@ const ask = (chat, step, input) =>
 
 /* Runs the script with the given environment; resolves { code, lines } (async: the stub server answers in this process). */
 const runAsync = (args: string[], extraEnv: { [name: string]: string } = {}) =>
-  new Promise(resolve => {
+  new Promise<{ code: number | null; out: string; lines: string[] }>(resolve => {
     const env = { ...process.env, ...extraEnv };
     delete env.MOONSHINE_SETTINGS;
     const p = spawn(process.execPath, args, { cwd: ROOT, env });

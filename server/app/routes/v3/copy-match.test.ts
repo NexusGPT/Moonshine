@@ -9,6 +9,7 @@ import { createDatabase } from "../../db/index.ts";
 import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
 import { ApiError } from "../../router.ts";
 import type { Ctx } from "../../router.ts";
+import type { Database } from "../../db/database.ts";
 import { routes, RETRY_MS, TOO_LITTLE_MEMORY } from "./copy-match.ts";
 import { indexFor, forgetIndex, buildMatchIndex, useGuard } from "../../match/store.ts";
 
@@ -17,9 +18,8 @@ const ADMIN =
   (process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").replace(/\/[^/]*$/, "/postgres");
 const NAME = `app_match_scratch_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
-let db = null,
-  raw = null;
-const statements = [];
+let db: Database, raw: Database | undefined;
+const statements: string[] = [];
 
 /** The answer as the page reads it (JSON). */
 const call = async (body: unknown, headers: { [name: string]: string } = PERSON) => {
@@ -77,9 +77,13 @@ before(async () => {
   } finally {
     await a.end();
   }
-  raw = createDatabase({ connectionString: ADMIN.replace(/\/[^/]*$/, `/${NAME}`), applicationName: "copy-match-test" });
-  await ensureCrmCopy(raw);
-  await ensureState(raw);
+  const made = createDatabase({
+    connectionString: ADMIN.replace(/\/[^/]*$/, `/${NAME}`),
+    applicationName: "copy-match-test"
+  });
+  raw = made;
+  await ensureCrmCopy(made);
+  await ensureState(made);
   const P = [
     ["candidate", "1", "Planificateur de chantier", "Primavera", null, false],
     ["candidate", "2", "Boulanger", "pain", null, false],
@@ -89,12 +93,12 @@ before(async () => {
     ["candidate", "6", "Projectleider", "planning", null, false]
   ];
   for (const [kind, n, title, skills, removed, dnc] of P)
-    await raw.query(
+    await made.query(
       "insert into crm_person (id, kind, crm_id, first_name, last_name, title, skills, removed_at, do_not_contact, crm_created_at, name_search) values ($1, $2, $3, 'Invented', $4, $5, $6, $7, $8, '2022-01-01', 'invented')",
       [`${kind}:${n}`, kind, n, `Person${n}`, title, skills, removed, dnc]
     );
   // a shown CV for candidate:6 (its list, its file record and the CV record name it); a hidden CV for candidate:2 (the file record says hold)
-  const st = (k, v) => raw.query("insert into app_state (key, value) values ($1, $2)", [k, JSON.stringify(v)]);
+  const st = (k, v) => made.query("insert into app_state (key, value) values ($1, $2)", [k, JSON.stringify(v)]);
   await st("@server/person-cvs.candidate:6", { files: ["aaaaaaaaaaaaaaaa"] });
   await st("@server/person-file.aaaaaaaaaaaaaaaa", { person: "candidate:6", name: "cv.pdf" });
   await st("@server/person-cv.aaaaaaaaaaaaaaaa", {
@@ -105,23 +109,24 @@ before(async () => {
   await st("@server/person-cvs.candidate:2", { files: ["bbbbbbbbbbbbbbbb"] });
   await st("@server/person-file.bbbbbbbbbbbbbbbb", { person: "hold:candidate:2", name: "cv.pdf" });
   await st("@server/person-cv.bbbbbbbbbbbbbbbb", { person: "candidate:2", role: "Planner" });
-  await raw.query("insert into crm_opportunity (crm_id, title, company_id) values ('90', 'Invented need', '7')");
-  await raw.query(
+  await made.query("insert into crm_opportunity (crm_id, title, company_id) values ('90', 'Invented need', '7')");
+  await made.query(
     "insert into crm_positioning (crm_id, person_id, opportunity_id, crm_created_at) values ('p1', 'candidate:1', '90', '2024-03-01')"
   );
-  await raw.query(
+  await made.query(
     "insert into crm_action (crm_id, about_kind, about_id, action_date) values ('a1', 'candidate', '1', '2024-07-01')"
   );
-  await raw.query(
+  await made.query(
     "insert into crm_sync_run (id, kind, state, heartbeat_at) values ('r1', 'first', 'done', '2024-08-01')"
   );
   db = {
-    query: (t, p) => {
+    query: <R>(t: string, p?: unknown[]) => {
       statements.push(t);
-      return raw.query(t, p);
+      return made.query<R>(t, p);
     },
-    transaction: raw.transaction,
-    close: raw.close
+    configured: made.configured,
+    transaction: made.transaction,
+    close: made.close
   };
 });
 after(async () => {

@@ -20,7 +20,7 @@ let t;
 const rowsOf = r => r.body.data.rows;
 const refKey = x => `${x.ref.kind}:${x.ref.id}`;
 const named = (r, text) => rowsOf(r).filter(x => `${x.firstName} ${x.lastName}`.includes(text));
-const q = async (sql, params = []) => (await t.db.query(sql, params)).rows;
+const q = async (sql: string, params: unknown[] = []) => (await t.db.query(sql, params)).rows;
 
 describe("api-pool", () => {
   before(async () => {

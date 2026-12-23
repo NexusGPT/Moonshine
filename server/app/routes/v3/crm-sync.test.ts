@@ -16,12 +16,12 @@ const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
-let M = null,
-  loadErr = null;
+let M: typeof import("./crm-sync.ts") | null = null,
+  loadErr: Error | null = null;
 try {
   M = await import(pathToFileURL(path.join(here, "crm-sync.ts")).href);
 } catch (e) {
-  loadErr = e;
+  loadErr = e instanceof Error ? e : null;
 }
 const clock = virtualClock(); /* the pace of the engine and the quota of the fake run on this clock: no real waiting */
 if (M) {

@@ -11,6 +11,7 @@
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import type { Client } from "pg";
 import vm from "node:vm";
 import { pgModule } from "./scratch-db.ts";
 import { REPO } from "./repo-copy.ts";
@@ -43,7 +44,7 @@ const walkJs = dir =>
 
 /** The top-level arguments of the call whose "(" is at `open` in `text`. */
 function callArgs(text, open) {
-  const args = [];
+  const args: string[] = [];
   let depth = 0,
     start = open + 1,
     quote = null;
@@ -192,7 +193,7 @@ export function pageVersions(root = REPO) {
    first person, empty, under the fields the test gives. */
 export function pageDataShape(root = REPO) {
   const file = path.join(root, "public", "app", "_data", "data.js");
-  const sandbox = { window: {} };
+  const sandbox: { window: { DATA?: object } } = { window: {} };
   vm.runInNewContext(moduleAsScript(readFileSync(file, "utf8")), sandbox, { filename: file, timeout: 2000 });
   const D = sandbox.window.DATA;
   if (!D || typeof D !== "object") throw new Error(`plant: ${path.relative(root, file)} defines no DATA`);
@@ -214,7 +215,7 @@ export const emptyLike = v =>
               : null;
 /** The marker a planted document carries to say it is invented (the scan asks for it); the page ignores it. */
 export const DATA_MARKERS = ["invented"];
-let shapeCache = null;
+let shapeCache: ReturnType<typeof pageDataShape> | null = null;
 const shapeNow = () => (shapeCache ??= pageDataShape());
 
 /** The page's one template of a new need: NEED_KEYS of public/app/ui/screen-need.js, evaluated in an empty sandbox. */
@@ -225,32 +226,31 @@ export function needTemplate(root = REPO) {
   return vm.runInNewContext(`(${m[1]})`, {}, { timeout: 200 });
 }
 
-let versionsCache = null;
+let versionsCache: ReturnType<typeof pageVersions> | null = null;
 const versionsNow = () => (versionsCache ??= pageVersions());
 const isEnvelope = v =>
   v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join(",") === "d,v";
 
 export function plantFor(databaseUrl) {
-  let client = null;
+  let client: Client | null = null;
   const connect = async () => {
     if (!databaseUrl)
       throw new Error(
         "plant: no database (JOURNEYS_DATABASE_URL is not set; start the tests with node journeys/run.ts)"
       );
-    if (!client) {
-      const { Client } = pgModule();
-      client = new Client({ connectionString: databaseUrl });
-      /* a connection the server ends (the runner drops the scratch database at the end) is let go: the next call connects again */
-      const own = client;
-      own.on("error", () => {
-        if (client === own) client = null;
-      });
-      await client.connect();
-    }
-    return client;
+    if (client) return client;
+    const { Client: PgClient } = pgModule();
+    const own: Client = new PgClient({ connectionString: databaseUrl });
+    client = own;
+    /* a connection the server ends (the runner drops the scratch database at the end) is let go: the next call connects again */
+    own.on("error", () => {
+      if (client === own) client = null;
+    });
+    await own.connect();
+    return own;
   };
   const api = {
-    async sql(text, params = []) {
+    async sql(text: string, params: unknown[] = []) {
       const c = await connect();
       return (await c.query(text, params)).rows;
     },
@@ -344,7 +344,7 @@ export function plantFor(databaseUrl) {
          x.inbox, ui.*): a part the page reads and the plant lacks is added, emptied (emptyLike of the seed's part), so the
          page never meets a missing part. A list document, or one whose seed is the page's own code, is written as given. */
       const sh = pv.shapeOf(key);
-      let completed = [];
+      let completed: string[] = [];
       /* x.needs: a need as the page itself stores one: every key of its one template of a new need (NEED_KEYS of
          public/app/ui/screen-need.js, read and evaluated at run time), its counts 0 and texts empty, and the uid the
          template gives every new need (screen-need.js, O01NEEDTPL.blank; the form of store.js uid). Given fields win. */
@@ -384,7 +384,7 @@ export function plantFor(databaseUrl) {
        a former need already used is given the suffix "-<need's place>". Each need's "spec" part (for example _mine) joins
        x.spec. Returns the needs with cr set (the given crit list kept), to plant with plant.doc("x.needs", ...). */
     async criteria(needs, updatedBy = "journey-plant") {
-      const add = [],
+      const add: object[] = [],
         spec = {},
         used = new Set();
       const out = needs.map((n, place) => {
@@ -392,7 +392,7 @@ export function plantFor(databaseUrl) {
         if (n.spec && typeof n.spec === "object") Object.assign(spec, n.spec);
         const list = n.crit.map(c => ({ ...c, id: used.has(c.id) ? `${c.id}-${place}` : c.id }));
         list.forEach(c => used.add(c.id));
-        const w = {};
+        const w: Record<string, number> = {};
         for (const c of list) {
           const { w: cw, ...def } = c;
           add.push({ ...def, isNew: true });

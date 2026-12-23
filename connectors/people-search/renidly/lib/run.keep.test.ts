@@ -16,7 +16,7 @@ import { row, record } from "./fixtures/fake-renidly.ts";
 
 const after = { groups: [["kubernetes"]], languages: ["English"], exclude: ["helpdesk"] };
 /** A run whose rows wait in its rest document: advanceRenidly reads them with no call (pages 0). */
-const runOn = async (rows, exclude = [], af = after) => {
+const runOn = async (rows, exclude: string[] = [], af = after) => {
   const run = {
     status: "running",
     max: 100,

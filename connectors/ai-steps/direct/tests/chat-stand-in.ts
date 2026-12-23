@@ -36,7 +36,7 @@ export async function startChatStandIn({
       raw += c;
     });
     req.on("end", async () => {
-      let body = null;
+      let body: { model?: string; messages?: { role: string; content: string }[] } | string | null = null;
       try {
         body = raw ? JSON.parse(raw) : null;
       } catch {
@@ -60,7 +60,10 @@ export async function startChatStandIn({
       if (!auth) return send(401, { error: { message: "invented: no key" } });
       if (req.method === "GET" && path === "/models") return send(200, { data: [{ id: "invented-model" }] });
       if (req.method === "POST" && path === "/chat/completions") {
-        const a = await chat.complete({ model: body?.model, messages: body?.messages ?? [] });
+        const a = await chat.complete({
+          model: typeof body === "object" ? body?.model : undefined,
+          messages: typeof body === "object" ? (body?.messages ?? []) : []
+        });
         return send(200, { choices: [{ index: 0, message: { role: "assistant", content: a.content } }] });
       }
       return send(404, { error: { message: "invented: no such path" } });

@@ -48,7 +48,7 @@ const sampleSettings = () =>
     .replace(/^  messaging: .*$/m, "  messaging: dry-run")
     .replace(/^  scheduled-jobs: .*$/m, "  scheduled-jobs: timer")
     .replace(/^  every_minutes: .*$/m, "  every_minutes: 1");
-async function q(sql, p = []) {
+async function q(sql, p: unknown[] = []) {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   try {

@@ -12,7 +12,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function picker() {
-  const win = { O01PLACES: [] };
+  const win: { O01PLACES: string[]; O01PK?: { valuesOf(f: object): string[] } } = { O01PLACES: [] };
   const ctx = vm.createContext({
     window: win,
     document: {
@@ -24,6 +24,7 @@ function picker() {
     setTimeout
   });
   vm.runInContext(scriptOf(path.join(HERE, "place-pick.js")), ctx);
+  assert.ok(win.O01PK);
   return win.O01PK;
 }
 const field = (value, exact) => ({ value, hasAttribute: n => exact && n === "data-o01pk-exact" });

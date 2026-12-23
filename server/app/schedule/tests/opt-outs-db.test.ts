@@ -53,7 +53,7 @@ describe("opt-outs on a database: who said no", () => {
   });
 
   it("a thread closed as refused, a firm rule on the person and the CRM's mark reach the list; an open thread, a team's own rule, a sample and no address do not", async () => {
-    const asked = [];
+    const asked: string[] = [];
     const out = await runOptOuts({
       db: s.db,
       messaging: {
@@ -114,7 +114,7 @@ describe("opt-outs on a database: who said no", () => {
       })
     );
     await s.db.query("delete from rule_of_contact where target->>'personId' = 'p-lifted'");
-    const asked = [];
+    const asked: string[] = [];
     await runOptOuts({
       db: s.db,
       messaging: {

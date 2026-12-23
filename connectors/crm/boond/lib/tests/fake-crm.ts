@@ -102,6 +102,19 @@ const candidate = (id, firstName, lastName, poleId, updateDate) => ({
   relationships: rel(poleId)
 });
 
+type Input = {
+  id?: string;
+  keywords?: string;
+  maxResults?: number;
+  resourceStates?: unknown;
+  perimeterPoles?: unknown;
+  returnMoreData?: string;
+  data?: {
+    attributes: { typeOf: number; startDate: string; text: string };
+    relationships: { dependsOn: { data: { id: string; type: string } } };
+  };
+};
+
 export function startFakeCrm() {
   const state = {
     resources: [
@@ -140,7 +153,7 @@ export function startFakeCrm() {
     /** Override the next answer of an action: { [action]: result | Error } (used once). */
     override: {}
   };
-  const calls = [];
+  const calls: { action: string; input: Input }[] = [];
   /* The live Nexus route answers an unknown id with an ERROR (code EXTERNAL_TOOL_EXECUTION_FAILED, "HTTP 404"), which the
      firm's tool client throws as code "not-found". `state.notFoundAs = "result"` keeps the older
      JSON:API form { errors: [{ status: "404" }] } so both stay tested. */
@@ -158,7 +171,7 @@ export function startFakeCrm() {
     return mine[0] ? { typeOf: mine[0].attributes.typeOf, startDate: mine[0].attributes.startDate } : undefined;
   };
 
-  async function execute(action, input = {}) {
+  async function execute(action, input: Input = {}) {
     calls.push({ action, input: structuredClone(input) });
     if (action in state.override) {
       const o = state.override[action];
@@ -212,6 +225,7 @@ export function startFakeCrm() {
       }
       case "createAction": {
         const d = input.data;
+        if (!d) throw new Error("createAction: no data");
         const a = {
           id: String(state.nextAction++),
           type: "action",

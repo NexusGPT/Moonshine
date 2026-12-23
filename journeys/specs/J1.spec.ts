@@ -17,7 +17,7 @@ function section(md, headingRe) {
   const lines = md.split("\n");
   const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
-  const out = [];
+  const out: string[] = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 }

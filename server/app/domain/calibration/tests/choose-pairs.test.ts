@@ -6,14 +6,18 @@ import { fixturePeople, person } from "./helpers.ts";
 /** The oracle: distances computed here by factor name, independently of the rules' code. */
 function oracleRanked(people) {
   const ids = people.map(p => p.personId).sort();
-  const byId = new Map(people.map(p => [p.personId, new Map(p.factorMarks.map(m => [m.factor, m.mark]))]));
+  const byId = new Map<string, Map<string, number | null>>(
+    people.map(p => [p.personId, new Map(p.factorMarks.map(m => [m.factor, m.mark]))])
+  );
+  const at = (id: string | undefined) =>
+    (id === undefined ? undefined : byId.get(id)) ?? assert.fail(`no person ${id}`);
   const out: string[] = [];
   for (let i = 0; i < ids.length; i += 1) {
     for (let j = i + 1; j < ids.length; j += 1) {
       let d = 0;
-      for (const [factor, ma] of byId.get(ids[i])) {
-        const mb = byId.get(ids[j]).get(factor);
-        if (ma !== null && mb !== null) d += Math.abs(ma - mb);
+      for (const [factor, ma] of at(ids[i])) {
+        const mb = at(ids[j]).get(factor);
+        if (ma !== null && mb !== null && mb !== undefined) d += Math.abs(ma - mb);
       }
       out.push(`${ids[i]}|${ids[j]}|${d}`);
     }

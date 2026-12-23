@@ -240,8 +240,8 @@ async function mountWindow(answer) {
   const prev = globalThis.document;
   globalThis.document = dom.window.document;
   const { default: mount } = await import(pathToFileURL(path.join(HERE, "connect-window.js")).href);
-  const done = [];
-  const calls = [];
+  const done: unknown[] = [];
+  const calls: [string, unknown][] = [];
   const frame = mount(kit, {
     state: { state: "not-connected", last4: null },
     brand: { name: "Moonshine", colour: "#123456", accent: "#654321" },

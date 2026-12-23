@@ -80,7 +80,7 @@ async function call(
   if (body) h["content-type"] = "application/json";
   const r = await fetch(BASE + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {

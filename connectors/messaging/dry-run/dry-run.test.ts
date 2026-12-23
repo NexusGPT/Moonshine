@@ -104,7 +104,7 @@ test("channels() answers the four channels with the page's ids and plain labels:
 test("a send on each of the four channels answers dry-run, writes one dry-run record and opens no socket", async () => {
   const c = await create();
   const guard = networkGuard();
-  const answers = [];
+  const answers: { state: string; id: string }[] = [];
   try {
     for (const { id } of CHANNELS) {
       answers.push(
@@ -205,14 +205,14 @@ test("two connectors keep their own records; the records are copies", async () =
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [];
+  const calls: { url: RequestInfo | URL; body: unknown }[] = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, body: JSON.parse(String(init?.body)) });
     return Response.json(answer);
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "messaging",
     name: "dry-run",

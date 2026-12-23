@@ -217,8 +217,8 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
   const stages = async () => Object.fromEntries(((await stored("data"))?.d?.people ?? []).map(p => [p.id, p.stage]));
   const name4 = head.p4.name,
     name5 = head.people[4].name;
-  let tableScore4 = null,
-    stagesAtHead = null;
+  let tableScore4 = 0,
+    stagesAtHead: Awaited<ReturnType<typeof stages>> | null = null;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
@@ -286,7 +286,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await L("send").click();
     await expect(L("dryMsg"), m).toHaveCount(1);
     await expect(L("dryText").first(), m).toBeVisible();
-    expect((await app.journal.calls("messaging")).length, m).toBe(0); // the outside-call journal shows 0 sends (L9)
+    expect((await app.journal?.calls("messaging"))?.length, m).toBe(0); // the outside-call journal shows 0 sends (L9)
     await page.reload();
     await L("tabMessages").click();
     await expect(L("dryText").first(), m).toBeVisible();

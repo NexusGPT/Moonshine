@@ -45,7 +45,7 @@ const ENV = [
   "CRM_RELAY_BASE_URL",
   "CRM_RELAY_KEY_FILE"
 ];
-const saved = {};
+const saved: { [name: string]: string | undefined } = {};
 const ROUTES = [...PS.routes, ...RUN.routes, ...PF.routes, ...SIM.routes];
 const call = async (method, p, body, { params = {}, query = "", on = db } = {}) => {
   const r = ROUTES.find(x => x.method === method && x.path === p);
@@ -176,7 +176,7 @@ describe("found store round 7", () => {
       total: 1000,
       next: page + 1
     }));
-    const started = [];
+    const started: { status: number; runId: string }[] = [];
     for (let k = 0; k < 3; k++) started.push(await call("POST", R, { criteria: CAL, max: 200 }));
     assert.deepEqual(
       started.map(a => a.status),

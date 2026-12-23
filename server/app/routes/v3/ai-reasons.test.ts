@@ -1636,7 +1636,7 @@ test("round six: no list lost a word since round five; the duplicate age is gone
     const now = new Set(M.PROTECTED[k]);
     for (const w of ws) assert.ok(now.has(w), `${k} lost ${w}`);
   }
-  for (const [k, ws] of Object.entries(M.PROTECTED))
+  for (const [k, ws] of Object.entries<string[]>(M.PROTECTED))
     assert.equal(new Set(ws).size, ws.length, `${k} lists a word twice`);
   assert.equal(M.PROTECTED.age.filter(w => w === "age").length, 1);
   assert.deepEqual(Object.keys(M.PROTECTED), Object.keys(ROUND5_LISTS));

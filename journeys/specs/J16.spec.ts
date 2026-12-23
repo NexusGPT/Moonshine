@@ -165,7 +165,7 @@ const put = async (loc, text) => {
 
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 function plantedData(roster, applicant) {
-  const win = {};
+  const win: { DATA?: object } = {};
   new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
@@ -395,7 +395,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       })
       .toBe(before - 1);
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       'J16: expected: a dashed "dry run" message shows; the person still waits until E (no send in the journal)'
     ).toBe(0);
     await page.reload();

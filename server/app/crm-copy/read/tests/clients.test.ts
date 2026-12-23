@@ -232,7 +232,7 @@ test("7 one client: the keys, and every part holds this client's lines only", as
     assertShape(assert, n, "clientNeed", n.id);
     assert.deepEqual(Object.keys(n.byOutcome), SHAPES.outcomeClasses);
     assert.equal(
-      Object.values(n.byOutcome).reduce((x, y) => x + y, 0),
+      Object.values<number>(n.byOutcome).reduce((x, y) => x + y, 0),
       n.proposals
     );
     assert.equal(n.open, [0, 5].includes(n.state.code));
@@ -567,7 +567,7 @@ test("R every client line and client record holds sent, accepted, placedNow and 
 
 test("R every client of the copy, page after page: the oracle's relationship, or none; equal points share a place; `of` is the count of clients with a request in the window", async () => {
   const { out, active } = await relationshipOracle();
-  const seen = [];
+  const seen: { id: string; relationship: { level: string; of: number } }[] = [];
   for (let offset = 0; offset < 1700; offset += 200) seen.push(...(await clients({ offset, limit: 200 })).clients);
   assert.equal(new Set(seen.map(c => c.id)).size, seen.length, "a client repeated");
   assert.equal(seen.length, (await db.query("select count(*) as n from crm_company")).rows[0].n);
@@ -654,7 +654,7 @@ test("perf-start: rest true answers every line after the first page in ONE answe
   const rest = await clients({ ...Z, offset: first.clients.length, rest: true });
   assert.deepEqual([rest.available, rest.total, rest.offset], [true, first.total, first.clients.length]);
   assert.equal(first.clients.length + rest.clients.length, first.total, "the first page and the rest hold every line");
-  const pages = [];
+  const pages: unknown[] = [];
   for (let o = first.clients.length; o < first.total; o += 200)
     pages.push(...(await clients({ ...Z, offset: o })).clients);
   assert.deepEqual(rest.clients, pages, "the one answer equals the pages of 200, line by line and count by count");

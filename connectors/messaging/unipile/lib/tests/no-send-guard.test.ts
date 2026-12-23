@@ -29,7 +29,7 @@ function* codeFiles(dir) {
 }
 
 test("no file outside the Unipile adapter writes a request to a Unipile send route", () => {
-  const scanned = [];
+  const scanned: string[] = [];
   const hits: string[] = [];
   for (const root of ROOTS) {
     for (const file of codeFiles(root)) {

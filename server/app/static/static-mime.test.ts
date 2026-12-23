@@ -18,7 +18,7 @@ const walk = d =>
 const files = walk(PUB).filter(f => !/(^|\/)\.[^/]+$|\.test\.ts$/.test(f));
 
 test("every extension shipped under public/ has a type", () => {
-  const exts = [...new Set(files.map(f => path.extname(f).toLowerCase()).filter(Boolean))].sort();
+  const exts = [...new Set<string>(files.map(f => path.extname(f).toLowerCase()).filter(Boolean))].sort();
   assert.ok(exts.length >= 5, "public/ holds at least the page, scripts, styles, pictures and a font");
   const missing = exts.filter(e => !MIME[e]);
   assert.deepEqual(missing, [], "extensions shipped with no type: " + missing.join(", "));

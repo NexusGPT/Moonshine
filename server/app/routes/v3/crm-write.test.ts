@@ -25,7 +25,7 @@ const PATH = "/api/v3/crm/write";
 const refuseDb = async () => {
   throw new Error("the CRM write route reads no database");
 };
-let writes = [];
+let writes: unknown[] = [];
 const held = new Set();
 const writing = {
   label: "Invented CRM",

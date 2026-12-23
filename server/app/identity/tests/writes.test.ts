@@ -39,7 +39,7 @@ async function send(
     body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body))
   });
   const text = await r.text();
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {
@@ -68,8 +68,8 @@ before(async () => {
   db = createDatabase({ connectionString: url, applicationName: "writes-test" });
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ReturnType<typeof createRequestHandler> | null = null;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   port = portOf(server);
   base = `http://127.0.0.1:${port}`;
@@ -166,7 +166,7 @@ test("the app's own page is accepted: its Origin, or with no Origin its Referer"
 
 function routeFiles(dir) {
   const out: string[] = [];
-  let names = [];
+  let names: string[] = [];
   try {
     names = readdirSync(dir);
   } catch {
@@ -183,7 +183,7 @@ function routeFiles(dir) {
 test("every route that changes something refuses a foreign Origin, with the lead's session", {
   timeout: 300_000
 }, async () => {
-  const writes = [];
+  const writes: { method: string; path: string; twin?: boolean }[] = [];
   for (const f of DEFAULT_ROUTE_ROOTS.flatMap(routeFiles)) {
     let mod;
     try {

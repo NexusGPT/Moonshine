@@ -30,7 +30,7 @@ const req = (input, more = {}) => ({
 });
 /** A chat that answers the given contents in turn and keeps what it was asked. */
 const scripted = (...contents) => {
-  const asked = [];
+  const asked: { model: string; messages: { role: string; content: string }[] }[] = [];
   return {
     asked,
     complete: async a => {
@@ -94,7 +94,7 @@ test("an answer outside the output format is asked again once, then refused with
     sample: false
   });
   assert.equal(twice.asked.length, 2);
-  assert.match(twice.asked[1].messages.at(-1).content, /output format/, "the second ask names what was wrong");
+  assert.match(twice.asked[1].messages.at(-1)?.content ?? "", /output format/, "the second ask names what was wrong");
   const never = scripted('{"answer":"invented"}');
   assert.equal(await codeOf(createDirectRunner({ chat: never, model: "m" }).run(req({ text: "invented" }))), "invalid");
   assert.equal(never.asked.length, 2, "two asks, no more");

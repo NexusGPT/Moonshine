@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.ts")).href);
 const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 
-const servers = [];
+const servers: http.Server[] = [];
 after(async () => {
   for (const s of servers) await new Promise(ok => s.close(ok));
 });

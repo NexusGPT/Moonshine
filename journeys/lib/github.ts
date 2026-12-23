@@ -31,7 +31,8 @@
      publicFile(path)    -> the text of that file on the public repository's main ("" when absent). */
 
 import { createServer } from "node:http";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import type { Socket } from "node:net";
 import {
   chmodSync,
   existsSync,
@@ -48,8 +49,8 @@ import { listenLocal } from "./stand-ins.ts";
 import { REPO } from "./repo-copy.ts";
 
 const WHO = ["-c", "user.name=Invented Stand-in", "-c", "user.email=stand-in@example.com"];
-const esc = s =>
-  String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ESCAPED: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = s => String(s).replace(/[&<>"']/g, c => ESCAPED[c]);
 const PARALLEL = 4;
 
 function git(gitDir, args, input?) {
@@ -231,7 +232,7 @@ export async function githubCopy({ dir, repo = REPO }) {
   rmSync(path.join(bare, "index"), { force: true });
 
   const prs: PullRequest[] = [];
-  const children = new Set();
+  const children = new Set<ChildProcess>();
   let stopped = false;
   const workflowsOf = ref => {
     const out = spawnSync("git", [`--git-dir=${bare}`, "ls-tree", "--name-only", `${ref}:.github/workflows`], {
@@ -257,7 +258,7 @@ export async function githubCopy({ dir, repo = REPO }) {
       .status === 0;
 
   const sh = (command, cwd, env) =>
-    new Promise(resolve => {
+    new Promise<{ code: number; out: string }>(resolve => {
       if (stopped) return resolve({ code: 1, out: "stopped" });
       const child = spawn("bash", ["-c", command], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
       children.add(child);
@@ -296,7 +297,7 @@ export async function githubCopy({ dir, repo = REPO }) {
     );
     const jobs = workflowsOf(ref).flatMap(w => w.jobs);
     const outputs = {};
-    const runJob = async (job, check, matrix = {}) => {
+    const runJob = async (job, check, matrix: Record<string, string> = {}) => {
       check.state = "running";
       const outFile = path.join(tmp, `.output-${job.id}-${Math.random().toString(36).slice(2)}`);
       writeFileSync(outFile, "");
@@ -306,7 +307,7 @@ export async function githubCopy({ dir, repo = REPO }) {
         const what = standInCommand(run.command);
         if (what.skip) continue;
         const stepEnv = Object.fromEntries(
-          Object.entries(run.env).map(([k, v]) => [
+          Object.entries<string>(run.env).map(([k, v]) => [
             k,
             v.replace(/\$\{\{\s*matrix\.([\w-]+)\s*\}\}/g, (_, key) => matrix[key] ?? "")
           ])
@@ -399,7 +400,7 @@ export async function githubCopy({ dir, repo = REPO }) {
       res.writeHead(303, { location: to });
       res.end();
     };
-    const parts = [];
+    const parts: Buffer[] = [];
     for await (const c of req) parts.push(c);
     const form = new URLSearchParams(Buffer.concat(parts).toString("utf8"));
     try {
@@ -488,7 +489,7 @@ export async function githubCopy({ dir, repo = REPO }) {
     ].join("\n")
   );
   chmodSync(hook, 0o755);
-  const sockets = new Set();
+  const sockets = new Set<Socket>();
   server.on("connection", s => {
     sockets.add(s);
     s.on("close", () => sockets.delete(s));

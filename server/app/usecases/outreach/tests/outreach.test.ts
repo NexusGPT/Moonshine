@@ -55,8 +55,8 @@ async function call(method: string, route: string, { person = LENA, body }: { pe
   });
   return { status: res.status, body: await res.json(), sql: res.headers.get("x-app-sql") };
 }
-const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
-const count = async (sql, params = []) => Number((await one(sql, params)).n);
+const one = async (sql, params: string[] = []) => (await db.query(sql, params)).rows[0];
+const count = async (sql, params: string[] = []) => Number((await one(sql, params)).n);
 const confirm = (by = LENA) => ({ confirmed: true, by, at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
 const countingDb = (): Queryable & { readonly n: number } => {
   let n = 0;
@@ -81,8 +81,9 @@ const closeEveryExperience = personId =>
     [personId]
   );
 /** The write-message bodies the double received, keyed by person id (matched on first and last name). */
+type Sent = { role: string | null; sector: string | null; person: { currentCompany: string | null } };
 const bodiesByPerson = async (calls, personIds) => {
-  const out = {};
+  const out: Record<string, Sent> = {};
   for (const id of personIds) {
     const p = await one("select first_name, last_name from person where id = $1", [id]);
     const hits = calls.filter(

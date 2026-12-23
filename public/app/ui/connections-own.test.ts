@@ -20,16 +20,25 @@ export type Answer = () => [number, unknown];
 /** x.connections as the page saved it */
 export type Drawing = {
   accounts: {
-    [id: string]: { kind: string; state: string; real: boolean; paused?: boolean; lim: number[]; rules: {} };
+    [id: string]: { kind: string; state: string; real: boolean; paused?: boolean; lim: number[]; rules: object };
   };
   log: never[];
 };
+type Win = {
+  [key: string]: unknown;
+  SCREENS?: { [id: string]: { mount(root: object, k: typeof K): void; html(k: typeof K): string } };
+  O01CONN?: {
+    accounts(): { id: string; state: string; live: boolean; sample: boolean }[];
+    refresh(): Promise<void>;
+    live(kind: string): boolean;
+  };
+};
 /** The page file in a context of its own: answers by address, the requests it made, the windows it opened, its timers. */
 function screen(answers: { [address: string]: Answer }, saved: Drawing | null = null) {
-  const asked = [],
-    opened = [],
-    timers = [];
-  const fetch = async (url, init = {}) => {
+  const asked: { url: string; method: string; body: unknown }[] = [],
+    opened: string[] = [],
+    timers: (() => void)[] = [];
+  const fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
     const [status, body] = answers[`${init.method || "GET"} ${url}`]?.() ?? [
       404,
@@ -37,7 +46,7 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     ];
     return { ok: status < 400, status, json: async () => body };
   };
-  const win = {
+  const win: Win = {
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
     connectorPick,
@@ -70,8 +79,10 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
       HTMLInputElement: Object
     })
   );
-  const s = win.SCREENS["o01-connections"];
-  let click = null;
+  const { SCREENS, O01CONN } = win;
+  assert.ok(SCREENS && O01CONN);
+  const s = SCREENS["o01-connections"];
+  let click: ((e: object) => void) | undefined;
   s.mount(
     {
       addEventListener: (type, fn) => {
@@ -83,11 +94,11 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   );
   return {
     s,
-    win,
+    win: { O01CONN },
     asked,
     opened,
     timers,
-    press: (attr = "[data-cx-me]") => click({ target: { closest: sel => (sel.startsWith(attr) ? {} : null) } })
+    press: (attr = "[data-cx-me]") => click?.({ target: { closest: sel => (sel.startsWith(attr) ? {} : null) } })
   };
 }
 const own: (state: string, extra?: { [field: string]: unknown }) => Answer =
@@ -172,6 +183,7 @@ test("Connect asks the action for a link with the product only, opens it, and re
   await drawn(t);
   await t.press();
   const sent = t.asked.find(a => a.method === "POST");
+  assert.ok(sent);
   assert.deepEqual(
     [sent.url, sent.body],
     ["/api/actions/connect-connection", { product: "LinkedIn" }],
@@ -180,7 +192,7 @@ test("Connect asks the action for a link with the product only, opens it, and re
   assert.deepEqual(t.opened, ["https://example.com/sign-in/invented"]);
   assert.match(t.s.html(K), /Finish signing in/);
   state = "connected";
-  t.timers.shift()();
+  t.timers.shift()?.();
   await tick();
   await tick();
   assert.match(t.s.html(K), /Your own account is connected/);
@@ -214,12 +226,12 @@ test("one source: the screens that read window.O01CONN (Inbox, Sequences, Team) 
   const t = screen(base(state, { "GET /api/screens/connect-signin?a=li": () => own(state)() }));
   const li = () => t.win.O01CONN.accounts().find(a => a.id === "li");
   await t.win.O01CONN.refresh();
-  assert.deepEqual([li().live, li().state, t.win.O01CONN.live("linkedin")], [false, "off", false]);
+  assert.deepEqual([li()?.live, li()?.state, t.win.O01CONN.live("linkedin")], [false, "off", false]);
   state = "connected";
   const again = screen(base(state, { "GET /api/screens/connect-signin?a=li": () => own(state)() }));
   await again.win.O01CONN.refresh();
   const on = again.win.O01CONN.accounts().find(a => a.id === "li");
-  assert.deepEqual([on.live, on.state, on.sample, again.win.O01CONN.live("linkedin")], [true, "ok", false, true]);
+  assert.deepEqual([on?.live, on?.state, on?.sample, again.win.O01CONN.live("linkedin")], [true, "ok", false, true]);
   const sample = screen(
     base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) })
   );
@@ -242,7 +254,7 @@ test("the server's answer is authoritative: a stopped or not connected row is ne
     const t = screen(base(state), DRAWN());
     await t.win.O01CONN.refresh();
     assert.equal(t.win.O01CONN.live("linkedin"), false, state);
-    assert.equal(t.win.O01CONN.accounts().find(a => a.id === "li").live, false, state);
+    assert.equal(t.win.O01CONN.accounts().find(a => a.id === "li")?.live, false, state);
   }
   const none = screen(base("stopped", { "GET /api/screens/connect-signin?a=li": failing }), DRAWN());
   await none.win.O01CONN.refresh();
@@ -271,11 +283,11 @@ test("a failed read forgets the last answer, and polling never says Connected fr
   await drawn(t);
   await t.press();
   answer = failing;
-  t.timers.shift()();
+  t.timers.shift()?.();
   await tick();
   await tick();
   assert.equal(
-    t.win.O01CONN.accounts().find(a => a.id === "li").state,
+    t.win.O01CONN.accounts().find(a => a.id === "li")?.state,
     "off",
     "the stopped answer is not kept: the drawing is read"
   );

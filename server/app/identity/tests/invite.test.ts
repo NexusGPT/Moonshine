@@ -38,7 +38,7 @@ async function call(
   if (body) h["content-type"] = "application/json";
   const r = await fetch(base + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {
@@ -64,8 +64,8 @@ before(async () => {
   db = createDatabase({ connectionString: url, applicationName: "invite-test" });
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ReturnType<typeof createRequestHandler> | null = null;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
   local = createLocal({

@@ -3,6 +3,7 @@
    Expected: every test passes EXCEPT "an invited second person through the real sign-in", which stays red until an
    invitation exists (no part of the app holds an invited e-mail yet: core-identity HANDOFF, bar d). */
 
+import assert from "node:assert/strict";
 import { test, expect, step } from "../journey.ts";
 
 const settingsStatus = async (page, base) => (await page.request.get(`${base}/api/screens/settings`)).status();
@@ -95,6 +96,7 @@ test("self-test L3: the fixture way for a cast person the real sign-in cannot ma
   );
   await step("SELF#7", "a second signed-in person in a context of its own", async () => {
     expect(typeof app.secondPerson, "self-test L3: app.secondPerson is a function").toBe("function");
+    assert.ok(app.secondPerson);
     const other = await app.secondPerson("R2");
     expect(other.page.context() === page.context(), "self-test L3: another browser context").toBe(false);
     expect(await settingsStatus(other.page, app.url), "self-test L3: R2 signed in in its own context").toBe(200);
@@ -129,7 +131,7 @@ test("self-test L3: an invited second person through the real sign-in", async ({
     "A0 invites R1's e-mail on the Team side; R1 signs up through the real sign-in and is a recruiter of A0's team",
     async () => {
       let said = "";
-      let who = null;
+      let who: Awaited<ReturnType<typeof app.signIn>> | null = null;
       try {
         who = await app.signIn(page, "R1", { way: "real" });
       } catch (e) {

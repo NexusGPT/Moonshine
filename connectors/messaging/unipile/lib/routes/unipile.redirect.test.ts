@@ -13,8 +13,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../../../../server/app/router.ts")).href);
 const U = await import(pathToFileURL(path.join(here, "unipile.ts")).href);
 const ENV = [U.BASE_VAR, U.KEY_FILE_VAR, U.KEY_VAR, U.REDIRECT_VAR];
-const saved = {},
-  bodies = [];
+const saved: { [name: string]: string | undefined } = {},
+  bodies: { redirect_uri: string }[] = [];
 const realFetch = globalThis.fetch;
 let server, base;
 before(async () => {

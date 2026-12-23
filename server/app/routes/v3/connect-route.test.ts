@@ -8,6 +8,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { portOf } from "../../../port-of.ts";
@@ -28,7 +29,7 @@ const SESSIONS = {
   "inv-session-member": { id: MEMBER, email: "member@example.com" }
 };
 const signIn = { personOf: async ({ session }) => SESSIONS[session] ?? null };
-const calls = [];
+const calls: unknown[] = [];
 let server, base, saved;
 
 before(async () => {
@@ -42,8 +43,8 @@ before(async () => {
   };
   useSignIn(signIn, "stand-in");
   const app = await createAppRouter({ db: fakeDb(), twin: false, roots: [here] });
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ((req: IncomingMessage, res: ServerResponse, url: URL) => unknown) | undefined;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${portOf(server)}`;
   handleApi = createRequestHandler({
@@ -76,11 +77,11 @@ async function send(
   if (body !== undefined) headers["content-type"] = "application/json";
   const r = await fetch(base + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text();
-  let json = null;
+  let json: { state?: string };
   try {
     json = JSON.parse(text);
   } catch {
-    json = text;
+    json = {};
   }
   return { status: r.status, body: json, text };
 }

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import os from "node:os";
+import type assertStrict from "node:assert/strict";
 import { ApiError } from "../../../router.ts";
 import { faultOf } from "../../../db/database.ts";
 
@@ -82,12 +83,7 @@ export const refused = async (fn: () => unknown) => {
 };
 
 /** The keys of an object, sorted, with the optional ones ("name?") of a shape removed unless present. */
-export function assertShape(
-  assert: import("node:assert").strict,
-  obj: object,
-  shapeName: string,
-  label: string = shapeName
-) {
+export function assertShape(assert: typeof assertStrict, obj: object, shapeName: string, label: string = shapeName) {
   const want = SHAPES[shapeName];
   if (!want) throw new Error(`no shape ${shapeName}`);
   const required = want.filter(k => !k.endsWith("?")),
@@ -127,7 +123,7 @@ const TIMINGS = process.env.COPY_READ_TIMINGS || null;
 /** Prints "route · ms · limit · load". The limits were measured on one machine, so a miss is only reported.
     With MOONSHINE_SPEED_STRICT=1 it fails when the time is over THREE times the limit, or over the limit at a load of 15 or less. */
 const STRICT = process.env.MOONSHINE_SPEED_STRICT === "1";
-export function checkSpeed(assert: import("node:assert").strict, label: string, ms: number, limit: number) {
+export function checkSpeed(assert: typeof assertStrict, label: string, ms: number, limit: number) {
   const load = os.loadavg()[0];
   const verdict = ms <= limit ? "within" : load > 15 ? "REPORTED (over the limit, machine busy)" : "OVER";
   const line = `SPEED ${label}: ${ms.toFixed(1)} ms (limit ${limit} ms) at load ${load.toFixed(1)} -> ${verdict}`;

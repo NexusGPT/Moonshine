@@ -199,7 +199,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("sideMenuPeople").click();
     await expect(L("row").first(), m).toBeVisible();
   };
-  let dupTileBefore = null;
+  let dupTileBefore: string | null = null;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");

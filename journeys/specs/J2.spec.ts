@@ -67,7 +67,7 @@ function section(md, headingRe) {
   const heading = /^#+/.exec(lines[at]);
   if (!heading) throw new Error("section: the heading found has no # marks");
   const level = heading[0].length;
-  const out = [];
+  const out: string[] = [];
   for (let i = at + 1; i < lines.length; i += 1) {
     const m = /^(#+)\s+/.exec(lines[i]);
     if (m && m[1].length <= level) break;
@@ -89,7 +89,7 @@ const firstCommand = text => {
 };
 /* A command in its own process, awaited without blocking this one: the CRM stand-in answers from this process. */
 const runAsync = (cmd, args, { cwd, env, timeout = 120_000 }) =>
-  new Promise(resolve => {
+  new Promise<{ out: string; stdout: string; code: number | null }>(resolve => {
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "",
       stdout = "";
@@ -338,7 +338,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(typeof app.startCopy, `J2#7: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.signIn, `J2#7: needs the runner part L3: ${L3}`).toBe("function");
     // the app of the copy, started at J2#6 (not the runner's own app); the person chip [data-me-menu] shows a signed-in Home
-    await app.signIn(page, "A0", { url: st.started.url });
+    await app.signIn(page, "A0", { url: st.started?.url });
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.js:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
     // (public/app/ui/screen-connections.js:394), so no row is on Home and rows are on the screen.
@@ -368,7 +368,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       "Not connected: the outside service refused the key or the request."
     );
     await expect(row, `${msg} (a refused key connects nothing)`).toHaveCount(0);
-    const bodies = [];
+    const bodies: Promise<string>[] = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));
     });

@@ -64,8 +64,8 @@ export function signInOf(text: string) {
 /** Makes the missing secrets into the env file; keeps every value already there. Answers names, never values. */
 export function ensureEnv(file: string) {
   const created = !existsSync(file);
-  const have = created ? {} : parseEnv(readFileSync(file, "utf8"));
-  const made = {};
+  const have: NodeJS.Dict<string> = created ? {} : parseEnv(readFileSync(file, "utf8"));
+  const made: { [name: string]: string } = {};
   if (!have.BETTER_AUTH_SECRET) made.BETTER_AUTH_SECRET = randomBytes(36).toString("base64url");
   if (!have.APP_KEYS_SECRET) made.APP_KEYS_SECRET = randomBytes(32).toString("base64");
   if (!have.POSTGRES_PASSWORD) made.POSTGRES_PASSWORD = randomBytes(24).toString("hex");

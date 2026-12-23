@@ -26,19 +26,21 @@ const SECRET_KEY = "@server/sign-in-secret";
 const PASSWORD = "Invented-pass-4821!";
 
 let create, adminUrl, scratchName, scratchUrl, db, c, server, base, port;
-const answers = [];
+type Body = string | { user?: { email?: string } } | null;
+const userOf = (r: { body: Body }) => (typeof r.body === "object" ? r.body?.user : undefined);
+const answers: unknown[] = [];
 const keep = x => {
   answers.push(x);
   return x;
 };
 
 async function http1(method: string, p: string, { body, cookie }: { body?: unknown; cookie?: string } = {}) {
-  const headers = { origin: base };
+  const headers: { [name: string]: string } = { origin: base };
   if (body) headers["content-type"] = "application/json";
   if (cookie) headers.cookie = cookie;
   const r = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null;
+  let json: Body = null;
   try {
     json = JSON.parse(text);
   } catch {
@@ -183,11 +185,11 @@ describe("sign-in/local on a real Postgres scratch database", () => {
       );
     const name = await c.sessionCookie();
     const good = keep(await http1("GET", "/api/auth/get-session", { cookie: `${name}=${encodeURIComponent(v)}` }));
-    assert.equal(good.body?.user?.email, "noor.stored@example.com");
+    assert.equal(userOf(good)?.email, "noor.stored@example.com");
     const bad = keep(
       await http1("GET", "/api/auth/get-session", { cookie: `${name}=${encodeURIComponent(flip(v, v.length - 1))}` })
     );
-    assert.equal(bad.body?.user ?? null, null);
+    assert.equal(userOf(bad) ?? null, null);
   });
 
   it("two sign-ups with one e-mail in different letter case are one account", async () => {
@@ -217,12 +219,12 @@ describe("sign-in/local on a real Postgres scratch database", () => {
     const pair = cookiePair(h.setCookie, name);
     assert.ok(pair, `the handler set the cookie ${name}`);
     assert.equal(
-      (await http1("GET", "/api/auth/get-session", { cookie: pair })).body?.user?.email,
+      userOf(await http1("GET", "/api/auth/get-session", { cookie: pair }))?.email,
       "noor.stored@example.com"
     );
     const out = keep(await http1("POST", "/api/auth/sign-out", { cookie: pair, body: {} }));
     assert.equal(out.status, 200);
-    assert.equal((await http1("GET", "/api/auth/get-session", { cookie: pair })).body?.user ?? null, null);
+    assert.equal(userOf(await http1("GET", "/api/auth/get-session", { cookie: pair })) ?? null, null);
   });
 
   it("no mail check: an account signs in right after its sign-up, and no mail step waits", async () => {

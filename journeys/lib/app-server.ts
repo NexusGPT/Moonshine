@@ -69,7 +69,7 @@ export async function startApp({
   });
   const url = `http://127.0.0.1:${port}`;
   const stop = () =>
-    new Promise(resolve => {
+    new Promise<number | null>(resolve => {
       if (ended.exited) return resolve(ended.exited.code);
       child.once("exit", code => resolve(code));
       child.kill("SIGTERM");

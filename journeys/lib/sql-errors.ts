@@ -29,7 +29,7 @@ export function summarizeSqlErrors(logText: string): {
   byTable: Record<string, { count: number; codes: Record<string, number>; first: string }>;
 } {
   const out = { statements: 0, errors: 0, byTable: {} };
-  let pending = null; // the last failed statement, until its "[db]" line (the database's own message) comes
+  let pending: { outcome: string; text: string } | null = null; // the last failed statement, until its "[db]" line (the database's own message) comes
   const settle = dbLine => {
     if (!pending) return;
     let table = tableOf(pending.text);
@@ -62,7 +62,7 @@ export function summarizeSqlErrors(logText: string): {
 }
 
 /** The lines the runner prints for a summary. */
-export function sqlErrorLines(summary) {
+export function sqlErrorLines(summary: ReturnType<typeof summarizeSqlErrors>) {
   if (!summary.errors) return [`sql: ${summary.statements} statements, 0 errors`];
   const lines = [`sql: ${summary.statements} statements, ${summary.errors} errors, by table:`];
   for (const [table, e] of Object.entries(summary.byTable).sort((a, b) => b[1].count - a[1].count)) {

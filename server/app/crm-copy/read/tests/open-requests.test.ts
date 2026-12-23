@@ -98,7 +98,15 @@ async function plantSmall() {
   await small.query(
     "insert into crm_person (id, kind, crm_id, first_name, last_name, name_search) values ('resource:9', 'resource', '9', 'Invented', 'Manager', 'invented manager')"
   );
-  const req = (id, company, state, title, reference, created, extra = {}) =>
+  const req = (
+    id,
+    company,
+    state,
+    title,
+    reference,
+    created,
+    extra: { contact?: string; manager?: string; answer?: string; removed?: boolean } = {}
+  ) =>
     small.query(
       `insert into crm_opportunity (crm_id, company_id, state, title, reference, crm_created_at, contact_id, main_manager_id, answer_date, removed_at)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -195,7 +203,7 @@ test("1 the page holds the keys of requestsPage; each line the keys of requestLi
     ]
   );
   assert.equal(
-    Object.values(java.byOutcome).reduce((s, n) => s + n, 0),
+    Object.values<number>(java.byOutcome).reduce((s, n) => s + n, 0),
     3,
     "the removed proposal is not counted"
   );
@@ -327,7 +335,7 @@ test("3 sort: received (default, newest first), title, client, answerDue; asc an
   for (const sort of ["received", "title", "client", "answerDue"])
     for (const dir of ["asc", "desc"]) {
       const whole = ids(await requests(small, { sort, dir, open: false, limit: 200 }));
-      const paged = [];
+      const paged: string[] = [];
       for (let offset = 0; offset < whole.length + 1; offset++)
         paged.push(...ids(await requests(small, { sort, dir, open: false, limit: 1, offset })));
       assert.deepEqual(
@@ -455,7 +463,7 @@ test("2 on the world: every key a line shares with clientNeed has the value the 
   ];
   assert.equal(pages[1].total, WORLD.bigNeeds, "every request of the big client");
   const clientReads = new Map(),
-    contactsLeftOut = [];
+    contactsLeftOut: string[] = [];
   let compared = 0;
   for (const p of pages)
     for (const r of p.requests) {
@@ -554,19 +562,22 @@ test("B4 each line carries the request's contact { id, name, role, department },
   process.stderr.write(
     `STATEMENTS POST requests (200 lines, every state): ${c.seen.length} (on 29afd3a: ${LIST_STATEMENTS_TODAY})\n`
   );
-  const byId = new Map(a.requests.map(r => [r.id.replace("opportunity:", ""), r]));
+  const byId = new Map<string, { contact: object | null; team: string }>(
+    a.requests.map(r => [r.id.replace("opportunity:", ""), r])
+  );
+  const at = (id: string) => byId.get(id) ?? assert.fail(`no request ${id}`);
   const ines = { id: "contact:72001", name: "Ines Invented", role: "Invented Analyst", department: "Équipe Données" };
-  assert.deepEqual([byId.get(R.java).contact, byId.get(R.data).contact], [ines, ines]);
-  assert.deepEqual(Object.keys(byId.get(R.java).contact), ["id", "name", "role", "department"], "no email, no phone");
-  assert.equal(byId.get(R.cloud).contact, null, "a removed contact");
-  assert.equal(byId.get(R.go).contact, null, "no contact");
-  assert.equal(byId.get(R.cloud).team, "No team stated", "the team is unchanged");
+  assert.deepEqual([at(R.java).contact, at(R.data).contact], [ines, ines]);
+  assert.deepEqual(Object.keys(at(R.java).contact ?? {}), ["id", "name", "role", "department"], "no email, no phone");
+  assert.equal(at(R.cloud).contact, null, "a removed contact");
+  assert.equal(at(R.go).contact, null, "no contact");
+  assert.equal(at(R.cloud).team, "No team stated", "the team is unchanged");
   assert.ok(
     c.seen.length <= LIST_STATEMENTS_TODAY,
     `the list ran ${c.seen.length} statements, ${LIST_STATEMENTS_TODAY} on 29afd3a`
   );
   const one = await call(small, "GET", `${BASE}/request`, { query: `id=opportunity:${R.java}` });
-  assert.deepEqual(one.request.contact, byId.get(R.java).contact, "the one-request answer: the same contact");
+  assert.deepEqual(one.request.contact, at(R.java).contact, "the one-request answer: the same contact");
 });
 
 /* Three invented requests: a text, spaces only, none. ---- */

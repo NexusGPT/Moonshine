@@ -52,7 +52,7 @@ const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../ro
 const PS = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 
 let P;
-const servers = [];
+const servers: http.Server[] = [];
 /** One Moonshine server over a database object: { url, stop }. */
 async function serve(db) {
   const router = await createAppRouter({ db, twin: false, roots: [here] });
@@ -559,7 +559,7 @@ test("round 5 K3: the test of a key from a server setting never says 'stays stor
   }
 });
 
-async function noOtherKey(env, row, want) {
+async function noOtherKey(env: { [name: string]: string | null }, row, want) {
   const saved = { r: process.env.APP_RENIDLY_API_KEY, p: process.env.APP_PDL_KEY, v: process.env.APP_PEOPLE_VENDOR };
   process.env.APP_KEYS_SECRET = SECRET_B;
   delete process.env.APP_PDL_KEY;

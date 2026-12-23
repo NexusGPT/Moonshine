@@ -399,7 +399,7 @@ test("K1 GET /copy/logos/kept: [[clientId, at, name]] for each client not remove
 });
 
 /* ---------------- bar 5: the loader ---------------- */
-function folderWith(files) {
+function folderWith(files: { [name: string]: Buffer }) {
   const d = fs.mkdtempSync(path.join(tmp, "pics-"));
   for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(d, name), bytes);
   return d;

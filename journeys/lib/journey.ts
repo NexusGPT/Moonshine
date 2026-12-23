@@ -34,7 +34,7 @@ export function parseStepId(id) {
   return { journey: m[1], number: Number(m[2]) };
 }
 
-let wordsCache = null;
+let wordsCache: { file: string; json: string; map: Map<string, unknown> } | null = null;
 /** The "does" words of every step, keyed "J3#4": from docs/JOURNEYS.md when it is there, else from journeys/steps.json
     (made from it by node scripts/journey-steps.ts; a public copy holds only that file). Empty when neither is there. */
 export function signedWords(
@@ -86,7 +86,7 @@ const watched = { browser: null };
 /** Each place of an open page that shows the word: { url, where, around } (around: the text about the word). */
 async function forbiddenOnPages(browser, word) {
   const pages = browser ? browser.contexts().flatMap(c => c.pages()) : [];
-  const found = [];
+  const found: { url: string; where: string; around: string }[] = [];
   for (const page of pages) {
     if (page.isClosed() || !/^https?:/.test(page.url())) continue;
     const look = () =>
@@ -98,7 +98,7 @@ async function forbiddenOnPages(browser, word) {
             .replace(/\s+/g, " ")
             .trim();
         };
-        const out = [];
+        const out: { where: string; around: string }[] = [];
         const text = document.body ? document.body.innerText : "";
         if (text.includes(w)) out.push({ where: "text", around: near(text) });
         for (const el of document.querySelectorAll(
@@ -225,7 +225,7 @@ export type JourneyFixtures = {
 
 const fixtures: import("@playwright/test").Fixtures<
   JourneyFixtures,
-  {},
+  object,
   import("@playwright/test").PlaywrightTestArgs & import("@playwright/test").PlaywrightTestOptions,
   import("@playwright/test").PlaywrightWorkerArgs & import("@playwright/test").PlaywrightWorkerOptions
 > = {

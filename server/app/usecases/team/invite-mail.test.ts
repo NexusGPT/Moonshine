@@ -38,17 +38,17 @@ const MAIL_PASSWORD = "invented-mail-password";
 const FROM = "moonshine.mail@example.test";
 
 let adminUrl, name, url, db, raw, server, base, local, lead, teamId, standIn;
-const real = { net: net.connect, tls: tls.connect };
+const real = { net: net.connect, tls: tls.connect, fetch: globalThis.fetch };
 const logged: string[] = [];
 const keepConsole = { log: console.log, error: console.error, info: console.info, warn: console.warn };
 
 async function call(method: string, p: string, { cookie, body }: { cookie?: string | null; body?: string } = {}) {
-  const h = { origin: base };
+  const h: { [name: string]: string } = { origin: base };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
   const r = await real.fetch(base + p, { method, headers: h, body: body ?? undefined });
   const text = await r.text();
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {
@@ -56,7 +56,6 @@ async function call(method: string, p: string, { cookie, body }: { cookie?: stri
   }
   return { status: r.status, body: json, text, setCookie: r.headers.getSetCookie() };
 }
-real.fetch = globalThis.fetch;
 const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
 
 before(async () => {
@@ -112,8 +111,8 @@ before(async () => {
   const cs = await currentConnectors(s, { env: { MOONSHINE_KEY_EMAIL_SMTP: MAIL_PASSWORD } });
   assert.equal(cs.email.name, "smtp");
 
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ReturnType<typeof createRequestHandler> | null = null;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   const address = server.address();
   const port = String(typeof address === "object" && address ? address.port : 0);
@@ -174,7 +173,7 @@ function teamScreen() {
   };
   w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.js")));
   const K = {
-    esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
+    esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c),
     ic: () => ""
   };
   const words = () => {

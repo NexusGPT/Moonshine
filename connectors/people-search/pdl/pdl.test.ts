@@ -25,7 +25,7 @@ const NAMES = JSON.parse(readFileSync(path.join(HERE, "recorded/names.json"), "u
 const KEY =
   "test-" + randomBytes(6).toString("hex"); /* made for this run; the stand-in accepts it, no vendor knows it */
 
-const stands = [];
+const stands: { close(): Promise<void> }[] = [];
 async function live(opts = {}, env = {}) {
   const s = await serve({ records: RECORDS, key: KEY, ...opts });
   stands.push(s);
@@ -63,7 +63,7 @@ test("the contract tests pass on the recorded replies (paid switch off, no key)"
 
 test("every person, company and school of the recorded replies is invented (sample/invented-names.json)", () => {
   const people = new Set(INVENTED.people),
-    companies = new Set(INVENTED.names);
+    companies = new Set<string>(INVENTED.names);
   assert.ok(RECORDS.length >= 6, `${RECORDS.length} recorded records`);
   for (const r of RECORDS) {
     assert.ok(

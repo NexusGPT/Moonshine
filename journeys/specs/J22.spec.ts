@@ -253,7 +253,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await tick(p, m);
     await hit(page.locator(sel("bulkSkip")), m, "click");
   }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
-  let proposed = null;
+  let proposed: string | undefined;
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.
@@ -359,7 +359,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     const mine = (await choices()).map(c => JSON.stringify(c.value)).find(t => t.includes("Wants remote only"));
     expect(mine, m + " (the skip of P09 is stored with the own words)").toBeTruthy();
     expect(mine, m).toContain("Cloud platforms");
-    expect(mine.toLowerCase(), m).toContain("weak");
+    expect(mine?.toLowerCase(), m).toContain("weak");
   });
 
   await step("J22#4", async () => {
@@ -428,13 +428,13 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     const cid = { "Data pipelines": "c1", "Cloud platforms": "c2", Mentoring: "c3" }[weightName];
     expect(cid, m + " (the weight line names a criterion of the need)").toBeTruthy();
     await expect
-      .poll(async () => Number((await mineNow()).cr?.S?.w?.[cid]), {
+      .poll(async () => Number((await mineNow()).cr?.S?.w?.[cid ?? ""]), {
         message: m + " (x.needs holds the accepted weight)"
       })
       .toBe(Number(proposed));
     const mine = await mineNow();
     expect(
-      Object.values(mine.cr.S.w).reduce((a, v) => a + Number(v), 0),
+      Object.values<number>(mine.cr.S.w).reduce((a, v) => a + Number(v), 0),
       m + " (the weights still total 100)"
     ).toBe(100);
     await expect

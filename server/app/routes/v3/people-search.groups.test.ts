@@ -102,9 +102,9 @@ test("G3 inc alone (no groups) gives ONE condition holding every keyword over th
 
 /* ---- G4: the limits, through the app's router (the answer) and as the run route builds the query ---- */
 let server, base, root;
-const sent = [];
+const sent: { query?: unknown }[] = [];
 const realFetch = globalThis.fetch;
-const saved = {};
+const saved: { [name: string]: string | undefined } = {};
 before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-groups-root-"));
   fs.symlinkSync(FILE, path.join(root, "people-search.ts"));

@@ -18,11 +18,11 @@ const tick = () => new Promise(r => setTimeout(r, 20));
 
 async function render(answer, state = { state: "not-connected", last4: "invented9xyz" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [];
+  const calls: { url: string; method: string | undefined; body: ReturnType<typeof JSON.parse> }[] = [];
   dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: { result?: string; reason?: string }[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "company-logos",
     name: "people-search-lookup",

@@ -17,7 +17,7 @@ const scriptsOf = file =>
   [...readFileSync(file, "utf8").matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].flatMap(m =>
     m[1] === "main.js" ? modulesOf(path.join(path.dirname(file), "main.js")) : [m[1]]
   );
-const pages = (dir, out = []) => {
+const pages = (dir: string, out: string[] = []) => {
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name);
     if (name === "_vendor") continue;

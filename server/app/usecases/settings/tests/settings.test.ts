@@ -132,7 +132,7 @@ describe("api-settings", () => {
   });
 
   it("an alert raised in the quiet hours is written and held until the morning hour; in the day it goes at once", async () => {
-    const sent = [];
+    const sent: string[][] = [];
     const publish = (to, ev) => sent.push([to, ev.event, ev.payload.kind]);
     const target = { record: "thread", id: "thread-zz-1" };
     const night = await raiseAlert(

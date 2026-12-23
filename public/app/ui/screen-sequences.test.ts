@@ -1,6 +1,7 @@
 /* What a person's line says on the Sequences screen from their run in x.sequences: why the next step waits (held, the sequences job's
    own words, escaped) and who stopped them. Invented data only.
    Run: node --test public/app/ui/screen-sequences.test.ts */
+import type { PersonRun } from "../../../server/app/schedule/stored-docs.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,13 +15,22 @@ import { settingsSchema } from "../../../server/settings/schema.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
 const BRUSSELS = { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" };
+type Fn<T = unknown> = (...args: unknown[]) => T;
+type Seq = {
+  line: Fn<{ st: string } | null>;
+  done: Fn<{ st: string }>;
+  firstStep: Fn<string>;
+  guide: Fn<string>;
+  hours: Fn<string>;
+  pill: Fn<string>;
+} & { [method: string]: Fn };
 function sequences(
   live: boolean | null = null,
   campaigns: boolean = false,
   sending: typeof BRUSSELS = BRUSSELS,
   page: { Date: new () => Date; Intl: typeof Intl } = { Date, Intl }
 ) {
-  const win = {
+  const win: { [name: string]: unknown; O01SEQ?: Seq } = {
     APPSERVICE: {
       networkHead: "The network",
       network: "the network",
@@ -42,6 +52,7 @@ function sequences(
     scriptOf(path.join(HERE, "screen-sequences.js")),
     vm.createContext({ window: win, document: { addEventListener() {} }, ...page })
   );
+  assert.ok(win.O01SEQ);
   return win.O01SEQ;
 }
 const K = { esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
@@ -341,7 +352,7 @@ test("\"step 1 goes today/tomorrow from HH:MM\" reads the clock of the sending h
 test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {
   const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.ts");
   const s = { id: "s1", real: true, steps: [{ ch: "inv" }, { ch: "msg" }] },
-    r = { steps: {} };
+    r: PersonRun = { steps: {} };
   applyMove(s, r, "Europe/Brussels", { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
   assert.equal(r.stopped, "replied", "replied, not taken out");
   assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);

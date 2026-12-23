@@ -21,6 +21,7 @@ const sf = (own = {}) => createSalesforce({ fetch: noCall, own });
 export type Reply = { status: number; body: unknown };
 
 /** A fake fetch: the token address answers token(), every other address answers data(url) ({ status, body }). */
+type Page = { done?: boolean; nextRecordsUrl?: string; records: unknown[]; totalSize: number };
 function fakeFetch({
   token = () => LIVE.token,
   data = () => ({ status: 200, body: { totalSize: 0, done: true, records: [] } })
@@ -28,7 +29,7 @@ function fakeFetch({
   token?: () => Reply | Error;
   data?: (url: string) => Reply | Error;
 } = {}) {
-  const calls: { url: string; init: {} }[] = [];
+  const calls: { url: string; init: { method?: string; body?: string; headers?: { authorization?: string } } }[] = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
     const r = String(url).endsWith("/services/oauth2/token") ? token() : data(String(url));
@@ -169,10 +170,12 @@ test("each Salesforce error answer maps to the contract's error", async () => {
 
 test("totalSize is the whole count of the query on every page of a paged recorded answer (REST API guide, Query)", () => {
   const replies = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).replies;
-  const firsts = Object.entries(replies).filter(([k, r]) => k.includes("/query?q=") && r.body?.done === false);
+  const firsts = Object.entries<{ body: Page }>(replies).filter(
+    ([k, r]) => k.includes("/query?q=") && r.body?.done === false
+  );
   assert.equal(firsts.length, 3, "three paged recorded queries: Contact, every Opportunity, Account");
   for (const [k, first] of firsts) {
-    const pages = [first.body];
+    const pages: Page[] = [first.body];
     while (pages[pages.length - 1].done === false)
       pages.push(replies[`GET ${pages[pages.length - 1].nextRecordsUrl}`].body);
     const whole = pages.reduce((n, p) => n + p.records.length, 0);
@@ -267,7 +270,7 @@ test("the token is asked once and kept; an ended session signs in again once, th
     client_id: "invented-client-id-3MVGinvented",
     client_secret: SECRET
   });
-  assert.equal(f.calls[1].init.headers.authorization, `Bearer ${LIVE.token.body.access_token}`);
+  assert.equal(f.calls[1].init.headers?.authorization, `Bearer ${LIVE.token.body.access_token}`);
 
   let n = 0;
   const g = fakeFetch({

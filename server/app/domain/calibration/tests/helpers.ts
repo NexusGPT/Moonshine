@@ -1,9 +1,13 @@
 // Test helpers: invented people, the ranking's score formula, answers generated from known weights.
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FACTORS } from "../../../../../src/contracts/index.ts";
 
+type Scored = { personId: string; factorMarks: { mark: number | null }[] };
+type Pair = { personAId: string; personBId: string };
+
 /** The 12 invented scored people (ids of journeys/fixtures/app/people-search-contract-manager.json). */
-export function fixturePeople() {
+export function fixturePeople(): Scored[] {
   return JSON.parse(readFileSync(new URL("./fixtures/scored-people.json", import.meta.url), "utf8")).people;
 }
 
@@ -59,15 +63,12 @@ export function scoreOf(p: { factorMarks: { mark: number | null }[] }, weights: 
 }
 
 /** The answers a member with these weights gives: picks the person with the higher score; equal scores are skipped. */
-export function answersFrom(
-  pairs: { personAId: string; personBId: string }[],
-  people,
-  weights
-): import("../answers.ts").Answer[] {
+export function answersFrom(pairs: Pair[], people: Scored[], weights: number[]): import("../answers.ts").Answer[] {
   const byId = new Map(people.map(p => [p.personId, p]));
+  const get = (id: string) => byId.get(id) ?? assert.fail(`no person ${id}`);
   return pairs.flatMap((pair, k) => {
-    const sa = scoreOf(byId.get(pair.personAId), weights);
-    const sb = scoreOf(byId.get(pair.personBId), weights);
+    const sa = scoreOf(get(pair.personAId), weights);
+    const sb = scoreOf(get(pair.personBId), weights);
     if (sa === sb) return [];
     return [
       {
@@ -82,9 +83,9 @@ export function answersFrom(
 }
 
 /** Every pair of the people, ids ascending inside each pair. */
-export function allPairs(people) {
+export function allPairs(people: Scored[]) {
   const ids = people.map(p => p.personId).sort();
-  const out = [];
+  const out: Pair[] = [];
   for (let i = 0; i < ids.length; i += 1)
     for (let j = i + 1; j < ids.length; j += 1) out.push({ personAId: ids[i], personBId: ids[j] });
   return out;

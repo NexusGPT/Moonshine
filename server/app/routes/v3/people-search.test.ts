@@ -6,6 +6,8 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { usageDb } from "./tests/_usage-db.ts";
+import type { ApiError as ApiErrorOf } from "../../router.ts";
 /* The key files named here do not
    exist (a test that needs a key names its own invented one); any address outside 127.0.0.1 throws. This file drives the People Data Labs path: it names it. */
 process.env.APP_PEOPLE_VENDOR = "pdl";
@@ -312,7 +314,7 @@ for (const [label, rec] of [
 ]) {
   test(`P2 ${label}: every named field is null or an empty list, never a made-up text`, () => {
     const p = mapPerson(rec);
-    const bad = [];
+    const bad: string[] = [];
     for (const k of NAMED) {
       assert.ok(Object.hasOwn(p, k), `the person has ${k}`);
       const v = p[k];
@@ -343,7 +345,7 @@ function restoreKeys(saved: { live?: string; key?: string; L?: string; K?: strin
 async function driveRoute(answer, status = 200) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "app-pdl-r2-"));
   const realFetch = globalThis.fetch;
-  const logs = [];
+  const logs: string[] = [];
   const keep = {};
   for (const k of ["log", "error", "warn", "info"]) {
     keep[k] = console[k];
@@ -376,11 +378,12 @@ async function driveRoute(answer, status = 200) {
         throw new ApiError(c, m, f);
       }
     };
-    let out = null,
-      err = null;
+    let out: unknown = null,
+      err: ApiErrorOf | null = null;
     try {
       out = await routes[0].handler(ctx);
     } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
       err = e;
     }
     return { out, err, logs };
@@ -545,9 +548,10 @@ const vm = (await import("node:vm")).default;
 const { readFileSync } = await import("node:fs");
 const R6 = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 const LISTS = (() => {
-  const ctx = { window: {} };
+  const ctx: { window: { O01LISTS?: { [id: string]: { values: { v: unknown }[] } } } } = { window: {} };
   vm.createContext(ctx);
   vm.runInContext(readFileSync(path.join(here, "../../../../public/app/ui/lists.js"), "utf8"), ctx);
+  assert.ok(ctx.window.O01LISTS);
   return ctx.window.O01LISTS;
 })();
 const appValues = id =>
@@ -665,7 +669,7 @@ test("W4 every app list value has a vendor value or a not-searched decision, in 
 test("W4 never a value the vendor does not list: every value sent for an app list value is in the vendor's canonical list", () => {
   assert.ok(R6.LIST_MAP && R6.VENDOR_VALUES, "the route has LIST_MAP and VENDOR_VALUES");
   const V = R6.VENDOR_VALUES,
-    bad = [];
+    bad: string[] = [];
   for (const id of ["level", "func", "csize", "ind"])
     for (const v of appValues(id)) {
       const t = termsIn(R6.buildQuery({ ...BASE6, fields: { [id]: { inc: [v], exc: [v] } } }));
@@ -855,10 +859,11 @@ const B8 = {
   yearsMin: null
 };
 const wildIn = q => {
-  const out = [];
+  const out: [string, unknown][] = [];
   JSON.stringify(q, (k, v) => {
     if (v && typeof v === "object" && v.wildcard)
-      for (const [f, x] of Object.entries(v.wildcard)) out.push([f, typeof x === "string" ? x : x && x.value]);
+      for (const [f, x] of Object.entries(v.wildcard))
+        out.push([f, typeof x === "string" ? x : x && typeof x === "object" ? Reflect.get(x, "value") : x]);
     return v;
   });
   return out;
@@ -976,7 +981,9 @@ const B9 = {
   keywords: [],
   yearsMin: null
 };
-const STUDY = JSON.parse(readFileSync(path.join(here, "study-categories.json"), "utf8"));
+const STUDY: { categories: { [name: string]: string[] } } = JSON.parse(
+  readFileSync(path.join(here, "study-categories.json"), "utf8")
+);
 const DEGREE = JSON.parse(readFileSync(path.join(here, "degree-levels.json"), "utf8"));
 test("Z1 with fields, each title form is a phrase on job_title.text, the forms as alternatives; a left-out title is the same in must_not; no title wildcard", () => {
   const q = R6.buildQuery({
@@ -1164,8 +1171,8 @@ async function driveWiden(
 ) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "app-pdl-wd-"));
   const realFetch = globalThis.fetch;
-  const logs = [];
-  const sent = [];
+  const logs: string[] = [];
+  const sent: unknown[] = [];
   const keep = {};
   for (const k of ["log", "error", "warn", "info"]) {
     keep[k] = console[k];
@@ -1201,11 +1208,12 @@ async function driveWiden(
         throw new ApiError(c, m, f);
       }
     };
-    let out = null,
-      err = null;
+    let out: unknown = null,
+      err: ApiErrorOf | null = null;
     try {
       out = await routes[0].handler(ctx);
     } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
       err = e;
     }
     return { out, err, logs, sent };
@@ -1617,8 +1625,8 @@ const LOC_BE_FR = {
 };
 test("A3 (c) an empty fields object is refused (400) with the new message; nothing is sent", async () => {
   const { err, sent } = await driveWiden({ criteria: { fields: {} }, size: 5 });
-  assert.ok(err instanceof ApiError && err.code === "invalid", String(err && err.message));
-  assert.equal(err.message, NEW_REFUSAL);
+  assert.ok(err instanceof ApiError && err?.code === "invalid", String(err && err.message));
+  assert.equal(err?.message, NEW_REFUSAL);
   assert.equal(sent.length, 0);
 });
 
@@ -1634,30 +1642,21 @@ const prevMonth = () => {
   return d.toISOString().slice(0, 7);
 };
 const ukey = m => "@server/people-search-usage." + m;
-/* An in-memory app_state: an insert appends the record of $2 to the document of $1 (the route's one write); a select by key reads one document. */
-function usageDb(seed = {}, { failWrites = false, failAll = false } = {}) {
-  const table = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
-  const statements: string[] = [];
-  return {
-    table,
-    statements,
-    async query(sql, params = []) {
-      const s = sql.replace(/\s+/g, " ").trim().toLowerCase();
-      this.statements.push(s);
-      if (failAll) throw new Error("invented storage failure");
-      if (s.startsWith("insert into app_state")) {
-        if (failWrites) throw new Error("invented storage failure");
-        const doc = table.get(params[0]) || { records: [] };
-        doc.records = [...(doc.records || []), JSON.parse(params[1])];
-        table.set(params[0], doc);
-        return { rows: [], rowCount: 1 };
-      }
-      if (s.startsWith("select value from app_state where key = $1"))
-        return { rows: table.has(params[0]) ? [{ value: table.get(params[0]) }] : [], rowCount: 1 };
-      throw new Error("unexpected statement: " + s);
-    }
-  };
-}
+/** What the usage and search answers carry, as the tests read them. */
+type Out = {
+  month: string;
+  calls: number;
+  profiles: number;
+  last: unknown[];
+  people: { id: string }[];
+  next: number | null;
+  notSearched: unknown;
+  filtered: number;
+  leftOutBy: unknown;
+};
+const isOut = (x: unknown): x is Out => typeof x === "object" && x !== null;
+/** What a connector with searchCriteria() is asked. */
+type Ask = { page: number; criteria: { titles: string[]; fields: { [field: string]: { inc: string[] } } } };
 async function driveUsage({
   body,
   db,
@@ -1677,8 +1676,8 @@ async function driveUsage({
 }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "app-pdl-us-"));
   const realFetch = globalThis.fetch;
-  const logs = [];
-  const sent = [];
+  const logs: string[] = [];
+  const sent: unknown[] = [];
   const keep = {};
   for (const k of ["log", "error", "warn", "info"]) {
     keep[k] = console[k];
@@ -1717,11 +1716,13 @@ async function driveUsage({
         throw new ApiError(c, m, f);
       }
     };
-    let out = null,
-      err = null;
+    let out: Out | null = null,
+      err: ApiErrorOf | null = null;
     try {
-      out = await route.handler(ctx);
+      const value = await route.handler(ctx);
+      if (isOut(value)) out = value;
     } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
       err = e;
     }
     return { out, err, logs, sent };
@@ -1773,6 +1774,7 @@ test("U5 the usage route sums only the current month: last holds up to 20 record
   });
   const u = await usageOf(db);
   assert.equal(u.err, null, String(u.err && u.err.message));
+  assert.ok(u.out);
   assert.deepEqual(Object.keys(u.out).sort(), ["calls", "last", "month", "profiles"]);
   assert.equal(u.out.month, monthNow());
   assert.equal(u.out.calls, 25);
@@ -1878,7 +1880,7 @@ test("R5 the employer kind is OR'd with the title phrases: exact clause for when
 test("C2 a school alone reaches a connector with searchCriteria(); one without it refuses it as before, with no call", async () => {
   const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.ts")).href);
   const pc = await DOOR.peopleConnector({ check: false }),
-    asked = [];
+    asked: Ask[] = [];
   const body = { criteria: { fields: { school: { inc: ["Invented school of planning"] } } } };
   const plain = await driveUsage({ body, db: usageDb() });
   assert.equal(plain.err && plain.err.code, "invalid", "search() has nothing to search");
@@ -1906,7 +1908,7 @@ test("C2 a school alone reaches a connector with searchCriteria(); one without i
 test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSearched, filtered and leftOutBy reach the answer; without it, search() and no new key", async () => {
   const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.ts")).href);
   const pc = await DOOR.peopleConnector({ check: false }),
-    asked = [];
+    asked: Ask[] = [];
   const P = {
     id: "pc-inv-1",
     name: "Saskia Ondervel",
@@ -1920,6 +1922,7 @@ test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSea
   };
   const plain = await driveUsage({ body: UBODY, db: usageDb() });
   assert.equal(plain.err, null, String(plain.err && plain.err.message));
+  assert.ok(plain.out);
   assert.equal("notSearched" in plain.out || "filtered" in plain.out || "leftOutBy" in plain.out, false);
   DOOR.forgetConnectorCalls();
   const LEFT = [{ label: "Locations: Ghent", notMet: 3, notShown: 1 }];
@@ -1937,6 +1940,7 @@ test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSea
   try {
     const r = await driveUsage({ body: UBODY, db: usageDb() });
     assert.equal(r.err, null, String(r.err && r.err.message));
+    assert.ok(r.out);
     assert.deepEqual(
       [r.out.people.map(p => p.id), r.out.next, r.out.notSearched, r.out.filtered, r.out.leftOutBy],
       [["pc-inv-1"], 2, [{ id: "comp", label: "Companies", values: ["Brivane"], reason: "no filter" }], 4, LEFT]

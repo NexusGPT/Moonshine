@@ -8,7 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { scripts } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const { scripts }: { scripts: { [name: string]: string } } = JSON.parse(
+  readFileSync(path.join(ROOT, "package.json"), "utf8")
+);
 
 test("pnpm run up runs the one-command start", () => {
   assert.equal(scripts.up, "node scripts/up.ts");

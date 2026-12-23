@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { createReview, propose } from "./calib-review.js";
+import type { CalibReviewRecord } from "./calib-review.js";
 import { el } from "../../../server/page-of.ts";
 
 const criteria = [
@@ -34,11 +35,11 @@ test("rounding a proposal preserves the total and leaves unused criteria out", (
   );
 });
 
-function session(ids, reviews = []) {
+function session(ids, reviews: CalibReviewRecord[] = []) {
   const dom = new JSDOM("<main></main>");
   const root = el(dom.window.document, "main");
   root.scrollIntoView = () => {};
-  const writes = [];
+  const writes: { records: CalibReviewRecord[]; weights: { [criterionId: string]: number } | null }[] = [];
   const ctl = createReview(
     {
       people: ids.map(id => ({ id, scores: {} })),
@@ -113,7 +114,7 @@ test("one person is enough and undo restores the verdict and reasons", () => {
   click("reason");
   click("save");
   click("undo");
-  assert.deepEqual(writes.at(-1).records, []);
+  assert.deepEqual(writes.at(-1)?.records, []);
   for (const action of ["yes", "reason"])
     assert.equal(el(root, `[data-review="${action}"]`).getAttribute("aria-pressed"), "true");
 });

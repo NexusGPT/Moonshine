@@ -8,6 +8,13 @@ export type Link = { data: { id: string; type: string } | null };
 /** The relationships of a resource row; a row may hold no mainManager at all. */
 export type Relationships = { mainManager?: Link; hrManager: Link; agency: Link; pole: Link };
 
+const relationshipsOf = (manager: string | null): Relationships => ({
+  mainManager: { data: manager === null ? null : { id: manager, type: "resource" } },
+  hrManager: { data: null },
+  agency: { data: { id: "1", type: "agency" } },
+  pole: { data: null }
+});
+
 /** One resource row of the shape; `manager` is a CRM id or null (no mainManager relationship data). */
 export const teamRow = (id, firstName, lastName, typeOf, manager, extra = {}) => ({
   id,
@@ -28,12 +35,7 @@ export const teamRow = (id, firstName, lastName, typeOf, manager, extra = {}) =>
     phone2: "",
     ...extra
   },
-  relationships: {
-    mainManager: { data: manager === null ? null : { id: manager, type: "resource" } },
-    hrManager: { data: null },
-    agency: { data: { id: "1", type: "agency" } },
-    pole: { data: null }
-  } satisfies Relationships
+  relationships: relationshipsOf(manager)
 });
 
 /** 120 invented members (type 2, three pages of 50), 4 senior members (type 8) and 2 directors (type 3).
@@ -57,12 +59,12 @@ export function teamFixtures() {
   return { 2: members, 8: seniors, 3: directors };
 }
 
-export function startFakeTeam(byType = teamFixtures()) {
-  const calls = [];
+export function startFakeTeam(byType: { [type: string]: ReturnType<typeof teamRow>[] } = teamFixtures()) {
+  const calls: { action: string; input: { resourceTypes?: number; maxResults?: number; page?: number } }[] = [];
   const state: { fail: Error | { errors: { status: string; title?: string; detail?: string }[] } | null } = {
     fail: null
   };
-  async function execute(action, input = {}) {
+  async function execute(action, input: { resourceTypes?: number; maxResults?: number; page?: number } = {}) {
     calls.push({ action, input: structuredClone(input) });
     if (state.fail !== null) {
       const f = state.fail;
@@ -71,7 +73,7 @@ export function startFakeTeam(byType = teamFixtures()) {
       return f;
     }
     if (action !== "searchResources") return { errors: [{ status: "400", title: "unknown action" }] };
-    const rows = byType[input.resourceTypes] ?? [];
+    const rows = byType[String(input.resourceTypes)] ?? [];
     const size = Number(input.maxResults) || 30;
     const page = Number(input.page) || 1;
     return {

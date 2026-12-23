@@ -22,10 +22,17 @@ writeFileSync(wrongPubFile, FAKE_KEY + "\n");
 const NO_FILE = path.join(dir, "missing.key");
 const SENT = "Claims managers in Antwerp with 8 years in rail, FIDIC, Dutch";
 
+type Body = {
+  product_id: string;
+  data: { identified_params: unknown };
+  meta: { session_id: string; language: string };
+};
+type Call = { path: string; auth: string; body: Body };
+type Failure = { code?: string; message: string } | null;
 const res = (status, json) => ({ status, text: async () => JSON.stringify(json) });
 /** A client over a fake fetch: { client, calls: [{ path, auth, body }] }. */
 function fake(env, answer) {
-  const calls = [];
+  const calls: Call[] = [];
   const fetch = async (u, o) => {
     const p = new URL(u).pathname;
     calls.push({ path: p, auth: o.headers.authorization, body: JSON.parse(o.body) });
@@ -85,7 +92,7 @@ test("a refused public key: refused, one call, the key in no text and no log", a
   const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, () =>
     res(401, { error: { code: "INVALID_KEY", message: "bad " + FAKE_PUB } })
   );
-  let e = null;
+  let e: Failure = null;
   try {
     await client.readSentence({ text: SENT });
   } catch (x) {
@@ -95,7 +102,7 @@ test("a refused public key: refused, one call, the key in no text and no log", a
   }
   assert.equal(e?.code, "refused");
   assert.equal(calls.length, 1);
-  assert.ok(!e.message.includes(FAKE_PUB));
+  assert.ok(!e?.message.includes(FAKE_PUB));
   assert.ok(logs.length > 0 && logs.every(l => !l.includes(FAKE_PUB)));
 });
 
@@ -112,7 +119,7 @@ test("a failure whose text echoes the key: unavailable, the key scrubbed", async
       throw new Error("connect failed for " + FAKE_KEY);
     }
   });
-  let e = null;
+  let e: Failure = null;
   try {
     await client.readSentence({ text: SENT });
   } catch (x) {
@@ -121,7 +128,7 @@ test("a failure whose text echoes the key: unavailable, the key scrubbed", async
     console.error = err;
   }
   assert.equal(e?.code, "unavailable");
-  assert.ok(!e.message.includes(FAKE_KEY) && e.message.includes("[key]"), e.message);
+  assert.ok(!e?.message.includes(FAKE_KEY) && e?.message.includes("[key]"), e?.message);
   assert.equal(TIMEOUT_MS, 4000);
 });
 
@@ -186,7 +193,7 @@ test("a session that is not a UUID and a language that is not a locale are not f
 test("a text over 500 characters or not a text: invalid, no call", async () => {
   const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, ok);
   for (const text of ["x".repeat(501), 7, "   "]) {
-    let e = null;
+    let e: Failure = null;
     try {
       await client.readSentence({ text });
     } catch (x) {

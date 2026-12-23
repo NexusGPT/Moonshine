@@ -269,7 +269,7 @@ test("a connector without searchCriteria() is asked through search() with the qu
     "the same answer as search() of the query"
   );
   assert.equal(D.connectorCalls("fixture", "search"), 2);
-  const asked = [];
+  const asked: unknown[] = [];
   const withIt = {
     ...c,
     connector: {

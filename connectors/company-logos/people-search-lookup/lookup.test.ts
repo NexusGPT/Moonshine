@@ -31,7 +31,7 @@ after(() => {
 
 /** A stand-in tool: answers from a table of action -> (input) -> vendor reply, and keeps every call. */
 function standIn(table) {
-  const calls = [];
+  const calls: { action: string; input: unknown }[] = [];
   const execute = async ({ action, input }) => {
     calls.push({ action, input });
     return table[action](input);

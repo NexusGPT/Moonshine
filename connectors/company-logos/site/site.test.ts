@@ -9,15 +9,17 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
+import type { HttpsAnswer } from "./lib/reader.ts";
 import { portOf } from "../../../server/port-of.ts";
 
-let site = {};
+type Loaded<T> = Partial<T> & { importError?: string };
+let site: Loaded<typeof import("./index.ts")> = {};
 try {
   site = await import("./index.ts");
 } catch (e) {
   site = { importError: String(e?.message ?? e) };
 }
-let reader = {};
+let reader: Loaded<typeof import("./lib/reader.ts")> = {};
 try {
   reader = await import("./lib/reader.ts");
 } catch (e) {
@@ -64,22 +66,24 @@ const stub = http.createServer((req, res) => {
 let port;
 /** The reader's one request, carried to the stub: same answer shape as the real transport. */
 const stubGet = (url, { maxBytes, accept }) =>
-  new Promise((resolve, reject) => {
+  new Promise<HttpsAnswer>((resolve, reject) => {
     const u = new URL(url);
     const req = http.get(
       { host: "127.0.0.1", port, path: u.pathname + u.search, headers: { host: u.host, accept } },
       res => {
-        const chunks = [];
+        const chunks: Buffer[] = [];
         let size = 0;
         res.on("data", c => {
           chunks.push(c);
           size += c.length;
           if (size > maxBytes) {
             res.destroy();
-            resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) });
+            resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) });
           }
         });
-        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on("end", () =>
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) })
+        );
       }
     );
     req.on("error", reject);
@@ -98,6 +102,7 @@ beforeEach(() => {
   asked = [];
   dns = {};
   assert.equal(typeof site.makeSite, "function", `index.ts exports makeSite: ${site.importError ?? "missing"}`);
+  assert.ok(site.makeSite);
   c = site.makeSite({ get: stubGet, lookup: fakeLookup });
 });
 
@@ -242,11 +247,12 @@ test("a redirect to a host that is not public is not followed", async () => {
 
 test("the connection's own lookup refuses a private address (the address connected to is the one checked)", async () => {
   assert.equal(typeof reader.checkedLookup, "function", reader.importError);
+  assert.ok(reader.checkedLookup && reader.isPublicAddress);
   const look = reader.checkedLookup(async () => [{ address: "127.0.0.1", family: 4 }]);
-  const err = await new Promise(r => look("brivane.com", {}, e => r(e)));
+  const err = await new Promise<Error | null>(r => look("brivane.com", {}, e => r(e)));
   assert.match(String(err?.message), /not public/);
   const ok = reader.checkedLookup(async () => [{ address: "84.17.40.12", family: 4 }]);
-  const addr = await new Promise(r => ok("brivane.com", {}, (e, a) => r(e ?? a)));
+  const addr = await new Promise<unknown>(r => ok("brivane.com", {}, (e, a) => r(e ?? a)));
   assert.equal(addr, "84.17.40.12");
   for (const a of ["10.1.2.3", "172.16.0.1", "169.254.1.1", "100.64.0.1", "::ffff:127.0.0.1", "fe80::1", "fd00::1"])
     assert.equal(reader.isPublicAddress(a), false, a);
@@ -272,6 +278,7 @@ test("a wrong input throws ConnectorError invalid; connect.test answers connecte
   await assert.rejects(() => c.find({ company: "Brivane", site: 7 }), { code: "invalid" });
   assert.deepEqual(await c.connect.test({}), { state: "connected" });
   assert.equal(typeof site.default, "function");
-  const made = await site.default({ env: {} });
+  assert.ok(site.default);
+  const made = site.default();
   assert.ok(made.label && typeof made.find === "function");
 });

@@ -19,7 +19,7 @@ import { startHarness, CONFIGURED, KEY, SECRET } from "./_harness.ts";
 let h;
 const LENA = "member-lena";
 const lenaRec = "conn-member-lena-rec";
-const count = async (sql, p = []) => (await h.rows(sql, p))[0].n;
+const count = async (sql, p: string[] = []) => (await h.rows(sql, p))[0].n;
 const events = id => count("select count(*)::int as n from connection_event where connection_id = $1", [id]);
 
 /** Lena's three rows on the double's invented accounts, connected, not sample. */
@@ -410,7 +410,7 @@ describe("api-connections", () => {
         assert.fail("the first round never started a read");
       }
       // Bounded: a second round that claimed the held accounts would wait on the same gate.
-      const stuck = new Promise(r => {
+      const stuck = new Promise<{ lastClaimed: number | string }>(r => {
         setTimeout(() => r({ lastClaimed: "still testing accounts after 3 s" }), 3000).unref();
       });
       const second = await Promise.race([job.runOnce(), stuck]);

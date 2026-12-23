@@ -192,7 +192,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     ])
       if (n != null) await expect(page.locator(`.o01fc[data-s-step="${i}"] .num`).first(), m).toHaveText(String(n));
   };
-  let csv = null;
+  let csv: string[] | null = null;
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.

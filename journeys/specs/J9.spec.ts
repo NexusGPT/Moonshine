@@ -157,8 +157,8 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   const usageNow = async () =>
     await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key");
   let runsBefore = 0;
-  let usageBefore = [];
-  let newPeople = []; // [{ name }] read from the search table at J9#8
+  let usageBefore: Awaited<ReturnType<typeof usageNow>> = [];
+  let newPeople: { name: string }[] = []; // [{ name }] read from the search table at J9#8
   const closeSheet = async M => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".o01sheet"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
@@ -301,7 +301,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     expect(total, M).toBeGreaterThanOrEqual(3);
     await expect(sel(page, "results:stop").first(), M).toBeVisible();
     await expect(sel(page, "results:count").first(), M).toContainText("3"); // 3 rows read
-    await app.restart();
+    await app.restart?.();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // ends by itself
     await expect(sel(page, "results:person"), M).toHaveCount(total);
     const names = (await sel(page, "results:person").locator("b.nm .e").allInnerTexts()).map(t => t.trim()); // the name cell (the row's first line is the avatar's initials)

@@ -283,8 +283,9 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
   /** Waits until the page's store has written every change it holds (store.js groups the writes 0.4 s after the last change). */
   const written = () => page.evaluate(() => window.moonshine.AppStore.flush());
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  type Doc = { id?: string; need?: string; mine?: boolean; critOK?: { by?: string; at?: string } };
   const deepFind = (doc, test2) => {
-    const out = [];
+    const out: Doc[] = [];
     const walk = o => {
       if (o && typeof o === "object") {
         if (test2(o)) out.push(o);
@@ -418,9 +419,9 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
   });
 
   /* from here the same database is served by an app with an AI: the runner's stand-in, which counts what it is asked */
-  let ai = null,
-    root = null;
-  const asked = () => ai.calls().filter(c => (c.step ?? c.note?.step) === "judge-profile").length;
+  let ai: Awaited<ReturnType<typeof app.standIn.ai>> | null = null,
+    root = "";
+  const asked = () => ai?.calls().filter(c => (c.step ?? c.note?.step) === "judge-profile").length;
 
   await step("J12#8", async () => {
     const m = M("every person read once, the one who fails a must-have last");

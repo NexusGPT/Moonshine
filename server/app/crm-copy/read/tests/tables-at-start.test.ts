@@ -200,7 +200,7 @@ test("T-tables the server started with NO database (allowed only under the test 
 });
 
 test("T-tables the server started with a database that NEVER answers does not listen: it stops with a plain message and a non-zero exit (never listens with no database step applied)", async () => {
-  const sockets = new Set();
+  const sockets = new Set<import("node:net").Socket>();
   const silent = net.createServer(sock => {
     sockets.add(sock);
   }); /* accepts, never answers: the connect waits its 5 s timeout */

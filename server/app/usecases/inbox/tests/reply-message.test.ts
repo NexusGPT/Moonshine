@@ -37,11 +37,11 @@ function rows({
     messages: new Map()
   };
   function query<R>(sql: string, p?: unknown[]): Promise<Rows<R>>;
-  async function query(sql: string, p: string[] = []): Promise<{ rows?: object[]; rowCount?: number }> {
+  async function query(sql: string, p: unknown[] = []): Promise<{ rows?: unknown[]; rowCount?: number }> {
     const s = sql.replace(/\s+/g, " ").trim();
     if (s.startsWith("select to_regclass")) return { rows: [{ crm: true }] };
     if (s.startsWith("select t.id, t.status, t.sample, t.connection_id")) {
-      const th = t.threads.get(p[0]);
+      const th = t.threads.get(String(p[0]));
       if (!th) return { rows: [] };
       const c = t.connections.get(th.connectionId);
       assert.ok(c, "the thread's connection");
@@ -54,7 +54,7 @@ function rows({
             connectionId: th.connectionId,
             memberId: c.memberId,
             accountId: c.providerAccountId,
-            kept: t.state.get(p[1]) ?? null,
+            kept: t.state.get(String(p[1])) ?? null,
             rule: null,
             saidNo: null,
             crmDoNotContact: false,
@@ -69,7 +69,7 @@ function rows({
       return { rows: [{ id: p[0] }] };
     }
     if (s.startsWith("insert into app_state")) {
-      t.state.set(p[0], JSON.parse(p[1]));
+      t.state.set(String(p[0]), JSON.parse(String(p[1])));
       return { rowCount: 1 };
     }
     throw new Error(`a statement the stand-in does not know: ${s.slice(0, 60)}`);

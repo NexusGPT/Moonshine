@@ -27,6 +27,16 @@ const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
 const PASSWORD = "Invented-pass-8830!";
 let adminUrl, name, db, raw, server, base, local, lead, teamId;
 
+const EMPTY: Body = { data: { members: [] }, teamId: "", changes: [], error: { message: "" } };
+type Member = { name: string; role: string; memberId: string };
+/** What the routes answer, as the tests read it. */
+type Body = {
+  data: { members: Member[] };
+  teamId: string;
+  once?: { code?: string };
+  changes: { id: string; record: string; field: string; before: unknown; after: unknown }[];
+  error: { message: string };
+};
 async function call(
   method: string,
   p: string,
@@ -37,11 +47,11 @@ async function call(
   if (body) h["content-type"] = "application/json";
   const r = await fetch(base + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null;
+  let json: Body;
   try {
     json = JSON.parse(text);
   } catch {
-    json = text;
+    json = { ...EMPTY, error: { message: text } };
   }
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie() };
 }
@@ -78,8 +88,8 @@ before(async () => {
   db = createDatabase({ connectionString: u.toString(), applicationName: "team-list-test" });
   raw = new pg.Client({ connectionString: u.toString() });
   await raw.connect();
-  let handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  let handleApi: ReturnType<typeof createRequestHandler> | undefined;
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${portOf(server)}`;
   local = createLocal({

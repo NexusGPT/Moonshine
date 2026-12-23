@@ -9,7 +9,7 @@ import { mapPerson } from "../routes/v3/people-search.ts";
 import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.ts";
 
 let S;
-const rows = async (sql, p = []) => (await S.db.query(sql, p)).rows;
+const rows = async (sql, p: unknown[] = []) => (await S.db.query(sql, p)).rows;
 const person = async key => (await rows("select * from found_person where key = $1", [key]))[0];
 
 describe("found store", () => {

@@ -88,7 +88,7 @@ describe("api-inbox", () => {
   });
 
   it("an incoming message writes thread, message and source once, publishes one event; a repeat writes nothing", async () => {
-    const events = [];
+    const events: { to: string; event: string; payload: { id: string } }[] = [];
     const ports = { db: s.db, publish: (to, ev) => events.push({ to, ...ev }) };
     const before = {
       thread: await count(s.db, "thread"),

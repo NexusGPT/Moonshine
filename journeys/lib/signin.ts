@@ -71,13 +71,21 @@ const baseOf = (page, fallback) => {
   return fallback;
 };
 
+type Answer = {
+  message?: string;
+  code?: string;
+  data?: { team?: { id?: string } };
+  error?: { message?: string; code?: string };
+  once?: { code?: string };
+};
+
 async function post(request, base, path, body) {
   const r = await request.post(`${base}${path}`, {
     data: body,
     headers: { origin: base, "content-type": "application/json" },
     failOnStatusCode: false
   });
-  let json = null;
+  let json: Answer | null = null;
   try {
     json = await r.json();
   } catch {
@@ -95,7 +103,7 @@ async function inviteByFirstAccount(base, who) {
       headers: { origin: base, "content-type": "application/json", ...(cookie ? { cookie } : {}) },
       body: body ? JSON.stringify(body) : undefined
     });
-    let json = null;
+    let json: Answer | null = null;
     try {
       json = await r.json();
     } catch {

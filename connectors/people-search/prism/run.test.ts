@@ -573,8 +573,8 @@ test("the similar cost estimate refuses more places than a run takes, with the r
     countries: ["Belgium", "France", "Spain", "Italy", "Germany", "Austria"],
     towns: ["Ghent", "Lyon", "Bilbao", "Turin", "Bonn"]
   };
-  let runWords = null,
-    estimateWords = null;
+  let runWords: string | null = null,
+    estimateWords: string | null = null;
   try {
     await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter });
   } catch (e) {

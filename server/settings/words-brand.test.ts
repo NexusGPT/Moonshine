@@ -11,7 +11,10 @@ import { el } from "../page-of.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
-const APP = {
+const APP: {
+  brand: { name: string; logo: null; colour: string; chart?: string };
+  words: { roles: { recruiter: string; lead: string }; stages: string[] };
+} = {
   brand: { name: "Test Agency", logo: null, colour: "#336699" },
   words: {
     roles: { recruiter: "Invented recruiter word", lead: "Invented lead word" },

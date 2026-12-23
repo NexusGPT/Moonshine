@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
 function team(fetch) {
   const matchMedia = () => ({ matches: false, addEventListener() {} });
-  const win = {
+  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown } } = {
     APPSERVICE: {
       networkHead: "The network",
       emailHead: "E-mail",
@@ -38,11 +38,12 @@ function team(fetch) {
       fetch
     })
   );
+  assert.ok(win.O01TEAM);
   return win.O01TEAM;
 }
 
 test("a member connected through the messaging connector's own sign-in reads Connected; one the read does not name stays as it was", async () => {
-  const asked = [],
+  const asked: string[] = [],
     T = team(async url => {
       asked.push(url);
       return {

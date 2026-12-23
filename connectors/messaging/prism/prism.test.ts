@@ -29,6 +29,7 @@ const ACC = (id: string, status = "active") => ({
 });
 
 /** A request as the stand-in saw it: the body and the answers are JSON of any shape. */
+type Steps = import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"startCampaign">["steps"];
 export type Asked = {
   method: string;
   path: string;
@@ -515,10 +516,7 @@ test("campaigns: one request each; a role or a campaign carries the caller's own
     mustHaves: ["Invented must-have"],
     key: "invented-role-key-n1"
   };
-  const steps: import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"startCampaign">["steps"] = [
-    { type: "invitation" },
-    { type: "message", text: "Invented hello.", delayHours: 24 }
-  ];
+  const steps: Steps = [{ type: "invitation" }, { type: "message", text: "Invented hello.", delayHours: 24 }];
   assert.deepEqual(await c.ensureClient({ name: "Invented Client" }), { id: "cli_1" });
   assert.deepEqual(await c.ensureRole(role), { id: "rol_1" });
   await c.ensureRole(role);
@@ -633,9 +631,7 @@ test("campaigns obey the live switch: off, a start, a fill and a resume ask noth
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "PATCH /campaigns/cmp_1": c => [200, { id: "cmp_1", status: c.body.status }]
   });
-  const steps: import("../../../server/connectors/contracts/messaging.ts").MessagingInput<"startCampaign">["steps"] = [
-    { type: "message", text: "Invented hello.", delayHours: 0 }
-  ];
+  const steps: Steps = [{ type: "message", text: "Invented hello.", delayHours: 0 }];
   for (const v of [undefined, "", "1", "true"]) {
     const e = env();
     if (v !== undefined) e[LIVE_VAR] = v;

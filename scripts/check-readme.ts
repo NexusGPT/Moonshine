@@ -141,7 +141,7 @@ const looksLikePath = (s: string) =>
   !/^[a-z]+:\/\//i.test(s) &&
   !s.startsWith("#") &&
   (/\//.test(s) || /^[\w.-]+\.(md|ts|mjs|js|json|yaml|yml|html|png|jpg|txt)$/.test(s) || /^(LICENSE|VERSION)$/.test(s));
-const paths = new Set();
+const paths = new Set<string>();
 for (const m of proseText.matchAll(/\]\(([^)\s]+)\)/g)) if (looksLikePath(m[1]) || /\.\w+$/.test(m[1])) paths.add(m[1]);
 for (const m of proseText.matchAll(/`([^`\n]+)`/g)) {
   const s = m[1].trim();
@@ -169,7 +169,7 @@ const globRe = (g: string) =>
         .join(".*") +
       "$"
   );
-const pictures = new Set();
+const pictures = new Set<string>();
 for (const m of proseText.matchAll(/<img[^>]*\bsrc="([^"]+)"/g)) pictures.add(m[1]);
 for (const m of proseText.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) pictures.add(m[1]);
 for (const p of pictures) {

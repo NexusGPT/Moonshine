@@ -28,22 +28,22 @@ function tables(rows: ConnectionRow[] = []) {
   const events: { connectionId: string; kind: string }[] = [];
   const state: Map<string, { [key: string]: unknown }> = new Map();
   function query<R>(sql: string, p?: unknown[]): Promise<Rows<R>>;
-  async function query(sql: string, p: string[] = []): Promise<{ rows?: object[]; rowCount?: number }> {
+  async function query(sql: string, p: unknown[] = []): Promise<{ rows?: unknown[]; rowCount?: number }> {
     if (sql.trimStart().startsWith("create table if not exists app_state")) return { rows: [] };
     if (sql.startsWith("select value, updated_at::text as at from app_state where key"))
-      return { rows: state.has(p[0]) ? [{ value: structuredClone(state.get(p[0])), at: "x" }] : [] };
+      return { rows: state.has(String(p[0])) ? [{ value: structuredClone(state.get(String(p[0]))), at: "x" }] : [] };
     if (sql.startsWith("insert into app_state")) {
       state.set(
-        p[0],
+        String(p[0]),
         /app_state\.value \|\| excluded\.value/.test(sql)
-          ? { ...state.get(p[0]), ...JSON.parse(p[1]) }
-          : JSON.parse(p[1])
+          ? { ...state.get(String(p[0])), ...JSON.parse(String(p[1])) }
+          : JSON.parse(String(p[1]))
       );
       return { rowCount: 1 };
     }
     if (sql.startsWith("update app_state set value = value - $2::text")) {
-      const v = state.get(p[0]);
-      if (v) delete v[p[1]];
+      const v = state.get(String(p[0]));
+      if (v) delete v[String(p[1])];
       return { rowCount: v ? 1 : 0 };
     }
     if (sql.startsWith("select * from connection where provider_account_id"))
@@ -54,10 +54,10 @@ function tables(rows: ConnectionRow[] = []) {
       return { rows: rows.filter(r => r.id === p[0]).map(r => ({ ...r })) };
     if (sql.startsWith("insert into connection (")) {
       const r: ConnectionRow = {
-        id: p[0],
-        memberId: p[1],
-        provider: p[2],
-        product: p[3],
+        id: String(p[0]),
+        memberId: String(p[1]),
+        provider: String(p[2]),
+        product: String(p[3]),
         messagingAccountId: null,
         state: "not connected"
       };
@@ -71,7 +71,7 @@ function tables(rows: ConnectionRow[] = []) {
       return { rowCount: 1 };
     }
     if (sql.startsWith("insert into connection_event")) {
-      events.push({ connectionId: p[1], kind: p[2] });
+      events.push({ connectionId: String(p[1]), kind: String(p[2]) });
       return { rowCount: 1 };
     }
     throw new Error(`a statement the stand-in does not know: ${sql}`);
@@ -104,7 +104,8 @@ const unipile = {
     throw new Error("Unipile was asked");
   }
 };
-const ports = (c, published = []) => ({
+type Published = [string, { payload: { state?: string } }][];
+const ports = (c, published: Published = []) => ({
   unipile,
   publish: (to, ev) => published.push([to, ev]),
   messaging: async () => c,
@@ -113,7 +114,7 @@ const ports = (c, published = []) => ({
 
 test("a first LinkedIn sign-in: the connector's link with no Unipile variable and no callback; once used, the row holds the account and is connected", async () => {
   const db = tables(),
-    published = [];
+    published: Published = [];
   const c = connector([
     { state: "pending", accountId: null },
     new ConnectorError("unavailable"),
@@ -178,12 +179,12 @@ test("the link is read until it expires, never after", async () => {
 });
 
 /* a server that stops while the member signs in: the watch of the link never reads it */
-const restart = (c, published = []) => ({ ...ports(c, published), wait: () => new Promise(() => {}) });
+const restart = (c, published: Published = []) => ({ ...ports(c, published), wait: () => new Promise(() => {}) });
 const row = db => db.rows.map(x => [x.memberId, x.state, x.messagingAccountId]);
 
 test("a restart mid-sign-in: the link is kept on the server, and the events job's next run reads it and connects the member", async () => {
   const db = tables(),
-    published = [];
+    published: Published = [];
   const r = await requestSignIn(
     db,
     { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", now: NOW, env: {} },

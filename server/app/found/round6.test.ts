@@ -47,7 +47,7 @@ const ENV = [
   "CRM_RELAY_BASE_URL",
   "CRM_RELAY_KEY_FILE"
 ];
-const saved = {};
+const saved: { [name: string]: string | undefined } = {};
 const ROUTES = [...PS.routes, ...RUN.routes, ...PF.routes, ...SIM.routes];
 const call = async (method, p, body, { params = {}, query = "", on = db } = {}) => {
   const r = ROUTES.find(x => x.method === method && x.path === p);

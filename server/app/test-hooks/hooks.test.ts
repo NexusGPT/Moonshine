@@ -17,7 +17,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
 
 async function probe() {
-  const out = { loaded: {} };
+  const out: {
+    loaded: Record<string, true | string>;
+    forwarded?: Record<string, number | string>;
+    [key: string]: unknown;
+  } = {
+    loaded: {}
+  };
   const load = async (name, rel) => {
     try {
       const m = await import(pathToFileURL(path.join(HERE, rel)).href);
@@ -80,9 +86,10 @@ async function probe() {
   out.after = await ask("127.0.0.1", "GET", "/api/test-hooks");
   out.job = await ask("127.0.0.1", "POST", "/api/test-hooks/jobs/invented-job/run");
   out.noJob = await ask("127.0.0.1", "POST", "/api/test-hooks/jobs/invented-missing/run");
-  out.journalAll = await ask("127.0.0.1", "GET", "/api/test-hooks/journal?kind=messaging");
+  const journalAll = await ask("127.0.0.1", "GET", "/api/test-hooks/journal?kind=messaging");
+  out.journalAll = journalAll;
   out.journalOutside = await ask("127.0.0.1", "GET", "/api/test-hooks/journal?kind=messaging&outside=1");
-  const lastSeq = out.journalAll.body?.seq ?? 0;
+  const lastSeq = journalAll.body?.seq ?? 0;
   out.journalSince = await ask("127.0.0.1", "GET", `/api/test-hooks/journal?kind=messaging&since=${lastSeq}`);
   out.journalCrm = await ask("127.0.0.1", "GET", "/api/test-hooks/journal?kind=crm");
   await ask("127.0.0.1", "POST", "/api/test-hooks/clock", { now: null });

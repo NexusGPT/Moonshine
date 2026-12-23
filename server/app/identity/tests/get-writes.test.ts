@@ -65,7 +65,7 @@ export const MOVED = new Map([
 const WRITE = /\binsert\s+into\b|\bupdate\s+\w+\s+set\b|\bdelete\s+from\b|\bcreate\s+table\b|\.transaction\(/i;
 const files = d => {
   const o: string[] = [];
-  let n = [];
+  let n: string[] = [];
   try {
     n = readdirSync(d);
   } catch {
@@ -89,8 +89,8 @@ const importsOf = f =>
     .filter(p => existsSync(p));
 
 test("every GET route in a file that writes is read and decided; no moved GET is back", async () => {
-  const gets = [];
-  const flagged = [];
+  const gets: string[] = [];
+  const flagged: string[] = [];
   for (const f of DEFAULT_ROUTE_ROOTS.flatMap(files)) {
     let mod;
     try {

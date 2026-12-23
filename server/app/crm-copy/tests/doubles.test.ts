@@ -4,6 +4,7 @@
 // address or a recruiter's decision. Invented people only: every name, mail and address below is made up (the domains end in .invalid).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import type { Rows } from "../../db/database.ts";
 import { makeScratch, captureConsole, loadEngine } from "./scratch-db.ts";
 import { ensureCrmCopy } from "../schema.ts";
 import { nameSearchOf } from "../map-person.ts";
@@ -13,6 +14,14 @@ import { found, links, resultOf } from "./_doubles.ts";
 
 const D = await loadEngine("doubles.ts");
 const cap = captureConsole();
+type Key = { key: string };
+type PersonArgs = {
+  linkedin?: string | null;
+  mails?: string[];
+  jobs?: { company: string; end?: string | null }[];
+  removed?: boolean;
+  updated?: string;
+};
 let scratch: import("./scratch-db.ts").Scratch;
 let db: import("../schema.ts").Database;
 after(async () => {
@@ -32,19 +41,7 @@ async function plant(
   id: string,
   first: string,
   last: string,
-  {
-    linkedin = null,
-    mails = [],
-    jobs = [],
-    removed = false,
-    updated = "2026-11-01T10:00:00Z"
-  }: {
-    linkedin?: string | null;
-    mails?: string[];
-    jobs?: { company: string; end?: string | null }[];
-    removed?: boolean;
-    updated?: string;
-  } = {}
+  { linkedin = null, mails = [], jobs = [], removed = false, updated = "2026-11-01T10:00:00Z" }: PersonArgs = {}
 ) {
   const [kind, crmId] = id.split(":");
   const refs = jobs.map((j, i) => ({
@@ -572,10 +569,9 @@ test("4 a link by a shared mail is one line and waits on the list; 'two people' 
     0,
     "never proposed again"
   );
-  const { rows: decided }: import("../../db/database.ts").Rows<{ value: { decision: string; outcome: string } }> =
-    await db.query(
-      "select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'"
-    );
+  const { rows: decided }: Rows<{ value: { decision: string; outcome: string } }> = await db.query(
+    "select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'"
+  );
   const d = decided[0].value;
   assert.deepEqual([d.decision, d.outcome], ["same", "merged"]);
   assert.equal(
@@ -603,8 +599,8 @@ test("6 the list is paged and counted: total is the whole list on every page, pa
   const whole = await D.listPairs(db, { offset: 0, limit: 200 });
   const mine = whole.pairs.filter(p => p.copy.id.startsWith("candidate:93"));
   assert.equal(mine.length, 5);
-  const seen = [];
-  const sizes = [];
+  const seen: unknown[] = [];
+  const sizes: number[] = [];
   for (let offset = 0; offset < whole.total + 2; offset += 2) {
     const page = await D.listPairs(db, { offset, limit: 2 });
     assert.equal(page.total, whole.total, "total never moves");
@@ -796,9 +792,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
   const mine = cap.lines.filter(l => l.startsWith("[crm-doubles]"));
   assert.ok(mine.length >= 10, `the work logged ${mine.length} lines`);
   for (const l of mine) assert.match(l, /^\[crm-doubles\] [a-z-]+: [a-z-]+( [a-zA-Z]+=\d+)*$/, "route, code, counts");
-  const { rows }: import("../../db/database.ts").Rows<{ key: string }> = await db.query(
-    "select key from app_state where left(key, 20) = '@server/crm-doubles.'"
-  );
+  const { rows }: Rows<Key> = await db.query("select key from app_state where left(key, 20) = '@server/crm-doubles.'");
   assert.ok(rows.length > 10);
   for (const r of rows) {
     assert.match(
@@ -808,7 +802,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
     );
     for (const s of secrets) assert.ok(!r.key.toLowerCase().includes(s), `a key holds "${s}"`);
   }
-  const { rows: vals }: import("../../db/database.ts").Rows<{ t: string }> = await db.query(
+  const { rows: vals }: Rows<{ t: string }> = await db.query(
     "select value::text as t from app_state where left(key, 20) = '@server/crm-doubles.'"
   );
   for (const v of vals)

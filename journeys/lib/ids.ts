@@ -16,11 +16,15 @@ export const IDS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 const memory = new Map();
 
 /** Every range as { key, from, to }: the journeys' and the seams'. */
+type Range = { key: string; from: number; to: number };
+
 export function loadRanges(file = IDS_FILE) {
   const doc = JSON.parse(readFileSync(file, "utf8"));
-  const out = [];
-  for (const [key, r] of Object.entries(doc.ranges ?? {})) out.push({ key, from: r.from, to: r.to });
-  for (const [name, r] of Object.entries(doc.seams ?? {})) out.push({ key: `seam:${name}`, from: r.from, to: r.to });
+  const out: Range[] = [];
+  for (const [key, r] of Object.entries<{ from: number; to: number }>(doc.ranges ?? {}))
+    out.push({ key, from: r.from, to: r.to });
+  for (const [name, r] of Object.entries<{ from: number; to: number }>(doc.seams ?? {}))
+    out.push({ key: `seam:${name}`, from: r.from, to: r.to });
   return out;
 }
 

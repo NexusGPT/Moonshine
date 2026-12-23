@@ -11,7 +11,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
-let icon = {};
+/* setLogoConnector takes what a connector answers, however wrong: L4 hands it answers outside the contract. */
+type Icon = Partial<Omit<typeof import("./icon.ts"), "setLogoConnector">> & {
+  setLogoConnector?: (c?: {
+    label?: string;
+    find: (input: { company: string; site?: string | null }) => unknown;
+  }) => void;
+  importError?: string;
+  siteIcon?: unknown;
+  setIconDeps?: unknown;
+};
+let icon: Icon = {};
 try {
   icon = await import(pathToFileURL(path.join(here, "icon.ts")).href);
 } catch (e) {
@@ -32,16 +42,6 @@ const FAV = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.alloc(40, 2)
 ]); /* the favicon's bytes */
-let asked = [];
-/* The site connector on the fake transport (transport.get, transport.lookup); a new one for each ask, so it keeps nothing itself. */
-const transport = {};
-const siteStandIn = {
-  label: "Site connector on a fake transport (test)",
-  find: async input => {
-    asked.push({ company: input.company, site: input.site });
-    return makeSite({ get: (...a) => transport.get(...a), lookup: (...a) => transport.lookup(...a) }).find(input);
-  }
-};
 const SIGNED = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u1", "x-vibe-user-email": "member@example.test" };
 
 let calls: string[] = [];
@@ -64,6 +64,19 @@ const fakeLookup = async host => {
   return [{ address: "93.184.216.34", family: 4 }];
 };
 
+let asked: { company: string; site: string }[] = [];
+/* The site connector on the fake transport (transport.get, transport.lookup); a new one for each ask, so it keeps nothing itself. */
+const transport = { get: fakeGet, lookup: fakeLookup };
+const siteStandIn = {
+  label: "Site connector on a fake transport (test)",
+  find: async input => {
+    asked.push({ company: input.company, site: input.site });
+    return makeSite({
+      get: (...a: Parameters<typeof fakeGet>) => transport.get(...a),
+      lookup: (host: string) => transport.lookup(host)
+    }).find(input);
+  }
+};
 let server;
 let base;
 before(async () => {
@@ -85,7 +98,7 @@ beforeEach(() => {
   site = {};
   dnsMap = {};
   icon.setLogoConnector?.(siteStandIn);
-  if (typeof icon.clearIconCache === "function") icon.clearIconCache();
+  if (typeof icon.clearIconCache === "function") icon.clearIconCache?.();
 });
 
 const ask = async (domain: string, headers: { [name: string]: string } = SIGNED) => {
@@ -286,7 +299,7 @@ test("K2 a page larger than 300 KB is not read for links: the fallback is used",
 });
 
 test("K2 every request asks for 3 seconds at most and the limits of the brief", async () => {
-  const seen = [];
+  const seen: { url: string; timeoutMs?: number; maxBytes?: number }[] = [];
   transport.get = async (url, o) => {
     seen.push({ url, ...o });
     return fakeGet(url, o);
@@ -331,7 +344,7 @@ test("K3 at most 500 domains are kept, the oldest leaves first, an entry lasts o
   assert.equal(icon.CACHE_MAX, 500);
   assert.equal(icon.CACHE_MS, 86400000);
   for (let i = 0; i < 501; i++) await ask(`site-${i}.com`);
-  assert.equal(icon.cacheSize(), 500);
+  assert.equal(icon.cacheSize?.(), 500);
   calls = [];
   await ask("site-500.com");
   assert.equal(calls.length, 0);
@@ -364,7 +377,7 @@ const askCompany = async (domain: string, company: string, headers: { [name: str
 const FIXTURE_PIXEL = Buffer.from((await fixtureLogos.find({ company: "Brivane" })).picture.base64, "base64");
 
 test("L1 the route answers the picture of the fixture company-logos connector; the core itself asks no site", async () => {
-  icon.setLogoConnector(fixtureLogos);
+  icon.setLogoConnector?.(fixtureLogos);
   const r = await askCompany("brivane-invented.org", "Brivane");
   assert.equal(r.status, 200);
   assert.equal(r.type, "image/png");
@@ -373,13 +386,13 @@ test("L1 the route answers the picture of the fixture company-logos connector; t
 });
 
 test("L2 a company the connector has no picture for answers 404 with the route's own words", async () => {
-  icon.setLogoConnector(fixtureLogos);
+  icon.setLogoConnector?.(fixtureLogos);
   refused(await askCompany("nobody-invented.org", "Nobody Invented"));
 });
 
 test("L3 the connector is asked { company, site }: the company of the request, else the host; the site is the clean host", async () => {
-  const seen = [];
-  icon.setLogoConnector({
+  const seen: { company: string; site?: string | null }[] = [];
+  icon.setLogoConnector?.({
     label: "x",
     find: async input => {
       seen.push(input);
@@ -408,8 +421,8 @@ test("L4 a connector that throws, or answers outside its contract or with bytes 
     () => ({ picture: { type: "jpg", base64: PNG.toString("base64") }, via: "test" })
   ];
   for (const [i, a] of answers.entries()) {
-    icon.clearIconCache();
-    icon.setLogoConnector({ label: "x", find: async () => a() });
+    icon.clearIconCache?.();
+    icon.setLogoConnector?.({ label: "x", find: async () => a() });
     const r = await askCompany(`odd-${i}.org`, "Brivane");
     refused(r);
     assert.ok(!r.body.toString().includes("far service"), `answer ${i}`);
@@ -419,7 +432,7 @@ test("L4 a connector that throws, or answers outside its contract or with bytes 
 test("L4 a connector that throws is asked again next time; a found picture is kept for a day", async () => {
   let n = 0,
     fail = true;
-  icon.setLogoConnector({
+  icon.setLogoConnector?.({
     label: "x",
     find: async () => {
       n++;
@@ -438,7 +451,7 @@ test("L5 an SVG picture of the connector is answered as SVG in a sandbox, so a s
   const svg = Buffer.from(
     "<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'><rect width='4' height='4'/></svg>"
   );
-  icon.setLogoConnector({
+  icon.setLogoConnector?.({
     label: "x",
     find: async () => ({ picture: { type: "svg", base64: svg.toString("base64") }, via: "test" })
   });
@@ -459,7 +472,7 @@ test("L6 with no connector set, the route asks the company-logos connector the s
   forgetSettings();
   forgetConnectors();
   try {
-    icon.setLogoConnector(undefined);
+    icon.setLogoConnector?.(undefined);
     const r = await askCompany("ibervane-invented.org", "Ibervane");
     assert.equal(r.status, 200);
     assert.deepEqual(r.body, FIXTURE_PIXEL);

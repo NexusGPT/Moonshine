@@ -18,7 +18,7 @@ import { portOf } from "../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "fixtures", "whoami");
 const PATH = "/api/screens/zz-whoami";
-const servers = [];
+const servers: http.Server[] = [];
 
 async function serve(twin) {
   const router = await createAppRouter({ db: fakeDatabase(), twin, roots: [ROOT] });

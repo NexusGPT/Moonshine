@@ -25,7 +25,7 @@ export type RuleParams = [string | null, string[], string, string, boolean, stri
 let rule: (params: RuleParams) => { [column: string]: boolean } = () => ({});
 function fakeDb() {
   const rows = new Map(),
-    asked = [];
+    asked: string[] = [];
   return {
     rows,
     asked,

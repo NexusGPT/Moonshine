@@ -47,7 +47,7 @@ const ENV = [
   "CRM_RELAY_BASE_URL",
   "CRM_RELAY_KEY_FILE"
 ];
-const saved = {};
+const saved: { [name: string]: string | undefined } = {};
 const HEAD = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-wire" };
 const ROUTES = [...PS.routes, ...RUN.routes, ...PF.routes, ...SIM.routes];
 const call = async (method, p, body, { params = {}, query = "", on = db } = {}) => {

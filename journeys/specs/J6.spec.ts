@@ -283,7 +283,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
         return `${name} ${ring ? ring.textContent.trim() : "no score"}`;
       })
     );
-  let seven = [];
+  let seven: string[] = [];
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.

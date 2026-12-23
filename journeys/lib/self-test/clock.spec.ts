@@ -15,8 +15,8 @@ test("self-test L7: the app's clock and its scheduled jobs", async ({ app }) => 
     ).toBe("function");
   });
   await step("SELF#2", "sets the now the server computes next-run times from, and reads it back", async () => {
-    const set = await app.clock.set("2027-01-04T09:00:00.000Z");
-    expect(set.now, "self-test L7: the server took the time given").toBe("2027-01-04T09:00:00.000Z");
+    const set = await app.clock?.set("2027-01-04T09:00:00.000Z");
+    expect(set?.now, "self-test L7: the server took the time given").toBe("2027-01-04T09:00:00.000Z");
     const read = await (await fetch(`${app.url}/api/test-hooks`)).json();
     expect(
       Date.parse(read.now) - Date.parse("2027-01-04T09:00:00.000Z"),
@@ -30,7 +30,7 @@ test("self-test L7: the app's clock and its scheduled jobs", async ({ app }) => 
   await step("SELF#3", "runs a job the server does not have: refused with its name and the jobs it has", async () => {
     let said = "";
     try {
-      await app.clock.runJob("invented-no-such-job");
+      await app.clock?.runJob?.("invented-no-such-job");
     } catch (e) {
       said = String(e.message);
     }
@@ -38,7 +38,7 @@ test("self-test L7: the app's clock and its scheduled jobs", async ({ app }) => 
     expect(said, "self-test L7: the refusal lists the server's jobs").toMatch(/jobs the server has:/);
   });
   await step("SELF#4", "the clock is put back at the end of the test", async () => {
-    await app.clock.set(null);
+    await app.clock?.set(null);
     const read = await (await fetch(`${app.url}/api/test-hooks`)).json();
     expect(
       Math.abs(Date.parse(read.now) - Date.now()),

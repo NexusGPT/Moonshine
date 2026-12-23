@@ -18,6 +18,7 @@
      refuses connections); start() opens it again on the same address. */
 
 import { createServer } from "node:http";
+import type { Socket } from "node:net";
 import type { Json } from "../../server/connectors/contracts/_shapes.ts";
 
 export const BLOCKED_PORTS = new Set([
@@ -51,8 +52,8 @@ export async function listenLocal(server, port = 0) {
 }
 
 function readBody(req) {
-  return new Promise(resolve => {
-    const parts = [];
+  return new Promise<string>(resolve => {
+    const parts: Buffer[] = [];
     req.on("data", c => parts.push(c));
     req.on("end", () => resolve(Buffer.concat(parts).toString("utf8")));
   });
@@ -67,8 +68,16 @@ const keyOf = req => String(req.headers.authorization ?? "").replace(/^Bearer\s+
 
 /** One stand-in: a handler (req, body) -> { status, body, note }, a listener that can stop and start. */
 async function makeStandIn(kind, handle) {
-  const calls = [];
-  const sockets = new Set();
+  const calls: {
+    kind: string;
+    method?: string;
+    path: string;
+    status: number;
+    at: string;
+    step?: string;
+    note?: { step?: string };
+  }[] = [];
+  const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
     let json = null;
@@ -182,7 +191,15 @@ const listOf = (items, url, base) => {
 export const SERVICE_KINDS = ["crm", "messaging"];
 
 /** L5: a local outside service of a kind, with invented records only. */
-export async function serviceStandIn(kind, options = {}) {
+type ServiceOptions = {
+  key?: string | null;
+  people?: object[];
+  needs?: object[];
+  clients?: object[];
+  accounts?: object[];
+};
+
+export async function serviceStandIn(kind, options: ServiceOptions = {}) {
   if (kind === "crm") {
     const { key = null, people = [], needs = [], clients = [] } = options;
     return makeStandIn("crm", ({ req, url }) => {

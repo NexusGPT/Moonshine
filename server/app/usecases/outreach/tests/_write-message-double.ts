@@ -20,7 +20,7 @@ export async function startWriteMessageDouble({
   sample = false,
   output = null
 } = {}) {
-  const calls = [];
+  const calls: { step: unknown; prompt: unknown; input: { language: string }; raw: string }[] = [];
   const connector = {
     run: async ({ step, prompt, input }) => {
       calls.push({ step, prompt, input, raw: JSON.stringify({ input }) });

@@ -10,7 +10,25 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError, ERROR_STATUS } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 const PS = await import(pathToFileURL(path.join(here, "people-search.ts")).href);
 /* the route file is NEW in this round: on a commit without it, every test below fails on its first assertion, not on an import */
-let PF = null;
+/** What the route answers, as the tests read it. */
+type Full = {
+  credits?: number;
+  stored?: boolean;
+  readAt?: string | null;
+  person?: {
+    headline?: string;
+    title?: string;
+    company?: string;
+    location?: string;
+    experience: unknown[];
+    education: unknown[];
+    skills: string[];
+    languages: string[];
+  };
+  code?: string;
+  message?: string;
+};
+let PF: { routes: { method: string; path: string; handler: (ctx: object) => Promise<Full> }[] } | null = null;
 try {
   PF = await import(pathToFileURL(path.join(here, "person-full.ts")).href);
 } catch (e) {
@@ -116,7 +134,10 @@ const COPY = new Map([
   ["candidate:102", null]
 ]);
 const SIGNED = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-pf" };
-async function http(body: unknown, headers: { [name: string]: string } = SIGNED) {
+async function http(
+  body: unknown,
+  headers: { [name: string]: string } = SIGNED
+): Promise<{ status: number; json: Full }> {
   const r = PF && PF.routes.find(x => x.method === "POST" && x.path === PATH);
   assert.ok(r, "the route POST /api/v3/person/full exists");
   const ctx = {
@@ -152,7 +173,7 @@ const ENV = [
   "CRM_MODE",
   "APP_KEYS_SECRET"
 ];
-const saved = {};
+const saved: { [name: string]: string | undefined } = {};
 const realFetch = globalThis.fetch;
 before(async () => {
   for (const k of ENV) saved[k] = process.env[k];
@@ -214,6 +235,7 @@ test("G4 what the answer holds: headline, role, company, place, experience, educ
   const r = await http(body(2)),
     p = r.json.person;
   assert.equal(r.status, 200);
+  assert.ok(p);
   assert.equal(p.headline, "Invented engineer 2");
   assert.ok(p.title && p.company && p.location);
   assert.equal(p.experience.length, 3);
@@ -251,7 +273,7 @@ test("G3 stored by the search list (vendor id unknown here): found by LinkedIn h
   assert.equal(r.status, 200);
   assert.equal(calls(), 0);
   assert.equal(r.json.credits, 0);
-  assert.equal(r.json.person.headline, "Kept by a search list");
+  assert.equal(r.json.person?.headline, "Kept by a search list");
   assert.equal(r.json.readAt, "2026-12-07T10:00:00.000Z");
 });
 test("G3 two requests at the same moment: ONE paid read, one answer credits 1, the other credits 0", async () => {
@@ -278,7 +300,7 @@ test("G3 the same person asked from a search list at that moment (its claim held
   assert.equal(r.status, 200);
   assert.equal(calls(), 0);
   assert.equal(r.json.credits, 0);
-  assert.equal(r.json.person.headline, "Read by the list");
+  assert.equal(r.json.person?.headline, "Read by the list");
 });
 test("G5 the paid search switched off: a plain sentence, no call, nothing stored", async () => {
   delete process.env.APP_PDL_LIVE;
@@ -336,7 +358,7 @@ test("G1 G6 a person with no LinkedIn address: refused with no call; an address 
   assert.equal(calls(), 0);
   const b = await http(body(1, { linkedinFrom: "file" }));
   assert.equal(b.status, 422);
-  assert.match(b.json.message, /read from a file/);
+  assert.match(String(b.json.message), /read from a file/);
   assert.equal(calls(), 0);
 });
 test("G6 a signed-out caller: refused 401 with no call", async () => {
@@ -372,7 +394,7 @@ test("G2 the free look (GET): not stored -> stored false; after a read -> stored
   assert.equal(s.stored, true);
   assert.equal(s.credits, 0);
   assert.equal(s.readAt, r.json.readAt);
-  assert.equal(s.person.headline, "Invented engineer 2");
+  assert.equal(s.person?.headline, "Invented engineer 2");
   assert.equal(calls(), 1);
   assert.doesNotMatch(JSON.stringify(s), NEVER);
 });

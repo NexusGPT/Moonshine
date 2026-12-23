@@ -36,7 +36,7 @@ const LENA = { "x-app-test-person": "member-lena" };
 const JORIS = { "x-app-test-person": "member-joris" };
 const ELIA_NEED = "need-hollisant";
 const ELIA_CLIENT = "client-hollisant";
-const seen = [];
+const seen: { step: string; prompt: string; input: { [field: string]: unknown } }[] = [];
 const fixtureRunner = {
   run: async req => {
     seen.push(req);
@@ -65,7 +65,7 @@ async function call(
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
 }
-const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+const rows = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows;
 
 describe("api-need", () => {
   before(async () => {

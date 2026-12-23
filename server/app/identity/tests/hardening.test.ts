@@ -39,9 +39,25 @@ const hashCode = code =>
     .digest("hex");
 const { invitationCheck } = invitations;
 
-let handleApi = null;
-let dbUrl = null;
-const welcomeSeen: null[] =
+type Body = {
+  teamId: string;
+  undoId: string;
+  changes: { id: string }[];
+  signIn: { label: string };
+  user: { email: string; role: string };
+  data: { members: { memberId: string; invited: boolean }[] };
+  signUpCode: string | null;
+  signUpClosed: string;
+  firstAccountOpen: boolean;
+  once: { code: string; days: number };
+  error?: { code: string; message: string };
+  message: string;
+};
+type Sent = { cookie?: string | null; body?: unknown; headers?: { [name: string]: string } };
+type Wire = { status: number | undefined; text: string };
+let handleApi: ReturnType<typeof createRequestHandler> | null = null;
+let dbUrl: string | undefined;
+const welcomeSeen: Body[] =
   []; /* GET /api/welcome on the empty installation, then between the first sign-up and the first team */
 let firstCookie,
   adminUrl,
@@ -76,11 +92,7 @@ async function scratch(tag) {
   return u.toString();
 }
 
-async function call(
-  method: string,
-  p: string,
-  { cookie, body, headers = {} }: { cookie?: string | null; body?: unknown; headers?: { [name: string]: string } } = {}
-) {
+async function call(method: string, p: string, { cookie, body, headers = {} }: Sent = {}) {
   const h: { [name: string]: string } = { origin: base, ...headers };
   if (cookie) h.cookie = cookie;
   if (body) h["content-type"] = "application/json";
@@ -89,7 +101,7 @@ async function call(
   const text = await r.text();
   const ms = performance.now() - t0;
   bodies.push({ p, text });
-  let json = null;
+  let json;
   try {
     json = JSON.parse(text);
   } catch {
@@ -131,7 +143,7 @@ before(async () => {
   raw = new pg.Client({ connectionString: url });
   await raw.connect();
   handleApi = null;
-  server = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", () => ok(undefined)));
   base = `http://127.0.0.1:${portOf(server)}`;
   /* The default start: no limit setting (limits on), this machine only (no setup code). */
@@ -353,16 +365,16 @@ test("H3 not invited, an account that exists, a wrong code: one status, one sent
     exists: ["lena.lead@example.com"],
     wrongCode: ["wrong.code@example.com"]
   };
-  const seen = {};
+  const seen: Record<string, [number, Body, number]> = {};
   for (const [k, [mail]] of Object.entries(cases)) {
     const times: number[] = [];
     for (let i = 0; i < 4; i++) {
       tick(16 * 60_000);
       const r = await signUp(mail, "Some Name", "WXYZ-WXYZ-WXYZ");
       times.push(r.ms);
-      seen[k] = [r.status, r.body];
+      seen[k] = [r.status, r.body, 0];
     }
-    seen[k].push(times.sort((x, y) => x - y)[1]);
+    seen[k][2] = times.sort((x, y) => x - y)[1];
   }
   const shapes = Object.values(seen).map(([s, b]) => JSON.stringify([s, b]));
   assert.equal(new Set(shapes).size, 1, shapes.join(" | "));
@@ -597,7 +609,7 @@ test("H7 the invitation check is asked once per sign-up; 50 sign-ups at the same
   const c = createLocal({ settings: null, env: { DATABASE_URL: url, PORT: "4998" }, mayJoin: counted, now });
   try {
     assert.equal((await c.signUp({ email: "pool.lead@example.com", password: PASSWORD, name: "Pool Lead" })).ok, true);
-    const codes = [];
+    const codes: string[] = [];
     const { issueInvitationCode } = invitations;
     assert.equal(typeof issueInvitationCode, "function", "the invitation code is issued by identity/invitations.ts");
     for (let i = 0; i < 50; i++) {
@@ -613,7 +625,7 @@ test("H7 the invitation check is asked once per sign-up; 50 sign-ups at the same
       codes.map((code, i) =>
         Promise.race([
           c.signUp({ email: `pool.${i}@example.com`, password: PASSWORD, name: `Pool Person ${i}`, code }),
-          new Promise(ok => setTimeout(() => ok({ ok: false, reason: "hung" }), 60_000))
+          new Promise<{ ok: false; reason: string }>(ok => setTimeout(() => ok({ ok: false, reason: "hung" }), 60_000))
         ])
       )
     );
@@ -653,7 +665,7 @@ test("H8 the Team read marks an invitation nobody has signed up with (invited), 
 
 test("once: only add-member with an e-mail passes a part shown once; the code is in that answer and nowhere it could be read again (changes, any stored row, a log line)", async () => {
   fresh();
-  const said = [];
+  const said: string[] = [];
   const keep = { log: console.log, error: console.error, warn: console.warn, info: console.info };
   for (const k of Object.keys(keep))
     console[k] = (...a) => {
@@ -724,7 +736,7 @@ test("round 2: a failure after remove-member's commit is logged and answered in 
           }
         : Reflect.get(t, k, t)
   });
-  const said = [];
+  const said: string[] = [];
   const keepErr = console.error;
   console.error = (...a) => {
     said.push(a.map(String).join(" "));
@@ -786,12 +798,12 @@ test("round 2: one account is the member of one team only (one member row per ac
 
 test("round 2: a stranger who knows a colleague's e-mail closes it for the stranger's own address only, for 15 minutes; the colleague signs in from another address; the closed answer is the refusal itself", async () => {
   /* a second door on every interface: the stranger comes from ::1, the colleague from 127.0.0.1 (two socket addresses) */
-  const wide = http.createServer((req, res) => handleApi(req, res, new URL(req.url ?? "/", "http://x")));
+  const wide = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => wide.listen(0, "::", () => ok(undefined)));
   const port = portOf(wide);
   const hostOf = new URL(base).host;
   const from = (host, body) =>
-    new Promise((ok, no) => {
+    new Promise<Wire>((ok, no) => {
       const data = JSON.stringify(body);
       const q = http.request(
         {
@@ -819,7 +831,7 @@ test("round 2: a stranger who knows a colleague's e-mail closes it for the stran
     });
   try {
     fresh();
-    const wrong: unknown[] = [];
+    const wrong: Wire[] = [];
     for (let i = 0; i < 5; i++) {
       tick(1000);
       wrong.push(await from("::1", { email: "lena.lead@example.com", password: "Wrong-pass-3333!" }));
@@ -899,7 +911,7 @@ test("round 2: GET /api/welcome gives the sign-in connector's own label, and no 
 
 test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behind it do not lock each other; without it, a forged X-Forwarded-For changes nothing", async () => {
   const signInVia = (b, xff, password) =>
-    new Promise((ok, no) => {
+    new Promise<Wire>((ok, no) => {
       const u = new URL(b);
       const data = JSON.stringify({ email: "lena.lead@example.com", password });
       const q = http.request(
@@ -927,10 +939,9 @@ test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behin
       q.end(data);
     });
   /* with the setting: a second door to the same accounts, its connector trusting 127.0.0.1 as the proxy */
-  let proxied = null,
-    door = null;
+  let proxied: ReturnType<typeof createLocal> | null = null;
+  const door = http.createServer((req, res) => proxied?.handler(req, res));
   try {
-    door = http.createServer((req, res) => proxied.handler(req, res));
     await new Promise(ok => door.listen(0, "127.0.0.1", () => ok(undefined)));
     const b2 = `http://127.0.0.1:${portOf(door)}`;
     proxied = createLocal({
@@ -950,11 +961,10 @@ test("round 3: with MOONSHINE_TRUSTED_PROXIES naming the proxy, two people behin
     const stranger = await signInVia(b2, "198.51.100.7", PASSWORD);
     assert.equal(stranger.status, 401, "the stranger's own address is closed");
   } finally {
-    if (door)
-      await new Promise(ok => {
-        door.closeAllConnections?.();
-        door.close(() => ok(undefined));
-      });
+    await new Promise(ok => {
+      door.closeAllConnections?.();
+      door.close(() => ok(undefined));
+    });
     await proxied?.close?.();
   }
   /* without the setting (the default door of this file): the forged header changes nothing, both are 127.0.0.1 */

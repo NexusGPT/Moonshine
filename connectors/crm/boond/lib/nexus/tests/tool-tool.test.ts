@@ -35,21 +35,24 @@ const RESULT = {
 };
 
 export type FakeReply = { status: number; body: unknown };
-const fake = {
-  seen: [] satisfies {
+type Fake = {
+  seen: {
     method: string | undefined;
     url: string | undefined;
     key: string | string[] | undefined;
     body: { action?: string; credentialId?: string } | null;
-  }[],
-  reply: (() => ({
+  }[];
+  reply: () => FakeReply;
+  server: http.Server;
+  url: string;
+};
+const fake: Fake = {
+  seen: [],
+  reply: () => ({
     status: 200,
     body: { success: true, toolId: TOOL, action: "x", result: RESULT }
-  })) satisfies () => FakeReply
-};
-let logs, keep;
-before(async () => {
-  fake.server = http.createServer((req, res) => {
+  }),
+  server: http.createServer((req, res) => {
     let raw = "";
     req.on("data", c => {
       raw += c;
@@ -65,8 +68,12 @@ before(async () => {
       res.writeHead(r.status, { "content-type": "application/json" });
       res.end(typeof r.body === "string" ? r.body : JSON.stringify(r.body));
     });
-  });
-  await new Promise(ok => fake.server.listen(0, "127.0.0.1", ok));
+  }),
+  url: ""
+};
+let logs: string[], keep;
+before(async () => {
+  await new Promise(ok => fake.server.listen(0, "127.0.0.1", () => ok(undefined)));
   fake.url = `http://127.0.0.1:${portOf(fake.server)}`;
 });
 after(() => new Promise(ok => fake.server.close(ok)));
@@ -244,12 +251,12 @@ test("T-pace-9 the tool endpoint answered 429: class rate-limited, code unavaila
 });
 
 test("T-pace-9 end to end: the import's caller (no pace) turns the firm tool's 429 into the code rate-limited; 404 stays not-found, 403 unavailable", async () => {
-  const lines = [];
+  const lines: unknown[] = [];
   const caller = createCopyCaller({
     execute: (action, input) => executeFirmTool({ toolId: TOOL, action, input, credentialId: CRED }),
     log: l => lines.push(l)
   });
-  const codes = [];
+  const codes: string[] = [];
   try {
     for (const reply of [
       CRM_429,
@@ -288,7 +295,7 @@ const CRM_422 = {
   }
 };
 test("T-pace-12 the error carries the tool endpoint's own status as a number (toolStatus): 422, 429, 404, 403, 500; none without a tool status", async () => {
-  const got = [];
+  const got: (string | (string | boolean | number | null)[])[] = [];
   try {
     for (const reply of [
       CRM_422,
@@ -329,7 +336,7 @@ test("T-pace-12 end to end: the import's caller turns the firm tool's 422 into t
     execute: (action, input) => executeFirmTool({ toolId: TOOL, action, input, credentialId: CRED }),
     log: () => {}
   });
-  const codes = [];
+  const codes: string[] = [];
   try {
     for (const reply of [CRM_422, CRM_429]) {
       fake.reply = () => reply;

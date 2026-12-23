@@ -204,7 +204,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     lim: [80, 150, 150],
     rules: { spread: true, wait: true }
   });
-  let KEY = null;
+  let KEY: string | null = null;
   const plantOwn = async email => {
     const u = (await plant.sql('select id from "user" where lower(email) = $1', [email]))[0];
     expect(u, `J17: expected: the cards say connected (the account of ${email} exists after the sign-in)`).toBeTruthy();
@@ -314,7 +314,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
       "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)"
     ).toContainText("Nothing was sent");
     expect(
-      (await app.journal.calls("messaging")).length,
+      (await app.journal?.calls("messaging"))?.length,
       "J17: expected: a toast at the end (no send in the journal)"
     ).toBe(0);
     await expect
@@ -336,7 +336,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     ).toBe("function");
     const messaging = await app.standIn.service("messaging", {});
     await messaging.stop();
-    await app.clock.runJob("connections-hourly-check");
+    await app.clock?.runJob?.("connections-hourly-check");
     await page.reload();
     await expect(at(page, "banBad"), "J17: expected: the repair steps (a banner with what waits)").toHaveCount(1);
     await expect(at(page, "cardDown"), "J17: expected: the repair steps (a red card)").not.toHaveCount(0);

@@ -16,11 +16,11 @@ const WIN = path.join(HERE, "connect-window.js");
 
 async function render(answer, state = { state: "not-connected", last4: "invented9d2e" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [];
+  const calls: { url: string; method: string | undefined; body: ReturnType<typeof JSON.parse> }[] = [];
   dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "ai-steps",
     name: "direct",

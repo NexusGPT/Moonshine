@@ -5,6 +5,7 @@
    J21#2 needs runner part L8 (a tab with older page code) and begins with the assertion that says so.
    Locators come from the real Need page (screen-need.js, need-doc.js) and journeys/seed-drives/drive-need-6a.mjs, drive-need-doc.mjs, drive-file-viewer.mjs. */
 
+import assert from "node:assert/strict";
 import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it; "after: an empty need" = only the planted N4 is empty, the sample needs are not) */
@@ -276,6 +277,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const m = "J21: expected: the document and the criteria saved";
     const paragraph =
       "Field sales lead for the north: calls on retail chains, owns the pipeline, reports to the sales director.";
+    assert.ok(app.olderTab);
     const older = await app.olderTab("older"); // opened before the save; its page keeps the older page code
     await older.page.goto(page.url());
     await hit(page.locator(sel("editor")).first(), m, "click");

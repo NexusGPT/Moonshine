@@ -44,7 +44,7 @@ const ACCOUNTS = {
 };
 const signIn = {
   sessionOf: async headers =>
-    ACCOUNTS[/(?:^|;\s*)inv_session=([a-z-]+)/.exec(String(headers.cookie ?? ""))?.[1]] ?? null
+    ACCOUNTS[/(?:^|;\s*)inv_session=([a-z-]+)/.exec(String(headers.cookie ?? ""))?.[1] ?? ""] ?? null
 };
 
 let P, base, server;

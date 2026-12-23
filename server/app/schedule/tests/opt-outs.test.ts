@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { Rows } from "../../db/database.ts";
 import { runOptOuts, PER_TICK } from "../opt-outs.ts";
 
 const NOW = new Date("2026-12-21T10:00:00Z");
@@ -28,8 +29,7 @@ function rows({
   const said: string[] = [];
   const t = { state: new Map(), asked: said };
   const entries = () => t.state.get(KEY)?.entries ?? (t.state.get(KEY) ? (t.state.get(KEY).entries = {}) : null);
-  function query<R>(text: string, params?: unknown[]): Promise<import("../../db/database.ts").Rows<R>>;
-  async function query(sql: string, p = []): Promise<{ rows?: object[]; rowCount?: number }> {
+  async function answer(sql: string, p: unknown[]): Promise<{ rows?: object[]; rowCount?: number }> {
     const s = sql.replace(/\s+/g, " ").trim();
     t.asked.push(s);
     if (s.startsWith("create table if not exists app_state")) return { rows: [] };
@@ -42,14 +42,14 @@ function rows({
       return { rowCount: 1 };
     }
     if (s.startsWith("insert into app_state")) {
-      t.state.set(p[0], JSON.parse(p[1]));
+      t.state.set(p[0], JSON.parse(String(p[1])));
       return { rowCount: 1 };
     }
     if (s.startsWith("update app_state set value = jsonb_set")) {
       const e = entries();
       if (!e) return { rowCount: 0 };
-      if (/not coalesce/.test(s) && Object.hasOwn(e, p[1])) return { rowCount: 0 };
-      e[p[1]] = JSON.parse(p[2]);
+      if (/not coalesce/.test(s) && Object.hasOwn(e, String(p[1]))) return { rowCount: 0 };
+      e[String(p[1])] = JSON.parse(String(p[2]));
       return { rowCount: 1 };
     }
     if (s.startsWith("select to_regclass")) return { rows: [{ crm: crmTable }] };
@@ -57,6 +57,9 @@ function rows({
       return { rows: [...people, ...(/crm_person/.test(s) ? crm : [])].map(url => ({ url })) };
     throw new Error(`a statement the stand-in does not know: ${s.slice(0, 60)}`);
   }
+  /* answers as plain JSON, as a real client gives them */
+  const query = async <R>(text: string, params: unknown[] = []): Promise<Rows<R>> =>
+    JSON.parse(JSON.stringify(await answer(text, params)));
   return { ...t, query, t };
 }
 /**
@@ -68,7 +71,9 @@ const connector = (
   keyState: "connected" | "failed" = "connected"
 ) => {
   const asked: string[] = [];
+  const later: { listOf?: () => Promise<{ id: string }> } = {};
   return {
+    ...later,
     asked,
     connect: {
       test: (async () =>

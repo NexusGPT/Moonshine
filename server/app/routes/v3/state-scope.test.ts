@@ -38,7 +38,7 @@ function fakeDb(rows) {
   return {
     table,
     at,
-    async query(sql, params = []) {
+    async query(sql, params: string[] = []) {
       const s = sql.replace(/\s+/g, " ").trim().toLowerCase();
       if (s.startsWith("create table if not exists app_state")) return { rows: [] };
       if (s.startsWith("select value, updated_at::text as at from app_state where key = $1")) {
@@ -297,9 +297,26 @@ test("a PUT that read no document (base null) is refused when one exists meanwhi
 });
 
 // A page: store.js in its own vm, its GET answered from the handlers, its PUTs sent to the handlers.
+type Need = { i?: number; need: string; state: string };
+type Data = { people: { id: string; stage: string }[]; need: { title: string } };
+/** The page's store.js, as the tests use it. */
+type Store = {
+  get(key: "x.needs", fallback: unknown, version: string): Need[];
+  get(key: "data", fallback: unknown, version: number): Data;
+  get(key: string, fallback: unknown, version: number | string): unknown;
+  set: (key: string, value: unknown, version: number) => void;
+  save: (key: string) => void;
+  flush: () => Promise<void>;
+  error: () => unknown;
+  keys: () => string[];
+  load: (key: string, version: number) => Promise<{ priv: { [id: string]: { note?: string } } } | null>;
+  merge: (base: unknown, mine: Need[], theirs: Need[]) => Need[];
+};
+/** The window the page runs in. */
+type Sandbox = { [name: string]: unknown; window?: Sandbox; addEventListener?: () => void; AppStore?: Store };
 async function openPage(db, scope?) {
   const g = await call(GET, ctxOf(db, { scope }));
-  const ctx = {
+  const ctx: Sandbox = {
     console,
     URLSearchParams,
     JSON,
@@ -316,6 +333,8 @@ async function openPage(db, scope?) {
     location: { search: scope ? "?store=" + scope : "" },
     document: { body: null, getElementById: () => null, addEventListener: () => {} },
     XMLHttpRequest: class {
+      status = 0;
+      responseText = "";
       open() {}
       send() {
         this.status = g.status;
@@ -326,7 +345,7 @@ async function openPage(db, scope?) {
       const u = new URL(url, "http://localhost");
       const key = decodeURIComponent(u.pathname.split("/").pop() ?? ""),
         sc = u.searchParams.get("scope") || undefined;
-      const r = await call(PUT, ctxOf(db, { scope: sc, key, body: JSON.parse(init.body) }));
+      const r = await call(PUT, ctxOf(db, { scope: sc, key, body: JSON.parse(String(init.body)) }));
       return { ok: r.status === 200, status: r.status, json: async () => r.body };
     }
   };
@@ -334,6 +353,7 @@ async function openPage(db, scope?) {
   ctx.addEventListener = () => {};
   vm.createContext(ctx);
   vm.runInContext(scriptOf(storeFile), ctx);
+  assert.ok(ctx.AppStore);
   return ctx.AppStore;
 }
 
@@ -374,7 +394,9 @@ for (const scope of [undefined, "v3-data"]) {
     await A.flush();
     bn[0].state = "paused";
     B.save("x.needs");
-    bd.people.find(p => p.id === "sample-2").stage = "Replied";
+    const second = bd.people.find(p => p.id === "sample-2");
+    assert.ok(second);
+    second.stage = "Replied";
     B.save("data");
     await B.flush();
     assert.equal(B.error(), null, "B saved without an error");
@@ -445,6 +467,10 @@ test("the merge with no common copy never doubles a list kept by place", async (
 
 /*
    store.js leaves "x.people-raw." out of its start load and fetches one such key on demand (AppStore.load). Invented values only. */
+/* the page adds a note to a private record */
+const PRIV: { [id: string]: { gender: string; birthDate: string; note?: string } } = {
+  "pdl-a": { gender: "female", birthDate: "1979-03-14" }
+};
 const R4 = {
   ...NORMAL,
   "x.searches": {
@@ -455,7 +481,7 @@ const R4 = {
     v: 1,
     d: {
       people: [{ id: "pdl-a", name: "Invented A" }],
-      priv: { "pdl-a": { gender: "female", birthDate: "1979-03-14" } }
+      priv: PRIV
     }
   },
   "x.people-raw.k2": { v: 1, d: { people: [], priv: {} } }
@@ -530,7 +556,7 @@ test("U2 GET /state/:key reads in the test scope only", async () => {
 /* Every request is counted. */
 async function openPage4(db, { failOne = false } = {}) {
   const seen: { start: string[]; one: string[]; put: string[] } = { start: [], one: [], put: [] };
-  const ctx = {
+  const ctx: Sandbox = {
     console,
     URLSearchParams,
     JSON,
@@ -547,6 +573,9 @@ async function openPage4(db, { failOne = false } = {}) {
     location: { search: "" },
     document: { body: null, getElementById: () => null, addEventListener: () => {} },
     XMLHttpRequest: class {
+      url = "";
+      status = 0;
+      responseText = "";
       open(m, url) {
         this.url = url;
       }
@@ -560,7 +589,7 @@ async function openPage4(db, { failOne = false } = {}) {
         });
       }
     },
-    fetch: async (url, init = {}) => {
+    fetch: async (url, init: { method?: string; body?: string } = {}) => {
       const u = new URL(url, "http://localhost"),
         key = decodeURIComponent(u.pathname.split("/").pop() ?? "");
       if (!init.method || init.method === "GET") {
@@ -571,7 +600,7 @@ async function openPage4(db, { failOne = false } = {}) {
         return { ok: r.status === 200, status: r.status, json: async () => r.body };
       }
       seen.put.push(key);
-      const r = await call(PUT, ctxOf(db, { key, body: JSON.parse(init.body) }));
+      const r = await call(PUT, ctxOf(db, { key, body: JSON.parse(String(init.body)) }));
       return { ok: r.status === 200, status: r.status, json: async () => r.body };
     }
   };
@@ -587,6 +616,9 @@ async function openPage4(db, { failOne = false } = {}) {
   const g = await call(GET, ctxQ(db, "skip=" + lazy));
   const gAll = await call(GET, ctxOf(db));
   ctx.XMLHttpRequest = class {
+    url = "";
+    status = 0;
+    responseText = "";
     open(m, url) {
       this.url = url;
     }
@@ -599,6 +631,7 @@ async function openPage4(db, { failOne = false } = {}) {
     }
   };
   vm.runInContext(storeText, ctx);
+  assert.ok(ctx.AppStore);
   return { S: ctx.AppStore, seen };
 }
 
@@ -669,11 +702,12 @@ test("R3 the scope server is refused (400 invalid, field scope) on the list read
     }
   });
   const refusal = async p => {
-    let e = null,
+    let e: (Error & { code?: string; field?: string }) | null = null,
       out;
     try {
       out = await p;
     } catch (x) {
+      if (!(x instanceof Error)) throw x;
       e = x;
     }
     assert.equal(out, undefined, `answered ${JSON.stringify(out)}`);

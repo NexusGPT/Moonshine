@@ -28,7 +28,7 @@ test("the real stream sends a heartbeat every 15 s", { timeout: 45_000 }, async 
     for (const g of [g1, g2]) assert.ok(g >= 14_500 && g <= 15_500, `gap ${g} ms`);
     for (const b of [first, second]) {
       assert.ok(streamEventSchema.safeParse(b.data).success);
-      assert.equal(b.data.to, "person-hana");
+      assert.equal(b.data?.to, "person-hana");
     }
     assert.equal(s.events().length, 0, "nothing but heartbeats on an idle stream");
   } finally {

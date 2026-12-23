@@ -435,7 +435,7 @@ test("logos: the start route asks each domain once with the reader; the status c
   mode("real");
   wireCrmExecute(null);
   await withLogoClients(LOGO_ROWS, async () => {
-    const asked = [];
+    const asked: string[] = [];
     logos.setLogoReader(async domain => {
       asked.push(domain);
       return domain === "lumen-a.example" ? { type: "image/png", body: Buffer.from("x") } : null;
@@ -493,7 +493,7 @@ test("logos: the start route asks each domain once with the reader; the status c
 
 test("logos: no CRM setting answers as real mode (no reader given: not started, nothing asked); no reader given asks nothing and makes no table", async () => {
   await withLogoClients(LOGO_ROWS, async () => {
-    const asked = [];
+    const asked: string[] = [];
     /* The agreement, point 3. Before: with no CRM setting { available: false, reason: REASONS.sample } and no query. Now as in real mode. */
     mode(undefined);
     logos.setLogoReader(null);
@@ -505,7 +505,7 @@ test("logos: no CRM setting answers as real mode (no reader given: not started, 
     const none = await call(empty, "POST", `${BASE}/logos`);
     assert.deepEqual([none.started, none.reason, none.running, none.total], [false, "no-reader", false, 0]);
     assert.equal(await tableExists("app_state"), false);
-    assert.deepEqual(asked, []);
+    assert.deepEqual([...asked], []);
     /* Restored (round 2): with no CRM setting, a stand-in reader given the way a started server gives its reader (the route asks
        logoReader(realLogoReader), which answers the reader set here): the start, the stop request and what was asked. */
     mode(undefined);
@@ -560,7 +560,7 @@ test("logos: a stop request through the route ends the run within one domain; th
     `site-${i + 1}.example`
   ]);
   await withLogoClients(rows, async () => {
-    const waiting = [];
+    const waiting: { domain: string; release: () => void }[] = [];
     logos.setLogoReader(domain => new Promise(resolve => waiting.push({ domain, release: () => resolve(null) })));
     cap.lines.length = 0;
     try {

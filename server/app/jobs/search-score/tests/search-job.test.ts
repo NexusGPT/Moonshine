@@ -28,13 +28,24 @@ const MIGRATE = join(HERE, "../../../migrations/run.ts");
 const CHILD = join(HERE, "_child-run.ts");
 const NOW = new Date("2026-12-03T10:00:00Z");
 const judge = judgeStep({ delayMs: 150 });
+type Published = {
+  to: string;
+  event: string;
+  payload: { screens: string[]; id: string; profilesDone: number };
+  t: number;
+};
+type Posted = {
+  status: number | undefined;
+  body: { ok: boolean; action: string; changes: { id: string; before: unknown }[]; error: { field: string } };
+  ms: number;
+};
 let routerPort;
 
 let adminUrl, scratchName, scratchUrl, db, server;
 let member, otherMember; // { id, nexusIdentity }
 let needSeq = 0;
 
-const count = async (sql, params = []) => Number((await db.query(sql, params)).rows[0].n);
+const count = async (sql, params: string[] = []) => Number((await db.query(sql, params)).rows[0].n);
 
 /** A fresh invented need of `member` with the three criteria of the J1 kind, unit = a CRM bench unit. */
 async function newNeed() {
@@ -79,13 +90,13 @@ async function waitJob(jobId, { timeoutMs = 60_000 } = {}) {
 }
 
 function spyPublish() {
-  const events = [];
+  const events: Published[] = [];
   const fn = (to, e) => events.push({ to, ...e, t: Date.now() });
   return { fn, events };
 }
 
 function post(path, body, person) {
-  return new Promise((resolve, reject) => {
+  return new Promise<Posted>((resolve, reject) => {
     const data = JSON.stringify(body);
     const t0 = performance.now();
     const req = http.request(
@@ -101,7 +112,7 @@ function post(path, body, person) {
         }
       },
       res => {
-        const chunks = [];
+        const chunks: Buffer[] = [];
         res.on("data", c => chunks.push(c));
         res.on("end", () =>
           resolve({
@@ -195,7 +206,7 @@ describe("search job", () => {
     const needId = await newNeed();
     let judged = 0;
     const steps = createSteps({
-      runStep: async (...a) => {
+      runStep: async (...a: Parameters<typeof judge>) => {
         const o = await judge(...a);
         judged += 1;
         return o;
@@ -203,7 +214,7 @@ describe("search job", () => {
       now: () => NOW
     });
     const spy = spyPublish();
-    let judgedAtFirstEvent = null;
+    let judgedAtFirstEvent: number | null = null;
     const publish = (to, e) => {
       if (e.event === "record.changed" && judgedAtFirstEvent === null) judgedAtFirstEvent = judged;
       spy.fn(to, e);
@@ -321,13 +332,13 @@ describe("search job", () => {
     );
     let judged = 0;
     const steps = createSteps({
-      runStep: async (...a) => {
+      runStep: async (...a: Parameters<typeof judge>) => {
         judged += 1;
         return judge(...a);
       },
       now: () => NOW
     });
-    const launched = await resumeOpenJobs({ db, publish: () => {}, steps });
+    const launched: string[] = await resumeOpenJobs({ db, publish: () => {}, steps });
     assert.ok(launched.includes(jobId));
     const end = await waitJob(jobId);
     assert.equal(end.status, "done");
@@ -448,7 +459,7 @@ describe("search job", () => {
       now: NOW.toISOString(),
       timeZone: TIME_ZONE
     });
-    const stored = new Map(
+    const stored = new Map<string, number>(
       (await db.query("select person_id, value from score where need_id = $1", [needId])).rows.map(s => [
         s.personId,
         s.value
@@ -458,12 +469,12 @@ describe("search job", () => {
     assert.ok(withScore.length >= 5, `scored people: ${withScore.length}`);
     for (const x of withScore) assert.equal(stored.get(x.personId), x.score, `score of ${x.personId}`);
     assert.equal(stored.size, withScore.length, "one score row per kept scored person, none else");
-    const marksOf = new Map(evs.map(e => [e.personId, e.marks]));
+    const marksOf = new Map<string, { criterionId: string; status: string }[]>(evs.map(e => [e.personId, e.marks]));
     const storedOrder = orderPeople(
       expected.ranked.map(x => ({
         personId: x.personId,
         score: stored.get(x.personId) ?? null,
-        ...markCounts({ criteria: ctx.criteria, marks: marksOf.get(x.personId) })
+        ...markCounts({ criteria: ctx.criteria, marks: marksOf.get(x.personId) ?? [] })
       }))
     ).map(x => x.personId);
     assert.deepEqual(

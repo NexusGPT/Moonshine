@@ -15,7 +15,7 @@ const read = f => readFileSync(new URL(f, ROOT), "utf8");
 const esc = s =>
   String(s ?? "").replace(
     /[&<>"']/g,
-    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
   );
 
 const ROSTER = JSON.parse(read("sample/roster.json")).people;
@@ -36,7 +36,11 @@ function load({
   team,
   roles = { recruiter: "Sourcer", lead: "Desk head" },
   first = { daysBetweenContacts: 30, maxOpenNeedsPerPerson: 2, contactOwnClientsPeople: false, from: "settings" }
-}: object = {}) {
+}: {
+  team?: object;
+  roles?: Record<string, string>;
+  first?: object | null;
+} = {}) {
   const dom = new JSDOM(`<!doctype html><html><body><div id="view"></div></body></html>`, {
     url: "http://127.0.0.1/app/ui/index.html",
     runScripts: "outside-only"
@@ -48,6 +52,10 @@ function load({
   };
   /* a fake request: only what the screen reads of one */
   const FakeRequest = class {
+    method = "";
+    url = "";
+    status = 0;
+    responseText = "";
     open(method: string, url: string) {
       this.method = method;
       this.url = url;
@@ -69,7 +77,7 @@ function load({
     configurable: true,
     enumerable: true
   });
-  const saved = {};
+  const saved: Record<string, { invites: unknown[]; rules: object }> = {};
   const store = { "x.team": team === undefined ? undefined : JSON.parse(JSON.stringify(team)) };
   w.AppStore = {
     get: (k, seed) => store[k] || (store[k] = seed()),

@@ -210,7 +210,7 @@ export function mockJudgeProfile(input) {
   const marks = (input?.criteria ?? []).map(c => {
     const text = String(c?.text ?? "");
     let status = "not stated";
-    let profileLine = null;
+    let profileLine: string | null = null;
     if (c?.factor === "experience") {
       const need = Number((text.match(/\d+/) ?? ["5"])[0]);
       if (years >= need) [status, profileLine] = ["met", relevant[0]];
@@ -228,7 +228,7 @@ export function mockJudgeProfile(input) {
     return { criterionId: String(c?.id ?? ""), status, profileLine };
   });
 
-  const traits = [];
+  const traits: { trait: string; basisLine: string }[] = [];
   const fidic = lines.find(l => /FIDIC/.test(l));
   if (fidic) traits.push({ trait: "FIDIC contracts", basisLine: fidic });
   const nec = lines.find(l => /NEC4/.test(l));
@@ -239,6 +239,16 @@ export function mockJudgeProfile(input) {
   return { marks, traits, factorMarks, reasonLine };
 }
 
+type Input = { query?: string; needText?: string; profileLines?: string[] };
+type Body = {
+  args?: string[];
+  op?: string;
+  content?: string;
+  chatId?: string;
+  action?: string;
+  input?: Input | string;
+};
+
 export function startMockNexus({
   taskDelayMs = 400,
   port = 0,
@@ -248,24 +258,24 @@ export function startMockNexus({
   port?: number;
   apiKey?: string;
 } = {}) {
-  const events = []; // { seq, ts, op, args(base64 json) }
+  const events: { seq: number; ts: string; op: string; args: string }[] = []; // args = base64 json
   const calls: {
     method: string | undefined;
     path: string;
     apiKeyPresent: boolean;
     apiKeyMatches: boolean | null;
-    body: {};
+    body: Body;
   }[] = []; // { method, path, apiKeyPresent, apiKeyMatches, body }
   const nextSeq = () => (events.length ? Math.max(...events.map(e => e.seq)) : 0) + 1;
-  const sessions = new Map(); // sessionId → { messages: [{type, content}] }
+  const sessions = new Map<string, { messages: { type: string; content: string }[] }>(); // sessionId → { messages: [{type, content}] }
   let sid = 0;
   let chatSeq = 0;
 
   const server = http.createServer(async (req, res) => {
-    const chunks = [];
+    const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c);
     const raw = Buffer.concat(chunks).toString("utf8");
-    let body = {};
+    let body: Body = {};
     try {
       body = raw ? JSON.parse(raw) : {};
     } catch {
@@ -369,10 +379,10 @@ export function startMockNexus({
     if ((mx = url.pathname.match(/\/tools\/([^/]+)\/execute$/))) {
       const { action, input } = body;
       if (action === "google_cloud-run-query") {
-        const q = String(input?.query ?? "");
+        const q = String(typeof input === "object" ? input.query : "");
         if (process.env.MOCK_DEBUG)
           console.error("[mock] Q:", q.replace(/\s+/g, " ").slice(0, 90), "| events:", events.length);
-        let rows = [];
+        let rows: { seq: number; op: string; args: string }[] = [];
         if (/^\s*SELECT/i.test(q)) {
           const since = q.match(/seq\s*>\s*(\d+)/i);
           const n = since ? Number(since[1]) : -1;

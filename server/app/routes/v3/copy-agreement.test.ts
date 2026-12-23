@@ -40,7 +40,7 @@ const PERSON = {
   "x-vibe-user-id": "u-invented-copy",
   "x-vibe-user-email": "lena.copy@example.com"
 };
-const dbs = {};
+let dbs: { a: Scratch; e: Scratch };
 const keepMode = process.env.CRM_MODE;
 
 async function scratch(tag) {
@@ -61,7 +61,8 @@ async function scratch(tag) {
   };
 }
 
-let fileId = null;
+type Scratch = Awaited<ReturnType<typeof scratch>>;
+let fileId: string | undefined;
 /** The answer as the page reads it (JSON). */
 async function call(
   list: Route[],
@@ -77,8 +78,8 @@ async function call(
   const r = list.find(x => x.method === method && x.path === p);
   assert.ok(r, `no route ${method} ${p}`);
   let status = 200,
-    sent = null;
-  let bytes = null;
+    sent: unknown = null;
+  let bytes: string | null = null;
   const req = Object.assign(new IncomingMessage(new Socket()), { method, headers });
   const res = Object.assign(new ServerResponse(req), {
     writeHead: (st: number) => {
@@ -115,8 +116,7 @@ before(async () => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL is not set: this test needs the local Postgres");
   delete process.env.CRM_MODE;
   wireCrmExecute(null);
-  dbs.a = await scratch("a");
-  dbs.e = await scratch("e");
+  dbs = { a: await scratch("a"), e: await scratch("e") };
   const c = new pg.Client({ connectionString: dbs.a.raw });
   await c.connect();
   await c.query(`insert into crm_person (id, kind, crm_id, first_name, last_name, name_search) values
@@ -149,7 +149,7 @@ after(async () => {
   else process.env.CRM_MODE = keepMode;
   const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  for (const d of Object.values(dbs)) {
+  for (const d of Object.values(dbs ?? {})) {
     await d.db.close();
     await admin.query(`drop database if exists "${d.name}" with (force)`);
   }

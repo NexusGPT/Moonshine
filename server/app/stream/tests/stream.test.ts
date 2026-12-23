@@ -17,7 +17,7 @@ const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", 
 const SAMPLE = n => ({ event: "record.changed", payload: { record: "need", id: `need-${n}`, screens: ["need"] } });
 
 let twin, plain;
-const open = [];
+const open: Awaited<ReturnType<typeof openStream>>[] = [];
 const stream = async opts => {
   const s = await openStream(twin.base, opts);
   open.push(s);

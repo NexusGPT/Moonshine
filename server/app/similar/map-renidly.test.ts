@@ -118,7 +118,7 @@ test("L6 mapping: never a picture address, a gender, a date of birth or an age, 
   const json = JSON.stringify(p);
   assert.ok(!json.includes("pictures.invalid"), "no picture address");
   assert.ok(!json.includes("1990"), "no birth year");
-  const keys = [];
+  const keys: string[] = [];
   const walk = v => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object")
@@ -259,7 +259,7 @@ test("R2 mapping: the tool's spelling (educations, companyName, companyIndustry,
     !json.includes("pictures.invalid") && !json.includes("1988") && !json.includes("invented.invalid"),
     json.slice(0, 200)
   );
-  const keys = [];
+  const keys: string[] = [];
   const walk = v => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object")

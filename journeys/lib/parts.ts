@@ -100,7 +100,7 @@ async function offers(url) {
 async function callJson(url, init, what) {
   const r = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const text = await r.text();
-  let body = null;
+  let body;
   try {
     body = JSON.parse(text);
   } catch {
@@ -144,7 +144,7 @@ export async function buildApp({
       settings,
       databaseUrl = null,
       env: extraEnv = {}
-    }: { settings?: string; databaseUrl?: string | null; env?: { [name: string]: string } } = {}
+    }: { settings?: string; databaseUrl?: string | null; env?: NodeJS.ProcessEnv } = {}
   ) => {
     const root = path.resolve(copyDir);
     if (!existsSync(path.join(root, "server", "server.ts")))

@@ -33,7 +33,7 @@ const SPEC = [
 
 /** Every import of the Nexus client in one file's text: [{ line, spec }]. */
 export function nexusImports(text) {
-  const out = [];
+  const out: { line: number; spec: string }[] = [];
   for (const re of SPEC) {
     for (const m of text.matchAll(re)) {
       if (!isNexusClient(m[1])) continue;
@@ -55,7 +55,7 @@ function* walk(rel) {
 }
 
 /** Known imports that wait for another part of the code: file -> the reason. */
-const WAITING = {};
+const WAITING: Record<string, string> = {};
 
 test("the matcher finds each form of import of the Nexus client, and nothing else", () => {
   const text = [
@@ -75,7 +75,7 @@ test("the matcher finds each form of import of the Nexus client, and nothing els
 });
 
 test("no core file imports the Nexus client", () => {
-  const found = [];
+  const found: { file: string; line: number; spec: string }[] = [];
   for (const dir of CORE)
     for (const f of walk(dir)) {
       for (const hit of nexusImports(readFileSync(path.join(ROOT, f), "utf8"))) found.push({ file: f, ...hit });

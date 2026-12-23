@@ -16,7 +16,7 @@ import createTimer from "../../../../connectors/scheduled-jobs/timer/index.ts";
 import { portOf } from "../../../port-of.ts";
 const SECRET = randomBytes(24).toString("hex");
 const JOBS = ["crm-copy", "searches", "sequences"];
-const servers = [];
+const servers: http.Server[] = [];
 let asked = 0,
   routed = 0;
 const ran: string[] = [];

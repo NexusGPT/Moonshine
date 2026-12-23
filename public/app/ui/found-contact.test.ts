@@ -48,7 +48,7 @@ const person = () => ({
 });
 /** The box drawn in the page, a fetch that answers `answer` ([status, body]) and records what it was asked. */
 function drawn(w, p, answer) {
-  const asked = [];
+  const asked: [string, unknown][] = [];
   w.fetch = async (url, init) => {
     asked.push([url, JSON.parse(init.body)]);
     return { status: answer[0], json: async () => answer[1] };

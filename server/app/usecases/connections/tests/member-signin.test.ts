@@ -77,7 +77,7 @@ test("a request that came to a public host signs in as before: the callback name
   function query<R>(sql: string, p?: unknown[]): Promise<Rows<R>>;
   async function query(sql: string, p: unknown[] = []): Promise<{ rows: object[]; rowCount?: number }> {
     if (sql.startsWith("select * from connection where member_id")) return { rows: [...rows] };
-    rows.push({
+    const row = {
       id: p[0],
       memberId: p[1],
       provider: p[2],
@@ -85,8 +85,9 @@ test("a request that came to a public host signs in as before: the callback name
       messagingAccountId: null,
       state: "not connected",
       sample: false
-    });
-    return { rows: [rows.at(-1)] };
+    };
+    rows.push(row);
+    return { rows: [row] };
   }
   const seen: {
     asked:

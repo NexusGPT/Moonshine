@@ -102,8 +102,8 @@ test("never stored: strip removes dateOfBirth, civility and thumbnail at any dep
 });
 
 test("the caller: page size up to 500, the same error rules as the app's CRM caller, codes only in a log line", async () => {
-  const lines = [];
-  const sent = [];
+  const lines: string[] = [];
+  const sent: [string, { maxResults?: number }][] = [];
   const answer = v => async (a, i) => {
     sent.push([a, i]);
     if (v instanceof Error) throw v;

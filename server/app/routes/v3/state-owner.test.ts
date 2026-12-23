@@ -6,16 +6,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as M from "./state.ts";
+import type { SequencesDoc } from "../../schedule/stored-docs.ts";
 
 const PUT = M.routes.find(r => r.method === "PUT");
 assert.ok(PUT);
+type Doc = { v: number; d: SequencesDoc };
+const isDoc = (x: unknown): x is Doc => typeof x === "object" && x !== null;
 function dbOf(docs) {
   const rows = new Map(Object.entries(docs).map(([k, value]) => [k, { value, at: "v0" }]));
   let n = 0;
   let tx: string[] | null = null;
   const txs: string[][] = [];
   const db = {
-    doc: k => rows.get(k)?.value,
+    doc: (k: string) => {
+      const value = rows.get(k)?.value;
+      assert.ok(isDoc(value));
+      return value;
+    },
     txs,
     async transaction(fn) {
       tx = [];
@@ -255,7 +262,7 @@ test("ids an object answers to through its prototype (__proto__, constructor, to
     "__proto__":{"p-x":{"stopped":true}},"toString":{"p-x":{"stopped":true}},"s-a":{"__proto__":{"stopped":true},"constructor":{"stopped":true},"toString":{"stopped":true},"p-1":{"stopped":true}}}}}`);
   await PUT.handler(ctxOf(db, "user-a", { value: page, base: "v0", gen: M.MIN_GEN }));
   assert.equal(Object.prototype["p-x"], undefined);
-  assert.equal({}.stopped, undefined);
+  assert.equal("stopped" in Object.prototype, false);
   assert.equal(Object.prototype.toString["stopped"], undefined);
   assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: {}, stopped: true } } });
   assert.deepEqual(

@@ -730,7 +730,7 @@ export function createFakeCrm({
     },
     /* every invented name, mail and phone, to look for in what a run printed */
     secrets() {
-      const out = new Set();
+      const out = new Set<string>();
       for (const p of people.values()) {
         for (const v of [
           p.list.firstName,

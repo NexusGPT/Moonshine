@@ -112,7 +112,7 @@ async function render(answer, state = { state: "not-connected" }) {
   dom.window.fetch = fetchInto(calls, () => answer);
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
-  const done = [];
+  const done: unknown[] = [];
   dom.window.ConnectKit.open(mod, {
     kind: "sign-in",
     name: "nexus",

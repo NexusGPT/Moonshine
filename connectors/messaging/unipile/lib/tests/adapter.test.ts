@@ -320,7 +320,9 @@ test("with the switch on, every send still refuses without a person's confirm; a
 
 test("a dry run returns what would be sent (target, channel, text, account) and makes no request", async () => {
   const n = double.requests.length;
-  const got = {};
+  const got: {
+    [name: string]: { kind?: string; target: string; channel: string; connectionId: string; subject?: string | null };
+  } = {};
   for (const [name, send] of Object.entries(SENDS)) got[name] = await send({ mode: "dry run", confirm: CONFIRM });
   assert.deepEqual(got.message, {
     sent: false,
