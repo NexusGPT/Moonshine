@@ -219,6 +219,11 @@ test("the sample's dates move from its own day to the day of the write, each in 
   assert.equal(movedBy("18 December", 0), "18 December");
 });
 
+test("each step of the sample sequence holds its message, not the key of a text", () => {
+  for (const step of docs["x.sequences"].d.list[0].steps)
+    for (const text of [step.b, step.subj ?? "a subject"]) assert.match(text, / /, text);
+});
+
 test("the sample sequence's runs are in the sequences job's shape, and the people who wrote back in the Inbox are stopped as replied", () => {
   const { list, enrolled, runs } = docs["x.sequences"].d;
   const seq = list[0];

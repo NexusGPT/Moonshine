@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { messagesIn } from "./last-contact.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +22,7 @@ function inbox(
     addEventListener() {},
     O01: () => ({ real: true, needs }),
     O01LOGO: () => "",
+    messagesIn,
     O01CLOCK: { todayIn: () => "10:00" },
     APPSERVICE: {
       networkHead: "The network",

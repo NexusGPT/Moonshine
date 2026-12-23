@@ -15,6 +15,7 @@ import { O01LOGO, O01ME } from "./data.ts";
 import { O01NEED, O01NEEDCLOSE } from "./screen-need.ts";
 import { O01SRNEXT } from "./screen-searches.ts";
 import { O01INBOX } from "./screen-inbox.ts";
+import { repliesByNeed } from "./replies-waiting.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { must, near, one, qsa } from "./dom.ts";
@@ -202,40 +203,10 @@ export function start() {
     let M: SbClient[] = [];
     const nkey = (n: Need) => (O01NEED ? O01NEED.navigationKey(n) : String(n.i));
     /* ---- what waits ---- */
-    const MON = {
-      January: 0,
-      February: 1,
-      March: 2,
-      April: 3,
-      May: 4,
-      June: 5,
-      July: 6,
-      August: 7,
-      September: 8,
-      October: 9,
-      November: 10,
-      December: 11
-    };
     const closing = (s: string) => {
       const d = O01NEED && O01NEED.days ? O01NEED.days(s) : null;
       return d != null && d >= 0 && d <= 3;
     }; /* the need page's own "today" */
-    const noInbox = (): { c?: { [id: string]: { need?: number | null } } } | null => null;
-    const repliesByNeed = () => {
-      const o: { [need: number]: number } = {};
-      try {
-        const ids: string[] = O01INBOX ? O01INBOX.waitingIds(K) : [],
-          D = ids.length && AppStore ? AppStore.get("x.inbox", noInbox, 1) : null;
-        if (D && D.c)
-          ids.forEach(id => {
-            const c = D.c?.[id];
-            if (c && c.need != null) o[c.need] = (o[c.need] || 0) + 1;
-          });
-      } catch (e) {
-        /* no inbox yet: nothing waits there */
-      }
-      return o;
-    };
     const NN = O01NEED;
     /* Clients stand most recent need first (a need made later stands later in X.needs). Sample needs a store kept are
      hidden by O01X itself (data.ts, hideList). */
@@ -243,7 +214,7 @@ export function start() {
     const openNeed = (n: Need) => X.needOpen(n);
     const openCount = () => (X.needs || []).filter((n, i) => openNeed(n) && !X.isHidden(X.needs, i)).length;
     const model = () => {
-      const rm = repliesByNeed(),
+      const rm = repliesByNeed(K),
         by: Map<string, Need[]> = new Map(),
         last: Map<string, number> = new Map();
       (X.needs || []).forEach((n, ix) => {

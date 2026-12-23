@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.ts";
-import { dayAfter, dayIn, figuresOf, LIMITS } from "./sequence-figures.ts";
+import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, stepCounts } from "./sequence-figures.ts";
 
 const step = (day: string, ch: string = "msg", more: object = { dry: true }) => ({
   ch,
@@ -73,4 +73,28 @@ test("today's use of the limits: real sends and the timer's claims not answered 
     }
   };
   assert.deepEqual(figuresOf(doc, ZONE, NOW).used, { inv: 1, msg: 1, inm: 0, mail: 1 });
+});
+
+test("the counts of a step are read from the runs, never worked out from the number of people", () => {
+  const s = { id: "s1", steps: [{ d: 0 }, { d: 4 }, { d: 7 }] };
+  const runs = {
+    p1: { steps: { 0: step("2026-12-15"), 1: step("2026-12-19") }, stopped: "replied" },
+    p2: { steps: { 0: step("2026-12-15") }, stopped: "replied" },
+    p3: { steps: { 0: step("2026-12-16"), 1: step("2026-12-20", "msg", { failed: "refused" }) } },
+    p4: { steps: {}, stopped: "replied" }
+  };
+  assert.deepEqual(stepCounts(s, runs), [
+    { sent: 3, replied: 1 },
+    { sent: 1, replied: 1 },
+    { sent: 0, replied: 0 }
+  ]);
+});
+
+test("the next step is planned from the person's last step, never in the past; a paused sequence plans nothing", () => {
+  const s = { id: "s1", steps: [{ d: 0 }, { d: 4 }, { d: 2, cond: "accepted" }] };
+  assert.deepEqual(nextStep(s, undefined, ZONE, NOW), { step: 0, day: "2026-12-22" });
+  assert.deepEqual(nextStep(s, { steps: { 0: step("2026-12-20") } }, ZONE, NOW), { step: 1, day: "2026-12-24" });
+  assert.deepEqual(nextStep(s, { steps: { 0: step("2026-12-10") } }, ZONE, NOW), { step: 1, day: "2026-12-22" });
+  assert.equal(nextStep(s, { steps: { 0: step("2026-12-10"), 1: step("2026-12-14") } }, ZONE, NOW), null);
+  assert.equal(nextStep({ ...s, state: "paused" }, undefined, ZONE, NOW), null);
 });

@@ -11,6 +11,8 @@ import type { App, Criterion, Member, Need, Needs, Person, Screen } from "../../
 export type InboxMsg = {
   day?: string;
   by?: "them" | number;
+  /** its time, in milliseconds */
+  ms?: number;
   at?: string;
   t?: string;
   via?: string;
@@ -68,7 +70,7 @@ export type ServerThread = {
   ownedByMe?: boolean;
 };
 export type PersonGroup = { p: number; ts: Thread[] };
-export type InboxReply = { t: string; ch: string; day: string; note: string };
+export type InboxReply = { t: string; ch: string; day: string; note: string; on?: string };
 export type InboxEntry = {
   unread?: boolean;
   own?: number | null;
@@ -126,6 +128,9 @@ export type InboxState = {
   ph: number;
   sending?: boolean;
 };
+import type { Message } from "./last-contact.ts";
+import { messagesIn } from "./last-contact.ts";
+import { initials } from "./person-notes.ts";
 import { AppStore } from "./store.ts";
 import { saidOf } from "./verdicts.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
@@ -140,6 +145,9 @@ import { field, near, one, oneOf, qsa } from "./dom.ts";
 
 export type InboxLine = {
   id: string;
+  /** the person, a place in K.P */
+  p: number;
+  messages: Message[];
   name: string;
   need: number | null;
   channel: string;
@@ -699,7 +707,7 @@ export function start() {
           SRV.items = it;
           TH = null;
           DD = null;
-          if (document.body && document.body.dataset.cur === "o01-inbox" && APP && APP.redraw) APP.redraw();
+          if (/^o01-(inbox|people|person|profile)$/.test(document.body?.dataset.cur || "")) APP?.redraw();
         })
         .catch(e => console.info("[app inbox] the conversations of the app: " + ((e && e.message) || e)));
       return SRV.items;
@@ -742,6 +750,7 @@ export function start() {
           ms.push({
             by: m.by === "them" ? "them" : typeof m.by === "number" && Number.isInteger(m.by) ? m.by : 0,
             at: hhmm(w, m.at),
+            ms: w,
             t: m.t,
             ...(i === 0 && e.application && e.application.file ? { file: e.application.file } : {})
           });
@@ -797,6 +806,7 @@ export function start() {
         const more = sent.map((x: { at: string; text: string }) => ({
           by: 0,
           at: hhmm(Date.parse(x.at)),
+          ms: Date.parse(x.at),
           t: x.text
         }));
         out.push({
@@ -817,7 +827,7 @@ export function start() {
           msgs: lm
             ? [
                 { day: dayLabel(w) },
-                { by: them ? "them" : 0, at: hhmm(w), t: lm.text },
+                { by: them ? "them" : 0, at: hhmm(w), ms: w, t: lm.text },
                 ...(more.length && dayLabel(w) !== "Today" ? [{ day: "Today" }] : []),
                 ...more
               ]
@@ -985,17 +995,9 @@ export function start() {
       data(K);
       threads(K);
       doc(K);
-      return (TH || [])
-        .filter((t: Thread) => {
-          const c = C(t);
-          return c.status === "waiting" && !c.snooze && !c.archived;
-        })
-        .map((t: Thread) => t.id);
+      return (TH || []).filter(t => C(t).status === "waiting" && !C(t).snooze && !C(t).archived).map(t => t.id);
     };
-    O01INBOX = {
-      waiting: (K: App) => waitIds(K).length,
-      waitingIds: (K: App) => waitIds(K)
-    };
+    O01INBOX = { waiting: K => waitIds(K).length, waitingIds: waitIds };
     const lastR = (t: Thread) => (C(t).replies || []).slice(-1)[0];
     const ME = 0; /* the reader's place in K.T.members */
     const Q: InboxState = {
@@ -1098,20 +1100,12 @@ export function start() {
       }
       return t && t.n ? t.n : K.T.members[ME].n;
     };
-    const ini = (n: unknown) =>
-      String(n)
-        .trim()
-        .split(/\s+/)
-        .map(x => x[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase();
     /* the last line of a conversation and who wrote it ("" = the person) */
+    const saidIn = (K: App, t: Thread) =>
+      messagesIn(t.msgs, C(t).replies || [], by => (by === ME ? "You" : bFirst(K, by)));
     const lastLine = (K: App, t: Thread) => {
-      const r = lastR(t);
-      if (r) return ["You", r.t];
-      const m = t.msgs.filter(x => x.t).slice(-1)[0];
-      return m ? [m.by === "them" ? "" : m.by === ME ? "You" : bFirst(K, m.by ?? ME), m.t] : ["", ""];
+      const m = saidIn(K, t).slice(-1)[0];
+      return m ? [m.by, m.text] : ["", ""];
     };
     /* 6 Dec (client page): what another screen may read of every conversation, the closed ones included: the person's name, the need (a place in
      X.needs), the channel, the time, the last line and who wrote it ("" = the person), and the marks. Read fresh at each call; nothing is copied. */
@@ -1125,6 +1119,8 @@ export function start() {
           p = K.P[t.p];
         return {
           id: t.id,
+          p: t.p,
+          messages: saidIn(K, t),
           name: p ? p.short || p.name : "Someone",
           need: needOf(t) ? (c.need ?? null) : null,
           channel: CH[t.ch][0],
@@ -1206,7 +1202,7 @@ export function start() {
     };
     const face = (K: App, i: number | null | undefined) => {
       const l = i == null ? "Nobody took it yet" : i === ME ? "Held by you" : "Held by " + K.esc(bN(K, i));
-      return `<span class="o01ib-wa ${i == null ? "w-no" : i === ME ? "w-me" : "w-col"}" data-tip="${l}" role="img" aria-label="${l}">${i == null ? "?" : K.esc(ini(i === ME ? meName(K) : bN(K, i)))}</span>`;
+      return `<span class="o01ib-wa ${i == null ? "w-no" : i === ME ? "w-me" : "w-col"}" data-tip="${l}" role="img" aria-label="${l}">${i == null ? "?" : K.esc(initials(i === ME ? meName(K) : bN(K, i)))}</span>`;
     };
     /* the three things every thread names: its channel, its need, who of the team holds it */
     const facts = (K: App, t: Thread) => {
@@ -1464,7 +1460,7 @@ export function start() {
     const wav = (K: App, t: Thread, by: number | "them" | undefined) =>
       by === "them"
         ? K.av(K.P[t.p], 28)
-        : `<span class="o01ib-wa ${by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(ini(by === ME ? meName(K) : bN(K, by)))}</span>`;
+        : `<span class="o01ib-wa ${by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(initials(by === ME ? meName(K) : bN(K, by)))}</span>`;
     const fileCard = (K: App, m: InboxMsg) =>
       !m.file
         ? ""
@@ -1828,7 +1824,7 @@ export function start() {
         )}
         ${sec("det", "Details", `${fact("languages", "Languages", (p.languages || []).map(l => K.esc(l.name)).join(", "))}${fact("graduation-cap", "Studies", K.esc([ed.school, ed.degree, ed.field].filter(Boolean).join(", ")))}`)}
         ${sec("next", "Next step", `<div class="o01ib-nxs"><span class="t"><b>${K.esc(t.next[0])}</b><small>${K.esc(t.next[1])}</small></span><span class="pill t-${t.next[2] === "Today" ? "warn" : "mute"}">${K.esc(t.next[2])}</span></div>`)}
-        ${before.length ? sec("hist", "Contacted by the firm", `<div class="o01ib-bf">${before.map(b => `<div><span class="o01ib-wa ${b.by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(ini(b.by === ME ? meName(K) : bN(K, b.by)))}</span><b>${b.by === ME ? "You" : K.esc(bN(K, b.by))}</b><small>${K.esc(b.d)}${b.via ? " · " + K.esc(b.via) : ""}</small></div>`).join("")}</div>`) : ""}
+        ${before.length ? sec("hist", "Contacted by the firm", `<div class="o01ib-bf">${before.map(b => `<div><span class="o01ib-wa ${b.by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(initials(b.by === ME ? meName(K) : bN(K, b.by)))}</span><b>${b.by === ME ? "You" : K.esc(bN(K, b.by))}</b><small>${K.esc(b.d)}${b.via ? " · " + K.esc(b.via) : ""}</small></div>`).join("")}</div>`) : ""}
       </div>
       <footer><button class="btn sm" data-peek="${K.idx(p)}">${K.ic("user")}Open the full profile</button><span class="sp"></span>${n ? `<button class="btn sm" data-go="o01-need">${K.ic("briefcase")}Open the need</button>` : `<button class="btn sm pri" data-s-add>${K.ic("plus")}Add to a need</button>`}</footer></aside>`;
     }
@@ -2425,7 +2421,13 @@ export function start() {
     }
     function keepDry(K: App, t: Thread, v: string) {
       /* a dry run: the text is kept in the conversation with the signed line; nothing leaves Moonshine */
-      (C(t).replies = C(t).replies || []).push({ t: v, ch: t.ch, day: "Today", note: dry(t.ch) });
+      (C(t).replies = C(t).replies || []).push({
+        t: v,
+        ch: t.ch,
+        day: "Today",
+        note: dry(t.ch),
+        on: new Date().toISOString()
+      });
       keepNow();
       Q.draft = false;
       Q.ai = null;

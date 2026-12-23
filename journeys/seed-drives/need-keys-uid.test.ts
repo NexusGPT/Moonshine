@@ -1,6 +1,6 @@
 // The readers, cut by their text from the app files and run in a node vm (stand-ins named: window.moonshine.O01X with the list, window.moonshine.O01NEED.key, data(K)):
 //   NKEY (screen-need.ts, also x.ui.openKey and the page's stored open need), needKey (need-doc.ts, the key of the need's document),
-//   nkey (reason.ts), nkey(K) and keyN (screen-need.ts, the calibration keys), keyOf (screen-dash.ts).
+//   nkey (reason.ts), nkey(K) and keyN (screen-need.ts, the calibration keys).
 // The migration is the one data.ts runs at load (store.ts uid() on each need with no uid), on a list WITH `id` on some needs and one WITHOUT any.
 // Check: every reader gives every need the same key before and after. Last line "<ok>/<n> OK, <bad> BAD".
 import path from "node:path";
@@ -21,15 +21,13 @@ const rd = f => untypedText(path.join(UI, f)),
   };
 const SN = rd("screen-need.ts"),
   ND = rd("need-doc.ts"),
-  RS = rd("reason.ts"),
-  SD = rd("screen-dash.ts");
+  RS = rd("reason.ts");
 const cuts = [
   line(SN, /^const NKEY = n =>/),
   line(ND, /^const needKey = n =>/),
   line(RS, /^const nkey = need =>/).replace("const nkey", "const nkeyR"),
   line(SN, /^const nkey = K =>/).replace("const nkey", "const nkeyCal"),
-  line(SN, /^const keyN = n =>/),
-  line(SD, /^const keyOf = n =>/)
+  line(SN, /^const keyN = n =>/)
 ];
 let n = 0,
   bad = 0;
@@ -67,7 +65,7 @@ function keys(list) {
     c = { window: { O01X: X, O01NEED: null }, String, data: () => X, X };
   vm.createContext(c);
   vm.runInContext(
-    withImports([SN, ND, RS, SD], cuts.join("\n") + "\nthis.R = { NKEY, needKey, nkeyR, nkeyCal, keyN, keyOf };"),
+    withImports([SN, ND, RS], cuts.join("\n") + "\nthis.R = { NKEY, needKey, nkeyR, nkeyCal, keyN };"),
     c
   );
   c.window.O01NEED = { key: c.R.NKEY };
@@ -78,8 +76,7 @@ function keys(list) {
       needKey: c.R.needKey(nd),
       reason: c.R.nkeyR(nd),
       cal: c.R.nkeyCal({}),
-      keyN: c.R.keyN(nd),
-      dash: c.R.keyOf(nd)
+      keyN: c.R.keyN(nd)
     };
   });
 }
@@ -109,7 +106,7 @@ for (const [label, list] of [
     all = list.every(x => typeof x[ST.NID] === "string" && x[ST.NID].length > 4);
   say(
     same && all,
-    `${label}: every need has a uid after the migration, and NKEY, needKey, reason.ts, the calibration keys (nkey, keyN), the dashboard key and openKey give the same keys before and after`,
+    `${label}: every need has a uid after the migration, and NKEY, needKey, reason.ts, the calibration keys (nkey, keyN) give the same keys before and after`,
     { before, after }
   );
   say(

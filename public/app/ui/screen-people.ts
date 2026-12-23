@@ -289,6 +289,8 @@ import { O01NEEDPPL } from "./screen-need.ts";
 import { O01PCOPY, O01PFULL } from "./screen-person.ts";
 import { O01SEQ } from "./screen-sequences.ts";
 import { APP } from "../_kit/app.ts";
+import { dayTime, lastContact } from "./last-contact.ts";
+import { messagesWith } from "./replies-waiting.ts";
 import { AppCrmWrite } from "./crm-write.ts";
 import { noDetails, shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
@@ -427,7 +429,8 @@ export function start() {
       let sum = 0;
       for (const p of K.P) sum += p.score || 0;
       const key = K.P.length + "|" + sum;
-      if (RKC.key === key && RKC.P === K.P) {
+      /* every person too: a found person's record takes the place of their stored line with the same score */
+      if (RKC.key === key && RKC.P === K.P && K.P.every(p => RKC.pos.has(p))) {
         live();
         return RKC;
       }
@@ -515,7 +518,7 @@ export function start() {
             m = Q.M?.get(i);
           const e: Partial<NeedAdded> = a && typeof a === "object" ? a : { id: a };
           if (m && !outOf(n, K.P[i]) && !m.some(x => x.n === n.i))
-            m.push({ n: n.i, s: e.s || 0, sc: e.sc == null ? null : e.sc, t: 30 + j, at: e.at || "Today" });
+            m.push({ n: n.i, s: W.step(n, K.P[i]), sc: e.sc == null ? null : e.sc, t: 30 + j, at: e.at || "Today" });
         })
       );
       /* real mode: also the people the need lists (n.people, by identity), as the need page reads them (O01NEEDPPL.of, one answer) */
@@ -620,15 +623,13 @@ export function start() {
     const NOW = "Writing to the CRM is not on yet";
     const ownFace = (K: App, o: { n: string; real: true } | Member | undefined, sz: number) =>
       o && o.real ? "" : K.bfaces(o ? [o] : [], sz);
-    const lastOf = (K: App, s: number) => (RL(K) ? [LAST[s][0], ""] : LAST[s]);
-    const seqOf = (K: App, p: Row) => {
-      const S = O01SEQ;
-      try {
-        return S && typeof S.of === "function" ? S.of(real(p).id) || [] : [];
-      } catch (e) {
-        return [];
-      }
+    /* the last contact with a person, its time and an icon: from the sequences and the Inbox; the sample's from their step s */
+    const lastOf = (K: App, p: Row, s: number) => {
+      if (!RL(K)) return LAST[s];
+      const c = lastContact(O01SEQ?.runs?.(real(p).id) || [], messagesWith(K, idx(K, real(p))));
+      return c ? [c.what, dayTime(c.at), c.them ? "reply" : "send"] : LAST[0];
     };
+    const seqOf = (K: App, p: Row) => O01SEQ?.of?.(real(p).id) || [];
     const inB0 = (K: App, p: Row) => (rankOf(K).pos.get(real(p)) ?? NaN) % 3 === 1;
     const inB = (K: App, p: Row) =>
       RL(K) || COPY
@@ -677,12 +678,12 @@ export function start() {
           );
     const recId = (K: App, p: Row) => (RL(K) || COPY ? boNum(real(p)) : "BND-" + (24113 + idx(K, real(p)) * 137));
     const LAST = [
-      ["No message yet", ""],
-      ["No message yet", ""],
-      ["Invitation sent", `2 December, ${APPSERVICE.search}`],
-      [STEPS[3], `Yesterday, ${APPSERVICE.search}`],
-      ["Interview held", "2 December"],
-      ["Sent to the client", "3 December"]
+      ["No message yet", "", "message-square"],
+      ["No message yet", "", "message-square"],
+      ["Invitation sent", `2 December, ${APPSERVICE.search}`, "send"],
+      [STEPS[3], `Yesterday, ${APPSERVICE.search}`, "reply"],
+      ["Interview held", "2 December", "reply"],
+      ["Sent to the client", "3 December", "reply"]
     ];
     const stPill = (K: App, s: number) => `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>`;
     const sc = (s: number | null, sz: number, nc: boolean | undefined) =>
@@ -923,9 +924,9 @@ export function start() {
           l: "Last message",
           w: 170,
           t: "text",
-          v: p => LAST[p._m ? p._m.s : furthestAll(K, p)][0],
+          v: p => lastOf(K, p, p._m ? p._m.s : furthestAll(K, p))[0],
           td: p => {
-            const l = lastOf(K, p._m ? p._m.s : furthestAll(K, p));
+            const l = lastOf(K, p, p._m ? p._m.s : furthestAll(K, p));
             return l[1] ? two(l[0], l[1]) : `<span class="o01na">${l[0]}</span>`;
           }
         },
@@ -1088,6 +1089,7 @@ export function start() {
       return [
         ...new Set(
           [
+            c.email,
             c.workEmail,
             ...(c.personalEmails || []),
             c.recommendedPersonalEmail,
@@ -3208,7 +3210,7 @@ export function start() {
         s = furthest(K, p),
         sa = furthestAll(K, p),
         src = srcOf(K, p),
-        l = lastOf(K, sa),
+        l = lastOf(K, p, sa),
         rl = RL(K),
         no = dnc(K, p);
       return `<aside class="o01pn person o01pp-pn ${Q.pnNew ? "o01pp-slide" : ""}"><i class="o01pp-rz" data-pp-rz data-tip="Drag to resize"></i><header>${K.av(p, 42)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></div>${no ? DNC(K) : ""}${COPY ? (CP.A.indexOf(p) > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${CP.A.indexOf(p) + 1} of ${fmt(REMOTE.cN())}</span>` : "") : at > -1 ? `<span class="o01nt-pg num" data-tip="Place in the list as it is sorted and filtered">${at + 1} of ${uniq(ids).length}</span>` : ""}${m.length === 1 ? "" : (b => sc(b.sc, 36, b.nc))(bestM(K, p))}</header>
@@ -3248,7 +3250,7 @@ export function start() {
             : ""
         }
         <div class="o01lab">Contact</div>
-        <div class="o01pp-rowl"><span class="tile sm t-soft">${K.ic(sa >= 3 ? "reply" : sa >= 2 ? "send" : "message-square")}</span><span class="t"><b>${l[0]}</b>${l[1] || sa < 2 ? `<small>${l[1] || `${K.esc(APPBRAND.name)} has not written to this person`}</small>` : ""}</span>${no ? "" : (rl ? seqOf(K, p).length || Q.seq.has(idx(K, p)) : sa >= 2 || Q.seq.has(idx(K, p))) ? K.pill("In a sequence", "sky", "workflow") : `<button class="btn xs" data-pp-seq="${idx(K, p)}">${K.ic("plus")}Sequence</button>`}</div>
+        <div class="o01pp-rowl"><span class="tile sm t-soft">${K.ic(l[2])}</span><span class="t"><b>${l[0]}</b>${l[1] || l[2] === "message-square" ? `<small>${l[1] || `${K.esc(APPBRAND.name)} has not written to this person`}</small>` : ""}</span>${no ? "" : (rl ? seqOf(K, p).length || Q.seq.has(idx(K, p)) : sa >= 2 || Q.seq.has(idx(K, p))) ? K.pill("In a sequence", "sky", "workflow") : `<button class="btn xs" data-pp-seq="${idx(K, p)}">${K.ic("plus")}Sequence</button>`}</div>
         <div class="o01lab">CRM</div>
         <div class="o01pp-rowl"><span class="tile sm ${inB(K, p) ? "t-ink" : "t-soft"}">${K.ic("database")}</span>${rl ? `<span class="t"><b>${inB(K, p) ? K.esc(recId(K, p)) : "Not in the CRM"}</b><small>${inB(K, p) ? K.esc([p.bo?.state && p.bo.state.label, longDay(p.bo?.since) ? "in the CRM since " + longDay(p.bo?.since) : ""].filter(Boolean).join(", ")) : NOW}</small></span>${inB(K, p) ? "" : `<button class="btn xs" disabled data-tip="${NOW}">${K.ic("plus")}Add</button>`}` : `<span class="t"><b>${inB(K, p) ? recId(K, p) : "Not in the CRM"}</b><small>${inB(K, p) ? (COPY ? "From the CRM" : Q.crm.has(idx(K, p)) ? "Record created today" : "Record since " + (2021 + (idx(K, p) % 4))) : `This person is only in ${K.esc(APPBRAND.name)}.`}</small></span>${COPY ? "" : inB(K, p) ? `<a class="lnk" data-pp-bopen="${idx(K, p)}">Open in the CRM<span class="o01pp-smp">sample</span></a>` : `<button class="btn xs" data-pp-crm="${idx(K, p)}">${K.ic("plus")}Add</button>`}`}</div>
       </div>

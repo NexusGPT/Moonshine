@@ -111,7 +111,8 @@ async function plantHead({ plant, ids }) {
       first_name: p4.firstName,
       last_name: p4.lastName,
       title: p4.headline,
-      emails: [p4.email],
+      // an address of their own: with the sample agency's one, this line would stand for that found person until the two are merged
+      emails: [`crm.${p4.email}`],
       name_search: p4.name.toLowerCase()
     }
   ]);

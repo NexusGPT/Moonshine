@@ -2176,7 +2176,8 @@ a.o01ds-ra {
   max-height: none;
 }
 .o01ds-mb:not(.l) .o01ds-mr {
-  grid-template-columns: minmax(0, 1fr) auto minmax(40px, auto) auto minmax(40px, auto);
+  /* set widths: each line is a grid of its own, so "auto" would put a figure beside its head, not under it */
+  grid-template-columns: minmax(0, 1fr) 34px 48px 42px 56px;
   column-gap: clamp(2px, calc((100cqw - 300px) / 8), 10px);
   padding: 0 4px;
 }
@@ -2204,7 +2205,6 @@ a.o01ds-ra {
 }
 @container (max-width: 370px) {
   .o01ds-mb:not(.l) .o01ds-mr {
-    grid-template-columns: minmax(0, 1fr) auto minmax(40px, auto) auto minmax(40px, auto);
     column-gap: 8px;
     padding: 0 3px;
   }

@@ -10,10 +10,14 @@ import { O01REASON } from "./reason.ts";
 import { O01NEEDPPL } from "./screen-need.ts";
 import { O01SRP } from "./screen-searches-prof.ts";
 import { O01NEEDADD } from "./screen-searches.ts";
+import { TEAM } from "../_kit/alts.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
 import { must } from "./dom.ts";
+import { dayTime, historyOf } from "./last-contact.ts";
+import { addNote, notesOf, personKey } from "./person-notes.ts";
+import { messagesWith } from "./replies-waiting.ts";
 
 export type PFile = { id: string; name: string; type?: string; label?: string; size: number; at?: string };
 export type FileSlot = { st: string; files: PFile[]; fresh?: boolean };
@@ -212,7 +216,6 @@ export function start() {
     const my = () => {
       const d: PnMine = AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
       d.out = d.out || {};
-      d.notes = d.notes || {};
       d.ch = d.ch || "all";
       return d;
     };
@@ -259,14 +262,7 @@ export function start() {
     } = { ask: {}, raw: {}, hist: {}, copy: {}, fade: {} };
     const REAL = (K: App) => !!data(K).real;
     /* Sample mode as before. */
-    const nkey = (K: App, p: Person) =>
-      !REAL(K)
-        ? K.idx(p)
-        : p.bo && p.bo.id
-          ? p.bo.id
-          : p.id != null && p.id !== ""
-            ? "id:" + p.id
-            : "place:" + K.idx(p);
+    const nkey = (K: App, p: Person) => personKey(K, p, REAL(K));
     const bday = (d: string | number | null | undefined) => {
       const t = d ? new Date(d) : null;
       return t && !isNaN(t.getTime())
@@ -1325,9 +1321,9 @@ export function start() {
           if (m && !outOf(n, K.P[j]) && !m.some(x => x.n === n.i))
             m.push({
               n: n.i,
-              s: (typeof a === "object" && a.s) || 0,
+              s: O01NEEDPPL.step(n, K.P[j]),
               sc: typeof a !== "object" || a.sc == null ? null : a.sc,
-              at: (typeof a === "object" && a.at) || "Today",
+              at: (typeof a === "object" && a.at) || (X.real ? "" : "Today"),
               added: true,
               real: !!(X.real && X.open && n === X.open)
             });
@@ -1759,29 +1755,29 @@ export function start() {
       if (!Array.isArray(h)) return { off: h.off };
       return { lines: [...h].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) };
     };
-    const tl = (x: CrmEvent) => (x.type && x.type.label) || "Action";
+    const said = (K: App, p: Person) => messagesWith(K, K.idx(p));
     function convReal(K: App, p: Person) {
       const H = histOf(K, p),
         ch = my().ch,
-        labs = H.lines ? [...new Set(H.lines.map(tl))] : [];
-      if (H.none)
-        return sec(
-          "Conversations",
-          0,
-          `<p class="o01pn-none">Not in the CRM: no history yet. What ${K.esc(APPBRAND.name)} records shows here.</p>`
-        );
-      if (H.wait) return sec("Conversations", 0, `<p class="o01pn-none">Reading the history in the CRM</p>`);
-      if (H.off) return sec("Conversations", 0, offLine(K, H.off));
-      const cur = labs.includes(ch) ? ch : "all",
-        lines = H.lines || [],
-        M = cur === "all" ? lines : lines.filter(x => tl(x) === cur);
+        named = said(K, p).map(m => ({
+          ...m,
+          by: m.them ? K.first(p) : m.by,
+          need: data(K).needs[m.need ?? -1]?.need || ""
+        })),
+        lines = historyOf(named, H.lines || []),
+        labs = [...new Set(lines.map(x => x.kind))],
+        cur = labs.includes(ch) ? ch : "all",
+        M = cur === "all" ? lines : lines.filter(x => x.kind === cur),
+        crm = H.wait ? `<p class="o01pn-none">Reading the history in the CRM</p>` : H.off ? offLine(K, H.off) : "";
       const bar = lines.length
-        ? `<div class="o01seg o01pn-chf"><button class="${cur === "all" ? "on" : ""}" data-pn-ch="all">${K.ic("filter")}All<span class="num">${lines.length}</span></button>${labs.map(l => `<button class="${cur === l ? "on" : ""}" data-pn-ch="${K.esc(l)}">${K.esc(l)}<span class="num">${lines.filter(x => tl(x) === l).length}</span></button>`).join("")}</div>`
+        ? `<div class="o01seg o01pn-chf"><button class="${cur === "all" ? "on" : ""}" data-pn-ch="all">${K.ic("filter")}All<span class="num">${lines.length}</span></button>${labs.map(l => `<button class="${cur === l ? "on" : ""}" data-pn-ch="${K.esc(l)}">${K.esc(l)}<span class="num">${lines.filter(x => x.kind === l).length}</span></button>`).join("")}</div>`
         : "";
       const body = M.length
-        ? `<div class="o01pn-conv">${M.map(x => `<div class="o01pn-msg"><div class="o01pn-mh"><span class="o01pn-ch">${K.ic("history")}${K.esc(tl(x))}</span><span class="o01pn-nd">${K.ic("database")}<span>from the CRM</span></span><span class="sp"></span><time>${K.esc(bday(x.date) || "Not stated")}</time></div>${x.text ? `<p class="o01pc-hx">${K.esc(x.text)}</p>` : ""}</div>`).join("")}</div>`
-        : `<p class="o01pn-none">No history in the CRM for this person</p>`;
-      return sec("Conversations", lines.length, bar + body);
+        ? `<div class="o01pn-conv">${M.map(x => `<div class="o01pn-msg"><div class="o01pn-mh"><span class="o01pn-ch">${K.ic(x.ic)}${K.esc(x.kind)}</span><span class="o01pn-nd">${K.ic(x.srcIc)}<span>${K.esc(x.from)}</span></span><span class="sp"></span><time>${K.esc(x.day || "Not stated")}</time></div>${x.text ? `<p class="o01pc-hx">${K.esc(x.text)}</p>` : ""}${x.by ? `<small>${K.esc(x.by)}</small>` : ""}</div>`).join("")}</div>`
+        : crm
+          ? ""
+          : `<p class="o01pn-none">No message in ${K.esc(APPBRAND.name)} and no history in the CRM for this person</p>`;
+      return sec("Conversations", lines.length, crm + bar + body);
     }
     function conv(K: App, p: Person, L: NeedRow[]) {
       if (REAL(K)) return convReal(K, p);
@@ -1804,26 +1800,33 @@ export function start() {
       ["IK", "Ines K.", "Ask the notice period in writing before we present.", "2 December, 11:20"],
       ["TR", "Tomas R.", "Check for a conflict with the client's main contractor.", "1 December, 16:40"]
     ];
+    const teamNotes = (K: App, p: Person) => notesOf(K, p, REAL(K), TEAM?.members || []);
     function notes(K: App, p: Person) {
-      const mine = my().notes[nkey(K, p)] || [];
-      const all = [...mine.map(n => ["YO", "You", n.t, n.at, true]), ...(REAL(K) ? [] : NOTES0)];
+      const mine = teamNotes(K, p);
+      const all = [
+        ...mine.map(n => [n.w.i, n.w.n + (n.w.me ? " (you)" : ""), n.t, dayTime(n.at), true]),
+        ...(REAL(K) ? [] : NOTES0)
+      ];
       return sec(
         "Notes",
         all.length,
         `<div class="o01pn-cmp"><textarea data-pn-note rows="2" placeholder="Write a note for the team"></textarea><div class="o01pn-cmf"><small class="muted">${K.ic("users-round")}Seen by your team</small><span class="sp"></span><button class="btn sm pri" data-pn-addnote>${K.ic("plus")}Add the note</button></div></div>
-      ${all.length ? "" : `<p class="o01pn-none">No note yet. Write the first one above.</p>`}<div class="o01pn-notes">${all.map(([i, w, t, d, nw]) => `<div class="o01pn-note"><span class="av" style="--s:26px">${i}</span><div><div class="o01pn-nh"><b>${K.esc(w)}</b><time>${K.esc(d)}</time>${nw ? "" : SMP}</div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`
+      ${all.length ? "" : `<p class="o01pn-none">No note yet. Write the first one above.</p>`}<div class="o01pn-notes">${all.map(([i, w, t, d, nw]) => `<div class="o01pn-note"><span class="av" style="--s:26px">${K.esc(i)}</span><div><div class="o01pn-nh"><b>${K.esc(w)}</b><time>${K.esc(d)}</time>${nw ? "" : SMP}</div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`
       );
     }
     function activity(K: App, p: Person, L: NeedRow[]) {
-      const mine = my().notes[nkey(K, p)] || [],
-        H = REAL(K) ? histOf(K, p) : {};
+      const mine = teamNotes(K, p),
+        real = REAL(K),
+        H = real ? histOf(K, p) : {},
+        /* the day a contact (2) or a reply (3) came is that of its message in this need; no other step keeps its day */
+        stepDay = ({ n, s }: NeedRow) =>
+          dayTime(said(K, p).findLast(m => m.need === n && (s === 3 ? m.them : s === 2 && !m.them))?.at);
       const ev = [
-        ...mine.map(n => ["sticky-note", "mute", "Note added", "By you", n.at]),
+        ...mine.map(n => ["sticky-note", "mute", "Note added", `By ${n.w.me ? "you" : n.w.n}`, dayTime(n.at)]),
         ...L.flatMap(x => [
-          [SIC[x.s], STONE[x.s], `${STEPS[x.s]} in ${x.need.need}`, x.need.client, x.at || "Today"],
-          ...(x.real && x.ok && x.sc != null
-            ? [["calculator", "mute", `Score: ${x.sc}`, x.need.need, x.at || "Today"]]
-            : [])
+          [SIC[x.s], STONE[x.s], `${STEPS[x.s]} in ${x.need.need}`, x.need.client, real ? stepDay(x) : x.at || "Today"],
+          ...(real && x.added ? [["plus", "mute", `Added to ${x.need.need}`, x.need.client, dayTime(x.at)]] : []),
+          ...(x.real && x.ok && x.sc != null ? [["calculator", "mute", `Score: ${x.sc}`, x.need.need, ""]] : [])
         ]),
         ...(H.lines || []).map(x => [
           "database",
@@ -1846,8 +1849,8 @@ export function start() {
     function mainCol(K: App, p: Person, L: NeedRow[]) {
       const R0 = REAL(K),
         H = R0 ? histOf(K, p) : null,
-        nn = (my().notes[nkey(K, p)] || []).length + (R0 ? 0 : NOTES0.length),
-        nm = R0 ? (H?.lines || []).length : msgs(K, p, L).length;
+        nn = teamNotes(K, p).length + (R0 ? 0 : NOTES0.length),
+        nm = R0 ? (H?.lines || []).length + said(K, p).length : msgs(K, p, L).length;
       /* on a phone the Profile tab is the one column of the page: the CRM record first, the needs (the side column), the profile, the history last */
       const body =
         S.tab === "record"
@@ -2089,13 +2092,7 @@ export function start() {
               if (ta) ta.focus();
               return;
             }
-            const at =
-              new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }) +
-              ", " +
-              new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-            const nk = nkey(K, p);
-            (D.notes[nk] = D.notes[nk] || []).unshift({ t: v.slice(0, 2000), at });
-            save();
+            addNote(K, p, REAL(K), v);
             K.toast("Note added for the team");
             again(K);
             return;

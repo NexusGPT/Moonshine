@@ -19,18 +19,18 @@
           {
             "ch": "msg",
             "d": 0,
-            "b": "msg1"
+            "b": "Hello {first},\nOur client looks for a {title} for its plant data team in Ghent. Your work at {company} is close to what they need.\nWould a call of 15 minutes this week suit you?\n{me}"
           },
           {
             "ch": "out",
             "d": 4,
-            "b": "out1",
-            "subj": "out1s"
+            "b": "Hello {first},\nI wrote to you a few days ago about a {title} role in Ghent, on the data of three plants.\nYour years as {role} at {company} match what the team asks for. Could you send me your CV and the date you are free?\nBest regards,\n{me}",
+            "subj": "A {title} role in Ghent"
           },
           {
             "ch": "msg",
             "d": 7,
-            "b": "msg2"
+            "b": "{first}, a short follow-up on my message. Is it the timing, or the role? One line is enough, and I stop here."
           }
         ]
       }

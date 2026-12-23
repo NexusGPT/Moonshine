@@ -109,6 +109,7 @@ import { APP } from "../_kit/app.ts";
 import { O01SIDEBAR } from "./shell.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
+import { closesIn, daysLeft, lastRunAt, nearYear } from "./need-dates.ts";
 
 /** the people of the open need in the order the table shows */
 export type RankSet = {
@@ -152,6 +153,8 @@ export type NeedPageApi = {
   count(n?: Partial<Need>): number;
   review(n?: Need): number;
   days(s: string | null | undefined): number | null;
+  /** when a search of the need last ran, in words; "" when none did */
+  lastRun(n: Need): string;
   running(n: Need): boolean;
   open(k: number | string): boolean;
 };
@@ -176,6 +179,10 @@ export type NeedPeopleApi = {
   of(n: Need): NeedPeople;
   step(n: Need, p: Person): number;
   isNew(n: Need, p: Person): boolean;
+  /** true when the person is skipped in need n */
+  out(n: Need, p: Person): boolean;
+  /** the open need: sets the person's step (0 to 5), or skips them (-1) with a reason */
+  set(p: Person, s: number, reason?: Partial<ReasonValue>): void;
 };
 export type NeedSearches = { of(n: Need): Search[]; people(n: Need, s: Search): number };
 export type NeedTemplate = {
@@ -529,28 +536,6 @@ export function start() {
       SHORT = STEPS.map((_, i: number) => W.short(i));
     const mini = (n: Need, c: number[]) =>
       `<div class="o01mf"><div class="o01mfl">${STEPS.map((s, i: number) => `<span data-tip="${s}"><small>${SHORT[i]}</small><b class="num ${c[i] ? "" : "z"}">${c[i]}</b></span>`).join("")}</div>${F.svg([{ col: n.state === "paused" || SHUT(n) ? "#aab2bd" : "#0078d7", v: c }], { h: 40, min: 5, pad: 0.09, solid: true, cls: "mini", align: "left" })}</div>`;
-    const MON: { [month: string]: number } = {
-      January: 0,
-      February: 1,
-      March: 2,
-      April: 3,
-      May: 4,
-      June: 5,
-      July: 6,
-      August: 7,
-      September: 8,
-      October: 9,
-      November: 10,
-      December: 11
-    };
-    const daysLeft = (s: string | null | undefined) => {
-      const m = /^(\d+) (\w+)/.exec(s || ""),
-        mi = m ? MON[String(m[2])] : undefined;
-      if (!m || mi == null) return null;
-      return Math.round(
-        (new Date(mi < 6 ? 2027 : 2026, mi, +String(m[1])).getTime() - new Date(2026, 11, 4).getTime()) / 864e5
-      );
-    };
 
     /* ---------------- the list of needs ---------------- */
     /*
@@ -654,11 +639,11 @@ export function start() {
       const bo = b
         ? `<span class="o01due o01bref" data-tip="The CRM request of this need">${K.ic("database")}${b.reference ? `Ref ${K.esc(b.reference)} · ` : ""}Start ${K.esc(startOf(b))}</span>`
         : "";
-      return `${bo}<span class="o01due ${d != null && d <= 10 ? "warn" : ""}">${K.ic("calendar")}${!n.closes ? "No closing date" : d == null ? `Closes ${K.esc(n.closes)}` : `${K.esc(n.closes)} · ${d} days left`}</span>`;
+      return `${bo}<span class="o01due ${d != null && d <= 10 ? "warn" : ""}">${K.ic("calendar")}${!n.closes ? "No closing date" : d == null ? `Closes ${K.esc(n.closes)}` : `${K.esc(n.closes)} · ${closesIn(d).toLowerCase()}`}</span>`;
     };
     const fresh = (K: App, n: Need) =>
-      n.new
-        ? `<a class="lnk" data-go="o01-need" data-s-onew="${ix(n)}">Review ${n.new} new${K.ic("arrow-right")}</a>`
+      reviewCount(n)
+        ? `<a class="lnk" data-go="o01-need" data-s-onew="${ix(n)}">Review ${reviewCount(n)} new${K.ic("arrow-right")}</a>`
         : `<span class="muted">Nothing new</span>`;
     const meIni = (nm: string | null | undefined) =>
       String(nm || "")
@@ -703,7 +688,7 @@ export function start() {
     function stats(K: App, n: Need, c: number[]) {
       if (SHUT(n))
         return `${mini(n, c)}<div class="o01nm">${srcs(K, n)}<span class="run o01nx-stop" data-nx-stopped>${K.ic("clock")}${K.esc(["Searches stopped", dayShort((n.closed || {}).day)].filter(Boolean).join(" "))}</span><span class="sp"></span></div>`; /* need-close r1 (C8) */
-      return `${mini(n, c)}<div class="o01nm">${srcs(K, n)}${n.last_run ? `<span class="run">${K.ic(n.state === "paused" ? "pause" : "clock")}${n.state === "paused" ? "Paused, last run" : "Last run"} ${K.esc(n.last_run)}</span>` : ""}<span class="sp"></span>${fresh(K, n)}</div>`;
+      return `${mini(n, c)}<div class="o01nm">${srcs(K, n)}${lastRun(n) ? `<span class="run">${K.ic(n.state === "paused" ? "pause" : "clock")}${n.state === "paused" ? "Paused, last run" : "Last run"} ${K.esc(lastRun(n))}</span>` : ""}<span class="sp"></span>${fresh(K, n)}</div>`;
     }
     const card = (K: App, n: Need, j: number) =>
       `<article class="card hov o01nc v-a ${N.sel === ix(n) ? "on" : ""} ${SHUT(n) ? "o01nx-closed" : ""}" data-s-need="${ix(n)}" style="--i:${j}">${chead(K, n)}${stats(K, n, counts(n))}${cfoot(K, n)}</article>`;
@@ -1389,7 +1374,7 @@ export function start() {
         a = addedOf(n, p),
         s = skipOf(K, p);
       if (a && typeof a === "object" && atDay(a.at)) ev.push([new Date(a.at ?? 0).getTime(), "Added " + atDay(a.at)]);
-      if (s && atDay(s.at)) ev.push([new Date(s.at ?? 0).getTime(), "Skipped " + atDay(s.at)]);
+      if (s?.at && atDay(s.at)) ev.push([new Date(s.at).getTime(), "Skipped " + atDay(s.at)]);
       return ev.length ? ev.sort((x, y) => y[0] - x[0])[0][1] : "—";
     };
     const stp = (K: App, p: Person) =>
@@ -1420,10 +1405,7 @@ export function start() {
       if (s === STEPS.length - 1 && ids.length && !OFF) fillNeed(K);
     };
     /* Kept per person and per need (o01skip), like the status. */
-    const skipOf = (K: App, p: Person) => {
-      const s = pget(K, p, "o01skip");
-      return s && typeof s === "object" ? s : null;
-    };
+    const skipOf = (K: App, p: Person) => skipN(K, data(K).open, p, nkey(K));
     const reasonText = (K: App, r: string | Partial<ReasonValue> | null | undefined) => {
       if (!r) return "";
       if (typeof r === "string") return r.trim();
@@ -1616,6 +1598,9 @@ export function start() {
             ? p.o01st[key == null ? keyN(n) : key]
             : undefined;
       if (o != null && !isNaN(+o)) return Math.max(0, Math.min(5, +o));
+      /* a status the profile page kept for itself, before both pages shared one */
+      const own = p.pf?.[String(n.i)]?.st;
+      if (own != null) return own;
       const a = addedOf(n, p);
       if (a && typeof a === "object" && a.s != null && !isNaN(+a.s)) return Math.max(0, Math.min(5, +a.s));
       return pstOf(K, p);
@@ -1653,9 +1638,11 @@ export function start() {
         OFF && n === data(K).open
           ? Q.mem["o01skip:" + K.idx(p)]
           : p.o01skip && typeof p.o01skip === "object"
-            ? p.o01skip[key == null ? keyN(n) : key]
+            ? p.o01skip[key]
             : undefined;
-      return !!(s && typeof s === "object");
+      /* a person the profile page put out of the need for itself, before both pages shared one mark */
+      if (s === undefined && p.pf?.[String(n.i)]?.out) return { reason: "", at: 0 };
+      return s && typeof s === "object" ? s : null;
     };
     /* ONE function: the people of need n now. { places, who, all (members, skipped ones too), people (not skipped: the People tab's list), count, review } */
     const needPeople = (K: App, n: Need) => {
@@ -1693,6 +1680,13 @@ export function start() {
       isNew: (n: Need, p: Person) => {
         const K = APP;
         return !!K && newIn(K, n, p);
+      },
+      out: (n: Need, p: Person) => !!skipN(APP, n, p, keyN(n)),
+      set: (p: Person, s: number, reason?: Partial<ReasonValue>) => {
+        const K = APP,
+          ids = [K.idx(p)];
+        pput(K, ids, "o01skip", s < 0 ? { reason: reasonText(K, reason), at: Date.now() } : null);
+        if (s >= 0) setStat(K, ids, s);
       }
     };
     const mine = (K: App) => {
@@ -1714,6 +1708,7 @@ export function start() {
       /* 6 Dec, for the side bar: the people of a need at Sourced (the filter "To review" opens), and the days left to a closing date by this page's own reckoning */
       review: (n: Need) => reviewCount(n || (O01X || {}).open),
       days: s => daysLeft(s),
+      lastRun: (n: Need) => lastRun(n),
       /* yes-reason (Y8): true while a search of the need is running (this page's own rule: runOf of its searches) */
       running: (n: Need) => {
         const K = APP;
@@ -3555,6 +3550,16 @@ export function start() {
     /* a run of one of the need's searches found people who are not written into the need yet (the first run of a new need): they are on their way */
     const peopleComing = (X: Needs, n: Need) =>
       searchesOf(X, n).some(s => s.runId && +s.found > 0 && !s.runIn && String(s.runKey || "").startsWith("nn-"));
+    /* REAL: never the stored n.last_run, which no run renews */
+    const lastRun = (n: Need) =>
+      REAL()
+        ? dayTxt(
+            lastRunAt(
+              searchesOf(data(APP), n),
+              needPeople(APP, n).all.map(p => p.foundAt)
+            ) ?? ""
+          )
+        : n.last_run || "";
     /* A search line counts the people of the need's own list, the list the People tab, the six counters and the side bar count:
      a stored figure of the search (s.found, s.fresh) is never shown as people, so a search whose people are not in this mode's list says 0 people. */
     const srcOfP = (K: App, X: Needs, p: Person) =>
@@ -3678,17 +3683,17 @@ export function start() {
     const clStr = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null),
       clDay = (v: unknown) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || "")) ? String(v).slice(0, 10) : null);
     /* No CRM value, no "edited" mark. clsIso: that text as a date (the field's value); clsTxt: a date as that text. */
-    const clsYear = (mo: number) => (mo < 6 ? 2027 : 2026); /* the year daysLeft gives a day without one */
     const clsIso = (s: string) => {
       const m = /^(\d{1,2}) (\w+)(?: (\d{4}))?/.exec(String(s || ""));
-      return m && MON[m[2]] != null ? `${m[3] || clsYear(MON[m[2]])}-${pad2(MON[m[2]] + 1)}-${pad2(+m[1])}` : clDay(s);
+      const mo = m ? MONS.indexOf(m[2]) : -1;
+      return m && mo >= 0 ? `${m[3] || nearYear(mo)}-${pad2(mo + 1)}-${pad2(+m[1])}` : clDay(s);
     };
     const clsTxt = (iso: string | null) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
       if (!m) return "";
       const mo = +m[2] - 1,
         d = `${+m[3]} ${MONS[mo]}`;
-      return +m[1] === clsYear(mo) ? d : `${d} ${m[1]}`;
+      return +m[1] === nearYear(mo) ? d : `${d} ${m[1]}`;
     };
     const bqSnap = (q: BqIn) => {
       q = q || {};

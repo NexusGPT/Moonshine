@@ -158,6 +158,7 @@ import { O01LOGO, O01ME, O01X } from "./data.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01READOF, O01SHEET } from "./screen.ts";
 import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
+import { dayWords } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
 import { O01CRPOP } from "./screen-criteria.ts";
 import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.ts";
@@ -605,7 +606,6 @@ export function start() {
         own: JSON.parse(JSON.stringify((tpl.own || []).filter((o: Member) => o && o.me).slice(0, 1))),
         team: tpl.team || "",
         mine: true,
-        last_run: S.first === "now" ? "today " + hm(new Date()) : "",
         i,
         g: c ? c.needs[0].g : Math.max(-1, ...X.needs.filter(Boolean).map(x => x.g || 0)) + 1,
         domain: c ? c.domain || "" : "",
@@ -1310,7 +1310,7 @@ export function start() {
     };
     const cdate = (v: string) => {
       const d = v ? new Date(v + "T12:00") : null;
-      return d && !isNaN(d.getTime()) ? `${d.getDate()} ${MN[d.getMonth()]}` : "";
+      return d && !isNaN(d.getTime()) ? dayWords(d) : "";
     };
 
     function wsrc(X: Needs) {

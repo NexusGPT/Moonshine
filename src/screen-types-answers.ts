@@ -570,6 +570,8 @@ export interface PersonBo {
 }
 
 export interface PersonContact {
+  /** the one address an import or the sample gave */
+  email?: string | null;
   workEmail?: string | null;
   personalEmails?: string[];
   recommendedPersonalEmail?: string | null;
