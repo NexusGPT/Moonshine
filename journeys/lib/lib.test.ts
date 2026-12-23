@@ -13,7 +13,7 @@ import { parseStepId, stepTitle, signedWords } from "./journey.ts";
 import { allocator, keyOfSpec, loadRanges } from "./ids.ts";
 import { summarizeSqlErrors, tableOf, sqlErrorLines } from "./sql-errors.ts";
 import { makeRepoCopy } from "./repo-copy.ts";
-import { findSpecs } from "../run.ts";
+import { findSpecs, partOf } from "../run.ts";
 import { scratchName, assertLocal } from "./scratch-db.ts";
 import { aiStandIn, serviceStandIn, BLOCKED_PORTS } from "./stand-ins.ts";
 
@@ -257,4 +257,12 @@ test("plant reads the people document's shape from the page's data file, a modul
   const D = pageDataShape();
   for (const part of ["note", "need", "criteria", "people"]) assert.ok(part in D, `the data file's ${part}`);
   assert.ok(Array.isArray(D.people) && D.people.length > 0, "the page's people");
+});
+
+test("--part: the parts together run every file once, and a wrong part is refused", () => {
+  const files = ["a", "b", "c", "d", "e"];
+  const parts = ["1/3", "2/3", "3/3"].map(p => partOf(files, ["--passing", "--part", p]));
+  assert.deepEqual(parts.flat().sort(), files);
+  assert.deepEqual(partOf(files, ["--passing"]), files);
+  for (const p of ["0/3", "4/3", "x", undefined]) assert.throws(() => partOf(files, ["--part", p ?? ""]));
 });

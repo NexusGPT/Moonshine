@@ -89,7 +89,7 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
   const next = page.locator("[data-s-next]");
   const toTextStep = async (client: string) => {
     await page.goto("about:blank");
-    await plant.doc("ui.newneed", { d: null }); // the form keeps its draft: a step starts from an empty form
+    await plant.sql("delete from app_state where key like 'own/%/ui.newneed'"); // the form keeps its writer's draft: a step starts from an empty form
     await page.goto("/app/ui/index.html?view=o01-newneed&autoread=1");
     await page.locator(".o01nn-cl[data-s-client]").filter({ hasText: client }).click();
     await next.click();

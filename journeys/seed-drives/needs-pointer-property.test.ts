@@ -106,9 +106,9 @@ function runRule(docs, base, mine, theirs) {
       save() {},
       merge: AS.merge,
       keepById: AS.keepById,
-      keepPlaces: AS.keepPlaces,
       NID: AS.NID,
-      uid: AS.uid
+      uid: AS.uid,
+      storedItem: () => false
     },
     X = { ui: { open: 0, openKey: "" }, needs: docs["x.needs"], open: null, save() {}, uidNew: new Set() };
   const c = ruleCtx(ST, X),

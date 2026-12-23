@@ -1527,8 +1527,8 @@ html:not(.still) .o01box.read .o01s-read {
   height: 30px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
-  padding: 0 6px;
+  background-color: #fff;
+  padding: 0 28px 0 6px;
   font: 500 12.5px var(--font);
   color: var(--text);
 }

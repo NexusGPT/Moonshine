@@ -27,13 +27,15 @@ import { O01PSVEND } from "./screen-searches.ts";
 
 /** The most people one run reads. */
 export let O01RUNMAX: number;
-/** Tells the server to stop a run: it asks the paid search for nothing more. */
-export function tellStop(runId: string | undefined) {
-  if (runId)
+/** The click key of one press: the server starts one run a key, however often it is sent. */
+export const pressKey = () => "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+/** Tells the server to stop a run: it asks the paid search for nothing more. key: the press's click key, while no answer named its run. */
+export function tellStop(runId: string | undefined, key?: string) {
+  if (runId || key)
     fetch("/api/v3/people-search/run/stop", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ runId })
+      body: JSON.stringify(key ? { key } : { runId })
     }).catch(() => {});
 }
 export let O01SREAD: {

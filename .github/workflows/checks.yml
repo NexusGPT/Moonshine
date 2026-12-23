@@ -26,6 +26,7 @@ jobs:
     outputs:
       kinds: ${{ steps.list.outputs.kinds }}
       steps: ${{ steps.list.outputs.steps }}
+      parts: ${{ steps.list.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -109,7 +110,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # two of these tests open a page; without a browser they skip themselves
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test
+      # the type probe of pnpm test; its short tests are all in test:all, its rules in the build job
+      - run: pnpm run pretest
       - name: every test file, the database tests on the job's own Postgres
         # named on the step too: the journeys' copy of the checks (journeys/lib/github.ts) passes a step's own env, not the workflow's
         env:
@@ -117,7 +119,12 @@ jobs:
         run: pnpm run test:all
 
   journeys:
-    name: click tests (journeys)
+    name: click tests (${{ matrix.part }})
+    needs: list
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.list.outputs.parts) }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -140,7 +147,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # The journeys that pass whole (journeys/passing.json); a run of all of them is pnpm run journeys.
-      - run: pnpm run journeys --passing
+      - env:
+          PART: ${{ matrix.part }}
+        run: pnpm run journeys --passing --part "$PART"
 
   contracts:
     name: contract tests (${{ matrix.kind }})

@@ -22,7 +22,7 @@
    Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
 
-import type { Database } from "../db/database.ts";
+import type { Database, Queryable } from "../db/database.ts";
 import type { SearchInput, SearchPage } from "../../connectors/contracts/people-search.ts";
 import type { SearchValue, Stored, StoredSearch } from "./stored-docs.ts";
 /** The run a scheduled search writes: its id, its people and its time. */
@@ -31,6 +31,7 @@ import { faultOf } from "../db/database.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { SECTIONS } from "../../connectors/contracts/people-search.ts";
 import { personOf } from "../found/people-connector.ts";
+import { claim, unclaim } from "../routes/v3/people-run.ts";
 import { searchDue } from "./when.ts";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.ts";
 
@@ -51,7 +52,7 @@ const chainKey: (item: StoredSearch) => `@server/search-chain.${string}` = item 
     .slice(0, 40)}`;
 /** Writes the run document of one scheduled run and its people; answers the run's id. */
 async function saveRun(
-  db: Database,
+  db: Queryable,
   {
     source,
     item,
@@ -145,6 +146,15 @@ export function dueOf(item: StoredSearch | null | undefined, now: Date, periodMi
   return searchDue(item.f, { since, now, anchor: valid(made) ? made : undefined });
 }
 
+/** Writes what a run gives on the search it ran for, unless another writer renamed it or ran it for that time. */
+const markRan = (tx: Queryable, ck: string, due: Date, now: Date, fields: (it: StoredSearch) => object) =>
+  updateDoc(tx, KEY, V => {
+    const it = listOf(V)?.find(x => x && chainKey(x) === ck && !(dateOf(x.ranAt) >= due));
+    if (!it) return null;
+    Object.assign(it, { ranAt: due.toISOString(), last: stamp(now), ...fields(it) });
+    return V;
+  });
+
 export async function runSearches({
   db,
   peopleSearch,
@@ -156,16 +166,14 @@ export async function runSearches({
   now: Date;
   periodMinutes: number;
 }) {
-  const doc = await readDoc(db, KEY);
-  const list = (doc && listOf(doc.value)) || [];
-  const results: Map<
-    number,
-    | { name?: string; due: Date; failed: true }
-    | { name?: string; due: Date; failed?: undefined; run: Saved & { found: number }; ids: string[]; found: number }
-  > = new Map();
+  const read = async () => {
+    const doc = await readDoc(db, KEY);
+    return (doc && listOf(doc.value)) || [];
+  };
   const failed: string[] = [];
-  let none = 0;
-  for (const [i, item] of list.entries()) {
+  let none = 0,
+    ran = 0;
+  for (const [i, item] of (await read()).entries()) {
     const due = dueOf(item, now, periodMinutes);
     if (!due) continue;
     const input = searchInput(item);
@@ -173,78 +181,75 @@ export async function runSearches({
       none++;
       continue;
     }
-    /* Go on where the last run stopped; a new chain (the first page) only when the criteria changed since. A cursor is kept
-       when a page names no next (nothing more now may be more next time); a page number is never kept, since a connector may
-       need its own memory, which a restart loses, to read it. */
     const ck = chainKey(item),
-      chain = (await readDoc(db, ck))?.value || {},
-      held = Array.isArray(chain.held) ? chain.held : [];
-    const of = JSON.stringify(input),
-      goOn = chain.of === of && typeof chain.next === "string" ? chain.next : null;
-    const keep = (next: string | null, ids: string[]) =>
-      db.query(PUT, [
-        ck,
-        JSON.stringify({ search: item.name ?? null, of, next, held: [...new Set([...held, ...ids])].slice(-HELD_MAX) }),
-        JOB_WRITER
-      ]);
+      claimKey = `${ck}.asking`,
+      holder = randomUUID();
+    /* another run of the job (a slow tick, the outside caller) pays for this search now */
+    if (!(await claim(db, claimKey, holder))) continue;
     try {
-      const got = await peopleSearch.search({
-        ...input,
-        ...(goOn ? { page: goOn } : {}),
-        ...(held.length ? { exclude: held } : {})
-      });
-      const run = await saveRun(db, { source: peopleSearch.name ?? "people-search", item, input, got, now });
-      await keep(
-        typeof got.next === "string" && got.next ? got.next : goOn,
-        got.people.map(p => p.id)
-      );
-      results.set(i, {
-        name: item.name,
-        due,
-        run: { ...run, found: got.total ?? got.people.length },
-        ids: got.people.map(p => p.id),
-        found: got.total ?? got.people.length
-      });
-    } catch (e) {
-      failed.push(`search ${i + 1}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
-      /* the connector refused the cursor for good: the next time of the schedule starts a new chain, never this cursor again */
-      const { name, code } = faultOf(e);
-      if (goOn && name === "ConnectorError" && (code === "not-found" || code === "invalid")) {
-        await keep(null, []);
-        results.set(i, { name: item.name, due, failed: true });
+      /* that other run may have saved it since the list was read */
+      if (!(await read()).some(x => x && chainKey(x) === ck && +(dueOf(x, now, periodMinutes) ?? 0) === +due)) continue;
+      /* Go on where the last run stopped; a new chain (the first page) only when the criteria changed since. A cursor is kept
+         when a page names no next (nothing more now may be more next time); a page number is never kept, since a connector may
+         need its own memory, which a restart loses, to read it. */
+      const chain = (await readDoc(db, ck))?.value || {},
+        held = Array.isArray(chain.held) ? chain.held : [];
+      const of = JSON.stringify(input),
+        goOn = chain.of === of && typeof chain.next === "string" ? chain.next : null;
+      const keep = (tx: Queryable, next: string | null, ids: string[]) =>
+        tx.query(PUT, [
+          ck,
+          JSON.stringify({
+            search: item.name ?? null,
+            of,
+            next,
+            held: [...new Set([...held, ...ids])].slice(-HELD_MAX)
+          }),
+          JOB_WRITER
+        ]);
+      try {
+        const got = await peopleSearch.search({
+          ...input,
+          ...(goOn ? { page: goOn } : {}),
+          ...(held.length ? { exclude: held } : {}),
+          /* the same until this ask is saved, so a connector that takes a key pays once for an answer that was lost; made of all that is
+             asked, since a key sent again with another body is refused */
+          key: `scheduled-${createHash("sha256")
+            .update(JSON.stringify([ck, due, of, goOn, held]))
+            .digest("hex")}`
+        });
+        const found = got.total ?? got.people.length,
+          ids = got.people.map(p => p.id);
+        /* saved together, before the next search is asked: a stop of the server leaves all of it, or none and the same key to ask again with */
+        await db.transaction(async tx => {
+          const run = await saveRun(tx, { source: peopleSearch.name ?? "people-search", item, input, got, now });
+          await keep(tx, typeof got.next === "string" && got.next ? got.next : goOn, ids);
+          await markRan(tx, ck, due, now, it => {
+            const before = new Set(Array.isArray(it.ids) ? it.ids : []);
+            return {
+              found,
+              fresh: ids.filter(x => !before.has(x)).length,
+              ids,
+              run: runOf(it.run, { ...run, found }),
+              state: found === 0 ? "No result" : it.f?.rep === "once" ? "Done" : "Scheduled"
+            };
+          });
+        });
+        ran++;
+      } catch (e) {
+        failed.push(`search ${i + 1}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`);
+        /* the connector refused the cursor for good: the next time of the schedule starts a new chain, never this cursor again */
+        const { name, code } = faultOf(e);
+        if (goOn && name === "ConnectorError" && (code === "not-found" || code === "invalid"))
+          await db.transaction(async tx => {
+            await keep(tx, null, []);
+            await markRan(tx, ck, due, now, () => ({ state: "Failed" }));
+          });
       }
+    } finally {
+      await unclaim(db, claimKey, holder).catch(() => {}); /* the claim ages out (CLAIM_STALE_SECONDS) */
     }
   }
-  if (results.size) {
-    await updateDoc(db, KEY, V => {
-      const L = listOf(V);
-      if (!L) return null;
-      let changed = false;
-      for (const [i, r] of results) {
-        const it = L[i];
-        if (!it || it.name !== r.name || (valid(dateOf(it.ranAt)) && dateOf(it.ranAt) >= r.due))
-          continue; /* moved, renamed, or run by another writer */
-        if (r.failed) {
-          Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), state: "Failed" });
-          changed = true;
-          continue;
-        }
-        const before = new Set(Array.isArray(it.ids) ? it.ids : []);
-        Object.assign(it, {
-          ranAt: r.due.toISOString(),
-          last: stamp(now),
-          found: r.found,
-          fresh: r.ids.filter(x => !before.has(x)).length,
-          ids: r.ids,
-          run: runOf(it.run, r.run),
-          state: r.found === 0 ? "No result" : it.f?.rep === "once" ? "Done" : "Scheduled"
-        });
-        changed = true;
-      }
-      return changed ? V : null;
-    });
-  }
-  const ran = [...results.values()].filter(r => !r.failed).length;
   const note =
     `${ran} search${ran === 1 ? "" : "es"} run` +
     (none ? `, ${none} with nothing to search` : "") +

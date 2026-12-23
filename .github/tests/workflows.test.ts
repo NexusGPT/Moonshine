@@ -120,13 +120,14 @@ test("list-checks refuses an unknown kind", () => {
   assert.match(r.stdout + r.stderr, /unknown kind no-such-kind/);
 });
 
-test("every test file runs in a check: pnpm run test:all, pnpm test or the build job reach each one", () => {
+test("every test file runs in a check: pnpm run test:all or the build job reach each one", () => {
   const { scripts } = JSON.parse(readFileSync(path.join(REPO, "package.json"), "utf8"));
   assert.ok(
     docs.some(({ y }) => steps(y).some(s => /^pnpm run test:all\b/.test(s.run ?? ""))),
     "a job runs pnpm run test:all"
   );
-  const lines = [scripts["test:all"], scripts.test];
+  // the checks run test:all only, so every file of the short pnpm test must be in it
+  const lines = [scripts["test:all"]];
   const globs = lines.flatMap(l => [...l.matchAll(/'([^']+)'|(\S+\.test\.m?[jt]s)/g)].map(m => m[1] ?? m[2]));
   const reached = new Set([...globs, ".github/tests/*.test.ts"].flatMap(g => globSync(g, { cwd: REPO })));
   const all = globSync("**/*.test.{mjs,js,ts}", { cwd: REPO, exclude: f => f.includes("node_modules") });
