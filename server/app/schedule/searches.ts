@@ -117,9 +117,6 @@ const words = (v: SearchValue[] | null | undefined) =>
     .flatMap(x => (typeof x === "string" && x.trim() ? [x.trim()] : []));
 /** The date of a text; an invalid one when there is none. */
 const dateOf = (v: string | undefined) => new Date(v === undefined ? NaN : v);
-const pad = (n: number) => String(n).padStart(2, "0");
-const stamp = (d: Date) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** The connector's input of a search: its fields (the screens' groups: inc lists) or its criteria. Null when nothing to search. */
 export function searchInput(item: Pick<StoredSearch, "fields" | "criteria">): SearchInput | null {
@@ -151,7 +148,7 @@ const markRan = (tx: Queryable, ck: string, due: Date, now: Date, fields: (it: S
   updateDoc(tx, KEY, V => {
     const it = listOf(V)?.find(x => x && chainKey(x) === ck && !(dateOf(x.ranAt) >= due));
     if (!it) return null;
-    Object.assign(it, { ranAt: due.toISOString(), last: stamp(now), ...fields(it) });
+    Object.assign(it, { ranAt: due.toISOString(), last: now.toISOString(), ...fields(it) });
     return V;
   });
 

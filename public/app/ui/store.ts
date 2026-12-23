@@ -30,7 +30,7 @@ import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
 import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
-import { idOf, isObj, merge, records } from "./store-merge.ts";
+import { idOf, isObj, merge, placed, records } from "./store-merge.ts";
 
 export type CrmBody = { available?: boolean; reason?: string };
 export type SigninData = { access?: string };
@@ -794,9 +794,9 @@ export function start() {
     function place(dst: StoreDoc, src: StoreDoc): StoreDoc {
       if (Array.isArray(dst) && Array.isArray(src)) {
         const rec = records(dst, src),
-          by = new Map(rec ? dst.map(e => [idOf(e), e]) : []);
+          moved = rec ? new Map(dst.map(e => [idOf(e), e])) : placed(src, dst, "gone");
         const out = src.map((e, i) => {
-          const o = rec ? by.get(idOf(e)) : dst[i];
+          const o = moved ? moved.get(rec ? idOf(e) : `${i}`) : dst[i];
           return isObj(o) && isObj(e) && Array.isArray(o) === Array.isArray(e) ? place(o, e) : e;
         });
         dst.length = 0;

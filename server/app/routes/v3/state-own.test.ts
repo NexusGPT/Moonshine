@@ -15,6 +15,7 @@ import { ensureState } from "../../crm-copy/schema.ts";
 import { routes as stateRoutes } from "./state.ts";
 import { routes as connRoutes } from "./connections.ts";
 import { runConnectionsCheck } from "../../schedule/connections-check.ts";
+import { readTeamAccounts } from "../../usecases/connections/team-accounts.ts";
 import { TEST_SERVER } from "../../db/test-server.ts";
 
 const SERVER = TEST_SERVER;
@@ -103,7 +104,7 @@ before(async () => {
   await db.query("insert into member values ('member-ana', $1), ('member-bo', $2)", [ANA.id, BO.id]);
   /* the members' own accounts, as far as the route reads them: their connection rows */
   await db.query(
-    "create table connection (id text primary key, member_id text, product text, state text, sample boolean)"
+    "create table connection (id text primary key, member_id text, product text, state text, sample boolean, provider_account_id text)"
   );
 });
 after(async () => {
@@ -181,11 +182,49 @@ test("a member signed in through the messaging connector (a connection row, no o
   const team = await TEAM(ctxOf(BO));
   assert.deepEqual(
     team.members["member-cy"],
-    { network: true, email: false },
+    { network: true, email: false, week: [0, 0, 0, 0, 0, 0, 0], today: { inv: 0, msg: 0, inm: 0, mail: 0 } },
     "Cy has no own document: the row is the record"
   );
   assert.equal(team.members["member-bo"], undefined, "Bo's only row is a sample: Bo is not named, so not connected");
   assert.ok(!JSON.stringify(team).includes("@"), "no e-mail");
+});
+
+test("the sends of this week are counted from the account each record names, whoever the sequence belongs to now; a dry run is none", async () => {
+  await db.query("update connection set provider_account_id = 'acc-' || id");
+  const now = new Date("2026-12-23T10:00:00Z") /* a Wednesday */,
+    sent = (on: string, more: object) => ({
+      ch: "msg",
+      on,
+      by: "timer",
+      account: "acc-conn-cy-li",
+      dry: false,
+      ...more
+    });
+  const steps = [
+    sent("2026-12-20T22:59:00Z", {}) /* Sunday 23:59 in Brussels: last week */,
+    sent("2026-12-20T23:30:00Z", { ch: "inv" }) /* Monday 00:30 in Brussels */,
+    sent("2026-12-23T09:00:00Z", {}),
+    sent("2026-12-23T09:00:00Z", { ch: "out", account: "acc-conn-cy-ol" }),
+    sent("2026-12-23T09:00:00Z", { dry: true }),
+    sent("2026-12-23T09:00:00Z", { failed: "refused" }),
+    sent("2026-12-23T09:00:00Z", { already: "connected" }),
+    sent("2026-12-23T09:00:00Z", { account: "acc-of-nobody" })
+  ];
+  const campaign = {
+    "@campaign": { account: "acc-conn-cy-li" },
+    "olga-invented": { steps: { 0: { ch: "inv", on: "2026-12-22T09:00:00Z", by: "campaign", dry: false } } }
+  };
+  await db.query("insert into app_state (key, value, updated_by) values ('x.sequences', $1::jsonb, 'schedule')", [
+    JSON.stringify({ v: 1, d: { list: [], enrolled: {}, runs: { s1: { "ilse-invented": { steps } }, s2: campaign } } })
+  ]);
+  const { members } = await readTeamAccounts(db, now);
+  assert.deepEqual(members["member-cy"], {
+    network: true,
+    email: false,
+    week: [1, 1, 2, 0, 0, 0, 0],
+    today: { inv: 0, msg: 1, inm: 0, mail: 1 }
+  });
+  await db.query("delete from app_state where key = 'x.sequences'");
 });
 
 test("a new need being written is its writer's alone", async () => {

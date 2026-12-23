@@ -47,8 +47,8 @@ const nine = L(0, 9);
   ed[3] = { ...ed[3], state: "paused" };
   const r = M(nine, ed, L(0, 8));
   say(
-    r.length === 8 && !r.some(x => x.state === "paused"),
-    "base 9, mine 9 with one edited, theirs 8: nobody added, theirs wins as today (8; the edit of mine is not kept, as today)",
+    r.length === 8 && r[3].state === "paused",
+    "base 9, mine 9 with one edited, theirs 8: nobody added, the need taken out stays out and the edit of mine is kept",
     nm(r)
   );
 }

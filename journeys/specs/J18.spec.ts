@@ -365,7 +365,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
 
   await step("J18#2", async () => {
     MSG = "J18: expected: the list again";
-    await expect(at(page, "weekChart"), "J18: expected: the list again (the week chart)").toHaveCount(5);
+    await expect(at(page, "weekChart"), "J18: expected: the list again (the week chart)").toHaveCount(7);
     await expect(
       at(page, "panelAccounts"),
       "J18: expected: the list again (the accounts with today's use)"

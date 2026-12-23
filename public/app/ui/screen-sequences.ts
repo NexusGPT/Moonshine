@@ -80,7 +80,7 @@ export type SeqApi = {
   /** what happened to a person in every sequence, a deleted one too */
   runs(personId: string | number): Run[];
   line(K: App, run: Run | null | undefined): RunLine | null;
-  firstStep(): string;
+  firstStep(s?: Pick<Seq, "rules">): string;
   kinds(i: number): string[];
   locked(s: Seq | null | undefined): boolean;
   fit(steps: Step[], notes?: string[]): Step[];
@@ -98,7 +98,7 @@ import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { dayTime } from "./last-contact.ts";
 import type { StepRecord } from "./sequence-figures.ts";
-import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, stepCounts } from "./sequence-figures.ts";
+import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, sendDay, sendTime, stepCounts } from "./sequence-figures.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { field, must, near, one, oneOf, qsa } from "./dom.ts";
@@ -211,42 +211,15 @@ export function start() {
       ["me", "Your first name"]
     ];
     const VL = Object.fromEntries(VARS);
-    /* A planned step agrees with it:
-     inside the window now plus 10 minutes plus its gap; before the window "Today" from its start; past its end "Tomorrow" from its start. */
     const WIN = [APPSENDING.start, APPSENDING.end],
-      mOf = (v: string) => +v.slice(0, 2) * 60 + +v.slice(3, 5),
-      hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-    /* "today" and "from HH:MM" are read on the clock of the sending hours' time zone (words.ts APPSENDING), not the browser's */
-    const zoneNow = () => {
-      const p = new Intl.DateTimeFormat("en-GB", {
-          timeZone: APPSENDING.zone,
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23"
-        }).formatToParts(new Date()),
-        g = (t: string) => +((p.find(x => x.type === t) || {}).value || 0);
-      return g("hour") * 60 + g("minute");
-    };
-    const plan = (gap = 0) => {
-      const now = zoneNow(),
-        s0 = mOf(WIN[0]),
-        e0 = mOf(WIN[1]);
-      let m = Math.max(now + 10, s0) + gap,
-        day = "Today";
-      if (m > e0) {
-        m = s0 + gap;
-        day = "Tomorrow";
-      }
-      const t = hhmm(m);
-      return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" };
-    };
+      plan = () => sendTime(APPSENDING, new Date());
     const whenOf = (v: string) => (v || "").replace(/^Today /, "").replace(/^Tomorrow (.*)$/, "$1 tomorrow");
     const dayNow = () => dayIn(APPSENDING.zone)(new Date()),
-      dueDay = () => dayAfter(dayNow(), plan(0).day === "Today" ? 0 : 1);
+      dueDay = () => dayAfter(dayNow(), plan().day === "Today" ? 0 : 1);
     /* the day and hour a planned step goes: what is due today goes in what is left of the sending hours, else tomorrow */
     const goesAt = (day: string) =>
       day <= dueDay()
-        ? plan(0).l
+        ? plan().l
         : `${day === dayAfter(dayNow(), 1) ? "Tomorrow" : new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })} ${WIN[0]}`;
 
     /* ---------- sample message texts (invented), each with its variables ---------- */
@@ -548,7 +521,7 @@ export function start() {
       },
       runs: id => Object.values(doc()?.runs || {}).flatMap(r => r?.[String(id)] || []),
       line: (K, run) => runLine(K, run) /* what a person's run says: { st, tone, ic } or null */,
-      firstStep: () => firstStep() /* what the screen says of step 1 once people are added */,
+      firstStep: s => firstStep(s) /* what the screen says of step 1 once people are added */,
       kinds: i => kindsAt(i),
       locked: s => locked(s),
       fit: (steps, notes) =>
@@ -570,6 +543,8 @@ export function start() {
       sel: string | null;
       tab: string;
       step: number;
+      /** the step drawn in the editor: it may have another place once a colleague's change came in */
+      st?: Step;
       who: number;
       pp: number | null;
       way: string;
@@ -623,6 +598,20 @@ export function start() {
       const s = seq();
       if (!s) throw new Error("No sequence is open");
       return s;
+    };
+    /** whether a colleague removed the step open in the editor; a step they only moved keeps being the open one */
+    const stepGone = (K: App) => {
+      const s = seq();
+      if (!s || !Q.st || (Q.mode !== "step" && Q.mode !== "preview")) return false;
+      const i = s.steps.indexOf(Q.st);
+      if (i > -1) {
+        Q.step = i;
+        return false;
+      }
+      Q.mode = "open";
+      K.toast("A colleague removed this step");
+      again(K);
+      return true;
     };
     const curDoc = () => {
       if (!Q.D) throw new Error("The sequences document is not loaded");
@@ -837,17 +826,22 @@ export function start() {
       return L.find(x => x.replace(/\{\w+\}/g, "").length > 30) || L[0] || "";
     };
     /* the time a step goes, as its schedule says: step 1 when the person is added (today from 15:42, inside the sending hours), every later step at their start */
-    const slot = (K: App, i: number, p?: Person) => (i ? WIN[0] : plan(0).at);
+    const slot = (s: Seq, i: number) => (i ? WIN[0] : whenOf(goesFirst(s)));
     const dry = (K: App, ch: string, t: string) =>
       `<div class="o01sq-dry">${K.ic("flask-conical")}<span><b>Not sent: dry run.</b> Would go from your ${CH[ch].from} at ${t}</span></div>`;
     /* the screen says "dry run" of a step to come only when the messaging connection sends dry runs (its live(), read at the start:
      words.ts APPSERVICE.live false); sending for real, or not known: queued, the next run sends it */
     const dryRuns = () => !!APPSERVICE && APPSERVICE.live === false;
     const dryNote = () => (dryRuns() ? ", dry run" : "");
-    const firstStep = () =>
-      dryRuns()
-        ? `Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t} in dry run. Nothing is sent.`
-        : `Queued: the next run sends step 1, ${plan(0).day.toLowerCase()} from ${plan(0).t}.`;
+    const goesFirst = (s: Pick<Seq, "rules">) => goesAt(sendDay(s, dueDay()));
+    const firstStep = (s: Pick<Seq, "rules"> = {}) => {
+      const when = goesFirst(s)
+        .replace(/^To/, "to")
+        .replace(/ (?=\S+$)/, " from ");
+      return dryRuns()
+        ? `Step 1 goes ${when} in dry run. Nothing is sent.`
+        : `Queued: the next run sends step 1, ${when}.`;
+    };
     /* a person's steps done, from their records: "dry run" only when every one of them was a dry run */
     const doneLine = (R: Run, s: Seq, done: number): Where => {
       const n = s.steps.length,
@@ -896,7 +890,7 @@ export function start() {
     /* where a person stands in a sequence, from their own run */
     function where(K: App, s: Seq, p: Person): Where {
       const R = runOf(K, s, p),
-        plan0 = nextStep(s, R, APPSENDING.zone),
+        plan0 = nextStep(s, R, APPSENDING.zone, new Date(), dueDay()),
         next = plan0 ? goesAt(plan0.day) : "",
         done = Object.keys(R?.steps ?? {}).length,
         w: Where =
@@ -920,7 +914,8 @@ export function start() {
         sum = (k: "people" | "sent" | "replied") => S.reduce((a, s) => a + s[k], 0),
         ppl = sum("people"),
         rep = S.reduce((a, s) => a + repl(s), 0);
-      const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }, APPSENDING.zone),
+      const { enrolled = {}, runs = {} } = Q.D ?? {};
+      const F = figuresOf({ list: S, enrolled, runs }, APPSENDING.zone, new Date(), dueDay()),
         v = [...F.sent.slice(0, 7), ...F.due.slice(7)],
         mx = Math.max(1, ...v),
         lim = { ...LIMITS, ...(O01TEAM?.rules().lim ?? {}) },
@@ -946,7 +941,7 @@ export function start() {
         ${k("users", "People", ppl, `in ${plural(S.length, "sequence")}`)}
         ${k("send", "Steps sent", F.sent30, `in 30 days${dryNote()}`)}
         ${k("reply", K.esc(AW.stage(3)), rep, `${Math.round((rep / Math.max(1, ppl)) * 100)}% of the people`, "up")}
-        ${k("clock", "Due " + plan(0).day.toLowerCase(), F.due[7] + (plan(0).day === "Today" ? 0 : F.due[8]), F.due[7] || F.due[8] ? "next at " + plan(0).at : "")}</div>
+        ${k("clock", "Due " + plan().day.toLowerCase(), F.due[7] + (plan().day === "Today" ? 0 : F.due[8]), F.due[7] || F.due[8] ? "next at " + whenOf(plan().l) : "")}</div>
       <div class="o01sq-chart"><div class="o01sq-ch-h"><b>Steps per day</b><span class="sp"></span><span class="o01sq-lg"><i class="p"></i>Sent${dryNote()}</span><span class="o01sq-lg"><i class="f"></i>Planned</span></div>
         <svg viewBox="0 0 ${v.length * (W + G) - G} ${H + 20}" preserveAspectRatio="none" class="o01sq-svg">${bars}</svg></div>
       <div class="o01sq-lim"><b>Team limits today</b>
@@ -1107,7 +1102,7 @@ export function start() {
         return `<section class="card o01sq-empty"><span class="tile t-soft">${K.ic("users")}</span><b>${s.people ? `${s.people} people in this sequence` : "No one in this sequence yet"}</b><small>${s.people ? "Their list is drawn on the first sequence of the need." : "Add the selected people of the need. Nothing is sent: dry run."}</small><button class="btn pri" data-sq-addp>${K.ic("user-plus")}Add people</button></section>`;
       return `<section class="card o01sq-pt"><div class="mh"><div class="o01seg">${[
         ["all", "All"],
-        ["due", "Due " + plan(0).day.toLowerCase()],
+        ["due", "Due " + plan().day.toLowerCase()],
         ["wait", "Waiting"],
         ["stop", "Stopped"]
       ]
@@ -1141,8 +1136,8 @@ export function start() {
         /* a later step goes its own days after the one before it */
         planned = (i: number) => {
           if (!w.day) return "Not planned yet";
-          const wait = s.steps.slice(w.at + 1, i + 1).reduce((a, x) => a + (Number(x.d) || 0), 0);
-          return `Planned ${goesAt(dayAfter(w.day < dueDay() ? dueDay() : w.day, wait))}`;
+          const goes = (day: string, x: Step) => sendDay(s, dayAfter(day, Number(x.d) || 0));
+          return `Planned ${goesAt(s.steps.slice(w.at + 1, i + 1).reduce(goes, w.day))}`;
         };
       return `<aside class="o01pn o01sq-pn"><header>${K.av(p, 40)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></div><button class="btn icon sm" data-peek="${K.idx(p)}" data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-sq-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pb"><div class="o01sq-pst"><span class="pill t-${w.tone}">${K.ic(w.ic)}${w.st}</span><span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span></div>
@@ -1240,7 +1235,7 @@ export function start() {
       const miss = Object.keys(VL).filter(k => (x.b + (x.subj || "")).includes("{" + k + "}") && !v[k]);
       const used = VARS.filter(([k]) => (x.b + (x.subj || "")).includes("{" + k + "}"));
       const lin = x.ch !== "out",
-        t = slot(K, i, p);
+        t = slot(s, i);
       return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-pv"><header><span class="tile sm t-soft">${K.ic("eye")}</span><h2>Preview of step ${i + 1}, ${c.l}</h2><span class="sp"></span>
         <div class="o01sq-who">${K.av(p, 26)}<span class="t"><b>${K.esc(p?.short)}</b><small class="num">${(Q.who % P.length) + 1} of ${P.length} people</small></span><button class="btn icon sm" data-sq-who="-1" data-tip="Previous person">${K.ic("chevron-left")}</button><button class="btn icon sm" data-sq-who="1" data-tip="Next person">${K.ic("chevron-right")}</button></div>
         <button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
@@ -1270,7 +1265,7 @@ export function start() {
             o = other(p);
           return `<label class="o01sq-ar ${o ? "dim" : ""}"><input type="checkbox" data-sq-addt="${i}" ${Q.add.has(i) ? "checked" : ""}>${K.av(p, 28)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></span>${o ? `<span class="pill t-mute">${K.ic("reply")}Already replied</span>` : `<span class="pill t-${K.stage(p) === "Kept" ? "ink" : "mute"}">${K.esc(K.stage(p) === "Kept" ? AW.stage(1) : K.stage(p) === "To review" ? "Found, not reviewed" : AW.stageOf(K.stage(p)))}</span>`}${K.ring(p, 26)}</label>`;
         }).join("")}</div></div>
-      <footer><span class="muted">${K.ic(dryRuns() ? "flask-conical" : "clock")}${firstStep()}</span><span class="sp"></span><button class="btn" data-sq-ovx>Cancel</button><button class="btn pri" data-sq-addok ${Q.add.size ? "" : "disabled"}>${K.ic("play")}Start with <span data-sq-addn2>${Q.add.size}</span> people</button></footer></div></div>`;
+      <footer><span class="muted">${K.ic(dryRuns() ? "flask-conical" : "clock")}${firstStep(s)}</span><span class="sp"></span><button class="btn" data-sq-ovx>Cancel</button><button class="btn pri" data-sq-addok ${Q.add.size ? "" : "disabled"}>${K.ic("play")}Start with <span data-sq-addn2>${Q.add.size}</span> people</button></footer></div></div>`;
     }
 
     /* ---------- new sequence ---------- */
@@ -1553,6 +1548,8 @@ export function start() {
           Q.last = st;
           reset(K, st);
         }
+        /* the people of a sequence are those in it now, a colleague's additions included; the sample's others keep their own figure */
+        for (const s of curDoc().list) s.people = curDoc().enrolled[s.id]?.length || s.people;
         const s = seq();
         /* No figure, no chart, no limit is drawn while nothing exists. */
         if (Q.mode === "list" && data(K).real && !data(K).count(Q.seqs))
@@ -1574,6 +1571,8 @@ export function start() {
           ${Q.mode === "new" ? newSheet(K) : ""}</div>`;
         }
         if (!s) return "";
+        Q.step = Math.min(Q.step, s.steps.length - 1);
+        Q.st = s.steps[Q.step];
         if (Q.mode === "new")
           return `<div class="o01 o01sq">${head(K, s)}${tabs(K, s)}<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div>${newSheet(K)}</div>`;
         if ((Q.mode === "step" || Q.mode === "preview") && PH())
@@ -1627,7 +1626,7 @@ export function start() {
             e,
             "[data-sq-row],[data-sq-close],[data-sq-open],[data-sq-tf],[data-sq-tab],[data-sq-step],[data-sq-prev],[data-sq-back],[data-sq-ok],[data-sq-okpv],[data-sq-who],[data-sq-ovx],[data-sq-test],[data-sq-ch],[data-sq-d],[data-sq-var],[data-sq-del],[data-sq-addst],[data-sq-pause],[data-sq-addp],[data-sq-addok],[data-sq-flt],[data-sq-pp],[data-sq-stopp],[data-sq-way],[data-sq-pick],[data-sq-use],[data-sq-nlang],[data-sq-lang],[data-sq-bch],[data-sq-tg],[data-sq-ai],[data-sq-dup],[data-sq-arch],[data-sq-scope],[data-sq-wl]"
           );
-          if (!t) return;
+          if (!t || stepGone(K)) return;
           const d = t.dataset,
             s = seq();
           if (t.hasAttribute("data-sq-ovx")) {
@@ -1917,7 +1916,7 @@ export function start() {
             sv();
             Q.mode = "open";
             Q.tab = "people";
-            K.toast(`${s.people} people in the sequence. ${firstStep()}`);
+            K.toast(`${s.people} people in the sequence. ${firstStep(s)}`);
           } else if (d.sqFlt) Q.flt = d.sqFlt;
           else if (d.sqPp) {
             const i = +d.sqPp;
@@ -1965,7 +1964,7 @@ export function start() {
         root.addEventListener("input", e => {
           const t = e.target instanceof HTMLElement ? e.target : null,
             s = seq();
-          if (t?.matches("[data-sq-tx]") && locked(s)) return;
+          if ((t?.matches("[data-sq-tx]") && locked(s)) || stepGone(K)) return;
           const subj = field(e, "[data-sq-subj]"),
             bname = field(e, "[data-sq-bname]"),
             finder = field(e, "[data-sq-q]"),

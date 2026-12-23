@@ -1,20 +1,26 @@
-/* The states of each member's own accounts, for the Accounts column of the Team screen (public/app/ui/screen-team.ts).
+/* The states of each member's own accounts and what went from them, for the Team screen (public/app/ui/screen-team.ts).
 
-   readTeamAccounts(db) -> { people: { "<person id of the team read>": { network, email } },
-                             members: { "<member id>": { network, email } } }   (each state a boolean)
+   readTeamAccounts(db, now?) -> { people: { "<person id of the team read>": { network, email } },
+                             members: { "<member id>": { network, email, week, today } } }   (each state a boolean)
 
    Each person's own document of the Connections screen is the row "own/<user id>/x.connections" (routes/v3/state.ts);
    "own/<user id>/who" beside it holds the e-mail the person signed in with. A member of the team read of the CRM copy
    (crm_person, kind "resource") is that person when one of the member's e-mails is that e-mail (trimmed, case ignored),
-   compared inside the statement. The answer holds two states per member and nothing else: no e-mail, no key, no log.
+   compared inside the statement. The answer holds two states per person and nothing else: no e-mail, no key, no log.
    network: the messaging account (accounts.li) is connected (ok, fresh or fixed) and not paused.
    email: the e-mail account (accounts.ol) is connected for real (real: true) and not paused.
    No copy of the CRM yet (no table crm_person): no person. members: the app's own members (table member, the Team tab of
    Connections and the Team screen's list), from their connection rows, the one record of a member's own accounts that the
    sign-in, its callback and the messaging events write: network, a LinkedIn row connected; email, an Outlook row connected;
-   a sample row never counts. A member with no row is not named (not connected). */
+   a sample row never counts. A member with no row is not named (not connected). week and today: the real sends of the sequences
+   from the member's own accounts (sendsByAccount), on the days of the sending hours' zone. */
 
 import type { Database, Rows } from "../../db/database.ts";
+import type { SequencesDoc } from "../../schedule/stored-docs.ts";
+import { readDoc } from "../../schedule/docs.ts";
+import { inner as docOf, KEY as SEQUENCES } from "../../schedule/sequences.ts";
+import { loadSettings } from "../../../settings/load.ts";
+import { dayIn } from "../campaigns/clock.ts";
 import { OWN } from "../../routes/v3/state.ts";
 import { codeOf } from "../../../connectors/errors.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
@@ -45,15 +51,45 @@ export function statesOf(value: Doc | null | undefined) {
 }
 
 export const MEMBER_ROWS_SQL = `select c.member_id,
+    array_remove(array_agg(c.provider_account_id), null) as accounts,
     bool_or(c.product = 'LinkedIn' and c.state = 'connected') as network, bool_or(c.product = 'Outlook' and c.state = 'connected') as email
   from connection c join member b on b.id = c.member_id where not c.sample group by c.member_id order by c.member_id`;
 const noTable = (e: unknown) =>
   (typeof e === "object" && e !== null && "pgCode" in e && e.pgCode === NO_TABLE) || codeOf(e) === NO_TABLE;
 
-export async function readTeamAccounts(db: Database) {
+/** The sends of an account: one count for each day from Monday to Sunday of this week, and today's by limit key. */
+export type Sends = { week: number[]; today: { inv: number; msg: number; inm: number; mail: number } };
+const noSends = (): Sends => ({ week: [0, 0, 0, 0, 0, 0, 0], today: { inv: 0, msg: 0, inm: 0, mail: 0 } });
+
+/** What went for real this week from each account of the messaging service, as the sequences' own records name it (a campaign's
+    record names it for its steps). A dry run, a failed step and an invitation that was not needed are no send. */
+export function sendsByAccount(D: Pick<SequencesDoc, "runs"> | null | undefined, now: Date, zone: string) {
+  const out: Map<string, Sends> = new Map(),
+    today = dayIn(now, zone),
+    monday = Date.parse(today) - ((new Date(today).getUTCDay() + 6) % 7) * 864e5;
+  for (const runs of Object.values(D?.runs ?? {}))
+    for (const run of Object.values(runs))
+      for (const x of Object.values(run?.steps ?? {})) {
+        const account = x.account ?? (x.by === "campaign" ? runs["@campaign"]?.account : undefined);
+        if (!account || x.dry !== false || x.failed || x.already || Number.isNaN(Date.parse(x.on))) continue;
+        const day = dayIn(new Date(x.on), zone),
+          at = Math.round((Date.parse(day) - monday) / 864e5);
+        if (at < 0 || at > 6) continue;
+        const sends = out.get(account) ?? noSends();
+        out.set(account, sends);
+        sends.week[at] += 1;
+        const k = x.ch === "out" ? "mail" : x.ch;
+        if (day === today && (k === "inv" || k === "msg" || k === "inm" || k === "mail")) sends.today[k] += 1;
+      }
+  return out;
+}
+
+type MemberRow = { memberId: string; accounts: string[] | null; network: boolean | null; email: boolean | null };
+
+export async function readTeamAccounts(db: Database, now: Date = new Date()) {
   await ensureState(db);
   let rows: { id: string; doc: Doc }[] = [];
-  let mem: { memberId: string; network: boolean | null; email: boolean | null }[] = [];
+  let mem: MemberRow[] = [];
   try {
     const answer: Rows<{ id: string; doc: Doc }> = await db.query(TEAM_ACCOUNTS_SQL);
     rows = answer.rows;
@@ -61,15 +97,29 @@ export async function readTeamAccounts(db: Database) {
     if (!noTable(e)) throw e;
   }
   try {
-    const answer: Rows<{ memberId: string; network: boolean | null; email: boolean | null }> =
-      await db.query(MEMBER_ROWS_SQL);
+    const answer: Rows<MemberRow> = await db.query(MEMBER_ROWS_SQL);
     mem = answer.rows;
   } catch (e) {
     if (!noTable(e)) throw e;
   }
   const people: { [personId: string]: ReturnType<typeof statesOf> } = {};
-  const members: { [memberId: string]: { network: boolean; email: boolean } } = {};
+  const members: { [memberId: string]: { network: boolean; email: boolean } & Sends } = {};
+  const sent = sendsByAccount(
+    docOf((await readDoc(db, SEQUENCES))?.value),
+    now,
+    loadSettings().sending_hours.time_zone
+  );
   for (const r of rows) people[r.id] = statesOf(r.doc);
-  for (const m of mem) members[m.memberId] = { network: m.network === true, email: m.email === true };
+  for (const m of mem) {
+    const sends = noSends();
+    for (const account of new Set(m.accounts)) {
+      const s = sent.get(account);
+      s?.week.forEach((n, i) => {
+        sends.week[i] += n;
+      });
+      for (const k of ["inv", "msg", "inm", "mail"] as const) sends.today[k] += s?.today[k] ?? 0;
+    }
+    members[m.memberId] = { network: m.network === true, email: m.email === true, ...sends };
+  }
   return { people, members };
 }

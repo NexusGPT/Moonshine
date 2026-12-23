@@ -158,7 +158,7 @@ import { O01LOGO, O01ME, O01X } from "./data.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01READOF, O01SHEET } from "./screen.ts";
 import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
-import { dayWords } from "./need-dates.ts";
+import { dayAhead, dayNth, dayWords } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
 import { O01CRPOP } from "./screen-criteria.ts";
 import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.ts";
@@ -241,7 +241,8 @@ export function start() {
         `A person a colleague contacted in the last ${wait} days`
       ];
     };
-    const NOW = new Date(2026, 11, 4, 15, 42); /* SAMPLE: the moment the need is created */
+    /* the closing date of the sample pages: a week from today. A signed-in person types theirs (S.closes) */
+    const sampleClose = () => dayAhead(7, 23, 59);
     const DN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       MN = [
         "January",
@@ -601,7 +602,7 @@ export function start() {
         need: S.title.trim() || "New need",
         client: S.pool ? "No client" : S.client || "No client",
         clientTeam: S.pool ? "" : S.team || "",
-        closes: XR ? cdate(S.closes) : S.rep && S.until === "close" ? "11 December" : "",
+        closes: XR ? cdate(S.closes) : S.rep && S.until === "close" ? dayWords(sampleClose()) : "",
         state: "running",
         own: JSON.parse(JSON.stringify((tpl.own || []).filter((o: Member) => o && o.me).slice(0, 1))),
         team: tpl.team || "",
@@ -1743,22 +1744,18 @@ export function start() {
       return a;
     };
     const dlab = (d: Date) => {
-      const k = Math.round((day(d).getTime() - day(NOW).getTime()) / 864e5);
+      const k = Math.round((day(d).getTime() - day(new Date()).getTime()) / 864e5);
       return k === 0 ? `Today, ${DN[d.getDay()]}` : k === 1 ? `Tomorrow, ${DN[d.getDay()]}` : DN[d.getDay()];
     }; /* the tile's calendar mark holds the month and the date */
     const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     function runs() {
       const [hh, mm] = S.time.split(":").map(Number),
-        end =
-          S.until === "close" && !(XR && !S.closes)
-            ? XR
-              ? new Date(S.closes + "T23:59")
-              : new Date(2026, 11, 11, 23, 59)
-            : new Date(2027, 11, 31),
-        first = S.first === "now" ? new Date(NOW) : new Date(2026, 11, 5, 7, 0),
+        end = S.until === "close" && !(XR && !S.closes) ? (XR ? new Date(S.closes + "T23:59") : sampleClose()) : null,
+        now = new Date(),
+        first = S.first === "now" ? now : dayAhead(1, 7),
         list = [first];
       if (S.rep && S.days.size) {
-        const base = day(NOW),
+        const base = day(now),
           mon = new Date(base);
         mon.setDate(base.getDate() - ((base.getDay() + 6) % 7));
         for (let i = 0, t = new Date(first); i < 3000 && list.length < 400; i++) {
@@ -1775,11 +1772,11 @@ export function start() {
             if (S.unit === "week" && wk % S.n) continue;
             if (
               S.unit === "month" &&
-              (d.getDate() !== NOW.getDate() || ((d.getMonth() - NOW.getMonth() + 12) % 12) % S.n)
+              (d.getDate() !== now.getDate() || ((d.getMonth() - now.getMonth() + 12) % 12) % S.n)
             )
               continue;
           }
-          if (t > end) break;
+          if (end && t > end) break;
           if (S.unit !== "month" && !S.days.has(t.getDay())) continue;
           if (t <= first) continue;
           list.push(t);
@@ -1818,7 +1815,7 @@ export function start() {
               ? "every day"
               : "every day" + on
           : `every ${S.n > 1 ? S.n + " " : ""}${unitL(S.unit, S.n)}${S.unit === "month" ? "" : on}`;
-      return `${f}, then ${ev}${S.unit === "hour" ? "" : " at " + S.time}${S.until === "close" ? (XR ? (S.closes ? ", until " + cdate(S.closes) : ", until the closing date") : ", until 11 December") : ""}`;
+      return `${f}, then ${ev}${S.unit === "hour" ? "" : " at " + S.time}${S.until === "close" ? (XR ? (S.closes ? ", until " + cdate(S.closes) : ", until the closing date") : ", until " + dayWords(sampleClose())) : ""}`;
     }
 
     /* ---------------- pieces ---------------- */
@@ -4013,7 +4010,7 @@ export function start() {
                   )}</div>
             ${
               S.unit === "month"
-                ? `<div class="o01nn-fr2"><span class="l">On</span><span class="muted">The ${NOW.getDate()}th of the month</span></div>`
+                ? `<div class="o01nn-fr2"><span class="l">On</span><span class="muted">The ${dayNth(new Date().getDate())} of the month</span></div>`
                 : `<div class="o01nn-fr2"><span class="l">On</span><div class="o01nn-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="${S.days.has(d) ? "on" : ""}" data-s-day="${d}" data-tip="${DN[d]}">${DN[d].slice(0, 2)}</button>`).join("")}</div><span class="o01nn-qk">${[
                     ["Weekdays", "12345"],
                     ["Every day", "0123456"]
@@ -4029,7 +4026,7 @@ export function start() {
                   ? S.closes
                     ? "The closing date, " + cdate(S.closes)
                     : "The closing date"
-                  : "The closing date, 11 December"
+                  : "The closing date, " + dayWords(sampleClose())
               ],
               ["never", "No end"]
             ])}${XR && S.until === "close" ? `<label class="o01in o01nn-tm2" data-tip="Typed in ${K.esc(APPBRAND.name)}: the CRM holds no closing date">${K.ic("calendar")}<input type="date" data-s-closes value="${K.esc(S.closes || "")}"></label>` : ""}</div>`
@@ -4046,7 +4043,7 @@ export function start() {
                 `<div class="${i ? "" : "first"}"><span class="o01nn-cal"><small>${MN[d.getMonth()].slice(0, 3)}</small><b class="num">${d.getDate()}</b></span><span class="t"><b>${dlab(d)}</b><small class="num">${!i && S.first === "now" ? "Now, when the need is created" : hm(d) + (i ? "" : " · first run")}</small></span>${i ? `<span class="muted num">Run ${i + 1}</span>` : K.pill("First", "info", "play")}</div>`
             )
             .join("")}</div>
-          ${r.more > 6 ? `<div class="o01nn-rf">${K.ic("more-horizontal")}<span>${S.until === "close" && !(XR && !S.closes) ? `${r.more - 6} more until ${XR ? cdate(S.closes) : "11 December"}` : "and on, with no end"}</span></div>` : ""}</section>
+          ${r.more > 6 ? `<div class="o01nn-rf">${K.ic("more-horizontal")}<span>${S.until === "close" && !(XR && !S.closes) ? `${r.more - 6} more until ${XR ? cdate(S.closes) : dayWords(sampleClose())}` : "and on, with no end"}</span></div>` : ""}</section>
         <section class="card o01nn-c o01nn-in o01nn-how" style="--i:3"><div class="o01lab">In one line</div><p class="o01nn-sent">${K.esc(sentence())}</p></section>
       </aside></div>`;
     }

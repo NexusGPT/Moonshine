@@ -126,7 +126,7 @@ export type RState = {
 };
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSEARCH, APPSERVICE, APPWORDS } from "./words.ts";
-import { O01CLOCK, O01ME, O01MODE, O01SNAME, O01X } from "./data.ts";
+import { O01CLOCK, O01ME, O01SNAME, O01X } from "./data.ts";
 import { O01DET } from "./screen.ts";
 import { O01TABLE } from "./screen-table.ts";
 import { O01REASON } from "./reason.ts";
@@ -140,6 +140,7 @@ import { O01SO } from "./screen-search-own.ts";
 import { O01RUNMAX, pressKey, tellStop } from "./screen-search-read.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
+import { dayNth, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import { saidOf } from "./verdicts.ts";
 import { must, oneOf, qsa } from "./dom.ts";
 
@@ -268,9 +269,6 @@ export function start() {
       "November",
       "December"
     ];
-    /* the clock the next runs count from: the time of this machine for a signed-in person, a fixed hour for the sample pages */
-    const NOW0 = new Date(2026, 11, 4, 10, 0),
-      clockNow = () => (O01MODE && O01MODE.mode === "real" ? new Date() : new Date(NOW0));
     const wd = (d: Date) => (d.getDay() + 6) % 7;
     /* the first HTML element under `r` that the selector names, or null; all of them */
     const q1 = (r: ParentNode, sel: string) => {
@@ -291,10 +289,8 @@ export function start() {
       week: ["week", "weeks"],
       month: ["month", "months"]
     };
-    const ord = (n: number) =>
-      n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
     function schedText(f: Sched) {
-      if (f.rep === "once") return `Once, ${f.date}`;
+      if (f.rep === "once") return `Once, ${timeWords(f.date || "")}`;
       const ev = f.n > 1 ? `Every ${f.n} ${UNIT[f.rep][1]}` : `Every ${UNIT[f.rep][0]}`;
       if (f.rep === "hour") return `${ev}, ${f.at} to 18:00`;
       if (f.rep === "day") return `${ev} at ${f.at}`;
@@ -305,7 +301,7 @@ export function start() {
           ? `Every weekday at ${f.at}`
           : `${ev} on ${d.length === 7 ? "every day" : d.map(i => DAY[i]).join(", ")} at ${f.at}`;
       }
-      return `${ev} on the ${ord(Number(f.dom))} at ${f.at}`;
+      return `${ev} on the ${dayNth(Number(f.dom))} at ${f.at}`;
     }
     /* A schedule read from its stored words, for a search stored with words and no schedule: "Every weekday at 07:00", "Once, 2 December",
      "Weekly Monday 09:00", "Every 2 weeks on Mon, Thu at 07:00", "Every day at 07:00", "Every 3 months on the 1st at 12:00". null when the words
@@ -342,7 +338,7 @@ export function start() {
     /* The next runs, counted from the clock. A week or a month count starts at the week or the month of the clock. */
     function nextDates(f: Sched, k = 3) {
       if (f.rep === "once") return [];
-      const NOW = clockNow(),
+      const NOW = new Date(),
         out = [],
         [hh, mm] = f.at.split(":").map(Number),
         mon0 = new Date(NOW);
@@ -373,10 +369,10 @@ export function start() {
       return out;
     }
     function nextRuns(f: Sched, k = 3) {
-      return f.rep === "once" ? [f.date] : nextDates(f, k).map(whenText);
+      return f.rep === "once" ? [timeWords(f.date || "")] : nextDates(f, k).map(whenText);
     }
     function whenText(t: Date) {
-      const NOW = clockNow();
+      const NOW = new Date();
       {
         const dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5),
           hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
@@ -391,7 +387,7 @@ export function start() {
     }
     /* The next run in the few words of a row, the tile and the side bar: "Thu 07:00" within six days, "14 Dec" later; "None" for no next run */
     function shortText(t: Date) {
-      const NOW = clockNow(),
+      const NOW = new Date(),
         dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5);
       return dd < 7
         ? `${DAY[wd(t)]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`
@@ -557,7 +553,7 @@ export function start() {
                 found: it.found || 0,
                 fresh: it.fresh || 0,
                 state: it.state || "Scheduled",
-                last: it.last || "Not run yet",
+                last: storedRun(it) || "Not run yet",
                 sched0: it.sched,
                 f: JSON.parse(JSON.stringify(schedOf(it))),
                 said: !it.crit && !it.fields && (it.way === "sentence" || it.way === "file") && !!str(it.text),
@@ -589,7 +585,7 @@ export function start() {
                 people: [],
                 mine: true,
                 isNew: () => false,
-                foundAt: () => it.last || "Not run yet",
+                foundAt: () => timeWords(storedRun(it) || "Not run yet"),
                 runs: it.runs || [],
                 pool: 0
               }
@@ -613,7 +609,7 @@ export function start() {
         s.created = Date.parse(it.at || "") || 0;
         if (it.paused != null) s.paused = !!it.paused;
         if (it.state) s.state = it.state;
-        if (it.last) s.last = it.last;
+        if (it.last) s.last = storedRun(it);
         if (RL && !it.last && s.state === "Done" && s.f.rep === "once" && str(s.f.date))
           s.last = str(s.f.date); /* a search run once and done ran on its date */
         if (it.src) {
@@ -727,7 +723,7 @@ export function start() {
           s.pdl = it.pdl || { n: list.length, total: list.length };
           s.pool = s.pdl.total;
           s.isNew = () => false;
-          s.foundAt = () => it.last || "Earlier";
+          s.foundAt = () => timeWords(storedRun(it) || "Earlier");
         }
         if (s.src === "Moonshine") {
           const ids = it.ids || [],
@@ -737,7 +733,7 @@ export function start() {
           s.found = s.people.length;
           s.pool = K.P.length;
           s.isNew = p => nw.has(p.id);
-          s.foundAt = () => it.last || "Not run yet";
+          s.foundAt = () => timeWords(storedRun(it) || "Not run yet");
           s.runs = RUNS(it.runs);
         }
         /* a CRM search in real mode: the people it listed, by their CRM id (kept with the people of Moonshine by X.crm.add or as lines) */
@@ -754,7 +750,7 @@ export function start() {
           s.found = s.people.length;
           s.pool = s.btotal || s.found;
           s.isNew = () => false;
-          s.foundAt = () => it.last || "Not run yet";
+          s.foundAt = () => timeWords(storedRun(it) || "Not run yet");
           s.runs = RUNS(it.runs);
         }
         /* a run of the timer (the server's searches job) keeps its people in run.people until this page takes them (takeRuns): they join the
@@ -786,7 +782,7 @@ export function start() {
               O01NEEDPPL.isNew(n, heldOf(K, p))
             );
           };
-          s.foundAt = () => it.last || "Earlier";
+          s.foundAt = () => timeWords(storedRun(it) || "Earlier");
           Object.defineProperty(s, "fresh", {
             configurable: true,
             enumerable: true,
@@ -815,13 +811,13 @@ export function start() {
             s.ownFound = true;
             {
               const at = own.map(p => Date.parse(p.foundAt || "")).filter(Number.isFinite);
-              if (!it.last && at.length) s.last = stampOf(Math.max(...at));
+              if (!it.last && at.length) s.last = new Date(Math.max(...at)).toISOString();
             } /* its last run: when it found its people */
             s.isNew = p => {
               const n = needOfS(K, s);
               return !!n && heldIn(K, n, p) && O01NEEDPPL.step(n, p) === 0;
             };
-            s.foundAt = p => (p && p.foundAt ? stampOf(p.foundAt) : it.last || "Earlier");
+            s.foundAt = p => (p && p.foundAt ? timeWords(p.foundAt) : timeWords(storedRun(it) || "Earlier"));
             Object.defineProperty(s, "fresh", {
               configurable: true,
               enumerable: true,
@@ -2584,7 +2580,7 @@ export function start() {
         ...(S.runPrev && S.runPrev.length ? { prev: S.runPrev.slice() } : {})
       };
       S.isNew = () => false;
-      S.foundAt = () => S.last;
+      S.foundAt = () => timeWords(S.last);
       S.last = clock();
       if (R.run && R.run.s === i) R.run.tot = Math.max(1, S.people.length);
       runToNeed(K, i, ps);
@@ -2889,7 +2885,7 @@ export function start() {
           "vend"
         ]); /* kept with the search in the state store; nothing goes to data.ts */
         S.isNew = () => false;
-        S.foundAt = () => S.last;
+        S.foundAt = () => timeWords(S.last);
         stopTimer();
         R.run = null;
         K.toast(
@@ -3685,13 +3681,6 @@ export function start() {
       const n = SS && SS.real ? needOfS(K, S) : null;
       return !!n && heldIn(K, n, p) && O01NEEDPPL.step(n, heldOf(K, p)) >= 1;
     };
-    /* an ISO time as the rows write a time: "7 December 07:00" */
-    const stampOf = (v: string | number) => {
-      const d = new Date(v);
-      return isNaN(d.getTime())
-        ? String(v || "")
-        : `${d.getDate()} ${MONTH[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    };
     /* Such a person sits in one folded group at the bottom, greyed, with no rank and a grey ring. */
     const askLine = (K: App, i: number) =>
       `<span class="o01sr-ask" data-ask-add>Fails a must-have. Add anyway?<button class="o01lk" data-sr-add-yes="${i}">Add anyway</button><button class="o01lk" data-sr-add-no>Cancel</button></span>`;
@@ -4020,17 +4009,14 @@ export function start() {
         newIds: [...nw]
       });
       S.isNew = (p: Person) => nw.has(p.id);
-      S.foundAt = () => S.last;
+      S.foundAt = () => timeWords(S.last);
       S.runs = [...RUNS(S.runs), [S.last, nw.size, hits.length]].slice(-12);
       put(K, S, ["found", "fresh", "last", "runs", "ids", "newIds", "state"]);
       K.toast(
         `${O01SNAME ? O01SNAME(S) : S.name}: ${hits.length} of ${K.P.length} people in ${APPBRAND.name} match, ${nw.size} new`
       );
     }
-    const clock = () => {
-      const d = new Date();
-      return `Today ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    };
+    const clock = () => new Date().toISOString();
     const SECS = [
       ["main", "Main"],
       ["cand", "Candidate"],
@@ -4164,7 +4150,7 @@ export function start() {
     const spark = (K: App, S: SearchRec) => {
       const R = RUNS(S.runs),
         m = Math.max(1, ...R.map(r => r[1]));
-      return `<span class="o01sr-sp">${R.map(r => `<i style="--h:${Math.max(0.08, r[1] / m)}" class="${r[1] ? "" : "z"}" data-tip="${K.esc(r[0])}: ${r[1]} new"></i>`).join("")}</span>`;
+      return `<span class="o01sr-sp">${R.map(r => `<i style="--h:${Math.max(0.08, r[1] / m)}" class="${r[1] ? "" : "z"}" data-tip="${K.esc(timeWords(String(r[0])))}: ${r[1]} new"></i>`).join("")}</span>`;
     };
 
     /* ---------------- the list of searches ---------------- */
@@ -4211,7 +4197,7 @@ export function start() {
           .map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", ")))
           .join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -4368,7 +4354,7 @@ export function start() {
           .map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", ")))
           .join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(timeWords(S.last))}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -4398,7 +4384,7 @@ export function start() {
         ${others(K, X, M)}<a class="o01sr-addr" data-go="o01-search">${K.ic("plus")}<span><b>New search</b><small>A sentence, a job description, Boolean or the full ${APPSERVICE.searchName} fields</small></span><span class="sp"></span>${K.ic("search")}${K.ic("database")}</a></section>
       <div class="o01sr-two">
         <section class="card o01sr-runs"><div class="mh"><h3>Last runs</h3><span class="sp"></span><span class="muted">Both searches</span></div>
-          ${runs.map(([S, r]) => `<div class="li" data-sr-open="${M.L.indexOf(S)}"><span class="o01sr-rd ${r[1] ? "" : "z"}">${K.ic(r[1] ? "circle-check" : "circle-minus")}</span><span class="t"><b>${K.esc(r[0])}</b><small>${K.ic(S.ic)}${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</small></span><span class="o01sr-rb"><i style="width:${Math.round((Number(r[1]) / 5) * 100)}%"></i></span><b class="num o01sr-rn ${r[1] ? "" : "z"}">${r[1] ? "+" + r[1] : "0"}</b></div>`).join("")}</section>
+          ${runs.map(([S, r]) => `<div class="li" data-sr-open="${M.L.indexOf(S)}"><span class="o01sr-rd ${r[1] ? "" : "z"}">${K.ic(r[1] ? "circle-check" : "circle-minus")}</span><span class="t"><b>${K.esc(timeWords(String(r[0])))}</b><small>${K.ic(S.ic)}${K.esc(O01SNAME ? O01SNAME(S) : S.name)}</small></span><span class="o01sr-rb"><i style="width:${Math.round((Number(r[1]) / 5) * 100)}%"></i></span><b class="num o01sr-rn ${r[1] ? "" : "z"}">${r[1] ? "+" + r[1] : "0"}</b></div>`).join("")}</section>
         <section class="card o01sr-new"><div class="mh"><h3>New today</h3><span class="cntb">${nw.length}</span><span class="sp"></span><a class="lnk" data-sr-open="0">Open the search${K.ic("arrow-right")}</a></div>${X.critLine()}
           ${nw.map(p => `<div class="li" data-sr-pick="${pid(K, p)}">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}<i class="o01new"></i></b><small>${K.esc(p.current)}</small></span><span class="o01sr-lc">${K.ic("map-pin")}${K.esc(K.city(p))}</span>${ring(K, p, 30)}</div>`).join("")}</section></div>
       ${R.sched != null ? schedSheet(K, M.L[R.sched]) : ""}</div>`;
@@ -4436,7 +4422,13 @@ export function start() {
           f.rep === "once"
             ? line(
                 "On",
-                `<div class="o01sr-chs">${["Today", "Monday 7 December", "Friday 11 December"].map(d => `<button class="chip ${f.date === d ? "on" : ""}" data-sr-date="${d}">${d}</button>`).join("")}</div>`
+                `<div class="o01sr-chs">${[new Date(), nextDay(1), nextDay(5)]
+                  .map((d, i) => [d.toLocaleDateString("en-CA"), i ? `${DAYL[wd(d)]} ` : ""])
+                  .map(
+                    ([d, l]) =>
+                      `<button class="chip ${f.date === d ? "on" : ""}" data-sr-date="${d}">${l ? l + timeWords(d) : "Today"}</button>`
+                  )
+                  .join("")}</div>`
               )
             : line(
                 "Every",
@@ -4445,7 +4437,7 @@ export function start() {
               )
         }
         ${f.rep === "week" ? line("On", `<div class="o01sr-days">${DAY.map((d, i) => `<button class="${f.days?.includes(i) ? "on" : ""}" data-sr-day="${i}">${d}</button>`).join("")}</div>`) : ""}
-        ${f.rep === "month" ? line("On the", `<div class="o01sr-chs">${[1, 5, 15, 28].map(d => `<button class="chip ${f.dom === d ? "on" : ""}" data-sr-dom="${d}">${ord(d)}</button>`).join("")}</div>`) : ""}
+        ${f.rep === "month" ? line("On the", `<div class="o01sr-chs">${[1, 5, 15, 28].map(d => `<button class="chip ${f.dom === d ? "on" : ""}" data-sr-dom="${d}">${dayNth(d)}</button>`).join("")}</div>`) : ""}
         ${line(f.rep === "hour" ? "From" : "At", `<div class="o01sr-chs">${["06:00", "07:00", "08:00", "12:00", "18:00"].map(t => `<button class="chip ${f.at === t ? "on" : ""}" data-sr-at="${t}">${K.ic("clock")}${t}</button>`).join("")}</div>`)}
         <div class="o01sr-nx"><div class="h"><b data-tip="${K.esc(schedText(f))}">${K.esc(schedText(f))}</b><small>Next runs</small></div><div class="r">${nx.length ? nx.map((t, i) => `<span style="--i:${i}">${K.ic("calendar")}${K.esc(t)}</span>`).join("") : `<span class="o01na">Pick at least one day</span>`}</div>
           <p>${K.ic("sparkles")}Each run reads the new profiles only. The new people get a blue dot here and on the need, and a line in your Inbox.</p></div></div>
@@ -5224,7 +5216,7 @@ export function start() {
           simFact(K, S),
           `<span>${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</span>`,
           `<span>${K.esc(S.sched)}</span>`,
-          `<span data-lastrun>${/^not run/i.test(S.last || "") || !S.last ? "Not run yet" : "Last run " + K.esc(S.last.replace(/^(Today|Yesterday)\b/, w => w.toLowerCase()))}</span>`,
+          `<span data-lastrun>${/^not run/i.test(S.last || "") || !S.last ? "Not run yet" : "Last run " + K.esc(timeWords(S.last).replace(/^(Today|Yesterday|Earlier)\b/, w => w.toLowerCase()))}</span>`,
           S.f.rep !== "once" && !S.paused && !S.draft ? `<span>Next run ${K.esc(nextOf(S.f))}</span>` : ""
         ]
           .filter(Boolean)
@@ -5268,7 +5260,7 @@ export function start() {
       if (S.k === "e" && !S.people.length) {
         const tot = (S.loosen || []).filter((_, i) => R.loosen.has(i)).reduce((a, l) => a + l[5], 0),
           mx = Math.max(...(S.loosen || []).map(l => l[5]));
-        body = `<section class="card o01sr-em"><div class="o01sr-emh"><span class="o01sr-emi">${K.ic("search-x")}</span><div><h2>No one matches these ${S.crit.length} search criteria</h2><small>Last run ${K.esc(S.last.toLowerCase())} in ${APPSERVICE.search} · ${S.near} people pass 5 of the 6</small></div></div>
+        body = `<section class="card o01sr-em"><div class="o01sr-emh"><span class="o01sr-emi">${K.ic("search-x")}</span><div><h2>No one matches these ${S.crit.length} search criteria</h2><small>Last run ${K.esc(timeWords(S.last).toLowerCase())} in ${APPSERVICE.search} · ${S.near} people pass 5 of the 6</small></div></div>
         <div class="o01sr-lh"><b>What to loosen</b><small>People each change brings back, counted in ${APPSERVICE.search} without running the search</small></div>
         ${(S.loosen || []).map((l, i) => `<label class="o01sr-lo ${R.loosen.has(i) ? "on" : ""}" style="--i:${i}"><input type="checkbox" data-sr-lo="${i}" ${R.loosen.has(i) ? "checked" : ""}><span class="o01sr-lof">${K.ic(l[1])}${K.esc(l[2])}</span><span class="o01sr-lov"><s>${K.esc(l[3])}</s>${K.ic("arrow-right")}<b>${K.esc(l[4])}</b></span><span class="o01sr-lob"><i style="width:${Math.round((l[5] / mx) * 100)}%"></i></span><b class="num o01sr-lon">+${l[5]}</b></label>`).join("")}
         <div class="o01sr-emf"><span class="muted">${K.ic("info")}Too few people: turn a narrow search criterion into an assessment criterion</span><span class="sp"></span><span class="o01sr-tot">About <b class="num" data-sr-tot>${tot}</b> people</span><button class="btn pri" data-sr-loosego ${R.loosen.size ? "" : "disabled"}>${K.ic("play")}Loosen ${R.loosen.size} and run</button></div></section>`;
@@ -5491,7 +5483,7 @@ export function start() {
       const z = S.lz || lzStart(K, X, S),
         mx = Math.max(1, ...z.list.map(l => l.n || 0)),
         nt = z.tick.size;
-      return `<section class="card o01sr-em" data-sr-lzs><div class="o01sr-emh"><span class="o01sr-emi">${K.ic("search-x")}</span><div><h2>No one matches these ${S.crit.length} search criteria</h2><small>Last run ${K.esc(String(S.last || "").toLowerCase())} in ${APPSERVICE.search}</small></div></div>
+      return `<section class="card o01sr-em" data-sr-lzs><div class="o01sr-emh"><span class="o01sr-emi">${K.ic("search-x")}</span><div><h2>No one matches these ${S.crit.length} search criteria</h2><small>Last run ${K.esc(timeWords(S.last || "").toLowerCase())} in ${APPSERVICE.search}</small></div></div>
         <div class="o01sr-lh"><b>What to loosen</b><small>People each change brings back, counted in ${APPSERVICE.search} without running the search</small></div>
         ${z.busy && !z.list.length ? `<p class="muted">Counting the people each change brings back</p>` : !z.list.length ? `<p class="muted">No search criterion to loosen: change the criteria of the search</p>` : ""}
         ${z.list.map((l, i) => `<label class="o01sr-lo ${z.tick.has(i) ? "on" : ""}" style="--i:${i}"><input type="checkbox" data-sr-lz="${i}" ${z.tick.has(i) ? "checked" : ""}><span class="o01sr-lof">${K.ic(l.ic)}${K.esc(l.l)}</span><span class="o01sr-lov"><s>${K.esc(l.from)}</s>${K.ic("arrow-right")}<b>${K.esc(l.to)}</b></span><span class="o01sr-lob"><i style="width:${Math.round(((l.n || 0) / mx) * 100)}%"></i></span><b class="num o01sr-lon">${l.n == null ? "?" : "+" + l.n}</b></label>`).join("")}
@@ -6641,7 +6633,7 @@ export function start() {
             const f = R.draft;
             if (!f) return;
             f.rep = d.srRep;
-            if (f.rep === "once") f.date = f.date || "Monday 7 December";
+            if (f.rep === "once") f.date = f.date || nextDay(1).toLocaleDateString("en-CA");
             if (f.rep === "week" && !f.days?.length) f.days = [0];
             f.dom = f.dom || 1;
             return again(K);
