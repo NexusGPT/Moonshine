@@ -101,7 +101,7 @@ const BRAND = path.join(ROOT, "brand");
    an image whose build silently no-opped has no UI to show. /api/healthz and the
    static handler both report on it so that such an image can never roll out
    green. */
-const uiBuilt = () => existsSync(path.join(DIST, "index.html"));
+const uiBuilt = () => existsSync(path.join(DIST, "app", "ui", "index.html"));
 const IS_PROD = process.env.NODE_ENV === "production";
 const APP = { name: settings.product.name, slug: "moonshine" };
 const VERSION = readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();

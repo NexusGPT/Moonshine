@@ -174,6 +174,8 @@ after(() => {
 
 test("the screen page is answered no-cache, its local addresses versioned by the file the server sends", async () => {
   const b = await startServer();
+  const health = await (await fetch(b + "/api/healthz")).json();
+  assert.equal(health.uiBuilt, true, "the health answer knows the screens are built");
   const r = await fetch(b + "/app/ui/index.html");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("cache-control"), "no-cache");

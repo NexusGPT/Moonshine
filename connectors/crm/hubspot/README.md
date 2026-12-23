@@ -84,7 +84,7 @@ Errors: the connector never retries a call. 401 and 403 are `refused`, 404 `not-
 
 ## What is mapped to what
 
-Each HubSpot name below is in the table `NAMES` at the top of `index.mjs`; the setting of the same name overrides it.
+Each HubSpot name below is in the table `NAMES` at the top of `index.ts`; the setting of the same name overrides it.
 
 | Contract field | HubSpot (setting name: default) |
 |---|---|
