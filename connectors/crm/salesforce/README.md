@@ -40,7 +40,7 @@ How to make it at Salesforce (read only):
 
 ## What is mapped to what
 
-Every object and field is in one table, `OBJECTS` at the top of `index.mjs`. The settings above override it.
+Every object and field is in one table, `OBJECTS` at the top of `index.ts`. The settings above override it.
 
 | Moonshine | Salesforce |
 |---|---|

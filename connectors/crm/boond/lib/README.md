@@ -4,7 +4,7 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 
 ## How it is made and chosen
 
-- `createCrmAdapter({ execute, now, writes, units, findNeed })`, from `index.mjs`.
+- `createCrmAdapter({ execute, now, writes, units, findNeed })`, from `index.ts`.
   - `execute(action, input)` runs one action of the CRM tool and resolves to the tool's `result` (JSON:API: `{ meta: { totals: { rows } }, data, included }`). If `execute` is missing, every function answers `unavailable` and makes no call.
   - `writes: true` is needed before `createAction` or `deleteAction` can run. Without it, `writeInterviewRecord` and `undoRecord` answer `unavailable` and make no call.
 - The server chooses the adapter with `createCrmPort({ db })` from `select.ts`. It reads three settings:
@@ -49,7 +49,7 @@ When the firm's tool client says a setting is missing, it throws `unavailable` w
 
 ## Search by name only
 
-`listPastCandidates` sends `text` as a FULL NAME (`keywordsType: "fullName"`). It is meant for a name. Live, 4 Dec 17:13, a job phrase as `text` gave 0 rows, as expected. A search by job or skill words is the v3 read `people` (`../crm/v3/people.ts`), which sends `q` as CRM `keywords` with no name filter.
+`listPastCandidates` sends `text` as a FULL NAME (`keywordsType: "fullName"`). It is meant for a name. Live, 4 Dec 17:13, a job phrase as `text` gave 0 rows, as expected. A search by job or skill words is the v3 read `people` (`v3/people.ts`), which sends `q` as CRM `keywords` with no name filter.
 
 ## Assumptions: what each one rests on and what would confirm it
 
@@ -67,8 +67,6 @@ When the firm's tool client says a setting is missing, it throws `unavailable` w
 
 ## Tests
 
-- Contract test, both adapters:
-  - Real: `CRM_HARNESS="$PWD/server/app/adapters/crm/tests/harness-real.mjs" node --test server/app/adapters/crm-sample/tests/contract.test.ts`
-  - Sample: `DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/adapters/crm-sample/tests/contract.test.ts`
-- Tests of this adapter only: `node --test server/app/adapters/crm/tests/real.test.ts`.
+- Contract tests: `pnpm run test:connector crm boond`.
+- Tests of this adapter only: `node --test connectors/crm/boond/lib/tests/real.test.ts`.
 - Fixtures are in `tests/fake-crm.ts`. Every name, unit and date in them is invented.

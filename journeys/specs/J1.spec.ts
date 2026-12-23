@@ -195,6 +195,15 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       page.getByText(account.name, { exact: true }),
       "J1: expected: Home opens, signed in as the administrator"
     ).toHaveCount(0);
+    for (const [name, file] of [
+      ["MIT licence", "LICENSE"],
+      ["README", "README.md"],
+      ["Made to be forked", "docs/guides/fork-for-your-agency.md"]
+    ])
+      await expect(
+        page.getByRole("link", { name }).first(),
+        `J1: expected: "${name}" at the foot of Welcome opens the page it names`
+      ).toHaveAttribute("href", new RegExp(`^https://github\\.com/.+/${file.replaceAll(".", "\\.")}$`));
     await page.getByLabel(/name/i).first().fill(account.name);
     await page.getByLabel(/e-?mail/i).fill(account.email);
     await page
