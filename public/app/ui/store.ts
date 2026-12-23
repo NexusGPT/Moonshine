@@ -127,9 +127,7 @@ export function start() {
           me = r.me
             ? {
                 ...r.me,
-                ...(r.person && r.person.status === 200 && r.person.body
-                  ? { name: r.person.body.name, team: r.person.body.team, role: r.person.body.role }
-                  : {})
+                ...(r.person && r.person.status === 200 ? r.person.body : {})
               }
             : null;
           online = true;

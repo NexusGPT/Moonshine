@@ -1,12 +1,14 @@
 /* The Inbox in real mode names a conversation's person only by the id the conversation stored (`who`); a stored place alone
    (`person` with no `who`) names nobody. Invented people only.
    Run: node --test public/app/ui/inbox-who.test.ts */
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { messagesIn } from "./last-contact.ts";
+import { dayWords } from "./need-dates.ts";
+import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -16,13 +18,18 @@ type Inbox = { threads(k: object): { name: string; [field: string]: unknown }[];
 function inbox(
   saved: object,
   fetch: ((url: string) => Promise<object>) | undefined = undefined,
-  needs: { need: string; client: string; i: number }[] = []
+  needs: { need: string; client: string; i: number }[] = [],
+  memberId: string | undefined = undefined
 ) {
   const win: { [name: string]: unknown; O01INBOX?: Inbox } = {
     addEventListener() {},
     O01: () => ({ real: true, needs }),
     O01LOGO: () => "",
     messagesIn,
+    colleagues,
+    dayWords,
+    firstName,
+    nameIn,
     O01CLOCK: { todayIn: () => "10:00" },
     APPSERVICE: {
       networkHead: "The network",
@@ -33,7 +40,8 @@ function inbox(
     },
     AppStore: {
       get: (k: string, make: () => unknown) => (k === "x.inbox" ? saved : make()),
-      save() {}
+      save() {},
+      me: () => ({ memberId })
     }
   };
   vm.runInContext(
@@ -166,4 +174,54 @@ test("a started thread whose need is gone shows with no need, never under anothe
       .need;
   assert.equal(at(0), 0);
   assert.equal(at(9), null);
+});
+
+/* two members of one team read the same stored document (invented) */
+const TEAM = [
+  { memberId: "m-ilse", name: "Ilse Marvent", access: "active" },
+  { memberId: "m-jodie", name: "Jodie Varn", access: "active" }
+];
+const readBy = async (saved: object, memberId: string) => {
+  mock.method(globalThis, "fetch", async () => Response.json({ data: { members: TEAM } }));
+  const I = inbox(saved, undefined, [], memberId),
+    me = { ...K, T: { members: [{ n: TEAM.find(m => m.memberId === memberId)?.name }] } };
+  I.threads(me);
+  await new Promise(r => setTimeout(r, 20));
+  mock.restoreAll();
+  return JSON.parse(JSON.stringify(I.threads(me)))[0];
+};
+const writers = (t: { messages: { by: string }[] }) => t.messages.map(m => m.by);
+
+test("a conversation one member holds is theirs alone, and each member sees who wrote each message", async () => {
+  const saved = {
+    c: {
+      a: entry({
+        who: "id:sample-2",
+        own: "m-jodie",
+        msgs: [
+          { by: "m-ilse", at: "2026-01-02T09:00:00Z", t: "Open to a call? (invented)" },
+          { by: "them", at: "2026-01-02T10:00:00Z", t: "Yes (invented)" }
+        ],
+        replies: [{ t: "Thursday? (invented)", ch: "li", day: "Today", note: "", by: "m-jodie" }]
+      })
+    }
+  };
+  const jodie = await readBy(saved, "m-jodie"),
+    ilse = await readBy(saved, "m-ilse");
+  assert.deepEqual([jodie.mine, ilse.mine], [true, false]);
+  assert.deepEqual(writers(jodie), ["Ilse", "", "You"]);
+  assert.deepEqual(writers(ilse), ["You", "", "Jodie"]);
+});
+
+test("what an older page stored by place names nobody, is nobody's own, and stays stored as it was", async () => {
+  const saved = {
+      c: {
+        a: entry({ who: "id:sample-2", own: 0, replies: [{ t: "Hi (invented)", ch: "li", day: "Today", note: "" }] })
+      }
+    },
+    before = JSON.stringify(saved),
+    t = await readBy(saved, "m-ilse");
+  assert.equal(t.mine, false);
+  assert.deepEqual(writers(t), ["", "Someone on your team"]);
+  assert.equal(JSON.stringify(saved), before);
 });

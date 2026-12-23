@@ -10,7 +10,7 @@
      Unlike the state route it creates no table: with no table app_state it answers no document (the first save creates the table).
    - crm: what GET /api/v3/crm answers, run through that route's own handler (so its own rule): { status, body }.
    - signin: what GET /api/screens/signin answers, through its own handler (it answers every caller): { status, body }.
-   - person: the caller's own name and team name (personPart below): { status, body: { name, team } }; the state part's rule.
+   - person: the caller's own name and team name (personPart below): { status, body: { memberId, name, team, role } }; the state part's rule.
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
      { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
@@ -86,17 +86,22 @@ async function readState(ctx: Ctx, { pre, skip }: { pre: string; skip: string[] 
   return { docs, at, me };
 }
 
-/* The person part: the caller's own name (typed at sign-up), team name and role in that team ("member" or "partner", the team lead), read by the caller's own identity; nulls when
+/* The person part: the caller's own member id, name (typed at sign-up), team name and role in that team ("member" or "partner", the team lead), read by the caller's own identity; nulls when
    there is no member row or no team (and with no session: the state part's refusal) */
 async function personPart(ctx: Ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the person");
-  if (!c.userId || !ctx.db) return { name: null, team: null, role: null };
+  if (!c.userId || !ctx.db) return { memberId: null, name: null, team: null, role: null };
   try {
     const p = await readPersonByIdentity(ctx.db, String(c.userId));
-    return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null, role: p.role };
+    return {
+      memberId: p.member?.id ?? null,
+      name: p.member ? p.member.name : null,
+      team: p.team ? p.team.name : null,
+      role: p.role
+    };
   } catch (e) {
-    if (faultOf(e).pgCode === NO_TABLE) return { name: null, team: null, role: null };
+    if (faultOf(e).pgCode === NO_TABLE) return { memberId: null, name: null, team: null, role: null };
     throw e;
   }
 }

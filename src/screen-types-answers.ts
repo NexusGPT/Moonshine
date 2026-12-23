@@ -679,8 +679,8 @@ export interface CrmRequestRow {
 /** One conversation of the Inbox's saved document, by its id in `c` (screen-inbox.ts writes it). */
 export interface InboxConv {
   unread?: boolean;
-  /** a place in K.T.members */
-  own?: number | null;
+  /** a member id; in the sample a place in K.T.members */
+  own?: number | string | null;
   status?: string;
   snooze?: string | null;
   archived?: boolean;

@@ -10,15 +10,17 @@ const KIND: Record<string, string> = { inv: "Invitation", msg: "Message", inm: "
 
 /** The messages of one conversation of the Inbox: its lines, then what was written here in a dry run. */
 export function messagesIn(
-  lines: { by?: "them" | number; t?: string; ms?: number }[],
-  replies: { t?: string; on?: string }[],
-  nameOf: (by: number) => string
+  lines: { by?: number | string; t?: string; ms?: number }[],
+  replies: { t?: string; on?: string; by?: number | string }[],
+  nameOf: (by: number | string) => string
 ): Message[] {
   return [
     ...lines.flatMap(({ by = 0, t, ms = NaN }) =>
       t ? [{ them: by === "them", by: by === "them" ? "" : nameOf(by), text: t, at: ms, dry: false }] : []
     ),
-    ...replies.flatMap(r => (r.t ? [{ them: false, by: "You", text: r.t, at: Date.parse(r.on || ""), dry: true }] : []))
+    ...replies.flatMap(r =>
+      r.t ? [{ them: false, by: nameOf(r.by ?? 0), text: r.t, at: Date.parse(r.on || ""), dry: true }] : []
+    )
   ];
 }
 
