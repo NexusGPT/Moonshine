@@ -258,8 +258,8 @@ const ITEM = {
 };
 const putSearches = v =>
   DB.db.query(
-    "insert into app_state (key, value, updated_by) values ('x.searches', $1::jsonb, 'test') on conflict (key) do update set value = excluded.value",
-    [JSON.stringify(v)]
+    "insert into app_state (key, value, updated_by) values ('x.searches', $1::jsonb, 'test'), ('x.needs', $2::jsonb, 'test') on conflict (key) do update set value = excluded.value",
+    [JSON.stringify(v), JSON.stringify([{ need: "Invented planner", state: "running" }])]
   );
 const chainDocs = async () =>
   (await DB.db.query("select value from app_state where key like '@server/search-chain.%'")).rows.map(r => r.value);
