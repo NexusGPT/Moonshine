@@ -1,6 +1,6 @@
 /* Every constant of the connections part, once. */
 
-import { DSN_VAR, KEY_VAR, STATE_MAP } from "../../../../connectors/messaging/unipile/lib/index.mjs";
+import { DSN_VAR, KEY_VAR, STATE_MAP } from "../../../../connectors/messaging/unipile/lib/index.ts";
 
 /** Signs the address Unipile calls back (notify_url and the account-status webhook). Read at call time. */
 export const NOTIFY_SECRET_VAR = "APP_UNIPILE_NOTIFY_SECRET";

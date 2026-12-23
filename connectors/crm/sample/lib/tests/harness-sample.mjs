@@ -14,7 +14,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { createDatabase } from "../../../../../server/app/db/index.ts";
 import { loadState } from "../../../../../server/app/seed/index.ts";
-import { createCrmSampleAdapter } from "../index.mjs";
+import { createCrmSampleAdapter } from "../index.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATE = join(HERE, "../../../../../server/app/migrations/run.ts");

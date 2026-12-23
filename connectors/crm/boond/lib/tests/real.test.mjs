@@ -5,9 +5,9 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { startFakeCrm } from "./fake-crm.mjs";
-import { createCrmAdapter, CrmAdapterError, MAX_ROWS } from "../index.mjs";
-import { createCrmPort, crmMode, decodeCrmRecordId, wireCrmExecute } from "../select.mjs";
-import { encodeRealRecordId } from "../record-id.mjs";
+import { createCrmAdapter, CrmAdapterError, MAX_ROWS } from "../index.ts";
+import { createCrmPort, crmMode, decodeCrmRecordId, wireCrmExecute } from "../select.ts";
+import { encodeRealRecordId } from "../record-id.ts";
 
 const NOW = () => new Date("2026-12-03T10:00:00Z");
 const CANARY = "CANARY-BODY-7f3e";
@@ -209,7 +209,11 @@ describe("real CRM adapter: beyond the contract", () => {
     const port = createCrmPort({ env: { CRM_MODE: "real" } });
     await rejectsCode(port.listBench({ unit: "Unit North" }), "unavailable");
     await rejectsCode(port.writeInterviewRecord({ personId: "candidate:8", needId: "n", notes: "x" }), "unavailable");
-    const sample = createCrmPort({ env: {}, db: { query: async () => ({ rows: [] }), transaction: async () => null } });
+    const db = {
+      query: async () => ({ rows: [], rowCount: 0 }),
+      transaction: async () => assert.fail("a read opens no transaction")
+    };
+    const sample = createCrmPort({ env: {}, db });
     assert.deepEqual(await sample.listBench({ unit: "X" }), [], "the sample adapter answers from the database");
   });
 });

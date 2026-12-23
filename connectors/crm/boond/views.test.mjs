@@ -1,12 +1,12 @@
-/* The saved views of the example CRM connector (lib/connector/views.mjs) on its hand-written recorded replies
+/* The saved views of the example CRM connector (lib/connector/views.ts) on its hand-written recorded replies
    (lib/connector/recorded/, invented data), on a fixed day. No call leaves this machine: the recorded replies answer.
    Run: node --test connectors/crm/boond/views.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import create from "./index.mjs";
+import create from "./index.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
-import { VIEWS as SAMPLE_VIEWS } from "../sample/views.mjs";
+import { VIEWS as SAMPLE_VIEWS } from "../sample/views.ts";
 
 const F = contract.functions;
 const TODAY = new Date("2026-12-10T12:00:00Z");

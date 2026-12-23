@@ -1,15 +1,15 @@
-/* searchCriteria() of the renidly connector: the plan of lib/plan.mjs read by the rules of lib/run.mjs, on a stand-in on 127.0.0.1
-   (recorded/stand-in.mjs) whose answers each test writes in the provider's shape from the recorded invented people. Nothing leaves
+/* searchCriteria() of the renidly connector: the plan of lib/plan.ts read by the rules of lib/run.ts, on a stand-in on 127.0.0.1
+   (recorded/stand-in.ts) whose answers each test writes in the provider's shape from the recorded invented people. Nothing leaves
    this machine: any other address throws.
    Run: node --test connectors/people-search/renidly/criteria.test.mjs */
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE } from "./index.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
-import { renidlyBudget } from "./lib/run.mjs";
-import { renidlyPlan } from "./lib/plan.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE } from "./index.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
+import { renidlyBudget } from "./lib/run.ts";
+import { renidlyPlan } from "./lib/plan.ts";
 
 {
   const real = globalThis.fetch;
@@ -132,7 +132,7 @@ test("the after-checks: a row is kept only with a word of each other keyword gro
   );
 });
 
-test("a page reads on while its calls keep nobody, and stops at the budget of calls lib/run.mjs counts (renidlyBudget of the people asked)", async () => {
+test("a page reads on while its calls keep nobody, and stops at the budget of calls lib/run.ts counts (renidlyBudget of the people asked)", async () => {
   const c = await live(),
     crit = criteria({
       fields: { key: { inc: ["scheduling", "cobalt"], exc: [], range: null, groups: [["scheduling"], ["cobalt"]] } }

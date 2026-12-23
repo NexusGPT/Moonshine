@@ -3,7 +3,7 @@
 
      aiCasesStandIn({ key, model, cases, answers })
         POST /v1/chat/completions   { model, messages }: the direct runner's user message is JSON { step, input }
-           (connectors/ai-steps/direct/index.mjs); the answer is the `expected` of the case of that step whose input
+           (connectors/ai-steps/direct/index.ts); the answer is the `expected` of the case of that step whose input
            equals that input, else answers[step]; 401 without the key (Authorization: Bearer <key>) when a key was given;
            404 for a step with neither
         GET  /v1/models             -> { object: "list", data: [{ id: model }] }

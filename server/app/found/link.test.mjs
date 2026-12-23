@@ -8,7 +8,7 @@ import { scratch, pdlRecord, renidlyRow } from "./_harness.ts";
 import { ALLOWED_SQL } from "../routes/v3/similar.ts";
 import { matchLinkSql, PREFIX } from "../crm-copy/person-linkedin.ts";
 import { mapPerson } from "../routes/v3/people-search.ts";
-import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
+import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.ts";
 
 let S;
 /* the caller passes the comparison of the find-similar route (a test file is outside the scan of guard L9) */

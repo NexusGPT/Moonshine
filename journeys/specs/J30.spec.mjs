@@ -84,7 +84,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     }
   ]);
   // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position; the place as the
-  // sample people search writes the same person (town, country: connectors/people-search/sample/index.mjs), so the run can match it.
+  // sample people search writes the same person (town, country: connectors/people-search/sample/index.ts), so the run can match it.
   // Only P01 to P05 are people of Moonshine: the others are new when the run finds them, so they join the found documents (x.found)
   await plant.data({
     invented: true,

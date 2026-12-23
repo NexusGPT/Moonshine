@@ -6,7 +6,7 @@
 
 import { protectedPaths } from "../../../../server/connectors/protected.ts";
 import contract from "../../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR } from "../index.mjs";
+import create, { KEY_VAR } from "../index.ts";
 
 export async function liveConnector(/** @type {string} */ name) {
   if (!String(process.env[KEY_VAR] || "").trim()) {

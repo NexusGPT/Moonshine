@@ -1,5 +1,5 @@
 /* The ten kinds of connector, in the order the settings file lists them.
-   A connector of a kind lives in connectors/<kind>/<name>/index.mjs (the fixture of each kind in
+   A connector of a kind lives in connectors/<kind>/<name>/index.ts (the fixture of each kind in
    server/connectors/fixtures/<kind>/index.mjs). Its contract is server/connectors/contracts/<kind>.ts;
    its guide is docs/connectors/<kind>.md. */
 

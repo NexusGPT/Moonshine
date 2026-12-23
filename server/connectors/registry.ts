@@ -51,13 +51,15 @@ export type Deps = {
 export const contractOf = async (kind: string): Promise<{ functions: Record<string, FunctionSpec> }> =>
   (await import(`./contracts/${kind}.ts`)).default;
 
+/** The entry file of a connector's folder: index.ts, or the index.mjs of a connector a firm wrote; undefined when it has none. */
+export const entryOf = (dir: string) => ["index.ts", "index.mjs"].map(f => path.join(dir, f)).find(f => existsSync(f));
+
 export async function loadConnector(kind: string, name: string, deps: Deps = {}) {
   if (!KINDS.includes(kind))
     throw new ConnectorLoadError(kind, name, `${kind} is not a kind of connector (${KINDS.join(", ")})`);
   const dir = connectorDir(kind, name);
-  const file = path.join(dir, "index.mjs");
-  if (!existsSync(file))
-    throw new ConnectorLoadError(kind, name, `no index.mjs in ${path.relative(process.cwd(), dir) || dir}`);
+  const file = entryOf(dir);
+  if (!file) throw new ConnectorLoadError(kind, name, `no index.ts in ${path.relative(process.cwd(), dir) || dir}`);
   let mod;
   try {
     mod = await import(pathToFileURL(file).href);
@@ -96,7 +98,7 @@ export async function loadConnector(kind: string, name: string, deps: Deps = {})
     throw new ConnectorLoadError(
       kind,
       name,
-      "index.mjs has no default export (the connector object or its create function)"
+      `${path.basename(file)} has no default export (the connector object or its create function)`
     );
   const contract = await contractOf(kind);
   const missing = Object.entries(contract.functions)

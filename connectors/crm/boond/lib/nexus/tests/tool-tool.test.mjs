@@ -12,12 +12,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
 const CRM = path.resolve(ADAPTER, "..");
 const load = (envVar, file) => import(pathToFileURL(process.env[envVar] || path.join(ADAPTER, file)).href);
-const { executeFirmTool } = await load("FIRM_TOOL_FILE", "tool-tool.mjs");
-const { wireCrmAtBoot } = await load("CRM_WIRING_FILE", "crm-wiring.mjs");
+const { executeFirmTool } = await load("FIRM_TOOL_FILE", "tool-tool.ts");
+const { wireCrmAtBoot } = await load("CRM_WIRING_FILE", "crm-wiring.ts");
 const { executeTool } = await import(
-  pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/execute-tool.mjs")).href
+  pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/execute-tool.ts")).href
 );
-const { createCrmPort, wireCrmExecute } = await import(pathToFileURL(path.join(CRM, "select.mjs")).href);
+const { createCrmPort, wireCrmExecute } = await import(pathToFileURL(path.join(CRM, "select.ts")).href);
 const { createCopyCaller, CopyError } = await import(
   pathToFileURL(path.resolve(ADAPTER, "../../../../../server/app/crm-copy/call.ts")).href
 );
@@ -89,7 +89,7 @@ beforeEach(() => {
 const restore = () => Object.assign(console, keep);
 const run = () => executeFirmTool({ toolId: TOOL, action: "searchCandidates", input: INPUT, credentialId: CRED });
 
-test("the request path and body equal those of execute-tool.mjs, except for the key; the result object is returned", async () => {
+test("the request path and body equal those of execute-tool.ts, except for the key; the result object is returned", async () => {
   let out;
   try {
     await executeTool("linkedin", "searchCandidates", INPUT);

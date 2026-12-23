@@ -1,5 +1,5 @@
 /* The renidly people-search connector on its recorded replies (recorded/, invented data written by hand in the provider's
-   shape) and on a stand-in on 127.0.0.1 (recorded/stand-in.mjs, port 0). Nothing leaves this machine: any other address throws.
+   shape) and on a stand-in on 127.0.0.1 (recorded/stand-in.ts, port 0). Nothing leaves this machine: any other address throws.
    Run: node --test connectors/people-search/renidly/renidly.test.mjs */
 
 import { test, after } from "node:test";
@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
-import { toPerson } from "./lib/connector/person.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
+import { toPerson } from "./lib/connector/person.ts";
 
 {
   const real = globalThis.fetch;

@@ -5,7 +5,7 @@
    South is found by its pole name, so both paths of listBench run. */
 
 import { startFakeCrm } from "./fake-crm.mjs";
-import { createCrmAdapter } from "../index.mjs";
+import { createCrmAdapter } from "../index.ts";
 
 const START = Date.parse("2026-12-03T10:00:00Z");
 const NEEDS = new Set(["need-invented-1"]);

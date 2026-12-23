@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import { URL_VAR, TOKEN_VAR } from "./lib/index.mjs";
+import { URL_VAR, TOKEN_VAR } from "./lib/index.ts";
 import { startFakeParser, deadAddress, FAKE_TOKEN, resultOf } from "./lib/tests/fake-parser.mjs";
 import { el, input, fetchInto } from "../../../server/page-of.ts";
 
@@ -41,7 +41,7 @@ const codeOf = async p => {
 before(async () => {
   fake = await startFakeParser();
   console.log = () => {};
-  create = (await import(pathToFileURL(path.join(HERE, "index.mjs")).href)).default;
+  create = (await import(pathToFileURL(path.join(HERE, "index.ts")).href)).default;
 });
 after(async () => {
   console.log = origLog;

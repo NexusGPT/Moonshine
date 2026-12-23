@@ -6,9 +6,16 @@ import assert from "node:assert/strict";
 import { startFakeTeam, teamFixtures, teamRow } from "./fake-team.mjs";
 
 const load = async () => {
-  const m = await import("../index.mjs");
-  assert.equal(typeof m.readTeam, "function", "index.mjs exports readTeam");
+  const m = await import("../index.ts");
+  assert.equal(typeof m.readTeam, "function", "index.ts exports readTeam");
   return m.readTeam;
+};
+
+/** The line of an id; the test fails when there is none. @template V @param {Map<string, V>} lines @param {string} id */
+const at = (lines, id) => {
+  const line = lines.get(id);
+  assert.ok(line, `no line of ${id}`);
+  return line;
 };
 
 test("(a) three pages of members, the senior members and the directors: every person once, with the right role", async () => {
@@ -28,16 +35,16 @@ test("(a) three pages of members, the senior members and the directors: every pe
   assert.equal(r.people.length, 126);
   assert.equal(new Set(r.people.map(p => p.id)).size, 126, "no person twice");
   const byId = new Map(r.people.map(p => [p.id, p]));
-  assert.equal(byId.get("resource:B119").role, "member", "the last member of page 3 is read");
-  assert.equal(byId.get("resource:S4").role, "senior_member");
-  assert.equal(byId.get("resource:D1").role, "director");
+  assert.equal(at(byId, "resource:B119").role, "member", "the last member of page 3 is read");
+  assert.equal(at(byId, "resource:S4").role, "senior_member");
+  assert.equal(at(byId, "resource:D1").role, "director");
   assert.deepEqual(
-    Object.keys(byId.get("resource:B0")),
+    Object.keys(at(byId, "resource:B0")),
     ["id", "firstName", "lastName", "role", "managerId", "team", "me"],
     "no key email"
   );
   assert.deepEqual(
-    [byId.get("resource:B0").firstName, byId.get("resource:B0").lastName, byId.get("resource:B0").me],
+    [at(byId, "resource:B0").firstName, at(byId, "resource:B0").lastName, at(byId, "resource:B0").me],
     ["Memberfirst0", "Memberlast0", false]
   );
   assert.ok(!JSON.stringify(r).includes("@"), "no email anywhere in the read");
@@ -60,13 +67,13 @@ test("(b) mainManager gives managerId; no manager, or no relationship at all, gi
   f[8][1] = teamRow("S2", "Joost", "Claes", 8, "D1", { email1: "  " });
   const r = await readTeam({ execute: startFakeTeam(f).execute }, { callerEmail: "  " });
   const byId = new Map(r.people.map(p => [p.id, p]));
-  assert.equal(byId.get("resource:B0").managerId, "resource:S1");
-  assert.equal(byId.get("resource:B3").managerId, "resource:D2");
-  assert.equal(byId.get("resource:S4").managerId, "resource:S1");
-  assert.equal(byId.get("resource:D1").managerId, null, "a director with no manager");
-  assert.equal(byId.get("resource:B5").managerId, null, "a relationship with data null");
-  assert.equal(byId.get("resource:B6").managerId, null, "no mainManager relationship at all");
-  assert.equal(byId.get("resource:S2").me, false, "an empty email in CRM and an empty caller email never match");
+  assert.equal(at(byId, "resource:B0").managerId, "resource:S1");
+  assert.equal(at(byId, "resource:B3").managerId, "resource:D2");
+  assert.equal(at(byId, "resource:S4").managerId, "resource:S1");
+  assert.equal(at(byId, "resource:D1").managerId, null, "a director with no manager");
+  assert.equal(at(byId, "resource:B5").managerId, null, "a relationship with data null");
+  assert.equal(at(byId, "resource:B6").managerId, null, "no mainManager relationship at all");
+  assert.equal(at(byId, "resource:S2").me, false, "an empty email in CRM and an empty caller email never match");
   assert.ok(r.people.every(p => p.me === false && !Object.hasOwn(p, "email")));
 });
 
@@ -76,7 +83,7 @@ test("(c) one team per director: members are every person whose chain reaches th
   assert.equal(r.teams.length, r.people.filter(p => p.role === "director").length, "as many teams as directors");
   const teams = new Map(r.teams.map(t => [t.id, t]));
   assert.deepEqual([...teams.keys()], ["resource:D1", "resource:D2"]);
-  const d1 = teams.get("resource:D1");
+  const d1 = at(teams, "resource:D1");
   assert.deepEqual(Object.keys(d1).sort(), ["id", "members", "name", "partnerId"]);
   assert.deepEqual([d1.partnerId, d1.name], ["resource:D1", "Ilse Aardewerk"]);
   assert.deepEqual(
@@ -87,18 +94,18 @@ test("(c) one team per director: members are every person whose chain reaches th
   assert.equal(d1.members.length, 3 + 30 + 29, "S1, S2, S4, the members under S1 and under S2 (B5 has no manager)");
   assert.ok(!d1.members.includes("resource:D1"), "the director is not in members");
   assert.equal(
-    teams.get("resource:D2").members.length,
+    at(teams, "resource:D2").members.length,
     1 + 29 + 30,
     "S3, the members under S3 (B6 has no relationship) and under D2"
   );
   const byId = new Map(r.people.map(p => [p.id, p]));
-  assert.equal(byId.get("resource:B4").team, "resource:D1", "a member under a senior member under a director");
-  assert.equal(byId.get("resource:B4").managerId, "resource:S1", "managerId stays the direct manager");
-  assert.equal(byId.get("resource:S4").team, "resource:D1", "a senior member two steps under the director");
-  assert.equal(byId.get("resource:B3").team, "resource:D2");
-  assert.equal(byId.get("resource:D1").team, "resource:D1", "a director's team is their own id");
-  assert.equal(byId.get("resource:B5").team, null, "no manager: team null");
-  assert.equal(byId.get("resource:B6").team, null);
+  assert.equal(at(byId, "resource:B4").team, "resource:D1", "a member under a senior member under a director");
+  assert.equal(at(byId, "resource:B4").managerId, "resource:S1", "managerId stays the direct manager");
+  assert.equal(at(byId, "resource:S4").team, "resource:D1", "a senior member two steps under the director");
+  assert.equal(at(byId, "resource:B3").team, "resource:D2");
+  assert.equal(at(byId, "resource:D1").team, "resource:D1", "a director's team is their own id");
+  assert.equal(at(byId, "resource:B5").team, null, "no manager: team null");
+  assert.equal(at(byId, "resource:B6").team, null);
   assert.ok(!r.teams.some(t => t.members.includes("resource:B5") || t.members.includes("resource:B6")));
 });
 
@@ -117,34 +124,34 @@ test("(c) a chain that ends outside the lists, a loop, a self-manager, a too-lon
   const byId = new Map(r.people.map(p => [p.id, p]));
   const inTeam = id => r.teams.some(t => t.members.includes(id));
   assert.deepEqual(
-    [byId.get("resource:B7").managerId, byId.get("resource:B7").team, inTeam("resource:B7")],
+    [at(byId, "resource:B7").managerId, at(byId, "resource:B7").team, inTeam("resource:B7")],
     ["resource:X999", null, false],
     "chain ends outside the lists"
   );
   assert.deepEqual(
-    [byId.get("resource:B9").team, inTeam("resource:B9")],
+    [at(byId, "resource:B9").team, inTeam("resource:B9")],
     [null, false],
     "two steps to outside the lists"
   );
   assert.deepEqual(
-    [byId.get("resource:B11").managerId, byId.get("resource:B11").team],
+    [at(byId, "resource:B11").managerId, at(byId, "resource:B11").team],
     [null, null],
     "a self-manager is no manager"
   );
   assert.deepEqual(
-    [byId.get("resource:B12").team, byId.get("resource:B13").team, inTeam("resource:B12"), inTeam("resource:B13")],
+    [at(byId, "resource:B12").team, at(byId, "resource:B13").team, inTeam("resource:B12"), inTeam("resource:B13")],
     [null, null, false, false],
     "a loop of two"
   );
-  assert.equal(byId.get("resource:B30").team, "resource:D1", "one step to the director");
-  assert.equal(byId.get("resource:B21").team, "resource:D1", "ten steps reach the director");
-  assert.equal(byId.get("resource:B20").team, null, "eleven steps: the walk stops after 10");
+  assert.equal(at(byId, "resource:B30").team, "resource:D1", "one step to the director");
+  assert.equal(at(byId, "resource:B21").team, "resource:D1", "ten steps reach the director");
+  assert.equal(at(byId, "resource:B20").team, null, "eleven steps: the walk stops after 10");
   assert.equal(r.teams.length, 3);
   assert.deepEqual(
     r.teams.find(t => t.id === "resource:D3"),
     { id: "resource:D3", partnerId: "resource:D3", name: "Wout Yperman", members: [] }
   );
-  assert.equal(byId.get("resource:D3").team, "resource:D3");
+  assert.equal(at(byId, "resource:D3").team, "resource:D3");
 });
 
 test("(d) me: the person whose work email (trimmed, case ignored) equals the caller's; at most one; nobody without a caller email", async () => {

@@ -5,8 +5,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTimer, dueOf } from "./lib/jobs.mjs";
-import create from "./index.mjs";
+import { createTimer, dueOf } from "./lib/jobs.ts";
+import create from "./index.ts";
 
 const MIN = 1000; // a test minute: 1 s of the test clock
 const quiet = () => {};

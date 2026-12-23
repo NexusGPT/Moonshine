@@ -13,7 +13,7 @@ import { readStep } from "../../../server/ai/step.ts";
 import { loadConnector } from "../../../server/connectors/registry.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { runOutput } from "../../../server/connectors/contracts/ai-steps.ts";
-import create, { createDirectRunner, ENV } from "./index.mjs";
+import create, { createDirectRunner, ENV } from "./index.ts";
 import { startChatStandIn } from "./tests/chat-stand-in.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

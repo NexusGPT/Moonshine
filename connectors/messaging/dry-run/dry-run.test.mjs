@@ -36,7 +36,7 @@ test("repliedSince: nobody ever wrote back to a dry run", async () => {
 });
 
 const create = async (deps = {}) =>
-  (await import(pathToFileURL(path.join(HERE, "index.mjs")).href)).default({
+  (await import(pathToFileURL(path.join(HERE, "index.ts")).href)).default({
     settings: null,
     env: {},
     db: null,

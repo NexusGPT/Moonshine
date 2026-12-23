@@ -1,5 +1,5 @@
 /* A run of the core (server/app/routes/v3/people-run.ts) and the scheduled searches job (server/app/schedule/searches.ts) on
-   this connector, counted where the money goes: at the stand-in of the service (recorded/stand-in.mjs with S.pool: invented
+   this connector, counted where the money goes: at the stand-in of the service (recorded/stand-in.ts with S.pool: invented
    rows answered as the service does, every row returned charged, in S.charged). The connector's search() and searchCriteria()
    are planted in the core's one door under the fixture's name (server/app/found/people-connector.ts plantForTests), so a run
    reads its pages through searchCriteria(), as the app does, and the scheduled job through search(); a new connector made
@@ -13,8 +13,8 @@ import { spawnSync } from "node:child_process";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
 import { scratch } from "../../../server/app/found/_harness.ts";
 import { ApiError } from "../../../server/app/router.ts";
 import { forgetSettings } from "../../../server/settings/load.ts";

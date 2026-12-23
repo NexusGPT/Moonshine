@@ -9,7 +9,7 @@ import { savePage } from "./store.ts";
 import { scratch } from "./_harness.ts";
 import { createDatabase } from "../db/index.ts";
 import { personOf } from "./people-connector.ts";
-import { toPerson } from "../../../connectors/people-search/prism/lib/person.mjs";
+import { toPerson } from "../../../connectors/people-search/prism/lib/person.ts";
 
 const page = JSON.parse(
   readFileSync(new URL("../../../connectors/people-search/prism/recorded/search-page1.json", import.meta.url), "utf8")

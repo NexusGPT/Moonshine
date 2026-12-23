@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { bool, maybe, num, records, str } from "./outside.mjs";
+import { bool, maybe, num, records, str } from "./outside.ts";
 
 const Row = z.object({ id: str, total: num, on: bool }).catch({});
 const Page = z.object({ data: maybe(z.array(Row)) }).catch({});

@@ -106,7 +106,7 @@ import {
   fileText,
   textLog
 } from "../../files/person-file-text.ts"; /* a stored file's text, read by the file parser service: GET /person/file/text (lane parser-connect) */
-import { parseFile, parserReady } from "../../../../connectors/file-reading/address/lib/index.mjs";
+import { parseFile, parserReady } from "../../../../connectors/file-reading/address/lib/index.ts";
 
 /** The body of POST /logos: stop: true ends a running load. */
 export const logosBodySchema = z

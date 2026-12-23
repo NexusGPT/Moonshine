@@ -15,7 +15,7 @@ For each kind:
 
 ## The folder
 
-- `index.mjs`: its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label`, `connect.test({ key })` and the functions of the contract.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label`, `connect.test({ key })` and the functions of the contract.
 - `connect-window.js`: the Connect window of the Connections screen, drawn by your connector ([docs/connectors/connect-window.md](../connectors/connect-window.md)).
 - A key is never in the folder. It comes from the environment or from the Connections screen.
 - Recorded replies (for a connector that calls an outside service): files in your folder, written by hand in the service's own shape, that the connector answers from when it has no key. Two examples to copy: `connectors/crm/sample/` (invented files, no outside service) and `connectors/crm/folio/` (an invented HTTP API with its recorded replies in `recorded/replies.json`).
@@ -54,7 +54,7 @@ A connector loaded with no settings of its own and no key answers every function
    ```
 
 2. In `connectors/crm/my-crm/index.mjs`, change the import of `ConnectorError` to `../../../server/connectors/errors.ts`.
-3. Replace the invented lists with calls to your CRM: `listNeeds`, `getNeed`, `listPeople`, `getPerson`, `listClients`, and `views` if your CRM has saved views. Set `label` to the words the screens show. Turn your CRM's fields into the contract's: a day is `YYYY-MM-DD`, a time `YYYY-MM-DDThh:mm`, a field the contract does not name is dropped ([docs/connectors/crm.md](../connectors/crm.md) has every shape). Your CRM's page cursor is the answer's `next` and comes back as `after`. For the recorded replies, put each reply in a file of your folder keyed by its request, and answer from it when there is no key (`connectors/crm/folio/index.mjs`, function `get`).
+3. Replace the invented lists with calls to your CRM: `listNeeds`, `getNeed`, `listPeople`, `getPerson`, `listClients`, and `views` if your CRM has saved views. Set `label` to the words the screens show. Turn your CRM's fields into the contract's: a day is `YYYY-MM-DD`, a time `YYYY-MM-DDThh:mm`, a field the contract does not name is dropped ([docs/connectors/crm.md](../connectors/crm.md) has every shape). Your CRM's page cursor is the answer's `next` and comes back as `after`. For the recorded replies, put each reply in a file of your folder keyed by its request, and answer from it when there is no key (`connectors/crm/folio/index.ts`, function `get`).
 4. Run the contract tests until they pass:
 
    ```bash

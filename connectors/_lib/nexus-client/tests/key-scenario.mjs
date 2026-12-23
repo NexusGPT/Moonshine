@@ -3,8 +3,8 @@
    a route would send to a browser: each result, and each error as toApiError().
    The adapter's own log lines go to stderr. The parent reads both streams. */
 
-import { executeTool, runTask } from "../index.mjs";
-import { NexusAdapterError } from "../errors.mjs";
+import { executeTool, runTask } from "../index.ts";
+import { NexusAdapterError } from "../errors.ts";
 
 /** @type {{ label: string, ok: boolean, value?: unknown, error?: unknown }[]} */
 const out = [];

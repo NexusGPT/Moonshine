@@ -1,5 +1,5 @@
 /* The prism people-search connector's contact(): a found person's e-mail and phone, on the stand-in on 127.0.0.1
-   (recorded/stand-in.mjs) and on the recorded replies (recorded/, invented data). Nothing leaves this machine.
+   (recorded/stand-in.ts) and on the recorded replies (recorded/, invented data). Nothing leaves this machine.
    Run: node --test connectors/people-search/prism/contact.test.mjs */
 
 import { test, after } from "node:test";
@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/people-search.ts";
 import { failOf } from "../../../server/app/found/people-connector.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
 
 {
   const real = globalThis.fetch;

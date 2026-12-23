@@ -83,13 +83,13 @@ export const EXCEPTIONS = [
     key: "conversation-message",
     kind: "alias",
     tableOf: "message",
-    reason: "the old name of message: one table, one schema (records.mjs, invariant 7)"
+    reason: "the old name of message: one table, one schema (records.ts, invariant 7)"
   },
   {
     key: "connection-test",
     kind: "view",
     tableOf: "connection_event",
-    reason: "the rows of connection_event of kind test, a view, no table (records.mjs)"
+    reason: "the rows of connection_event of kind test, a view, no table (records.ts)"
   },
   {
     key: "chat-conversation",

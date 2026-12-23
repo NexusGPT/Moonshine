@@ -22,7 +22,7 @@ import { readStep, readStepDir, runnerOf, StepError } from "../server/ai/step.ts
 import { loadSettings, SettingsError, ROOT } from "../server/settings/load.ts";
 import { loadConnector } from "../server/connectors/registry.ts";
 import { protectedPaths } from "../server/connectors/protected.ts";
-import { CANNED_SENTENCE } from "../connectors/ai-steps/canned/index.mjs";
+import { CANNED_SENTENCE } from "../connectors/ai-steps/canned/index.ts";
 import { schemaFaults, validate } from "./lib/json-schema.mjs";
 
 const args = process.argv.slice(2);

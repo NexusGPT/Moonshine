@@ -18,7 +18,7 @@ import { useSignIn } from "../signin.ts";
 import { createRequestHandler } from "../gate.ts";
 import { invitationCheck } from "../invitations.ts";
 import { readPersonByIdentity } from "../person-query.ts";
-import createLocal from "../../../../connectors/sign-in/local/index.mjs";
+import createLocal from "../../../../connectors/sign-in/local/index.ts";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
 import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");

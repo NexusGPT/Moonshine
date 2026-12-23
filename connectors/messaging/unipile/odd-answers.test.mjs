@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import create from "./index.mjs";
+import create from "./index.ts";
 
 const MS = 1734516000000;
 const ISO = new Date(MS).toISOString();

@@ -78,7 +78,7 @@ export type Find = {
   at: string | null;
   source?: Source | null;
 };
-import { withoutPictures } from "../../../connectors/people-search/renidly/lib/map.mjs";
+import { withoutPictures } from "../../../connectors/people-search/renidly/lib/map.ts";
 import { identityOf, handleOfValue, VENDOR } from "./identity.ts";
 import { ensureFoundSchema } from "./schema.ts";
 import { camelKey } from "../db/names.ts";

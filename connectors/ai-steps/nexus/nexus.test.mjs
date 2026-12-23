@@ -14,8 +14,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { startTaskApiStub, alternativesOf, MAX_ALTERNATIVES } from "../../../server/ai/fixtures/task-api-stub.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import create, { taskVar } from "./index.mjs";
-import { planTasks, settingLines, makeTasks, modelOf } from "./setup.mjs";
+import create, { taskVar } from "./index.ts";
+import { planTasks, settingLines, makeTasks, modelOf } from "./setup.ts";
 import { portOf } from "../../../server/port-of.ts";
 import { el, input, fetchInto } from "../../../server/page-of.ts";
 
@@ -537,7 +537,7 @@ test("--dry-run lists one task per step folder, each body's field names and size
   assert.match(r.out, /^ {2}fit-application: \{ runner: nexus \}$/m);
   assert.ok(!r.out.includes(KEY), "the key is printed");
   assert.equal(api.calls.length, before);
-  const r2 = await runNode(["connectors/ai-steps/nexus/setup.mjs", "--dry-run"], {});
+  const r2 = await runNode(["connectors/ai-steps/nexus/setup.ts", "--dry-run"], {});
   assert.equal(r2.code, 0, r2.out);
   assert.equal(r2.out.split("\n").filter(l => l.startsWith("would make task ")).length, STEP_FOLDERS.length);
   assert.match(r2.out, /modelName \(not set\)/);
@@ -743,7 +743,7 @@ test("the set-up without a key stops in words before any call", async () => {
 
 /* ---- the cases of a step on the stand-in ---- */
 test("cases-on-stub runs pnpm run cases of a step on the Nexus runner against the stand-in: one line per case and a total", async () => {
-  const r = await runNode(["connectors/ai-steps/nexus/cases-on-stub.mjs", "fixture-echo"], {});
+  const r = await runNode(["connectors/ai-steps/nexus/cases-on-stub.ts", "fixture-echo"], {});
   const lines = r.out.trim().split("\n");
   const caseLines = lines.filter(l => /^(pass|FAIL) {2}case /.test(l));
   assert.equal(caseLines.length, 3, r.out);

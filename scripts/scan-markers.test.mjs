@@ -45,7 +45,7 @@ for (const f of [
 ])
   keep(f);
 put("README.md", "Invented public copy for the scan's test.\n");
-put("connectors/crm/sample/index.mjs", "// Invented: the sample CRM connector.\n");
+put("connectors/crm/sample/index.ts", "// Invented: the sample CRM connector.\n");
 put(
   "connectors/crm/tellvane/index.mjs",
   "// Invented: the Tellvane connector, its word is allowed in its own folder.\n"

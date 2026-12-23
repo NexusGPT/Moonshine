@@ -1,5 +1,5 @@
 /* The People Data Labs connector (connectors/people-search/pdl/) on its recorded, invented replies and on the stand-in
-   of lib/stand-in.mjs listening on 127.0.0.1 (port 0). Nothing here reaches the vendor. Every person, company and school
+   of lib/stand-in.ts listening on 127.0.0.1 (port 0). Nothing here reaches the vendor. Every person, company and school
    is invented (sample/invented-names.json); the key of these tests is made here, at random, and is no real key.
    Run: node --test connectors/people-search/pdl/ */
 
@@ -9,11 +9,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
-import create from "./index.mjs";
-import { personOf } from "./lib/map.mjs";
-import { planOf } from "./lib/query.mjs";
-import { serve } from "./lib/stand-in.mjs";
-import RECORDS from "./recorded/records.mjs";
+import create from "./index.ts";
+import { personOf } from "./lib/map.ts";
+import { planOf } from "./lib/query.ts";
+import { serve } from "./lib/stand-in.ts";
+import RECORDS from "./recorded/records.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { rawPerson } from "../../../server/connectors/contracts/people-search.ts";
 import { protectedPaths } from "../../../server/connectors/protected.ts";

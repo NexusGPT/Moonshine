@@ -8,7 +8,7 @@ export const DEFAULT_TIME_ZONE = "Europe/Brussels";
 /** The signature editor shows "n of 150 characters" (drawing settings, FIELD-FACTS section F). */
 export const SIGNATURE_MAX = 150;
 
-/** Default sequence line of the drawing: follow-up after 7 days (signed choice 8, records.mjs sequence),
+/** Default sequence line of the drawing: follow-up after 7 days (signed choice 8, records.ts sequence),
     a member picks 3 to 28 (FIELD-FACTS, drawing settings). */
 export const DEFAULT_SEQUENCE = Object.freeze({ delayDays: 7, minDays: 3, maxDays: 28 });
 

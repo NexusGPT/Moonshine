@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
 import { person } from "../../../server/connectors/contracts/crm.ts";
-import { createFolio } from "./index.mjs";
+import { createFolio } from "./index.ts";
 
 const noCall = () => {
   throw new Error("the connector called out");

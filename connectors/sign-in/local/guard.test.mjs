@@ -21,7 +21,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../../server/app/migrations/run.ts");
 const UNDER_TEST = process.env.SIGN_IN_UNDER_TEST
   ? path.resolve(process.env.SIGN_IN_UNDER_TEST)
-  : path.join(HERE, "index.mjs");
+  : path.join(HERE, "index.ts");
 const PASSWORD = "Invented-pass-7310!";
 /* The one sentence of every refused sign-up. Before: /ask your team lead for an invitation/
    ("the first account of this app is taken: ask your team lead for an invitation, or sign in if you have an account"). */

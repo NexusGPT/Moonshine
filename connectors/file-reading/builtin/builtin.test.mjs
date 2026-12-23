@@ -21,7 +21,7 @@ const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
 const b64 = name => readFileSync(path.join(HERE, "testfiles", name)).toString("base64");
 const connector = async () => {
-  const mod = await import(pathToFileURL(path.join(HERE, "index.mjs")).href);
+  const mod = await import(pathToFileURL(path.join(HERE, "index.ts")).href);
   return typeof mod.default === "function" ? mod.default({ env: {} }) : mod.default;
 };
 /** Asserts that `p` throws ConnectorError "invalid" with the given reason (the seed's code). */
@@ -91,7 +91,7 @@ test("the refusals: empty, not the type it says, wrong shape", async () => {
 });
 
 test("a file over the size limit is refused before it is read", async () => {
-  const { MAX_BYTES } = await import(pathToFileURL(path.join(HERE, "index.mjs")).href);
+  const { MAX_BYTES } = await import(pathToFileURL(path.join(HERE, "index.ts")).href);
   const c = await connector();
   await refuses(
     c.read({ name: "invented.txt", type: "txt", base64: Buffer.alloc(MAX_BYTES + 1, 65).toString("base64") }),

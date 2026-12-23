@@ -2,8 +2,8 @@
 // executeFirmTool over a stubbed fetch (no socket, no network, nothing billed). Invented people, ids and keys only.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { createLinkdapi, handleOf, ACTIONS } from "./index.mjs";
-import { LinkdapiError } from "./classify.mjs";
+import { createLinkdapi, handleOf, ACTIONS } from "./index.ts";
+import { LinkdapiError } from "./classify.ts";
 import { executeFirmTool } from "../../../../src/contracts/crm-connector.ts";
 
 const TOOL = "tool-invented-7",

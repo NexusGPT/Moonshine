@@ -16,7 +16,7 @@ import {
 import { readPipeline } from "../../../usecases/pipeline/read-pipeline.ts";
 import { readHome } from "../../../usecases/pipeline/read-home.ts";
 import { undoCrmRecord } from "../../../usecases/pipeline/undo-crm-record.ts";
-import { createCrmSampleAdapter } from "../../../../../connectors/crm/sample/lib/index.mjs";
+import { createCrmSampleAdapter } from "../../../../../connectors/crm/sample/lib/index.ts";
 import { scratch, serve, call, spyEvents, counting } from "./_harness.mjs";
 
 const LENA = "member-lena";

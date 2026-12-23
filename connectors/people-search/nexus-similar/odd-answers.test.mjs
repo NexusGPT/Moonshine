@@ -4,9 +4,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nexusReason } from "../../_lib/nexus-client/errors.mjs";
-import create from "./index.mjs";
-import { createLinkdapi } from "./lib/index.mjs";
+import { nexusReason } from "../../_lib/nexus-client/errors.ts";
+import create from "./index.ts";
+import { createLinkdapi } from "./lib/index.ts";
 
 /** @type {(url: URL) => unknown} */
 let answer = () => ({});

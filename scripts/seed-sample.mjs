@@ -32,7 +32,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.ts";
 import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.ts";
-import { createSample } from "../connectors/crm/sample/index.mjs";
+import { createSample } from "../connectors/crm/sample/index.ts";
 import { testDatabaseUrl } from "../server/app/db/test-server.ts";
 import { dayIn } from "../server/app/usecases/campaigns/clock.ts";
 import { loadSettings } from "../server/settings/load.ts";

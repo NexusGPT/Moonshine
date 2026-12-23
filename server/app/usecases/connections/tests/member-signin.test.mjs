@@ -97,7 +97,7 @@ test("a request that came to a public host signs in as before: the callback name
     });
     return { rows: [rows.at(-1)] };
   };
-  /** @type {{ asked: Parameters<typeof import("../../../../../connectors/messaging/unipile/lib/hosted-link.mjs").requestSignInLink>[0] | null }} */
+  /** @type {{ asked: Parameters<typeof import("../../../../../connectors/messaging/unipile/lib/hosted-link.ts").requestSignInLink>[0] | null }} */
   const seen = { asked: null };
   const unipile = {
     requestSignInLink: async (/** @type {NonNullable<typeof seen.asked>} */ input) => {

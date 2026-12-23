@@ -14,10 +14,10 @@ import { portOf } from "../../../../../../server/port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
 const { callFirmNexus } = await import(
-  pathToFileURL(process.env.FIRM_CLIENT_FILE || path.join(ADAPTER, "tool-client.mjs")).href
+  pathToFileURL(process.env.FIRM_CLIENT_FILE || path.join(ADAPTER, "tool-client.ts")).href
 );
 const { callNexus } = await import(
-  pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/client.mjs")).href
+  pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/client.ts")).href
 );
 
 const FIRST = "first-test-key-4c1d";

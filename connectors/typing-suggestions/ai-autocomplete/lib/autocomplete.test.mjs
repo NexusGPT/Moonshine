@@ -1,4 +1,4 @@
-/* The client of autocomplete.mjs with a FAKE fetch: no call leaves this machine. The cases the older route's check had that
+/* The client of autocomplete.ts with a FAKE fetch: no call leaves this machine. The cases the older route's check had that
    ../ai-autocomplete.test.mjs (the stand-in on 127.0.0.1) does not: the public key beside a secret key, a wrong kind of key in
    the public file, a refused public key, the seniority type, the loop of identified pieces, a bad session and language.
    Every key and sentence is invented. Run: node --test connectors/typing-suggestions/ai-autocomplete/lib/autocomplete.test.mjs */
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createClient, fieldOf, TOKEN_PATH, SUGGEST_PATH, TIMEOUT_MS } from "./autocomplete.mjs";
+import { createClient, fieldOf, TOKEN_PATH, SUGGEST_PATH, TIMEOUT_MS } from "./autocomplete.ts";
 
 const FAKE_KEY = "sk_v1_" + "F".repeat(43); /* invented, the shape of a secret key */
 const FAKE_PUB = "pk_v1_" + "P".repeat(60); /* invented, the shape of a public key */

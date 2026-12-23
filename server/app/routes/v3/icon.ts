@@ -11,7 +11,7 @@
    bytes must be of the type it says (pictureOf). The answers are kept in memory (CACHE_MAX, CACHE_MS); a connector that throws
    is asked again next time.
 
-   The reading of a company's own site is the site connector's (connectors/company-logos/site/lib/reader.mjs): the core makes
+   The reading of a company's own site is the site connector's (connectors/company-logos/site/lib/reader.ts): the core makes
    no request of its own. cleanHost (a plain public host name) and sniff (the image type of the first bytes) are that
    reader's, answered here too for the core's other callers.
    Memory: at most CACHE_MAX domains, misses included, for CACHE_MS; the oldest leaves first. No file is written. */
@@ -25,7 +25,7 @@ import { faultOf } from "../../db/database.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import companyLogos from "../../../connectors/contracts/company-logos.ts";
-import { cleanHost, sniff } from "../../../../connectors/company-logos/site/lib/reader.mjs";
+import { cleanHost, sniff } from "../../../../connectors/company-logos/site/lib/reader.ts";
 
 export { cleanHost, sniff };
 export const CACHE_MAX = 500;

@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import create, { BEHIND_EDGE_VAR, PASSWORD_REASON } from "./index.mjs";
+import create, { BEHIND_EDGE_VAR, PASSWORD_REASON } from "./index.ts";
 import { el, fetchInto } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

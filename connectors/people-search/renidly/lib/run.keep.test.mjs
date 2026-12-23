@@ -2,9 +2,9 @@
 // Invented people only (the fixture row()); nothing leaves this machine.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceRenidly, runState } from "./run.mjs";
-import { renidlyPlan, afterCheck } from "./plan.mjs";
-import { mapSearchRow, mapFullRecord } from "./map.mjs";
+import { advanceRenidly, runState } from "./run.ts";
+import { renidlyPlan, afterCheck } from "./plan.ts";
+import { mapSearchRow, mapFullRecord } from "./map.ts";
 import { row, record } from "./fixtures/fake-renidly.mjs";
 {
   const real = globalThis.fetch;
@@ -95,7 +95,7 @@ test("K3 the run counts every line read, the people already held (excluded) and 
 });
 
 test("K7 a full record is checked in every field it holds: a word in a job's title matches, a missing language is named", async () => {
-  const { fullMisses } = await import("./plan.mjs");
+  const { fullMisses } = await import("./plan.ts");
   const af = { groups: [["kubernetes"]], languages: ["English"], exclude: [] };
   const rec = record(20, {
     headline: "Cloud engineer",
@@ -127,7 +127,7 @@ test("K7 a full record is checked in every field it holds: a word in a job's tit
 });
 
 test('F7 a full record with an EMPTY language list is unknown, never "not matching" for a language', async () => {
-  const { fullMisses } = await import("./plan.mjs");
+  const { fullMisses } = await import("./plan.ts");
   const af = { groups: [], languages: ["French"], exclude: [] };
   assert.deepEqual(fullMisses(mapFullRecord(record(30, { languages: [] })), af), [], "an empty list marked the person");
   assert.deepEqual(

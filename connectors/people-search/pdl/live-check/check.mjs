@@ -16,7 +16,7 @@
    search" line) are not the connector's: they stay with the screens. */
 
 import { pathToFileURL } from "node:url";
-import create from "../index.mjs";
+import create from "../index.ts";
 import { protectedPaths } from "../../../../server/connectors/protected.ts";
 
 export const LIVE_PAGE = 5;

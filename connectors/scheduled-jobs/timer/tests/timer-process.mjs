@@ -4,7 +4,7 @@
    Prints "ready" once started; stops on SIGTERM. */
 
 import { createRequire } from "node:module";
-import { createTimer } from "../lib/jobs.mjs";
+import { createTimer } from "../lib/jobs.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const pool = new pg.Pool({ connectionString: process.env.TIMER_TEST_DB, max: 3 });

@@ -15,7 +15,7 @@ import { ensureCrmCopy, ensureState } from "../crm-copy/schema.ts";
 import { createAppRouter } from "../router.ts";
 import * as PF from "./person-files.ts";
 import * as PT from "./person-file-text.ts";
-import { parseFile, URL_VAR, TOKEN_VAR } from "../../../connectors/file-reading/address/lib/index.mjs";
+import { parseFile, URL_VAR, TOKEN_VAR } from "../../../connectors/file-reading/address/lib/index.ts";
 import {
   startFakeParser,
   deadAddress,
@@ -390,7 +390,7 @@ test("P8 only the copy's route file imports the new modules; no score, search or
   );
   for (const target of [
     path.join(here, "person-file-text.ts"),
-    path.resolve(SERVER, "../connectors/file-reading/address/lib/index.mjs")
+    path.resolve(SERVER, "../connectors/file-reading/address/lib/index.ts")
   ]) {
     const direct = [...importsOf]
       .filter(([, deps]) => deps.includes(target))

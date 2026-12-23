@@ -5,7 +5,7 @@
    - Never a merge by name: the name is not read here. */
 
 import type { FoundRecord } from "./store.ts";
-import { excludeKeys } from "../../../connectors/people-search/renidly/lib/run.mjs";
+import { excludeKeys } from "../../../connectors/people-search/renidly/lib/run.ts";
 
 const LI = /linkedin\.com\/in\//i;
 /** A vendor name: a to z, 0 to 9, dash; 1 to 20 characters (pdl, renidly, linkdapi). */

@@ -2,9 +2,9 @@
 // Built from the field names of shapes.json with INVENTED values.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { records } from "../../../_lib/outside.mjs";
+import { records } from "../../../_lib/outside.ts";
 import { mapPerson, yearsSince } from "../../../../server/app/routes/v3/people-search.ts";
-import { mapSearchRow, mapFullRecord, yearsOf } from "./map.mjs";
+import { mapSearchRow, mapFullRecord, yearsOf } from "./map.ts";
 import { row, record } from "./fixtures/fake-renidly.mjs";
 
 const NOW = new Date("2026-12-07T10:00:00Z");

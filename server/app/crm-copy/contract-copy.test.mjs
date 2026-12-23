@@ -8,7 +8,7 @@ import pg from "pg";
 import { createDatabase } from "../db/index.ts";
 import { createContractCopy } from "./contract-copy.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
-import { createSample } from "../../../connectors/crm/sample/index.mjs";
+import { createSample } from "../../../connectors/crm/sample/index.ts";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.mjs";
 import { up as applyDatabaseSteps } from "../migrations/runner.ts";
 import { testDatabaseUrl } from "../db/test-server.ts";

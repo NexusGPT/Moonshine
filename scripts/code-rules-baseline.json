@@ -58,17 +58,13 @@
     "server/app/routes/v3/people-search.ts": 837,
     "server/app/schedule/sequences.test.mjs": 1050
   },
-  "no-any": {
-    "connectors/crm/boond/lib/call.mjs": 3,
-    "connectors/crm/boond/lib/map.mjs": 2
-  },
   "no-ts-ignore": {
     "scripts/check-code-rules.mjs": 3,
     "scripts/check-code-rules.test.mjs": 5
   },
   "plain-comments": {
-    "connectors/crm/sample/lib/errors.mjs": 2,
-    "connectors/crm/sample/views.mjs": 1,
+    "connectors/crm/sample/lib/errors.ts": 2,
+    "connectors/crm/sample/views.ts": 1,
     "journeys/seed-drives/drive-empty-spacing.mjs": 1,
     "journeys/seed-drives/drive-empty-sweep.mjs": 1,
     "journeys/seed-drives/drive-empty.mjs": 2,

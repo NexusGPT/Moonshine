@@ -14,7 +14,7 @@ import type { Database, Queryable, Rows } from "../../db/database.ts";
 import type { Me, ActionInput, CrmPort } from "../types.ts";
 import type { PipelineEntry } from "../../../../src/contracts/types.ts";
 import { refuse, change } from "../dashboard/action-error.ts";
-import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/index.mjs";
+import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/index.ts";
 
 export const IN_CRM = "In the CRM";
 

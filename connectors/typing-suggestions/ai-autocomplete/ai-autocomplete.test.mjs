@@ -12,14 +12,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import { mountWindow } from "../window-harness.mjs";
+import { mountWindow } from "../window-harness.ts";
 import { portOf } from "../../../server/port-of.ts";
 import { el } from "../../../server/page-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const RECORDED = path.join(here, "recorded/replies.json");
 const REPLIES = JSON.parse(readFileSync(RECORDED, "utf8"));
-const create = (await import(pathToFileURL(path.join(here, "index.mjs")).href)).default;
+const create = (await import(pathToFileURL(path.join(here, "index.ts")).href)).default;
 
 const FAKE_KEY = "sk_v1_" + "F".repeat(43); /* invented, the shape of a secret key */
 const FAKE_PUB = "pk_v1_" + "P".repeat(60); /* invented, the shape of a public key */
@@ -254,7 +254,7 @@ test("a refused key: refused, with the key scrubbed from the error and the log; 
 });
 
 test("the base address is the service's own, or a stand-in on 127.0.0.1: any other address is not used", async () => {
-  const { baseOf } = await import(pathToFileURL(path.join(here, "lib/autocomplete.mjs")).href);
+  const { baseOf } = await import(pathToFileURL(path.join(here, "lib/autocomplete.ts")).href);
   assert.equal(baseOf({ APP_AUTOCOMPLETE_BASE: "http://127.0.0.1:6301" }), "http://127.0.0.1:6301");
   assert.equal(baseOf({ APP_AUTOCOMPLETE_BASE: "https://elsewhere.example" }), baseOf({}));
   assert.ok(baseOf({}).startsWith("https://"));

@@ -26,7 +26,7 @@
     "journeys": "node journeys/run.mjs",
     "scan:markers": "node scripts/scan-markers.mjs",
     "migrate:seed-db": "node scripts/migrate-seed-db.mjs",
-    "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.mjs"
+    "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.ts"
   },
   "dependencies": {
     "better-auth": "1.7.30",

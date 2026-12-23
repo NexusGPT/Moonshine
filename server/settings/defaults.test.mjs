@@ -27,7 +27,7 @@ const text = readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8");
 const folders = kind =>
   readdirSync(path.join(ROOT, "connectors", kind)).filter(
     n =>
-      existsSync(path.join(ROOT, "connectors", kind, n, "index.mjs")) &&
+      existsSync(path.join(ROOT, "connectors", kind, n, "index.ts")) &&
       statSync(path.join(ROOT, "connectors", kind, n)).isDirectory()
   );
 
@@ -37,7 +37,7 @@ test("the shipped settings choose the ten connectors that need no key, each a fo
   assert.ok(settings);
   assert.deepEqual(settings.connectors, CHOSEN);
   for (const [kind, name] of Object.entries(CHOSEN))
-    assert.ok(folders(kind).includes(name), `connectors/${kind}/${name}/index.mjs`);
+    assert.ok(folders(kind).includes(name), `connectors/${kind}/${name}/index.ts`);
 });
 
 test("each connector line's comment names the other connectors of its kind in the folder", () => {

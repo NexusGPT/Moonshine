@@ -6,8 +6,8 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import off from "./index.mjs";
-import { mountWindow } from "../../typing-suggestions/window-harness.mjs";
+import off from "./index.ts";
+import { mountWindow } from "../../typing-suggestions/window-harness.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

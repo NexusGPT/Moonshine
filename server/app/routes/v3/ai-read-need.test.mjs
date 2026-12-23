@@ -6,7 +6,7 @@ import { startFake, useFake, loadRoutes, call, envelope, callsOf, SEARCH_STEP } 
 import { SEARCH_TIMING, STEP_TIMING, languageLists } from "./ai.ts";
 import { StepError, readStep } from "../../../ai/step.ts";
 import { useStepRunner } from "./_ai-map.ts";
-import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.mjs";
+import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.ts";
 
 const NAME = "read-need";
 const BODY = {

@@ -3,7 +3,7 @@
    it answers its recorded invented replies as before. Any outside address throws here. Invented company names only. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import create, { LIVE_VAR } from "./index.mjs";
+import create, { LIVE_VAR } from "./index.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 {

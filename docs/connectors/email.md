@@ -28,7 +28,7 @@ The kind is off by default. `email: off` (also what a settings file without the 
 
 ## The folder
 
-- `index.mjs`: its default export is the connector object, or a function `create({ settings, own, env, key })` that answers it (`own`: the connector's settings of `connector_settings.email.<name>`; `key`: the key typed on Connections, else the environment's). The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the function below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, own, env, key })` that answers it (`own`: the connector's settings of `connector_settings.email.<name>`; `key`: the key typed on Connections, else the environment's). The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the function below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 
@@ -61,7 +61,7 @@ When send() throws, the invitation is still made: the Team screen says the e-mai
 2. Write send(): check the input with the contract's own shape (`contract.functions.send.input.safeParse`), send, and answer `{ id }`. Throw `not-connected` while it has no key.
 3. Write connect.test({ key? }): sign in with the key typed (else the one kept) and answer `connected`, or `failed` with the reason in words.
 4. Write its Connect window from the kit (a key box and a Test button are enough; see `connectors/email/smtp/connect-window.js`).
-5. Test it against a stand-in on 127.0.0.1, never a real service: `connectors/email/smtp/stand-in.mjs` is a small mail server for that, and `connectors/email/smtp/smtp.test.mjs` shows a guard that refuses any other host.
+5. Test it against a stand-in on 127.0.0.1, never a real service: `connectors/email/smtp/stand-in.ts` is a small mail server for that, and `connectors/email/smtp/smtp.test.mjs` shows a guard that refuses any other host.
 
 ## Prove it
 

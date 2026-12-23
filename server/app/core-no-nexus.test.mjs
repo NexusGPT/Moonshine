@@ -61,11 +61,11 @@ test("the matcher finds each form of import of the Nexus client, and nothing els
   const text = [
     `import { runTask } from "../../connectors/_lib/${CLIENT}/index.mjs";`,
     `export { runTask } from "../../../connectors/_lib/${CLIENT}/index.mjs";`,
-    `const m = await import("../connectors/_lib/${CLIENT}/config.mjs");`,
+    `const m = await import("../connectors/_lib/${CLIENT}/config.ts");`,
     `const c = require("../../connectors/${LIB}/client.js");`,
     `import "../connectors/_lib/${CLIENT}/errors.mjs";`,
     'import { runStep } from "../../ai/step.ts";',
-    'import x from "../connectors/ai-steps/nexus/index.mjs";',
+    'import x from "../connectors/ai-steps/nexus/index.ts";',
     `// the words ${CLIENT} in a comment are not an import`
   ].join("\n");
   assert.deepEqual(

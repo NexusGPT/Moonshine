@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { createTimer, LEASE_PREFIX } from "./lib/jobs.mjs";
+import { createTimer, LEASE_PREFIX } from "./lib/jobs.ts";
 import { testDatabaseUrl } from "../../../server/app/db/test-server.ts";
 
 const pg = createRequire(import.meta.url)("pg");

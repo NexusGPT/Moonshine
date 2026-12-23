@@ -13,12 +13,12 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import createRenidly, { LIVE_VAR as RENIDLY_LIVE, KEY_FILE_VAR as RENIDLY_KEY_FILE } from "./index.mjs";
+import createRenidly, { LIVE_VAR as RENIDLY_LIVE, KEY_FILE_VAR as RENIDLY_KEY_FILE } from "./index.ts";
 import createPdl, {
   LIVE_VAR as PDL_LIVE,
   KEY_FILE_VAR as PDL_KEY_FILE,
   settingKey as pdlSettingKey
-} from "../pdl/index.mjs";
+} from "../pdl/index.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { portOf } from "../../../server/port-of.ts";
 
@@ -109,7 +109,7 @@ test("both read the server's key from their key file before the key setting", as
     pdlSettingKey({ [PDL_KEY_FILE]: NO_FILE("pdl.key"), APP_PDL_KEY: "invented-pdl-key-0001" }),
     "invented-pdl-key-0001"
   );
-  const { settingKey: renidlySettingKey } = await import("./index.mjs");
+  const { settingKey: renidlySettingKey } = await import("./index.ts");
   const renFile = path.join(dir, "renidly.key");
   writeFileSync(renFile, "invented-renidly-file-key-0002\n");
   assert.equal(

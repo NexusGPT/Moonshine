@@ -35,8 +35,8 @@ import {
   profile as renidlyProfile,
   CONTACT_PRICES,
   UNKNOWN_VENDOR
-} from "../../../../connectors/people-search/renidly/lib/client.mjs";
-import { mapFullRecord } from "../../../../connectors/people-search/renidly/lib/map.mjs";
+} from "../../../../connectors/people-search/renidly/lib/client.ts";
+import { mapFullRecord } from "../../../../connectors/people-search/renidly/lib/map.ts";
 /* One store wait per request at most. */
 import {
   afterFull,
@@ -111,7 +111,7 @@ export function handleOf(url: unknown) {
   h = h.trim().toLowerCase();
   return /^[\p{L}\p{N}_.-]{2,100}$/u.test(h) ? h : null;
 }
-/** What the page may show of a stored person: no picture (map.mjs already drops them), no raw record, no gender, no birth date or year, no age. */
+/** What the page may show of a stored person: no picture (map.ts already drops them), no raw record, no gender, no birth date or year, no age. */
 const HIDDEN = new Set([
   "raw",
   "gender",

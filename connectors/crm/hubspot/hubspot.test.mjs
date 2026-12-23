@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
 import contract, { person, need, client } from "../../../server/connectors/contracts/crm.ts";
-import create, { createHubspot, namesOf, plainText } from "./index.mjs";
+import create, { createHubspot, namesOf, plainText } from "./index.ts";
 
 const noCall = () => {
   throw new Error("the connector called out");
@@ -169,8 +169,8 @@ test("no answer carries gender, birth date or age, and no function the contract 
     names.filter(k => !(k in contract.functions) && k !== "mode"),
     []
   );
-  assert.equal(c.views, undefined);
-  assert.equal(c.writeCandidate, undefined);
+  assert.ok(!("views" in c));
+  assert.ok(!("writeCandidate" in c));
 });
 
 /** A fetch that answers one status and body, and keeps each request it saw. */
