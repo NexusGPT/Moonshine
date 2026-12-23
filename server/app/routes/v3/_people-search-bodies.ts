@@ -38,8 +38,14 @@ export const runBodySchema = z.preprocess(
 );
 export type RunBody = z.infer<typeof runBodySchema>;
 
-/** The body of a run's stop: the run (its owner is checked against the database). */
-export const runStopBodySchema = z.preprocess(objectOf, z.looseObject({ runId: z.unknown().optional() }));
+/** The body of a run's stop: the run, or the click key of the press that started it (its owner is checked against the database). */
+export const runStopBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({
+    runId: z.unknown().optional(),
+    key: z.string({ error: "key is the click key of the press" }).optional()
+  })
+);
 
 /** The body of a count: the criteria, read as the search reads them (criteriaOf). */
 export const countBodySchema = z.preprocess(objectOf, z.looseObject({ criteria: z.unknown().optional() }));

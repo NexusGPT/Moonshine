@@ -56,6 +56,24 @@ test("contact: one paid lookup of the e-mail and the phone of a person the searc
   assert.equal(S.calls[0].auth, `Bearer ${KEY}`);
 });
 
+test("a profile or contact lookup asked again carries the same key, so a lost answer is paid once; another person, lookup or day has its own", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 9, 12) });
+  const keyOf = async (what: "contact" | "getProfile", id = ID) => {
+    S.calls.length = 0;
+    await (await create({ settings: {}, env: env() }))[what]({ id }).catch(() => {});
+    return S.calls[0].idem;
+  };
+  S.script.push({ drop: true }, { drop: true });
+  const contact = await keyOf("contact"),
+    profile = await keyOf("getProfile");
+  assert.equal(await keyOf("contact"), contact);
+  assert.equal(await keyOf("getProfile"), profile);
+  const other = await keyOf("contact", "per_b1b2c3d4e5f6a7b8c9d0e1f2");
+  t.mock.timers.setTime(Date.UTC(2026, 11, 10, 12));
+  const later = await keyOf("getProfile");
+  assert.equal(new Set([contact, profile, other, later]).size, 4);
+});
+
 test("contact: nothing found is null, never an empty text", async () => {
   S.script.push({ status: 200, body: { person_id: ID, email: null, phone: "", credits_charged: 0 } });
   assert.deepEqual(await (await create({ settings: {}, env: env() })).contact({ id: ID }), {

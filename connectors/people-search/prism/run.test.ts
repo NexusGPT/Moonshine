@@ -22,6 +22,7 @@ import * as DOOR from "../../../server/app/found/people-connector.ts";
 import * as RUN from "../../../server/app/routes/v3/people-run.ts";
 import * as SIM from "../../../server/app/routes/v3/similar.ts";
 import { ceilingOf } from "../../../server/app/similar/levels.ts";
+import { createDatabase } from "../../../server/app/db/index.ts";
 import { runSearches, searchInput } from "../../../server/app/schedule/searches.ts";
 
 {
@@ -65,7 +66,7 @@ const plant = async (extra?) => {
   DOOR.plantForTests("fixture", "searchCriteria", c.searchCriteria);
 };
 
-let DB;
+let DB, JOBS;
 before(async () => {
   DB = await scratch("prism-run", { found: false });
   const m = spawnSync(process.execPath, [path("../../../server/app/migrations/run.ts"), "up"], {
@@ -73,12 +74,14 @@ before(async () => {
     encoding: "utf8"
   });
   assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
+  JOBS = createDatabase({ connectionString: DB.url }); /* the job writes in a transaction */
   process.env.MOONSHINE_SETTINGS = path("../../../server/connectors/fixtures/settings.yaml");
   forgetSettings();
 });
 after(async () => {
   DOOR.plantForTests();
   await S.stop();
+  await JOBS?.close();
   if (DB) await DB.drop();
   delete process.env.MOONSHINE_SETTINGS;
   forgetSettings();
@@ -262,7 +265,7 @@ const chainDocs = async () =>
   (await DB.db.query("select value from app_state where key like '@server/search-chain.%'")).rows.map(r => r.value);
 async function period(d, { minute = 3, ok = true } = {}) {
   const r = await runSearches({
-    db: DB.db,
+    db: JOBS,
     peopleSearch: await prism(),
     now: new Date(2026, 11, 9 + d, 12, minute),
     periodMinutes: 5
@@ -298,6 +301,24 @@ test("a scheduled search's next period asks for more of the period before, not i
     [25, 75, 75],
     "nobody paid twice over the three periods"
   );
+});
+
+test("a scheduled search whose answer was lost is asked again at the next tick with the same key and body, so it is paid once; the next period has its own key", async () => {
+  await putSearches([ITEM]);
+  S.script.push({ drop: true }, { drop: true });
+  await period(0, { ok: false });
+  await period(0, { minute: 8 });
+  const [lost, , again] = posts();
+  assert.deepEqual([again.idem, again.body], [lost.idem, lost.body]);
+  await period(1);
+  assert.notEqual(posts().at(-1)?.idem, lost.idem);
+});
+
+test("two runs of the job at once ask a due search once", async () => {
+  await putSearches([ITEM]);
+  S.script.push({ status: 200, body: S.recorded("search-page1.json"), delayMs: 200 });
+  await Promise.all([period(0), period(0)]);
+  assert.equal(posts().length, 1);
 });
 
 test("a cursor a caller writes on the search is never used: the job asks only cursors it keeps on the server", async () => {

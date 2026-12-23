@@ -8,10 +8,12 @@
               at, waiting?, retryAt? }   at: when the run was last written (a screen that got no answer knows from it when the run moved)
    GET  /api/v3/people-search/run/:id?from=N&count=M   the run's progress and its people from place N (a screen that comes back)
    GET  /api/v3/people-search/runs/:id   the earlier runs of the same search, newest first
-   POST /api/v3/people-search/run/stop { runId }   the next page is dropped; the people that arrived stay
+   POST /api/v3/people-search/run/stop { runId | key }   no later page is asked; the people that arrived stay, those of a page already
+        asked too. key: the click key of the press, for a screen whose first answer (the one that names the run) has not come
    POST /api/v3/people-search/count   { criteria } -> { total, ranked }: the connector's total of the first page
    POST /api/v3/people-search/tick    goes on with the caller's running runs, RUN_PAGES pages each, at most TICK_RUNS runs
-   One request advances a run at a time (its lease, LEASE_SECONDS): a continue or a tick that finds the run leased answers it as it
+   A run is written before its first page is asked, so a stop finds it. Nothing written later takes a stop back (SAVE_RUN).
+   One request advances a run at a time (its lease, LEASE_SECONDS, taken again before each page): a continue or a tick that finds the run leased answers it as it
    stands and asks nothing (a continue's higher max waits for its next ask).
    POST /api/v3/people-search/person  { runId, id | ids } -> { people, cost }: the connector's getProfile() of people of the run
    POST /api/v3/people-search/contact { runId, id } -> { contact: { email, phone, askedAt }, paid }: "Get contact details" of one person of
@@ -270,9 +272,37 @@ export async function contactOnce(
 
 /* ---- one run per click: the screen sends one click key per press of Search; a second start with the same key answers the same run ---- */
 export const CLICK_PREFIX = "@server/people-click.";
-const CLICK_RE = /^[A-Za-z0-9_-]{8,80}$/;
+export const CLICK_RE = /^[A-Za-z0-9_-]{8,80}$/;
 const CLICK_SQL =
   "insert into app_state (key, value) values ($1, jsonb_build_object('runId', $2::text, 'at', now())) on conflict (key) do nothing returning 1";
+const clickOf = (who: Caller, ck: string) => `${CLICK_PREFIX}${who.userId ?? ""}.${ck}`;
+async function runOfClick(db: Database, click: string) {
+  const { rows }: Rows<{ value: { runId?: string } | null }> = await db.query(
+    "select value from app_state where key = $1",
+    [click]
+  );
+  return rows[0]?.value?.runId;
+}
+/** The run the same press started before (a second request or a second server process), once `load` answers it; null for a new press,
+    whose run is now `id`. */
+export async function samePress<R extends { userId?: string | null }>(
+  ctx: Ctx,
+  who: Caller,
+  ck: string,
+  id: string,
+  load: (id: string) => Promise<R | null>
+) {
+  const click = clickOf(who, ck);
+  if (gotRow(await ctx.db.query(CLICK_SQL, [click, id]))) return null;
+  for (const t0 = Date.now(); ; ) {
+    const rid = await runOfClick(ctx.db, click),
+      run = rid ? await load(rid) : null;
+    if (rid && run && ownsRun(who, run)) return { id: rid, run };
+    if (Date.now() - t0 >= WAIT.askMs)
+      ctx.fail("conflict", "This search is being started by another request: try again in a moment.");
+    await sleep(WAIT.pollMs);
+  }
+}
 
 async function caller(ctx: Ctx) {
   const c = await resolveCaller(ctx);
@@ -292,21 +322,42 @@ async function loadRun(db: Database, id: string) {
   ]);
   return rows[0] ? rows[0].value : null;
 }
-/* the save lets the run's lease go: the run's document is written without it */
-const saveRun = (db: Database, id: string, run: Run) => {
+/* a run stopped while a page was being read stays stopped: decided in the statement itself, so no stop falls between a read and a write */
+const SAVE_RUN = `insert into app_state as s (key, value, updated_by) values ($1, $2::jsonb, $3)
+  on conflict (key) do update set updated_at = now(), updated_by = excluded.updated_by, value = excluded.value ||
+    case when s.value->>'status' = 'stopped' then '{"status": "stopped", "next": null}'::jsonb else '{}'::jsonb end
+  returning value->>'status' as status`;
+/** Writes a run (a similar search's too), and marks it stopped when it was stopped meanwhile. The save lets the run's lease go: the
+    document is written without it. */
+export async function saveRun(
+  db: Database,
+  id: string,
+  run: { status: string; next?: Run["next"]; lease?: string },
+  by = "people-run"
+) {
   const { lease, ...kept } = run;
-  return put(db, RUN_PREFIX + id, kept);
-};
+  const { rows }: Rows<{ status: string }> = await db.query(SAVE_RUN, [RUN_PREFIX + id, JSON.stringify(kept), by]);
+  if (rows[0]?.status === "stopped") Object.assign(run, { status: "stopped", next: null });
+}
 /* ---- one request advances a run at a time: a lease in the run's own document, claimed with one conditional update (only while there is
    none or it is older than LEASE_SECONDS) and let go by the save. The claim answers the run as it is now, so the one that holds it goes on
    from the last save; a request that does not get it answers the run as it stands and asks nothing (the continue, the tick). ---- */
 export const LEASE_SECONDS = 180;
-const LEASE_SQL = `update app_state set value = value || jsonb_build_object('lease', (now() + make_interval(secs => $2))::text), updated_at = now()
-  where key = $1 and (value->>'lease' is null or (value->>'lease')::timestamptz < now()) returning value`;
+const TAKE_LEASE = `update app_state set value = value || jsonb_build_object('lease', (now() + make_interval(secs => $2))::text), updated_at = now()
+  where key = $1`;
+const LEASE_SQL = `${TAKE_LEASE} and (value->>'lease' is null or (value->>'lease')::timestamptz < now()) returning value`;
 async function leased(db: Database, id: string) {
   const { rows }: Rows<{ value: Run }> = await db.query(LEASE_SQL, [RUN_PREFIX + id, LEASE_SECONDS]);
   return rows[0] ? rows[0].value : null;
 }
+/** Asked before each paid call of a run: false once it was stopped, else its lease is taken for LEASE_SECONDS more. */
+export const goesOn = async (db: Database, id: string) =>
+  gotRow(
+    await db.query(`${TAKE_LEASE} and value->>'status' <> 'stopped' returning 1`, [RUN_PREFIX + id, LEASE_SECONDS])
+  );
+/* a run being advanced can read "done" in its document (a continue that raised its max): its lease says it goes on */
+const STOP_SQL = `update app_state set value = value || jsonb_build_object('status', 'stopped', 'next', null, 'at', $2::text), updated_at = now()
+  where key = $1 and (value->>'status' = 'running' or value->>'lease' is not null) returning value`;
 /** A caller with no person owns no run. An unknown run and a run of someone else get ONE answer, not-found, before any call or write. */
 export const ownsRun = (
   who: { userId?: string | null } | null | undefined,
@@ -447,10 +498,15 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
   const seen = new Set([...(run.ids || []), ...(run.exclude || [])]);
   if (waitsUntil(run) > Date.now()) return got; /* the connector asked to wait: no page before retryAt */
   for (let i = 0; i < pages && run.status === "running"; i++) {
+    if (!(await goesOn(ctx.db, id))) {
+      run.status = "stopped";
+      run.next = null;
+      break;
+    }
     const t0 = Date.now();
     /* the page's own key, made of what the run's document already keeps (its id and the pages read): the same each time this page is
        asked, until it is read. An answer that was lost, or a search still running when its reading failed, is answered by the same key
-       with the same search, so the page is paid once. A run never written is never asked again (its press is answered by the click key). */
+       with the same search, so the page is paid once. */
     const key = `page-${id}-${run.pages || 0}`;
     /* the page's size as it was first asked, on its retries too: the same key with another body (max raised meanwhile) is refused */
     const size = Number.isInteger(run.pageSize) ? run.pageSize : run.max - run.taken;
@@ -609,23 +665,12 @@ export const routes = [
       const id = randomUUID(),
         kCut = keywordsCutOf(b.criteria || {});
       if (ck != null) {
-        const k = `${CLICK_PREFIX}${who.userId ?? ""}.${ck}`;
-        if (!gotRow(await ctx.db.query(CLICK_SQL, [k, id]))) {
-          /* the same press again (a second request or a second server process): the run that press started, once it is written */
-          for (const t0 = Date.now(); ; ) {
-            const { rows }: Rows<{ value: { runId?: string } }> = await ctx.db.query(
-              "select value from app_state where key = $1",
-              [k]
-            );
-            const rid = rows[0] && rows[0].value && rows[0].value.runId;
-            const run = rid ? await loadRun(ctx.db, rid) : null;
-            if (rid && run && ownsRun(who, run))
-              return answerOf(rid, run, await readPeople(ctx.db, rid, run, 0, 1000), 0);
-            if (Date.now() - t0 >= WAIT.askMs)
-              ctx.fail("conflict", "This search is being started by another request: try again in a moment.");
-            await sleep(WAIT.pollMs);
-          }
-        }
+        const was = await samePress(ctx, who, ck, id, async rid => {
+          const run = await loadRun(ctx.db, rid);
+          /* its first pages are still being read: answered with their people, once they are written */
+          return run && run.at == null && Date.parse(run.lease ?? "") > Date.now() ? null : run;
+        });
+        if (was) return answerOf(was.id, was.run, await readPeople(ctx.db, was.id, was.run, 0, 1000), 0);
       }
       const run: Run = {
         v: 3,
@@ -650,6 +695,10 @@ export const routes = [
         ...(byCriteria(pc) ? { by: "criteria" } : {}),
         ...(kCut ? { keywordsCut: kCut } : {})
       };
+      await put(ctx.db, RUN_PREFIX + id, {
+        ...run,
+        lease: new Date(Date.now() + LEASE_SECONDS * 1000).toISOString()
+      });
       const got = await advance(ctx, pc, run, RUN_PAGES, id);
       await saveRun(ctx.db, id, run);
       console.log(`${LOG} run=${id} started source=${pc.name} taken=${run.taken} status=${run.status}`);
@@ -688,15 +737,12 @@ export const routes = [
     handler: async (ctx: Ctx) => {
       const who = await caller(ctx);
       const b = await bodyOf(ctx, bodies.runStopBodySchema);
-      const run = await ownRun(ctx, who, b.runId);
-      mustBeRunId(ctx, b.runId);
-      if (run.status === "running") {
-        run.status = "stopped";
-        run.next = null;
-        run.at = new Date().toISOString();
-        await saveRun(ctx.db, b.runId, run);
-      }
-      return answerOf(b.runId, run, await readPeople(ctx.db, b.runId, run, 0, 1000), 0);
+      const id = b.key === undefined ? b.runId : await runOfClick(ctx.db, clickOf(who, b.key));
+      const was = await ownRun(ctx, who, id);
+      mustBeRunId(ctx, id);
+      const { rows }: Rows<{ value: Run }> = await ctx.db.query(STOP_SQL, [RUN_PREFIX + id, new Date().toISOString()]);
+      const run = rows[0]?.value ?? was;
+      return answerOf(id, run, await readPeople(ctx.db, id, run, 0, 1000), 0);
     }
   },
   {

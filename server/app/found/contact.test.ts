@@ -38,6 +38,8 @@ function fakeDb() {
         rows.set(params[0], JSON.stringify({ holder: params[1] }));
         return { rows: [{ "?column?": 1 }] };
       }
+      /* a run goes on until it is stopped (people-run.ts goesOn) */
+      if (/^update app_state .* <> 'stopped' returning 1$/.test(s)) return { rows: rows.has(params[0]) ? [{}] : [] };
       if (/^delete from app_state where key = \$1/.test(s)) {
         rows.delete(params[0]);
         return { rows: [] };
