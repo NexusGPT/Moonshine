@@ -153,8 +153,8 @@ test("B2 a signed-in person: the three parts equal what the three routes answer"
   assert.equal(b.body.person.status, 200, "the person part answers a signed-in person");
   assert.deepEqual(
     Object.keys(b.body.person.body).sort(),
-    ["name", "role", "team"],
-    "the person part holds the name, the role and the team name"
+    ["memberId", "name", "role", "team"],
+    "the person part holds the member id, the name, the role and the team name"
   );
 });
 

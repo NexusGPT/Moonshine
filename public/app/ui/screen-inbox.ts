@@ -7,10 +7,10 @@
    calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your network account at 15:42"),
    except one case: a conversation of the app's database on the reader's own account, while the messaging connection answers
    conversations itself and real sending is on (APPSERVICE.replies and .live): Send posts it (POST /api/actions/reply-message). */
-import type { App, Criterion, Member, Need, Needs, Person, Screen } from "../../../src/screen-types.ts";
+import type { App, Criterion, Need, Needs, Person, Screen } from "../../../src/screen-types.ts";
 export type InboxMsg = {
   day?: string;
-  by?: "them" | number;
+  by?: Who;
   /** its time, in milliseconds */
   ms?: number;
   at?: string;
@@ -28,7 +28,7 @@ export type Thread = {
   ans: string;
   kind?: string;
   need: Need | null;
-  own: number | null;
+  own: Who | null;
   wait: boolean;
   unread: boolean;
   time: string;
@@ -68,12 +68,13 @@ export type ServerThread = {
   waiting?: boolean;
   product?: string;
   ownedByMe?: boolean;
+  owner?: { id: string } | null;
 };
 export type PersonGroup = { p: number; ts: Thread[] };
-export type InboxReply = { t: string; ch: string; day: string; note: string; on?: string };
+export type InboxReply = { t: string; ch: string; day: string; note: string; on?: string; by?: Who };
 export type InboxEntry = {
   unread?: boolean;
-  own?: number | null;
+  own?: Who | null;
   status?: string;
   snooze?: string | null;
   archived?: boolean;
@@ -92,7 +93,7 @@ export type InboxState = {
   last: string;
   sel: string | null;
   turn: string;
-  who: number | "none" | null;
+  who: Who | null /* "none": nobody yet */;
   open: Set<number>;
   menu: string | null;
   beside: string | null;
@@ -129,7 +130,10 @@ export type InboxState = {
   sending?: boolean;
 };
 import type { Message } from "./last-contact.ts";
+import type { Team, Who } from "./inbox-team.ts";
+import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { messagesIn } from "./last-contact.ts";
+import { dayWords } from "./need-dates.ts";
 import { initials } from "./person-notes.ts";
 import { AppStore } from "./store.ts";
 import { saidOf } from "./verdicts.ts";
@@ -170,10 +174,33 @@ export function start() {
       shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     let XX: Needs;
+    /* the reader: their member id, or place 0 in the sample. A stored 0 of an older page in real mode was its writer, whoever that was. */
+    let ME: Who = 0;
+    /* the team, the reader first: in real mode the page holds the reader only, so the colleagues come from the Team screen's read, asked once */
+    let mates: Team | null = null;
+    const folk = (K: App): Team => {
+      if (typeof ME === "number") return K.T.members.map((b, i) => [i, b]);
+      if (!mates) {
+        mates = [];
+        colleagues(ME).then(l => {
+          mates = l;
+          if (l.length && /^o01-(inbox|people|person|profile)$/.test(document.body?.dataset.cur || "")) APP?.redraw();
+        });
+      }
+      return [[ME, K.T.members[0]], ...mates];
+    };
+    const memberOf = (K: App, id: string) => folk(K).find(([x]) => String(x) === id)?.[0];
+    /* who holds a conversation; an older page's 0 names nobody here, so anyone may take it */
+    const holder = (t: Thread) => {
+      const o = C(t).own ?? null;
+      return o === 0 && ME !== 0 ? null : o;
+    };
     const data = (K: App) => {
       if (XX) return XX;
       if (!shared.O01) throw new Error("Missing shared.O01");
-      return (XX = shared.O01(K));
+      XX = shared.O01(K);
+      if (XX.real) ME = AppStore.me?.()?.memberId || 0;
+      return XX;
     };
     const LG = (K: App, n: Need | null | undefined, s: string) => O01LOGO(K, n, s);
     const AT = O01CLOCK.todayIn(10);
@@ -631,22 +658,8 @@ export function start() {
      whose id the entry stored (`who`, as whoOf below); an entry with no `who` shows nobody (its place in K.P, `person`, is never read). An entry of a thread started on the
      page (an entry of `made` with the same id) is left to the made list (doc below): it shows only under the person whose id the made
      entry stored, and its `person` is never read. Each message keeps its writer
-     (`by`: "them", or a place in K.T.members), its day and its time (an ISO time, or "HH:MM" with the day written as "8 December").
+     (`by`: "them", a member id, or in the sample a place in K.T.members), its day and its time (an ISO time, or "HH:MM" with the day written as "8 December").
      The channel is the stored one ("msg" the messaging channel, "mail" e-mail, or a key of CH). Nothing invented is added. */
-    const MON = [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December"
-    ];
     const msOf = (m: { at?: string; day?: string }) => {
       const a = String(m.at || "");
       if (/^\d{4}-\d\d-\d\dT/.test(a)) return Date.parse(a);
@@ -663,7 +676,7 @@ export function start() {
             new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()) /
             864e5
         );
-      return k === 0 ? "Today" : k === 1 ? "Yesterday" : `${x.getDate()} ${MON[x.getMonth()]}`;
+      return k === 0 ? "Today" : k === 1 ? "Yesterday" : dayWords(x);
     };
     const hhmm = (ms: number, a?: string) =>
       Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : String(a || "");
@@ -748,7 +761,7 @@ export function start() {
             last = d;
           }
           ms.push({
-            by: m.by === "them" ? "them" : typeof m.by === "number" && Number.isInteger(m.by) ? m.by : 0,
+            by: typeof m.by === "string" || typeof m.by === "number" ? m.by : 0,
             at: hhmm(w, m.at),
             ms: w,
             t: m.t,
@@ -770,7 +783,7 @@ export function start() {
           ans: app ? String(app.via || "Application") : th ? "Reply" : "Sent",
           ...(app ? { kind: "app" } : {}),
           need: n,
-          own: typeof e.own === "number" && Number.isInteger(e.own) ? e.own : null,
+          own: e.own ?? null,
           wait,
           unread: !!e.unread,
           time: lt ? (dayLabel(lt.w, lt.m.day) === "Today" ? hhmm(lt.w, lt.m.at) : dayLabel(lt.w, lt.m.day)) : "",
@@ -804,7 +817,7 @@ export function start() {
           wait = !!it.waiting && !sent.length;
         /* the messages sent from here since the read (sendLive): drawn at once, as the next read draws them */
         const more = sent.map((x: { at: string; text: string }) => ({
-          by: 0,
+          by: ME,
           at: hhmm(Date.parse(x.at)),
           ms: Date.parse(x.at),
           t: x.text
@@ -818,7 +831,7 @@ export function start() {
           mine: !!it.mine,
           ans: them && !sent.length ? "Reply" : "Sent",
           need: null,
-          own: it.ownedByMe ? ME : null,
+          own: it.ownedByMe ? ME : (it.owner?.id ?? null),
           wait,
           unread: wait,
           time: lm ? (dayLabel(w) === "Today" ? hhmm(w) : dayLabel(w)) : "",
@@ -827,7 +840,7 @@ export function start() {
           msgs: lm
             ? [
                 { day: dayLabel(w) },
-                { by: them ? "them" : 0, at: hhmm(w), ms: w, t: lm.text },
+                { by: them ? "them" : it.ownedByMe ? ME : (it.owner?.id ?? 0), at: hhmm(w), ms: w, t: lm.text },
                 ...(more.length && dayLabel(w) !== "Today" ? [{ day: "Today" }] : []),
                 ...more
               ]
@@ -851,7 +864,7 @@ export function start() {
 
     /* ---------------- state of the screen ---------------- */
     /* the saved document "x.inbox": one entry per conversation, by id. It holds what a person does to a conversation:
-     read or unread, the owner (a place in K.T.members), the status (waiting, done, declined), a snooze, the archive mark,
+     read or unread, the owner (a member id; in the sample a place in K.T.members), the status (waiting, done, declined), a snooze, the archive mark,
      the need (a place in X.needs), the person (a place in K.D.people) and the dry-run replies. Plain JSON, no copy of a need or a person. */
     let DD: InboxDoc | null = null;
     /* A thread a person starts (`made`) stores WHO it is with:
@@ -999,7 +1012,6 @@ export function start() {
     };
     O01INBOX = { waiting: K => waitIds(K).length, waitingIds: waitIds };
     const lastR = (t: Thread) => (C(t).replies || []).slice(-1)[0];
-    const ME = 0; /* the reader's place in K.T.members */
     const Q: InboxState = {
       last: "",
       py: null,
@@ -1070,27 +1082,10 @@ export function start() {
     const chOk = (t: Thread) => Q.ch === "all" || CH[t.ch][2] === Q.ch;
     const ndOk = (t: Thread) => Q.need == null || needOf(t)?.i === Q.need;
     const isNew = (t: Thread) => !!t.kind && !needOf(t);
-    /* the four groups of the list; a conversation is in exactly one */
-    const GRP = [
-      ["me", "Waiting on you"],
-      ["new", "New people"],
-      ["team", "Waiting on the team"],
-      ["ans", "Answered"]
-    ];
-    const grpOf = (t: Thread) => (!waits(t) ? "ans" : isNew(t) ? "new" : C(t).own === ME ? "me" : "team");
-    const inTab = (t: Thread, tab: string) => tab === "all" || grpOf(t) === tab;
-    /* inbox-made r2: a colleague is a PLACE in K.T.members (c.own, the writer of a message); the page holds no stable id for a member (sample: { n, i };
-     real: only the signed-in person, data.ts:36-37 and :516). In real mode a stored place that is not the reader names nobody: "A colleague". */
-    const bN = (K: App, i: number | "them" | null | undefined) =>
-      i === ME
-        ? K.T.members[ME].n
-        : data(K).real || typeof i !== "number" || !K.T.members[i]
-          ? "A colleague"
-          : K.T.members[i].n;
-    const bFirst = (K: App, i: number | "them" | null | undefined) => {
-      const v = bN(K, i);
-      return v === "A colleague" ? v : String(v).trim().split(/\s+/)[0];
-    };
+    /* the group of a conversation: it waits on the reader, is from a new person, waits on the team, or is answered */
+    const grpOf = (t: Thread) => (!waits(t) ? "ans" : isNew(t) ? "new" : holder(t) === ME ? "me" : "team");
+    const bN = (K: App, i: Who | null | undefined) => nameIn(folk(K), i);
+    const bFirst = (K: App, i: Who | null | undefined) => firstName(bN(K, i));
     const meName = (K: App) => {
       let t = null;
       try {
@@ -1098,7 +1093,7 @@ export function start() {
       } catch (e) {
         t = null;
       }
-      return t && t.n ? t.n : K.T.members[ME].n;
+      return t && t.n ? t.n : K.T.members[0].n;
     };
     /* the last line of a conversation and who wrote it ("" = the person) */
     const saidIn = (K: App, t: Thread) =>
@@ -1129,14 +1124,12 @@ export function start() {
           last: l[1] || "",
           lastBy: l[0] || "",
           wait: c.status === "waiting" && !c.snooze,
-          mine: c.own === ME,
+          mine: holder(t) === ME,
           unread: !!c.unread,
           closed: !!c.archived
         };
       });
     };
-    const avc = (K: App, t: Thread, s: number) =>
-      `<span class="o01ib-avw">${K.av(K.P[t.p], s)}<i class="o01ib-chb c-${CH[t.ch][2]}" data-tip="${CH[t.ch][0]}">${K.ic(CH[t.ch][1])}</i></span>`;
     const SMP = `<em class="o01ib-sl" data-tip="Comes from a connected account; none is connected, so this is drawn">sample</em>`;
     /* the accounts the Connections screen shows as connected (O01CONN). Only the network and the e-mail accounts bring messages here.
      An account is named only when its `live` is true (a real connection the servers confirmed); a sample state never counts.
@@ -1187,27 +1180,27 @@ export function start() {
       ["col", "A colleague's turn"],
       ["cand", "The candidate's turn"]
     ];
-    const turnOf = (t: Thread) => (!waits(t) ? "cand" : C(t).own == null || C(t).own === ME ? "me" : "col");
+    const turnOf = (t: Thread) => (!waits(t) ? "cand" : holder(t) == null || holder(t) === ME ? "me" : "col");
     const inTurn = (t: Thread) => Q.turn === "all" || Q.turn === "arch" || turnOf(t) === Q.turn;
-    const whoOk = (t: Thread) => Q.who == null || (Q.who === "none" ? C(t).own == null : C(t).own === Q.who);
+    const whoOk = (t: Thread) => Q.who == null || (Q.who === "none" ? holder(t) == null : holder(t) === Q.who);
     const RANK = { me: 0, col: 1, cand: 2 };
     const turnPill = (K: App, t: Thread) => {
       const g = turnOf(t),
         c = C(t);
       return g === "me"
-        ? `<span class="o01ib-tp me">${c.own == null ? "Nobody yet" : "Your turn"}${t.age ? ` · ${K.esc(t.age)}` : ""}</span>`
+        ? `<span class="o01ib-tp me">${holder(t) == null ? "Nobody yet" : "Your turn"}${t.age ? ` · ${K.esc(t.age)}` : ""}</span>`
         : g === "col"
-          ? `<span class="o01ib-tp">${K.esc(bFirst(K, c.own))}'s turn</span>`
+          ? `<span class="o01ib-tp">${K.esc(bFirst(K, holder(t)))}'s turn</span>`
           : `<span class="o01ib-tp z">${t.fresh && !(c.replies || []).length ? "New" : c.status === "done" ? "Done" : "Their turn"}</span>`;
     };
-    const face = (K: App, i: number | null | undefined) => {
+    const face = (K: App, i: Who | null | undefined) => {
       const l = i == null ? "Nobody took it yet" : i === ME ? "Held by you" : "Held by " + K.esc(bN(K, i));
       return `<span class="o01ib-wa ${i == null ? "w-no" : i === ME ? "w-me" : "w-col"}" data-tip="${l}" role="img" aria-label="${l}">${i == null ? "?" : K.esc(initials(i === ME ? meName(K) : bN(K, i)))}</span>`;
     };
     /* the three things every thread names: its channel, its need, who of the team holds it */
     const facts = (K: App, t: Thread) => {
       const n = needOf(t);
-      return `<span class="o01ib-fs"><i class="o01ib-chb c-${CH[t.ch][2]}" data-tip="${CH[t.ch][0]}" role="img" aria-label="${CH[t.ch][0]}">${K.ic(CH[t.ch][1])}</i><span class="nd ${n ? "" : "no"}" data-tip="${n ? K.esc(n.need + ", " + n.client) : "Not in a need yet"}">${n ? K.esc(n.need) : "No need yet"}</span>${cPill(K, n)}${face(K, C(t).own)}</span>`;
+      return `<span class="o01ib-fs"><i class="o01ib-chb c-${CH[t.ch][2]}" data-tip="${CH[t.ch][0]}" role="img" aria-label="${CH[t.ch][0]}">${K.ic(CH[t.ch][1])}</i><span class="nd ${n ? "" : "no"}" data-tip="${n ? K.esc(n.need + ", " + n.client) : "Not in a need yet"}">${n ? K.esc(n.need) : "No need yet"}</span>${cPill(K, n)}${face(K, holder(t))}</span>`;
     };
     const people = (rows: Thread[]) => {
       const m = new Map();
@@ -1290,28 +1283,27 @@ export function start() {
           Q.who == null ? "Contact" : Q.who === "none" ? "Nobody yet" : Q.who === ME ? "Me" : K.esc(bN(K, Q.who)),
           Q.who != null,
           mOpt(Q.who == null, `data-s-who=""`, tile("users"), "Anyone", "", T.length) +
-            K.T.members
-              .map((b, i): [Member, number] => [b, i])
-              .filter(x => T.some((t: Thread) => C(t).own === x[1]))
-              .map(([b, i]) =>
+            folk(K)
+              .filter(([i]) => T.some((t: Thread) => holder(t) === i))
+              .map(([i, b]) =>
                 mOpt(
                   Q.who === i,
                   `data-s-who="${i}"`,
                   face(K, i),
                   i === ME ? "Me" : K.esc(b.n),
                   "",
-                  cnt((t: Thread) => C(t).own === i)
+                  cnt((t: Thread) => holder(t) === i)
                 )
               )
               .join("") +
-            (T.some((t: Thread) => C(t).own == null)
+            (T.some((t: Thread) => holder(t) == null)
               ? mOpt(
                   Q.who === "none",
                   `data-s-who="none"`,
                   tile("circle-help"),
                   "Nobody yet",
                   "",
-                  cnt((t: Thread) => C(t).own == null)
+                  cnt((t: Thread) => holder(t) == null)
                 )
               : "")
         )}
@@ -1417,20 +1409,21 @@ export function start() {
       else if (c.snooze) out.push(`Snoozed until ${c.snooze}.`);
       else if (waits(t))
         out.push(
-          c.own === ME
+          holder(t) === ME
             ? `Waiting on you ${since}.`
-            : c.own == null
+            : holder(t) == null
               ? `Waiting ${since}; nobody took it yet.`
-              : `Waiting on ${bFirst(K, c.own)} ${since}.`
+              : `Waiting on ${bFirst(K, holder(t))} ${since}.`
         );
       else if (lo >= 0)
         out.push(
           `Answered ${whenS(dayOf(t, lo))} by ${ms[lo].by === ME ? "you" : bFirst(K, ms[lo].by)}.`.replace("  ", " ")
         );
-      if (lastR(t)) out.push("Your last reply is a dry run: nothing was sent.");
+      if (lastR(t))
+        out.push(`${(lastR(t).by ?? 0) === ME ? "Your" : "The"} last reply is a dry run: nothing was sent.`);
       const seen = new Map();
       ms.forEach((m, i) => {
-        if (m.by != null && m.by !== "them" && m.by !== ME && m.by !== c.own) seen.set(m.by, dayOf(t, i));
+        if (m.by != null && m.by !== "them" && m.by !== ME && m.by !== holder(t)) seen.set(m.by, dayOf(t, i));
       });
       const col = [...seen].map(([b, d], k) =>
         k ? `${bFirst(K, b)} ${whenS(d)}` : `${bFirst(K, b)} last wrote ${whenS(d)}`
@@ -1454,10 +1447,10 @@ export function start() {
         const x = t.msgs[j];
         if (x.by != null && x.by !== "them") return x.by === ME ? "you" : bFirst(K, x.by);
       }
-      return C(t).own === ME ? "you" : "the firm";
+      return holder(t) === ME ? "you" : "the firm";
     }
     /* the three writers are told apart at a glance: the reader (filled), a colleague (ringed), the person (their own picture) */
-    const wav = (K: App, t: Thread, by: number | "them" | undefined) =>
+    const wav = (K: App, t: Thread, by: Who | undefined) =>
       by === "them"
         ? K.av(K.P[t.p], 28)
         : `<span class="o01ib-wa ${by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(initials(by === ME ? meName(K) : bN(K, by)))}</span>`;
@@ -1502,7 +1495,7 @@ export function start() {
     function composer(K: App, t: Thread) {
       const p = K.P[t.p],
         d = t.draft,
-        own = C(t).own,
+        own = holder(t),
         why = (d || t).why,
         txt = Q.text[t.id] != null ? Q.text[t.id] : Q.draft && d ? d.t : "";
       const to =
@@ -1559,17 +1552,22 @@ export function start() {
         : `<span class="o01ib-mw"><button class="btn sm ${Q.beside ? "on" : ""}" data-s-menu="beside" aria-haspopup="menu" aria-expanded="${Q.menu === "beside"}">${K.ic("columns-2")}Read beside<span class="cnt">${others.length}</span></button>${Q.menu === "beside" ? `<div class="o01ib-mn${MN()} o01ib-bm" role="menu">${others.map((o: Thread) => `<button data-s-bes="${o.id}" role="menuitemradio" aria-checked="${Q.beside === o.id}" class="${Q.beside === o.id ? "on" : ""}">${facts(K, o)}<span class="o01ib-gap"></span>${turnPill(K, o)}</button>`).join("")}</div>` : ""}</span>`;
       const sent = (c.replies || [])
         .map(
-          (r: InboxReply) =>
-            `<article class="o01ib-m w-me dry">${wav(K, t, ME)}<div class="o01ib-bw"><header><b>You</b><span class="to">to ${K.esc(K.first(p))}</span><span class="o01ib-tm num">${K.esc(dayLabel(Date.parse(r.on || ""), r.day) || "now")}</span></header><div class="o01ib-bb">${K.esc(r.t)}</div><span class="o01ib-dl">${K.ic("shield-check")}${dry(r.ch || t.ch)}</span></div></article>`
+          ({ by = 0, ...r }: InboxReply) =>
+            `<article class="o01ib-m ${by === ME ? "w-me" : "w-col"} dry">${wav(K, t, by)}<div class="o01ib-bw"><header><b>${by === ME ? "You" : K.esc(bN(K, by))}</b><span class="to">to ${K.esc(K.first(p))}</span><span class="o01ib-tm num">${K.esc(dayLabel(Date.parse(r.on || ""), r.day) || "now")}</span></header><div class="o01ib-bb">${K.esc(r.t)}</div><span class="o01ib-dl">${K.ic("shield-check")}${by === ME ? dry(r.ch || t.ch) : "Not sent: dry run."}</span></div></article>`
         )
         .join("");
       const hand = !Q.hmenu
         ? ""
-        : `<div class="o01ib-mn${MN()} o01ib-hm" role="menu">${K.T.members.map((b, i) => `<button class="${c.own === i ? "on" : ""}" data-s-hand="${i}" role="menuitemradio" aria-checked="${c.own === i}">${K.bfaces([b], 22)}<span class="t"><b>${i === ME ? "You" : K.esc(b.n)}</b></span>${c.own === i ? K.ic("check") : ""}</button>`).join("")}</div>`;
+        : `<div class="o01ib-mn${MN()} o01ib-hm" role="menu">${folk(K)
+            .map(
+              ([i, b]) =>
+                `<button class="${holder(t) === i ? "on" : ""}" data-s-hand="${i}" role="menuitemradio" aria-checked="${holder(t) === i}">${K.bfaces([b], 22)}<span class="t"><b>${i === ME ? "You" : K.esc(b.n)}</b></span>${holder(t) === i ? K.ic("check") : ""}</button>`
+            )
+            .join("")}</div>`;
       const more = !Q.more
         ? ""
         : `<div class="o01ib-mn${MN()} o01ib-om" role="menu"><button data-s-unread role="menuitem">${K.ic("mail")}<span class="t"><b>Mark as unread</b></span></button><button data-s-snooze role="menuitem">${K.ic("alarm-clock")}<span class="t"><b>${c.snooze ? "Wake now" : "Snooze until tomorrow 09:00"}</b></span></button><button data-s-archive role="menuitem">${K.ic(c.archived ? "archive-restore" : "archive")}<span class="t"><b>${c.archived ? "Back to the inbox" : "Archive"}</b></span></button></div>`;
-      return `<section class="card o01ib-cv" aria-label="Thread with ${K.esc(p.short)}"><header class="o01ib-ch">${side ? `<button class="btn sm o01ib-bl" data-s-list aria-label="Back to the list">${K.ic("arrow-left")}List</button>` : ""}<button class="o01ib-who" data-s-prof aria-expanded="${Q.prof}" data-tip="${Q.prof ? "Close the profile" : "Open the profile"}">${K.av(p, 36)}<span class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(CH[t.ch][0])}<i class="o01ib-sep"></i>${c.own === ME ? "Held by you" : c.own == null ? "Nobody took it yet" : "Held by " + K.esc(bN(K, c.own))}</small></span></button>${chip}<span class="o01ib-gap"></span>
+      return `<section class="card o01ib-cv" aria-label="Thread with ${K.esc(p.short)}"><header class="o01ib-ch">${side ? `<button class="btn sm o01ib-bl" data-s-list aria-label="Back to the list">${K.ic("arrow-left")}List</button>` : ""}<button class="o01ib-who" data-s-prof aria-expanded="${Q.prof}" data-tip="${Q.prof ? "Close the profile" : "Open the profile"}">${K.av(p, 36)}<span class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(CH[t.ch][0])}<i class="o01ib-sep"></i>${holder(t) === ME ? "Held by you" : holder(t) == null ? "Nobody took it yet" : "Held by " + K.esc(bN(K, holder(t)))}</small></span></button>${chip}<span class="o01ib-gap"></span>
         ${bes}<button class="btn sm ${Q.prof ? "on" : ""}" data-s-prof aria-pressed="${Q.prof}">${K.ic("user")}Profile</button>
         <span class="o01ib-mw"><button class="btn sm" data-s-hmenu aria-haspopup="menu" aria-expanded="${Q.hmenu}">${K.ic("user-check")}Hand over</button>${hand}</span>
         ${c.status === "done" ? `<button class="btn sm" data-s-reopen>${K.ic("rotate-ccw")}Reopen</button>` : `<button class="btn sm" data-s-done ${waits(t) ? "" : "disabled"}>${K.ic("check")}Done${K.kbd("E")}</button>`}
@@ -1581,12 +1579,12 @@ export function start() {
 
     /* ---------------- a second thread of the same person, read beside the one I answer on: read-only, never merged ---------------- */
     function beside(K: App, X: Needs, t: Thread) {
-      const c = C(t),
-        hn = c.own == null ? "Nobody" : c.own === ME ? "You" : K.esc(bN(K, c.own));
-      return `<aside class="card o01ib-bs" aria-label="${c.own === ME ? "Your other thread" : hn + "'s thread"}, read beside"><header><span class="tt"><b>${c.own === ME ? "Your other thread" : hn + "'s thread"}</b>${facts(K, t)}</span><span class="pill t-mute">Read-only</span><button class="btn icon sm" data-s-besx data-tip="Close  Esc" aria-label="Close the thread read beside">${K.ic("x")}</button></header>
+      const own = holder(t),
+        hn = own == null ? "Nobody" : own === ME ? "You" : K.esc(bN(K, own));
+      return `<aside class="card o01ib-bs" aria-label="${own === ME ? "Your other thread" : hn + "'s thread"}, read beside"><header><span class="tt"><b>${own === ME ? "Your other thread" : hn + "'s thread"}</b>${facts(K, t)}</span><span class="pill t-mute">Read-only</span><button class="btn icon sm" data-s-besx data-tip="Close  Esc" aria-label="Close the thread read beside">${K.ic("x")}</button></header>
       <p class="o01ib-sl2" role="status">${K.ic("clock")}<span>${K.esc(stateLine(K, t) || "New thread. Nothing was sent yet.")}</span></p>
       <div class="o01ib-st sm">${t.msgs.length ? t.msgs.map((m, i) => letter(K, t, m, i)).join("") : `<p class="o01ib-ne">${K.ic("mail-plus")}<span>No letter yet in this thread.</span></p>`}</div>
-      <footer>${c.own != null && c.own !== ME ? `<button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button>` : ""}<span class="sp"></span><button class="btn sm" data-s-th="${t.id}">${K.ic("arrow-left-right")}Open as the main thread</button></footer></aside>`;
+      <footer>${own != null && own !== ME ? `<button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button>` : ""}<span class="sp"></span><button class="btn sm" data-s-th="${t.id}">${K.ic("arrow-left-right")}Open as the main thread</button></footer></aside>`;
     }
     /* ---------------- a new thread with a person: another channel or another need, held by the reader ---------------- */
     const NTCH = [
@@ -1613,7 +1611,7 @@ export function start() {
       if (!nt) return "";
       const p = K.P[nt.p],
         taken = (id: string) =>
-          threadsOf(nt.p).some((t: Thread) => t.ch === id && (needOf(t)?.i ?? null) === nt.need && C(t).own === ME);
+          threadsOf(nt.p).some((t: Thread) => t.ch === id && (needOf(t)?.i ?? null) === nt.need && holder(t) === ME);
       return `<div class="o01ov" data-s-ntx><div class="o01sheet o01ib-sh nt"><header><span class="tile sm t-soft">${K.ic("message-square-plus")}</span><h2>New thread with ${K.esc(K.first(p))}</h2><span class="sp"></span><button class="btn icon sm" data-s-ntx data-tip="Close  Esc" aria-label="Close">${K.ic("x")}</button></header>
       <div class="o01ib-shb"><div class="o01lab">Channel</div>${NTCH.map(([id, l]) => `<button class="o01ib-so ${nt.ch === id ? "on" : ""}" data-s-ntch="${id}" aria-pressed="${nt.ch === id}" ${taken(id) ? "disabled" : ""}><span class="tile sm t-soft">${K.ic(CH[id][1])}</span><span class="t"><b>${l}</b><small>${taken(id) ? "You already hold this thread for this need" : "From your " + from(id)}</small></span><i class="o01ib-rb"></i></button>`).join("")}
         <div class="o01lab">Need</div>${X.openNeeds()
@@ -1634,7 +1632,9 @@ export function start() {
         md = modeNow(K);
       /* the thread of this person, channel and need already on the page; else a new id that no stored entry holds (an entry that does not show
        keeps its id and its state: a new thread never takes them over) */
-      const have = (TH || []).find((t: Thread) => t.p === n.p && t.ch === n.ch && t.fresh && C(t).need === n.need);
+      const have = (TH || []).find(
+        (t: Thread) => t.p === n.p && t.ch === n.ch && t.fresh && C(t).need === n.need && (holder(t) ?? ME) === ME
+      );
       let id = have ? have.id : "nt-" + n.p + "-" + n.ch + "-" + n.need;
       if (!have) {
         const used = (id0: string) =>
@@ -1762,7 +1762,7 @@ export function start() {
         rn = n || prop,
         real = rn && rn.i === X.open.i;
       const ed = (p.education || [])[0] || {};
-      const before: { by: number; d: string | undefined; via?: string }[] = [];
+      const before: { by: Who; d: string | undefined; via?: string }[] = [];
       t.msgs.forEach((m, i) => {
         if (m.by != null && m.by !== "them" && !before.some(b => b.by === m.by))
           before.push({ by: m.by, d: dayOf(t, i), via: m.via });
@@ -1800,11 +1800,11 @@ export function start() {
       const needBlock = n
         ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3><div class="o01ib-nd"><button class="o01ib-nh" data-s-crit aria-expanded="${Q.crit}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(APPWORDS.stages[pms.find(m => m.n === n.i)?.s ?? -1] ?? APPWORDS.stageOf(K.stage(p)))}</small></span>${cPill(K, n)}${real ? X.ringOf(p, 38, n) : ""}${K.ic(Q.crit ? "chevron-down" : "chevron-right")}</button>${Q.crit ? crit : ""}</div>${alsoRows}`
         : also.length
-          ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3>${alsoRows}<p class="muted o01ib-pm">This thread is not attached to a need yet.</p><div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div>`
+          ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3>${alsoRows}<p class="muted o01ib-pm">This thread is not attached to a need yet.</p><div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button>${holder(t) == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div>`
           : `<h3 class="o01ib-ph">${prop ? "Not in a need yet. Could fit" : "Not in a need yet"}</h3>${
               prop
                 ? `<div class="o01ib-nd fit"><div class="o01ib-nh">${LG(K, prop, "")}<span class="t"><b>${K.esc(prop.need)}</b><small>${K.esc(prop.client)} · ${K.esc(prop.clientTeam)}</small></span>${K.ring(p, 38)}</div>${t.real ? fitLine(K, X, t) : ""}${crit}
-          <div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button><button class="btn sm" data-s-decline ${c.status === "declined" ? "disabled" : ""}>${K.ic("x")}Not now</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div></div>`
+          <div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button><button class="btn sm" data-s-decline ${c.status === "declined" ? "disabled" : ""}>${K.ic("x")}Not now</button>${holder(t) == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div></div>`
                 : `<p class="muted o01ib-pm">${c.status === "declined" ? "Not now." : "Add this person to a need to read the profile against its criteria."}</p>`
             }`;
       return `<aside class="card o01ib-pp ${Q.slide ? "in" : ""}" aria-label="Profile of ${K.esc(p.short)}"><header>${K.av(p, 44)}<span class="tt"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small><small class="pl">${K.ic("map-pin")}${K.esc(K.city(p))}${p.years_total == null ? "" : ` · ${p.years_total} years`}</small></span>
@@ -2190,7 +2190,7 @@ export function start() {
             Q.turn = d.sTurn;
             Q.menu = null;
           } else if (d.sWho != null) {
-            Q.who = d.sWho === "" ? null : d.sWho === "none" ? "none" : +d.sWho;
+            Q.who = d.sWho === "none" ? "none" : (memberOf(K, d.sWho) ?? null);
             Q.menu = null;
           } else if (d.sMenu) {
             const v = Q.menu === d.sMenu ? null : d.sMenu;
@@ -2207,15 +2207,15 @@ export function start() {
             const p = +d.sNt,
               cur = Q.sel ? tOf(Q.sel) : null,
               base =
-                cur && cur.p === p && C(cur).own === ME
+                cur && cur.p === p && holder(cur) === ME
                   ? cur
-                  : threadsOf(p).find((t: Thread) => C(t).own === ME) || null,
+                  : threadsOf(p).find((t: Thread) => holder(t) === ME) || null,
               nd = (base && needOf(base)?.i) ?? data(K).open.i;
             Q.nt = {
               p,
               ch:
                 ["ol", "rec", "li"].find(
-                  c => !threadsOf(p).some((t: Thread) => t.ch === c && needOf(t)?.i === nd && C(t).own === ME)
+                  c => !threadsOf(p).some((t: Thread) => t.ch === c && needOf(t)?.i === nd && holder(t) === ME)
                 ) || "ol",
               need: nd
             };
@@ -2358,7 +2358,7 @@ export function start() {
             return true;
           }
         }
-        if (k === "u" && (t.draft || t.real) && (C(t).own == null || C(t).own === ME)) {
+        if (k === "u" && (t.draft || t.real) && (holder(t) == null || holder(t) === ME)) {
           e.preventDefault(); /* the key puts the draft in the box; it is not typed into it */
           if (t.real) {
             Q.focus = true;
@@ -2426,7 +2426,8 @@ export function start() {
         ch: t.ch,
         day: "Today",
         note: dry(t.ch),
-        on: new Date().toISOString()
+        on: new Date().toISOString(),
+        by: ME
       });
       keepNow();
       Q.draft = false;
@@ -2579,7 +2580,7 @@ export function start() {
       if (!t) return;
       if (d.sAsk != null) {
         const o = tOf(d.sAsk) || t,
-          h = C(o).own;
+          h = holder(o);
         K.toast(`Hand-over asked to ${h != null ? bN(K, h) : "the team"}: dry run, nothing was sent.`);
         return;
       }
@@ -2587,7 +2588,8 @@ export function start() {
         who = K.P[t.p].short;
       if (d.sSuggest != null) return suggest(K, d.sSuggest || "friendly");
       if (d.sHand != null) {
-        const i = +d.sHand;
+        const i = memberOf(K, d.sHand);
+        if (i == null) return;
         c.own = i;
         keep();
         K.toast(i === ME ? `${who}: assigned to you.` : `${who}: handed over to ${bN(K, i)}. Nothing was sent.`);
@@ -2647,7 +2649,7 @@ export function start() {
       /* an application added to a need is handled: it no longer waits on anyone (the person is in the need; nothing is sent) */
       const c = C(t);
       c.need = Q.pick;
-      if (c.own == null) c.own = ME;
+      if (holder(t) == null) c.own = ME;
       if (t.kind && c.status === "waiting") c.status = "answered";
       ensurePerson(K, t);
       keep();

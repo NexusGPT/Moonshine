@@ -707,7 +707,7 @@ export interface Store {
   ai(name: "score-person", body: ScorePersonBody): Promise<ScorePersonAnswer | null>;
   ai(name: "write-message", body: WriteMessageBody): Promise<WriteMessageAnswer | null>;
   ai(name: string, body: object): Promise<unknown>;
-  me(): { userId: string; email: string; name?: string; team?: string; role?: string } | null;
+  me(): { userId: string; email: string; memberId?: string | null; name?: string; team?: string; role?: string } | null;
   online(): boolean;
   /** While the list of needs an earlier page left is merged: whether this item of a document came from the database. */
   storedItem(key: string, item: object): boolean;

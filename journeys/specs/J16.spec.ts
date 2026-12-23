@@ -249,10 +249,17 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   );
   // x.inbox keeps only the state of each conversation (screen-inbox.ts:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
   // each conversation stores its person's id as the page stores it when a thread is started (screen-inbox.ts whoOf: "id:<p.id>")
+  // the Inbox stores who holds a conversation and who wrote by their member id: both recruiters have an account first
+  await app.signIn(page, "R2");
+  await app.signOut(page);
+  await app.signIn(page, "R1");
+  const idOf = async (name: string) => (await plant.sql("select id from member where name = $1", [name]))[0]?.id;
+  const R1 = await idOf("Ilse Marvent"),
+    R2 = await idOf("Jodie Varn");
   const placed = roster.slice(0, 10).map((r, i) => (i === 2 ? petra : r));
   const answered0 = {
     unread: false,
-    own: 0,
+    own: R1,
     status: "answered",
     snooze: null,
     archived: false,
@@ -265,17 +272,17 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   // the messages of the three waiting conversations (signed J16.3: the reply, an earlier contact by a colleague; J16.5: the application with its CV)
   const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
   const dragosMsgs = [
-    { by: 1, at: ago(400), t: `Hello ${P04.firstName}, a client looks for a data engineer. Open to talk?` },
+    { by: R2, at: ago(400), t: `Hello ${P04.firstName}, a client looks for a data engineer. Open to talk?` },
     { by: "them", at: ago(390), t: "Not now, thank you." },
     {
-      by: 0,
+      by: R1,
       at: ago(30),
       t: `Hello ${P04.firstName}, Brivane Group is looking for a Data engineer. Open to a short call?`
     },
     { by: "them", at: ago(5), t: "Is it a fixed role, and how many days in the office?" }
   ];
   const esraMsgs = [
-    { by: 0, at: ago(28), t: `Hello ${P06.firstName}, Brivane Group is looking for a Data engineer. Open to a call?` },
+    { by: R1, at: ago(28), t: `Hello ${P06.firstName}, Brivane Group is looking for a Data engineer. Open to a call?` },
     { by: "them", at: ago(3), t: "Happy to talk. Thursday or Friday morning works for me." }
   ];
   const fahdMsgs = [{ by: "them", at: ago(2), t: "Hello, I apply for data roles. My CV is attached." }];
@@ -296,18 +303,21 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       kevin: answeredBy(4),
       ronny: answeredBy(6),
       reginald: answeredBy(0),
-      rietje: { ...answeredBy(7), own: 1 }
+      rietje: { ...answeredBy(7), own: R2 }
     }
   });
 
   const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
   await step("J16#1", async () => {
     MSG = "J16: expected: the waiting rows";
-    // entry: side menu Outreach > Inbox (shell.ts:12); signed in as R1 once the runner can (L3)
-    if (typeof app.signIn === "function") await app.signIn(page, "R1");
-    else await page.goto("/app/ui/index.html");
+    // entry: side menu Outreach > Inbox (shell.ts:12), as R1
+    await page.goto("/app/ui/index.html");
     await go(at(page, "menuInbox"));
     await expect(at(page, "list"), "J16: expected: the waiting rows (the list)").toBeVisible();
+    await expect(
+      page.locator('[data-s-th="rietje"] .o01ib-wa'),
+      "J16: expected: the waiting rows (a colleague's conversation names the colleague)"
+    ).toHaveAttribute("aria-label", "Held by Jodie Varn");
     // the two waiting people are the planted P04 and P06 (red today: the page draws its own sample people)
     // one list, one row per conversation (signed J16.1); each planted person holds one conversation
     await expect(at(page, "rows").filter({ hasText: P04.name }), "J16: expected: the waiting rows").toHaveCount(1);
