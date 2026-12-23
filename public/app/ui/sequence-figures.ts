@@ -23,6 +23,11 @@ export function dayAfter(day: string, n: number) {
 export type StepRecord = { ch?: string; on?: string; dry?: boolean; failed?: unknown; already?: unknown; by?: string };
 export type Run = { steps?: Record<string, StepRecord>; stopped?: unknown; accepted?: boolean };
 export type Sequence = { id: string; steps: Array<{ d?: number; cond?: unknown }> };
+/**
+ * @param zone the time zone of the sending hours (words.ts APPSENDING.zone)
+ * @returns days: the 7 days before today, today and the 6 after, labels the same as "22 Dec"; sent and due: one count per day (due is
+ *   0 before today); used: today's sends by limit key; sent30: the steps that went in the 30 days to today
+ */
 export function figuresOf(
   {
     list,
