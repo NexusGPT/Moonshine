@@ -1,4 +1,4 @@
-/* Who leaves the people list when a signed-in page loads. Run: node --test public/app/ui/built-in-sample.test.ts */
+/* Who leaves the people list when a signed-in page loads. Invented people only. Run: node --test public/app/ui/built-in-sample.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { builtInSample } from "./data.ts";
