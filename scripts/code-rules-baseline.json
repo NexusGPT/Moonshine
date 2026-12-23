@@ -46,7 +46,7 @@
     "public/app/ui/screen-team.ts": 724,
     "public/app/ui/screen.ts": 3769,
     "public/app/ui/shell.ts": 432,
-    "public/app/ui/store.ts": 85,
+    "public/app/ui/store.ts": 47,
     "server/app/crm-copy/tests/doubles.test.ts": 78,
     "server/app/identity/tests/hardening.test.ts": 122,
     "server/app/keywords/sector-words.ts": 344,

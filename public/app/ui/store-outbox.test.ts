@@ -49,6 +49,7 @@ type Store = {
   save(k: string): void;
   flush(): Promise<void>;
   clearOutbox(): void;
+  storedItem(k: string, item: object): boolean;
 };
 type Ctx = { [k: string]: unknown; AppStore?: Store };
 type Opts = { clock?: { now: number }; search?: string; me?: { userId: string | null; email: string } };
@@ -211,15 +212,57 @@ test("a change written as the page leaves is shown and sent at the next start", 
   assert.deepEqual(box(ls), {}, "the answered write removed its entry");
 });
 
-test("an entry is dropped when the server moved on", async () => {
+test("an entry the server moved on from is merged with what another person saved", async () => {
   const S = server(),
     ls = storage();
   S.set(KEY, { v: 1, d: doc("Ada Lovelace") });
   await leftWith(S, ls, "Ada Lovelace, invented note");
-  S.set(KEY, { v: 1, d: doc("Bob Marsh") });
+  S.set(KEY, { v: 1, d: { items: [...doc("Ada Lovelace").items, { id: "b1", name: "Bob Marsh" }] } });
   const p = page(S, ls);
-  assert.deepEqual(plainOf(p.A.get(KEY, { items: [] })), doc("Bob Marsh"));
+  p.A.get(KEY, { items: [] });
+  await p.A.flush();
+  await settle();
+  assert.deepEqual(
+    S.rows[KEY].value.d.items.map(x => x.name),
+    ["Ada Lovelace, invented note", "Bob Marsh"]
+  );
   assert.deepEqual(box(ls), {});
+});
+
+test("a page that leaves with a write on its way never replaces what another person saved", async () => {
+  const S = server(),
+    ls = storage();
+  S.set(KEY, { v: 1, d: doc("Ada Lovelace") });
+  const p = page(S, ls),
+    d = p.A.get(KEY, { items: [] });
+  S.set(KEY, { v: 1, d: { items: [...doc("Ada Lovelace").items, { id: "b1", name: "Bob Marsh" }] } });
+  d.items.push({ id: "c1", name: "Invented one" });
+  p.A.save(KEY);
+  S.hold = true;
+  p.A.flush();
+  await settle(); /* a write on its way, based on the version before Bob's */
+  d.items.push({ id: "c2", name: "Invented two" });
+  p.A.save(KEY);
+  p.leave();
+  await settle();
+  S.held
+    .splice(1)
+    .forEach(h => void h.answer()); /* the leaving write arrives; the page is gone before any answer is read */
+  await settle();
+  assert.deepEqual(
+    S.rows[KEY].value.d.items.map(x => x.name),
+    ["Ada Lovelace", "Bob Marsh"]
+  );
+  S.hold = false;
+  const q = page(S, ls);
+  q.A.get(KEY, { items: [] });
+  await q.A.flush();
+  await settle();
+  assert.deepEqual(
+    S.rows[KEY].value.d.items.map(x => x.name),
+    ["Ada Lovelace", "Bob Marsh", "Invented one", "Invented two"],
+    "the next start adds what the page had"
+  );
 });
 
 test("1: an entry the server refuses for good leaves (400, 403, 413, 426)", async () => {
@@ -410,7 +453,12 @@ test("4: the answer of an older write removes neither the entry nor the body of 
   );
   S.release(0);
   await settle();
-  assert.deepEqual(box(ls), {}, "the answer of write 2 removes it");
+  assert.ok(box(ls)[KEY], "write 2 met write 1's version and was refused: its entry stays");
+  S.hold = false;
+  await p.A.flush();
+  await settle();
+  assert.equal(S.rows[KEY].value.d.items[0].name, "Invented two");
+  assert.deepEqual(box(ls), {}, "the write that follows removes it");
 });
 
 test("5: an entry whose write on its way landed is read against the database's own key order", async () => {
@@ -427,7 +475,7 @@ test("5: an entry whose write on its way landed is read against the database's o
   d.items[0].name = "Invented two";
   p.A.save(KEY);
   p.leave();
-  await settle(); /* write 2, without base, as the page leaves */
+  await settle(); /* write 2 as the page leaves */
   S.release(0);
   S.release(0, true);
   S.hold = false;
@@ -472,7 +520,71 @@ test("6: two tabs share the outbox: a write of one tab never removes the entry o
   await b.A.flush();
   await settle(); /* tab B's write of that key, answered ok */
   assert.deepEqual(box(ls)[KEY], e, "tab A's entry stays, for the next start to judge");
-  const c = page(S, ls); /* the next start: the key moved on, the entry leaves */
-  assert.equal(c.A.get(KEY, { items: [] }).items.length, 2);
+  const c = page(S, ls); /* the next start: the key moved on, both changes are kept */
+  c.A.get(KEY, { items: [] });
+  await c.A.flush();
+  await settle();
+  assert.deepEqual(
+    S.rows[KEY].value.d.items.map(x => x.name),
+    ["Ada Lovelace, invented note", "Bob Marsh"]
+  );
   assert.deepEqual(box(ls), {});
+});
+
+/* x.searches names a need by its place in x.needs */
+test("7: a search is written after the list of needs it points into", async () => {
+  const S = server(),
+    p = page(S, storage());
+  p.A.get("x.searches", { n: 0 }).n = 1;
+  p.A.save("x.searches");
+  p.A.get("x.needs", { n: 0 }).n = 1;
+  p.A.save("x.needs");
+  S.hold = true;
+  p.A.flush();
+  await settle();
+  p.A.flush();
+  await settle();
+  assert.deepEqual(
+    S.puts.map(x => x.key),
+    ["x.needs"]
+  );
+  S.release();
+  S.hold = false;
+  await settle();
+  await p.A.flush();
+  await settle();
+  assert.deepEqual(
+    S.puts.map(x => x.key),
+    ["x.needs", "x.searches"]
+  );
+});
+
+test("7: a list of needs left behind another person's: what the database gave is told from what the page added", async () => {
+  const S = server(),
+    ls = storage(),
+    theirs = { id: "s1", name: "Search of Bob", need: 1 },
+    own = { id: "s2", name: "Search of Ada", need: 1 };
+  S.set("x.needs", { v: 1, d: doc("Need one") });
+  S.set("x.searches", { v: 1, d: { items: [theirs] } });
+  const p = page(S, ls);
+  p.A.get("x.needs", { items: [] }).items.push({ id: "a2", name: "Need of Ada" });
+  p.A.get("x.searches", { items: [] }).items.push(own);
+  p.A.save("x.needs");
+  p.A.save("x.searches");
+  S.hold = true;
+  p.leave();
+  await settle();
+  for (const h of S.held.splice(0)) h.fail();
+  S.hold = false;
+  await settle();
+  S.set("x.needs", { v: 1, d: { items: [...doc("Need one").items, { id: "b2", name: "Need of Bob" }] } });
+  const q = page(S, ls);
+  q.A.get("x.needs", { items: [] });
+  q.A.get("x.searches", { items: [] });
+  assert.equal(q.A.storedItem("x.searches", theirs), true);
+  assert.equal(q.A.storedItem("x.searches", own), false);
+  await q.A.flush();
+  await settle();
+  assert.equal(S.rows["x.needs"].value.d.items.length, 3);
+  assert.equal(q.A.storedItem("x.searches", theirs), false, "once the lists are one, every place is a stored one");
 });

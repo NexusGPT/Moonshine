@@ -707,6 +707,8 @@ export interface Store {
   ai(name: string, body: object): Promise<unknown>;
   me(): { userId: string; email: string; name?: string; team?: string; role?: string } | null;
   online(): boolean;
+  /** While the list of needs an earlier page left is merged: whether this item of a document came from the database. */
+  storedItem(key: string, item: object): boolean;
   error(): string | null;
   readonly off: boolean;
   readonly scope: string;

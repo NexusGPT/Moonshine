@@ -187,3 +187,15 @@ test("a member signed in through the messaging connector (a connection row, no o
   assert.equal(team.members["member-bo"], undefined, "Bo's only row is a sample: Bo is not named, so not connected");
   assert.ok(!JSON.stringify(team).includes("@"), "no e-mail");
 });
+
+test("a new need being written is its writer's alone", async () => {
+  const draft = (title: string) => ({ value: { v: 1, d: { d: { title } } }, base: null, gen: 2 });
+  await PUT(ctxOf(ANA, { key: "ui.newneed", body: draft("Ana's need") }));
+  const bo = await GET(ctxOf(BO));
+  assert.ok(bo && "docs" in bo);
+  assert.equal(bo.docs["ui.newneed"], undefined, "Bo never reads Ana's draft");
+  await PUT(ctxOf(BO, { key: "ui.newneed", body: draft("Bo's need") }));
+  const ana = await GET(ctxOf(ANA));
+  assert.ok(ana && "docs" in ana);
+  assert.deepEqual(ana.docs["ui.newneed"], draft("Ana's need").value, "Bo's draft leaves Ana's as it was");
+});

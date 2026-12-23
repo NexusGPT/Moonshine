@@ -331,7 +331,6 @@
     "public/app/ui/screen.ts": 9,
     "public/app/ui/search-place.test.ts": 1,
     "public/app/ui/store-outbox.test.ts": 1,
-    "public/app/ui/store.ts": 1,
     "scripts/load-person-files.ts": 1,
     "server/app/crm-copy/person-photos.test.ts": 1,
     "server/app/crm-copy/tests/doubles.test.ts": 1,

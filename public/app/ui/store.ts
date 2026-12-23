@@ -30,6 +30,7 @@ import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
 import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
+import { idOf, isObj, merge, records } from "./store-merge.ts";
 
 export type CrmBody = { available?: boolean; reason?: string };
 export type SigninData = { access?: string };
@@ -240,14 +241,15 @@ export function start() {
     /* The outbox: when the page goes away, every document that leaves (waiting, or with its write on its way and not yet answered) is
      also kept in localStorage, so that it crosses a reload: the next start read may come before that write reaches the database (the
      new page's read and the old page's write meet the server together), or the write may die with the page (a body beyond the
-     keepalive budget). One entry per key: { n, tab, t, who, base, value, via? }
+     keepalive budget). One entry per key: { n, tab, t, who, base, value, seen?, via? }
        value  the document the write sends ({ v, d }), the one copy kept
-       base   the version that write is based on; via: a fingerprint (fp) of the write of that key that was already on its way
+       base   the version that write is based on; seen: the document of that version, for the merge when the key moved on; via: a fingerprint (fp) of the write of that key that was already on its way
        n, tab the write the entry belongs to (n grows in each page; tab names the page): only the answer of THAT write removes it
        t      when it was written; who: the signed-in person.
      At a start, an entry of this person whose key still stands at base (or holds the write of via) is read in place of the stored
-     document and saved again on the key's first read. An entry leaves when: its write is answered ok, or refused for good (a 4xx but
-     401, 408 and 429; a 409 means the key moved on); the server already holds it, or its key moved on, at a start; it is older than
+     document and saved again on the key's first read; when the key moved on, that save meets a 409 and merges, as any save does.
+     An entry leaves when: its write, or a later one of that page, is answered ok, or refused for good (a 4xx but 401, 408, 409 and
+     429); the server already holds it, or its key moved on and it has no seen, at a start; it is older than
      OUT_AGE (any person's, at a start and at every write of the outbox); the person signs out (clearOutbox). At most OUT_MAX entries
      and OUT_CHARS characters in all: the oldest leave first; an entry that does not fit is not kept, and its write leaves all the same. */
     const OUTBOX = "app-store.outbox" + (SCOPE ? "." + SCOPE : ""),
@@ -304,7 +306,7 @@ export function start() {
     const outDone = (key: string, n: number) => {
       const o = outRead(),
         e = o[key];
-      if (plain(e) && e.n === n && e.tab === TAB) {
+      if (plain(e) && typeof e.n === "number" && e.n <= n && e.tab === TAB) {
         delete o[key];
         outWrite(o);
       }
@@ -346,20 +348,35 @@ export function start() {
           : me.email
             ? "e:" + String(me.email).trim().toLowerCase()
             : "";
-    const entry = (value: StoreDoc, base: string | null, n: number, via?: string | null) => ({
+    const entry = (key: string, value: StoreDoc, base: string | null, n: number, via?: string | null) => ({
       n,
       tab: TAB,
       t: Date.now(),
       who: who(),
       base,
       value,
+      /* shortcut: a larger document keeps no seen and is dropped when its key moved on, give each key its own storage row if that ever costs */
+      ...(seen[key] && seen[key].length < OUT_CHARS / 4 ? { seen: JSON.parse(seen[key]) } : {}),
       ...(via ? { via } : {})
     });
     const outKeep = (key: string, value: StoreDoc, s: SentWrite | undefined, n: number) => {
       if (!who() || outOff) return;
       kept.add(key);
-      outPut([[key, entry(value, s ? s.base : key in at ? at[key] : null, n, s ? fp(JSON.parse(s.value)) : null)]]);
+      outPut([
+        [key, entry(key, value, s ? s.base : key in at ? at[key] : null, n, s ? fp(JSON.parse(s.value)) : null)]
+      ]);
     };
+    /* When x.needs starts from an entry and the stored list moved on, this page's documents hold places of two lists until x.needs is
+     merged. from: per key started from an entry, the stored document its page had read. storedItem: the item came from the database
+     (from there, or all of a key with no entry), so the place it holds is one of the stored list and does not move. */
+    const from: { [key: string]: StoreDoc } = {};
+    let needsMoved = false;
+    function storedItem(key: string, item: object) {
+      if (!needsMoved) return false;
+      const wanted = canon(JSON.parse(JSON.stringify(item))),
+        holds = (x: StoreDoc): boolean => isObj(x) && (canon(x) === wanted || Object.values(x).some(holds));
+      return holds(key in from ? from[key] : stored[key]);
+    }
     function outApply(key: string) {
       const o = outRead(),
         e = o[key];
@@ -370,6 +387,7 @@ export function start() {
         return;
       }
       if (e.who !== who()) return; /* another person's entry stays for that person, until it is too old */
+      from[key] = e.seen;
       const now = key in stored ? canon(stored[key]) : undefined;
       if (
         now !== canon(e.value) &&
@@ -380,8 +398,26 @@ export function start() {
         adopt[key] = e;
         return;
       }
+      const theirs = stored[key];
+      if (
+        now !== canon(e.value) &&
+        plain(e.seen) &&
+        plain(theirs) &&
+        theirs.v === e.value.v &&
+        typeof e.base === "string"
+      ) {
+        /* another person saved meanwhile: this page starts from what the entry's page had, so its save meets a 409 and mergeIn keeps both */
+        stored[key] = e.value;
+        seen[key] = JSON.stringify(e.seen);
+        at[key] = e.base;
+        if (key === "x.needs") needsMoved = true;
+        pend.add(key);
+        adopt[key] = e;
+        return;
+      }
       delete o[key];
       outWrite(o); /* the server holds it, or the key moved on */
+      if (now !== canon(e.value)) delete from[key];
     }
     /* clearOutbox(): the signed-in person's entries leave, in every scope, and this page keeps no more (the person signs out) */
     function clearOutbox() {
@@ -481,6 +517,10 @@ export function start() {
       timer = setTimeout(flush, 400);
       badge();
     }
+    /* These name a need by its place in x.needs: they are written after it, once its merge has given each new need its stored place. */
+    const waitsForNeeds = (key: string) =>
+      ["x.searches", "x.tasks", "x.inbox", "x.sequences"].includes(key) &&
+      (busy.has("x.needs") || dirty.has("x.needs"));
     /* One write of a key at a time: a key whose write is on its way stays in the dirty set, and leaves once that write answered, with the
      version it made (no conflict with itself). A change made meanwhile is therefore always in the dirty set, where pagehide finds it. */
     async function flush() {
@@ -488,6 +528,7 @@ export function start() {
       let failed = false;
       for (const key of [...dirty]) {
         if (busy.has(key)) continue;
+        if (waitsForNeeds(key)) continue;
         dirty.delete(key);
         busy.add(key);
         inflight++; /* a write on its way: flush() waiters wait for it too (the key left the dirty set before the await) */
@@ -497,6 +538,10 @@ export function start() {
           if (r.status === 409) {
             delete OVR[key];
             await mergeIn(key, r);
+            if (waitsForNeeds(key)) {
+              dirty.add(key);
+              continue;
+            }
             r = await put(key);
           }
           if (r.status === 409) throw new Error("the save met a newer change twice");
@@ -541,7 +586,7 @@ export function start() {
       } /* nothing dirty AND no write in flight */
     }
     /* One PUT with the version this page read; on success the page holds the new version. */
-    async function put(key: string, last?: boolean) {
+    async function put(key: string) {
       /* run-chips (fourth read): for a key whose rule asks for it (rule.ids: x.needs), every item leaves with a uid: an item made without one (a need
        pushed by any path, a list read before uids) gets it here, before its first write; FRESH holds the uids given this way and at load */
       if (!OVR[key] && typeof rules[key] === "function" && rules[key].ids === true && Array.isArray(docs[key]))
@@ -551,13 +596,14 @@ export function start() {
             FRESH.add(x[NID]);
           }
         });
-      /* last: the page is going away while a write of this key is still on its way, whose new version this page will never read: the
-       newest document leaves without a base (the last writer wins). Whichever of the two reaches the database first, the newest stays:
-       the older write, coming second, meets a version it did not read and changes nothing. */
+      /* The base always goes with it: a write without one would replace what another person saved meanwhile. A page that leaves while an
+       older write of this key is on its way can be refused here; its outbox entry is then saved again at the next start. */
       const value = OVR[key] || { v: ver[key], d: docs[key] },
-        body = JSON.stringify(
-          last ? { value, gen: GEN } : { value, base: key in at ? at[key] : null, gen: GEN }
-        ); /* OVR: a body given by saveBody, else the page's document */
+        body = JSON.stringify({
+          value,
+          base: key in at ? at[key] : null,
+          gen: GEN
+        }); /* OVR: a body given by saveBody, else the page's document */
       /* keepalive lets a write outlive the page (a reload, a closed tab, a write that started a moment before); a browser takes at most
        64 KB of such bodies in flight, so a larger one, or one beyond what is left of that, leaves as a plain write */
       const ka = body.length + kaBytes < KEEPALIVE_MAX;
@@ -592,8 +638,8 @@ export function start() {
       }
       unsure.delete(key);
       if (sent[key] && sent[key].n === n) delete sent[key];
-      /* answered: held (ok), moved on (409), or refused for good (any other 4xx but 401, 408 and 429): the entry of this write leaves */
-      if (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))) outDone(key, n);
+      /* answered: held (ok), or refused for good (any 4xx but 401, 408, 409 and 429): the entry of this write leaves */
+      if (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 409, 429].includes(r.status))) outDone(key, n);
       if (r.ok) {
         let j = null;
         try {
@@ -647,6 +693,7 @@ export function start() {
         } catch (e) {
           /* the page's own drawing */
         }
+      if (key === "x.needs") needsMoved = false;
     }
     /* two-tabs: rule(key, fn), the one hook a screen has on a merge. Before the three-way merge of that key, fn(base, mine, theirs)
      may change base (this page's private copy of what it read) and mine (this page's document) so that the merge keeps, on the fields fn decides,
@@ -656,91 +703,6 @@ export function start() {
     function rule(key: string, fn?: MergeRule): void {
       if (typeof fn === "function") rules[key] = fn;
       else delete rules[key];
-    }
-    const isObj: (o: StoreDoc) => o is StoreRecord | StoreList = o => o !== null && typeof o === "object",
-      same = (a: StoreDoc, b: StoreDoc) => JSON.stringify(a) === JSON.stringify(b);
-    const idOf = (e: StoreDoc) =>
-      isObj(e) && !Array.isArray(e)
-        ? e.id != null
-          ? "i:" + e.id
-          : typeof e.key === "string"
-            ? "k:" + e.key
-            : null
-        : null;
-    const records = (...as: StoreDoc[]) => {
-      const all = as.filter(a => Array.isArray(a) && a.length);
-      return all.length > 0 && all.every(a => Array.isArray(a) && a.every(e => idOf(e) != null));
-    };
-    /* Three-way merge: base (what this page read, or undefined), mine (this page now), theirs (the database now). */
-    function merge(base: StoreDoc, mine: StoreDoc, theirs: StoreDoc): StoreDoc {
-      if (base !== undefined && same(mine, base)) return theirs;
-      if (base !== undefined && same(theirs, base)) return mine;
-      if (same(mine, theirs)) return mine;
-      const field = (
-        k: string | null,
-        b: StoreDoc,
-        m: StoreDoc,
-        t: StoreDoc,
-        inB: boolean,
-        inM: boolean,
-        inT: boolean
-      ): [true, StoreDoc] | [false] => {
-        if (!inM)
-          return inB && !same(t, b)
-            ? [true, t]
-            : inB
-              ? [false]
-              : [true, t]; /* this page removed it: gone unless the other page changed it */
-        if (!inT)
-          return inB && !same(m, b)
-            ? [true, m]
-            : inB
-              ? [false]
-              : [true, m]; /* the other page removed it: gone unless this page changed it */
-        return [true, merge(inB ? b : undefined, m, t)];
-      };
-      if (Array.isArray(mine) && Array.isArray(theirs)) {
-        if (records(base, mine, theirs)) {
-          const B = new Map((Array.isArray(base) ? base : []).map(e => [idOf(e), e])),
-            M = new Map(mine.map(e => [idOf(e), e])),
-            T = new Map(theirs.map(e => [idOf(e), e]));
-          const out = [];
-          for (const id of [...T.keys(), ...[...M.keys()].filter(k => !T.has(k))]) {
-            const r = field(id, B.get(id), M.get(id), T.get(id), B.has(id), M.has(id), T.has(id));
-            if (r[0]) out.push(r[1]);
-          }
-          return out;
-        }
-        if (!Array.isArray(base)) {
-          const out = [];
-          for (let i = 0; i < Math.max(mine.length, theirs.length); i++)
-            out.push(
-              i < mine.length && i < theirs.length
-                ? merge(undefined, mine[i], theirs[i])
-                : i < mine.length
-                  ? mine[i]
-                  : theirs[i]
-            );
-          return out;
-        } /* no common copy: by place */
-        const n = base.length;
-        if (mine.length < n) return [...mine, ...theirs.slice(n)];
-        if (theirs.length < n) return [...theirs, ...mine.slice(n)];
-        const out = [];
-        for (let i = 0; i < Math.max(mine.length, theirs.length, n); i++)
-          if (i < n) out.push(merge(base[i], mine[i], theirs[i]));
-        return [...out, ...theirs.slice(n), ...mine.slice(n)];
-      }
-      if (isObj(mine) && isObj(theirs) && !Array.isArray(mine) && !Array.isArray(theirs)) {
-        const b: StoreRecord = isObj(base) && !Array.isArray(base) ? base : {},
-          out: StoreRecord = {};
-        for (const k of [...new Set([...Object.keys(theirs), ...Object.keys(mine)])]) {
-          const r = field(k, b[k], mine[k], theirs[k], k in b, k in mine, k in theirs);
-          if (r[0]) out[k] = r[1];
-        }
-        return out;
-      }
-      return mine;
     }
     /* uid() makes one. keepById(base, mine, theirs, idOf) -> { merged, map, added }: the merge of a list by id ONLY. The stored
      list (theirs) keeps its order and loses nothing; a page item whose id the store holds lands on it (its changed fields, a rename included);
@@ -927,7 +889,7 @@ export function start() {
     }
     /* J10.9: a save still waiting (the 0.4 s grouping) when the page goes away (a reload, a closed tab) was lost: flush() sent one key, awaited
      it, and the page was gone before the next; that write itself was cut ("aborted" in the server log). Now every waiting key leaves at once,
-     with keepalive; a key whose write is still on its way, or whose last write got no answer (unsure), leaves too (put, last). A write that fails stays waiting, for this page if it
+     with keepalive; a key whose write is still on its way, or whose last write got no answer (unsure), leaves too. A write that fails stays waiting, for this page if it
      comes back (back and forward cache). Each of these documents, and each write still on its way, is kept in the outbox first (above). */
     const sendAll = () => {
       if (OFF || OLDER) return;
@@ -935,7 +897,7 @@ export function start() {
         fly = Object.keys(sent).filter(k => !dirty.has(k) && !kept.has(k));
       if (fly.length && who())
         outPut(
-          fly.map(k => [k, entry(JSON.parse(sent[k].value), sent[k].base, sent[k].n)])
+          fly.map(k => [k, entry(k, JSON.parse(sent[k].value), sent[k].base, sent[k].n)])
         ); /* the waiting keys: put, below */
       if (!ks.length) return;
       clearTimeout(timer);
@@ -944,7 +906,7 @@ export function start() {
         const last = busy.has(k) || unsure.has(k);
         inflight++;
         busy.add(k);
-        put(k, last)
+        put(k)
           .then(
             r => {
               if (!r.ok) dirty.add(k);
@@ -954,6 +916,10 @@ export function start() {
           .then(() => {
             inflight--;
             if (!last) busy.delete(k);
+            if (dirty.has(k) && !gone) {
+              clearTimeout(timer);
+              timer = setTimeout(flush, 400);
+            } /* the page is still there: a refused write is merged and sent again */
           });
       });
     };
@@ -1007,6 +973,7 @@ export function start() {
       ai,
       me: () => me,
       online: () => online,
+      storedItem,
       error: () => lastError,
       off: OFF,
       scope: SCOPE,
