@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.ts";
-import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, stepCounts } from "./sequence-figures.ts";
+import { stepDue } from "../../../server/app/schedule/when.ts";
+import { isWeekday } from "../../../server/app/usecases/campaigns/clock.ts";
+import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, sendDay, sendTime, stepCounts } from "./sequence-figures.ts";
 
 const step = (day: string, ch: string = "msg", more: object = { dry: true }) => ({
   ch,
@@ -97,4 +99,45 @@ test("the next step is planned from the person's last step, never in the past; a
   assert.deepEqual(nextStep(s, { steps: { 0: step("2026-12-10") } }, ZONE, NOW), { step: 1, day: "2026-12-22" });
   assert.equal(nextStep(s, { steps: { 0: step("2026-12-10"), 1: step("2026-12-14") } }, ZONE, NOW), null);
   assert.equal(nextStep({ ...s, state: "paused" }, undefined, ZONE, NOW), null);
+});
+
+test("a planned day is the day the job sends: a weekend day moves to Monday, unless the rule Weekdays only is off", () => {
+  const HOURS = { start: "08:00", end: "18:00", time_zone: ZONE };
+  for (const rules of [undefined, [true, true, true, false], [true, false, true, false]])
+    for (let k = 0; k < 7; k++)
+      for (const run of [undefined, { steps: { 0: step("2026-12-21") } }, { steps: { 0: step("2026-12-01") } }]) {
+        const s = { id: "s1", state: "active", rules, steps: [{ d: 0 }, { d: 5 }] },
+          today = dayAfter("2026-12-22", k);
+        /* the first day, noon by noon, on which the job finds the step due */
+        let day = today;
+        const noon = () => new Date(`${day}T11:00:00Z`);
+        while ((rules?.[1] !== false && !isWeekday(noon(), ZONE)) || stepDue(s, run, noon(), HOURS) == null)
+          day = dayAfter(day, 1);
+        assert.equal(nextStep(s, run, ZONE, new Date(`${today}T11:00:00Z`))?.day, day);
+      }
+  assert.equal(sendDay({}, "2026-12-26"), "2026-12-28", "Saturday");
+  assert.equal(sendDay({}, "2026-12-27"), "2026-12-28", "Sunday");
+  assert.equal(sendDay({ rules: [true, false] }, "2026-12-26"), "2026-12-26", "every day");
+});
+
+test("on a Friday after the sending hours, what is due goes on Monday, in the figures too", () => {
+  const late = new Date("2026-12-25T18:00:00Z"),
+    s = { id: "s1", steps: [{ d: 0 }] };
+  assert.equal(nextStep(s, undefined, ZONE, late, "2026-12-26")?.day, "2026-12-28");
+  const F = figuresOf({ list: [s], enrolled: { s1: ["p1"] }, runs: {} }, ZONE, late, "2026-12-26");
+  assert.deepEqual(F.due.slice(7), [0, 0, 0, 1, 0, 0, 0]);
+});
+
+test("a person whose step failed has no next step: the job holds them", () => {
+  const s = { id: "s1", steps: [{ d: 0 }, { d: 1 }] };
+  assert.equal(nextStep(s, { steps: { 0: step("2026-12-20", "msg", { failed: "refused" }) } }, ZONE, NOW), null);
+});
+
+test("the next step goes in what is left of the sending hours, else tomorrow, on the clock of their zone", () => {
+  const hours = { start: "08:00", end: "18:00", zone: "Europe/Brussels" },
+    at = (utc: string) => sendTime(hours, new Date(`2026-12-22T${utc}Z`)).l;
+  assert.equal(at("05:00"), "Today 08:00");
+  assert.equal(at("13:42"), "Today 14:52");
+  assert.equal(at("16:50"), "Today 18:00");
+  assert.equal(at("16:51"), "Tomorrow 08:00");
 });

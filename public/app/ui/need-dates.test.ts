@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { closesIn, daysLeft, lastRunAt } from "./need-dates.ts";
+import { searchDue } from "../../../server/app/schedule/when.ts";
+import { closesIn, dayNth, daysLeft, lastRunAt, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import type { Search } from "../../../src/screen-types.ts";
 
 const NOW = new Date(2026, 11, 23, 15, 0);
@@ -45,4 +49,46 @@ test("the last run of a need is the latest time its searches stored", () => {
     "2026-12-21T07:00:00.000Z"
   );
   assert.equal(lastRunAt([s("")], ["2026-12-22T07:00:00.000Z", null]), "2026-12-22T07:00:00.000Z");
+});
+
+test("a stored time is said as the day it is read, never Today for ever", () => {
+  const at = new Date(2026, 11, 23, 14, 5).toISOString();
+  assert.equal(timeWords(at, new Date(2026, 11, 23, 18)), "Today 14:05");
+  assert.equal(timeWords(at, new Date(2026, 11, 24, 1)), "Yesterday 14:05");
+  assert.equal(timeWords(at, new Date(2026, 11, 30)), "23 December 14:05");
+  assert.equal(
+    timeWords("2026-12-23 07:00", new Date(2026, 11, 30)),
+    "23 December 07:00",
+    "as the job wrote it before"
+  );
+  assert.equal(timeWords("2026-12-28", new Date(2026, 11, 28)), "28 December");
+  assert.equal(timeWords("Not run yet"), "Not run yet");
+});
+
+test("an older page stored Today and a time: the run's own time, else Earlier", () => {
+  const at = "2026-12-20T09:00:00.000Z";
+  assert.equal(storedRun({ last: "Today 14:05", run: { at } }), at);
+  assert.equal(storedRun({ last: "Today 14:05" }), "Earlier");
+  assert.equal(storedRun({ last: at }), at);
+  assert.equal(storedRun({}), "");
+});
+
+test("the day a search run once is set to is a day the searches job runs it on", () => {
+  const now = new Date(2026, 11, 25, 9); /* a Friday */
+  assert.deepEqual([nextDay(1, now), nextDay(5, now)], [new Date(2026, 11, 28), new Date(2027, 0, 1)]);
+  const f = { rep: "once" as const, date: nextDay(1, now).toLocaleDateString("en-CA"), at: "07:00" };
+  assert.deepEqual(searchDue(f, { since: now, now: new Date(2026, 11, 28, 8) }), new Date(2026, 11, 28, 7));
+});
+
+test("a day of the month in words", () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(dayNth).join(" "),
+    "1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 31st"
+  );
+});
+
+test("no screen takes a fixed day for today", () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  for (const f of fs.readdirSync(dir).filter(f => /(?<!\.test)\.ts$/.test(f)))
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), /new Date\(20\d\d,/, f);
 });

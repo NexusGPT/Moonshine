@@ -10,6 +10,7 @@ import type { App, Counts, Member, Need, Needs, Person, Screen } from "../../../
 import type { SeqApi } from "./screen-sequences.ts";
 export type Acc = [state: string, detail: string];
 export type Today = { [limit: string]: number };
+type Accounts = { network?: boolean; email?: boolean; week?: number[]; today?: Today };
 export type DocMember = {
   id: string;
   n: string;
@@ -83,7 +84,8 @@ export type TeamNeeds = Needs;
 export type RteamApi = { html(K: App, o?: { page?: boolean }): string; rows(): RtRow[]; filter(): boolean };
 export type RtRow = RtPerson & { acc: { li?: boolean; ol?: boolean; bd: boolean }; nc: boolean };
 import { AppStore } from "./store.ts";
-import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
+import { dayIn } from "./sequence-figures.ts";
+import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
 import { TEAM } from "../_kit/alts.ts";
 import { O01CLOCK, O01LOGO, O01ME, O01MODE, O01X } from "./data.ts";
 import { O01SEQ } from "./screen-sequences.ts";
@@ -138,8 +140,9 @@ export function start() {
     const signedIn = () => !!(O01MODE && O01MODE.mode === "real");
     /* a phone: a window of 760 px or less */
     const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
-    const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"],
-      TODAY = 4;
+    /* the days of "Sends this week": the sample's Monday to Friday, its Friday today; a signed-in person's Monday to Sunday */
+    const DAYS = signedIn() ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Mon", "Tue", "Wed", "Thu", "Fri"],
+      today = () => (signedIn() ? (new Date(dayIn(APPSENDING.zone)(new Date())).getUTCDay() + 6) % 7 : 4);
     /* The three accounts a member connects, in the messaging connector's channel words (ui/words.ts APPSERVICE; the paid message is its
      own seat) and neutral icons: the core names no outside product. */
     const PAID = "Paid messages";
@@ -436,11 +439,9 @@ export function start() {
       return d || null;
     };
     /* each member's own accounts, from their connection rows (GET /api/v3/connections/team-accounts members: network and e-mail of each
-     member, the same record the member's own card reads): asked once; when it answers, an open Team screen draws again */
-    const ACCS: { asked: boolean; members: { [id: string]: { network?: boolean; email?: boolean } } } = {
-      asked: false,
-      members: {}
-    };
+     member, the same record the member's own card reads, and the real sends that went from those accounts): asked once; when it
+     answers, an open Team screen draws again */
+    const ACCS: { asked: boolean; members: { [id: string]: Accounts } } = { asked: false, members: {} };
     const accsOf = (id: string | number) => {
       if (!ACCS.asked && AppStore && !AppStore.off && typeof fetch === "function") {
         ACCS.asked = true;
@@ -507,11 +508,13 @@ export function start() {
                   ["warn", "Not connected yet"]
                 ],
                 today: { inv: 0, msg: 0, inm: 0, mail: 0 },
-                week: [0, 0, 0, 0, 0],
+                week: DAYS.map(() => 0),
                 last: "Not signed in yet"
               };
         const fromHome = (): Acc[] => K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
         const acc = (d.server && serverAcc(d.id)) || s.acc || fromHome();
+        const sent = d.server ? accsOf(d.id) : null,
+          week = sent?.week ?? s.week;
         const needs = ON.filter(n => ownsNeed(n, d.n, partner));
         const sq = seq?.byMember ? seq.byMember(d.n) : null;
         const c = sumCounts(K, needs),
@@ -534,13 +537,13 @@ export function start() {
           d,
           role: W.roleOf(d.role),
           acc,
-          today: s.today,
-          week: s.week,
+          today: sent?.today ?? s.today,
+          week,
           last,
           needs,
           contacted,
           src: sq ? "sequences" : "needs",
-          sends: s.week.reduce((a, v) => a + v, 0)
+          sends: week.reduce((a, v) => a + v, 0)
         };
       });
     }
@@ -625,7 +628,7 @@ export function start() {
     /* ---------- small drawings ---------- */
     const bars = (K: App, w: number[], cls = "") => {
       const mx = Math.max(...w, 1);
-      return `<span class="o01tm-bars ${cls}">${w.map((v, i) => `<i class="${i === TODAY ? "o01tm-td" : ""} ${v ? "" : "o01tm-z"}" style="--h:${Math.max(6, Math.round((v / mx) * 100))}%" data-tip="${DAYS[i]}: ${v} sends"></i>`).join("")}</span>`;
+      return `<span class="o01tm-bars ${cls}">${w.map((v, i) => `<i class="${i === today() ? "o01tm-td" : ""} ${v ? "" : "o01tm-z"}" style="--h:${Math.max(6, Math.round((v / mx) * 100))}%" data-tip="${DAYS[i]}: ${v} sends"></i>`).join("")}</span>`;
     };
     const dot = (st: string) => "o01tm-" + (st === "none" ? "no" : st);
     const accIcons = (K: App, m: MemberRow) =>
@@ -787,7 +790,7 @@ export function start() {
     }
     function memberPanel(K: App, m: MemberRow, ms: MemberRow[]) {
       const wkTot = m.sends,
-        fri = m.week[TODAY];
+        fri = m.week[today()];
       return `<aside class="o01pn o01tm-pn"><header>${K.bav(m.b, 42)}<div class="tt"><b>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</b><small>${K.esc(m.role)} · ${m.d && m.d.server ? K.esc(m.last) : "active" + K.esc(m.last.toLowerCase())}</small></div>
         <button class="btn icon sm" data-s-nav="-1" data-tip="Previous  K">${K.ic("chevron-up")}</button><button class="btn icon sm" data-s-nav="1" data-tip="Next  J">${K.ic("chevron-down")}</button><button class="btn icon sm" data-s-full data-tip="Expand to the full page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pb">${M.manage ? manageBlock(K, m) : ""}
@@ -802,7 +805,7 @@ export function start() {
         ]
           .map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`)
           .join("")}</div>
-          <div class="o01tm-wc">${bars(K, m.week, "o01tm-big")}<div class="o01tm-wl">${DAYS.map((d, i) => `<span class="${i === TODAY ? "o01tm-td" : ""}">${i === TODAY ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
+          <div class="o01tm-wc">${bars(K, m.week, "o01tm-big")}<div class="o01tm-wl" style="grid-template-columns:repeat(${DAYS.length},1fr)">${DAYS.map((d, i) => `<span class="${i === today() ? "o01tm-td" : ""}">${i === today() ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
           ${fri >= 40 ? `<p class="o01tm-hint">${K.ic("gauge")}Busiest day of the team today: ${fri} sends</p>` : ""}</div>
         <div class="o01lab">Accounts<span class="cntb">${seats(m)}</span></div><div class="o01pl o01tm-al">${accBlock(K, m)}</div></div>
       <footer>${m.d && m.d.server ? serverActs(K, m) : `<button class="btn ${M.manage ? "on" : ""}" data-s-manage>${K.ic("user-cog")}Change the role</button>`}<span class="sp"></span><button class="btn pri" data-s-full>${K.ic("maximize-2")}Open the full page</button></footer></aside>`;
@@ -837,7 +840,7 @@ export function start() {
       return `<div class="o01tm-full"><header class="o01tm-fh"><button class="btn sm" data-s-unfull>${K.ic("arrow-left")}Back to the members</button>${K.bav(m.b, 48)}<div class="tt"><h1>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</h1><small>${K.esc(m.role)} · ${K.esc(teamHead(K, ms).name)} team${m.b.ind && m.b.ind.length ? " · " + m.b.ind.map(K.esc).join(", ") : ""}</small></div><span class="sp"></span>${rolePill(m)}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01tm-fg">
         <section class="card o01tm-fc"><div class="mh"><h3>Sends this week</h3><span class="cntb">${m.sends}</span><span class="sp"></span><span class="muted">Monday to today</span></div>
-          <div class="o01tm-wc o01tm-xl">${bars(K, m.week, "o01tm-xl")}<div class="o01tm-wl">${DAYS.map((d, i) => `<span class="${i === TODAY ? "o01tm-td" : ""}">${i === TODAY ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
+          <div class="o01tm-wc o01tm-xl">${bars(K, m.week, "o01tm-xl")}<div class="o01tm-wl" style="grid-template-columns:repeat(${DAYS.length},1fr)">${DAYS.map((d, i) => `<span class="${i === today() ? "o01tm-td" : ""}">${i === today() ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
           <div class="o01tm-wn o01tm-row">${stats
             .map(
               ([l, v, i]) =>

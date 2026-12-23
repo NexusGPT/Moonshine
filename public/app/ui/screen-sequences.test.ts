@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
+import { dayAfter, dayIn, sendDay, sendTime } from "./sequence-figures.ts";
 import { settingsSchema } from "../../../server/settings/schema.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,10 @@ function sequences(
     APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
     APPBRAND: { name: "Moonshine" },
     APPSENDING: sending,
+    dayAfter,
+    dayIn,
+    sendDay,
+    sendTime,
     addEventListener() {}
   };
   vm.runInContext(
@@ -347,6 +352,18 @@ test("\"step 1 goes today/tomorrow from HH:MM\" reads the clock of the sending h
     /today from 09:00\.$/,
     "00:30 there: the window opens later today"
   );
+});
+
+test("on a Friday after the sending hours step 1 goes on Monday; every day of the week when the rule Weekdays only is off", () => {
+  const FIXED = Date.parse("2026-12-25T18:00:00Z"); /* Friday 19:00 in Brussels */
+  class Fake extends Date {
+    constructor(a = FIXED) {
+      super(a);
+    }
+  }
+  const say = sequences(true, false, BRUSSELS, { Date: Fake, Intl }).firstStep;
+  assert.match(say({ rules: [true, true, true, false] }), /step 1, 28 Dec from 09:00\.$/);
+  assert.match(say({ rules: [true, false, true, false] }), /step 1, tomorrow from 09:00\.$/);
 });
 
 test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {

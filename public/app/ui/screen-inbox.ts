@@ -1560,7 +1560,7 @@ export function start() {
       const sent = (c.replies || [])
         .map(
           (r: InboxReply) =>
-            `<article class="o01ib-m w-me dry">${wav(K, t, ME)}<div class="o01ib-bw"><header><b>You</b><span class="to">to ${K.esc(K.first(p))}</span><span class="o01ib-tm num">${K.esc(r.day || "now")}</span></header><div class="o01ib-bb">${K.esc(r.t)}</div><span class="o01ib-dl">${K.ic("shield-check")}${dry(r.ch || t.ch)}</span></div></article>`
+            `<article class="o01ib-m w-me dry">${wav(K, t, ME)}<div class="o01ib-bw"><header><b>You</b><span class="to">to ${K.esc(K.first(p))}</span><span class="o01ib-tm num">${K.esc(dayLabel(Date.parse(r.on || ""), r.day) || "now")}</span></header><div class="o01ib-bb">${K.esc(r.t)}</div><span class="o01ib-dl">${K.ic("shield-check")}${dry(r.ch || t.ch)}</span></div></article>`
         )
         .join("");
       const hand = !Q.hmenu

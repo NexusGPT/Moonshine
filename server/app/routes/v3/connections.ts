@@ -47,9 +47,9 @@ import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
 
 /* GET /api/v3/connections/team-accounts   every signed-in person of the app: the states of each member's own accounts for the
-          Team screen and the Team tab of Connections -> { people: { <person id>: { network, email } }, members: { <member id>: { network, email } } }
+          Team screen and the Team tab of Connections -> { people: { <person id>: { network, email } }, members: { <member id>: { network, email, week, today } } }
           (usecases/connections/team-accounts.ts): two states per
-          member, never a key, an e-mail or a log line of another person. */
+          member and the counts of their real sends, never a key, an e-mail or a log line of another person. */
 
 /* The cards of the connectors of the settings (usecases/connections/connector-keys.ts), next to the providers above:
    GET  /api/v3/connections                       -> also { cards: [Card] }, Card = { kind, kindWords, name, label,
