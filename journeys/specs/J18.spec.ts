@@ -99,7 +99,7 @@ const LOC = {
     pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
   },
   willStop: {
-    sel: '[data-rule="wait"] .o01tm-stop .o01tm-mv',
+    sel: '[data-rule="wait"] .o01tm-stop',
     src: "journeys/seed-drives/drive-team.mjs:47",
     screen: "o01-team",
     pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]', '[data-s-wait="14"]']
@@ -257,19 +257,6 @@ const need1 = me => ({
   tone: "ink",
   col: "#0078d7"
 });
-// "14 December" or "14 Dec" to a day number of the current year, to compare two dates of "What it will stop"
-const dayNo = s => {
-  const m = /(\d{1,2})\s+([A-Za-z]{3})/.exec(s);
-  if (!m) throw new Error(`dayNo: no day and month in "${s}"`);
-  return (
-    Date.UTC(
-      new Date().getFullYear(),
-      ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[2].toLowerCase()),
-      Number(m[1])
-    ) / 86400000
-  );
-};
-
 test("J18: Run the team and its rules of contact", async ({ page, app, ids, plant }) => {
   const roster = plant.roster().people;
   const n = ids.next();
@@ -451,19 +438,12 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await go(at(page, "wait14"));
     await expect(
       at(page, "willStop"),
-      "J18: expected: the card shows 14 days (What it will stop: the second messages of P01 and P02)"
-    ).toHaveCount(2);
-    for (const line of await at(page, "willStop").allInnerTexts()) {
-      const days = line.match(/\d{1,2}\s+[A-Za-z]{3}[a-z]*/g) || [];
-      expect(
-        days.length,
-        "J18: expected: the card shows 14 days (old and new date on each line)"
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        dayNo(days[1]) - dayNo(days[0]),
-        "J18: expected: the card shows 14 days (each new date is 7 days after the old one, compare M2)"
-      ).toBe(7);
-    }
+      "J18: expected: the card shows 14 days (What it will stop: the new wait beside the old one)"
+    ).toContainText("A second contact waits 14 days, not 7");
+    // no sequence has run (the planted runs are empty), so the card names no person and no date
+    await expect(at(page, "willStop"), "J18: expected: no planned message that is not real").not.toContainText(
+      /First message|December/
+    );
     await page.keyboard.press("Enter");
     await expect(at(page, "editor"), MSG).toHaveCount(0);
     await expect(at(page, "waitValue"), MSG).toHaveText("14 days");

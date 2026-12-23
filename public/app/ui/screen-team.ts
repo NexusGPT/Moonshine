@@ -98,6 +98,8 @@ import { answerOf } from "./read-ahead.ts";
 export let O01RTEAM: RteamApi;
 export let O01TEAM: {
   members(): DocMember[];
+  /** the members as this screen lists them; asks the server for them once, and the page draws again when it answers */
+  rows(K: App): MemberRow[];
   accounts(id: string | number): Acc[] | null;
   teams(): string[];
   me(): { idx: number; n: string } | null;
@@ -108,6 +110,11 @@ export let O01TEAM: {
 };
 export let O01TMENTER: boolean;
 export let O01TMFIT: boolean;
+
+/** Whether a need counts for a member: a team lead has every open need of the team, a recruiter the ones they own. */
+export function ownsNeed(n: Need, name: string, lead: boolean) {
+  return lead || (n.own || []).some(o => o.n === name);
+}
 
 /** The needs document the screens share; it is built before any screen draws. */
 const needsOf = (K: App) => {
@@ -206,20 +213,6 @@ export function start() {
         last: "Today " + O01CLOCK.todayAt(72, 2)
       }
     ];
-    /* The clients of the agency. The first three are the clients of data.ts; the rest come from the earlier signed rules drawing (team Projects unit). */
-    const MORE = [
-      "Northmere Rail",
-      "Ostbrook Energy",
-      "Valdane Aero",
-      "Wrenfield Utilities",
-      "Saltmarsh Steel",
-      "Greyhollow Transit",
-      "Pembridge Power",
-      "Thornwick Gas",
-      "Lowmoor Water",
-      "Ravensgate Logistics",
-      "Quillon Nuclear"
-    ]; /* invented names, in the style of the invented clients of _data/data.ts */
     /* The limits a day, per account. SAMPLE values; a team default each member keeps. */
     const LIMS: [string, string, string, string][] = [
       ["inv", APPSERVICE.networkHead, "user-plus", "Invitations"],
@@ -519,7 +512,7 @@ export function start() {
               };
         const fromHome = (): Acc[] => K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
         const acc = (d.server && serverAcc(d.id)) || s.acc || fromHome();
-        const needs = partner ? ON : ON.filter(n => n.own.some(o => o.n === d.n));
+        const needs = ON.filter(n => ownsNeed(n, d.n, partner));
         const sq = seq?.byMember ? seq.byMember(d.n) : null;
         const c = sumCounts(K, needs),
           contacted = sq && sq.contacted != null ? sq.contacted : c[2];
@@ -558,6 +551,7 @@ export function start() {
     /* Read by other screens: the members, the rules, and whether a person is ruled out (works at a client of the agency and was not brought back). */
     O01TEAM = {
       members: () => DOC.members.map(m => ({ ...m })),
+      rows: K => members(K),
       accounts: id => serverAcc(id) /* the Accounts column of a member of the server, from their connection rows */,
       teams: () => DOC.teams.slice(),
       me() {
@@ -614,7 +608,7 @@ export function start() {
                   .needs.filter(Boolean)
                   .map(n => n.client)
               )
-            ].concat(MORE.filter(c => !data(K).needs.some(n => n.client === c)));
+            ];
     const rx = (n: string) => new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
     const hasClient = (x: { p: Person; i: number; c: string | undefined }): x is AtClient => !!x.c;
     const atClient = (K: App, list: string[]) =>
@@ -694,7 +688,7 @@ export function start() {
           : `<section class="card o01tm-ks">
         ${tile("o01tm-w", "send", sends, "Sends this week", `<span class="o01tm-ku">all accounts ${SMP}</span>`, bars(K, wk, "o01tm-kpi"))}
         ${tile("", "reply", rep, "Replies", `<span class="o01tm-ku">open needs of the team</span>`)}
-        ${tile("", "video", itv, "Interviews", `<span class="o01tm-ku">of ${tgt}, the team's weekly target</span>`, `<span class="o01tm-gauge"><u style="width:${Math.round((itv / Math.max(1, tgt)) * 100)}%"></u></span>`)}
+        ${tile("", "video", itv, "Interviews", tgt ? `<span class="o01tm-ku">of ${tgt}, the team's weekly target</span>` : `<span class="o01tm-ku">open needs of the team</span>`, tgt ? `<span class="o01tm-gauge"><u style="width:${Math.round((itv / tgt) * 100)}%"></u></span>` : "")}
         ${tile(bad ? "o01tm-warn" : "", "plug", `${seat - bad}<small>/${seat}</small>`, "Accounts connected", bad ? `<span class="o01tm-ku o01tm-bad">${bad} to fix</span>` : `<span class="o01tm-ku">all fine</span>`)}
         ${tile("", "shield-x", ro, "Ruled out this week", `<span class="o01tm-ku">at a client of the agency</span>`, "")}
       </section>`
@@ -868,29 +862,6 @@ export function start() {
       ["Anyone, after a quiet time", "Free for all once the first contact is old enough.", "hourglass"]
     ];
     const WAITS = [3, 5, 7, 10, 14];
-    const SENT = [
-      [1, 2],
-      [5, -2]
-    ]; /* SAMPLE: person index, day of December the first message left (-2 = 28 November) */
-    const MONTHS = [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December"
-    ];
-    const dayName = (d: number) => {
-      const t = new Date(Date.UTC(new Date().getUTCFullYear(), 11, d));
-      return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
-    }; /* d: a day of December, 0 or less in November, over 31 in January */
-    const plus = (d: number, n: number) => dayName(d + n);
     const cardHead = (K: App, id: string, ic: string, t: string, val: string) =>
       `<header class="o01tm-rh"><span class="tile t-soft">${K.ic(ic)}</span><div class="tt"><b>${t}</b>${val}</div>${M.edit === id ? "" : `<button class="btn sm" data-s-edit="${id}">${K.ic("pencil")}Change</button>`}</header>`;
     const editFoot = (K: App, id: string, note: string) =>
@@ -898,14 +869,11 @@ export function start() {
     const stops = (K: App, lines: string, tone = "warn") =>
       `<div class="o01tm-stop o01tm-${tone}"><div class="o01tm-sh">${K.ic("shield-alert")}<b>What it will stop</b></div>${lines}</div>`;
 
-    /* SAMPLE: sends that reached a limit today and wait for the next working day: member index, how many. */
-    const QUEUE: { [limit: string]: number[] } = { inv: [5, 3] };
     function limitsCard(K: App, ms: MemberRow[]) {
       const ed = M.edit === "lim",
         L = ed ? limDraft() : R.lim;
       const seat = (acc: string) => ms.filter(m => m.acc[ACC.findIndex(a => a[0] === acc)][0] !== "none");
       const cut = (k: string) => ms.reduce((a, m) => a + Math.max(0, m.today[k] - L[k]), 0);
-      const freed = (k: string) => (QUEUE[k] && L[k] > R.lim[k] ? Math.min(QUEUE[k][1], L[k] - R.lim[k]) : 0);
       const rows = LIMS.map(([k, acc, ic, l]) => {
         const mx = L[k],
           who = seat(acc),
@@ -917,20 +885,12 @@ export function start() {
         ${ed ? `<span class="o01tm-step"><button data-s-lim="${k}" data-d="-5" data-tip="5 less">${K.ic("minus")}</button><b class="num" data-s-limv="${k}">${mx}</b><button data-s-lim="${k}" data-d="5" data-tip="5 more">${K.ic("plus")}</button></span>` : `<span class="o01tm-lv"><b class="num">${mx}</b><small>a day</small></span>`}</div>`;
       }).join("");
       const lines = LIMS.map(([k, , , l]) => {
-        const c = cut(k),
-          f = freed(k);
-        return [
-          c
-            ? `<p>${K.ic("pause")}<span><b class="num">${c}</b> ${l.toLowerCase()} of today would have been stopped</span></p>`
-            : "",
-          f
-            ? `<p>${K.ic("play")}<span><b class="num">${f}</b> ${l.toLowerCase()} waiting for Monday leave today</span></p>`
-            : ""
-        ].join("");
+        const c = cut(k);
+        return c
+          ? `<p>${K.ic("pause")}<span><b class="num">${c}</b> ${l.toLowerCase()} of today would have been stopped</span></p>`
+          : "";
       }).join("");
-      const changed = LIMS.some(([k]) => L[k] !== R.lim[k]),
-        q = QUEUE.inv,
-        qm = ms[q[0]]; /* a team of fewer members: no queued line */
+      const changed = LIMS.some(([k]) => L[k] !== R.lim[k]);
       return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""}" data-rule="lim">${cardHead(K, "lim", "gauge", "Daily limits per account", `<small>An account stops at its limit; the rest leaves the next working day.</small>`)}
       <div class="o01tm-lrs">${rows}</div>
       ${
@@ -942,31 +902,24 @@ export function start() {
                 : lines || `<p>${K.ic("circle-check")}<span>Nothing of today changes at these limits</span></p>`,
               lines.includes("pause") ? "warn" : "good"
             ) + editFoot(K, "lim", "Every member, from the next send")
-          : `<footer class="o01tm-rf">${qm ? `<span>${K.bav(qm.b, 20)}<b class="num">${q[1]}</b> invitations of ${K.esc(qm.b.n)} wait for Monday</span>` : ""}<span class="sp"></span><span class="muted">Team default · a member can go lower</span></footer>`
+          : `<footer class="o01tm-rf"><span class="sp"></span><span class="muted">Team default · a member can go lower</span></footer>`
       }</section>`;
     }
     function waitCard(K: App) {
       const ed = M.edit === "wait",
-        d = ed ? numDraft(waitOf()) : waitOf(),
-        people = SENT.filter(([i]) => K.P[i]).map(([i, s]) => ({ p: K.P[i], s }));
+        d = ed ? numDraft(waitOf()) : waitOf();
       const waits = [...new Set([...WAITS, waitOf()])].sort(
         (x, y) => x - y
       ); /* the first value of the settings can be picked again */
       const tl = `<div class="o01tm-tl"><span class="o01tm-tn">${K.ic("send")}<small>First message</small></span> <span class="o01tm-tt">${Array.from({ length: 14 }, (_, i) => `<i class="${i < d ? "on" : ""}"></i>`).join("")}<b class="num">${d} days</b></span><span class="o01tm-tn">${K.ic("repeat-2")}<small>Second message</small></span><span class="o01tm-tx">${K.ic("reply")}<small>A reply stops it</small></span></div>`;
-      const lines = people
-        .map(
-          ({ p, s }) =>
-            `<div class="o01tm-mv">${K.av(p, 26)}<span class="t"><b>${K.esc(p.short)}</b><small>First message ${dayName(s)}</small></span><span class="o01tm-dt"><s>${plus(s, waitOf())}</s>${K.ic("arrow-right")}<b>${plus(s, d)}</b></span></div>`
-        )
-        .join("");
       return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""}" data-rule="wait">${cardHead(K, "wait", "hourglass", "Wait before a second contact", `<small>Same person, any channel, any member.</small>`)}
       ${tl}
       ${
         ed
           ? `<div class="o01tm-opt"><span>Wait</span><div class="o01seg">${waits.map(v => `<button class="${v === d ? "on" : ""}" data-s-wait="${v}">${v} days</button>`).join("")}</div></div>
-        ${d === waitOf() ? stops(K, `<p>${K.ic("circle-check")}<span>No change yet: pick a new wait</span></p>`, "good") : stops(K, `<p>${K.ic(d > waitOf() ? "pause" : "fast-forward")}<span><b class="num">${people.length}</b> second messages planned ${d > waitOf() ? "move later" : "move earlier"} by ${Math.abs(d - waitOf())} days</span></p>${lines}`, d > waitOf() ? "warn" : "good")}
+        ${d === waitOf() ? stops(K, `<p>${K.ic("circle-check")}<span>No change yet: pick a new wait</span></p>`, "good") : stops(K, `<p>${K.ic(d > waitOf() ? "pause" : "fast-forward")}<span>A second contact waits ${d} days, not ${waitOf()}</span></p>`, d > waitOf() ? "warn" : "good")}
         ${editFoot(K, "wait", "Every member, every sequence")}`
-          : `<div class="o01lab">Second messages planned<span class="cntb">${people.length}</span></div><div class="o01tm-mvs">${people.map(({ p, s }) => `<div class="o01tm-mv">${K.av(p, 26)}<span class="t"><b>${K.esc(p.short)}</b><small>First message ${dayName(s)}, no reply yet</small></span><span class="o01tm-dt"><b class="o01tm-nx">${plus(s, waitOf())}</b></span></div>`).join("")}</div><footer class="o01tm-rf">${people.length ? `<span>${K.ic("calendar-clock")}Next leaves<b>${plus(people[people.length - 1].s, waitOf())}</b></span>` : ""}<span class="sp"></span><span class="muted">Team default · a member can wait longer</span></footer>`
+          : `<footer class="o01tm-rf"><span class="sp"></span><span class="muted">Team default · a member can wait longer</span></footer>`
       }</section>`;
     }
     function clientCard(K: App) {
@@ -995,14 +948,10 @@ export function start() {
           : `<div class="o01lab">Ruled out now<span class="cntb">${out.length}</span>${back.length ? `<span class="o01tm-bk">${back.length} brought back</span>` : ""}</div><div class="o01tm-ors">${hit.map(pr).join("")}</div>`
       }</section>`;
     }
-    function whoCard(K: App, ms: MemberRow[]) {
+    function whoCard(K: App) {
       const ed = M.edit === "who",
-        w = ed ? numDraft(R.who) : R.who,
-        a = ms[2] || ms[1] || ms[0],
-        b = ms[5] || ms[1] || ms[0],
-        p = K.P[5] || K.P[K.P.length - 1];
+        w = ed ? numDraft(R.who) : R.who;
       return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""}" data-rule="who">${cardHead(K, "who", "users-round", "A person a colleague already contacted", `<small>Who may write to the person next.</small>`)}
-      <div class="o01tm-pair">${K.bav(a.b, 30)}<span class="o01tm-ln">${K.ic("send")}</span>${K.av(p, 34)}<span class="o01tm-ln o01tm-q">${K.ic(WHO[w][2])}</span>${K.bav(b.b, 30)}<span class="t"><b>${K.esc(a.b.n)} wrote first</b><small>${K.esc(b.b.n)} would like to write next</small></span></div>
       <div class="o01tm-wh">${WHO.map(([t, s, ic], j) => `<button class="o01tm-wo ${j === w ? "on" : ""}" ${ed ? `data-s-who="${j}"` : `data-s-edit="who"`}><i class="o01tm-rd"></i><span class="t"><b>${t}</b><small>${K.esc(s)}</small></span>${j === 2 ? `<span class="o01seg sm">${[1, 2, 3].map(v => `<span class="${(ed && M.free != null ? M.free : R.free) === v ? "on" : ""}" ${ed ? `data-s-free="${v}"` : ""}>${v} mo</span>`).join("")}</span>` : ""}</button>`).join("")}</div>
       ${
         ed
@@ -1011,13 +960,11 @@ export function start() {
                 ? stops(K, `<p>${K.ic("circle-check")}<span>No change yet: pick another choice</span></p>`, "good")
                 : stops(
                     K,
-                    w === 0
-                      ? `<p>${K.ic("lock")}<span>The open request of ${K.esc(b.b.n)} is refused, and future ones are not asked</span></p>`
-                      : `<p>${K.ic("unlock")}<span>${K.esc(b.b.n)} may write from ${R.free === 1 ? "1 January" : R.free === 2 ? "1 February" : "1 March"}, without asking</span></p>`,
+                    `<p>${K.ic(WHO[w][2])}<span>From the next message: ${WHO[w][0].toLowerCase()}</span></p>`,
                     w === 0 ? "warn" : "good"
                   )
             ) + editFoot(K, "who", "Applies to every member")
-          : `<footer class="o01tm-rf"><span>${K.ic("message-circle-question")}<b class="num">1</b> request waits for ${K.esc(a.b.n)}</span><span class="sp"></span><span class="muted">This week: 1 contact held</span></footer>`
+          : ``
       }</section>`;
     }
     function roPanel(K: App) {
@@ -1046,7 +993,7 @@ export function start() {
       <footer>${bk ? `<button class="btn" data-s-undo="${i}">${K.ic("undo-2")}Rule out again</button><span class="sp"></span><button class="btn pri" data-go="o01-need">Open the need${K.ic("arrow-right")}</button>` : `<button class="btn" data-s-close>Keep ruled out</button><span class="sp"></span><button class="btn pri" data-s-back="${i}">${K.ic("undo-2")}Bring back${K.kbd("B")}</button>`}</footer></aside>`;
     }
     function rulesView(K: App, ms: MemberRow[]) {
-      return `<div class="o01tm-rg ${M.ro != null ? "o01tm-one" : ""}">${limitsCard(K, ms)}${waitCard(K)}${clientCard(K)}${whoCard(K, ms)}</div>`;
+      return `<div class="o01tm-rg ${M.ro != null ? "o01tm-one" : ""}">${limitsCard(K, ms)}${waitCard(K)}${clientCard(K)}${whoCard(K)}</div>`;
     }
 
     /* ---------- invite ---------- */

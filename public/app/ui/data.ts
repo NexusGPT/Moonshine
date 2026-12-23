@@ -141,6 +141,11 @@ export let O01SAMPLEN: SampleNeeds;
 export let O01SNAME: (s: { name?: unknown } | string | null | undefined) => unknown;
 export let O01X: Needs;
 
+/** One of the page's built-in sample people: not the seeded sample agency's (a roster id), nor one found by a search. */
+export function builtInSample(p: { id?: string | number; xf?: unknown; roster?: unknown }) {
+  return !p.xf && typeof p.roster !== "string" && /^sample-\d+$/.test(String(p.id));
+}
+
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
   /* The page's mode (the agreement of the page and the server, points 5 and 6). O01MODE = { mode, available, reason, unread }.
@@ -312,16 +317,14 @@ export function start() {
         });
     });
   /* A people document of the database that a sample-mode page saved earlier still holds the built-in sample people (ids "sample-<n>"):
-   in real mode they leave too; a stored person that is not an object leaves. */
-  if (O01MODE.mode === "real" && O01OWN() && shared.DATA && Array.isArray(shared.DATA.people)) {
+   in real mode they leave too; a stored person that is not an object leaves. The seeded sample agency's people (a roster id) and a found
+   person stay, with the marks made on them. */
+  if (O01MODE.mode === "real" && shared.DATA && Array.isArray(shared.DATA.people)) {
     const PP = shared.DATA.people,
-      keepP = PP.filter(p => p && typeof p === "object" && !/^sample-\d+$/.test(String(p.id)));
-    PP.length = 0;
-    keepP.forEach(p => PP.push(p));
-  }
-  if (O01MODE.mode === "real" && !O01OWN() && shared.DATA && Array.isArray(shared.DATA.people)) {
-    const PP = shared.DATA.people,
-      keepP = PP.filter(p => p && (p.src === "crm" || p.pdl));
+      keepP = PP.filter(p => {
+        if (!p || typeof p !== "object") return false;
+        return O01OWN() ? !builtInSample(p) : p.src === "crm" || p.pdl;
+      });
     PP.length = 0;
     keepP.forEach(p => PP.push(p));
   }
@@ -1957,7 +1960,7 @@ export function start() {
       }
       const at = new Map();
       K.P.forEach((p, i) => {
-        if (p && p.xf) at.set(String(p.id), i);
+        if (p && (p.xf || sampleP(p))) at.set(String(p.id), i); // the seed writes its people in "data" and in the found record
       });
       Object.keys(FOUND).forEach(id => {
         const r = FOUND[id];

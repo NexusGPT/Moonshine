@@ -257,11 +257,3 @@ test("the settings rule people at the clients out: the two people at Brivane Gro
   const { draw } = load({});
   assert.equal(draw("rules").querySelectorAll(".o01tm-or").length, 2);
 });
-
-test("a second message 14 days after a first one late in the month falls on a real date", () => {
-  const { draw } = load({
-    team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: { ...RULES, wait: 30 }, seq: 0 }
-  });
-  const text = el(draw("rules"), '[data-rule="wait"]').textContent;
-  assert.doesNotMatch(text, /\b(3[2-9]|[4-9]\d) (November|December)/);
-});

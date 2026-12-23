@@ -22,7 +22,31 @@ export function dayAfter(day: string, n: number) {
 
 export type StepRecord = { ch?: string; on?: string; dry?: boolean; failed?: unknown; already?: unknown; by?: string };
 export type Run = { steps?: Record<string, StepRecord>; stopped?: unknown; accepted?: boolean };
-export type Sequence = { id: string; steps: Array<{ d?: number; cond?: unknown }> };
+export type Sequence = { id: string; state?: string; steps: Array<{ d?: number; cond?: unknown }> };
+
+/** The next step of a person and its day (today when overdue); null when they are stopped, done, or wait for an acceptance. */
+export function nextStep(s: Sequence, r: Run | undefined, zone: string, now: Date = new Date()) {
+  const dayOf = dayIn(zone),
+    today = dayOf(now),
+    done = r?.steps ?? {},
+    step = s.steps.findIndex((_, k) => !done[k]);
+  if (r?.stopped || (s.state && s.state !== "active")) return null;
+  if (step < 0 || (s.steps[step].cond && r?.accepted !== true)) return null;
+  const before = done[step - 1],
+    at = step === 0 || !before?.on ? today : dayAfter(dayOf(before.on), Number(s.steps[step].d) || 0);
+  return { step, day: at < today ? today : at };
+}
+
+/** For each step: the people it went to, and the people who replied after it (their last step). */
+export function stepCounts(s: Sequence, runs: Record<string, Run>): { sent: number; replied: number }[] {
+  const all = Object.values(runs),
+    went = (r: Run, i: number) => !!r.steps?.[i] && !r.steps[i].failed;
+  return s.steps.map((_, i) => ({
+    sent: all.filter(r => went(r, i)).length,
+    replied: all.filter(r => r.stopped === "replied" && went(r, i) && !s.steps.some((_, k) => k > i && went(r, k)))
+      .length
+  }));
+}
 /**
  * @param zone the time zone of the sending hours (words.ts APPSENDING.zone)
  * @returns days: the 7 days before today, today and the 6 after, labels the same as "22 Dec"; sent and due: one count per day (due is
@@ -59,14 +83,8 @@ export function figuresOf(
         if (d === today && (real || claimed)) used[LIMIT_OF[x.ch ?? ""] ?? x.ch ?? ""] += 1;
       }
     for (const person of enrolled[s.id] ?? []) {
-      const r = mine[person] ?? {},
-        done = r.steps ?? {};
-      if (r.stopped) continue;
-      const next = s.steps.findIndex((_, k) => !done[k]);
-      if (next < 0 || (s.steps[next].cond && r.accepted !== true)) continue;
-      const before = done[next - 1],
-        at = next === 0 || !before?.on ? today : dayAfter(dayOf(before.on), Number(s.steps[next].d) || 0),
-        i = days.indexOf(at < today ? today : at);
+      const next = nextStep(s, mine[person], zone, now),
+        i = next ? days.indexOf(next.day) : -1;
       if (i >= 7) due[i] += 1;
     }
   }

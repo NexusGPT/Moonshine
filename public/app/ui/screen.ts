@@ -157,7 +157,6 @@ export function start() {
         c = h.client;
       return X.needs.filter(n => X.needOpen(n) && (!c || n.client === c) && (!h.mine || n.mine));
     };
-    const sumOf = (ns: Need[], k: keyof Counts) => ns.reduce((a, n) => a + (n[k] || 0), 0);
     const FK: (keyof Counts)[] = ["found", "kept", "contacted", "replied", "interview", "submitted"];
     const cnts = (K: App, n: Need) => {
       const F = O01FIG;
@@ -198,9 +197,9 @@ export function start() {
           ],
           [
             "People to review",
-            sumOf(ns, "new"),
+            ns.reduce((a, n) => a + O01NEED.review(n), 0),
             "sparkles",
-            `in ${plural(ns.filter(n => n.new).length, "need")}`,
+            `in ${plural(ns.filter(n => O01NEED.review(n)).length, "need")}`,
             [2, 5, 3, 6, 4, 8],
             "o01-people"
           ],

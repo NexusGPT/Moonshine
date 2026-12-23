@@ -21,16 +21,6 @@ import type {
   Screen,
   WriteMessageBody
 } from "../../../src/screen-types.ts";
-/** The saved document ui.person: the notes of the team by the key of a person. */
-export type NoteBy = { userId?: string | null; email?: string | null; name?: string | null };
-export type UpNote = { t?: string; text?: string; at?: string; by?: string | NoteBy | null };
-export type UpDoc = {
-  add: Record<string, never>;
-  out: Record<string, never>;
-  sc: Record<string, never>;
-  notes: { [key: string]: UpNote[] };
-  ch: string;
-};
 /** A scored criterion with what it adds to a person's score. */
 export type SbRow = { c: Criterion; j: number; r: ScoreRead; w: number; cnt: number; pt: number; col: string };
 /** A conversation of the inbox with one person. */
@@ -50,10 +40,14 @@ import { TEAM } from "../_kit/alts.ts";
 import { O01CLOCK, O01LOGO, O01SNAME } from "./data.ts";
 import { O01REASON } from "./reason.ts";
 import { O01INBOX } from "./screen-inbox.ts";
+import { O01NEEDPPL } from "./screen-need.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
 import { one } from "./dom.ts";
+import { dayTime, sentBy } from "./last-contact.ts";
+import { addNote, notesOf } from "./person-notes.ts";
+import { messagesWith } from "./replies-waiting.ts";
 
 export let O01PFFIT: boolean | undefined;
 export let O01SCOREALT: (K: App, X: Needs, p: Person, H: ScoreAltHelpers) => string;
@@ -229,26 +223,6 @@ export function start() {
       return r;
     };
     const put = (K: App) => data(K).save("data");
-    const MON = [
-      "January",
-      "February",
-      "March",
-      "April",
-      "May",
-      "June",
-      "July",
-      "August",
-      "September",
-      "October",
-      "November",
-      "December"
-    ];
-    const when = (v: string | null | undefined) => {
-      if (!v || !/^\d{4}-\d\d-\d\dT/.test(v)) return v || "";
-      const d = new Date(v),
-        z = (n: number) => String(n).padStart(2, "0");
-      return `${d.getDate()} ${MON[d.getMonth()]}, ${z(d.getHours())}:${z(d.getMinutes())}`;
-    };
     const now = () => new Date().toISOString();
     /* confirm: while the assessment criteria of the open need are not confirmed there is no score, so the order is the order of the list. */
     const AINO = "AI not reached: sample shown";
@@ -276,25 +250,9 @@ export function start() {
       data(K).open && data(K).critOK()
         ? [...K.P].sort((a, b) => (b.score || 0) - (a.score || 0) || K.idx(a) - K.idx(b))
         : [...K.P];
-    const sub = (K: App) => K.P.find(p => K.stage(p) === "Interview");
-    const pst0 = (K: App, p: Person) => {
-      const s = K.stage(p);
-      return p === sub(K)
-        ? 5
-        : s === "Interview"
-          ? 4
-          : s === AW.KEY.replied
-            ? 3
-            : s === AW.KEY.contacted
-              ? 2
-              : s === "Kept"
-                ? 1
-                : 0;
-    };
-    const pst = (K: App, p: Person) => {
-      const r = rec(K, p);
-      return r.out ? -1 : r.st != null ? r.st : pst0(K, p);
-    };
+    /* the step in the open need, from the need page's one function; -1 when the person is out of it */
+    const pst0 = (K: App, p: Person) => O01NEEDPPL.step(data(K).open, p);
+    const pst = (K: App, p: Person) => (O01NEEDPPL.out(data(K).open, p) ? -1 : pst0(K, p));
     /* Real mode (REAL-MODE.md): X.real is set by data.ts when the server reads the firm's CRM. Then no invented value is shown:
      "In the CRM" is the person's own CRM record (p.bo), the CRM tab shows that record and its history, notes are only those typed in Moonshine,
      a write to the CRM is offered only when the CRM connector can write (below), and a person marked "Do not contact" gets no draft, no sequence and no send. Sample mode is unchanged. */
@@ -642,7 +600,7 @@ export function start() {
       if (X.real) {
         const ev = rec(K, p)
           .act.filter((a: string[]) => a[2] !== "Scored again by AI")
-          .map((a: string[]) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]);
+          .map((a: string[]) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), dayTime(a[4])]);
         return ev.length
           ? `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d]) => `<li><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`
           : `<div class="o01pf-empty">${K.ic("history")}<b>No activity yet in this need</b><small>A status, a note or a message you make here shows in this list.</small></div>`;
@@ -650,7 +608,7 @@ export function start() {
       const ev = [
         ...rec(K, p)
           .act.filter((a: string[]) => a[2] !== "Scored again by AI")
-          .map((a: string[]) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), when(a[4])]),
+          .map((a: string[]) => [a[0], a[1], K.esc(a[2]), K.esc(a[3]), dayTime(a[4])]),
         ...(s0 >= 5
           ? [
               [
@@ -735,17 +693,36 @@ export function start() {
       if (!D || typeof D !== "object") return null;
       const own = Reflect.get(D, p.id); /* a conversation kept under the person's own id */
       if (Array.isArray(own?.replies)) return own;
-      return Object.values(D.c || {}).find(x => x && x.who === "id:" + p.id && Array.isArray(x.replies)) || null;
+      return (
+        Object.values(D.c || {}).find(
+          x => x && (x.who === "id:" + p.id || (p.bo?.id && x.who === "bo:" + p.bo.id)) && Array.isArray(x.replies)
+        ) || null
+      );
     };
+    /* the messages of the Inbox with this person (by: who sent one that left), then what was written here, a dry run */
+    const msgsOf = (K: App, p: Person, th: Thread | null) =>
+      [
+        ...messagesWith(K, K.idx(p)).map(m => ({
+          them: m.them,
+          by: m.dry ? "" : m.by,
+          t: m.text,
+          at: m.at || 0
+        })),
+        ...(th?.replies || [])
+          .filter(r => r?.text)
+          .map(r => ({ them: true, by: "", t: r.text, at: Date.parse(r.at || "") || 0 })),
+        ...(th ? (Array.isArray(th.dry) ? th.dry : []) : rec(K, p).sent).map(x => ({
+          them: false,
+          by: "",
+          t: typeof x === "string" ? x : x.t,
+          at: typeof x === "string" ? 0 : Date.parse(x.at || "") || 0
+        }))
+      ].sort((a, b) => a.at - b.at);
     function thread(K: App, p: Person, th: Thread, draft: string | null | undefined) {
       const f = K.esc(K.first(p)),
         q = th.seq || {},
         done = Math.max(0, Number(q.done) || 0),
-        dry = Array.isArray(th.dry) ? th.dry : [];
-      const msgs: { them?: boolean; t?: string; at?: string }[] = [
-        ...th.replies.filter(r => r?.text).map(r => ({ them: true, t: r.text, at: r.at })),
-        ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: typeof x === "string" ? undefined : x.at }))
-      ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+        msgs = msgsOf(K, p, th);
       const steps = Array.from(
         { length: done },
         (_, j) => `<span class="on" data-tip="Step ${j + 1}: done"><i>${K.ic("check")}</i></span>`
@@ -757,8 +734,10 @@ export function start() {
         msgs
           .map(m =>
             m.them
-              ? `<div class="o01pf-msg them">${K.av(p, 26)}<div><p>${K.esc(m.t)}</p><small>${K.esc(when(m.at))}</small></div></div>`
-              : `<div class="o01pf-msg me dry"><p>${K.esc(m.t)}</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}</small></div>`
+              ? `<div class="o01pf-msg them">${K.av(p, 26)}<div><p>${K.esc(m.t)}</p><small>${K.esc(dayTime(m.at))}</small></div></div>`
+              : m.by
+                ? `<div class="o01pf-msg me"><p>${K.esc(m.t)}</p><small>${K.esc(sentBy(m.by))}, ${K.esc(dayTime(m.at))}</small></div>`
+                : `<div class="o01pf-msg me dry"><p>${K.esc(m.t)}</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}</small></div>`
           )
           .join("") || `<div class="o01pf-empty">${K.ic("message-square-dashed")}<b>No message with ${f} yet</b></div>`
       }</div>
@@ -774,7 +753,7 @@ export function start() {
         sent = R0.sent.map((x: string | { t: string }) => (typeof x === "string" ? x : x.t));
       if (!canC(K, p))
         return `<div class="o01pf-empty" data-pf-dnc>${K.ic("ban")}<b>Do not contact</b><small>The CRM marks ${f} as "Do not contact". ${K.esc(APPBRAND.name)} offers no message, sequence or send for this person.</small></div>`;
-      const th = threadOf(p);
+      const th = threadOf(p) || (X.real && msgsOf(K, p, null).some(m => m.them || m.by) ? { replies: [] } : null);
       if (th)
         return thread(
           K,
@@ -939,70 +918,15 @@ export function start() {
       <div class="o01pf-bf">${f("Name", E(p.name || ns))}${f("Current title", E(pos.title || p.headline || ns))}${f("Company", E(pos.company || ns))}${f("Place", E(K.city(p) || p.location || ns))}${f("Languages", (p.languages || []).length ? (p.languages || []).length + " listed" : ns)}${f("Source", "CRM")}${f("Availability", K.esc(bo.availability != null && bo.availability !== "" ? String(bo.availability) : ns))}${f("Owner", K.esc(bo.owner?.name ? bo.owner.name : ns))}${f("Status in the CRM", K.esc(st))}</div>
       <div class="o01pf-lab"><b>History in the CRM</b></div>${hist}`;
     }
-    /* The team notes on a person live in the document ui.person, field notes, under the key the Person page uses (nkey there: in real mode
-     the CRM id or "id:<p.id>", else the place in K.P), each { t, at, by }; an entry under the plain p.id and the older notes kept on the
-     person (p.pf, rec().notes) are read too. by is a name, or { userId, email, name } of the person who wrote it. */
-    const UPN = () => {
-      const d: UpDoc = AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
-      d.notes = d.notes && typeof d.notes === "object" ? d.notes : {};
-      return d;
-    };
-    const nkey = (K: App, p: Person) =>
-      !data(K).real ? K.idx(p) : p.bo?.id ? p.bo.id : p.id != null && p.id !== "" ? "id:" + p.id : "place:" + K.idx(p);
-    const ini2 = (s: unknown) =>
-      String(s || "?")
-        .split(/[\s@._-]+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map(w => w[0].toUpperCase())
-        .join("") || "?";
-    const isMe = (by: NoteBy | null | undefined) => {
-      const m = AppStore?.me();
-      if (!m || !by || typeof by !== "object") return false;
-      return by.userId != null && m.userId != null
-        ? String(by.userId) === String(m.userId)
-        : !!by.email && !!m.email && String(by.email).toLowerCase() === String(m.email).toLowerCase();
-    };
-    const author = (n: Need, by: string | NoteBy | null | undefined) => {
-      if (by == null) return me(n);
-      if (typeof by === "string") {
-        const b = n.own.find(o => o.n === by);
-        return b || { n: by, i: ini2(by) };
-      }
-      if (isMe(by)) return me(n);
-      const mail = String(by.email || "").toLowerCase(),
-        team = (TEAM?.members || []).concat(n.own),
-        b = team.find(o => o && (by.name ? o.n === by.name : mail && String(o.email || "").toLowerCase() === mail));
-      const nm = b ? b.n : by.name || (mail ? mail.split("@")[0] : "A colleague");
-      return b ? { ...b, me: false } : { n: nm, i: ini2(nm) };
-    };
-    const notesOf = (K: App, X: Needs, p: Person) => {
-      const D = UPN().notes,
-        seen = new Set();
-      const out: { w: Member; t: string; at: string | undefined; d: string }[] = [];
-      [
-        ...(D[nkey(K, p)] || []),
-        ...(p.id != null && String(p.id) !== String(nkey(K, p)) ? D[p.id] || [] : []),
-        ...rec(K, p).notes
-      ].forEach((x: UpNote) => {
-        const t = typeof x === "string" ? x : x && (x.t || x.text);
-        if (!t) return;
-        const at = typeof x === "string" ? undefined : x.at,
-          k = t + "|" + (at || "");
-        if (seen.has(k)) return;
-        seen.add(k);
-        const by = x && typeof x === "object" ? x.by : null;
-        out.push({ w: author(X.open, by), t, at, d: at ? when(at) : "Just now" });
-      });
-      return out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
-    };
+    const teamNotes = (K: App, X: Needs, p: Person) =>
+      notesOf(K, p, !!X.real, [...X.open.own, ...(TEAM?.members || [])]);
     function notes(K: App, X: Needs, p: Person) {
       const i = K.idx(p),
         n = X.open,
         own = n.own,
         a = own[0],
         b = own[1] || own[0],
-        mine = notesOf(K, X, p);
+        mine = teamNotes(K, X, p);
       const base: [Member, string, string][] = X.real
         ? []
         : [
@@ -1018,7 +942,7 @@ export function start() {
           ? `<div class="o01pf-empty">${K.ic("sticky-note")}<b>No note yet</b><small>Notes typed here are seen by the team. Nothing is read from the CRM.</small></div>`
           : "";
       const all: [Member, string, string, boolean?][] = [
-        ...mine.map((x): [Member, string, string, boolean] => [x.w, x.t, x.d, true]),
+        ...mine.map((x): [Member, string, string, boolean] => [x.w, x.t, dayTime(x.at), true]),
         ...base
       ];
       return `<div class="o01pf-cmp note"><textarea data-pf-note rows="2" placeholder="Write a note for the team"></textarea><div class="o01pf-cmf"><small class="muted">${K.ic("users-round")}Seen by the ${K.esc(n.team)} team</small><span class="sp"></span><button class="btn sm pri" data-pf-addnote>${K.ic("plus")}Add the note</button></div></div>
@@ -1031,15 +955,15 @@ export function start() {
         th = threadOf(p),
         cnt: { [tab: string]: number } = th
           ? {
-              messages: th.replies.length + (Array.isArray(th.dry) ? th.dry.length : 0),
-              notes: notesOf(K, X, p).length + (X.real ? 0 : 2),
+              messages: msgsOf(K, p, th).length,
+              notes: teamNotes(K, X, p).length + (X.real ? 0 : 2),
               activity: 0
             }
           : X.real
-            ? { messages: rec(K, p).sent.length, notes: notesOf(K, X, p).length, activity: 0 }
+            ? { messages: msgsOf(K, p, null).length, notes: teamNotes(K, X, p).length, activity: 0 }
             : {
                 messages: s0 >= 3 ? 3 + rec(K, p).sent.length : s0 >= 2 ? 2 : rec(K, p).seq != null ? 1 : 0,
-                notes: 2 + notesOf(K, X, p).length,
+                notes: 2 + teamNotes(K, X, p).length,
                 activity: 0
               };
       const body =
@@ -1072,18 +996,18 @@ export function start() {
       rec(K, p, 1).act.unshift(a);
       put(K);
     };
-    function setStatus(K: App, p: Person, j: number) {
+    function setStatus(K: App, p: Person, j: number, reason?: Reason) {
       const i = K.idx(p),
         was = pst(K, p);
       const r = rec(K, p, 1);
+      O01NEEDPPL.set(p, j, reason);
+      r.out = false;
+      r.st = null;
       /* The keep or reject decision is also the person's own mark in K.D (kept, skipped), so the other screens read it. */
       if (j < 0) {
-        r.out = true;
         p.skipped = true;
         log(K, p, ["ban", "bad", "Out of this need", "By you", "Just now"]);
       } else {
-        r.out = false;
-        r.st = j;
         p.skipped = false;
         if (j >= 1 && !p.kept) {
           p.kept = true;
@@ -1111,7 +1035,7 @@ export function start() {
         K.toast(`${K.first(p)} selected for this need, with your reason`);
         again(K);
       } else {
-        setStatus(K, p, -1);
+        setStatus(K, p, -1, L.get());
         K.toast(`${K.first(p)} skipped, with your reason. Next person`);
         if (!move(K, 1)) again(K);
       }
@@ -1620,16 +1544,7 @@ export function start() {
               if (ta) ta.focus();
               return;
             }
-            const m = AppStore?.me(),
-              D = UPN().notes,
-              nk = nkey(K, p);
-            (D[nk] = Array.isArray(D[nk]) ? D[nk] : []).unshift({
-              t: v.slice(0, 2000),
-              at: now(),
-              by: m ? { userId: m.userId || null, email: m.email || null, name: m.name || null } : null
-            });
-            AppStore.save("ui.person");
-            AppStore.flush();
+            addNote(K, p, !!data(K).real, v);
             K.toast("Note added for the team");
             again(K);
             return;
