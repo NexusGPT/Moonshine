@@ -501,6 +501,8 @@ export interface Search {
   /* what the Searches page keeps with a search (screen-searches.ts model reads it back into a SearchRec) */
   text?: string;
   f?: Sched;
+  /** the criteria "Run now" sends for this search (O01PDL.body): a scheduled run asks the same */
+  ask?: { [part: string]: unknown };
   crit?: SearchCrit[];
   fields?: { [fieldId: string]: SearchFieldState };
   fieldsFound?: string[];

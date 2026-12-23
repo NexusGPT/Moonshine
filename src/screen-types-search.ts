@@ -13,6 +13,12 @@ export interface Sched {
   date?: string;
   /** the day of the month */
   dom?: number;
+  /** the week days an hourly or daily schedule keeps to, 0 = Monday; every day when absent */
+  only?: number[];
+  /** the first run, "2026-12-24T07:00" in the server's time; the repeats come after it */
+  first?: string;
+  /** "close": no run after the closing date of its need */
+  until?: "close";
 }
 
 /** One criterion of a search: what it keeps (inc) and leaves out (exc). */

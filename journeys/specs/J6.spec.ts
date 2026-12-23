@@ -471,6 +471,12 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
         { message: m + " (the search: Saturday 12:00)" }
       )
       .toMatch(/Saturday[^]*12:00|12:00[^]*Saturday/);
+    // the schedule the server runs it by, and what each run asks: words alone never run
+    const stored = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value,
+      search = (Array.isArray(stored) ? stored : stored.d).find(x => /Platform engineer, Payments/.test(x.name));
+    expect(search.f, m + " (the search holds its schedule)").toMatchObject({ at: "12:00" });
+    expect([...(search.f.days || []), ...(search.f.only || [])], m + " (Saturday)").toContain(5);
+    expect(search.ask, m + " (the search holds what its scheduled runs ask)").toBeTruthy();
     // the first search per source: the people search writes one run document; the CRM writes none (it is read from the CRM copy, server/app/schedule/searches.ts)
     await expect(
       page.locator("[data-s-frun]"),

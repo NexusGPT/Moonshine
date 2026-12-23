@@ -6,6 +6,8 @@
      The answer is the latest time of the schedule after since and at or before now, else null. The counts of
      "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
      search keeps its rhythm whatever day the timer reads it. An hourly search runs from the hour of at to 18:00.
+     only: the days an hourly or daily one keeps to. first: its first run, nothing before it. The screens list the same
+     times ahead (public/app/ui/need-dates.ts nextDates).
    stepDue(sequence, run, now, hours, counts?) -> index | null
      sequence is an item of x.sequences.list, run its record of one person (runs[<sequence>][<person>]). The next
      step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at
@@ -57,22 +59,33 @@ const daysBetween = (a: Date, b: Date) => Math.round((dayOf(b).getTime() - dayOf
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const valid = (d: unknown): d is Date => d instanceof Date && !Number.isNaN(d.getTime());
 
-/** The day of a "once" schedule: "2026-12-09", or the screen's "9 December" (this year of now). */
+/** The day of a "once" schedule or of a need's closing: "2026-12-09", "9 December 2027", or "9 December" (the year that puts it
+    within six months of now, as the screens write it). */
 function onceDay(date: unknown, now: Date) {
   const s = String(date ?? "").trim();
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
-  m = /^(\d{1,2})\s+([A-Za-z]+)/.exec(s);
+  m = /^(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?/.exec(s);
   if (!m) return null;
   const month = MONTHS.findIndex(x => x.startsWith(m[2].toLowerCase()) && m[2].length >= 3);
-  return month < 0 ? null : new Date(now.getFullYear(), month, +m[1]);
+  const ahead = month - now.getMonth(),
+    near = now.getFullYear() + (ahead > 6 ? -1 : ahead < -5 ? 1 : 0);
+  return month < 0 ? null : new Date(m[3] ? +m[3] : near, month, +m[1]);
 }
+/** Whether a need's closing day has passed; false for none. */
+export const closingPassed = (closes: unknown, now: Date) => {
+  const d = onceDay(closes, now);
+  return !!d && dayOf(now) > d;
+};
 
 export function searchDue(
   f: import("./stored-docs.ts").Schedule | null | undefined,
   { since, now, anchor }: { since?: Date | null; now?: Date; anchor?: Date | null } = {}
-) {
+): Date | null {
   if (!f || typeof f !== "object" || !valid(now)) return null;
+  const start = f.first ? new Date(f.first) : null;
+  if (valid(start) && !(valid(since) && since >= start))
+    return start > now ? null : (searchDue({ ...f, first: undefined }, { since: start, now, anchor }) ?? start);
   const t = hm(f.at);
   if (!t) return null;
   const from = valid(since) ? since : new Date(now.getTime() - DAY_MS);
@@ -90,7 +103,10 @@ export function searchDue(
   const n = Number.isInteger(f.n) && f.n >= 1 ? f.n : 1;
   const base = valid(anchor) ? anchor : EPOCH_MONDAY;
   let ok: (day: Date) => boolean;
-  if (f.rep === "day" || f.rep === "hour") ok = day => f.rep === "hour" || mod(daysBetween(base, day), n) === 0;
+  if (f.rep === "day" || f.rep === "hour")
+    ok = day =>
+      (!f.only || f.only.includes((day.getDay() + 6) % 7)) &&
+      (f.rep === "hour" || mod(daysBetween(base, day), n) === 0);
   else if (f.rep === "week") {
     if (!Array.isArray(f.days) || !f.days.length) return null;
     ok = day =>

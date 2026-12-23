@@ -151,6 +151,7 @@ import type {
   Search,
   ServicePerson
 } from "../../../src/screen-types.ts";
+import type { Sched } from "../../../src/screen-types-search.ts";
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
@@ -158,7 +159,7 @@ import { O01LOGO, O01ME, O01X } from "./data.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01READOF, O01SHEET } from "./screen.ts";
 import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
-import { dayAhead, dayNth, dayWords } from "./need-dates.ts";
+import { dayAhead, dayNth, dayWords, nextDates } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
 import { O01CRPOP } from "./screen-criteria.ts";
 import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.ts";
@@ -671,6 +672,7 @@ export function start() {
             src: [...S.src].join(" and ") || "LinkedIn",
             ic: "search",
             sched: sentence(),
+            f: schedNow(),
             found: 0,
             fresh: 0,
             state: now ? "Not run yet" : "Scheduled",
@@ -693,6 +695,9 @@ export function start() {
         if (di >= 0) X.searches[di] = it;
         else X.searches.push(it);
         S.dsig = null;
+        /* asked by its scheduled runs as the first run asks it: read once the search has its place in the list */
+        if (XR && S.srch)
+          Object.assign(it, { ask: reqOf(lcFields(S.srch).f, X.searches.indexOf(it), S.place || "").criteria });
         X.save("searches");
         S.madeAt = di >= 0 ? di : X.searches.length - 1;
         if (rd) X.save("needs");
@@ -1748,40 +1753,33 @@ export function start() {
       return k === 0 ? `Today, ${DN[d.getDay()]}` : k === 1 ? `Tomorrow, ${DN[d.getDay()]}` : DN[d.getDay()];
     }; /* the tile's calendar mark holds the month and the date */
     const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    function runs() {
-      const [hh, mm] = S.time.split(":").map(Number),
-        end = S.until === "close" && !(XR && !S.closes) ? (XR ? new Date(S.closes + "T23:59") : sampleClose()) : null,
-        now = new Date(),
-        first = S.first === "now" ? now : dayAhead(1, 7),
-        list = [first];
-      if (S.rep && S.days.size) {
-        const base = day(now),
-          mon = new Date(base);
-        mon.setDate(base.getDate() - ((base.getDay() + 6) % 7));
-        for (let i = 0, t = new Date(first); i < 3000 && list.length < 400; i++) {
-          if (S.unit === "hour") {
-            t = new Date(t.getTime() + S.n * 36e5);
-          } else {
-            const d = new Date(base);
-            d.setDate(base.getDate() + i + 1);
-            d.setHours(hh, mm, 0, 0);
-            t = d;
-            const k = i + 1,
-              wk = Math.floor((day(d).getTime() - mon.getTime()) / (7 * 864e5));
-            if (S.unit === "day" && k % S.n) continue;
-            if (S.unit === "week" && wk % S.n) continue;
-            if (
-              S.unit === "month" &&
-              (d.getDate() !== now.getDate() || ((d.getMonth() - now.getMonth() + 12) % 12) % S.n)
-            )
-              continue;
-          }
-          if (end && t > end) break;
-          if (S.unit !== "month" && !S.days.has(t.getDay())) continue;
-          if (t <= first) continue;
-          list.push(t);
-        }
+    /* the schedule set here, as the Searches screen and the server's searches job read it */
+    function schedNow(): Sched {
+      const tomorrow = dayAhead(1, 7),
+        now = S.first === "now";
+      if (!S.rep) {
+        const d = now ? new Date() : tomorrow;
+        return { rep: "once", n: 1, date: d.toLocaleDateString("en-CA"), at: hm(d) };
       }
+      const days = [...S.days].map(d => (d + 6) % 7).sort(),
+        some = S.unit !== "month" && days.length < 7,
+        week = S.unit === "week" || (S.unit === "day" && S.n === 1 && some);
+      return {
+        rep: week ? "week" : S.unit,
+        n: S.n,
+        at: S.unit === "hour" ? "07:00" : S.time,
+        ...(week ? { days } : some ? { only: days } : {}),
+        ...(S.unit === "month" ? { dom: new Date().getDate() } : {}),
+        ...(now ? {} : { first: `${tomorrow.toLocaleDateString("en-CA")}T07:00` }),
+        ...(S.until === "close" ? { until: "close" } : {})
+      };
+    }
+    function runs() {
+      const now = new Date(),
+        first = S.first === "now" ? now : dayAhead(1, 7),
+        close = XR ? S.closes && new Date(S.closes + "T23:59") : sampleClose(),
+        next = nextDates(schedNow(), 400, now).filter(t => t > first && !(S.until === "close" && close && t > close)),
+        list = [first, ...next].slice(0, 400);
       return { list, more: list.length };
     }
     const UNITL: { [unit: string]: string } = { hour: "hour", day: "day", week: "week", month: "month" };
@@ -1815,7 +1813,7 @@ export function start() {
               ? "every day"
               : "every day" + on
           : `every ${S.n > 1 ? S.n + " " : ""}${unitL(S.unit, S.n)}${S.unit === "month" ? "" : on}`;
-      return `${f}, then ${ev}${S.unit === "hour" ? "" : " at " + S.time}${S.until === "close" ? (XR ? (S.closes ? ", until " + cdate(S.closes) : ", until the closing date") : ", until " + dayWords(sampleClose())) : ""}`;
+      return `${f}, then ${ev}${S.unit === "hour" ? ", 07:00 to 18:00" : " at " + S.time}${S.until === "close" ? (XR ? (S.closes ? ", until " + cdate(S.closes) : ", until the closing date") : ", until " + dayWords(sampleClose())) : ""}`;
     }
 
     /* ---------------- pieces ---------------- */
@@ -4086,7 +4084,7 @@ export function start() {
           Object.assign(s, {
             runId: j.runId,
             run: { id: j.runId },
-            state: j.status === "done" ? "Done" : "Running",
+            state: j.status !== "done" ? "Running" : s.f && s.f.rep !== "once" ? "Scheduled" : "Done",
             found: (j.progress && +j.progress.found) || ppl.length,
             last: new Date().toISOString()
           });
@@ -4159,7 +4157,7 @@ export function start() {
             Object.assign(s, {
               runId: j.runId,
               run: { id: j.runId },
-              state: j.status === "done" ? "Done" : "Running",
+              state: j.status !== "done" ? "Running" : s.f && s.f.rep !== "once" ? "Scheduled" : "Done",
               found: (j.progress && +j.progress.found) || ppl.length,
               last: new Date().toISOString()
             });

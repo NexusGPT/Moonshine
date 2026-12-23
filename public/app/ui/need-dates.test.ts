@@ -4,8 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { searchDue } from "../../../server/app/schedule/when.ts";
-import { closesIn, dayNth, daysLeft, lastRunAt, nextDay, storedRun, timeWords } from "./need-dates.ts";
+import { closesIn, dayNth, daysLeft, lastRunAt, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import type { Search } from "../../../src/screen-types.ts";
+import type { Sched } from "../../../src/screen-types-search.ts";
+import type { Schedule } from "../../../server/app/schedule/stored-docs.ts";
 
 const NOW = new Date(2026, 11, 23, 15, 0);
 
@@ -91,4 +93,28 @@ test("no screen takes a fixed day for today", () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   for (const f of fs.readdirSync(dir).filter(f => /(?<!\.test)\.ts$/.test(f)))
     assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), /new Date\(20\d\d,/, f);
+});
+
+test("the runs the screens list are the runs the server makes", () => {
+  const made = new Date(2026, 11, 23, 10, 20),
+    all: (Sched & Schedule)[] = [
+      { rep: "week", n: 1, at: "07:00", days: [0, 1, 2, 3, 4] },
+      { rep: "week", n: 2, at: "12:00", days: [2, 6] },
+      { rep: "day", n: 1, at: "18:00" },
+      { rep: "day", n: 3, at: "07:00", only: [0, 2, 4] },
+      { rep: "hour", n: 4, at: "07:00", only: [0, 1, 2, 3, 4] },
+      { rep: "month", n: 1, at: "07:00", dom: 23 },
+      { rep: "week", n: 1, at: "07:00", days: [0], first: "2026-12-24T07:00" },
+      { rep: "hour", n: 5, at: "07:00", first: "2026-12-24T07:00" }
+    ];
+  for (const f of all) {
+    const ran: Date[] = [];
+    for (let t = +made, since = made; ran.length < 6; t += 30 * 6e4) {
+      const due = searchDue(f, { since, now: new Date(t), anchor: made });
+      if (!due) continue;
+      since = due;
+      ran.push(due);
+    }
+    assert.deepEqual(nextDates(f, 6, made, made).map(String), ran.map(String), JSON.stringify(f));
+  }
 });

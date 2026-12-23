@@ -19,26 +19,36 @@
    refuses for good (not-found, invalid) is dropped: the search is "Failed" for that time of its schedule, and the next time
    starts a new chain, never the same cursor again.
    x.searches is read and written as the page stores it, { v, d: [...] }, or as a bare list.
-   Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
+   Left as they are: a search with no schedule of a person, a paused or archived one, one whose need is closed, paused, filled or
+   gone, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
 
 import type { Database, Queryable } from "../db/database.ts";
-import type { SearchInput, SearchPage } from "../../connectors/contracts/people-search.ts";
-import type { SearchValue, Stored, StoredSearch } from "./stored-docs.ts";
+import type { Criteria, SearchInput, SearchPage } from "../../connectors/contracts/people-search.ts";
+import type { JobNeed, SearchValue, Stored, StoredSearch } from "./stored-docs.ts";
 /** The run a scheduled search writes: its id, its people and its time. */
 export type Saved = Awaited<ReturnType<typeof saveRun>>;
 import { faultOf } from "../db/database.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { SECTIONS } from "../../connectors/contracts/people-search.ts";
-import { personOf } from "../found/people-connector.ts";
+import {
+  type Door,
+  byCriteria,
+  hasCriteria,
+  isEmpty,
+  personOf,
+  queryOf,
+  searchPageOf
+} from "../found/people-connector.ts";
 import { claim, unclaim } from "../routes/v3/people-run.ts";
-import { searchDue } from "./when.ts";
+import { criteriaOf } from "../routes/v3/people-search.ts";
+import { closingPassed, searchDue } from "./when.ts";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.ts";
 
 export const KEY = "x.searches";
 export const RUN_PREFIX = "@server/people-run.";
 /** The list of searches of the stored value: the page's envelope { v, d } or a bare list. */
-const listOf: (v: Stored<StoredSearch[]> | null | undefined) => StoredSearch[] | null = v =>
+const listOf = <T>(v: Stored<T[]> | null | undefined): T[] | null =>
   Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray(v.d) ? v.d : null;
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
@@ -59,7 +69,7 @@ async function saveRun(
     input,
     got,
     now
-  }: { source: string; item: StoredSearch; input: SearchInput; got: SearchPage; now: Date }
+  }: { source: string; item: StoredSearch; input: SearchInput | Criteria; got: SearchPage; now: Date }
 ) {
   const id = randomUUID(),
     people = got.people.map(p => personOf(p, source)),
@@ -133,9 +143,40 @@ export function searchInput(item: Pick<StoredSearch, "fields" | "criteria">): Se
   return { sections, ...(keywords ? { keywords } : {}) };
 }
 
+/** What a scheduled run asks: the criteria "Run now" sends (ask), or the fields of a search saved before they were kept. Null when
+    there is nothing to search. */
+function askOf(item: StoredSearch, door: Door) {
+  type Part = { page?: string; exclude?: string[]; key: string };
+  if (item.ask) {
+    const { c } = criteriaOf({ criteria: item.ask });
+    if (byCriteria(door) ? !hasCriteria(c) : isEmpty(queryOf(c))) return null;
+    return { input: c, page: (part: Part) => searchPageOf(door, { criteria: c, ...part }) };
+  }
+  const input = searchInput(item);
+  return input && { input, page: (part: Part) => door.connector.search({ ...input, ...part }) };
+}
+
+/** Whether the search's need still wants people: not closed, paused, filled or gone, nor past its closing day when the schedule
+    ends there. A search of no need always does. */
+function needRuns(item: StoredSearch, needs: (JobNeed | null)[], now: Date) {
+  if (item.need == null) return true;
+  const n = needs[Number(item.need)];
+  return (
+    !!n &&
+    !/^(closed|paused|filled)/.test(n.state ?? "") &&
+    !(item.f?.until === "close" && closingPassed(n.closes, now))
+  );
+}
+
 /** The item's due time, or null. */
-export function dueOf(item: StoredSearch | null | undefined, now: Date, periodMinutes: number) {
-  if (!item || typeof item !== "object" || !item.f || item.paused) return null;
+export function dueOf(
+  item: StoredSearch | null | undefined,
+  now: Date,
+  periodMinutes: number,
+  needs: (JobNeed | null)[]
+) {
+  if (!item || typeof item !== "object" || !item.f || item.paused || item.archived || !needRuns(item, needs, now))
+    return null;
   if (/^\s*crm\s*$/i.test(String(item.src ?? ""))) return null;
   const ran = dateOf(item.ranAt),
     made = dateOf(item.at);
@@ -164,20 +205,23 @@ export async function runSearches({
   periodMinutes: number;
 }) {
   const read = async () => {
-    const doc = await readDoc(db, KEY);
-    return (doc && listOf(doc.value)) || [];
+    const [doc, needs] = await Promise.all([readDoc(db, KEY), readDoc(db, "x.needs")]);
+    return { list: listOf(doc?.value) || [], needs: listOf(needs?.value) || [] };
   };
+  const door = { name: peopleSearch.name ?? "people-search", label: peopleSearch.label, connector: peopleSearch };
   const failed: string[] = [];
   let none = 0,
     ran = 0;
-  for (const [i, item] of (await read()).entries()) {
-    const due = dueOf(item, now, periodMinutes);
+  const { list, needs } = await read();
+  for (const [i, item] of list.entries()) {
+    const due = dueOf(item, now, periodMinutes, needs);
     if (!due) continue;
-    const input = searchInput(item);
-    if (!input) {
+    const asks = askOf(item, door);
+    if (!asks) {
       none++;
       continue;
     }
+    const { input } = asks;
     const ck = chainKey(item),
       claimKey = `${ck}.asking`,
       holder = randomUUID();
@@ -185,12 +229,16 @@ export async function runSearches({
     if (!(await claim(db, claimKey, holder))) continue;
     try {
       /* that other run may have saved it since the list was read */
-      if (!(await read()).some(x => x && chainKey(x) === ck && +(dueOf(x, now, periodMinutes) ?? 0) === +due)) continue;
+      const again = await read();
+      if (!again.list.some(x => x && chainKey(x) === ck && +(dueOf(x, now, periodMinutes, again.needs) ?? 0) === +due))
+        continue;
       /* Go on where the last run stopped; a new chain (the first page) only when the criteria changed since. A cursor is kept
          when a page names no next (nothing more now may be more next time); a page number is never kept, since a connector may
          need its own memory, which a restart loses, to read it. */
       const chain = (await readDoc(db, ck))?.value || {},
-        held = Array.isArray(chain.held) ? chain.held : [];
+        last = item.run?.id ? (await readDoc(db, `${RUN_PREFIX}${item.run.id}`))?.value : null,
+        /* the people a person's own run already bought are not bought again */
+        held = [...new Set([...(chain.held ?? []), ...(last?.ids ?? [])])].slice(-HELD_MAX);
       const of = JSON.stringify(input),
         goOn = chain.of === of && typeof chain.next === "string" ? chain.next : null;
       const keep = (tx: Queryable, next: string | null, ids: string[]) =>
@@ -205,8 +253,7 @@ export async function runSearches({
           JOB_WRITER
         ]);
       try {
-        const got = await peopleSearch.search({
-          ...input,
+        const got = await asks.page({
           ...(goOn ? { page: goOn } : {}),
           ...(held.length ? { exclude: held } : {}),
           /* the same until this ask is saved, so a connector that takes a key pays once for an answer that was lost; made of all that is
@@ -219,7 +266,7 @@ export async function runSearches({
           ids = got.people.map(p => p.id);
         /* saved together, before the next search is asked: a stop of the server leaves all of it, or none and the same key to ask again with */
         await db.transaction(async tx => {
-          const run = await saveRun(tx, { source: peopleSearch.name ?? "people-search", item, input, got, now });
+          const run = await saveRun(tx, { source: door.name, item, input, got, now });
           await keep(tx, typeof got.next === "string" && got.next ? got.next : goOn, ids);
           await markRan(tx, ck, due, now, it => {
             const before = new Set(Array.isArray(it.ids) ? it.ids : []);

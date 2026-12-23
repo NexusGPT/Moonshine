@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.ts";
+import { closingPassed, searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.ts";
 
 import type { Schedule } from "./stored-docs.ts";
 const at = s => new Date(s); /* local time: the screens draw the schedule in the server's local time too */
@@ -184,4 +184,13 @@ test("a zone in words is its place", () => {
   assert.equal(zonePlace("Europe/Brussels"), "Brussels");
   assert.equal(zonePlace("America/Argentina/Buenos_Aires"), "Buenos Aires");
   assert.equal(zonePlace("UTC"), "UTC");
+});
+
+test("a closing day written without a year is the one near today", () => {
+  const now = new Date(2026, 11, 23, 15, 0);
+  assert.equal(closingPassed("2 January", now), false);
+  assert.equal(closingPassed("23 December", now), false);
+  assert.equal(closingPassed("22 December", now), true);
+  assert.equal(closingPassed("22 December 2027", now), false);
+  assert.equal(closingPassed("", now), false);
 });
