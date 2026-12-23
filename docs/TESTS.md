@@ -18,7 +18,7 @@ check-view-uses.mjs | green
 drive-ai-sample-line.mjs | todo: drive-ai-sample-line
 drive-brief-type.mjs | green
 drive-calib-one.mjs | todo: drive-calib-one
-drive-client-decides.mjs | green
+drive-client-decides.mjs | dropped: checked by J36 step 6 (the mark is kept on its own contact)
 drive-client-logos.mjs | green
 drive-client-records.mjs | green
 drive-client-review3.mjs | green
@@ -33,10 +33,10 @@ drive-connections.mjs | dropped: it checks the Connections cards of named provid
 drive-cost-line.mjs | dropped: it checks the credit lines of two named outside people searches (their prices and answer shapes), which the core does not name
 drive-crit-add.mjs | green
 drive-crit-clear.mjs | green
-drive-crit-redraft.mjs | green
+drive-crit-redraft.mjs | dropped: checked by J35 steps 3, 6 and 8
 drive-criteria-check.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
-drive-crm-write.mjs | green
+drive-crm-write.mjs | dropped: checked by J36 steps 7 to 10, and the write route by crm-write.test.mjs
 drive-dash-names.mjs | dropped: a name that may be cut carries its whole text in its tip, checked by J33 step 3; not carried over: measured layout (which names of 16 and 20 letters show whole at 1280 and 1440, the head's legend and switch, row heights, the room under a card)
 drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), J19 step 2 (split per need, expand), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (week and source split), J19 step 6 (edit mode, resize, remove) and J19 step 7 (add Reply rate, kept after reload)
 drive-empty-spacing.mjs | green
@@ -62,9 +62,9 @@ drive-job-width.mjs | green
 drive-labels-two.mjs | dropped: checked by J33 step 3 (a client nobody holds) and J33 step 4 (the group labels over the People columns), and by J32 step 1 (the foot of the Clients list when a page of it does not answer)
 drive-long-text.mjs | green
 drive-need-6a.mjs | dropped: checked by J21 step 1 (the four tabs, an empty need's three ways), J21 step 3 (the New client pop-up), J21 step 4 (the Searches tab), J21 step 5 (the funnel folds, a step filters People), J21 step 7 (the People tab) and J21 step 11 (the filled need) (journeys/specs/J21.spec.mjs)
-drive-need-added-person.mjs | green
+drive-need-added-person.mjs | dropped: checked by J37 step 1
 drive-need-card.mjs | green
-drive-need-close.mjs | green
+drive-need-close.mjs | dropped: closing, its outcome and note, two at once, Undo and Reopen are checked by J34 steps 1 to 4, and the stopped search by J34 step 8
 drive-need-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-need-crm-fold.mjs | todo: drive-need-crm-fold
 drive-need-doc.mjs | dropped: checked by J21 step 2, J21 step 8, J21 step 9 and J21 step 10 (journeys/specs/J21.spec.mjs: the need document, its criteria with weights that total 100, signed notes, a file added and opened in the viewer, a recording block from the slash menu)
@@ -75,19 +75,19 @@ drive-need-real-people.mjs | dropped: checked by J7 step 4 (journeys/specs/J7.sp
 drive-need-reasons.mjs | dropped: checked by J22 step 1 to J22 step 6 (the reason pop-up and its Save rule, Skip, a criterion as the reason, the side panel, the profile, the weights that keep 100)
 drive-need-search.mjs | green
 drive-need-starts.mjs | green
-drive-need-two-tabs.mjs | green
+drive-need-two-tabs.mjs | dropped: checked by J34 step 5 (an older tab never reopens a closed need)
 drive-need-way-close.mjs | green
 drive-need.mjs | dropped: checked by J7 step 4 (columns), J7 step 5 (funnel filter), J7 step 7 (next person) and J8 step 1 to J8 step 12 (hide and move columns, sort, groups, filters, search, empty state, views, set status, CSV)
 drive-needs-empty.mjs | green
 drive-needs-late-card.mjs | green
-drive-needs-requests.mjs | green
+drive-needs-requests.mjs | dropped: starting a need from a request is checked by J35 steps 4 and 5; the paging and the search by open-requests.test.mjs
 drive-newneed-addwin.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
-drive-newneed-autoread.mjs | green
+drive-newneed-autoread.mjs | dropped: checked by J35 steps 1 and 7
 drive-newneed-calib.mjs | dropped: checked by J6 step 5 (the choices at the end of a new need, Calibrate later), J1 step 6 (Calibrate later), and J13 step 1 to J13 step 3 (journeys/specs/J13.spec.mjs: two profiles side by side, the current assessment behind its switch, the pick and its reasons, the weights that move with no AI, What Moonshine learned and Use these weights, the choices kept in the need); its other steps measure a dock layout of the seed (640 px, rows under the dock) and ban the word CRM that the screens now say
 drive-newneed-jdbox.mjs | green
 drive-newneed-keywords.mjs | green
 drive-newneed-notext.mjs | green
-drive-newneed-reread.mjs | green
+drive-newneed-reread.mjs | dropped: checked by J35 steps 1 and 2
 drive-newneed.mjs | dropped: checked by J6 step 1 to J6 step 8 (journeys/specs/J6.spec.mjs: the client cards, a team and a CRM request, the job text with its tabs and name, the criteria with weights that total 100, the choices and Calibrate later, the sources and the runs with Saturday at 12:00, Create, Open the need) and J29 step 6 and J29 step 7 (the prompt and Boolean pop-ups of Or start over from); its other steps place the Criteria step against a drawing (design values 331, 411, 498), open a second app on localhost:5201, and run the first search on one named network only
 drive-no-sample.mjs | green
 drive-older-tab.mjs | dropped: its part A needs a second app that runs the code of before (OLD_BASE, commit ca6f9135) beside the new one on the same store, which this repository cannot start; its part B (the 426 answer of an older tab) is a step of that same comparison
