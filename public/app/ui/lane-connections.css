@@ -3488,6 +3488,117 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+/* one width through its steps */
+.ck-card:has(.ck-pick, .ck-good) {
+  width: 460px;
+}
+.ck-leads {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+/* a question first, its answers as tiles; then only the boxes that answer needs */
+.ck-pick p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.ck-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ck-tile {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.ck-tile svg {
+  width: 28px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 0;
+}
+.ck-tile path[fill="none"] {
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ck-tile:hover {
+  background: var(--inset);
+}
+.ck-tile[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.ck-tile:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-fields {
+  grid-template-columns: minmax(0, 1fr) 96px;
+}
+.ck-fields > * {
+  grid-column: 1 / -1;
+  align-content: start;
+}
+.ck-fields .ck-key {
+  min-width: 0;
+}
+.ck-fields > :has(+ .ck-beside) {
+  grid-column: 1;
+}
+.ck-fields > .ck-beside {
+  grid-column: 2;
+}
+.ck-first {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 8px;
+}
+.ck-first p {
+  margin: 0;
+  text-wrap: balance;
+  color: var(--sub);
+}
+.ck-first a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ck-actions {
+  display: flex;
+  gap: 8px;
+}
+.ck-good {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ck-good::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    var(--good)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.5 3.5L17 9'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
 .ck-cost {
   margin: 0;
   font-size: 12.5px;

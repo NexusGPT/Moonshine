@@ -9,7 +9,15 @@ The kind is off by default. `email: off` (also what a settings file without the 
 ## The connectors in this repository
 
 - `off`: sends no e-mail. send() throws `not-connected`; connect.test() answers connected. No key.
-- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It is written with `node:net` and `node:tls` only, and checks the server's certificate. Everything is typed in its Connect window on the Connections screen: the server, the port, the sender's address, the user when it is another one, and the password. They are kept sealed together.
+- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It is written with `node:net` and `node:tls` only, and checks the server's certificate. Its Connect window asks who the email is with, then only what is needed:
+
+  ![The three steps: pick the provider, type the address and the app password, send a test email](../assets/connectors/email-window.png)
+
+  - Gmail: the address and an app password. Google makes one only for an account with 2-step verification, and an organization can block them.
+  - Microsoft 365: the address and the password. Microsoft refuses them until an administrator turns on Authenticated SMTP for the mailbox.
+  - Another provider: the address, the password, the server, the port, and the user when it is not the address.
+
+  They are kept sealed together. Once connected, "Send me a test email" (`connect["send-test"]`) sends one e-mail from that address to itself.
 
   On a server set up without the screen, the password goes in `MOONSHINE_KEY_EMAIL_SMTP` and the rest under `connector_settings:` of the settings file:
 

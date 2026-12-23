@@ -50,6 +50,8 @@ for (const { kind, name, file } of windows)
         { name: "invented-other", label: "Another", loads: true, current: true }
       ]
     });
+    /* a window may ask one question first */
+    doc.querySelector<HTMLElement>("[data-ck-pick]")?.click();
     assert.equal(doc.querySelectorAll(".ck-test").length, 1);
     assert.equal(doc.querySelectorAll("[data-ck-service]").length, 2);
     assert.ok(el(doc, "[data-ck-leave]"));

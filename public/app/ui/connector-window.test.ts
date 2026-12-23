@@ -228,6 +228,24 @@ test("a kit that did not load is asked for again at the next press", async () =>
   }
 });
 
+test("the email window asks for no key of its own, before and after it is connected", async () => {
+  const smtp = { ...option("smtp"), needsKey: true };
+  for (const card of [
+    { state: "not connected", last4: null },
+    { state: "connected", last4: "····", account: "noor@example.com" }
+  ]) {
+    const w = await opened(
+      { kind: "email", name: "smtp", ...card },
+      { choices: { current: "smtp", file: "off", options: [option("off", true), smtp] } }
+    );
+    try {
+      assert.equal(w.doc.querySelector(".ck-key"), null, card.state);
+    } finally {
+      w.restore();
+    }
+  }
+});
+
 test("on the sample or an off service, the only real one opens at once", async () => {
   const mail = { current: "off", file: "off", options: [option("off", true), option("smtp")] };
   const w = await opened(
@@ -235,7 +253,8 @@ test("on the sample or an off service, the only real one opens at once", async (
     { choices: mail, leave: null }
   );
   try {
-    assert.ok(w.doc.querySelector('[data-ck-service="smtp"][aria-pressed="true"]'));
+    assert.ok(w.doc.querySelector("[data-ck-pick]"), "the email window asks its question");
+    assert.equal(w.doc.querySelector("[data-ck-service]"), null, "one service is no choice");
   } finally {
     w.restore();
   }

@@ -386,3 +386,12 @@ test("an off service in use still says what it does", async () => {
   );
   assert.match(el(doc, ".ck-card").textContent, /The app sends no email\./);
 });
+
+test('one service and "off" is no choice: no list of services', async () => {
+  const off = { name: "off", label: "Off", loads: true, current: true, idle: true };
+  const real = { name: "fixture", label: "The only one", loads: true, current: false };
+  const one = await render({}, { services: [off, real] });
+  assert.equal(one.doc.querySelectorAll("[data-ck-service]").length, 0);
+  const two = await render({}, { services: [off, real, { ...real, name: "second" }] });
+  assert.equal(two.doc.querySelectorAll("[data-ck-service]").length, 3);
+});

@@ -54,6 +54,8 @@ export type WindowAnswer = {
   /** whose account answered, after a test */
   account?: string;
   url?: string;
+  /** the address a test e-mail went to */
+  to?: string;
   on?: boolean;
   locked?: boolean;
   error?: { message?: string };
@@ -67,10 +69,15 @@ export type WindowField = {
   /** what the box holds when the window opens */
   value?: string;
   optional?: boolean;
+  /** drawn on the line of the box before it */
+  beside?: boolean;
   help?: WindowHelp;
 };
-/** "Where do I find this?": what to do on the service's own page, and its address. */
-export type WindowHelp = { words: string; url?: string };
+/** "Where do I find this?": what to do on the service's own page, and its address. With action, the words and a button to that
+    page stand above the box, for what a person has to do first. */
+export type WindowHelp = { words: string; url?: string; action?: string };
+/** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
+export type WindowLogo = { box: string; paths?: string[][]; line?: string };
 export type WindowKit = {
   frame: (given: { title: string; brand?: { colour?: string }; onClose?: () => void }) => {
     el: HTMLElement;
@@ -80,20 +87,39 @@ export type WindowKit = {
   keyBox: (given: { label: string; last4?: string; help?: WindowHelp }) => { el: HTMLElement; value: () => string };
   fields: (
     list: WindowField[],
-    given?: { last4?: string }
-  ) => { el: HTMLElement; values: () => Record<string, string>; typed: () => boolean; missing: () => string | null };
+    given?: { last4?: string; fresh?: boolean }
+  ) => {
+    el: HTMLElement;
+    focus: () => void;
+    values: () => Record<string, string>;
+    typed: () => boolean;
+    missing: () => string | null;
+  };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
-  stateLine: (state?: string, words?: string) => { el: HTMLElement; set: (state: string, words?: string) => void };
+  stateLine: (
+    state?: string,
+    words?: string
+  ) => { el: HTMLElement; set: (state: string, words?: string) => void; say: (words: string, good?: boolean) => void };
   cost: (text: string) => { el: HTMLElement };
+  pick: <O extends { label: string; logo: WindowLogo }>(
+    question: string,
+    options: O[],
+    onPick: (o: O) => void
+  ) => { el: HTMLElement };
+  action: (text: string, onPress: () => unknown, leads?: boolean) => { el: HTMLElement };
+  row: (...els: HTMLElement[]) => { el: HTMLElement };
+  good: (text: string) => { el: HTMLElement };
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: { state?: string; last4?: string };
+  state: { state?: string; last4?: string; reason?: string; account?: string };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */
   mayType?: boolean;
+  /** set up already, here or on the server: it can be tested as it is */
+  kept?: boolean;
   done: (answer: { result: "connected" } | { result: "closed" } | { result: "failed"; reason: string }) => void;
 };
 /** The default export of a connector's connect-window.js. */

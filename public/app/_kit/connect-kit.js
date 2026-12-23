@@ -17,6 +17,9 @@
                                         opens it with connectors/_lib/packed-key.ts
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
                                         "Cancel" when the test failed; Enter in a box presses it. -> { el }
+     pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed
+     action(text, onPress), row(...els), good(text)
+                                        a second button; buttons side by side; what works now, with a tick
      stateLine(state, words?)           the connector's state in words. -> { el, set(state, words?) }
    Text is set with textContent only: no connector text is read as HTML. */
 /**
@@ -25,10 +28,11 @@
  * @typedef {{ colour?: string }} Brand
  * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean,
  *   keyed?: boolean }} Service
- * @typedef {{ words: string, url?: string }} Help
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowHelp} Help
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowLogo} Logo
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowField} Field
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowAnswer} Answer
- * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null }, brand?: Brand,
+ * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null, account?: string | null }, brand?: Brand,
  *   done?: (answer: { result?: string, reason?: string }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
@@ -67,9 +71,34 @@
     el("button", { type: "button", ...attrs, onclick: press });
   const pack = (/** @type {string[]} */ values) => values.map(v => encodeURIComponent(v)).join("|");
 
+  /** A logo from its paths; never from a connector's HTML. @param {Logo} logo */
+  const logoOf = logo => {
+    const NS = "http://www.w3.org/2000/svg",
+      svg = doc().createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", logo.box);
+    svg.setAttribute("aria-hidden", "true");
+    for (const [fill, d] of logo.paths ?? [["none", logo.line ?? ""]]) {
+      const p = doc().createElementNS(NS, "path");
+      p.setAttribute("fill", fill);
+      p.setAttribute("d", d);
+      svg.append(p);
+    }
+    return svg;
+  };
+
+  /** What to do first at the service, above its box, with the page to do it on. @param {Help | undefined} help */
+  const firstOf = help =>
+    help?.action && help.url
+      ? el(
+          "div",
+          { class: "ck-first" },
+          el("p", { text: help.words }),
+          el("a", { class: "ck-plain", href: help.url, target: "_blank", rel: "noopener", text: help.action })
+        )
+      : null;
   /** "Where do I find this?", under a box. @param {Help | undefined} help */
   const helpOf = help =>
-    help
+    help && !help.action
       ? el(
           "details",
           { class: "ck-help" },
@@ -103,7 +132,8 @@
     /** @type {HTMLElement | null} */
     let list = null;
     function services() {
-      if (others.length < 2) return null;
+      /* one service and "off" is no choice: "Stop using it" switches it off */
+      if (others.length < 2 || (ctx.name !== "off" && others.filter(s => s.name !== "off").length < 2)) return null;
       return el(
         "div",
         { class: "ck-services", role: "group", "aria-label": "Service" },
@@ -165,7 +195,7 @@
       const onKey = (/** @type {KeyboardEvent} */ e) => {
         if (e.key === "Escape") return close();
         if (e.key !== "Tab") return;
-        const stops = [...card.querySelectorAll("button, input, summary, details[open] a")].filter(
+        const stops = [...card.querySelectorAll("button, input, summary, .ck-first a, details[open] a")].filter(
           n => !n.hasAttribute("disabled")
         );
         const at = doc().activeElement,
@@ -242,8 +272,9 @@
       return { el: wrap, value: () => input.value };
     }
 
-    /** @param {Field[]} list @param {{ last4?: string | null }} [opts] */
-    function fields(list, { last4 } = {}) {
+    /** fresh: new values only, whatever is set up already.
+     * @param {Field[]} list @param {{ last4?: string | null, fresh?: boolean }} [opts] */
+    function fields(list, { last4, fresh } = {}) {
       const inputs = list.map(f =>
         el("input", {
           class: "ck-key",
@@ -257,7 +288,7 @@
       );
       /* a service already set up, here or on the server: its values are not shown, and no usual value stands in for them, or a
          new key would go to an address nobody typed */
-      const kept = !!last4 || !!mine?.keyed;
+      const kept = !fresh && (!!last4 || !!mine?.keyed);
       const usual = (/** @type {Field} */ f) => (kept ? "" : f.value || "");
       list.forEach((f, i) => {
         inputs[i].value = usual(f);
@@ -268,7 +299,8 @@
         ...list.map((f, i) =>
           el(
             "div",
-            { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
+            { class: f.beside ? "ck-keybox ck-beside" : "ck-keybox", style: { display: "grid", gap: "4px" } },
+            firstOf(f.help),
             el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: f.label }), inputs[i]),
             helpOf(f.help)
           )
@@ -287,6 +319,7 @@
       const typed = () => mayType && list.some((f, i) => at(i) !== usual(f));
       return {
         el: wrap,
+        focus: () => (inputs.find(n => !n.value) ?? inputs[0]).focus(),
         typed,
         values: () => Object.fromEntries(list.map((f, i) => [f.name, at(i)])),
         /** The first box still to fill, in words; null when none is, or when the kept key is the one to test. */
@@ -336,13 +369,18 @@
       };
       if (!resting || state === "missing")
         set(state || "not-connected", words ?? (state === "failed" ? ctx.state?.reason || undefined : undefined));
-      return { el: n, set };
+      /** Words as they are, good or not. @param {string} words @param {boolean} [good] */
+      const say = (words, good) => {
+        n.dataset.state = good === undefined ? "" : good ? "connected" : "failed";
+        n.textContent = words;
+      };
+      return { el: n, set, say };
     }
 
     /** A connector may say that it needs a key while its window draws no box for one (docs/guides/write-a-connector.md): the box is
         drawn here, and its key goes with the test. */
     function askKey() {
-      if (!mine?.needsKey || !inside || inside.querySelector("input")) return;
+      if (!mine?.needsKey || !inside || inside.querySelector("input, [data-ck-pick], .ck-good")) return;
       const box = keyBox({ last4: ctx.state?.last4 });
       asked = box.value;
       inside.prepend(box.el);
@@ -367,6 +405,31 @@
     /** What a use of the service costs, above its button. @param {string} text */
     const cost = text => ({ el: el("p", { class: "ck-cost", text }) });
 
+    /** @template {{ label: string, logo: Logo }} O @param {string} question @param {O[]} options @param {(o: O) => void} onPick */
+    function pick(question, options, onPick) {
+      const tiles = options.map(o => {
+        const b = button({ class: "ck-tile", "data-ck-pick": "", "aria-pressed": "false" }, () => {
+          for (const t of tiles) t.setAttribute("aria-pressed", String(t === b));
+          onPick(o);
+        });
+        b.append(logoOf(o.logo), el("span", { text: o.label }));
+        return b;
+      });
+      const box = el("div", { class: "ck-tiles", role: "group", "aria-label": question }, ...tiles);
+      return { el: el("div", { class: "ck-pick" }, el("p", { text: question }), box) };
+    }
+    /** @param {string} text @param {() => unknown} onPress @param {boolean} [leads] the black one */
+    const action = (text, onPress, leads) => {
+      const b = button({ class: leads ? "ck-plain ck-leads" : "ck-plain", text }, async () => {
+        b.disabled = true;
+        await onPress();
+        b.disabled = false;
+      });
+      return { el: b };
+    };
+    const row = (/** @type {HTMLElement[]} */ ...els) => ({ el: el("div", { class: "ck-actions" }, ...els) });
+    const good = (/** @type {string} */ text) => ({ el: el("p", { class: "ck-good", role: "status", text }) });
+
     /** The window's own calls. @param {string} p @param {{ key?: unknown }} [given] @returns {Promise<Answer>} */
     async function call(p, given) {
       const body = p === "test" && asked() ? { key: asked(), ...given } : given;
@@ -383,7 +446,7 @@
       }
       return answer;
     }
-    return { frame, keyBox, fields, pack, testButton, stateLine, cost, call, askKey };
+    return { frame, keyBox, fields, pack, testButton, stateLine, cost, pick, action, row, good, call, askKey };
   }
 
   /** @param {{ default(api: object, ctx: object): unknown }} windowModule @param {OpenCtx} ctx */
@@ -419,14 +482,15 @@
       brand: ctx.brand || {},
       call: calls,
       done,
-      mayType
+      mayType,
+      kept: !!ctx.state?.last4 || !!ctx.services?.find(s => s.name === ctx.name)?.keyed
     });
     askKey();
     /* a window with nothing to fill and no button of its own waits for a pick: the first other service */
     const empty = [...doc().querySelectorAll("[data-ck-veil] input")].find(i => "value" in i && !i.value);
     const first =
       empty ??
-      doc().querySelector("[data-ck-veil] input, [data-ck-veil] .ck-test") ??
+      doc().querySelector("[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test") ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
       doc().querySelector("[data-ck-veil] .ck-close");
     if (first && "focus" in first && typeof first.focus === "function") first.focus();

@@ -3,7 +3,7 @@
    nothing leaves the process.
 
    mountWindow(file, { state, answers, kind?, name? }) ->
-     { text(), keyBoxes, typeKey(value), type({ field: value }), pressTest(), close(), calls: [[path, body]], urls: [url], done: [answer], doc } */
+     { text(), keyBoxes, typeKey(value), type({ field: value }), press(words), pressTest(), close(), calls: [[path, body]], urls: [url], done: [answer], doc } */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,7 +21,7 @@ export async function mountWindow(
     kind = "typing-suggestions",
     name = path.basename(path.dirname(file))
   }: {
-    state?: { state?: string; last4?: string };
+    state?: { state?: string; last4?: string; account?: string; reason?: string };
     answers?: { [name: string]: unknown };
     kind?: string;
     name?: string;
@@ -64,6 +64,13 @@ export async function mountWindow(
     /* a window of several boxes: each value in the box of its name */
     type: (values: { [field: string]: string }) => {
       for (const [field, v] of Object.entries(values)) input(doc, `[data-ck-field="${field}"]`).value = v;
+    },
+    /* a button or a link of the window, by its words */
+    press: async (words: string) => {
+      const b = [...doc.querySelectorAll<HTMLElement>(".ck-card button")].find(n => n.textContent === words);
+      if (!b) throw new Error(`the window draws no ${words} button`);
+      b.click();
+      for (let i = 0; i < 5; i++) await settle();
     },
     pressTest: async () => {
       el(doc, ".ck-test").click();

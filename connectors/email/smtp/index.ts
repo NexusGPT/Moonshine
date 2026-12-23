@@ -5,6 +5,7 @@
      send({ to, subject, text })  -> { id }   one e-mail of plain text from the settings' from address
      connect.test({ key? })       -> { state: "connected", account: the sender } when the server signs the user in, or
                                      { state: "failed", reason }
+     connect["send-test"]({ key? }) -> { to: the sender }   one e-mail from the sender's address to itself
    Everything is typed in its Connect window and kept sealed as one key: the server, the port, the user, the password and the
    sender (_lib/packed-key.ts). A password alone (typed before the window asked for the rest, or set as
    MOONSHINE_KEY_EMAIL_SMTP) goes with the settings file's own values (connector_settings.email.smtp, never a secret):
@@ -68,6 +69,14 @@ export default function create({ own = {}, key = null, ca = null }: Given & { ca
             reason: e instanceof ConnectorError ? e.message : "the mail server could not be reached"
           };
         }
+      },
+      /** One e-mail from the sender's address to itself, so the person sees it arrive. */
+      async "send-test"({ key: typed }: { key?: string } = {}) {
+        const c = conn(typed);
+        if ("reason" in c) throw new ConnectorError("not-connected", c.reason);
+        const text = "Your email is connected. Invitations to your team now leave from this address.";
+        await sendMail({ ...c, ca }, { from: c.from, to: c.from, subject: "Your email is connected", text });
+        return { to: c.from };
       }
     },
     async send(input: unknown) {

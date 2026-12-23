@@ -9,7 +9,7 @@ export type KitAnswer = { result?: string; reason?: string } | undefined;
 export type KitWindow = {
   kind: string;
   name: string;
-  state: { state: string; last4: string | null; reason?: string | null };
+  state: { state: string; last4: string | null; reason?: string | null; account?: string | null };
   brand: unknown;
   services?: (Option & { current: boolean })[];
   pick?: (name: string) => void;
@@ -91,7 +91,9 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
     const frame = kit.open(mod, {
       kind: card.kind,
       name,
-      state: inUse ? { state, last4: card.last4, reason: card.reason } : { state: "not-connected", last4: null },
+      state: inUse
+        ? { state, last4: card.last4, reason: card.reason, account: card.account }
+        : { state: "not-connected", last4: null },
       brand: d.brand,
       services: d.choices?.options.map(o => ({
         ...o,

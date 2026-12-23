@@ -11,6 +11,7 @@ import create from "./index.ts";
 import { startStandIn } from "./stand-in.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/email.ts";
+import { el } from "../../../server/page-of.ts";
 import { mountWindow } from "../../typing-suggestions/window-harness.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -158,13 +159,18 @@ test("smtp: pointed at another host, the test guard refuses the connection and t
 });
 
 /* what the window posts for the values typed in it */
-async function typedIn(values: { [field: string]: string }) {
-  const w = await mountWindow(path.join(here, "connect-window.js"), {
+const mount = (state: object = { state: "waits for its key" }, answers: { [path: string]: unknown } = {}) =>
+  mountWindow(path.join(here, "connect-window.js"), {
     kind: "email",
     name: "smtp",
-    state: { state: "waits for its key" },
-    answers: { test: { state: "connected" } }
+    state,
+    answers: { test: { state: "connected", account: USER }, ...answers }
   });
+const boxes = (w: Awaited<ReturnType<typeof mount>>) =>
+  [...w.doc.querySelectorAll("[data-ck-field]")].map(n => n.getAttribute("data-ck-field"));
+async function typedIn(values: { [field: string]: string }, provider = "Another provider") {
+  const w = await mount();
+  await w.press(provider);
   w.type(values);
   await w.pressTest();
   return w;
@@ -176,9 +182,8 @@ const keyOf = (w: Awaited<ReturnType<typeof typedIn>>) => {
 };
 
 test("smtp: everything typed in the window is enough, with nothing in the settings file: it signs in, sends, and says as whom", async () => {
-  const w = await typedIn({ server: "127.0.0.1", port: String(starttls.port), password: PASSWORD, sender: USER });
+  const w = await typedIn({ server: "127.0.0.1", port: String(starttls.port), password: PASSWORD, address: USER });
   const key = keyOf(w);
-  assert.deepEqual(w.done, [{ result: "connected" }]);
   assert.deepEqual(w.urls, ["/api/v3/connections/email/smtp/test"]);
   assert.deepEqual(await create({ ca: starttls.ca }).connect.test({ key }), { state: "connected", account: USER });
   const sent = starttls.received.length;
@@ -197,7 +202,7 @@ test("smtp: a password with a bar, a percent, an accent and spaces, at its ends 
         port: String(server.port),
         user: "mail user|1",
         password: hard,
-        sender: USER
+        address: USER
       })
     );
     assert.equal((await create({ ca: server.ca }).connect.test({ key })).state, "connected");
@@ -216,12 +221,103 @@ test("smtp: a password alone, kept before this window asked for more, still work
 
 test("smtp: the window names the value that is missing, and asks the server nothing", async () => {
   const none = await typedIn({});
-  assert.match(none.text() ?? "", /Type the mail server, such as smtp\.example\.com\./);
-  const second = await typedIn({ server: "mail.example.com" });
-  assert.match(second.text() ?? "", /Type the sender's address, such as recruiting@example\.com\./);
-  const last = await typedIn({ server: "mail.example.com", sender: USER });
-  assert.match(last.text() ?? "", /Type the password\./);
-  assert.deepEqual([none.calls, last.calls], [[], []]);
+  assert.match(none.text() ?? "", /Type the email address, such as you@example\.com\./);
+  const second = await typedIn({ address: USER, password: "x" });
+  assert.match(second.text() ?? "", /Type the mail server, such as smtp\.example\.com\./);
+  assert.deepEqual([none.calls, second.calls], [[], []]);
+});
+
+test("smtp: the window first asks who the email is with, and nothing else", async () => {
+  const w = await mount();
+  assert.match(w.text() ?? "", /Who is your email with\?/);
+  assert.deepEqual(boxes(w), []);
+  assert.equal(w.doc.querySelectorAll(".ck-test").length, 0);
+});
+
+test("smtp: with Gmail, an address and an app password are all it asks; the server and the port are filled in", async () => {
+  const w = await mount();
+  await w.press("Gmail");
+  assert.deepEqual(boxes(w), ["address", "password"]);
+  const page = [...w.doc.querySelectorAll("a")].map(a => a.getAttribute("href"));
+  assert.deepEqual(page, ["https://myaccount.google.com/apppasswords"]);
+  w.type({ address: USER, password: "abcd efgh ijkl mnop" });
+  await w.pressTest();
+  assert.deepEqual(keyOf(w).split("|").map(decodeURIComponent), [
+    "smtp.gmail.com",
+    "465",
+    "",
+    "abcdefghijklmnop",
+    USER
+  ]);
+});
+
+test("smtp: the address typed stays when another provider is picked", async () => {
+  const w = await mount();
+  await w.press("Gmail");
+  w.type({ address: USER });
+  await w.press("Microsoft 365");
+  w.type({ password: "x" });
+  await w.pressTest();
+  assert.deepEqual(keyOf(w).split("|").map(decodeURIComponent), ["smtp.office365.com", "587", "", "x", USER]);
+});
+
+test("smtp: a sign-in Google refuses says what to do about it", async () => {
+  const refused = { state: "failed", reason: "the mail server refused the user and the password (535)" };
+  const w = await mount(undefined, { test: refused });
+  await w.press("Gmail");
+  w.type({ address: USER, password: "my usual password" });
+  await w.pressTest();
+  assert.match(el(w.doc, ".ck-state").textContent, /^Google refused it: paste an app password, not your usual one/);
+  assert.equal(el(w.doc, ".ck-test").textContent, "Try again");
+  await w.press("Another provider");
+  assert.equal(el(w.doc, ".ck-test").textContent, "Connect", "another provider is a new start");
+});
+
+test("smtp: once connected, it says which address is used, sends a test to it, and Done closes the window", async () => {
+  const w = await mount(undefined, { "send-test": { to: USER } });
+  await w.press("Gmail");
+  w.type({ address: USER, password: "x" });
+  await w.pressTest();
+  assert.match(w.text() ?? "", new RegExp(`Invitations now leave from ${USER}`));
+  assert.deepEqual(boxes(w), []);
+  await w.press("Send me a test email");
+  assert.match(w.text() ?? "", new RegExp(`Sent to ${USER}`));
+  assert.deepEqual(w.calls.at(-1), ["send-test", {}]);
+  await w.press("Done");
+  assert.deepEqual(w.done, [{ result: "connected" }]);
+});
+
+test("smtp: a test email that does not leave says why", async () => {
+  const w = await mount(
+    { state: "connected", last4: "····", account: USER },
+    { "send-test": { error: { message: "the mail server refused the sender (550)" } } }
+  );
+  await w.press("Send me a test email");
+  assert.match(w.text() ?? "", /The email was not sent: the mail server refused the sender \(550\)\./);
+});
+
+test("smtp: opened again, it shows the address in use, and changes it on demand", async () => {
+  const w = await mount({ state: "connected", last4: "····", account: USER });
+  assert.match(w.text() ?? "", new RegExp(`Invitations leave from ${USER}`));
+  await w.press("Use another address");
+  assert.match(w.text() ?? "", /Who is your email with\?/);
+  assert.equal(w.doc.querySelector(".ck-test"), null, "nothing to connect before a provider is picked");
+});
+
+test("smtp: a connection that failed can be tried again as it is, or set up anew", async () => {
+  const w = await mount({ state: "failed", last4: "····", reason: "the mail server did not answer in time" });
+  assert.match(w.text() ?? "", /the mail server did not answer in time/);
+  await w.pressTest();
+  assert.deepEqual(w.calls, [["test", {}]]);
+});
+
+test("smtp: the test email goes from the address in use to itself", async () => {
+  const key = ["127.0.0.1", String(starttls.port), "", PASSWORD, USER].map(encodeURIComponent).join("|");
+  const connect = create({ key, ca: starttls.ca }).connect;
+  assert.deepEqual(await connect["send-test"](), { to: USER });
+  const got = starttls.received.at(-1);
+  assert.deepEqual([got.from, got.to], [USER, USER]);
+  await assert.rejects(async () => create({}).connect["send-test"](), { code: "not-connected" });
 });
 
 test("smtp: a value that cannot work is said in words, never with the value", async () => {
