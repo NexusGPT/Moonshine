@@ -1,6 +1,5 @@
 /* The Connect window of the HubSpot CRM, built from the kit only (public/app/_kit/connect-kit.js).
-   With no key the connector answers from its recorded invented replies; a key is the access token of a HubSpot private app,
-   tested with one read of a contact. ctx: { state, brand, call(path, body), done(answer) }. */
+   The key is the access token of a HubSpot private app, tested with one read of a contact. ctx: { state, brand, call(path, body), done(answer) }. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
@@ -9,9 +8,12 @@ export default function mount(kit, ctx) {
     onClose: () => ctx.done({ result: "closed" })
   });
   const words = document.createElement("p");
-  words.textContent =
-    "Without a key, HubSpot answers from recorded invented replies and nothing leaves this machine. Type the access token of a HubSpot private app with read scopes to use your HubSpot.";
-  const key = kit.keyBox({ label: "Private app access token", last4: ctx.state.last4 });
+  words.textContent = "Reads the contacts, companies and deals of your HubSpot.";
+  const key = kit.keyBox({
+    label: "Private app access token",
+    last4: ctx.state.last4,
+    help: { words: "In HubSpot, a private app that may read contacts, companies and deals has an access token." }
+  });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");

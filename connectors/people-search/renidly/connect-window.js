@@ -12,6 +12,7 @@ export default function mount(kit, ctx) {
     onClose: () => ctx.done(failed ? { result: "failed", reason: failed } : { result: "closed" })
   });
   const key = kit.keyBox({ label: "Renidly key", last4: ctx.state.last4 });
+  const cost = kit.cost("Each page of a search costs 1 credit, up to 50 people, and so does a full profile.");
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");
@@ -22,6 +23,6 @@ export default function mount(kit, ctx) {
       frame.close();
     } else failed = r.reason || "the test failed";
   });
-  frame.body.append(key.el, test.el, line.el);
+  frame.body.append(key.el, cost.el, test.el, line.el);
   return frame;
 }

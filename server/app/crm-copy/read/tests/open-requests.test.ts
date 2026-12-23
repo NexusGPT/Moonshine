@@ -17,7 +17,6 @@ import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } 
 import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-process.env.APP_PDL_LIVE_FILE = "/nonexistent/switch";
 process.env.APP_PDL_KEY_FILE = "/nonexistent/pdl";
 {
   const realFetch = globalThis.fetch;

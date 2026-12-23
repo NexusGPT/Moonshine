@@ -22,14 +22,14 @@ function failFor(status: number, what: string) {
   if (status === 429)
     return new ConnectorError(
       "rate-limited",
-      `the chat service asks to wait before the next call (${what}: ${status})`
+      `the AI service asks to wait, or the account has no credit left (${what}: ${status})`
     );
   if (status === 401 || status === 403)
-    return new ConnectorError("refused", `the chat service refused the key (${what}: ${status})`);
-  if (status >= 500) return new ConnectorError("unavailable", `the chat service did not answer (${what}: ${status})`);
+    return new ConnectorError("refused", `the AI service refused the key (${what}: ${status})`);
+  if (status >= 500) return new ConnectorError("unavailable", `the AI service did not answer (${what}: ${status})`);
   return new ConnectorError(
     "refused",
-    `the chat service refused the request: check the model and the address (${what}: ${status})`
+    `the AI service refused the request: check the model and the address (${what}: ${status})`
   );
 }
 
@@ -61,8 +61,8 @@ export function httpChat({
       throw new ConnectorError(
         "unavailable",
         late
-          ? `the chat service gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds (${what})`
-          : `the chat service could not be reached (${what})`
+          ? `the AI service gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds (${what})`
+          : `the AI service could not be reached (${what})`
       );
     }
     if (!r.ok) {
@@ -72,7 +72,7 @@ export function httpChat({
     try {
       return await r.json();
     } catch {
-      throw new ConnectorError("invalid", `the chat service answered something that is not JSON (${what})`);
+      throw new ConnectorError("invalid", `the AI service answered something that is not JSON (${what})`);
     }
   }
   return {
@@ -80,7 +80,7 @@ export function httpChat({
       const b = await call("POST", "/chat/completions", { model, messages }, "chat");
       const content = b?.choices?.[0]?.message?.content;
       if (typeof content !== "string")
-        throw new ConnectorError("invalid", "the chat service answered no message text (chat)");
+        throw new ConnectorError("invalid", "the AI service answered no message text (chat)");
       return { content };
     },
     async models() {

@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
+import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { scratch } from "../../../server/app/found/_harness.ts";
 import { ApiError } from "../../../server/app/router.ts";
@@ -55,7 +55,6 @@ const prism = (extra = {}) =>
       [KEY_VAR]: KEY,
       [BASE_VAR]: S.base,
       [KEY_FILE_VAR]: path("./no-such-prism-key-file"),
-      [LIVE_VAR]: "1",
       ...extra
     }
   });

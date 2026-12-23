@@ -4,13 +4,13 @@
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
-    title: "Messaging: dry run",
+    title: "Practice mode",
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
   const words = frame.el.ownerDocument.createElement("p");
   words.textContent =
-    "Every message, invitation, InMail and mail is kept as a dry run: nothing leaves this app. No key is needed.";
+    "Every message, invitation and email is kept in the app and nothing is sent, so you can try it all safely.";
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");

@@ -170,9 +170,11 @@ test("live path, against a stand-in on 127.0.0.1: the tool route, the ids and th
 test("live path: a key typed in the Connect window wins over the environment's", async () => {
   const s = await standIn();
   try {
-    const c = create({ env: s.env });
-    assert.deepEqual(await c.connect.test({ key: "invented-typed-key-7777" }), { state: "connected" });
-    await c.search({ sections: {}, keywords: "planner" });
+    assert.deepEqual(await create({ env: s.env }).connect.test({ key: "invented-typed-key-7777" }), {
+      state: "connected"
+    });
+    /* the server makes the connector again with the key that passed */
+    await create({ env: s.env, key: "invented-typed-key-7777" }).search({ sections: {}, keywords: "planner" });
     assert.equal(s.seen[s.seen.length - 1].key, "invented-typed-key-7777");
   } finally {
     await s.close();

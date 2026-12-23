@@ -1,6 +1,6 @@
-/* The Connect window of the file reader at an address, built from the kit only (public/app/_kit/connect-kit.js).
-   The address is set on the server (APP_FILE_PARSER_URL); the token is typed here or set there (APP_FILE_PARSER_TOKEN).
-   It answers once: connected, failed with the reason, or closed. ctx: { state, brand, call(path, body), done(answer) }. */
+/* The Connect window of the file reader at an address, built from the kit only (public/app/_kit/connect-kit.js): the address
+   and the token, kept together as the connector's key in the order index.ts opens it.
+   ctx: { state, brand, call(path, body), done(answer) }. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
@@ -8,17 +8,24 @@ export default function mount(kit, ctx) {
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const words =
-    "The file reader turns a PDF or a Word file into text. Its address is set on the server (APP_FILE_PARSER_URL). Type its token here, or set it on the server (APP_FILE_PARSER_TOKEN). Plain text files are read in this app and never sent.";
-  const key = kit.keyBox({ label: "Token of the file reader", last4: ctx.state.last4 });
+  const words = "It turns a PDF or a Word file into text. Plain text files are read in this app and never sent.";
+  const fields = kit.fields(
+    [
+      { name: "address", label: "Address of the file reader", type: "url", placeholder: "https://reader.example.com" },
+      { name: "token", label: "Token", type: "secret" }
+    ],
+    { last4: ctx.state.last4 }
+  );
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
+    const missing = fields.missing();
+    if (missing) return line.set("missing", missing);
     line.set("testing");
-    const r = await ctx.call("test", { key: key.value() });
+    const v = fields.values();
+    const r = await ctx.call("test", fields.typed() ? { key: kit.pack([v.address, v.token]) } : {});
     line.set(r.state, r.reason);
     if (r.state === "connected") ctx.done({ result: "connected" });
-    else ctx.done({ result: "failed", reason: r.reason || "the test failed" });
   });
-  frame.body.append(words, key.el, test.el, line.el);
+  frame.body.append(words, fields.el, test.el, line.el);
   return frame;
 }

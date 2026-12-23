@@ -3,8 +3,8 @@
    only the input: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute { input }, header "api-key" (the
    stand-in: server/ai/fixtures/task-api-stub.ts), and answers the task's output with sample: false. A model named
    for the step in the settings file (ai_steps.<step>.model) goes in modelOverride { modelName, modelProvider }, the
-   provider from connector_settings.ai-steps.nexus.model_provider. The address and the key come from the environment
-   (client.ts); the key typed in Connections is tested by connect.test({ key }) on GET /skills/tasks?limit=1.
+   provider from connector_settings.ai-steps.nexus.model_provider. The address comes from the environment (client.ts);
+   the key is the one typed in Connections, else the environment's; connect.test({ key }) tries it on GET /skills/tasks?limit=1.
    A step folder is never read here. */
 
 import { isDeepStrictEqual } from "node:util";
@@ -56,7 +56,7 @@ export function modelOverrideOf(model: string, own: Own = {}) {
   return { modelName: model, modelProvider: provider };
 }
 
-export default function create({ settings, own = {}, env = process.env }: Given = {}) {
+export default function create({ settings, own = {}, env = process.env, key = null }: Given = {}) {
   const recorded = settings === null;
   const need = (name: string) => {
     const v = settingOf(env, name);
@@ -70,8 +70,8 @@ export default function create({ settings, own = {}, env = process.env }: Given 
   return {
     label: "Nexus AI tasks",
     connect: {
-      test: async ({ key }: { key?: string } = {}) => {
-        const k = keyFor({ typed: key, env: env?.[KEY_VAR] }).key;
+      test: async ({ key: tried }: { key?: string } = {}) => {
+        const k = keyFor({ typed: tried ?? key, env: env?.[KEY_VAR] }).key;
         if (!k) return { state: "failed", reason: `no key: type it here or set ${KEY_VAR}` };
         const base = settingOf(env, BASE_VAR);
         if (!base) return { state: "failed", reason: `no address of the task API: set ${BASE_VAR}` };
@@ -105,7 +105,7 @@ export default function create({ settings, own = {}, env = process.env }: Given 
         );
       if (recorded) return recordedAnswer(p.data);
       const { step, input, model } = p.data;
-      const key = need(KEY_VAR);
+      const using = keyFor({ typed: key }).key ?? need(KEY_VAR);
       const base = need(BASE_VAR);
       const id = settingOf(env, taskVar(step));
       if (!id)
@@ -114,9 +114,15 @@ export default function create({ settings, own = {}, env = process.env }: Given 
           `no Nexus task for the step ${step}: set ${taskVar(step)} (pnpm run setup:nexus-ai prints it)`
         );
       const sent = { input, ...(model ? { modelOverride: modelOverrideOf(model, own) } : {}) };
-      const { body } = await callTasks({ base, key }, "POST", `/skills/tasks/${encodeURIComponent(id)}/execute`, sent, {
-        what: `the step ${step}`
-      });
+      const { body } = await callTasks(
+        { base, key: using },
+        "POST",
+        `/skills/tasks/${encodeURIComponent(id)}/execute`,
+        sent,
+        {
+          what: `the step ${step}`
+        }
+      );
       return { output: outputOf(body), sample: false };
     }
   };

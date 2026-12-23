@@ -4,13 +4,13 @@
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
-    title: "Sample CRM: invented data",
+    title: "Sample clients",
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
   const words = document.createElement("p");
   words.textContent =
-    "This CRM reads invented files kept in the app: clients and their needs, ten invented people, positionings and actions. No key is needed and nothing leaves this machine.";
+    "Invented clients, needs and people that come with the app, to try it before your own CRM is connected.";
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");

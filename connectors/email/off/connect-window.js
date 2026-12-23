@@ -3,11 +3,8 @@
    ctx: { state, brand, call(path, body), done(answer) }. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "E-mail: off", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
-  const words = kit.stateLine(
-    "off",
-    "the app sends no e-mail and no key is needed; an invitation's code is handed over by the team lead"
-  );
+  const frame = kit.frame({ title: "No email", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const words = kit.stateLine("missing", "The app sends no email. The team lead hands over an invitation's code.");
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");

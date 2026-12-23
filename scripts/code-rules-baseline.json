@@ -31,7 +31,7 @@
     "public/app/ui/reason.ts": 95,
     "public/app/ui/screen-client.ts": 547,
     "public/app/ui/screen-clients.ts": 735,
-    "public/app/ui/screen-connections.ts": 407,
+    "public/app/ui/screen-connections.ts": 209,
     "public/app/ui/screen-criteria.ts": 25,
     "public/app/ui/screen-dash.ts": 393,
     "public/app/ui/screen-inbox.ts": 1593,
@@ -53,7 +53,7 @@
     "server/app/routes/v3/ai-read-search.test.ts": 456,
     "server/app/routes/v3/ai-reasons.test.ts": 792,
     "server/app/routes/v3/crm-copy.test.ts": 97,
-    "server/app/routes/v3/people-search.test.ts": 1073,
+    "server/app/routes/v3/people-search.test.ts": 1056,
     "server/app/routes/v3/people-search.ts": 837,
     "server/app/schedule/sequences.test.ts": 1034
   },

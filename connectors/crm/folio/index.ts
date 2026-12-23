@@ -181,9 +181,10 @@ export function createFolio({
   });
 
   return {
-    label: "Folio CRM",
+    label: "Folio",
+    example: true,
     connect: {
-      needsKey: false,
+      needsKey: async () => !live(),
       /* With a key: a live call to /v2/ping; an accepted key is kept in memory for the calls that follow.
          With no key: the recorded replies (or the key of the environment, when the address is set). */
       async test({ key: given }: { key?: string } = {}) {

@@ -29,7 +29,7 @@ async function render(answer) {
     name: "timer",
     state: { state: "not-connected" },
     brand: {},
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }

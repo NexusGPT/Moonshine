@@ -22,7 +22,7 @@
    similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call. The run's
                  exclude (the service's own ids, the last EXCLUDE_MAX) goes as exclude_person_ids and its place as
                  requirements.locations, so nobody the run would drop is paid for; never more people than the run's size.
-   contact()     the service's contact lookup (POST /people/{person_id}/contact, fields email and phone): paid, behind the paid switch
+   contact()     the service's contact lookup (POST /people/{person_id}/contact, fields email and phone): paid
                  as getProfile() is; what it did not find is null. The core asks it once a person, on a click, and keeps the answer.
    cost()        the service's credits: 1 a person a fast search returns (a search or a similar call: at most a page, the page
                  size), 1 a profile refreshed; the similar run's credit ceiling counts them.
@@ -30,8 +30,7 @@
    or a contact lookup (lookupKey), else a new UUID; a brief outage is sent once more with the same key
    (connectors/_lib/prism-client/call.ts). The error codes of the service become the contract's error words there, with the service's references.
 
-   The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), searchCriteria(), getProfile() and similar() call the service;
-   any other value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
+   A key is all it needs: search, searchCriteria, getProfile, similar and contact are paid, and its Connect window says so.
    The Connect window's test reads the balance (GET /balance), which uses no credits: it is not behind the switch.
    The key: one typed on the Connections screen (the core's key store: read at each call when a database is given, else the
    one the registry hands as typedKey) wins over the
@@ -52,6 +51,7 @@
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { typedNow } from "../../_lib/typed-now.ts";
 import { isRecord, maybe, raw, str } from "../../_lib/outside.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
@@ -62,8 +62,6 @@ import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.
 import { replayFetch } from "./recorded/replay.ts";
 
 export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
-export const LIVE_VAR = "APP_PRISM_LIVE";
-export const SWITCH_OFF = `the paid switch of this people search is off on this server: set ${LIVE_VAR} to 1 to let a search spend credits; no request was sent`;
 export const PAGE_VAR = "APP_PRISM_PAGE_SIZE";
 /** People a page when APP_PRISM_PAGE_SIZE names none: the service's own default (each person returned is charged). */
 export const PAGE = 25;
@@ -105,31 +103,15 @@ export type SearchRead = z.infer<typeof Search>;
 const Refreshed = z.object({ person: raw }).catch({});
 const Contact = z.object({ email: str, phone: str }).catch({});
 
-/**
- * The key typed on the Connections screen: read again from the core's key store when a database is given (a key typed after
- * the start is used from the next call on), else the one the registry handed at load; "" when none.
- */
-async function typedNow(
-  db: Given["db"],
-  typedKey: Given["typedKey"],
-  env: import("../../../server/connectors/contracts/_shapes.ts").Env
-) {
-  if (db && typeof db.query === "function") {
-    const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.ts");
-    const k = await typedKeyOf(db, "people-search", "prism", { env });
-    if (k) return k;
-  }
-  return typeof typedKey === "function" ? typedKey() || "" : "";
-}
-
 export default async function create({ settings = null, env = process.env, db = null, typedKey = null }: Given = {}) {
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   const fetch = recorded ? replayFetch(base) : undefined;
   const keyNow = async () =>
-    recorded ? "recorded-replies" : keyFor({ typed: await typedNow(db, typedKey, env), env: settingKey(env) }).key;
+    recorded
+      ? "recorded-replies"
+      : keyFor({ typed: await typedNow({ db, typedKey, env }, "people-search", "prism"), env: settingKey(env) }).key;
   /* the recorded replies cost nothing: the switch guards the service only */
-  const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
   const pageSize = () => {
     const n = Number(env[PAGE_VAR]);
     return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE;
@@ -263,7 +245,6 @@ export default async function create({ settings = null, env = process.env, db = 
       }
     },
     async search({ sections = {}, keywords, page = 1, exclude, size, key }) {
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size, key })).out;
     },
     /* the service's prices: a person a fast search returns, and a profile refreshed, 1 credit each; a search or a similar call
@@ -274,7 +255,6 @@ export default async function create({ settings = null, env = process.env, db = 
       return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
     },
     async searchCriteria({ criteria, page = 1, exclude, size, key }) {
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const { body, notSearched } = criteriaBody(criteria);
       const { r, out } = await pageOf(body, { page, exclude, size, key });
       return { ...out, notSearched, ...leftOutOf(r) };
@@ -287,7 +267,6 @@ export default async function create({ settings = null, env = process.env, db = 
           "not-found",
           "no person with this id at the people search: its ids are per_ and 24 hex characters"
         );
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = Refreshed.parse(
         await call("POST", `/people/${pid}/refresh`, undefined, {
           timeoutMs: SEARCH_TIMEOUT_MS,
@@ -304,7 +283,6 @@ export default async function create({ settings = null, env = process.env, db = 
           "invalid",
           "this people search finds people like one it found itself: its ids are per_ and 24 hex characters"
         );
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const skip = (Array.isArray(exclude) ? exclude : [])
         .filter(x => typeof x === "string" && PERSON_ID.test(x))
         .slice(-EXCLUDE_MAX);
@@ -352,7 +330,7 @@ export default async function create({ settings = null, env = process.env, db = 
       );
       return { people: peopleOf(await finished(r)) };
     },
-    /* a found person's e-mail and phone: the service's contact lookup (POST /people/{person_id}/contact), paid, behind the paid switch;
+    /* a found person's e-mail and phone: the service's contact lookup (POST /people/{person_id}/contact), paid;
        an id the service could not have given is not-found, with no call. What it did not find is null. */
     async contact({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";
@@ -361,7 +339,6 @@ export default async function create({ settings = null, env = process.env, db = 
           "not-found",
           "no person with this id at the people search: its ids are per_ and 24 hex characters"
         );
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = Contact.parse(
         await call(
           "POST",

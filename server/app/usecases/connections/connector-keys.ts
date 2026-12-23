@@ -1,7 +1,7 @@
 /* The keys of the connectors of the settings, their cards, and the calls of their Connect windows.
 
    One row of app_state, key KEYS_DOC ("@server/connector-keys"); the screens cannot read it (the state route refuses the scope
-   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test?: { state, reason?, at } }.
+   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test?: { state, reason?, at, account? } }.
    The key is sealed with AES-256-GCM under the keys secret APP_KEYS_SECRET (adapters/providers/store.ts seal/open), with
    "<kind>/<name>" as additional data: a box cannot be moved to another connector. A key is never logged, never answered.
 
@@ -23,15 +23,18 @@ export type Entry = {
   last4?: string | null;
   by?: string | null;
   at?: string;
-  test?: { state: string; reason?: string; at?: string };
+  test?: { state: string; reason?: string; at?: string; account?: string };
 };
 export type Doc = { [id: string]: Entry };
 export type ConnectorObject = {
   connect?: {
     needsKey?: boolean | (() => Promise<boolean>);
-    test?: (input: { key?: string }) => Promise<{ state?: string; reason?: string } | null | undefined>;
+    test?: (input: {
+      key?: string;
+    }) => Promise<{ state?: string; reason?: string; account?: string } | null | undefined>;
   } & { [fn: string]: unknown };
   noAccount?: boolean;
+  example?: boolean;
   off?: boolean;
 };
 export type Connector = { kind: string; name: string; dir: string; label: string; connector: ConnectorObject };
@@ -40,7 +43,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { KINDS, KIND_WORDS } from "../../../connectors/kinds.ts";
 import { keyFor, last4 } from "../../../connectors/keys.ts";
-import { ERROR_CODES, codeOf } from "../../../connectors/errors.ts";
+import { ConnectorError, ERROR_CODES, codeOf } from "../../../connectors/errors.ts";
 import { masterSecret, seal, open } from "../../adapters/providers/store.ts";
 
 /** The words of the error codes, looked up by a code of unknown value. */
@@ -101,7 +104,7 @@ export async function needsKey(c: Connector) {
   }
   if (typeof said === "boolean") return said;
   const file = path.join(c.dir, "connect-window.js");
-  return existsSync(file) && /\.keyBox\(/.test(readFileSync(file, "utf8"));
+  return existsSync(file) && /\.(keyBox|fields)\(/.test(readFileSync(file, "utf8"));
 }
 
 /** The typed key of a connector: { key } | { key: null } | { error } (the box does not open with this server's secret). */
@@ -186,8 +189,15 @@ export async function cardOf(
       testedAt: test.at ?? null,
       can
     };
-  if (!k.key && (await needsKey(c))) return { ...base, state: STATE_WORDS.waits, can };
-  return { ...base, state: STATE_WORDS.connected, ...(test ? { testedAt: test.at ?? null } : {}), can };
+  /* its window draws a key box, and its test passed without one: it works on a setting of the server */
+  const works = test?.state === "connected" && c.connector?.connect?.needsKey === undefined;
+  if (!k.key && !works && (await needsKey(c))) return { ...base, state: STATE_WORDS.waits, can };
+  return {
+    ...base,
+    state: STATE_WORDS.connected,
+    ...(test ? { testedAt: test.at ?? null, account: test.account ?? null } : {}),
+    can
+  };
 }
 
 /** The cards of the nine connectors of the settings, in the order of KINDS. */
@@ -233,7 +243,8 @@ export function windowTarget(
 
 /**
  * A call of a Connect window, forwarded to connect[fn] of its own connector.
- * test with a typed key: the connector judges it; a key it accepts is kept sealed (source "typed"), a refused key is not kept.
+ * test with a typed key: the connector judges it; a key it accepts is kept sealed (source "typed"); a refused key is not kept, and
+ * the state on the card stays the one of the key the server uses.
  * test without a key: the key the server uses now (typed, else the environment's copy).
  * The test's state is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
  */
@@ -246,6 +257,7 @@ export async function windowCall({
   body,
   by,
   from,
+  trial = false,
   env = process.env,
   now = () => new Date()
 }: {
@@ -257,6 +269,8 @@ export async function windowCall({
   body: unknown;
   by?: string | null;
   from?: string | null;
+  /** a service that is not in use: a test that fails is told, not kept */
+  trial?: boolean;
   env?: NodeJS.Dict<string>;
   now?: () => Date;
 }) {
@@ -271,7 +285,13 @@ export async function windowCall({
     const call = connect[fn];
     if (typeof call !== "function")
       throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
-    return call.call(connect, { ...rest, ...(k.key ? { key: k.key } : {}) });
+    try {
+      return await call.call(connect, { ...rest, ...(k.key ? { key: k.key } : {}) });
+    } catch (e) {
+      /* the connector's own words, as its test answers them: they never hold a key */
+      if (e instanceof ConnectorError) throw new ConnectionRefusal("refused", e.message);
+      throw e;
+    }
   }
   const typed = typeof b.key === "string" ? b.key.trim() : "";
   if (typed && (typed.length > KEY_MAX || /\s/.test(typed)))
@@ -301,10 +321,14 @@ export async function windowCall({
   const state = r.state === "connected" ? "connected" : "failed";
   const reason = state === "failed" ? String(r.reason || "the connector did not accept the key") : null;
   const at = now().toISOString();
-  const entry = { ...(doc[id] || {}), test: { state, ...(reason ? { reason } : {}), at } };
+  const account = state === "connected" && r.account ? { account: String(r.account) } : {};
+  /* read again: a key typed while a slow test of the one before it ran is the one that stays */
+  const before = (await readDoc(db))[id];
+  const replaced = !typed && before?.box !== doc[id]?.box;
+  const entry = { ...(before || {}), test: { state, ...(reason ? { reason } : {}), at, ...account } };
   if (typed && secret && state === "connected")
     Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at });
-  await writeEntry(db, id, entry, by);
+  if (!replaced && ((!typed && !trial) || state === "connected")) await writeEntry(db, id, entry, by);
   /* the accepted key reaches every function of the connector now, with no restart: the registry makes it again with that key
      (a dynamic import: the registry reads typedKeyOf above at start) */
   if (typed && state === "connected") {
@@ -316,7 +340,7 @@ export async function windowCall({
       ? { source: "typed", last4: last4(typed) }
       : await shownKey(db, kind, name, env)
     : { source: k.source, last4: k.source === "typed" ? (doc[id]?.last4 ?? null) : null };
-  return { state, ...(reason ? { reason } : {}), ...kept };
+  return { state, ...(reason ? { reason } : {}), ...account, ...kept };
 }
 async function shownKey(db: Database, kind: string, name: string, env: NodeJS.Dict<string>) {
   const doc = await readDoc(db),

@@ -1,7 +1,11 @@
 /* The direct AI runner: it answers an AI step with a model called through the common chat interface (lib/chat-http.ts),
    any provider that answers it. Contract: server/connectors/contracts/ai-steps.ts; guide: docs/connectors/ai-steps.md.
 
-   Where its settings come from (no value is ever written to a log or an error):
+   Everything is typed in its Connect window and kept sealed as one key: the address, the model and the key
+   (_lib/packed-key.ts). They go together: a typed address never gets the environment's key. A key alone, typed before the
+   window asked for the rest, goes with the environment's address and model.
+
+   Where the rest comes from (no value is ever written to a log or an error):
      the address   the environment, MOONSHINE_AI_DIRECT_ADDRESS (http or https, the part before /chat/completions)
      the key       a key typed on Connections, else the environment's MOONSHINE_AI_DIRECT_KEY (keyFor, server/connectors/keys.ts)
      the model     the step's own model of the settings (ai_steps.<step>.model, handed to run() as model), else the
@@ -22,10 +26,11 @@ import { runInput } from "../../../server/connectors/contracts/ai-steps.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
+import { unpack } from "../../_lib/packed-key.ts";
 import { schemaIssues } from "./lib/json-schema.ts";
 import { httpChat } from "./lib/chat-http.ts";
 
-import type { Given, Env } from "../../../server/connectors/contracts/_shapes.ts";
+import type { Given } from "../../../server/connectors/contracts/_shapes.ts";
 import type { RunInput } from "../../../server/connectors/contracts/ai-steps.ts";
 import type { Chat, Message } from "./lib/chat-http.ts";
 
@@ -34,7 +39,7 @@ export const ENV = Object.freeze({
   key: "MOONSHINE_AI_DIRECT_KEY",
   model: "MOONSHINE_AI_DIRECT_MODEL"
 });
-export const LABEL = "A model through the common chat interface";
+export const LABEL = "Your own AI key";
 const ASKS = 2;
 
 /** The request, checked: the contract's shape, the input's format, no protected field. Throws ConnectorError invalid. */
@@ -115,24 +120,25 @@ export function createDirectRunner({ chat, model: defaultModel }: { chat?: Chat;
   };
 }
 
-/** The address of the environment, or the words of what is wrong with it (never its value). */
-function addressOf(env: Env): { problem: string } | { address: string } {
-  const typed = env[ENV.address];
-  const raw = typeof typed === "string" ? typed.trim() : "";
-  if (!raw) return { problem: `no address of the chat service: set ${ENV.address} in the server's environment` };
+const textOf = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/** An address, checked, or the words of what is wrong with it (never its value). name: the setting it came from, if any. */
+function addressOf(raw: string, name: string): { problem: string } | { address: string } {
+  if (!raw)
+    return { problem: `no address of the AI service: type it on Connections, or set ${ENV.address} on the server` };
   let u;
   try {
     u = new URL(raw);
   } catch {
     return {
-      problem: `${ENV.address} is not an address: write http:// or https:// and the part before /chat/completions`
+      problem: `${name} is not an address: write http:// or https:// and the part before /chat/completions`
     };
   }
   if (u.protocol !== "http:" && u.protocol !== "https:")
-    return { problem: `${ENV.address} must start with http:// or https://` };
+    return { problem: `${name} must start with http:// or https://` };
   if (u.username || u.password)
     return {
-      problem: `${ENV.address} must not hold a name or a password: the key goes in ${ENV.key} or on Connections`
+      problem: `${name} must not hold a name or a password: the key has a place of its own`
     };
   return { address: raw };
 }
@@ -151,26 +157,42 @@ export default function create({
   timeoutMs
 }: Given & { timeoutMs?: number } = {}) {
   const recorded = settings === null;
-  const keyNow = async (given?: unknown) => {
-    const typed = typeof given === "string" && given.trim() ? given : typedKey ? await typedKey() : null;
-    return keyFor({ typed, env: env[ENV.key] }).key;
+  /** Where to call, with what: the three values typed together, else a key with the environment's address and model. */
+  const connection = async (given?: unknown) => {
+    const typed = textOf(given) || textOf(typedKey ? await typedKey() : null);
+    const parts = unpack(typed, 3)?.map(textOf);
+    const a = parts ? addressOf(parts[0], "the address") : addressOf(textOf(env[ENV.address]), ENV.address);
+    if ("problem" in a) return a;
+    const key = parts ? parts[2] : keyFor({ typed, env: env[ENV.key] }).key;
+    if (!key) return { problem: `no key of the AI service: type it on Connections, or set ${ENV.key} on the server` };
+    return {
+      chat: httpChat({ address: a.address, key, timeoutMs }),
+      model: parts ? parts[1] : textOf(env[ENV.model]),
+      whole: !!parts
+    };
   };
-  const noKey = `no key of the chat service: type it on Connections or set ${ENV.key} in the server's environment`;
   return {
     label: LABEL,
     connect: {
+      needsKey: async () => !(textOf(typedKey ? await typedKey() : null) || textOf(env[ENV.key])),
+      /* a key can read the list of models and still name a wrong one, or have no credit for it: with everything typed, the
+         model itself is asked for one word */
       test: async ({ key }: { key?: string } = {}) => {
-        const a = addressOf(env);
-        if ("problem" in a) return { state: "failed", reason: a.problem };
-        const k = await keyNow(key);
-        if (!k) return { state: "failed", reason: noKey };
+        const c = await connection(key);
+        if ("problem" in c) return { state: "failed", reason: c.problem };
+        if (c.whole && !c.model) return { state: "failed", reason: "no model: type its name" };
         try {
-          await httpChat({ address: a.address, key: k, timeoutMs }).models();
+          if (c.whole)
+            await c.chat.complete({
+              model: c.model,
+              messages: [{ role: "user", content: "Answer with the word ok." }]
+            });
+          else await c.chat.models();
           return { state: "connected" };
         } catch (e) {
           return {
             state: "failed",
-            reason: e instanceof ConnectorError ? e.message : "the chat service could not be reached"
+            reason: e instanceof ConnectorError ? e.message : "the AI service could not be reached"
           };
         }
       }
@@ -178,18 +200,15 @@ export default function create({
     run: async (req: unknown) => {
       const r = checkRequest(req);
       if (recorded) return recordedAnswer(r);
-      const a = addressOf(env);
-      if ("problem" in a) throw new ConnectorError("not-connected", a.problem);
-      const k = await keyNow();
-      if (!k) throw new ConnectorError("not-connected", noKey);
-      const named = env[ENV.model];
-      const model = r.model || (typeof named === "string" ? named.trim() : "");
+      const c = await connection();
+      if ("problem" in c) throw new ConnectorError("not-connected", c.problem);
+      const model = r.model || c.model;
       if (!model)
         throw new ConnectorError(
           "not-connected",
-          `no model: name it for the step in the settings file (ai_steps.${r.step}.model) or set ${ENV.model} in the server's environment`
+          `no model: type it on Connections, name it for the step in the settings file (ai_steps.${r.step}.model) or set ${ENV.model} on the server`
         );
-      return answer(httpChat({ address: a.address, key: k, timeoutMs }), model, r);
+      return answer(c.chat, model, r);
     }
   };
 }

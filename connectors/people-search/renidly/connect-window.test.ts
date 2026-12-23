@@ -29,7 +29,7 @@ async function render(answer) {
     name: "renidly",
     state: { state: "not-connected", last4: "inventedq8rt" },
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   const doc = dom.window.document;
   const typeAndTest = async k => {
@@ -52,6 +52,10 @@ test("a render shows the key box with the last 4 characters only, one Test butto
   assert.equal(el(doc, ".ck-key").getAttribute("placeholder"), "•••• q8rt");
   assert.equal(doc.body.innerHTML.includes("inventedq8rt"), false);
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
+  assert.equal(
+    el(doc, ".ck-cost").textContent,
+    "Each page of a search costs 1 credit, up to 50 people, and so does a full profile."
+  );
   assert.match(el(doc, ".ck-veil").getAttribute("style") ?? "", /blur/);
 });
 

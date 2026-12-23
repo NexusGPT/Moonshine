@@ -39,7 +39,7 @@ export const SECRET_MIN = 16;
 const LOG = "[scheduled-jobs/caller]";
 const JOB_NAME = /^[a-z0-9-]{1,40}$/;
 
-export const NO_SECRET = `no secret yet: set ${SECRET_VAR} on the server or type one here (${SECRET_MIN} characters or more); the scheduler sends it in the header ${SECRET_HEADER}`;
+export const NO_SECRET = `no secret yet: set ${SECRET_VAR} on the server (${SECRET_MIN} characters or more); the scheduler sends it in the header ${SECRET_HEADER}`;
 export const SHORT_SECRET = `the secret is shorter than ${SECRET_MIN} characters: choose a longer one`;
 
 /** Same answer for every refusal of the secret, so a caller learns nothing from which one it was. */

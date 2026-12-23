@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* The live check of the People Data Labs connector, carried from the seed's drive-pdl-store
-   (journeys/seed-drives/_vendor-live/drive-pdl-store.mjs). It runs ONLY with the paid switch on and a key:
-     APP_PDL_LIVE=1 APP_PDL_KEY=<the key> node connectors/people-search/pdl/live-check/check.ts [keywords]
-   Without both it calls nothing and says so. It spends at most 2 pages of LIVE_PAGE people (10 credits) and one free
+   (journeys/seed-drives/_vendor-live/drive-pdl-store.mjs). It runs ONLY with a key:
+     APP_PDL_KEY=<the key> node connectors/people-search/pdl/live-check/check.ts [keywords]
+   Without one it calls nothing and says so. It spends at most 2 pages of LIVE_PAGE people (10 credits) and one free
    key test. It prints no person's name, no record and never the key: only counts, sizes and OK or BAD.
 
    The checks of the drive that belong to the connector:
@@ -31,14 +31,13 @@ export async function checkLive({
   keywords?: string;
   say?: (line: string) => void;
 } = {}): Promise<{ ran: false; reason: string } | { ran: true; checks: { ok: boolean; words: string }[] }> {
-  if (env.APP_PDL_LIVE !== "1" || !(typeof env.APP_PDL_KEY === "string" && env.APP_PDL_KEY.trim())) {
+  if (!env.APP_PDL_KEY?.trim()) {
     return {
       ran: false,
-      reason:
-        "not run: the live check needs the paid switch APP_PDL_LIVE=1 and a key in APP_PDL_KEY; nothing was called"
+      reason: "not run: the live check needs a key in APP_PDL_KEY; nothing was called"
     };
   }
-  const c = create({ env: { ...env, APP_PDL_PAGE_SIZE: String(LIVE_PAGE) } });
+  const c = create({ settings: {}, env: { ...env, APP_PDL_PAGE_SIZE: String(LIVE_PAGE) } });
   const checks: { ok: boolean; words: string }[] = [];
   const check = (ok: boolean, words: string, numbers: unknown = undefined) => {
     checks.push({ ok, words });

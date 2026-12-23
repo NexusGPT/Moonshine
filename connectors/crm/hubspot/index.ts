@@ -390,9 +390,9 @@ export function createHubspot({
   }
 
   return {
-    label: "HubSpot CRM",
+    label: "HubSpot",
     connect: {
-      needsKey: false,
+      needsKey: async () => !liveKey(),
       /* With a key: one live read of a contact; an accepted key is kept in memory for the calls that follow.
          With no key: the recorded replies (or the key of the environment). */
       async test({ key: given }: { key?: string } = {}) {

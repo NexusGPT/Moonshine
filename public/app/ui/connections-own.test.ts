@@ -2,13 +2,16 @@
    again) asks the sign-in action for a link and opens it, naming only the product: the server takes the member from the
    session. Invented data only.
    Run: node --test public/app/ui/connections-own.test.ts */
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { connectorPick } from "./connector-pick.ts";
+import { connectorChoices } from "./connector-pick.ts";
+import { connectorRow, partName, type Card } from "./connector-row.ts";
+import type { WindowDeps } from "./connector-window.ts";
+import { safeWords } from "./safe-words.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -37,7 +40,8 @@ type Win = {
 function screen(answers: { [address: string]: Answer }, saved: Drawing | null = null) {
   const asked: { url: string; method: string; body: unknown }[] = [],
     opened: string[] = [],
-    timers: (() => void)[] = [];
+    timers: (() => void)[] = [],
+    windows: { card: Card; deps: WindowDeps }[] = [];
   const fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
     const [status, body] = answers[`${init.method || "GET"} ${url}`]?.() ?? [
@@ -46,10 +50,21 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     ];
     return { ok: status < 400, status, json: async () => body };
   };
+  /* connector-pick.ts runs outside the fake page: it asks the same fake server */
+  mock.method(globalThis, "fetch", fetch);
+  const toasts: string[] = [];
   const win: Win = {
+    APP: { redraw() {}, toast: (t: string) => toasts.push(t) },
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
-    connectorPick,
+    connectorChoices,
+    connectorRow,
+    partName,
+    openConnector: async (card: Card, deps: WindowDeps) => {
+      windows.push({ card, deps });
+    },
+    windowKit: async () => ({ open: () => ({}) }),
+    safeWords,
     AppStore: {
       off: false,
       get: (k, make) => (k === "x.connections" && saved ? saved : make()),
@@ -61,12 +76,23 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
       return {};
     }
   };
-  const document = { addEventListener() {}, querySelector: () => null };
+  /** what the page shows: the Connections screen or another one, and a window over it */
+  const at = { here: true, window: false, reloads: 0 };
+  const document = {
+    addEventListener() {},
+    querySelector: (sel: string) =>
+      (sel === ".scr.v-o01-connections" && at.here) || (sel === "[data-ck-veil]" && at.window) ? {} : null
+  };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-connections.ts")),
     vm.createContext({
       window: win,
       document,
+      location: {
+        reload() {
+          at.reloads++;
+        }
+      },
       fetch,
       console,
       setTimeout: fn => timers.push(fn),
@@ -94,10 +120,22 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   );
   return {
     s,
-    win: { O01CONN },
+    win: { O01CONN, toasts },
+    at,
     asked,
     opened,
     timers,
+    windows,
+    /* a click on the element whose data-* holds a value, as the page's one listener reads it */
+    clickOn: (name: string, value: string) =>
+      click?.({
+        target: {
+          closest: (sel: string) =>
+            sel.startsWith("[data-cx-open]")
+              ? { dataset: { [name]: value }, disabled: false, hasAttribute: () => false }
+              : null
+        }
+      }),
     press: (attr = "[data-cx-me]") => click?.({ target: { closest: sel => (sel.startsWith(attr) ? {} : null) } })
   };
 }
@@ -371,13 +409,13 @@ test("a connector with no account of its own (sample people search, dry run) say
     )
   );
   assert.match(html, /aria-label="People search: Connected"/);
-  assert.match(html, /aria-label="Messaging: Connected"/);
+  assert.match(html, /aria-label="The network messages: Connected"/);
   assert.doesNotMatch(html, /Needs attention/);
   assert.doesNotMatch(html, /Your own account is not connected yet/);
   assert.match(html, /Connected <span class="o01cx-n">2</);
 });
 
-test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected, and offers no key box", async () => {
+test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected, and offers a member no button", async () => {
   const t = screen(
     withCards([
       cardOf("email", "E-mail", "off", "switched off", { can: [] }),
@@ -385,10 +423,151 @@ test("a switched-off connector says Off, sits under Switched off, never under Ne
     ])
   );
   const html = await drawn(t);
-  assert.match(html, /aria-label="E-mail: Off"/);
-  assert.match(html, /aria-label="Typing suggestions: Off"/);
+  assert.match(html, /aria-label="Email: Off"/);
+  assert.match(html, /aria-label="Typing help: Off"/);
   assert.doesNotMatch(html, /Needs attention/);
   assert.match(html, /Connected <span class="o01cx-n">0</);
   assert.match(html, /Switched off <span class="o01cx-n">2</);
-  assert.doesNotMatch(html, /data-cx-key=/);
+  assert.doesNotMatch(html, /data-cx-open=/);
+});
+
+test("a failed connector: the administrator reads the setting that is missing, a member does not", async () => {
+  const reason = "no mail server: set connector_settings.email.smtp.host in the settings file";
+  const card = { kind: "email", kindWords: "e-mail", name: "smtp", label: "Mail server", state: "failed", reason };
+  const as = (admin: boolean) =>
+    drawn(
+      screen(
+        base("not connected", {
+          "GET /api/v3/connections": () => [200, { cards: [{ ...card, can: ["test"] }], me: { admin } }]
+        })
+      )
+    );
+  assert.match(await as(true), /no mail server: set connector_settings\.email\.smtp\.host/);
+  const member = await as(false);
+  assert.match(member, /no reason was given/);
+  assert.doesNotMatch(member, /connector_settings/);
+});
+
+const CRM = { kind: "crm", name: "folio", label: "Folio", source: "typed", last4: "7f3a", can: ["test", "put-key"] };
+const crmChoices: Answer = () => [
+  200,
+  {
+    kinds: {
+      crm: {
+        current: "folio",
+        file: "folio",
+        options: [
+          { name: "sample", label: "Invented clients and contacts", loads: true, idle: true },
+          { name: "folio", label: "Folio", loads: true, idle: false }
+        ]
+      }
+    }
+  }
+];
+const asAdmin = (state: string, more: { [address: string]: Answer } = {}) =>
+  screen(
+    base("not connected", {
+      "GET /api/v3/connections": () => [200, { cards: [{ ...CRM, state }], me: { admin: true } }],
+      "GET /api/v3/connections/choices": crmChoices,
+      ...more
+    })
+  );
+
+test("a click on a row opens its window, on the spot: nothing expands, and the page has no key box of its own", async () => {
+  const t = asAdmin("connected");
+  const before = await drawn(t);
+  assert.doesNotMatch(before, /Paste the key|<select|<input|Use it|aria-expanded/);
+  t.clickOn("cxOpen", "crm/folio");
+  await tick();
+  assert.deepEqual(
+    t.windows.map(w => [w.card.name, w.deps.admin, w.deps.choices?.options.length, w.deps.leave?.words]),
+    [["folio", true, 2, "You'll see invented clients and contacts again."]]
+  );
+  assert.equal(t.s.html(K), before);
+});
+
+test("Stop using it on a failed row says what comes back, and switches on the second click only", async () => {
+  const t = asAdmin("failed", { "PUT /api/v3/connections/choice": () => [409, { error: { message: "no address" } }] });
+  assert.match(await drawn(t), /data-cx-leave="crm"/);
+  t.clickOn("cxLeave", "crm");
+  assert.match(t.s.html(K), /You&#39;ll see invented clients and contacts again\./);
+  assert.equal(t.asked.filter(a => a.method === "PUT").length, 0);
+  t.clickOn("cxLeaveYes", "crm");
+  await tick();
+  await tick();
+  assert.deepEqual(t.asked.find(a => a.method === "PUT")?.body, { kind: "crm", name: "sample" });
+  assert.match(t.s.html(K), /no address/, "a refusal is said on the row");
+});
+
+test("Copy now sits under the CRM's own row, and only once a CRM is connected", async () => {
+  assert.match(await drawn(asAdmin("connected")), /data-cx-tile="crm\/folio"[\s\S]*data-cx-copy /);
+  assert.doesNotMatch(await drawn(asAdmin("failed")), /data-cx-copy /);
+});
+
+/* one key of the agency serves everybody's people search: a member who never opened its window can search all the same */
+const NEVER_OPENED = (): Drawing => ({
+  accounts: { pd: { kind: "people", state: "off", real: true, lim: [200, 0, 0], rules: {} } },
+  log: []
+});
+
+test("a people search an administrator connected reads Connected for everybody, not as an account each person must connect", async () => {
+  const cards = [cardOf("people-search", "People search", "invented-search", "connected")];
+  const html = await drawn(screen(withCards(cards), NEVER_OPENED()));
+  assert.match(html, /aria-label="People search: Connected"/);
+  assert.doesNotMatch(html, /Your own account is not connected yet/);
+});
+
+test("a service connected in place of the sample is one the hourly check reads from now on", async () => {
+  const saved = NEVER_OPENED();
+  const cards = [cardOf("people-search", "People search", "sample", "connected", { noAccount: true })];
+  const t = screen(
+    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    saved
+  );
+  await drawn(t);
+  t.clickOn("cxOpen", "people-search/sample");
+  await tick();
+  await tick();
+  assert.equal(t.windows.length, 1);
+  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  assert.equal(saved.accounts.pd.state, "ok");
+});
+
+test("a service that connects after its window was closed never reloads the page under another screen", async () => {
+  const cards = [cardOf("people-search", "People search", "sample", "connected", { noAccount: true })];
+  const t = screen(
+    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    NEVER_OPENED()
+  );
+  await drawn(t);
+  t.clickOn("cxOpen", "people-search/sample");
+  await tick();
+  await tick();
+  t.at.here = false;
+  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  assert.equal(t.at.reloads, 0, "the person is on another screen, maybe typing");
+  assert.deepEqual(t.win.toasts, ["People search: connected"]);
+  t.at.here = true;
+  t.timers.length = 0;
+  await drawn(t);
+  for (const run of t.timers) run();
+  assert.equal(t.at.reloads, 1, "the names are read again when Connections is next on screen");
+});
+
+test("a service that connects late, under a second window, waits for that window to close", async () => {
+  const cards = [cardOf("people-search", "People search", "sample", "connected", { noAccount: true })];
+  const t = screen(
+    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    NEVER_OPENED()
+  );
+  await drawn(t);
+  t.clickOn("cxOpen", "people-search/sample");
+  await tick();
+  await tick();
+  t.at.window = true;
+  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  assert.equal(t.at.reloads, 0, "a key may be half typed there");
+  t.at.window = false;
+  await t.windows[0].deps.answered({ result: "closed", changed: false });
+  assert.equal(t.at.reloads, 1);
 });

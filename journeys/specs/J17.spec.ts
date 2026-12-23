@@ -1,6 +1,6 @@
 /* J17: Connect my accounts and repair one that stopped (docs/JOURNEYS.md J17; rows: docs/test-plan/tests-outreach-team.md).
-   The Connections screen draws one tile and one card per connector of the settings file (GET /api/v3/connections); a
-   connector that waits for its key has a card with its key box, Test and Connect (its own window, connect-kit.js).
+   The Connections screen draws one row per connector of the settings file (GET /api/v3/connections, connector-row.ts); its one
+   button opens the connector's own window (connector-window.ts, connect-kit.js), where a key is typed and tested.
    Every locator carries its source line; a part not built yet says so in its src. */
 import { test, expect, step } from "../lib/journey.ts";
 
@@ -14,37 +14,19 @@ const LOC = {
   },
   tiles: {
     sel: "[data-cx-tile]",
-    src: "public/app/ui/screen-connections.ts:179 (one tile per connector of the settings file)",
+    src: "public/app/ui/connector-row.ts (one row per connector of the settings file)",
     screen: "o01-connections",
     pre: []
   },
   tileOf: {
     sel: kind => `[data-cx-tile^="${kind}/"]`,
-    src: 'public/app/ui/screen-connections.ts:179 (aria-label "<kind>: <state>")',
+    src: 'public/app/ui/connector-row.ts (aria-label "<name>: <state>")',
     screen: "o01-connections",
     pre: []
   },
-  attnCard: {
-    sel: kind => `[data-cx-card^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.ts:161 (a connector that waits for its key or failed)",
-    screen: "o01-connections",
-    pre: []
-  },
-  keyBox: {
-    sel: kind => `[data-cx-key^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.ts:166",
-    screen: "o01-connections",
-    pre: []
-  },
-  cardTest: {
-    sel: kind => `[data-cx-test^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.ts:167",
-    screen: "o01-connections",
-    pre: []
-  },
-  cardConnect: {
-    sel: kind => `[data-cx-connect^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.ts:167 (opens the connector's own window, connect-kit.js)",
+  open: {
+    sel: kind => `[data-cx-open^="${kind}/"]`,
+    src: "public/app/ui/connector-row.ts (the one button of a row: Connect, Change, Try again or Reconnect)",
     screen: "o01-connections",
     pre: []
   },
@@ -55,7 +37,7 @@ const LOC = {
     pre: []
   },
   windowTest: {
-    sel: '[data-ck-veil] button:has-text("Test")',
+    sel: "[data-ck-veil] .ck-test",
     src: "public/app/_kit/connect-kit.js testButton",
     screen: "o01-connections",
     pre: []
@@ -68,8 +50,8 @@ const LOC = {
     pre: ["key:t"]
   },
   testLines: {
-    sel: "[data-cx-test][disabled], [data-cx-all][disabled]",
-    src: "public/app/ui/screen-connections.ts:167, :211 (the checks running per card)",
+    sel: "[data-cx-open][disabled], [data-cx-all][disabled]",
+    src: "public/app/ui/connector-row.ts (the row under test: its button waits), screen-connections.ts (Test all)",
     screen: "o01-connections",
     pre: ["key:t"]
   },
@@ -80,57 +62,15 @@ const LOC = {
     screen: "o01-connections",
     pre: []
   },
-  banBad: {
-    sel: ".o01cx-ban",
-    src: "public/app/ui/screen-connections.ts:320 (the banner of a stopped account: what waits, and Repair)",
-    screen: "o01-connections",
-    pre: []
-  },
-  cardDown: {
-    sel: ".o01cx-attn .o01cx-chip.bad",
-    src: "public/app/ui/screen-connections.ts:255 (the red card of the stopped account)",
-    screen: "o01-connections",
-    pre: []
-  },
-  waits: {
-    sel: "[data-cx-waits]",
-    src: "public/app/ui/screen-connections.ts:313 (the red card: an ability of a stopped account says Waits)",
-    screen: "o01-connections",
-    pre: []
-  },
-  repair: {
-    sel: "[data-cx-repair]",
-    src: 'public/app/ui/screen-connections.ts:258 (Repair on the red card "What stops working")',
-    screen: "o01-connections",
-    pre: []
-  },
-  repairNext: {
-    sel: "[data-cx-repair-next]",
-    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
-    screen: "o01-connections",
-    pre: []
-  },
-  repairWhy: {
-    sel: "[data-cx-repair-why]",
-    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
-    screen: "o01-connections",
-    pre: []
-  },
-  repairResults: {
-    sel: "[data-cx-repair-res]",
-    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
+  rowDown: {
+    sel: '[data-cx-tile^="messaging/"][aria-label$=": Stopped"]',
+    src: "public/app/ui/connector-row.ts (a stopped account: why, and what is on hold)",
     screen: "o01-connections",
     pre: []
   },
   cardFixed: {
     sel: '[data-cx-tile^="messaging/"][aria-label$=": Connected"]',
     src: "public/app/ui/screen-connections.ts:273 (the repaired account says connected)",
-    screen: "o01-connections",
-    pre: []
-  },
-  done: {
-    sel: "[data-cx-repair-done]",
-    src: "public/app/ui/screen-connections.ts:330 (Done of the repair steps)",
     screen: "o01-connections",
     pre: []
   },
@@ -232,16 +172,15 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     ).toHaveCount(1);
     await expect(at(page, "sheet"), "J17: expected: the cards say connected (absent before Connect)").toHaveCount(0);
     for (const [i, kind] of ACCOUNTS.entries()) {
-      // the card of the connector: its key box, Test, and Connect, which opens the connector's own window (a key box, Test, a state line)
-      await expect(at(page, "keyBox", kind), SAYS_CONNECTED).toBeVisible();
-      await expect(at(page, "cardTest", kind), SAYS_CONNECTED).toBeVisible();
-      await go(at(page, "cardConnect", kind));
+      // the row's button opens the connector's own window, on the spot (its boxes, Connect, a state line)
+      await expect(at(page, "open", kind), SAYS_CONNECTED).toHaveText("Connect");
+      await go(at(page, "open", kind));
       await expect(at(page, "windowFrame"), SAYS_CONNECTED).toBeVisible();
       if (i === 0) {
         // Escape closes the connector's own window; Connect opens it again
         await page.keyboard.press("Escape");
         await expect(at(page, "windowFrame"), `${SAYS_CONNECTED} (Escape closes the window)`).toHaveCount(0);
-        await go(at(page, "cardConnect", kind));
+        await go(at(page, "open", kind));
         await expect(at(page, "windowFrame"), SAYS_CONNECTED).toBeVisible();
       }
       const windowKey = at(page, "windowFrame").locator("input[type=password]");
@@ -285,9 +224,9 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await expect(at(page, "toast").first(), "J17: expected: a toast at the end").toContainText("tested: all connected");
     // the line of the message check (the tests of Test all end in any order, so it is not always the newest line)
     await expect(
-      at(page, "todayEvent").filter({ hasText: "Messaging" }).first(),
-      "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)"
-    ).toContainText("Nothing was sent");
+      at(page, "todayEvent").filter({ hasText: "Nothing was sent" }).first(),
+      "J17: expected: a toast at the end (the message check sent nothing, and says so)"
+    ).toBeVisible();
     expect(
       (await app.journal?.calls("messaging"))?.length,
       "J17: expected: a toast at the end (no send in the journal)"
@@ -313,16 +252,14 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await messaging.stop();
     await app.clock?.runJob?.("connections-hourly-check");
     await page.reload();
-    await expect(at(page, "banBad"), "J17: expected: the repair steps (a banner with what waits)").toHaveCount(1);
-    await expect(at(page, "cardDown"), "J17: expected: the repair steps (a red card)").not.toHaveCount(0);
-    await expect(at(page, "waits").first(), "J17: expected: the repair steps (abilities marked Waits)").toBeVisible();
-    await expect(
-      page.locator(".o01cn-card.down.ok"),
-      "J17: expected: the repair steps (the card does not say connected)"
-    ).toHaveCount(0);
-    await expect(at(page, "sheet"), "J17: expected: the repair steps (absent before Repair)").toHaveCount(0);
-    await go(at(page, "repair"));
-    await expect(at(page, "repairWhy"), "J17: expected: the repair steps").toBeVisible();
+    await expect(at(page, "rowDown"), "J17: expected: the repair steps (the row says it stopped)").toHaveCount(1);
+    await expect(at(page, "rowDown"), "J17: expected: the repair steps (what is on hold)").toContainText(
+      "On hold: messages, replies"
+    );
+    await expect(at(page, "open", "messaging"), MSG).toHaveText("Reconnect");
+    await expect(at(page, "sheet"), "J17: expected: the repair steps (absent before Reconnect)").toHaveCount(0);
+    await go(at(page, "open", "messaging"));
+    await expect(at(page, "windowFrame"), "J17: expected: the repair steps (its window opens)").toBeVisible();
   });
 
   await step("J17#5", async () => {
@@ -333,17 +270,11 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     ).toBe("function");
     const messaging = await app.standIn.service("messaging", {});
     await messaging.start();
-    await go(at(page, "repairNext"));
-    await expect(
-      at(page, "repairResults"),
-      "J17: expected: the card says connected (the test runs by itself)"
-    ).not.toHaveCount(0);
-    await go(at(page, "repairNext"));
-    await go(at(page, "done"));
+    await go(at(page, "windowTest"));
+    await expect(at(page, "windowFrame"), MSG).toHaveCount(0);
     await expect(at(page, "cardFixed"), "J17: expected: the card says connected").not.toHaveCount(0);
-    await expect(at(page, "banBad"), "J17: expected: the card says connected (the banner is gone)").toHaveCount(0);
     await page.reload();
-    await expect(at(page, "banBad"), "J17: expected: the card says connected (after a reload)").toHaveCount(0);
+    await expect(at(page, "cardFixed"), "J17: expected: the card says connected (after a reload)").not.toHaveCount(0);
     // read until the page's write has landed (the store writes a moment after the change)
     await expect
       .poll(async () => ["ok", "fresh", "fixed"].includes((await stored()).accounts.li.state), {

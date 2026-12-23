@@ -243,9 +243,8 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const offKinds = Object.keys(connectors).filter(k => connectors[k] === "off");
     const kinds = Object.keys(connectors).filter(k => k !== "ai-steps" && !offKinds.includes(k));
     // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.ts:14). The Connections screen (public/app/ui/screen-connections.ts):
-    // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
-    // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
-    // one is a line [data-cx-row] that opens its card. Test keeps a typed key on the server (no separate save).
+    // one row per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<name>: <state>"; its button [data-cx-open]
+    // opens the connector's own window [data-ck-veil], where a key is typed and tested; an accepted key is kept on the server.
     await page.locator('.side a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
     const bodies: Promise<string>[] = [];
@@ -253,30 +252,31 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       bodies.push(r.text().catch(() => ""));
     });
     const tileOf = kind => page.locator(`[data-cx-tile^="${kind}/"]`);
+    const win = page.locator("[data-ck-veil]");
     const said = async kind => String(await tileOf(kind).getAttribute("aria-label"));
     for (const kind of kinds) {
       await expect(tileOf(kind), msg).toHaveCount(1);
       await expect(tileOf(kind), msg).toHaveAttribute("data-cx-tile", `${kind}/${connectors[kind]}`);
       if (/: Connected$/.test(await said(kind))) continue;
-      const card = page.locator(`[data-cx-card^="${kind}/"]`);
-      if (/: Waits$/.test(await said(kind))) {
-        await expect(card, msg).toContainText("waits for its key");
+      await page.locator(`[data-cx-open^="${kind}/"]`).click();
+      if (await win.locator(".ck-key").count()) {
         const key = `invented-key-J5-${String(ids.next()).slice(-4)}`;
         st.typedKeys.push({ kind, key });
-        await card.locator("[data-cx-key]").fill(key);
+        await win.locator(".ck-key").fill(key);
       }
-      await card.locator("[data-cx-test]").click();
+      await win.locator(".ck-test").click();
+      await expect(win, msg).toHaveCount(0);
       await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
     }
     for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
     for (const kind of offKinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Off$/);
-    // a saved key shows only its last 4 characters: the opened card of each connector whose key was typed
+    // a saved key shows only its last 4 characters: the window of each connector whose key was typed, opened again
     for (const { kind, key } of st.typedKeys) {
-      await page.locator(`[data-cx-row^="${kind}/"]`).click();
-      const card = page.locator(`[data-cx-card^="${kind}/"]`);
-      await expect(card, msg).toContainText(key.slice(-4));
-      const shown = `${await card.textContent()} ${await card.locator("[data-cx-key]").getAttribute("placeholder")}`;
+      await page.locator(`[data-cx-open^="${kind}/"]`).click();
+      const shown = `${await win.textContent()} ${await win.locator(".ck-key").getAttribute("placeholder")}`;
       expect(shown.includes(key.slice(-4)) && !shown.includes("invented"), msg).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(win, msg).toHaveCount(0);
     }
     const all = await Promise.all(bodies);
     for (const { key } of st.typedKeys)

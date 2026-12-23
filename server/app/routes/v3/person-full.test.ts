@@ -5,6 +5,7 @@ import { test, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadSettings } from "../../../settings/load.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError, ERROR_STATUS } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
@@ -166,8 +167,6 @@ const ENV = [
   "APP_RENIDLY_BASE",
   "APP_RENIDLY_KEY_FILE",
   "APP_RENIDLY_API_KEY",
-  "APP_PDL_LIVE",
-  "APP_PDL_LIVE_FILE",
   "APP_PDL_KEY_FILE",
   "APP_PDL_KEY",
   "CRM_MODE",
@@ -193,10 +192,9 @@ beforeEach(() => {
   F.records.clear();
   for (const k of ENV) delete process.env[k];
   process.env.APP_PEOPLE_VENDOR = "renidly";
+  loadSettings().connectors["people-search"] = "renidly";
   process.env.APP_RENIDLY_BASE = F.base;
   process.env.APP_RENIDLY_KEY_FILE = path.join(FIX, "invented-renidly.key");
-  process.env.APP_PDL_LIVE = "1";
-  process.env.APP_PDL_LIVE_FILE = path.join(FIX, "no-such-switch-file");
   process.env.APP_PDL_KEY_FILE = path.join(FIX, "no-such-pdl-key");
   globalThis.fetch = async (url, init) => {
     if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return realFetch(url, init);
@@ -301,17 +299,6 @@ test("G3 the same person asked from a search list at that moment (its claim held
   assert.equal(calls(), 0);
   assert.equal(r.json.credits, 0);
   assert.equal(r.json.person?.headline, "Read by the list");
-});
-test("G5 the paid search switched off: a plain sentence, no call, nothing stored", async () => {
-  delete process.env.APP_PDL_LIVE;
-  const r = await http(body(3));
-  assert.equal(r.status, 503);
-  assert.equal(
-    r.json.message,
-    "The paid people search is switched off on this server. Nothing was read and no credit was used."
-  );
-  assert.equal(calls(), 0);
-  assert.equal(storedOf("rn-inv-3"), null);
 });
 test("G5 no key: a plain sentence, no call", async () => {
   process.env.APP_RENIDLY_KEY_FILE = path.join(FIX, "no-such-renidly.key");
@@ -423,5 +410,12 @@ test("G1 G4 a person of the copy (real mode): CRM's own link is read from the co
 test("G6 no personId: refused 400 with no call", async () => {
   const r = await http({ linkedin: LI(3) });
   assert.equal(r.status, 400);
+  assert.equal(calls(), 0);
+});
+
+test("a people search no longer in use is never paid, though its key is kept", async () => {
+  loadSettings().connectors["people-search"] = "sample";
+  const r = await http(body(0, { personId: "x", vendorId: "rn-inv-0" }));
+  assert.equal(r.status, 503);
   assert.equal(calls(), 0);
 });

@@ -2,7 +2,7 @@
    Unipile's hosted page, read and written through Unipile's API v1 (lib/client.ts, the only file that holds the key).
    Its contract: server/connectors/contracts/messaging.ts (guide docs/connectors/messaging.md).
 
-   create({ env }) answers the connector:
+   create({ env, key }) answers the connector:
      send({ channel, to, text, account? })
                                   -> { id, state: "dry-run" }  unless the live switch APP_LIVE_SENDS is exactly "on";
                                     then { id, state: "sent" }, from the account named (account: its id), else from the
@@ -29,17 +29,18 @@
                                     that person in a chat (GET /api/v1/chats, then GET /api/v1/chats/<id>/messages, newest
                                     first, until a message older than `since`); at most REPLY_PAGES pages of each list,
                                     else it throws unavailable. Reads only.
-     connect.test({ key? })       -> { state: "connected" } when the key opens the account list and one account is
-                                    signed in; else { state: "failed", reason }
-     connect.link({})             -> { url, expiresAt }: one hosted sign-in link (POST /api/v1/hosted/accounts/link),
+     connect.test({ key? })       -> { state: "connected", account? } when the key opens the account list; account names the
+                                    accounts signed in, absent when none is yet; else { state: "failed", reason }
+     connect.link({ key? })       -> { url, expiresAt }: one hosted sign-in link (POST /api/v1/hosted/accounts/link),
                                     for the Connect window (connect-window.js); the link is never logged.
-   Settings, read at call time: APP_UNIPILE_DSN (the address), the key (typed on Connections, else
-   APP_UNIPILE_API_KEY, else the key file: lib/client.ts unipileSettingKey), APP_LIVE_SENDS.
+   Settings, read at call time: the address and the key typed together on Connections (packed), else APP_UNIPILE_DSN
+   with APP_UNIPILE_API_KEY or the key file (lib/client.ts unipileSettingKey); APP_LIVE_SENDS.
    Errors: ConnectorError with the words of server/connectors/errors.ts; no message carries the key or the link. */
 
 import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { providerKey } from "../../../server/app/adapters/providers/store.ts";
+import { unpack } from "../../_lib/packed-key.ts";
 import { callUnipile, unipileSettingDsn, unipileSettingKey } from "./lib/client.ts";
 import { Account, Chat, Mail, Message, Profile, itemsOf } from "./lib/answers.ts";
 import { baseUrl } from "./lib/config.ts";
@@ -53,7 +54,7 @@ import { toIsoTime } from "./lib/time.ts";
 export const CHANNELS = Object.freeze(
   [
     ["email", "E-mail"],
-    ["linkedin", "LinkedIn messages"],
+    ["linkedin", "LinkedIn"],
     ["invitation", "Invitations"]
   ].map(([id, label]) => Object.freeze({ id, label }))
 );
@@ -79,8 +80,10 @@ const after = (at: unknown, since: string) => Date.parse(toIsoTime(at)) >= Date.
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-const NO_DSN = `the address of the messaging service is not set on this server (${DSN_VAR})`;
-const NO_KEY = `no key: type it on Connections or set ${KEY_VAR} on the server`;
+const NO_DSN = `the messaging service has no address: type it on Connections, or set ${DSN_VAR} on the server`;
+const NO_KEY = `the messaging service has no key: type it on Connections, or set ${KEY_VAR} on the server`;
+
+const REFUSED = "the access token was refused: check it, and the address it goes with";
 
 /** An error of the adapter -> the connector's error words. */
 function connectorError(e: unknown) {
@@ -96,12 +99,18 @@ function connectorError(e: unknown) {
   return new ConnectorError("unavailable", e.message);
 }
 
-export default function create({ env = process.env } = {}) {
-  /** { dsn, key } read now, or { reason }. A key typed on Connections wins over the server's setting. */
-  async function settings(typedKey?: string): Promise<Settings | { dsn?: undefined; key?: undefined; reason: string }> {
-    const dsn = unipileSettingDsn(env);
+export default function create({
+  env = process.env,
+  key: typedKey = null
+}: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
+  /** { dsn, key } read now, or { reason }. What was typed on Connections wins over the server's settings. */
+  async function settings(tried?: string): Promise<Settings | { dsn?: undefined; key?: undefined; reason: string }> {
+    const typed = (tried || typedKey || "").trim();
+    const parts = unpack(typed, 2);
+    const dsn = parts ? parts[0].trim() : unipileSettingDsn(env);
     if (!dsn) return { reason: NO_DSN };
-    if (typeof typedKey === "string" && typedKey.trim()) return { dsn, key: typedKey.trim() };
+    if (parts) return parts[1].trim() ? { dsn, key: parts[1].trim() } : { reason: NO_KEY };
+    if (typed) return { dsn, key: typed };
     const kept: Awaited<ReturnType<typeof providerKey>> =
       env === process.env
         ? await providerKey("unipile", () => unipileSettingKey(env))
@@ -125,8 +134,8 @@ export default function create({ env = process.env } = {}) {
     }
   ) => callUnipile(path, { ...opts, label: what }, { [DSN_VAR]: s.dsn, [KEY_VAR]: s.key });
 
-  async function connected() {
-    const s = await settings();
+  async function connected(tried?: string) {
+    const s = await settings(tried);
     if (s.reason !== undefined) throw new ConnectorError("not-connected", s.reason);
     return s;
   }
@@ -268,23 +277,24 @@ export default function create({ env = process.env } = {}) {
   }
 
   const connector = {
-    label: "Unipile: LinkedIn and e-mail",
+    label: "Unipile: LinkedIn and email",
 
     connect: {
+      needsKey: async () => (await settings()).reason !== undefined,
       async test({ key } = {}) {
         const s = await settings(key);
         if (s.reason !== undefined) return { state: "failed", reason: s.reason };
         try {
           const list = await accounts(s);
-          return list.length
-            ? { state: "connected" }
-            : { state: "failed", reason: "the key works, but no messaging account is signed in yet: press Sign in" };
+          const names = list.map(a => a.name || a.id).join(", ");
+          return { state: "connected", ...(names ? { account: names.slice(0, 120) } : {}) };
         } catch (e) {
-          return { state: "failed", reason: connectorError(e).message };
+          const { code, message } = connectorError(e);
+          return { state: "failed", reason: code === "refused" ? REFUSED : message };
         }
       },
-      async link() {
-        const s = await connected();
+      async link({ key }: { key?: string } = {}) {
+        const s = await connected(key);
         const expiresAt = new Date(Date.now() + LINK_MINUTES * 60000).toISOString();
         try {
           const answer = await call(s, "/api/v1/hosted/accounts/link", {

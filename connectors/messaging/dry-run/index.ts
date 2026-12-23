@@ -6,7 +6,7 @@
    its "dry run" branch only, which answers what would be sent and makes no request.
 
    create({ settings, env, db }) answers the connector:
-     label                              "Dry run (nothing is sent)"
+     label                              "Practice, nothing is sent"
      connect.test({ key? })             -> { state: "connected" }  (no key is needed; a key typed is not kept)
      send({ channel, to, text, subject? }) -> { id, state: "dry-run" }  and one dry-run record
      listThreads({ since? })            -> { threads: [] }  (nothing was sent, so no conversation comes back)
@@ -53,7 +53,7 @@ export default function create() {
     words: string;
   }[] = [];
   const connector = {
-    label: "Dry run (nothing is sent)",
+    label: "Practice, nothing is sent",
     sample: true,
     /* nothing is sent, no outside account: nothing for a person to connect (the Connections card says connected) */
     noAccount: true,

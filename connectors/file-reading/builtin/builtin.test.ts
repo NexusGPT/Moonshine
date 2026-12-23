@@ -158,7 +158,7 @@ async function render(answer) {
     name: "builtin",
     state: { state: "not-connected" },
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
@@ -188,7 +188,7 @@ test("the window answers failed with the reason after a test that fails", async 
   const { doc, done } = await render({ state: "failed", reason: "the PDF reader did not load" });
   el(doc, ".ck-test").click();
   await settle();
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the PDF reader did not load");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the PDF reader did not load.");
   assert.deepEqual(done, [{ result: "failed", reason: "the PDF reader did not load" }]);
 });
 

@@ -21,7 +21,7 @@ export function cannedAnswer({
 }
 
 export default {
-  label: "Canned answers (no AI)",
+  label: "Sample answers, no AI yet",
   sample: true,
   connect: { test: async () => ({ state: "connected" }) },
   run: async (req: import("../../../server/connectors/contracts/ai-steps.ts").RunInput) => cannedAnswer(req)

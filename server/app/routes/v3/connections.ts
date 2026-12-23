@@ -38,10 +38,11 @@ import { renidlySettingKey } from "../../../../connectors/people-search/renidly/
 import { pdlSettingKey } from "./people-search.ts";
 import { unipileSettingKey, unipileSettingDsn } from "../../../../connectors/messaging/unipile/lib/client.ts";
 import { loadSettings, productName } from "../../../settings/load.ts";
-import { currentConnectors } from "../../../connectors/registry.ts";
+import { currentConnectors, installed } from "../../../connectors/registry.ts";
 import { KINDS } from "../../../connectors/kinds.ts";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.ts";
 import { choicesOf, choose } from "../../usecases/connections/connector-choice.ts";
+import { connectService } from "../../usecases/connections/connect-service.ts";
 import { readTeamAccounts } from "../../usecases/connections/team-accounts.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
@@ -58,9 +59,12 @@ import { bodyOf, objectOf } from "../_body.ts";
           or any other function: admin (card can ["test", "put-key"]); a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
           forwarded to connect[fn] of the connector the settings chose for that kind; any other connector or kind answers
           404, a function that is not a connect function 403. A window may name itself in the header x-connect-window "<kind>/<name>": a call for another answers 403.
-          test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4. */
+          test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4.
+          A service of this installation that is not in use takes calls from an admin: when its test passes, it takes the place
+          of the one in use; when it fails, nothing changes; another function (a sign-in link) puts nothing in use
+          (usecases/connections/connect-service.ts). */
 /* The service of each part (usecases/connections/connector-choice.ts), admin only:
-   GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads }] } } }
+   GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads, idle, needsKey, keyed }] } } }
    PUT  /api/v3/connections/choice   { kind, name } -> { ok, kind, name, label }: in use at once; the settings file's own
           connector forgets the pick; one that does not load is refused and changes nothing. */
 export const choiceBodySchema = z.preprocess(
@@ -127,8 +131,7 @@ export const defaultBodySchema = z.preprocess(
   })
 );
 export type DefaultBody = z.infer<typeof defaultBodySchema>;
-const PAID_TEST =
-  "at most 1 credit by the code's notes (nothing when the test search finds nobody); no call while paid calls are off on this server";
+const PAID_TEST = "at most 1 credit by the code's notes (nothing when the test search finds nobody)";
 
 /** One provider of the list. */
 export type Provider = { id: string; name: string; kind: string; cost: string; testCost: string; soon?: boolean };
@@ -421,7 +424,7 @@ export const routes = [
     handler: async (ctx: Ctx) => {
       await writer(ctx);
       await connectorsOf();
-      return { kinds: await choicesOf(loadSettings()) };
+      return { kinds: await choicesOf(loadSettings(), dbUsable(ctx) ? ctx.db : null) };
     }
   },
   {
@@ -457,23 +460,32 @@ export const routes = [
       const who = fn === "test" && !typed ? String(c.userId ?? c.via) : await writer(ctx);
       if (!dbUsable(ctx)) ctx.fail("unavailable", "the keys cannot be kept on this server: it has no database");
       const connectors = await connectorsOf();
-      if (!KINDS.includes(kind) || connectors[kind]?.name !== name)
-        ctx.fail("not-found", `${kind}/${name} is not a connector the settings chose`, "name");
-      const from = ctx.req.headers[WINDOW_HEADER];
+      const inUse = KINDS.includes(kind) && connectors[kind]?.name === name;
+      /* a service may spend only once it is in use */
+      const beside = !inUse && installed(kind, name);
+      if (beside) await writer(ctx);
+      if (!inUse && !beside) ctx.fail("not-found", `${kind}/${name} is not a connector the settings chose`, "name");
+      const header = ctx.req.headers[WINDOW_HEADER],
+        from = typeof header === "string" ? header : null;
       try {
         await ensureState(ctx.db);
         /* the entry of a kept key names who typed it by the e-mail of the session when there is one; the log line keeps the id */
-        const r = await windowCall({
-          db: ctx.db,
-          connectors,
-          kind,
-          name,
-          fn,
-          body,
-          by: c.email || who,
-          from: typeof from === "string" ? from : null
-        });
-        logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : fn);
+        const by = c.email || who;
+        const r = beside
+          ? await connectService({ db: ctx.db, settings: loadSettings(), connectors, kind, name, fn, body, by, from })
+          : await windowCall({
+              db: ctx.db,
+              connectors,
+              kind,
+              name,
+              fn,
+              body,
+              by,
+              from
+            });
+        /* what costs money leaves a line of who turned it on, and off */
+        const turned = typeof body.on === "boolean" ? `${fn} ${body.on ? "on" : "off"}: ${r.state}` : fn;
+        logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : turned);
         return r;
       } catch (e) {
         if (e instanceof ConnectionRefusal) {

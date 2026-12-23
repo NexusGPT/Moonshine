@@ -1,36 +1,59 @@
-/* The service of one part of the app, picked by an administrator inside its card on Connections (screen-connections.ts).
-   The choices come from GET /api/v3/connections/choices, read once, before the cards are first drawn; "Use it" sends
-   PUT /api/v3/connections/choice, and the page is read again: the names, the sample line and the people shown all follow
-   the service. Sign-in and scheduled jobs answer no choices: they are set in the settings file. */
+/* The services an administrator can put behind each part of the app on Connections (screen-connections.ts), from
+   GET /api/v3/connections/choices, read once, before the rows are first drawn; and the way back from one that is not wanted:
+   which service "Stop using it" returns to, the words that say what comes back, and PUT /api/v3/connections/choice.
+   A new service is not switched to here: its window tests it first and the server switches (connector-window.ts).
+   Sign-in and scheduled jobs answer no choices: they are set in the settings file. */
 
-export type Option = { name: string; label: string; loads: boolean };
+export type Option = {
+  name: string;
+  label: string;
+  loads: boolean;
+  idle: boolean;
+  needsKey?: boolean;
+  keyed?: boolean;
+};
 export type Choices = { current: string; file: string; options: Option[] };
-export type Kit = { esc: (s: unknown) => string };
 
 const API = "/api/v3/connections";
 
-export function connectorPick({
-  redraw,
+/** The service "Stop using it" goes back to: the settings file's own, or the sample or "off" one when the file's own is the
+    one in use or does not load. Null when there is none, or when nothing real is in use. */
+export function leaveTo({ current, file, options }: Choices): string | null {
+  if (options.find(o => o.name === current)?.idle) return null;
+  const others = options.filter(o => o.loads && o.name !== current);
+  return (others.find(o => o.name === file) ?? others.find(o => o.idle))?.name ?? null;
+}
+
+const COMES_BACK: { [kind: string]: string } = {
+  "people-search": "You'll see invented people again.",
+  "crm": "You'll see invented clients and contacts again.",
+  "messaging": "No message goes out until a service is connected again.",
+  "email": "The app sends no email until a service is connected again.",
+  "ai-steps": "Job descriptions and CVs get sample answers again.",
+  "typing-suggestions": "Nothing is suggested while you type."
+};
+/** What the person sees once the service they stop using is replaced by this one. */
+export const leaveWords = (kind: string, to: Option) => (to.idle && COMES_BACK[kind]) || `${to.label} is used again.`;
+
+export function connectorChoices({
   reload,
   say
 }: {
-  redraw: () => void;
   reload: () => void;
   say: (message: unknown, fallback: string) => string;
 }) {
   let kinds: Record<string, Choices> | null = null;
-  const picked: Record<string, string> = {};
-  const failed: Record<string, string> = {};
-  let busy = "";
-
-  /** The words of one option. */
-  const words = (c: Choices, o: Option) =>
-    `${o.label}${o.name === c.file ? " (settings file)" : ""}${o.loads ? "" : ": needs setting up on the server"}`;
-
-  const pick = {
+  const of = (kind: string) => kinds?.[kind] ?? null;
+  const back = (kind: string) => {
+    const c = of(kind);
+    const name = c && leaveTo(c);
+    return c?.options.find(o => o.name === name) ?? null;
+  };
+  return {
+    of,
     /**
-     * The answer of the page's own read, once an administrator's choices are read too: a list that came after the cards were
-     * drawn would draw them again under a key being typed.
+     * The answer of the page's own read, once an administrator's choices are read too: a list that came after the rows were
+     * drawn would draw them again under a click.
      */
     async with<T extends { me?: { admin?: boolean } | null }>(answer: Promise<T>) {
       const j = await answer;
@@ -43,61 +66,28 @@ export function connectorPick({
         }
       return j;
     },
-    /** The pick of a card, "" for a member or when there is nothing to pick. */
-    html(K: Kit, kind: string) {
-      const c = kinds?.[kind];
-      if (!c || c.options.length < 2) return "";
-      const now = picked[kind] ?? c.current;
-      return `<div class="o01cx-pick"><label>Service <select data-cx-pick="${K.esc(kind)}" ${busy ? "disabled" : ""}>${c.options
-        .map(
-          o =>
-            `<option value="${K.esc(o.name)}" ${o.name === now ? "selected" : ""} ${o.loads ? "" : "disabled"}>${K.esc(words(c, o))}</option>`
-        )
-        .join(
-          ""
-        )}</select></label>${now === c.current ? "" : `<button class="o01cx-btn pri" data-cx-use="${K.esc(kind)}" ${busy ? "disabled" : ""}>Use it</button>`}</div>${failed[kind] ? `<p class="o01cx-msg no" role="status">${K.esc(failed[kind])}</p>` : ""}`;
+    /** The words of "Stop using it" for a kind; null when there is nothing to go back to. */
+    leave(kind: string) {
+      const to = back(kind);
+      return to ? leaveWords(kind, to) : null;
     },
-    /** Whether another service is chosen and not in use yet: the card's key box, the one of the service in use, waits. */
-    waits: (kind: string) => !!picked[kind] && picked[kind] !== kinds?.[kind]?.current,
-    /** A service chosen in the list, not in use yet. */
-    pick(kind: string, name: string) {
-      picked[kind] = name;
-      failed[kind] = "";
-      redraw();
-    },
-    /** "Use it": in use at once on the server, then the page is read again. */
-    async use(kind: string) {
-      const name = picked[kind];
-      if (busy || !name) return;
-      busy = kind;
-      redraw();
-      const fallback = "This service could not be switched on. Nothing has changed.";
+    /** Stops using the service of a kind, then the page is read again. Answers the problem in words when it did not. */
+    async stop(kind: string): Promise<string | undefined> {
+      const to = back(kind);
+      const fallback = "This service could not be switched off. Nothing has changed.";
+      if (!to) return fallback;
       try {
         const r = await fetch(`${API}/choice`, {
           method: "PUT",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ kind, name })
+          body: JSON.stringify({ kind, name: to.name })
         });
-        if (r.ok) return reload();
-        failed[kind] = say((await r.json())?.error?.message, fallback);
+        if (!r.ok) return say((await r.json())?.error?.message, fallback);
       } catch (e) {
         console.info(`[app connections] choice: ${e}`);
-        failed[kind] = fallback;
+        return fallback;
       }
-      busy = "";
-      redraw();
-    },
-    /** The list and "Use it" of every card under root. */
-    listen(root: HTMLElement) {
-      root.addEventListener("change", e => {
-        if (e.target instanceof HTMLSelectElement && e.target.dataset.cxPick)
-          pick.pick(e.target.dataset.cxPick, e.target.value);
-      });
-      root.addEventListener("click", e => {
-        const use = e.target instanceof Element ? e.target.closest("[data-cx-use]") : null;
-        if (use instanceof HTMLButtonElement && !use.disabled) pick.use(use.dataset.cxUse ?? "");
-      });
+      reload();
     }
   };
-  return pick;
 }

@@ -2,20 +2,36 @@
    key-only connector's window is a few lines and every window keeps one look (the kit's own look, base.css).
 
    window.ConnectKit
+     open(windowModule, ctx)            mounts a connector's window: ctx { kind, name, state, brand, done } and what the page adds
+                                        to every window (services, pick, leave, mayType, say); gives the window
+                                        ctx.call(path, body), which reaches /api/v3/connections/<kind>/<name>/<path> only.
+   and what a window is built with, each drawn for the window it was opened with:
      frame({ title, brand, onClose })   the pop-up: a backdrop that darkens and blurs everything behind it, a card
-                                        with the title and a close button. -> { el, body, close() }
-     keyBox({ label, last4 })           a key box: the key typed is never shown back; a key already kept shows only
+                                        with the title, a close button, the services of the kind and "Stop using it".
+                                        Escape closes it. -> { el, body, close() }
+     keyBox({ label, last4, help })     a key box: the key typed is never shown back; a key already kept shows only
                                         its last 4 characters. -> { el, value() }
-     testButton(onTest)                 the Test button; it is busy while onTest runs. -> { el }
+     fields(list, { last4 })            several boxes, for a service that needs more than a key.
+                                        -> { el, values(), typed(), missing() }
+     pack(values)                       several values as one key: one word, whatever each value holds. The connector
+                                        opens it with connectors/_lib/packed-key.ts
+     testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
+                                        "Cancel" when the test failed; Enter in a box presses it. -> { el }
      stateLine(state, words?)           the connector's state in words. -> { el, set(state, words?) }
-     open(windowModule, ctx)            mounts a connector's window: ctx { kind, name, state, brand, done }; gives the
-                                        window ctx.call(path, body), which reaches /api/v3/connections/<kind>/<name>/<path> only.
    Text is set with textContent only: no connector text is read as HTML. */
 /**
  * @typedef {{ [prop: string]: string }} Style
  * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
  * @typedef {{ colour?: string }} Brand
- * @typedef {{ kind: string, name: string, state?: object, brand?: Brand, done?: (answer: unknown) => void }} OpenCtx
+ * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean,
+ *   keyed?: boolean }} Service
+ * @typedef {{ words: string, url?: string }} Help
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowField} Field
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowAnswer} Answer
+ * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null }, brand?: Brand,
+ *   done?: (answer: { result?: string, reason?: string }) => void, services?: Service[], pick?: (name: string) => void,
+ *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
+ *   say?: (message: unknown, fallback: string) => string }} OpenCtx
  * @typedef {{ open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (/** @type {Pick<Window, "document" | "fetch"> & { ConnectKit?: Kit }} */ root) {
@@ -41,119 +57,381 @@
     "position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)";
   const /** @type {{ [key: string]: string }} */ STATE_WORDS = {
       connected: "Connected",
-      failed: "Not connected: the test failed",
+      failed: "Not connected",
       "not-connected": "Not connected yet",
       testing: "Testing…"
     };
 
-  /** @param {{ title?: string, brand?: Brand, onClose?: () => void }} [opts] */
-  function frame({ title, brand, onClose } = {}) {
-    const close = () => {
-      veil.remove();
-      if (onClose) onClose();
-    };
-    const body = el("div", { class: "ck-body", style: { display: "grid", gap: "12px" } });
-    const card = el(
-      "div",
-      {
-        class: "ck-card",
-        role: "dialog",
-        "aria-modal": "true",
-        "aria-label": title || "Connect",
-        style: {
-          background: "#fff",
-          borderRadius: "16px",
-          padding: "20px",
-          minWidth: "340px",
-          maxWidth: "460px",
-          boxShadow: "0 24px 60px rgba(15,17,21,.25)"
-        }
-      },
-      el(
+  const lower = (/** @type {string} */ t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+  const button = (/** @type {Attrs} */ attrs, /** @type {() => void} */ press) =>
+    el("button", { type: "button", ...attrs, onclick: press });
+  const pack = (/** @type {string[]} */ values) => values.map(v => encodeURIComponent(v)).join("|");
+
+  /** "Where do I find this?", under a box. @param {Help | undefined} help */
+  const helpOf = help =>
+    help
+      ? el(
+          "details",
+          { class: "ck-help" },
+          el("summary", { text: "Where do I find this?" }),
+          el("p", { text: help.words }),
+          help.url ? el("a", { href: help.url, target: "_blank", rel: "noopener", text: "Open the page" }) : null
+        )
+      : null;
+
+  /**
+   * The blocks of one window: what they draw follows the page's ctx.
+   * @param {OpenCtx} ctx
+   */
+  function blocks(ctx) {
+    const mayType = ctx.mayType !== false;
+    const others = mayType ? (ctx.services ?? []).map(s => ({ ...s })) : [];
+    const mine = others.find(s => s.name === ctx.name);
+    /* a sample or "off" service in use has nothing to connect: the way on is another one of the list */
+    const resting = !!mine?.idle && mine.current && others.some(s => s.loads && !s.idle);
+    /* what the last call sent and got: the button and the state line read it */
+    const last = { failed: false, trial: false };
+    /** @type {() => void} */
+    let shut = () => {};
+    /** @type {() => void} */
+    let press = () => {};
+    /** @type {HTMLElement | null} */
+    let inside = null;
+    /** the key of the box askKey() draws */
+    let asked = () => "";
+
+    /** @type {HTMLElement | null} */
+    let list = null;
+    function services() {
+      if (others.length < 2) return null;
+      return el(
         "div",
-        { class: "ck-head", style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" } },
-        el("h3", {
-          text: title || "Connect",
-          style: { margin: "0", flex: "1", color: (brand && brand.colour) || "inherit" }
-        }),
-        el("button", { class: "ck-close", type: "button", "aria-label": "Close", text: "×", onclick: close })
-      ),
-      body
-    );
-    const veil = el("div", { class: "ck-veil", "data-ck-veil": "" }, card);
-    /* the darkening and the blur behind every pop-up (the kit's .ov look of base.css) */
-    veil.setAttribute("style", VEIL_STYLE);
-    doc().body.append(veil);
-    return { el: veil, body, close: () => veil.remove() };
-  }
+        { class: "ck-services", role: "group", "aria-label": "Service" },
+        ...others.map(s => {
+          const b = button(
+            { class: "ck-service", "data-ck-service": s.name, "aria-pressed": String(s.name === ctx.name) },
+            () => {
+              if (s.name !== ctx.name && ctx.pick) ctx.pick(s.name);
+            }
+          );
+          b.disabled = !s.loads;
+          b.append(el("span", { text: s.label }));
+          const note = !s.loads ? "needs setting up on the server" : s.current ? "In use" : "";
+          if (note) b.append(" ", el("small", { text: note }));
+          return b;
+        })
+      );
+    }
 
-  /** @param {{ label?: string, last4?: string }} [opts] */
-  function keyBox({ label, last4 } = {}) {
-    const input = el("input", {
-      class: "ck-key",
-      type: "password",
-      autocomplete: "off",
-      spellcheck: "false",
-      placeholder: last4 ? "•••• " + String(last4).slice(-4) : "Paste the key",
-      "aria-label": label || "Key"
-    });
-    const wrap = el(
-      "label",
-      { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
-      el("span", { text: label || "Key" }),
-      input,
-      last4 ? el("small", { class: "ck-last4", text: "Kept key ends in " + String(last4).slice(-4) }) : null
-    );
-    return { el: wrap, value: () => input.value };
-  }
+    function leaving() {
+      const leave = mayType ? ctx.leave : null;
+      if (!leave) return null;
+      const box = el("div", { class: "ck-leave" });
+      const ask = () => {
+        const why = el("p", { class: "ck-why", role: "status" });
+        const yes = button({ class: "ck-plain", "data-ck-leave-yes": "", text: "Stop using it" }, async () => {
+          yes.disabled = true;
+          const problem = await leave.go();
+          yes.disabled = false;
+          if (problem) why.textContent = problem;
+          else shut();
+        });
+        box.replaceChildren(
+          el("p", { text: leave.words }),
+          yes,
+          button({ class: "ck-plain", "data-ck-stay": "", text: "Keep it" }, rest),
+          why
+        );
+      };
+      const rest = () =>
+        box.replaceChildren(button({ class: "ck-plain", "data-ck-leave": "", text: "Stop using it" }, ask));
+      rest();
+      return box;
+    }
 
-  /** @param {() => Promise<unknown>} onTest */
-  function testButton(onTest) {
-    const b = el("button", { class: "ck-test", type: "button", text: "Test" });
-    b.addEventListener("click", async () => {
-      b.disabled = true;
-      try {
-        await onTest();
-      } finally {
-        b.disabled = false;
+    /** @param {{ title?: string, brand?: Brand, onClose?: () => void }} [opts] */
+    function frame({ title, brand, onClose } = {}) {
+      const opener = doc().activeElement;
+      const remove = () => {
+        veil.remove();
+        doc().removeEventListener("keydown", onKey);
+        if (opener && "focus" in opener && typeof opener.focus === "function") opener.focus();
+      };
+      const close = () => {
+        remove();
+        if (onClose) onClose();
+      };
+      /* Tab goes round inside the window: the page behind it is out of reach while it is open */
+      const onKey = (/** @type {KeyboardEvent} */ e) => {
+        if (e.key === "Escape") return close();
+        if (e.key !== "Tab") return;
+        const stops = [...card.querySelectorAll("button, input, summary, details[open] a")].filter(
+          n => !n.hasAttribute("disabled")
+        );
+        const at = doc().activeElement,
+          end = stops.at(e.shiftKey ? 0 : -1),
+          to = stops.at(e.shiftKey ? -1 : 0);
+        if ((at === end || !card.contains(at)) && to && "focus" in to && typeof to.focus === "function") {
+          e.preventDefault();
+          to.focus();
+        }
+      };
+      shut = close;
+      const body = el("div", { class: "ck-body", style: { display: "grid", gap: "12px" } });
+      inside = body;
+      body.addEventListener("keydown", e => {
+        const from = e.target;
+        if (e.key === "Enter" && from && "tagName" in from && from.tagName === "INPUT") press();
+      });
+      list = services();
+      const card = el(
+        "div",
+        {
+          class: "ck-card",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": title || "Connect",
+          style: {
+            background: "#fff",
+            borderRadius: "16px",
+            padding: "20px",
+            minWidth: "340px",
+            maxWidth: "460px",
+            boxShadow: "0 24px 60px rgba(15,17,21,.25)"
+          }
+        },
+        el(
+          "div",
+          { class: "ck-head", style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" } },
+          el("h3", {
+            text: title || "Connect",
+            style: { margin: "0", flex: "1", color: brand?.colour || "inherit" }
+          }),
+          el("button", { class: "ck-close", type: "button", "aria-label": "Close", text: "×", onclick: close })
+        ),
+        list,
+        body,
+        leaving()
+      );
+      const veil = el("div", { class: "ck-veil", "data-ck-veil": "" }, card);
+      /* the darkening and the blur behind every pop-up (the kit's .ov look of base.css) */
+      veil.setAttribute("style", VEIL_STYLE);
+      doc().body.append(veil);
+      doc().addEventListener("keydown", onKey);
+      return { el: veil, body, close: remove };
+    }
+
+    /** @param {{ label?: string, last4?: string | null, help?: Help }} [opts] */
+    function keyBox({ label, last4, help } = {}) {
+      const input = el("input", {
+        class: "ck-key",
+        type: "password",
+        autocomplete: "off",
+        spellcheck: "false",
+        placeholder: last4 ? "•••• " + String(last4).slice(-4) : "Paste the key",
+        "aria-label": label || "Key"
+      });
+      const wrap = el(
+        "div",
+        { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
+        el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: label || "Key" }), input),
+        last4 ? el("small", { class: "ck-last4", text: "Kept key ends in " + String(last4).slice(-4) }) : null,
+        helpOf(help)
+      );
+      if (!mayType) wrap.replaceChildren();
+      return { el: wrap, value: () => input.value };
+    }
+
+    /** @param {Field[]} list @param {{ last4?: string | null }} [opts] */
+    function fields(list, { last4 } = {}) {
+      const inputs = list.map(f =>
+        el("input", {
+          class: "ck-key",
+          type: f.type === "secret" ? "password" : f.type,
+          autocomplete: "off",
+          spellcheck: "false",
+          placeholder: f.placeholder || "",
+          "aria-label": f.label,
+          "data-ck-field": f.name
+        })
+      );
+      /* a service already set up, here or on the server: its values are not shown, and no usual value stands in for them, or a
+         new key would go to an address nobody typed */
+      const kept = !!last4 || !!mine?.keyed;
+      const usual = (/** @type {Field} */ f) => (kept ? "" : f.value || "");
+      list.forEach((f, i) => {
+        inputs[i].value = usual(f);
+      });
+      const wrap = el(
+        "div",
+        { class: "ck-fields", style: { display: "grid", gap: "12px" } },
+        ...list.map((f, i) =>
+          el(
+            "div",
+            { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
+            el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: f.label }), inputs[i]),
+            helpOf(f.help)
+          )
+        ),
+        kept
+          ? el("small", {
+              class: "ck-last4",
+              text: "Set up already. Leave the boxes empty to test it, or fill them in to change it."
+            })
+          : null
+      );
+      if (!mayType) wrap.replaceChildren();
+      /* a password is sent as it was typed; any other value loses the spaces around it */
+      const at = (/** @type {number} */ i) =>
+        list[i].type === "secret" && inputs[i].value.trim() ? inputs[i].value : inputs[i].value.trim();
+      const typed = () => mayType && list.some((f, i) => at(i) !== usual(f));
+      return {
+        el: wrap,
+        typed,
+        values: () => Object.fromEntries(list.map((f, i) => [f.name, at(i)])),
+        /** The first box still to fill, in words; null when none is, or when the kept key is the one to test. */
+        missing: () => {
+          if (!mayType || (kept && !typed())) return null;
+          const f = list.find((x, i) => !x.optional && !at(i));
+          return f ? `Type the ${lower(f.label)}${f.placeholder ? `, such as ${f.placeholder}` : ""}.` : null;
+        }
+      };
+    }
+
+    /** @param {() => Promise<unknown>} onTest */
+    function testButton(onTest) {
+      if (resting) return { el: el("p", { text: "Pick a service above to connect your own." }) };
+      const rest = mine?.idle && !mine.current ? "Use this" : "Connect";
+      const b = el("button", { class: "ck-test", type: "button", text: rest });
+      const row = el("div", { class: "ck-actions", style: { display: "flex", gap: "8px" } }, b);
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        b.textContent = "Testing…";
+        last.failed = false;
+        try {
+          await onTest();
+        } finally {
+          b.disabled = false;
+          b.textContent = last.failed ? "Try again" : rest;
+          if (last.failed && row.children.length < 2)
+            row.append(button({ class: "ck-plain", "data-ck-cancel": "", text: "Cancel" }, () => shut()));
+        }
+      });
+      press = () => b.click();
+      return { el: row };
+    }
+
+    /** @param {string} [state] @param {string} [words] */
+    function stateLine(state, words) {
+      const n = el("p", { class: "ck-state", role: "status", style: { margin: "0" } });
+      const reason = (/** @type {string} */ w) =>
+        (ctx.say ? ctx.say(w, "the test failed") : w).trim().replace(/\.$/, "");
+      /** @param {string} s @param {string} [w] */
+      const set = (s, w) => {
+        n.dataset.state = s;
+        if (s === "missing") n.textContent = w || "";
+        else if (s === "failed")
+          n.textContent = `${STATE_WORDS.failed}: ${reason(w || "the test failed")}.${last.trial ? " Nothing has changed." : ""}`;
+        else n.textContent = w ? `${STATE_WORDS[s] || s}: ${w}` : STATE_WORDS[s] || s;
+      };
+      if (!resting || state === "missing")
+        set(state || "not-connected", words ?? (state === "failed" ? ctx.state?.reason || undefined : undefined));
+      return { el: n, set };
+    }
+
+    /** A connector may say that it needs a key while its window draws no box for one (docs/guides/write-a-connector.md): the box is
+        drawn here, and its key goes with the test. */
+    function askKey() {
+      if (!mine?.needsKey || !inside || inside.querySelector("input")) return;
+      const box = keyBox({ last4: ctx.state?.last4 });
+      asked = box.value;
+      inside.prepend(box.el);
+    }
+
+    /** Asks the server for this window. @param {string} p @param {object} [body] @returns {Promise<Answer>} */
+    async function send(p, body) {
+      const at = `/api/v3/connections/${encodeURIComponent(ctx.kind)}/${encodeURIComponent(ctx.name)}/${p}`;
+      const answer = await root
+        .fetch(at, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body || {})
+        })
+        .then(r => r.json())
+        .catch(() => ({ state: "failed", reason: "the server does not answer; try again in a moment" }));
+      if (answer?.state !== "connected" && answer?.error)
+        Object.assign(answer, { state: "failed", reason: answer.error.message });
+      return answer;
+    }
+
+    /** What a use of the service costs, above its button. @param {string} text */
+    const cost = text => ({ el: el("p", { class: "ck-cost", text }) });
+
+    /** The window's own calls. @param {string} p @param {{ key?: unknown }} [given] @returns {Promise<Answer>} */
+    async function call(p, given) {
+      const body = p === "test" && asked() ? { key: asked(), ...given } : given;
+      if (!/^[a-z0-9-]{1,40}$/.test(String(p))) throw new Error("a window calls a path of its own connector only");
+      last.trial = !!body?.key || !!(mine && !mine.current);
+      const answer = await send(p, body);
+      last.failed = answer?.state === "failed";
+      /* the server put it in use: a window that stays open says so */
+      if (p === "test" && answer?.state === "connected" && mine && !mine.current) {
+        for (const s of others) s.current = s === mine;
+        const now = services();
+        if (now) list?.replaceWith(now);
+        list = now;
       }
-    });
-    return { el: b };
-  }
-
-  /** @param {string} [state] @param {string} [words] */
-  function stateLine(state, words) {
-    const n = el("p", { class: "ck-state", "data-state": state || "not-connected", style: { margin: "0" } });
-    /** @param {string} s @param {string} [w] */
-    const set = (s, w) => {
-      n.dataset.state = s;
-      n.textContent = w ? `${STATE_WORDS[s] || s}: ${w}` : STATE_WORDS[s] || s;
-    };
-    set(state || "not-connected", words);
-    return { el: n, set };
+      return answer;
+    }
+    return { frame, keyBox, fields, pack, testButton, stateLine, cost, call, askKey };
   }
 
   /** @param {{ default(api: object, ctx: object): unknown }} windowModule @param {OpenCtx} ctx */
   function open(windowModule, ctx) {
-    const base = `/api/v3/connections/${encodeURIComponent(ctx.kind)}/${encodeURIComponent(ctx.name)}/`;
-    let answered = false;
-    const call = async (/** @type {string} */ p, /** @type {object} */ body) => {
-      if (!/^[a-z0-9-]{1,40}$/.test(String(p))) throw new Error("a window calls a path of its own connector only");
-      const r = await root.fetch(base + p, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body || {})
-      });
-      return r.json();
-    };
-    const done = (/** @type {unknown} */ answer) => {
-      if (answered) return;
-      answered = true;
+    let said = "",
+      works = false;
+    const { call, askKey, ...kit } = blocks({
+      ...ctx,
+      pick: name => {
+        if (works) done({ result: "connected" });
+        ctx.pick?.(name);
+      }
+    });
+    /* connected ends it, whichever way the window closes. A window closed during its test says nothing more, unless that test
+       did connect the service. */
+    const done = (/** @type {{ result?: string, reason?: string }} */ answer) => {
+      if (works && answer?.result === "closed") answer = { result: "connected" };
+      const result = String(answer?.result);
+      if (said === "connected" || (said === "closed" && result !== "connected")) return;
+      said = result;
       if (ctx.done) ctx.done(answer);
     };
-    return windowModule.default(api, { state: ctx.state || {}, brand: ctx.brand || {}, call, done });
+    /** @type {typeof call} */
+    const calls = async (p, given) => {
+      const answer = await call(p, given);
+      if (p === "test" && answer?.state === "connected") works = true;
+      if (works && said === "closed") done({ result: "connected" });
+      return answer;
+    };
+    const mayType = ctx.mayType !== false;
+    const shown = windowModule.default(kit, {
+      state: ctx.state || {},
+      brand: ctx.brand || {},
+      call: calls,
+      done,
+      mayType
+    });
+    askKey();
+    /* a window with nothing to fill and no button of its own waits for a pick: the first other service */
+    const empty = [...doc().querySelectorAll("[data-ck-veil] input")].find(i => "value" in i && !i.value);
+    const first =
+      empty ??
+      doc().querySelector("[data-ck-veil] input, [data-ck-veil] .ck-test") ??
+      doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
+      doc().querySelector("[data-ck-veil] .ck-close");
+    if (first && "focus" in first && typeof first.focus === "function") first.focus();
+    return shown;
   }
 
-  const api = { frame, keyBox, testButton, stateLine, open, STATE_WORDS, VEIL_STYLE };
-  root.ConnectKit = api;
+  root.ConnectKit = { open };
 })(typeof window !== "undefined" ? window : globalThis);

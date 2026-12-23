@@ -1,15 +1,15 @@
 /* The hourly check of every person's own accounts: each connected own account of each person's own document of the
    Connections screen (x.connections, one row per person: "own/<user id>/x.connections", routes/v3/state.ts PERSONAL) is tested through its connector's own connect.test(), and the result is written where the screen reads
-   it (public/app/ui/screen-connections.ts, view, banner, heat):
+   it (public/app/ui/screen-connections.ts, view, heat; connector-row.ts):
 
-     accounts.<id>.state "down", .reason, .downAt   an account whose test failed (the screen draws it "stopped",
-                                                    its banner, its red card and Repair)
+     accounts.<id>.state "down", .reason, .downAt   an account whose test failed (its row says "Stopped", why, what is
+                                                    on hold, and Reconnect)
      log: { at, id, kind, name, ev: "check", ok }   one line per account checked, newest first
      log: { at, id, kind, name, ev: "stop", reason } when a connected account stops
 
    The own accounts are the screen's: "li" through the messaging connector, "pd" through the people search. An account
-   not connected ("off"), paused, or already stopped ("down") is not tested: a stopped account is connected again by
-   Repair, never by the timer. The document is written only on the version read (docs.ts). A test that throws or
+   not connected ("off"), paused, or already stopped ("down") is not tested: a stopped account is connected again from
+   its row (Reconnect), never by the timer. The document is written only on the version read (docs.ts). A test that throws or
    does not end within TEST_MS counts as a failed test. */
 
 import { readDoc, updateDoc } from "./docs.ts";

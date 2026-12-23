@@ -1,5 +1,5 @@
 /* The Connect window of the People Data Labs people search, built from the kit only (public/app/_kit/connect-kit.js).
-   A key box (a kept key shows its last 4 characters only), words on the paid switch, one Test button, the state line.
+   A key box (a kept key shows its last 4 characters only), what a search costs, one Test button, the state line.
    ctx: { state, brand, call(path, body), done(answer) }. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
@@ -8,11 +8,8 @@ export default function mount(kit, ctx) {
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const words = frame.el.ownerDocument.createElement("p");
-  words.setAttribute("data-pdl-words", "");
-  words.textContent =
-    "Each person a search returns costs one credit of your account. Searches call the service only when the server's paid switch is on; while it is off they answer recorded, invented people.";
   const key = kit.keyBox({ label: "Key of People Data Labs", last4: ctx.state.last4 });
+  const cost = kit.cost("Each person a search finds costs 1 credit of your account.");
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");
@@ -21,6 +18,6 @@ export default function mount(kit, ctx) {
     if (r.state === "connected") ctx.done({ result: "connected" });
     else ctx.done({ result: "failed", reason: r.reason || "the test failed" });
   });
-  frame.body.append(words, key.el, test.el, line.el);
+  frame.body.append(key.el, cost.el, test.el, line.el);
   return frame;
 }

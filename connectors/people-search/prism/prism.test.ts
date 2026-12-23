@@ -7,16 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.ts";
 import { failOf } from "../../../server/app/found/people-connector.ts";
-import create, {
-  KEY_VAR,
-  BASE_VAR,
-  LIVE_VAR,
-  KEY_FILE_VAR,
-  PAGE,
-  EXCLUDE_MAX,
-  BASE,
-  SEARCH_TIMEOUT_MS
-} from "./index.ts";
+import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE, SEARCH_TIMEOUT_MS } from "./index.ts";
 import { photoOf } from "./lib/person.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
@@ -38,7 +29,6 @@ const env = (extra: { [name: string]: string } = {}): { [name: string]: string }
   [KEY_VAR]: KEY,
   [BASE_VAR]: S.base,
   [KEY_FILE_VAR]: NO_FILE,
-  [LIVE_VAR]: "1",
   ...extra
 });
 const live = (extra: { [name: string]: string } = {}) => create({ settings: {}, env: env(extra) });
@@ -52,19 +42,13 @@ test("the kind's contract tests pass on the recorded replies", async () => {
   );
 });
 
-test("the paid switch off: search, getProfile and similar answer not-connected naming the switch, and no request is sent", async () => {
-  for (const off of [undefined, "0", "false", ""]) {
-    const e = env();
-    if (off === undefined) delete e[LIVE_VAR];
-    else e[LIVE_VAR] = off;
-    const c = await create({ settings: {}, env: e });
-    S.calls.length = 0;
-    const named = x => x instanceof Error && "code" in x && x.code === "not-connected" && x.message.includes(LIVE_VAR);
-    await assert.rejects(c.search({ sections: {}, keywords: "planner" }), named);
-    await assert.rejects(c.getProfile({ id: ID }), named);
-    await assert.rejects(c.similar({ id: ID }), named);
-    assert.equal(S.calls.length, 0, `requests sent with the switch ${JSON.stringify(off)}`);
-  }
+test("a key is all it needs: a search and a similar search run with no other setting on the server", async () => {
+  const c = await live();
+  S.calls.length = 0;
+  assert.ok((await c.search({ sections: {}, keywords: "planner" })).people.length > 0);
+  assert.ok((await c.similar({ id: ID })).people.length > 0);
+  assert.ok(S.calls.length > 0);
+  assert.equal("paid" in c.connect, false, "nothing else to turn on");
 });
 
 test("a search: fast, the core's page, no e-mail, a new Idempotency-Key, the key in the Authorization header only", async () => {

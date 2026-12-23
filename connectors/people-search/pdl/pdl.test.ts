@@ -29,14 +29,14 @@ const stands: { close(): Promise<void> }[] = [];
 async function live(opts = {}, env = {}) {
   const s = await serve({ records: RECORDS, key: KEY, ...opts });
   stands.push(s);
-  const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: s.base, ...env } });
+  const c = create({ settings: {}, env: { APP_PDL_KEY: KEY, APP_PDL_BASE: s.base, ...env } });
   return { s, c };
 }
 after(async () => {
   for (const s of stands) await s.close();
 });
 
-test("the contract tests pass on the recorded replies (paid switch off, no key)", async () => {
+test("the contract tests pass on the recorded replies (no settings, no key)", async () => {
   const results = await runContract("people-search", "pdl");
   assert.deepEqual(
     results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
@@ -275,41 +275,25 @@ test("a wrong key is refused by the stand-in; connect.test says failed with a re
   assert.deepEqual(await c.connect.test({ key: KEY }), { state: "connected" });
 });
 
-test("paid switch on and no key: not-connected, and nothing is called", async () => {
+test("no key: not-connected, and nothing is called", async () => {
   const s = await serve({ records: RECORDS, key: KEY });
   stands.push(s);
-  const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_BASE: s.base } });
+  const c = create({ settings: {}, env: { APP_PDL_BASE: s.base } });
   await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
   assert.equal((await c.connect.test({})).state, "failed");
   assert.equal(s.seen.length, 0);
 });
 
-test("a typed key (connect.use) wins over the environment's, and only its last 4 characters are shown", async () => {
-  const { s, c } = await live({}, { APP_PDL_KEY: "test-environment-key" });
-  assert.deepEqual(c.connect.use({ key: KEY }), {
-    state: "not-connected",
-    last4: KEY.slice(-4),
-    source: "connections"
-  });
-  await c.search({ sections: {}, keywords: "planner" });
-  assert.equal(s.seen[s.seen.length - 1].keyOk, true);
-  assert.ok(!JSON.stringify(c.connect.state()).includes(KEY));
-});
-
-test("paid switch off: the recorded replies answer, no address is called, and connect.test says why it did not test", async () => {
+test("a typed key wins over the environment's", async () => {
   const s = await serve({ records: RECORDS, key: KEY });
   stands.push(s);
-  const c = create({ env: { APP_PDL_KEY: KEY, APP_PDL_BASE: s.base } });
-  assert.match(c.label, /recorded/);
-  assert.ok((await c.search({ sections: {}, keywords: "planner" })).people.length > 0);
-  const t = await c.connect.test({});
-  assert.equal(t.state, "failed");
-  assert.match(t.reason, /paid switch/);
-  assert.equal(s.seen.length, 0);
+  const env = { APP_PDL_KEY: "test-environment-key", APP_PDL_BASE: s.base };
+  await create({ settings: {}, env, typedKey: () => KEY }).search({ sections: {}, keywords: "planner" });
+  assert.equal(s.seen[s.seen.length - 1].keyOk, true);
 });
 
 test("an address other than the vendor's or 127.0.0.1 is refused before any call", async () => {
-  const c = create({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: "http://example.test/v5" } });
+  const c = create({ settings: {}, env: { APP_PDL_KEY: KEY, APP_PDL_BASE: "http://example.test/v5" } });
   await assert.rejects(c.search({ sections: {}, keywords: "planner" }), { code: "invalid", message: /APP_PDL_BASE/ });
 });
 
@@ -319,19 +303,19 @@ test("cost answers credits: a search costs at most one page, a profile one credi
   assert.deepEqual(await c.cost({ action: "profile" }), { amount: 1, unit: "credits" });
 });
 
-test("the live check refuses to run without the paid switch and a key", async () => {
+test("the live check refuses to run without a key", async () => {
   const { checkLive } = await import("./live-check/check.ts");
   const r = await checkLive({ env: {} });
   assert.equal(r.ran, false);
   assert.ok(r.reason != null);
-  assert.match(r.reason, /APP_PDL_LIVE.*APP_PDL_KEY|APP_PDL_KEY.*APP_PDL_LIVE/);
+  assert.match(r.reason, /APP_PDL_KEY/);
 });
 
 test("the live check's steps all pass against the stand-in on 127.0.0.1", async () => {
   const { checkLive } = await import("./live-check/check.ts");
   const s = await serve({ records: [...RECORDS, ...RECORDS.map(r => ({ ...r, id: r.id + "-b" }))], key: KEY });
   stands.push(s);
-  const r = await checkLive({ env: { APP_PDL_LIVE: "1", APP_PDL_KEY: KEY, APP_PDL_BASE: s.base } });
+  const r = await checkLive({ env: { APP_PDL_KEY: KEY, APP_PDL_BASE: s.base } });
   assert.equal(r.ran, true);
   assert.ok(r.checks);
   assert.deepEqual(

@@ -108,12 +108,9 @@ const saved: { [name: string]: string | undefined } = {};
 before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-groups-root-"));
   fs.symlinkSync(FILE, path.join(root, "people-search.ts"));
-  for (const k of ["APP_PDL_LIVE_FILE", "APP_PDL_KEY_FILE", "APP_PDL_LIVE", "APP_PDL_KEY"]) saved[k] = process.env[k];
-  fs.writeFileSync(path.join(root, "pdl.live"), "");
+  for (const k of ["APP_PDL_KEY_FILE", "APP_PDL_KEY"]) saved[k] = process.env[k];
   fs.writeFileSync(path.join(root, "pdl.key"), "invented-groups-key");
-  process.env.APP_PDL_LIVE_FILE = path.join(root, "pdl.live");
   process.env.APP_PDL_KEY_FILE = path.join(root, "pdl.key");
-  delete process.env.APP_PDL_LIVE;
   delete process.env.APP_PDL_KEY;
   globalThis.fetch = async (u: string | URL | Request, init: RequestInit | undefined) => {
     if (String(u) !== PS.VENDOR_URL) return realFetch(u, init);

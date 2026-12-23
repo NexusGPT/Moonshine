@@ -8,7 +8,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.ts";
+import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { criteriaBody, bodyOf, placesOf, sizesOf, FIELD_MAX, QUERY_MAX } from "./lib/query.ts";
 
@@ -33,7 +33,6 @@ const env = (extra = {}) => ({
   [KEY_VAR]: KEY,
   [BASE_VAR]: S.base,
   [KEY_FILE_VAR]: new URL("./no-such-prism-key-file", import.meta.url).pathname,
-  [LIVE_VAR]: "1",
   ...extra
 });
 const live = (extra = {}) => create({ settings: {}, env: env(extra) });
@@ -506,7 +505,7 @@ test("what the service's checks left out comes back: filtered and one line a req
   );
 });
 
-test("the pages are search()'s: a short page is not the end, the next goes on from the search before by its cursor; exclude and size as search(); the paid switch off sends nothing", async () => {
+test("the pages are search()'s: a short page is not the end, the next goes on from the search before by its cursor; exclude and size as search()", async () => {
   const x = await live(),
     c = criteria({ titles: f(["Planner"]) }),
     held = `per_${"0".repeat(23)}a`;
@@ -524,13 +523,6 @@ test("the pages are search()'s: a short page is not the end, the next goes on fr
     [S.calls[0].body.exclude_person_ids, S.calls[0].body.max_results, S.calls[1].body],
     [[held], 7, { max_results: 3 }]
   );
-  const off = await create({ settings: {}, env: env({ [LIVE_VAR]: "0" }) });
-  S.calls.length = 0;
-  await assert.rejects(
-    off.searchCriteria({ criteria: c }),
-    e => e instanceof Error && "code" in e && e.code === "not-connected" && e.message.includes(LIVE_VAR)
-  );
-  assert.equal(S.calls.length, 0);
 });
 
 test("search() too: a town and its country whole, and every person the service returns", async () => {

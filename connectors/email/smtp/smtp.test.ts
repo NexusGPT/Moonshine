@@ -103,7 +103,7 @@ test("smtp: one e-mail over STARTTLS reaches the stand-in with its words; the an
 test("smtp: TLS at once signs in; a wrong password and a refused recipient fail in words without the address", async () => {
   assert.deepEqual(
     await create({ own: own(direct, { security: "tls" }), key: PASSWORD, ca: direct.ca }).connect.test({}),
-    { state: "connected" }
+    { state: "connected", account: USER }
   );
   const wrong = await create({
     own: own(direct, { security: "tls" }),
@@ -157,20 +157,79 @@ test("smtp: pointed at another host, the test guard refuses the connection and t
   assert.deepEqual(refusedHosts.slice(before), ["mail.invented.test"]);
 });
 
-test("smtp: the Connect window sends the typed password to its own test and answers the result", async () => {
+/* what the window posts for the values typed in it */
+async function typedIn(values: { [field: string]: string }) {
   const w = await mountWindow(path.join(here, "connect-window.js"), {
     kind: "email",
     name: "smtp",
     state: { state: "waits for its key" },
     answers: { test: { state: "connected" } }
   });
-  assert.equal(w.keyBoxes, 1);
-  w.typeKey(PASSWORD);
+  w.type(values);
   await w.pressTest();
-  assert.deepEqual(w.calls, [["test", { key: PASSWORD }]]);
-  assert.ok(
-    w.urls.every(u => String(u).startsWith("/api/v3/connections/email/smtp/")),
-    w.urls.join(", ")
-  );
+  return w;
+}
+const keyOf = (w: Awaited<ReturnType<typeof typedIn>>) => {
+  const body = w.calls[0]?.[1];
+  assert.ok(body && typeof body === "object" && "key" in body && typeof body.key === "string");
+  return body.key;
+};
+
+test("smtp: everything typed in the window is enough, with nothing in the settings file: it signs in, sends, and says as whom", async () => {
+  const w = await typedIn({ server: "127.0.0.1", port: String(starttls.port), password: PASSWORD, sender: USER });
+  const key = keyOf(w);
   assert.deepEqual(w.done, [{ result: "connected" }]);
+  assert.deepEqual(w.urls, ["/api/v3/connections/email/smtp/test"]);
+  assert.deepEqual(await create({ ca: starttls.ca }).connect.test({ key }), { state: "connected", account: USER });
+  const sent = starttls.received.length;
+  await create({ key, ca: starttls.ca }).send({ to: TO, subject: "S", text: "T" });
+  assert.equal(starttls.received.length, sent + 1);
+  assert.equal(starttls.received.at(-1).from, USER);
+});
+
+test("smtp: a password with a bar, a percent, an accent and spaces, at its ends too, and a user of its own, reach the server unchanged", async () => {
+  const hard = " a|b %é c ";
+  const server = await startStandIn({ security: "starttls", user: "mail user|1", password: hard });
+  try {
+    const key = keyOf(
+      await typedIn({
+        server: "127.0.0.1",
+        port: String(server.port),
+        user: "mail user|1",
+        password: hard,
+        sender: USER
+      })
+    );
+    assert.equal((await create({ ca: server.ca }).connect.test({ key })).state, "connected");
+    assert.deepEqual(server.logins, [true]);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("smtp: a password alone, kept before this window asked for more, still works with the settings file's server", async () => {
+  assert.deepEqual(await create({ own: own(starttls), key: PASSWORD, ca: starttls.ca }).connect.test({}), {
+    state: "connected",
+    account: USER
+  });
+});
+
+test("smtp: the window names the value that is missing, and asks the server nothing", async () => {
+  const none = await typedIn({});
+  assert.match(none.text() ?? "", /Type the mail server, such as smtp\.example\.com\./);
+  const second = await typedIn({ server: "mail.example.com" });
+  assert.match(second.text() ?? "", /Type the sender's address, such as recruiting@example\.com\./);
+  const last = await typedIn({ server: "mail.example.com", sender: USER });
+  assert.match(last.text() ?? "", /Type the password\./);
+  assert.deepEqual([none.calls, last.calls], [[], []]);
+});
+
+test("smtp: a value that cannot work is said in words, never with the value", async () => {
+  const say = async (...v: string[]) => {
+    const r = await create({}).connect.test({ key: v.map(x => encodeURIComponent(x)).join("|") });
+    return r.reason ?? "";
+  };
+  assert.match(await say("https://mail.example.com", "465", "", "x", USER), /only a name, such as smtp\.example\.com/);
+  assert.match(await say("mail.example.com", "99999", "", "x", USER), /port/);
+  assert.match(await say("mail.example.com", "465", "", "x", "not an address"), /sender/);
 });

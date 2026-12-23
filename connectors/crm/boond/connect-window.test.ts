@@ -31,7 +31,7 @@ async function render(answer, state = { state: "not-connected", last4: "invented
       name: NAME,
       state,
       brand: { colour: "#336699" },
-      done: a => done.push(a)
+      done: a => done.push({ ...a })
     });
   } finally {
     globalThis.document = saved;
@@ -74,10 +74,7 @@ test("a failed test shows the reason and answers failed with that reason", async
   const { doc, done } = await render({ state: "failed", reason: "the CRM tool is not set up on the server" });
   el(doc, ".ck-test").click();
   await settle();
-  assert.equal(
-    el(doc, ".ck-state").textContent,
-    "Not connected: the test failed: the CRM tool is not set up on the server"
-  );
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the CRM tool is not set up on the server.");
   assert.deepEqual(done, [{ result: "failed", reason: "the CRM tool is not set up on the server" }]);
 });
 

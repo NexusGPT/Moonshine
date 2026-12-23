@@ -96,7 +96,6 @@ import {
 } from "../../schedule/sequences.ts"; /* used at call time only: sequences.ts imports this file */
 import { matchLinkSql } from "../../crm-copy/person-linkedin.ts"; /* the contact rule only (a refusal): a CRM person's link kept from their files */
 /* The older tool's switch, for server/app/logos/logo-find.ts only (no route here calls it). */
-export { availability, neverLeft } from "../../similar/live-switch.ts";
 
 export const RUN_PREFIX = "@server/people-run.";
 export const SEEDS_MAX = 5;

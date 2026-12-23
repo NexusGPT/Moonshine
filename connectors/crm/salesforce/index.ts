@@ -412,9 +412,9 @@ export function createSalesforce({
   }
 
   return {
-    label: "Salesforce CRM",
+    label: "Salesforce",
     connect: {
-      needsKey: false,
+      needsKey: async () => !creds(),
       /* With a key: a new access token and one query of the person object; an accepted key is kept in memory for the
          calls that follow. With no key: the key of the environment when the address is set, else the recorded replies. */
       async test({ key: given }: { key?: string } = {}) {

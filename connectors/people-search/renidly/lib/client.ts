@@ -6,19 +6,17 @@
      APP_PEOPLE_VENDOR   renidly | pdl (absent or empty: renidly); pdl only when the setting says so; any other value is refused (503) so a typo never spends on the wrong vendor.
      APP_RENIDLY_KEY_FILE (default ~/.app-secrets/renidly.key: the key alone, trimmed), else APP_RENIDLY_API_KEY. The key goes in the
        header only: never in a log, an answer or an error text.
-     The paid switch is the one of the People Data Labs path: the file named by APP_PDL_LIVE_FILE (default ~/.app-secrets/pdl.live)
-       exists, or APP_PDL_LIVE is "1".
      APP_RENIDLY_BASE    the address of the service (default RENIDLY_BASE); the tests point it at a fake renidly on a local port.
    Every vendor answer leaves one usage record through the caller's `record` ({ at, userId, vendor: "renidly", calls: 1, people, status, ms }).
    Failures are { kind, status, reason }: refused (a 400: the vendor's own short message, through logSafe), key (401 or 403), credits (402, or
    a message naming credits), failed (5xx, a network failure, a 200 with success false or no data list). A 429 waits retry-after (at most
    RETRY_WAIT_MAX_MS) and asks once more. A log line names the status only, never the body, a person or the key. */
 
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { isRecord, records } from "../../../_lib/outside.ts";
+import { typedNow } from "../../../_lib/typed-now.ts";
 import { Answer, nextOf } from "./answers.ts";
 import { codeOf, messageOf } from "../../../../server/connectors/errors.ts";
 import { logSafe } from "../../../../server/app/routes/v3/people-search.ts";
@@ -64,10 +62,7 @@ export function peopleVendor() {
   return v === "pdl" ? "pdl" : null;
 }
 export const UNKNOWN_VENDOR = `The people search has no vendor on this server: the setting ${VENDOR_VAR} must be pdl or renidly`;
-/** S2: { key } or { error } in plain words (the same 503 as the People Data Labs path when the switch is off). */
-/** The paid switch of the app, read at call time. */
-export const switchedOn = () =>
-  existsSync(setting("APP_PDL_LIVE_FILE", "~/.app-secrets/pdl.live")) || process.env.APP_PDL_LIVE === "1";
+/** S2: { key } or { error } in plain words. */
 /** The server's setting of the key, trimmed: the file first, else the setting; "" when neither. Never logged. */
 export async function renidlySettingKey() {
   let key = "";
@@ -79,30 +74,27 @@ export async function renidlySettingKey() {
   return key || String(process.env[RENIDLY_KEY_VAR] || "").trim();
 }
 registerSettingKey("renidly", renidlySettingKey);
-/**
- * The key the server uses (provider-keys V2): the key typed on the Connections page, else the setting; "" when neither, or when a typed key
- * does not open on this server (renidlyAccess says why). Never logged.
- */
-export async function renidlyKey(db?: import("../../../../server/app/db/database.ts").Database | null) {
-  const k = await providerKey("renidly", renidlySettingKey, db);
-  return k.error ? "" : k.key;
+type Db = import("../../../../server/app/db/database.ts").Database;
+/** The key typed in the Connect window, else as before: one an older version of Connections kept, else the server's setting. */
+async function keyOf(db?: Db | null) {
+  const typed = await typedNow({ db, env: process.env }, "people-search", "renidly");
+  return typed ? { key: typed } : providerKey("renidly", renidlySettingKey, db);
+}
+/** The key the server uses; "" when none, or when a typed key does not open on this server (renidlyAccess says why). Never logged. */
+export async function renidlyKey(db?: Db | null) {
+  const k = await keyOf(db);
+  return k.key || "";
 }
 export async function renidlyAccess(
-  db?: import("../../../../server/app/db/database.ts").Database | null
+  db?: Db | null
 ): Promise<{ key: string; error?: undefined } | { key?: undefined; error: string }> {
-  if (!switchedOn())
-    return {
-      error:
-        "The people search is switched off on this server (the switch file named by APP_PDL_LIVE_FILE does not exist and the setting APP_PDL_LIVE is not 1)"
-    };
-  const k = await providerKey("renidly", renidlySettingKey, db);
-  if (k.error) return { error: `The people search cannot use its key: ${k.error}` };
-  const key = k.key;
-  if (!key)
+  const k = await keyOf(db);
+  if ("error" in k && k.error) return { error: `The people search cannot use its key: ${k.error}` };
+  if (!k.key)
     return {
       error: `The people search has no key on this server: the file named by ${RENIDLY_KEY_FILE_VAR} is missing or empty and the setting ${RENIDLY_KEY_VAR} is not set`
     };
-  return { key };
+  return { key: k.key };
 }
 /** The wait before the one retry of a 429: retry-after in seconds or as a date, at most RETRY_WAIT_MAX_MS; absent or unreadable: the most. */
 export function retryWaitMs(h: unknown, now = Date.now()) {

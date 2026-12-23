@@ -1,45 +1,59 @@
-/* The Connect window of the messaging connector "unipile", built from the kit (public/app/_kit/connect-kit.js).
-   No key box: the person signs in their LinkedIn or mail account on Unipile's hosted page, opened in a pop-up by
-   their own click (the password never passes through this app). Then Test checks that an account is signed in.
-   ctx: { state, brand, call(path, body), done(answer) }; it answers connected, failed with a reason, or closed. */
+/* The Connect window of the messaging connector "unipile", built from the kit (public/app/_kit/connect-kit.js), in two steps:
+   the address and the key of the account at the service, kept together as the connector's key in the order index.ts opens
+   it; then, while no LinkedIn or mail account is signed in there, Sign in opens the service's own page in a pop-up (the
+   password never passes through this app) and Connect looks again. The sign-in is the administrator's; a member only
+   tests. ctx: { state, brand, call(path, body), done(answer), mayType }. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
+  let kept = false;
   const frame = kit.frame({
-    title: "Connect your messaging account",
+    title: "Connect Unipile",
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const words = document.createElement("p");
-  words.textContent =
-    "Press Sign in: a small window opens where you sign in to your LinkedIn or mail account. When you are done, close it and press Test.";
+  const fields = kit.fields(
+    [
+      {
+        name: "address",
+        label: "API address",
+        type: "text",
+        placeholder: "api1.unipile.com:13111",
+        help: { words: "Unipile's dashboard shows it as the DSN.", url: "https://dashboard.unipile.com" }
+      },
+      {
+        name: "key",
+        label: "Access token",
+        type: "secret",
+        help: { words: "Made in the dashboard, under Access Tokens. It is shown once." }
+      }
+    ],
+    { last4: ctx.state.last4 }
+  );
   const line = kit.stateLine(ctx.state.state);
-  const failed = (/** @type {string} */ reason) => {
-    line.set("failed", reason);
-    ctx.done({ result: "failed", reason });
-  };
   const signIn = document.createElement("button");
   signIn.type = "button";
   signIn.className = "ck-signin";
-  signIn.dataset.main = "";
   signIn.textContent = "Sign in";
   signIn.addEventListener("click", async () => {
     signIn.disabled = true;
-    try {
-      const r = await ctx.call("link", {});
-      if (r && typeof r.url === "string") window.open(r.url, "connect-messaging", "popup,width=520,height=720");
-      else failed((r && r.error && r.error.message) || "the sign-in link could not be made");
-    } finally {
-      signIn.disabled = false;
-    }
+    const r = await ctx.call("link", {});
+    signIn.disabled = false;
+    if (typeof r.url === "string") window.open(r.url, "connect-messaging", "popup,width=520,height=720");
+    else line.set("failed", r.reason || "the sign-in link could not be made");
   });
   const test = kit.testButton(async () => {
+    const missing = fields.missing();
+    if (missing) return line.set("missing", missing);
     line.set("testing");
-    const r = await ctx.call("test", {});
-    if (r && r.state === "connected") {
-      line.set("connected");
-      ctx.done({ result: "connected" });
-    } else failed((r && r.reason) || "the test failed");
+    const v = fields.values();
+    const typed = fields.typed() && !kept;
+    const r = await ctx.call("test", typed ? { key: kit.pack([v.address, v.key]) } : {});
+    if (r.state !== "connected") return line.set(r.state, r.reason);
+    kept = true;
+    if (r.account || !ctx.mayType) return ctx.done({ result: "connected" });
+    fields.el.replaceWith(signIn);
+    line.set("connected", "now sign in to the LinkedIn or mail account your messages leave from, then press Connect.");
   });
-  frame.body.append(words, signIn, test.el, line.el);
+  frame.body.append(fields.el, test.el, line.el);
   return frame;
 }
