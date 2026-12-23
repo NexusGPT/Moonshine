@@ -287,22 +287,31 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
   return { code, results };
 }
 
+/** `--part 2/3`: every third file from the second on, so the parts together run each file once. */
+export function partOf(files: string[], args: string[]) {
+  const at = args.indexOf("--part");
+  if (at < 0) return files;
+  const [, n, of] = /^(\d+)\/(\d+)$/.exec(args[at + 1] ?? "") ?? [];
+  if (!n || +n < 1 || +n > +of) throw new Error("--part takes <n>/<of>, for example 1/3");
+  return files.filter((_, i) => i % +of === +n - 1);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help") || args.includes("-h")) {
     say(
-      "usage: node journeys/run.ts [--passing | --survey] [J<number> | <folder> | <file>.spec.ts]...   (see the head of journeys/run.ts)"
+      "usage: node journeys/run.ts [--passing [--part <n>/<of>] | --survey] [J<number> | <folder> | <file>.spec.ts]...   (see the head of journeys/run.ts)"
     );
     return 0;
   }
   let files;
   try {
-    const named = args.filter(a => !a.startsWith("--"));
+    const named = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--part");
     if (args.includes("--passing")) {
       if (named.length) throw new Error("--passing runs the list of journeys/passing.json: name no journey beside it");
       const list = passingList();
       if (!list.length) throw new Error("journeys/passing.json lists no journey");
-      files = findSpecs(list);
+      files = partOf(findSpecs(list), args);
     } else files = findSpecs(named);
   } catch (e) {
     say(`journeys: ${e.message}`);
