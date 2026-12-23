@@ -1,4 +1,4 @@
-/* What is left to set up on this installation, for the checklist of Home (public/app/ui/setup-card.js).
+/* What is left to set up on this installation, for the checklist of Home (public/app/ui/setup-card.ts).
    GET  /api/v3/setup               the administrator -> { admin: true, steps: { search, messaging, need }, sample }
           search, messaging: the part has a real service that is connected; need: a need of their own was made;
           sample: the sample agency's records are still there. Any other signed-in person -> { admin: false }.

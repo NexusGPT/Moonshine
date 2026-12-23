@@ -23,7 +23,7 @@ export function dateOf(v: unknown) {
   const month = m[2] && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? m[2] : "01";
   return `${m[1]}-${month}-01`;
 }
-/** The service's language levels -> the level words of the person screens (public/app/ui/screen-person.js and screen-profile.js LV). */
+/** The service's language levels -> the level words of the person screens (public/app/ui/screen-person.ts and screen-profile.ts LV). */
 export const LEVEL: Readonly<Record<string, string>> = Object.freeze({
   elementary: "ELEMENTARY",
   limited_working: "LIMITED_WORKING",

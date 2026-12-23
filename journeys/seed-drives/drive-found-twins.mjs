@@ -31,10 +31,10 @@ const say = (ok, l, x) => {
       (x === undefined ? "" : " -> " + JSON.stringify(x).slice(0, 700))
   );
 };
-/* the page's own seed of "data" (public/app/_data/data.js), its people replaced by the lines of each case */
+/* the page's own seed of "data" (public/app/_data/data.ts), its people replaced by the lines of each case */
 const box = { window: {} };
 vm.createContext(box);
-vm.runInContext(fs.readFileSync(path.join(ROOT, "public/app/_data/data.js"), "utf8"), box);
+vm.runInContext(fs.readFileSync(path.join(ROOT, "public/app/_data/data.ts"), "utf8"), box);
 const SEED = JSON.parse(JSON.stringify(box.window.DATA)),
   DV = box.window.DATA_VERSION || 2,
   XV = "1." + DV;

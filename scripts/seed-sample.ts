@@ -16,7 +16,7 @@
    Once: the documents are written only when app_state holds no page document (no key that does not start with "@") and no mark
    "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
    database a person has used is never changed, and a sample a person has emptied comes not back.
-   A file of sample/state is { key, v, d } (a page document: the page reads the envelope { v, d }, public/app/ui/store.js get) or
+   A file of sample/state is { key, v, d } (a page document: the page reads the envelope { v, d }, public/app/ui/store.ts get) or
    { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.ts would read as one.
 
@@ -228,7 +228,7 @@ async function seedCrm(db: Conn, file: string, requestsFile: string) {
 
 /** @param days the days the sample's dates move (daysFrom) */
 async function seedOn(db: Conn, dir: string, crmFile: string, requestsFile: string, days: number) {
-  /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.js) */
+  /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.ts) */
   const rows = sampleRows(dir)
     .map(r =>
       r.key === "x.needs" && isObject(r.value) && Array.isArray(r.value.d)

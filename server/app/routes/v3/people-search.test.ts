@@ -550,12 +550,12 @@ const R6 = await import(pathToFileURL(path.join(here, "people-search.ts")).href)
 const LISTS = (() => {
   const ctx: { window: { O01LISTS?: { [id: string]: { values: { v: unknown }[] } } } } = { window: {} };
   vm.createContext(ctx);
-  vm.runInContext(readFileSync(path.join(here, "../../../../public/app/ui/lists.js"), "utf8"), ctx);
+  vm.runInContext(readFileSync(path.join(here, "../../../../public/app/ui/lists.ts"), "utf8"), ctx);
   assert.ok(ctx.window.O01LISTS);
   return ctx.window.O01LISTS;
 })();
 const appValues = id =>
-  Array.from(LISTS[id].values, x => String(x.v)); /* a plain array of this realm (lists.js runs in a vm) */
+  Array.from(LISTS[id].values, x => String(x.v)); /* a plain array of this realm (lists.ts runs in a vm) */
 const termsIn = q => {
   const out: { [field: string]: string[] } = {
     job_title_levels: [],

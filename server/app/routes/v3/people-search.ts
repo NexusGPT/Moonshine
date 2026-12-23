@@ -224,7 +224,7 @@ const nameClauses = (field: string, name: unknown) => {
   const l = String(name).trim().toLowerCase();
   return [{ term: { [field]: l } }, { prefix: { [field]: l + " " } }];
 };
-/* The field ids are those of a search on the screen (data.js groups). The saved docs do not hold the vendor's search mapping: a field inside a list (experience, education, languages) is
+/* The field ids are those of a search on the screen (data.ts groups). The saved docs do not hold the vendor's search mapping: a field inside a list (experience, education, languages) is
    searched by its dotted path, as for languages.name before this round. */
 type FieldMap = {
   [id: string]: { label: string; vendor: string[]; when?: { [when: string]: { must: string[]; mustNot?: string[] } } };
@@ -955,7 +955,7 @@ export const LIST_MAP: { [id: string]: { [name: string]: string | ByRole | BySub
     "Wholesale Recyclable Materials": null
   }
 };
-/* Older labels of the same lists (data.js groups) and a free text equal to a vendor value are read too. */
+/* Older labels of the same lists (data.ts groups) and a free text equal to a vendor value are read too. */
 const LEVEL_ALIAS: { [typed: string]: string } = { entry: "entry", vp: "vp", cxo: "cxo" };
 /* The vendor's company size buckets (the example record holds "10001+"), from the screen's labels. */
 const CSIZE: { [typed: string]: string } = {

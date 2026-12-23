@@ -348,7 +348,7 @@ const ORDER = [
 
 /* (1) and (7): a need made from a request with a contact, a place and dates */
 /* Sample mode (SAMPLE), nostore=1, nopdl=1, at 1440x900 and 1280x800.
-   CARD_ONLY=nf runs only this block. NF_OLD=<folder> serves the 80905e8 copy of screen-need.js (the red run). NF_SHOTS=<folder> keeps the pictures. */
+   CARD_ONLY=nf runs only this block. NF_OLD=<folder> serves the 80905e8 copy of screen-need.ts (the red run). NF_SHOTS=<folder> keeps the pictures. */
 await blk("NF-B6", async () => {
   const OLDF = process.env.NF_OLD || "",
     SHF = process.env.NF_SHOTS || "";
@@ -369,8 +369,8 @@ await blk("NF-B6", async () => {
       r => r.fulfill({ status: 503, contentType: "application/json", body: "{}" })
     );
     if (OLDF)
-      await p.route("**/app/ui/screen-need.js*", r =>
-        r.fulfill({ status: 200, contentType: "text/javascript", path: path.join(OLDF, "screen-need.js") })
+      await p.route("**/app/ui/screen-need.ts*", r =>
+        r.fulfill({ status: 200, contentType: "text/javascript", path: path.join(OLDF, "screen-need.ts") })
       );
     await p.goto(SAMPLE + "?view=o01-need&tab=brief&nopdl=1&nostore=1&chrome=0", { waitUntil: "load" });
     await p.waitForTimeout(1200);
@@ -480,7 +480,7 @@ await blk("step 2", async () => {
   await openNeed(W, "Invented empty request");
   const c = await card(p);
   const empties = c ? CRMLINES.filter(k => k !== "Reference").map(k => [k, V(c, k)]) : [];
-  /* a field the CRM holds no value for has no line of its own: ONE quiet line after the last names them, "Not in the CRM: Contact, Place, ..." (screen-need.js, CLF) */
+  /* a field the CRM holds no value for has no line of its own: ONE quiet line after the last names them, "Not in the CRM: Contact, Place, ..." (screen-need.ts, CLF) */
   const folded = ((c ? c.text : "").match(/Not in the CRM: ([^\n]+)/) || [])[1] || "",
     named = folded.split(/,\s*/).map(x => x.trim());
   say(

@@ -19,7 +19,7 @@ const BASELINE = path.join(ROOT, "scripts/code-rules-baseline.json");
 const MAX_LINES = 800;
 
 const isCode = (f: string) => /\.(mjs|js|ts|mts)$/.test(f);
-const isScreen = (f: string) => f.startsWith("public/") && f.endsWith(".js");
+const isScreen = (f: string) => f.startsWith("public/") && f.endsWith(".ts") && !f.endsWith(".test.ts");
 const isRoute = (f: string) => f.startsWith("server/app/routes/") && /\.(ts|mjs)$/.test(f) && !f.endsWith(".test.ts");
 const count = (text: string, re: RegExp) => (text.match(re) || []).length;
 /* The comments of a file: block comments and line comments (a "//" inside a string can be read as one; it only adds). */

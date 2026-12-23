@@ -1,4 +1,4 @@
-/* The sequences job: the due steps of the Sequences screen's document x.sequences (screen-sequences.js:92-105) go
+/* The sequences job: the due steps of the Sequences screen's document x.sequences (screen-sequences.ts:92-105) go
    through the messaging connector of the settings, in the settings' sending_hours, as the screen says. The seed's
    sequence tick (routes/sequences/tick.ts) reads the older tables sequence_* only; this job reads the screen's
    documents as the page stores them ({ v, d }), or bare.
@@ -43,7 +43,7 @@
      - a rule of contact refuses the person (contactRules of routes/v3/similar.ts) as the step would reach them: by the
        handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
        contact, said no, contacted too recently, at a client), held with that rule's words;
-     - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today and
+     - the team's limit a day for the channel (x.team rules.lim, screen-team.ts) is reached by the real sends of today and
        the claims not answered yet;
      - "Skip people contacted in 90 days" (rules[2]) and another sequence sent to the same person (id or address) in that time.
    One step a person goes in a run, across every sequence: the earliest due; the others wait.
@@ -147,7 +147,7 @@ export const KEY = "x.sequences";
 /** Why a person removed on the People screen gets nothing more: held, and taken out of a campaign. */
 export const REMOVED = "removed on the People screen";
 const LOG = "[app:schedule] sequences:";
-/* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.ts CHANNELS). */
+/* The screen's channels (screen-sequences.ts CH) as the messaging connectors name them (dry-run/index.ts CHANNELS). */
 const CHANNEL_OF: { [step: string]: string[] | undefined; msg: string[] } = {
   out: ["email"],
   inv: ["invitation"],
@@ -155,11 +155,11 @@ const CHANNEL_OF: { [step: string]: string[] | undefined; msg: string[] } = {
   inm: ["paid"]
 }; /* linkedin: the same messages, as the connector of the own accounts names them */
 const DAY_MS = 864e5;
-const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
-/* the Team screen's limits a day per account until the team saves its own (screen-team.js R0), by the screen's step channel */
+const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.ts make) */
+/* the Team screen's limits a day per account until the team saves its own (screen-team.ts R0), by the screen's step channel */
 export const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 };
 const LIMIT_OF: { [step: string]: string | undefined } = { out: "mail" };
-/* a stage at or past Replied (words.js KEYS; "Interview" is the kit's own key) */
+/* a stage at or past Replied (words.ts KEYS; "Interview" is the kit's own key) */
 const REPLIED = /^(replied|interview|interviewed|submitted)$/i;
 /* the product of a member's own account (connection.product) each channel goes from */
 const PRODUCT_OF: { [channel: string]: string | undefined } = {
@@ -171,7 +171,7 @@ const PRODUCT_OF: { [channel: string]: string | undefined } = {
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
-/* the words the screens write where a person has no name or a need no title (screen-searches.js, screen-need.js) */
+/* the words the screens write where a person has no name or a need no title (screen-searches.ts, screen-need.ts) */
 const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n: number) => String(n).padStart(2, "0");
 export const str = (v: unknown) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
@@ -276,10 +276,10 @@ export function dueSteps(
   return out;
 }
 
-/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound);
-    each person added on the People screen ("ui.people" added, screen-people.js addPerson and ensureP) whose id no line of "data"
-    holds, as the page puts them among its people (screen-people.js inject). An id held twice is { twice: true }. A person removed
-    on the People screen ("ui.people" removed, by id: screen-people.js keep) is marked removed: true, whatever else holds them. */
+/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.ts mkFound);
+    each person added on the People screen ("ui.people" added, screen-people.ts addPerson and ensureP) whose id no line of "data"
+    holds, as the page puts them among its people (screen-people.ts inject). An id held twice is { twice: true }. A person removed
+    on the People screen ("ui.people" removed, by id: screen-people.ts keep) is marked removed: true, whatever else holds them. */
 export async function peopleOf(db: Queryable) {
   const found: Map<string, JobPerson> = new Map(),
     seen: Map<string, number> = new Map(),
@@ -364,7 +364,7 @@ export async function ownersOf(
   return out;
 }
 
-/* The sector of a need's client, by ids only: the need's CRM request (boId "opportunity:<n>", screen-need.js createFromCopy),
+/* The sector of a need's client, by ids only: the need's CRM request (boId "opportunity:<n>", screen-need.ts createFromCopy),
    its client (company_id), and that client's sector in the copy of the CRM, the field the Client screen shows as its sector
    (crm-copy/read/client.ts). Not the request's snapshot kept on the need (bq), not a client found by its name. */
 const SECTOR_SQL = `select c.expertise_area as sector from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null
@@ -375,7 +375,7 @@ export async function sectorOf(db: Queryable, need: JobNeed | null | undefined) 
   try {
     const { rows }: Rows<{ sector: string | null }> = await db.query(SECTOR_SQL, [id]),
       v = rows.length === 1 ? str(rows[0].sector) : "";
-    return v === "-1" ? "" : v; /* the CRM's "-1" is none (screen-need.js bqSnap) */
+    return v === "-1" ? "" : v; /* the CRM's "-1" is none (screen-need.ts bqSnap) */
   } catch (e) {
     if (faultOf(e).pgCode === "42P01" || faultOf(e).code === "42P01") return ""; /* no copy of the CRM */
     throw e;
@@ -401,7 +401,7 @@ export function needOf(
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
 }
 
-/** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.js mails), else their profile link. */
+/** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.ts mails), else their profile link. */
 export function addressOf(p: JobPerson, channel: string) {
   if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
   const c = p.contact || {};
@@ -588,7 +588,7 @@ async function acceptanceOf(
 /* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
 const inFlight = (x: SentStep | null | undefined) =>
   !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
-/* "Skip people contacted in 90 days" (screen-sequences.js rules[2], on unless turned off): a real send, or a claim not answered
+/* "Skip people contacted in 90 days" (screen-sequences.ts rules[2], on unless turned off): a real send, or a claim not answered
    yet, of another sequence to the same person (their id, or the same address) in the last 90 days holds the step. The timer's
    own records are this contact history: Outreach's (thread and message rows) are read by the rules of contact through the
    person table, which the people of the Sequences screen are not in. */
@@ -791,7 +791,7 @@ export async function runSequences({
       if (!s || !still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
       const r = (((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} }),
         k = LIMIT_OF[String(p.ch)] ?? String(p.ch);
-      if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.js runLine) */
+      if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.ts runLine) */
       const why: Why | null = p.why || (used[k] >= lim[k] ? `the team's limit of ${lim[k]} a day is reached` : null);
       if (why) {
         holding++;

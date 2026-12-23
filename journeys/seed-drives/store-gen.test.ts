@@ -3,7 +3,7 @@ import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
+const STF = process.argv[2] || path.join(here, "../../public/app/ui/store.ts"),
   RTF = process.argv[3] || path.join(here, "../../server/app/routes/v3/state.ts");
 const R = await import(pathToFileURL(RTF).href);
 let n = 0,
@@ -83,7 +83,7 @@ await Promise.race([
 await Promise.race([ST.flush(), new Promise(r => setTimeout(r, 6000))]); /* the retry */
 say(
   typeof ST.gen === "number" && ST.gen >= (R.MIN_GEN || 1),
-  "store.js exports its generation (AppStore.gen), at least the route's MIN_GEN",
+  "store.ts exports its generation (AppStore.gen), at least the route's MIN_GEN",
   { gen: ST.gen, min: R.MIN_GEN }
 );
 say(

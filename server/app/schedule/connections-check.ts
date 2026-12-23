@@ -1,6 +1,6 @@
 /* The hourly check of every person's own accounts: each connected own account of each person's own document of the
    Connections screen (x.connections, one row per person: "own/<user id>/x.connections", routes/v3/state.ts PERSONAL) is tested through its connector's own connect.test(), and the result is written where the screen reads
-   it (public/app/ui/screen-connections.js, view, banner, heat):
+   it (public/app/ui/screen-connections.ts, view, banner, heat):
 
      accounts.<id>.state "down", .reason, .downAt   an account whose test failed (the screen draws it "stopped",
                                                     its banner, its red card and Repair)
@@ -29,7 +29,7 @@ export const KEY = "x.connections";
 export type OwnKey = `own/${string}/x.connections`;
 /* the own rows of every person, in the normal documents (a test scope's rows start with "@") */
 const OWN_ROWS = `select key from app_state where left(key, ${OWN.length}) = '${OWN}' and right(key, ${KEY.length + 1}) = '/${KEY}' order by key`;
-/* the screen's own accounts (screen-connections.js OWN), id -> connector kind */
+/* the screen's own accounts (screen-connections.ts OWN), id -> connector kind */
 export const OWN_ACCOUNTS = Object.freeze({ li: "messaging", pd: "people-search" });
 const CONNECTED = new Set(["ok", "fresh", "fixed"]);
 const LOG_KEEP = 400;

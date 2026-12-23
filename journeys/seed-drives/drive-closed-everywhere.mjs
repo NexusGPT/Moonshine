@@ -57,7 +57,7 @@ const BASEN = {
 };
 const C1 = "Invented Client One",
   C2 = "Invented Client Two";
-/* the closed record, as screen-need.js closeNeeds stores it (need-close HANDOFF, "The stored shape of a closed need") */
+/* the closed record, as screen-need.ts closeNeeds stores it (need-close HANDOFF, "The stored shape of a closed need") */
 const CLOSED = (outcome, label, day) => ({
   state: "closed",
   closed: { outcome, label, note: "", day, at: day + "T10:00:00.000Z", by: "Signed-in person", was: "running" }
@@ -319,7 +319,7 @@ for (const mode of MODES)
       );
       await shot(W, "2-home");
     });
-    /* K3: the client page, its Needs tab (client-tabs.js) */
+    /* K3: the client page, its Needs tab (client-tabs.ts) */
     await blk(`${Z} K3 client page, Needs tab`, async () => {
       await go(W, `view=o01-client&client=${encodeURIComponent(W.client)}&tab=needs`);
       await p
@@ -391,7 +391,7 @@ for (const mode of MODES)
       say(!r.archived, `${Z} K3 client Needs tab: no "Archived" word`, { archived: r.archived });
       await shot(W, "3-client-needs");
     });
-    /* K3: the client page of a client the copy does not hold: the card "Needs of Moonshine" (screen-client.js) */
+    /* K3: the client page of a client the copy does not hold: the card "Needs of Moonshine" (screen-client.ts) */
     await blk(`${Z} K3 client page, Needs of Moonshine`, async () => {
       await go(W, `view=o01-client&client=${encodeURIComponent(C2)}`);
       await p.waitForTimeout(600);

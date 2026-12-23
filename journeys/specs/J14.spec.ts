@@ -5,10 +5,10 @@
    Red first today: J14#1, "J14: expected: Person in a need opens" (no person is signed in; the page draws its own sample need).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J14#4  signed 9 December 2026: the screen's sample line "AI not reached: sample shown" (screen-profile.js:41).
-     J14#5  data home: the settled table of docs/DATA-MAP.md puts a note on a person in the document ui.person, field notes (screen-person.js:27); the row names the table note.
-     J14#6  signed 9 December 2026: "Moonshine would create this candidate record" (screen-profile.js, crm tab);
-            the head shows the button "CRM record" (screen-profile.js:98) and the table column "In CRM".
+     J14#4  signed 9 December 2026: the screen's sample line "AI not reached: sample shown" (screen-profile.ts:41).
+     J14#5  data home: the settled table of docs/DATA-MAP.md puts a note on a person in the document ui.person, field notes (screen-person.ts:27); the row names the table note.
+     J14#6  signed 9 December 2026: "Moonshine would create this candidate record" (screen-profile.ts, crm tab);
+            the head shows the button "CRM record" (screen-profile.ts:98) and the table column "In CRM".
    This step needs a runner part the plan lists as lacking: J14#4 (L9).
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
@@ -25,65 +25,65 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sbNeed: [
     "css",
     '.side .o01cl-n:has-text("Data engineer")',
-    "shell.js:104|the need line's title, as a person sees it",
+    "shell.ts:104|the need line's title, as a person sees it",
     "home",
     true
   ],
-  tabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
-  tableRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.js:357|data-t-row", "need-people", true],
-  rowName: ["css", ".who .t", "screen-need.js:152|who", "need-people", true],
-  rowInCrm: ["css", ".o01ib:not(.o01na)", "screen-need.js:696|o01ib", "need-people", true],
-  ring: ["css", ".ring b", "screen-need.js:14|ring", "need-people", true],
-  panel: ["css", "aside.o01pn.person", "screen-need.js:324|o01pn", "need-panel", true],
-  panelPlace: ["css", "aside.o01pn .o01nt-pg", "screen-need.js:324|o01nt-pg", "need-panel", true],
+  tabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
+  tableRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.ts:357|data-t-row", "need-people", true],
+  rowName: ["css", ".who .t", "screen-need.ts:152|who", "need-people", true],
+  rowInCrm: ["css", ".o01ib:not(.o01na)", "screen-need.ts:696|o01ib", "need-people", true],
+  ring: ["css", ".ring b", "screen-need.ts:14|ring", "need-people", true],
+  panel: ["css", "aside.o01pn.person", "screen-need.ts:324|o01pn", "need-panel", true],
+  panelPlace: ["css", "aside.o01pn .o01nt-pg", "screen-need.ts:324|o01nt-pg", "need-panel", true],
   expand: [
     "css",
     'aside.o01pn.person [data-go="o01-profile"]',
-    'screen-need.js:325|data-go="o01-profile"',
+    'screen-need.ts:325|data-go="o01-profile"',
     "need-panel",
     true
   ],
-  who: ["css", ".o01pf-who h1", "screen-profile.js:89|o01pf-who", "profile", true],
-  scoreCard: ["css", ".o01pf-sc", "screen-profile.js:93|o01pf-sc", "profile", true],
-  tabScore: ["css", '.tab[data-pf-tab="score"]', "screen-profile.js:93|data-pf-tab", "profile", true], // .tab: the score card of the head carries data-pf-tab="score" too
-  tabActivity: ["css", '.tab[data-pf-tab="activity"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabMessages: ["css", '.tab[data-pf-tab="messages"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabCrm: ["css", '.tab[data-pf-tab="crm"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabNotes: ["css", '.tab[data-pf-tab="notes"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  stepRow: ["css", "[data-sb-step]", "screen-profile.js:412|data-sb-step", "profile", true],
-  critOpen: ["css", ".sb-h[data-sb-open]", "screen-profile.js:436|data-sb-open", "profile", true], // .sb-h: a client line of the side bar carries data-sb-open too (shell.js:179)
-  see: ["css", ".sb-see[data-pf-pick]", "screen-profile.js:406|sb-see", "profile", true],
-  markClear: ["css", ".o01pf-mb [data-pf-pick]", "screen-profile.js:132|o01pf-mb", "profile", true],
-  hit: ["css", ".o01pf-prof .o01pf-hit", "screen-profile.js:116|o01pf-hit", "profile", true],
-  hits: ["css", "[data-pf-hits]", "screen-profile.js:132|data-pf-hits", "profile", true],
-  hitNext: ["css", '[data-pf-hitnav="1"]', "screen-profile.js:132|data-pf-hitnav", "profile", true],
-  mustLine: ["text", "Passes the 2 must-haves", "screen-profile.js:81|Passes the", "profile", true],
-  draft: ["css", "[data-pf-draft]", "screen-profile.js:195|data-pf-draft", "profile-messages", true],
-  write: ["css", "[data-pf-write]", "screen-profile.js:195|data-pf-write", "profile-messages", true],
+  who: ["css", ".o01pf-who h1", "screen-profile.ts:89|o01pf-who", "profile", true],
+  scoreCard: ["css", ".o01pf-sc", "screen-profile.ts:93|o01pf-sc", "profile", true],
+  tabScore: ["css", '.tab[data-pf-tab="score"]', "screen-profile.ts:93|data-pf-tab", "profile", true], // .tab: the score card of the head carries data-pf-tab="score" too
+  tabActivity: ["css", '.tab[data-pf-tab="activity"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
+  tabMessages: ["css", '.tab[data-pf-tab="messages"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
+  tabCrm: ["css", '.tab[data-pf-tab="crm"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
+  tabNotes: ["css", '.tab[data-pf-tab="notes"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
+  stepRow: ["css", "[data-sb-step]", "screen-profile.ts:412|data-sb-step", "profile", true],
+  critOpen: ["css", ".sb-h[data-sb-open]", "screen-profile.ts:436|data-sb-open", "profile", true], // .sb-h: a client line of the side bar carries data-sb-open too (shell.ts:179)
+  see: ["css", ".sb-see[data-pf-pick]", "screen-profile.ts:406|sb-see", "profile", true],
+  markClear: ["css", ".o01pf-mb [data-pf-pick]", "screen-profile.ts:132|o01pf-mb", "profile", true],
+  hit: ["css", ".o01pf-prof .o01pf-hit", "screen-profile.ts:116|o01pf-hit", "profile", true],
+  hits: ["css", "[data-pf-hits]", "screen-profile.ts:132|data-pf-hits", "profile", true],
+  hitNext: ["css", '[data-pf-hitnav="1"]', "screen-profile.ts:132|data-pf-hitnav", "profile", true],
+  mustLine: ["text", "Passes the 2 must-haves", "screen-profile.ts:81|Passes the", "profile", true],
+  draft: ["css", "[data-pf-draft]", "screen-profile.ts:195|data-pf-draft", "profile-messages", true],
+  write: ["css", "[data-pf-write]", "screen-profile.ts:195|data-pf-write", "profile-messages", true],
   sampleLine: [
     "text",
     "AI not reached: sample shown",
-    "screen-profile.js:41|AI not reached: sample shown",
+    "screen-profile.ts:41|AI not reached: sample shown",
     "profile-messages",
     true
   ], // the profile's own sample line (the plan writes "Sample answer: no AI is connected")
-  send: ["css", "[data-pf-send]", "screen-profile.js:195|data-pf-send", "profile-messages", true],
-  dryMsg: ["css", ".o01pf-msg.dry", "screen-profile.js:199|o01pf-msg", "profile-messages", true],
-  dryText: ["text", "Not sent: dry run", "screen-profile.js:199|Not sent: dry run", "profile-messages", true],
-  noteBox: ["css", "[data-pf-note]", "screen-profile.js:257|data-pf-note", "profile-notes", true],
-  noteAdd: ["css", "[data-pf-addnote]", "screen-profile.js:257|data-pf-addnote", "profile-notes", true],
+  send: ["css", "[data-pf-send]", "screen-profile.ts:195|data-pf-send", "profile-messages", true],
+  dryMsg: ["css", ".o01pf-msg.dry", "screen-profile.ts:199|o01pf-msg", "profile-messages", true],
+  dryText: ["text", "Not sent: dry run", "screen-profile.ts:199|Not sent: dry run", "profile-messages", true],
+  noteBox: ["css", "[data-pf-note]", "screen-profile.ts:257|data-pf-note", "profile-notes", true],
+  noteAdd: ["css", "[data-pf-addnote]", "screen-profile.ts:257|data-pf-addnote", "profile-notes", true],
   crmWould: [
     "text",
     productName() + " would create this candidate record",
-    "screen-profile.js:219|would create this candidate record",
+    "screen-profile.ts:219|would create this candidate record",
     "profile-crm",
     true
   ],
-  crmAdd: ["css", ".o01pf-wide[data-pf-crm]", "screen-profile.js:222|o01pf-wide", "profile-crm", true],
-  inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "screen-profile.js:98|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
-  nextToast: ["css", "[data-pf-nx]", "screen-profile.js:88|data-pf-nx", "profile", true],
-  select: ["css", "[data-pf-select]", "screen-profile.js:95|data-pf-select", "profile", true],
-  skip: ["css", "[data-pf-skip]", "screen-profile.js:96|data-pf-skip", "profile", true],
+  crmAdd: ["css", ".o01pf-wide[data-pf-crm]", "screen-profile.ts:222|o01pf-wide", "profile-crm", true],
+  inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "screen-profile.ts:98|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
+  nextToast: ["css", "[data-pf-nx]", "screen-profile.ts:88|data-pf-nx", "profile", true],
+  select: ["css", "[data-pf-select]", "screen-profile.ts:95|data-pf-select", "profile", true],
+  skip: ["css", "[data-pf-skip]", "screen-profile.ts:96|data-pf-skip", "profile", true],
   journalCalls: ["css", "app.journal.calls", "docs/TEST-PLAN.md:27|L9", "runner", false]
 };
 /*LOC-END*/
@@ -142,10 +142,10 @@ async function plantHead({ plant, ids }) {
       score: SCORES[i],
       stage: i === 3 ? "Replied" : "Sourced",
       kept: i === 3,
-      bo: false, // P04 kept and stopped on the reply (the stage keys: words.js:39-40; app.js:31)
+      bo: false, // P04 kept and stopped on the reply (the stage keys: words.ts:39-40; app.ts:31)
       about: aboutOf(i),
       /* the two team notes on P04 where the Person page reads and writes them: p.pf[<place of the need>].notes in "data"
-       (screen-profile.js:31-35, :253, :368), each { t, at, by: { userId, email } } */
+       (screen-profile.ts:31-35, :253, :368), each { t, at, by: { userId, email } } */
       ...(i === 3
         ? {
             pf: {
@@ -337,7 +337,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await page.keyboard.press("Escape");
     await expect(L("tableRow"), m).toHaveCount(10);
     /* compare with J14#6: the row's cell of the column "In CRM" holds the in-CRM mark ("In CRM", or "Since <year>" when the record
-       has a date, screen-need.js:696), never "Not in the CRM" */
+       has a date, screen-need.ts:696), never "Not in the CRM" */
     await expect(L("tableRow").nth(3).locator(LOC.rowInCrm[1]), m).toHaveCount(1); // a text check, as the row's: the column may sit past the table's right edge
     await expect(L("tableRow").nth(3), m).not.toContainText("Not in the CRM");
     await expect.poll(stages, { message: m }).toEqual(stagesAtHead); // J and Escape save nothing

@@ -46,7 +46,7 @@ A runner is a connector of the kind `ai-steps`: its contract is `server/connecto
 
 ## The sample-answer line
 
-An answer with `sample: true` is shown with the sample-answer line of `public/app/ui/ai-badge.js` (`AiBadge.SAMPLE_LINE`, one constant): the screen never shows a canned answer as the model's own.
+An answer with `sample: true` is shown with the sample-answer line of `public/app/ui/ai-badge.ts` (`AiBadge.SAMPLE_LINE`, one constant): the screen never shows a canned answer as the model's own.
 
 ## Run the cases
 

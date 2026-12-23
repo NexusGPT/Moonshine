@@ -5,37 +5,37 @@ import { test, expect, step } from "../lib/journey.ts";
 
 // LOC-BEGIN
 const LOC = {
-  sideTitle: { sel: ".o01cl-h b", src: "public/app/ui/shell.js:154", screen: "o01-home", pre: [] },
-  page: { sel: ".o01cls-page", src: "public/app/ui/screen-clients.js", screen: "o01-clients", pre: [] },
-  strip: { sel: ".o01cls-strip", src: "public/app/ui/screen-clients.js", screen: "o01-clients", pre: [] },
+  sideTitle: { sel: ".o01cl-h b", src: "public/app/ui/shell.ts:154", screen: "o01-home", pre: [] },
+  page: { sel: ".o01cls-page", src: "public/app/ui/screen-clients.ts", screen: "o01-clients", pre: [] },
+  strip: { sel: ".o01cls-strip", src: "public/app/ui/screen-clients.ts", screen: "o01-clients", pre: [] },
   findBox: { sel: "[data-t-q]", src: "journeys/seed-drives/drive-clients.mjs:294", screen: "o01-clients", pre: [] },
   rows: {
     sel: ".o01cls-page [data-t-row]",
-    src: "public/app/ui/screen-table.js:246 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-table.ts:246 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-clients",
     pre: []
   },
   panel: {
     sel: "aside.o01cls-pn",
-    src: "public/app/ui/screen-clients.js:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
   panelNewNeed: {
     sel: "aside.o01cls-pn [data-cls-newneed]",
-    src: "public/app/ui/screen-clients.js:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
   panelOpenPage: {
     sel: "aside.o01cls-pn [data-cls-page]",
-    src: "public/app/ui/screen-clients.js:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
   panelExpand: {
     sel: "aside.o01cls-pn [data-cls-expand]",
-    src: "public/app/ui/screen-clients.js:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
@@ -46,7 +46,7 @@ const LOC = {
     screen: "o01-client",
     pre: []
   },
-  newNeedBtn: { sel: "[data-cl2-newneed]", src: "public/app/ui/screen-client.js:119", screen: "o01-client", pre: [] },
+  newNeedBtn: { sel: "[data-cl2-newneed]", src: "public/app/ui/screen-client.ts:119", screen: "o01-client", pre: [] },
   menuTabs: {
     sel: ".o01cl2-menu [data-cl2-tab]",
     src: "journeys/seed-drives/drive-client.mjs:198",
@@ -55,85 +55,85 @@ const LOC = {
   },
   tabNeeds: {
     sel: '.o01cl2-menu [data-cl2-tab="needs"]',
-    src: "public/app/ui/screen-client.js:123",
+    src: "public/app/ui/screen-client.ts:123",
     screen: "o01-client",
     pre: []
   },
   tabTeams: {
     sel: '.o01cl2-menu [data-cl2-tab="teams"]',
-    src: "public/app/ui/screen-client.js:123",
+    src: "public/app/ui/screen-client.ts:123",
     screen: "o01-client",
     pre: []
   },
   tabActivity: {
     sel: '.o01cl2-menu [data-cl2-tab="activity"]',
-    src: "public/app/ui/screen-client.js:123",
+    src: "public/app/ui/screen-client.ts:123",
     screen: "o01-client",
     pre: []
   },
   tabContacts: {
     sel: '.o01cl2-menu [data-cl2-tab="contacts"]',
-    src: "public/app/ui/screen-client.js:123",
+    src: "public/app/ui/screen-client.ts:123",
     screen: "o01-client",
     pre: []
   },
   panelBody: {
     sel: ".o01cl2-panel.on",
-    src: "public/app/ui/screen-client.js (one panel per tab; the open tab's panel has the class on)",
+    src: "public/app/ui/screen-client.ts (one panel per tab; the open tab's panel has the class on)",
     screen: "o01-client",
     pre: []
   },
   tileRelationship: {
     sel: '[data-cl2-tile="relationship"]',
-    src: "public/app/ui/screen-client.js:197 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:197 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   tileAcceptance: {
     sel: '[data-cl2-tile="acceptance"]',
-    src: "public/app/ui/screen-client.js:198 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:198 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   tilePlaced: {
     sel: '[data-cl2-tile="placed"]',
-    src: "public/app/ui/screen-client.js:200 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:200 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   contactsCard: {
     sel: '[data-cl2-card="contacts"]',
-    src: "public/app/ui/screen-client.js:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   contactsFold: {
     sel: '[data-cl2-card="contacts"] [data-cl2-fold]',
-    src: "public/app/ui/screen-client.js:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   contactsExpand: {
     sel: '[data-cl2-card="contacts"] [data-cl2-expand]',
-    src: "public/app/ui/screen-client.js:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   popup: {
     sel: ".o01ov[data-cl2-pop]",
-    src: "public/app/ui/screen-client.js:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   popupFind: {
     sel: "[data-cl2-find]",
-    src: "public/app/ui/screen-client.js:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
   popupOpenTab: {
     sel: "[data-cl2-pop-tab]",
-    src: "public/app/ui/screen-client.js:248 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/screen-client.ts:248 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
     screen: "o01-client",
     pre: []
   },
@@ -145,7 +145,7 @@ const LOC = {
   },
   tabStoredHome: {
     sel: "app_state: the open tab of the Client page",
-    src: "not stored: the tab stays in the address (docs/DATA-MAP.md settled table; public/app/ui/screen-client.js:10): listed",
+    src: "not stored: the tab stays in the address (docs/DATA-MAP.md settled table; public/app/ui/screen-client.ts:10): listed",
     screen: "none",
     pre: []
   },
@@ -323,7 +323,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
 
   await step("J25#1", async () => {
     MSG = "J25: expected: the client opens beside the list";
-    // entry: the title of the group Clients in the side bar (shell.js:154); signed in as R1 once the runner can (L3)
+    // entry: the title of the group Clients in the side bar (shell.ts:154); signed in as R1 once the runner can (L3)
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
     await go(at(page, "sideTitle"));
@@ -373,7 +373,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
       names.a
     );
     await expect(at(page, "menuTabs"), "J25: expected: the tab opens (the tabs as a menu)").toHaveCount(9);
-    // signed J25.3: the Overview with the tiles Relationship, Acceptance, Placed now (screen-client.js:197-200); placed now equals the list's row (compare M2)
+    // signed J25.3: the Overview with the tiles Relationship, Acceptance, Placed now (screen-client.ts:197-200); placed now equals the list's row (compare M2)
     await expect(page.locator("#view"), "J25: expected: the tab opens (the tile Relationship)").toContainText(
       "Relationship"
     );
@@ -421,7 +421,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
   await step("J25#5", async () => {
     MSG = "J25: expected: every line of the card";
     await go(at(page, "tabContacts"));
-    // the first lines are in .o01cl2-rows, the others in .o01cl2-xtra, shown when it has the class open (screen-client.js:154, fold :274)
+    // the first lines are in .o01cl2-rows, the others in .o01cl2-xtra, shown when it has the class open (screen-client.ts:154, fold :274)
     const lines = at(page, "contactsCard").locator(".o01cl2-rows > *, .o01cl2-xtra.open .in > *");
     await expect(lines, "J25: expected: every line of the card (3 lines before the unfold)").toHaveCount(3);
     await go(at(page, "contactsFold"));

@@ -1,6 +1,6 @@
 /* The invitation by e-mail: with the e-mail connector smtp pointed at the stand-in mail server of this machine
    (connectors/email/smtp/stand-in.ts), the team lead's add-member sends the invited address one e-mail with the code and
-   the app's own address, and the Team screen's list (public/app/ui/screen-team.js, window.O01TLIST, drawn in jsdom
+   the app's own address, and the Team screen's list (public/app/ui/screen-team.ts, window.O01TLIST, drawn in jsdom
    against this server) says the code was sent; with the stand-in stopped, the invitation is made and the screen says
    the e-mail could not be sent. No log line holds the code or the address.
    Run in-process with the start's own request handler (gate.ts) and the local sign-in connector, on a scratch database
@@ -158,7 +158,7 @@ after(async () => {
   await admin.end();
 });
 
-/* The Team screen's list (team-list.js) in jsdom; its fetch goes to this server as the team lead. */
+/* The Team screen's list (team-list.ts) in jsdom; its fetch goes to this server as the team lead. */
 function teamScreen() {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: base });
   const w = dom.window;
@@ -171,7 +171,7 @@ function teamScreen() {
     });
     return Response.json(r.body, { status: r.status });
   };
-  w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.js")));
+  w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.ts")));
   const K = {
     esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c),
     ic: () => ""

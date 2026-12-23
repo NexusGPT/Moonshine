@@ -1,4 +1,4 @@
-/* The words and the brand of the settings in the screens: public/app/ui/words.js and the kit (public/app/_kit/app.js),
+/* The words and the brand of the settings in the screens: public/app/ui/words.ts and the kit (public/app/_kit/app.ts),
    rendered in jsdom with a boot answer naming the invented agency "Test Agency" and invented role and stage words. */
 
 import { test } from "node:test";
@@ -39,13 +39,13 @@ function render(alt: string, app: typeof APP | null = APP) {
   if (app) w.APPBOOT = { app };
   w.lucide = { createIcons() {} };
   for (const f of [
-    "_data/data.js",
-    "ui/words.js",
-    "_kit/brand.js",
-    "_kit/alts.js",
-    "_kit/routes.js",
-    "_kit/tip.js",
-    "_kit/app.js"
+    "_data/data.ts",
+    "ui/words.ts",
+    "_kit/brand.ts",
+    "_kit/alts.ts",
+    "_kit/routes.ts",
+    "_kit/tip.ts",
+    "_kit/app.ts"
   ])
     w.eval(scriptOf(path.join(PUB, f)));
   return { w, doc: w.document, errors };
@@ -70,7 +70,7 @@ test("the top bar (layout 07) shows the product name of the boot answer", () => 
   );
 });
 
-test("words.js: the roles and the six stages of the boot answer; the brand", () => {
+test("words.ts: the roles and the six stages of the boot answer; the brand", () => {
   const { w } = render("06");
   assert.equal(w.APPWORDS.role("recruiter"), "Invented recruiter word");
   assert.equal(w.APPWORDS.role("lead"), "Invented lead word");

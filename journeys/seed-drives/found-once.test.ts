@@ -1,15 +1,15 @@
-// The real text of X.keepFound (data.js, from "X.keepFound = (p, o) =>" to its end) runs in a vm with stubs (named): K.P, FASIDE, FOUND, FDOCS,
+// The real text of X.keepFound (data.ts, from "X.keepFound = (p, o) =>" to its end) runs in a vm with stubs (named): K.P, FASIDE, FOUND, FDOCS,
 // FWHERE, mkFound (a line { id, xf: 1, ...marks }), saveTold (resolves true), ST, XV, FK. Cases: the judge's four inputs of check-2.mjs lines 83 to
-// 86 (the "stored" people list is K.P written with its toJSON, i.e. with the set-aside lines, as data.js:527 writes it). Last line "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
+// 86 (the "stored" people list is K.P written with its toJSON, i.e. with the set-aside lines, as data.ts:527 writes it). Last line "<ok>/<n> OK, <bad> BAD".
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { assignmentsOf } from "../../scripts/lib/source-text.ts";
-import { withImports } from "../../scripts/lib/module-as-script.ts";
+import { untypedText, withImports } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url)),
-  F = process.argv[2] || path.join(here, "../../public/app/ui/data.js");
-const cut = assignmentsOf(fs.readFileSync(F, "utf8"), "X.keepFound")[0];
+  F = process.argv[2] || path.join(here, "../../public/app/ui/data.ts");
+const src = untypedText(F);
+const cut = assignmentsOf(src, "X.keepFound")[0];
 if (!cut) {
   console.log("BAD keepFound not found in " + F);
   process.exit(2);
@@ -61,7 +61,7 @@ async function keep(people, aside, found, adds) {
     setTimeout
   };
   vm.createContext(c);
-  vm.runInContext(withImports(fs.readFileSync(F, "utf8"), cut), c);
+  vm.runInContext(withImports(src, cut), c);
   await Promise.all(adds.map(p => c.X.keepFound(p, { search: "Invented search" })));
   const stored = JSON.parse(JSON.stringify(P)),
     lines = stored.filter(x => String(x.id) === "7");

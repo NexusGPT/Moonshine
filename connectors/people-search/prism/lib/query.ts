@@ -2,7 +2,7 @@
    service gets neither more nor less than what the recruiter sees, and anything only near it is named in notSearched (approximate: true).
 
    bodyOf({ sections, keywords }) -> { query, requirements?, preferences? } or throws ConnectorError invalid: the body of search(), from the
-   seven sections of "Select manually" (public/app/ui/lists.js) and the keywords.
+   seven sections of "Select manually" (public/app/ui/lists.ts) and the keywords.
      query         one plain-English sentence holding the keywords and every value of every section
      requirements  locations  <- loc, as placesOf sends them
      preferences   industries <- ind; seniority <- level and company_size <- csize, where a value has the service's own exactly
@@ -69,7 +69,7 @@ export const FIELD_MAX = 25;
 export const LANGS_MAX = 10;
 
 /**
- * lists.js seniority -> the service's seniority, where the two are the same; a value that is the service's own word (Entry, VP, CXO,
+ * lists.ts seniority -> the service's seniority, where the two are the same; a value that is the service's own word (Entry, VP, CXO,
  * Lead) is read too. Unpaid, Training, Partner and Owner have none.
  */
 export const SENIORITY: Readonly<Record<string, string>> = Object.freeze({
@@ -223,7 +223,7 @@ export function bodyOf({
 
 /* ---- criteriaBody ---- */
 
-/** The words of the screen's fields (data.js groups), for notSearched. */
+/** The words of the screen's fields (data.ts groups), for notSearched. */
 const LABELS: Record<string, string> = {
   titles: "Job titles",
   loc: "Locations",

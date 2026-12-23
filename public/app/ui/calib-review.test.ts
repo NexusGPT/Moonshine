@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
-import { createReview, propose } from "./calib-review.js";
-import type { CalibReviewRecord } from "./calib-review.js";
+import { createReview, propose } from "./calib-review.ts";
+import type { CalibReviewRecord } from "./calib-review.ts";
 import { el } from "../../../server/page-of.ts";
 
 const criteria = [

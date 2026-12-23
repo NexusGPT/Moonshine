@@ -150,24 +150,23 @@ test("a statement cut before its table takes the table from the database's own m
   assert.deepEqual(Object.keys(unnamed.byTable), ["(none named)"]);
 });
 
-test("the repository copy leaves out .git, .env files and node_modules, and links dist to public", () => {
+test("the repository copy leaves out .git, .env files and node_modules, and takes the built screens along", () => {
   const src = tmp();
   mkdirSync(path.join(src, ".git"));
-  mkdirSync(path.join(src, "public", "app"), { recursive: true });
+  mkdirSync(path.join(src, "dist", "app"), { recursive: true });
   mkdirSync(path.join(src, "server"));
   mkdirSync(path.join(src, "node_modules", "x"), { recursive: true });
   writeFileSync(path.join(src, ".env"), "A=1");
   writeFileSync(path.join(src, ".env.local"), "A=1");
   writeFileSync(path.join(src, ".env.example"), "A=");
   writeFileSync(path.join(src, "server", "server.ts"), "x");
-  writeFileSync(path.join(src, "public", "app", "p.txt"), "p");
+  writeFileSync(path.join(src, "dist", "app", "p.txt"), "p");
   const dest = path.join(tmp(), "copy");
   makeRepoCopy(dest, { source: src });
   assert.ok(existsSync(path.join(dest, "server", "server.ts")));
   assert.ok(existsSync(path.join(dest, ".env.example")));
   for (const gone of [".git", ".env", ".env.local"]) assert.ok(!existsSync(path.join(dest, gone)), gone);
   assert.ok(lstatSync(path.join(dest, "node_modules")).isSymbolicLink());
-  assert.ok(lstatSync(path.join(dest, "dist")).isSymbolicLink());
   assert.ok(existsSync(path.join(dest, "dist", "app", "p.txt")));
   assert.throws(() => makeRepoCopy(dest, { source: src }), /not empty/);
 });
@@ -237,7 +236,7 @@ test("plant.doc's versions are read from the page's own source, and follow when 
   const pub = path.join(here, "..", "..", "public");
   const { cpSync } = await import("node:fs");
   cpSync(pub, path.join(root, "public"), { recursive: true });
-  const f = path.join(root, "public", "app", "_data", "data.js");
+  const f = path.join(root, "public", "app", "_data", "data.ts");
   writeFileSync(f, readFileSync(f, "utf8").replace(/\bDATA_VERSION\s*=\s*\d+/, "DATA_VERSION = 7"));
   const moved = pageVersions(root);
   assert.equal(moved.dataVersion, 7);
@@ -253,7 +252,7 @@ test("a scratch database name has the prefix, and only this machine is reached",
   assert.throws(() => assertLocal("not a url"), /not a valid URL/);
 });
 
-test("plant reads the people document's shape from the page's data file, a module that main.js starts", async () => {
+test("plant reads the people document's shape from the page's data file, a module that main.ts starts", async () => {
   const { pageDataShape } = await import("./plant.ts");
   const D = pageDataShape();
   for (const part of ["note", "need", "criteria", "people"]) assert.ok(part in D, `the data file's ${part}`);

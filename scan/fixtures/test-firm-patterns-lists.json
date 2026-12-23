@@ -1,5 +1,5 @@
 {
-  "_format": "TEST ONLY, for the lists.js allow-entry check: the invented tokens of test-firm-patterns.json plus one hosting-name pattern for a public outside host that lists.js holds (an outside service, not a word of any firm).",
+  "_format": "TEST ONLY, for the lists.ts allow-entry check: the invented tokens of test-firm-patterns.json plus one hosting-name pattern for a public outside host that lists.ts holds (an outside service, not a word of any firm).",
   "brand word": {
     "caseSensitive": false,
     "patterns": [

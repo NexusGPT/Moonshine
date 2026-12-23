@@ -41,7 +41,7 @@ export function handleOf(
   );
 }
 
-/** The vendor's id of a person, as text; the page's "pdl-" mark is removed for the pdl vendor (screen-searches.js svcId). */
+/** The vendor's id of a person, as text; the page's "pdl-" mark is removed for the pdl vendor (screen-searches.ts svcId). */
 export function vendorIdOf(vendor: string, id: unknown) {
   if (id === null || id === undefined) return null;
   let s = String(id).trim();

@@ -8,17 +8,17 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const LOC = {
   menuTeam: {
     sel: '.side .nav a.ni[data-go="o01-team"]',
-    src: "public/app/ui/shell.js:16",
+    src: "public/app/ui/shell.ts:16",
     screen: "o01-home",
     pre: []
   },
   menuConnections: {
     sel: '.side .nav a.ni[data-go="o01-connections"]',
-    src: "public/app/ui/shell.js:16",
+    src: "public/app/ui/shell.ts:16",
     screen: "o01-team",
     pre: []
   },
-  figures: { sel: ".o01tm-k", src: "public/app/ui/screen-team.js:117", screen: "o01-team", pre: [] },
+  figures: { sel: ".o01tm-k", src: "public/app/ui/screen-team.ts:117", screen: "o01-team", pre: [] },
   memberRows: {
     sel: ".o01tm-tr:not(.o01tm-th)",
     src: "journeys/seed-drives/drive-team.mjs:29",
@@ -56,11 +56,11 @@ const LOC = {
     screen: "o01-team",
     pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
   },
-  keyFigures: { sel: ".o01tm-ks", src: "public/app/ui/screen-team.js:120", screen: "o01-team", pre: [] },
+  keyFigures: { sel: ".o01tm-ks", src: "public/app/ui/screen-team.ts:120", screen: "o01-team", pre: [] },
   invite: { sel: ".o01tm-inv", src: "journeys/seed-drives/drive-team.mjs:39", screen: "o01-team", pre: ["key:i"] },
-  send: { sel: "[data-s-send]", src: "public/app/ui/screen-team.js:292", screen: "o01-team", pre: ["key:i"] },
-  mail: { sel: "[data-s-mail]", src: "public/app/ui/screen-team.js:283", screen: "o01-team", pre: ["key:i"] },
-  roleFirst: { sel: '[data-s-role="0"]', src: "public/app/ui/screen-team.js:284", screen: "o01-team", pre: ["key:i"] },
+  send: { sel: "[data-s-send]", src: "public/app/ui/screen-team.ts:292", screen: "o01-team", pre: ["key:i"] },
+  mail: { sel: "[data-s-mail]", src: "public/app/ui/screen-team.ts:283", screen: "o01-team", pre: ["key:i"] },
+  roleFirst: { sel: '[data-s-role="0"]', src: "public/app/ui/screen-team.ts:284", screen: "o01-team", pre: ["key:i"] },
   shareBoxes: {
     sel: "[data-s-share]",
     src: "journeys/seed-drives/drive-team.mjs:41",
@@ -94,7 +94,7 @@ const LOC = {
   },
   wait14: {
     sel: '[data-s-wait="14"]',
-    src: "public/app/ui/screen-team.js:234,234",
+    src: "public/app/ui/screen-team.ts:234,234",
     screen: "o01-team",
     pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
   },
@@ -136,7 +136,7 @@ const LOC = {
   },
   reason: {
     sel: "[data-s-reason]",
-    src: "public/app/ui/screen-team.js:270",
+    src: "public/app/ui/screen-team.ts:270",
     screen: "o01-team",
     pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button"]
   },
@@ -154,7 +154,7 @@ const LOC = {
   },
   connTabTeam: {
     sel: '[data-cn-tab="team"]',
-    src: "public/app/ui/screen-connections.js (the tabs of the page head)",
+    src: "public/app/ui/screen-connections.ts (the tabs of the page head)",
     screen: "o01-connections",
     pre: []
   },
@@ -206,7 +206,7 @@ const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 /* The people document in the shape of the page's own sample file; the last two people work at the client of the need (the client rule rules them out). */
 function plantedData(roster, ruledOutNames) {
   const win: { DATA?: object } = {};
-  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.ts", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
   D.people = roster.slice(0, 10).map((r, i) => {
@@ -343,7 +343,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
 
   await step("J18#1", async () => {
     MSG = "J18: expected: the member beside the list";
-    // entry: side menu Setup > Team (shell.js:14); signed in as L1 Bram Tollen through the runner's sign-in once it exists (L3)
+    // entry: side menu Setup > Team (shell.ts:14); signed in as L1 Bram Tollen through the runner's sign-in once it exists (L3)
     if (typeof app.signIn === "function") await app.signIn(page, "L1");
     else await page.goto("/app/ui/index.html");
     /* The signed-in Team screen reads the people of the team from the server's members and memberships (GET /api/screens/team),
@@ -496,7 +496,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
       at(page, "broughtBack"),
       "J18: expected: the person is back in the need (absent before B)"
     ).toHaveCount(0);
-    /* the reason is typed in a field, where B is a letter: Escape leaves the field (public/app/_kit/app.js: Escape while typing blurs), then B */
+    /* the reason is typed in a field, where B is a letter: Escape leaves the field (public/app/_kit/app.ts: Escape while typing blurs), then B */
     await page.keyboard.press("Escape");
     await page.keyboard.press("b");
     await expect(at(page, "broughtBack"), MSG).toHaveCount(1);
@@ -560,7 +560,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await expect(
       at(page, "connRemind"),
       'J18: expected: the reminder shows as a dry run (the button "Remind")'
-    ).toHaveText(/^Remind/); // signed J18.7 "Remind": the button reads "Remind to sign in" or "Remind to connect" (screen-connections.js:612)
+    ).toHaveText(/^Remind/); // signed J18.7 "Remind": the button reads "Remind to sign in" or "Remind to connect" (screen-connections.ts:612)
     await go(at(page, "connRemind"));
     await expect(at(page, "connToast"), MSG).toContainText("Not sent: dry run");
     expect(

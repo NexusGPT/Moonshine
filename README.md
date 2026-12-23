@@ -180,7 +180,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## Where things are
 
-- `public/app/`: the screens, plain JavaScript and CSS, built into `dist/` by Vite (`vite.config.ts`). To change them, run `pnpm run dev` beside a running app: the page updates as you save.
+- `public/app/`: the screens, TypeScript and CSS, built by Vite (`vite.config.ts`). To change them, run `pnpm run dev` beside a running app: the page updates as you save.
 - `server/server.ts`: the server's start. `server/app/`: the core, its routes and its database steps.
 - `server/connectors/`: the contract of each connector kind, its contract tests and the invented `fixture` connectors.
 - `server/ai/step.ts`: reads an AI step's folder and hands it to the runner the settings name.

@@ -29,7 +29,7 @@ function team(fetch) {
     addEventListener() {}
   };
   vm.runInContext(
-    scriptOf(path.join(HERE, "screen-team.js")),
+    scriptOf(path.join(HERE, "screen-team.ts")),
     vm.createContext({
       window: win,
       document: { addEventListener() {}, querySelector: () => null },

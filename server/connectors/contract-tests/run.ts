@@ -12,7 +12,7 @@
      connect-test    connect.test({}) answers { state: "connected" } or { state: "failed", reason }
      connect-window  connect-window.js is beside index.mjs ("connect-window: missing" otherwise)
      window-calls    the window names no route but /api/v3/connections/<kind>/<name>/
-     section-values  (people-search) search() answers people for one value of each of the seven sections of lists.js
+     section-values  (people-search) search() answers people for one value of each of the seven sections of lists.ts
      page-text       (people-search) search() refuses a page text it never named with ConnectorError invalid, never reads it as page 1
      inputs-lint     no input shape of the contract has a protected field (server/connectors/lint-inputs.ts) */
 
@@ -28,11 +28,11 @@ import { ROOT } from "../../settings/load.ts";
 import { faultOf } from "../../app/db/database.ts";
 import { lintContractInputs } from "../lint-inputs.ts";
 
-export const LISTS_FILE = path.join(ROOT, "public/app/ui/lists.js");
+export const LISTS_FILE = path.join(ROOT, "public/app/ui/lists.ts");
 /** A page text no people-search connector names (the test page-text). */
 export const PAGE_TEXT = "page-never-named";
 
-/** The first value of each section of the kept page file lists.js: { ind: { label, value }, ... }. */
+/** The first value of each section of the kept page file lists.ts: { ind: { label, value }, ... }. */
 export function sectionFirstValues(sections: readonly string[], file = LISTS_FILE) {
   const ctx: { window: { O01LISTS?: { [section: string]: { label?: string; values?: { v?: string }[] } } } } = {
     window: {}
@@ -205,7 +205,7 @@ export async function runContract(kind: string, name: string) {
     for (const s of SECTIONS) {
       const { label, value } = firsts[s];
       if (!value) {
-        refused.push(`section ${s} (${label}) has no value in lists.js`);
+        refused.push(`section ${s} (${label}) has no value in lists.ts`);
         continue;
       }
       try {

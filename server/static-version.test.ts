@@ -4,7 +4,7 @@
    another, an outside, data:, query or missing address stays as it is, and every other byte of the page
    is kept. Part two starts the real server (server/server.ts) on a free port with no database and no
    Nexus key (no outside call), and asks it for the screen page and a script, with and without ?v=.
-   It needs the built folder dist/ (it is not built here).
+   It needs the built folder dist/ (pnpm test builds it).
    Run: node --test server/static-version.test.ts  (or, to test another module: node server/static-version.test.ts <a static-version.ts>) */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -171,11 +171,8 @@ async function startServer() {
 after(() => {
   if (server) server.kill("SIGTERM");
 });
-const built = fs.existsSync(path.join(DIST, "app", "app", "ui", "index.html"));
 
-test("the screen page is answered no-cache, its local addresses versioned by the file the server sends", {
-  skip: !built && "dist/ is not built"
-}, async () => {
+test("the screen page is answered no-cache, its local addresses versioned by the file the server sends", async () => {
   const b = await startServer();
   const r = await fetch(b + "/app/ui/index.html");
   assert.equal(r.status, 200);
@@ -184,22 +181,23 @@ test("the screen page is answered no-cache, its local addresses versioned by the
   const html = body.toString("latin1");
   const srcs = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map(m => m[1]);
   assert.ok(srcs.length > 0);
-  for (const s of srcs) {
+  // a built file has its version in its name; every other address carries it
+  for (const s of srcs.filter(x => !x.startsWith("/assets/"))) {
     const m = s.match(/^([^?]+)\?v=([0-9a-f]{10})$/);
     assert.ok(m, "versioned: " + s);
     const f = path.join(DIST, new URL(m[1], "http://x/app/ui/index.html").pathname);
     assert.equal(m[2], sha10(fs.readFileSync(f)), "the version is the sha1 of " + m[1]);
   }
-  const plain = fs.readFileSync(path.join(DIST, "app", "app", "ui", "index.html"));
+  const plain = fs.readFileSync(path.join(DIST, "app", "ui", "index.html"));
   assert.ok(
     Buffer.from(html.replace(/\?v=[0-9a-f]{10}/g, ""), "latin1").equals(plain),
     "the page is byte-equal outside the addresses"
   );
 });
 
-test("a request with ?v= serves the same bytes as without", { skip: !built && "dist/ is not built" }, async () => {
+test("a request with ?v= serves the same bytes as without", async () => {
   const b = await startServer();
-  for (const p of ["/app/ui/screen-person.js", "/app/ui/screen.css"]) {
+  for (const p of ["/app/_kit/connect-kit.js"]) {
     const a = await fetch(b + p),
       q = await fetch(b + p + "?v=0123456789");
     assert.equal(a.status, 200);
@@ -210,45 +208,4 @@ test("a request with ?v= serves the same bytes as without", { skip: !built && "d
     assert.ok(qb.equals(ab), "with ?v= the same bytes: " + p);
     assert.equal(q.headers.get("content-type"), a.headers.get("content-type"));
   }
-});
-
-test("a page with a module script gets an import map that versions every module it reaches, and only those", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "static-version-modules-"));
-  fs.mkdirSync(path.join(dir, "app/ui"), { recursive: true });
-  fs.mkdirSync(path.join(dir, "app/_kit"), { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, "app/ui/main.js"),
-    'import { start as a } from "./a.js";\nimport { start as k } from "../_kit/k.js";\nawait import("./lazy.js");\n'
-  );
-  fs.writeFileSync(
-    path.join(dir, "app/ui/a.js"),
-    'import { shared } from "./shared.js";\nexport function start() {}\n'
-  );
-  fs.writeFileSync(path.join(dir, "app/ui/shared.js"), "export const shared = {};\n");
-  fs.writeFileSync(path.join(dir, "app/ui/lazy.js"), "export function start() {}\n");
-  fs.writeFileSync(path.join(dir, "app/ui/unused.js"), "export const x = 1;\n");
-  fs.writeFileSync(path.join(dir, "app/_kit/k.js"), "export function start() {}\n");
-  const versionOf = M.createVersioner(fs);
-  const html = '<body><script src="../_vendor/lib.js"></script><script type="module" src="main.js"></script></body>';
-  const out = M.versionHtml(html, {
-    pagePath: "/app/ui/index.html",
-    root: dir,
-    versionOf,
-    readText: f => fs.readFileSync(f, "utf8")
-  });
-  const mapTag = /<script type="importmap">(.*?)<\/script>/.exec(out);
-  assert.ok(mapTag);
-  const map = JSON.parse(mapTag[1]).imports;
-  const v = f => versionOf(path.join(dir, f));
-  assert.deepEqual(map, {
-    "/app/ui/a.js": `/app/ui/a.js?v=${v("app/ui/a.js")}`,
-    "/app/_kit/k.js": `/app/_kit/k.js?v=${v("app/_kit/k.js")}`,
-    "/app/ui/lazy.js": `/app/ui/lazy.js?v=${v("app/ui/lazy.js")}`,
-    "/app/ui/shared.js": `/app/ui/shared.js?v=${v("app/ui/shared.js")}`
-  });
-  assert.ok(out.indexOf('type="importmap"') < out.indexOf('type="module"'), "the map comes before the module script");
-  assert.match(out, /<script type="module" src="main\.js\?v=[0-9a-f]{10}"><\/script>/);
-  const plain = M.versionHtml(html, { pagePath: "/app/ui/index.html", root: dir, versionOf });
-  assert.equal(plain.includes("importmap"), false, "with no reader, the page is versioned as before");
-  fs.rmSync(dir, { recursive: true, force: true });
 });

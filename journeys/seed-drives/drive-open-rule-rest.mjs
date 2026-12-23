@@ -1,4 +1,4 @@
-// of data.js (X.needOpen, X.openNeeds, X.needClosed).
+// of data.ts (X.needOpen, X.openNeeds, X.needClosed).
 // In each mode and size: read the figures; close one need that holds people, a thread and a sequence (in the page's data, as the Needs page stores it:
 // n.state = "closed", n.closed = { outcome, label, note, day, at, by, was }); reload; read again: every NOW figure is the figure without that need, every
 // HISTORY place shows the text, no picker offers it; reopen it (state back to "was", closed removed); reload: every figure is back.
@@ -195,7 +195,7 @@ const today = p =>
       iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
     };
   });
-/* the close and the reopen, as the Needs page stores them (screen-need.js closeNeeds / reopenNeeds) */
+/* the close and the reopen, as the Needs page stores them (screen-need.ts closeNeeds / reopenNeeds) */
 const closeIt = (p, at, iso) =>
   p.evaluate(
     ([at, iso]) => {
@@ -382,7 +382,7 @@ async function readClients(W, client) {
   });
 }
 
-/* the Teams tab of the client page (client-tabs-records.js): each team card names the newest need of the team in Moonshine; a closed one carries its pill */
+/* the Teams tab of the client page (client-tabs-records.ts): each team card names the newest need of the team in Moonshine; a closed one carries its pill */
 async function readRecords(W, client) {
   const p = W.p;
   await p.goto(W.base + `?view=o01-client&client=${encodeURIComponent(client)}&nopdl=1&chrome=0`, {

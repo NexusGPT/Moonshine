@@ -3,7 +3,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const file = process.argv[2] || path.join(here, "../../public/app/ui/store.js");
+const file = process.argv[2] || path.join(here, "../../public/app/ui/store.ts");
 const win = { addEventListener() {} },
   ctx = {
     window: win,

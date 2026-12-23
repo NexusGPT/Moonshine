@@ -262,7 +262,7 @@ await step(
 );
 
 /* ================= W and S: the window of rows, and the bar, at 1,000 and 10,000 invented people ================= */
-// SIZES=1000,10000 (default). PAGES=people,need,search (default people,search; the need tab needs the Step 0 change of screen-need.js,
+// SIZES=1000,10000 (default). PAGES=people,need,search (default people,search; the need tab needs the Step 0 change of screen-need.ts,
 // measured on a copy: TABLE_PUB=<copy of public/ with the diff applied> PAGES=need).
 // Checked: the rows drawn against the count, the nodes in the table, rows on screen after a scroll, J keeps the focused row in view,
 // tick-all, the find reaching a person deep in the list, nothing left below the last row.

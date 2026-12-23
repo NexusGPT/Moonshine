@@ -1,4 +1,4 @@
-// A store scope (?store=<scope>, public/app/ui/store.js) starts empty: no need, so the screens that belong to a need draw "No need yet".
+// A store scope (?store=<scope>, public/app/ui/store.ts) starts empty: no need, so the screens that belong to a need draw "No need yet".
 // sampleScope(page, scope) copies the documents the app holds (the sample of the run: the need, its criteria, the people) into the scope
 // once, from inside the page (its session), before the script opens the scope; the sample's searches and their found people (x.searches,
 // x.found.*) stay out, so the scope's searches are the script's own. The normal documents are only read.

@@ -1,29 +1,29 @@
 // The readers, cut by their text from the app files and run in a node vm (stand-ins named: window.moonshine.O01X with the list, window.moonshine.O01NEED.key, data(K)):
-//   NKEY (screen-need.js, also x.ui.openKey and the page's stored open need), needKey (need-doc.js, the key of the need's document),
-//   nkey (reason.js), nkey(K) and keyN (screen-need.js, the calibration keys), keyOf (screen-dash.js).
-// The migration is the one data.js runs at load (store.js uid() on each need with no uid), on a list WITH `id` on some needs and one WITHOUT any.
+//   NKEY (screen-need.ts, also x.ui.openKey and the page's stored open need), needKey (need-doc.ts, the key of the need's document),
+//   nkey (reason.ts), nkey(K) and keyN (screen-need.ts, the calibration keys), keyOf (screen-dash.ts).
+// The migration is the one data.ts runs at load (store.ts uid() on each need with no uid), on a list WITH `id` on some needs and one WITHOUT any.
 // Check: every reader gives every need the same key before and after. Last line "<ok>/<n> OK, <bad> BAD".
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsOf } from "../../scripts/lib/source-text.ts";
-import { moduleAsScript, withImports } from "../../scripts/lib/module-as-script.ts";
+import { moduleAsScript, untypedText, withImports } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = process.argv[2] || path.join(here, "../../public/app/ui");
-const rd = f => fs.readFileSync(path.join(UI, f), "utf8"),
+const rd = f => untypedText(path.join(UI, f)),
   line = (txt, re) => {
     const name = /^\^const (\w+)/.exec(re.source)[1];
     const m = declarationsOf(txt, name).find(d =>
-      re.test(d.replace(/\s+/g, " ").replace(/\(\/\*\* @type .*? \*\/ (\w+)\) =>/, "$1 =>"))
+      re.test(d.replace(/\s+/g, " ").replace(/\((\w+)\) =>/, "$1 =>"))
     ); /* a typed parameter reads as a plain one */
     if (!m) throw new Error("reader not found: " + re);
     return m;
   };
-const SN = rd("screen-need.js"),
-  ND = rd("need-doc.js"),
-  RS = rd("reason.js"),
-  SD = rd("screen-dash.js");
+const SN = rd("screen-need.ts"),
+  ND = rd("need-doc.ts"),
+  RS = rd("reason.ts"),
+  SD = rd("screen-dash.ts");
 const cuts = [
   line(SN, /^const NKEY = n =>/),
   line(ND, /^const needKey = n =>/),
@@ -45,7 +45,7 @@ const say = (ok, l, x) => {
       (ok || x === undefined ? "" : " -> " + JSON.stringify(x).slice(0, 500))
   );
 };
-/* store.js for NID and uid() (store off) */
+/* store.ts for NID and uid() (store off) */
 const w0 = { addEventListener() {} },
   s0 = {
     window: w0,
@@ -58,9 +58,9 @@ const w0 = { addEventListener() {} },
     clearTimeout
   };
 vm.createContext(s0);
-vm.runInContext(moduleAsScript(rd("store.js")), s0);
+vm.runInContext(moduleAsScript(rd("store.ts")), s0);
 const ST = w0.AppStore;
-say(ST.NID === "uid" && typeof ST.uid === "function", "store.js names the field uid (NID) and makes one (uid())", {
+say(ST.NID === "uid" && typeof ST.uid === "function", "store.ts names the field uid (NID) and makes one (uid())", {
   NID: ST.NID
 });
 function keys(list) {
@@ -104,13 +104,13 @@ for (const [label, list] of [
   const before = keys(list);
   list.forEach(x => {
     if (x[ST.NID] == null) x[ST.NID] = ST.uid();
-  }); /* the migration of data.js at load */
+  }); /* the migration of data.ts at load */
   const after = keys(list),
     same = JSON.stringify(before) === JSON.stringify(after),
     all = list.every(x => typeof x[ST.NID] === "string" && x[ST.NID].length > 4);
   say(
     same && all,
-    `${label}: every need has a uid after the migration, and NKEY, needKey, reason.js, the calibration keys (nkey, keyN), the dashboard key and openKey give the same keys before and after`,
+    `${label}: every need has a uid after the migration, and NKEY, needKey, reason.ts, the calibration keys (nkey, keyN), the dashboard key and openKey give the same keys before and after`,
     { before, after }
   );
   say(

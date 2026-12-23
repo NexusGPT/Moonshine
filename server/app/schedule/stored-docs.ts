@@ -14,9 +14,9 @@ export type Stored<T> = T | Envelope<T>;
 export type Why = `${string} ${string}`;
 
 /* ---------- x.sequences ---------- */
-/** One timed step of a sequence (screen-sequences.js Step). */
+/** One timed step of a sequence (screen-sequences.ts Step). */
 export type SequenceStep = { ch: string; d?: number | string; b?: string; subj?: string; cond?: boolean | string };
-/** A sequence of the list (screen-sequences.js Seq); owner: the user id the state route binds. */
+/** A sequence of the list (screen-sequences.ts Seq); owner: the user id the state route binds. */
 export type Sequence = {
   id: string;
   name: string;

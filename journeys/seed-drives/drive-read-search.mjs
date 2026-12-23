@@ -1261,7 +1261,7 @@ if (PART === 2) {
     w: [],
     ch: []
   };
-  /* the line of a run with no answer before its deadline (screen-searches.js RUN_STILL, data-pdl-miss "still"), with "Start a new search" */
+  /* the line of a run with no answer before its deadline (screen-searches.ts RUN_STILL, data-pdl-miss "still"), with "Start a new search" */
   const STILL =
     "No answer from the server yet: this search may still be running. Open it again later to see its people.";
   const still = m => !!m && m.t === "still" && m.text.startsWith(STILL);
@@ -1689,7 +1689,7 @@ if (PART === 2) {
     }
     await P.pg.close();
   }
-  /* a run that found nobody: the search's page draws the block "No one matches these <n> search criteria" with what to loosen ([data-sr-lzs], screen-searches.js lzBlock) in place of the people table */
+  /* a run that found nobody: the search's page draws the block "No one matches these <n> search criteria" with what to loosen ([data-sr-lzs], screen-searches.ts lzBlock) in place of the people table */
   {
     const P = await f7page("c", "zero");
     try {

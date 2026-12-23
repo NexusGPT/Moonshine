@@ -1,7 +1,7 @@
 /* Generation 2 of the page's code. A page of generation 1 merges two kept lines of one found person into one when it saves "data" (the people
    and the found people's lines) and loses the second line's marks. So a save of "data" that names a generation below MIN_GEN is refused 426
    upgrade-required and writes nothing; the same save from generation 2 is written; a save that names no generation is read as before.
-   The six keys guarded before refuse generation 1 too. store.js sends the route's MIN_GEN (the two change together).
+   The six keys guarded before refuse generation 1 too. store.ts sends the route's MIN_GEN (the two change together).
    The handler runs against a stand-in database that records every statement (a refused save sends none), as state-gen.test.ts does.
    Run: node --test server/app/routes/v3/state-gen2.test.ts */
 import { test } from "node:test";
@@ -72,12 +72,12 @@ const DATA = {
 };
 const LIST = { v: "1.1", d: [{ client: "Invented Client", need: "Invented need" }] };
 
-test("the route's MIN_GEN is 2 and store.js sends it (the two change together)", () => {
+test("the route's MIN_GEN is 2 and store.ts sends it (the two change together)", () => {
   assert.equal(M.MIN_GEN, 2);
   const m = fs
-    .readFileSync(path.join(here, "..", "..", "..", "..", "public", "app", "ui", "store.js"), "utf8")
+    .readFileSync(path.join(here, "..", "..", "..", "..", "public", "app", "ui", "store.ts"), "utf8")
     .match(/const GEN = (\d+);/);
-  assert.ok(m, "store.js holds const GEN");
+  assert.ok(m, "store.ts holds const GEN");
   assert.equal(+m[1], M.MIN_GEN);
 });
 test('a page of generation 1 cannot save "data": 426 upgrade-required, nothing written', async () => {

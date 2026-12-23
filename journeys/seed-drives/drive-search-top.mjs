@@ -472,7 +472,7 @@ const firstRun = async (pg, real) => {
   if (await pg.locator("[data-s-gook]").count()) await pg.click("[data-s-gook]");
 };
 /* the run is over and the profiles are read: Run now is back, no reading counter or round line */
-/* the page reads the new profiles one by one, one each 650 ms (screen-searches.js READ_MS); the strip says "Reading profiles" meanwhile */
+/* the page reads the new profiles one by one, one each 650 ms (screen-searches.ts READ_MS); the strip says "Reading profiles" meanwhile */
 const settle = async pg => {
   for (let t = 0; t < 300; t++) {
     const v = await pg.evaluate(

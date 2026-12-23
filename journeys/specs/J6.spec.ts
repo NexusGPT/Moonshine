@@ -3,7 +3,7 @@
    Invented data only: the client and its team are from sample/invented-names.json, the people from sample/roster.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
    J6#6 needs runner part L7 (the app's clock and timer) and begins with the assertion that says so.
-   Locators come from the real New need flow (public/app/ui/screen-newneed.js, calib-dock.js) and journeys/seed-drives/drive-newneed.mjs. */
+   Locators come from the real New need flow (public/app/ui/screen-newneed.ts, calib-dock.ts) and journeys/seed-drives/drive-newneed.mjs. */
 
 import { test, expect, step } from "../lib/journey.ts";
 
@@ -11,19 +11,19 @@ import { test, expect, step } from "../lib/journey.ts";
 const V = "o01-newneed";
 const RQ = '.o01nn-rq[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
 const L = {
-  homeNew: ["[data-s-new]", "o01-home", "screen.js:86"],
-  homeRecent: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.js:90"],
+  homeNew: ["[data-s-new]", "o01-home", "screen.ts:86"],
+  homeRecent: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.ts:90"],
   createNeed: [
     '.o01menu a[data-go="o01-newneed"]',
     "o01-home",
-    "screen.js:51",
+    "screen.ts:51",
     "after: Create new is clicked",
     "[data-s-new]"
   ],
   createSeq: [
     '.o01menu a[data-go="o01-sequences"]',
     "o01-home",
-    "screen.js:51",
+    "screen.ts:51",
     "after: Create new is clicked",
     "[data-s-new]"
   ],
@@ -57,7 +57,7 @@ const L = {
   foundCount: [
     "h3:has-text('Found in the text') + .cntb",
     V,
-    "screen-newneed.js:386",
+    "screen-newneed.ts:386",
     "after: step 2 is open",
     [RQ, "[data-s-next]"]
   ],
@@ -103,7 +103,7 @@ const L = {
   calCard: [
     "[data-cal-card]",
     V,
-    "calib-dock.js:159",
+    "calib-dock.ts:159",
     "after: criteria are added by hand, then Next (the dock needs scored criteria)"
   ],
   source: [
@@ -134,13 +134,13 @@ const L = {
     "after: step 5 is open",
     [RQ, "[data-s-next]", "[data-s-next]", "[data-s-next]", "[data-s-next]"]
   ],
-  done: [".o01nn-dn", V, "screen-newneed.js:924", "after: Create is clicked"],
-  hero: [".o01nn-hero", V, "screen-newneed.js:925", "after: Create is clicked"],
+  done: [".o01nn-dn", V, "screen-newneed.ts:924", "after: Create is clicked"],
+  hero: [".o01nn-hero", V, "screen-newneed.ts:925", "after: Create is clicked"],
   openNeed: ['.o01nn-hero [data-go="o01-need"]', V, "drive-newneed.mjs:80", "after: Create is clicked"],
   top: [
     ".o01nn-dn [data-s-top]",
     V,
-    "screen-newneed.js:1126",
+    "screen-newneed.ts:1126",
     "after: Create is clicked and the first search has found people"
   ],
   needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
@@ -184,7 +184,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     assess: [`Read ${name} (invented rule)`],
     keys: []
   }));
-  // the team's intrinsics live where the page writes them: x.spec._mine (public/app/ui/screen-criteria.js saveSpec, an intrinsic saved for the team).
+  // the team's intrinsics live where the page writes them: x.spec._mine (public/app/ui/screen-criteria.ts saveSpec, an intrinsic saved for the team).
   // plant.criteria writes x.spec whole (the planted criteria under _add): _mine goes in through a need's spec, so one x.spec holds both
   const mine = {
     _mine: [
@@ -310,7 +310,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(".o01nn-cl").filter({ hasText: "No client" }).first(), m).toBeVisible();
     await hit(page.locator(sel("clientCard")).filter({ hasText: "Sorrelune Systems" }), m, "click");
     await expect(page.locator(sel("team")).filter({ hasText: "Payments" }), m).toBeVisible();
-    await expect(page.locator("#view"), m).toContainText(/Weights of the Payments team|Weights of Sorrelune Systems/); // the screen's words (screen-newneed.js:143, :145), signed J6.2
+    await expect(page.locator("#view"), m).toContainText(/Weights of the Payments team|Weights of Sorrelune Systems/); // the screen's words (screen-newneed.ts:143, :145), signed J6.2
     const req = page.locator(sel("request")).filter({ hasText: "Platform engineer" }).first();
     await expect(req, m).toBeVisible();
     await expect(page.locator(sel("request")).filter({ hasText: "Support engineer" }), m).toHaveCount(1);

@@ -208,7 +208,7 @@ const tap = async (P, sel, log) => {
   }
   await P.pg.waitForTimeout(450);
 };
-/* reason-b (R2): an add to a need (or to a sequence of a need) first asks "Why Selected?" (reason.js); answer it with an invented reason when it is open */
+/* reason-b (R2): an add to a need (or to a sequence of a need) first asks "Why Selected?" (reason.ts); answer it with an invented reason when it is open */
 const reason = async P => {
   if (await P.pg.$("[data-rs-pop]")) {
     await P.pg.keyboard.type("Invented reason", { delay: 10 });
@@ -235,7 +235,7 @@ const FIX = f => JSON.parse(fs.readFileSync(path.join(here, "fixtures", f), "utf
 const IDEAL = FIX("empty3-store-ideal.json"),
   PEOPLE0 = FIX("inbox-made-people.json");
 const clone = v => JSON.parse(JSON.stringify(v));
-/* invented found people, as a search keeps its list lines (screen-searches.js listLine) */
+/* invented found people, as a search keeps its list lines (screen-searches.ts listLine) */
 const fp = (k, o) => ({
   id: "pdl-inv-f" + k,
   pdl: true,
@@ -291,7 +291,7 @@ const store = order => {
   const S = d["x.searches"].d;
   S[1] = {
     ...S[1],
-    ok: OK /* a dated search shows its people once its criteria are confirmed (data.js searchOK) */,
+    ok: OK /* a dated search shows its people once its criteria are confirmed (data.ts searchOK) */,
     name: "Invented found search",
     state: "Running",
     found: 4,

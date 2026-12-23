@@ -16,7 +16,7 @@ const put = (key, value, at = "2026-12-07T10:00:00Z") =>
     JSON.stringify(value),
     at
   ]);
-/* a person as the page stores it in x.found and x.pdlraw (screen-searches.js pdlPerson: id "pdl-" + the vendor's id) */
+/* a person as the page stores it in x.found and x.pdlraw (screen-searches.ts pdlPerson: id "pdl-" + the vendor's id) */
 const pagePerson = (id, handle, o = {}) => ({
   pdl: true,
   id: `pdl-${id}`,

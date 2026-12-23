@@ -1,6 +1,6 @@
 /* Invented needs, places and counts only. The place of a people search that names none, and the run's "why so few, why nobody":
-   words.js reads the settings' default place from the boot answer; screen-searches.js builds the search's request body (window.O01PDL.body:
-   its list of places and its place field) and says what the connector's checks left out (window.O01RUNWHY); screen-searches-crit.js
+   words.ts reads the settings' default place from the boot answer; screen-searches.ts builds the search's request body (window.O01PDL.body:
+   its list of places and its place field) and says what the connector's checks left out (window.O01RUNWHY); screen-searches-crit.ts
    draws the "default" chip. The body, the field and the chip read one decision.
    Run: node --test public/app/ui/search-place.test.ts */
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (ctx, f) => vm.runInContext(scriptOf(path.join(HERE, f)), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
-   people search's lists (lists.js), when a test names them */
+   people search's lists (lists.ts), when a test names them */
 /** @returns the window: the globals the page files set are read as the platform gives them */
 function page({
   defaultPlace,
@@ -56,13 +56,13 @@ function page({
       return { ok: true, json: async () => ({ total: null, unknown: true }) };
     }
   });
-  /* picker: the page's own place list (lists.js) and the place picker with its names (li-places.js, place-pick.js), as the app loads them */
+  /* picker: the page's own place list (lists.ts) and the place picker with its names (li-places.ts, place-pick.ts), as the app loads them */
   for (const f of [
-    ...(picker ? ["lists.js", "li-places.js", "place-pick.js"] : []),
-    "words.js",
-    "screen-searches-crit.js",
-    "screen-searches.js",
-    ...(wizard ? ["screen-newneed.js"] : [])
+    ...(picker ? ["lists.ts", "li-places.ts", "place-pick.ts"] : []),
+    "words.ts",
+    "screen-searches-crit.ts",
+    "screen-searches.ts",
+    ...(wizard ? ["screen-newneed.ts"] : [])
   ])
     run(ctx, f);
   return win;

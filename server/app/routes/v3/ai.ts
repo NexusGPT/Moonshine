@@ -1,4 +1,4 @@
-/* The three AI routes of the screens under public/app (COMMON.md "AI"; caller: app/ui/store.js AppStore.ai).
+/* The three AI routes of the screens under public/app (COMMON.md "AI"; caller: app/ui/store.ts AppStore.ai).
 
    POST /api/v3/ai/read-need     { text }                              -> { title, criteria, fields }
    POST /api/v3/ai/score-person  { person, criteria }                  -> { scores, total }
@@ -105,7 +105,7 @@ export const NEED_REQUIRED_GROUPS = 1;
 /** The time the search task may take, counted from the start of the route; the same as read-need. Tests shorten it. */
 export const SEARCH_TIMING = { timeoutMs: STEP_TIMING.timeoutMs };
 const SEARCH_LOG = "[app:v3-ai] need-to-search";
-const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/lists.js");
+const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/lists.ts");
 
 /** The app's spoken languages and its five levels, read ONCE at load from the screens' lists file (window.O01LISTS
     `lang` and `lang_level`, the way _ai-read-search.ts loadFields reads it). Unreadable: null, and no search. */

@@ -327,7 +327,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   });
   say(
     a && a.ep === "crm",
-    'H3a "Start from a request in CRM" opens the CRM requests pop-up of the Needs page (empty-popups.js crm)',
+    'H3a "Start from a request in CRM" opens the CRM requests pop-up of the Needs page (empty-popups.ts crm)',
     a
   );
   if (OUT) await shot(P, "h3-crm-popup-1440");
@@ -345,7 +345,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   });
   say(
     j && j.ep === "jd",
-    'H3b "From a job description" opens the job description pop-up of the Needs page (empty-popups.js jd)',
+    'H3b "From a job description" opens the job description pop-up of the Needs page (empty-popups.ts jd)',
     j
   );
   if (OUT) await shot(P, "h3-jd-popup-1440");

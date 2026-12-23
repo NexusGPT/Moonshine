@@ -1,16 +1,21 @@
-/* The app's files are ES modules that main.js starts in order. Many tests run one of them against a fake window
+/* The app's files are ES modules that main.ts starts in order. Many tests run one of them against a fake window
    holding what it depends on, as they did when the files were classic scripts. This turns a module's text into a
    script for vm.runInContext with the same meaning: what the module imports is looked up on the context's
    `window` when it is used, what it exports is written to that window, `shared` is the window itself, and the
-   script ends by calling the module's start(), as main.js does. */
+   script ends by calling the module's start(), as main.ts does. */
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 
-/* dom.js asks what kind of element something is: a test gets the real helpers, not a name on its window. */
-const DOM = readFileSync(new URL("../../public/app/ui/dom.js", import.meta.url), "utf8").replace(/^export /gm, "");
-const DOM_IMPORT = /^import \{[^}]*\} from "[^"]*\/dom\.js";\n/m;
+/* dom.ts asks what kind of element something is: a test gets the real helpers, not a name on its window. */
+const DOM = stripTypeScriptTypes(readFileSync(new URL("../../public/app/ui/dom.ts", import.meta.url), "utf8")).replace(
+  /^export /gm,
+  ""
+);
+const DOM_IMPORT = /^import \{[^}]*\} from "[^"]*\/dom\.ts";\n/m;
 
-export function moduleAsScript(source: string) {
-  if (!/^export function start\(\)/m.test(source)) return source; // a classic script (lists.js, a copied library) runs as it is
+export function moduleAsScript(typed: string) {
+  const source = stripTypeScriptTypes(typed);
+  if (!/^export function start\(\)/m.test(source)) return source; // a classic script (lists.ts, a copied library) runs as it is
   const exported: string[] = [];
   const renamed: [string, string][] = [];
   const imported: string[] = [];
@@ -33,20 +38,26 @@ export function moduleAsScript(source: string) {
     return "";
   });
   s = s.replace(/^export function start\(\)/m, "function start()");
-  s = s.replace(/^export function (\w+)\(/gm, (_match, name: string) => {
+  s = s.replace(/^export function (\w+)\s*\(/gm, (_match, name: string) => {
     renamed.push([name, name]);
     return `function ${name}(`;
   });
   const own = [...imported, ...exported]
     .map(n => `if (!(${JSON.stringify(n)} in window)) window.${n} = undefined;`)
     .join("\n");
-  // main.js reads ahead what a module reads with answerOf (read-ahead.js); here the test's own fake XMLHttpRequest answers it
+  // main.ts reads ahead what a module reads with answerOf (read-ahead.ts); here the test's own fake XMLHttpRequest answers it
   const readAhead = imported.includes("answerOf")
     ? 'if (window.answerOf === undefined) window.answerOf = url => { const x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return x; };\n'
     : "";
   const back = renamed.map(([local, name]) => `window.${name} = ${local};`).join("\n");
   return `if (!("shared" in window)) window.shared = window;\n${own}\nwith (window) {\n${readAhead}${dom}${s}\nstart();\n${back}\n}\n`;
 }
+
+/** The text of an app file without its types, spaced as before they were written: for a test that finds code by its text. */
+export const untypedText = (file: string | URL) =>
+  stripTypeScriptTypes(readFileSync(file, "utf8"))
+    .replace(/(\S) {2,}(?=[=,()])/g, "$1 ")
+    .replace(/(\w) +(?=[,)])/g, "$1");
 
 /** The script of an app file at a path. */
 export const scriptOf = (file: string | URL) => moduleAsScript(readFileSync(file, "utf8"));
@@ -61,7 +72,7 @@ export const importedNames = (source: string) =>
         .filter(n => n && n !== "shared")
   );
 
-/** A piece cut from app modules (their texts given), run as moduleAsScript runs a whole file: each name they import is
+/** A piece cut from app modules (their texts given, without types: untypedText), run as moduleAsScript runs a whole file: each name they import is
     read on the context's window when used (undefined when the test did not put it there). */
 export const withImports = (sources: string | string[], code: string) =>
   `${[...new Set([sources].flat().flatMap(importedNames))]

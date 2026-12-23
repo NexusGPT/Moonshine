@@ -1,6 +1,6 @@
 /*
-   Before, a page start made three synchronous requests one after the other (store.js: v3/state; data.js: v3/crm; screen-welcome.js:
-   screens/signin). Now store.js asks this route once and the two others take their part from its answer (window.APPBOOT).
+   Before, a page start made three synchronous requests one after the other (store.ts: v3/state; data.ts: v3/crm; screen-welcome.js:
+   screens/signin). Now store.ts asks this route once and the two others take their part from its answer (window.APPBOOT).
 
    GET /api/v3/boot[?skip=<prefix>,...][&scope=<name>]
      -> 200 { status, docs, at, me, error?, crm: { status, body }, signin: { status, body } }
@@ -247,7 +247,7 @@ export const routes = [
     }
   },
   {
-    /* The settings part alone (ui/words.js asks it when the start read did not carry it). It answers every caller (the allow list of
+    /* The settings part alone (ui/words.ts asks it when the start read did not carry it). It answers every caller (the allow list of
        identity/gate.ts): with no session only the product's words and brand, with no connector
        call; the connectors' names and labels, the views and the channels only with a session. Never a document or a key. */
     method: "GET",

@@ -16,10 +16,10 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const OLD2 = process.env.OLD2 === "1",
   R2ONLY = process.env.R2ONLY === "1",
-  OLD2RE = /\/app\/(_kit\/tip\.js|app\/ui\/lane-need\.css|app\/ui\/screen-person\.js|app\/ui\/lane-person\.css)$/;
+  OLD2RE = /\/app\/(_kit\/tip\.ts|app\/ui\/lane-need\.css|app\/ui\/screen-person\.ts|app\/ui\/lane-person\.css)$/;
 const OLD2F = {};
 if (OLD2)
-  for (const f of ["_kit/tip.js", "app/ui/lane-need.css", "app/ui/screen-person.js", "app/ui/lane-person.css"])
+  for (const f of ["_kit/tip.ts", "app/ui/lane-need.css", "app/ui/screen-person.ts", "app/ui/lane-person.css"])
     OLD2F[f] = execFileSync("git", ["-C", ROOT, "show", "b154022:public/app/" + f], { maxBuffer: 1 << 26 }).toString();
 const OLDF = {};
 if (OLD)
@@ -49,7 +49,7 @@ async function open(q, vp, reduce, base) {
   );
   if (OLD)
     await pg.route(
-      u => /\/app\/(_kit\/base\.css|_kit\/tip\.js|app\/ui\/index\.html)$/.test(new URL(u).pathname),
+      u => /\/app\/(_kit\/base\.css|_kit\/tip\.ts|app\/ui\/index\.html)$/.test(new URL(u).pathname),
       r => {
         const f = /\/app\/(.*)$/.exec(new URL(r.request().url()).pathname)[1];
         return f in OLDF

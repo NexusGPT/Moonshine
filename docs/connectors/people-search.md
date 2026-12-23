@@ -2,7 +2,7 @@
 
 A People search connector is the folder `connectors/people-search/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`people-search: <name>`). Its contract is `server/connectors/contracts/people-search.ts` (zod shapes); this guide is written from it.
 
-What a connector may keep of a raw record is the shape below and nothing else: never a gender, a birth date or an age (the test "private-part" fails when an answer carries one, and the strict shape refuses the field). search() takes the values of the seven sections of "Select manually" (ind, func, level, csize, ctype, loc, lang), as the kept page file public/app/ui/lists.js lists them; the test "section-values" sends the first value of each section and expects people back. cost() answers the cost of an action in the connector's own unit word; the screen shows that word. searchCriteria(), optional, takes a need's criteria themselves, for a connector that searches better from them than from the seven sections.
+What a connector may keep of a raw record is the shape below and nothing else: never a gender, a birth date or an age (the test "private-part" fails when an answer carries one, and the strict shape refuses the field). search() takes the values of the seven sections of "Select manually" (ind, func, level, csize, ctype, loc, lang), as the kept page file public/app/ui/lists.ts lists them; the test "section-values" sends the first value of each section and expects people back. cost() answers the cost of an action in the connector's own unit word; the screen shows that word. searchCriteria(), optional, takes a need's criteria themselves, for a connector that searches better from them than from the seven sections.
 
 ## The folder
 

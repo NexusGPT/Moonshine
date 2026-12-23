@@ -1,4 +1,4 @@
-/* The two readings of the Inbox (J16.3, J16.5; caller: public/app/ui/screen-inbox.js).
+/* The two readings of the Inbox (J16.3, J16.5; caller: public/app/ui/screen-inbox.ts).
 
    POST /api/v3/ai/inbox
      { kind: "reply", reply, thread?: [{ from: "us"|"them", text, at }], needs?: [{ id, title, client?, place? }], channel?, files?: [label] }

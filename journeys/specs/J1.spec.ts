@@ -110,7 +110,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       contacts: (await dbOf().sql("select count(*)::int as n from crm_contact"))[0].n,
       sequences: (await dbOf().sql("select value from app_state where key = 'x.sequences'"))[0]?.value
     });
-    // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.js get); the sequences document is { list, ... }
+    // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.ts get); the sequences document is { list, ... }
     const listOf = v => {
       const d = v && typeof v === "object" && "d" in v ? v.d : v;
       return Array.isArray(d) ? d : (d?.people ?? d?.needs ?? d?.list ?? d?.items ?? []);
@@ -202,7 +202,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       .first()
       .fill(password);
     await page.getByRole("button", { name: "Create the first account" }).click();
-    // WELCOME (public/app/welcome/welcome.js): after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
+    // WELCOME (public/app/welcome/welcome.ts): after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
     await page.locator("input[name=team]").fill("Noor Example team");
     await page.getByRole("button", { name: "Open " + productName() }).click();
     await expect(
@@ -252,7 +252,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#4", async () => {
     expect(typeof app.startCopy, `J1#4: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    // HOME words: "Open needs" and "People to review" tiles: public/app/ui/screen.js:28-29; "Replies waiting": public/app/_kit/app.js:157; "Recent needs": screen.js:90.
+    // HOME words: "Open needs" and "People to review" tiles: public/app/ui/screen.ts:28-29; "Replies waiting": public/app/_kit/app.ts:157; "Recent needs": screen.ts:90.
     const tile = page.getByText("Open needs", { exact: true }).locator("xpath=..");
     // the tile draws its label and its number side by side ("Open needs" then "1"): the number right after the label, and no other digit
     await expect(tile, "J1: expected: New need opens").toContainText(/^\s*Open needs\s*1(?!\d)/);
@@ -269,7 +269,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
         .getByText(/Data engineer/),
       "J1: expected: New need opens"
     ).toBeVisible();
-    // "Create new" button [data-s-new] and its menu item "Need" (a[data-go=o01-newneed]): public/app/ui/screen.js:51 and 86. New need opens with the client search box [data-s-cq]: screen-newneed.js:360.
+    // "Create new" button [data-s-new] and its menu item "Need" (a[data-go=o01-newneed]): public/app/ui/screen.ts:51 and 86. New need opens with the client search box [data-s-cq]: screen-newneed.ts:360.
     await expect(page.locator("[data-s-cq]"), "J1: expected: New need opens").toHaveCount(0);
     await page.locator("[data-s-new]").click();
     await page.locator("a[data-go=o01-newneed]").click();
@@ -298,7 +298,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     } catch {
       /* a plain text case */
     }
-    // NEW NEED (public/app/ui/screen-newneed.js): client card [data-s-client="<name>"] :350; "Next" button [data-s-next] labelled "Next: job description" :344; tab Paste [data-s-tab="paste"] :402;
+    // NEW NEED (public/app/ui/screen-newneed.ts): client card [data-s-client="<name>"] :350; "Next" button [data-s-next] labelled "Next: job description" :344; tab Paste [data-s-tab="paste"] :402;
     // job text box [data-s-jd] :406; found fields are <mark> inside [data-s-hl] :284 and :406; name box [data-s-title] ("Name of the need") :404.
     // The sample clients of today's sample mode are the seed's (probe: out/probe-results.json), not the invented names: the card "Brivane Group" waits for the sample data lane.
     const card = page.locator('[data-s-client="Brivane Group"]');
@@ -307,7 +307,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       page.locator("[data-s-hl] mark"),
       "J1: expected: the found fields marked in the text; the name of the need filled"
     ).toHaveCount(0);
-    // the open requests of the sample CRM (sample/crm/requests.json, written by the start into the CRM copy): one line [data-s-req] each (screen-newneed.js reqRows)
+    // the open requests of the sample CRM (sample/crm/requests.json, written by the start into the CRM copy): one line [data-s-req] each (screen-newneed.ts reqRows)
     for (const title of ["Data engineer", "Site works manager"]) {
       await expect(
         page.locator("[data-s-req]").filter({ hasText: title }),
@@ -352,10 +352,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const runsBefore = (
       await dbOf().sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
     )[0].n;
-    // Criteria step: "Next" [data-s-next] (screen-newneed.js:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.js:11);
-    // The row and this test take the screen's words since the signature. Weights are the range inputs input[data-s-w] (screen-newneed.js:678), their total in [data-s-wsum] (:693).
+    // Criteria step: "Next" [data-s-next] (screen-newneed.ts:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.ts:11);
+    // The row and this test take the screen's words since the signature. Weights are the range inputs input[data-s-w] (screen-newneed.ts:678), their total in [data-s-wsum] (:693).
     // Criteria are drawn once "Read the text" is clicked (the signed step starts with it).
-    // J1.6: "Read the text" first ([data-s-reread], screen-newneed.js:535), then "Next"; the sample line in the screen's words (ai-badge.js:11)
+    // J1.6: "Read the text" first ([data-s-reread], screen-newneed.ts:535), then "Next"; the sample line in the screen's words (ai-badge.ts:11)
     await page.getByRole("button", { name: "Read the text" }).click();
     await page.locator("[data-s-next]").click();
     await expect(
@@ -380,7 +380,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       weights.reduce((a, b) => a + b, 0),
       `J1: expected: "The need is created"; the first search runs on the sample people search`
     ).toBe(100);
-    // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib-dock.js:76); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.js:344).
+    // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib-dock.ts:76); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.ts:344).
     await page.locator("[data-s-next]").click();
     await page.locator("[data-cal-later]").click(); // "Calibrate later"
     await page.locator("[data-s-next]").filter({ hasText: "Create the need and run the search" }).click();
@@ -401,7 +401,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       .toBe(2); // the page's store writes a moment after the change: read until it has
     const after = listOf(await needsNow());
     // a need of x.needs keeps its name in "need" and its criteria in "cr": { ids, so (the scored ones), S: { w: weight by id } } (sample/state/x.needs.json)
-    // "Read the text" gives the need the title of the reading when the person typed none (screen-newneed.js readJd): the new need is the one not there before
+    // "Read the text" gives the need the title of the reading when the person typed none (screen-newneed.ts readJd): the new need is the one not there before
     const had = new Set(listOf(needsBefore).map(n => n.uid ?? n.need));
     const mine = after.find(n => !had.has(n.uid ?? n.need));
     expect(mine, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeTruthy();
@@ -434,8 +434,8 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
   await step("J1#7", async () => {
     expect(typeof app.startCopy, `J1#7: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     const msg = "J1: expected: the people of the new need, not scored without an AI; no step asked for a key";
-    // "Open the need" button [data-go=o01-need] (screen-newneed.js:926). The Need page draws its table with div rows: header row .o01tr.th, one row [data-t-row] per person,
-    // cells .bc (public/app/ui/screen-table.js:242 and 246); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
+    // "Open the need" button [data-go=o01-need] (screen-newneed.ts:926). The Need page draws its table with div rows: header row .o01tr.th, one row [data-t-row] per person,
+    // cells .bc (public/app/ui/screen-table.ts:242 and 246); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
     await expect(page.locator("[data-t-row]"), msg).toHaveCount(0);
     await page.locator("button[data-go=o01-need]").click();
     await expect(page.getByText(state.needName).first(), msg).toBeVisible();

@@ -1,5 +1,5 @@
-/* J31: Welcome, sign in and sign out. The Welcome page (public/app/welcome/welcome.js, its states are docs/surfaces/welcome.md)
-   and the account menu of the person chip (public/app/ui/shell.js accountMenu), on an app of its own with an EMPTY database
+/* J31: Welcome, sign in and sign out. The Welcome page (public/app/welcome/welcome.ts, its states are docs/surfaces/welcome.md)
+   and the account menu of the person chip (public/app/ui/shell.ts accountMenu), on an app of its own with an EMPTY database
    (app.startCopy), clicked and typed like a person. It took over drive-welcome.mjs and drive-signout.mjs of journeys/seed-drives.
    Invented people of sample/invented-names.json at reserved .example addresses. Every refusal and fault is a planted answer
    (page.route); three requests are real (the first account, a sign-in again, the invited account). Every request that would leave
@@ -81,8 +81,8 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
   const st = { base: "", teamId: "", code: "" };
   const WEL = () => `${st.base}/app/welcome/index.html`;
   const APP = () => `${st.base}/app/ui/index.html`;
-  const chip = page.locator(".side [data-me-menu]"); // the person chip: public/app/_kit/app.js me()
-  const pop = page.locator("#pop"); // the kit's pop-up: public/app/_kit/app.js
+  const chip = page.locator(".side [data-me-menu]"); // the person chip: public/app/_kit/app.ts me()
+  const pop = page.locator("#pop"); // the kit's pop-up: public/app/_kit/app.ts
   let outside = 0;
   const errs: string[] = [];
   await page.context().route(

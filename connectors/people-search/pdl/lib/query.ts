@@ -1,5 +1,5 @@
 /* The vendor's query for the contract's search input: the values of the seven sections of "Select manually"
-   (public/app/ui/lists.js) and the keywords. From the seed's buildQuery, FIELD_MAP and LIST_MAP
+   (public/app/ui/lists.ts) and the keywords. From the seed's buildQuery, FIELD_MAP and LIST_MAP
    (server/app/routes/v3/people-search.ts); the screen values and their vendor values are list-map.json.
 
    planOf({ sections, keywords }) -> { query, notSearched: [{ section, value }] }
@@ -26,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAP: Record<"level" | "csize" | "ind", Record<string, string>> & {
   func: Record<string, { role?: string; subrole?: string }>;
 } = JSON.parse(readFileSync(path.join(HERE, "list-map.json"), "utf8"));
-const LISTS_FILE = path.resolve(HERE, "../../../../public/app/ui/lists.js");
+const LISTS_FILE = path.resolve(HERE, "../../../../public/app/ui/lists.ts");
 export const KEY_FIELDS = ["job_title", "summary", "skills", "experience.title.name", "experience.summary"];
 export const NOTHING_LEFT = Object.freeze({ bool: { must: [{ exists: { field: "job_title" } }] } });
 
@@ -34,7 +34,7 @@ export type Entry = { v: string; g?: string; k?: string; path?: string };
 /** One clause of the vendor's query. */
 export type Clause = import("../../../../server/connectors/contracts/_shapes.ts").JsonObject;
 let lists: Record<string, Entry[]> | null = null;
-/** The entries of lists.js, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */
+/** The entries of lists.ts, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */
 function listsOf() {
   if (!lists) {
     const ctx: { window: { O01LISTS?: Record<string, { values?: Entry[] }> } } = { window: {} };

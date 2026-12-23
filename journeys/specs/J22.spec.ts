@@ -2,42 +2,42 @@
    Written before the parts it needs exist: today it is red at J22#1 ("J22: expected: a choice per person and the status kept").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
-   Locators come from the real screens (screen-need.js, screen-table.js, reason.js, need-doc.js) and journeys/seed-drives/drive-need-reasons.mjs. */
+   Locators come from the real screens (screen-need.ts, screen-table.ts, reason.ts, need-doc.ts) and journeys/seed-drives/drive-need-reasons.mjs. */
 
 import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it) */
-const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.js line 76)
+const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const V = "o01-need&tab=people";
 const ROW0 = ".o01tb.ppl [data-t-row] >> nth=0";
 const TICK0 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=0`; // a Sourced row (the seed click test takes the same)
 const TICK1 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=1`;
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
   row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
   tick: ["[data-t-tick]", V, "drive-need.mjs:76"],
   markSelected: [
     `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`,
     V,
-    "screen-need.js:725",
+    "screen-need.ts:725",
     "after: a row is ticked",
     TICK0
   ],
-  bulkSkip: ["[data-s-bskip]", V, "screen-need.js:725", "after: a row is ticked", TICK0],
+  bulkSkip: ["[data-s-bskip]", V, "screen-need.ts:725", "after: a row is ticked", TICK0],
   statusCell: [".o01tb.ppl [data-t-row] .o01stt", V, "drive-need.mjs:21"],
   name: [".o01tb.ppl [data-t-row] .who .t", V, "drive-need.mjs:62"],
   popup: [
     "[data-rs-pop]",
     V,
-    "reason.js:169",
+    "reason.ts:169",
     "after: Mark as selected is clicked on a ticked row",
     [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
   ],
   popupLayer: [
     ".o01ov.o01rs-ov",
     V,
-    "reason.js:169; its darkening and blur on its ::backdrop, screen.css:1090",
+    "reason.ts:169; its darkening and blur on its ::backdrop, screen.css:1090",
     "after: Mark as selected is clicked on a ticked row",
     [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
   ],
@@ -128,8 +128,8 @@ const L = {
     "after: Select is clicked in the profile",
     "[data-pf-select]"
   ],
-  skipPill: ["[data-s-pskip]", V, "screen-need.js:325", "after: a person is skipped"],
-  suggestions: ["[data-ned-sug]", V, "need-doc.js:698", "after: five choices exist (the block shows from five on)"],
+  skipPill: ["[data-s-pskip]", V, "screen-need.ts:325", "after: a person is skipped"],
+  suggestions: ["[data-ned-sug]", V, "need-doc.ts:698", "after: five choices exist (the block shows from five on)"],
   sugAccept: [
     "[data-ned-sugok]",
     V,
@@ -155,7 +155,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   const n1 = ids.next();
   const needUid = `need-${n1}`;
   /* the need as the page stores one: its people by id in "added", each with the step stored with the add (a.s: P01 and P02
-     Selected, P03 and P04 Contacted, the others Sourced; screen-need.js:410-412), its criteria where the page's writer keeps them */
+     Selected, P03 and P04 Contacted, the others Sourced; screen-need.ts:410-412), its criteria where the page's writer keeps them */
   const crit = (id, name, w) => ({
     id,
     name,
@@ -182,7 +182,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
         critOK: { at: "2026-12-01T09:00:00.000Z", by: "Ilse Marvent" }
       }
     ])
-  ); // the criteria confirmed, as confirmCrit stores it (data.js:465): the people are scored
+  ); // the criteria confirmed, as confirmCrit stores it (data.ts:465): the people are scored
   // what the AI found for P01 to P10 on the three criteria: the scores go down from P01 to P10
   const [Y, L, O, N] = ["met", "probable", "not_stated", "not_met"];
   const FOUND = [
@@ -211,8 +211,8 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   const row = p => page.locator(sel("row")).filter({ hasText: p.name }).first();
   const popup = () => page.locator(sel("popup"));
   const panel = () => page.locator(sel("panel"));
-  /* the page keys a need by its id, else "<client>|<need>" (screen-need.js:50, NKEY), and stores its choices under
-     "choices.<that key, lower case, every other sign a dash>.<n>" (reason.js:25-26 and :34) */
+  /* the page keys a need by its id, else "<client>|<need>" (screen-need.ts:50, NKEY), and stores its choices under
+     "choices.<that key, lower case, every other sign a dash>.<n>" (reason.ts:25-26 and :34) */
   const choiceKey = "Brivane Group|Data engineer".toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
   // the choices stored for the need, one entry per choice: a document holds up to 50 of them, in the envelope { v, d: [...] }
   const choices = async () =>
@@ -221,7 +221,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
         `^choices\\.${choiceKey.replace(/[.]/g, "\\.")}\\.[0-9]+$`
       ])
     ).flatMap(r => (Array.isArray(r.value?.d) ? r.value.d : []).map(c => ({ key: r.key, value: c })));
-  // waits until the database holds n choices: the page's store writes 0.4 s after the last change (store.js:7)
+  // waits until the database holds n choices: the page's store writes 0.4 s after the last change (store.ts:7)
   const stored = (n, msg) => expect.poll(async () => (await choices()).length, { message: msg }).toBe(n);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async p => {
@@ -241,7 +241,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Data engineer" }).first();
   const tick = (p, m) => hit(row(p).locator("[data-t-tick]"), m, "check");
-  /* "Mark as selected" keeps the ticks (data-s-keep, screen-table.js:492) and a reload keeps them too (ui.table): the bar's "Clear"
+  /* "Mark as selected" keeps the ticks (data-s-keep, screen-table.ts:492) and a reload keeps them too (ui.table): the bar's "Clear"
      drops them first, so the skip is of this one person only */
   const untick = async m => {
     const clear = page.locator("[data-t-untick]");
@@ -252,7 +252,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await untick(m);
     await tick(p, m);
     await hit(page.locator(sel("bulkSkip")), m, "click");
-  }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
+  }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.ts:725)
   let proposed: string | undefined;
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
@@ -265,7 +265,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await hit(page.locator(sel("needsList")), m, "click");
     await expect(card(), m).toBeVisible(); // the planted need
     await hit(card(), m, "click");
-    await page.getByRole("tab", { name: /^People/ }).click(); // the step's screen is the People tab; the need opens on its Brief (screen-need.js:1208)
+    await page.getByRole("tab", { name: /^People/ }).click(); // the step's screen is the People tab; the need opens on its Brief (screen-need.ts:1208)
     await expect(row(p05), m).toBeVisible();
     await stored(0, m + " (no choice before)");
     for (const p of [p05, p06]) await tick(p, m);
@@ -286,8 +286,8 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(save, m + " (Save is off until each line has a reason)").toBeDisabled();
     await hit(page.locator(sel("popupAll")), m, "fill", "Strong pipeline work"); // "Same reason for all"
     await expect(save, m).toBeEnabled();
-    // the typed words open the menu of criteria over Save (Escape there cancels the pop-up, reason.js:182); Save's own key, Enter in the
-    // reason line, saves (reason.js:151)
+    // the typed words open the menu of criteria over Save (Escape there cancels the pop-up, reason.ts:182); Save's own key, Enter in the
+    // reason line, saves (reason.ts:151)
     await page.keyboard.press("Enter");
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await stored(2, m + " (two choices stored)");
@@ -316,14 +316,14 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     expect((await choices()).length, m + " (2 choices before)").toBe(2);
     await openSkip(p10, m);
     await expect(popup(), m).toContainText(p10.name);
-    // one person: the pop-up draws that person's line only ("Same reason for all" comes with two or more, reason.js:171)
+    // one person: the pop-up draws that person's line only ("Same reason for all" comes with two or more, reason.ts:171)
     await hit(page.locator(sel("popupIn")), m, "fill", "Too junior for the team");
     await expect(page.locator(sel("popupSave")), m).toBeEnabled();
-    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
+    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.ts:151); the menu of criteria covers the button
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await expect(
       row(p10).locator(".o01stt"),
-      m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.js:326)"
+      m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.ts:326)"
     ).toContainText("Skipped");
     await expect(row(p10), m).toContainText(/skipped/i);
     await stored(3, m + " (a third choice)");
@@ -335,7 +335,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   await step("J22#3", async () => {
     const m = "J22: expected: the reason names criteria good or weak, and own words";
     await openSkip(p09, m);
-    // typing in the reason line offers the criteria of the need; a picked criterion becomes a token and empties the line (reason.js:142-144),
+    // typing in the reason line offers the criteria of the need; a picked criterion becomes a token and empties the line (reason.ts:142-144),
     // so the own words are typed after the pick
     await hit(page.locator(sel("popupIn")), m, "fill", "Cloud");
     await expect(
@@ -344,7 +344,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     ).not.toHaveCount(0);
     await expect(page.locator("[data-rs-menu]"), m).toContainText("Cloud platforms");
     await expect(page.locator("[data-rs-menu]"), m).toContainText(/New criterion/);
-    // the sample-answer line: the app's one copy is AiBadge.badge (ai-badge.js:13, data-ai-sample), in the pop-up or its menu
+    // the sample-answer line: the app's one copy is AiBadge.badge (ai-badge.ts:13, data-ai-sample), in the pop-up or its menu
     await expect(
       page.locator("[data-rs-pop] [data-ai-sample]").or(page.getByText("Sample answer: no AI is connected")).first(),
       m + " (the sample-answer line)"
@@ -353,7 +353,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.locator(sel("popupToken")), m).toContainText("Cloud platforms");
     await hit(page.locator(sel("popupIn")), m, "fill", "Wants remote only");
     await expect(page.locator(sel("popupSave")), m).toBeEnabled();
-    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
+    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.ts:151); the menu of criteria covers the button
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await stored(4, m + " (the skip of P09 stored)");
     const mine = (await choices()).map(c => JSON.stringify(c.value)).find(t => t.includes("Wants remote only"));
@@ -402,7 +402,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.keyboard.press("Escape");
     await expect(page.locator(".o01pf-who h1"), m + " (Escape leaves the person)").toHaveCount(0);
     await expect(page.locator(".o01nh h1"), m + " (Escape is back on the Need page)").toContainText("Data engineer");
-    await hit(page.locator(sel("briefTab")), m, "click"); // signed J22.6: the Brief tab shows "From your choices" once five choices exist (need-doc.js:698)
+    await hit(page.locator(sel("briefTab")), m, "click"); // signed J22.6: the Brief tab shows "From your choices" once five choices exist (need-doc.ts:698)
     await expect(page.locator(sel("suggestions")), m).toContainText("From your choices");
     const changes = page.locator(".ned-sug-l");
     await expect(changes, m + " (three kinds: a weight, a criterion's text, a new criterion)").toHaveCount(3);

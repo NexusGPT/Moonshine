@@ -1,8 +1,8 @@
-/* The outbox of store.js: a write made as the page leaves is kept in localStorage and crosses a reload; its entries end, are bounded,
-   leave at sign-out, hold one copy, and only the answer of their own write removes them. No browser: each page is store.js run in its
+/* The outbox of store.ts: a write made as the page leaves is kept in localStorage and crosses a reload; its entries end, are bounded,
+   leave at sign-out, hold one copy, and only the answer of their own write removes them. No browser: each page is store.ts run in its
    own context, with stand-ins for localStorage, the start read, fetch and a server that gives documents back with the keys in the order
    jsonb uses. Invented people only.
-   Run: node --test public/app/ui/store-outbox.test.ts   (STORE_FILE=<path> runs the same tests on another copy of store.js) */
+   Run: node --test public/app/ui/store-outbox.test.ts   (STORE_FILE=<path> runs the same tests on another copy of store.ts) */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SRC = scriptOf(process.env.STORE_FILE || path.join(HERE, "store.js"));
-const SHELL = fs.readFileSync(path.join(HERE, "shell.js"), "utf8");
+const SRC = scriptOf(process.env.STORE_FILE || path.join(HERE, "store.ts"));
+const SHELL = fs.readFileSync(path.join(HERE, "shell.ts"), "utf8");
 const KEY = "ui.invented",
   MIN = 60000;
 const ADA = { userId: "u-invented-ada", email: "ada.lovelace@example.test" },
@@ -106,7 +106,7 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
 };
 
-/* page(S, ls, opts): store.js started in a new context; opts.me the signed-in person, opts.now the clock, opts.search the address */
+/* page(S, ls, opts): store.ts started in a new context; opts.me the signed-in person, opts.now the clock, opts.search the address */
 function page(S: Server, ls, opts: Opts = {}) {
   const listeners: Record<string, ((e: object) => void)[]> = {},
     clock = opts.clock || { now: Date.now() };
@@ -377,7 +377,7 @@ test("3: sign-out clears the person's entries in every scope, keeps another pers
   );
   assert.ok(
     /clearOutbox\(\)[\s\S]*location\.replace/.test(so),
-    "shell.js signOut calls AppStore.clearOutbox before it leaves"
+    "shell.ts signOut calls AppStore.clearOutbox before it leaves"
   );
 });
 

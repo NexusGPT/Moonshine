@@ -12,8 +12,8 @@
 // gives the letter back, no page error; L4 the kept list is asked once per page load, after the first paint, never synchronously; L5 sample mode
 // asks nothing and shows as before; L6 lazy and async pictures, the app's easing, still under reduced motion, a list of 1,624 lines asks only the
 // pictures near the screen; L7 0 page errors at 1440x900 and 1280x800.
-// OLD=1 serves the 67ca29f files (data.js, screen.css, screen-clients.js, shell.js) to the browser to prove the steps go red there.
-// BREAK=sample serves a data.js that asks the kept list in sample mode too (L5 must go red); BREAK=error one whose picture code throws (L7 must go red).
+// OLD=1 serves the 67ca29f files (data.ts, screen.css, screen-clients.ts, shell.ts) to the browser to prove the steps go red there.
+// BREAK=sample serves a data.ts that asks the kept list in sample mode too (L5 must go red); BREAK=error one whose picture code throws (L7 must go red).
 // SHOTS=<dir> writes the pictures. Last line: "drive-client-logos: ALL OK (<n> checks)" or "drive-client-logos: <k> BAD of <n> checks".
 import "./lib/env.mjs";
 import path from "node:path";
@@ -122,7 +122,7 @@ const ALL = await (async () => {
 console.log(`${ALL.length} invented clients in the copy of ${ORIGIN}; OLD=${OLD ? 1 : 0}`);
 const OLDF = {};
 if (OLD)
-  for (const f of ["data.js", "screen.css", "screen-clients.js", "shell.js"])
+  for (const f of ["data.ts", "screen.css", "screen-clients.ts", "shell.ts"])
     OLDF[f] = execFileSync("git", ["-C", REPO, "show", "67ca29f:public/app/ui/" + f], {
       maxBuffer: 1 << 26
     }).toString();
@@ -171,7 +171,7 @@ async function open(url, opt = {}) {
   }[process.env.BREAK || ""];
   if (BRK)
     await pg.route(
-      u => /\/app\/app\/ui\/data\.js$/.test(new URL(u).pathname),
+      u => /\/app\/app\/ui\/data\.ts$/.test(new URL(u).pathname),
       async r => {
         const a = await r.fetch(),
           t = await a.text();

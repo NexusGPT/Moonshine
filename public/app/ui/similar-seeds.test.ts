@@ -1,4 +1,4 @@
-/* Find similar from the Searches screen: the seeds and the people left out it sends (screen-searches.js window.O01SIM). The page marks a
+/* Find similar from the Searches screen: the seeds and the people left out it sends (screen-searches.ts window.O01SIM). The page marks a
    found person's id with "pdl-"; each connector knows only its own ids, so the route gets the id without that mark, and the people this
    search already holds are left out by those same ids. Invented people only.
    Run: node --test public/app/ui/similar-seeds.test.ts */
@@ -12,7 +12,7 @@ import { declarationsOf } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FILE = process.env.SIMILAR_SEEDS_FILE || path.join(HERE, "screen-searches.js");
+const FILE = process.env.SIMILAR_SEEDS_FILE || path.join(HERE, "screen-searches.ts");
 function page(X?, more?) {
   const win = {
     APPBOOT: { app: { words: {}, brand: {} } },
@@ -33,7 +33,7 @@ function page(X?, more?) {
     clearTimeout,
     fetch: async () => ({ ok: false })
   });
-  for (const f of [path.join(HERE, "words.js"), path.join(HERE, "screen-searches-crit.js"), FILE])
+  for (const f of [path.join(HERE, "words.ts"), path.join(HERE, "screen-searches-crit.ts"), FILE])
     vm.runInContext(scriptOf(f), ctx);
   return win;
 }
@@ -76,7 +76,7 @@ test("the cost estimate is asked with the run's own filter, so it refuses what t
     ),
     { countries: ["belgium"], towns: ["Ghent"], languages: ["Dutch"] }
   );
-  const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
+  const src = fs.readFileSync(path.join(HERE, "screen.ts"), "utf8"),
     cost = declarationsOf(src, "spCost")[0];
   assert.ok(cost && cost.includes("O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
 });
@@ -120,7 +120,7 @@ test("Find similar leaves out everyone the need already holds: every search unde
 test("the cost estimate's seeds carry the people search's own ids, as the run's do", () => {
   const w = page();
   assert.equal(w.O01SIM.id({ id: "pdl-per_0123456789abcdef01234567" }), "per_0123456789abcdef01234567");
-  const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
+  const src = fs.readFileSync(path.join(HERE, "screen.ts"), "utf8"),
     out = declarationsOf(src, "spOut")[0];
   assert.ok(
     out && out.includes("O01SIM.id(p)") && !out.includes("id: String(p.id)"),

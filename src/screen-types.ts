@@ -103,7 +103,7 @@ export interface Person {
   kept?: boolean;
   skipped?: boolean;
   open_to_work?: boolean | null;
-  /** false when a must-have is not met (data.js model.decide) */
+  /** false when a must-have is not met (data.ts model.decide) */
   gate?: boolean;
   bo?: {
     id?: string | number | null;
@@ -122,7 +122,7 @@ export interface Person {
       of: { [criterionId: string]: { status: EvaluationStatus; ev?: string } };
     };
   };
-  /** 1 for a person kept from a search (data.js) */
+  /** 1 for a person kept from a search (data.ts) */
   xf?: number;
   /** the criteria signature a list line was saved under */
   sig?: string;
@@ -200,7 +200,7 @@ export interface Person {
   linkedinFrom?: string | null;
   photo?: string | null;
   about?: string;
-  /** what the recruiter changed about this person, by the place of the need (screen-profile.js) */
+  /** what the recruiter changed about this person, by the place of the need (screen-profile.ts) */
   pf?: { [place: string]: PersonNeedRecord };
 }
 
@@ -292,7 +292,7 @@ export interface Need {
   contact?: string;
   started?: boolean;
   critMade?: boolean;
-  /** set, not saved, on the stored need that a merge matched to one of this page's (screen-need.js) */
+  /** set, not saved, on the stored need that a merge matched to one of this page's (screen-need.ts) */
   __claimed?: boolean;
 }
 
@@ -329,7 +329,7 @@ export interface ScoreSettings {
   so?: string[];
 }
 
-/** The criteria of the open need and how they score a person (data.js). */
+/** The criteria of the open need and how they score a person (data.ts). */
 export interface ScoreModel {
   S: ScoreSettings;
   crit: Criterion[];
@@ -374,7 +374,7 @@ export interface AppData {
   home?: HomeFigures;
 }
 
-/* ---------- the kit handed to each screen (_kit/app.js) ---------- */
+/* ---------- the kit handed to each screen (_kit/app.ts) ---------- */
 export type Pill = [label: string, tone: string, icon?: string];
 
 export interface AppState {
@@ -403,8 +403,8 @@ export interface App {
   D: AppData;
   P: Person[];
   H: HomeFigures;
-  A: import("../public/app/_kit/alts.js").Alt;
-  T: import("../public/app/_kit/alts.js").Team;
+  A: import("../public/app/_kit/alts.ts").Alt;
+  T: import("../public/app/_kit/alts.ts").Team;
   S: AppState;
   ROOT: string;
   FULL: boolean;
@@ -457,7 +457,7 @@ export interface App {
   state(): string;
   setState(state: string): void;
   redraw(): void;
-  /** set while a need's Searches tab hosts the New search screen (screen-need-search.js): closes it */
+  /** set while a need's Searches tab hosts the New search screen (screen-need-search.ts): closes it */
   nsxClose?(): void;
 }
 
@@ -498,7 +498,7 @@ export interface Search {
   people?: Person[];
   bkind?: string;
   bdays?: number;
-  /* what the Searches page keeps with a search (screen-searches.js model reads it back into a SearchRec) */
+  /* what the Searches page keeps with a search (screen-searches.ts model reads it back into a SearchRec) */
   text?: string;
   f?: Sched;
   crit?: SearchCrit[];
@@ -557,7 +557,7 @@ export interface Search {
   search?: NewNeedSearch | null;
   bool?: string;
   runCrit?: unknown;
-  /** a draft of Find similar kept with the need (screen.js spDraft): its seeds, depth, the parts left out */
+  /** a draft of Find similar kept with the need (screen.ts spDraft): its seeds, depth, the parts left out */
   seeds?: SimSeed[];
   depth?: number;
   off?: string[];
@@ -588,7 +588,7 @@ export interface SearchField {
   expr?: string;
   opts?: (string | number)[][];
   one?: boolean;
-  /** the values of its list (ui/lists.js), the page it was read from, why it has none, its note, and whether the people search takes any value live */
+  /** the values of its list (ui/lists.ts), the page it was read from, why it has none, its note, and whether the people search takes any value live */
   list?: ListValue[];
   src?: ListSource | null;
   gap?: string;
@@ -601,7 +601,7 @@ export interface SearchField {
   oi?: number;
   /** the level chosen on the languages field */
   prof?: number;
-  /** the language levels, and the words the keywords field ignores (from lists.js) */
+  /** the language levels, and the words the keywords field ignores (from lists.ts) */
   levels?: string[];
   stop?: string[];
 }
@@ -686,7 +686,7 @@ export interface Needs {
   __openBack?: boolean;
 }
 
-/* ---------- the store (ui/store.js) ---------- */
+/* ---------- the store (ui/store.ts) ---------- */
 export interface Store {
   /** draws the line that says what could not be read or saved */
   showLine(): void;
@@ -742,7 +742,7 @@ export interface Store {
   readCopy(key: string): { v: number; d: unknown } | null;
 }
 
-/* ---------- what one screen leaves for another (ui/shared.js) ---------- */
+/* ---------- what one screen leaves for another (ui/shared.ts) ---------- */
 export interface Shared {
   SCREENS?: { [id: string]: Screen };
   DATA?: AppData;
@@ -771,7 +771,7 @@ export interface Shared {
   O01COPYSAMPLE?: CopySample;
 }
 
-/** The criteria state a need keeps on its record (data.js stateOf). */
+/** The criteria state a need keeps on its record (data.ts stateOf). */
 export interface NeedCrit {
   ids: string[];
   so: string[];
@@ -791,7 +791,7 @@ export interface KitNeed extends Counts {
   mine: boolean;
 }
 
-/** A person a people search found, as the data layer keeps it (data.js FOUND). */
+/** A person a people search found, as the data layer keeps it (data.ts FOUND). */
 export interface FoundRecord {
   person: Partial<Person>;
   search?: string | null;
@@ -801,7 +801,7 @@ export interface FoundRecord {
   birthYear?: number | null;
 }
 
-/** One person of the team read from the CRM (data.js X.team). */
+/** One person of the team read from the CRM (data.ts X.team). */
 export interface TeamPerson {
   id: string | number;
   first: string;

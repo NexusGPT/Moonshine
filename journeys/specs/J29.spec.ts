@@ -2,7 +2,7 @@
    Written before the parts it needs exist: today it is red at J29#1 ("J29: expected: the other filters open").
    Invented data only: the client is from sample/invented-names.json; the brief file is made by the test.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
-   Locators come from the real Criteria step of New need (public/app/ui/screen-newneed.js:504-545) and journeys/seed-drives/drive-newneed.mjs. */
+   Locators come from the real Criteria step of New need (public/app/ui/screen-newneed.ts:504-545) and journeys/seed-drives/drive-newneed.mjs. */
 
 import { test, expect, step } from "../lib/journey.ts";
 
@@ -11,11 +11,11 @@ const V = "o01-newneed";
 const RQ = '.o01nn-rq[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
 const TO3 = [RQ, "[data-s-next]", "[data-s-next]"]; // the Criteria step of a request that has a job text
 const L = {
-  homeNew: ["[data-s-new]", "o01-home", "screen.js:86"],
+  homeNew: ["[data-s-new]", "o01-home", "screen.ts:86"],
   createNeed: [
     '.o01menu a[data-go="o01-newneed"]',
     "o01-home",
-    "screen.js:51",
+    "screen.ts:51",
     "after: Create new is clicked",
     "[data-s-new]"
   ],
@@ -25,47 +25,47 @@ const L = {
   searchCard: [
     '[data-s-scard="manual"]',
     V,
-    "screen-newneed.js:504",
+    "screen-newneed.ts:504",
     "after: the Criteria step is open on a request with a job text",
     TO3
   ],
   emptyCard: [
     '[data-s-scard="empty"]',
     V,
-    "screen-newneed.js:509",
+    "screen-newneed.ts:509",
     "after: the Criteria step is open on a request with no job text (the planted Store manager; the sample's requests all have a text)"
   ],
   locationRow: ['[data-s-row="location"]', V, "drive-newneed.mjs:58", "after: the Criteria step is open", TO3],
   chip: ["[data-s-row] .chip", V, "drive-newneed.mjs:58", "after: the Criteria step is open", TO3],
-  rules: [".o01nn-rules", V, "screen-newneed.js:519", "after: the Criteria step is open", TO3],
-  more: ["[data-s-smore]", V, "screen-newneed.js:539", "after: the Criteria step is open", TO3],
-  seg: [".o01nn-seg [role=tab]", V, "screen-newneed.js:521", "after: the Criteria step is open", TO3],
+  rules: [".o01nn-rules", V, "screen-newneed.ts:519", "after: the Criteria step is open", TO3],
+  more: ["[data-s-smore]", V, "screen-newneed.ts:539", "after: the Criteria step is open", TO3],
+  seg: [".o01nn-seg [role=tab]", V, "screen-newneed.ts:521", "after: the Criteria step is open", TO3],
   boolText: [
     "[data-s-bool2]",
     V,
-    "screen-newneed.js:522",
+    "screen-newneed.ts:522",
     "after: the Boolean tab is picked",
     [...TO3, ".o01nn-seg [role=tab] >> nth=1"]
   ],
-  tweakIn: ["[data-s-twq]", V, "screen-newneed.js:522", "after: the Criteria step is open", TO3],
-  tweakDiff: ["[data-s-twd]", V, "screen-newneed.js:521", "after: a tweak is sent"],
-  tweakApply: ["[data-s-twok]", V, "screen-newneed.js:521", "after: a tweak is sent"],
-  waysPop: ["[data-s-pop]", V, "screen-newneed.js:505", "after: the Criteria step is open", TO3],
+  tweakIn: ["[data-s-twq]", V, "screen-newneed.ts:522", "after: the Criteria step is open", TO3],
+  tweakDiff: ["[data-s-twd]", V, "screen-newneed.ts:521", "after: a tweak is sent"],
+  tweakApply: ["[data-s-twok]", V, "screen-newneed.ts:521", "after: a tweak is sent"],
+  waysPop: ["[data-s-pop]", V, "screen-newneed.ts:505", "after: the Criteria step is open", TO3],
   popLayer: [
     ".o01ov",
     V,
-    "screen-newneed.js:544",
+    "screen-newneed.ts:544",
     "after: a way is picked (A prompt or A Boolean)",
     [...TO3, '[data-s-pop="jd"]']
   ],
   popSheet: [
     ".o01sheet",
     V,
-    "screen-newneed.js:544",
+    "screen-newneed.ts:544",
     "after: a way is picked (A prompt or A Boolean)",
     [...TO3, '[data-s-pop="jd"]']
   ],
-  emptyAsk: ["[data-s-sq]", V, "screen-newneed.js:509", "after: a request with no job text (the planted Store manager)"]
+  emptyAsk: ["[data-s-sq]", V, "screen-newneed.ts:509", "after: a request with no job text (the planted Store manager)"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -125,13 +125,13 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("clientCard")).filter({ hasText: "Quessmoor Labs" }), m, "click");
     await hit(page.locator(sel("request")).filter({ hasText: request }).first(), m, "click");
     await hit(page.locator(sel("next")), m, "click"); // the Job description step
-    // the request is read from the CRM copy after the click (screen-newneed.js readReq): its text shows before the next step
+    // the request is read from the CRM copy after the click (screen-newneed.ts readReq): its text shows before the next step
     if (text)
       await expect(page.locator("[data-s-jd]"), m + " (the job description of the request)").toHaveValue(
         new RegExp(text)
       );
   };
-  // the keywords row draws groups (screen-newneed.js kwBlock): a word of a required group is a .o01nn-kw; an offered group is one button
+  // the keywords row draws groups (screen-newneed.ts kwBlock): a word of a required group is a .o01nn-kw; an offered group is one button
   // .o01nn-kofn under "Narrow with" (the server's required-groups rule decides which). The other rows draw .chip
   const chipOf = (field, value) =>
     page
@@ -156,7 +156,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     ]) {
       await expect(chipOf(field, value), m + " (" + value + ")").toHaveCount(1);
       await chipOf(field, value).hover();
-      // the Criteria step shows the words behind a value as its quote in the field's row (screen-newneed.js .o01nn-q); the job text with its marks is the step before
+      // the Criteria step shows the words behind a value as its quote in the field's row (screen-newneed.ts .o01nn-q); the job text with its marks is the step before
       await expect(
         page
           .locator(`[data-s-row="${field}"] .o01nn-q, [data-s-doc] mark, .o01nn-hl mark`)
@@ -168,7 +168,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("rules")), m).toContainText("Always left out");
     await expect(page.locator(sel("rules")), m).toContainText("A person at a client we have ruled out");
     await expect(page.locator(sel("rules")), m).toContainText("A person a colleague contacted in the last 30 days");
-    // the live counts (screen-newneed.js cntHtml): the people search's count of the drafted search, asked for a number only, then the CRM's
+    // the live counts (screen-newneed.ts cntHtml): the people search's count of the drafted search, asked for a number only, then the CRM's
     await expect(page.locator("[data-s-counts]"), m + " (counts in the people search and the CRM)").toBeVisible();
     await expect(page.locator("[data-s-count-ps]"), m + " (the people search's count, a number)").toHaveText(
       /^\d[\d,]*$/
@@ -177,7 +177,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
     await expect(page.getByText("Past companies"), m + " (the other filters are closed before)").toHaveCount(0);
     await hit(page.locator(sel("more")), m, "click");
-    // the other filters open as rows of the card (screen-newneed.js SMORE), above the line that folds them again
+    // the other filters open as rows of the card (screen-newneed.ts SMORE), above the line that folds them again
     await expect(page.locator(".o01nn-xp.open"), m).toBeVisible();
     await expect(page.locator('[data-s-row="pastCompanies"]'), m).toContainText("Past companies");
     for (const v of ["Ghent", "Dutch", "English", "Kotlin"])
@@ -261,7 +261,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("emptyCard")), m).toBeVisible();
     await expect(page.locator(sel("emptyAsk")), m).toHaveAttribute("placeholder", /Describe who you are looking for/); // the words are the placeholder of the box
     await expect(page.locator(sel("emptyCard")), m + " (a place to attach a brief)").toContainText(/brief/i);
-    // signed J29.5: three starts, a similar profile or CV, a Boolean, filters by hand (screen-newneed.js:504-509); "A prompt" is on a drafted search only
+    // signed J29.5: three starts, a similar profile or CV, a Boolean, filters by hand (screen-newneed.ts:504-509); "A prompt" is on a drafted search only
     await expect(page.locator(sel("emptyCard")), m).toContainText("Or start");
     await expect(
       page.locator(sel("emptyCard")).locator('[data-s-pop="similar"]'),
@@ -288,7 +288,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await toJobDescription("Mobile developer", m, "write Kotlin");
     await hit(page.locator(sel("next")), m, "click"); // the Criteria step: the search is drafted from the job text
     await expect(page.locator(sel("popLayer")), m + " (absent before the pick)").toHaveCount(0);
-    await hit(page.locator(sel("searchCard")).locator('[data-s-pop="jd"]'), m, "click"); // "A prompt" (screen-newneed.js:505)
+    await hit(page.locator(sel("searchCard")).locator('[data-s-pop="jd"]'), m, "click"); // "A prompt" (screen-newneed.ts:505)
     await expect(page.locator(sel("popSheet")), m).toBeVisible();
     const layer = await page.locator(sel("popLayer")).evaluate(e => {
       const c = getComputedStyle(e);

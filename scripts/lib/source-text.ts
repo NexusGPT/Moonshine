@@ -3,7 +3,7 @@
    For scripts/check-code-rules.ts: the type casts and the places of `any`. */
 import ts from "typescript";
 
-const parse = (src: string) => ts.createSourceFile("screen.js", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const parse = (src: string) => ts.createSourceFile("screen.ts", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 function walk(node: ts.Node, visit: (node: ts.Node) => void) {
   visit(node);

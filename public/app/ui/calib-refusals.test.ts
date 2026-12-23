@@ -19,7 +19,7 @@ const load = (win, file) => {
 const quiet = () => ({ addEventListener() {}, removeEventListener() {} });
 /* values made inside a context carry its own prototypes: compare them as plain data */
 const here = v => JSON.parse(JSON.stringify(v));
-const Engine = load(quiet(), "calib-engine.js").CalibEngine;
+const Engine = load(quiet(), "calib-engine.ts").CalibEngine;
 
 const criteria = [
   { id: "c1", name: "Invented skill one", w0: 50 },
@@ -68,7 +68,7 @@ test("an answer on people with the same scores says so, not 'this answer agrees'
 });
 
 test("the calibration screen's replay skips the answer the engine refuses and opens with the others", () => {
-  const win = load(Object.assign(quiet(), { CalibEngine: Engine }), "calib-dock.js");
+  const win = load(Object.assign(quiet(), { CalibEngine: Engine }), "calib-dock.ts");
   const ctl = win.O01CALDOCK.create({
     people,
     criteria,

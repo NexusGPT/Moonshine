@@ -1,4 +1,4 @@
-/* "Get contact details" of a person a search found (screen-searches-prof.js ctBox): offered only when the people search gives contact
+/* "Get contact details" of a person a search found (screen-searches-prof.ts ctBox): offered only when the people search gives contact
    details, asked only on the click, then the e-mail and phone found, or "No email or phone found", or the server's refusal in its words.
    Invented people and placeholder addresses only.
    Run: node --test public/app/ui/found-contact.test.ts */
@@ -11,7 +11,7 @@ import { el } from "../../../server/page-of.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-/* the page's scripts in their order of index.html (app.js last); `contact`: the boot answer's app.search.contact */
+/* the page's scripts in their order of index.html (app.ts last); `contact`: the boot answer's app.search.contact */
 function page(contact) {
   const dom = new JSDOM(
     `<!doctype html><html><head></head><body data-alt="06" data-view="o01-home"><div id="app"></div></body></html>`,
@@ -28,14 +28,14 @@ function page(contact) {
     app: { connectors: { "people-search": { label: "Invented Search" } }, search: { defaultPlace: "", contact } }
   };
   for (const f of [
-    "public/app/_data/data.js",
-    "public/app/ui/words.js",
-    "public/app/_kit/alts.js",
-    "public/app/_kit/routes.js",
-    "public/app/_kit/tip.js",
-    "public/app/ui/screen-searches-prof.js",
-    "public/app/ui/screen-searches.js",
-    "public/app/_kit/app.js"
+    "public/app/_data/data.ts",
+    "public/app/ui/words.ts",
+    "public/app/_kit/alts.ts",
+    "public/app/_kit/routes.ts",
+    "public/app/_kit/tip.ts",
+    "public/app/ui/screen-searches-prof.ts",
+    "public/app/ui/screen-searches.ts",
+    "public/app/_kit/app.ts"
   ])
     w.eval(scriptOf(path.join(ROOT, f)));
   return w;

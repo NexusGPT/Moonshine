@@ -1,4 +1,4 @@
-// The Calibration step of New need (public/app/ui/screen-newneed.js: calStart, calCopy, calRead, calCard, calSide) reads fields of
+// The Calibration step of New need (public/app/ui/screen-newneed.ts: calStart, calCopy, calRead, calCard, calSide) reads fields of
 // three answers. This test builds ONE real answer of each with the routes' own code (POST copy/match, GET copy/person, GET copy/person/cv)
 // on a scratch database of invented people (as copy-match.test.ts does), and checks every field the step reads is there with its type.
 // CALIB_RENAME=<field> renames one expected field (the red check: a name that differs fails). Nothing is written to a real database.

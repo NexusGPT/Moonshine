@@ -3,7 +3,7 @@
    Contract: server/connectors/contracts/people-search.ts (guide: docs/connectors/people-search.md).
 
    search({ sections, keywords, page })  the seven sections of "Select manually" take the values of the kept page file
-       public/app/ui/lists.js (a section or a value not there: ConnectorError "invalid"). Two values of one section: either
+       public/app/ui/lists.ts (a section or a value not there: ConnectorError "invalid"). Two values of one section: either
        one; two sections: both. A value a person holds (people.json facets; lang: the languages spoken) finds that person.
        The roster has 10 people and the lists hold about a thousand values, so a value nobody holds is given to three
        people by a fixed rule (a hash of the section and the value): every value answers people, always the same ones.
@@ -20,7 +20,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { SECTIONS } from "../../../server/connectors/contracts/people-search.ts";
-import { O01PLACES, start as readPlaces } from "../../../public/app/ui/li-places.js";
+import { O01PLACES, start as readPlaces } from "../../../public/app/ui/li-places.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -50,9 +50,9 @@ const extra: Record<
   }
 > = readJson(path.join(HERE, "people.json")).people;
 
-/** The values of each of the seven sections in lists.js, lower case -> the value as the list writes it. */
+/** The values of each of the seven sections in lists.ts, lower case -> the value as the list writes it. */
 function sectionValues() {
-  const file = path.join(ROOT, "public/app/ui/lists.js");
+  const file = path.join(ROOT, "public/app/ui/lists.ts");
   const ctx: { window: { O01LISTS?: Record<string, { label?: string; values?: { v: string }[] }> } } = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx, { filename: file });
   return Object.fromEntries(
@@ -66,7 +66,7 @@ function sectionValues() {
   );
 }
 const LISTS = sectionValues();
-/* the places the page's own picker offers beside the list ("Ghent, Flemish Region", li-places.js) are places too */
+/* the places the page's own picker offers beside the list ("Ghent, Flemish Region", li-places.ts) are places too */
 readPlaces();
 const PICKED: string[] = O01PLACES.places.map((p: [string, number]) => p[0]);
 for (const name of PICKED) LISTS.loc.values.set(name.toLowerCase(), name);
@@ -144,7 +144,7 @@ function holds(person: Held, section: string, value: string) {
   return !!ids && ids.has(person.profile.id);
 }
 
-/** The sections, checked against lists.js: [[section, [value lower case]]]. */
+/** The sections, checked against lists.ts: [[section, [value lower case]]]. */
 function checked(sections: Record<string, string[] | undefined>) {
   if (sections == null || typeof sections !== "object" || Array.isArray(sections))
     throw new ConnectorError("invalid", "sections must be an object of the seven sections");
@@ -159,7 +159,7 @@ function checked(sections: Record<string, string[] | undefined>) {
       if (!LISTS[s].values.has(low[i]))
         throw new ConnectorError(
           "invalid",
-          `"${vals[i]}" is not a value of ${LISTS[s].label} (public/app/ui/lists.js)`
+          `"${vals[i]}" is not a value of ${LISTS[s].label} (public/app/ui/lists.ts)`
         );
     }
     if (low.length) out.push([s, low]);

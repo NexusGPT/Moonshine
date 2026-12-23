@@ -1,5 +1,5 @@
-/* Seam: an AI step's runner and the screens (the sample-answer line, public/app/ui/ai-sample-line.js; its words, one copy, in
-   public/app/ui/ai-badge.js SAMPLE_LINE). With the default settings the AI steps run on the canned runner: every answer a
+/* Seam: an AI step's runner and the screens (the sample-answer line, public/app/ui/ai-sample-line.ts; its words, one copy, in
+   public/app/ui/ai-badge.ts SAMPLE_LINE). With the default settings the AI steps run on the canned runner: every answer a
    screen shows is a sample, and the line "Sample answer: ..." shows beside it, once. With a runner that is not the canned one
    (the direct runner of connectors/ai-steps/direct, answered by the runner's own AI stand-in, journeys/lib/stand-ins.ts) the
    same places show the answer and no line.
@@ -7,15 +7,15 @@
    (its Brief tab, then its document's "Draft again from the job text"), and the New search box.
    Each click or fill of the walk has 20 s; a control not found stops the walk with the place (P1 to P6) named.
    Places it checks (5):
-     P1 New need, the job text's reading            public/app/ui/screen-newneed.js:403 (sline after .o01nn-rd2)
-     P2 New need, the drafted assessment criteria   public/app/ui/screen-newneed.js:519
-     P3 New need, the search written from the text  public/app/ui/screen-newneed.js:705 ([data-s-scard])
-     P4 the need document's redraft dialog          public/app/ui/need-doc.js:674
-     P6 New search, the reading of a sentence       public/app/ui/screen.js:761
+     P1 New need, the job text's reading            public/app/ui/screen-newneed.ts:403 (sline after .o01nn-rd2)
+     P2 New need, the drafted assessment criteria   public/app/ui/screen-newneed.ts:519
+     P3 New need, the search written from the text  public/app/ui/screen-newneed.ts:705 ([data-s-scard])
+     P4 the need document's redraft dialog          public/app/ui/need-doc.ts:674
+     P6 New search, the reading of a sentence       public/app/ui/screen.ts:761
    Places of the line it does not reach in one visit ( git grep "AiSampleLine" in public/app/ui):
-     need-doc.js:794 and :801 (the reasons card: five choices with reasons first), reason.js:151 (the reason menu: a choice on a person),
-     screen.js:336 (a pasted job description's checks),
-     screen-inbox.js:316 and :393 (a reply draft and a reading of a conversation), screen-profile.js:228 (a message draft), screen-sequences.js:324 (a step's message written by the AI).
+     need-doc.ts:794 and :801 (the reasons card: five choices with reasons first), reason.ts:151 (the reason menu: a choice on a person),
+     screen.ts:336 (a pasted job description's checks),
+     screen-inbox.ts:316 and :393 (a reply draft and a reading of a conversation), screen-profile.ts:228 (a message draft), screen-sequences.ts:324 (a step's message written by the AI).
    Every name and text here is invented. */
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
@@ -147,7 +147,7 @@ test("sample-line: the sample-answer line beside every AI answer of the canned r
     console.log("sample-line canned " + JSON.stringify(at));
     expect(at.readNeed?.sample, "the canned runner answers read-need with sample: true").toBe(true);
     for (const p of PLACES) expect(at[p], `sample-line: the line once at ${p} (canned)`).toBe(1);
-    expect(at.words, "the line's words, the one copy of ai-badge.js").toMatch(/^Sample answer/);
+    expect(at.words, "the line's words, the one copy of ai-badge.ts").toMatch(/^Sample answer/);
   });
 
   await step(

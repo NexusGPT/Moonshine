@@ -1,7 +1,7 @@
-/* The AI's verdicts on a person (public/app/ui/verdicts.js). Invented data only. Run: node --test public/app/ui/verdicts.test.ts */
+/* The AI's verdicts on a person (public/app/ui/verdicts.ts). Invented data only. Run: node --test public/app/ui/verdicts.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mustRank, profileReader, signature, verdictOf, verdictsFrom } from "./verdicts.js";
+import { mustRank, profileReader, signature, verdictOf, verdictsFrom } from "./verdicts.ts";
 
 const CRIT = [
   { id: "n1", name: "Fluent English", must: true },
@@ -11,7 +11,7 @@ const NEED = { key: "Invented need|Invented client", title: "Invented need" };
 const answer = (...status: string[]) => ({
   scores: status.map(s => ({ status: s, evidence: [`line ${s}`] }))
 });
-const person = (id = "p1"): import("./verdicts.js").Person => ({
+const person = (id = "p1"): import("./verdicts.ts").Person => ({
   id,
   name: "Invented Person",
   email: "p@example.test",
@@ -20,7 +20,7 @@ const person = (id = "p1"): import("./verdicts.js").Person => ({
 });
 
 test("a person is read once, with no name or address sent, and the verdicts come back by criterion", async () => {
-  const sent: import("./verdicts.js").Ask[] = [];
+  const sent: import("./verdicts.ts").Ask[] = [];
   let reads = 0;
   const read = profileReader({
     ask: async body => {

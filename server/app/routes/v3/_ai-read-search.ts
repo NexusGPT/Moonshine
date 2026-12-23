@@ -52,7 +52,7 @@ export type Answer = {
   research?: Research[];
 };
 
-/** id, label, kind, list key of lists.js (or null), min, max. Order and labels as S1.json. */
+/** id, label, kind, list key of lists.ts (or null), min, max. Order and labels as S1.json. */
 export const FIELD_DEFS = Object.freeze([
   ["titles", "Job titles", "free", null, null, null],
   ["loc", "Locations", "values", "loc", null, null],
@@ -89,7 +89,7 @@ const ORIGINS = new Set(["said", "added"]);
 export const ADDED_TITLES_MAX = 10;
 const KEY_MAX_WORDS = 3;
 
-/** The 22 fields with their value lists, read from the app's lists file (public/app/ui/lists.js). Throws when the
+/** The 22 fields with their value lists, read from the app's lists file (public/app/ui/lists.ts). Throws when the
     file cannot be read or run. */
 export function loadFields(listsFile: string) {
   const ctx: { window: { O01LISTS?: { [key: string]: { values?: (string | { v: string })[] } } } } = { window: {} };

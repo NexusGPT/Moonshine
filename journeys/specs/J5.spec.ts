@@ -167,7 +167,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const msg = "J5: expected: Home opens with the agency's name, logo and colour";
     expect(typeof app.startCopy, `J5#5: needs the runner part L2: ${L2}`).toBe("function");
     await page.goto(st.started?.url ?? "");
-    // WELCOME (public/app/welcome/welcome.js): the brand of the settings in #pname and #mark; the fields name, email, password;
+    // WELCOME (public/app/welcome/welcome.ts): the brand of the settings in #pname and #mark; the fields name, email, password;
     // after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
     await expect(page.locator("#pname"), msg).toHaveText(WANT.name);
     await expect(page.locator("#mark img"), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
@@ -177,7 +177,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await page.getByRole("button", { name: "Create the first account" }).click();
     await page.locator("input[name=team]").fill("Lumenhal Talent team");
     await page.getByRole("button", { name: `Open ${WANT.name}` }).click();
-    // HOME: the brand of the side menu (public/app/_kit/app.js: img.logo and [data-brand-name]) and the person chip [data-me-menu]
+    // HOME: the brand of the side menu (public/app/_kit/app.ts: img.logo and [data-brand-name]) and the person chip [data-me-menu]
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     await expect(page.locator("[data-brand-name]").first(), msg).toHaveText(WANT.name);
     await expect(page.locator("img.logo").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
@@ -215,7 +215,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     expect(typeof app.startCopy, `J5#6: needs the runner part L2: ${L2}`).toBe("function");
     await expect(page.getByText(WANT.name).first(), msg).toBeVisible();
     await expect(page.locator("img").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
-    // side menu: group "Setup" > "Team": a[data-go="o01-team"]. Signed in, the Team screen draws one row [data-ta-row] per person of the team (public/app/ui/screen-team.js, line()).
+    // side menu: group "Setup" > "Team": a[data-go="o01-team"]. Signed in, the Team screen draws one row [data-ta-row] per person of the team (public/app/ui/screen-team.ts, line()).
     await expect(page.locator("[data-ta-row]"), msg).toHaveCount(0);
     await page.locator('a[data-go="o01-team"]').click();
     await expect(page.locator("[data-ta-row]").first(), msg).toBeVisible();
@@ -224,7 +224,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
   await step("J5#7", async () => {
     const msg = "J5: expected: the rule cards hold the values of the settings";
     expect(typeof app.startCopy, `J5#7: needs the runner part L2: ${L2}`).toBe("function");
-    // the person's row [data-ta-row] with its role word [data-ta-rolew] (screen-team.js, line()); tab "Rules of contact" [data-s-tab="rules"] (:119); the rule card [data-rule="wait"] "Wait before a second contact" (:232) and the
+    // the person's row [data-ta-row] with its role word [data-ta-rolew] (screen-team.ts, line()); tab "Rules of contact" [data-s-tab="rules"] (:119); the rule card [data-rule="wait"] "Wait before a second contact" (:232) and the
     // line "Second contact after N days" (:186, :291) hold the days.
     const row = page.locator("[data-ta-row]").filter({ hasText: account.name });
     await expect(row, msg).toContainText(WANT.lead);
@@ -242,7 +242,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     // a connector named "off" in the settings (e-mail, typing suggestions) does nothing: its tile says Off, never Connected
     const offKinds = Object.keys(connectors).filter(k => connectors[k] === "off");
     const kinds = Object.keys(connectors).filter(k => k !== "ai-steps" && !offKinds.includes(k));
-    // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.js:14). The Connections screen (public/app/ui/screen-connections.js):
+    // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.ts:14). The Connections screen (public/app/ui/screen-connections.ts):
     // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
     // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
     // one is a line [data-cx-row] that opens its card. Test keeps a typed key on the server (no separate save).

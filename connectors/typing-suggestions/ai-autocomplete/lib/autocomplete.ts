@@ -70,7 +70,7 @@ const KEY_VAR = "APP_AUTOCOMPLETE_KEY_FILE";
 const PUB_VAR = "APP_AUTOCOMPLETE_PUBLIC_KEY_FILE";
 const LOG = "[typing-suggestions/ai-autocomplete]";
 export const FIELDS = ["Location", "Job title", "Years of experience", "Industry", "Languages", "Skills"];
-/* the field ids of the page (public/app/ui/screen.js RID) -> the six fields */
+/* the field ids of the page (public/app/ui/screen.ts RID) -> the six fields */
 const FIELD_IDS: { [id: string]: string } = {
   loc: "Location",
   titles: "Job title",

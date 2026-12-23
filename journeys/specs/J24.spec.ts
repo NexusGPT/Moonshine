@@ -5,10 +5,10 @@
    Red first today: J24#1, "J24: expected: the find box narrows the table" (no person is signed in; the People page draws no planted CRM person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J24#1  the entry "side bar > People" is the side menu entry People (shell.js, data-go="o01-people"). The tiles are "people in Moonshine", "Sources", "Furthest step", a CRM tile with its "Sync now" button.
-     J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.js:224); the plan also names "Free within 60 days (from the connector)".
+     J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people in Moonshine", "Sources", "Furthest step", a CRM tile with its "Sync now" button.
+     J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.ts:224); the plan also names "Free within 60 days (from the connector)".
      J24#4  "Open in the CRM" is the plan's word; the panel's own wording is read from the screen at the probe.
-     J24#6  the plan names the CRM tile's "Sync now"; the screen has the icon button data-pp-sync with the tip "Sync now" (screen-people.js).
+     J24#6  the plan names the CRM tile's "Sync now"; the screen has the icon button data-pp-sync with the tip "Sync now" (screen-people.ts).
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -21,35 +21,35 @@ const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found 
 
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
-  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.js:270|o01pp-page", "people", true],
+  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
+  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
   rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
-  find: ["css", "[data-t-q]", "screen-table.js:118|data-t-q", "people", true],
-  count: ["css", "[data-t-count]", "screen-table.js:349|data-t-count", "people", true],
-  match: ["css", "[data-t-row] mark", "screen-table.js:107|mark", "people", true],
-  tileSources: ["text", "Sources", "screen-people.js:612|Sources", "people", true],
-  sourcesLine: ["css", ".o01pp-strip .o01pp-src1", "screen-people.js:611|o01pp-src1", "people", true], // the sources on the count tile; the Sources tile is hidden below 1360 px (lane-people.css:191)
-  copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.js:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
-  sync: ["css", "[data-pp-sync]", "screen-people.js:356|data-pp-sync", "people", true],
-  syncLine: ["css", "[data-pp-total]", "screen-people.js:284|data-pp-total", "people", true],
-  viewAll: ["css", '[data-t-view="all"]', "screen-people.js:284|data-t-view", "people", true],
-  viewConsultants: ["css", '[data-t-view="consultants"]', "screen-people.js:284|data-t-view", "people", true],
-  viewBench: ["css", '[data-t-view="bench"]', "screen-people.js:284|data-t-view", "people", true],
-  viewFree: ["css", '[data-t-view="free60"]', "screen-people.js:284|data-t-view", "people", true],
-  viewInNeed: ["css", '[data-t-view="inneed"]', "screen-people.js:284|data-t-view", "people", true],
-  viewNotContacted: ["css", '[data-t-view="notcontacted"]', "screen-people.js:284|data-t-view", "people", true],
-  viewsMore: ["css", '[data-t-menu="vmore"]', 'screen-table.js:113|data-t-menu="vmore"', "people", true],
-  quickFilter: ["css", ".o01nt-qfs .o01nt-qf", "screen-table.js:219|o01nt-qf", "people", true],
-  quickValue: ["css", "[data-t-qv]", "screen-table.js:137|data-t-qv", "people", true],
-  reasonIn: ["css", "[data-rs-pop] [data-rs-in]", "reason.js:130|data-rs-in", "people-sheet", true],
-  chip: ["css", ".o01nt-fc", "screen-table.js:228|o01nt-fc", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
-  addToNeed: ["css", "aside.o01pp-pn [data-pp-addone]", "screen-people.js:538|data-pp-addone", "people-panel", true],
-  openInCrm: ["text", "Open in the CRM", "screen-person.js:484|Open in the CRM", "person", true], // today on the full page of the person (screen-person.js), not in the panel
-  panelNeed: ["css", ".o01pp-pnn", "screen-people.js:537|o01pp-pnn", "people-panel", true],
-  needCard: ["css", "[data-pp-to]", "screen-people.js:284|data-pp-to", "people-sheet", true],
-  statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.js:650|data-pp-ast", "people-sheet", true],
-  addOk: ["css", "[data-pp-addok]", "screen-people.js:651|data-pp-addok", "people-sheet", true]
+  find: ["css", "[data-t-q]", "screen-table.ts:118|data-t-q", "people", true],
+  count: ["css", "[data-t-count]", "screen-table.ts:349|data-t-count", "people", true],
+  match: ["css", "[data-t-row] mark", "screen-table.ts:107|mark", "people", true],
+  tileSources: ["text", "Sources", "screen-people.ts:612|Sources", "people", true],
+  sourcesLine: ["css", ".o01pp-strip .o01pp-src1", "screen-people.ts:611|o01pp-src1", "people", true], // the sources on the count tile; the Sources tile is hidden below 1360 px (lane-people.css:191)
+  copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.ts:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
+  sync: ["css", "[data-pp-sync]", "screen-people.ts:356|data-pp-sync", "people", true],
+  syncLine: ["css", "[data-pp-total]", "screen-people.ts:284|data-pp-total", "people", true],
+  viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewConsultants: ["css", '[data-t-view="consultants"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewBench: ["css", '[data-t-view="bench"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewFree: ["css", '[data-t-view="free60"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewInNeed: ["css", '[data-t-view="inneed"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewNotContacted: ["css", '[data-t-view="notcontacted"]', "screen-people.ts:284|data-t-view", "people", true],
+  viewsMore: ["css", '[data-t-menu="vmore"]', 'screen-table.ts:113|data-t-menu="vmore"', "people", true],
+  quickFilter: ["css", ".o01nt-qfs .o01nt-qf", "screen-table.ts:219|o01nt-qf", "people", true],
+  quickValue: ["css", "[data-t-qv]", "screen-table.ts:137|data-t-qv", "people", true],
+  reasonIn: ["css", "[data-rs-pop] [data-rs-in]", "reason.ts:130|data-rs-in", "people-sheet", true],
+  chip: ["css", ".o01nt-fc", "screen-table.ts:228|o01nt-fc", "people", true],
+  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
+  addToNeed: ["css", "aside.o01pp-pn [data-pp-addone]", "screen-people.ts:538|data-pp-addone", "people-panel", true],
+  openInCrm: ["text", "Open in the CRM", "screen-person.ts:484|Open in the CRM", "person", true], // today on the full page of the person (screen-person.ts), not in the panel
+  panelNeed: ["css", ".o01pp-pnn", "screen-people.ts:537|o01pp-pnn", "people-panel", true],
+  needCard: ["css", "[data-pp-to]", "screen-people.ts:284|data-pp-to", "people-sheet", true],
+  statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.ts:650|data-pp-ast", "people-sheet", true],
+  addOk: ["css", "[data-pp-addok]", "screen-people.ts:651|data-pp-addok", "people-sheet", true]
 };
 /*LOC-END*/
 
@@ -194,7 +194,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
 
   await step("J24#3", async () => {
     const m = M("the view and filters kept for the person");
-    // each view is a tab, or, when the tabs do not fit the width, an entry of "More" (screen-table.js:111, vMore)
+    // each view is a tab, or, when the tabs do not fit the width, an entry of "More" (screen-table.ts:111, vMore)
     for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"]) {
       const named = LOC[v][1].match(/"(.+)"/);
       if (!named) throw new Error(`J24: the locator ${v} names no view`);
@@ -211,7 +211,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(L("viewBench"), m).toHaveClass(/on/);
     await expect(rowOf(YARA), m).toBeVisible();
     await expect(rowOf(TOMAS), m).toHaveCount(0);
-    // a quick filter: the filter set is shown as a chip and can be removed (a view sets no filter chip: screen-table.js:228 draws S.f)
+    // a quick filter: the filter set is shown as a chip and can be removed (a view sets no filter chip: screen-table.ts:228 draws S.f)
     await expect(L("chip"), m).toHaveCount(0);
     await L("quickFilter").first().click();
     await expect(L("quickValue").first(), m).toBeVisible();
@@ -220,7 +220,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(L("chip").first(), m).toBeVisible(); // the filters shown, removable
     await L("chip").first().locator("[data-t-fx]").click();
     await expect(L("chip"), m).toHaveCount(0);
-    // the page writes its documents 0.4 s after the last change (store.js save): the reload waits for the stored view
+    // the page writes its documents 0.4 s after the last change (store.ts save): the reload waits for the stored view
     await expect
       .poll(async () => JSON.stringify((await stored("ui.table")) ?? null), { message: m })
       .toMatch(/"view":"bench"/);
@@ -238,7 +238,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(L("panel"), m).toContainText(YARA);
     await expect(L("panel"), m).toContainText("Interview with Brivane Group"); // the CRM history
     await expect(L("addToNeed").first(), m).toBeVisible(); // the panel has "Add to a need" in its body and in its footer
-    await expect(L("panel"), m).not.toContainText("Open in the CRM"); // signed J24.4: "Open in the CRM" is on the person's full page (screen-person.js:484)
+    await expect(L("panel"), m).not.toContainText("Open in the CRM"); // signed J24.4: "Open in the CRM" is on the person's full page (screen-person.ts:484)
     expect(await L("panel").innerText(), m).not.toMatch(new RegExp(CRM_WORD(), "i")); // never the product's name
     await expect(L("needCard"), m).toHaveCount(0);
     await L("addToNeed").first().click();
@@ -251,7 +251,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("needCard").filter({ hasText: "Data engineer" }).click();
     await L("statusSourced").click();
     await L("addOk").click();
-    // the add asks "Why Selected?" for a person with no saved yes on the need (screen-people.js:906, reason.js): a reason, then Save
+    // the add asks "Why Selected?" for a person with no saved yes on the need (screen-people.ts:906, reason.ts): a reason, then Save
     await expect(L("reasonIn").first(), m).toBeVisible();
     await L("reasonIn").first().fill("Knows the data platform (invented reason)");
     await L("reasonIn").first().press("Enter"); // Enter saves a valid reason (the Save button's key)

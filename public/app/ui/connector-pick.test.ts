@@ -1,8 +1,8 @@
-/* The pick of a service inside a card of Connections (public/app/ui/connector-pick.js). Invented data only.
+/* The pick of a service inside a card of Connections (public/app/ui/connector-pick.ts). Invented data only.
    Run: node --test public/app/ui/connector-pick.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectorPick } from "./connector-pick.js";
+import { connectorPick } from "./connector-pick.ts";
 
 const K = { esc: (s: unknown) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;") };
 const CHOICES = {

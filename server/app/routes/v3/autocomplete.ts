@@ -10,7 +10,7 @@
         when the connector reads sentences (its optional function readSentence()): field is one of the six fields of the box or
         null, text is a part of the sent sentence (the page marks it), unsure when the service asks to confirm it.
    200  { source, live: false, fields: [], identified: [] } when the connector reads no sentence ("off", the default): the page's
-        own reader lights the fields (public/app/ui/screen.js `read`); no "did not answer" line.
+        own reader lights the fields (public/app/ui/screen.ts `read`); no "did not answer" line.
    200  { source, live: false, available: false, reason, fields: [] } when the connector is not connected (no key): no call is
         made, and the page keeps its own reading.
    503  `unavailable` for a failure of the service: no answer in time or a refusal. The page then reads the sentence on the computer.

@@ -15,7 +15,7 @@ const walk = d =>
   fs
     .readdirSync(d, { withFileTypes: true })
     .flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-const files = walk(PUB).filter(f => !/(^|\/)\.[^/]+$|\.test\.ts$/.test(f));
+const files = walk(PUB).filter(f => !/(^|\/)\.[^/]+$|\.ts$/.test(f));
 
 test("every extension shipped under public/ has a type", () => {
   const exts = [...new Set<string>(files.map(f => path.extname(f).toLowerCase()).filter(Boolean))].sort();

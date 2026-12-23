@@ -1,8 +1,8 @@
-/* The seven sections of "Select manually" (public/app/ui/lists.js) and the keywords -> the provider's search filters.
+/* The seven sections of "Select manually" (public/app/ui/lists.ts) and the keywords -> the provider's search filters.
    Exact filters, the ones the seed's plan sends (lib/plan.ts):
      loc    a country: geo_country_code (its two letters); any other place: geo_city (the part before the first comma) and,
             when the last part is a country, its geo_country_code (lib/plan.ts placeOf)
-     lang   speaks_language (the English name, as lists.js writes it)
+     lang   speaks_language (the English name, as lists.ts writes it)
      csize  company_size_min / company_size_max of the bucket ("11-50 employees", "10,001+ employees", "Self-employed")
    No exact filter (the seed's plan names them "no filter this value can fill with certainty"); the value is sent as a word:
      func, level   a word of the headline

@@ -49,7 +49,7 @@ function sequences(
     addEventListener() {}
   };
   vm.runInContext(
-    scriptOf(path.join(HERE, "screen-sequences.js")),
+    scriptOf(path.join(HERE, "screen-sequences.ts")),
     vm.createContext({ window: win, document: { addEventListener() {} }, ...page })
   );
   assert.ok(win.O01SEQ);
@@ -295,7 +295,7 @@ test("Add people only adds: those ticked join the people already in the sequence
   );
   assert.deepEqual(js(Q.added(["p-1"], ["p-4", "p-1"])), ["p-1", "p-4"]);
   assert.deepEqual(js(Q.added(undefined, ["p-1"])), ["p-1"], "a sequence's first add");
-  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"),
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.ts"), "utf8"),
     ok = flat(declarationsUnder(src, "ids", 't.hasAttribute("data-sq-addok")')[0] ?? "");
   assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
 });
@@ -313,14 +313,14 @@ test("the Replied count of a sequence that runs for real is the people its runs 
   };
   assert.equal(Q.replied({ id: "s1", real: true, replied: 0 }, runs), 1);
   assert.equal(Q.replied({ id: "s9", real: false, replied: 4 }, runs), 4, "a sample sequence keeps its sample figure");
-  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.ts"), "utf8");
   assert.ok(!/\$\{s\.replied\}/.test(src), "no list or panel draws the stored figure directly");
 });
 
-test("words.js hands the screen the hours of the boot answer; with no answer, the settings' own defaults", () => {
+test("words.ts hands the screen the hours of the boot answer; with no answer, the settings' own defaults", () => {
   const sendingOf = (app: object) => {
     const win = { APPBOOT: { app }, APPSENDING: BRUSSELS };
-    vm.runInContext(scriptOf(path.join(HERE, "words.js")), vm.createContext({ window: win }));
+    vm.runInContext(scriptOf(path.join(HERE, "words.ts")), vm.createContext({ window: win }));
     return { ...win.APPSENDING };
   };
   const ny = { start: "08:30", end: "18:00", zone: "America/New_York", place: "New York" };

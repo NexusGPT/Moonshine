@@ -94,9 +94,6 @@ if (CHECK_ONLY) {
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DIST = path.join(ROOT, "dist");
-/* The screens a browser gets: dist/ when a build made it, else public/ (the screens as they are in the repository). */
-const PUBLIC = path.join(ROOT, "public");
-const SCREENS = () => (existsSync(DIST) ? DIST : PUBLIC);
 const BRAND = path.join(ROOT, "brand");
 /* Whether the built UI is present. Re-checked per call, not captured at boot:
    in dev the bundle appears while the server is already running.
@@ -354,11 +351,9 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     }
   }
 
-  // The product is the screens under public/app (copied into dist/ by the build): the root opens them.
+  // The product is the screens under public/app (built into dist/): the root opens them.
   // Answered with 200 so a health probe of "/" reads a live app.
-  // Round 3 of the hardening: the first page is <screens>/app/ui/index.html (before: DIST/app/app/ui/index.html, one "app"
-  // too many, never true). The screens are dist/ when a build made it, else public/ itself (no build step ships today).
-  if (url.pathname === "/" && existsSync(path.join(SCREENS(), "app", "ui", "index.html"))) {
+  if (url.pathname === "/" && existsSync(path.join(DIST, "app", "ui", "index.html"))) {
     return send(
       res,
       200,
@@ -368,8 +363,8 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
   }
 
   // static: dist/ with SPA fallback; placeholder when dist is missing
-  let fp = path.join(SCREENS(), url.pathname === "/" ? "index.html" : url.pathname);
-  if (!existsSync(fp)) fp = path.join(SCREENS(), "index.html");
+  let fp = path.join(DIST, url.pathname === "/" ? "index.html" : url.pathname);
+  if (!existsSync(fp)) fp = path.join(DIST, "index.html");
   if (!existsSync(fp)) {
     // Still explain it in HTML — a human hitting this needs to know why the app
     // is blank. But in production the status must say the truth the page says:
@@ -394,8 +389,7 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
         pagePath: url.pathname,
         root: DIST,
         // a built file already carries its version in its name; a second address for it would run it twice
-        versionOf: file => (isHashedAsset(file) ? null : versionOfFile(file)),
-        readText: (file: string) => readFileSync(file, "latin1")
+        versionOf: file => (isHashedAsset(file) ? null : versionOfFile(file))
       });
     }
     // the RESOLVED path decides the cache policy, never the request URL: a missing

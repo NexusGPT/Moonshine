@@ -3,7 +3,7 @@
 import type { Criterion, EvaluationStatus, Person, ServicePerson } from "./screen-types.ts";
 import type { CrmLine, LeftOut } from "./screen-types-search.ts";
 
-/* ---------- what the people search of the server answers (ui/screen-searches.js) ---------- */
+/* ---------- what the people search of the server answers (ui/screen-searches.ts) ---------- */
 /** One field the search could not use, as the server tells it. */
 export interface NotSearchedField {
   id?: string;
@@ -82,7 +82,7 @@ export interface RequestSnapshot {
 
 export type PersonMark = string | number | boolean | { reason: string; at: number } | null;
 
-/** One person judged alone in the calibration (calib-review.js). */
+/** One person judged alone in the calibration (calib-review.ts). */
 export interface CalibReview {
   id: string;
   label: string;
@@ -100,7 +100,7 @@ export interface SavedCriterion {
   must?: boolean;
 }
 
-/** What a criterion keeps of its edits (data.js spec): `my` is what a person changed. */
+/** What a criterion keeps of its edits (data.ts spec): `my` is what a person changed. */
 export type CritSpecEntry = Partial<Criterion> & { my?: { name: string; must: boolean; def: string; edited: boolean } };
 
 /** The document "spec": the texts of each criterion by its id, and three lists whose names start with an underscore. */
@@ -114,7 +114,7 @@ export interface CritSpec {
   [criterionId: string]: CritSpecEntry | Criterion[] | string[] | SavedCriterion[] | undefined;
 }
 
-/** How one criterion reads for one person (data.js model.read): v is 0 to 10, sure is 1 once the AI has read the person, else 0. */
+/** How one criterion reads for one person (data.ts model.read): v is 0 to 10, sure is 1 once the AI has read the person, else 0. */
 export interface ScoreRead {
   v: number;
   sure: number;
@@ -129,7 +129,7 @@ export interface ScoreRead {
   why?: string;
 }
 
-/* ---------- the copy of the CRM (copy.js, copy-sample.js) ---------- */
+/* ---------- the copy of the CRM (copy.ts, copy-sample.ts) ---------- */
 /** What a question to the copy may hold; each call reads the fields it needs. */
 export interface CopyQuery {
   q?: string;
@@ -167,7 +167,7 @@ export interface CopyAnswer {
   stale?: boolean;
 }
 
-/** The invented copy (copy-sample.js), as copy.js calls it. */
+/** The invented copy (copy-sample.ts), as copy.ts calls it. */
 export interface CopySample {
   state: string;
   delay: number;
@@ -182,7 +182,7 @@ export interface CopySample {
   activity(id: string, offset: number): CopyAnswer;
 }
 
-/* ---------- the New need flow (screen-newneed.js, clarify.js) ---------- */
+/* ---------- the New need flow (screen-newneed.ts, clarify.ts) ---------- */
 /** A criterion drafted or added in the flow (the list S.ac, or a call question in S.calls). */
 export interface NewNeedCriterion {
   id: string;
@@ -479,7 +479,7 @@ export interface ReadNeedAnswer {
   searchSample?: boolean;
 }
 
-/* ---------- the reading of a search sentence (screen.js) ---------- */
+/* ---------- the reading of a search sentence (screen.ts) ---------- */
 /** One value the AI read in a sentence, with the words it comes from. */
 export interface AiValue {
   value?: string;
@@ -674,7 +674,7 @@ export interface CrmRequestRow {
 }
 
 /* ---------- the saved Inbox document (x.inbox) ---------- */
-/** One conversation of the Inbox's saved document, by its id in `c` (screen-inbox.js writes it). */
+/** One conversation of the Inbox's saved document, by its id in `c` (screen-inbox.ts writes it). */
 export interface InboxConv {
   unread?: boolean;
   /** a place in K.T.members */
@@ -740,7 +740,7 @@ export interface ScorePersonAnswer {
   scores?: { status?: string; evidence?: string[] }[];
 }
 
-/** What screen-table.js keeps on the elements it draws and on the window (read back at the next pass, never by another file). */
+/** What screen-table.ts keeps on the elements it draws and on the window (read back at the next pass, never by another file). */
 declare global {
   interface Element {
     /** the columns the table hides at its edge, by place */
@@ -770,7 +770,7 @@ declare module "./screen-types.ts" {
     emails?: (string | { address?: string })[];
   }
   interface Need {
-    /** read by the Intake notes row of a need's settings (screen.js); nothing in this app writes it (a need's notes live in its document, need-doc.js), so the row always says none */
+    /** read by the Intake notes row of a need's settings (screen.ts); nothing in this app writes it (a need's notes live in its document, need-doc.ts), so the row always says none */
     notes?: unknown[];
   }
 }

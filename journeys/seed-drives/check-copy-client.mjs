@@ -1,12 +1,12 @@
-// node journeys/seed-drives/check-copy-client.mjs   (the copy client, window.moonshine.O01COPY of public/app/ui/copy.js, in REAL mode)
-// Rewritten 9 Dec 2026 (lane page-store): the invented provider (copy-sample.js) never came into this repository, so the old check
+// node journeys/seed-drives/check-copy-client.mjs   (the copy client, window.moonshine.O01COPY of public/app/ui/copy.ts, in REAL mode)
+// Rewritten 9 Dec 2026 (lane page-store): the invented provider (copy-sample.ts) never came into this repository, so the old check
 // stopped at its first line. The page's copy client follows the page's mode; in real mode every call asks the server's copy at
 // /api/v3/copy. Here that server is FAKED in the browser (page.route): answers built from fixtures/copy-shapes.json, invented values only.
 // The page itself is served as a static app (APP_BASE); its start read GET /api/v3/boot is faked as a signed-in person's, so the page is real.
 // Prints one line per check (OK / BAD) and exits 1 when one line is BAD.
 // BREAK=<name> node check-copy-client.mjs   proves a line can fail by planting a breach first:
 //   nomake | eager | name | key | line | reason | status500 | nonet | nocache | stale | peek | pageerror | samplemode
-// The line "a mode answer of sample leaves the page ... real" is breached in the page itself (data.js obeying mode "sample"), in a copy.
+// The line "a mode answer of sample leaves the page ... real" is breached in the page itself (data.ts obeying mode "sample"), in a copy.
 // APP_BASE sets the page address. No server is started or stopped; no live or paid service is reached.
 import "./lib/env.mjs";
 import path from "node:path";

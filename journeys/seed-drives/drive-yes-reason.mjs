@@ -242,7 +242,7 @@ const store = o => {
     ok: {
       at: S[1].at,
       by: "Invented Reader"
-    } /* a dated search shows its people once its criteria are confirmed (data.js searchOK) */,
+    } /* a dated search shows its people once its criteria are confirmed (data.ts searchOK) */,
     name: "Invented found search",
     state: "Done",
     found: 8,
@@ -656,7 +656,7 @@ for (const size of SIZES) {
   }
   if (PART.has("R1")) {
     /* R1 (reason-b): a found person whose record cannot be saved (every x.found PUT refused): after Save nobody is added, no reason is stored, the message says so.
-       Bounded: no wait on AppStore.flush (store.js:172 resolves only when nothing waits; a refused document waits again every 5 s, store.js:87), a fixed wait instead. */
+       Bounded: no wait on AppStore.flush (store.ts:172 resolves only when nothing waits; a refused document waits again every 5 s, store.ts:87), a fixed wait instead. */
     {
       const P = await srch(store(), 1, size, { refuse: true });
       const log = [];
@@ -1407,7 +1407,7 @@ for (const size of SIZES) {
         { pills: l, errs: P.errs, log }
       );
       await P.ctx.close();
-      /* the needs list (screen-need.js, line of a need) and Home's list (screen.js) */
+      /* the needs list (screen-need.ts, line of a need) and Home's list (screen.ts) */
       const Q = await page({ docs, size, view: "o01-needs", arg: "state=table" });
       const row = await ev(Q, () => {
         const r = document.querySelector('#view [data-s-need="2"]');
@@ -1437,7 +1437,7 @@ for (const size of SIZES) {
         rC.length > 0 &&
           rC.every(x => x.t === want && x.live === (want === "Searching")) &&
           rB.every(x => x.t === "Open" && !x.live),
-        `Y8 ${Z} Home's list (screen.js): need C reads "${want}", need B (no run) reads "Open"`,
+        `Y8 ${Z} Home's list (screen.ts): need C reads "${want}", need B (no run) reads "Open"`,
         { hl, errs: H.errs }
       );
       await H.ctx.close();

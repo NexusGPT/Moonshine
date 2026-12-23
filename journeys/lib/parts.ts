@@ -24,13 +24,13 @@
                                                server on 127.0.0.1; { remoteUrl, url, pullRequest(branch),
                                                publicFile(path), stop() }; never a call to GitHub
      L8 app.olderTab(versionRef)              a new tab in the page's own browser context whose page code (every
-                                               path outside /api/) is the public/ folder of `versionRef` in the
+                                               path outside /api/) is the screens of `versionRef`, built, from the
                                                repository's git, while /api/ reaches the running app; "older" names
                                                HEAD^. { page, ref }.
    Everything a part started is stopped at the end of the test, also when the test failed: the apps of
    startCopy (then their scratch databases are dropped), the stand-ins, the older tabs; the clock is put back. */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 import os from "node:os";
@@ -67,8 +67,8 @@ const MIME = {
   ".woff2": "font/woff2"
 };
 
-/** The public/ folder of `ref` in the repository's git, extracted to `dest`. Returns the full commit id. */
-export function extractPublic(ref, dest, repo = REPO) {
+/** The screens of `ref` in the repository's git, built into `dest`/dist. Returns the full commit id. */
+export function buildScreensOf(ref, dest, repo = REPO) {
   const name = ref === "older" ? "HEAD^" : ref;
   let full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", `${name}^{commit}`], { encoding: "utf8" });
   /* a copy that holds one commit only (a fresh copy, a shallow checkout) has no older commit: the older tab then runs the page code of
@@ -78,12 +78,22 @@ export function extractPublic(ref, dest, repo = REPO) {
   if (full.status !== 0)
     throw new Error(`olderTab: ${ref} is not a commit of the repository (${(full.stderr || "").trim()})`);
   const commit = full.stdout.trim();
-  const tar = spawnSync("git", ["-C", repo, "archive", "--format=tar", commit, "public"], { maxBuffer: 1 << 30 });
+  const tar = spawnSync(
+    "git",
+    ["-C", repo, "archive", "--format=tar", commit, "public", "package.json", "vite.config.ts"],
+    { maxBuffer: 1 << 30 }
+  );
   if (tar.status !== 0)
-    throw new Error(`olderTab: git archive of public/ at ${ref} failed: ${String(tar.stderr).trim()}`);
+    throw new Error(`olderTab: git archive of the screens at ${ref} failed: ${String(tar.stderr).trim()}`);
   mkdirSync(dest, { recursive: true });
   const x = spawnSync("tar", ["-x", "-C", dest], { input: tar.stdout });
   if (x.status !== 0) throw new Error(`olderTab: tar failed: ${String(x.stderr).trim()}`);
+  symlinkSync(realpathSync(path.join(repo, "node_modules")), path.join(dest, "node_modules"), "dir");
+  const built = spawnSync(process.execPath, [path.join(dest, "node_modules/vite/bin/vite.js"), "build"], {
+    cwd: dest,
+    encoding: "utf8"
+  });
+  if (built.status !== 0) throw new Error(`olderTab: the build at ${ref} failed: ${built.stderr.trim()}`);
   return commit;
 }
 
@@ -149,8 +159,6 @@ export async function buildApp({
     const root = path.resolve(copyDir);
     if (!existsSync(path.join(root, "server", "server.ts")))
       throw new Error(`app.startCopy: ${copyDir} holds no server/server.ts`);
-    if (!existsSync(path.join(root, "dist")) && existsSync(path.join(root, "public")))
-      symlinkSync("public", path.join(root, "dist"), "dir");
     copies += 1;
     const n = copies;
     let dbUrl: string;
@@ -380,8 +388,8 @@ export async function buildApp({
         rmSync(dir, { recursive: true, force: true });
         return `older page code ${path.basename(dir)} removed`;
       });
-      const ref = extractPublic(versionRef, dir);
-      const pub = path.join(dir, "public");
+      const ref = buildScreensOf(versionRef, dir);
+      const pub = path.join(dir, "dist");
       const page = await context.newPage();
       cleanups.unshift(async () => {
         await page.close().catch(() => {});

@@ -1,9 +1,9 @@
-/* The Sequences overview's figures from x.sequences (public/app/ui/sequence-figures.js), by the sequences job's rules.
+/* The Sequences overview's figures from x.sequences (public/app/ui/sequence-figures.ts), by the sequences job's rules.
    Invented data only. Run: node --test public/app/ui/sequence-figures.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.ts";
-import { dayAfter, dayIn, figuresOf, LIMITS } from "./sequence-figures.js";
+import { dayAfter, dayIn, figuresOf, LIMITS } from "./sequence-figures.ts";
 
 const step = (day: string, ch: string = "msg", more: object = { dry: true }) => ({
   ch,

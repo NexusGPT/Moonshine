@@ -4,10 +4,10 @@
    The handlers run against an in-memory table that answers the three statements of state.ts, on their
    SQL text: the real database is not used here.
    Two writers (last part): a PUT carries the version it read ("base"); a stale one is refused with 409 and the current
-   document; store.js merges (records by id or key, the writer's own changed fields win) and retries once. Two pages run
-   store.js in a vm against these handlers: page A adds a need and a person, page B (older copy) changes a need's state
+   document; store.ts merges (records by id or key, the writer's own changed fields win) and retries once. Two pages run
+   store.ts in a vm against these handlers: page A adds a need and a person, page B (older copy) changes a need's state
    and a person's stage; a third page then reads both.
-   Run: node --test server/app/routes/v3/state-scope.test.ts  (or: node <this file> <a state.ts> <a store.js>) */
+   Run: node --test server/app/routes/v3/state-scope.test.ts  (or: node <this file> <a state.ts> <a store.ts>) */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -20,7 +20,7 @@ const file = arg ? path.resolve(arg) : path.join(path.dirname(fileURLToPath(impo
 const sarg = process.argv.slice(2).find(a => a.endsWith(".js"));
 const storeFile = sarg
   ? path.resolve(sarg)
-  : path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/store.js");
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/store.ts");
 const M = await import(pathToFileURL(file).href);
 const GET = M.routes.find(r => r.method === "GET");
 const PUT = M.routes.find(r => r.method === "PUT");
@@ -296,10 +296,10 @@ test("a PUT that read no document (base null) is refused when one exists meanwhi
   assert.equal(db.table.get("data"), JSON.stringify({ v: 2, d: { old: "client" } }));
 });
 
-// A page: store.js in its own vm, its GET answered from the handlers, its PUTs sent to the handlers.
+// A page: store.ts in its own vm, its GET answered from the handlers, its PUTs sent to the handlers.
 type Need = { i?: number; need: string; state: string };
 type Data = { people: { id: string; stage: string }[]; need: { title: string } };
-/** The page's store.js, as the tests use it. */
+/** The page's store.ts, as the tests use it. */
 type Store = {
   get(key: "x.needs", fallback: unknown, version: string): Need[];
   get(key: "data", fallback: unknown, version: number): Data;
@@ -466,7 +466,7 @@ test("the merge with no common copy never doubles a list kept by place", async (
 });
 
 /*
-   store.js leaves "x.people-raw." out of its start load and fetches one such key on demand (AppStore.load). Invented values only. */
+   store.ts leaves "x.people-raw." out of its start load and fetches one such key on demand (AppStore.load). Invented values only. */
 /* the page adds a note to a private record */
 const PRIV: { [id: string]: { gender: string; birthDate: string; note?: string } } = {
   "pdl-a": { gender: "female", birthDate: "1979-03-14" }
@@ -607,8 +607,8 @@ async function openPage4(db, { failOne = false } = {}) {
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   vm.createContext(ctx);
-  /* the start GET is synchronous in store.js: answer it before the script runs */
-  /* the page asks with its OWN list of prefixes (LAZY in store.js); the stand-in answers that exact list, so a prefix added to the page cannot leave this test answering the full state */
+  /* the start GET is synchronous in store.ts: answer it before the script runs */
+  /* the page asks with its OWN list of prefixes (LAZY in store.ts); the stand-in answers that exact list, so a prefix added to the page cannot leave this test answering the full state */
   const storeText = scriptOf(storeFile);
   const lazyFound = /const LAZY = (\[[^\]]*\])/.exec(storeText);
   assert.ok(lazyFound?.[1]);

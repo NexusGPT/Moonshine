@@ -72,7 +72,7 @@ export function shapeFault(out: unknown) {
  * The task's answer -> { search, fault, dropped }.
  * @param out the task's parsed output
  * @param text the job description exactly as sent to the task
- * @param lists { languages: [string], levels: [string] }: the app's own lists (public/app/ui/lists.js)
+ * @param lists { languages: [string], levels: [string] }: the app's own lists (public/app/ui/lists.ts)
  * search is null when the answer is not its declared form (fault names why) or noSearch is true (fault null).
  * dropped counts what was left out, by rule: { from, words, language, level, trait, shape }.
  */

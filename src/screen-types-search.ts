@@ -2,7 +2,7 @@
 import type { App, Person, PersonPrivate, ServicePerson } from "./screen-types.ts";
 import type { NewNeedCriterion, NewNeedFollowUp, NewNeedState, NewNeedSuggestion } from "./screen-types-answers.ts";
 
-/* ---------- the searches of a need (ui/screen-searches.js) ---------- */
+/* ---------- the searches of a need (ui/screen-searches.ts) ---------- */
 /** When a search runs again: every `n` `rep`s (hour, day, week, month), or once on `date`. */
 export interface Sched {
   rep: string;
@@ -179,7 +179,7 @@ export interface ListCounts {
 /** What the criteria rows read of a search: its criteria, and the key word groups when it has them (the writer's box has no more). */
 export type SearchLike = Pick<SearchRec, "crit"> & Partial<Omit<SearchRec, "crit">>;
 
-/** One search of a need as the Searches page holds it (screen-searches.js model). */
+/** One search of a need as the Searches page holds it (screen-searches.ts model). */
 export interface SearchRec {
   /** "a", "b", "e" for the three samples, "x<n>" for the others */
   k: string;
@@ -272,7 +272,7 @@ export interface SearchRec {
   bdays?: number | null;
   btotal?: number;
   bpage?: number;
-  /** Best matches of a CRM search (screen-search-own.js) */
+  /** Best matches of a CRM search (screen-search-own.ts) */
   omode?: string;
   ocv?: boolean;
   omatch?: { [personId: string]: { r: number | null; k: string[]; cv: boolean } } | null;
@@ -280,7 +280,7 @@ export interface SearchRec {
   olines?: CrmLine[] | null;
 }
 
-/* ---------- the value lists of the manual search (ui/lists.js) ---------- */
+/* ---------- the value lists of the manual search (ui/lists.ts) ---------- */
 /** Where a list was read from. */
 export interface ListSource {
   page: string;
@@ -315,7 +315,7 @@ declare global {
     __soMo?: boolean;
     __so?: boolean;
     __o01sr?: boolean;
-    /** the HTML last drawn in the layer under the search box (screen.js) */
+    /** the HTML last drawn in the layer under the search box (screen.ts) */
     _h?: string | null;
   }
   interface Window {
@@ -323,15 +323,15 @@ declare global {
     __appPdlCountAsk?: boolean;
     /** set only by a test before the page loads: lifts the rule that asks no company icon */
     APP_ICON_TEST?: boolean;
-    /** the test hook of ui/main.js: every shared value and module export by name; the ones a test reads */
+    /** the test hook of ui/main.ts: every shared value and module export by name; the ones a test reads */
     moonshine: {
-      AppStore: typeof import("../public/app/ui/store.js").AppStore;
-      APPWORDS: typeof import("../public/app/ui/words.js").APPWORDS;
-      O01X: typeof import("../public/app/ui/data.js").O01X;
+      AppStore: typeof import("../public/app/ui/store.ts").AppStore;
+      APPWORDS: typeof import("../public/app/ui/words.ts").APPWORDS;
+      O01X: typeof import("../public/app/ui/data.ts").O01X;
     };
   }
   interface Node {
-    /** the HTML a node was drawn from (screen.js morph) */
+    /** the HTML a node was drawn from (screen.ts morph) */
     _src?: string | null;
     __nsx?: boolean;
   }
@@ -366,7 +366,7 @@ declare global {
     };
     /** the icon library of the page (a script tag); it draws the icons named in data-lucide */
     lucide?: { createIcons(options?: object): void };
-    /** the value lists of the manual search, by field id (lists.js) */
+    /** the value lists of the manual search, by field id (lists.ts) */
     O01LISTS?: { [fieldId: string]: ListDef };
   }
 }

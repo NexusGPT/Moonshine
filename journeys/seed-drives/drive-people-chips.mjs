@@ -317,10 +317,10 @@ for (const [mode, url] of MODES)
     const pg = await b.newPage({ viewport: { width: w, height: h } });
     pg.setDefaultTimeout(8000);
     await pg.route("**/api/v3/ai-reasons**", r => r.abort());
-    /* CHIPSFILES=<folder>: screen-people.js and lane-people.css are served from that folder (e.g. those of the fork point), to see the checks red first */
+    /* CHIPSFILES=<folder>: screen-people.ts and lane-people.css are served from that folder (e.g. those of the fork point), to see the checks red first */
     if (process.env.CHIPSFILES) {
       const fs = await import("node:fs");
-      await pg.route(/\/app\/app\/ui\/(screen-people\.js|lane-people\.css)(\?|$)/, r => {
+      await pg.route(/\/app\/app\/ui\/(screen-people\.ts|lane-people\.css)(\?|$)/, r => {
         const f = new URL(r.request().url()).pathname.split("/").pop();
         r.fulfill({
           body: fs.readFileSync(path.join(process.env.CHIPSFILES, f), "utf8"),
