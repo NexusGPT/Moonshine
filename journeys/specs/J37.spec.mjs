@@ -105,6 +105,8 @@ test("J37: Found people keep their marks", /** @param {Fixtures} f */ async ({ p
   /** @type {string[]} */
   const paid = [];
   /** @type {string[]} */
+  const stops = [];
+  /** @type {string[]} */
   const outside = [];
   await page.route(
     u => !["127.0.0.1", "localhost"].includes(u.hostname),
@@ -117,6 +119,7 @@ test("J37: Found people keep their marks", /** @param {Fixtures} f */ async ({ p
     const at = new URL(r.url());
     if (r.method() === "POST" && /^\/api\/v3\/people-search\/(run|person|contact)$/.test(at.pathname))
       paid.push(r.postData() ?? "");
+    if (at.pathname === "/api/v3/people-search/run/stop") stops.push(r.postData() ?? "");
   });
   page.on("pageerror", e => errs.push(e.message));
   const addedOf = async (/** @type {number} */ id) => {
@@ -222,17 +225,11 @@ test("J37: Found people keep their marks", /** @param {Fixtures} f */ async ({ p
     await openSearch("Data engineers Ghent");
     await expect(people, m).toHaveCount(KEPT.length);
     const docsBefore = await runDocs();
-    await page
-      .locator("#view [data-sr-runnow]")
-      .first()
-      .evaluate(b => {
-        if (!(b instanceof HTMLElement)) throw new Error("Run now is no button");
-        b.click();
-        b.click();
-      });
+    await page.locator("#view [data-sr-runnow]").first().dblclick();
     await expect.poll(runDocs, { message: m, timeout: 40_000 }).toBeGreaterThan(docsBefore);
     await expect(page.locator("#view [data-sr-stop], #view [data-run-stop]"), m).toHaveCount(0, { timeout: 40_000 });
     expect(starts(), m).toBe(1);
+    expect(stops, m + " (the second click is not a Stop)").toEqual([]);
     expect(await runDocs(), m).toBe(docsBefore + 1);
     await expect(people, m + " (the run's people join the kept ones)").not.toHaveCount(KEPT.length);
     const after = await names();
@@ -271,6 +268,30 @@ test("J37: Found people keep their marks", /** @param {Fixtures} f */ async ({ p
     ).toEqual([]);
     expect(await runDocs(), m).toBe(runsAfter);
     expect(outside, m).toEqual([]);
+  });
+
+  await step("J37#8", async () => {
+    const m = "J37: expected: Stop pressed before the search answers reaches the server with that run's id";
+    await openSearch("Data engineers Ghent");
+    let started = "";
+    let release = () => {};
+    const held = new Promise(done => {
+      release = () => done(undefined);
+    });
+    await page.route("**/api/v3/people-search/run", async r => {
+      const answer = await r.fetch();
+      started = (await answer.json()).runId;
+      await held;
+      await r.fulfill({ response: answer }).catch(() => {}); // the page may have let the request go
+    });
+    await page.locator("#view [data-sr-runnow]").first().click();
+    await expect.poll(() => started, { message: m, timeout: 40_000 }).not.toBe("");
+    await page.locator("#view [data-sr-stop], #view [data-run-stop]").first().click();
+    await expect(page.locator("#view [data-sr-runnow]").first(), m).toBeVisible();
+    release();
+    await expect.poll(() => stops.map(b => JSON.parse(b).runId), { message: m }).toContain(started);
+    await expect(page.locator("#view [data-sr-runnow]").first(), m + " (and it stays stopped)").toBeVisible();
+    expect(starts(), m).toBe(3);
   });
   expect(errs).toEqual([]);
   await plant.close();
