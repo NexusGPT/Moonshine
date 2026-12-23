@@ -2126,7 +2126,7 @@ export function start() {
         let ch = false;
         const skip = new Map(FOREIGN);
         L.forEach(s => {
-          if (!s || typeof s !== "object") return;
+          if (!s || typeof s !== "object" || ST.storedItem(key, s)) return;
           const js = JSON.stringify(s);
           if ((skip.get(js) || 0) > 0) {
             skip.set(js, (skip.get(js) || 0) - 1);
@@ -2146,7 +2146,7 @@ export function start() {
       {
         const P =
           UIP(); /* read from the store when no screen of this page read it yet (a stale key would stay stored) */
-        if (P && P.cal && typeof P.cal === "object") {
+        if (P && P.cal && typeof P.cal === "object" && !ST.storedItem("ui.needpage", P.cal)) {
           const c: { [needKey: string]: boolean } = {};
           let ch = false;
           Object.keys(P.cal).forEach(k => {

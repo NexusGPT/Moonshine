@@ -93,7 +93,7 @@ const serverOnly = (ctx: StateCtx, key: string) => {
    older shared row under the bare key. Beside each own document the route keeps "own/<user id>/who" { email }, written on each
    save of the person's own document, so the server can tell which member of the team read of the CRM the person is
    (usecases/connections/team-accounts.ts); it is never answered to a page. */
-export const PERSONAL = Object.freeze(["x.connections"]);
+export const PERSONAL = Object.freeze(["x.connections", "ui.newneed"]);
 export const OWN = "own/";
 export const ownPrefix = (owner: unknown) => `${OWN}${encodeURIComponent(String(owner))}/`;
 /* the owner of the caller's own rows: the person's id; the app's own token without a person: "app" */
