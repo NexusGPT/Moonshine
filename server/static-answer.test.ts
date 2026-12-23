@@ -7,14 +7,16 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { encodingFor } from "./static-answer.ts";
 import { startServer, stopServer } from "./app/identity/tests/start-server.ts";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const STYLES = "/app/ui/screen.css";
-const file = readFileSync(path.join(ROOT, "public", STYLES));
+/* what the server serves: the built screens when there are some (server.ts SCREENS) */
+const SCREENS = path.join(ROOT, existsSync(path.join(ROOT, "dist")) ? "dist" : "public");
+const SCRIPT = "/app/_kit/connect-kit.js";
+const file = readFileSync(path.join(SCREENS, SCRIPT));
 
 let server: Awaited<ReturnType<typeof startServer>>;
 before(async () => {
@@ -51,8 +53,8 @@ test("the encoding follows Accept-Encoding, its weights and its refusals", () =>
 });
 
 test("a text file goes out in the encoding asked for, and opens to the file", async () => {
-  const br = await ask(STYLES, { "accept-encoding": "gzip, deflate, br" });
-  const gz = await ask(STYLES, { "accept-encoding": "gzip" });
+  const br = await ask(SCRIPT, { "accept-encoding": "gzip, deflate, br" });
+  const gz = await ask(SCRIPT, { "accept-encoding": "gzip" });
   assert.equal(br.headers["content-encoding"], "br");
   assert.equal(gz.headers["content-encoding"], "gzip");
   assert.ok(zlib.brotliDecompressSync(br.body).equals(file));
@@ -62,15 +64,15 @@ test("a text file goes out in the encoding asked for, and opens to the file", as
     assert.equal(r.headers["content-length"], String(r.body.length));
     assert.ok(r.body.length < file.length / 2);
   }
-  const again = await ask(STYLES, { "accept-encoding": "br" });
+  const again = await ask(SCRIPT, { "accept-encoding": "br" });
   assert.ok(again.body.equals(br.body), "the kept content is the same");
-  const head = await ask(STYLES, { "accept-encoding": "br" }, "HEAD");
+  const head = await ask(SCRIPT, { "accept-encoding": "br" }, "HEAD");
   assert.equal(head.headers["content-length"], String(br.body.length));
   assert.equal(head.body.length, 0);
 });
 
 test("with no encoding asked, the file itself, and a cache is still told the answer varies", async () => {
-  const r = await ask(STYLES);
+  const r = await ask(SCRIPT);
   assert.equal(r.headers["content-encoding"], undefined);
   assert.equal(r.headers.vary, "Accept-Encoding");
   assert.equal(r.headers["content-length"], String(file.length));
@@ -78,19 +80,19 @@ test("with no encoding asked, the file itself, and a cache is still told the ans
 });
 
 test("a content the browser holds is answered 304 with no body; another one is sent", async () => {
-  const { etag = "" } = (await ask(STYLES, { "accept-encoding": "br" })).headers;
+  const { etag = "" } = (await ask(SCRIPT, { "accept-encoding": "br" })).headers;
   assert.match(etag, /^W\/"[\w-]+"$/);
-  const held = await ask(STYLES, { "accept-encoding": "br", "if-none-match": `"other", ${etag}` });
+  const held = await ask(SCRIPT, { "accept-encoding": "br", "if-none-match": `"other", ${etag}` });
   assert.equal(held.status, 304);
   assert.equal(held.body.length, 0);
   assert.equal(held.headers.etag, etag);
   assert.equal(held.headers.vary, "Accept-Encoding");
   assert.equal(held.headers["cache-control"], "public, max-age=60");
-  assert.equal((await ask(STYLES, { "if-none-match": '"other"' })).status, 200);
+  assert.equal((await ask(SCRIPT, { "if-none-match": '"other"' })).status, 200);
 });
 
 test("a Range is answered with the whole file, never a part of the compressed one", async () => {
-  const r = await ask(STYLES, { "accept-encoding": "br", range: "bytes=0-9" });
+  const r = await ask(SCRIPT, { "accept-encoding": "br", range: "bytes=0-9" });
   assert.equal(r.status, 200);
   assert.equal(r.headers["content-range"], undefined);
   assert.ok(zlib.brotliDecompressSync(r.body).equals(file));
@@ -98,14 +100,12 @@ test("a Range is answered with the whole file, never a part of the compressed on
 
 test("a picture, a small page and an /api/ answer are not compressed", async () => {
   const accept = { "accept-encoding": "gzip, br" };
-  const jpg = readdirSync(path.join(ROOT, "public"), { recursive: true, encoding: "utf8" }).find(f =>
-    f.endsWith(".jpg")
-  );
-  assert.ok(jpg, "public/ ships a photograph");
+  const jpg = readdirSync(SCREENS, { recursive: true, encoding: "utf8" }).find(f => f.endsWith(".jpg"));
+  assert.ok(jpg, "the screens ship a photograph");
   const picture = await ask("/" + jpg.split(path.sep).join("/"), accept);
   assert.equal(picture.headers["content-type"], "image/jpeg");
   assert.equal(picture.headers.vary, undefined);
-  assert.ok(picture.body.equals(readFileSync(path.join(ROOT, "public", jpg))));
+  assert.ok(picture.body.equals(readFileSync(path.join(SCREENS, jpg))));
   for (const address of ["/", "/api/healthz", "/api/health"]) {
     const r = await ask(address, accept);
     assert.equal(r.headers["content-encoding"], undefined, address);

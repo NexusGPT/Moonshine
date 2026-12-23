@@ -99,6 +99,12 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     return p;
   };
   page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
+  const scripts = new Map<string, Set<string>>(); // a script's file -> the addresses it was asked under
+  page.on("request", r => {
+    if (r.resourceType() !== "script") return;
+    const u = new URL(r.url());
+    scripts.set(u.pathname, (scripts.get(u.pathname) ?? new Set()).add(u.search));
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await step("J31#1", async () => {
@@ -650,6 +656,10 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     const html = await page.content();
     expect(/https?:\/\/(?!127\.0\.0\.1|localhost|www\.w3\.org)[^\s"')]*/.exec(html)?.[0] ?? "", msg).toBe("");
     expect(outside, `${msg} (requests aborted)`).toBe(0);
+    expect(
+      [...scripts].filter(([, asked]) => asked.size > 1).map(([file]) => file),
+      "J31: expected: no script is loaded under two addresses, which would run it twice"
+    ).toEqual([]);
     expect(errs, `${msg} (page errors)`).toEqual([]);
   });
 });

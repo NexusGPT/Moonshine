@@ -1,6 +1,7 @@
 /* The app page's one script (index.html). Each file of the app is a module that only declares when it is imported;
    this file starts them, in the order their start-up work depends on each other. */
 import { shared } from "./shared.js";
+import "./lists.js";
 import * as dataData from "../_data/data.js";
 import * as store from "./store.js";
 import * as words from "./words.js";

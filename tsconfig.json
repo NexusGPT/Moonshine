@@ -24,7 +24,8 @@
     "brand",
     "sample",
     "ai-steps",
-    ".github"
+    ".github",
+    "vite.config.ts"
   ],
   "exclude": ["node_modules", "public/app/_vendor", "**/testfiles", "journeys/seed-drives"]
 }

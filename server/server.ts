@@ -393,7 +393,8 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       data = staticVersion.versionPageBytes(data, {
         pagePath: url.pathname,
         root: DIST,
-        versionOf: versionOfFile,
+        // a built file already carries its version in its name; a second address for it would run it twice
+        versionOf: file => (isHashedAsset(file) ? null : versionOfFile(file)),
         readText: (file: string) => readFileSync(file, "latin1")
       });
     }

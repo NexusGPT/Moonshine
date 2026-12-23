@@ -10,7 +10,9 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node server/server.ts",
+    "dev": "vite --open /app/ui/index.html",
+    "build": "vite build",
+    "start": "vite build && node server/server.ts",
     "up": "node scripts/up.ts",
     "pretest": "tsc --noEmit --strict --allowImportingTsExtensions --module nodenext --target es2022 --skipLibCheck src/contracts/probes/type-probe.ts",
     "test": "node scripts/check-policies.ts && node --test 'brand/**/*.test.ts' 'sample/**/*.test.ts' 'scripts/*.test.ts' 'server/connectors/**/*.test.ts' 'server/ai/**/*.test.ts' 'server/settings/**/*.test.ts' 'public/**/*.test.ts' server/app/crm-copy/read/tests/connector-ids.test.ts server/app/schedule/sequences.test.ts server/app/schedule/tests/messaging-events.test.ts server/app/usecases/connections/tests/sign-in-link.test.ts server/app/routes/v3/state-owner.test.ts connectors/_lib/nexus-client/tests/adapter.test.ts connectors/people-search/prism/prism.test.ts connectors/people-search/prism/criteria.test.ts connectors/messaging/prism/prism.test.ts connectors/messaging/prism/prism-inbox.test.ts connectors/people-search/prism/contact.test.ts server/app/usecases/inbox/tests/reply-message.test.ts server/app/schedule/tests/opt-outs.test.ts server/app/found/contact.test.ts 'connectors/email/**/*.test.ts' journeys/seed-drives/tests-md.test.ts",
@@ -23,7 +25,7 @@
     "cases": "node scripts/cases.ts",
     "test:cases": "node --test scripts/cases.test.ts scripts/lib/json-schema.test.ts",
     "test:connector": "node scripts/test-connector.ts",
-    "journeys": "node journeys/run.ts",
+    "journeys": "vite build && node journeys/run.ts",
     "scan:markers": "node scripts/scan-markers.ts",
     "migrate:seed-db": "node scripts/migrate-seed-db.ts",
     "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.ts"
@@ -45,6 +47,7 @@
     "jsdom": "31.0.1",
     "knip": "6.44.1",
     "playwright": "1.63.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
   }
 }

@@ -556,7 +556,7 @@ export function start() {
       try {
         const ck = await kit();
         const mod = await import(
-          `/connectors/${encodeURIComponent(c.kind)}/${encodeURIComponent(c.name)}/connect-window.js`
+          /* @vite-ignore */ `/connectors/${encodeURIComponent(c.kind)}/${encodeURIComponent(c.name)}/connect-window.js`
         );
         const st = c.state === "connected" ? "connected" : c.state === "failed" ? "failed" : "not-connected";
         N.win = k;

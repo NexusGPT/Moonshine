@@ -443,8 +443,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
         MOONSHINE_AI_DIRECT_MODEL: "invented-model"
       }
     });
-    await app.signIn(page, "R1", { url: other.url });
-    await page.goto(`${other.url}/app/ui/index.html`);
+    await app.signIn(page, "R1", { url: other.url }); // opens the app; a second load would cut off its first reads and ask them again
     await expect(L("sbNeed"), m).toBeVisible();
     await L("sbNeed").click();
     await L("needTabPeople").click();
