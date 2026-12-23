@@ -1,4 +1,4 @@
-/* Test-only route file (loaded only by doors.test.mjs through its own root): answers who the identity part says
+/* Test-only route file (loaded only by doors.test.ts through its own root): answers who the identity part says
    is calling, with no database read. */
 
 import { resolveCaller } from "../../../index.ts";

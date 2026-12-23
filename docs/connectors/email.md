@@ -61,8 +61,8 @@ When send() throws, the invitation is still made: the Team screen says the e-mai
 2. Write send(): check the input with the contract's own shape (`contract.functions.send.input.safeParse`), send, and answer `{ id }`. Throw `not-connected` while it has no key.
 3. Write connect.test({ key? }): sign in with the key typed (else the one kept) and answer `connected`, or `failed` with the reason in words.
 4. Write its Connect window from the kit (a key box and a Test button are enough; see `connectors/email/smtp/connect-window.js`).
-5. Test it against a stand-in on 127.0.0.1, never a real service: `connectors/email/smtp/stand-in.ts` is a small mail server for that, and `connectors/email/smtp/smtp.test.mjs` shows a guard that refuses any other host.
+5. Test it against a stand-in on 127.0.0.1, never a real service: `connectors/email/smtp/stand-in.ts` is a small mail server for that, and `connectors/email/smtp/smtp.test.ts` shows a guard that refuses any other host.
 
 ## Prove it
 
-`pnpm run test:connector email <name>` prints one line per test, then `all pass` and the settings line to set. A connector with no key (off, or smtp before its password) answers `not-connected` to the contract run's send(): that line fails by design, and every other line passes. `node --test server/connectors/contract-tests/email.test.mjs` runs the kind's tests on the fixture and on the planted connector `server/connectors/fixtures/planted/email-wrong-shape/`.
+`pnpm run test:connector email <name>` prints one line per test, then `all pass` and the settings line to set. A connector with no key (off, or smtp before its password) answers `not-connected` to the contract run's send(): that line fails by design, and every other line passes. `node --test server/connectors/contract-tests/email.test.ts` runs the kind's tests on the fixture and on the planted connector `server/connectors/fixtures/planted/email-wrong-shape/`.

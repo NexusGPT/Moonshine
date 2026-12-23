@@ -17,7 +17,7 @@ import { ROOT, loadSettings } from "../settings/load.ts";
 import { inUse, loadConnector } from "../connectors/registry.ts";
 import { runOutput } from "../connectors/contracts/ai-steps.ts";
 import { lintJsonSchema } from "../connectors/lint-inputs.ts";
-import { validate } from "../../scripts/lib/json-schema.mjs";
+import { validate } from "../../scripts/lib/json-schema.ts";
 
 export class StepError extends Error {
   step: string;

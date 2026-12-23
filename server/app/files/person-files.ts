@@ -1,5 +1,5 @@
 /*
-   The CV and competence files of the firm's people, loaded from a folder by scripts/load-person-files.mjs and linked to ONE person of the
+   The CV and competence files of the firm's people, loaded from a folder by scripts/load-person-files.ts and linked to ONE person of the
    CRM copy.
 
    Kept in the app's key-value table app_state (routes/v3/state.ts); no table and no column is added:

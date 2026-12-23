@@ -1,6 +1,6 @@
 /* The server's test opening (journey runner parts L7 and L9). OFF unless the process starts with
    MOONSHINE_TEST_HOOKS=1 AND NODE_ENV is not "production"; only the journey runner sets the switch
-   (journeys/run.mjs, journeys/lib/parts.mjs). Never on in a real installation.
+   (journeys/run.ts, journeys/lib/parts.ts). Never on in a real installation.
    When off: the routes of server/app/routes/test-hooks/ declare nothing (404, the body of any unknown address),
    journaled() returns the connector unwrapped, record() keeps nothing, now() is the real time.
    When on: one loud line at start; the routes answer only a request whose socket comes from this machine

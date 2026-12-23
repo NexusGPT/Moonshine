@@ -4,7 +4,7 @@
       A sign-in way with no handler: 404 in words.
    2. /api/schedule/*: the scheduled-jobs connector's own handler when it has one (the outside caller checks its own
       secret); else the rules of a closed route (4).
-      The allow list OPEN_ROUTES: answered with no session (tests: tests/routes-closed.test.mjs ALLOWED).
+      The allow list OPEN_ROUTES: answered with no session (tests: tests/routes-closed.test.ts ALLOWED).
    3. /api/test/*: only the guarded test identity (test-opening.ts), on a twin router, from this machine.
       /api/test-hooks and below: the router, with no session, only while the test opening is on (hooksOn).
    4. Everything else: a session of the sign-in connector in use (caller.ts), else 401 unauthenticated.

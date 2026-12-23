@@ -1,6 +1,6 @@
 # CONTRACT: the rules every part of Moonshine keeps
 
-These rules outrank every lane brief. Each rule has an id; `node scripts/check-policies.mjs` runs one check per rule
+These rules outrank every lane brief. Each rule has an id; `node scripts/check-policies.ts` runs one check per rule
 and prints one PASS or FAIL line per rule (`--rule <id>` for one; `--root <folder>` to check another copy). It exits 1
 when one fails. The connector contracts are in `server/connectors/contracts/<kind>.ts` (guides: `docs/connectors/`);
 the AI step contract is `docs/ai-steps.md`; the settings file is `moonshine.settings.yaml` (schema:
@@ -28,7 +28,7 @@ Check: no other document of `docs/` defines them (a line `- open needs:`, `- peo
 
 The app says "CRM", never the name of a CRM product. The name of a product stays inside its connector folder
 `connectors/crm/<name>/`. Labels of connectors come from the connector (`label`), never from the core.
-Check: the class "CRM product word outside connectors/crm/<crm>" of `scripts/scan-markers.mjs` counts 0.
+Check: the class "CRM product word outside connectors/crm/<crm>" of `scripts/scan-markers.ts` counts 0.
 
 ## Rule: sample-line
 
@@ -55,7 +55,7 @@ Check: every `ctx.fail("<code>"` and every `code: "<code>"` of `server/app/route
 
 The id grammar: a state key is 1 to 80 characters `a-z 0-9 . _ -` (the state route); a page attribute is
 `data-<a-z0-9->`; a connector name is a folder name `a-z 0-9 _ -`; a step name is `a-z 0-9 -`.
-The journey id ranges, one per test lane (a journey spec is `journeys/specs/J<n>.spec.mjs`):
+The journey id ranges, one per test lane (a journey spec is `journeys/specs/J<n>.spec.ts`):
 
 | Test lane | Journeys |
 |---|---|
@@ -86,4 +86,4 @@ The product's name, logo and colours come from the settings through the boot rea
 `app.brand`; `GET /api/v3/boot/app`), into `window.APPBRAND` (`public/app/ui/words.js`). The kit draws the name and
 the logo from it; the brand's own file draws only the mark. The role names and the six stage names come the same way
 (`window.APPWORDS`); the Team screen's words win over the file's.
-Check: the unit test `server/settings/words-brand.test.mjs` passes.
+Check: the unit test `server/settings/words-brand.test.ts` passes.

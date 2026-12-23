@@ -6,7 +6,7 @@ Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
     crm: hubspot
 
-Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test connectors/crm/hubspot/hubspot.test.mjs` (its own tests). Both run on the recorded invented replies and call nothing.
+Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test connectors/crm/hubspot/hubspot.test.ts` (its own tests). Both run on the recorded invented replies and call nothing.
 
 ## Checked against HubSpot's documentation on 10 December 2026
 

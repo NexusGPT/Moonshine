@@ -32,7 +32,7 @@ Every person, company and line in the cases is invented.
 ## Run
 
 ```
-node scripts/cases.mjs fit-application --runner <name>
+node scripts/cases.ts fit-application --runner <name>
 ```
 
 The canned runner replays the expected answers. A real runner is compared to `expected` exactly, so a case whose

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* pnpm run setup:nexus-ai [-- --dry-run] [-- --model-name <name> --model-provider <provider>]
-   (also: node scripts/setup-nexus-ai.mjs)
+   (also: node scripts/setup-nexus-ai.ts)
    Makes one Nexus AI task per step folder of ai-steps/ (its prompt.md, input.schema.json and output.schema.json, read
    by the core's readStep), then prints the lines to set: NEXUS_TASK_<STEP>=<id> in the server's environment and the
    ai_steps lines of moonshine.settings.yaml. A step whose NEXUS_TASK_<STEP> is already set is kept, not made again.

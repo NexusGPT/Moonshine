@@ -14,7 +14,7 @@
    The answer is the model's own: sample false.
 
    createDirectRunner({ chat, model }) is the same runner over any chat object ({ complete({ model, messages }) -> { content } },
-   server/ai/fixtures/chat-stub.mjs for one). The default export create({ env, typedKey?, timeoutMs? }) answers the
+   server/ai/fixtures/chat-stub.ts for one). The default export create({ env, typedKey?, timeoutMs? }) answers the
    runner over HTTP; typedKey() answers the key typed on Connections, or nothing. */
 
 import { isDeepStrictEqual } from "node:util";

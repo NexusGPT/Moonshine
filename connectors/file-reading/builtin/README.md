@@ -31,6 +31,6 @@ no file goes to an outside OCR. Every refusal throws `ConnectorError("invalid")`
 ## Prove it
 
     pnpm run test:connector file-reading builtin
-    node --test connectors/file-reading/builtin/builtin.test.mjs
+    node --test connectors/file-reading/builtin/builtin.test.ts
 
 The test files of `testfiles/` are invented (`testfiles/make.mjs` makes them; their known texts are in it).

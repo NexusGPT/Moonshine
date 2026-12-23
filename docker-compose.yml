@@ -1,4 +1,4 @@
-# Moonshine on one machine: the app (Dockerfile) and a Postgres. Start it with `pnpm run up` (scripts/up.mjs): it makes
+# Moonshine on one machine: the app (Dockerfile) and a Postgres. Start it with `pnpm run up` (scripts/up.ts): it makes
 # the secrets into .env on the first start (git ignores that file), starts both, runs the database steps and the sample
 # seed, and prints the address to open. No secret is written in this file: they come from .env.
 # The app listens on this machine only (127.0.0.1). Restart to apply a change of the settings file.

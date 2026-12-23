@@ -14,7 +14,7 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 - `create()` is handed `key`: the key typed on Connections (it wins), else the environment's `MOONSHINE_KEY_CRM_<NAME>` (upper case, every other sign `_`), else null. A key accepted by `connect.test({ key })` reaches every function below at once (the server calls `create()` again with it) and after a restart (docs/guides/write-a-connector.md).
 - The CRM's address and any other value that is not a secret: `connector_settings.crm.<name>` of the settings file, handed to `create()` as `own`.
-- With no key (or no address), the connector answers from recorded replies in its folder and calls nothing; set `connect.needsKey: false` so the card does not wait for a key. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.mjs`).
+- With no key (or no address), the connector answers from recorded replies in its folder and calls nothing; set `connect.needsKey: false` so the card does not wait for a key. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.ts`).
 
 ## The functions
 
@@ -106,4 +106,4 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with on
 
 ## Prove it
 
-`pnpm run test:connector crm <name>` prints one line per test, then `all pass` and the settings line to set. It loads the connector with an empty environment and no key: it runs on the recorded replies, whatever the shell holds. `node scripts/check-invented.mjs connectors/crm/<name>` checks that every name in the folder's JSON files is in `sample/invented-names.json`. The fixture `server/connectors/fixtures/crm/` is the smallest connector that passes: copy it to start.
+`pnpm run test:connector crm <name>` prints one line per test, then `all pass` and the settings line to set. It loads the connector with an empty environment and no key: it runs on the recorded replies, whatever the shell holds. `node scripts/check-invented.ts connectors/crm/<name>` checks that every name in the folder's JSON files is in `sample/invented-names.json`. The fixture `server/connectors/fixtures/crm/` is the smallest connector that passes: copy it to start.

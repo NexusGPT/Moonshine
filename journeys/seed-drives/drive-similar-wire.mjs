@@ -2,7 +2,7 @@
 // profiles cannot start the search and which parts it does not use; "Use this search" then "Run the search" starts POST /api/v3/similar/run and
 // reads GET similar/run/:id until done, the people joining the list; not available: the route's reason, and no people search; a search opened again
 // reads the same run by its id; a run the server no longer knows says so. Every /api route is answered inside the page (the similar routes in the
-// shapes of server/app/routes/v3/similar.test.mjs, invented people); a request to another host is aborted and counted; every address carries
+// shapes of server/app/routes/v3/similar.test.ts, invented people); a request to another host is aborted and counted; every address carries
 // nopdl=1. Two modes: sample (SAMPLE_BASE) and real (REAL_BASE, the store answered from fixtures/empty3-store-ideal.json). SIZES=1440x900,1280x800
 // MODES=sample,real SHOTS=<folder>. Each line OK or BAD; the last line exit=<n bad>.
 import "./lib/env.mjs";

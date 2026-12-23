@@ -1,5 +1,5 @@
 {
-  "note": "The words of each journey step and the list of journeys, made from the journey list by node scripts/journey-steps.mjs. Do not edit by hand.",
+  "note": "The words of each journey step and the list of journeys, made from the journey list by node scripts/journey-steps.ts. Do not edit by hand.",
   "heads": [
     "J1",
     "J2",

@@ -10,7 +10,7 @@ For each kind:
 
 - the contract: `server/connectors/contracts/<kind>.ts` (the functions and the exact shape of each answer);
 - the guide: `docs/connectors/<kind>.md`, for example [docs/connectors/crm.md](../connectors/crm.md);
-- the contract tests: `server/connectors/contract-tests/<kind>.test.mjs`;
+- the contract tests: `server/connectors/contract-tests/<kind>.test.ts`;
 - an invented example that passes them: `server/connectors/fixtures/<kind>/`.
 
 ## The folder
@@ -72,11 +72,11 @@ You changed no file outside your folder and the settings file.
 
 ## Your own tests
 
-One file beside the connector, for example `connectors/crm/my-crm/my-crm.test.mjs`, run with `node --test connectors/crm/my-crm/my-crm.test.mjs` (name the file: `node --test` on a folder does not find the tests on every Node). Export a `createX({ key, base, fetch, ... })` beside the default `create` so a test passes a `fetch` that throws: the test then proves no call leaves. `server/connectors/protected.ts` `protectedPaths(answer)` lists any gender, birth date or age in an answer.
+One file beside the connector, for example `connectors/crm/my-crm/my-crm.test.ts`, run with `node --test connectors/crm/my-crm/my-crm.test.ts` (name the file: `node --test` on a folder does not find the tests on every Node). Export a `createX({ key, base, fetch, ... })` beside the default `create` so a test passes a `fetch` that throws: the test then proves no call leaves. `server/connectors/protected.ts` `protectedPaths(answer)` lists any gender, birth date or age in an answer.
 
 ## Rules
 
 - A product's name stays inside its connector folder. The core and the screens say "CRM".
 - A failure throws `ConnectorError` with the words of `server/connectors/errors.ts`. The screens never show a raw message of a connector.
-- Test data in your folder is invented, and says so in its first lines. Every person and company name in its JSON files is one of `sample/invented-names.json` (add plainly made-up names there). `node scripts/check-invented.mjs connectors/<kind>/<name>` checks it: it reads the fields `name`, `firstName`, `lastName`, `company`, `employer`, `client`, `organisation`, `organization` at any depth, so give your recorded replies those field names where the service has them, or the check reads nothing.
+- Test data in your folder is invented, and says so in its first lines. Every person and company name in its JSON files is one of `sample/invented-names.json` (add plainly made-up names there). `node scripts/check-invented.ts connectors/<kind>/<name>` checks it: it reads the fields `name`, `firstName`, `lastName`, `company`, `employer`, `client`, `organisation`, `organization` at any depth, so give your recorded replies those field names where the service has them, or the check reads nothing.
 - No answer carries a person's gender, birth date or age; the contract test `private-part` checks it.

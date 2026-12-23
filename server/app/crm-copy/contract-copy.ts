@@ -14,7 +14,7 @@
      one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
                in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
-               marked. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.mjs):
+               marked. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts):
                a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
                invented lines of that object removed (and, with the clients, the sample contacts of those clients). No line is deleted.
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next

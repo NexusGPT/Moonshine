@@ -1,4 +1,4 @@
-/* The node:test form of a kind's contract tests (server/connectors/contract-tests/<kind>.test.mjs).
+/* The node:test form of a kind's contract tests (server/connectors/contract-tests/<kind>.test.ts).
    The connector under test: CONNECTOR=<name> in the environment, else the fixture of the kind.
    With the fixture, the planted connectors of the kind (server/connectors/fixtures/planted/) must fail the named
    test with the named words: a test that passes them is a test that proves nothing. */

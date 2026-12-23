@@ -1,5 +1,5 @@
 {
-  "_format": "Made-up names used in Moonshine's examples, prompts, sample data and recorded replies. names: company names; people: person names (first name, then last name). Every company name in this repository is one of names or of scan/invented-names-used.json; every person name in sample/ and in recorded replies is one of people (scripts/check-invented.mjs). No name here is meant to name a real company or a real person.",
+  "_format": "Made-up names used in Moonshine's examples, prompts, sample data and recorded replies. names: company names; people: person names (first name, then last name). Every company name in this repository is one of names or of scan/invented-names-used.json; every person name in sample/ and in recorded replies is one of people (scripts/check-invented.ts). No name here is meant to name a real company or a real person.",
   "names": [
     "Brivane",
     "Brivane Group",

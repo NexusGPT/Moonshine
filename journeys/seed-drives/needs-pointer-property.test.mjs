@@ -1,4 +1,4 @@
-// node journeys/v3/needs-pointer-property.test.mjs [<store.js> <screen-need.js>] [cases]   The merge of "x.needs" BY ID and the pointers to needs by place
+// node journeys/v3/needs-pointer-property.test.ts [<store.js> <screen-need.js>] [cases]   The merge of "x.needs" BY ID and the pointers to needs by place
 // The real text of store.js and of
 // the x.needs rule of screen-need.js (from "function placesRule" to its AppStore.rule line, cut by text) run in node vms. Stand-ins (named): the
 // AppStore documents of one page, X, NKEY, closeRule (no change), UIP, redraw; for the save paths, a server (409 with { current } when the sent base
@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { scriptOf, withImports } from "../../scripts/lib/module-as-script.mjs";
+import { scriptOf, withImports } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = path.join(here, "../../public/app/ui");
 const STF = process.argv[2] || path.join(UI, "store.js"),

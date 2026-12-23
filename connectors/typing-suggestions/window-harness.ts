@@ -1,5 +1,5 @@
 /* Tests only: renders a typing-suggestions Connect window with the real kit (public/app/_kit/connect-kit.js) in jsdom,
-   as server/connectors/connect-kit.test.mjs does. The window's calls are answered from `answers` (path -> answer);
+   as server/connectors/connect-kit.test.ts does. The window's calls are answered from `answers` (path -> answer);
    nothing leaves the process.
 
    mountWindow(file, { state, answers, kind?, name? }) ->

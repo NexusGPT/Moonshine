@@ -1,5 +1,5 @@
 {
-  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by salesforce.test.mjs.",
+  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by salesforce.test.ts.",
   "replies": {
     "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
       "status": 200,

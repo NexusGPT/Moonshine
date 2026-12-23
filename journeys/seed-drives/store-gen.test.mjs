@@ -1,7 +1,7 @@
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
   RTF = process.argv[3] || path.join(here, "../../server/app/routes/v3/state.ts");

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 22
       - id: list
-        run: node .github/scripts/list-checks.mjs matrix >> "$GITHUB_OUTPUT"
+        run: node .github/scripts/list-checks.ts matrix >> "$GITHUB_OUTPUT"
 
   build:
     name: build
@@ -53,9 +53,9 @@ jobs:
       - name: the nine connectors load
         run: node server/server.ts --check
       - name: the rules of docs/CONTRACT.md
-        run: node scripts/check-policies.mjs
+        run: node scripts/check-policies.ts
       - name: the tests of these checks and of the export
-        run: node --test .github/tests/*.test.mjs
+        run: node --test .github/tests/*.test.ts
 
   code-rules:
     name: code rules
@@ -74,13 +74,13 @@ jobs:
         run: pnpm exec biome format .
       - name: the lint finds nothing past its baseline (scripts/lint-baseline.json)
         if: ${{ !cancelled() }}
-        run: node scripts/check-lint.mjs
+        run: node scripts/check-lint.ts
       - name: the type check finds nothing past its baseline (scripts/types-baseline.json)
         if: ${{ !cancelled() }}
-        run: node scripts/check-types.mjs
+        run: node scripts/check-types.ts
       - name: the code rules of AGENTS.md find nothing past their baseline (scripts/code-rules-baseline.json)
         if: ${{ !cancelled() }}
-        run: node scripts/check-code-rules.mjs
+        run: node scripts/check-code-rules.ts
       - name: no unused file or package, no import of a package package.json does not name (knip.json)
         if: ${{ !cancelled() }}
         run: pnpm run lint:dead
@@ -111,7 +111,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
       - name: every test file, the database tests on the job's own Postgres
-        # named on the step too: the journeys' copy of the checks (journeys/lib/github.mjs) passes a step's own env, not the workflow's
+        # named on the step too: the journeys' copy of the checks (journeys/lib/github.ts) passes a step's own env, not the workflow's
         env:
           DATABASE_URL: postgres://app@127.0.0.1:54329/app_test
         run: pnpm run test:all
@@ -172,7 +172,7 @@ jobs:
       - name: every connector of the kind, and its fixture
         env:
           KIND: ${{ matrix.kind }}
-        run: node .github/scripts/list-checks.mjs contracts "$KIND"
+        run: node .github/scripts/list-checks.ts contracts "$KIND"
 
   cases:
     name: case tests (${{ matrix.step }})
@@ -211,7 +211,7 @@ jobs:
       - name: every class at 0 (the public patterns, and the invented test patterns for the firm classes)
         env:
           MS_FIRM_PATTERNS: scan/fixtures/test-firm-patterns.json
-        run: node scripts/scan-markers.mjs --classes all --list
+        run: node scripts/scan-markers.ts --classes all --list
 
   secret-scan:
     name: secret scanner

@@ -1,7 +1,7 @@
 // MS_BASE=http://127.0.0.1:<port> RUNNER=canned|direct node drive-ai-sample-line.mjs
 // The line of a sample AI answer (public/app/ui/ai-sample-line.js) on New need: a job text read by the step read-need fills two
 // cards, the drafted criteria and the search; each shows "Sample answer: ..." beside it when the answer is the canned runner's
-// sample, and shows nothing when a model answered (RUNNER=direct, the repository's stub model server/ai/fixtures/chat-stub.mjs,
+// sample, and shows nothing when a model answered (RUNNER=direct, the repository's stub model server/ai/fixtures/chat-stub.ts,
 // sent the input of one of the step's own cases). A server of its own with an empty database; an invented first account.
 // Every request that leaves this machine is aborted and counted. PICS=<folder> writes pictures at 1440x900.
 import path from "node:path";

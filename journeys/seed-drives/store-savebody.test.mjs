@@ -1,7 +1,7 @@
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
   SRC = scriptOf(STF);
@@ -132,7 +132,7 @@ const waitFlush = P => Promise.race([P.ST.flush(), new Promise(r => setTimeout(r
   await waitFlush(P);
   const b = P.srv.bodies;
   /* the store alone (no rule registered here): the save goes on as any save, the page's live list merged with the stored one, on the stored version.
-     Taking the stored uids is the x.needs rule's part (screen-need.js placesRule), proven in needs-pointer-property.test.mjs (S5a) */
+     Taking the stored uids is the x.needs rule's part (screen-need.js placesRule), proven in needs-pointer-property.test.ts (S5a) */
   say(
     b.length === 2 &&
       b[0].base === "t0" &&

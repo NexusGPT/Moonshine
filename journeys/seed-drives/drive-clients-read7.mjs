@@ -14,7 +14,7 @@ import "./lib/env.mjs";
 import { record, line, inSample, route } from "./fixtures/drive-clients-read7-tindrabel.mjs";
 import path from "node:path";
 import os from "node:os";
-import { crmWord } from "../lib/crm-word.mjs";
+import { crmWord } from "../lib/crm-word.ts";
 /* the word of the CRM product (read from connectors/crm/): the core says "CRM", never the product */
 const PRODUCT = new RegExp(
   "\\b" + crmWord(path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..")) + "\\b",

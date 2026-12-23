@@ -1,7 +1,7 @@
 /* The sample CRM adapter: the five functions of docs/CONTRACT.md "CRM adapter", served from
    the sample rows of the `crm_record` table (the seed loads them; every row is sample: true).
    The real CRM adapter will export a factory with the same signature and pass the same contract
-   test (tests/contract.test.mjs). It makes no outside call, so the server boots without it.
+   test (tests/contract.test.ts). It makes no outside call, so the server boots without it.
 
    Usage:  const crm = createCrmSampleAdapter({ db: ctx.db });
            await crm.listBench({ unit: "Projects unit" });
