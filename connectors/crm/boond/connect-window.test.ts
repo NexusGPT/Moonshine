@@ -53,7 +53,7 @@ test("the window shows a key box with the last 4 characters only, a Test button 
   assert.equal(el(doc, ".ck-key").getAttribute("placeholder"), "•••• 4d2e");
   assert.ok(!doc.body.innerHTML.includes("invented4d2e"), "the whole key is never in the page");
   assert.equal(doc.querySelectorAll(".ck-test").length, 1, "one main button");
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "");
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur\(6px\)/);
   assert.match(el(doc, "h3").textContent, /CRM/);
 });

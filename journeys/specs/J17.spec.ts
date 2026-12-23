@@ -149,9 +149,10 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await page.goto("/app/ui/index.html");
     await go(at(page, "menuConnections"));
     // the account a recruiter connects: messaging (the fixture connector). The sample people search reaches no outside
-    // account (noAccount): it says connected from the start, though the planted own account pd is "off" (issue 1.4)
+    // account (noAccount): it says "Sample data" from the start, though the planted own account pd is "off" (issue 1.4)
     const ACCOUNTS = ["messaging"];
-    const saysConnected = kind => at(page, "tileOf", kind).and(page.locator('[aria-label$=": Connected"]'));
+    const says = (kind, state) => at(page, "tileOf", kind).and(page.locator(`[aria-label$=": ${state}"]`));
+    const saysConnected = kind => says(kind, "Connected");
     await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
     // the page counts its groups, and draws each connector once
     const counts = await page.locator(".o01cx-left .o01cx-n").allTextContents();
@@ -163,12 +164,12 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
       "J17: expected: the cards say connected (before: messaging not connected)"
     ).toHaveCount(0);
     await expect(
-      saysConnected("people-search"),
-      "J17: expected: the cards say connected (the sample people search: no account to connect)"
+      says("people-search", "Sample data"),
+      "J17: expected: the cards say connected (the sample people search: invented data, no account to connect)"
     ).toHaveCount(1);
     await expect(
-      saysConnected("crm"),
-      "J17: expected: the cards say connected (the CRM set for the installation)"
+      says("crm", "Sample data"),
+      "J17: expected: the cards say connected (the installation's CRM is the sample one)"
     ).toHaveCount(1);
     await expect(at(page, "sheet"), "J17: expected: the cards say connected (absent before Connect)").toHaveCount(0);
     for (const [i, kind] of ACCOUNTS.entries()) {
@@ -190,7 +191,8 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
       await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
     }
     await page.reload();
-    for (const kind of [...ACCOUNTS, "people-search"]) await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
+    for (const kind of ACCOUNTS) await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
+    await expect(says("people-search", "Sample data"), SAYS_CONNECTED).toHaveCount(1);
     // read until the page's write has landed (the store writes a moment after the change)
     await expect
       .poll(async () => ["ok", "fresh", "fixed"].includes((await stored()).accounts.li.state), {

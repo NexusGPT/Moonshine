@@ -25,6 +25,16 @@ test("every connector of the installation has a window", () => {
   assert.equal(windows.length, folders.length);
 });
 
+const KEY_PAGES: { [service: string]: string } = {
+  "ai-steps/direct": "https://platform.openai.com/api-keys",
+  "crm/hubspot": "https://app.hubspot.com/l/private-apps",
+  "email/smtp": "https://myaccount.google.com/apppasswords",
+  "messaging/prism": "https://tryprism.com/developers",
+  "messaging/unipile": "https://dashboard.unipile.com",
+  "people-search/pdl": "https://dashboard.peopledatalabs.com/api-keys",
+  "people-search/prism": "https://tryprism.com/developers",
+  "people-search/renidly": "https://renidly.com/dashboard/key"
+};
 for (const { kind, name, file } of windows)
   test(`${kind}/${name}: one main button, a close button, its services and a way out`, async t => {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
@@ -55,6 +65,8 @@ for (const { kind, name, file } of windows)
     assert.equal(doc.querySelectorAll(".ck-test").length, 1);
     assert.equal(doc.querySelectorAll("[data-ck-service]").length, 2);
     assert.ok(el(doc, "[data-ck-leave]"));
+    const page = doc.querySelector(".ck-first a")?.getAttribute("href") ?? undefined;
+    assert.equal(page, KEY_PAGES[`${kind}/${name}`], "a button opens the page where the key is");
     const words = el(doc, ".ck-card").textContent;
     assert.doesNotMatch(words, /\bTest\b/, "no word names a button that is gone");
     el(doc, ".ck-close").click();

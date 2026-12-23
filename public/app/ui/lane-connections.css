@@ -2979,6 +2979,10 @@
   place-items: center;
   flex: none;
 }
+.o01cx-tile svg:not(.ic) {
+  width: 20px;
+  height: 20px;
+}
 .o01cx-tile .ic {
   width: 18px;
   height: 18px;
@@ -3072,7 +3076,7 @@
 }
 .o01cx-line {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1.5fr) minmax(0, 1fr) 106px 96px;
+  grid-template-columns: 38px minmax(0, 1.5fr) minmax(0, 1fr) 106px 104px;
   align-items: center;
   gap: 12px;
 }
@@ -3087,6 +3091,7 @@
 }
 .o01cx-do {
   justify-self: end;
+  white-space: nowrap;
   color: var(--sub);
   font-size: 12.5px;
 }
@@ -3175,6 +3180,9 @@
 .o01cx-none {
   color: var(--sub);
   margin: 0;
+}
+.o01cx-lab + .o01cx-none:not(:last-child) {
+  margin-bottom: 12px;
 }
 .o01cx-hist:focus {
   outline: none;
@@ -3345,11 +3353,28 @@
 .ck-service {
   all: unset;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 600;
+}
+.ck-service svg,
+.ck-letter {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.ck-letter {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--inset);
+  color: var(--sub);
+  font: 650 11px / 1 var(--font);
 }
 .ck-service small {
   color: var(--sub);

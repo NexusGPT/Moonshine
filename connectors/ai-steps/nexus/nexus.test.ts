@@ -380,7 +380,7 @@ test("the window shows a key box with the last 4 characters only, the Test butto
   assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 9xyz");
   assert.ok(!doc.body.innerHTML.includes("invented9xyz"));
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "");
   assert.match(doc.body.textContent, /pnpm run setup:nexus-ai/);
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
 });

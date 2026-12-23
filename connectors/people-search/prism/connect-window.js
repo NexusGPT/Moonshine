@@ -8,9 +8,17 @@ export default function mount(kit, ctx) {
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const key = kit.keyBox({ label: "Prism key", last4: ctx.state.last4 });
+  const key = kit.keyBox({
+    label: "Prism key",
+    last4: ctx.state.last4,
+    help: {
+      words: "Prism sends you your first key by email. One key finds people and sends messages.",
+      url: "https://tryprism.com/developers",
+      action: "See how to get a key"
+    }
+  });
   const cost = kit.cost(
-    "Each person a search finds costs 1 credit. Contact details and a profile read again cost credits too."
+    "Each person a search finds costs 1 credit. Contact details and a fresh copy of a profile use credits too."
   );
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

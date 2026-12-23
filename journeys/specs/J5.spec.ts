@@ -251,13 +251,15 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));
     });
+    // a service on invented data works from the start: its row says "Sample data"
+    const READY = /: (Connected|Sample data)$/;
     const tileOf = kind => page.locator(`[data-cx-tile^="${kind}/"]`);
     const win = page.locator("[data-ck-veil]");
     const said = async kind => String(await tileOf(kind).getAttribute("aria-label"));
     for (const kind of kinds) {
       await expect(tileOf(kind), msg).toHaveCount(1);
       await expect(tileOf(kind), msg).toHaveAttribute("data-cx-tile", `${kind}/${connectors[kind]}`);
-      if (/: Connected$/.test(await said(kind))) continue;
+      if (READY.test(await said(kind))) continue;
       await page.locator(`[data-cx-open^="${kind}/"]`).click();
       if (await win.locator(".ck-key").count()) {
         const key = `invented-key-J5-${String(ids.next()).slice(-4)}`;
@@ -268,7 +270,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       await expect(win, msg).toHaveCount(0);
       await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
     }
-    for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
+    for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", READY);
     for (const kind of offKinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Off$/);
     // a saved key shows only its last 4 characters: the window of each connector whose key was typed, opened again
     for (const { kind, key } of st.typedKeys) {
@@ -285,7 +287,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
         msg
       ).toBe(false);
     await page.reload();
-    for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
+    for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", READY);
     const keysText = async () =>
       JSON.stringify(
         (await dbOf().sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}

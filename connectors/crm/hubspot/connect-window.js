@@ -12,7 +12,11 @@ export default function mount(kit, ctx) {
   const key = kit.keyBox({
     label: "Private app access token",
     last4: ctx.state.last4,
-    help: { words: "In HubSpot, a private app that may read contacts, companies and deals has an access token." }
+    help: {
+      words: "Make a private app that may read contacts, companies and deals. HubSpot then shows its access token.",
+      url: "https://app.hubspot.com/l/private-apps",
+      action: "Open private apps in HubSpot"
+    }
   });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

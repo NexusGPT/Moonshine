@@ -9,7 +9,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorRow, partName, type Card } from "./connector-row.ts";
+import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -58,7 +58,9 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
     connectorChoices,
+    connectorGroups,
     connectorRow,
+    isSample,
     partName,
     openConnector: async (card: Card, deps: WindowDeps) => {
       windows.push({ card, deps });
@@ -384,7 +386,7 @@ const cardOf = (
   kindWords: string,
   name: string,
   state: string,
-  more: { noAccount?: boolean; can?: string[] } = {}
+  more: { noAccount?: boolean; sample?: boolean; can?: string[] } = {}
 ) => ({
   kind,
   kindWords,
@@ -413,6 +415,26 @@ test("a connector with no account of its own (sample people search, dry run) say
   assert.doesNotMatch(html, /Needs attention/);
   assert.doesNotMatch(html, /Your own account is not connected yet/);
   assert.match(html, /Connected <span class="o01cx-n">2</);
+});
+
+test("services on invented data have a place of their own, never under Connected", async () => {
+  const sample = cardOf("crm", "Sample clients", "sample", "connected", { sample: true });
+  const html = await drawn(screen(withCards([sample, cardOf("file-reading", "Built in", "builtin", "connected")])));
+  assert.match(html, /Sample data <span class="o01cx-n">1</);
+  assert.match(html, /Connected <span class="o01cx-n">1</);
+  assert.match(html, /Connect your own to start working\./);
+});
+
+test("what is left to connect comes before what works; the history waits for something to tell", async () => {
+  const cards = [
+    cardOf("file-reading", "Built in", "builtin", "connected"),
+    cardOf("email", "E-mail", "off", "switched off")
+  ];
+  const html = await drawn(screen(withCards(cards)));
+  assert.ok(html.indexOf("Switched off <span") < html.indexOf("Connected <span"));
+  assert.doesNotMatch(html, /id="o01cx-hist"/);
+  const tested = { ...cards[0], testedAt: "2026-12-23T10:00:00Z" };
+  assert.match(await drawn(screen(withCards([tested]))), /id="o01cx-hist"/);
 });
 
 test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected, and offers a member no button", async () => {
@@ -502,6 +524,9 @@ test("Stop using it on a failed row says what comes back, and switches on the se
 test("Copy now sits under the CRM's own row, and only once a CRM is connected", async () => {
   assert.match(await drawn(asAdmin("connected")), /data-cx-tile="crm\/folio"[\s\S]*data-cx-copy /);
   assert.doesNotMatch(await drawn(asAdmin("failed")), /data-cx-copy /);
+  const sample = { cards: [{ ...CRM, state: "connected", sample: true }], me: { admin: true } };
+  const invented = await drawn(asAdmin("connected", { "GET /api/v3/connections": () => [200, sample] }));
+  assert.doesNotMatch(invented, /data-cx-copy /, "invented clients are not copied");
 });
 
 /* one key of the agency serves everybody's people search: a member who never opened its window can search all the same */

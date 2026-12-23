@@ -36,6 +36,8 @@ export type AnyConnector = {
   noAccount?: boolean;
   /** shows how a connector is written: listed after the services a firm may really use */
   example?: boolean;
+  /** drawn on Connections and in the list of services; without one, its first letter is */
+  logo?: WindowLogo;
   connect: {
     test: (input: ConnectTestInput) => Promise<ConnectTestOutput>;
     needsKey?: boolean | (() => Promise<boolean>);

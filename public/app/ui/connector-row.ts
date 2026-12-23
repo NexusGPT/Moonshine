@@ -2,6 +2,7 @@
    state, and the one thing to do next. The whole row is that button (its ::after covers the row, lane-connections.css), and
    it opens the connector's own window (connector-window.ts): nothing expands or scrolls. */
 
+export type Logo = { box: string; paths?: string[][] };
 export type Card = {
   kind: string;
   kindWords?: string;
@@ -18,7 +19,12 @@ export type Card = {
   downAt?: string | null;
   can: string[];
   noAccount?: boolean;
+  /** its data is invented */
+  sample?: boolean;
+  logo?: Logo;
 };
+/** The service shows invented data: it works, and nothing of the person's own is connected. */
+export const isSample = (c: Card) => c.sample === true && c.state === "connected";
 export type RowKit = { esc: (s: unknown) => string; ic: (name: string, cls?: string) => string };
 export type RowView = {
   admin: boolean;
@@ -66,6 +72,11 @@ const STATES: { [state: string]: [string, string, string, boolean] } = {
   "switched off": ["plain", "Off", "Connect", false]
 };
 
+const SAMPLE: (typeof STATES)[string] = ["plain", "Sample data", "Connect", false];
+
+const logoOf = (esc: RowKit["esc"], { box, paths = [] }: Logo) =>
+  `<svg viewBox="${esc(box)}" aria-hidden="true">${paths.map(([fill, d]) => `<path fill="${esc(fill)}" d="${esc(d)}"/>`).join("")}</svg>`;
+
 /** The name of a part of the app, as a recruiter says it. */
 export const partName = (kind: string, network: string) =>
   PARTS[kind]?.[1] || (kind === "messaging" ? `${network} messages` : kind);
@@ -83,7 +94,7 @@ function why(c: Card, v: RowView) {
 export function connectorRow(K: RowKit, c: Card, v: RowView): string {
   const e = K.esc,
     [icon, , does] = PARTS[c.kind] ?? ["plug", "", ""],
-    [tone, state, action, anyone] = STATES[c.state] ?? ["plain", c.state, "Connect", false],
+    [tone, state, action, anyone] = (isSample(c) ? SAMPLE : STATES[c.state]) ?? ["plain", c.state, "Connect", false],
     name = partName(c.kind, v.network),
     id = `${c.kind}/${c.name}`,
     fixed = ON_SERVER.includes(c.kind),
@@ -97,9 +108,33 @@ export function connectorRow(K: RowKit, c: Card, v: RowView): string {
       ? `<div class="o01cx-leave"><p>${e(v.leaveWords)}</p><button class="o01cx-btn" data-cx-leave-yes="${e(c.kind)}">Stop using it</button><button class="o01cx-btn" data-cx-stay>Keep it</button>${v.leaving.problem ? `<p class="o01cx-msg no" role="alert">${e(v.leaving.problem)}</p>` : ""}</div>`
       : `<div class="o01cx-leave"><button class="o01cx-link" data-cx-leave="${e(c.kind)}">Stop using it</button></div>`;
   return `<div class="o01cx-row${acts ? " can" : ""}" role="group" data-cx-tile="${e(id)}" aria-label="${e(name)}: ${e(state)}">
-    <div class="o01cx-line"><span class="o01cx-tile">${K.ic(icon)}</span><div class="o01cx-tt"><b>${e(name)}</b><small>${e(does)}</small></div>
+    <div class="o01cx-line"><span class="o01cx-tile">${c.logo && c.state !== "switched off" ? logoOf(e, c.logo) : K.ic(icon)}</span><div class="o01cx-tt"><b>${e(name)}</b><small>${e(does)}</small></div>
     <span class="o01cx-by">${c.state === "switched off" ? "" : e(c.label || c.name)}</span>
     <span class="o01cx-chip ${tone}">${v.testing ? `<i class="o01cx-spin"></i>Testing` : e(state)}</span>
-    <span class="o01cx-do">${fixed ? "Set on the server" : acts ? `<button class="o01cx-btn${action === "Change" ? "" : " pri"}" data-cx-open="${e(id)}" aria-label="${action}: ${e(name)}" ${v.testing ? "disabled" : ""}>${action}</button>` : ""}</span></div>
+    <span class="o01cx-do">${fixed ? "Set on the server" : acts ? `<button class="o01cx-btn${action === "Change" || c.state === "switched off" ? "" : " pri"}" data-cx-open="${e(id)}" aria-label="${action}: ${e(name)}" ${v.testing ? "disabled" : ""}>${action}</button>` : ""}</span></div>
     ${words.join("")}${way}${v.below ?? ""}</div>`;
+}
+
+/** The rows in groups, what is left to do first: needs attention, on invented data, switched off, then what works. */
+export function connectorGroups(K: RowKit, cards: Card[], draw: (c: Card) => string): string {
+  const works = (c: Card) => c.state === "connected",
+    off = (c: Card) => c.state === "switched off";
+  const group = (label: string, list: Card[], words = "") =>
+    list.length || label === "Connected"
+      ? `<section class="o01cx-card"><div class="o01cx-lab">${label} <span class="o01cx-n">${list.length}</span></div>${words && `<p class="o01cx-none">${K.esc(words)}</p>`}${list.map(draw).join("")}</section>`
+      : "";
+  const own = cards.filter(c => works(c) && !isSample(c));
+  return [
+    group(
+      "Needs attention",
+      cards.filter(c => !works(c) && !off(c))
+    ),
+    group(
+      "Sample data",
+      cards.filter(isSample),
+      "Invented, so you can look around. Connect your own to start working."
+    ),
+    group("Switched off", cards.filter(off)),
+    group("Connected", own, own.length ? "" : "No connector is connected yet.")
+  ].join("");
 }

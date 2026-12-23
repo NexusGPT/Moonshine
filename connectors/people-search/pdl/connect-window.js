@@ -8,7 +8,15 @@ export default function mount(kit, ctx) {
     brand: ctx.brand,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const key = kit.keyBox({ label: "Key of People Data Labs", last4: ctx.state.last4 });
+  const key = kit.keyBox({
+    label: "Key of People Data Labs",
+    last4: ctx.state.last4,
+    help: {
+      words: "Your key is in your People Data Labs dashboard.",
+      url: "https://dashboard.peopledatalabs.com/api-keys",
+      action: "Open my keys"
+    }
+  });
   const cost = kit.cost("Each person a search finds costs 1 credit of your account.");
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

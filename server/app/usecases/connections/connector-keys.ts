@@ -34,6 +34,8 @@ export type ConnectorObject = {
     }) => Promise<{ state?: string; reason?: string; account?: string } | null | undefined>;
   } & { [fn: string]: unknown };
   noAccount?: boolean;
+  sample?: boolean;
+  logo?: import("../../../connectors/contracts/_shapes.ts").WindowLogo;
   example?: boolean;
   off?: boolean;
 };
@@ -175,7 +177,9 @@ export async function cardOf(
     last4: k.source === "typed" ? (e.last4 ?? null) : null,
     typedBy: k.source === "typed" ? (e.by ?? null) : null,
     typedAt: k.source === "typed" ? (e.at ?? null) : null,
-    noAccount: c.connector?.noAccount === true
+    noAccount: c.connector?.noAccount === true,
+    sample: c.connector?.sample === true,
+    logo: c.connector?.logo
   };
   /* nothing to test and no key to type: the connector does nothing */
   if (c.connector?.off === true) return { ...base, state: STATE_WORDS.off, can: [] };

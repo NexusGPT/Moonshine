@@ -55,6 +55,11 @@ test("each state shows one main action", () => {
   assert.deepEqual(next("stopped"), ["Reconnect"]);
 });
 
+test("what is off can wait: its button is quiet, the ones to do first are not", () => {
+  const leads = (state: string) => row({ state }).doc.querySelector("[data-cx-open]")?.classList.contains("pri");
+  assert.deepEqual([leads("waits for its key"), leads("failed"), leads("switched off")], [true, true, false]);
+});
+
 test("the button names its connector, for the screen and for a screen reader", () => {
   const { doc, said } = row({});
   const button = doc.querySelector("[data-cx-open]");
@@ -146,4 +151,21 @@ test("a recruiter's words: no row names a protocol, a runner or a dry run", asyn
       assert.doesNotMatch(row({ kind, name, label }).text, /smtp|runner|canned|dry run|e-mail/i, `${kind}/${name}`);
     }
   assert.ok(seen > 20, `${seen} connectors were read`);
+});
+
+test("invented data never reads Connected: it says so, and the next thing to do is to connect your own", () => {
+  const r = row({ name: "sample", label: "Sample clients", sample: true });
+  assert.equal(r.said, "Your CRM: Sample data");
+  assert.doesNotMatch(r.text, /Connected/);
+  assert.deepEqual(r.main, ["Connect"]);
+  assert.deepEqual(row({ sample: true }, { admin: false }).main, [], "a member cannot connect it");
+  assert.equal(row({ sample: true, state: "failed" }).said, "Your CRM: Failed", "a failure still says so");
+});
+
+test("a row shows the logo of the service in use, and nothing of it once it is off", () => {
+  const logo = { box: "0 0 9 9", paths: [["#123456", 'M0 0"><script>']] };
+  const { doc } = row({ logo });
+  assert.equal(doc.querySelector(".o01cx-tile path")?.getAttribute("fill"), "#123456");
+  assert.equal(doc.querySelector("script"), null, "a connector's words never become HTML");
+  assert.equal(row({}).doc.querySelector(".o01cx-tile svg"), null);
 });

@@ -10,17 +10,18 @@ export default function mount(kit, ctx) {
   });
   const fields = kit.fields(
     [
-      { name: "address", label: "Address of the service", type: "url", value: "https://api.openai.com/v1" },
-      { name: "model", label: "Model", type: "text", value: "gpt-6.2-sol" },
       {
         name: "key",
         label: "Key",
         type: "secret",
         help: {
-          words: "With OpenAI: sign in, open API keys and make one. It is shown once, when it is made.",
-          url: "https://platform.openai.com/api-keys"
+          words: "OpenAI shows a key once, when you make it.",
+          url: "https://platform.openai.com/api-keys",
+          action: "Get an OpenAI key"
         }
-      }
+      },
+      { name: "address", label: "Address of the service", type: "url", value: "https://api.openai.com/v1" },
+      { name: "model", label: "Model", type: "text", value: "gpt-6.2-sol" }
     ],
     { last4: ctx.state.last4 }
   );

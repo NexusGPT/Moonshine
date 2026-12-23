@@ -39,7 +39,7 @@ export const ENV = Object.freeze({
   key: "MOONSHINE_AI_DIRECT_KEY",
   model: "MOONSHINE_AI_DIRECT_MODEL"
 });
-export const LABEL = "Your own AI key";
+export const LABEL = "OpenAI or another provider";
 const ASKS = 2;
 
 /** The request, checked: the contract's shape, the input's format, no protected field. Throws ConnectorError invalid. */

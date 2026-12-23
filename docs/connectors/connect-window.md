@@ -14,7 +14,7 @@ Every connector ships the window a person uses to connect it: its boxes, a Conne
 An ES module whose default export is `mount(kit, ctx)`:
 
 - `kit`: the building blocks of `public/app/_kit/connect-kit.js`, drawn for this window. A key-only connector's window is a few lines of them, and every window keeps one look.
-  - `frame({ title, brand, onClose })`: the pop-up. It adds the services of the kind, a close button and "Stop using it" by itself.
+  - `frame({ title, brand, onClose })`: the pop-up. It adds the services to choose from (never a sample or "off": "Stop using it" goes back to those), a close button and "Stop using it" by itself.
   - `keyBox({ label, last4, help })`: one key. A kept key shows only its last 4 characters.
   - `fields(list, { last4 })`: several boxes, for a service that needs an address, a user or a model as well. `missing()` names the first empty one, `typed()` says whether anything was typed, `values()` gives them by name. Once the service is set up, here or on the server, the boxes are empty: left so, what is set up is tested; one filled asks for all of them. `fresh: true` asks for new values only, whatever is set up. `beside: true` on a field draws it on the line of the box before it.
   - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths). Use it when the answer decides which boxes to draw.

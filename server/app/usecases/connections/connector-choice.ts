@@ -109,7 +109,18 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
           const waits = !!loaded && (await needsKey(loaded));
           const keyed = !waits || !!(await connectorKey(db, kind, name, { doc })).key;
           const last = name !== current && loaded?.connector.example === true;
-          return { last, option: { name, label: label ?? name, loads: !problem, idle, needsKey: waits, keyed } };
+          return {
+            last,
+            option: {
+              name,
+              label: label ?? name,
+              loads: !problem,
+              idle,
+              needsKey: waits,
+              keyed,
+              logo: loaded?.connector.logo
+            }
+          };
         })
       );
       const inOrder = [...options.filter(o => !o.last), ...options.filter(o => o.last)].map(o => o.option);

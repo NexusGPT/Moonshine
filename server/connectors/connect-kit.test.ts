@@ -24,6 +24,7 @@ type Extra = {
     idle?: boolean;
     needsKey?: boolean;
     keyed?: boolean;
+    logo?: { box: string; paths: string[][] };
   }[];
   pick?: (name: string) => void;
   leave?: { words: string; go: () => Promise<string | undefined> };
@@ -69,7 +70,7 @@ test("a render shows the key box with only the last 4 characters, the Connect bu
   assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 7abc");
   assert.ok(!doc.body.innerHTML.includes("invented7abc"), "the whole key is never in the page");
   assert.equal(el(doc, ".ck-test").textContent, "Connect");
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "", "the Connect button says it already");
   const veil = el(doc, "[data-ck-veil]").getAttribute("style") ?? "";
   assert.match(veil, /backdrop-filter:blur\(6px\)/);
   assert.match(veil, /background:rgba\(15,17,21,\.5\)/);
@@ -135,15 +136,15 @@ test("a service whose test passes is the one in use from then on, in a window th
     { state: "connected" },
     {
       services: [
-        { name: "sample", label: "Sample", loads: true, current: true, idle: true },
+        { name: "other", label: "Other CRM", loads: true, current: true },
         { name: "fixture", label: "Fixture CRM", loads: true, current: false }
       ]
     }
   );
-  assert.match(el(doc, '[data-ck-service="sample"]').textContent, /In use/);
+  assert.match(el(doc, '[data-ck-service="other"]').textContent, /In use/);
   el(doc, ".ck-test").click();
   await wait();
-  assert.doesNotMatch(el(doc, '[data-ck-service="sample"]').textContent, /In use/);
+  assert.doesNotMatch(el(doc, '[data-ck-service="other"]').textContent, /In use/);
   assert.match(el(doc, '[data-ck-service="fixture"]').textContent, /In use/);
 });
 
@@ -153,7 +154,7 @@ test("on the sample in use there is nothing to connect: the window points at the
   const { doc } = await render(REFUSED, { state: { state: "connected" }, services: [sample, real] });
   assert.equal(doc.querySelector(".ck-test"), null);
   assert.match(el(doc, ".ck-card").textContent, /Pick a service above to connect your own\./);
-  assert.equal(el(doc, ".ck-state").textContent, "", "the list says it is in use");
+  assert.equal(doc.querySelectorAll("[data-ck-service]").length, 1, "the sample is not one to pick");
   const alone = await render(REFUSED, { services: [sample, { ...real, loads: false }] });
   assert.ok(alone.doc.querySelector(".ck-test"), "with nothing else to pick the button stays");
 });
@@ -387,11 +388,28 @@ test("an off service in use still says what it does", async () => {
   assert.match(el(doc, ".ck-card").textContent, /The app sends no email\./);
 });
 
-test('one service and "off" is no choice: no list of services', async () => {
-  const off = { name: "off", label: "Off", loads: true, current: true, idle: true };
-  const real = { name: "fixture", label: "The only one", loads: true, current: false };
+test("the list holds the services to choose from: no sample, no off, and no list for one alone", async () => {
+  const off = { name: "off", label: "Off", loads: true, current: false, idle: true };
+  const real = { name: "fixture", label: "The only one", loads: true, current: true };
   const one = await render({}, { services: [off, real] });
   assert.equal(one.doc.querySelectorAll("[data-ck-service]").length, 0);
-  const two = await render({}, { services: [off, real, { ...real, name: "second" }] });
-  assert.equal(two.doc.querySelectorAll("[data-ck-service]").length, 3);
+  const two = await render({}, { services: [off, real, { ...real, name: "second", current: false }] });
+  assert.equal(two.doc.querySelectorAll("[data-ck-service]").length, 2);
+});
+
+test("each service of the list shows its logo, or its first letter", async () => {
+  const one = { name: "fixture", label: "Mine", loads: true, current: true };
+  const logo = { box: "0 0 9 9", paths: [["#123456", "M0 0h9"]] };
+  const { doc } = await render(
+    {},
+    {
+      services: [
+        { ...one, logo },
+        { ...one, name: "second", label: "Second" }
+      ]
+    }
+  );
+  assert.equal(doc.querySelector('[data-ck-service="fixture"] path')?.getAttribute("fill"), "#123456");
+  assert.equal(el(doc, '[data-ck-service="second"] .ck-letter').textContent, "S");
+  assert.equal(el(doc, '[data-ck-service="second"] .ck-letter').getAttribute("aria-hidden"), "true");
 });

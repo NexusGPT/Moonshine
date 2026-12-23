@@ -87,7 +87,7 @@ import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorRow, partName } from "./connector-row.ts";
+import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -387,8 +387,9 @@ export function start() {
     const PHONE = () => !!(typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches);
     /* on a phone the history is below the connectors: the top bar's button goes to it */
     document.addEventListener("click", e => {
-      if (!(e.target instanceof Element && e.target.closest("[data-cx-history]"))) return;
-      const h = document.querySelector("#o01cx-hist");
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest("[data-cx-test]")) return void testAll(APP);
+      const h = e.target.closest("[data-cx-history]") && document.querySelector("#o01cx-hist");
       if (h instanceof HTMLElement) {
         h.scrollIntoView({ block: "nearest" });
         h.focus();
@@ -934,7 +935,10 @@ export function start() {
         says: N.says[keyOf(c)],
         reason: safeMsg,
         when,
-        below: c.kind === "crm" && c.state === "connected" && (c.can || []).includes("test") ? copyBlock(K) : ""
+        below:
+          c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test")
+            ? copyBlock(K)
+            : ""
       });
     function copyBlock(K: App) {
       /* the counts of the last copy are asked once when the row first shows */
@@ -1020,17 +1024,15 @@ export function start() {
     function right(K: App, cards: Card[]) {
       const ev = events(cards),
         sel = N.ev != null ? ev[N.ev] : null;
+      if (!ev.length) return ""; /* nothing was tested yet: nothing to tell */
       return `<div class="o01cx-right">
-      <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${heat(K, cards)}${ev.length ? ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("") : `<p class="o01cx-none">No test yet. Test all runs one test per connector.</p>`}
+      <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${heat(K, cards)}${ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("")}
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.label || sel.c.name)}</small></aside>` : ""}</section></div>`;
     }
     function page(K: App) {
       if (!N.cards)
         return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
-      const cards = cardsNow(),
-        ok = cards.filter(c => c.state === "connected"),
-        attn = cards.filter(c => !ok.includes(c) && c.state !== "switched off"),
-        off = cards.filter(c => c.state === "switched off");
+      const cards = cardsNow();
       const tabs = `<div class="o01cx-tabs" role="tablist" aria-label="Connections">${[
         ["connectors", "Connectors", "plug"],
         ["team", "Team", "users-round"]
@@ -1046,13 +1048,11 @@ export function start() {
       }
       return `<div class="o01cx">
       <div class="o01cx-head">${tabs}<span class="o01cx-sp"></span>
-        <button class="o01cx-btn pri" data-cx-all data-phone-main ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
+        <button class="o01cx-btn" data-cx-all ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       <div class="o01cx-cols"><div class="o01cx-left">
         ${meBlock(K)}
-        ${attn.length ? `<section class="o01cx-card"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => row(K, c)).join("")}</section>` : ""}
-        <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
-        ${off.length ? `<section class="o01cx-card"><div class="o01cx-lab">Switched off <span class="o01cx-n">${off.length}</span></div>${off.map(c => row(K, c)).join("")}</section>` : ""}
+        ${connectorGroups(K, cards, c => row(K, c))}
       </div>${right(K, cards)}</div></div>`;
     }
 
@@ -1062,10 +1062,10 @@ export function start() {
       nav: "o01-connections",
       states: [["loaded", "Loaded"]],
       crumbs: () => `<b>Connections</b>`,
-      /* on a phone "Test all" is the top bar's main action (data-phone-main) and History is in its "more actions" sheet */
+      /* on a phone "Test all" and History are in the top bar's "more actions" sheet */
       acts: (K: App) =>
         PHONE() && N.cards && N.tab !== "team"
-          ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>`
+          ? `<button class="btn" data-cx-test>${K.ic("play")}<span class="lbl">Test all</span></button>${events(cardsNow()).length ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>` : ""}`
           : "",
       html(K: App) {
         if (N.stale) setTimeout(readAgain);

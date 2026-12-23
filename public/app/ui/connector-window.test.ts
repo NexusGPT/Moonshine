@@ -72,7 +72,7 @@ test("the window opens on the service in use, with the others beside it; connect
   const w = await opened();
   try {
     assert.equal(w.title(), "Connect Folio");
-    assert.equal(w.doc.querySelectorAll("[data-ck-service]").length, 3);
+    assert.equal(w.doc.querySelectorAll("[data-ck-service]").length, 2, "the sample is not one to pick");
     w.type("invented-key-0001");
     await w.press(".ck-test");
     assert.deepEqual(w.posts, [
@@ -261,7 +261,11 @@ test("on the sample or an off service, the only real one opens at once", async (
   const several = { ...CRMS, current: "sample", file: "sample" };
   const s = await opened({ name: "sample", last4: null }, { choices: several, leave: null });
   try {
-    assert.ok(s.doc.querySelector('[data-ck-service="sample"][aria-pressed="true"]'), "several: the person picks");
+    assert.equal(
+      s.doc.querySelectorAll('[data-ck-service][aria-pressed="false"]').length,
+      2,
+      "several: the person picks"
+    );
   } finally {
     s.restore();
   }

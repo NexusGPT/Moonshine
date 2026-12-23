@@ -18,13 +18,16 @@ export default function mount(kit, ctx) {
         label: "API address",
         type: "text",
         placeholder: "api1.unipile.com:13111",
-        help: { words: "Unipile's dashboard shows it as the DSN.", url: "https://dashboard.unipile.com" }
+        help: {
+          words: "Both are in your Unipile dashboard: the address is called DSN, the token is under Access Tokens.",
+          url: "https://dashboard.unipile.com",
+          action: "Open my Unipile dashboard"
+        }
       },
       {
         name: "key",
         label: "Access token",
-        type: "secret",
-        help: { words: "Made in the dashboard, under Access Tokens. It is shown once." }
+        type: "secret"
       }
     ],
     { last4: ctx.state.last4 }

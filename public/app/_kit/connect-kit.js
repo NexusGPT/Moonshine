@@ -26,7 +26,7 @@
  * @typedef {{ [prop: string]: string }} Style
  * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
  * @typedef {{ colour?: string }} Brand
- * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean,
+ * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean, logo?: Logo,
  *   keyed?: boolean }} Service
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowHelp} Help
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowLogo} Logo
@@ -62,7 +62,7 @@
   const /** @type {{ [key: string]: string }} */ STATE_WORDS = {
       connected: "Connected",
       failed: "Not connected",
-      "not-connected": "Not connected yet",
+      "not-connected": "" /* the Connect button says it */,
       testing: "Testing…"
     };
 
@@ -85,6 +85,9 @@
     }
     return svg;
   };
+
+  const letter = (/** @type {string} */ label) =>
+    el("i", { class: "ck-letter", "aria-hidden": "true", text: label.slice(0, 1) });
 
   /** What to do first at the service, above its box, with the page to do it on. @param {Help | undefined} help */
   const firstOf = help =>
@@ -132,12 +135,13 @@
     /** @type {HTMLElement | null} */
     let list = null;
     function services() {
-      /* one service and "off" is no choice: "Stop using it" switches it off */
-      if (others.length < 2 || (ctx.name !== "off" && others.filter(s => s.name !== "off").length < 2)) return null;
+      /* a sample or "off" is left with "Stop using it", never picked; one service alone is no choice */
+      const real = others.filter(s => !s.idle);
+      if (real.length < (mine?.idle ? 1 : 2)) return null;
       return el(
         "div",
         { class: "ck-services", role: "group", "aria-label": "Service" },
-        ...others.map(s => {
+        ...real.map(s => {
           const b = button(
             { class: "ck-service", "data-ck-service": s.name, "aria-pressed": String(s.name === ctx.name) },
             () => {
@@ -145,7 +149,7 @@
             }
           );
           b.disabled = !s.loads;
-          b.append(el("span", { text: s.label }));
+          b.append(s.logo ? logoOf(s.logo) : letter(s.label), el("span", { text: s.label }));
           const note = !s.loads ? "needs setting up on the server" : s.current ? "In use" : "";
           if (note) b.append(" ", el("small", { text: note }));
           return b;
@@ -264,6 +268,7 @@
       const wrap = el(
         "div",
         { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
+        firstOf(help),
         el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: label || "Key" }), input),
         last4 ? el("small", { class: "ck-last4", text: "Kept key ends in " + String(last4).slice(-4) }) : null,
         helpOf(help)
@@ -334,8 +339,7 @@
     /** @param {() => Promise<unknown>} onTest */
     function testButton(onTest) {
       if (resting) return { el: el("p", { text: "Pick a service above to connect your own." }) };
-      const rest = mine?.idle && !mine.current ? "Use this" : "Connect";
-      const b = el("button", { class: "ck-test", type: "button", text: rest });
+      const b = el("button", { class: "ck-test", type: "button", text: "Connect" });
       const row = el("div", { class: "ck-actions", style: { display: "flex", gap: "8px" } }, b);
       b.addEventListener("click", async () => {
         b.disabled = true;
@@ -345,7 +349,7 @@
           await onTest();
         } finally {
           b.disabled = false;
-          b.textContent = last.failed ? "Try again" : rest;
+          b.textContent = last.failed ? "Try again" : "Connect";
           if (last.failed && row.children.length < 2)
             row.append(button({ class: "ck-plain", "data-ck-cancel": "", text: "Cancel" }, () => shut()));
         }
@@ -365,7 +369,7 @@
         if (s === "missing") n.textContent = w || "";
         else if (s === "failed")
           n.textContent = `${STATE_WORDS.failed}: ${reason(w || "the test failed")}.${last.trial ? " Nothing has changed." : ""}`;
-        else n.textContent = w ? `${STATE_WORDS[s] || s}: ${w}` : STATE_WORDS[s] || s;
+        else n.textContent = w ? `${STATE_WORDS[s] || s}: ${w}` : (STATE_WORDS[s] ?? s);
       };
       if (!resting || state === "missing")
         set(state || "not-connected", words ?? (state === "failed" ? ctx.state?.reason || undefined : undefined));
