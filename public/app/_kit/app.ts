@@ -159,7 +159,7 @@ export function start() {
         })
         .join("")}</span>`;
     const ring = (p: Person | Pick<Person, "score">, s = 34) =>
-      `<span class="ring" style="--s:${s}px;--v:${p.score}"><b>${p.score}</b></span>`;
+      `<span class="ring" style="--s:${s}px;--v:${p.score ?? 0}"${p.score == null ? ` data-tip="No score yet"` : ""}><b>${p.score ?? "–"}</b></span>`;
     const first = (p: Person) => p.short.split(" ")[0];
     const idx = (p: Person) => P.indexOf(p);
 

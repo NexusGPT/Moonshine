@@ -1329,9 +1329,9 @@ export function start() {
       return r.sure * r.v + (1 - r.sure) * n;
     };
     const pts = (p: Person, c: Criterion, w = SS.w, n = SS.neutral) => (w[c.id] * cnts(p, c, n)) / 10;
-    /* null (no score) until the AI has read the person */
+    /* null (no score) until the AI has read the person, and while there is no criterion to read */
     const score = (p: Person, w = SS.w, n = SS.neutral) => {
-      if (crit.some(c => !verdict(p, c))) return null;
+      if (!crit.length || crit.some(c => !verdict(p, c))) return null;
       const all = scored.reduce((a, c) => a + (w[c.id] || 0), 0);
       return all ? Math.round((scored.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / all) : 0;
     };

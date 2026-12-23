@@ -76,7 +76,6 @@ export type InboxEntry = {
   snooze?: string | null;
   archived?: boolean;
   need?: number | null;
-  added?: boolean;
   person?: number | null;
   replies?: InboxReply[];
   who?: string | null;
@@ -128,6 +127,7 @@ export type InboxState = {
   sending?: boolean;
 };
 import { AppStore } from "./store.ts";
+import { saidOf } from "./verdicts.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
 import { O01CLOCK, O01LOGO } from "./data.ts";
@@ -193,7 +193,6 @@ export function start() {
       not_stated: ["warn", "circle-help"],
       not_met: ["bad", "x"]
     };
-    const pc = (v: number) => Math.round(v * 100);
     const from = (ch: string) => (CH[ch][2] === "li" ? "network" : "email");
     const dry = (ch: string) =>
       linked().includes(from(ch))
@@ -645,7 +644,7 @@ export function start() {
       if (/^\d{4}-\d\d-\d\dT/.test(a)) return Date.parse(a);
       const y = new Date().getFullYear(),
         t = Date.parse(`${m.day || ""} ${y} ${a}`);
-      return t > Date.now() ? Date.parse(`${m.day || ""} ${y - 1} ${a}`) : t;
+      return t > Date.now() + 864e5 ? Date.parse(`${m.day || ""} ${y - 1} ${a}`) : t;
     };
     const dayLabel = (ms: number, d?: string) => {
       if (!Number.isFinite(ms)) return d || "";
@@ -705,6 +704,8 @@ export function start() {
         .catch(e => console.info("[app inbox] the conversations of the app: " + ((e && e.message) || e)));
       return SRV.items;
     };
+    /* the AI read a person: an open Inbox shows the score */
+    window.addEventListener("app:readings", () => document.body.dataset.cur === "o01-inbox" && APP?.redraw());
     function stored(K: App, X: Needs) {
       const D: InboxDoc = AppStore.get("x.inbox", () => ({ c: {} }), 1),
         E = D && D.c && typeof D.c === "object" ? D.c : {};
@@ -881,7 +882,6 @@ export function start() {
                 snooze: null,
                 archived: false,
                 need: t.need ? t.need.i : null,
-                added: false,
                 person: K.idx(K.P[t.p]),
                 replies: []
               }
@@ -917,7 +917,6 @@ export function start() {
           snooze: null,
           archived: false,
           need: t.need ? t.need.i : null,
-          added: false,
           person: null,
           replies: []
         })
@@ -1552,9 +1551,9 @@ export function start() {
       const chip = Q.prof
         ? ""
         : n
-          ? `<button class="o01ib-nc" data-s-prof data-tip="Open the profile">${LG(K, n, "xs")}<span>${K.esc(n.need)}</span>${real ? `<b class="num">${p.score}</b>` : ""}</button>`
+          ? `<button class="o01ib-nc" data-s-prof data-tip="Open the profile">${LG(K, n, "xs")}<span>${K.esc(n.need)}</span>${real && p.score != null ? `<b class="num">${p.score}</b>` : ""}</button>`
           : (k =>
-              `<button class="o01ib-nc no" data-s-prof data-tip="Open the profile">${k ? `<span>No need on this thread</span><em>in ${k} need${k > 1 ? "s" : ""}</em>` : `<span>Not in a need</span>${prop ? `<em>could fit ${K.esc(prop.need)}</em><b class="num">${p.score}</b>` : ""}`}</button>`)(
+              `<button class="o01ib-nc no" data-s-prof data-tip="Open the profile">${k ? `<span>No need on this thread</span><em>in ${k} need${k > 1 ? "s" : ""}</em>` : `<span>Not in a need</span>${prop ? `<em>could fit ${K.esc(prop.need)}</em>${p.score == null ? "" : `<b class="num">${p.score}</b>`}` : ""}`}</button>`)(
               pneeds(K, p).length
             );
       const others = threadsOf(t.p).filter((x: Thread) => x.id !== t.id),
@@ -1658,7 +1657,6 @@ export function start() {
           snooze: null,
           archived: false,
           need: n.need,
-          added: false,
           person: null,
           replies: []
         };
@@ -1775,13 +1773,15 @@ export function start() {
       });
       const crit = !real
         ? `<p class="muted o01ib-pm">${K.esc(APPBRAND.name)} reads this person against the need once its criteria are set.</p>`
-        : `<div class="o01ib-crs">${M.crit
-            .map(cr => {
-              const r = M.read(p, cr),
-                v = EV[r.status] || EV.not_stated;
-              return `<div class="o01ib-cr"><span class="o01mk t-${v[0]}">${K.ic(v[1])}</span><span class="t" data-tip="${K.esc(r.ev)}">${K.esc(cr.name)}</span><b class="num">${cr.must ? (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes") : r.v + "/10"}</b>${r.computed ? "" : `<em class="num" data-tip="How sure ${K.esc(APPBRAND.name)} is of this reading">${pc(r.sure)}%</em>`}</div>`;
-            })
-            .join("")}</div>`;
+        : p.score == null && M.crit.length
+          ? `<p class="muted o01ib-pm">${K.esc(M.read(p, M.crit[0]).ev)}</p>`
+          : `<div class="o01ib-crs">${M.crit
+              .map(cr => {
+                const r = M.read(p, cr),
+                  v = EV[r.status] || EV.not_stated;
+                return `<div class="o01ib-cr"><span class="o01mk t-${v[0]}">${K.ic(v[1])}</span><span class="t" data-tip="${K.esc(r.ev)}">${K.esc(cr.name)}</span><b class="num">${saidOf(r)}</b></div>`;
+              })
+              .join("")}</div>`;
       const sec = (id: string, title: string, body: string) =>
         `<h3 class="o01ib-ph"><button data-s-sec="${id}" aria-expanded="${!!Q.sec[id]}">${K.ic(Q.sec[id] ? "chevron-down" : "chevron-right")}<span>${title}</span></button></h3>${Q.sec[id] ? body : ""}`;
       const fact = (ic: string, k: string, v: string) =>
@@ -1802,7 +1802,7 @@ export function start() {
             .join("")}</div>`
         : "";
       const needBlock = n
-        ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3><div class="o01ib-nd"><button class="o01ib-nh" data-s-crit aria-expanded="${Q.crit}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(APPWORDS.stageOf(K.stage(p)))}${c.added ? " · added today" : ""}</small></span>${cPill(K, n)}${real ? K.ring(p, 38) : ""}${K.ic(Q.crit ? "chevron-down" : "chevron-right")}</button>${Q.crit ? crit : ""}</div>${alsoRows}`
+        ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3><div class="o01ib-nd"><button class="o01ib-nh" data-s-crit aria-expanded="${Q.crit}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(APPWORDS.stages[pms.find(m => m.n === n.i)?.s ?? -1] ?? APPWORDS.stageOf(K.stage(p)))}</small></span>${cPill(K, n)}${real ? X.ringOf(p, 38, n) : ""}${K.ic(Q.crit ? "chevron-down" : "chevron-right")}</button>${Q.crit ? crit : ""}</div>${alsoRows}`
         : also.length
           ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3>${alsoRows}<p class="muted o01ib-pm">This thread is not attached to a need yet.</p><div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div>`
           : `<h3 class="o01ib-ph">${prop ? "Not in a need yet. Could fit" : "Not in a need yet"}</h3>${
@@ -1811,7 +1811,7 @@ export function start() {
           <div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button><button class="btn sm" data-s-decline ${c.status === "declined" ? "disabled" : ""}>${K.ic("x")}Not now</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div></div>`
                 : `<p class="muted o01ib-pm">${c.status === "declined" ? "Not now." : "Add this person to a need to read the profile against its criteria."}</p>`
             }`;
-      return `<aside class="card o01ib-pp ${Q.slide ? "in" : ""}" aria-label="Profile of ${K.esc(p.short)}"><header>${K.av(p, 44)}<span class="tt"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small><small class="pl">${K.ic("map-pin")}${K.esc(K.city(p))} · ${p.years_total} years</small></span>
+      return `<aside class="card o01ib-pp ${Q.slide ? "in" : ""}" aria-label="Profile of ${K.esc(p.short)}"><header>${K.av(p, 44)}<span class="tt"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small><small class="pl">${K.ic("map-pin")}${K.esc(K.city(p))}${p.years_total == null ? "" : ` · ${p.years_total} years`}</small></span>
         <button class="btn icon sm" data-peek="${K.idx(p)}" data-tip="Open the full profile" aria-label="Open the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-prof data-tip="Close  Esc" aria-label="Close the profile">${K.ic("x")}</button></header>
       <div class="o01ib-pb">${needBlock}
         ${sec(
@@ -1826,7 +1826,7 @@ export function start() {
               ""
             )}<button class="o01ib-nt" data-s-nt="${t.p}">${K.ic("plus")}<span>New thread with ${K.esc(K.first(p))}</span></button></div>`
         )}
-        ${sec("det", "Details", `${fact("briefcase", "Current role", K.esc(p.current))}${fact("clock", "Experience", `${p.years_total} years`)}${fact("map-pin", "Location", K.esc(K.city(p)))}${fact("languages", "Languages", (p.languages || []).map(l => K.esc(l.name)).join(", "))}${fact("graduation-cap", "Studies", K.esc([ed.school, ed.degree, ed.field].filter(Boolean).join(", ")))}`)}
+        ${sec("det", "Details", `${fact("languages", "Languages", (p.languages || []).map(l => K.esc(l.name)).join(", "))}${fact("graduation-cap", "Studies", K.esc([ed.school, ed.degree, ed.field].filter(Boolean).join(", ")))}`)}
         ${sec("next", "Next step", `<div class="o01ib-nxs"><span class="t"><b>${K.esc(t.next[0])}</b><small>${K.esc(t.next[1])}</small></span><span class="pill t-${t.next[2] === "Today" ? "warn" : "mute"}">${K.esc(t.next[2])}</span></div>`)}
         ${before.length ? sec("hist", "Contacted by the firm", `<div class="o01ib-bf">${before.map(b => `<div><span class="o01ib-wa ${b.by === ME ? "w-me" : "w-col"}" aria-hidden="true">${K.esc(ini(b.by === ME ? meName(K) : bN(K, b.by)))}</span><b>${b.by === ME ? "You" : K.esc(bN(K, b.by))}</b><small>${K.esc(b.d)}${b.via ? " · " + K.esc(b.via) : ""}</small></div>`).join("")}</div>`) : ""}
       </div>
@@ -2645,7 +2645,6 @@ export function start() {
       /* an application added to a need is handled: it no longer waits on anyone (the person is in the need; nothing is sent) */
       const c = C(t);
       c.need = Q.pick;
-      c.added = true;
       if (c.own == null) c.own = ME;
       if (t.kind && c.status === "waiting") c.status = "answered";
       ensurePerson(K, t);

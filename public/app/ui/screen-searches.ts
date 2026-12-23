@@ -4968,7 +4968,7 @@ export function start() {
           .map(c => {
             const r = MD.read(p, c),
               v = EV[r.status] || EV.not_stated;
-            return `<div class="o01cr" data-reading><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? yn(r) : r.v + "/10"}</span><span class="o01sure">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${MD.S.w[c.id]}%">+${MD.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
+            return `<div class="o01cr" data-reading><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01sure">${saidOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${MD.S.w[c.id]}%">+${MD.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`;
           })
           .join("")}
         <div class="o01sr-pv ${fresh ? "o01sr-pvin" : ""}" data-pv="${K.esc(p.id)}">${panelBlocks(K, S, p)}</div></div>

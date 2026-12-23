@@ -15,6 +15,7 @@ const roster = read("sample/roster.json").people;
 const search = read("connectors/people-search/sample/people.json").people;
 const data = read("sample/state/data.json").d;
 const found = read("sample/state/x.found.0.json").d;
+const added = read("sample/state/x.needs.json").d[0].added;
 const crm = read("connectors/crm/sample/data/people.json").people;
 const copy = readFileSync(path.join(ROOT, "public/app/ui/copy-sample.ts"), "utf8");
 
@@ -80,6 +81,11 @@ test("what the AI found on each person agrees with their own profile, and gives 
     const points = POINTS[status.c3] * w.c3 + POINTS[status.c5] * w.c5;
     assert.equal(p.score, Math.round(points / 10), `${p.name}: the score`);
     assert.equal(found[p.id].person.score, p.score);
+    assert.equal(
+      added.find((a: { id: string }) => a.id === `id:${p.id}`).sc,
+      p.score,
+      `${p.name}: the score in the need`
+    );
     if (status.c1 !== "not_met" && status.c2 !== "not_met") passes.push(p.name);
   }
   assert.deepEqual(passes, ["Ysolde Vantreck", "Corwin Halbeck", "Tobiah Quellmar", "Elric Mavendor"]);

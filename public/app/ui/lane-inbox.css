@@ -886,13 +886,6 @@ button.o01ib-nh {
   font-weight: 600;
   color: var(--ink);
 }
-.o01ib-cr em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--faint);
-  min-width: 34px;
-  text-align: right;
-}
 .o01ib-pm {
   margin: 0;
   padding: 2px 0 10px;

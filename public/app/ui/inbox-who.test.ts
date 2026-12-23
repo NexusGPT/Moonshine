@@ -18,6 +18,7 @@ function inbox(
   needs: { need: string; client: string; i: number }[] = []
 ) {
   const win: { [name: string]: unknown; O01INBOX?: Inbox } = {
+    addEventListener() {},
     O01: () => ({ real: true, needs }),
     O01LOGO: () => "",
     O01CLOCK: { todayIn: () => "10:00" },
