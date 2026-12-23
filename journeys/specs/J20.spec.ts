@@ -5,7 +5,7 @@
    Red first today: J20#1, "J20: expected: the filter opens" (no person is signed in; the People page draws no row of the planted people).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J20#1  the six tiles are "people in Moonshine", "Sources", "Furthest step", "CRM", "duplicates", "Removed" (screen-people.ts:603 and the page); the quick filter reads "Need", not "Needs".
+     J20#1  the six tiles are "people", "Sources", "Furthest step", "CRM", "duplicates", "Removed" (screen-people.ts:603 and the page); the quick filter reads "Need", not "Needs".
      J20#2  People has the quick filters CRM state, Skills, Location, Owner, Need (data-t-menu="qf:...") and no "Client" one: the row's second chip has no entry today.
      J20#4  the view tabs are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted: there is no "By need" tab.
      J20#7  the bulk bar draws Add to a need, Add to a sequence, Add to the CRM, Remove (screen-people.ts:585) and "Export CSV" (screen-table.ts:212).
@@ -18,12 +18,11 @@
 import { test, expect, step } from "../lib/journey.ts";
 import { readFileSync } from "node:fs";
 import { dropFoundDocs } from "../lib/plant-j20.ts";
-import { productName } from "../lib/product-name.ts";
 
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
-  tilePeople: ["text", "people in " + productName(), "screen-people.ts:357|in Moonshine", "people", true],
+  tilePeople: ["css", ".o01pp-k:has([data-pp-total])", "screen-people.ts|data-pp-total", "people", true],
   tileDup: ["css", '[data-pp-open="dup"]', "screen-people.ts:603|data-pp-open", "people", true],
   tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.ts:603|data-pp-open", "people", true],
   tileFurthest: ["text", "Furthest step", "screen-people.ts:145|Furthest step", "people", true],

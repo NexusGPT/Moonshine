@@ -687,8 +687,8 @@ export function start() {
           ? ""
           : `<section class="card o01tm-ks">
         ${tile("o01tm-w", "send", sends, "Sends this week", `<span class="o01tm-ku">all accounts ${SMP}</span>`, bars(K, wk, "o01tm-kpi"))}
-        ${tile("", "reply", rep, "Replies", `<span class="o01tm-ku">open needs of the team</span>`)}
-        ${tile("", "video", itv, "Interviews", tgt ? `<span class="o01tm-ku">of ${tgt}, the team's weekly target</span>` : `<span class="o01tm-ku">open needs of the team</span>`, tgt ? `<span class="o01tm-gauge"><u style="width:${Math.round((itv / tgt) * 100)}%"></u></span>` : "")}
+        ${tile("", "reply", rep, "Replies", "")}
+        ${tile("", "video", itv, "Interviews", tgt ? `<span class="o01tm-ku">of ${tgt}, the team's weekly target</span>` : "", tgt ? `<span class="o01tm-gauge"><u style="width:${Math.round((itv / tgt) * 100)}%"></u></span>` : "")}
         ${tile(bad ? "o01tm-warn" : "", "plug", `${seat - bad}<small>/${seat}</small>`, "Accounts connected", bad ? `<span class="o01tm-ku o01tm-bad">${bad} to fix</span>` : `<span class="o01tm-ku">all fine</span>`)}
         ${tile("", "shield-x", ro, "Ruled out this week", `<span class="o01tm-ku">at a client of the agency</span>`, "")}
       </section>`
@@ -727,7 +727,7 @@ export function start() {
       return `${signedIn() && TL() ? TL().codeBox(K) : ""}<section class="card o01tm-tw"><div class="o01tm-tb">
         <div class="o01tm-tr o01tm-th"><span>Member</span><span>Role</span><span>Needs</span><span>Accounts</span><span>Sends this week ${SMP}</span><span class="r">Replies</span><span>Interviews</span><span>Last active</span></div>
         ${ms.map(row).join("")}${firstColleague(K, ms)}${signedIn() ? "" : DOC.invites.map((v, j) => `<div class="o01tm-tr o01tm-pr"><span class="tile sm t-soft">${K.ic("mail")}</span><span class="t"><b>${K.esc(v.mail)}</b><small>Invited as ${K.esc(W.roleOf(v.role))} · Not sent: dry run</small></span><span class="sp"></span><button class="btn xs" data-s-drop="${j}">Remove</button><button class="btn xs pri" data-s-add="${j}">${K.ic("user-plus")}Add to the team</button></div>`).join("")}</div>
-        <footer class="o01tm-tf"><span class="muted">${K.ic("info")}A member's accounts send only inside the rules of contact of the team.</span><span class="sp"></span><a class="lnk" data-s-tab="rules">See the rules${K.ic("arrow-right")}</a></footer></section>`;
+        <footer class="o01tm-tf"><span class="muted">${K.ic("info")}A member's accounts send only inside the rules of contact of the team.</span></footer></section>`;
     }
     function accBlock(K: App, m: MemberRow) {
       return (
@@ -877,9 +877,9 @@ export function start() {
       const rows = LIMS.map(([k, acc, ic, l]) => {
         const mx = L[k],
           who = seat(acc),
-          top = Math.max(...who.map(m => m.today[k]), 1),
+          top = Math.max(...who.map(m => m.today[k]), 0),
           at = who.filter(m => m.today[k] >= mx);
-        return `<div class="o01tm-lr"><span class="o01tm-li">${K.ic(ic)}</span><span class="t"><b>${l}</b><small>${acc}</small></span>
+        return `<div class="o01tm-lr"><span class="o01tm-li">${K.ic(ic)}</span><span class="t"><b>${l}</b>${acc === APPSERVICE.networkHead ? `<small>${acc}</small>` : ""}</span>
         <span class="o01tm-cols" data-tip="Sends of each member today against the limit">${who.map(m => `<span class="o01tm-col ${m.today[k] >= mx ? "o01tm-over" : ""}" data-tip="${K.esc(m.b.n)}: ${m.today[k]} of ${mx} today"><i style="--h:${Math.max(4, Math.min(100, Math.round((m.today[k] / mx) * 100)))}%"></i><small>${K.esc(m.b.i)}</small></span>`).join("")}</span>
         <span class="o01tm-busy"><b class="num">${top}</b><small>most today</small></span>
         ${ed ? `<span class="o01tm-step"><button data-s-lim="${k}" data-d="-5" data-tip="5 less">${K.ic("minus")}</button><b class="num" data-s-limv="${k}">${mx}</b><button data-s-lim="${k}" data-d="5" data-tip="5 more">${K.ic("plus")}</button></span>` : `<span class="o01tm-lv"><b class="num">${mx}</b><small>a day</small></span>`}</div>`;
@@ -1131,9 +1131,10 @@ export function start() {
       crumbs: (K: App) => `<b>Team</b>${signedIn() ? "" : `<span class="cnote">${K.esc(K.T.name)}</span>`}`,
       acts: (K: App) => {
         const st = serverTeam();
-        return signedIn() && !(st && st.viewer.role === "partner" && st.viewer.canEdit)
+        /* a team of one invites from its own line in the list */
+        return signedIn() && (members(K).length < 2 || !(st && st.viewer.role === "partner" && st.viewer.canEdit))
           ? ""
-          : `<button class="btn" data-setstate="rules">${K.ic("shield-check")}<span class="lbl">Rules of contact</span></button><button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`;
+          : `<button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`;
       },
       html(K: App, st) {
         KK = K;

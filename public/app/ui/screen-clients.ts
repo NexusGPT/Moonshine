@@ -570,7 +570,7 @@ export function start() {
               .map(k => `<span><i style="background:${SEG[k]}"></i>${WORD[k]}<b class="num">${fmt(s.lv[k])}</b></span>`)
               .join("")}</div>`;
       return `<section class="o01cls-strip">
-      <div class="card o01pp-k" data-cls-tile="total"><span class="tile sm t-ink">${K.ic("building-2")}</span><div class="o01pp-t"><b class="num">${fmt(n)}</b><small>clients in ${K.esc(APPBRAND.name)}</small></div></div>
+      <div class="card o01pp-k" data-cls-tile="total"><span class="tile sm t-ink">${K.ic("building-2")}</span><div class="o01pp-t"><b class="num">${fmt(n)}</b><small>clients</small></div></div>
       <div class="card o01pp-k w o01pp-hide" data-cls-tile="rel">${rel}</div>
       <div class="card o01pp-k w o01pp-hide" data-cls-tile="open"><div class="o01pp-kh"><b>Open needs</b><small>${e || !s.open ? (e ? "none yet" : "none") : "in " + plural(s.openC, "client")}</small></div><div class="o01cls-big"><b class="num">${fmt(e ? 0 : s.open)}</b><small>${!e && s.only ? fmt(s.only) + " in the CRM only" : ""}</small></div></div>
       <div class="card o01pp-k o01pp-hide" data-cls-tile="crm">${crmTile(K)}</div>
@@ -1400,7 +1400,7 @@ export function start() {
       crumbs: () => `<b>Clients</b>`,
       /* a phone (a window of 760 px or less) shows no export */
       acts: (K: App) =>
-        `${matchMedia("(max-width:760px)").matches ? "" : `<button class="btn" data-cls-export>${K.ic("download")}<span class="lbl">Export</span></button>`}<button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,
+        `<button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,
       html(K: App, st0) {
         const st = st0 || "loaded";
         if (st !== Q.last) {
@@ -1649,16 +1649,9 @@ export function start() {
       document.addEventListener(
         "click",
         e => {
-          const b = near(e, "[data-cls-export],[data-cls-newneed]");
+          const b = near(e, "[data-cls-newneed]");
           if (!b || !one(document, ".o01cls-page")) return;
           const K = APP;
-          if (b.hasAttribute("data-cls-export")) {
-            e.stopPropagation();
-            T.state.menu = T.state.menu === "export" ? null : "export";
-            T.state._pn = T.state.menu ? 1 : 0;
-            again(K);
-            return;
-          }
           e.stopPropagation();
           shared.O01NNPICK = b.dataset.clsNewneed ? { client: String(b.dataset.clsNewneed) } : null;
           K.go("o01-newneed");

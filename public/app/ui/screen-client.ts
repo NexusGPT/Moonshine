@@ -616,7 +616,7 @@ export function start() {
       const tags = cl
         ? `${since(cl.since) ? `<span class="pill t-good" data-tip="The day the client entered the CRM">In the CRM since ${since(cl.since)}</span>` : ""}${cl.state && cl.state.label ? `<span class="chip sm">${esc(cl.state.label)}</span>` : ""}${cl.removedAt ? `<span class="pill t-mute">Gone from the CRM</span>` : ""}`
         : "";
-      return `<section class="card o01nt-cd o01cl2-id" data-cl2="idcard"><div class="o01nt-clh">${logo(c)}<span class="t"><b class="o01cl2-name">${esc(c.name)}</b><small>${sub ? esc(sub) : c.state === "loading" ? `<span class="o01nt-sk s" style="width:120px;display:inline-block"></span>` : "Client"}</small></span></div>
+      return `<section class="card o01nt-cd o01cl2-id" data-cl2="idcard"><div class="o01nt-clh">${logo(c)}<span class="t"><b class="o01cl2-name">${esc(c.name)}</b><small>${sub ? esc(sub) : c.state === "loading" ? `<span class="o01nt-sk s" style="width:120px;display:inline-block"></span>` : ""}</small></span></div>
       ${tags ? `<div class="o01cl2-tags">${tags}</div>` : ""}<div class="o01cl2-acts"><button class="btn pri sm" data-cl2-newneed>${ic("plus")}New need</button>${[
         ["notes", "sticky-note", "Notes"],
         ["conversations", "messages-square", "Conversations"],
@@ -894,8 +894,8 @@ export function start() {
       /* labels-two: a client named in the address and not found gets the same plain card, one line naming the client asked for */
       if (!empty)
         return card(
-          head("building-2", "Client not found", ""),
-          `<div class="o01nt-none"><span class="o">${ic("search-x")}</span><b>This client was not found</b><small>${a.unnamed ? "Pick a client from the Clients list." : `There is no client named ${nm} in the CRM.`}</small><button class="btn sm" data-go="o01-clients" data-cl2-toclients>${ic("arrow-left")}Back to Clients</button></div>`,
+          head("building-2", "This client was not found", ""),
+          `<div class="o01nt-none"><span class="o">${ic("search-x")}</span><small>${a.unnamed ? "Pick a client from the Clients list." : `There is no client named ${nm} in the CRM.`}</small><button class="btn sm" data-go="o01-clients" data-cl2-toclients>${ic("arrow-left")}Back to Clients</button></div>`,
           `data-cl2-state="missing"`
         );
       return card(

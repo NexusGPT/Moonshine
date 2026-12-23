@@ -3898,7 +3898,7 @@ export function start() {
       if (!n.client || n.client === "No client")
         return `<section class="card o01nt-cd" data-s-client><div class="o01nt-ch">${K.ic("building-2")}<b>Client and team</b><span class="sp"></span><button class="btn xs" data-s-newclient>${K.ic("plus")}New client</button></div>
       <label class="o01nt-fld">${K.ic("search")}<input data-s-cfind autocomplete="off" spellcheck="false" placeholder="Find a client"></label><div class="o01nt-cres" data-s-cres></div><div class="o01nt-none sm"><small>No client yet. Pick one, or create it here.</small></div></section>`;
-      return `<section class="card o01nt-cd" data-s-client><div class="o01nt-clh">${LG(K, n, "")}<span class="t"><b class="o01cl2-lnk" data-go="o01-client" data-arg="client=${K.esc(encodeURIComponent(n.client))}" data-tip="Open the page of the client">${K.esc(n.client)}</b><small>Client</small></span><button class="btn xs" data-s-newclient>${K.ic("plus")}New client</button></div>
+      return `<section class="card o01nt-cd" data-s-client><div class="o01nt-clh">${LG(K, n, "")}<span class="t"><b class="o01cl2-lnk" data-go="o01-client" data-arg="client=${K.esc(encodeURIComponent(n.client))}" data-tip="Open the page of the client">${K.esc(n.client)}</b></span><button class="btn xs" data-s-newclient>${K.ic("plus")}New client</button></div>
       ${clProps(K, X, n)}</section>`;
     }
     /* the lines of the card drawn again in place (both cards: Brief and Notes), the changed line fading in; nothing else of the page moves */
@@ -4472,7 +4472,7 @@ export function start() {
       const D = DOC(),
         list = noteList(n);
       const card = D
-        ? `<section class="card o01nt-cd o01nt-nc" data-s-notes><div class="o01nt-ch">${K.ic("notebook-pen")}<b>Notes</b><span class="cnt" data-s-ncount>${list.length}</span><span class="sp"></span><span class="o01nt-seg" role="group" aria-label="Which notes"><button class="${Q.nf === "client" ? "" : "on"}" data-s-nf="all">All</button><button class="${Q.nf === "client" ? "on" : ""}" data-s-nf="client">Client</button></span></div>
+        ? `<section class="card o01nt-cd o01nt-nc" data-s-notes><div class="o01nt-ch"><span class="o01nt-seg" role="group" aria-label="Which notes"><button class="${Q.nf === "client" ? "" : "on"}" data-s-nf="all">All</button><button class="${Q.nf === "client" ? "on" : ""}" data-s-nf="client">Client</button></span></div>
       <div class="o01nt-comp" data-s-comp><div class="o01nt-compi">${K.ic("pencil")}<textarea data-s-notein rows="1" placeholder="Write a note" aria-label="Write a note"></textarea><kbd class="kbd" data-tip="Add a note from anywhere on the page">⇧N</kbd></div><div class="o01nt-compf"><button class="chip sm" data-s-notecl aria-pressed="false">${K.ic("building-2")}Client</button><span class="sp"></span><button class="btn sm pri" data-s-noteadd disabled>Add note</button></div></div>
       <div data-s-nlist class="${D ? "ned ned-nlt" : ""}">${
         list
@@ -4852,8 +4852,7 @@ export function start() {
         set("notes", fmt(noteCount(nn)));
       };
       const refreshNotes = (KK: App, nn: Need) => {
-        const l = document.querySelector("[data-s-nlist]"),
-          c = document.querySelector("[data-s-ncount]");
+        const l = document.querySelector("[data-s-nlist]");
         if (!l) return;
         const list = noteList(nn);
         l.innerHTML =
@@ -4861,7 +4860,6 @@ export function start() {
             .filter(o => Q.nf !== "client" || o.tag === "Client")
             .map(o => noteHTML(KK, o, nn))
             .join("") || noNotes();
-        if (c) c.textContent = String(list.length);
         KK.icons();
       };
       /* the document: one element per need, moved into the new column on a redraw; unmounted when the need changes */

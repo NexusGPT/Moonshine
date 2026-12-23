@@ -1,9 +1,9 @@
 /* Moonshine: Connections (docs/surfaces/connections.md: layout "2 What needs you first", style "C With a map strip";
    the picked page is design/connections/index.html, style C).
    One card per connector of the settings file, from GET /api/v3/connections (cards: kind, kindWords, name, label, state, reason,
-   source, last4, testedAt, can, noAccount). A strip of tiles on top, one per kind with its state; "Needs attention" (a connector that waits
+   source, last4, testedAt, can, noAccount). "Needs attention" (a connector that waits
    for its key or failed: a full card with its key box, Test and its own Connect window); "Connected", one line per connector, a
-   click opens its card in place; "Switched off" (a connector named off); on the right "What works now", "Today" and "History" (from the cards' own last test and key).
+   click opens its card in place; "Switched off" (a connector named off); on the right "History" (from the cards' own last test and key).
    A key typed here is read from its field at the click, sent once to POST /api/v3/connections/<kind>/<name>/test and dropped: it
    is never kept in this page, never logged; a kept key shows only its last 4 characters. "Connect" opens the connector's own
    window (/connectors/<kind>/<name>/connect-window.js) in the kit's pop-up frame (public/app/_kit/connect-kit.js).
@@ -440,12 +440,14 @@ export function start() {
       return ST.flush().catch(e => console.info("[app connections] save: " + ((e && e.message) || e)));
     }
     const PHONE = () => !!(typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches);
-    /* the top bar's History (a phone) does what the page's own History does */
+    /* on a phone the history is below the connectors: the top bar's button goes to it */
     document.addEventListener("click", e => {
-      const p = e.target instanceof Element ? e.target.closest("[data-cx-px]") : null;
-      if (!(p instanceof HTMLElement)) return;
-      const b = document.querySelector(`#view [data-cx-${p.dataset.cxPx}]`);
-      if (b instanceof HTMLElement) b.click();
+      if (!(e.target instanceof Element && e.target.closest("[data-cx-history]"))) return;
+      const h = document.querySelector("#o01cx-hist");
+      if (h instanceof HTMLElement) {
+        h.scrollIntoView({ block: "nearest" });
+        h.focus();
+      }
     });
     /* the window crosses 760 px: the top bar is drawn again, with or without the phone's History */
     if (typeof window.matchMedia === "function")
@@ -982,7 +984,7 @@ export function start() {
           : again
             ? `It stopped${ME.d.stoppedAt ? " at " + when(ME.d.stoppedAt) : ""}. Sign in again to send from it.`
             : "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.";
-      return `<section class="o01cx-card" data-cx-me-card>${head}<div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>${K.esc(APPSERVICE.networkHead)}</b><small>Your own account</small></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
+      return `<section class="o01cx-card" data-cx-me-card><div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>Your ${K.esc(APPSERVICE.networkHead)} account</b></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
       <p class="o01cx-why">${K.esc(line)}</p>
       ${on ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
       ${ME.msg ? `<p class="o01cx-msg ${ME.msg.ok ? "ok" : "no"}" role="status">${K.esc(ME.msg.t)}</p>` : ""}</section>`;
@@ -1044,7 +1046,7 @@ export function start() {
       return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}${c.state === "stopped" ? " o01cx-down" : ""}" data-cx-card="${K.esc(k)}">
       ${attn ? `<div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>` : ""}
       ${reason ? `<p class="o01cx-why">${K.esc(reason)}</p>` : ""}${typer && !OFFLINE ? PICK.html(K, c.kind) : ""}
-      ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
+      ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span data-cx-waits>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
       ${
         c.state === "switched off" || PICK.waits(c.kind)
           ? ""
@@ -1069,37 +1071,14 @@ export function start() {
       ${C && C.rows && C.rows.length ? `<div class="o01cx-ct" data-cx-copy-counts>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>Read ${r}</i><i>Written ${w}</i><i>Failed ${f}</i>`).join("")}</div>` : ""}
       ${C && !C.busy && C.counts && C.counts.length ? `<div class="o01cx-kv2">${C.counts.map(([o, n]) => `<span>${K.esc(cap1(o))}</span><b>${Number(n).toLocaleString("en")}</b>`).join("")}</div>` : ""}</div>`;
     }
-    /* the columns of the strip for n tiles and at most max a row: the fewest rows, the tiles spread evenly over them, and never
-     one tile alone on the last row (10 at most 9 a row: two rows of 5; 10 at most 3 a row: five rows of 2); when no count of
-     2 or more columns avoids it, as many as fit */
-    function cols(n: number, max: number) {
-      for (let r = Math.max(1, Math.ceil(n / max)); r <= n; r++) {
-        const c = Math.ceil(n / r);
-        if (c < 2) break;
-        if (n - (Math.ceil(n / c) - 1) * c !== 1) return c;
-      }
-      return Math.max(1, Math.min(n, max));
-    }
-    function strip(K: App, cards: Card[]) {
-      return `<div class="o01cx-strip" role="list" style="--cx-cols:${cols(cards.length, 9)};--cx-cols-s:${cols(cards.length, 3)}">${cards
-        .map(c => {
-          const t = TILE[c.state] || ["", cap1(c.state)];
-          return `<button class="o01cx-st ${t[0]}" role="listitem" data-cx-tile="${K.esc(keyOf(c))}" aria-label="${K.esc(cap1(c.kindWords || c.kind))}: ${K.esc(t[1])}">${K.ic(icOf(c.kind))}<b>${K.esc(shortOf(c))}</b><small><span class="o01cx-dot ${t[0]}"></span>${K.esc(t[1])}</small></button>`;
-        })
-        .join("")}</div>`;
-    }
+    /* the one place a connector is drawn: its name and state are said once, for a screen reader too */
+    const one = (K: App, c: Card, h: string) =>
+      `<div role="group" data-cx-tile="${K.esc(keyOf(c))}" aria-label="${K.esc(cap1(c.kindWords || c.kind))}: ${K.esc((TILE[c.state] || ["", cap1(c.state)])[1])}">${h}</div>`;
     function row(K: App, c: Card) {
       const k = keyOf(c),
         open = N.open === k;
       return `<div class="o01cx-row ${open ? "open" : ""}"><button class="o01cx-rb" data-cx-row="${K.esc(k)}" aria-expanded="${open}"><span class="k">${K.ic(icOf(c.kind))}${K.esc(cap1(c.kindWords || c.kind))}</span><span class="nm">${K.esc(c.state === "switched off" ? "" : c.label || c.name)}</span><span class="st">${K.esc(lineOf(c))}</span>${K.ic(open ? "chevron-up" : "chevron-down", "ch")}</button>${open ? card(K, c, false) : ""}</div>`;
     }
-    /* the right column, from the cards only: nothing is counted that the server did not answer */
-    const WORKS = [
-      ["people-search", "Searches"],
-      ["messaging", "Messages"],
-      ["crm", "CRM copy"],
-      ["ai-steps", "AI answers"]
-    ];
     function events(cards: Card[]): { at: string; c: Card; t: string; d: string }[] {
       const out: { at: string; c: Card; t: string; d: string }[] = [];
       cards.forEach(c => {
@@ -1173,18 +1152,9 @@ export function start() {
       return `${pick}<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(c.kindWords || c.kind)}"><small>${K.esc(cap1(c.kindWords || c.kind))}: the hourly checks of 7 days</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
     }
     function right(K: App, cards: Card[]) {
-      const by = (k: string) => cards.find(c => c.kind === k);
-      const today = cards.filter(c => c.testedAt && new Date(c.testedAt).toDateString() === new Date().toDateString());
       const ev = events(cards),
         sel = N.ev != null ? ev[N.ev] : null;
       return `<div class="o01cx-right">
-      <section class="o01cx-card"><div class="o01cx-lab">What works now</div>${WORKS.filter(([k]) => by(k))
-        .map(
-          ([k, l]) =>
-            `<div class="o01cx-kv"><span>${l}</span><b${by(k)?.state === "stopped" ? ` class="o01cx-waits" data-cx-waits` : ""}>${K.esc(by(k)?.state === "stopped" ? "Waits" : (STATE[by(k)?.state || ""] || [0, cap1(by(k)?.state)])[1])}</b></div>`
-        )
-        .join("")}</section>
-      <section class="o01cx-card"><div class="o01cx-lab">Today</div><div class="o01cx-kv"><span>Tested today</span><b>${today.length}</b></div><div class="o01cx-kv"><span>Passed</span><b>${today.filter(c => c.state === "connected").length}</b></div><div class="o01cx-kv"><span>Waiting</span><b>${cards.filter(c => c.state === "waits for its key").length}</b></div></section>
       <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${heat(K, cards)}${ev.length ? ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("") : `<p class="o01cx-none">No test yet. Test all runs one test per connector.</p>`}
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.kindWords || sel.c.kind)} · ${K.esc(sel.c.name)}</small></aside>` : ""}</section></div>`;
     }
@@ -1256,7 +1226,7 @@ export function start() {
         attn = cards.filter(c => c.state !== "connected" && c.state !== "switched off"),
         ok = cards.filter(c => c.state === "connected"),
         off = cards.filter(c => c.state === "switched off");
-      const tabs = `<div class="o01cx-head" role="tablist" aria-label="Connections">${[
+      const tabs = `<div class="o01cx-tabs" role="tablist" aria-label="Connections">${[
         ["connectors", "Connectors", "plug"],
         ["team", "Team", "users-round"]
       ]
@@ -1267,19 +1237,18 @@ export function start() {
         .join("")}</div>`;
       if (N.tab === "team") {
         loadTeam();
-        return `<div class="o01cx"><div class="o01cx-head"><div><h3>Connections</h3><p>The accounts of each member of your team</p></div></div>${tabs}${teamTab(K)}</div>`;
+        return `<div class="o01cx"><div class="o01cx-head">${tabs}</div>${teamTab(K)}</div>`;
       }
       return `<div class="o01cx">
-      <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
-        <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all data-phone-main ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
-      ${tabs}
+      <div class="o01cx-head">${tabs}<span class="o01cx-sp"></span>
+        <button class="o01cx-btn pri" data-cx-all data-phone-main ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
-      ${banner(K, cards)}${strip(K, cards)}
+      ${banner(K, cards)}
       <div class="o01cx-cols"><div class="o01cx-left">
         ${meBlock(K)}
-        ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => card(K, c, true)).join("")}</section>` : ""}
-        <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
-        ${off.length ? `<section class="o01cx-card"><div class="o01cx-lab">Switched off <span class="o01cx-n">${off.length}</span></div>${off.map(c => row(K, c)).join("")}</section>` : ""}
+        ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => one(K, c, card(K, c, true))).join("")}</section>` : ""}
+        <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => one(K, c, row(K, c))).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
+        ${off.length ? `<section class="o01cx-card"><div class="o01cx-lab">Switched off <span class="o01cx-n">${off.length}</span></div>${off.map(c => one(K, c, row(K, c))).join("")}</section>` : ""}
       </div>${right(K, cards)}</div>${repairBox(K)}</div>`;
     }
 
@@ -1292,7 +1261,7 @@ export function start() {
       /* on a phone "Test all" is the top bar's main action (data-phone-main) and History is in its "more actions" sheet */
       acts: (K: App) =>
         PHONE() && N.cards && N.tab !== "team"
-          ? `<button class="btn" data-cx-px="history">${K.ic("history")}<span class="lbl">History</span></button>`
+          ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>`
           : "",
       html(K: App) {
         if (!N.asked) {
@@ -1329,7 +1298,7 @@ export function start() {
           if (et.closest("[data-cx-me]:not([disabled])")) return signIn();
           if (et.closest("[data-cx-me-again]")) return loadMe();
           const t = et.closest(
-            "[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]"
+            "[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-ev],[data-cx-evx],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]"
           );
           if (!(t instanceof HTMLButtonElement) || t.disabled) return;
           const d = t.dataset,
@@ -1352,14 +1321,6 @@ export function start() {
             return redraw();
           }
           if (t.hasAttribute("data-cx-all")) return testAll(K);
-          if (t.hasAttribute("data-cx-history")) {
-            const h = root.querySelector("#o01cx-hist");
-            if (h instanceof HTMLElement) {
-              h.scrollIntoView({ block: "nearest" });
-              h.focus();
-            }
-            return;
-          }
           if (d.cxEv != null) {
             N.ev = N.ev === +d.cxEv ? null : +d.cxEv;
             return redraw();
@@ -1367,19 +1328,6 @@ export function start() {
           if (t.hasAttribute("data-cx-evx")) {
             N.ev = null;
             return redraw();
-          }
-          if (d.cxTile) {
-            const c = find(d.cxTile);
-            if (!c) return;
-            if (c.state === "connected") {
-              N.open = d.cxTile;
-              redraw();
-            }
-            const el =
-              document.querySelector(`[data-cx-card="${CSS.escape(d.cxTile)}"]`) ||
-              document.querySelector(`[data-cx-row="${CSS.escape(d.cxTile)}"]`);
-            if (el) el.scrollIntoView({ block: "nearest" });
-            return;
           }
           if (t.hasAttribute("data-cx-copy")) return copyNow();
           if (d.cxRepair) {

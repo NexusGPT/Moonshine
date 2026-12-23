@@ -37,25 +37,6 @@ html.still .o01sr-spin {
 /* the button of the Moonshine AI, off on this page */
 
 /* the list */
-.o01sr-leg {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 12px;
-  color: var(--sub);
-}
-.o01sr-leg > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.o01sr-leg .ic {
-  width: 13px;
-  height: 13px;
-}
-.o01sr-leg > span:first-child .ic {
-  color: #0a66c2;
-}
 .o01sr > * {
   flex: none;
 }
@@ -237,11 +218,9 @@ html.still .o01sr-spin {
   color: var(--ink);
   grid-row: 1;
 }
+/* the People column names the figure; a phone draws no columns and says it here */
 .o01sr-fd > small {
-  font-size: 11px;
-  color: var(--faint);
-  grid-row: 2;
-  margin-top: 3px;
+  display: none;
 }
 .o01sr-sp {
   grid-column: 2;
@@ -467,9 +446,6 @@ html.still .o01sr-spin {
     display: none;
   }
   .o01sr-res .mh > .btn.sm {
-    display: none;
-  }
-  .o01sr-leg .muted {
     display: none;
   }
   .o01sr-rb {
@@ -4802,24 +4778,6 @@ html.still .o01sr-q .o01sr-rnin {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .v-o01-searches .o01sr > .o01nh > .sp {
-    display: none;
-  }
-  .v-o01-searches .o01sr-leg {
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .v-o01-searches .o01sr-leg > span {
-    min-height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--pill-r);
-    background: var(--canvas);
-    font-size: 13px;
-    color: var(--text);
-    max-width: 100%;
-  }
   .v-o01-searches .o01sr > .o01k {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -4914,7 +4872,7 @@ html.still .o01sr-q .o01sr-rnin {
     gap: 6px;
   }
   .v-o01-searches .o01sr-row > .o01sr-fd > small {
-    margin: 0;
+    display: inline;
     font-size: 13px;
     color: var(--sub);
   }

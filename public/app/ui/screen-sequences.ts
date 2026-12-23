@@ -1002,10 +1002,10 @@ export function start() {
         <div class="o01lab">${K.ic("workflow")}Steps<span class="cntb">${s.steps.length}</span><span class="sp"></span>${stPill(K, s)}</div>
         <ol class="o01sq-mini">${s.steps.map((x, i) => `<li>${chIc(K, x.ch)}<div class="t"><b>Day ${dayAt(s, i)} · ${CH[x.ch].l}</b><small>${rich(K, line1(x.b))}</small></div></li>`).join("")}
           <li class="end"><span class="o01sq-ch c-end">${K.ic("octagon-x")}</span><div class="t"><b>Stops on a reply</b><small>Or on a refusal, or when the person is selected</small></div></li></ol>
-        <div class="o01lab">${K.ic("clock")}Next sends</div>
+        <div class="o01lab">${K.ic("clock")}Next sends${dryRuns() ? ", dry run" : ""}</div>
         ${
           nx.length
-            ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p?.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}<small>${dryRuns() ? "dry run" : "queued"}</small></span></div>`).join("")}</div>`
+            ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p?.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}</span></div>`).join("")}</div>`
             : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : campWhy(s) ? K.esc(`Waiting: ${campWhy(s)}`) : "No step is planned."}</p>`
         }</div>
       <footer><button class="btn" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button><span class="sp"></span><button class="btn pri" data-sq-open>Open the sequence${K.ic("arrow-right")}</button></footer></aside>`;
@@ -1061,23 +1061,23 @@ export function start() {
     }
     function rail(K: App, s: Seq) {
       const m = me(K),
-        used = new Set(s.steps.map(x => CH[x.ch].from));
+        more = `<a class="lnk" data-go="o01-connections">Your accounts in Connections${K.ic("arrow-right")}</a>`;
       return `<div class="o01sq-rail">
       <section class="card o01sq-rc"><div class="mh"><h3>Sends from</h3></div>${[
         "LinkedIn",
         "LinkedIn Recruiter",
         "Outlook"
       ]
-        .filter(f => used.has(f))
+        .filter(f => s.steps.some(x => CH[x.ch].from === f))
         .map(f => {
           const a = accOf(f);
           return accOn(a)
             ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>${f === "Outlook" ? "Signed in, same thread for each email" : "Signed in, through your own session"}</small></div><span class="pill t-good">${K.ic("check")}On</span></div>`
             : accSmp(a)
               ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>A sample account, not connected for real</small></div>${SMPL}</div>`
-              : `<div class="o01sq-acc off"><span class="tile sm t-soft">${K.ic("plug")}</span><div class="t">${a ? `<b>${ACCN[ACC[f]]} is not connected</b>` : `<b>${ACCN[ACC[f]]}: state not known</b>`}<a class="lnk" data-go="o01-connections">Connect it in Connections${K.ic("arrow-right")}</a></div></div>`;
+              : `<div class="o01sq-acc off"><span class="tile sm t-soft">${K.ic("plug")}</span><div class="t">${a ? `<b>${ACCN[ACC[f]]} is not connected</b>` : `<b>${ACCN[ACC[f]]}: state not known</b>`}</div></div>`;
         })
-        .join("")}</section>
+        .join("")}${more}</section>
       <section class="card o01sq-rc"><div class="mh"><h3>Rules</h3></div>${[
         ["Stop on a reply", "On every channel of the person"],
         ["Weekdays only", "Nothing on Saturday and Sunday"],
@@ -1128,7 +1128,7 @@ export function start() {
         <span class="o01sq-nm">${K.av(p, 30)}<span class="t"><b>${K.esc(p?.short)}</b><small>${K.esc(pos(p).title || p?.current || "")}${pos(p).company ? " · " + K.esc(pos(p).company) : ""}</small></span></span>
         <span class="o01sq-at"><span class="o01sq-dots">${s.steps.map((x, i) => `<i class="${i < w.done ? "d" : i === w.at && !/stopped/i.test(w.st) ? "c" : ""}" data-tip="Step ${i + 1}, ${CH[x.ch].l}">${K.ic(CH[x.ch].ic)}</i>`).join("")}</span><small>Step ${w.at + 1} of ${n} · ${CH[s.steps[w.at].ch].s}</small></span>
         <span><span class="pill t-${w.tone}">${K.ic(w.ic)}${w.st}</span></span>
-        <span class="o01sq-nx">${w.next ? `<b class="num">${K.esc(w.next)}</b>${w.day ? `<small>${dryRuns() ? "dry run" : "queued"}</small>` : ""}` : `<span class="muted">None</span>`}</span>
+        <span class="o01sq-nx">${w.next ? `<b class="num">${K.esc(w.next)}</b>` : `<span class="muted">None</span>`}</span>
         <span>${K.bfaces([member(K, s.own[K.idx(p) % s.own.length])], 24)}</span></div>`
         )
         .join("")}</div></section>`;

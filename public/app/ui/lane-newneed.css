@@ -1969,9 +1969,6 @@ div.o01nn-st.later:hover {
   cursor: default;
   transform: none;
 }
-.o01nn-cr {
-  color: var(--sub);
-}
 @media (max-width: 1360px) {
   .o01nn-sr {
     grid-template-columns: 172px minmax(0, 1fr);
