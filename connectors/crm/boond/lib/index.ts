@@ -1,6 +1,6 @@
 /* The real CRM adapter: the five functions of docs/CONTRACT.md "CRM adapter" on the firm's CRM tool.
-   Same port as the sample adapter (../crm-sample), same contract test (../crm-sample/tests/contract.test.mjs
-   with CRM_HARNESS=<this folder>/tests/harness-real.mjs). Every row is sample: false. It stores nothing.
+   Same port as the sample adapter (../crm-sample), same contract test (../crm-sample/tests/contract.test.ts
+   with CRM_HARNESS=<this folder>/tests/harness-real.ts). Every row is sample: false. It stores nothing.
 
    createCrmAdapter({ execute, now, writes, units, findNeed })
    - execute(action, input): runs ONE action of the CRM tool and resolves to the tool's `result` object

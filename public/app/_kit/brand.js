@@ -4,7 +4,7 @@
    APPMARK
      svg(size, fill) the product's mark, the first shape of brand/moonshine.svg, in a square box: 24 and up, or 16. Black, or the
                    fill given (white on a dark picture). The same drawings as brand/mark-24.svg and brand/mark-16.svg
-                   (brand/tests/brand.test.mjs keeps them equal).
+                   (brand/tests/brand.test.ts keeps them equal).
      lockup(fill)  the whole logo of brand/lockup.svg: the mark and the word in its own lettering, in a box cut to the drawing.
      draw(root)    fills every empty [data-brand-mark] under root with the mark ([data-brand-mark="16"]: the small form) and
                    every empty [data-brand-lockup] with the whole logo.

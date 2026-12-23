@@ -10,15 +10,15 @@ From the root of your copy:
 pnpm test
 pnpm run test:connector <kind> <name>
 pnpm run cases <step>
-node scripts/check-readme.mjs
+node scripts/check-readme.ts
 ```
 
-- `pnpm test` runs the repository's rules (`node scripts/check-policies.mjs`, one PASS or FAIL line per rule of [docs/CONTRACT.md](docs/CONTRACT.md)) and the short tests, with no database. Green: `fail 0`.
+- `pnpm test` runs the repository's rules (`node scripts/check-policies.ts`, one PASS or FAIL line per rule of [docs/CONTRACT.md](docs/CONTRACT.md)) and the short tests, with no database. Green: `fail 0`.
 - Changed a connector: run its contract tests, for example `pnpm run test:connector crm sample`.
-- Changed an AI step: check its folder with `node scripts/cases.mjs --check-folder <step>` and run its cases.
+- Changed an AI step: check its folder with `node scripts/cases.ts --check-folder <step>` and run its cases.
 - `pnpm run test:all` runs every test file. It needs a Postgres on this machine named by `DATABASE_URL`; the tests make and drop their own scratch databases there.
 - `pnpm run journeys` runs the click tests in a headless browser.
-- `scripts/scan-markers.mjs` counts private markers by class: keys, outside e-mail addresses, phone numbers, pictures not on the allow list and more. Every class it can read must count 0. A few classes read a private list of the maintainers: on your machine they show n/a and the command exits 1.
+- `scripts/scan-markers.ts` counts private markers by class: keys, outside e-mail addresses, phone numbers, pictures not on the allow list and more. Every class it can read must count 0. A few classes read a private list of the maintainers: on your machine they show n/a and the command exits 1.
 - Speed limits are reported, not enforced, unless `MOONSHINE_SPEED_STRICT=1`.
 
 ## 2. Invented data only

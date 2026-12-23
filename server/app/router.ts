@@ -4,7 +4,7 @@
    The router scans `server/app/routes/**` and `server/app/proofs/**` once at boot and
    imports every `.ts` or `.mjs` file, except
      - a file whose name starts with "_" (a helper of that folder), and
-     - a test file (`*.test.mjs`).
+     - a test file (`*.test.ts`).
    Each imported file must export
        export const routes = [
          { method: "GET", path: "/api/screens/need", handler: async (ctx) => ({ ... }) },

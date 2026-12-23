@@ -24,9 +24,9 @@ wrong, then refused. An input outside the step's input format, or with a protect
 
 ## Test it
 
-`node --test connectors/ai-steps/direct/*.test.mjs` runs everything against a stand-in on 127.0.0.1
-(`tests/chat-stand-in.mjs`, over the invented answers of `server/ai/fixtures/chat-stub.mjs`). By hand:
+`node --test connectors/ai-steps/direct/*.test.ts` runs everything against a stand-in on 127.0.0.1
+(`tests/chat-stand-in.ts`, over the invented answers of `server/ai/fixtures/chat-stub.ts`). By hand:
 
-    node connectors/ai-steps/direct/tests/chat-stand-in.mjs 6440
+    node connectors/ai-steps/direct/tests/chat-stand-in.ts 6440
     MOONSHINE_AI_DIRECT_ADDRESS=http://127.0.0.1:6440/v1 MOONSHINE_AI_DIRECT_KEY=invented-key-4821 \
       MOONSHINE_AI_DIRECT_MODEL=invented-model pnpm run cases fixture-echo --runner direct

@@ -1,4 +1,4 @@
-/* Clears the sample agency's own records from the screens' documents (what scripts/seed-sample.mjs wrote): its need, that need's
+/* Clears the sample agency's own records from the screens' documents (what scripts/seed-sample.ts wrote): its need, that need's
    searches, conversations, sequence and document, its ten people with their notes, and its tasks. Everything a person of
    this installation made stays: their needs and what belongs to them, the people they found or added, their own tasks.
 

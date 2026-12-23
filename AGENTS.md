@@ -31,7 +31,7 @@ Some rules came in after the code they judge. The findings that were there that 
 
 ## Tests
 
-8. The public checks run every test file. `.github/tests/workflows.test.mjs` fails when a test file is outside every check.
+8. The public checks run every test file. `.github/tests/workflows.test.ts` fails when a test file is outside every check.
 9. A bug fix comes with a test that fails before the fix.
 10. A database test takes its server from `DATABASE_URL` (`server/app/db/test-server.ts`) and makes its own scratch database.
 11. A new screen gets a journey, and `journeys/passing.json` only grows.

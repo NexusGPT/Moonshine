@@ -151,7 +151,7 @@ async function whoIs(
   if (COPY_ID.test(pid) && crmMode() === "real") {
     if (!(await copyReady(ctx.db))) ctx.fail("unavailable", "the CRM copy is not ready on this server");
     /* CRM's own link only, ONE statement on the copy's table: the link read from a file (crm-copy/person-linkedin.ts) is never read here
-       (person-linkedin.test.mjs L9: no module that searches reaches that store) */
+       (person-linkedin.test.ts L9: no module that searches reaches that store) */
     const {
       rows: [r]
     }: Rows<{ linkedin_url: string | null }> = await ctx.db.query(

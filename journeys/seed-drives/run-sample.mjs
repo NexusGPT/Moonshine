@@ -1,6 +1,6 @@
 // Every address, account and person this runner and its scripts use is invented; the app is the sample of this copy, on this machine only.
 // node journeys/seed-drives/run-sample.mjs [--only <name-part>] [--workers <n>] [--timeout <seconds>] [--from <name>] [--before <name>] [--resume] [--serve]
-// Runs the carried click scripts of this folder (every .mjs that is not a .test.mjs, a runner or in lib/) against the app of this
+// Runs the carried click scripts of this folder (every .mjs that is not a .test.ts, a runner or in lib/) against the app of this
 // copy. Each script gets an app of its own: a scratch database (ms_scratch_seed_drives_<suffix>, dropped after the script), the
 // sample connectors and the sample seed, on a port from 6100 to 6119. The script finds the app by MOONSHINE_BASE.
 // Prints one line per script: name, exit code, its last RESULT line; then "RESULT: <n> of <m> scripts exit 0".
@@ -13,9 +13,9 @@ import net from "node:net";
 import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createScratchDb, atStop, stopOnCrash, reapOrphans } from "../lib/scratch-db.mjs";
-import { startApp } from "../lib/app-server.mjs";
-import { REPO } from "../lib/repo-copy.mjs";
+import { createScratchDb, atStop, stopOnCrash, reapOrphans } from "../lib/scratch-db.ts";
+import { startApp } from "../lib/app-server.ts";
+import { REPO } from "../lib/repo-copy.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = n => {
@@ -92,11 +92,11 @@ async function takePort() {
   throw new Error("no free port from 6100 to 6119");
 }
 
-/** The carried scripts: every .mjs of this folder's top level but the runner. The *.test.mjs files run on stand-ins in a vm and need no app. */
+/** The carried scripts: every .mjs of this folder's top level but the runner. The *.test.ts files run on stand-ins in a vm and need no app. */
 export const carried = () =>
   fs
     .readdirSync(here)
-    .filter(f => /\.mjs$/.test(f) && f !== "run-sample.mjs" && f !== "tests-md.test.mjs")
+    .filter(f => /\.mjs$/.test(f) && f !== "run-sample.mjs" && f !== "tests-md.test.ts")
     .sort();
 
 /** Starts an app on a scratch database of its own. Answers { url, stop() }; stop() ends the app and drops the database. */
@@ -105,7 +105,7 @@ async function freshApp(tag) {
   const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: PREFIX, tag });
   let app = null,
     port = null;
-  /* Stopped by a signal or an uncaught error: the app stops, its port lock goes, then the database is dropped (scratch-db.mjs). */
+  /* Stopped by a signal or an uncaught error: the app stops, its port lock goes, then the database is dropped (scratch-db.ts). */
   const untie = atStop(async () => {
     if (app) await app.stop();
     if (port) releasePort(port);
@@ -211,7 +211,7 @@ async function main() {
       const t = all[next++];
       let r;
       try {
-        if (/\.test\.mjs$/.test(t)) {
+        if (/\.test\.ts$/.test(t)) {
           r = await runOne(t, "http://127.0.0.1:0");
           if (r.code === 0 && !/ 0 BAD\s*$/.test(r.out.trim().split("\n").pop())) r.code = 1;
           r.out += "\nRESULT: " + r.out.trim().split("\n").pop();

@@ -2696,7 +2696,7 @@ export function start() {
       ].filter(Boolean);
       return ls.join("");
     };
-    /* the run's "why so few, why nobody", for the headless checks (public/app/ui/search-place.test.mjs): run(answer) what a run answer adds to
+    /* the run's "why so few, why nobody", for the headless checks (public/app/ui/search-place.test.ts): run(answer) what a run answer adds to
      the run's progress, zero(progress) a run that kept nobody, text(miss) its sentence, notes(K, S) the lines of Details, strip(K, X, S) its
      counters, words(notSearched, loose) and used(K, S) the lines of one page's answer, page(S, answer, people) what it keeps of its checks */
     O01RUNWHY = {

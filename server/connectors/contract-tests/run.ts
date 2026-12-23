@@ -1,5 +1,5 @@
 /* The contract tests of a connector kind, run on one connector. Used by `pnpm run test:connector <kind> <name>`
-   (scripts/test-connector.mjs) and by server/connectors/contract-tests/<kind>.test.mjs.
+   (scripts/test-connector.ts) and by server/connectors/contract-tests/<kind>.test.ts.
 
    runContract(kind, name) -> [{ test, ok, detail }] in this order:
      loads           index.mjs loads through the registry (label, every required function)

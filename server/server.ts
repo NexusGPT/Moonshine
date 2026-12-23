@@ -34,7 +34,7 @@ import { createRequestHandler } from "./app/identity/gate.ts";
 import { invitationCheck } from "./app/identity/invitations.ts";
 import { FIXTURE } from "./connectors/kinds.ts";
 import { startSchedule, stopSchedule } from "./app/schedule/index.ts";
-import { seedSample, seedsFor } from "../scripts/seed-sample.mjs";
+import { seedSample, seedsFor } from "../scripts/seed-sample.ts";
 import { createRequire } from "node:module";
 
 const pg = createRequire(import.meta.url)("pg");
@@ -139,7 +139,7 @@ if (env.DATABASE_URL) {
     console.error(`[server] database steps not applied: ${code} ${fault.message ?? e}`);
     process.exit(1);
   }
-  /* The invented sample agency (scripts/seed-sample.mjs), when the settings name the sample CRM connector: written once,
+  /* The invented sample agency (scripts/seed-sample.ts), when the settings name the sample CRM connector: written once,
      on a database that holds no page document; any later start writes nothing. Another CRM starts with its own people
      and no sample. A failure is logged; the start goes on. */
   if (!CHECK_ONLY && seedsFor(settings)) {
@@ -240,7 +240,7 @@ if (appDb.configured) {
     .catch(e => console.error(`[server] search job resume failed: ${e?.message ?? e}`));
 }
 
-// The type of a static file lives in static-mime.ts (with ".mjs": the PDF reader's script modules), checked by server/app/static/static-mime.test.mjs.
+// The type of a static file lives in static-mime.ts (with ".mjs": the PDF reader's script modules), checked by server/app/static/static-mime.test.ts.
 import { typeOf as staticTypeOf } from "./static-mime.ts";
 import { answerStatic } from "./static-answer.ts";
 

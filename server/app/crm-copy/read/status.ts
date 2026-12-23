@@ -1,4 +1,4 @@
-/* GET /api/v3/copy (PLAN.md 1.1): the state of the copy. The counts are those of crm-copy/tests/_helpers.mjs `copyCounts`, plus the removed people.
+/* GET /api/v3/copy (PLAN.md 1.1): the state of the copy. The counts are those of crm-copy/tests/_helpers.ts `copyCounts`, plus the removed people.
    The counts come from the kept counts (kept.ts): counted once per version of the copy. The version is read in the same statement as the
    running run, so a kept answer costs three small statements and no count. */
 

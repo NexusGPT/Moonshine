@@ -2,7 +2,7 @@
    answers "dry-run".
 
    Its account can be made to fail on demand: when the environment variable MOONSHINE_FIXTURE_MESSAGING_STATUS names
-   a stand-in messaging service on this machine (journeys/lib/stand-ins.mjs serviceStandIn("messaging"), an address
+   a stand-in messaging service on this machine (journeys/lib/stand-ins.ts serviceStandIn("messaging"), an address
    http://127.0.0.1:<port>), connect.test() asks its GET /status at each call: connected while the stand-in answers
    { state: "connected" }, failed with a reason while it is stopped. An address off this machine is never called.
    Unset: connect.test() answers connected. It needs no key (connect.needsKey false): its Connect window has no key box.

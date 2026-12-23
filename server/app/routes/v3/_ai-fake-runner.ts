@@ -1,4 +1,4 @@
-/* Test kit of the AI routes (ai-*.test.mjs). Not a route: the router skips a file that starts with "_".
+/* Test kit of the AI routes (ai-*.test.ts). Not a route: the router skips a file that starts with "_".
    A FAKE step runner answers every AI step inside the test process (_ai-map.ts useStepRunner), so the real routes
    run and no step folder, runner or outside service is used. Every answer is invented test data.
    AI_ROUTE_FILE=<absolute path> loads another copy of ai.ts (a broken copy must fail the tests).

@@ -1,12 +1,12 @@
 /* The scratch database of the file and logo tests: ms_scratch_core_files_logos_<process id> on the local Postgres
    (the server DATABASE_URL names, server/app/db/test-server.ts), made at the start and dropped at
    the end. The maintenance database "postgres" is connected only to create and to drop the scratch one, by its exact name.
-   The same face as server/app/crm-copy/tests/scratch-db.mjs (name, db, drop, empty), plus `url`. */
+   The same face as server/app/crm-copy/tests/scratch-db.ts (name, db, drop, empty), plus `url`. */
 
 import pg from "pg";
 import { createDatabase } from "../db/index.ts";
 import { TEST_HOST } from "../db/test-server.ts";
-export { captureConsole } from "../crm-copy/tests/scratch-db.mjs";
+export { captureConsole } from "../crm-copy/tests/scratch-db.ts";
 
 const HOST = TEST_HOST;
 

@@ -1,5 +1,5 @@
 {
-  "_format": "Invented data: the people, companies and schools of the recorded replies (records.ts), so that node scripts/check-invented.mjs reads them against sample/invented-names.json. pdl.test.mjs checks that every record is listed here.",
+  "_format": "Invented data: the people, companies and schools of the recorded replies (records.ts), so that node scripts/check-invented.ts reads them against sample/invented-names.json. pdl.test.ts checks that every record is listed here.",
   "people": [
     { "name": "Ysolde Vantreck", "company": "Brivane" },
     { "name": "Corwin Halbeck", "company": "Talmerei" },

@@ -5,7 +5,7 @@
    already and stays as stored.
 
    Round trip holds for every contract field (checked over every record schema by
-   server/app/db/tests/names.test.mjs). It does NOT hold for a column whose segment starts
+   server/app/db/tests/names.test.ts). It does NOT hold for a column whose segment starts
    with a digit (`step_1` -> `step1` -> `step1`): name such a column with a letter first. */
 
 /* The one bridge between a column and a wire field that do not share a name. The database steps

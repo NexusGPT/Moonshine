@@ -3,7 +3,7 @@
    Kept in the app's existing key-value table app_state (routes/v3/state.ts), one row per client; no table and no column is added:
      key    "client-logo.<crm_company.crm_id>"
      value  { t: "png" | "jpg" | "gif" | "webp" | "ico", b: <base64 of the bytes>, w: <width in pixels>, via: "page" | "site" | "renidly", at: "YYYY-MM-DD" }
-   Written ONLY by the loader (scripts/load-client-logos.mjs, through saveClientLogo); the state route refuses to read or write such a key and
+   Written ONLY by the loader (scripts/load-client-logos.ts, through saveClientLogo); the state route refuses to read or write such a key and
    its answers (and the boot's) never carry one. `at` is the stamp the screen puts in the picture's address, so a new picture gets a new
    address; saving the SAME picture again (same t, b, w, via) keeps the row as it is, with its first `at`, so an address stays valid.
 

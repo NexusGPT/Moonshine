@@ -2,7 +2,7 @@
    handle equals the LinkedIn handle of a CRM person (crm_person), by the SAME comparison the find-similar route uses for its "do not
    contact" refusal: the expression is cut out of similar.ts ALLOWED_SQL (with matchLinkSql of crm-copy/person-linkedin.ts inside it),
    not written again here. The CALLER passes those two functions in: this file imports neither, because the guard L9 of
-   crm-copy/person-linkedin.test.mjs (lines 219 to 248) refuses any module outside its list that reaches person-linkedin.ts or imports
+   crm-copy/person-linkedin.test.ts (lines 219 to 248) refuses any module outside its list that reaches person-linkedin.ts or imports
    ALLOWED_SQL (a test file is outside its scan). A "do not contact" CRM person is linked too and is named in the answer with doNotContact: true.
    Basis: "crm-link" (the CRM's own link) or "file-link" (the link kept from the person's files, @server/person-linkedin.*). The mark is written ON the found record, crm_do_not_contact:
    true when ANY CRM person with the handle is marked, false when none is, set again on every run (both ways). The linked CRM person: the

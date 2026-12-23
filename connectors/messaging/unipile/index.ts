@@ -49,7 +49,7 @@ import { liveSendsOn } from "./lib/send-gate.ts";
 import { toIsoTime } from "./lib/time.ts";
 
 /* The channels as [id, label] pairs: plain words, not the connector's label (the service-names rule of
-   scripts/check-policies.mjs reads each `label:` written in this file as the name of a service). */
+   scripts/check-policies.ts reads each `label:` written in this file as the name of a service). */
 export const CHANNELS = Object.freeze(
   [
     ["email", "E-mail"],

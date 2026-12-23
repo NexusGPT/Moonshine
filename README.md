@@ -62,14 +62,14 @@ pnpm run test:all
 pnpm run journeys
 ```
 
-- `pnpm test`: the repository's rules (`node scripts/check-policies.mjs`) and the short tests: settings, connectors, AI steps, brand, sample, scripts. About 150 tests, no database. Green: `fail 0`.
+- `pnpm test`: the repository's rules (`node scripts/check-policies.ts`) and the short tests: settings, connectors, AI steps, brand, sample, scripts. About 150 tests, no database. Green: `fail 0`.
 - `pnpm run test:connector <kind> <name>`: the contract tests of one connector. Green: one `pass` line per test, then `all pass` and a hint line for the settings file.
-- `pnpm run cases <step>`: the cases of one AI step, through the runner the settings name. With the default canned runner each case prints `replayed, not run`. `node scripts/cases.mjs --check-folder <step>` checks the folder itself: `read-need: folder ok, 7 of 7 cases hold`.
+- `pnpm run cases <step>`: the cases of one AI step, through the runner the settings name. With the default canned runner each case prints `replayed, not run`. `node scripts/cases.ts --check-folder <step>` checks the folder itself: `read-need: folder ok, 7 of 7 cases hold`.
 - `pnpm run test:all`: every test file. It needs a Postgres on this machine: `DATABASE_URL` names a database on 127.0.0.1 or localhost whose role may create databases, for example `DATABASE_URL=postgres://localhost:5432/postgres pnpm run test:all`. The tests make their own scratch databases beside it and drop them at their end.
 - `pnpm run journeys`: the click tests of `journeys/specs/`, in a headless browser, on a copy of the repository and its own scratch database. It prints one `FAIL <journey>#<step>` line for each step that does not pass. All 29 journeys pass whole on a fresh installation; `journeys/passing.json` lists them, and the public check runs `pnpm run journeys --passing`.
 - Speed limits are reported, not enforced. `MOONSHINE_SPEED_STRICT=1` makes a speed test fail when it misses its limit.
 
-This README is checked too: `node scripts/check-readme.mjs`.
+This README is checked too: `node scripts/check-readme.ts`.
 
 ## How it is put together
 
@@ -172,7 +172,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 **Change a connector.** Open the [settings file](moonshine.settings.yaml). Under `connectors:`, set the kind to the folder name of your connector, for example `crm: my-crm`. Prove it first with `pnpm run test:connector crm my-crm`. Restart. Guide: [docs/guides/write-a-connector.md](docs/guides/write-a-connector.md).
 
-**Change a prompt.** Edit `ai-steps/<step>/prompt.md`. Check the folder with `node scripts/cases.mjs --check-folder <step>`, and run the cases with `pnpm run cases <step> --runner <name>` on a runner that calls a model. Guide: [docs/guides/edit-a-prompt.md](docs/guides/edit-a-prompt.md).
+**Change a prompt.** Edit `ai-steps/<step>/prompt.md`. Check the folder with `node scripts/cases.ts --check-folder <step>`, and run the cases with `pnpm run cases <step> --runner <name>` on a runner that calls a model. Guide: [docs/guides/edit-a-prompt.md](docs/guides/edit-a-prompt.md).
 
 **Set up messaging.** Your own setup (`messaging: unipile`) or the managed option (`messaging: prism`): what each needs, what it sends and when, and what the managed option cannot do. Guide: [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
 
@@ -198,10 +198,10 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 - Write a connector: one guide per kind in `docs/connectors/`, starting with [the CRM guide](docs/connectors/crm.md).
 - `ai-steps/`: the AI steps, one folder per step: read need, [write keywords](ai-steps/write-keywords), check keywords, judge profile, write message, judge criterion, read search, write reasons, write rule, check rule, read reply, fit application. How a step works: [docs/ai-steps.md](docs/ai-steps.md).
 - `moonshine.settings.yaml`: the settings file of this installation.
-- `scripts/`: the commands behind `package.json`, the sample seed and the repository checks. `scripts/up.mjs` is the container start.
+- `scripts/`: the commands behind `package.json`, the sample seed and the repository checks. `scripts/up.ts` is the container start.
 - `sample/`: the invented sample agency and the invented names for tests.
 - `journeys/`: the click tests, one file per journey in `journeys/specs/`. Their state: [docs/TESTS.md](docs/TESTS.md).
-- `scan/`: the lists of the private marker scan, `scripts/scan-markers.mjs`.
+- `scan/`: the lists of the private marker scan, `scripts/scan-markers.ts`.
 - `docs/`: the rules ([docs/CONTRACT.md](docs/CONTRACT.md)), the connector guides and the [guides](docs/guides/).
 
 ## What it deliberately does NOT do

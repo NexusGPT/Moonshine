@@ -1,5 +1,5 @@
 /* The sample need "Contract & Claim Manager" at Hollisant (cast C1, journeys/fixtures/app/need-hollisant.txt,
-   held here as well because the hosted image has no journeys/ folder; seed.test.mjs fails on drift),
+   held here as well because the hosted image has no journeys/ folder; seed.test.ts fails on drift),
    with its criteria as the task app-read-need gives them: two stated must-haves quoting the text,
    two assumed nice-to-haves with no quote. Deadline 11 December, two profiles at most. */
 
