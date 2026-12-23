@@ -308,8 +308,9 @@
     "J37#2": "opens the two needs that hold a found person stored on two lines",
     "J37#3": "skips the found person on the first need, then reads what is stored",
     "J37#4": "opens a confirmed search and reloads it, then opens one whose criteria are not confirmed",
-    "J37#5": "clicks Run now twice at once on a confirmed search",
+    "J37#5": "double-clicks Run now on a confirmed search",
     "J37#6": "reads the cost line of the search not confirmed, then clicks Confirm and search",
-    "J37#7": "reloads the search that ran"
+    "J37#7": "reloads the search that ran",
+    "J37#8": "clicks Run now, then Stop before the search has answered"
   }
 }

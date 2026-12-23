@@ -18,6 +18,15 @@ import { O01PSVEND } from "./screen-searches.js";
 
 /** The most people one run reads. @type {number} */
 export let O01RUNMAX;
+/** Tells the server to stop a run: it asks the paid search for nothing more. @param {string | undefined} runId */
+export function tellStop(runId) {
+  if (runId)
+    fetch("/api/v3/people-search/run/stop", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ runId })
+    }).catch(() => {});
+}
 /**
  * @type {{
  *   box: (K: App, X: Needs, R: Writer, src: string[][]) => string, wait: (K: App) => string, people: (K: App) => string,
