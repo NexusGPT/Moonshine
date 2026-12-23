@@ -254,8 +254,10 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await expect(rowOf(page, GHENT).getByText(/3 months/), M).toBeVisible();
     await page.reload();
     await expect(rowOf(page, GHENT).getByText(/3 months/), M).toBeVisible(); // reload check
-    expect(JSON.stringify((await storedSearch(GHENT))?.sched ?? ""), M).toMatch(/3.*month|month.*3/i);
-    expect(JSON.stringify((await storedSearch(GHENT)) ?? ""), M).toContain("12:00");
+    // the save can reach the database after the reload: the page shows its own copy meanwhile
+    const sched = async () => JSON.stringify((await storedSearch(GHENT))?.sched ?? "");
+    await expect.poll(sched, { message: M }).toMatch(/3.*month|month.*3/i);
+    expect(await sched(), M).toContain("12:00");
     // the timer is the server's job "searches" (server/app/schedule/index.ts JOB_NAMES): with the clock at the search's next time, it starts the run
     await app.clock?.set("2027-03-01T12:05:00");
     await app.clock?.runJob?.("searches");
