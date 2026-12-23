@@ -25,6 +25,7 @@
 import type { Ctx } from "../../router.ts";
 import type { RunInput } from "../../../connectors/contracts/ai-steps.ts";
 import type { NeedSearch, NeedSearchAnswer } from "./_ai-need-search.ts";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -75,11 +76,12 @@ async function caller(ctx: Ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
+type Ask = (step: string, input: RunInput["input"], timeoutMs: number) => Promise<{ output: object; sample: boolean }>;
 /** One step for the route: { output, sample }, the output inside the step's contract schema; else 503 in words. */
-async function run<T>(ctx: Ctx, step: string, input: RunInput["input"], schema: z.ZodType<T>) {
+async function run<T>(ctx: Ctx, step: string, input: RunInput["input"], schema: z.ZodType<T>, ask: Ask = askStep) {
   let got;
   try {
-    got = await askStep(step, input, STEP_TIMING.timeoutMs);
+    got = await ask(step, input, STEP_TIMING.timeoutMs);
   } catch (err) {
     const reason = stepReason(err, step, STEP_TIMING.timeoutMs);
     console.error(`[app:v3-ai] req=${ctx.requestId} ${step}: ${reason}`);
@@ -96,6 +98,27 @@ async function run<T>(ctx: Ctx, step: string, input: RunInput["input"], schema: 
   }
   return { output: checked.data, sample: got.sample };
 }
+
+/** The readings of the last KEEP_MS by the hash of their question. A page that reloads asks again before the first answer is
+    saved: it gets that answer, not a second paid call. shortcut: one server process, move it to the database when there are more. */
+export const READS = new Map<string, ReturnType<Ask>>();
+const KEEP_MS = 10 * 60_000;
+const askOnce =
+  (input: ReturnType<typeof scorePersonInput>): Ask =>
+  (step, asked, timeoutMs) => {
+    const key = createHash("sha256").update(JSON.stringify(asked)).digest("hex");
+    const known = READS.get(key);
+    if (known) return known;
+    const got = askStep(step, asked, timeoutMs);
+    const drop = () => READS.delete(key);
+    READS.set(key, got);
+    got.then(({ output, sample }) => {
+      const read = judgeProfileOutputSchema.safeParse(output);
+      if (sample || !read.success || !marksCoverCriteria(input, read.data)) drop();
+      else setTimeout(drop, KEEP_MS).unref();
+    }, drop);
+    return got;
+  };
 
 /* ---- the search of read-need ---- */
 
@@ -314,7 +337,7 @@ export const routes = [
       const b = await bodyOf(ctx, scorePersonBodySchema);
       const input = scorePersonInput(b, today());
       if (!input.criteria.length) ctx.fail("invalid", "criteria needs at least one criterion with a name", "criteria");
-      const { output, sample } = await run(ctx, "judge-profile", input, judgeProfileOutputSchema);
+      const { output, sample } = await run(ctx, "judge-profile", input, judgeProfileOutputSchema, askOnce(input));
       if (!marksCoverCriteria(input, output))
         ctx.fail("unavailable", "the AI step judge-profile did not mark every criterion once");
       return { ...mapScorePerson(output, input, b.criteria), sample };

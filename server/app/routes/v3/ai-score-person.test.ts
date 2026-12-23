@@ -3,7 +3,7 @@
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { startFake, useFake, loadRoutes, call, envelope, STEPS } from "./_ai-fake-runner.ts";
-import { STEP_TIMING } from "./ai.ts";
+import { READS, STEP_TIMING } from "./ai.ts";
 import { StepError } from "../../../ai/step.ts";
 
 const NAME = "score-person";
@@ -64,6 +64,7 @@ after(async () => {
 beforeEach(() => {
   useFake(fake);
   fake.seen.length = 0;
+  READS.clear();
   fake.reply = req => ({ status: 200, body: envelope(outputFor(req.body.input)) });
 });
 
@@ -104,6 +105,38 @@ test("empty evidence when the profile says nothing", async () => {
     assert.deepEqual(s.evidence, []);
     assert.equal(s.sure, "low");
   }
+});
+
+test("the same question is one AI call: asked twice at once, and again after the answer (a reloaded page)", async () => {
+  const keep = fake.reply;
+  fake.reply = async req => ({ ...(await keep(req)), delayMs: 30 });
+  const [one, two] = await Promise.all([call(routes, NAME, BODY), call(routes, NAME, BODY)]);
+  const three = await call(routes, NAME, BODY);
+  assert.equal(one.status, 200, JSON.stringify(one.body));
+  assert.deepEqual(two.body, one.body);
+  assert.deepEqual(three.body, one.body);
+  assert.equal(fake.seen.length, 1);
+  await call(routes, NAME, { ...BODY, person: { ...PERSON, headline: "Data analyst" } });
+  assert.equal(fake.seen.length, 2, "another person is another question");
+});
+
+test("a failed, incomplete or sample answer is not kept: the next ask goes to the AI", async () => {
+  const good = fake.reply;
+  const bad = [
+    () => ({ status: 500, body: "" }),
+    req => ({ output: { ...outputFor(req.input), marks: [] } }),
+    async req => ({ ...(await good(req)), sample: true })
+  ];
+  for (const reply of bad) {
+    fake.reply = reply;
+    await call(routes, NAME, BODY);
+    await new Promise(r => setTimeout(r, 5));
+  }
+  fake.reply = good;
+  const r = await call(routes, NAME, BODY);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.sample, false);
+  assert.equal(fake.seen.length, 4);
 });
 
 test("503 when the task leaves a criterion unmarked", async () => {
