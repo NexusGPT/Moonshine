@@ -41,6 +41,10 @@
   display: inline-flex;
   align-items: baseline;
 }
+/* the picked view says the count: this one shows only what a filter leaves of it */
+.o01nt-mh .cntb:has([data-t-of]:empty) {
+  display: none;
+}
 .o01nt-mh .cntb b {
   font: inherit;
 }
@@ -51,7 +55,6 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-left: 6px;
   padding: 1px;
 }
 .o01nt-vt::-webkit-scrollbar {
@@ -812,19 +815,6 @@
 }
 .o01nd.open .o01nt-qfs {
   display: none;
-}
-.o01nd.open .o01nt-mh {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-.o01nd.open .o01nt-vt {
-  order: 9;
-  flex-basis: 100%;
-  margin-left: -4px;
-}
-.o01nd.open .o01nt-mh > .btn,
-.o01nd.open .o01nt-mh > .o01nt-pw {
-  margin-left: auto;
 }
 .o01nd.open .o01nt-q {
   flex: 1 1 236px;

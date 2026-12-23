@@ -18,12 +18,6 @@ const LOC = {
     screen: "o01-connections",
     pre: []
   },
-  connectorsLine: {
-    sel: ".o01cx-head:has(h3) p",
-    src: "public/app/ui/screen-connections.ts:1171 (the head: N connectors)",
-    screen: "o01-connections",
-    pre: []
-  },
   tileOf: {
     sel: kind => `[data-cx-tile^="${kind}/"]`,
     src: 'public/app/ui/screen-connections.ts:179 (aria-label "<kind>: <state>")',
@@ -67,18 +61,6 @@ const LOC = {
     pre: []
   },
   sheet: { sel: "[data-ck-veil]", src: "public/app/_kit/connect-kit.js", screen: "o01-connections", pre: [] },
-  workNow: {
-    sel: '.o01cx-right .o01cx-card:has(.o01cx-lab:text-is("What works now")) .o01cx-kv',
-    src: "public/app/ui/screen-connections.ts:198",
-    screen: "o01-connections",
-    pre: []
-  },
-  today: {
-    sel: '.o01cx-right .o01cx-card:has(.o01cx-lab:text-is("Today"))',
-    src: "public/app/ui/screen-connections.ts:199",
-    screen: "o01-connections",
-    pre: []
-  },
   testBanner: {
     sel: "[data-cx-all][disabled]",
     src: 'public/app/ui/screen-connections.ts:211 ("Testing N of M" while Test all runs)',
@@ -112,7 +94,7 @@ const LOC = {
   },
   waits: {
     sel: "[data-cx-waits]",
-    src: "public/app/ui/screen-connections.ts:313 (What works now: an ability of a stopped account says Waits)",
+    src: "public/app/ui/screen-connections.ts:313 (the red card: an ability of a stopped account says Waits)",
     screen: "o01-connections",
     pre: []
   },
@@ -149,12 +131,6 @@ const LOC = {
   done: {
     sel: "[data-cx-repair-done]",
     src: "public/app/ui/screen-connections.ts:330 (Done of the repair steps)",
-    screen: "o01-connections",
-    pre: []
-  },
-  histLi: {
-    sel: "[data-cx-history]",
-    src: "public/app/ui/screen-connections.ts:354",
     screen: "o01-connections",
     pre: []
   },
@@ -237,10 +213,11 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     const ACCOUNTS = ["messaging"];
     const saysConnected = kind => at(page, "tileOf", kind).and(page.locator('[aria-label$=": Connected"]'));
     await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
-    // the head counts the connectors of the settings file, and the strip has one tile for each
-    const line = (await at(page, "connectorsLine").textContent()) ?? "";
-    expect(line, `${MSG} (the head counts the connectors)`).toMatch(/^\d+ connectors?/);
-    await expect(at(page, "tiles"), `${MSG} (one tile per connector)`).toHaveCount(Number.parseInt(line, 10));
+    // the page counts its groups, and draws each connector once
+    const counts = await page.locator(".o01cx-left .o01cx-n").allTextContents();
+    await expect(at(page, "tiles"), `${MSG} (each connector once)`).toHaveCount(
+      counts.reduce((a, n) => a + Number(n), 0)
+    );
     await expect(
       saysConnected("messaging"),
       "J17: expected: the cards say connected (before: messaging not connected)"
@@ -287,8 +264,6 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     MSG = "J17: expected: the test starts";
     for (const kind of ["messaging", "people-search", "crm"])
       await expect(at(page, "tileOf", kind), "J17: expected: the test starts (one card per account)").toHaveCount(1);
-    await expect(at(page, "workNow").first(), "J17: expected: the test starts (What works now)").toBeVisible();
-    await expect(at(page, "today"), "J17: expected: the test starts (Today)").toBeVisible();
     await expect(at(page, "testBanner"), "J17: expected: the test starts (absent before T)").toHaveCount(0);
     await page.keyboard.press("t");
     await expect(at(page, "testBanner"), "J17: expected: the test starts").toHaveCount(1);
@@ -384,7 +359,6 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
 
   await step("J17#6", async () => {
     MSG = "J17: expected: the stop and its repair in the history";
-    await go(at(page, "histLi"));
     await expect(
       at(page, "heatRows"),
       "J17: expected: the stop and its repair in the history (the hourly checks of one account)"

@@ -3187,8 +3187,8 @@ export function start() {
         r = nRm;
       const COLS: { [source: string]: string } = { LinkedIn: "#0a66c2", CRM: "#374151", Application: "#9dccf1" };
       return `<section class="o01pp-strip">
-      <div class="card o01pp-k"><span class="tile sm t-ink">${K.ic("users")}</span><div class="o01pp-t"><b class="num" data-pp-total>${fmt(n)}</b><small>people in ${K.esc(APPBRAND.name)}</small>${COPY ? `<small class="o01pp-src1">${src.map(([s, v]) => `${SL(s)} ${fmt(v)}`).join(" · ")}</small>` : ""}</div></div>
-      <div class="card o01pp-k w o01pp-hide ${COPY ? "o01pp-gs" : ""}"><div class="o01pp-kh"><b>Sources</b><small class="num">${fmt(n)} people</small></div><div class="o01pp-bar">${src
+      <div class="card o01pp-k"><span class="tile sm t-ink">${K.ic("users")}</span><div class="o01pp-t"><b class="num" data-pp-total>${fmt(n)}</b><small>people</small>${COPY ? `<small class="o01pp-src1">${src.map(([s, v]) => `${SL(s)} ${fmt(v)}`).join(" · ")}</small>` : ""}</div></div>
+      <div class="card o01pp-k w o01pp-hide ${COPY ? "o01pp-gs" : ""}"><div class="o01pp-kh"><b>Sources</b></div><div class="o01pp-bar">${src
         .filter(x => x[1])
         .map(([s, v]) => `<i style="flex:${v};background:${COLS[s]}" data-tip="${SL(s)}: ${fmt(v)}"></i>`)
         .join(

@@ -1068,8 +1068,8 @@ export function start() {
         S._C = C;
         const dirty = !same(snap(), stOf(S.saved.find(v => v.id === S.view)));
         const h = head(K, C, vis);
-        return `<section class="card o01ptw big o01nt-card" data-t-card><div class="mh o01nt-mh"><h3>${K.esc(spec.title || "People")}</h3><span class="cntb"><b data-t-count>${rm() ? rm()?.count() : fil.length}</b><span data-t-of>${rm() ? rm()?.of() : fil.length < B.length ? ` of ${B.length}` : ""}</span></span>${spec.head ? spec.head(K) : ""}
-          ${viewTabs(K, C)}${dirty ? pw(K, "save", `<button class="btn sm o01nt-save ${S.menu === "save" ? "on" : ""}" data-t-menu="save">${K.ic("bookmark-plus")}Save view</button>`, () => savePop(K)) : ""}
+        return `<section class="card o01ptw big o01nt-card" data-t-card aria-label="${K.esc(spec.title || "People")}"><div class="mh o01nt-mh">${spec.head ? spec.head(K) : ""}
+          ${viewTabs(K, C)}<span class="cntb"><b data-t-count>${rm() ? rm()?.count() : fil.length}</b><span data-t-of>${rm() ? rm()?.of() : fil.length < B.length ? ` of ${B.length}` : ""}</span></span>${dirty ? pw(K, "save", `<button class="btn sm o01nt-save ${S.menu === "save" ? "on" : ""}" data-t-menu="save">${K.ic("bookmark-plus")}Save view</button>`, () => savePop(K)) : ""}
           ${pw(K, "export", `<button class="btn sm ${S.menu === "export" ? "on" : ""}" data-t-menu="export">${K.ic("download")}Export${K.ic("chevron-down")}</button>`, () => exportPop(K, fil))}</div>
         ${spec.banner ? spec.banner(K) : ""}${bar(K, C, fil)}${chips(K, C)}
         <div class="o01bw" data-xwide><div class="o01tb ppl big o01nt-tb" style="--gt:${gtOf(vis)}">${h.html}<div class="o01nt-body" data-t-body>${body(K, C, vis, h.first, fil, ranks)}</div></div></div>

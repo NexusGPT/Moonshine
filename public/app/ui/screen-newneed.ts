@@ -1835,7 +1835,7 @@ export function start() {
         n0 = X.needs.find(Boolean),
         t = S.title.trim() || "New need",
         sub = S.pool ? "No client · people for the pool" : [S.client, S.team].filter(Boolean).join(" · ");
-      return `<header class="o01nh o01nn-hd">${S.pool ? `<span class="tile lg t-soft">${K.ic("users")}</span>` : logo(K, X, S.client, "lg")}<div class="tt"><h1 data-s-htitle>${K.esc(t)}</h1><small>${K.esc(sub || "Pick a client")}${
+      return `<header class="o01nh o01nn-hd">${S.pool ? `<span class="tile lg t-soft">${K.ic("users")}</span>` : logo(K, X, S.client, "lg")}<div class="tt"><h1 data-s-htitle>${K.esc(t)}</h1><small>${K.esc(sub)}${
         !done && rq
           ? ` · ${S.place ? K.esc(S.place) + " · " : ""}from the CRM${
               rq.d ? ", " + K.esc(rq.d.replace(/^Received /, "received ").replace(/, by.*$/, "")) : ""
@@ -1931,7 +1931,7 @@ export function start() {
             .join("");
       return `<div class="o01nn-body">
       <div class="o01nn-col">
-        <section class="card o01nn-c o01nn-in" style="--i:1"><div class="mh"><h3>Client</h3><span class="cntb">${cs.length}</span><span class="sp"></span><span class="o01nn-sync">${K.ic("database")}From CRM</span><label class="o01in q">${K.ic("search")}<input data-s-cq placeholder="Find a client or a team" value="${K.esc(S.q)}"></label></div>
+        <section class="card o01nn-c o01nn-in" style="--i:1"><div class="mh"><h3>Pick a client</h3><span class="cntb">${cs.length}</span><span class="sp"></span><span class="o01nn-sync">${K.ic("database")}From CRM</span><label class="o01in q">${K.ic("search")}<input data-s-cq placeholder="Find a client or a team" value="${K.esc(S.q)}"></label></div>
           <div class="o01nn-cg">${other}${XR && RC.err ? bfail(K, X, RC.err, `<button class="btn xs" data-s-ctry>${K.ic("rotate-ccw")}Try again</button>`) : XR && RC.empty ? bmsg(K, "database", CPYEMPTY) : XR && (!RC.done || (RC.busy && !RC.list.length)) ? bmsg(K, "loader", "Reading the companies in the CRM") : ""}${list.map(card).join("")}${pool}${list.length || (XR && (RC.err || !RC.done || RC.busy)) ? "" : XR && !q ? `<div class="o01nn-none muted">${K.ic("building-2")}No company in the CRM yet. Type the name of the client.</div>` : `<div class="o01nn-none muted">${K.ic("search-x")}No client named "${K.esc(S.q)}" in the CRM</div>`}${q && !cs.some(c => c.name.toLowerCase() === q) && !X.crm.some(b => b.c.toLowerCase() === q) ? `<button class="btn sm o01nn-cnew" data-s-cnew>${K.ic("plus")}New client "${K.esc(S.q.trim())}"</button>` : ""}</div></section>
         ${
           S.pool
@@ -4359,8 +4359,7 @@ export function start() {
         ["schedule", "5 Schedule"],
         ["done", "The first search runs"]
       ],
-      crumbs: (K: App, st) =>
-        `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<b>New need</b>${K.ic("chevron-right")}<span class="o01nn-cr">${STEPS[at(st)][1]}</span>`,
+      crumbs: (K: App) => `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<b>New need</b>`,
       acts: (K: App, st) =>
         st === "done"
           ? `<button class="btn" data-go="o01-needs">${K.ic("briefcase")}<span class="lbl">All needs</span></button>`

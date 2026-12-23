@@ -426,7 +426,7 @@ export function start() {
         ];
         leg = `<span><i style="background:var(--chart)"></i><em class="nm" data-tip="${APPSERVICE.searchHead}">${APPSERVICE.searchHead}</em><b class="num">${layers[0].v[0]}</b></span><span><i style="background:#374151"></i><em class="nm" data-tip="CRM">CRM</em><b class="num">${bo[0]}</b></span>`;
       }
-      return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${plural(X.count(X.needs), "need")} · ${perL().toLowerCase()}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
+      return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${plural(X.count(X.needs), "need")}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
         <div class="o01seg o01ds-sp" data-tip="Split the ribbon">${[
           ["client", "Client"],
           ["source", "Source"]
@@ -455,7 +455,7 @@ export function start() {
       return `<div class="mh"><h3>Needs by state</h3><span class="sp"></span>${act("state", "closed", `${K.ic("archive")}<b class="num">${closedN()}</b> closed`, "o01ds-cl", "Closed needs of the team, not counted in the open needs")}</div>
       <div class="o01ds-b o01ds-st"><div class="o01ds-big">${act("state", "all", `${N(X.count(X.needs))}<small>open</small>`, "o01ds-bg")}
           <div class="o01ds-sb">${seg.map(([id, l, v, col]) => (v ? `<a data-s-k="state" data-s-a="${id}" style="flex:${v};background:${col}" data-tip="${v} ${l.toLowerCase()}"></a>` : "")).join("")}</div></div>
-        <div class="o01ds-sl">${seg.map(([id, l, v, col]) => act("state", id, `<i style="background:${col}"></i>${l}<b class="num">${v}</b>`)).join("")}
+        <div class="o01ds-sl">${pau.length ? seg.map(([id, l, v, col]) => act("state", id, `<i style="background:${col}"></i>${l}<b class="num">${v}</b>`)).join("") : ""}
           <span class="o01ds-ofg"><span class="o01ds-of">of these</span>${act("state", "soon", `${K.ic("calendar-clock")}${soon.length ? closesIn(daysLeft(soon[0].closes) ?? 0) : "Closes within 10 days"}<b class="num">${soon.length}</b>`, "warn")}</span></div>
         ${sz === "m" ? `<div class="o01ds-ls">${X.needs.map(n => `<a class="o01ds-lr" data-s-k="state" data-s-a="${n.state === "paused" ? "paused" : "run"}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span>${status(K, n)}</a>`).join("")}</div>` : ""}</div>`;
     };
@@ -496,13 +496,13 @@ export function start() {
         sel = bs.map(b => selOf(X, b, p)),
         mx = Math.max(1, ...sel),
         WT = waits(K, X);
-      return `<div class="mh"><h3>Per member</h3><span class="cntb">${bs.length}</span><span class="sp"></span><span class="muted">${K.esc(K.T.name)} team</span></div>
+      return `<div class="mh"><h3>Per member</h3><span class="cntb">${bs.length}</span></div>
       <div class="o01ds-b o01ds-mb ${sz}"><div class="o01ds-mr th"><span>Member</span><span class="r" data-tip="Open needs the member owns">Needs</span><span class="r" data-tip="People selected, ${perL().toLowerCase()}">${K.esc(AW.stage(1))}</span><span class="r o01ds-mw" data-tip="Replies that wait for the member's answer">Waiting</span><span data-tip="People at interview in the member's needs">Interviews</span>${sz === "l" ? "<span>Covers</span>" : ""}</div>
         ${bs.map((b, i) => `<a class="o01ds-mr ${D.pn && D.pn.k === "member" && D.pn.a === i ? "on" : ""}" data-s-k="member" data-s-a="${i}"><span class="who">${BF(K, [b], 26)}<b title="${K.esc(youN(K, b))}">${K.esc(youN(K, b))}${b.me ? `<small> you</small>` : ""}</b></span><span class="r num">${owned(X, b).length}</span><span class="r o01ds-sel">${sel[i] ? `<i style="width:${Math.round((sel[i] / mx) * 100)}%"></i>` : ""}<b class="num">${sel[i]}</b></span><span class="r num o01ds-mw ${WT[i] ? "w" : "z"}">${WT[i]}</span><span class="o01ds-iv"><b class="num">${memberC(X, b)[4]}</b></span>${sz === "l" ? `<span class="e muted">${(b.ind || []).map(K.esc).join(", ")}</span>` : ""}</a>`).join("")}</div>`;
     };
     T.client = (K: App, X, sz) => {
       const p = per();
-      return `<div class="mh"><h3>Per client</h3><span class="cntb">${clients(X).length}</span><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
+      return `<div class="mh"><h3>Per client</h3><span class="cntb">${clients(X).length}</span></div>
       <div class="o01ds-b o01ds-cb">${clients(X)
         .map((x, j) => {
           const c = STEPS.map((_, i) => x.needs.reduce((a, n) => a + cnt(n, p)[i], 0)),
@@ -530,7 +530,7 @@ export function start() {
     T.rate = (K: App, X, sz) => {
       const c = tot(X, per()),
         r = pct(c[3], c[2]);
-      return `<div class="mh"><h3>Reply rate</h3><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
+      return `<div class="mh"><h3>Reply rate</h3></div>
       ${act("step", 3, `<span class="ring o01ds-rg" style="--s:58px;--v:${r}"><b>${r}%</b></span><span class="o01ds-rt"><b class="num">${c[3]} of ${c[2]}</b><small>contacted people replied</small><em class="pill ${r >= 13 ? "t-good" : "t-bad"}">${r >= 13 ? "Above" : "Under"} the 13% floor</em></span>`, "o01ds-b o01ds-ra")}`;
     };
     T.src = (K: App, X: Needs, sz) => {
@@ -563,7 +563,7 @@ export function start() {
     const openNeeds = (X: Needs) => X.needs.filter(n => X.needOpen(n));
     T.needs = (K: App, X, sz) => {
       const ns = openNeeds(X);
-      return `<div class="mh"><h3>Needs</h3><span class="cntb">${ns.length}</span><span class="sp"></span><span class="muted">${perL().toLowerCase()}</span></div>
+      return `<div class="mh"><h3>Needs</h3><span class="cntb">${ns.length}</span></div>
       <div class="o01ds-b o01ds-nd ${sz}"><div class="o01ds-ndr th"><span>Need</span>${sz === "m" ? "" : "<span>Owners</span>"}${SHORT.slice(
         0,
         sz === "m" ? 3 : 5
@@ -622,7 +622,7 @@ export function start() {
         n = vs.reduce((x, y) => x + y, 0);
         ic = SIC[i];
         title = k === "step" ? `${STEPS[i]}` : `At ${STEPS[i].toLowerCase()} now`;
-        subl = `${perL()} · ${k === "step" ? `reached this step or further` : "reached this step, not the next"}`;
+        subl = k === "step" ? "Reached this step or further" : "Reached this step, not the next";
         body =
           split(K, X, vs) +
           `<div class="o01ds-pls">${needs
@@ -700,7 +700,7 @@ export function start() {
         n = selOf(X, b, per()); /* the head counts the member's selected people of the period, as the tile beside it */
         subl = [AW.role(b.lead ? "lead" : "recruiter"), (b.ind || []).join(", ")].filter(Boolean).join(" · ");
         body = `<div class="o01ds-pk">${[
-          [selOf(X, b, p), "selected", perL().toLowerCase()],
+          [selOf(X, b, p), "selected", ""],
           [waits(K, X)[+a], "replies waiting", "now"],
           [memberC(X, b)[4], "at interview", "of the needs"]
         ]
@@ -724,7 +724,7 @@ export function start() {
           [c[3], "replied"],
           [c[5], "sent to the client"]
         ]
-          .map(([v, l]) => `<span><b class="num">${v}</b><small>${l}</small><em>${perL().toLowerCase()}</em></span>`)
+          .map(([v, l]) => `<span><b class="num">${v}</b><small>${l}</small></span>`)
           .join("")}</div>
         <div class="o01lab">Client teams<span class="cntb">${teams.length}</span></div><div class="o01sg">${teams.map(t => `<span class="chip">${K.ic("users-round")}${K.esc(t)}</span>`).join("")}</div>
         <div class="o01lab">Needs<span class="cntb">${x.needs.length}</span></div><div class="o01ds-pls">${x.needs.map(y => nrow(K, y, cnt(y, p)[0], "sourced", `<div class="o01ds-nf">${mini(y, cnt(y, p))}<span class="o01ds-nm">${status(K, y)}<span>${K.ic("calendar")}${y.closes ? K.esc(y.closes) : "No closing date"}</span></span></div>`)).join("")}</div>`;
@@ -738,7 +738,7 @@ export function start() {
         ic = "briefcase";
         title = x.need;
         n = c[0];
-        subl = `${x.client} · ${x.clientTeam || ""} · ${perL().toLowerCase()}`;
+        subl = [x.client, x.clientTeam].filter(Boolean).join(" · ");
         const ppl = peopleOf(x, p).sort((u, v) => stepOf(x, v) - stepOf(x, u));
         body = `<div class="o01ds-pk">${[
           [c[0], "sourced"],
@@ -746,7 +746,7 @@ export function start() {
           [c[3], "replied"],
           [c[4], "interview"]
         ]
-          .map(([v, l]) => `<span><b class="num">${v}</b><small>${l}</small><em>${perL().toLowerCase()}</em></span>`)
+          .map(([v, l]) => `<span><b class="num">${v}</b><small>${l}</small></span>`)
           .join("")}</div>
         <div class="o01ds-pls">${nrow(K, x, c[0], "sourced", `<div class="o01ds-nf">${mini(x, c)}</div>`)}</div>
         ${ppl.length ? `<div class="o01lab">People<span class="cntb">${ppl.length}</span></div><div class="o01ds-pp">${ppl.map(q => prow(K, q, stepOf(x, q))).join("")}</div>` : `<div class="o01ds-pz">${K.ic("users")}Nobody in this need yet</div>`}`;

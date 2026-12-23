@@ -1357,7 +1357,7 @@ export function start() {
         .join("");
       return `<section class="card o01ib-lc" aria-label="Threads, by person" data-n-me="${T.filter((t: Thread) => turnOf(t) === "me").length}" data-n-col="${T.filter((t: Thread) => turnOf(t) === "col").length}">${listHead(K, X, T)}
       <div class="o01ib-lw" data-surface><i class="o01ib-selp" aria-hidden="true"></i>${hid}${body || `<p class="o01ib-nr">${K.ic("inbox")}<span>${Q.turn === "me" ? "Nobody waits on you" : "No thread here"}</span></p>`}<div class="o01ib-nf" hidden>${K.ic("search-x")}No thread holds these words</div></div>
-      <footer class="o01ib-lf">${syncLine()}<span class="o01ib-gap"></span>${K.kbd("J")}${K.kbd("K")}<span>move</span></footer></section>`;
+      <footer class="o01ib-lf"><span class="o01ib-gap"></span>${K.kbd("J")}${K.kbd("K")}<span>move</span></footer></section>`;
     }
 
     /* no conversation at all (real mode, or no open need): one calm card with the one next action. No invented person, no "sample" mark. */
@@ -1478,7 +1478,7 @@ export function start() {
           : null,
         byName = (v: string | undefined) => Object.values(CH).find(c => c[0] === v);
       const via = them ? (prev && byName(prev.via)) || CH[t.ch] : byName(m.via) || CH[t.ch];
-      return `<article class="o01ib-m ${them ? "w-them" : m.by === ME ? "w-me" : "w-col"}">${wav(K, t, m.by)}<div class="o01ib-bw"><header><b>${who}</b><span class="to">to ${K.esc(toOf(K, t, i))}</span><span class="via">${K.ic(via[1])}${K.esc(via[0])}</span><span class="o01ib-tm num">${K.esc(m.at)}</span>${m.tr ? `<em class="o01ib-tr">${K.ic("languages")}Written in Dutch, shown in English</em>` : ""}</header>
+      return `<article class="o01ib-m ${them ? "w-them" : m.by === ME ? "w-me" : "w-col"}">${wav(K, t, m.by)}<div class="o01ib-bw"><header><b>${who}</b><span class="to">to ${K.esc(toOf(K, t, i))}</span>${via[0] === CH[t.ch][0] ? "" : `<span class="via">${K.ic(via[1])}${K.esc(via[0])}</span>`}<span class="o01ib-tm num">${K.esc(m.at)}</span>${m.tr ? `<em class="o01ib-tr">${K.ic("languages")}Written in Dutch, shown in English</em>` : ""}</header>
       <div class="o01ib-bb">${K.esc(m.t)}</div>${fileCard(K, m)}</div></article>`;
     }
     /* The default is the language the person wrote in.

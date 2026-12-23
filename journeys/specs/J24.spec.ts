@@ -5,7 +5,7 @@
    Red first today: J24#1, "J24: expected: the find box narrows the table" (no person is signed in; the People page draws no planted CRM person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people in Moonshine", "Sources", "Furthest step", a CRM tile with its "Sync now" button.
+     J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people", "Sources", "Furthest step", a CRM tile with its "Sync now" button.
      J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.ts:224); the plan also names "Free within 60 days (from the connector)".
      J24#4  "Open in the CRM" is the plan's word; the panel's own wording is read from the screen at the probe.
      J24#6  the plan names the CRM tile's "Sync now"; the screen has the icon button data-pp-sync with the tip "Sync now" (screen-people.ts).

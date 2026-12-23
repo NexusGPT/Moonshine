@@ -621,16 +621,6 @@ html.still .o01cls-page.quiet .o01nt-pop.o01pp-popin {
   flex-wrap: nowrap;
 }
 .o01cls-page.o01nd.open .o01nt-mh .o01nt-vt,
-.o01cls-page.o01nd.open .o01nt-mh:has(> .o01nt-vmw:not([hidden])) .o01nt-vt {
-  order: 0;
-  flex: 1 1 auto;
-  flex-basis: auto;
-  margin-left: 6px;
-}
-.o01cls-page.o01nd.open .o01nt-mh > .o01nt-vmw {
-  order: 0;
-  margin-left: 0;
-}
 .o01cls-page.open .o01nt-bar {
   row-gap: 6px;
 }

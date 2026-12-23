@@ -4483,12 +4483,6 @@ label.o01ck:focus-within {
   height: 13px;
 }
 /* with a panel open the view tabs take their own line: "More" stays at the end of that line, and the search gives room to "More" filters */
-.o01nd.open .o01nt-mh:has(> .o01nt-vmw:not([hidden])) .o01nt-vt {
-  flex-basis: calc(100% - 96px);
-}
-.o01nd.open .o01nt-mh > .o01nt-vmw {
-  order: 10;
-}
 .o01nt-bar:has(> .o01nt-qmw:not([hidden])) .o01nt-q {
   flex: 0 0 150px;
   width: 150px;

@@ -3567,14 +3567,9 @@ export function start() {
       const composerH = () =>
         `<div class="ned-comp" data-ned-comp><button class="ned-cmp" data-ned-cmp aria-label="Write a note">${ic("pen")}<span>Write a note</span><kbd>⇧N</kbd></button><div class="ned-ce" hidden><textarea class="ned-in" rows="3" data-ned-ta placeholder="Write a note. It is signed with your name and the time." aria-label="Write a note"></textarea><div class="ned-cf"><button class="ned-chipb" data-ned-ctag aria-pressed="false">${ic("check")}Client</button><span class="ned-hint">Cmd or Ctrl + Enter adds it</span><span class="sp"></span><button class="ned-btn sm" data-ned-ccancel>Cancel</button><button class="ned-btn pri sm" data-ned-csend>Add note</button></div></div></div>`;
       function fillNotes(r: HTMLElement) {
-        const c = hold(r, ".ned-bc"),
-          all = notesOf(id);
+        const c = hold(r, ".ned-bc");
         c.innerHTML =
-          partHead(
-            "notes",
-            "Notes",
-            `<span class="ned-cap" data-ned-ncnt>${all.length} NOTE${all.length === 1 ? "" : "S"}</span>`
-          ) +
+          partHead("notes", "Notes") +
           (ro ? "" : composerH()) +
           `<div class="ned-nl" data-ned-nl></div><div class="ned-nm" data-ned-nm></div>`;
         paintNotes(r);
@@ -3584,10 +3579,8 @@ export function start() {
         if (!r) return;
         const all = notesOf(id),
           nl = hold(r, "[data-ned-nl]"),
-          cnt = r.querySelector("[data-ned-ncnt]"),
           nm = r.querySelector("[data-ned-nm]"),
           cm = r.querySelector(".ned-cmp span");
-        if (cnt) cnt.textContent = `${all.length} NOTE${all.length === 1 ? "" : "S"}`;
         if (cm) cm.textContent = "Write a note";
         const show = all.slice(0, 3),
           have = [...nl.children].filter(n => n instanceof HTMLElement).map(n => n.dataset.nsig);

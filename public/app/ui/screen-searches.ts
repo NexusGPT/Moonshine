@@ -126,7 +126,7 @@ export type RState = {
 };
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSEARCH, APPSERVICE, APPWORDS } from "./words.ts";
-import { O01CLOCK, O01LOGO, O01ME, O01MODE, O01SNAME, O01X } from "./data.ts";
+import { O01CLOCK, O01ME, O01MODE, O01SNAME, O01X } from "./data.ts";
 import { O01DET } from "./screen.ts";
 import { O01TABLE } from "./screen-table.ts";
 import { O01REASON } from "./reason.ts";
@@ -4198,7 +4198,7 @@ export function start() {
       const kp: [string, string | number, string, string][] = [
         ["People found", all.length, "users", `${nb} also in the CRM`],
         ["New today", nwT.size, "sparkles", "Marked with a blue dot"],
-        ["Put in the need", inN, "bookmark", `of ${all.length} found`],
+        ["Put in the need", inN, "bookmark", ""],
         ["Next run", nx, "clock", "Every search of this need"]
       ];
       const row = (
@@ -4216,11 +4216,7 @@ export function start() {
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
         <span class="o01sr-ac"><button class="btn icon sm" data-sr-runnow="${i}" data-tip="Run now" ${R.busy.has(i) ? "disabled" : ""}>${K.ic("play")}</button>${S.f.rep === "once" ? `<button class="btn icon sm" disabled data-tip="A search run once has nothing to pause">${K.ic("pause")}</button>` : `<button class="btn icon sm" data-sr-pause="${i}" data-tip="${S.paused ? "Resume" : "Pause"}">${K.ic(S.paused ? "rotate-cw" : "pause")}</button>`}<button class="btn icon sm" data-sr-sched="${i}" data-tip="Edit the schedule">${K.ic("calendar-clock")}</button><span class="o01sr-go">${K.ic("chevron-right")}</span></span></div>`;
-      const head = n
-        ? `${O01LOGO(K, n, "lg")}<div class="tt"><h1>Searches</h1><small>${K.esc(n.need || "Need")}${n.client ? " · " + K.esc(n.client) : ""}${n.clientTeam ? " · " + K.esc(n.clientTeam) : ""}</small></div>`
-        : `<div class="tt"><h1>Searches</h1><small>No need open</small></div>`;
       return `<div class="o01 o01sr ${R.quiet ? "o01sr-q" : ""}" data-real>
-      <header class="o01nh">${head}<span class="sp"></span><span class="o01sr-leg"><span>${K.ic("search")}${APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span></span></header>
       <section class="o01k">${kp.map(([l, v, icn, s2], i) => `<div class="card o01kp o01sr-kp ${typeof v === "string" ? "tx2" : ""} ${l === "Next run" ? "o01sr-nr" : ""}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt"><em data-tip="${s2}">${s2}</em></span></div>`).join("")}</section>
       <section class="card o01sr-lst"><div class="mh"><h3 data-sr-lsttitle>${lstTitle(X, M)}</h3><span class="cntb">${LS.length}</span><span class="sp"></span>${narc ? `<a class="lnk" data-sr-unarch>${K.ic("archive-restore")}Restore ${narc} archived</a>` : ""}</div>
         ${
@@ -4349,7 +4345,6 @@ export function start() {
     function list(K: App, X: Needs, M: Model) {
       if (M.real) return listReal(K, X, M);
       const L = M.L.slice(0, 2),
-        n = X.open,
         nw = M.top.filter(L[0].isNew),
         sel = M.top.filter(p => pst(K, p) >= 1).length;
       const LS = M.L.map((S, i): [SearchRec, number] => [S, i]).filter(
@@ -4360,7 +4355,7 @@ export function start() {
       const kp: [string, string | number, string, string][] = [
         ["People found", M.top.length, "users", `${L[1].people.length} also in the CRM`],
         ["New today", nw.length, "sparkles", "Marked with a blue dot"],
-        ["Put in the need", sel, "bookmark", `of ${M.top.length} found`],
+        ["Put in the need", sel, "bookmark", ""],
         ["Next run", L[0].paused ? "Paused" : nx, "clock", K.esc(L[0].name)]
       ];
       const row = (
@@ -4394,8 +4389,6 @@ export function start() {
       ];
       runs.sort((x, y) => ord2.indexOf(x[1][0]) - ord2.indexOf(y[1][0]));
       return `<div class="o01 o01sr ${R.quiet ? "o01sr-q" : ""}">
-      <header class="o01nh">${O01LOGO(K, n, "lg")}<div class="tt"><h1>Searches</h1><small>${K.esc(n.need)} · ${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></div><span class="sp"></span>
-        <span class="o01sr-leg"><span>${K.ic("search")}${APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span><span class="muted">Earlier searches always count</span></span></header>
       <section class="o01k">${kp.map(([l, v, icn, s2], i) => `<div class="card o01kp o01sr-kp ${typeof v === "string" ? "tx2" : ""} ${l === "Next run" ? "o01sr-nr" : ""}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt"><em data-tip="${s2}">${s2}</em></span></div>`).join("")}</section>
       <section class="card o01sr-lst"><div class="mh"><h3 data-sr-lsttitle>${lstTitle(X, M)}</h3><span class="cntb">${LS.length}</span><span class="sp"></span>${narc ? `<a class="lnk" data-sr-unarch>${K.ic("archive-restore")}Restore ${narc} archived</a>` : `<span class="muted">${K.ic("info")}A search with a schedule runs by itself and marks the new people</span>`}</div>
         <div class="o01sr-hd"><span></span><span>Search</span><span>Schedule</span><span>Last run</span><span>People</span><span>New</span><span>State</span><span></span></div>
