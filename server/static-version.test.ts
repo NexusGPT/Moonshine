@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
+import http from "node:http";
 import net from "node:net";
 import crypto from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -210,4 +211,14 @@ test("a request with ?v= serves the same bytes as without", async () => {
     assert.ok(qb.equals(ab), "with ?v= the same bytes: " + p);
     assert.equal(q.headers.get("content-type"), a.headers.get("content-type"));
   }
+});
+
+test("an address that is not one is refused, and the server stays up", async () => {
+  const b = await startServer();
+  // node:http sends the path as it is written; fetch would mend it
+  const status = await new Promise((ok, no) =>
+    http.get({ port: new URL(b).port, host: "127.0.0.1", path: "//" }, r => ok(r.resume().statusCode)).once("error", no)
+  );
+  assert.equal(status, 400);
+  assert.equal((await fetch(b + "/api/healthz")).status, 200);
 });

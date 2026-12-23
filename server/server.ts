@@ -309,6 +309,7 @@ async function send(
 
 async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
   if (req.url === undefined) throw new TypeError("a request with no url");
+  if (!URL.canParse(req.url, "http://x")) return send(res, 400, { error: "bad address" });
   const url = new URL(req.url, "http://x");
   // Moonshine first: its sign-in is its own (the Nexus login, lane identity), never the
   // starter's AUTH_USERS gate, and an unknown /api/ path is a contract 404.
@@ -403,7 +404,14 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 const servers: http.Server[] = [];
 if (!LISTEN.wide) console.log(narrowLine(LISTEN));
 for (const p of LISTEN.ports) {
-  const srv = http.createServer(handler);
+  // a throw nobody catches would stop the server for everyone
+  const srv = http.createServer((req, res) =>
+    handler(req, res).catch((e: unknown) => {
+      console.error("[server] a request failed:", e);
+      if (res.headersSent) res.destroy();
+      else send(res, 500, { error: "internal error" });
+    })
+  );
   srv.on("error", (e: NodeJS.ErrnoException) => console.error(`[server] port ${p}: ${e.code}`));
   srv.listen(p, LISTEN.host, () =>
     console.log(`[server] ${APP.slug} v${VERSION} on :${p} (${LISTEN.host ?? "every interface"})`)
