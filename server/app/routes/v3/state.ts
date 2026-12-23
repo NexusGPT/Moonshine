@@ -56,10 +56,10 @@ export const stateBodySchema = z.preprocess(
   })
 );
 export type StateBody = z.infer<typeof stateBodySchema>;
-/* The page's store.js sends gen (its code's generation, store.js GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
+/* The page's store.ts sends gen (its code's generation, store.ts GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
    documents that point at needs by place) that carries a base (every page since the two-writers change does) and no gen, or one below MIN_GEN, is
-   refused 426 upgrade-required and writes nothing: the older store.js keeps the key unsaved and tries again every 5 s until the tab is reloaded.
-   A PUT without base keeps last-writer-wins, as before. MIN_GEN and store.js GEN change together.
+   refused 426 upgrade-required and writes nothing: the older store.ts keeps the key unsaved and tries again every 5 s until the tab is reloaded.
+   A PUT without base keeps last-writer-wins, as before. MIN_GEN and store.ts GEN change together.
    Generation 2: "data" (the people and the found people's lines) is refused too when its save names a generation below MIN_GEN: a page of
    generation 1 merges two kept lines of one found person into one when it saves "data" and loses the second line's marks. A save of "data"
    that names no generation is read as before (GUARDED_GEN: the keys refused by the generation they name, not by its absence). */
@@ -169,7 +169,7 @@ async function caller(ctx: StateCtx) {
 }
 const answerMe = (me: Me) => ({ userId: me.userId, email: me.email });
 
-/* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version (read under the write's
+/* x.sequences (public/app/ui/screen-sequences.ts), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
    - owner: the user id of the member who last changed what a sequence sends (SENDS: its steps and texts, its rules, approval
      and weekdays included, its state, its need). Adding or taking out people, renaming it or any count of the page changes no

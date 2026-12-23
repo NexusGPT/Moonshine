@@ -3,57 +3,57 @@
    Invented data only: the client and need are from the plan's cast and sample/invented-names.json; the files are made by the test.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
    J21#2 needs runner part L8 (a tab with older page code) and begins with the assertion that says so.
-   Locators come from the real Need page (screen-need.js, need-doc.js) and journeys/seed-drives/drive-need-6a.mjs, drive-need-doc.mjs, drive-file-viewer.mjs. */
+   Locators come from the real Need page (screen-need.ts, need-doc.ts) and journeys/seed-drives/drive-need-6a.mjs, drive-need-doc.mjs, drive-file-viewer.mjs. */
 
 import assert from "node:assert/strict";
 import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it; "after: an empty need" = only the planted N4 is empty, the sample needs are not) */
-const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.js line 76)
+const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const V = "o01-need&tab=brief";
 const EMPTY = "after: an empty need (only the planted N4 is empty; the sample's needs are not)";
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
   title: [".o01nh h1", V, "drive-need.mjs:79"],
   tabBrief: ["role=tab[name=/^Brief/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabPeople: ["role=tab[name=/^People/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabSearches: ["role=tab[name=/^Searches/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabNotes: ["role=tab[name=/^Notes/]", V, "drive-need-6a.mjs; the tab a person sees"],
-  startCrm: ['.ned-start[data-way="crm"]', V, "need-doc.js:627", EMPTY],
-  startPaste: ['.ned-start[data-way="paste"]', V, "need-doc.js:627", EMPTY],
-  startWrite: ['.ned-start[data-way="write"]', V, "need-doc.js:627", EMPTY],
+  startCrm: ['.ned-start[data-way="crm"]', V, "need-doc.ts:627", EMPTY],
+  startPaste: ['.ned-start[data-way="paste"]', V, "need-doc.ts:627", EMPTY],
+  startWrite: ['.ned-start[data-way="write"]', V, "need-doc.ts:627", EMPTY],
   editor: ["#view .ned-t[contenteditable]", V, "drive-need-6a.mjs", "after: the document is started (typing)"],
   critRow: [".ned-cr", V, "drive-need-doc.mjs:ned-cr"],
   critStep: [".ned-cr [data-ned-stp]", V, "drive-need-doc.mjs:ned-stp"],
-  critAdd: ["[data-ned-first]", V, "need-doc.js:746", EMPTY],
-  critNew: ["[data-ned-newc]", V, "need-doc.js:742", "after: Add a criterion is clicked", "[data-ned-first]"],
+  critAdd: ["[data-ned-first]", V, "need-doc.ts:746", EMPTY],
+  critNew: ["[data-ned-newc]", V, "need-doc.ts:742", "after: Add a criterion is clicked", "[data-ned-first]"],
   newClient: ['[data-tp="brief"] [data-s-newclient]', V, "drive-need-6a.mjs", EMPTY],
   clientName: [
     "[data-s-ncl-name]",
     V,
-    "screen-need.js:1070",
+    "screen-need.ts:1070",
     "after: New client is clicked",
     ['[data-tp="brief"] [data-s-newclient]']
   ],
   clientTeam: [
     "[data-s-ncl-team]",
     V,
-    "screen-need.js:1070",
+    "screen-need.ts:1070",
     "after: New client is clicked",
     ['[data-tp="brief"] [data-s-newclient]']
   ],
   clientOk: [
     "[data-s-ncl-ok]",
     V,
-    "screen-need.js:1071",
+    "screen-need.ts:1071",
     "after: New client is clicked",
     ['[data-tp="brief"] [data-s-newclient]']
   ],
   clientPop: [
     "[data-s-clpop]",
     V,
-    "screen-need.js:1106",
+    "screen-need.ts:1106",
     "after: New client is clicked",
     ['[data-tp="brief"] [data-s-newclient]']
   ],
@@ -83,25 +83,25 @@ const L = {
   card: [
     "[data-cd-col] .pk-profile",
     "o01-criteria",
-    "calib-dock.js:163; J13.spec.ts",
+    "calib-dock.ts:163; J13.spec.ts",
     "after: Calibrate is clicked",
     "[data-ned-cal]"
   ],
   row: [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
   statusCell: [".o01tb.ppl [data-t-row] .o01stt", "o01-need&tab=people", "drive-need.mjs:21"],
   viewBest: ['[data-t-view="best"]', "o01-need&tab=people", "drive-need.mjs:111"],
-  noteIn: ["[data-s-notein]", "o01-need&tab=notes", "screen-need.js:1063"],
-  noteAdd: ["[data-s-noteadd]", "o01-need&tab=notes", "screen-need.js:1171"],
-  note: ["[data-s-note]", "o01-need&tab=notes", "screen-need.js:848"],
+  noteIn: ["[data-s-notein]", "o01-need&tab=notes", "screen-need.ts:1063"],
+  noteAdd: ["[data-s-noteadd]", "o01-need&tab=notes", "screen-need.ts:1171"],
+  note: ["[data-s-note]", "o01-need&tab=notes", "screen-need.ts:848"],
   fileBlock: [".ned-file", V, "drive-need-doc.mjs:93", "after: a file is added"],
   viewer: [".ned-v", V, "drive-need-doc.mjs:91", "after: a file is clicked"],
   viewerPage: [".ned-page[data-rendered]", V, "drive-need-doc.mjs:94", "after: a PDF is open in the viewer"],
-  viewerFull: ["[data-vx]", V, "need-doc.js:875 (Expand to the full window)", "after: a file is clicked"],
-  viewerClose: ["[data-vc]", V, "need-doc.js:875 (Close)", "after: a file is clicked"],
-  recBlock: [".ned-rec", V, "need-doc.js:599", "after: /Recording is chosen"],
-  recLink: ["[data-ned-link]", V, "need-doc.js:599", "after: /Recording is chosen"],
-  filled: ["[data-s-done]", V, "screen-need.js:974", "after: the sixth stage is set on a person"],
-  reopen: ["[data-s-reopen]", V, "screen-need.js:1183", "after: the sixth stage is set on a person"]
+  viewerFull: ["[data-vx]", V, "need-doc.ts:875 (Expand to the full window)", "after: a file is clicked"],
+  viewerClose: ["[data-vc]", V, "need-doc.ts:875 (Close)", "after: a file is clicked"],
+  recBlock: [".ned-rec", V, "need-doc.ts:599", "after: /Recording is chosen"],
+  recLink: ["[data-ned-link]", V, "need-doc.ts:599", "after: /Recording is chosen"],
+  filled: ["[data-s-done]", V, "screen-need.ts:974", "after: the sixth stage is set on a person"],
+  reopen: ["[data-s-reopen]", V, "screen-need.ts:1183", "after: the sixth stage is set on a person"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -140,7 +140,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const worked = people.find(p => p.id === "roster-2"); // the person J21#7 moves to the sixth step: one the search of J21#4 finds (a site engineer who speaks Dutch)
   const n4 = ids.next();
   const needUid = `need-${n4}`;
-  // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search.
+  // N4: empty (real need record, screen-need.ts:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search.
   // the choices of J21#6 follow the words of NEGO the person lists as skills (2, 1 or 0); no AI is connected, so nobody has a score
   const NEGO = ["reporting", "project data"];
   await plant.doc(
@@ -194,7 +194,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const v = await doc("x.needs");
     return (Array.isArray(v) ? v : (v?.d ?? [])).find(n => n.uid === needUid);
   };
-  /* the key of the need's document as the page names it (need-doc.js:74-77): "needdoc." + san(the need's id, else "<client>|<title>") */
+  /* the key of the need's document as the page names it (need-doc.ts:74-77): "needdoc." + san(the need's id, else "<client>|<title>") */
   const pageHash = s => {
     let h = 5381;
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -215,7 +215,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
-  // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (screen-searches.js pdlPerson)
+  // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (screen-searches.ts pdlPerson)
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {
@@ -237,7 +237,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       const c = getComputedStyle(e),
         b = getComputedStyle(e, "::backdrop");
       return `${c.backdropFilter} ${"webkitBackdropFilter" in c ? c.webkitBackdropFilter : undefined} ${c.filter} ${b.backdropFilter} ${"webkitBackdropFilter" in b ? b.webkitBackdropFilter : undefined} ${b.backgroundColor}`;
-    }); // the app's popup layer (.o01ov) is lifted into the top layer by shell.js and blurs and darkens on its ::backdrop (screen.css), as J22 reads it
+    }); // the app's popup layer (.o01ov) is lifted into the top layer by shell.ts and blurs and darkens on its ::backdrop (screen.css), as J22 reads it
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.
@@ -287,13 +287,13 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(".ned-sm"), m + " (the block menu opens on /)").toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByText("Has sold to retail chains"), m + " (the criterion is absent before)").toHaveCount(0);
-    await hit(page.locator("[data-ned-edit]").first(), m, "click"); // the steps show while the criteria are edited (need-doc.js:703, ed)
+    await hit(page.locator("[data-ned-edit]").first(), m, "click"); // the steps show while the criteria are edited (need-doc.ts:703, ed)
     for (let i = 0; i < 2; i++)
       await hit(
         page.locator(sel("critRow")).filter({ hasText: "Retail sales" }).locator('[data-ned-stp="5"]'),
         m,
         "click"
-      ); // weight 50 to 60: the step is 5 (need-doc.js:703, :751)
+      ); // weight 50 to 60: the step is 5 (need-doc.ts:703, :751)
     await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m).toContainText("60");
     await expect
       .poll(
@@ -301,7 +301,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
           (await page.locator("[data-ned-pc]").allInnerTexts()).reduce((a, t) => a + (parseInt(t, 10) || 0), 0),
         { message: m + " (the weights total 100%)" }
       )
-      .toBe(100); // each scored criterion shows its share ([data-ned-pc], need-doc.js:703); the head shows no total
+      .toBe(100); // each scored criterion shows its share ([data-ned-pc], need-doc.ts:703); the head shows no total
     if (await page.locator(sel("critAdd")).count()) await hit(page.locator(sel("critAdd")), m, "click"); // "Add a criterion" shows only on a need with no criterion; while editing, the field is there already
     await hit(page.locator(sel("critNew")), m, "fill", "Has sold to retail chains");
     await page.keyboard.press("Enter");
@@ -344,7 +344,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     ).toBe(100);
   });
 
-  const BRIEF_CLIENT = '[data-tp="brief"] [data-s-client]'; // the client card of the Brief tab (the Notes tab draws the same card in its rail: screen-need.js:1035, :1097)
+  const BRIEF_CLIENT = '[data-tp="brief"] [data-s-client]'; // the client card of the Brief tab (the Notes tab draws the same card in its rail: screen-need.ts:1035, :1097)
   await step("J21#3", async () => {
     const m = "J21: expected: the client card shows the new client";
     await expect(page.locator(BRIEF_CLIENT), m + " (the card said Kadenwyck Foods SA before)").toContainText(
@@ -383,7 +383,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(sel("readBox")), m).toContainText("Belgium");
     await hit(page.locator("[data-s-read] [data-s-go]"), m, "click"); // "Run the search" (drive-need-6a.mjs:116)
     await expect(page.getByText(/running/i).first(), m).toBeVisible();
-    // the people arrive in the search's own table inside the tab (screen-searches.js one(), drawn in the tab by screen-need-search.js)
+    // the people arrive in the search's own table inside the tab (screen-searches.ts one(), drawn in the tab by screen-need-search.ts)
     await expect(
       page.locator('[data-tp="searches"] .o01tr[data-sr-person]').first(),
       m + " (people arrive)"
@@ -399,7 +399,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const m = "J21: expected: the fold is kept for the person";
     // the folded funnel is one line of 44 px that keeps its six counts readable (lane-need.css .o01flow.need.fold; drive-need-6a.mjs:318),
     // so the check is the line's height, not the count of its steps. A search open in the tab folds the funnel for as long as it is
-    // open (screen-need.js foldView, screen-need-search.js fold); on the Brief tab the funnel has the form the person keeps.
+    // open (screen-need.ts foldView, screen-need-search.ts fold); on the Brief tab the funnel has the form the person keeps.
     const flow = page.locator(".o01flow.need");
     const height = () => flow.evaluate(e => Math.round(e.getBoundingClientRect().height));
     await hit(page.locator(sel("tabBrief")), m, "click"); // the Brief tab: the funnel in the form the person keeps
@@ -424,7 +424,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const m = "J21: expected: the weights move";
     await hit(page.locator(sel("tabBrief")), m, "click");
     // signed J21.6 (amended): "Calibrate" opens the calibration of J13, two real profiles side by side, pair after pair; driven as
-    // journeys/specs/J13.spec.ts drives it (calib-dock.js). The need's weights where the page keeps them: n.cr.S.w by criterion id.
+    // journeys/specs/J13.spec.ts drives it (calib-dock.ts). The need's weights where the page keeps them: n.cr.S.w by criterion id.
     const weights = n => Object.fromEntries((n?.cr?.so ?? []).map(id => [id, Number(n.cr.S?.w?.[id] ?? 0)]));
     const before = weights(await needsDoc());
     await hit(page.locator(sel("calibrate")), m, "click");
@@ -497,7 +497,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       m + " (and still total 100)"
     ).toBe(100);
     if (await page.locator("[data-cr-calx]").count()) await page.locator("[data-cr-calx]").first().click(); // back to the criteria list
-    await hit(page.locator('#top .tacts [data-go="o01-need"]').first(), m + " (People, back to the need)", "click"); // Criteria and calibration > "People" in the head (screen-criteria.js acts), as J13.4
+    await hit(page.locator('#top .tacts [data-go="o01-need"]').first(), m + " (People, back to the need)", "click"); // Criteria and calibration > "People" in the head (screen-criteria.ts acts), as J13.4
     await hit(page.locator(sel("tabBrief")), m, "click");
     const n = await needsDoc();
     const names = Object.fromEntries(
@@ -549,7 +549,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("tabNotes")), m, "click");
     await expect(page.getByText("Client prefers a start in March"), m + " (no note before)").toHaveCount(0);
     await hit(page.locator(sel("noteIn")), m, "fill", "Client prefers a start in March");
-    await hit(page.locator('[data-tp="notes"] [data-s-notecl]'), m, "click"); // marked "Client": the mark of the Notes tab's field (screen-need.js, data-s-notecl)
+    await hit(page.locator('[data-tp="notes"] [data-s-notecl]'), m, "click"); // marked "Client": the mark of the Notes tab's field (screen-need.ts, data-s-notecl)
     await expect(page.locator('[data-tp="notes"] [data-s-notecl]'), m + " (the mark is on)").toHaveAttribute(
       "aria-pressed",
       "true"
@@ -589,7 +589,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("viewerFull")), m, "click");
     await expect(page.locator(".ned-v.ned-vfull"), m + " (the full window)").toBeVisible();
     await expect(page.locator(sel("viewerPage")), m + " (the full window shows 2 pages too)").toHaveCount(2);
-    await page.keyboard.press("Escape"); // Escape steps back: the full window to beside the document, then closed (need-doc.js:901)
+    await page.keyboard.press("Escape"); // Escape steps back: the full window to beside the document, then closed (need-doc.ts:901)
     await expect(page.locator(".ned-v.ned-vfull"), m + " (Escape: back beside the document)").toHaveCount(0);
     await expect(page.locator(sel("viewer")), m + " (Escape: back beside the document)").toBeVisible();
     await page.keyboard.press("Escape");
@@ -607,9 +607,9 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.getByText(/5 MB at most/).first(), m + " (the 6 MB file is refused)").toBeVisible();
     const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [
       `needdoc-f.${docId(await needsDoc())}.%`
-    ]); // need-doc.js:77, chunkKey
+    ]); // need-doc.ts:77, chunkKey
     expect(pieces.length, m + " (the pieces of the file are stored)").toBeGreaterThan(0);
-    // a piece as the page's store keeps a document, { v, d }, around the piece the page writes, { d: <base64> } (need-doc.js:593)
+    // a piece as the page's store keeps a document, { v, d }, around the piece the page writes, { d: <base64> } (need-doc.ts:593)
     const piece = v =>
       typeof v === "string" ? v : typeof v?.d === "string" ? v.d : typeof v?.d?.d === "string" ? v.d.d : "";
     const joined = pieces.map(p => piece(p.value)).join("");
@@ -631,7 +631,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("recLink")), m, "fill", "https://recordings.example.com/kadenwyck-call");
     await page.keyboard.press("Enter");
     await hit(page.locator('[data-ned-f="summary"]'), m, "fill", "The client wants a first lead before summer.");
-    // the action points, filled by hand in this version: "Add an action point", its text, Enter for the next one (need-doc.js:614, :628, :631)
+    // the action points, filled by hand in this version: "Add an action point", its text, Enter for the next one (need-doc.ts:614, :628, :631)
     await hit(page.locator(sel("recBlock")).locator("[data-ned-addap]"), m + " (Add an action point)", "click");
     await page.keyboard.type("Send two profiles by Friday");
     await page.keyboard.press("Enter");
@@ -664,7 +664,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const m = "J21: expected: the need is filled";
     // the event is the sixth stage set on a person at J21#7, read on the same screen
     await expect(page.locator(sel("filled")), m).toContainText(/Filled/);
-    await expect(page.locator(sel("filled")), m).toContainText("Reopen"); // signed J21.11: the banner "Filled." with "Reopen" and "New need" (screen-need.js:974)
+    await expect(page.locator(sel("filled")), m).toContainText("Reopen"); // signed J21.11: the banner "Filled." with "Reopen" and "New need" (screen-need.ts:974)
     await expect(page.locator(sel("filled")), m).toContainText("New need");
     await hit(page.locator(sel("tabSearches")), m, "click");
     await expect(

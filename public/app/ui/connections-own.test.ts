@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { connectorPick } from "./connector-pick.js";
+import { connectorPick } from "./connector-pick.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -63,7 +63,7 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   };
   const document = { addEventListener() {}, querySelector: () => null };
   vm.runInContext(
-    scriptOf(path.join(HERE, "screen-connections.js")),
+    scriptOf(path.join(HERE, "screen-connections.ts")),
     vm.createContext({
       window: win,
       document,

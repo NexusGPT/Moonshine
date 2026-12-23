@@ -1,4 +1,4 @@
-/* The CRM write route of "Add to the CRM" on the Person in a need page (public/app/ui/screen-profile.js).
+/* The CRM write route of "Add to the CRM" on the Person in a need page (public/app/ui/screen-profile.ts).
 
    GET  /api/v3/crm/write  -> { mode, enabled, reason }
         enabled: the installation's CRM connector can write (it has the contract's optional writeCandidate,

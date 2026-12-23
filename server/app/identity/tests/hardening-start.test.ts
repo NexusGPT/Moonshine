@@ -325,17 +325,9 @@ test("round 3: the root address opens the app: GET / sends to the app's first pa
   assert.equal(first.status, 200);
   assert.match(String(first.headers.get("content-type")), /text\/html/);
   assert.equal(/UI bundle not built/.test(page), false, "the placeholder page instead of the app");
-  /* the app's first page loads its modules through main.js, versioned, after the import map that versions each module */
   assert.match(
     page,
-    /<script type="module" src="main\.js(\?v=[0-9a-f]+)?"><\/script>/,
-    "the app's own first page (public/app/ui/index.html)"
+    /<script type="module"[^>]* src="\/assets\/[\w-]+\.js"><\/script>/,
+    "the app's own first page (public/app/ui/index.html), built"
   );
-  // the addresses are versioned only when the server serves a built dist/; the import map comes with them
-  if (/main\.js\?v=/.test(page))
-    assert.match(
-      page,
-      /<script type="importmap">\{"imports":\{"\/app\/[^"]+\.js":"\/app\/[^"]+\.js\?v=[0-9a-f]{10}"/,
-      "the page's import map versions its modules"
-    );
 });

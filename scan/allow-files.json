@@ -2,7 +2,7 @@
   "_format": "Whole files allowed in named classes, each with its reason. No pattern of scan/public-patterns.json is weakened by an entry here.",
   "files": [
     {
-      "file": "public/app/ui/lists.js",
+      "file": "public/app/ui/lists.ts",
       "classes": [
         "hosting names",
         "outside company names (legal-suffix shapes; firm's real company names)",
@@ -66,64 +66,64 @@
       "reason": "The map of the standard seniority levels of a people search (unpaid to owner) to the search's own codes holds one level word that the first client also used as a role word. One place; any other use of that word in this file is a fault."
     },
     {
-      "file": "public/app/ui/data.js",
+      "file": "public/app/ui/data.ts",
       "classes": ["firm role words"],
       "reason": "The people search's list of seniority levels is a standard list of that search (Entry, Senior, Manager, Director, VP, CXO and two more). One of its levels is a common word that the role-word class also counts. Here it is a value of the search filter, not a role of the app; an earlier rename had replaced it by mistake and the list is restored."
     },
     {
       "file": "ai-steps/read-search/cases/e1-en-acronym-1-reading.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e10-en-company-type.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e11-en-an-experience-searched-as-current-or-pas.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e2-en-years-in-present-position-as-a-range.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e3-en-acronym-2-readings.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e4-fr-fr-title-with-en-equivalent.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e5-fr-upper-bound-only.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e6-fr-current-or-past-companies.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e7-nl-a-level-stated-apart.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e8-nl-years-in-the-current-company-as-an-upper.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "ai-steps/read-search/cases/e9-nl-nothing-to-search-only-traits-and-a-star.json",
       "classes": ["firm role words"],
-      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.ts, in which one value is also a role word."
     },
     {
       "file": "connectors/people-search/pdl/lib/list-map.json",

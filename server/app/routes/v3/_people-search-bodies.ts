@@ -5,7 +5,7 @@ import { z } from "zod";
 import { objectOf } from "../_body.ts";
 
 /** The highest max a run's request may name (docs/CONSTANTS.md row 18); people-run.ts exports it. */
-export const RUN_MAX_LIMIT = 10000; /* The screens read the same number: window.O01RUNMAX in public/app/ui/screen-search-read.js */
+export const RUN_MAX_LIMIT = 10000; /* The screens read the same number: window.O01RUNMAX in public/app/ui/screen-search-read.ts */
 /** The most people of one full-record request (docs/CONSTANTS.md row 21); people-run.ts exports it. */
 export const PERSON_IDS_MAX = 50;
 

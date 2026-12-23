@@ -170,7 +170,7 @@ async function page(vp, base, { slow = 0, real = false, personDelay = 0, failSta
     window.__appPdlCountAsk = true;
     window.__appPdlStatusAsk = true;
     window.__appPdlFake = true;
-    /* the run's read-out counts through the rows one each 650 ms (screen-searches.js READ_MS, the page's only 650 ms timer): here one each 15 ms,
+    /* the run's read-out counts through the rows one each 650 ms (screen-searches.ts READ_MS, the page's only 650 ms timer): here one each 15 ms,
        so a run of 154 rows ends in seconds; what it counts and shows is the same */
     const si = window.setInterval;
     window.setInterval = (f, ms, ...a) => si(f, ms === 650 ? 15 : ms, ...a);

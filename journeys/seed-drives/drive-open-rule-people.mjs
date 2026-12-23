@@ -4,7 +4,7 @@
 // and three invented people ("Invented One", "Invented Two", "Invented Three"). Every address carries nopdl=1.
 // Steps: read the figures (the "Furthest step" tile, the "In a need" view count, the "Needs" columns of the three people); close Alpha (in the sample
 // 1440 world through the real Close need popup of the Needs page, elsewhere in the page's data as the Needs page stores it); reload; read again; then reopen.
-// OUT=<folder> writes the pictures. SIZES, MODES narrow a run. FILES=<folder> serves screen-people.js, screen-person.js, screen-profile.js, reason.js
+// OUT=<folder> writes the pictures. SIZES, MODES narrow a run. FILES=<folder> serves screen-people.ts, screen-person.ts, screen-profile.ts, reason.ts
 // from that folder (the red run on fba136b6 without touching the working copy).
 import "./lib/env.mjs";
 import fs from "node:fs";
@@ -72,7 +72,7 @@ const PEOPLE = [1, 2, 3].map(k => ({
   location: "Invented Town",
   src: "search",
   pdl: true
-})); /* pdl: a found person, the kind real mode keeps (data.js line 50) */
+})); /* pdl: a found person, the kind real mode keeps (data.ts line 50) */
 /* Alpha holds One (Contacted) and Two (Contacted); Beta holds One (Replied) and Three (Sourced); Gamma holds nobody */
 const NEEDS = [
   {
@@ -107,7 +107,7 @@ async function world(mode, w, h) {
     }
   );
   if (FILES)
-    await p.route(/\/app\/app\/ui\/(screen-people|screen-person|screen-profile|reason)\.js(\?|$)/, r => {
+    await p.route(/\/app\/app\/ui\/(screen-people|screen-person|screen-profile|reason)\.ts(\?|$)/, r => {
       const f = new URL(r.request().url()).pathname.split("/").pop();
       r.fulfill({ status: 200, contentType: "text/javascript", body: fs.readFileSync(path.join(FILES, f), "utf8") });
     });

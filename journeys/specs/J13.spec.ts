@@ -5,9 +5,9 @@
    profiles of P01 to P10 (the ten invented people of sample/roster.json, in order). Everything is invented.
    Red first today: J13#1, "J13: expected: the criteria behind the choice" (the page draws its own sample need).
 
-   Entry that matches the plan: "Calibrate" on the Need page (screen-need.js:315, :439) opens the one calibration screen
-   (screen-criteria.js calDock, :823; the dock calib-dock.js, the profiles calib-profile.js). Data home (Q7): the answers are stored
-   only at "Use these weights" (the dock's Apply), in x.needs: the need's weights and calib.picks (screen-criteria.js:831-835).
+   Entry that matches the plan: "Calibrate" on the Need page (screen-need.ts:315, :439) opens the one calibration screen
+   (screen-criteria.ts calDock, :823; the dock calib-dock.ts, the profiles calib-profile.ts). Data home (Q7): the answers are stored
+   only at "Use these weights" (the dock's Apply), in x.needs: the need's weights and calib.picks (screen-criteria.ts:831-835).
    The steps follow the calibration: pair after pair until every person of the need was shown, the reasons of a pick to tick,
    then the proposals of "What Moonshine learned".
 
@@ -21,36 +21,36 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sbNeed: [
     "css",
     '.side .o01cl-n:has-text("Data engineer")',
-    "shell.js:104|the need line's title, as a person sees it",
+    "shell.ts:104|the need line's title, as a person sees it",
     "home",
     true
   ],
-  calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.js:315|data-go="o01-criteria"', "need", true],
-  card: ["css", "[data-cd-col] .pk-profile", "calib-dock.js:163|data-cd-col", "criteria-calib", true],
-  name: ["css", "[data-pk-name]", "calib-profile.js:36|data-pk-name", "criteria-calib", true],
-  names: ["css", "[data-cd-blind]", "calib-dock.js:77|data-cd-blind", "criteria-calib", true],
-  valuesSwitch: ["css", "[data-asm-row]", "calib-profile.js:29|data-asm-row", "criteria-calib", true],
-  values: ["css", ".pk-asm-body:visible", "calib-profile.js:24|pk-asm-body", "criteria-calib", true],
-  pickA: ["css", '[data-cd-choose="a"]', "calib-dock.js:84|data-cd-choose", "criteria-calib", true],
-  pickB: ["css", '[data-cd-choose="b"]', "calib-dock.js:86|data-cd-choose", "criteria-calib", true],
-  why: ["css", '[data-cd-dock][data-state="why"]', "calib-dock.js:163|data-state", "criteria-calib-why", true],
-  liked: ["css", "[data-cd-reason]", "calib-dock.js:95|data-cd-reason", "criteria-calib-why", true],
-  confirm: ["css", "[data-cd-confirm]", "calib-dock.js:100|data-cd-confirm", "criteria-calib-why", true],
-  changed: ["css", "[data-cd-crit]", "calib-dock.js:106|data-cd-crit", "criteria-calib-changed", true],
-  moves: ["css", "[data-cd-move]", "calib-dock.js:105|data-cd-move", "criteria-calib-changed", true],
-  next: ["css", "[data-cd-next]", "calib-dock.js:110|data-cd-next", "criteria-calib-changed", true],
-  round: ["css", "[data-cd-round]", "calib-dock.js:76|data-cd-round", "criteria-calib", true],
-  learned: ["css", "[data-cd-learned]", "calib-dock.js:78|data-cd-learned", "criteria-calib", true],
-  end: ["css", "[data-cd-end]", "calib-dock.js:143|data-cd-end", "criteria-calib-end", true],
-  endRow: ["css", "[data-ce-crit]", "calib-dock.js:137|data-ce-crit", "criteria-calib-end", true],
-  apply: ["css", "[data-ce-use]", "calib-dock.js:149|data-ce-use", "criteria-calib-end", true],
-  back: ["css", "[data-cr-calx]", "screen-criteria.js:844|data-cr-calx", "criteria-calib", true],
-  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.js:561|td class="nr"', "criteria-list", true],
-  peopleButton: ["css", '[data-go="o01-need"]', 'screen-criteria.js:789|data-go="o01-need"', "criteria-list", true],
-  needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
-  needRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.js:357|data-t-row", "need-people", true],
-  ringScore: ["css", ".o01tb.ppl [data-t-row] .ring b", "screen-need.js:14|ring", "need-people", true],
-  sampleLine: ["text", "Sample answer", "ai-badge.js:11|Sample answer", "criteria-round", true]
+  calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.ts:315|data-go="o01-criteria"', "need", true],
+  card: ["css", "[data-cd-col] .pk-profile", "calib-dock.ts:163|data-cd-col", "criteria-calib", true],
+  name: ["css", "[data-pk-name]", "calib-profile.ts:36|data-pk-name", "criteria-calib", true],
+  names: ["css", "[data-cd-blind]", "calib-dock.ts:77|data-cd-blind", "criteria-calib", true],
+  valuesSwitch: ["css", "[data-asm-row]", "calib-profile.ts:29|data-asm-row", "criteria-calib", true],
+  values: ["css", ".pk-asm-body:visible", "calib-profile.ts:24|pk-asm-body", "criteria-calib", true],
+  pickA: ["css", '[data-cd-choose="a"]', "calib-dock.ts:84|data-cd-choose", "criteria-calib", true],
+  pickB: ["css", '[data-cd-choose="b"]', "calib-dock.ts:86|data-cd-choose", "criteria-calib", true],
+  why: ["css", '[data-cd-dock][data-state="why"]', "calib-dock.ts:163|data-state", "criteria-calib-why", true],
+  liked: ["css", "[data-cd-reason]", "calib-dock.ts:95|data-cd-reason", "criteria-calib-why", true],
+  confirm: ["css", "[data-cd-confirm]", "calib-dock.ts:100|data-cd-confirm", "criteria-calib-why", true],
+  changed: ["css", "[data-cd-crit]", "calib-dock.ts:106|data-cd-crit", "criteria-calib-changed", true],
+  moves: ["css", "[data-cd-move]", "calib-dock.ts:105|data-cd-move", "criteria-calib-changed", true],
+  next: ["css", "[data-cd-next]", "calib-dock.ts:110|data-cd-next", "criteria-calib-changed", true],
+  round: ["css", "[data-cd-round]", "calib-dock.ts:76|data-cd-round", "criteria-calib", true],
+  learned: ["css", "[data-cd-learned]", "calib-dock.ts:78|data-cd-learned", "criteria-calib", true],
+  end: ["css", "[data-cd-end]", "calib-dock.ts:143|data-cd-end", "criteria-calib-end", true],
+  endRow: ["css", "[data-ce-crit]", "calib-dock.ts:137|data-ce-crit", "criteria-calib-end", true],
+  apply: ["css", "[data-ce-use]", "calib-dock.ts:149|data-ce-use", "criteria-calib-end", true],
+  back: ["css", "[data-cr-calx]", "screen-criteria.ts:844|data-cr-calx", "criteria-calib", true],
+  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
+  peopleButton: ["css", '[data-go="o01-need"]', 'screen-criteria.ts:789|data-go="o01-need"', "criteria-list", true],
+  needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
+  needRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.ts:357|data-t-row", "need-people", true],
+  ringScore: ["css", ".o01tb.ppl [data-t-row] .ring b", "screen-need.ts:14|ring", "need-people", true],
+  sampleLine: ["text", "Sample answer", "ai-badge.ts:11|Sample answer", "criteria-round", true]
 };
 /*LOC-END*/
 
@@ -59,7 +59,7 @@ const NEED = "Data engineer",
   CLIENT = "Brivane Group";
 const WEIGHTS = { "Data pipelines": 50, "Cloud platforms": 30, "Mentoring": 20 };
 // What the AI found for P01 to P10, planted with each person: met counts as 10, probable as 7, not met as 0. With 50/30/20, P01 is
-// first (80) and P02 second (76). Mentoring does not fall with the two other criteria: the calibration's engine (calib-engine.js) splits
+// first (80) and P02 second (76). Mentoring does not fall with the two other criteria: the calibration's engine (calib-engine.ts) splits
 // the weight of criteria that move together ("cannot separate them").
 const PIPELINES = [10, 7, 7, 7, 7, 7, 7, 0, 0, 0],
   CLOUD = [10, 7, 7, 7, 7, 0, 0, 7, 0, 0],
@@ -68,8 +68,8 @@ const STATUS = { 10: "met", 7: "probable", 0: "not_met" };
 /* The mentoring words a person lists as skills say the planted value on the profile, so the test picks by what it can read there. */
 const WORDS = ["coach", "mentor", "tutor", "guide", "trainer", "buddy", "sponsor", "advisor", "teacher", "counsel"];
 
-/* N1 with its criteria confirmed by R1 (critOK) and R1 on the need (n.own, the signed-in one marked me: data.js:55, :463):
-   "Calibrate" opens the 10 choices only on a confirmed need (screen-need.js:440) */
+/* N1 with its criteria confirmed by R1 (critOK) and R1 on the need (n.own, the signed-in one marked me: data.ts:55, :463):
+   "Calibrate" opens the 10 choices only on a confirmed need (screen-need.ts:440) */
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
   const n1 = ids.next();
@@ -119,7 +119,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
   const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const needOf = doc => (doc?.d ?? doc ?? []).find?.(n => n.id === head.n1);
-  /* the need's own weights, where the page keeps them: n.cr.S.w by criterion id (data.js:246-248); the criteria's names from n.crit */
+  /* the need's own weights, where the page keeps them: n.cr.S.w by criterion id (data.ts:246-248); the criteria's names from n.crit */
   const weightsOf = n =>
     Object.fromEntries((n?.crit ?? []).filter(c => !c.must).map(c => [c.name, n?.cr?.S?.w?.[c.id]]));
   const mentoringOf = name => {
@@ -236,7 +236,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     await expect(L("apply"), m).toHaveText(/Use these weights/); // the dock's Apply
     await L("apply").click();
     await expect(page.getByText("Saved with the need").first(), m).toBeVisible();
-    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's writes are out (store.js groups them 0.4 s after the last change)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's writes are out (store.ts groups them 0.4 s after the last change)
     await page.reload();
     const after = needOf(await stored("x.needs")); // data home: the need's own weights equal the after values; its calib.picks hold the choices
     expect(weightsOf(after), m).toEqual(Object.fromEntries(Object.keys(WEIGHTS).map(n => [n, pairs[n][1]])));

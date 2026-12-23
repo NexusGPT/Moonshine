@@ -526,7 +526,7 @@ for (const size of SIZES) {
     );
     await close(P);
   }
-  /* E4: the pop-up list of empty-popups.js (Start from a request in CRM), real mode, the copy answers no request: "No open request matches."
+  /* E4: the pop-up list of empty-popups.ts (Start from a request in CRM), real mode, the copy answers no request: "No open request matches."
      sits in the rows box; its left edge is where a row's content starts (a probe row of the same class is drawn, measured and removed) */
   {
     const P = await page({ real: true, size, view: "o01-needs", wait: 1800 });
@@ -694,7 +694,7 @@ for (const size of SIZES) {
     await close(P);
   }
   /* Measured, not owned:
-     need-doc.js and lane-need-doc.css are held by another builder tonight. */
+     need-doc.ts and lane-need-doc.css are held by another builder tonight. */
   {
     const P = await page({ real: true, size, view: "o01-need", docs: WITH, wait: 2200 });
     await P.pg.click('#view [data-s-tab="brief"]').catch(() => {});
@@ -727,7 +727,7 @@ for (const size of SIZES) {
             .filter(x => x.leftOff !== null)
             .map(x => ({
               el: "placeholder " + x.part,
-              box: "need Brief (need-doc.js)",
+              box: "need Brief (need-doc.ts)",
               ref: "title",
               centred: false,
               leftOff: x.leftOff,

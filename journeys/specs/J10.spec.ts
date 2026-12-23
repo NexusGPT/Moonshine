@@ -1,6 +1,6 @@
 /* J10: search by hand with every field (docs/test-plan/tests-search.md, rows J10#1 to J10#9).
    Invented data only: the open need is the invented need "Data engineer" of Brivane Group (sample/invented-names.json);
-   every typed value is a plain value of the page file of search values (lists.js) or an invented word.
+   every typed value is a plain value of the page file of search values (lists.ts) or an invented word.
    Red first: J10#1 "J10: expected: the title in "Your search"" (the open need "Data engineer" is not drawn today).
    L3 (sign in as a cast account) is used when the runner has it (app.signIn); until then the app opens as it is today (rule T4).
    Round 2: every locator of a kept screen comes from the screen's code or from a seed click test (source beside it). */
@@ -9,11 +9,11 @@ import { test, expect, step } from "../lib/journey.ts";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
-  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
-  "search:wayManual": '[data-s-way="manual"]', // public/app/ui/screen.js:316, drive-search.mjs:45
-  "manual:sheet": ".o01sheet.w-manual", // screen.js:611
-  "manual:summaryHead": ".o01man aside .o01lab", // the label "Your search" (with a count beside it): public/app/ui/screen.js:606
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.ts nav)
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
+  "search:wayManual": '[data-s-way="manual"]', // public/app/ui/screen.ts:316, drive-search.mjs:45
+  "manual:sheet": ".o01sheet.w-manual", // screen.ts:611
+  "manual:summaryHead": ".o01man aside .o01lab", // the label "Your search" (with a count beside it): public/app/ui/screen.ts:606
   "manual:summary": ".o01man aside .o01sum", // "Your search" rows: journeys/seed-drives/drive-search.mjs:45
   "manual:sources": ".o01man aside .o01by", // the two sources: drive-search.mjs:45
   "manual:section": ".o01ns", // the 7 sections: drive-search.mjs:46
@@ -28,12 +28,12 @@ const LOC = {
   "manual:prof": "[data-s-prof]", // proficiency levels: drive-search.mjs:73
   "manual:seniorFind": "[data-s-of]", // seniority find box: drive-search.mjs:75
   "manual:option": ".o01op", // the seniority values: drive-search.mjs:75
-  "manual:rangeFrom": '[data-s-r="0"]', // years from: public/app/ui/screen.js:578
-  "manual:rangeTo": '[data-s-r="1"]', // years to: screen.js:578
-  "manual:keywords": "[data-s-kexpr]", // the keyword box: screen.js:583, drive-search.mjs:77
+  "manual:rangeFrom": '[data-s-r="0"]', // years from: public/app/ui/screen.ts:578
+  "manual:rangeTo": '[data-s-r="1"]', // years to: screen.ts:578
+  "manual:keywords": "[data-s-kexpr]", // the keyword box: screen.ts:583, drive-search.mjs:77
   "manual:keywordWarn": ".o01sl-stop", // the note / warning on ignored words: drive-search.mjs:77
-  "manual:run": ".o01sheet [data-s-run]", // "Run search" of the open sheet, not the box behind it (screen.js:350)
-  "manual:spotlights": '[data-s-sec="spot"]' // the Spotlights section: screen.js (data-s-sec), data.js:185
+  "manual:run": ".o01sheet [data-s-run]", // "Run search" of the open sheet, not the box behind it (screen.ts:350)
+  "manual:spotlights": '[data-s-sec="spot"]' // the Spotlights section: screen.ts (data-s-sec), data.ts:185
 };
 const FIELD = {
   industries: '[data-s-grp="ind"]',
@@ -44,10 +44,10 @@ const FIELD = {
   years: '[data-s-grp="years"]',
   keywords: '[data-s-grp="key"]',
   spotlights: '[data-s-grp="spot"]'
-}; // drive-search.mjs:57-77, data.js:179-185
+}; // drive-search.mjs:57-77, data.ts:179-185
 const sel = (page, key) => page.locator(LOC[key]);
 const inSummary = (page, text) => sel(page, "manual:summary").filter({ hasText: text }).first();
-const SECTION = { languages: "cand", seniority: "cand" }; // a field outside "Most used" sits in a folded section (data.js groups, sec)
+const SECTION = { languages: "cand", seniority: "cand" }; // a field outside "Most used" sits in a folded section (data.ts groups, sec)
 async function openField(page, name, M) {
   const f = page.locator(FIELD[name]).first();
   if (SECTION[name] && !(await f.isVisible())) await page.locator(`[data-s-sec="${SECTION[name]}"]`).click(); // the section opens first
@@ -107,7 +107,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
         .filter({ hasText: /Searched in / })
         .first(),
       M
-    ).toBeVisible(); // the tag names the people search: "Searched in <its name>" (screen.js:561)
+    ).toBeVisible(); // the tag names the people search: "Searched in <its name>" (screen.ts:561)
     const sug = sel(page, "manual:suggestion").first(); // the first title the open field, Job titles, suggests
     await expect(sug, M).toBeVisible();
     picked = (await sug.getAttribute("data-s-sug")) ?? "";
@@ -194,7 +194,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await openField(page, "years", M);
     await expect(inSummary(page, /3 to 8/), M).toHaveCount(0); // absent before
     await sel(page, "manual:rangeFrom").fill("3");
-    await sel(page, "manual:rangeFrom").press("Tab"); // the page takes a bound when it changes (screen.js, "change" on [data-s-r]) and draws the field again
+    await sel(page, "manual:rangeFrom").press("Tab"); // the page takes a bound when it changes (screen.ts, "change" on [data-s-r]) and draws the field again
     await sel(page, "manual:rangeTo").fill("8");
     await sel(page, "manual:rangeTo").press("Tab");
     await expect(inSummary(page, /3 to 8 years/), M).toBeVisible();
@@ -209,11 +209,11 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect(page.locator("#view").getByText("OR", { exact: false }).first(), M).toBeVisible();
     await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/skips|ignores/i); // the note on the words the search ignores
     await box.fill("Python AND (Airflow OR Dagster)");
-    await box.press("Tab"); // the page takes the expression when it changes (screen.js, "change" on [data-s-kexpr])
+    await box.press("Tab"); // the page takes the expression when it changes (screen.ts, "change" on [data-s-kexpr])
     await expect(inSummary(page, /Dagster/), M).toBeVisible();
     await expect(sel(page, "manual:keywordWarn").first(), M).not.toContainText(/ignores/i); // no warning yet: nothing quoted
     await box.fill('"head of data"');
-    await box.press("Tab"); // the page takes the expression when it changes (screen.js, "change" on [data-s-kexpr])
+    await box.press("Tab"); // the page takes the expression when it changes (screen.ts, "change" on [data-s-kexpr])
     await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/ignores/i); // the warning on the quoted phrase that holds "of"
     await expect(inSummary(page, /head of data/), M).toBeVisible();
   });

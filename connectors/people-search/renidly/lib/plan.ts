@@ -102,31 +102,11 @@ export const countryCode = (v: unknown) => COUNTRY_OF.get(fold(v)) ?? null;
 /** The English name of a language (English, French or Dutch name), or the name as written when it is not in the table. */
 export const languageName = (v: unknown) => LANGUAGE_OF.get(fold(v)) ?? String(v).trim();
 /* Keyed by the folded name. */
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-import { moduleAsScript } from "../../../../scripts/lib/module-as-script.ts";
-export const LI_PLACES_FILE = new URL("../../../../public/app/ui/li-places.js", import.meta.url);
-function readPlaces(): { cc: string; names: Map<string, string> } {
-  try {
-    const box: { window: { O01PLACES?: { country?: { code?: string }; places?: unknown[] } } } = { window: {} };
-    runInNewContext(moduleAsScript(readFileSync(LI_PLACES_FILE, "utf8")), box, { timeout: 1000 });
-    const L = box.window.O01PLACES;
-    return {
-      cc: (L && L.country && L.country.code) || "BE",
-      names: new Map(
-        (L && Array.isArray(L.places) ? L.places : []).flatMap(x =>
-          Array.isArray(x) && typeof x[0] === "string" ? [[fold(x[0]), x[0]]] : []
-        )
-      )
-    };
-  } catch {
-    return { cc: "BE", names: new Map() };
-  }
-}
-let LI: ReturnType<typeof readPlaces> | null = null;
+import { O01PLACES, start as readPlaces } from "../../../../public/app/ui/li-places.ts";
+readPlaces();
+const LI = { cc: O01PLACES.country.code, names: new Map(O01PLACES.places.map(([name]) => [fold(name), name])) };
 /** LinkedIn's exact name of a place of the list (any case or accents, with or without a final ", Belgium"), or null. */
 export function liPlace(v: unknown) {
-  LI = LI || readPlaces();
   const k = fold(
     String(v ?? "")
       .trim()
@@ -144,7 +124,6 @@ export function placeOf(v: string): Params {
   if (cc) return { geo_country_code: cc };
   const li = liPlace(t);
   if (li) {
-    LI = LI || readPlaces();
     return { geo_city: li, geo_country_code: LI.cc };
   }
   const parts = t

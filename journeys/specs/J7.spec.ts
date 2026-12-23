@@ -7,12 +7,12 @@
 import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag]  (the probe reads it) */
-const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.js line 76)
+const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const L = {
   navHome: ['.side .nav a[data-go="o01-home"]', "o01-home", "drive-need.mjs:34"],
-  openNeeds: ["text=Open needs", "o01-home", "screen.js:28"],
-  recentRow: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.js:90"],
-  allNeeds: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  openNeeds: ["text=Open needs", "o01-home", "screen.ts:28"],
+  recentRow: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.ts:90"],
+  allNeeds: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
   cardFunnel: [".o01nc .o01fsvg", "o01-needs", "drive-need.mjs:37"],
   needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
@@ -80,8 +80,8 @@ const hit = async (loc, m, method, ...args) => {
 test("J7: From the needs list to one need and its people table", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people; // P01 to P10 are the roster's people in order
   const [n1, n2, n3] = ids.take(3);
-  // the real need record (screen-need.js:118 NEED_KEYS): need, client, clientTeam, closes, own, state, mine;
-  // own: the recruiters as the card draws them, a face { n: name, i: initials } (public/app/_kit/app.js:183)
+  // the real need record (screen-need.ts:118 NEED_KEYS): need, client, clientTeam, closes, own, state, mine;
+  // own: the recruiters as the card draws them, a face { n: name, i: initials } (public/app/_kit/app.ts:183)
   const need = (id, title, client, team, found, extra = {}) => ({
     uid: `need-${id}`,
     need: title,
@@ -95,7 +95,7 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     note: "invented record for journey J7",
     ...extra
   });
-  // N1 holds P01 to P10, each with the step stored with the add (screen-need.js:410-412, a.s: 0 Sourced, 1 Selected, 2 Contacted):
+  // N1 holds P01 to P10, each with the step stored with the add (screen-need.ts:410-412, a.s: 0 Sourced, 1 Selected, 2 Contacted):
   // P03, P04 and P06 at Contacted, P02 and P05 at Selected, the five others at Sourced
   const STEP_OF = [0, 1, 2, 2, 1, 2, 0, 0, 0, 0];
   // the need's criterion, kept as the page's writer keeps it (plant.criteria): the table draws one column per criterion (signed J7.4)
@@ -196,7 +196,7 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     ).toBe("function");
     const m = "J7: expected: the Need page opens";
     for (const t of ["Brivane Group", "Data platform", "2027-03-31"]) await expect(card(), m).toContainText(t);
-    // the recruiters: a face per recruiter, the name on its tip (public/app/_kit/app.js:183)
+    // the recruiters: a face per recruiter, the name on its tip (public/app/_kit/app.ts:183)
     await expect(card().locator('.faces [data-tip="Ilse Marvent"]'), m + " (the recruiter Ilse Marvent)").toHaveCount(
       1
     );

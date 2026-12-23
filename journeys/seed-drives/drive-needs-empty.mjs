@@ -403,7 +403,7 @@ for (const mode of MODES)
       });
       say(
         t0 === 0 && Array.isArray(t1) && t1.length === 0,
-        `E4 ${Z}: a letter typed redraws the card with no motion (the kit's o01-keep, _kit/app.js line 432), no flicker`,
+        `E4 ${Z}: a letter typed redraws the card with no motion (the kit's o01-keep, _kit/app.ts line 432), no flicker`,
         { first: t0, next: t1 }
       );
       await p.fill("#view [data-s-nq]", "");

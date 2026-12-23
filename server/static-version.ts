@@ -1,7 +1,7 @@
 /* Versioned screen file addresses.
 
    A screen page (an HTML file under /app/) names its scripts and stylesheets by plain address
-   (<script src="screen-person.js">). The hosting edge keeps a .js or .css for 4 hours, so a browser
+   (<script src="../_vendor/lib.js">). The hosting edge keeps a .js or .css for 4 hours, so a browser
    that loaded a file before a push keeps the old one. When the server sends such a page, each LOCAL
    script and stylesheet address gets `?v=<first 10 hex characters of the sha1 of the file served>`:
    a new content is a new address, and the page itself is answered "no-cache".
@@ -16,8 +16,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 
 export type VersionOf = (file: string) => string | null;
-export type ReadText = (file: string) => string;
-export type VersionOpts = { pagePath: string; root: string; versionOf: VersionOf; readText?: ReadText };
+export type VersionOpts = { pagePath: string; root: string; versionOf: VersionOf };
 
 /** The version of a content: the first 10 hex characters of its sha1. */
 export const versionOfContent = (buf: Buffer | Uint8Array | string) =>
@@ -76,8 +75,8 @@ const EXT: { [tag: string]: string } = { script: ".js", link: ".css" };
 /** The page with each local script (.js) and stylesheet (.css) address versioned.
     html: a latin1 string of the page bytes; pagePath: the request path of the page (for example
     "/app/ui/index.html"); root: the folder files are served from; versionOf(file) -> string|null. */
-export function versionHtml(html: string, { pagePath, root, versionOf, readText }: VersionOpts) {
-  const versioned = html.replace(TAG, (tag, name) => {
+export function versionHtml(html: string, { pagePath, root, versionOf }: VersionOpts) {
+  return html.replace(TAG, (tag, name) => {
     const kind = name.toLowerCase();
     return tag.replace(ATTR[kind], (whole, lead, quote, address) => {
       if (!address.toLowerCase().endsWith(EXT[kind])) return whole;
@@ -86,56 +85,6 @@ export function versionHtml(html: string, { pagePath, root, versionOf, readText 
       return v ? `${lead}${quote}${address}?v=${v}${quote}` : whole;
     });
   });
-  const first = MODULE_TAG.exec(html);
-  if (!readText || !first) return versioned;
-  const entries = [...html.matchAll(new RegExp(MODULE_TAG.source, "gi"))]
-    .map(t => ATTR.script.exec(t[0]))
-    .map(m => m && localFileOf(m[3], pagePath, root))
-    .filter(f => f !== null);
-  const imports = importMapOf(entries, { root, versionOf, readText });
-  if (!Object.keys(imports).length) return versioned;
-  const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`;
-  const found = MODULE_TAG.exec(versioned);
-  if (!found) throw new TypeError("the versioned page lost its module script");
-  const at = found.index;
-  return versioned.slice(0, at) + map + versioned.slice(at);
-}
-
-const MODULE_TAG = /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*>/i;
-const IMPORTS =
-  /^\s*(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/gm;
-
-/** The import map of a page's module scripts: every module they reach through a local import, mapped to its versioned
-    address. A module's own imports name plain addresses ("./words.js"), which the page's ?v= does not reach; the map,
-    in the page that is never cached, gives each one its version, so a push never mixes old and new modules. */
-export function importMapOf(
-  entries: string[],
-  { root, versionOf, readText }: { root: string; versionOf: VersionOf; readText: ReadText }
-) {
-  const imports: { [url: string]: string } = {};
-  const seen = new Set();
-  const queue = [...entries];
-  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    if (seen.has(file)) continue;
-    seen.add(file);
-    let text;
-    try {
-      text = readText(file);
-    } catch {
-      continue;
-    }
-    for (const m of text.matchAll(IMPORTS)) {
-      const spec = m[1] ?? m[2] ?? m[3] ?? "";
-      if (!spec.startsWith(".")) continue;
-      const target = path.resolve(path.dirname(file), spec);
-      const v = versionOf(target);
-      if (!v) continue;
-      const url = "/" + path.relative(root, target).split(path.sep).join("/");
-      imports[url] = `${url}?v=${v}`;
-      queue.push(target);
-    }
-  }
-  return imports;
 }
 
 /** Whether a resolved file is a screen page this module versions: an .html file under <root>/app/. */

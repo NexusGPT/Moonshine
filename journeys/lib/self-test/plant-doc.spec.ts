@@ -104,7 +104,7 @@ test("self-test: plant.data writes a whole people document in the page's own sha
       page.locator("#view [data-o01hf]").first(),
       "self-test: Home draws with the planted people document"
     ).toBeVisible();
-    // the People table lists the CRM copy (screen-people.js:175-176, its sample in sample mode); copy=0 in the address gives
+    // the People table lists the CRM copy (screen-people.ts:175-176, its sample in sample mode); copy=0 in the address gives
     // the people of the people document back: that is where a planted person is drawn today
     await page.goto(`${app.url}/app/ui/index.html?copy=0`);
     await page.locator('.side a[data-go="o01-people"]').click();
@@ -142,10 +142,10 @@ test("self-test: planted needs and people carry the fields the page's own writer
     const d = (await plant.sql("select value from app_state where key = 'x.needs'"))[0].value.d[0];
     expect(
       typeof d.uid === "string" && d.uid.length > 0,
-      "self-test: the planted need has a uid (screen-need.js:121)"
+      "self-test: the planted need has a uid (screen-need.ts:121)"
     ).toBe(true);
     for (const k of ["found", "state", "own", "kept", "new", "last_run", "mine"])
-      expect(k in d, `self-test: the planted need has the template key ${k} (screen-need.js:119)`).toBe(true);
+      expect(k in d, `self-test: the planted need has the template key ${k} (screen-need.ts:119)`).toBe(true);
   });
 });
 
@@ -155,7 +155,7 @@ test("self-test: planted people carry the short name and initials the page's wri
     const p = (await plant.sql("select value from app_state where key = 'data'"))[0].value.d.people[0];
     expect(
       [p.short, p.initials],
-      "self-test: short and initials as the page writes them (screen-people.js:709)"
+      "self-test: short and initials as the page writes them (screen-people.ts:709)"
     ).toEqual(["Invented Corla Venmoor", "IC"]);
   });
 });

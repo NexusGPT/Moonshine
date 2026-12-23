@@ -31,7 +31,7 @@ import { statementCount } from "../db/sql-log.ts";
 import { faultOf } from "../db/database.ts";
 
 export const PREFIX = "@server/person-file.";
-/** Base64 characters a piece: the need document's own piece size (public/app/ui/need-doc.js CHUNK), a stored row stays under 1 MB. */
+/** Base64 characters a piece: the need document's own piece size (public/app/ui/need-doc.ts CHUNK), a stored row stays under 1 MB. */
 export const PIECE_CHARS = 600000;
 export const MAX_BYTES = 15 * 1024 * 1024;
 export const CACHE = "private, max-age=86400";

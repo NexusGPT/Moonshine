@@ -1,9 +1,9 @@
-/* The tag that says which parts of the app are stand-ins (public/app/ui/sample-tag.js).
+/* The tag that says which parts of the app are stand-ins (public/app/ui/sample-tag.ts).
    Run: node --test public/app/ui/sample-tag.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadConnector } from "../../../server/connectors/registry.ts";
-import { tagWords } from "./sample-tag.js";
+import { tagWords } from "./sample-tag.ts";
 
 const S = { sample: true };
 

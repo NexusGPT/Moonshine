@@ -9,7 +9,7 @@ the AI step contract is `docs/ai-steps.md`; the settings file is `moonshine.sett
 ## Rule: encoding
 
 Every text that comes from a person, a CRM, a people search or an AI step is written into a page as text, never as
-HTML: through the kit's `esc()` (`public/app/_kit/app.js`) or `textContent`. A need named `<script>x</script>` shows
+HTML: through the kit's `esc()` (`public/app/_kit/app.ts`) or `textContent`. A need named `<script>x</script>` shows
 those characters and runs nothing.
 Check: a jsdom render of the kit with an open need of that name in the side menu's list of open needs: the name is
 shown as text and no script element is made.
@@ -19,7 +19,7 @@ shown as text and no script element is made.
 A number shown on more than one screen has one definition, here:
 
 - open needs: the needs whose state is "open" in the CRM copy and in `x.needs`, counted once per need id.
-- people to review: in a need (the side bar's "To review" of a need), the people of the need at its first funnel step, Sourced (public/app/ui/screen-need.js:410, the step of stepN at :403-404; a need saved without its people: found less kept, :408). On Home (the "To review" card), the people not kept and not skipped (public/app/_kit/app.js:154): a review mark of a search result, not a stage.
+- people to review: in a need (the side bar's "To review" of a need), the people of the need at its first funnel step, Sourced (public/app/ui/screen-need.ts:410, the step of stepN at :403-404; a need saved without its people: found less kept, :408). On Home (the "To review" card), the people not kept and not skipped (public/app/_kit/app.ts:154): a review mark of a search result, not a stage.
 - replies waiting: the conversations whose last message is from the other person and not yet read.
 
 Check: no other document of `docs/` defines them (a line `- open needs:`, `- people to review:` or `- replies waiting:`).
@@ -33,7 +33,7 @@ Check: the class "CRM product word outside connectors/crm/<crm>" of `scripts/sca
 ## Rule: sample-line
 
 An AI answer with `sample: true` is shown with the sample-answer line, right after the element that shows the answer:
-`AiBadge.SAMPLE_LINE` of `public/app/ui/ai-badge.js` (placed by `AiBadge.place(el, answer)`).
+`AiBadge.SAMPLE_LINE` of `public/app/ui/ai-badge.ts` (placed by `AiBadge.place(el, answer)`).
 Check: the text of the line is in exactly one file of `public/`, `server/` and `connectors/`.
 
 ## Rule: dry-run
@@ -83,7 +83,7 @@ Check: the scheduled-jobs contract test passes on the fixture timer and its job 
 ## Rule: brand
 
 The product's name, logo and colours come from the settings through the boot read (`GET /api/v3/boot?with=app`, part
-`app.brand`; `GET /api/v3/boot/app`), into `window.APPBRAND` (`public/app/ui/words.js`). The kit draws the name and
+`app.brand`; `GET /api/v3/boot/app`), into `window.APPBRAND` (`public/app/ui/words.ts`). The kit draws the name and
 the logo from it; the brand's own file draws only the mark. The role names and the six stage names come the same way
 (`window.APPWORDS`); the Team screen's words win over the file's.
 Check: the unit test `server/settings/words-brand.test.ts` passes.

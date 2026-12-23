@@ -51,8 +51,8 @@ test("every sample document names its key, says it is invented, and a page docum
       assert.ok(j.value && typeof j.value === "object", `${f}: a server row holds value`);
       continue;
     }
-    /* x.found.<k> is read by a built key (data.js: ST.get("x.found." + k, null, XV)), at the version of every keep() of data.js */
-    /* needdoc.<key> is read by a built key too (need-doc.js: ST.get("needdoc." + san(id), seed, 1)), at version 1 */
+    /* x.found.<k> is read by a built key (data.ts: ST.get("x.found." + k, null, XV)), at the version of every keep() of data.ts */
+    /* needdoc.<key> is read by a built key too (need-doc.ts: ST.get("needdoc." + san(id), seed, 1)), at version 1 */
     if (/^needdoc\.[a-z0-9_-]+$/.test(j.key)) {
       assert.equal(j.v, 1, `${f}: version of a need's document`);
       assert.ok(j.d && Array.isArray(j.d.blocks), `${f}: blocks`);

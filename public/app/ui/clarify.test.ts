@@ -24,7 +24,7 @@ type Clarify = {
   questions(previous: Follow[], incoming: unknown): Follow[];
 };
 const win: { NeedClarification?: Clarify } = {};
-vm.runInNewContext(scriptOf(new URL("./clarify.js", import.meta.url)), { window: win });
+vm.runInNewContext(scriptOf(new URL("./clarify.ts", import.meta.url)), { window: win });
 assert.ok(win.NeedClarification);
 const { rows, decide, card, questions } = win.NeedClarification;
 

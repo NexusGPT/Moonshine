@@ -1,6 +1,6 @@
 /* The sample tells one story: each of the ten people has the same title, jobs, education, skills and languages in the
    people search's profile (connectors/people-search/sample/people.json with sample/roster.json), the planted profile of the
-   need (data.json and x.found.0.json), the sample CRM and the page's own sample (public/app/ui/copy-sample.js); each title
+   need (data.json and x.found.0.json), the sample CRM and the page's own sample (public/app/ui/copy-sample.ts); each title
    names data work, for a need of a data engineer; and the CRM's copy of the need says the need's title and place.
    Invented data only. Run: node --test sample/state/sample-story.test.ts */
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ const search = read("connectors/people-search/sample/people.json").people;
 const data = read("sample/state/data.json").d;
 const found = read("sample/state/x.found.0.json").d;
 const crm = read("connectors/crm/sample/data/people.json").people;
-const copy = readFileSync(path.join(ROOT, "public/app/ui/copy-sample.js"), "utf8");
+const copy = readFileSync(path.join(ROOT, "public/app/ui/copy-sample.ts"), "utf8");
 
 test("each person's title, jobs, education, skills and languages are the same in every part of the sample", () => {
   for (const r of roster) {
@@ -95,7 +95,7 @@ test("the CRM's copy of the need says the need's title and place", () => {
     .find((x: { id: string }) => x.id === "need-brivane-1");
   assert.equal(request.title, need.title);
   assert.equal(own.title, need.title);
-  /* the people search's list of places knows Belgium, not its cities but Antwerp and Brussels (public/app/ui/lists.js): the
+  /* the people search's list of places knows Belgium, not its cities but Antwerp and Brussels (public/app/ui/lists.ts): the
      request's place is the one a first search can use, its text names the need's town */
   assert.equal(request.place, "Belgium");
   for (const d of [request.description, own.description]) assert.match(d, /\bGhent\b/);

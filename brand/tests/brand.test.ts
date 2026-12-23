@@ -1,7 +1,7 @@
 /* The name mark and the brand of the settings (invented data only: the agency "Test Agency" and its plain logo are made up).
    - brand/moonshine.svg is the logo file; brand/mark-24.svg, brand/mark-16.svg and brand/lockup.svg are cut from it
      "The name mark": a black line #141414 and a yellow moon #F2B33D; the small form has no stroke under 2 px.
-   - public/app/_kit/brand.js draws the same mark into the kit's [data-brand-mark], and applies the boot answer's name
+   - public/app/_kit/brand.ts draws the same mark into the kit's [data-brand-mark], and applies the boot answer's name
      (page title), logo (the page icon) and colour (the kit's accent) to the page.
    - GET /api/v3/boot answers the name, logo and colour of the settings file (real router, real HTTP on port 0, no database).
    Run: node --test brand/tests/brand.test.ts */
@@ -61,13 +61,13 @@ function render(alt: string, app: Boot | null = APP) {
   if (app) w.APPBOOT = { app };
   w.lucide = { createIcons() {} };
   for (const f of [
-    "_data/data.js",
-    "ui/words.js",
-    "_kit/brand.js",
-    "_kit/alts.js",
-    "_kit/routes.js",
-    "_kit/tip.js",
-    "_kit/app.js"
+    "_data/data.ts",
+    "ui/words.ts",
+    "_kit/brand.ts",
+    "_kit/alts.ts",
+    "_kit/routes.ts",
+    "_kit/tip.ts",
+    "_kit/app.ts"
   ])
     w.eval(scriptOf(path.join(PUB, f)));
   return { w, doc: w.document, errors };
@@ -105,7 +105,7 @@ test("brand/lockup.svg: the logo file's shapes in a box cut to the drawing", () 
   assert.match(read("brand/lockup.svg"), /viewBox="0 190 512 132"/);
 });
 
-test("brand.js draws the same two forms as the files", () => {
+test("brand.ts draws the same two forms as the files", () => {
   const { w } = render("06");
   assert.equal(w.APPMARK.svg(24), read("brand/mark-24.svg").trim());
   assert.equal(w.APPMARK.svg(16), read("brand/mark-16.svg").trim());
@@ -127,7 +127,7 @@ test("no other picture sits in brand/: the logo file and its three forms only (n
   assert.deepEqual(pics.sort(), ["brand/lockup.svg", "brand/mark-16.svg", "brand/mark-24.svg", "brand/moonshine.svg"]);
 });
 
-test("the kit with brand.js and the boot answer: the name, the mark, the title, the colour, the page icon", async () => {
+test("the kit with brand.ts and the boot answer: the name, the mark, the title, the colour, the page icon", async () => {
   for (const [alt, where] of [
     ["06", ".side"],
     ["07", ".tnav"]

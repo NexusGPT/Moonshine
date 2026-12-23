@@ -18,7 +18,7 @@
             400 a wrong request; 401 no caller.
 
    Step input { sentence (as typed), today (the server's date, YYYY-MM-DD), fields (the 22 fields, built ONCE at load from
-   public/app/ui/lists.js) }. The step read-search runs through the step runner (_ai-map.ts askStep: server/ai/step.ts
+   public/app/ui/lists.ts) }. The step read-search runs through the step runner (_ai-map.ts askStep: server/ai/step.ts
    runStep and the runner the settings name). No log line and no error text holds the sentence (a recruiter can type a
    person's name): one line per call, with counts and reasons only. */
 
@@ -42,7 +42,7 @@ export const TIMEOUT_MS = 15000;
 export const SECOND_CALL_MIN_MS = 4000;
 export const SENTENCE_MAX = 1000;
 const LOG = "[app:v3-ai]";
-const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/lists.js");
+const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../public/app/ui/lists.ts");
 
 /* Built once at load. A lists file that cannot be read does not stop the server: the route answers available false. */
 let FIELDS: Field[] | null = null;

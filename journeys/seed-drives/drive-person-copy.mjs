@@ -1,7 +1,7 @@
 // node journeys/v3/drive-person-copy.mjs   The main page of a person of the copy of CRM (view o01-person), real mode (lane person-copy-screen, 6 Dec).
 // The one-person answer of the copy (GET /api/v3/copy/person) is faked in the page with invented people; nothing leaves localhost.
 // The page must read the copy and make no request to /api/v3/crm/. APP_BASE: the real-mode front (e.g. http://localhost:5190/app/ui/index.html).
-// PCFILES=<folder>: screen-people.js, screen-person.js, lane-people.css, lane-person.css are served from that folder (e.g. the files of commit 67ca29f), to see a step red.
+// PCFILES=<folder>: screen-people.ts, screen-person.ts, lane-people.css, lane-person.css are served from that folder (e.g. the files of commit 67ca29f), to see a step red.
 // SHOTS=<folder>: pictures of the page at 1440x900 and 1280x800.
 import "./lib/env.mjs";
 import path from "node:path";
@@ -360,7 +360,7 @@ async function main() {
         (ok || x === undefined ? "" : " -> " + JSON.stringify(x).slice(0, 300))
     );
   };
-  const OWN = ["screen-people.js", "screen-person.js", "lane-people.css", "lane-person.css"];
+  const OWN = ["screen-people.ts", "screen-person.ts", "lane-people.css", "lane-person.css"];
   async function page(w, h) {
     const pg = await b.newPage({ viewport: { width: w, height: h } });
     pg.setDefaultTimeout(6000);
@@ -377,7 +377,7 @@ async function main() {
     });
     if (process.env.PCFILES)
       await pg.route(
-        /\/app\/app\/ui\/(screen-people\.js|screen-person\.js|lane-people\.css|lane-person\.css)(\?|$)/,
+        /\/app\/app\/ui\/(screen-people\.ts|screen-person\.ts|lane-people\.css|lane-person\.css)(\?|$)/,
         r => {
           const f = new URL(r.request().url()).pathname.split("/").pop();
           r.fulfill({
@@ -1815,7 +1815,7 @@ async function main() {
     pg.__delay = 0;
     if (process.env.PCFILES)
       await pg.route(
-        /\/app\/app\/ui\/(screen-people\.js|screen-person\.js|lane-people\.css|lane-person\.css)(\?|$)/,
+        /\/app\/app\/ui\/(screen-people\.ts|screen-person\.ts|lane-people\.css|lane-person\.css)(\?|$)/,
         r => {
           const f = new URL(r.request().url()).pathname.split("/").pop();
           r.fulfill({
@@ -1860,7 +1860,7 @@ async function main() {
       pg.on("pageerror", e => errs.push("sample PAGEERROR " + String(e).slice(0, 200)));
       if (process.env.PCFILES)
         await pg.route(
-          /\/app\/app\/ui\/(screen-people\.js|screen-person\.js|lane-people\.css|lane-person\.css)(\?|$)/,
+          /\/app\/app\/ui\/(screen-people\.ts|screen-person\.ts|lane-people\.css|lane-person\.css)(\?|$)/,
           r => {
             const f = new URL(r.request().url()).pathname.split("/").pop();
             r.fulfill({

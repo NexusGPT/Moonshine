@@ -6,47 +6,47 @@ import { test, expect, step } from "../lib/journey.ts";
 // LOC-BEGIN
 const KAD = '.o01cl-c[data-sb-c="Kadenwyck Foods SA"]';
 const LOC = {
-  clientLines: { sel: ".side .o01cl-c", src: "public/app/ui/shell.js:122", screen: "o01-home", pre: [] },
-  clientNames: { sel: ".side .o01cl-c .nm", src: "public/app/ui/shell.js:122", screen: "o01-home", pre: [] },
-  groupTitle: { sel: ".side .o01cl-h b", src: "public/app/ui/shell.js:121", screen: "o01-home", pre: [] },
+  clientLines: { sel: ".side .o01cl-c", src: "public/app/ui/shell.ts:122", screen: "o01-home", pre: [] },
+  clientNames: { sel: ".side .o01cl-c .nm", src: "public/app/ui/shell.ts:122", screen: "o01-home", pre: [] },
+  groupTitle: { sel: ".side .o01cl-h b", src: "public/app/ui/shell.ts:121", screen: "o01-home", pre: [] },
   kad: {
     sel: KAD,
     probe: '.o01cl-c[data-sb-c="Northvale Grid"]',
-    src: "public/app/ui/shell.js:122",
+    src: "public/app/ui/shell.ts:122",
     screen: "o01-home",
     pre: []
   },
   kadArrow: {
     sel: KAD + " .o01cl-tg",
     probe: '.o01cl-c[data-sb-c="Northvale Grid"] .o01cl-tg',
-    src: "public/app/ui/shell.js:122",
+    src: "public/app/ui/shell.ts:122",
     screen: "o01-home",
     pre: []
   },
   kadPlus: {
     sel: KAD + " .add",
     probe: '.o01cl-c[data-sb-c="Northvale Grid"] .add',
-    src: "public/app/ui/shell.js:122",
+    src: "public/app/ui/shell.ts:122",
     screen: "o01-home",
     pre: []
   },
   kadBody: {
     sel: '.o01cl-b[data-sb-b="Kadenwyck Foods SA"]',
     probe: '.o01cl-b[data-sb-b="Northvale Grid"]',
-    src: "public/app/ui/shell.js:123",
+    src: "public/app/ui/shell.ts:123",
     screen: "o01-home",
     pre: []
   },
-  firstClientArrow: { sel: ".side .o01cl-c .o01cl-tg", src: "public/app/ui/shell.js:122", screen: "o01-home", pre: [] },
+  firstClientArrow: { sel: ".side .o01cl-c .o01cl-tg", src: "public/app/ui/shell.ts:122", screen: "o01-home", pre: [] },
   firstClientBody: {
     sel: ".side .o01cl-b",
-    src: "public/app/ui/shell.js:123",
+    src: "public/app/ui/shell.ts:123",
     screen: "o01-home",
     pre: ["first-arrow"]
   },
   crmRequestsLine: {
     sel: "text=requests in the CRM, not started",
-    src: 'not built: the side bar\'s line of CRM requests not started (public/app/ui/shell.js:125 draws only "open requests in the CRM" when no client exists)',
+    src: 'not built: the side bar\'s line of CRM requests not started (public/app/ui/shell.ts:125 draws only "open requests in the CRM" when no client exists)',
     screen: "o01-home",
     pre: []
   },
@@ -205,7 +205,7 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
     // entry: the side bar on any page; signed in as R1 Ilse Marvent once the runner can (L3)
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
-    // signed J28.1: the clients of the needs R1 works in the app (shell.js:121-122), and no other client: no CRM matching, no eight busiest
+    // signed J28.1: the clients of the needs R1 works in the app (shell.ts:121-122), and no other client: no CRM matching, no eight busiest
     // the signed step names the clients, not their order: the names are compared sorted
     await expect
       .poll(async () => (await openNames()).sort(), { message: MSG })
@@ -227,7 +227,7 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
 
   await step("J28#2", async () => {
     MSG = "J28: expected: the open clients are kept";
-    // signed J28.2: its needs in the app; no line of CRM requests (shell.js:125)
+    // signed J28.2: its needs in the app; no line of CRM requests (shell.ts:125)
     await expect(at(page, "kadBody"), "J28: expected: the open clients are kept (its need in the app)").toContainText(
       "Store planner"
     );
@@ -239,7 +239,7 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
     await at(page, "kad").hover();
     await expect(at(page, "kadPlus"), MSG).toBeVisible();
     await at(page, "kadPlus").hover();
-    // the page writes x.ui 0.4 s after the last change (store.js save): the reload waits for the stored open clients
+    // the page writes x.ui 0.4 s after the last change (store.ts save): the reload waits for the stored open clients
     await expect
       .poll(
         async () =>

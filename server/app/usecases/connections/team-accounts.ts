@@ -1,4 +1,4 @@
-/* The states of each member's own accounts, for the Accounts column of the Team screen (public/app/ui/screen-team.js).
+/* The states of each member's own accounts, for the Accounts column of the Team screen (public/app/ui/screen-team.ts).
 
    readTeamAccounts(db) -> { people: { "<person id of the team read>": { network, email } },
                              members: { "<member id>": { network, email } } }   (each state a boolean)

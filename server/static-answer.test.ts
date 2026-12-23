@@ -7,14 +7,14 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { encodingFor } from "./static-answer.ts";
 import { startServer, stopServer } from "./app/identity/tests/start-server.ts";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-/* what the server serves: the built screens when there are some (server.ts SCREENS) */
-const SCREENS = path.join(ROOT, existsSync(path.join(ROOT, "dist")) ? "dist" : "public");
+/* what the server serves: the built screens (pnpm test builds them) */
+const SCREENS = path.join(ROOT, "dist");
 const SCRIPT = "/app/_kit/connect-kit.js";
 const file = readFileSync(path.join(SCREENS, SCRIPT));
 

@@ -2,7 +2,7 @@
    Written before the parts it needs exist: today it is red at J23#1 ("J23: expected: the client unfolds").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
-   Locators come from the real side bar (public/app/ui/shell.js) and journeys/seed-drives/drive-sidebar.mjs. */
+   Locators come from the real side bar (public/app/ui/shell.ts) and journeys/seed-drives/drive-sidebar.mjs. */
 
 import { test, expect, step } from "../lib/journey.ts";
 
@@ -41,7 +41,7 @@ const L = {
   newNeedPicked: [
     ".o01nn-hd .tt small",
     "o01-newneed",
-    "screen-newneed.js:328 (the head of New need names the client)",
+    "screen-newneed.ts:328 (the head of New need names the client)",
     "after: the flow is opened by the plus of a client line"
   ],
   needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
@@ -59,7 +59,7 @@ const hit = async (loc, m, method, ...args) => {
 test("J23: Reach any need from the side bar, by client", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people;
   const [n1, n2, n3] = ids.take(3);
-  // i: the need's place in x.needs, which the side bar and the Inbox count replies by (shell.js:73-74, screen-inbox.js:113)
+  // i: the need's place in x.needs, which the side bar and the Inbox count replies by (shell.ts:73-74, screen-inbox.ts:113)
   const mk = (id, title, client, team, found, i) => ({
     uid: `need-${id}`,
     i,
@@ -73,7 +73,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     found,
     note: "invented record for journey J23"
   });
-  // N1 holds P01 to P10, each at the step Selected (s: 1), so nothing waits for review there (screen-need.js:401-411)
+  // N1 holds P01 to P10, each at the step Selected (s: 1), so nothing waits for review there (screen-need.ts:401-411)
   await plant.doc("x.needs", [
     {
       ...mk(n1, "Data engineer", "Brivane Group", "Data platform", 10, 0),
@@ -88,8 +88,8 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     people: people.slice(0, 10).map(p => ({ id: p.id, name: p.name, headline: p.headline, email: p.email }))
   });
   /* two replies wait on N1 (the need at place 0): P04 and P06. In real mode the Inbox draws only the conversations of x.inbox's
-     "made" list, each found by its person's id (screen-inbox.js:102-116); a conversation waits when its entry in "c" says
-     "waiting" (screen-inbox.js:123), and counts on the need at its place "need" (shell.js:73-74). */
+     "made" list, each found by its person's id (screen-inbox.ts:102-116); a conversation waits when its entry in "c" says
+     "waiting" (screen-inbox.ts:123), and counts on the need at its place "need" (shell.ts:73-74). */
   const conv = (p, at) => ({ id: `j23-${p.id}`, p: at, ch: "li", need: 0, who: `id:${p.id}`, mode: "real" });
   const made = [conv(people[3], 3), conv(people[5], 5)];
   await plant.doc("x.inbox", {
@@ -112,7 +112,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     made,
     note: "invented replies for journey J23"
   });
-  // the side bar with every client folded (x.ui sbOpen: none kept open); with no fold kept, the bar unfolds the client of the open need (shell.js:174)
+  // the side bar with every client folded (x.ui sbOpen: none kept open); with no fold kept, the bar unfolds the client of the open need (shell.ts:174)
   await plant.doc("x.ui", { sbOpen: [] });
   const client = name => page.locator(sel("clientLine")).filter({ hasText: name }).first();
   const needLine = title => page.locator(sel("needLine")).filter({ hasText: title });
@@ -134,7 +134,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await expect(page.locator(sel("bar")), m + " (no entry of the removed chat assistant)").not.toContainText(
       /assistant|chat/i
     );
-    await expect(needLine("Data engineer"), m + " (N1 absent before the click)").toBeHidden(); // a folded client keeps its need lines in the page, hidden (shell.js:179)
+    await expect(needLine("Data engineer"), m + " (N1 absent before the click)").toBeHidden(); // a folded client keeps its need lines in the page, hidden (shell.ts:179)
     await hit(client("Brivane Group").locator(".chv"), m, "click");
     await expect(needLine("Data engineer"), m).toBeVisible();
     await expect(needLine("Backend developer"), m).toBeVisible();
@@ -146,10 +146,10 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
       "J23#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))"
     ).toBe("function");
     const m = "J23: expected: the open clients are kept";
-    await expect(needLine("Data engineer").locator(".o01cl-d").first(), m + " (a dot per need)").toBeVisible(); // the need line's dot (shell.js:104)
+    await expect(needLine("Data engineer").locator(".o01cl-d").first(), m + " (a dot per need)").toBeVisible(); // the need line's dot (shell.ts:104)
     await expect.poll(uiDoc, { message: m + " (x.ui holds no open client yet)" }).not.toContain("Brivane Group");
     await hit(needLine("Data engineer").first(), m, "click");
-    await expect.poll(uiDoc, { message: m + " (x.ui holds the open client)" }).toContain("Brivane Group"); // the page saves x.ui a moment after the change (store.js save, 400 ms)
+    await expect.poll(uiDoc, { message: m + " (x.ui holds the open client)" }).toContain("Brivane Group"); // the page saves x.ui a moment after the change (store.ts save, 400 ms)
     await page.reload();
     await expect(needLine("Data engineer"), m + " (Brivane Group still unfolded after a reload)").toBeVisible();
     expect(await uiDoc(), m).toContain("Brivane Group");
@@ -167,7 +167,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await expect(
       page
         .locator('.o01ib-fbt.on[data-s-menu="need"]')
-        .filter({ hasText: /Data engineer/ }) /* the Inbox's need filter, set (screen-inbox.js:184,187) */,
+        .filter({ hasText: /Data engineer/ }) /* the Inbox's need filter, set (screen-inbox.ts:184,187) */,
       m + " (the Inbox is filtered on N1)"
     ).toBeVisible();
     await expect(page.getByText(people[0].name), m + " (only the two waiting)").toHaveCount(0);
@@ -180,7 +180,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await expect(client("Ibervane NV").locator(".add"), m + " (absent without the pointer)").toBeHidden();
     await client("Ibervane NV").hover();
     await expect(client("Ibervane NV").locator(".add"), m).toBeVisible();
-    await expect(client("Ibervane NV").locator(".add"), m).toHaveAttribute("data-tip", "New need for this client"); // signed J23.4: the words are the tip of the "+" (shell.js:106-121)
+    await expect(client("Ibervane NV").locator(".add"), m).toHaveAttribute("data-tip", "New need for this client"); // signed J23.4: the words are the tip of the "+" (shell.ts:106-121)
   });
 
   await step("J23#5", async () => {
@@ -205,7 +205,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
   await step("J23#7", async () => {
     const m = "J23: expected: the collapsed choice is kept";
     await expect(client("Brivane Group"), m + " (the lines read in words before the collapse)").toBeVisible();
-    // what waits, read on each client line (its tag "sbt b"; a line where nothing waits shows its count of needs as "sbt q", shell.js:101), summed
+    // what waits, read on each client line (its tag "sbt b"; a line where nothing waits shows its count of needs as "sbt q", shell.ts:101), summed
     const lineWaits = async name => {
       const line = client(name);
       await expect(line, m).toBeVisible();

@@ -1,4 +1,4 @@
-// The window (screen.js) says which
+// The window (screen.ts) says which
 // profiles cannot start the search and which parts it does not use; "Use this search" then "Run the search" starts POST /api/v3/similar/run and
 // reads GET similar/run/:id until done, the people joining the list; not available: the route's reason, and no people search; a search opened again
 // reads the same run by its id; a run the server no longer knows says so. Every /api route is answered inside the page (the similar routes in the

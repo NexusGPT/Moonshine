@@ -126,7 +126,7 @@ test("off: 200, no field and no 'not available' line: the Search start box light
   assert.notEqual(
     r.body.available,
     false,
-    "available false would show the quiet line 'The reading service did not answer' (public/app/ui/screen.js:893)"
+    "available false would show the quiet line 'The reading service did not answer' (public/app/ui/screen.ts:893)"
   );
 });
 

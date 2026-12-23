@@ -29,7 +29,7 @@ const LOC = {
   statesTile: { sel: ".t-states", src: "journeys/seed-drives/drive-dash.mjs:45", screen: "o01-dash", pre: [] },
   repliesTile: {
     sel: ".t-replies",
-    src: "public/app/ui/screen-dash.js:300 (the class is t-<tile id>, the id replies is in the library at line 67)",
+    src: "public/app/ui/screen-dash.ts:300 (the class is t-<tile id>, the id replies is in the library at line 67)",
     screen: "o01-dash",
     pre: []
   },
@@ -82,7 +82,7 @@ const LOC = {
     screen: "o01-dash",
     pre: []
   },
-  memberRowAny: { sel: ".o01ds-mr:not(.th)", src: "public/app/ui/screen-dash.js:184", screen: "o01-dash", pre: [] },
+  memberRowAny: { sel: ".o01ds-mr:not(.th)", src: "public/app/ui/screen-dash.ts:184", screen: "o01-dash", pre: [] },
   memberNeeds: {
     sel: "aside.o01ds-pn .o01ds-nb",
     src: "journeys/seed-drives/drive-dash.mjs:43",
@@ -196,7 +196,7 @@ const put = async (loc, text) => {
 /* The people document in the shape of the page's own sample file. P01 and P02 are Selected (kept) in N1; the other eight are to review. */
 function plantedData(roster) {
   const win: { DATA?: object; DATA_VERSION?: number } = {};
-  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.ts", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
   const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
@@ -256,7 +256,7 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
   const D = plantedData(roster).d;
   await plant.data({ invented: true, people: D.people });
   /* stages over N1 (Selected P01, P02), N2 (Selected P05), N3 (none selected); this week: P01 from the people search, P05 from the CRM.
-     The people of a need are its added entries { id, s } (s: the step, 1 Selected), as People and the person page store them (screen-need.js addedOf). */
+     The people of a need are its added entries { id, s } (s: the step, 1 Selected), as People and the person page store them (screen-need.ts addedOf). */
   /* each add carries its date (x.found ← J1.2: when the person was found): P01 and P05 this week, the others three weeks ago */
   const ago = days => new Date(Date.now() - days * 864e5).toISOString();
   const add = (ids: number[], sel: number[], week: number[] = []) =>
@@ -279,7 +279,7 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     needOf(2, "Product analyst", "Ibervane NV", r2, { found: 4, kept: 0, own: [r2], added: add([6, 7, 8, 9], []) })
   ]);
   /* 2 replies waiting (P04, P06 on N1): two conversations started on the person (x.inbox made, by identity, real mode) whose status is waiting
-     (screen-inbox.js doc, madeAt and waitIds) */
+     (screen-inbox.ts doc, madeAt and waitIds) */
   const c = person => ({
     unread: false,
     own: 0,
@@ -444,7 +444,7 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
       at(page, "library"),
       "J19: expected: the new tile on the dashboard (absent before Add a tile)"
     ).toHaveCount(0);
-    await page.keyboard.press("a"); // key A in the edit mode opens the library (screen-dash.js:406)
+    await page.keyboard.press("a"); // key A in the edit mode opens the library (screen-dash.ts:406)
     await expect(
       at(page, "library"),
       "J19: expected: the new tile on the dashboard (the library beside the tiles)"

@@ -8,40 +8,40 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const LOC = {
   menuSequences: {
     sel: '.side .nav a.ni[data-go="o01-sequences"]',
-    src: "public/app/ui/shell.js:16",
+    src: "public/app/ui/shell.ts:16",
     screen: "o01-home",
     pre: []
   },
-  kpiBox: { sel: ".o01sq-k", src: "public/app/ui/screen-sequences.js:195", screen: "o01-sequences", pre: [] },
-  limits: { sel: ".o01sq-lim", src: "public/app/ui/screen-sequences.js:203", screen: "o01-sequences", pre: [] },
-  row: { sel: "[data-sq-row]", src: "public/app/ui/screen-sequences.js:209", screen: "o01-sequences", pre: [] },
+  kpiBox: { sel: ".o01sq-k", src: "public/app/ui/screen-sequences.ts:195", screen: "o01-sequences", pre: [] },
+  limits: { sel: ".o01sq-lim", src: "public/app/ui/screen-sequences.ts:203", screen: "o01-sequences", pre: [] },
+  row: { sel: "[data-sq-row]", src: "public/app/ui/screen-sequences.ts:209", screen: "o01-sequences", pre: [] },
   panel: {
     sel: "aside.o01sq-pn",
-    src: "public/app/ui/screen-sequences.js:218",
+    src: "public/app/ui/screen-sequences.ts:218",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   panelSteps: {
     sel: "aside.o01sq-pn .o01sq-mini li",
-    src: "public/app/ui/screen-sequences.js:218",
+    src: "public/app/ui/screen-sequences.ts:218",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   panelNext: {
     sel: "aside.o01sq-pn .o01pl .li",
-    src: "public/app/ui/screen-sequences.js:218",
+    src: "public/app/ui/screen-sequences.ts:218",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   expand: {
     sel: "aside.o01sq-pn [data-sq-open]",
-    src: "public/app/ui/screen-sequences.js:218",
+    src: "public/app/ui/screen-sequences.ts:218",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   timelineStep: {
     sel: ".o01sq-st",
-    src: "public/app/ui/screen-sequences.js:251",
+    src: "public/app/ui/screen-sequences.ts:251",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
   },
@@ -53,7 +53,7 @@ const LOC = {
   },
   editStep2: {
     sel: '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
-    src: "public/app/ui/screen-sequences.js:251",
+    src: "public/app/ui/screen-sequences.ts:251",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
   },
@@ -69,7 +69,7 @@ const LOC = {
   },
   channels: {
     sel: "[data-sq-ch]",
-    src: "public/app/ui/screen-sequences.js:466",
+    src: "public/app/ui/screen-sequences.ts:466",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -79,7 +79,7 @@ const LOC = {
   },
   days: {
     sel: "[data-sq-days]",
-    src: "public/app/ui/screen-sequences.js:316",
+    src: "public/app/ui/screen-sequences.ts:316",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -89,7 +89,7 @@ const LOC = {
   },
   daysPlus: {
     sel: '[data-sq-d="1"]',
-    src: "public/app/ui/screen-sequences.js:316",
+    src: "public/app/ui/screen-sequences.ts:316",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -99,7 +99,7 @@ const LOC = {
   },
   varButtons: {
     sel: "[data-sq-var]",
-    src: "public/app/ui/screen-sequences.js:319",
+    src: "public/app/ui/screen-sequences.ts:319",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -109,7 +109,7 @@ const LOC = {
   },
   varCompany: {
     sel: '[data-sq-var="company"]',
-    src: "public/app/ui/screen-sequences.js:319",
+    src: "public/app/ui/screen-sequences.ts:319",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -119,7 +119,7 @@ const LOC = {
   },
   varChip: {
     sel: ".o01sq-tx .o01sq-var",
-    src: "public/app/ui/screen-sequences.js:320",
+    src: "public/app/ui/screen-sequences.ts:320",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -129,7 +129,7 @@ const LOC = {
   },
   charCount: {
     sel: "[data-sq-cnt] b",
-    src: "public/app/ui/screen-sequences.js:308",
+    src: "public/app/ui/screen-sequences.ts:308",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -139,7 +139,7 @@ const LOC = {
   },
   stepList: {
     sel: ".o01sq-slw",
-    src: "public/app/ui/screen-sequences.js:310",
+    src: "public/app/ui/screen-sequences.ts:310",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -170,7 +170,7 @@ const LOC = {
   },
   previewDry: {
     sel: ".o01sq-pv .o01sq-dry",
-    src: "public/app/ui/screen-sequences.js:331",
+    src: "public/app/ui/screen-sequences.ts:331",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -181,7 +181,7 @@ const LOC = {
   },
   previewFilled: {
     sel: ".o01sq-pv .o01sq-bub .o01sq-fv",
-    src: "public/app/ui/screen-sequences.js:331",
+    src: "public/app/ui/screen-sequences.ts:331",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -192,7 +192,7 @@ const LOC = {
   },
   looksRight: {
     sel: "[data-sq-okpv]",
-    src: "public/app/ui/screen-sequences.js:344",
+    src: "public/app/ui/screen-sequences.ts:344",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -203,7 +203,7 @@ const LOC = {
   },
   stepChecked: {
     sel: ".o01sq-si.on.ok",
-    src: "public/app/ui/screen-sequences.js:310",
+    src: "public/app/ui/screen-sequences.ts:310",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -215,7 +215,7 @@ const LOC = {
   },
   allSteps: {
     sel: "[data-sq-back]",
-    src: "public/app/ui/screen-sequences.js:322",
+    src: "public/app/ui/screen-sequences.ts:322",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -225,43 +225,43 @@ const LOC = {
   },
   tabPeople: {
     sel: '[data-sq-tab="people"]',
-    src: "public/app/ui/screen-sequences.js:244",
+    src: "public/app/ui/screen-sequences.ts:244",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
   },
   personRow: {
     sel: "[data-sq-pp]",
-    src: "public/app/ui/screen-sequences.js:273",
+    src: "public/app/ui/screen-sequences.ts:273",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterAll: {
     sel: '[data-sq-flt="all"]',
-    src: "public/app/ui/screen-sequences.js:271",
+    src: "public/app/ui/screen-sequences.ts:271",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterDue: {
     sel: '[data-sq-flt="due"]',
-    src: "public/app/ui/screen-sequences.js:271",
+    src: "public/app/ui/screen-sequences.ts:271",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterWait: {
     sel: '[data-sq-flt="wait"]',
-    src: "public/app/ui/screen-sequences.js:271",
+    src: "public/app/ui/screen-sequences.ts:271",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterStop: {
     sel: '[data-sq-flt="stop"]',
-    src: "public/app/ui/screen-sequences.js:271",
+    src: "public/app/ui/screen-sequences.ts:271",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   stopBtn: {
     sel: "[data-sq-stopp]:not([disabled])",
-    src: "public/app/ui/screen-sequences.js:287",
+    src: "public/app/ui/screen-sequences.ts:287",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -272,7 +272,7 @@ const LOC = {
   },
   personOn: {
     sel: "[data-sq-pp].on",
-    src: "public/app/ui/screen-sequences.js:273",
+    src: "public/app/ui/screen-sequences.ts:273",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
@@ -295,43 +295,43 @@ const LOC = {
   },
   readyPick: {
     sel: '[data-sq-pick="r1"]',
-    src: "public/app/ui/screen-sequences.js:361",
+    src: "public/app/ui/screen-sequences.ts:361",
     screen: "o01-sequences",
     pre: ["key:n"]
   },
   useBtn: {
     sel: "[data-sq-use]",
-    src: "public/app/ui/screen-sequences.js:378",
+    src: "public/app/ui/screen-sequences.ts:378",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]']
   },
   guide: {
     sel: ".o01sq-guide",
-    src: "public/app/ui/screen-sequences.js:235",
+    src: "public/app/ui/screen-sequences.ts:235",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   guideNow: {
     sel: ".o01sq-gp.now",
-    src: "public/app/ui/screen-sequences.js:233",
+    src: "public/app/ui/screen-sequences.ts:233",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   guideCheckBtn: {
     sel: ".o01sq-guide [data-sq-step]",
-    src: "public/app/ui/screen-sequences.js:235",
+    src: "public/app/ui/screen-sequences.ts:235",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   markChecked: {
     sel: "[data-sq-ok]",
-    src: "public/app/ui/screen-sequences.js:322",
+    src: "public/app/ui/screen-sequences.ts:322",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]", ".o01sq-guide [data-sq-step]"]
   },
   guideAddPeople: {
     sel: ".o01sq-guide [data-sq-addp]",
-    src: "public/app/ui/screen-sequences.js:235",
+    src: "public/app/ui/screen-sequences.ts:235",
     screen: "o01-sequences",
     pre: [
       "key:n",
@@ -362,7 +362,7 @@ const LOC = {
   },
   addCount: {
     sel: "[data-sq-addn]",
-    src: "public/app/ui/screen-sequences.js:353",
+    src: "public/app/ui/screen-sequences.ts:353",
     screen: "o01-sequences",
     pre: [
       "key:n",
@@ -378,7 +378,7 @@ const LOC = {
   },
   addTick: {
     sel: "[data-sq-addt]",
-    src: "public/app/ui/screen-sequences.js:529",
+    src: "public/app/ui/screen-sequences.ts:529",
     screen: "o01-sequences",
     pre: [
       "key:n",
@@ -394,7 +394,7 @@ const LOC = {
   },
   addStart: {
     sel: "[data-sq-addok]",
-    src: "public/app/ui/screen-sequences.js:353",
+    src: "public/app/ui/screen-sequences.ts:353",
     screen: "o01-sequences",
     pre: [
       "key:n",
@@ -410,7 +410,7 @@ const LOC = {
   },
   addDry: {
     sel: ".o01sq-as footer .muted",
-    src: "public/app/ui/screen-sequences.js:352",
+    src: "public/app/ui/screen-sequences.ts:352",
     screen: "o01-sequences",
     pre: [
       "key:n",
@@ -443,7 +443,7 @@ const LOC = {
   },
   head: {
     sel: ".o01sq-hd",
-    src: "public/app/ui/screen-sequences.js:239",
+    src: "public/app/ui/screen-sequences.ts:239",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
@@ -482,10 +482,10 @@ const STAGES = [
   "Selected"
 ];
 
-/* The people document: the shape of the page's own sample file (public/app/_data/data.js), with the people of sample/roster.json. */
+/* The people document: the shape of the page's own sample file (public/app/_data/data.ts), with the people of sample/roster.json. */
 function plantedData(roster, needTitle) {
   const win: { DATA?: object } = {};
-  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.ts", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: needTitle, client: "Brivane Group", unit: "Data platform" };
   D.people = roster.slice(0, 10).map((r, i) => {
@@ -541,7 +541,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
   const WAIT_TEXT = "Wait 3 days, once the invitation is accepted";
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
   // plant at the head (rule T3): the people, the need, the sequence S1 with its 10 enrolments, the reply of P04, the daily limit
-  /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json; read at load, data.js:526-531) would join
+  /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json; read at load, data.ts:526-531) would join
      the planted people of N1 as ten more people; the planted world holds only P01 to P10 */
   await plant.sql("delete from app_state where key = 'x.found' or key like 'x.found.%'");
   await plant.doc("data", plantedData(roster, "Data engineer"));
@@ -605,7 +605,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
 
   await step("J15#1", async () => {
     MSG = "J15: expected: the sequence opens beside the list";
-    // entry: side menu Outreach > Sequences (shell.js:12). Signed in as R1 through the runner's sign-in once it exists (L3).
+    // entry: side menu Outreach > Sequences (shell.ts:12). Signed in as R1 through the runner's sign-in once it exists (L3).
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
     await expect(
@@ -653,7 +653,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
 
   await step("J15#3", async () => {
     MSG = "J15: expected: the step editor";
-    // the wait line draws "Wait <b>3 days</b>" and its condition in its own <em> (screen-sequences.js:253)
+    // the wait line draws "Wait <b>3 days</b>" and its condition in its own <em> (screen-sequences.ts:253)
     const [waitWords, waitCond] = WAIT_TEXT.split(", ");
     await expect(
       at(page, "wait").filter({ hasText: waitWords }).locator("em"),
@@ -681,7 +681,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       Number(await at(page, "charCount").first().innerText()),
       "J15: expected: the step with its new wait (the character count grows)"
     ).toBeGreaterThan(before);
-    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.ts:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence is opened again (row, expand) and its timeline read
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -747,7 +747,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "personRow"),
       'J15: expected: the person shows "Stopped by you" (the filter Stopped lists P04 and P06)'
     ).toHaveCount(2);
-    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.ts:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence and its tab People are opened again
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -815,7 +815,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     ).toContainText("dry run");
     await go(at(page, "addTick").nth(9)); // P10 unticked by the test
     await go(at(page, "addStart"));
-    // signed J15.9: after "Start" a window asks a reason (screen-sequences.js:495, drive-sequences.mjs:28); the person gives it
+    // signed J15.9: after "Start" a window asks a reason (screen-sequences.ts:495, drive-sequences.mjs:28); the person gives it
     await expect(
       at(page, "reasonPop"),
       "J15: expected: the people are in the sequence, every send a dry run (a window asks a reason)"
@@ -832,7 +832,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       (await app.journal?.calls("messaging"))?.length,
       "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)"
     ).toBe(0);
-    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's grouped writes reach the database (store.ts:128)
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     const mine = rows[0].value.d.list.find(s => s.id !== seqId);
     expect(

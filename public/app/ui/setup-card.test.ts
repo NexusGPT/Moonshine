@@ -1,12 +1,12 @@
-/* The first steps on Home (public/app/ui/setup-card.js). Invented data only. Run: node --test public/app/ui/setup-card.test.ts */
+/* The first steps on Home (public/app/ui/setup-card.ts). Invented data only. Run: node --test public/app/ui/setup-card.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setupCard } from "./setup-card.js";
+import { setupCard } from "./setup-card.ts";
 
 const K = { esc: String, ic: (n: string) => `<i>${n}</i>`, redraw() {} };
 
 test("the card shows what is left to the administrator, nothing to a member, and goes once all is done", () => {
-  const card = (state: import("./setup-card.js").Setup, o: { need?: boolean } = {}) => setupCard(K, o, state);
+  const card = (state: import("./setup-card.ts").Setup, o: { need?: boolean } = {}) => setupCard(K, o, state);
   const none = { search: false, messaging: false, need: false },
     all = { search: true, messaging: true, need: true };
   assert.equal(card({ admin: false }), "");

@@ -78,7 +78,7 @@ test("route-body-parsed counts the bodies a route reads without a schema", () =>
 });
 
 test("the screen rules count globals, synchronous requests and raw HTML", () => {
-  const screen = "public/app/ui/x.js";
+  const screen = "public/app/ui/x.ts";
   assert.equal(one("window-globals", "window.A = 1; window.B = window.B || {}; if (window.C === 1) {}", screen), 2);
   assert.equal(one("sync-requests", 'x.open("GET", "/api/v3/crm", false); y.open("GET", u);', screen), 1);
   assert.equal(

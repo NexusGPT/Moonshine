@@ -23,7 +23,7 @@ const ROSTER = JSON.parse(readFileSync(path.join(ROOT, "sample/roster.json"), "u
 const load = async () => (await import(pathToFileURL(path.join(HERE, "index.ts")).href)).default;
 const listsOf = () => {
   const ctx: { window: { O01LISTS?: Window["O01LISTS"] } } = { window: {} };
-  vm.runInNewContext(readFileSync(path.join(ROOT, "public/app/ui/lists.js"), "utf8"), ctx);
+  vm.runInNewContext(readFileSync(path.join(ROOT, "public/app/ui/lists.ts"), "utf8"), ctx);
   return ctx.window.O01LISTS;
 };
 

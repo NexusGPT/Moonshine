@@ -1,7 +1,7 @@
 // No browser.
-// The rule lives in ONE place: public/app/ui/data.js (X.needOpen, X.openNeeds, X.needClosed). This check reads every .js file of
+// The rule lives in ONE place: public/app/ui/data.ts (X.needOpen, X.openNeeds, X.needClosed). This check reads every .js file of
 // public/app/ui and prints a fault as file:line when
-//   (a) a file other than data.js tests a need's closed state by itself (state === "closed", state !== "closed", a pattern with "closed" tested on a state);
+//   (a) a file other than data.ts tests a need's closed state by itself (state === "closed", state !== "closed", a pattern with "closed" tested on a state);
 //   (b) a file reads the needs list of the app (X.needs, XX.needs, data(K).needs, O01X.needs, c.X.needs) and never calls X.needOpen, X.openNeeds or
 //       X.needClosed, unless ALLOW below names that file with its reason.
 // Comments are not read. Exit 1 on a fault, 0 when there is none. UI=<folder> reads another copy of the screens.
@@ -13,8 +13,8 @@ const HERE = path.dirname(url.fileURLToPath(import.meta.url));
 const UI = process.env.UI || path.join(HERE, "../../public/app/ui");
 /* one line per file: a file that reads the needs list only to find ONE need by its place or id, or to write (LOOKUP / WRITE of the rule of use) */
 const ALLOW = {
-  "data.js": "the rule itself: it builds the list and defines needOpen, openNeeds, needClosed",
-  "screen-searches.js":
+  "data.ts": "the rule itself: it builds the list and defines needOpen, openNeeds, needClosed",
+  "screen-searches.ts":
     "LOOKUP only: the need of a search by its place (742), its place for a key (745), the sample's need 0 (804)"
 };
 const TEST = [
@@ -32,12 +32,12 @@ const strip = src =>
     .map(l => (/^\s*\/\//.test(l) ? "" : l));
 const files = fs
   .readdirSync(UI)
-  .filter(f => f.endsWith(".js"))
+  .filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts"))
   .sort();
 const faults = [];
 for (const f of files) {
   const L = strip(fs.readFileSync(path.join(UI, f), "utf8"));
-  if (f !== "data.js")
+  if (f !== "data.ts")
     L.forEach((l, i) => {
       if (TEST.some(r => r.test(l)))
         faults.push(`${f}:${i + 1} (a) tests the closed state by itself: ${l.trim().slice(0, 140)}`);

@@ -12,7 +12,7 @@
       "!docs/assets/**",
       "!**/testfiles/**",
       "!scan/fixtures/**",
-      "!public/app/ui/lists.js",
+      "!public/app/ui/lists.ts",
       "!**/*.html",
       "!pnpm-lock.yaml"
     ]

@@ -3,7 +3,7 @@
 // P3 the CRM tile's time is never cut. P4 the tile "Furthest step" (first bar) and the view "In a need" count the same people.
 // P5 the page says "the CRM": no "From CRM", "Gone from CRM", "In CRM" in its words, tips or labels.
 // SAMPLE_BASE (sample, nostore=1&nopdl=1&copy=1) and REAL_BASE (real mode on the invented database, real=1&nopdl=1, read only); SHOTS=<folder> keeps a picture
-// of each mode and size, TAG names them. READ8FILES=<folder> serves screen-people.js and lane-people.css from that folder (e.g. those of a189985b, to see the checks red). Every address carries nopdl=1; no call leaves localhost (a request to another host is counted and fails the run).
+// of each mode and size, TAG names them. READ8FILES=<folder> serves screen-people.ts and lane-people.css from that folder (e.g. those of a189985b, to see the checks red). Every address carries nopdl=1; no call leaves localhost (a request to another host is counted and fails the run).
 import "./lib/env.mjs";
 import path from "node:path";
 const app = v => (/^https?:\/\/[^/]+\/?$/.test(v) ? v.replace(/\/?$/, "/app/ui/index.html") : v);
@@ -218,7 +218,7 @@ for (const [mode, url] of MODES)
     pg.on("pageerror", e => errs.push(mode + " " + w + " PAGEERROR " + String(e).slice(0, 200)));
     if (process.env.READ8FILES) {
       const fs = await import("node:fs");
-      await pg.route(/\/app\/app\/ui\/(screen-people\.js|lane-people\.css)(\?|$)/, r => {
+      await pg.route(/\/app\/app\/ui\/(screen-people\.ts|lane-people\.css)(\?|$)/, r => {
         const f = new URL(r.request().url()).pathname.split("/").pop();
         r.fulfill({
           body: fs.readFileSync(path.join(process.env.READ8FILES, f), "utf8"),

@@ -7,23 +7,23 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 // LOC-BEGIN
 const MENU = '.side .nav a.ni[data-go="o01-inbox"]';
 const LOC = {
-  menuInbox: { sel: MENU, src: "public/app/ui/shell.js:12", screen: "o01-home", pre: [] },
-  list: { sel: ".o01ib-lc", src: "public/app/ui/screen-inbox.js:211", screen: "o01-inbox", pre: [] },
+  menuInbox: { sel: MENU, src: "public/app/ui/shell.ts:12", screen: "o01-home", pre: [] },
+  list: { sel: ".o01ib-lc", src: "public/app/ui/screen-inbox.ts:211", screen: "o01-inbox", pre: [] },
   rows: {
     sel: ".o01ib-lw .o01ib-r[data-s-th]",
     src: "journeys/seed-drives/drive-inbox.mjs:26",
     screen: "o01-inbox",
     pre: []
   },
-  turnMenu: { sel: '[data-s-menu="turn"]', src: "public/app/ui/screen-inbox.js:182", screen: "o01-inbox", pre: [] },
+  turnMenu: { sel: '[data-s-menu="turn"]', src: "public/app/ui/screen-inbox.ts:182", screen: "o01-inbox", pre: [] },
   turnMe: {
     sel: '[data-s-turn="me"]',
-    src: "public/app/ui/screen-inbox.js:185",
+    src: "public/app/ui/screen-inbox.ts:185",
     screen: "o01-inbox",
     pre: ['[data-s-menu="turn"]']
   },
-  yourTurn: { sel: ".o01ib-tp.me", src: "public/app/ui/screen-inbox.js:173", screen: "o01-inbox", pre: [] },
-  personGroup: { sel: ".o01ib-pg", src: "public/app/ui/screen-inbox.js:203", screen: "o01-inbox", pre: [] },
+  yourTurn: { sel: ".o01ib-tp.me", src: "public/app/ui/screen-inbox.ts:173", screen: "o01-inbox", pre: [] },
+  personGroup: { sel: ".o01ib-pg", src: "public/app/ui/screen-inbox.ts:203", screen: "o01-inbox", pre: [] },
   conversation: { sel: ".o01ib-cv", src: "journeys/seed-drives/drive-inbox.mjs:39", screen: "o01-inbox", pre: [] },
   convName: { sel: ".o01ib-ch .tt b", src: "journeys/seed-drives/drive-inbox.mjs:28", screen: "o01-inbox", pre: [] },
   stateLine: { sel: ".o01ib-sl2", src: "journeys/seed-drives/drive-inbox.mjs:48", screen: "o01-inbox", pre: [] },
@@ -35,7 +35,7 @@ const LOC = {
     pre: ['.o01ib-lw [data-s-th="rietje"]']
   },
   profileOpen: { sel: ".o01ib-who", src: "journeys/seed-drives/drive-inbox.mjs:52", screen: "o01-inbox", pre: [] },
-  profile: { sel: ".o01ib-pp", src: "public/app/ui/screen-inbox.js:353", screen: "o01-inbox", pre: [".o01ib-who"] },
+  profile: { sel: ".o01ib-pp", src: "public/app/ui/screen-inbox.ts:353", screen: "o01-inbox", pre: [".o01ib-who"] },
   profileRing: {
     sel: ".o01ib-pp .o01ib-nd .ring",
     src: "journeys/seed-drives/drive-inbox.mjs:53",
@@ -54,25 +54,25 @@ const LOC = {
     screen: "o01-inbox",
     pre: []
   },
-  draftText: { sel: "[data-s-text]", src: "public/app/ui/screen-inbox.js:417", screen: "o01-inbox", pre: [] },
-  draftOn: { sel: ".o01ib-cp.on", src: "public/app/ui/screen-inbox.js:278", screen: "o01-inbox", pre: ["key:u"] },
+  draftText: { sel: "[data-s-text]", src: "public/app/ui/screen-inbox.ts:417", screen: "o01-inbox", pre: [] },
+  draftOn: { sel: ".o01ib-cp.on", src: "public/app/ui/screen-inbox.ts:278", screen: "o01-inbox", pre: ["key:u"] },
   draftReasons: {
     sel: ".o01ib-cp.on .o01ib-wy",
-    src: "public/app/ui/screen-inbox.js:278",
+    src: "public/app/ui/screen-inbox.ts:278",
     screen: "o01-inbox",
     pre: ["key:u"]
   },
-  draftDry: { sel: ".o01ib-dry", src: "public/app/ui/screen-inbox.js:280", screen: "o01-inbox", pre: ["key:u"] },
+  draftDry: { sel: ".o01ib-dry", src: "public/app/ui/screen-inbox.ts:280", screen: "o01-inbox", pre: ["key:u"] },
   sampleAnswer: {
     sel: "[data-ai-sample]",
-    src: "public/app/ui/ai-badge.js:13 (the Inbox draws no sample-answer line yet: listed)",
+    src: "public/app/ui/ai-badge.ts:13 (the Inbox draws no sample-answer line yet: listed)",
     screen: "o01-inbox",
     pre: ["key:u"]
   },
-  sendBtn: { sel: "[data-s-send]", src: "public/app/ui/screen-inbox.js:285", screen: "o01-inbox", pre: ["key:u"] },
+  sendBtn: { sel: "[data-s-send]", src: "public/app/ui/screen-inbox.ts:285", screen: "o01-inbox", pre: ["key:u"] },
   dryLetter: {
     sel: ".o01ib-m.dry",
-    src: "public/app/ui/screen-inbox.js:294",
+    src: "public/app/ui/screen-inbox.ts:294",
     screen: "o01-inbox",
     pre: ["key:u", "[data-s-send]"]
   },
@@ -82,7 +82,7 @@ const LOC = {
     screen: "o01-inbox",
     pre: ["key:u", "[data-s-send]"]
   },
-  doneBtn: { sel: "[data-s-done]", src: "public/app/ui/screen-inbox.js:300", screen: "o01-inbox", pre: [] },
+  doneBtn: { sel: "[data-s-done]", src: "public/app/ui/screen-inbox.ts:300", screen: "o01-inbox", pre: [] },
   application: {
     sel: '.o01ib-lw [data-s-th="fahd"]',
     src: "journeys/seed-drives/drive-inbox.mjs:78",
@@ -97,7 +97,7 @@ const LOC = {
   },
   cvCard: {
     sel: ".o01ib-st .o01ib-fl",
-    src: "public/app/ui/screen-inbox.js:303",
+    src: "public/app/ui/screen-inbox.ts:303",
     screen: "o01-inbox",
     pre: ['.o01ib-lw [data-s-th="fahd"]']
   },
@@ -127,25 +127,25 @@ const LOC = {
   },
   readingZone: {
     sel: ".o01ib-rs h2",
-    src: "public/app/ui/screen-inbox.js:224",
+    src: "public/app/ui/screen-inbox.ts:224",
     screen: "o01-inbox",
     pre: ["key:Escape"]
   },
   seeEvery: {
     sel: '.o01ib-rs [data-s-turn="all"]',
-    src: "public/app/ui/screen-inbox.js:224",
+    src: "public/app/ui/screen-inbox.ts:224",
     screen: "o01-inbox&state=empty",
     pre: []
   },
   figuresRow: {
     sel: ".o01ib-k",
-    src: "public/app/ui/screen-inbox.js:4 (the screen has no row of figures: listed)",
+    src: "public/app/ui/screen-inbox.ts:4 (the screen has no row of figures: listed)",
     screen: "o01-inbox",
     pre: []
   },
   applicationsTab: {
     sel: '[data-s-tab="apps"]',
-    src: "public/app/ui/screen-inbox.js:138 (no tab Applications, the group is New people: listed)",
+    src: "public/app/ui/screen-inbox.ts:138 (no tab Applications, the group is New people: listed)",
     screen: "o01-inbox",
     pre: []
   }
@@ -166,7 +166,7 @@ const put = async (loc, text) => {
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 function plantedData(roster, applicant) {
   const win: { DATA?: object } = {};
-  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.ts", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
   const who = roster.slice(0, 10).map((r, i) => (i === 2 ? applicant : r)); // the application of the sample is the person at place 2
@@ -227,11 +227,11 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     company: "Brivane"
   }; // P30, invented
   const P04 = roster[3],
-    P06 = roster[5]; // P04 and P06 of the plan: the people of the sample threads "dragos" and "esra" (screen-inbox.js:33, places 3 and 5)
+    P06 = roster[5]; // P04 and P06 of the plan: the people of the sample threads "dragos" and "esra" (screen-inbox.ts:33, places 3 and 5)
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
   await plant.doc("data", plantedData(roster, petra));
   // the open need with its criteria where the page's writer stores them (plant.criteria, as J13 and J25): the fit of an application
-  // asks the AI step with the open needs and their criteria (screen-inbox.js fitAsk)
+  // asks the AI step with the open needs and their criteria (screen-inbox.ts fitAsk)
   const crit = (id, name, w) => ({
     id,
     name,
@@ -247,8 +247,8 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       { ...need1(me), crit: [crit("c1", "Data pipelines", 60), crit("c2", "Cloud platforms", 40)] }
     ])
   );
-  // x.inbox keeps only the state of each conversation (screen-inbox.js:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
-  // each conversation stores its person's id as the page stores it when a thread is started (screen-inbox.js whoOf: "id:<p.id>")
+  // x.inbox keeps only the state of each conversation (screen-inbox.ts:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
+  // each conversation stores its person's id as the page stores it when a thread is started (screen-inbox.ts whoOf: "id:<p.id>")
   const placed = roster.slice(0, 10).map((r, i) => (i === 2 ? petra : r));
   const answered0 = {
     unread: false,
@@ -303,7 +303,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
   await step("J16#1", async () => {
     MSG = "J16: expected: the waiting rows";
-    // entry: side menu Outreach > Inbox (shell.js:12); signed in as R1 once the runner can (L3)
+    // entry: side menu Outreach > Inbox (shell.ts:12); signed in as R1 once the runner can (L3)
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
     await go(at(page, "menuInbox"));
@@ -318,7 +318,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       at(page, "yourTurn").filter({ hasText: "Your turn" }),
       "J16: expected: the waiting rows (waiting on you 2)"
     ).toHaveCount(2);
-    // signed J16.1: no figures on top; the waiting rows are reached by the filter "Turn" › "My turn" (screen-inbox.js:185)
+    // signed J16.1: no figures on top; the waiting rows are reached by the filter "Turn" › "My turn" (screen-inbox.ts:185)
     await go(at(page, "turnMenu"));
     await go(at(page, "turnMe"));
     await expect(
@@ -422,7 +422,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
 
   await step("J16#5", async () => {
     MSG = "J16: expected: the person is in the need";
-    // signed J16.5: the application is a row of the group "New people" (screen-inbox.js:138)
+    // signed J16.5: the application is a row of the group "New people" (screen-inbox.ts:138)
     await go(at(page, "application"));
     await expect(
       at(page, "noNeedChip"),

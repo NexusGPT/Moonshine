@@ -75,7 +75,7 @@ const store = () => {
     ok: {
       at: d["x.searches"].d[1].at,
       by: "Invented Reader"
-    } /* a dated search shows its people once its criteria are confirmed (data.js searchOK) */,
+    } /* a dated search shows its people once its criteria are confirmed (data.ts searchOK) */,
     src: "LinkedIn",
     ic: "linkedin",
     found: N100,

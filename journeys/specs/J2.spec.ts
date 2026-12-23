@@ -340,9 +340,9 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // the app of the copy, started at J2#6 (not the runner's own app); the person chip [data-me-menu] shows a signed-in Home
     await app.signIn(page, "A0", { url: st.started?.url });
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
-    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.js:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
-    // (public/app/ui/screen-connections.js:394), so no row is on Home and rows are on the screen.
-    // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.js, strip())
+    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.ts:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
+    // (public/app/ui/screen-connections.ts:394), so no row is on Home and rows are on the screen.
+    // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.ts, strip())
     await expect(page.locator("[data-cx-tile]"), msg).toHaveCount(0);
     await page.locator('.side a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
@@ -352,7 +352,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = 'J2: expected: the key box shows only the key\'s last 4 characters; the CRM card says "connected"';
     expect(typeof app.standIn?.service, `J2#8: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#8: needs the runner part L2: ${L2}`).toBe("function");
-    // CARD = the card [data-cx-card="crm/talmerei"] of the connector the settings name (public/app/ui/screen-connections.js card()): its kind and
+    // CARD = the card [data-cx-card="crm/talmerei"] of the connector the settings name (public/app/ui/screen-connections.ts card()): its kind and
     // name, its state in words (chip), key box input[data-cx-key], [data-cx-test] (Test keeps a key the connector accepts). A connected connector is
     // one row [data-cx-row] under "Connected"; a click on the row opens its card in place, the key box then shows "•••• <last 4>".
     const card = page.locator('[data-cx-card="crm/talmerei"]'),
@@ -432,7 +432,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
     const before = (await dbOf().sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
-    // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.js copyBlock())
+    // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.ts copyBlock())
     const card = page.locator('[data-cx-card="crm/talmerei"]'),
       row = page.locator('[data-cx-row="crm/talmerei"]');
     if (!(await card.count())) await row.click();
@@ -463,8 +463,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#10", async () => {
     const msg = "J2: expected: the person opens beside the list";
     expect(typeof app.startCopy, `J2#10: needs the runner part L2: ${L2}`).toBe("function");
-    // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/routes.js:11). The people table is drawn with div rows [data-t-row] inside #view
-    // (public/app/ui/screen-table.js:246); the person panel is aside.o01pp-pn (public/app/ui/screen-people.js:533).
+    // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/routes.ts:11). The people table is drawn with div rows [data-t-row] inside #view
+    // (public/app/ui/screen-table.ts:246); the person panel is aside.o01pp-pn (public/app/ui/screen-people.ts:533).
     await page.locator('a[data-go="o01-people"]').click();
     const table = page.locator("#view");
     for (const p of PEOPLE) await expect(table, msg).toContainText(p.name);

@@ -8,49 +8,49 @@ import { test, expect, step } from "../lib/journey.ts";
 const LOC = {
   menuConnections: {
     sel: '.side .nav [data-go="o01-connections"]',
-    src: "public/app/ui/shell.js:14",
+    src: "public/app/ui/shell.ts:14",
     screen: "o01-home",
     pre: []
   },
   tiles: {
     sel: "[data-cx-tile]",
-    src: "public/app/ui/screen-connections.js:179 (one tile per connector of the settings file)",
+    src: "public/app/ui/screen-connections.ts:179 (one tile per connector of the settings file)",
     screen: "o01-connections",
     pre: []
   },
   connectorsLine: {
     sel: ".o01cx-head:has(h3) p",
-    src: "public/app/ui/screen-connections.js:1171 (the head: N connectors)",
+    src: "public/app/ui/screen-connections.ts:1171 (the head: N connectors)",
     screen: "o01-connections",
     pre: []
   },
   tileOf: {
     sel: kind => `[data-cx-tile^="${kind}/"]`,
-    src: 'public/app/ui/screen-connections.js:179 (aria-label "<kind>: <state>")',
+    src: 'public/app/ui/screen-connections.ts:179 (aria-label "<kind>: <state>")',
     screen: "o01-connections",
     pre: []
   },
   attnCard: {
     sel: kind => `[data-cx-card^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.js:161 (a connector that waits for its key or failed)",
+    src: "public/app/ui/screen-connections.ts:161 (a connector that waits for its key or failed)",
     screen: "o01-connections",
     pre: []
   },
   keyBox: {
     sel: kind => `[data-cx-key^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.js:166",
+    src: "public/app/ui/screen-connections.ts:166",
     screen: "o01-connections",
     pre: []
   },
   cardTest: {
     sel: kind => `[data-cx-test^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.js:167",
+    src: "public/app/ui/screen-connections.ts:167",
     screen: "o01-connections",
     pre: []
   },
   cardConnect: {
     sel: kind => `[data-cx-connect^="${kind}/"]`,
-    src: "public/app/ui/screen-connections.js:167 (opens the connector's own window, connect-kit.js)",
+    src: "public/app/ui/screen-connections.ts:167 (opens the connector's own window, connect-kit.js)",
     screen: "o01-connections",
     pre: []
   },
@@ -69,111 +69,111 @@ const LOC = {
   sheet: { sel: "[data-ck-veil]", src: "public/app/_kit/connect-kit.js", screen: "o01-connections", pre: [] },
   workNow: {
     sel: '.o01cx-right .o01cx-card:has(.o01cx-lab:text-is("What works now")) .o01cx-kv',
-    src: "public/app/ui/screen-connections.js:198",
+    src: "public/app/ui/screen-connections.ts:198",
     screen: "o01-connections",
     pre: []
   },
   today: {
     sel: '.o01cx-right .o01cx-card:has(.o01cx-lab:text-is("Today"))',
-    src: "public/app/ui/screen-connections.js:199",
+    src: "public/app/ui/screen-connections.ts:199",
     screen: "o01-connections",
     pre: []
   },
   testBanner: {
     sel: "[data-cx-all][disabled]",
-    src: 'public/app/ui/screen-connections.js:211 ("Testing N of M" while Test all runs)',
+    src: 'public/app/ui/screen-connections.ts:211 ("Testing N of M" while Test all runs)',
     screen: "o01-connections",
     pre: ["key:t"]
   },
   testLines: {
     sel: "[data-cx-test][disabled], [data-cx-all][disabled]",
-    src: "public/app/ui/screen-connections.js:167, :211 (the checks running per card)",
+    src: "public/app/ui/screen-connections.ts:167, :211 (the checks running per card)",
     screen: "o01-connections",
     pre: ["key:t"]
   },
-  toast: { sel: "#toast", src: "public/app/_kit/app.js:374", screen: "o01-connections", pre: [] },
+  toast: { sel: "#toast", src: "public/app/_kit/app.ts:374", screen: "o01-connections", pre: [] },
   todayEvent: {
     sel: ".o01cx-hist .o01cx-ev",
-    src: "public/app/ui/screen-connections.js:315",
+    src: "public/app/ui/screen-connections.ts:315",
     screen: "o01-connections",
     pre: []
   },
   banBad: {
     sel: ".o01cx-ban",
-    src: "public/app/ui/screen-connections.js:320 (the banner of a stopped account: what waits, and Repair)",
+    src: "public/app/ui/screen-connections.ts:320 (the banner of a stopped account: what waits, and Repair)",
     screen: "o01-connections",
     pre: []
   },
   cardDown: {
     sel: ".o01cx-attn .o01cx-chip.bad",
-    src: "public/app/ui/screen-connections.js:255 (the red card of the stopped account)",
+    src: "public/app/ui/screen-connections.ts:255 (the red card of the stopped account)",
     screen: "o01-connections",
     pre: []
   },
   waits: {
     sel: "[data-cx-waits]",
-    src: "public/app/ui/screen-connections.js:313 (What works now: an ability of a stopped account says Waits)",
+    src: "public/app/ui/screen-connections.ts:313 (What works now: an ability of a stopped account says Waits)",
     screen: "o01-connections",
     pre: []
   },
   repair: {
     sel: "[data-cx-repair]",
-    src: 'public/app/ui/screen-connections.js:258 (Repair on the red card "What stops working")',
+    src: 'public/app/ui/screen-connections.ts:258 (Repair on the red card "What stops working")',
     screen: "o01-connections",
     pre: []
   },
   repairNext: {
     sel: "[data-cx-repair-next]",
-    src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)",
+    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
     screen: "o01-connections",
     pre: []
   },
   repairWhy: {
     sel: "[data-cx-repair-why]",
-    src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)",
+    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
     screen: "o01-connections",
     pre: []
   },
   repairResults: {
     sel: "[data-cx-repair-res]",
-    src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)",
+    src: "public/app/ui/screen-connections.ts:328-330 (the three repair steps)",
     screen: "o01-connections",
     pre: []
   },
   cardFixed: {
     sel: '[data-cx-tile^="messaging/"][aria-label$=": Connected"]',
-    src: "public/app/ui/screen-connections.js:273 (the repaired account says connected)",
+    src: "public/app/ui/screen-connections.ts:273 (the repaired account says connected)",
     screen: "o01-connections",
     pre: []
   },
   done: {
     sel: "[data-cx-repair-done]",
-    src: "public/app/ui/screen-connections.js:330 (Done of the repair steps)",
+    src: "public/app/ui/screen-connections.ts:330 (Done of the repair steps)",
     screen: "o01-connections",
     pre: []
   },
   histLi: {
     sel: "[data-cx-history]",
-    src: "public/app/ui/screen-connections.js:354",
+    src: "public/app/ui/screen-connections.ts:354",
     screen: "o01-connections",
     pre: []
   },
   heatRows: {
     sel: "[data-cx-heat]",
-    src: "public/app/ui/screen-connections.js:306 (the hourly checks of 7 days of one account)",
+    src: "public/app/ui/screen-connections.ts:306 (the hourly checks of 7 days of one account)",
     screen: "o01-connections",
     pre: []
   },
-  events: { sel: "[data-cx-ev]", src: "public/app/ui/screen-connections.js:315", screen: "o01-connections", pre: [] },
+  events: { sel: "[data-cx-ev]", src: "public/app/ui/screen-connections.ts:315", screen: "o01-connections", pre: [] },
   eventStopped: {
     sel: '[data-cx-ev]:has-text("Stopped")',
-    src: "public/app/ui/screen-connections.js:315",
+    src: "public/app/ui/screen-connections.ts:315",
     screen: "o01-connections",
     pre: []
   },
   eventPanel: {
     sel: "aside.o01cx-evp",
-    src: "public/app/ui/screen-connections.js:316",
+    src: "public/app/ui/screen-connections.ts:316",
     screen: "o01-connections",
     pre: []
   }
@@ -194,7 +194,7 @@ const SAYS_CONNECTED = "J17: expected: the cards say connected";
 
 test("J17: Connect my accounts and repair one that stopped", async ({ page, app, ids, plant }) => {
   const n = ids.next();
-  // plant after the sign-in: first use for R1 (no account connected), the CRM set for the installation (screen-connections.js:52).
+  // plant after the sign-in: first use for R1 (no account connected), the CRM set for the installation (screen-connections.ts:52).
   // x.connections is the person's own document: one row per person, "own/<user id>/x.connections" (server/app/routes/v3/state.ts PERSONAL)
   const acc = (kind, state) => ({
     kind,
@@ -225,7 +225,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
 
   await step("J17#1", async () => {
     MSG = "J17: expected: the cards say connected";
-    // entry: side menu Setup > Connections (shell.js:14), first use of ilse@example.com
+    // entry: side menu Setup > Connections (shell.ts:14), first use of ilse@example.com
     if (typeof app.signIn === "function") {
       const who = await app.signIn(page, "R1", { stay: true });
       await plantOwn(who.email);

@@ -1,4 +1,4 @@
-// The Best matches of a "CRM" search (public/app/ui/screen-search-own.js) read fields of ONE answer: POST /api/v3/copy/match.
+// The Best matches of a "CRM" search (public/app/ui/screen-search-own.ts) read fields of ONE answer: POST /api/v3/copy/match.
 // This test builds a real answer with the route's own handler on a scratch database of invented people (as copy-match-calib-fields.test.ts
 // does) and checks every field the screen reads is there with its type, and that EVERY reason code the model can give (server/app/match/
 // model.ts CODES) has a phrase in the screen's table or is listed there as left out on purpose.
@@ -6,7 +6,6 @@
 // real database.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import pg from "pg";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
@@ -17,13 +16,14 @@ import { ApiError } from "../../router.ts";
 import type { Ctx, Route } from "../../router.ts";
 import { routes as MATCH } from "./copy-match.ts";
 import { CODES } from "../../match/model.ts";
+import { untypedText } from "../../../../scripts/lib/module-as-script.ts";
 
 const ADMIN =
   process.env.MATCH_ADMIN_URL ??
   (process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").replace(/\/[^/]*$/, "/postgres");
 const NAME = `app_own_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
-const SCREEN = new URL("../../../../public/app/ui/screen-search-own.js", import.meta.url);
+const SCREEN = new URL("../../../../public/app/ui/screen-search-own.ts", import.meta.url);
 let db: Database;
 const ctxOf = (body: unknown): Ctx => {
   const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers: PERSON });
@@ -57,7 +57,7 @@ const ANSWER = ren([
   ["total", "number"],
   ["people", "array"]
 ]);
-/* per person: what screen-search-own.js reads (rank, hasCv, reasons) and what X.crm.toPerson (data.js) reads of a line */
+/* per person: what screen-search-own.ts reads (rank, hasCv, reasons) and what X.crm.toPerson (data.ts) reads of a line */
 const PERSON_FIELDS = ren([
   ["id", "string"],
   ["rank", "number"],
@@ -98,10 +98,10 @@ const missing = (o, list) =>
     .map(([f, t]) => `${f}:${t}=${has(o, f) ? JSON.stringify(at(o, f)) : "absent"}`);
 /* the screen's table, read from its file: the keys of REASONS and the strings of LEFT_OUT */
 function screenTable() {
-  const src = fs.readFileSync(SCREEN, "utf8"),
+  const src = untypedText(SCREEN),
     r = /const REASONS = \{([\s\S]*?)\};/.exec(src),
     l = /const LEFT_OUT = \[([^\]]*)\]/.exec(src);
-  assert.ok(r && l, "screen-search-own.js holds REASONS and LEFT_OUT");
+  assert.ok(r && l, "screen-search-own.ts holds REASONS and LEFT_OUT");
   const phrases = Object.fromEntries([...r[1].matchAll(/(\w+):\s*"([^"]+)"/g)].map(m => [m[1], m[2]]));
   return { phrases, left: [...l[1].matchAll(/"(\w+)"/g)].map(m => m[1]) };
 }

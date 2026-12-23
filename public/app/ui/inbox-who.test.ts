@@ -34,7 +34,7 @@ function inbox(
     }
   };
   vm.runInContext(
-    scriptOf(path.join(HERE, "screen-inbox.js")),
+    scriptOf(path.join(HERE, "screen-inbox.ts")),
     vm.createContext({
       window: win,
       document: { addEventListener() {} },

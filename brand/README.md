@@ -6,7 +6,7 @@
 - On a dark picture the same shapes are drawn in white.
 - In the app the word beside the mark is the product's name from the settings, in Inter, weight 650.
 
-The screens draw the mark through `public/app/_kit/brand.js` (the same drawing); the files here are the source.
+The screens draw the mark through `public/app/_kit/brand.ts` (the same drawing); the files here are the source.
 
 ## Your own name, logo and colour
 

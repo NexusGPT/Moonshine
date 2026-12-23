@@ -70,11 +70,11 @@ if (process.env.EMPTY_PUB) {
   BASE = await serve(pub, BASE);
   REAL = await serve(pub, REAL);
 }
-/* the names of the app's first three ready sequences, read from screen-sequences.js (READY) */
+/* the names of the app's first three ready sequences, read from screen-sequences.ts (READY) */
 const READY3 = [
   ...fs
     .readFileSync(
-      path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/app/ui/screen-sequences.js"),
+      path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/app/ui/screen-sequences.ts"),
       "utf8"
     )
     .matchAll(/\{ id: "r\d", name: "([^"]+)"/g)
@@ -85,7 +85,7 @@ const READY3 = [
 const READY = [
   ...fs
     .readFileSync(
-      path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/app/ui/screen-sequences.js"),
+      path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/app/ui/screen-sequences.ts"),
       "utf8"
     )
     .matchAll(/\{ id: "r\d", name: ["`]([^"`]+)["`]/g)
@@ -178,11 +178,11 @@ async function page(o) {
   );
   if (SWOFF)
     await pg.route(
-      u => new URL(u).pathname.endsWith("/app/ui/data.js"),
+      u => new URL(u).pathname.endsWith("/app/ui/data.ts"),
       async r => {
         const res = await r.fetch(),
           t = await res.text();
-        if (!t.includes("const HIDE_SAMPLE = true;")) P.errs.push("the switch line is not in data.js");
+        if (!t.includes("const HIDE_SAMPLE = true;")) P.errs.push("the switch line is not in data.ts");
         return r.fulfill({
           status: 200,
           contentType: "text/javascript",

@@ -1,5 +1,5 @@
 {
-  "_format": "Invented data: the parts of a full profile the sample people search adds to the 10 invented people of sample/roster.json (id, name, headline, company and place come from the roster). Every company is in sample/invented-names.json; every school is invented. facets: the values of the seven sections of 'Select manually' (public/app/ui/lists.js) each person holds. speaks: [language, proficiency]. No gender, no birth date, no age, no picture.",
+  "_format": "Invented data: the parts of a full profile the sample people search adds to the 10 invented people of sample/roster.json (id, name, headline, company and place come from the roster). Every company is in sample/invented-names.json; every school is invented. facets: the values of the seven sections of 'Select manually' (public/app/ui/lists.ts) each person holds. speaks: [language, proficiency]. No gender, no birth date, no age, no picture.",
   "people": {
     "roster-1": {
       "country": "Belgium",

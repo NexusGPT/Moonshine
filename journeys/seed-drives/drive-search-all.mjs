@@ -1,7 +1,7 @@
 // on the screen of a search: the count before the click, the people read back after a reload, a click
 // on Stop, the place-only line. Every people-search route is answered inside this page; any other people-search address is refused, so the
 // live paid search is never reached (standing rule: a test that sets window.__appPdlAsk fakes the people-search routes in the same file).
-// A fresh test copy of the store (store=dsa-<n>&nopdl=1), filled with the sample's documents (lib/scope.mjs). OLD=<folder> serves screen-searches.js and lane-searches.css from that folder.
+// A fresh test copy of the store (store=dsa-<n>&nopdl=1), filled with the sample's documents (lib/scope.mjs). OLD=<folder> serves screen-searches.ts and lane-searches.css from that folder.
 // SHOTS=<folder> writes the captures. Invented people only.
 import "./lib/env.mjs";
 import { sampleScope } from "./lib/scope.mjs";
@@ -51,7 +51,7 @@ async function page({ total = 240, line = "", stopAfter = 0, vp = { width: 1440,
     if (m.type() === "error") errs.push(m.text().slice(0, 160));
   });
   if (OLD)
-    for (const f of ["screen-searches.js", "lane-searches.css"])
+    for (const f of ["screen-searches.ts", "lane-searches.css"])
       await pg.route(`**/app/ui/${f}*`, r =>
         r.fulfill({
           status: 200,
@@ -62,7 +62,7 @@ async function page({ total = 240, line = "", stopAfter = 0, vp = { width: 1440,
   await pg.addInitScript(() => {
     window.__appPdlAsk = true;
     window.__appPdlCountAsk = true;
-    /* the read-out counts through the rows one each 650 ms (screen-searches.js READ_MS, the page's only 650 ms timer): here one each 15 ms,
+    /* the read-out counts through the rows one each 650 ms (screen-searches.ts READ_MS, the page's only 650 ms timer): here one each 15 ms,
        so 240 rows are read in seconds; what it counts and shows is the same */
     const si = window.setInterval;
     window.setInterval = (f, ms, ...a) => si(f, ms === 650 ? 15 : ms, ...a);

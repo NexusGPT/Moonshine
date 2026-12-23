@@ -1,5 +1,5 @@
 // One calibration: the need's Criteria page, the need document's Calibrate and the New need step open the same calibration screen
-// (calib-dock.js), and no page shows the old calibration's words ("10 choices", "Choice 1 of").
+// (calib-dock.ts), and no page shows the old calibration's words ("10 choices", "Choice 1 of").
 // Sample mode (nostore=1&nopdl=1), 1440x900, invented sample data. A request to a host that is not localhost is aborted and counted.
 // Last lines: "RESULT all <n> checks OK" or "RESULT <k> of <n> checks BAD", then "exit=<code>".
 import "./lib/env.mjs";

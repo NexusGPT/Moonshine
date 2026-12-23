@@ -1,5 +1,5 @@
 // In real mode window.moonshine.O01X hides the sample records a
-// store kept (data.js, hideList): X.needs, X.tasks, X.searches and X.crm keep each record at its place and read a hidden place as an empty slot,
+// store kept (data.ts, hideList): X.needs, X.tasks, X.searches and X.crm keep each record at its place and read a hidden place as an empty slot,
 // so their .length is the number of PLACES, not of records that show. A count or a yes/no must read X.count(list).
 // This check lists every `.length` on those four lists (on X, X0, XX, data(K), window.moonshine.O01X, and on a name a file sets to one of them) in
 // public/app/ui, and fails on each one that is not in the allowed list below (one line per allowed use, with its reason).
@@ -14,28 +14,28 @@ const here = path.dirname(fileURLToPath(import.meta.url)),
 /* allowed: [file, a piece of the line, the reason] */
 const ALLOWED = [
   [
-    "screen-need.js",
+    "screen-need.ts",
     "i = X.needs.length",
     "the place of a new need (it goes after every stored place, hidden ones included)"
   ],
   [
-    "screen-newneed.js",
+    "screen-newneed.ts",
     "i = X.needs.length",
     "the place of a new need (it goes after every stored place, hidden ones included)"
   ],
-  ["screen-searches.js", "R.sel = X.searches.length - 1 + 1", "the place of the search just pushed"],
+  ["screen-searches.ts", "R.sel = X.searches.length - 1 + 1", "the place of the search just pushed"],
   [
-    "screen.js",
+    "screen.ts",
     "return di >= 0 ? di : X.searches.length - 1;",
     "the place of the search just pushed (New search, addRead)"
   ],
   [
-    "screen-newneed.js",
+    "screen-newneed.ts",
     "S.madeAt = di >= 0 ? di : X.searches.length - 1;",
     "the place of the search just pushed (New need)"
   ],
   [
-    "screen-people.js",
+    "screen-people.ts",
     "for (let i = 0; i < L.length; i++) if (X.needOpen(L[i]))",
     "a walk over every place: the index i is the need's place"
   ]
@@ -47,7 +47,7 @@ let bad = 0,
 const found = [];
 for (const f of fs
   .readdirSync(UI)
-  .filter(f => f.endsWith(".js"))
+  .filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts"))
   .sort()) {
   const src = fs.readFileSync(path.join(UI, f), "utf8"),
     lines = src.split("\n");
@@ -86,7 +86,7 @@ for (const f of fs
   });
 }
 /* So `.length` of such a derived list
-   counts hidden places, and so does a list handed to the table as a column's `opts` (screen-table.js counts and lists them). This part follows each
+   counts hidden places, and so does a list handed to the table as a column's `opts` (screen-table.ts counts and lists them). This part follows each
    chain of calls that starts at one of the four lists (or an alias) and fails when the chain still keeps empty slots and ends in `.length`, or is
    given as `opts:`, or is set to a name whose `.length` the same file reads. */
 const KEEP = new Set(["map", "slice", "concat", "fill", "copyWithin"]),
@@ -129,7 +129,7 @@ const closeAt = (s, i) => {
 };
 for (const f of fs
   .readdirSync(UI)
-  .filter(f => f.endsWith(".js"))
+  .filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts"))
   .sort()) {
   const src = fs.readFileSync(path.join(UI, f), "utf8");
   const alias = [

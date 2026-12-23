@@ -5,7 +5,7 @@ The step "read a search sentence". It replaces the per-task id setting of the ol
 | File | What it holds |
 |---|---|
 | `prompt.md` | the prompt (owned by the prompts lane) |
-| `input.schema.json` | `sentence` (1 to 1,000 characters, as typed), `today` (YYYY-MM-DD), `fields` (the 22 search fields the route builds from `public/app/ui/lists.js`: id, label, kind, values, min, max) |
+| `input.schema.json` | `sentence` (1 to 1,000 characters, as typed), `today` (YYYY-MM-DD), `fields` (the 22 search fields the route builds from `public/app/ui/lists.ts`: id, label, kind, values, min, max) |
 | `output.schema.json` | exactly five arrays: `criteria`, `set_aside`, `evaluate`, `reasons`, `research` |
 | `cases/*.json` | 11 cases, the examples E1 to E11 of the prompt, each with the full 22-field registry |
 

@@ -1,4 +1,4 @@
-/* The Team screen (public/app/ui/screen-team.js) in jsdom, with a stand-in kit: the role names of the settings in the
+/* The Team screen (public/app/ui/screen-team.ts) in jsdom, with a stand-in kit: the role names of the settings in the
    invite form, the stored members under their own names, and the rules of contact: the team's saved values win, else
    the reader's answer (GET /api/v3/rules/contact, answered here by a stand-in request object; nothing leaves the process).
    Every name and value is invented (sample/invented-names.json, sample/roster.json). */
@@ -29,7 +29,7 @@ const PEOPLE = ROSTER.slice(0, 10).map((r, i) => ({
 }));
 
 /**
- * Loads words.js and screen-team.js in a fresh window.
+ * Loads words.ts and screen-team.ts in a fresh window.
  * @param o team: the stored x.team document (or undefined), roles: the settings' role names, first: the reader's answer (or null: the route is absent)
  */
 function load({
@@ -116,9 +116,9 @@ function load({
     searches: [{ name: "First search" }]
   };
   w.O01 = () => X;
-  w.eval(scriptOf(new URL("public/app/ui/words.js", ROOT)));
-  w.eval(scriptOf(new URL("public/app/ui/screen-team.js", ROOT)));
-  w.eval(scriptOf(new URL("public/app/ui/team-list.js", ROOT)));
+  w.eval(scriptOf(new URL("public/app/ui/words.ts", ROOT)));
+  w.eval(scriptOf(new URL("public/app/ui/screen-team.ts", ROOT)));
+  w.eval(scriptOf(new URL("public/app/ui/team-list.ts", ROOT)));
   const K = {
     esc,
     ic: () => "",

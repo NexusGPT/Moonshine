@@ -3,7 +3,7 @@
 //   GET /api/v3/crm          { mode: "real", available: false, reason: "CRM is not connected" }
 //   GET /api/v3/state          an empty store, signed in as the invented person noa.vermeer@example.test; PUTs kept in memory
 //   GET /api/v3/crm/views    { views: [] }: the labels of the connector's saved views, which the People page asks for its tabs in
-//                            every mode (screen-people.js crmViews); not a data read, so not counted
+//                            every mode (screen-people.ts crmViews); not a data read, so not counted
 //   other /api/v3/crm/*      counted; none may be called
 //   every other /api route           503; every request that leaves localhost is aborted and counted
 // A. The 16 screens. Per screen: page errors, "sample" tags, invented names (read at run time from the sample page: people, companies,
@@ -13,7 +13,7 @@
 // Not checked here: the account cards of Connections (the screen draws one card per connector of the settings, checked by J17 step 1 to
 // J17 step 6) and the team list read from the CRM (no screen draws it: the Team screen lists the app's own team, J18 step 1).
 // Static files: served by this test from public/ when APP_BASE is not set (NOSAMPLE_PUB=<folder> serves another copy).
-// NOSAMPLE_DATA_JS=<file> serves that file in place of app/ui/data.js. OUT=<folder> writes captures/ and screens.json there.
+// NOSAMPLE_DATA_JS=<file> serves that file in place of app/ui/data.ts. OUT=<folder> writes captures/ and screens.json there.
 import "./lib/env.mjs";
 import fs from "node:fs";
 import http from "node:http";
@@ -83,7 +83,7 @@ async function page(answer) {
   );
   if (DATAJS)
     await pg.route(
-      u => new URL(u).pathname.endsWith("/app/ui/data.js"),
+      u => new URL(u).pathname.endsWith("/app/ui/data.ts"),
       r => r.fulfill({ status: 200, contentType: "text/javascript", body: DATAJS })
     );
   if (answer) {
@@ -271,7 +271,7 @@ for (const [label, view] of SCREENS) {
   await o.pg.close();
 }
 
-/* ---- A: Save search from a pasted job description, nothing typed, real mode with no need (screen.js reads the data file's need only
+/* ---- A: Save search from a pasted job description, nothing typed, real mode with no need (screen.ts reads the data file's need only
    when it exists): no page error, a search is kept ---- */
 {
   const o = await open("view=o01-search&state=jd", 1200);
@@ -320,7 +320,7 @@ for (const [label, view] of SCREENS) {
   if (can2) await run.click({ timeout: 2000 }).catch(() => {});
   await o.pg.waitForTimeout(1200);
   /* the sheet's button reads the text into the box of the screen and the search is kept at "Run the search"
-     (screen.js, data-s-go; above 250 people one more confirm, data-s-gook) */
+     (screen.ts, data-s-go; above 250 people one more confirm, data-s-gook) */
   await o.pg.waitForSelector("[data-s-go]", { timeout: 8000 }).catch(() => {});
   if (await o.pg.locator("[data-s-go]").count()) {
     await o.pg.click("[data-s-go]", { timeout: 2000 }).catch(() => {});

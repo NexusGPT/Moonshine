@@ -21,7 +21,7 @@ Some rules came in after the code they judge. The findings that were there that 
 
 ## Types
 
-1. Every file is type-checked: `tsconfig.json` checks JavaScript too (`checkJs`, `strict`).
+1. Every file is type-checked: `tsconfig.json` is `strict`, and checks the few JavaScript files too (`checkJs`).
 2. No type cast: no `as X` (`as const` is fine) and no JSDoc cast `/** @type {X} */ (value)`. A cast hides a wrong type; fix the type where it comes from.
 3. No `any`, and no `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`. `src/contracts/probes/` holds the probes that must not compile, on purpose.
 4. `unknown` only where outside data arrives, parsed with zod in the same function.

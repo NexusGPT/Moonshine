@@ -21,9 +21,7 @@ function keep(src) {
 
 /**
  * Copies the repository to `dest` (made when missing; must be empty when it exists).
- * `node_modules` is linked to the real one. When the repository has no built `dist/`, a link
- * `dist` -> `public` makes the server serve the screens straight from public/app (the plan's
- * "no build step"): that link is the only thing the copy adds.
+ * `node_modules` is linked to the real one; the built screens (dist/) come along when there are some.
  */
 export function makeRepoCopy(dest, { source = REPO } = {}): { root: string; files: number } {
   mkdirSync(dest, { recursive: true });
@@ -45,6 +43,5 @@ export function makeRepoCopy(dest, { source = REPO } = {}): { root: string; file
   if (existsSync(modules)) symlinkSync(realpathSync(modules), path.join(dest, "node_modules"), "dir");
   const builtDist = path.join(source, "dist");
   if (existsSync(builtDist)) cpSync(builtDist, path.join(dest, "dist"), { recursive: true });
-  else if (existsSync(path.join(dest, "public"))) symlinkSync("public", path.join(dest, "dist"), "dir");
   return { root: dest, files };
 }

@@ -22,87 +22,87 @@ const LOC = {
   sbNeed: [
     "css",
     '.side .o01cl-n:has-text("Data engineer")',
-    "shell.js:104|the need line's title, as a person sees it",
+    "shell.ts:104|the need line's title, as a person sees it",
     "home",
     true
   ],
   sbNeedN3: [
     "css",
     '.side .o01cl-n:has-text("Product analyst")',
-    "shell.js:104|the need line's title, as a person sees it",
+    "shell.ts:104|the need line's title, as a person sees it",
     "home",
     true
   ],
-  calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.js:314|data-go="o01-criteria"', "need", true],
-  stop: ["css", "[data-s-stop]", "screen-criteria.js:889|data-s-stop", "criteria-round", true],
-  confirmedLine: ["text", "Confirmed on", "screen-criteria.js:62|Confirmed on", "criteria-list", true],
-  rowAny: ["css", "[data-cr-row]", "screen-criteria.js:561|data-cr-row", "criteria-list", true],
-  rowMust: ["css", '[data-cr-row][data-type="must"]', "screen-criteria.js:561|data-type", "criteria-list", true],
-  rowNice: ["css", '[data-cr-row][data-type="nice"]', "screen-criteria.js:561|data-type", "criteria-list", true],
-  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.js:561|td class="nr"', "criteria-list", true],
-  weightNote: ["css", "[data-cr-wnote]", "screen-criteria.js:66|data-cr-wnote", "criteria-list", true],
-  detail: ["css", "[data-detail]", "screen-criteria.js:561|data-detail", "criteria-detail", true],
-  edit: ["css", "[data-cr-edit]", "screen-criteria.js:561|data-cr-edit", "criteria-detail", true],
-  addCriterion: ["css", "[data-cr-add]", "screen-criteria.js:176|data-cr-add", "criteria-list", true],
-  note: ["css", ".o01ya .mh .note", 'screen-criteria.js:562|class="note"', "criteria-saved", true],
-  win: ["css", "[data-cr-win]", "screen-criteria.js:557|data-cr-win", "criteria-window", true],
+  calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.ts:314|data-go="o01-criteria"', "need", true],
+  stop: ["css", "[data-s-stop]", "screen-criteria.ts:889|data-s-stop", "criteria-round", true],
+  confirmedLine: ["text", "Confirmed on", "screen-criteria.ts:62|Confirmed on", "criteria-list", true],
+  rowAny: ["css", "[data-cr-row]", "screen-criteria.ts:561|data-cr-row", "criteria-list", true],
+  rowMust: ["css", '[data-cr-row][data-type="must"]', "screen-criteria.ts:561|data-type", "criteria-list", true],
+  rowNice: ["css", '[data-cr-row][data-type="nice"]', "screen-criteria.ts:561|data-type", "criteria-list", true],
+  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
+  weightNote: ["css", "[data-cr-wnote]", "screen-criteria.ts:66|data-cr-wnote", "criteria-list", true],
+  detail: ["css", "[data-detail]", "screen-criteria.ts:561|data-detail", "criteria-detail", true],
+  edit: ["css", "[data-cr-edit]", "screen-criteria.ts:561|data-cr-edit", "criteria-detail", true],
+  addCriterion: ["css", "[data-cr-add]", "screen-criteria.ts:176|data-cr-add", "criteria-list", true],
+  note: ["css", ".o01ya .mh .note", 'screen-criteria.ts:562|class="note"', "criteria-saved", true],
+  win: ["css", "[data-cr-win]", "screen-criteria.ts:557|data-cr-win", "criteria-window", true],
   nameField: [
     "css",
     '[data-cr-win] [data-fid="name"]',
-    'screen-criteria.js:535|data-fid="name"',
+    'screen-criteria.ts:535|data-fid="name"',
     "criteria-window",
     true
   ],
   gateText: [
     "text",
     "no weight: it is a gate",
-    "screen-criteria.js:353|no weight: it is a gate",
+    "screen-criteria.ts:353|no weight: it is a gate",
     "criteria-window-must",
     true
   ],
-  description: ["css", '[data-cr-win] [data-fid="desc"]', "screen-criteria.js:470|data-fid", "criteria-window", true],
-  weight: ["css", "[data-cr-win] [data-cr-w]", "screen-criteria.js:473|data-cr-w", "criteria-window", true],
+  description: ["css", '[data-cr-win] [data-fid="desc"]', "screen-criteria.ts:470|data-fid", "criteria-window", true],
+  weight: ["css", "[data-cr-win] [data-cr-w]", "screen-criteria.ts:473|data-cr-w", "criteria-window", true],
   weightMore: [
     "css",
     '[data-cr-win] [data-a="w"][data-v="5"]',
-    "screen-criteria.js:473|data-a",
+    "screen-criteria.ts:473|data-a",
     "criteria-window",
     true
   ],
-  kinds: ["css", '[data-cr-win] [data-a="type"]', "screen-criteria.js:473|data-a", "criteria-window", true],
-  noScore: ["css", ".o01tb.ppl [data-t-row] [data-noscore]", "data.js:1390|data-noscore", "need-people", true],
-  personRow: ["css", ".o01tb.ppl [data-t-row]", "screen-table.js:246|data-t-row", "need-people", true],
-  close: ["css", '[data-cr-win] .ed-foot [data-a="close"]', "screen-criteria.js:398|ed-foot", "criteria-window", true],
-  save: ["css", "[data-cr-win] [data-cr-save]", "screen-criteria.js:398|data-cr-save", "criteria-window", true],
-  keep: ["css", '[data-cr-win] [data-ch="keep"]', 'screen-criteria.js:398|data-ch="keep"', "criteria-window", true],
-  finder: ["css", '[data-cr-win] [data-fid="q"]', 'screen-criteria.js:555|data-fid="q"', "criteria-picker", true],
-  ownTop: ["css", "[data-cr-win] [data-owntop]", "screen-criteria.js:555|data-owntop", "criteria-picker", true],
+  kinds: ["css", '[data-cr-win] [data-a="type"]', "screen-criteria.ts:473|data-a", "criteria-window", true],
+  noScore: ["css", ".o01tb.ppl [data-t-row] [data-noscore]", "data.ts:1390|data-noscore", "need-people", true],
+  personRow: ["css", ".o01tb.ppl [data-t-row]", "screen-table.ts:246|data-t-row", "need-people", true],
+  close: ["css", '[data-cr-win] .ed-foot [data-a="close"]', "screen-criteria.ts:398|ed-foot", "criteria-window", true],
+  save: ["css", "[data-cr-win] [data-cr-save]", "screen-criteria.ts:398|data-cr-save", "criteria-window", true],
+  keep: ["css", '[data-cr-win] [data-ch="keep"]', 'screen-criteria.ts:398|data-ch="keep"', "criteria-window", true],
+  finder: ["css", '[data-cr-win] [data-fid="q"]', 'screen-criteria.ts:555|data-fid="q"', "criteria-picker", true],
+  ownTop: ["css", "[data-cr-win] [data-owntop]", "screen-criteria.ts:555|data-owntop", "criteria-picker", true],
   savedCriterion: [
     "css",
     "[data-cr-win] [data-libadd]",
-    "screen-criteria.js:553|data-libadd",
+    "screen-criteria.ts:553|data-libadd",
     "criteria-picker-saved",
     true
   ],
   savedWord: [
     "text",
     "Saved criteria, ready to reuse",
-    "screen-criteria.js:553|Saved criteria, ready to reuse",
+    "screen-criteria.ts:553|Saved criteria, ready to reuse",
     "criteria-picker-saved",
     true
   ],
-  yours: ["css", "[data-cr-win] .o01cr-yours", "screen-criteria.js:269|o01cr-yours", "criteria-picker-saved", true],
-  confirm: ["css", "[data-cr-confirm]", "screen-criteria.js:62|data-cr-confirm", "criteria-unconfirmed", true],
+  yours: ["css", "[data-cr-win] .o01cr-yours", "screen-criteria.ts:269|o01cr-yours", "criteria-picker-saved", true],
+  confirm: ["css", "[data-cr-confirm]", "screen-criteria.ts:62|data-cr-confirm", "criteria-unconfirmed", true],
   noScoreLine: [
     "text",
     "No person of this need has a score yet.",
-    "screen-criteria.js:62|No person of this need has a score yet.",
+    "screen-criteria.ts:62|No person of this need has a score yet.",
     "criteria-unconfirmed",
     true
   ],
-  needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
-  peopleBack: ["css", '[data-go="o01-need"]', 'screen-criteria.js:789|data-go="o01-need"', "criteria-list", true],
-  toCheck: ["text", "Must-have to check", "screen-need.js:2533|Must-have to check", "need-people", true],
+  needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
+  peopleBack: ["css", '[data-go="o01-need"]', 'screen-criteria.ts:789|data-go="o01-need"', "criteria-list", true],
+  toCheck: ["text", "Must-have to check", "screen-need.ts:2533|Must-have to check", "need-people", true],
   rowRing: [
     "css",
     ".o01tb.ppl [data-t-row] .ring b",
@@ -118,7 +118,7 @@ const NEED = "Data engineer",
   CLIENT = "Brivane Group",
   N3NAME = "Product analyst",
   N3CLIENT = "Ibervane NV";
-/* R1 on the need, as the page keeps a need's members (n.own, the signed-in one marked me: data.js:55, :463) */
+/* R1 on the need, as the page keeps a need's members (n.own, the signed-in one marked me: data.ts:55, :463) */
 const R1OWN = { n: "Ilse Marvent", i: "IM", me: true };
 const WHAT = "Has built data pipelines that ran in production (invented definition)";
 
@@ -256,7 +256,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
   const head = await plantHead({ plant, ids });
   const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
   /** The entry a person has today to the criteria list of a need: the need in the side bar (its client's group opened
-      with the arrow when it is closed, shell.js:179), "Calibrate", then "Stop" when the 10 choices open. */
+      with the arrow when it is closed, shell.ts:179), "Calibrate", then "Stop" when the 10 choices open. */
   const reachList = async (sbKey, msg) => {
     const client = sbKey === "sbNeedN3" ? N3CLIENT : CLIENT;
     const closed = page.locator(`.side .o01cl-c[data-sb-c="${client}"] [data-sb-tg][aria-expanded="false"]`);
@@ -266,7 +266,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     await expect(L("calibrate").first(), msg).toBeVisible();
     await L("calibrate").first().click();
     if (sbKey !== "sbNeedN3") {
-      // the 10 choices open only on a need whose criteria are confirmed (screen-need.js:440)
+      // the 10 choices open only on a need whose criteria are confirmed (screen-need.ts:440)
       await expect(L("stop"), msg).toBeVisible();
       await L("stop").click();
     }
@@ -280,7 +280,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     await L("edit").click(); // the window of the criterion
     await expect(L("win"), msg).toBeVisible();
   };
-  /** Waits until the page's store has written every change it holds (store.js groups the writes 0.4 s after the last change). */
+  /** Waits until the page's store has written every change it holds (store.ts groups the writes 0.4 s after the last change). */
   const written = () => page.evaluate(() => window.moonshine.AppStore.flush());
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   type Doc = { id?: string; need?: string; mine?: boolean; critOK?: { by?: string; at?: string } };

@@ -1,5 +1,5 @@
 {
-  "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.ts on an empty database. The sample need's own document (public/app/ui/need-doc.js): its job text in paragraphs, the criteria block and the notes block.",
+  "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.ts on an empty database. The sample need's own document (public/app/ui/need-doc.ts): its job text in paragraphs, the criteria block and the notes block.",
   "key": "needdoc.brivane-group-data-e-1lvuq2k",
   "v": 1,
   "d": {

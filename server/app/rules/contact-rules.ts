@@ -4,7 +4,7 @@
 
    The rule: the settings file starts, the Team screen wins. The settings file gives the first values of a new installation
    (contact_rules of moonshine.settings.yaml); a value the Team screen saved wins, each rule on its own. The Team screen
-   (public/app/ui/screen-team.js) keeps its rules in the document "x.team" of app_state, stored as { v, d } with d.rules:
+   (public/app/ui/screen-team.ts) keeps its rules in the document "x.team" of app_state, stored as { v, d } with d.rules:
      daysBetweenContacts      rules.wait, the card "Wait before a second contact" (whole days, 0 or more)
      contactOwnClientsPeople  the card "A person at a client is ruled out": a client list a person saved (rules.cliEdited)
                               that is empty lets people at the clients be contacted (true); a saved list with clients: false

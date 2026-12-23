@@ -2,21 +2,21 @@
    Written before the parts it needs exist: today it is red at J8#1 ("J8: expected: the table with the new columns").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
-   Locators come from the real table (public/app/ui/screen-table.js, screen-need.js) and the seed click test journeys/seed-drives/drive-need.mjs. */
+   Locators come from the real table (public/app/ui/screen-table.ts, screen-need.ts) and the seed click test journeys/seed-drives/drive-need.mjs. */
 
 import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it) */
-const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.js line 76)
+const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const V = "o01-need&tab=people";
 const NEEDS = "o01-needs";
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nc", NEEDS, "drive-need.mjs:36"],
-  colsButton: ['[data-t-menu="cols"]', V, "screen-table.js:224"],
-  colsCount: ['[data-t-menu="cols"] em.num', V, "screen-table.js:224"],
-  colsMenu: [".o01cm.o01nt-cm", V, "screen-table.js:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
-  colsGroup: ["[data-t-cg]", V, "screen-table.js:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
+  colsButton: ['[data-t-menu="cols"]', V, "screen-table.ts:224"],
+  colsCount: ['[data-t-menu="cols"] em.num', V, "screen-table.ts:224"],
+  colsMenu: [".o01cm.o01nt-cm", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
+  colsGroup: ["[data-t-cg]", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
   colSkills: ['[data-t-col="skills"]', V, "drive-need.mjs:50", "after: Columns is clicked", '[data-t-menu="cols"]'],
   gripCompany: ['[data-t-grip="company"]', V, "drive-need.mjs:53", "after: Columns is clicked", '[data-t-menu="cols"]'],
   ciTitle: ['[data-t-ci="title"]', V, "drive-need.mjs:53", "after: Columns is clicked", '[data-t-menu="cols"]'],
@@ -24,7 +24,7 @@ const L = {
   scroller: [".o01bw", V, "drive-need.mjs:47"],
   row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
   sortScore: ['[data-t-sort="score"]', V, "drive-need.mjs:80"],
-  sortExp: ['[data-t-sort="exp"]', V, "screen-need.js:681"],
+  sortExp: ['[data-t-sort="exp"]', V, "screen-need.ts:681"],
   sortMark: [
     ".o01sh sup",
     V,
@@ -43,9 +43,9 @@ const L = {
   filterMenu: ['[data-t-menu="filter"]', V, "drive-need.mjs:100"],
   filterAdd: ["[data-t-fadd]", V, "drive-need.mjs:100", "after: Filter is clicked", '[data-t-menu="filter"]'],
   search: ["[data-t-q]", V, "drive-need.mjs:75"],
-  sugAll: ["[data-t-sugq]", V, "screen-table.js:205", "after: a word is typed in the find box", "[data-t-q]"],
-  empty: [".o01nt-empty", V, "screen-table.js:256", "after: a search no one matches"],
-  reset: ["[data-t-reset]", V, "screen-table.js:255", "after: a search no one matches"],
+  sugAll: ["[data-t-sugq]", V, "screen-table.ts:205", "after: a word is typed in the find box", "[data-t-q]"],
+  empty: [".o01nt-empty", V, "screen-table.ts:256", "after: a search no one matches"],
+  reset: ["[data-t-reset]", V, "screen-table.ts:255", "after: a search no one matches"],
   viewAll: ['[data-t-view="all"]', V, "drive-need.mjs:111"],
   viewBest: ['[data-t-view="best"]', V, "drive-need.mjs:111"],
   viewTabs: [".o01nt-vt button", V, "drive-need.mjs:112"],
@@ -64,12 +64,12 @@ const L = {
   csvTicked: [
     '.o01nt-pop [data-t-csv="ticked"]',
     V,
-    "screen-table.js:130",
+    "screen-table.ts:130",
     "after: Export is clicked",
     '[data-t-menu="export"]'
   ],
   csvView: ['[data-t-csv="view"]', V, "drive-need.mjs:115", "after: Export is clicked", '[data-t-menu="export"]'],
-  pdfButton: ["[data-t-pdf]", V, "screen-table.js:466", "after: Export is clicked", '[data-t-menu="export"]'],
+  pdfButton: ["[data-t-pdf]", V, "screen-table.ts:466", "after: Export is clicked", '[data-t-menu="export"]'],
   funnelNum: [".o01fc .num", V, "drive-need.mjs:107"]
 };
 /* L:end */
@@ -123,13 +123,13 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
         added: people.map((p, i) => ({
           id: p.id,
           s: STAGES.indexOf(STAGE_OF[i])
-        })) /* each add carries its step (0 Sourced), as the page stores an add (screen-need.js stepN) */,
+        })) /* each add carries its step (0 Sourced), as the page stores an add (screen-need.ts stepN) */,
         note: "invented record for journey J8",
         crit,
         critOK: {
           at: "2026-12-01T08:00:00.000Z",
           by: "Ilse Marvent"
-        } /* the criteria confirmed: the table shows the scores (data.js critOK) */,
+        } /* the criteria confirmed: the table shows the scores (data.ts critOK) */,
         people: people.map((p, i) => ({
           id: p.id,
           name: p.name,
@@ -205,7 +205,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("needsList")), m, "click"); // Home > All needs
     await expect(card(), m).toBeVisible(); // the planted need
     await hit(card(), m, "click"); // the Need page, People tab
-    await page.getByRole("tab", { name: /^People/ }).click(); // the need opens on its Brief (screen-need.js:1208): the People tab holds the table
+    await page.getByRole("tab", { name: /^People/ }).click(); // the need opens on its Brief (screen-need.ts:1208): the People tab holds the table
     await expect(rows().filter({ hasText: people[0].name }), m).toHaveCount(1); // the planted people
     await expect(head("Skills"), m + " (Skills shown before)").toBeVisible();
     expect(await x(head("Job title")), m + " (Job title before Company at the start)").toBeLessThan(
@@ -276,7 +276,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const names = await rows().evaluateAll(r => r.map(e => ("innerText" in e ? e.innerText : "")));
     const at = p => names.findIndex(t => t.includes(p.name));
     expect(at(people[6]), m + " (P07, 12 years, before P08, 6 years)").toBeLessThan(at(people[7]));
-    // the table opens sorted by score, high first (the view "All people", screen-need.js views): a click on Score turns that order round
+    // the table opens sorted by score, high first (the view "All people", screen-need.ts views): a click on Score turns that order round
     expect(at(people[1]), m + " (by score, low first after the click: P02, 70, before P01, 100)").toBeLessThan(
       at(people[0])
     );
@@ -366,7 +366,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const tab = page.locator(sel("viewTabs")).filter({ hasText: "Python yes, top four" });
     await expect(tab, m + " (no such tab before)").toHaveCount(0);
     await expect(page.locator(sel("saveButton")), m + " (no Save view while the view is as saved)").toHaveCount(0);
-    // the view the name says: "Best matches" with the filter Python in production is Yes; the change makes "Save view" appear (screen-table.js dirty)
+    // the view the name says: "Best matches" with the filter Python in production is Yes; the change makes "Save view" appear (screen-table.ts dirty)
     await hit(page.locator(sel("filterMenu")), m, "click");
     await hit(page.locator("[data-t-fadd]"), m, "click");
     const fi = String((await page.locator("[data-t-fc]").count()) - 1);
@@ -416,7 +416,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
         page.locator(`.o01nt-pop [data-t-bedit="status"][data-v="${s}"]`),
         m + " (step " + s + ")"
       ).toHaveCount(1);
-    // the menu holds the six steps of the settings, in order, then "Skipped" (a skip asks its reason, screen-need.js edit)
+    // the menu holds the six steps of the settings, in order, then "Skipped" (a skip asks its reason, screen-need.ts edit)
     expect(
       await page.locator('.o01nt-pop [data-t-bedit="status"]').evaluateAll(b => b.map(e => e.dataset.v)),
       m + " (the six steps of the settings)"
@@ -428,7 +428,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     // each step counts the people who reached it (as J7#8 and the Needs list card): Selected 5 (2 at Selected, 3 further), Contacted 3
     await counts(m + " (" + STAGES[1] + " 5 before)", null, 3, 5);
     await hit(page.locator(`.o01nt-pop [data-t-bedit="status"][data-v="${STAGES[1]}"]`), m, "click");
-    // a move to Selected asks a reason per person first (signed J22.1, reason.js): one reason for all, then Enter saves
+    // a move to Selected asks a reason per person first (signed J22.1, reason.ts): one reason for all, then Enter saves
     await hit(
       page.locator("[data-rs-pop] [data-rs-all] input"),
       m + " (the reasons pop-up)",
@@ -471,13 +471,13 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     expect(csv.length, m + " (a header and 3 lines)").toBe(4);
     for (let i = 0; i < 3; i++) expect(csv.slice(1).join("\n"), m).toContain(people[i].name);
     const heads = csv[0].split(",").map(c => c.replace(/"/g, "").trim());
-    // the CSV holds the columns the table shows: a view carries its own shown columns (screen-table.js apply), and the view open here
+    // the CSV holds the columns the table shows: a view carries its own shown columns (screen-table.ts apply), and the view open here
     // ("Python yes, top four", saved from "Best matches") shows Skills, which J8#1 hid in "All people" only
     expect(heads.includes("Skills"), m + " (Skills in the CSV as in the table)").toBe(
       (await head("Skills").count()) > 0
     );
     expect(heads.indexOf("Company"), m + " (Company before Job title)").toBeLessThan(heads.indexOf("Job title"));
-    // signed J8.12: PDF answers with a toast, choose Save as PDF in the print view (screen-table.js:405)
+    // signed J8.12: PDF answers with a toast, choose Save as PDF in the print view (screen-table.ts:405)
     await hit(page.locator(sel("exportMenu")), m, "click");
     await hit(page.locator("[data-t-pdf]"), m, "click");
     await expect(

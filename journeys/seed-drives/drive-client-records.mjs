@@ -3,7 +3,7 @@
 //                                         the way drive-need-doc.mjs does (the store routes faked in this process, a reload, the bytes read back from their pieces)
 // BREAK=1 node drive-client-records.mjs   proves the test can fail: it asks for a wrong count of teams, of contacts and a refusal limit of 7 MB
 // CAPS=<dir> node drive-client-records.mjs also writes the captures of the four tabs at both sizes into <dir> (built-s6 to built-s9, the drawing's numbers)
-// MUTATE=<name> node drive-client-records.mjs   serves a broken copy of client-tabs-records.js to the browser (the file on disk is never changed) to prove the checks go red:
+// MUTATE=<name> node drive-client-records.mjs   serves a broken copy of client-tabs-records.ts to the browser (the file on disk is never changed) to prove the checks go red:
 //   limit (a 7 MB limit), addwrites ("Add" writes a note), owncopy (the "decides" mark kept in a private copy), noweightguard (weights shown for a team with no need),
 //   nosave (a new note is not saved), netcall (a tab makes a call when it is drawn)
 // Invented clients only. The record of "Northvale Grid" (teams, contacts, needs, proposals, notes) is answered by this process
@@ -94,7 +94,7 @@ async function mutate(p) {
     console.log("unknown MUTATE " + m);
     process.exit(2);
   }
-  await p.route("**/client-tabs-records.js*", async r => {
+  await p.route("**/client-tabs-records.ts*", async r => {
     const res = await r.fetch();
     let body = await res.text();
     for (const [a, c] of MUT[m]) {
@@ -255,7 +255,7 @@ const fakeStore = async p => {
 };
 
 // the tab file must not listen on the document (the frame's rule: listeners go on the tab's root)
-const SRC = fs.readFileSync(path.join(REPO, "public/app/ui/client-tabs-records.js"), "utf8");
+const SRC = fs.readFileSync(path.join(REPO, "public/app/ui/client-tabs-records.ts"), "utf8");
 n++;
 {
   const hits = SRC.match(/\b(document|window|document\.body)\.addEventListener/g) || [];

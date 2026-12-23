@@ -14,38 +14,38 @@ import { productName } from "../lib/product-name.ts";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
-  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
-  "search:wayFind": '[data-s-way="similar"]', // the way "Find similar" (the window of the row): public/app/ui/screen.js:316, drive-similar-pop.mjs:67
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.ts nav)
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
+  "search:wayFind": '[data-s-way="similar"]', // the way "Find similar" (the window of the row): public/app/ui/screen.ts:316, drive-similar-pop.mjs:67
   "similar:window": ".o01sheet.w-similar", // drive-similar-pop.mjs:55
-  "similar:ways": "[data-s-pq], [data-sp-find], [data-s-cv]", // paste an address, find in our people, upload a resume: screen.js:441-448, :1067
-  "similar:find": "[data-sp-find]", // "Find in our people": screen.js:448, drive-similar-pop.mjs:80
-  "similar:findList": "[data-sp-flist]", // the list it opens: screen.js:449, drive-similar-pop.mjs:80
-  "similar:findAdd": "[data-sp-fadd]", // a person of the list: screen.js:441, drive-similar-pop.mjs:80
-  "similar:findQuery": "[data-sp-fq]", // the find box of that list: screen.js:449
-  "similar:kept": "[data-sp-kept]", // the people kept on this need: screen.js:452, drive-similar-pop.mjs:86
-  "similar:seed": "[data-sp-seed]", // a seed in the list: screen.js:437, drive-similar-pop.mjs:91
-  "similar:part": "[data-sp-part]", // one part of "What Moonshine takes from them": screen.js:446, drive-similar-pop.mjs:95
+  "similar:ways": "[data-s-pq], [data-sp-find], [data-s-cv]", // paste an address, find in our people, upload a resume: screen.ts:441-448, :1067
+  "similar:find": "[data-sp-find]", // "Find in our people": screen.ts:448, drive-similar-pop.mjs:80
+  "similar:findList": "[data-sp-flist]", // the list it opens: screen.ts:449, drive-similar-pop.mjs:80
+  "similar:findAdd": "[data-sp-fadd]", // a person of the list: screen.ts:441, drive-similar-pop.mjs:80
+  "similar:findQuery": "[data-sp-fq]", // the find box of that list: screen.ts:449
+  "similar:kept": "[data-sp-kept]", // the people kept on this need: screen.ts:452, drive-similar-pop.mjs:86
+  "similar:seed": "[data-sp-seed]", // a seed in the list: screen.ts:437, drive-similar-pop.mjs:91
+  "similar:part": "[data-sp-part]", // one part of "What Moonshine takes from them": screen.ts:446, drive-similar-pop.mjs:95
   "similar:partKeywords": '[data-sp-part="key"]', // the part Keywords: drive-similar-pop.mjs:95
-  "similar:editor": "[data-sp-ed]", // the open part's editor: screen.js:447, drive-similar-pop.mjs:95
-  "similar:value": "[data-sp-ed] [data-sp-v]", // a value of the part: screen.js:447, drive-similar-pop.mjs:96
-  "similar:valueRemove": "[data-sp-ed] [data-sp-vrm]", // its remove button: screen.js:447, drive-similar-pop.mjs:96
-  "similar:depth": "[data-sp-depth]", // the Depth slider: screen.js:457, drive-similar-pop.mjs:104
-  "similar:info": "[data-sp-i]", // the "i": screen.js:456, drive-similar-pop.mjs:106
-  "similar:pyramid": "[data-sp-pyr]", // the pyramid of dots: screen.js:414, drive-similar-pop.mjs:106
-  "similar:levelDot": "[data-sp-pyr] circle.lv.on", // a lit dot of a level (data-k = the level): screen.js:412, drive-similar-pop.mjs:61
-  "similar:max": "[data-sp-max]", // "Profiles at most": screen.js:459, drive-similar-pop.mjs:109
-  "similar:plus": "[data-sp-plus]", // screen.js:459, drive-similar-pop.mjs:110
-  "similar:minus": "[data-sp-minus]", // screen.js:459, drive-similar-pop.mjs:110
-  "similar:cost": "[data-sp-cost]", // the cost line: screen.js:460
-  "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.js:432
-  "similar:use": "footer button.pri", // "Use this search": screen.js:616 (footer of the window)
-  "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.js:246
-  "results:person": ".o01tr[data-sr-person]" // the people of a search: public/app/ui/screen-searches.js:1122
+  "similar:editor": "[data-sp-ed]", // the open part's editor: screen.ts:447, drive-similar-pop.mjs:95
+  "similar:value": "[data-sp-ed] [data-sp-v]", // a value of the part: screen.ts:447, drive-similar-pop.mjs:96
+  "similar:valueRemove": "[data-sp-ed] [data-sp-vrm]", // its remove button: screen.ts:447, drive-similar-pop.mjs:96
+  "similar:depth": "[data-sp-depth]", // the Depth slider: screen.ts:457, drive-similar-pop.mjs:104
+  "similar:info": "[data-sp-i]", // the "i": screen.ts:456, drive-similar-pop.mjs:106
+  "similar:pyramid": "[data-sp-pyr]", // the pyramid of dots: screen.ts:414, drive-similar-pop.mjs:106
+  "similar:levelDot": "[data-sp-pyr] circle.lv.on", // a lit dot of a level (data-k = the level): screen.ts:412, drive-similar-pop.mjs:61
+  "similar:max": "[data-sp-max]", // "Profiles at most": screen.ts:459, drive-similar-pop.mjs:109
+  "similar:plus": "[data-sp-plus]", // screen.ts:459, drive-similar-pop.mjs:110
+  "similar:minus": "[data-sp-minus]", // screen.ts:459, drive-similar-pop.mjs:110
+  "similar:cost": "[data-sp-cost]", // the cost line: screen.ts:460
+  "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.ts:432
+  "similar:use": "footer button.pri", // "Use this search": screen.ts:616 (footer of the window)
+  "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.ts:246
+  "results:person": ".o01tr[data-sr-person]" // the people of a search: public/app/ui/screen-searches.ts:1122
 };
 const WORDS = {
   "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)
-  "similar:fine": "What " + productName() + " takes from them" // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
+  "similar:fine": "What " + productName() + " takes from them" // signed J30.2, the window's words: public/app/ui/screen.ts:455 (o01lab)
 };
 const sel = (page, key) => page.locator(LOC[key]);
 /** The first value stored under a key name anywhere inside a stored document, or undefined. */
@@ -83,7 +83,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
       invented: true
     }
   ]);
-  // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position; the place as the
+  // each person with the fields the window takes from a seed (screen.ts spFrom): place, languages, skills, a position; the place as the
   // sample people search writes the same person (town, country: connectors/people-search/sample/index.ts), so the run can match it.
   // Only P01 to P05 are people of Moonshine: the others are new when the run finds them, so they join the found documents (x.found)
   await plant.data({
@@ -154,7 +154,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "search:wayFind").click();
     await expect(sel(page, "similar:window"), M).toBeVisible();
     await expect(sel(page, "similar:ways"), M).toHaveCount(3); // the three ways to give a seed (drive-similar-pop.mjs: address, find, resume)
-    await expect(sel(page, "search:wayFind"), M).toContainText(/up to 5/i); // "From up to 5 profiles or a CV": public/app/ui/screen.js:316
+    await expect(sel(page, "search:wayFind"), M).toContainText(/up to 5/i); // "From up to 5 profiles or a CV": public/app/ui/screen.ts:316
     await expect(sel(page, "similar:kept").first(), M).toBeVisible(); // the people kept on N1 are offered
     await expect(sel(page, "similar:window").getByText(all[1]).first(), M).toBeVisible();
     await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(0); // absent before the act
@@ -163,7 +163,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:findQuery").fill(seedName.split(" ")[0]);
     await sel(page, "similar:findAdd").filter({ hasText: seedName }).first().click(); // the pick
     await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(1); // listed as a seed, once
-    // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write
+    // the store groups its writes 0.4 s after the last change (store.ts save): the test waits for the write
     await expect
       .poll(async () => JSON.stringify((await lastSearch()) ?? {}), { message: M, timeout: 5000 })
       .toContain(seedName); // x.searches: the seed
@@ -186,7 +186,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
       const s = await lastSearch();
       return findKey(s, "keywords") ?? findKey(s, "key");
     };
-    // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write; the part is there, without the value
+    // the store groups its writes 0.4 s after the last change (store.ts save): the test waits for the write; the part is there, without the value
     await expect
       .poll(
         async () => {
@@ -334,7 +334,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
       (run.docs ?? []).reduce((n, d) => n + (Number(d.n) || 0), 0),
       TWO
     ).toBeLessThanOrEqual(40); // @server/people-run: at most 40 people kept
-    // x.found: the people of the run are kept by their id in the found documents (x.found, or its parts x.found.<k>: data.js keepFound),
+    // x.found: the people of the run are kept by their id in the found documents (x.found, or its parts x.found.<k>: data.ts keepFound),
     // each record naming the search that found it (the sample agency's own records name other searches)
     const ofThis = async () =>
       (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'"))

@@ -1,5 +1,5 @@
-/* How store.js reads a stored document that lacks a part or holds one of another kind: the sound part is kept, the rest is left out and
-   the document's key is named, so no screen meets a value it cannot draw. No browser: store.js run in its own context over a stand-in
+/* How store.ts reads a stored document that lacks a part or holds one of another kind: the sound part is kept, the rest is left out and
+   the document's key is named, so no screen meets a value it cannot draw. No browser: store.ts run in its own context over a stand-in
    for the start read. Invented records only.
    Run: node --test public/app/ui/store-read.test.ts */
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
-const SRC = scriptOf(path.join(path.dirname(fileURLToPath(import.meta.url)), "store.js"));
+const SRC = scriptOf(path.join(path.dirname(fileURLToPath(import.meta.url)), "store.ts"));
 const NEED = { uid: "need-1", need: "Data engineer", client: "Brivane Group", people: [] };
 
 /** The page's store after a start read that answered these documents. */

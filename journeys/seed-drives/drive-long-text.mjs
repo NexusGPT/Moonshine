@@ -245,7 +245,7 @@ for (const mode of MODES)
       }
       await pg.close();
     }
-    /* L2 and L3 play the AI's answers: sample mode asks no AI (public/app/ui/screen.js readRun, AppStore.off), so they run in real mode */
+    /* L2 and L3 play the AI's answers: sample mode asks no AI (public/app/ui/screen.ts readRun, AppStore.off), so they run in real mode */
     if (real) {
       /* L2 */
       {

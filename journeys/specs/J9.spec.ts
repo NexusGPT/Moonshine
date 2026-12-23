@@ -13,41 +13,41 @@ import { test, expect, step } from "../lib/journey.ts";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: public/app/ui/screen.js (nav), seen in the sample menu
-  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
-  "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.js:788, journeys/seed-drives/drive-search.mjs:40
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: public/app/ui/screen.ts (nav), seen in the sample menu
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
+  "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.ts:788, journeys/seed-drives/drive-search.mjs:40
   "search:lit": ".o01hl mark", // fields lit inside the sentence: drive-search.mjs:44
-  "search:source": "[data-s-src]", // the two sources: public/app/ui/screen.js:1053
-  "search:paperclip": "[data-s-file]", // public/app/ui/screen.js:1073, drive-search.mjs:43
-  "file:row": ".o01file", // the file in the box: screen.js:314, drive-search.mjs:43
-  "file:remove": "[data-s-nofile]", // public/app/ui/screen.js:1074, drive-search.mjs:44
-  "search:wayFind": '[data-s-way="similar"]', // public/app/ui/screen.js:316 and :726
-  "search:wayJob": '[data-s-way="jd"]', // screen.js:316
-  "search:wayBool": '[data-s-way="boolean"]', // screen.js:316
-  "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.js:1017
-  "similar:sheet": ".o01sheet.w-similar", // screen.js:611 (class "o01sheet w-<way>")
-  "jd:sheet": ".o01sheet.w-jd", // screen.js:611
-  "jd:crmRow": "[data-s-crm], [data-s-boreq]", // the CRM requests of the sheet: the sample's rows, and a signed-in person's rows read from the copy of the CRM (screen.js boRows)
-  "boolean:sheet": ".o01sheet.w-boolean", // screen.js:611
-  "boolean:expr": "[data-s-bool]", // the expression: screen.js:488
-  "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.js:1261
-  "search:go": "[data-s-go]", // "Run the search": public/app/ui/screen-search-read.js:34 (signed J9.6, J9.7)
-  "crit:query": "[data-c-q]", // screen-searches.js:1546
-  "results:stop": "[data-sr-stop], [data-run-stop]", // "Stop" while a run goes: screen-searches.js:1314
-  "results:count": "[data-sr-count]", // "<n> of <total> read": screen-searches.js:1334
-  "results:person": ".o01tr[data-sr-person]", // the people rows: screen-searches.js:1122, drive-search.mjs:128
-  "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.js:1390
-  "searches:row": ".o01sr-row[data-sr-open]", // a search of the list: screen-searches.js:956
-  "side:need": ".side .o01cl-n", // a need's line in the side menu: shell.js nline
-  "side:nextRun": '.side [data-sb-k="run"]', // the open need's "Next run" line, to its Searches list: shell.js info
-  "need:peopleTab": "[data-s-tab]", // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.js)
-  "need:row": ".o01tr[data-t-row]" // the need's people table rows: public/app/ui/screen-table.js:246
+  "search:source": "[data-s-src]", // the two sources: public/app/ui/screen.ts:1053
+  "search:paperclip": "[data-s-file]", // public/app/ui/screen.ts:1073, drive-search.mjs:43
+  "file:row": ".o01file", // the file in the box: screen.ts:314, drive-search.mjs:43
+  "file:remove": "[data-s-nofile]", // public/app/ui/screen.ts:1074, drive-search.mjs:44
+  "search:wayFind": '[data-s-way="similar"]', // public/app/ui/screen.ts:316 and :726
+  "search:wayJob": '[data-s-way="jd"]', // screen.ts:316
+  "search:wayBool": '[data-s-way="boolean"]', // screen.ts:316
+  "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.ts:1017
+  "similar:sheet": ".o01sheet.w-similar", // screen.ts:611 (class "o01sheet w-<way>")
+  "jd:sheet": ".o01sheet.w-jd", // screen.ts:611
+  "jd:crmRow": "[data-s-crm], [data-s-boreq]", // the CRM requests of the sheet: the sample's rows, and a signed-in person's rows read from the copy of the CRM (screen.ts boRows)
+  "boolean:sheet": ".o01sheet.w-boolean", // screen.ts:611
+  "boolean:expr": "[data-s-bool]", // the expression: screen.ts:488
+  "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.ts:1261
+  "search:go": "[data-s-go]", // "Run the search": public/app/ui/screen-search-read.ts:34 (signed J9.6, J9.7)
+  "crit:query": "[data-c-q]", // screen-searches.ts:1546
+  "results:stop": "[data-sr-stop], [data-run-stop]", // "Stop" while a run goes: screen-searches.ts:1314
+  "results:count": "[data-sr-count]", // "<n> of <total> read": screen-searches.ts:1334
+  "results:person": ".o01tr[data-sr-person]", // the people rows: screen-searches.ts:1122, drive-search.mjs:128
+  "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.ts:1390
+  "searches:row": ".o01sr-row[data-sr-open]", // a search of the list: screen-searches.ts:956
+  "side:need": ".side .o01cl-n", // a need's line in the side menu: shell.ts nline
+  "side:nextRun": '.side [data-sb-k="run"]', // the open need's "Next run" line, to its Searches list: shell.ts info
+  "need:peopleTab": "[data-s-tab]", // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.ts)
+  "need:row": ".o01tr[data-t-row]" // the need's people table rows: public/app/ui/screen-table.ts:246
 };
 /* WORDS: "<screen state>:<name>" -> the words the row names (a regular expression source). The plan row is the source where no code word is cited. */
 const WORDS = {
   "search:sources": "people search", // row J9#1: sources "people search and CRM" (the screen says the connector's own name)
-  "search:earlier": "Earlier searches always included", // public/app/ui/screen.js (text of the sentence box foot)
-  "search:sampleLine": "^Sample answer", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.js:11), signed J9.6
+  "search:earlier": "Earlier searches always included", // public/app/ui/screen.ts (text of the sentence box foot)
+  "search:sampleLine": "^Sample answer", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.ts:11), signed J9.6
   "similar:head": "From up to 5 profiles or a CV", // row J9#3 (the sheet's own words)
   "crit:confirmedOn": "confirmed on" // row J9#6
 };
@@ -238,7 +238,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const M = "J9: expected: the box again";
     await sel(page, "search:wayBool").click();
     await expect(sel(page, "boolean:sheet"), M).toBeVisible();
-    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Engineer/); // the expression holds the title and the words (screen.js boolFrom), not the language
+    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Engineer/); // the expression holds the title and the words (screen.ts boolFrom), not the language
     await expect(sel(page, "boolean:expr"), M).toHaveValue(/Airflow/);
     await closeSheet(M);
   });
@@ -330,7 +330,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const M = "J9: expected: the Need page opens";
     await expect(page.locator("#view [data-crit-line] .o01sr-crl-g[data-cl='titles']").first(), M).toContainText(
       /engineer/i
-    ); // the criteria as chips (the criteria line, screen-searches-crit.js line())
+    ); // the criteria as chips (the criteria line, screen-searches-crit.ts line())
     const rows = sel(page, "results:person");
     await expect(rows.first(), M).toBeVisible();
     newPeople = [];
@@ -342,8 +342,8 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
       );
     }
     // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page.
-    // The Searches list shows the searches of the open need only (screen-searches.js ofNeed): a person opens N3 by its line of the
-    // side menu, then its "Next run" line (shell.js info), which shows N3's Searches list
+    // The Searches list shows the searches of the open need only (screen-searches.ts ofNeed): a person opens N3 by its line of the
+    // side menu, then its "Next run" line (shell.ts info), which shows N3's Searches list
     const openSide = async (client, need) => {
       const c = page.locator(`.side .o01cl-c[data-sb-c="${client}"]`);
       await expect(c, M + ` (the client ${client} in the side menu)`).toBeVisible();

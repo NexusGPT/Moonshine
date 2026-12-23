@@ -1,6 +1,6 @@
-// node journeys/v3/needs-pointer-property.test.ts [<store.js> <screen-need.js>] [cases]   The merge of "x.needs" BY ID and the pointers to needs by place
-// The real text of store.js and of
-// the x.needs rule of screen-need.js (from "function placesRule" to its AppStore.rule line, cut by text) run in node vms. Stand-ins (named): the
+// node journeys/v3/needs-pointer-property.test.ts [<store.ts> <screen-need.ts>] [cases]   The merge of "x.needs" BY ID and the pointers to needs by place
+// The real text of store.ts and of
+// the x.needs rule of screen-need.ts (from "function placesRule" to its AppStore.rule line, cut by text) run in node vms. Stand-ins (named): the
 // AppStore documents of one page, X, NKEY, closeRule (no change), UIP, redraw; for the save paths, a server (409 with { current } when the sent base
 // is not the current version). Per random case: a base list of needs with uids (or no base), the store's list (outside removals, edits, renames,
 // additions), the page's list (edits, renames, removals by the page, additions); pointers of the page (searches, tasks, inbox entries, sequences,
@@ -8,15 +8,14 @@
 // rename or edit lost (a field both sides changed is a conflict: this page's value wins, as for any field). Then the judge's named cases and the
 // two-page save paths (no base, two old lists racing on uids, a pointer written in the new numbering, an item equal to one of the page's own).
 // the judge's S5a to S5f as fixed cases, and random runs where old-code tabs save at any moment (before, between and after new pages' load and step).
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { scriptOf, withImports } from "../../scripts/lib/module-as-script.ts";
+import { scriptOf, untypedText, withImports } from "../../scripts/lib/module-as-script.ts";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = path.join(here, "../../public/app/ui");
-const STF = process.argv[2] || path.join(UI, "store.js"),
-  NDF = process.argv[3] || path.join(UI, "screen-need.js"),
+const STF = process.argv[2] || path.join(UI, "store.ts"),
+  NDF = process.argv[3] || path.join(UI, "screen-need.ts"),
   CASES = +(process.argv[4] || 20000);
 let n = 0,
   bad = 0;
@@ -46,7 +45,7 @@ if (STATE_ROUTE) {
 }
 const REFUSED = { n: 0 };
 const SSRC = scriptOf(STF),
-  src = fs.readFileSync(NDF, "utf8"),
+  src = untypedText(NDF),
   a = src.indexOf("  function placesRule("),
   z = src.indexOf('AppStore.rule("x.needs", placesRule);');
 if (a < 0 || z < 0) {
@@ -99,7 +98,7 @@ function ruleCtx(ST, X) {
   );
   return c;
 }
-/* one merge of this page's x.needs as store.js mergeIn does it: the rule (with an empty base when there is none and the rule asks for it), merge of a copy, the page's list replaced, the rule's after */
+/* one merge of this page's x.needs as store.ts mergeIn does it: the rule (with an empty base when there is none and the rule asks for it), merge of a copy, the page's list replaced, the rule's after */
 function runRule(docs, base, mine, theirs) {
   const ST = {
       get: k => docs[k],
@@ -323,7 +322,7 @@ say(
   `random: cases=${CASES} pointers naming another need=${T.wrong} stored needs moved or lost=${T.moved} needs stored twice=${T.dup} renames lost=${T.renameLost} edits lost=${T.editLost} page additions lost=${T.addLost}`,
   first
 );
-/* the save paths: pages of the real store.js with the real rules registered */
+/* the save paths: pages of the real store.ts with the real rules registered */
 function page2(srv, real) {
   const w = { addEventListener() {}, location: { search: "" } };
   const c = {
@@ -375,8 +374,8 @@ function page2(srv, real) {
   if (rc.pointerRule) ["x.searches", "x.tasks", "x.inbox", "x.sequences"].forEach(k => ST.rule(k, rc.pointerRule(k)));
   return { ST, X };
 }
-/* the load migration of data.js (one time uids, saved at once), as data.js does it */
-/* the one-time save of data.js (candidate A2): the list AS READ plus the same uids, through AppStore.saveBody when the store has it, else the page's list */
+/* the load migration of data.ts (one time uids, saved at once), as data.ts does it */
+/* the one-time save of data.ts (candidate A2): the list AS READ plus the same uids, through AppStore.saveBody when the store has it, else the page's list */
 const stepSave = (ST, raw) => {
   const rd = typeof ST.readCopy === "function" ? ST.readCopy("x.needs") : null;
   if (rd && Array.isArray(rd.d) && rd.d.length === raw.length && typeof ST.saveBody === "function") {
@@ -405,7 +404,7 @@ async function migrate(P, V) {
 const UID = ST =>
   typeof ST.uid === "function"
     ? ST.uid()
-    : "x" + Math.random().toString(36).slice(2, 9); /* a store.js with no uid() (before this work): a uid made here */
+    : "x" + Math.random().toString(36).slice(2, 9); /* a store.ts with no uid() (before this work): a uid made here */
 const V = "1.1",
   nm = L => L.map(o => o.need).join(",");
 {
@@ -542,7 +541,7 @@ const V = "1.1",
 const OLDF = process.env.OLD_STORE || "";
 if (!OLDF)
   console.log(
-    "SKIP old-code tabs: OLD_STORE (the store.js of an older build) is not in this copy; the cases that need it are not run"
+    "SKIP old-code tabs: OLD_STORE (the store.ts of an older build) is not in this copy; the cases that need it are not run"
   );
 else {
   const OSRC = scriptOf(OLDF);

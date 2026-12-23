@@ -7,7 +7,7 @@
 // APP_BASE: the app in sample mode (opened with nostore=1); APP_REAL: the app in real mode. EMPTY_PUB=<folder>: serve that copy of public/.
 // SIZES=1440x900,1280x800 (default). Every address carries nopdl=1. Never clicks what sends a message.
 import "./lib/env.mjs";
-/* a load writes no document but the keys allowed: a need stored without a uid gets one in the page only (data.js), written at the next save of the list */
+/* a load writes no document but the keys allowed: a need stored without a uid gets one in the page only (data.ts), written at the next save of the list */
 const loadWrites = (docs, puts, allow = []) => {
   const written = Object.keys(puts || {}).filter(k => !allow.includes(k));
   return { ok: written.length === 0, written };
@@ -489,7 +489,7 @@ for (const size of SIZES) {
     await L2.ctx.close();
     const people = w => w.filter(k => ["x.needs", "ui.table", "data"].includes(k)),
       docKey = k => /^needdoc\./.test(k);
-    /* the first open of a need writes the need's own document (need-doc.js: its Job block takes the need's job text) and x.ui (the open need) */
+    /* the first open of a need writes the need's own document (need-doc.ts: its Job block takes the need's job text) and x.ui (the open need) */
     const lw = loadWrites(D, L1.puts, ["x.ui", ...w1.filter(docKey)]),
       firstOk = lw.ok,
       asStored = lw;

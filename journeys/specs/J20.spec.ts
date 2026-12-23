@@ -5,12 +5,12 @@
    Red first today: J20#1, "J20: expected: the filter opens" (no person is signed in; the People page draws no row of the planted people).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J20#1  the six tiles are "people in Moonshine", "Sources", "Furthest step", "CRM", "duplicates", "Removed" (screen-people.js:603 and the page); the quick filter reads "Need", not "Needs".
+     J20#1  the six tiles are "people in Moonshine", "Sources", "Furthest step", "CRM", "duplicates", "Removed" (screen-people.ts:603 and the page); the quick filter reads "Need", not "Needs".
      J20#2  People has the quick filters CRM state, Skills, Location, Owner, Need (data-t-menu="qf:...") and no "Client" one: the row's second chip has no entry today.
      J20#4  the view tabs are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted: there is no "By need" tab.
-     J20#7  the bulk bar draws Add to a need, Add to a sequence, Add to the CRM, Remove (screen-people.js:585) and "Export CSV" (screen-table.js:212).
-     J20#3  the find box key "/" and the words "Find in every column" / "Field contains" are the plan's; the box is placed "Find a name, a title, a skill" (screen-people.js).
-   The "Experience" filter value of the plan is "at least 40"; the builder of screen-table.js is used as the seed drive drive-need.mjs uses it.
+     J20#7  the bulk bar draws Add to a need, Add to a sequence, Add to the CRM, Remove (screen-people.ts:585) and "Export CSV" (screen-table.ts:212).
+     J20#3  the find box key "/" and the words "Find in every column" / "Field contains" are the plan's; the box is placed "Find a name, a title, a skill" (screen-people.ts).
+   The "Experience" filter value of the plan is "at least 40"; the builder of screen-table.ts is used as the seed drive drive-need.mjs uses it.
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -22,24 +22,24 @@ import { productName } from "../lib/product-name.ts";
 
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
-  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
-  tilePeople: ["text", "people in " + productName(), "screen-people.js:357|in Moonshine", "people", true],
-  tileDup: ["css", '[data-pp-open="dup"]', "screen-people.js:603|data-pp-open", "people", true],
-  tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.js:603|data-pp-open", "people", true],
-  tileFurthest: ["text", "Furthest step", "screen-people.js:145|Furthest step", "people", true],
-  restoreAll: ["text", "Restore all", "screen-people.js:685|Restore all", "people-removed", true],
-  daysLeft: ["text", "days left", "screen-people.js:683|days left", "people-removed", true],
-  noMatch: ["text", "No one matches", "screen-table.js:256|No one matches", "people-filter", true],
-  tileCrm: ["text", "Sources", "screen-people.js:600|Sources", "people", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.js:270|o01pp-page", "people", true],
+  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
+  tilePeople: ["text", "people in " + productName(), "screen-people.ts:357|in Moonshine", "people", true],
+  tileDup: ["css", '[data-pp-open="dup"]', "screen-people.ts:603|data-pp-open", "people", true],
+  tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.ts:603|data-pp-open", "people", true],
+  tileFurthest: ["text", "Furthest step", "screen-people.ts:145|Furthest step", "people", true],
+  restoreAll: ["text", "Restore all", "screen-people.ts:685|Restore all", "people-removed", true],
+  daysLeft: ["text", "days left", "screen-people.ts:683|days left", "people-removed", true],
+  noMatch: ["text", "No one matches", "screen-table.ts:256|No one matches", "people-filter", true],
+  tileCrm: ["text", "Sources", "screen-people.ts:600|Sources", "people", true],
+  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
   rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
-  qfNeed: ["css", '[data-t-menu="qf:needs"]', "screen-table.js:147|qf:", "people", true],
-  qfClient: ["css", '[data-t-menu="qf:client"]', "screen-table.js:147|qf:", "people", true],
-  qValue: ["css", "[data-t-qv]", "screen-table.js:137|data-t-qv", "people-filter", true],
-  chip: ["css", ".o01nt-fc", "screen-table.js:228|o01nt-fc", "people-filter", true],
-  count: ["css", "[data-t-count]", "screen-table.js:349|data-t-count", "people", true],
-  clearAll: ["css", "[data-t-fclr]", "screen-table.js:155|data-t-fclr", "people-filter", true],
-  find: ["css", "[data-t-q]", "screen-table.js:118|data-t-q", "people", true],
+  qfNeed: ["css", '[data-t-menu="qf:needs"]', "screen-table.ts:147|qf:", "people", true],
+  qfClient: ["css", '[data-t-menu="qf:client"]', "screen-table.ts:147|qf:", "people", true],
+  qValue: ["css", "[data-t-qv]", "screen-table.ts:137|data-t-qv", "people-filter", true],
+  chip: ["css", ".o01nt-fc", "screen-table.ts:228|o01nt-fc", "people-filter", true],
+  count: ["css", "[data-t-count]", "screen-table.ts:349|data-t-count", "people", true],
+  clearAll: ["css", "[data-t-fclr]", "screen-table.ts:155|data-t-fclr", "people-filter", true],
+  find: ["css", "[data-t-q]", "screen-table.ts:118|data-t-q", "people", true],
   findEvery: [
     "text",
     "Find in every column",
@@ -54,44 +54,44 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
     "people-find",
     true
   ],
-  viewAll: ["css", '[data-t-view="all"]', "screen-people.js:284|data-t-view", "people", true],
+  viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
   viewByNeed: ["css", '[data-t-view="byneed"]', "docs/test-plan/tests-criteria-people.md:80|By need", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
-  panelNeed: ["css", ".o01pp-pnn", "screen-people.js:537|o01pp-pnn", "people-panel", true],
+  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
+  panelNeed: ["css", ".o01pp-pnn", "screen-people.ts:537|o01pp-pnn", "people-panel", true],
   panelFull: [
     "css",
     'aside.o01pp-pn .btn.pri[data-go="o01-person"]',
-    'screen-people.js:612|data-go="o01-person"',
+    'screen-people.ts:612|data-go="o01-person"',
     "people-panel",
     true
   ],
-  panelNext: ["css", '[data-pp-nav="1"]', "screen-people.js:534|data-pp-nav", "people-panel", true],
-  personPage: ["css", ".v-o01-person", "screen-person.js:1|o01-person", "person", true],
-  tick: ["css", "[data-t-tick]", "screen-table.js:214|data-t-tick", "people", true],
-  bulkNeed: ["css", '[data-pp-bulk="need"]', "screen-people.js:585|data-pp-bulk", "people-bulk", true],
-  bulkSeq: ["css", '[data-pp-bulk="seq"]', "screen-people.js:585|data-pp-bulk", "people-bulk", true],
-  bulkCrm: ["css", '[data-pp-bulk="crm"]', "screen-people.js:585|data-pp-bulk", "people-bulk", true],
-  bulkRemove: ["css", '[data-pp-bulk="rm"]', "screen-people.js:585|data-pp-bulk", "people-bulk", true],
-  bulkCsv: ["css", '[data-t-csv="ticked"]', "screen-table.js:129|data-t-csv", "people-bulk", true],
-  needCard: ["css", "[data-pp-to]", "screen-people.js:284|data-pp-to", "people-sheet", true],
-  statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.js:650|data-pp-ast", "people-sheet", true],
-  addOk: ["css", "[data-pp-addok]", "screen-people.js:651|data-pp-addok", "people-sheet", true],
-  reasonPop: ["css", "[data-rs-pop]", "reason.js|data-rs-pop", "people-sheet", true],
-  reasonAll: ["css", "[data-rs-pop] [data-rs-all] input", "reason.js|data-rs-all", "people-sheet", true],
-  dupMerge: ["css", "[data-pp-merge]", "screen-people.js:678|data-pp-merge", "people-dup", true],
-  dupPickCrm: ["css", '[data-pp-pick][data-side="b"]', "screen-people.js|data-pp-pick", "people-dup", true],
-  dupSame: ["css", "[data-pp-dsame]", "screen-people.js:775|data-pp-dsame", "people-dup", true],
-  dupPair: ["text", "Pair 1 of 2", "screen-people.js:670|Pair ", "people-dup", true],
-  removeOk: ["css", "[data-pp-rmok]", "screen-people.js:691|data-pp-rmok", "people-sheet", true],
-  restore: ["css", "[data-pp-restore]", "screen-people.js:683|data-pp-restore", "people-removed", true],
-  filterMenu: ["css", '[data-t-menu="filter"]', "screen-table.js:113|data-t-menu", "people", true],
-  filterAdd: ["css", "[data-t-fadd]", "screen-table.js:166|data-t-fadd", "people-filter", true],
-  filterCol: ["css", '[data-t-fc="0"]', "screen-table.js:155|data-t-fc", "people-filter", true],
-  filterOp: ["css", '[data-t-fo="0"]', "screen-table.js:163|data-t-fo", "people-filter", true],
-  filterVal: ["css", '[data-t-fv="0"]', "screen-table.js:158|data-t-fv", "people-filter", true],
-  empty: ["css", ".o01nt-empty", "screen-table.js:255|o01nt-empty", "people", true],
-  exportMenu: ["css", '[data-t-menu="export"]', "screen-table.js:113|data-t-menu", "people", true],
-  csvView: ["css", '[data-t-csv="view"]', "screen-table.js:129|data-t-csv", "people-export", true]
+  panelNext: ["css", '[data-pp-nav="1"]', "screen-people.ts:534|data-pp-nav", "people-panel", true],
+  personPage: ["css", ".v-o01-person", "screen-person.ts:1|o01-person", "person", true],
+  tick: ["css", "[data-t-tick]", "screen-table.ts:214|data-t-tick", "people", true],
+  bulkNeed: ["css", '[data-pp-bulk="need"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
+  bulkSeq: ["css", '[data-pp-bulk="seq"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
+  bulkCrm: ["css", '[data-pp-bulk="crm"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
+  bulkRemove: ["css", '[data-pp-bulk="rm"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
+  bulkCsv: ["css", '[data-t-csv="ticked"]', "screen-table.ts:129|data-t-csv", "people-bulk", true],
+  needCard: ["css", "[data-pp-to]", "screen-people.ts:284|data-pp-to", "people-sheet", true],
+  statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.ts:650|data-pp-ast", "people-sheet", true],
+  addOk: ["css", "[data-pp-addok]", "screen-people.ts:651|data-pp-addok", "people-sheet", true],
+  reasonPop: ["css", "[data-rs-pop]", "reason.ts|data-rs-pop", "people-sheet", true],
+  reasonAll: ["css", "[data-rs-pop] [data-rs-all] input", "reason.ts|data-rs-all", "people-sheet", true],
+  dupMerge: ["css", "[data-pp-merge]", "screen-people.ts:678|data-pp-merge", "people-dup", true],
+  dupPickCrm: ["css", '[data-pp-pick][data-side="b"]', "screen-people.ts|data-pp-pick", "people-dup", true],
+  dupSame: ["css", "[data-pp-dsame]", "screen-people.ts:775|data-pp-dsame", "people-dup", true],
+  dupPair: ["text", "Pair 1 of 2", "screen-people.ts:670|Pair ", "people-dup", true],
+  removeOk: ["css", "[data-pp-rmok]", "screen-people.ts:691|data-pp-rmok", "people-sheet", true],
+  restore: ["css", "[data-pp-restore]", "screen-people.ts:683|data-pp-restore", "people-removed", true],
+  filterMenu: ["css", '[data-t-menu="filter"]', "screen-table.ts:113|data-t-menu", "people", true],
+  filterAdd: ["css", "[data-t-fadd]", "screen-table.ts:166|data-t-fadd", "people-filter", true],
+  filterCol: ["css", '[data-t-fc="0"]', "screen-table.ts:155|data-t-fc", "people-filter", true],
+  filterOp: ["css", '[data-t-fo="0"]', "screen-table.ts:163|data-t-fo", "people-filter", true],
+  filterVal: ["css", '[data-t-fv="0"]', "screen-table.ts:158|data-t-fv", "people-filter", true],
+  empty: ["css", ".o01nt-empty", "screen-table.ts:255|o01nt-empty", "people", true],
+  exportMenu: ["css", '[data-t-menu="export"]', "screen-table.ts:113|data-t-menu", "people", true],
+  csvView: ["css", '[data-t-csv="view"]', "screen-table.ts:129|data-t-csv", "people-export", true]
 };
 /*LOC-END*/
 
@@ -120,7 +120,7 @@ async function plantHead({ plant, ids }) {
     assess: [`Read ${name} (invented rule)`],
     keys: []
   });
-  /* the people of a need are its added entries { id, s } (s: the step, 0 Sourced), as People and the person page store them (screen-need.js addedOf) */
+  /* the people of a need are its added entries { id, s } (s: the step, 0 Sourced), as People and the person page store them (screen-need.ts addedOf) */
   const need = (id, name, team, members) => ({
     id,
     need: name,
@@ -131,7 +131,7 @@ async function plantHead({ plant, ids }) {
     critOK: {
       at: "2026-12-01T09:00:00Z",
       by: "Invented recruiter"
-    } /* its criteria confirmed: a score shows (screen-people.js msAll) */,
+    } /* its criteria confirmed: a score shows (screen-people.ts msAll) */,
     added: members.map(m => (typeof m === "object" ? m : { id: m, s: 0 }))
   });
   /* P02 is Selected on N1 with its score there (the step and score stored with the add: s 1, sc) */
@@ -144,7 +144,7 @@ async function plantHead({ plant, ids }) {
     ),
     need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])
   ]);
-  // contact.workEmail: the mail the page sends to the doubles check (screen-people.js dMails); a CRM person with the same mail is the person's one line
+  // contact.workEmail: the mail the page sends to the doubles check (screen-people.ts dMails); a CRM person with the same mail is the person's one line
   await plant.data({
     invented: true,
     people: people.map((p, i) => ({
@@ -179,7 +179,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const p = head.people;
   const rowOf = person => L("row").filter({ hasText: person.name });
-  // the needs a row shows: the first need's chip, and "+N" whose tip names the others ("Also in ...", screen-people.js In needs)
+  // the needs a row shows: the first need's chip, and "+N" whose tip names the others ("Also in ...", screen-people.ts In needs)
   const needsOf = async person => {
     const c = rowOf(person).first();
     return (await c.count())
@@ -209,12 +209,12 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await reachPeople(m); // side menu Sourcing > People
     await expect(L("row"), m).toHaveCount(10); // the tile "people" equals the table's rows (compare)
     await expect(L("tilePeople"), m).toBeVisible();
-    // compare: the tile and the rows; the tile's number rolls up to its value (screen-people.js rollNums), so it is read until it settles
+    // compare: the tile and the rows; the tile's number rolls up to its value (screen-people.ts rollNums), so it is read until it settles
     await expect(page.locator("[data-pp-total]"), m).toHaveText("10");
     for (const t of ["tileDup", "tileRemoved"]) await expect(L(t), m).toBeVisible();
     for (const t of ["tileCrm", "tileFurthest"]) await expect(L(t).first(), m).toBeVisible();
     await expect(L("qValue"), m).toHaveCount(0); // absent before the click
-    await expect(L("qfNeed"), m).toContainText("Need"); // signed J20.1: the quick filter "Need" (screen-people.js:422)
+    await expect(L("qfNeed"), m).toContainText("Need"); // signed J20.1: the quick filter "Need" (screen-people.ts:422)
     await L("qfNeed").click();
     await expect(L("qValue").first(), m).toBeVisible();
   });
@@ -249,7 +249,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
 
   await step("J20#4", async () => {
     const m = M('the view "All people"');
-    // signed J20.4: the views bar as it is (screen-people.js:224); no grouping per need
+    // signed J20.4: the views bar as it is (screen-people.ts:224); no grouping per need
     for (const v of ["All people", "Consultants", "On the bench", "Free within 60 days", "In a need", "Not contacted"])
       await expect(page.locator("[data-t-view]").filter({ hasText: v }).first(), m + " (" + v + ")").toBeVisible();
     await expect(L("viewByNeed"), m).toHaveCount(0);
@@ -293,7 +293,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await expect(L("bulkNeed"), m).toHaveCount(0); // absent before the ticks
     for (const i of [7, 8, 9]) await rowOf(p[i]).locator(LOC.tick[1]).check(); // P08, P09, P10 by name: the table does not keep the roster's order (key x on a row does the same)
     for (const b of ["bulkNeed", "bulkSeq", "bulkCrm", "bulkRemove", "bulkCsv"]) await expect(L(b), m).toBeVisible();
-    await expect(L("bulkCrm"), m).toContainText("Add to the CRM"); // signed J20.7 (screen-people.js:585)
+    await expect(L("bulkCrm"), m).toContainText("Add to the CRM"); // signed J20.7 (screen-people.ts:585)
     await L("bulkNeed").click();
     await expect(L("needCard").first(), m).toBeVisible();
   });
@@ -305,7 +305,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("statusSourced").click();
     await expect(L("addOk"), m).toContainText("Add 3 to Backend developer");
     await L("addOk").click();
-    // the add asks why per person first, as every choice of a person does (the reason pop-up of J22.1, reason.js): one reason for all, then Enter saves
+    // the add asks why per person first, as every choice of a person does (the reason pop-up of J22.1, reason.ts): one reason for all, then Enter saves
     await L("reasonAll").fill("Same backend stack as the need");
     await page.keyboard.press("Enter");
     await expect(L("reasonPop"), m).toHaveCount(0);

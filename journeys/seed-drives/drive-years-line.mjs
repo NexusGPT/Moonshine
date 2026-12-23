@@ -2,7 +2,7 @@
 // Y1/Y2 every control changes the range and the others follow: the two boxes typed in, the four steppers, both handles by mouse and by arrow keys;
 // the lower value never passes the upper. Y3 no range: the two boxes empty and "Add a range", no slider; a range: "from [5] to [15] years",
 // the slider on its own track of a fixed width, a "Clear" button; the note on its own line under the controls; nothing overlaps.
-// Y4 no range stores no range: the need's first search carries no years. Y5 is a code finding (the search screen draws its own range: screen.js).
+// Y4 no range stores no range: the need's first search carries no years. Y5 is a code finding (the search screen draws its own range: screen.ts).
 import "./lib/env.mjs";
 import path from "node:path";
 import fs from "node:fs";

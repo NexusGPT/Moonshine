@@ -15,7 +15,7 @@ import type { Client } from "pg";
 import vm from "node:vm";
 import { pgModule } from "./scratch-db.ts";
 import { REPO } from "./repo-copy.ts";
-import { moduleAsScript } from "../../scripts/lib/module-as-script.ts";
+import { moduleAsScript, untypedText } from "../../scripts/lib/module-as-script.ts";
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const ident = n => {
@@ -26,19 +26,23 @@ const ident = n => {
 export const ROSTER_FILE = path.join(REPO, "sample", "roster.json");
 
 /* The envelope the page reads. A page document of app_state is used by the page ONLY as { v: <version>, d: <value> }
-   with v strictly equal to the version the page asks (public/app/ui/store.js, get: s.v === v); any other shape is
+   with v strictly equal to the version the page asks (public/app/ui/store.ts, get: s.v === v); any other shape is
    silently replaced by the page's built-in sample. The versions are read here, at run time, from the page's own source:
-     - DATA_VERSION of public/app/_data/data.js;
-     - the kit's lists, keep("<name>") of public/app/ui/data.js, read as "x.<name>" at XV = "<prefix>" + DATA_VERSION
-       (data.js: `XV = "1." + (DATA_VERSION || 1)`);
+     - DATA_VERSION of public/app/_data/data.ts;
+     - the kit's lists, keep("<name>") of public/app/ui/data.ts, read as "x.<name>" at XV = "<prefix>" + DATA_VERSION
+       (data.ts: `XV = "1." + (DATA_VERSION || 1)`);
      - every <store>.get("<key>", seed, <version>) of public/app/**, the store's own get("data", ..., DATA_VERSION) of
-       store.js included; a version written as a number is that number, as DATA_VERSION is DATA_VERSION, as XV is XV,
-       and an absent one is 1 (store.js get: version == null -> 1).
+       store.ts included; a version written as a number is that number, as DATA_VERSION is DATA_VERSION, as XV is XV,
+       and an absent one is 1 (store.ts get: version == null -> 1).
    A key read at two different versions is ambiguous: plant.doc refuses it, naming the places. */
 const walkJs = dir =>
   existsSync(dir)
     ? readdirSync(dir, { withFileTypes: true }).flatMap(e =>
-        e.isDirectory() ? walkJs(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : []
+        e.isDirectory()
+          ? walkJs(path.join(dir, e.name))
+          : e.name.endsWith(".ts") && !e.name.endsWith(".test.ts")
+            ? [path.join(dir, e.name)]
+            : []
       )
     : [];
 
@@ -79,11 +83,11 @@ function callArgs(text, open) {
 
 export function pageVersions(root = REPO) {
   const pub = path.join(root, "public", "app");
-  const dataFile = path.join(pub, "_data", "data.js");
-  const dv = /\bDATA_VERSION\s*=\s*(\d+)/.exec(existsSync(dataFile) ? readFileSync(dataFile, "utf8") : "");
+  const dataFile = path.join(pub, "_data", "data.ts");
+  const dv = /\bDATA_VERSION\s*=\s*(\d+)/.exec(existsSync(dataFile) ? untypedText(dataFile) : "");
   if (!dv) throw new Error(`plant: no DATA_VERSION in ${path.relative(root, dataFile)}`);
   const dataVersion = Number(dv[1]);
-  const kit = readFileSync(path.join(pub, "ui", "data.js"), "utf8").replace(/\/\*\* @type \{[^*]*\} \*\/ ?/g, "");
+  const kit = untypedText(path.join(pub, "ui", "data.ts"));
   const xv = /\bXV\s*=\s*"([^"]*)"\s*\+\s*\((?:window\.)?DATA_VERSION\s*\|\|\s*\d+\)/.exec(kit);
   const keepDef =
     /\bkeep\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*\)\s*=>\s*\w+\.get\(\s*"([^"]*)"\s*\+\s*\1\s*,\s*\w+\s*,\s*XV\s*\)/.exec(kit);
@@ -97,7 +101,7 @@ export function pageVersions(root = REPO) {
     m.get(k).places.push(place);
   };
   // a get with no version argument: the store's default 1, but only when no other place states the version (a later
-  // get of a key already read returns the copy that first read made, whatever version it names: store.js get)
+  // get of a key already read returns the copy that first read made, whatever version it names: store.ts get)
   const NONE = "(no version stated)";
   const valueOf = expr => {
     if (expr === undefined || expr === "") return NONE;
@@ -131,20 +135,20 @@ export function pageVersions(root = REPO) {
   if (XV && keepDef) {
     kit.split("\n").forEach((l, i) => {
       for (const m of l.matchAll(/\bkeep\(\s*"([a-z0-9._-]+)"/g))
-        note(`${keepDef[2]}${m[1]}`, XV, `public/app/ui/data.js:${i + 1}`);
+        note(`${keepDef[2]}${m[1]}`, XV, `public/app/ui/data.ts:${i + 1}`);
     });
     for (const m of kit.matchAll(/\bkeep\(\s*"([a-z0-9._-]+)"/g)) {
       const args = callArgs(kit, m.index + "keep".length);
-      seedOf(`${keepDef[2]}${m[1]}`, args[1], `public/app/ui/data.js:${kit.slice(0, m.index).split("\n").length}`);
+      seedOf(`${keepDef[2]}${m[1]}`, args[1], `public/app/ui/data.ts:${kit.slice(0, m.index).split("\n").length}`);
     }
   }
   for (const f of walkJs(pub)) {
-    const text = readFileSync(f, "utf8");
+    const text = untypedText(f);
     const consts = new Map(
       [...text.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*"([a-z0-9._-]+)"/g)].map(m => [m[1], m[2]])
     );
     const re =
-      path.basename(f) === "store.js"
+      path.basename(f) === "store.ts"
         ? /(?:\b(?:AppStore|ST|STO)\.get|(?<![.\w])get)\(/g
         : /\b(?:AppStore|ST|STO)\.get\(/g;
     for (const m of text.matchAll(re)) {
@@ -186,13 +190,13 @@ export function pageVersions(root = REPO) {
   };
 }
 
-/* The people document "data": the page reads it whole (DATA of public/app/_data/data.js: note, need, criteria,
+/* The people document "data": the page reads it whole (DATA of public/app/_data/data.ts: note, need, criteria,
    people, factors, home); a part missing makes the page throw and draw nothing. Its shape is read here at run time by
    evaluating that file in a sandbox, never copied: emptyLike keeps every part and empties it (a list [], a text "",
    a number 0, a yes/no false, null stays, an object part by part). A planted person gets every field of the page's
    first person, empty, under the fields the test gives. */
 export function pageDataShape(root = REPO) {
-  const file = path.join(root, "public", "app", "_data", "data.js");
+  const file = path.join(root, "public", "app", "_data", "data.ts");
   const sandbox: { window: { DATA?: object } } = { window: {} };
   vm.runInNewContext(moduleAsScript(readFileSync(file, "utf8")), sandbox, { filename: file, timeout: 2000 });
   const D = sandbox.window.DATA;
@@ -218,11 +222,11 @@ export const DATA_MARKERS = ["invented"];
 let shapeCache: ReturnType<typeof pageDataShape> | null = null;
 const shapeNow = () => (shapeCache ??= pageDataShape());
 
-/** The page's one template of a new need: NEED_KEYS of public/app/ui/screen-need.js, evaluated in an empty sandbox. */
+/** The page's one template of a new need: NEED_KEYS of public/app/ui/screen-need.ts, evaluated in an empty sandbox. */
 export function needTemplate(root = REPO) {
-  const text = readFileSync(path.join(root, "public", "app", "ui", "screen-need.js"), "utf8");
+  const text = untypedText(path.join(root, "public", "app", "ui", "screen-need.ts"));
   const m = /const NEED_KEYS = (\{[^;]*?\});/.exec(text);
-  if (!m) throw new Error("plant: no NEED_KEYS in public/app/ui/screen-need.js");
+  if (!m) throw new Error("plant: no NEED_KEYS in public/app/ui/screen-need.ts");
   return vm.runInNewContext(`(${m[1]})`, {}, { timeout: 200 });
 }
 
@@ -300,8 +304,8 @@ export function plantFor(databaseUrl) {
       const whole = emptyLike(shape);
       const person = emptyLike(shape.people?.[0] ?? {});
       /* a person as the page's writer stores one: short = the name, initials = the first letters of the first two words,
-         upper case (public/app/ui/screen-people.js:709, the person a recruiter adds by hand); the name cell of a table
-         draws p.short (screen-need.js:699-701) */
+         upper case (public/app/ui/screen-people.ts:709, the person a recruiter adds by hand); the name cell of a table
+         draws p.short (screen-need.ts:699-701) */
       const asStored = p => ({
         ...person,
         ...p,
@@ -346,8 +350,8 @@ export function plantFor(databaseUrl) {
       const sh = pv.shapeOf(key);
       let completed: string[] = [];
       /* x.needs: a need as the page itself stores one: every key of its one template of a new need (NEED_KEYS of
-         public/app/ui/screen-need.js, read and evaluated at run time), its counts 0 and texts empty, and the uid the
-         template gives every new need (screen-need.js, O01NEEDTPL.blank; the form of store.js uid). Given fields win. */
+         public/app/ui/screen-need.ts, read and evaluated at run time), its counts 0 and texts empty, and the uid the
+         template gives every new need (screen-need.ts, O01NEEDTPL.blank; the form of store.ts uid). Given fields win. */
       if (key === "x.needs" && Array.isArray(value)) {
         const tpl = needTemplate();
         value = value.map(n =>
@@ -378,9 +382,9 @@ export function plantFor(databaseUrl) {
         evidence: quotes[criterion] ?? "Invented line."
       }));
     },
-    /* The criteria of needs, as the page's own writer stores them: each criterion whole in x.spec._add (screen-criteria.js:84,
+    /* The criteria of needs, as the page's own writer stores them: each criterion whole in x.spec._add (screen-criteria.ts:84,
        the flag isNew it keeps, :108), and on the need its state n.cr = { ids, so,
-       S: { w, neutral, from } } (data.js:216-219, :225-227). A criterion id is used once across all needs (data.js:216): an id
+       S: { w, neutral, from } } (data.ts:216-219, :225-227). A criterion id is used once across all needs (data.ts:216): an id
        a former need already used is given the suffix "-<need's place>". Each need's "spec" part (for example _mine) joins
        x.spec. Returns the needs with cr set (the given crit list kept), to plant with plant.doc("x.needs", ...). */
     async criteria(needs, updatedBy = "journey-plant") {

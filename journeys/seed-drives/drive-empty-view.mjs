@@ -3,7 +3,7 @@
 // nothing leaves this computer.
 // Stores: MIXED (the first reviewer's: 5 sample needs, 3 real needs between them), IDEAL (the same real records, no sample), OLD (every document a
 // sample page holds, plus 2 real needs), ONLY (the sample page's documents and nothing else), EMPTY. Invented data only.
-// EMPTY_PUB=<folder>: serve that copy of public/ (the red runs). HIDE=off: data.js is served with HIDE_SAMPLE = false. PART=<a,b,...> runs only
+// EMPTY_PUB=<folder>: serve that copy of public/ (the red runs). HIDE=off: data.ts is served with HIDE_SAMPLE = false. PART=<a,b,...> runs only
 // those parts (default L1 L2 L4 L7; L8 L9 L11 L12 L13 L14 L15 run in drive-empty-view-2.mjs, so each file runs in under 4 minutes; L5 checks only with HIDE=off; L6 prints draw times and checks
 // nothing). SIZES=1440x900 (default), as drive-empty.mjs.
 // the rule that hides a sample sequence (B4).
@@ -108,10 +108,10 @@ async function page(o) {
     r.abort()
   ); /* regex matchers: only the matching requests are intercepted, so a page loads its files at full speed */
   if (HIDEOFF)
-    await pg.route(/^[^?#]*\/app\/ui\/data\.js([?#].*)?$/, async r => {
+    await pg.route(/^[^?#]*\/app\/ui\/data\.ts([?#].*)?$/, async r => {
       const res = await r.fetch(),
         t = await res.text();
-      if (!t.includes("const HIDE_SAMPLE = true;")) P.errs.push("the switch line is not in data.js");
+      if (!t.includes("const HIDE_SAMPLE = true;")) P.errs.push("the switch line is not in data.ts");
       return r.fulfill({
         status: 200,
         contentType: "text/javascript",
@@ -891,11 +891,11 @@ if (PART.has("L9"))
     }
 
 /*
-   The rule since 808246c9 ("The table's group menu printed the number of possible values", need people part B; screen-table.js groupPop): a
+   The rule since 808246c9 ("The table's group menu printed the number of possible values", need people part B; screen-table.ts groupPop): a
    column's number is the number of groups that SHOW, the distinct values among the people listed. The old L11 expected "Source <the searches that
    show> groups" (ec706395's rule) on a store the app no longer reads since b307a5db ("an old place is read in sample mode only"): a place [0] in a real
-   need, and an added id that names no person's id (a CRM person's id IS its CRM id, data.js toPerson). The store here is a real need saved BEFORE
-   part A as the app wrote it: n.people [] (New need), n.added [{ id: <the person's id> }] (People, screen-people.js; the person page). Expected:
+   need, and an added id that names no person's id (a CRM person's id IS its CRM id, data.ts toPerson). The store here is a real need saved BEFORE
+   part A as the app wrote it: n.people [] (New need), n.added [{ id: <the person's id> }] (People, screen-people.ts; the person page). Expected:
    that person is listed (1 row), and each line equals the groups drawn when it is picked, never the number of searches or needs stored. ---- */
 mark("L11");
 if (PART.has("L11"))

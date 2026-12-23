@@ -5,10 +5,10 @@
    Red first today: J26#1, "J26: expected: the viewer opens" (no person is signed in; the People page draws no planted person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J26#1  "a click on a person, then expand": the Files block is on the full page of the person (class o01pn-main, screen-person.js), reached from the People page:
-            side menu People, a click on the row, then "Full profile" in the panel (screen-people.js:630). The need page's panel has no Files block.
+     J26#1  "a click on a person, then expand": the Files block is on the full page of the person (class o01pn-main, screen-person.ts), reached from the People page:
+            side menu People, a click on the row, then "Full profile" in the panel (screen-people.ts:630). The need page's panel has no Files block.
      J26#1  the file names of the plan carry a name from outside the roster's ten; the planted names use the roster person's name (P04 = the roster's fourth person).
-     J26#2  the viewer is the one of need-doc.js (class o01fl-ov): zoom (data-zi), download (data-vd), full window (data-vx), thumbnails (data-th); "find" has no locator of its own in the code today.
+     J26#2  the viewer is the one of need-doc.ts (class o01fl-ov): zoom (data-zi), download (data-vd), full window (data-vx), thumbnails (data-th); "find" has no locator of its own in the code today.
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -18,28 +18,28 @@ import { createHash } from "node:crypto";
 
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
-  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.js:270|o01pp-page", "people", true],
+  sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
+  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
   rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
+  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
   panelFull: [
     "css",
     'aside.o01pp-pn [aria-label="Full profile"]',
-    'screen-people.js:546,624|aria-label="Full profile"',
+    'screen-people.ts:546,624|aria-label="Full profile"',
     "people-panel",
     true
   ], // an icon button: its words are its label and tip
-  main: ["css", ".o01pn-main", "screen-person.js:239|o01pn-main", "person", true],
-  filesWord: ["text", "Files", "screen-person.js:88|Files", "person", true],
-  fileLine: ["css", ".o01pn-main [data-fl-open]", "screen-person.js:124|data-fl-open", "person", true],
-  fileMeta: ["css", ".o01pn-main .o01fl-ln small", "screen-person.js:124|o01fl-ln", "person", true],
-  noFile: ["text", "No file for this person yet.", "screen-person.js:130|No file for this person yet.", "person", true],
-  viewer: ["css", ".o01fl-ov", "screen-person.js:151|o01fl-ov", "viewer", true],
-  pages: ["css", ".o01fl-ov .ned-pages [data-ned-page]", "need-doc.js:1003|dataset.nedPage", "viewer", true],
-  zoomIn: ["css", ".o01fl-ov [data-zi]", "need-doc.js:994|data-zi", "viewer", true],
-  download: ["css", ".o01fl-ov [data-vd]", "need-doc.js:905|data-vd", "viewer", true],
-  fullWindow: ["css", ".o01fl-ov .ned-vh [data-vx]", "need-doc.js:905|data-vx", "viewer", true],
-  findBox: ["css", ".o01fl-ov .ned-vtb .ned-fd", "need-doc.js:994|ned-fd", "viewer", true]
+  main: ["css", ".o01pn-main", "screen-person.ts:239|o01pn-main", "person", true],
+  filesWord: ["text", "Files", "screen-person.ts:88|Files", "person", true],
+  fileLine: ["css", ".o01pn-main [data-fl-open]", "screen-person.ts:124|data-fl-open", "person", true],
+  fileMeta: ["css", ".o01pn-main .o01fl-ln small", "screen-person.ts:124|o01fl-ln", "person", true],
+  noFile: ["text", "No file for this person yet.", "screen-person.ts:130|No file for this person yet.", "person", true],
+  viewer: ["css", ".o01fl-ov", "screen-person.ts:151|o01fl-ov", "viewer", true],
+  pages: ["css", ".o01fl-ov .ned-pages [data-ned-page]", "need-doc.ts:1003|dataset.nedPage", "viewer", true],
+  zoomIn: ["css", ".o01fl-ov [data-zi]", "need-doc.ts:994|data-zi", "viewer", true],
+  download: ["css", ".o01fl-ov [data-vd]", "need-doc.ts:905|data-vd", "viewer", true],
+  fullWindow: ["css", ".o01fl-ov .ned-vh [data-vx]", "need-doc.ts:905|data-vx", "viewer", true],
+  findBox: ["css", ".o01fl-ov .ned-vtb .ned-fd", "need-doc.ts:994|ned-fd", "viewer", true]
 };
 /*LOC-END*/
 

@@ -1,5 +1,5 @@
 // MS_BASE=http://127.0.0.1:<port> RUNNER=canned|direct node drive-ai-sample-line.mjs
-// The line of a sample AI answer (public/app/ui/ai-sample-line.js) on New need: a job text read by the step read-need fills two
+// The line of a sample AI answer (public/app/ui/ai-sample-line.ts) on New need: a job text read by the step read-need fills two
 // cards, the drafted criteria and the search; each shows "Sample answer: ..." beside it when the answer is the canned runner's
 // sample, and shows nothing when a model answered (RUNNER=direct, the repository's stub model server/ai/fixtures/chat-stub.ts,
 // sent the input of one of the step's own cases). A server of its own with an empty database; an invented first account.
@@ -277,7 +277,7 @@ try {
       more
     );
   } else say(!more.needDoc && !more.reasons, "with the direct runner none of these places shows the line", more);
-  say(!errs.filter(e => !/data\.js/.test(e)).length, "no page error from the changed files", errs);
+  say(!errs.filter(e => !/data\.ts/.test(e)).length, "no page error from the changed files", errs);
   say(outside === 0, "no request left this machine", outside);
   await c.close();
 } catch (e) {
