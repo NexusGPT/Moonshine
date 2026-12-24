@@ -17,5 +17,11 @@ export function keyFor({
   return { key: null, source: null };
 }
 
+/** What a screen shows of several values kept together (connectors/_lib/packed-key.ts): that they are there, and no more. */
+export const PACKED = "····";
 /** The last 4 characters a screen may show of a key (the Connect kit's key box). */
-export const last4 = (key: unknown) => (typeof key === "string" && key.length >= 8 ? key.slice(-4) : null);
+export const last4 = (key: unknown) => {
+  if (typeof key !== "string") return null;
+  if (key.includes("|")) return PACKED;
+  return key.length >= 8 ? key.slice(-4) : null;
+};

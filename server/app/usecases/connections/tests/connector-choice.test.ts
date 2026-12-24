@@ -4,12 +4,13 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { runnerOf } from "../../../../ai/step.ts";
+import { PICKABLE } from "../../../../connectors/kinds.ts";
 import { currentConnectors, forgetConnectors } from "../../../../connectors/registry.ts";
 import { readSettings } from "../../../../settings/load.ts";
 import { STATE_SQL } from "../../../crm-copy/schema.ts";
 import { createDatabase } from "../../../db/database.ts";
 import { testDatabaseUrl } from "../../../db/test-server.ts";
-import { applyChoices, CHOICE_KEY, choicesOf, choose, PICKABLE, readChoices } from "../connector-choice.ts";
+import { applyChoices, CHOICE_KEY, choicesOf, choose, readChoices } from "../connector-choice.ts";
 
 const SCRATCH = `ms_scratch_connector_choice_t${process.pid}`;
 const skip = process.env.DATABASE_URL ? false : "DATABASE_URL is not set";

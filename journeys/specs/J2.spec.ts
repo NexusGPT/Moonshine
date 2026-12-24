@@ -340,7 +340,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // the app of the copy, started at J2#6 (not the runner's own app); the person chip [data-me-menu] shows a signed-in Home
     await app.signIn(page, "A0", { url: st.started?.url });
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
-    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/app.ts, PAGES, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
+    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.ts:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
     // (public/app/ui/screen-connections.ts:394), so no row is on Home and rows are on the screen.
     // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.ts, strip())
     await expect(page.locator("[data-cx-tile]"), msg).toHaveCount(0);
@@ -352,50 +352,49 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = 'J2: expected: the key box shows only the key\'s last 4 characters; the CRM card says "connected"';
     expect(typeof app.standIn?.service, `J2#8: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#8: needs the runner part L2: ${L2}`).toBe("function");
-    // CARD = the card [data-cx-card="crm/talmerei"] of the connector the settings name (public/app/ui/screen-connections.ts card()): its kind and
-    // name, its state in words (chip), key box input[data-cx-key], [data-cx-test] (Test keeps a key the connector accepts). A connected connector is
-    // one row [data-cx-row] under "Connected"; a click on the row opens its card in place, the key box then shows "•••• <last 4>".
-    const card = page.locator('[data-cx-card="crm/talmerei"]'),
-      row = page.locator('[data-cx-row="crm/talmerei"]');
-    const tile = page.locator('[data-cx-tile="crm/talmerei"]');
-    await expect(tile, msg).toContainText(/waits for its key/i);
-    await expect(tile, msg).toContainText("CRM");
+    // the connector is one row [data-cx-tile="crm/talmerei"]: its name, its state in words, and one button [data-cx-open] that opens the
+    // connector's own window [data-ck-veil] (public/app/ui/connector-row.ts, connector-window.ts), where the key is typed and tested
+    const row = page.locator('[data-cx-tile="crm/talmerei"]'),
+      open = page.locator('[data-cx-open="crm/talmerei"]'),
+      win = page.locator("[data-ck-veil]");
+    await expect(row, msg).toHaveAttribute("aria-label", "Your CRM: Not connected");
     // a connector that waits for its key is under "Needs attention"
     await expect(
-      page.locator("section", { has: page.getByRole("heading", { name: "Needs attention" }) }).locator(tile),
+      page.locator("section", { has: page.getByRole("heading", { name: "Needs attention" }) }).locator(row),
       msg
-    ).toHaveCount(1);
-    // a key the CRM refuses: Test says the connector's own reason, and nothing is connected
-    await card.locator("[data-cx-key]").fill("wrong-key-of-J2");
-    await card.locator("[data-cx-test]").click();
-    await expect(card, `${msg} (a refused key says why)`).toContainText(
-      "Not connected: the outside service refused the key or the request."
+    ).toBeVisible();
+    // a key the CRM refuses: the window says the connector's own reason and stays open, and nothing is connected
+    await open.click();
+    await win.locator(".ck-key").fill("wrong-key-of-J2");
+    await win.locator(".ck-test").click();
+    await expect(win, `${msg} (a refused key says why)`).toContainText(
+      "Not connected: the outside service refused the key or the request. Nothing has changed."
     );
-    await expect(row, `${msg} (a refused key connects nothing)`).toHaveCount(0);
+    await expect(row, `${msg} (a refused key connects nothing)`).toHaveAttribute("aria-label", /: Not connected$/);
     const bodies: Promise<string>[] = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));
     });
-    await card.locator("[data-cx-key]").fill(KEY);
-    await card.locator("[data-cx-test]").click();
-    await expect(row, msg).toBeVisible();
-    await expect(page.locator('[data-cx-tile="crm/talmerei"]'), msg).toHaveAttribute("aria-label", /: Connected$/);
-    await row.click();
-    await expect(card, msg).toHaveAttribute("data-state", "connected");
-    await expect(tile, msg).not.toContainText(/waits for its key/i);
-    const shown = (await card.locator("[data-cx-key]").getAttribute("placeholder")) ?? "";
+    await win.locator(".ck-key").fill(KEY);
+    await win.locator(".ck-test").click();
+    await expect(win, `${msg} (the window closes by itself)`).toHaveCount(0);
+    await expect(row, msg).toHaveAttribute("aria-label", /: Connected$/);
+    // opened again, the window shows the last 4 characters of the kept key only
+    await open.click();
+    const shown = `${await win.textContent()} ${await win.locator(".ck-key").getAttribute("placeholder")}`;
     expect(shown.includes("7f3a") && !shown.includes("invented"), msg).toBe(true);
     expect(
       (await Promise.all(bodies)).some(b => b.includes(KEY)),
       msg
     ).toBe(false);
-    // the card's own words; its list of services names every connector of the installation, the example one too
-    const list = (await card.locator("[data-cx-service]").textContent()) ?? "",
-      own = ((await tile.textContent()) ?? "").replace(list, "").toLowerCase();
+    // the row's and the window's own words; the window's list of services names every connector of the installation, the example one too
+    const list = (await win.locator(".ck-services").textContent()) ?? "",
+      own = `${await row.textContent()} ${((await win.textContent()) ?? "").replace(list, "")}`.toLowerCase();
     for (const word of st.productWords) expect(own, msg).not.toContain(word);
+    await page.keyboard.press("Escape");
+    await expect(win, msg).toHaveCount(0);
     await page.reload();
-    await expect(row, msg).toBeVisible();
-    await expect(page.locator('[data-cx-tile="crm/talmerei"]'), msg).toHaveAttribute("aria-label", /: Connected$/);
+    await expect(row, msg).toHaveAttribute("aria-label", /: Connected$/);
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
     const keysText = async () =>
       JSON.stringify(
@@ -438,10 +437,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
     const before = (await dbOf().sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
-    // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.ts copyBlock())
-    const card = page.locator('[data-cx-card="crm/talmerei"]'),
-      row = page.locator('[data-cx-row="crm/talmerei"]');
-    if (!(await card.count())) await row.click();
+    // "Copy now" [data-cx-copy] is under the row of the connected CRM (public/app/ui/screen-connections.ts copyBlock())
+    const card = page.locator('[data-cx-tile="crm/talmerei"]');
     await card.locator("[data-cx-copy]").click();
     // waits for the end: the card says how the last copy ended, and when
     await expect(card.locator("[data-cx-copied]"), msg).toContainText(/the last copy/i, { timeout: 30_000 });

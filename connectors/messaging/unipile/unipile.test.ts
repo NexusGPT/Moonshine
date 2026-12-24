@@ -254,10 +254,12 @@ test("with no address set: listThreads answers no threads, connect.test fails wi
 
 test("connect.test: connected with the right key, failed with a reason (and no key in it) with a wrong typed key", async () => {
   const c = create({ env: env() });
-  assert.deepEqual(await c.connect.test({}), { state: "connected" });
+  const good = await c.connect.test({});
+  assert.equal(good.state, "connected");
+  assert.ok(good.account, "it names the accounts signed in");
   const bad = await c.connect.test({ key: "invented-typed-wrong-9999" });
   assert.equal(bad.state, "failed");
-  assert.ok(bad.reason && !bad.reason.includes("invented-typed-wrong-9999"), bad.reason);
+  assert.match(bad.reason ?? "", /^the access token was refused/);
   assert.equal(double.sendHits(), 0);
 });
 

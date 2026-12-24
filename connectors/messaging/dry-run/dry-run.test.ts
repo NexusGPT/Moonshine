@@ -189,7 +189,7 @@ test("connect.test() needs no key: connected, with a key typed or not", async ()
   const c = await create();
   assert.deepEqual(await c.connect.test({}), { state: "connected" });
   assert.deepEqual(await c.connect.test({ key: "invented-not-a-key" }), { state: "connected" });
-  assert.match(c.label, /dry run/i);
+  assert.match(c.label, /nothing is sent/);
 });
 
 test("two connectors keep their own records; the records are copies", async () => {
@@ -218,7 +218,7 @@ async function render(answer) {
     name: "dry-run",
     state: { state: "not-connected" },
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
@@ -231,11 +231,10 @@ test("the window is under 30 lines, names no route and draws through the kit (no
   assert.doesNotMatch(src, /(^|[^.\w])document\.|innerHTML|fetch\(/);
 });
 
-test("the window says no key is needed and nothing leaves; it shows no key box; the page behind is darkened and blurred", async () => {
+test("the window says nothing is sent; it shows no key box; the page behind is darkened and blurred", async () => {
   const { doc } = await render({ state: "connected" });
   assert.equal(doc.querySelector(".ck-key"), null, "a dry run needs no key");
-  assert.match(el(doc, ".ck-body").textContent, /No key is needed/);
-  assert.match(el(doc, ".ck-body").textContent, /nothing leaves/);
+  assert.match(el(doc, ".ck-body").textContent, /nothing is sent/);
   assert.equal(doc.querySelectorAll(".ck-test").length, 1, "one main button");
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur\(6px\)/);
 });
@@ -253,7 +252,7 @@ test("a failed test answers failed with the reason, shown in words", async () =>
   const { doc, done } = await render({ state: "failed", reason: "an invented reason" });
   el(doc, ".ck-test").click();
   await tick();
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: an invented reason");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: an invented reason.");
   assert.deepEqual(done, [{ result: "failed", reason: "an invented reason" }]);
 });
 

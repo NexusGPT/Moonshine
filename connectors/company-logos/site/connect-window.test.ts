@@ -27,7 +27,7 @@ async function openWindow(answer) {
     name: "site",
     state: { state: "not-connected" },
     brand: {},
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { dom, doc: dom.window.document, calls, done, frame };
 }

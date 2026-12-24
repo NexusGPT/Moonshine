@@ -12,7 +12,6 @@
 
 import { faultOf } from "../../db/database.ts";
 import { baseUrl } from "../../../../connectors/messaging/unipile/lib/config.ts";
-import { switchedOn } from "../../../../connectors/people-search/renidly/lib/client.ts";
 import {
   BASE_VAR as UNIPILE_BASE_VAR,
   DEFAULT_BASE as UNIPILE_DEFAULT_BASE
@@ -66,10 +65,6 @@ export function requestOf(provider: string, key: string, { env = process.env } =
 }
 
 /** One call; never throws. */
-export const SWITCH_OFF =
-  "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested and not kept";
-export const SWITCH_OFF_STORED =
-  "paid calls are off on this server (the paid switch APP_PDL_LIVE is off), so the key was not tested";
 export async function checkKey(
   provider: string,
   key: string,
@@ -83,8 +78,6 @@ export async function checkKey(
   | { ok: false; reason: string; off?: boolean; note?: undefined }
 > {
   const name = NAMES[provider] || provider;
-  if ((provider === "renidly" || provider === "pdl") && !switchedOn())
-    return { ok: false, off: true, reason: `${name}: ${stored ? SWITCH_OFF_STORED : SWITCH_OFF}` };
   let req;
   try {
     req = requestOf(provider, key, { env });

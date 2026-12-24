@@ -15,7 +15,7 @@ import {
   readConnectionHistory,
   signsInItself
 } from "../../usecases/connections/index.ts";
-import { deps } from "./_deps.ts";
+import { deps, envOf } from "./_deps.ts";
 import { requireMember, isoNow } from "./_http.ts";
 
 /** The drawing's short account names (`&a=li|rec|ol`) and the product names. */
@@ -48,7 +48,7 @@ export const routes = [
       return envelope(
         connectionsReadSchema,
         "connections",
-        await readConnections(ctx.db, { memberId: me.member.id, env: deps.env, own })
+        await readConnections(ctx.db, { memberId: me.member.id, env: await envOf(ctx.db), own })
       );
     }
   },
@@ -63,7 +63,7 @@ export const routes = [
       return envelope(
         connectSigninReadSchema,
         "connect-signin",
-        await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: deps.env, own })
+        await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: await envOf(ctx.db), own })
       );
     }
   },
@@ -77,7 +77,7 @@ export const routes = [
       const data = await readConnectionsTeam(ctx.db, {
         memberId: me.member.id,
         teamId: me.team?.id ?? null,
-        env: deps.env,
+        env: await envOf(ctx.db),
         own
       });
       return envelope(connectionsTeamReadSchema, "connections-team", data);

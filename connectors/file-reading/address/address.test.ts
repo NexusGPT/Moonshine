@@ -212,43 +212,45 @@ async function render(answer) {
     name: "address",
     state: { state: "not-connected", last4: "invented9q2w" },
     brand: {},
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
 const settle = () => new Promise(r => setTimeout(r, 20));
 
-test("the Connect window: built from the kit only, it names no route and shows only the last 4 characters of a kept key", async () => {
+test("the Connect window: built from the kit only, it names no route and never shows a kept key", async () => {
   const src = readFileSync(WIN, "utf8");
   assert.doesNotMatch(src, /\/api\//);
   assert.doesNotMatch(src, /document\.|innerHTML|fetch\(/);
   const { doc } = await render({ state: "connected" });
-  assert.equal(el(doc, ".ck-key").getAttribute("type"), "password");
-  assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 9q2w");
+  assert.equal(el(doc, "[data-ck-field=token]").getAttribute("type"), "password");
   assert.ok(!doc.body.innerHTML.includes("invented9q2w"));
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1, "one main button");
-  assert.match(el(doc, ".ck-body").textContent, new RegExp(URL_VAR), "it says where the address comes from");
 });
 
-test("the Connect window answers connected after a test that passes", async () => {
+test("the Connect window sends the address and the token together, and answers connected after a test that passes", async () => {
   const { doc, calls, done } = await render({ state: "connected" });
-  input(doc, ".ck-key").value = "invented-typed-key";
+  input(doc, "[data-ck-field=address]").value = "https://reader.example.com";
+  input(doc, "[data-ck-field=token]").value = "invented-token";
   el(doc, ".ck-test").click();
   await settle();
   assert.deepEqual(calls, [
-    { url: "/api/v3/connections/file-reading/address/test", method: "POST", body: { key: "invented-typed-key" } }
+    {
+      url: "/api/v3/connections/file-reading/address/test",
+      method: "POST",
+      body: { key: "https%3A%2F%2Freader.example.com|invented-token" }
+    }
   ]);
-  assert.equal(el(doc, ".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
-test("the Connect window answers failed with the reason after a test that fails", async () => {
+test("the Connect window says why a test failed, and stays open", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the reader refused the token" });
   el(doc, ".ck-test").click();
   await settle();
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the reader refused the token");
-  assert.deepEqual(done, [{ result: "failed", reason: "the reader refused the token" }]);
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the reader refused the token.");
+  assert.deepEqual(done, []);
 });
 
 test("the Connect window answers closed when it is closed, and answers once", async () => {

@@ -14,7 +14,7 @@
                                      other accounts are never used in its place. Queued, sending, sent and held (the service
                                      sends it once its cause clears) answer "sent"; failed, cancelled and expired are refused.
      listThreads({ since? })       -> the threads, newest first (GET /threads, one page of PAGE); with no key none, and no request.
-     channels()                    -> a network message, an invitation
+     channels()                    -> the network by its name, an invitation
      signInLink({ member, accountId? })  -> { id, url, expiresAt }: POST /accounts/connect-links, named with the member;
                                      accountId signs that account in again. No address of this app is called back.
      readSignInLink({ id })        -> { state, accountId }: GET /accounts/connect-links/{id}
@@ -96,10 +96,10 @@ export const READ_PAGES = 20;
 /* the most a LinkedIn account sends a day at the service (its account answer's daily_limit and message_daily_limit) */
 const MOST = { invitations: 29, messages: 100 };
 /* [id, label] pairs, the dry-run connector's ids: scripts/check-policies.ts (service-names) reads each `label: "..."` of an
-   index.mjs as a service's name, and the page draws a phrase as its neutral words */
+   index.mjs as a service's name. The page calls the network by its label, and draws a phrase as its neutral words */
 export const CHANNELS = Object.freeze(
   [
-    ["network", "a network message"],
+    ["network", "LinkedIn"],
     ["invitation", "an invitation"]
   ].map(([id, label]) => Object.freeze({ id, label }))
 );

@@ -14,7 +14,7 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 - `create()` is handed `key`: the key typed on Connections (it wins), else the environment's `MOONSHINE_KEY_CRM_<NAME>` (upper case, every other sign `_`), else null. A key accepted by `connect.test({ key })` reaches every function below at once (the server calls `create()` again with it) and after a restart (docs/guides/write-a-connector.md).
 - The CRM's address and any other value that is not a secret: `connector_settings.crm.<name>` of the settings file, handed to `create()` as `own`.
-- With no key (or no address), the connector answers from recorded replies in its folder and calls nothing; set `connect.needsKey: false` so the card does not wait for a key. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.ts`).
+- With no key (or no address), the connector answers from recorded replies in its folder and calls nothing; set `connect.needsKey: false` so its row does not wait for a key. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.ts`).
 
 ## The functions
 
@@ -82,14 +82,14 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 
 ## The copy
 
-"Copy now" on the CRM card of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.ts`), so the People page and the client pages read the copy, not your CRM:
+"Copy now" under the CRM row of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.ts`), so the People page and the client pages read the copy, not your CRM:
 
 - it calls `listPeople()`, `listClients()` and `listNeeds({ state: "open" })`, a page at a time, giving back each page's `next` as `after` until `next` is null;
 - people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);
 - a second copy writes the same lines again: nothing is doubled, only the times change;
 - a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
 - a page that throws counts 1 failed for its object and ends that list; the copy goes on with the next object. A copy that read nothing ends "failed" with a plain reason;
-- the card shows, per object, read, written and failed, then the time of the last copy. Stop and start again resume at the cursor of the page reached.
+- the CRM's row on Connections shows, per object, read, written and failed, then the time of the last copy. Stop and start again resume at the cursor of the page reached.
 
 The log lines of the copy carry the object, counts and a code: never a name, an e-mail, a phone or a text of your CRM.
 

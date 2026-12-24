@@ -14,9 +14,7 @@ const { INVENTED, NO_FILE, SECRET_A, fakeDb, startProviders, guardFetch } = FX;
 const guard = guardFetch();
 process.env.APP_RENIDLY_KEY_FILE = NO_FILE("renidly.key");
 process.env.APP_PDL_KEY_FILE = NO_FILE("pdl.key");
-process.env.APP_PDL_LIVE_FILE = NO_FILE("pdl.live");
 process.env.APP_UNIPILE_KEY_FILE = NO_FILE("unipile.key");
-process.env.APP_PDL_LIVE = "1"; // the paid switch on: the key test reaches the stand-in provider of this test only
 process.env.MOONSHINE_SETTINGS = "server/connectors/fixtures/settings.yaml";
 process.env.APP_KEYS_SECRET = SECRET_A;
 const keep = process.env.APP_ADMIN_USERS;
@@ -126,6 +124,12 @@ test("a recruiter's session is refused, whatever the request says about itself",
     headers: forged
   });
   assert.equal(strict.status, 403, "a well-formed write of a recruiter is refused");
+  const paid = await ask("POST", "/api/v3/connections/people-search/fixture/paid", {
+    session: "inv-session-recruiter",
+    body: { on: true },
+    headers: forged
+  });
+  assert.equal(paid.status, 403, "only an administrator turns on what costs money");
 });
 
 test("a caller with no session is refused before anything is read", async () => {

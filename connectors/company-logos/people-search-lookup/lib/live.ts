@@ -1,5 +1,5 @@
-/* The live people-search tool, reached through the shared tool client (connectors/_lib/nexus-client): only when
-   the environment sets MS_LOGOS_LOOKUP_LIVE=1 (index.mjs). Each tool call costs one credit of the account.
+/* The live people-search tool, reached through the shared tool client (connectors/_lib/nexus-client). Each tool call costs
+   one credit of the account.
    No test runs this file's calls: the tests use recorded/replies.json or a stand-in function.
 
    liveTool(env) -> { execute({ action, input }), fetchPicture(url) }

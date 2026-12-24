@@ -13,6 +13,9 @@ import {
 import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 import { MAILS_READ_ROUTE } from "../../../../../connectors/messaging/unipile/lib/constants.ts";
 import { deps } from "../../../routes/connections/_deps.ts";
+import { loadSettings } from "../../../../settings/load.ts";
+import { KEYS_DOC } from "../connector-keys.ts";
+import { seal } from "../../../adapters/providers/store.ts";
 import { signToken, startHourlyTest, hourlyTestJob, CONNECTIONS } from "../index.ts";
 import { startHarness, CONFIGURED, KEY, SECRET } from "./_harness.ts";
 
@@ -160,6 +163,42 @@ describe("api-connections", () => {
       const line = team.lines.find(l => l.memberId === LENA && l.product === "LinkedIn");
       assert.ok(line);
       assert.deepEqual([line.state, line.sample], ["connected", false]);
+    });
+  });
+
+  describe("sign-in with the address and the key typed on Connections, and nothing of Unipile on the server", () => {
+    before(async () => {
+      await h.load("J6");
+      loadSettings().connectors.messaging = "unipile";
+      const APP_KEYS_SECRET = Buffer.alloc(32, 7).toString("base64");
+      deps.env = { APP_KEYS_SECRET, APP_PUBLIC_URL: CONFIGURED.APP_PUBLIC_URL };
+      const id = "messaging/unipile",
+        typed = [CONFIGURED.APP_UNIPILE_DSN, KEY].map(encodeURIComponent).join("|");
+      await h.db.query("insert into app_state (key, value) values ($1, $2::jsonb)", [
+        KEYS_DOC,
+        JSON.stringify({ [id]: { box: seal(Buffer.alloc(32, 7), id, typed) } })
+      ]);
+    });
+    after(() => {
+      loadSettings().connectors.messaging = "dry-run";
+      return h.db.query("delete from app_state where key = $1", [KEYS_DOC]);
+    });
+
+    it("a member signs in, and the callback connects their account", async () => {
+      const r = await h.call("POST", "/api/actions/connect-connection", { body: { product: "LinkedIn" } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const sent = h.double.requests.find(q => q.line === "POST /api/v1/hosted/accounts/link");
+      const back = new URL(sent.body.notify_url);
+      const done = await h.call("POST", back.pathname + back.search, {
+        person: null,
+        body: { status: "CREATION_SUCCESS", account_id: "acc-li-ok", name: LENA }
+      });
+      assert.equal(done.status, 200, JSON.stringify(done.body));
+      const test = await deps.lastSelfTest;
+      assert.ok(test && typeof test === "object" && "kind" in test);
+      assert.equal(test.kind, "test passed");
+      const mine = await h.call("GET", "/api/screens/connect-signin?a=li");
+      assert.equal(mine.body.data.state, "connected");
     });
   });
 

@@ -8,6 +8,7 @@ const Source = z.object({ status: str }).catch({});
 export const Account = z
   .object({
     id: str,
+    name: str,
     type: raw,
     sources: maybe(z.array(Source)),
     connection_params: maybe(z.object({ im: maybe(z.object({ premiumFeatures: maybe(z.array(z.unknown())) })) }))

@@ -240,6 +240,59 @@ test("connect.test: the key given, else the kept one, reads the list of models; 
   assert.ok(t.reason && !t.reason.includes(KEY), t.reason);
 });
 
+test("the address, the model and the key typed on Connections are enough: no environment, the test asks the model itself", async () => {
+  const typed = (model: string, key = "invented-given-5512") =>
+    [s.url, model, key].map(v => encodeURIComponent(v)).join("|");
+  s.calls.length = 0;
+  assert.deepEqual(await create({ env: {} }).connect.test({ key: typed("invented model") }), { state: "connected" });
+  assert.deepEqual(
+    s.calls.map(c => [c.path, c.last4]),
+    [["/chat/completions", "5512"]],
+    "a key can read the list of models and still have no credit for one: the model is asked"
+  );
+  const kept = create({ env: {}, typedKey: () => typed("invented model") });
+  const out = await kept.run(req({ text: "invented" }));
+  assert.equal(out.sample, false);
+  assert.deepEqual(
+    s.calls.map(c => c.body && typeof c.body === "object" && "model" in c.body && c.body.model).slice(-1),
+    ["invented model"]
+  );
+  await kept.run(req({ text: "invented" }, { model: "the step's own" }));
+  assert.match(JSON.stringify(s.calls.at(-1)?.body), /the step's own/);
+});
+
+test("what is typed wins over the environment as a whole: the typed address never gets the environment's key or model", async () => {
+  const other = await startChatStandIn({ port: 0 });
+  try {
+    const key = [other.url, "typed-model", "invented-typed-7731"].map(v => encodeURIComponent(v)).join("|");
+    s.calls.length = 0;
+    await create({ env: envOf(), typedKey: () => key }).run(req({ text: "invented" }));
+    assert.equal(s.calls.length, 0);
+    assert.deepEqual(
+      other.calls.map(c => c.last4),
+      ["7731"]
+    );
+  } finally {
+    await other.close();
+  }
+});
+
+test("a typed address that cannot work is said in words, never with its value", async () => {
+  const say = async (address: string) => {
+    const r = await create({ env: {} }).connect.test({ key: `${encodeURIComponent(address)}|m|k` });
+    return "reason" in r ? (r.reason ?? "") : "";
+  };
+  for (const bad of ["api.example.com", "ftp://api.example.com", "https://noor:secret@api.example.com"]) {
+    assert.match(await say(bad), /address/);
+    assert.ok(!(await say(bad)).includes("example.com"), bad);
+  }
+});
+
+test("it waits for a key only while it has none, its own environment's included", async () => {
+  assert.equal(await create({ env: {} }).connect.needsKey(), true);
+  assert.equal(await create({ env: envOf() }).connect.needsKey(), false);
+});
+
 test("the registry loads it with its environment; every contract test of the kind passes", async () => {
   const l = await loadConnector("ai-steps", "direct", { env: envOf() });
   assert.equal(typeof l.label, "string");

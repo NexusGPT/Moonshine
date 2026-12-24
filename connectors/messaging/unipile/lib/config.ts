@@ -23,6 +23,16 @@ export function configReport(env = process.env) {
   };
 }
 
+/** An address typed on Connections: a host and its port, with nothing after them. */
+export function isAddress(dsn: string) {
+  try {
+    const u = new URL(baseUrl(dsn));
+    return u.pathname === "/" && !u.search && !u.hash && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
 /** The DSN as a base address: `apiXXX.unipile.com:XXX` (the docs' form) gets `https://`; a given scheme is kept. */
 export function baseUrl(dsn: string) {
   const trimmed = dsn.replace(/\/+$/, "");

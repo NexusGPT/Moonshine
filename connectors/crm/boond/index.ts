@@ -2,10 +2,10 @@
    reads of lib/, calling the CRM through a Nexus tool.
 
    It also offers the People page's saved views: views() and viewPeople({ id, after? }) (lib/connector/views.ts).
-   create({ env, now? }) answers the connector (now: the clock of the views, a test's fixed day). From the environment (names only; a value is never logged or answered):
+   create({ env, key?, now? }) answers the connector (now: the clock of the views, a test's fixed day). From the environment (names only; a value is never logged or answered):
      CRM_TOOL_ID, CRM_CREDENTIAL_ID   the Nexus tool and the credential that reach the CRM (lib/nexus/crm-wiring.ts)
      CRM_RELAY_API_KEY (or the file CRM_RELAY_KEY_FILE), CRM_RELAY_BASE_URL   the Nexus key and address, read at call
-                                      time (lib/nexus/tool-client.ts); a key typed on Connections reaches connect.test
+                                      time (lib/nexus/tool-client.ts); a key typed on Connections wins
      CRM_WRITES                       "1" turns the connector's writes on; off by default (lib/connector/guard.ts)
    With both ids set the connector calls the tool ("live"). Without them it answers its hand-written recorded replies
    (lib/connector/recorded/, invented data) and connect.test answers failed, naming the missing variables ("recorded").
@@ -24,7 +24,7 @@ import { listNeeds, getNeed, listPeople, getPerson, listClients } from "./lib/co
 import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.ts";
 import { views, viewPeople } from "./lib/connector/views.ts";
 
-export const LABEL = "CRM (example connector, through a Nexus tool)";
+export const LABEL = "Example CRM, through a Nexus tool";
 const NOT_SET_UP_RE = /not set up/i;
 
 /** execute that notes, for the call it serves, a pace refusal and a missing setting (so the error word is right). */
@@ -43,14 +43,16 @@ function noting(execute: (action: string, input: { [name: string]: unknown }) =>
 
 export default function create({
   env = process.env,
+  key: kept = null,
   now = () => new Date()
 }: {
   env?: { [name: string]: string | undefined };
+  key?: string | null;
   now?: () => Date;
 } = {}) {
   const writes = writesOn(env);
-  const toolFor = (e: { [name: string]: string | undefined }) => crmExecuteFromEnv(e);
-  const { missing, execute: liveExecute } = toolFor(env);
+  const toolFor = (key: string | null) => crmExecuteFromEnv(key ? { ...env, [FIRM_KEY_VAR]: key } : env);
+  const { missing, execute: liveExecute } = toolFor(kept);
   const mode = missing.length ? "recorded" : "live";
   const execute = guardExecute(mode === "live" ? liveExecute : recordedExecute, { writes });
   /** deps of one function call: its own signal. */
@@ -67,7 +69,7 @@ export default function create({
       };
     }
     const typed = typeof key === "string" && key.trim() ? key.trim() : null;
-    const run = typed ? guardExecute(toolFor({ ...env, [FIRM_KEY_VAR]: typed }).execute, { writes: false }) : execute;
+    const run = typed ? guardExecute(toolFor(typed).execute, { writes: false }) : execute;
     const d = deps(run);
     try {
       await callCrm(d, "searchCompanies", { sort: "creationDate", order: "desc", page: 1, maxResults: 1 });
@@ -89,6 +91,7 @@ export default function create({
 
   return {
     label: LABEL,
+    example: true,
     mode,
     writes,
     execute,

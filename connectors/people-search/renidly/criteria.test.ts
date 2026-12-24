@@ -6,7 +6,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE } from "./index.ts";
+import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { renidlyBudget } from "./lib/run.ts";
 import { renidlyPlan } from "./lib/plan.ts";
@@ -22,7 +22,7 @@ import { renidlyPlan } from "./lib/plan.ts";
 const KEY = ["invented", "renidly", "criteria", "k3y", "5512"].join("-");
 const S = await startStandIn();
 after(() => S.stop());
-const ON = { [LIVE_VAR]: "1", [KEY_FILE_VAR]: new URL("./no-such-renidly-key-file", import.meta.url).pathname };
+const ON = { [KEY_FILE_VAR]: new URL("./no-such-renidly-key-file", import.meta.url).pathname };
 const live = (extra = {}) => create({ settings: {}, env: { [KEY_VAR]: KEY, [BASE_VAR]: S.base, ...ON, ...extra } });
 
 /* the recorded invented people, each made a row with its own id and handle and the words the test needs */
@@ -180,13 +180,8 @@ test("a page that keeps somebody ends with that call; the next page goes on with
   );
 });
 
-test("the paid switch and the key are search()'s: off or without a key nothing is asked; a page not reached and a criteria set with nothing to search are refused", async () => {
+test("the key is search()'s: without one nothing is asked; a page not reached and a criteria set with nothing to search are refused", async () => {
   S.calls.length = 0;
-  const off = await live({ [LIVE_VAR]: "0" });
-  await assert.rejects(off.searchCriteria({ criteria: criteria() }), {
-    code: "not-connected",
-    message: /APP_RENIDLY_LIVE/
-  });
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
   await assert.rejects(none.searchCriteria({ criteria: criteria() }), { code: "not-connected" });
   assert.equal(S.calls.length, 0);

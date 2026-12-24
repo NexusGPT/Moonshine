@@ -175,7 +175,7 @@ const one = (id: string) => {
 };
 
 const connector = {
-  label: "Sample people search (invented people)",
+  label: "Sample people search",
   sample: true,
   /* invented people, no outside account: nothing for a person to connect (the Connections card says connected) */
   noAccount: true,

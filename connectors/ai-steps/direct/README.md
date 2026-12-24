@@ -5,12 +5,16 @@ provider, or a model server on your own machine, that answers that interface can
 
 ## Set it
 
-In the server's environment (never in the settings file, never in this folder):
+On the Connections screen, an administrator types the address, the model and the key; Connect asks the model one word
+before anything is kept. The three are kept sealed together, and win over the variables
+below. A step that names its own model in the settings file keeps it: take that line out when you change provider.
+
+Or in the server's environment (never in the settings file, never in this folder):
 
 | Variable | What it holds |
 |---|---|
 | `MOONSHINE_AI_DIRECT_ADDRESS` | the address before `/chat/completions`, http:// or https:// |
-| `MOONSHINE_AI_DIRECT_KEY` | the key; a key typed on Connections wins over it |
+| `MOONSHINE_AI_DIRECT_KEY` | the key |
 | `MOONSHINE_AI_DIRECT_MODEL` | the model of a step that names none |
 
 In `moonshine.settings.yaml`: `ai-steps: direct` under `connectors:` for every step, or `runner: direct` for one step

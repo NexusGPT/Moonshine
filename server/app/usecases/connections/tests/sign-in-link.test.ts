@@ -16,6 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ConnectorError } from "../../../../connectors/errors.ts";
 import { requestSignIn, apiErrorOf, readConnectSignin, signsInItself } from "../index.ts";
+import { SIGN_IN_VARS } from "../constants.ts";
 import { PENDING_KEY } from "../request-sign-in.ts";
 import { runMessagingEvents } from "../../../schedule/messaging-events.ts";
 
@@ -335,6 +336,11 @@ test("one button for both: the member's own row shows when the connector signs i
   assert.deepEqual([asked[0][2], d.state, d.kind], [true, "connected", "reconnect"]);
   await readConnectSignin(db, { memberId: "member-lena", product: "LinkedIn", env: {} });
   assert.equal(asked[1][2], false, "without its own sign-in, only sample rows show until Unipile is set");
+  /* ready: Connect would open a sign-in page; the page draws no card without it */
+  const ready = async (given: { own?: boolean; env?: NodeJS.Dict<string> }) =>
+    (await readConnectSignin(db, { memberId: "member-lena", product: "LinkedIn", env: {}, ...given })).ready;
+  const typed = Object.fromEntries(SIGN_IN_VARS.map(name => [name, "invented"]));
+  assert.deepEqual([await ready({ own: true }), await ready({}), await ready({ env: typed })], [true, false, true]);
   assert.deepEqual(
     [signsInItself(connector([])), signsInItself({ send: async () => ({}) }), signsInItself(null)],
     [true, false, false]

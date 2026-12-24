@@ -26,7 +26,6 @@ const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
-const STOPPED_CARD = '[data-cx-card][data-state="stopped"] [role="alert"]';
 const STOP = "invented: the account stopped";
 const made: string[] = [];
 let browser: Browser | null = null,
@@ -214,23 +213,24 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
 
     const lp = await connections(lena);
-    await lp.waitForSelector(STOPPED_CARD, { timeout: 10_000 });
-    assert.match(await lp.textContent(STOPPED_CARD), /stopped/i, "Lena's screen: the line of her stopped account");
-    assert.equal((await lp.locator("[data-cx-repair]").count()) > 0, true, "Lena's screen: Repair");
+    const stopped = '[data-cx-tile^="messaging/"][aria-label$=": Stopped"]';
+    await lp.waitForSelector(stopped, { timeout: 10_000 });
+    assert.match(await lp.textContent(stopped), /On hold: messages, replies/, "Lena's screen: what waits");
+    assert.match(await lp.textContent('[data-cx-open^="messaging/"]'), /Reconnect/, "Lena's screen: the way back");
     await shot(lp, "connections-lena-stopped-1440.png");
 
     const seen: Promise<string>[] = [];
     const op = await connections(omar, seen);
     await op.waitForTimeout(800);
-    assert.equal(await op.locator(STOPPED_CARD).count(), 0, "Omar's screen: no stop line");
+    assert.equal(await op.locator(stopped).count(), 0, "Omar's screen: no stop");
     assert.equal(
-      await op.locator('[data-cx-card]:is([data-state="stopped"], [data-state="failed"])').count(),
+      await op.locator('[data-cx-tile]:is([data-state="stopped"], [data-state="failed"])').count(),
       0,
-      "Omar's screen: no stopped card"
+      "Omar's screen: no red state"
     );
     assert.ok(!/Stopped/.test(await op.textContent("#view")), "Omar's screen: the word Stopped nowhere");
     const tile = await op.getAttribute('[data-cx-tile^="messaging/"]', "aria-label");
-    assert.match(tile, /Not connected/, "Omar's messaging tile: not connected");
+    assert.match(tile, /Not connected/, "Omar's messaging row: not connected");
     const doc = await op.evaluate(() => JSON.stringify(window.moonshine.AppStore.get("x.connections", () => null, 1)));
     assert.ok(!doc.includes("down") && !doc.includes(STOP), "Omar's own document holds no stop");
     const bodies = await Promise.all(seen);

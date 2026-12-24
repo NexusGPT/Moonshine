@@ -96,7 +96,7 @@ export type JobPerson = Partial<
 };
 export type FoundDoc = { [person: string]: { person?: JobPerson } };
 export type PeoplePageDoc = { added?: JobPerson[]; removed?: { [person: string]: unknown } };
-export type JobNeed = Partial<Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText" | "closes">>;
+export type JobNeed = Partial<Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText" | "closes" | "seed">>;
 export type TeamDoc = { rules?: { lim?: { [channel: string]: number } } };
 
 /* ---------- x.searches ---------- */

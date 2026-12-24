@@ -16,8 +16,7 @@ const connector = () =>
     env: {
       APP_PRISM_BASE: "http://127.0.0.1:9",
       APP_PRISM_KEY_FILE: "/nonexistent/key",
-      APP_PRISM_API_KEY: "invented",
-      APP_PRISM_LIVE: "1"
+      APP_PRISM_API_KEY: "invented"
     }
   });
 const ID = ["00000000", "0000", "4000", "9000", "000000000001"].join("-");

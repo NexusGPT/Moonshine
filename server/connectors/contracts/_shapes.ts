@@ -34,7 +34,14 @@ export type AnyConnector = {
   sample?: boolean;
   off?: boolean;
   noAccount?: boolean;
-  connect: { test: (input: ConnectTestInput) => Promise<ConnectTestOutput>; needsKey?: () => Promise<boolean> };
+  /** shows how a connector is written: listed after the services a firm may really use */
+  example?: boolean;
+  /** drawn on Connections and in the list of services; without one, its first letter is */
+  logo?: WindowLogo;
+  connect: {
+    test: (input: ConnectTestInput) => Promise<ConnectTestOutput>;
+    needsKey?: boolean | (() => Promise<boolean>);
+  };
 };
 
 /** The connector of a contract C: its required functions, and the optional ones it has. */
@@ -43,24 +50,79 @@ export type ConnectorOf<C extends { functions: Record<string, FunctionSpec> }> =
 } & { [K in keyof C["functions"] as C["functions"][K]["required"] extends true ? never : K]?: Call<C["functions"][K]> };
 
 /** What a connector's own server functions answer its window: a state, a link, or the route's refusal. */
-export type WindowAnswer = { state: string; reason?: string; url?: string; error?: { message?: string } };
+export type WindowAnswer = {
+  state: string;
+  reason?: string;
+  /** whose account answered, after a test; null when the service answers and nobody is signed in there */
+  account?: string | null;
+  url?: string;
+  /** the address a test e-mail went to */
+  to?: string;
+  on?: boolean;
+  locked?: boolean;
+  error?: { message?: string };
+};
 /** The Connect kit (public/app/_kit/connect-kit.js) as a window uses it. */
+export type WindowField = {
+  name: string;
+  label: string;
+  type: "text" | "url" | "email" | "number" | "secret";
+  placeholder?: string;
+  /** what the box holds when the window opens */
+  value?: string;
+  optional?: boolean;
+  /** drawn on the line of the box before it */
+  beside?: boolean;
+  help?: WindowHelp;
+};
+/** "Where do I find this?": what to do on the service's own page, and its address. With action, the words and a button to that
+    page stand above the box, for what a person has to do first. */
+export type WindowHelp = { words: string; url?: string; action?: string };
+/** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
+export type WindowLogo = { box: string; paths?: string[][]; line?: string };
 export type WindowKit = {
   frame: (given: { title: string; brand?: { colour?: string }; onClose?: () => void }) => {
     el: HTMLElement;
     body: HTMLElement;
     close: () => void;
   };
-  keyBox: (given: { label: string; last4?: string }) => { el: HTMLElement; value: () => string };
+  keyBox: (given: { label: string; last4?: string; help?: WindowHelp }) => { el: HTMLElement; value: () => string };
+  fields: (
+    list: WindowField[],
+    given?: { last4?: string; fresh?: boolean }
+  ) => {
+    el: HTMLElement;
+    focus: () => void;
+    values: () => Record<string, string>;
+    typed: () => boolean;
+    missing: () => string | null;
+  };
+  pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
-  stateLine: (state?: string, words?: string) => { el: HTMLElement; set: (state: string, words?: string) => void };
+  stateLine: (
+    state?: string,
+    words?: string
+  ) => { el: HTMLElement; set: (state: string, words?: string) => void; say: (words: string, good?: boolean) => void };
+  cost: (text: string) => { el: HTMLElement };
+  pick: <O extends { label: string; logo: WindowLogo }>(
+    question: string,
+    options: O[],
+    onPick: (o: O) => void
+  ) => { el: HTMLElement };
+  action: (text: string, onPress: () => unknown, leads?: boolean) => { el: HTMLElement };
+  row: (...els: HTMLElement[]) => { el: HTMLElement };
+  good: (text: string) => { el: HTMLElement };
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: { state?: string; last4?: string };
+  state: { state?: string; last4?: string; reason?: string; account?: string };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
-  done: (answer: { result: "connected" | "closed" } | { result: "failed"; reason: string }) => void;
+  /** false for a member, who tests what an administrator set up */
+  mayType?: boolean;
+  /** set up already, here or on the server: it can be tested as it is */
+  kept?: boolean;
+  done: (answer: { result: "connected" } | { result: "closed" } | { result: "failed"; reason: string }) => void;
 };
 /** The default export of a connector's connect-window.js. */
 export type Mount = (kit: WindowKit, ctx: WindowCtx) => { el: HTMLElement; body: HTMLElement; close: () => void };
@@ -95,10 +157,11 @@ export type Given = {
   typedKey?: (() => string) | null;
 };
 
-/* Every connector answers its Connect window's Test through connect.test({ key? }). */
+/* Every connector answers its Connect window's Test through connect.test({ key? }). account: whose account answered, in words the
+   Connections row shows ("Connected as noor@example.com"); never a key. */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();
 export const connectTestOutput = z.union([
-  z.object({ state: z.literal("connected") }).strict(),
+  z.object({ state: z.literal("connected"), account: z.string().min(1).max(120).nullable().optional() }).strict(),
   z.object({ state: z.literal("failed"), reason: z.string().min(1) }).strict()
 ]);
 export type ConnectTestInput = z.infer<typeof connectTestInput>;

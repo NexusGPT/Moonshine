@@ -1,28 +1,27 @@
 /* The company-logos connector "people-search-lookup": a company's logo is the picture of its page in the
    people-search tool (lib/lookup.ts). Contract: server/connectors/contracts/company-logos.ts.
 
-   create({ settings?, env, execute?, fetchPicture? }) -> { label, connect: { test }, find }
+   create({ settings?, env, key?, execute?, fetchPicture? }) -> { label, connect: { test }, find }
      The tool:  execute given (tests: a stand-in) -> that function;
-                else env.MS_LOGOS_LOOKUP_LIVE === "1" -> the live tool (lib/live.ts; its key and ids come from the
-                environment, never from this folder);
                 else, loaded with no settings (the kind's contract tests), the recorded invented replies
                 (recorded/replies.json): nothing leaves this machine, and `via` says the answer is a recorded one;
-                else (the server loads it with its settings and the switch is off) find() throws the typed
-                not-connected error that says how to switch it on, and nothing is asked.
+                else the live tool (lib/live.ts) with the key typed on Connections or the environment's, the ids from the
+                environment. A connected key means it runs; with none, find() throws not-connected and asks nothing.
      connect.test({ key? })  recorded: failed, with the reason in words (no call). Live: ONE lookup of an invented name
-                (one credit); a typed key wins over the environment's (server/connectors/keys.ts).
+                (one credit).
      find({ company, site? })  -> { picture: { type, base64 } | null, via }. `site` is not read: the site's icon is the
                 connector "site" of this kind. */
 
+import { refuseWhenOff } from "../../_lib/paid-switch.ts";
 import { findLogo, callTool, ACTIONS } from "./lib/lookup.ts";
 import { recordedTool } from "./lib/recorded.ts";
 import { liveTool } from "./lib/live.ts";
 import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
+import { KEY_VAR } from "../../_lib/nexus-client/config.ts";
 
 export const LABEL = "Company pages";
-export const LIVE_VAR = "MS_LOGOS_LOOKUP_LIVE";
-export const SWITCH_OFF = `the paid switch of this logo lookup is off on this server: set ${LIVE_VAR} to 1 to let it spend credits; nothing was asked`;
+export const NO_KEY = `no key of the tool: type it on Connections, or set ${KEY_VAR} on the server`;
 export const RECORDED_REASON = "no live tool is set on this server: logos come from the recorded invented replies";
 const TEST_QUERY = "Brivane";
 const REASON: { [code: string]: string } = {
@@ -34,22 +33,22 @@ const REASON: { [code: string]: string } = {
 export default function create({
   settings = null,
   env = process.env,
+  key: kept = null,
   execute,
   fetchPicture
 }: import("../../../server/connectors/contracts/_shapes.ts").Given & {
   execute?: import("./lib/lookup.ts").Execute;
   fetchPicture?: (url: string) => Promise<Buffer | null>;
 } = {}) {
-  const live = typeof execute === "function" || env?.[LIVE_VAR] === "1";
-  /* the server loads every connector with its settings: there, a switch that is off answers not-connected, never the recorded replies */
-  const off = !live && settings != null;
-  const toolOf = (e = env) =>
-    typeof execute === "function"
-      ? { execute, fetchPicture: fetchPicture ?? (async () => null) }
-      : live
-        ? liveTool(e)
-        : recordedTool();
-  const tool = toolOf();
+  const live = typeof execute === "function" || settings != null;
+  const toolOf = (typed: string | null = kept) => {
+    if (typeof execute === "function") return { execute, fetchPicture: fetchPicture ?? (async () => null) };
+    if (!live) return recordedTool();
+    refuseWhenOff(env, "MS_LOGOS_LOOKUP_LIVE");
+    const { key } = keyFor({ typed, env: env[KEY_VAR] });
+    if (!key) throw new ConnectorError("not-connected", NO_KEY);
+    return liveTool({ ...env, [KEY_VAR]: key });
+  };
   return {
     label: LABEL,
     connect: {
@@ -59,14 +58,12 @@ export default function create({
         key?: string;
       } = {}): Promise<{ state: "connected" } | { state: "failed"; reason: string }> {
         if (!live) return { state: "failed", reason: RECORDED_REASON };
-        const k = keyFor({ typed: key, env: env?.NEXUS_API_KEY });
-        const t =
-          k.source === "connections" && typeof execute !== "function" ? toolOf({ ...env, NEXUS_API_KEY: k.key }) : tool;
         try {
-          await callTool(t.execute, ACTIONS.lookup, { query: TEST_QUERY });
+          await callTool(toolOf(key).execute, ACTIONS.lookup, { query: TEST_QUERY });
           return { state: "connected" };
         } catch (e) {
           const code = codeOf(e);
+          if (code === "not-connected") return { state: "failed", reason: NO_KEY };
           return {
             state: "failed",
             reason: (typeof code === "string" ? REASON[code] : undefined) ?? REASON.unavailable
@@ -77,8 +74,7 @@ export default function create({
     async find(input: { company?: unknown; site?: unknown } | null | undefined) {
       const company = typeof input?.company === "string" ? input.company.trim() : "";
       if (!company) throw new ConnectorError("invalid");
-      if (off) throw new ConnectorError("not-connected", SWITCH_OFF);
-      const out = await findLogo({ company }, tool);
+      const out = await findLogo({ company }, toolOf());
       return live ? out : { ...out, via: `${out.via} (recorded invented replies)` };
     }
   };

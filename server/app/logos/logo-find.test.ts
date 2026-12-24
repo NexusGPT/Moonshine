@@ -83,7 +83,7 @@ test('with the default settings the logo search goes through the free connector 
     marks.map(m => m.why),
     ["no-picture", "no-picture", "no-picture"]
   );
-  /* the paid lookup chosen, its switch off (MS_LOGOS_LOOKUP_LIVE not 1): the connector answers its recorded invented replies,
+  /* the paid lookup loaded with no settings: the connector answers its recorded invented replies,
      nothing leaves this machine (the fetch above throws on any outside address), and the core keeps what it says */
   await db.query("delete from app_state");
   const lookup = createLookup({ env: {} });

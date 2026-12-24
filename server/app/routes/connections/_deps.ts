@@ -5,6 +5,8 @@ import * as unipile from "../../../../connectors/messaging/unipile/lib/index.ts"
 import { publish } from "../../stream/index.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
+import { withTyped } from "../../usecases/connections/config.ts";
+import type { Database } from "../../db/database.ts";
 
 export const deps: {
   unipile: typeof unipile;
@@ -24,4 +26,6 @@ export const deps: {
   lastSelfTest: null
 };
 
+/** The environment the members' own accounts are read with (usecases/connections/config.ts withTyped). */
+export const envOf = (db: Database) => withTyped(db, deps.env);
 export const ports = () => ({ unipile: deps.unipile, publish: deps.publish, messaging: deps.messaging });

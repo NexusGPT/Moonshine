@@ -224,10 +224,13 @@ function replayFetch(file: string): Send {
 
 export function createClient({
   env = process.env,
+  key: typed = null,
   fetch = null,
   timeoutMs = TIMEOUT_MS
 }: {
   env?: Env;
+  /** the key typed on Connections: it wins over the environment's */
+  key?: string | null;
   fetch?: Send | null;
   timeoutMs?: number;
 } = {}) {
@@ -240,9 +243,24 @@ export function createClient({
   const fetcher = () =>
     recorded() ? replayFetch(recorded()) : (fetch ?? ((u: string, o: Parameters<Send>[1]) => globalThis.fetch(u, o)));
 
+  /** What a typed key opens: a public key alone, a secret key with the server's product. */
+  function credentialsOf(k: string): Creds {
+    if (k.startsWith("pk_v1_")) return { kind: "public", bearer: k, secrets: [k] };
+    if (!k.startsWith("sk_v1_"))
+      return { reason: "this is not a key of the service: a public key starts pk_v1_, a secret key sk_v1_" };
+    const product = String(env.APP_AUTOCOMPLETE_PRODUCT_ID || "").trim();
+    if (!product)
+      return {
+        reason:
+          "a secret key needs the product: set APP_AUTOCOMPLETE_PRODUCT_ID on the server, or type the public key (pk_v1_...)"
+      };
+    return { kind: "secret", key: k, product, secrets: [k] };
+  }
+
   /** { kind: "public" | "secret" | "recorded", ... } or { reason } when the service is not set up on this server. */
   async function credentials(): Promise<Creds> {
     if (recorded()) return { kind: "recorded", bearer: "recorded", secrets: [] };
+    if (typed) return credentialsOf(typed);
     let pub = await readTrim(fileSetting(env, PUB_VAR, ""));
     if (!pub) pub = String(env.APP_AUTOCOMPLETE_PUBLIC_KEY || "").trim();
     if (pub.startsWith("pk_v1_")) return { kind: "public", bearer: pub, secrets: [pub] };
@@ -391,26 +409,10 @@ export function createClient({
     },
 
     /* A typed key (the Connections screen) is tried as it is; else the key of this server. */
-    async test(typed: unknown) {
-      const k = typeof typed === "string" ? typed.trim() : "";
-      let c: Creds;
-      if (k.startsWith("pk_v1_")) c = { kind: "public", bearer: k, secrets: [k] };
-      else if (k.startsWith("sk_v1_")) {
-        const product = String(env.APP_AUTOCOMPLETE_PRODUCT_ID || "").trim();
-        if (!product)
-          return {
-            state: "failed",
-            reason:
-              "a secret key needs the product: set APP_AUTOCOMPLETE_PRODUCT_ID on the server, or type the public key (pk_v1_...)"
-          };
-        c = { kind: "secret", key: k, product, secrets: [k] };
-        token = null;
-      } else if (k)
-        return {
-          state: "failed",
-          reason: "this is not a key of the service: a public key starts pk_v1_, a secret key sk_v1_"
-        };
-      else c = await credentials();
+    async test(tried: unknown) {
+      const k = typeof tried === "string" ? tried.trim() : "";
+      const c = k ? credentialsOf(k) : await credentials();
+      if (k) token = null;
       if ("reason" in c) return { state: "failed", reason: c.reason };
       try {
         await ask(c, { raw_query: "test" }, { session_id: randomUUID() });

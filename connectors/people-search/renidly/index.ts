@@ -1,8 +1,7 @@
 /* The renidly people-search connector (kind people-search: server/connectors/contracts/people-search.ts, guide
    docs/connectors/people-search.md). create({ settings, env, db }) answers the connector object.
 
-   The paid switch: APP_RENIDLY_LIVE, read at each call. "1" lets search() and getProfile() call the provider; any other value
-   (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
+   A key is all it needs; its Connect window says what a search costs.
    The key: one typed on the Connections screen (kept by the server, read through the core's key store when a database is
    given) wins over the server's setting: the file named by APP_RENIDLY_KEY_FILE (default ~/.app-secrets/renidly.key, the key
    alone, the file the Connections screen reads too), else APP_RENIDLY_API_KEY (keyFor of server/connectors/keys.ts). It goes in a request
@@ -20,15 +19,17 @@
    far standing for the run's max. One page is the calls in order until one keeps somebody (so it holds at most PAGE people and
    no rest of a provider page is left over), or until every query is read or the budget is spent (next null). The state of each
    criteria after each page is kept in memory (MEMO_MAX searches) so page n+1 goes on where page n stopped; page n+1 before page n is
-   refused. notSearched is the plan's; filtered the rows of this page the after-checks left out. Same paid switch and key as search().
+   refused. notSearched is the plan's; filtered the rows of this page the after-checks left out. Same key as search().
 
    What a raw record keeps: the contract's person only (lib/connector/person.ts, an allow-list); the private part
    (gender, birth date, age) and every picture address are dropped before anything is answered or stored. */
 
+import { refuseWhenOff } from "../../_lib/paid-switch.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { isRecord } from "../../_lib/outside.ts";
+import { typedNow } from "../../_lib/typed-now.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { renidlyGet } from "./lib/connector/call.ts";
@@ -42,8 +43,6 @@ import { mapSearchRow } from "./lib/map.ts";
 
 export const KEY_VAR = "APP_RENIDLY_API_KEY";
 export const KEY_FILE_VAR = "APP_RENIDLY_KEY_FILE";
-export const LIVE_VAR = "APP_RENIDLY_LIVE";
-export const SWITCH_OFF = `the paid switch of this people search is off on this server: set ${LIVE_VAR} to 1 to let a search spend credits; no request was sent`;
 export const BASE_VAR = "APP_RENIDLY_BASE";
 export const BASE = "https://renidly.com/api/data/v1";
 /** People a call: the provider's own most. */
@@ -69,28 +68,32 @@ export function settingKey(env: Record<string, string | undefined>) {
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 
-/** The key typed on the Connections screen, from the core's key store; "" when none or no database. */
-async function typedKey(db?: import("../../../server/app/db/database.ts").Database | null) {
-  if (!db) return "";
+/** The key typed in the Connect window, else one an older version of Connections kept (adapters/providers/store.ts); "" when none. */
+async function typedKeyNow(given: import("../../../server/connectors/contracts/_shapes.ts").Given) {
+  const typed = await typedNow(given, "people-search", "renidly");
+  if (typed || !given.db) return typed;
   const { providerKey } = await import("../../../server/app/adapters/providers/store.ts");
-  const k = await providerKey("renidly", async () => "", db);
+  const k = await providerKey("renidly", async () => "", given.db);
   return k.from === "typed" && !k.error ? k.key : "";
 }
 
 export default async function create({
   settings = null,
   env = process.env,
-  db = null
+  db = null,
+  typedKey = null
 }: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   const fetch = recorded ? replayFetch(base) : undefined;
   const keyNow = async () =>
-    recorded ? "recorded-replies" : keyFor({ typed: await typedKey(db), env: settingKey(env) }).key;
-  /* the recorded replies cost nothing: the switch guards the provider only */
-  const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
-  const get = async (route: string, query: Record<string, string | number | boolean>, key?: string | null) =>
-    renidlyGet({ base, key: key ?? (await keyNow()), route, query, fetch });
+    recorded
+      ? "recorded-replies"
+      : keyFor({ typed: await typedKeyNow({ db, typedKey, env }), env: settingKey(env) }).key;
+  const get = async (route: string, query: Record<string, string | number | boolean>, key?: string | null) => {
+    if (!recorded) refuseWhenOff(env, "APP_RENIDLY_LIVE");
+    return renidlyGet({ base, key: key ?? (await keyNow()), route, query, fetch });
+  };
   /* the cursor of each page after the first, by query: the provider pages by cursor, the contract by number */
   const cursors: Map<string, string> = new Map();
 
@@ -127,7 +130,6 @@ export default async function create({
     }
   };
   async function searchCriteria({ criteria, page = 1 }: CriteriaInput) {
-    if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
     if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
       throw new ConnectorError("invalid", "page is a whole number from 1");
     const at = JSON.stringify(criteria ?? null);
@@ -206,7 +208,6 @@ export default async function create({
       }
     },
     async search({ sections = {}, keywords, page = 1 }) {
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
         throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
       const queries = queriesOf({ sections, keywords });
@@ -230,7 +231,6 @@ export default async function create({
     searchCriteria,
     async getProfile({ id }) {
       if (typeof id !== "string" || !id.trim()) throw new ConnectorError("invalid", "an id is needed");
-      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = await get("/people/profile", { id: id.trim() });
       if (!isRecord(r.data)) throw new ConnectorError("not-found");
       return toPerson(r.data);

@@ -17,6 +17,7 @@ export default function mount(kit, ctx) {
     if (r.state === "connected") ctx.done({ result: "connected" });
     else ctx.done({ result: "failed", reason: r.reason || "the test failed" });
   });
-  frame.body.append(key.el, test.el, line.el);
+  const cost = kit.cost("Each company looked up costs up to 3 credits of the account, and each test 1.");
+  frame.body.append(key.el, cost.el, test.el, line.el);
   return frame;
 }

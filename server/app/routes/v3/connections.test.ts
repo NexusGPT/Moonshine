@@ -15,8 +15,6 @@ process.env.APP_RENIDLY_KEY_FILE = NO_FILE("renidly.key");
 process.env.APP_RENIDLY_API_KEY = INVENTED.renidlySetting;
 process.env.APP_PDL_KEY_FILE = NO_FILE("pdl.key");
 delete process.env.APP_PDL_KEY;
-process.env.APP_PDL_LIVE = "1";
-process.env.APP_PDL_LIVE_FILE = NO_FILE("pdl.live");
 process.env.APP_UNIPILE_KEY_FILE = NO_FILE("unipile.key");
 delete process.env.APP_UNIPILE_KEY;
 delete process.env.APP_UNIPILE_API_KEY;
@@ -65,14 +63,15 @@ async function ask(
   base: string,
   method: string,
   p: string,
-  { user = ADMIN, body }: { user?: string; body?: unknown } = {}
+  { user = ADMIN, body, headers = {} }: { user?: string; body?: unknown; headers?: Record<string, string> } = {}
 ) {
   const r = await fetch(base + p, {
     method,
     headers: {
       "x-vibe-auth-via": "session",
       "x-vibe-user-id": user,
-      ...(body ? { "content-type": "application/json" } : {})
+      ...(body ? { "content-type": "application/json" } : {}),
+      ...headers
     },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -101,7 +100,6 @@ beforeEach(() => {
   lines.length = 0;
   process.env.APP_KEYS_SECRET = SECRET_A;
   process.env.APP_ADMIN_USERS = ADMIN;
-  process.env.APP_PDL_LIVE = "1";
   process.env.APP_UNIPILE_DSN = P.unipileDsn;
 });
 const noKeyIn = t => {
@@ -321,24 +319,14 @@ test("round 2 F1: a key test answered by a redirect is not followed: the provide
   assert.equal(db.rows.get(STORE_KEY), undefined, "nothing kept");
 });
 
-test("round 2 F2: with the paid switch off the key test of renidly and People Data Labs makes no call; the list says what a search and a test cost", async () => {
-  delete process.env.APP_PDL_LIVE;
+test("a key of a paid search is tested and kept with no other setting on the server; the list says what a search and a test cost", async () => {
   const db = fakeDb(),
     base = await serve(db);
-  for (const p of ["renidly", "pdl"]) {
+  for (const p of ["renidly", "pdl", "unipile"]) {
     const r = await ask(base, "PUT", `/api/v3/connections/${p}/key`, { body: { key: INVENTED[p] } });
-    assert.equal(r.status, 422, r.text);
-    assert.match(r.body.error.message, /paid calls are off on this server/);
+    assert.equal(r.status, 200, r.text);
   }
-  const t = await ask(base, "POST", "/api/v3/connections/renidly/test");
-  assert.equal(t.body.works, false);
-  assert.match(t.body.reason, /paid calls are off on this server/);
-  assert.equal(P.calls.length, 0, "no call while the switch is off");
-  assert.equal(
-    (await ask(base, "PUT", "/api/v3/connections/unipile/key", { body: { key: INVENTED.unipile } })).status,
-    200,
-    "Unipile is not a paid search"
-  );
+  assert.equal(P.calls.length, 3, "one call per key test");
   const l = await ask(base, "GET", "/api/v3/connections");
   for (const p of l.body.providers) {
     assert.equal(typeof p.cost, "string", p.id + " cost");
@@ -402,20 +390,6 @@ test("round 3 G3: on a server whose secret cannot open the row, the list does no
   noKeyIn(l.text);
 });
 
-test("round 3 G4: with paid calls off, the test of a stored key answers not tested, never not kept", async () => {
-  const db = fakeDb(),
-    base = await serve(db);
-  assert.equal((await ask(base, "PUT", "/api/v3/connections/pdl/key", { body: { key: INVENTED.pdl } })).status, 200);
-  delete process.env.APP_PDL_LIVE;
-  const before = P.calls.length;
-  const t = await ask(base, "POST", "/api/v3/connections/pdl/test");
-  assert.equal(t.status, 200, t.text);
-  assert.equal(t.body.works, false);
-  assert.match(t.body.reason, /not tested/);
-  assert.doesNotMatch(t.body.reason, /not kept/);
-  assert.equal(P.calls.length, before, "no call");
-});
-
 const boxOf = (secret, p, key) => ({
   box: sealForTest(secret, p, key),
   last4: key.slice(-4),
@@ -423,7 +397,7 @@ const boxOf = (secret, p, key) => ({
   at: "2026-12-07T21:00:00.000Z"
 });
 
-test("round 4 H2: with paid calls on, a failed test of a stored key says it did not work and stays stored, never 'not kept'", async () => {
+test("round 4 H2: a failed test of a stored key says it did not work and stays stored, never 'not kept'", async () => {
   const db = fakeDb(
     new Map([
       [
@@ -726,7 +700,7 @@ test("cards C3: a key typed in the window and tested is kept sealed; the answer 
   }
 });
 
-test("cards C4: a key the connector refuses is not kept; the answer and the card say failed with the reason", async () => {
+test("cards C4: a key the connector refuses is not kept: the answer says why, and the card stays as it was", async () => {
   delete process.env[ENV_CRM];
   const db = fakeDb(),
     base = await serve(db);
@@ -735,7 +709,28 @@ test("cards C4: a key the connector refuses is not kept; the answer and the card
   assert.deepEqual([t.body.state, t.body.reason], ["failed", "the key was refused"]);
   assert.equal(db.rows.get(CONNECTOR_KEYS)?.["crm/fixture"]?.box, undefined, "nothing kept");
   const crm = cardsOf(await ask(base, "GET", "/api/v3/connections")).crm;
-  assert.deepEqual([crm.state, crm.reason], ["failed", "the key was refused"]);
+  assert.deepEqual([crm.state, crm.reason], ["waits for its key", undefined]);
+});
+
+test("cards C4b: only an administrator tests a service that is not in use; sign-in, scheduled jobs and an unknown name answer 404", async () => {
+  const base = await serve(fakeDb());
+  assert.equal((await call(base, "crm", "folio", "test", { user: MEMBER })).status, 403);
+  for (const [kind, name] of [
+    ["sign-in", "local"],
+    ["scheduled-jobs", "caller"],
+    ["crm", "nobody"]
+  ])
+    assert.equal((await call(base, kind, name, "test")).status, 404, `${kind}/${name}`);
+  assert.equal((await call(base, "crm", "folio", "link")).status, 403, "it has no such function");
+  assert.equal((await call(base, "messaging", "unipile", "link", { user: MEMBER })).status, 403);
+  const link = await call(base, "messaging", "unipile", "link");
+  assert.match(
+    link.body.error.message,
+    /set APP_UNIPILE_API_KEY on the server/,
+    "what is missing, not an internal error"
+  );
+  const other = { "x-connect-window": "crm/sample" };
+  assert.equal((await call(base, "messaging", "unipile", "link", { headers: other })).status, 403, "another's window");
 });
 
 test("cards C5: with no keys secret a typed key is refused in plain words and nothing is kept", async () => {

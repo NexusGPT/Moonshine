@@ -213,6 +213,9 @@ test("live mode: the tool id and the credential id come from the environment, th
     }
     assert.equal(await codeOf(c.getPerson({ id: "candidate:999999" })), "not-found");
     assert.deepEqual(await c.connect.test({}), { state: "connected" });
+    /* the server makes the connector with the key typed on Connections: its reads go with that key */
+    await create({ env, key: "invented-kept-key-2222" }).listClients({});
+    assert.equal(s.seen[s.seen.length - 1].key, "invented-kept-key-2222");
     s.setStatus(401);
     const failed = await c.connect.test({ key: "invented-typed-key-1111" });
     assert.equal(failed.state, "failed");

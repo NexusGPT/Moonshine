@@ -1,46 +1,29 @@
 /* The Connections page as React draws it: the signed-in person's own account, the connectors (what needs attention, what is
-   connected, what is off) with their history beside them, and the team's accounts.
+   sample data, what is off, what works) with their history beside them, and the team's accounts.
    screen-connections.ts holds the state and run.ts what the buttons do. */
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
-import { CONN, type Card, type Tone } from "../screen-connections.ts";
+import { CONN, type Card } from "../screen-connections.ts";
 import { APPSERVICE } from "../words.ts";
-import { Body, Failed } from "./card.tsx";
+import { Failed, Row } from "./card.tsx";
 import { History } from "./history.tsx";
-import { Repair } from "./repair.tsx";
+import { nextStep, readAgain } from "./run.ts";
 import { Team } from "./team.tsx";
 import "./connections.css";
 
-const { N, ME, OFFLINE, nameOf, keyOf, stateOf, when } = CONN;
-
-const Tile = ({ c, children }: { c: Card; children: ReactNode }) => (
-  // biome-ignore lint/a11y/useSemanticElements: a connector and its controls are one group, not a set of form fields
-  <div role="group" data-cx-tile={keyOf(c)} aria-label={`${nameOf(c)}: ${stateOf(c)[2]}`}>
-    {children}
-  </div>
-);
-/** the line of something that is always open: its icon, its name, what it is and its state */
-const Top = (props: { icon: string; name: ReactNode; said?: string; tone: Tone; state: string }) => (
-  <div className="o01cx-top">
-    <Icon name={props.icon} size={16} />
-    <b>{props.name}</b>
-    {props.said ? <small>{props.said}</small> : null}
-    <Badge variant={props.tone} label={props.state} />
-  </div>
-);
+const { N, ME, OFFLINE, nameOf, keyOf, when } = CONN;
 
 /** the signed-in person's own account: messages go out from it */
 function Own() {
   const own = CONN.own(),
     title = `Your ${APPSERVICE.networkHead} account`;
-  if (OFFLINE) return null;
+  if (OFFLINE || (ME.d && N.cards && !own)) return null;
   if (!own)
     return (
       <section data-cx-me-card="">
@@ -51,9 +34,19 @@ function Own() {
         )}
       </section>
     );
+  if ("waits" in own)
+    return (
+      <section data-cx-me-card="">
+        <p className="o01cx-top">{own.waits}</p>
+      </section>
+    );
   return (
     <section data-cx-me-card="">
-      <Top icon="share-2" name={title} tone={own.tone} state={own.state} />
+      <div className="o01cx-top">
+        <Icon name="share-2" size={16} />
+        <b>{title}</b>
+        <Badge variant={own.tone} label={own.state} />
+      </div>
       <div className="o01cx-body">
         <p>{own.line}</p>
         {own.does ? (
@@ -82,80 +75,27 @@ function Own() {
 
 const Count = ({ n }: { n: number }) => <span data-cx-n="">{n}</span>;
 
-function Attention({ list }: { list: Card[] }) {
-  if (!list.length) return null;
+function Group({ title, list, words }: { title: string; list: Card[]; words?: string }) {
+  if (!list.length && !words) return null;
   return (
     <section>
-      <Title said={<Count n={list.length} />}>Needs attention</Title>
-      {list.map((c, i) => (
-        <Tile key={keyOf(c)} c={c}>
-          <Top
-            icon={CONN.iconOf(c)}
-            name={
-              <>
-                {nameOf(c)} <span>· {c.name}</span>
-              </>
-            }
-            said={c.label}
-            tone={stateOf(c)[0]}
-            state={stateOf(c)[1]}
-          />
-          <Body c={c} note={!i} />
-        </Tile>
+      <Title said={<Count n={list.length} />}>{title}</Title>
+      {words ? <small>{words}</small> : null}
+      {list.map(c => (
+        <Row key={keyOf(c)} c={c} />
       ))}
     </section>
   );
 }
 
-/** connectors that need nothing: one line each, a click opens it in place */
-function Lines({ title, list, none }: { title: string; list: Card[]; none?: string }) {
-  if (!list.length && !none) return null;
-  return (
-    <section>
-      <Title said={<Count n={list.length} />}>{title}</Title>
-      {list.length ? null : <small>{none}</small>}
-      {list.map(c => {
-        const k = keyOf(c),
-          open = N.open === k,
-          off = c.state === "switched off";
-        return (
-          <Tile key={k} c={c}>
-            <Collapsible
-              className="o01cx-line"
-              isOpen={open}
-              onOpenChange={on => {
-                N.open = on ? k : null;
-                CONN.redraw();
-              }}
-              trigger={
-                <span className="o01cx-top" data-cx-row={k}>
-                  <Icon name={CONN.iconOf(c)} size={16} />
-                  <b>{nameOf(c)}</b>
-                  {/* an open line whose service can be picked says it once, in the list of services */}
-                  {off || (open && !OFFLINE && CONN.types(c) && CONN.PICK.of(c.kind)) ? null : (
-                    <small>{c.label || c.name}</small>
-                  )}
-                  {c.testedAt ? <small className="o01cx-at">Tested {when(c.testedAt)}</small> : null}
-                </span>
-              }
-            >
-              {open ? <Body c={c} /> : null}
-            </Collapsible>
-          </Tile>
-        );
-      })}
-    </section>
-  );
-}
-
 const IS: { [state: string]: string } = {
-  "waits for its key": "waits for its key",
+  "waits for its key": "is not connected",
   "not connected": "is not connected",
   "failed": "failed its last test",
   "stopped": "stopped"
 };
 /** what matters now, in one line */
-function headline(attention: Card[]) {
+function headline({ attention, sample }: ReturnType<typeof CONN.groups>) {
   const [a, b, ...more] = attention;
   if (N.tab === "team") return "Accounts of the team";
   if (!N.cards || (!OFFLINE && !ME.d && !ME.failed)) return "Reading your connections";
@@ -163,17 +103,27 @@ function headline(attention: Card[]) {
   if (b)
     return `${nameOf(a)}${more.length ? "," : " and"} ${nameOf(b)}${more.length ? ` and ${more.length} more` : ""} need attention`;
   if (a) return `${nameOf(a)} ${IS[a.state] || "needs attention"}`;
-  return CONN.own()?.does ? `Connect your ${APPSERVICE.networkHead} account` : "Everything is connected";
+  const own = CONN.own();
+  if (sample.length) return "Connect your own services";
+  return own && "does" in own && own.does
+    ? `Connect your ${APPSERVICE.networkHead} account`
+    : "Everything is connected";
 }
 
 const Connections: ScreenView = ({ K }) => {
-  useEffect(() => CONN.open(), []);
-  const { attention, connected, off } = CONN.groups(),
+  useEffect(() => {
+    /* messaging connected just before a reload: the person's own sign-in is offered now */
+    if (!OFFLINE) CONN.open().then(nextStep);
+    else CONN.open();
+  }, []);
+  /* another service was connected: the page is read again once no window is open */
+  useEffect(() => void readAgain());
+  const list = CONN.groups(),
     team = N.tab === "team",
     last = (N.cards || []).reduce((a, c) => (c.testedAt && c.testedAt > a ? c.testedAt : a), "");
   return (
     <div className="ms-screen o01cx">
-      <Head title={headline(attention)} said={last && !team ? `Last test ${when(last)}` : null}>
+      <Head title={headline(list)} said={last && !team ? `Last test ${when(last)}` : null}>
         <SegmentedControl
           label="Connections"
           value={team ? "team" : "connectors"}
@@ -200,9 +150,20 @@ const Connections: ScreenView = ({ K }) => {
             <Own />
             {N.cards ? (
               <>
-                <Attention list={attention} />
-                <Lines title="Connected" list={connected} none="No connector is connected yet." />
-                <Lines title="Switched off" list={off} />
+                <Group title="Needs attention" list={list.attention} />
+                <Group
+                  title="Sample data"
+                  list={list.sample}
+                  words={
+                    list.sample.length ? "Invented, so you can look around. Connect your own to start working." : ""
+                  }
+                />
+                <Group title="Switched off" list={list.off} />
+                <Group
+                  title="Connected"
+                  list={list.connected}
+                  words={list.connected.length ? "" : "No connector is connected yet."}
+                />
               </>
             ) : (
               <Skeleton height={320} />
@@ -211,7 +172,6 @@ const Connections: ScreenView = ({ K }) => {
           <History />
         </div>
       )}
-      <Repair />
     </div>
   );
 };

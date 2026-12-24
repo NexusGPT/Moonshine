@@ -1,9 +1,9 @@
 /* Tests only: renders a typing-suggestions Connect window with the real kit (public/app/_kit/connect-kit.js) in jsdom,
-   as server/connectors/connect-kit.test.ts does. The window's calls are answered from `answers` (path -> answer);
+   as server/connectors/connect-kit.test.ts does. The window's calls are answered from `answers` (path -> answer, or a function of the body);
    nothing leaves the process.
 
    mountWindow(file, { state, answers, kind?, name? }) ->
-     { text(), keyBoxes, typeKey(value), pressTest(), close(), calls: [[path, body]], urls: [url], done: [answer], doc } */
+     { text(), keyBoxes, typeKey(value), type({ field: value }), press(words), pressTest(), close(), calls: [[path, body]], urls: [url], done: [answer], doc } */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,7 +21,7 @@ export async function mountWindow(
     kind = "typing-suggestions",
     name = path.basename(path.dirname(file))
   }: {
-    state?: { state?: string; last4?: string };
+    state?: { state?: string; last4?: string; account?: string; reason?: string };
     answers?: { [name: string]: unknown };
     kind?: string;
     name?: string;
@@ -35,7 +35,10 @@ export async function mountWindow(
     urls.push(String(url));
     const p = String(url).split("/").pop() ?? "";
     calls.push([p, JSON.parse(String(init?.body))]);
-    return Response.json(answers[p] ?? { state: "failed", reason: "no answer in the test" });
+    const a = answers[p];
+    return Response.json(
+      (typeof a === "function" ? a(calls.at(-1)?.[1]) : a) ?? { state: "failed", reason: "no answer in the test" }
+    );
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(file).href);
@@ -44,7 +47,7 @@ export async function mountWindow(
     name,
     state,
     brand: { colour: "#336699" },
-    done: (a: unknown) => done.push(a)
+    done: (a: object) => done.push({ ...a })
   });
   const doc = dom.window.document;
   const settle = () => new Promise(ok => setTimeout(ok, 0));
@@ -57,6 +60,17 @@ export async function mountWindow(
     keyBoxes: doc.querySelectorAll(".ck-key").length,
     typeKey: (v: string) => {
       input(doc, ".ck-key").value = v;
+    },
+    /* a window of several boxes: each value in the box of its name */
+    type: (values: { [field: string]: string }) => {
+      for (const [field, v] of Object.entries(values)) input(doc, `[data-ck-field="${field}"]`).value = v;
+    },
+    /* a button or a link of the window, by its words */
+    press: async (words: string) => {
+      const b = [...doc.querySelectorAll<HTMLElement>(".ck-card button")].find(n => n.textContent === words);
+      if (!b) throw new Error(`the window draws no ${words} button`);
+      b.click();
+      for (let i = 0; i < 5; i++) await settle();
     },
     pressTest: async () => {
       el(doc, ".ck-test").click();

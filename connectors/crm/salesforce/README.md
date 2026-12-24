@@ -29,14 +29,14 @@ A name that is not a plain object or field name stops the connector from loading
 
 ## The key
 
-The key is the client id (consumer key) and the client secret (consumer secret) of the connected app, joined by `|`. It is typed in the Connect window, which has two key boxes and joins them; else it comes from `MOONSHINE_KEY_CRM_SALESFORCE`. The Connect window also has a box for the instance address. An address typed there comes first in the key (`<address>|<client id>|<client secret>`) and wins over the setting. The key is never logged, never answered and never written to a file. The secret is sent only in the body of the token request.
+The key is the client id (consumer key) and the client secret (consumer secret) of the connected app, joined by `|`. It is typed in the Connect window, which has a box for each and joins them; else it comes from `MOONSHINE_KEY_CRM_SALESFORCE`. The Connect window also has a box for the instance address. An address typed there comes first in the key (`<address>|<client id>|<client secret>`) and wins over the setting. The key is never logged, never answered and never written to a file. The secret is sent only in the body of the token request.
 
 How to make it at Salesforce (read only):
 
 1. Make an integration user whose profile or permission set gives `API Enabled` and Read, with no Create, Edit or Delete, on Contact, Lead (if `lead_people`), Account, Opportunity, Task and Event.
 2. In Setup, make a connected app with OAuth settings on. Give it the OAuth scope "Manage user data via APIs (`api`)" and turn on "Enable Client Credentials Flow".
 3. In the app's policies, set the integration user as the "Run As" user of the client credentials flow.
-4. Copy the consumer key and the consumer secret into the two key boxes of the Connect window.
+4. Copy the consumer key and the consumer secret into the Connect window.
 
 ## What is mapped to what
 

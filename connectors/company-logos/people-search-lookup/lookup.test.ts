@@ -221,3 +221,11 @@ test("a live find uses the injected tool and picture fetch", async () => {
   assert.equal(out.picture.type, "png");
   assert.doesNotMatch(out.via, /recorded/);
 });
+
+test("loaded by the server with no key: find() is not-connected and connect.test says to type one; nothing is asked", async () => {
+  const c = await create({ settings: {}, env: {} });
+  await assert.rejects(c.find({ company: "Invented Brennholt", site: null }), { code: "not-connected" });
+  const r = await c.connect.test({});
+  assert.equal(r.state, "failed");
+  assert.match(r.reason ?? "", /type it on Connections/);
+});

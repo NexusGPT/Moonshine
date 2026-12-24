@@ -52,7 +52,7 @@ test("off: the Connect window asks for no key and answers connected after its te
     state: { state: "connected" },
     answers: { test: { state: "connected" } }
   });
-  assert.match(w.text(), /off/i);
+  assert.match(w.text(), /sends no email/);
   assert.equal(w.keyBoxes, 0);
   await w.pressTest();
   assert.deepEqual(w.done, [{ result: "connected" }]);

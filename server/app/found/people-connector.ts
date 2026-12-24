@@ -311,7 +311,7 @@ export function personOf(raw: Partial<RawPerson> | null | undefined, source: str
 }
 
 const WORDS: { [code: string]: [ErrorCode, string] | undefined } = {
-  "not-connected": ["unavailable", "The people search is not connected yet: open Connections."],
+  "not-connected": ["unavailable", "The people search is not connected: open Connections."],
   refused: ["refused", "The people search refused this request."],
   unavailable: ["unavailable", "The people search did not answer in time. Try again."],
   "rate-limited": ["unavailable", "The people search asks to wait before the next search. Try again in a minute."],

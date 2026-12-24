@@ -9,7 +9,17 @@ The kind is off by default. `email: off` (also what a settings file without the 
 ## The connectors in this repository
 
 - `off`: sends no e-mail. send() throws `not-connected`; connect.test() answers connected. No key.
-- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It is written with `node:net` and `node:tls` only, and checks the server's certificate. Its settings, under `connector_settings:` of the settings file:
+- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It is written with `node:net` and `node:tls` only, and checks the server's certificate. Its Connect window asks who the email is with, then only what is needed:
+
+  ![The three steps: pick the provider, type the address and the app password, send a test email](../assets/connectors/email-window.png)
+
+  - Gmail: the address and an app password. Google makes one only for an account with 2-step verification, and an organization can block them.
+  - Microsoft 365: the address and the password. Microsoft refuses them until an administrator turns on Authenticated SMTP for the mailbox.
+  - Another provider: the address, the password, the server, the port, and the user when it is not the address.
+
+  They are kept sealed together. Once connected, "Send me a test email" (`connect["send-test"]`) sends one e-mail from that address to itself.
+
+  On a server set up without the screen, the password goes in `MOONSHINE_KEY_EMAIL_SMTP` and the rest under `connector_settings:` of the settings file:
 
   ```yaml
   connector_settings:
@@ -22,13 +32,13 @@ The kind is off by default. `email: off` (also what a settings file without the 
         # security: tls or starttls (unset: tls on port 465, starttls on any other)
   ```
 
-  The password is the connector's key: typed in its Connect window on the Connections screen, or set as `MOONSHINE_KEY_EMAIL_SMTP` in the server's environment. It never goes in the settings file.
+  What is typed on Connections wins over both. The password never goes in the settings file.
 
   The invitation e-mail gives the app's own address: `BETTER_AUTH_URL`, else this machine and the server's port. Set `BETTER_AUTH_URL` when people sign in from another address.
 
 ## The folder
 
-- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, own, env, key })` that answers it (`own`: the connector's settings of `connector_settings.email.<name>`; `key`: the key typed on Connections, else the environment's). The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the function below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, own, env, key })` that answers it (`own`: the connector's settings of `connector_settings.email.<name>`; `key`: the key typed on Connections, else the environment's). The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected", account? }` or `{ state: "failed", reason }`; `account`, here the sender's address, is what the row on Connections shows after "Connected as") and the function below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 
@@ -60,7 +70,7 @@ When send() throws, the invitation is still made: the Team screen says the e-mai
 1. Copy the fixture `server/connectors/fixtures/email/` (the smallest connector that passes) to `connectors/email/<name>/`.
 2. Write send(): check the input with the contract's own shape (`contract.functions.send.input.safeParse`), send, and answer `{ id }`. Throw `not-connected` while it has no key.
 3. Write connect.test({ key? }): sign in with the key typed (else the one kept) and answer `connected`, or `failed` with the reason in words.
-4. Write its Connect window from the kit (a key box and a Test button are enough; see `connectors/email/smtp/connect-window.js`).
+4. Write its Connect window from the kit (its boxes and a Connect button are enough; see `connectors/email/smtp/connect-window.js`).
 5. Test it against a stand-in on 127.0.0.1, never a real service: `connectors/email/smtp/stand-in.ts` is a small mail server for that, and `connectors/email/smtp/smtp.test.ts` shows a guard that refuses any other host.
 
 ## Prove it

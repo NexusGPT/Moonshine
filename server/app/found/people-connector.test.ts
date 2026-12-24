@@ -215,6 +215,7 @@ test("a connector's error word becomes a route's error word", () => {
     "invalid"
   ]);
   assert.equal(D.failOf(new Error("x")).code, "unavailable");
+  assert.match(D.failOf(new ConnectorError("not-connected")).message, /not connected: open Connections/);
   assert.ok(!/x/.test(D.failOf(new Error("x")).message), "a raw message of a connector is never answered");
 });
 

@@ -34,9 +34,9 @@ import type { Database } from "../app/db/database.ts";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { KINDS, OPTIONAL_KINDS } from "./kinds.ts";
+import { KINDS, NAME, OPTIONAL_KINDS, PICKABLE } from "./kinds.ts";
 import { ConnectorLoadError, messageOf } from "./errors.ts";
-import { connectorDir } from "../settings/load.ts";
+import { connectorDir, ROOT } from "../settings/load.ts";
 import { journaled } from "../app/test-hooks/hooks.ts";
 import { typedKeyOf, envName } from "../app/usecases/connections/connector-keys.ts";
 
@@ -118,14 +118,19 @@ export async function loadConnectors(settings: Settings, deps: Deps = {}) {
   return out;
 }
 
-/** The file the server serves at /connectors/<kind>/<name>/connect-window.js: the window of the connector the settings
-    chose for that kind, or null (another name, another path, a kind that is not one of the ten). */
+/** Whether an administrator may pick this connector on Connections: a folder of this installation, of a kind that is picked there. */
+export const installed = (kind: string, name: string) =>
+  PICKABLE.includes(kind) && NAME.test(name) && !!entryOf(path.join(ROOT, "connectors", kind, name));
+
+/** The file the server serves at /connectors/<kind>/<name>/connect-window.js: the window of the connector in use of that
+    kind or of one an administrator may pick, or null (another name, another path, a kind that is not one of the ten). */
 export function connectWindowFile(connectors: LoadedMap | null | undefined, urlPath: string) {
   const m = /^\/connectors\/([a-z-]+)\/([a-z0-9][a-z0-9_-]*)\/connect-window\.js$/.exec(String(urlPath));
   if (!m || !KINDS.includes(m[1])) return null;
   const c = connectors?.[m[1]];
-  if (!c || c.name !== m[2]) return null;
-  const file = path.join(c.dir, "connect-window.js");
+  const inUse = c?.name === m[2];
+  if (!inUse && !installed(m[1], m[2])) return null;
+  const file = path.join(c && inUse ? c.dir : connectorDir(m[1], m[2]), "connect-window.js");
   return existsSync(file) ? file : null;
 }
 

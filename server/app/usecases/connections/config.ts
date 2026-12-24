@@ -1,8 +1,28 @@
 /* Is Unipile configured: booleans and variable names only, never a value. Read at call time. */
 
-import { PUBLIC_URL_VAR, READ_VARS, SIGN_IN_VARS } from "./constants.ts";
+import { createHmac } from "node:crypto";
+import { unpack } from "../../../../connectors/_lib/packed-key.ts";
+import { loadSettings } from "../../../settings/load.ts";
+import { masterSecret } from "../../adapters/providers/store.ts";
+import type { Database } from "../../db/database.ts";
+import { typedKeyOf } from "./connector-keys.ts";
+import { DSN_VAR, KEY_VAR, NOTIFY_SECRET_VAR, PUBLIC_URL_VAR, READ_VARS, SIGN_IN_VARS } from "./constants.ts";
 
 const isSet = (env: NodeJS.Dict<string>, name: string) => typeof env[name] === "string" && env[name].trim() !== "";
+
+/** The environment as the members' own accounts read it: the address and the key typed on Connections win, while the service
+    is in use. With no secret set to sign the callback address, one is drawn from the secret those are sealed with. */
+export async function withTyped(db: Database, env: NodeJS.Dict<string> = process.env): Promise<NodeJS.Dict<string>> {
+  if (loadSettings().connectors.messaging !== "unipile") return env;
+  const { secret } = masterSecret(env);
+  const typed = secret ? await typedKeyOf(db, "messaging", "unipile", { env }) : null;
+  if (!typed || !secret) return env;
+  const parts = unpack(typed, 2);
+  /* a key typed before its address was asked for too: it goes with the address of the server */
+  if (!parts) return { ...env, [KEY_VAR]: typed };
+  const signs = env[NOTIFY_SECRET_VAR]?.trim() || createHmac("sha256", secret).update(NOTIFY_SECRET_VAR).digest("hex");
+  return { ...env, [DSN_VAR]: parts[0], [KEY_VAR]: parts[1], [NOTIFY_SECRET_VAR]: signs };
+}
 
 /** `{ ok, missing }` over the read variables (the screens). */
 export function unipileStatus(env: NodeJS.Dict<string> = process.env, vars: readonly string[] = READ_VARS) {
