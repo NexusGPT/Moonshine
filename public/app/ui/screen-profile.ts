@@ -36,7 +36,7 @@ export type ScoreAltHelpers = {
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
-import { draftToShow, dropAiLine, focusBox, noAi } from "./ai-draft.ts";
+import { draftToShow, dropAiLine, focusBox, noAi, notReached } from "./ai-draft.ts";
 import { nothingConnected } from "./not-connected.ts";
 import { TEAM } from "../_kit/alts.ts";
 import { O01CLOCK, O01LOGO, O01SNAME } from "./data.ts";
@@ -229,7 +229,7 @@ export function start() {
     const put = (K: App) => data(K).save("data");
     const now = () => new Date().toISOString();
     /* confirm: while the assessment criteria of the open need are not confirmed there is no score, so the order is the order of the list. */
-    const aino = (K: App) => `AI not reached: ${data(K).real ? "write the message yourself" : "sample shown"}`;
+    const aino = (K: App) => notReached(!data(K).real || !!(S.draftSample && S.draft), "message");
     /*
      The default is English, the language the message box writes in today. Moving the switch never rewrites a draft: the next "Write a message" uses it. */
     const LANGS = [

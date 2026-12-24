@@ -139,7 +139,7 @@ import { AppStore } from "./store.ts";
 import { saidOf } from "./verdicts.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
-import { draftToShow, dropAiLine, focusBox, noAi } from "./ai-draft.ts";
+import { draftToShow, dropAiLine, focusBox, noAi, notReached } from "./ai-draft.ts";
 import { nothingConnected } from "./not-connected.ts";
 import { O01CLOCK, O01LOGO } from "./data.ts";
 import { O01CONN } from "./screen-connections.ts";
@@ -1512,9 +1512,7 @@ export function start() {
         Q.ai === "wait"
           ? "Writing…"
           : Q.ai === "fail"
-            ? t.real
-              ? "AI not reached: write the reply yourself"
-              : "AI not reached: sample shown"
+            ? notReached(!t.real, "reply")
             : Q.ai === "ok"
               ? Q.smp && Q.sel != null && Q.smp[Q.sel]
                 ? ""

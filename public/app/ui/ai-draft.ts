@@ -28,6 +28,11 @@ export function draftToShow(answer: unknown): { text: string; sample: boolean } 
   return "none" in draft ? draft : { text: draft.text, sample };
 }
 
+/** What is said when an AI gave no answer. It speaks of a sample only where one is in the box, so never to a person with their own
+    data. */
+export const notReached = (sampleShown: boolean, what: "reply" | "message") =>
+  `AI not reached: ${sampleShown ? "sample shown" : `write the ${what} yourself`}`;
+
 /** A letter to one person as the text of a step, which goes to many: their first name and company become its variables. */
 export function asTemplate(text: string, { first, company }: { [variable: string]: string }): string {
   const named = first ? text.split(first).join("{first}") : text;

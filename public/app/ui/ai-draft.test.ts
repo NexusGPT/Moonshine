@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { stepReason } from "../../../server/app/routes/v3/_ai-map.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
-import { asTemplate, draftOf, draftToShow, dropAiLine, noAi } from "./ai-draft.ts";
+import { asTemplate, draftOf, draftToShow, dropAiLine, noAi, notReached } from "./ai-draft.ts";
 import { nothingConnected } from "./not-connected.ts";
 
 test("a sample answer is no draft: no AI is connected", () => {
@@ -62,4 +62,10 @@ test("the line of the AI leaves when the person types; the text, the caret's box
   assert.equal(document.querySelectorAll("[data-nc]").length, 1);
   assert.equal(document.activeElement, box);
   assert.equal(box?.value, "My own words");
+});
+
+test("an AI that gives no answer: a sample is spoken of only where one is in the box, never to a person with their own data", () => {
+  assert.equal(notReached(false, "message"), "AI not reached: write the message yourself");
+  assert.equal(notReached(false, "reply"), "AI not reached: write the reply yourself");
+  assert.equal(notReached(true, "message"), "AI not reached: sample shown");
 });
