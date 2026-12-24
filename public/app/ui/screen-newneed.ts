@@ -285,25 +285,21 @@ export function start() {
       {
         id: "t1",
         t: "Contract Manager, infrastructure",
-        used: 6,
         txt: "Contract Manager for infrastructure projects in Belgium. Master in engineering or law. At least 5 years in contract management and claim management on rail or energy works. French and Dutch. Knows FIDIC."
       },
       {
         id: "t2",
         t: "Claim Manager, energy",
-        used: 3,
         txt: "Claim Manager for energy grid projects. At least 8 years in claim management with contractors. Master degree. Dutch and English. Brussels or Antwerp."
       },
       {
         id: "t3",
         t: "Bid Manager",
-        used: 4,
         txt: "Bid Manager for civil works. Five years or more in tenders and public procurement. French and Dutch. Based in Belgium."
       },
       {
         id: "t4",
         t: "Project Controller",
-        used: 2,
         txt: "Project Controller for construction projects in Ghent. At least 3 years of cost control and planning with Primavera. Bachelor or Master. Dutch and English."
       }
     ];
@@ -1977,7 +1973,7 @@ export function start() {
               ? S.file
                 ? `<div class="o01nn-file"><span class="tile sm t-soft">${K.ic("file-text")}</span><span class="t"><b>${K.esc(S.file.name || "Job description.pdf")}</b><small>${S.file.text ? "Text taken out on this computer" : "Only text files are read today: the text below stays"}</small></span>${S.file.text ? K.pill("Read", "good", "check") : `<small class="o01nn-smp">${XR ? "not read" : "sample"}</small>`}<button class="btn icon sm" data-s-nofile data-tip="Remove">${K.ic("x")}</button></div>`
                 : `<button class="o01nn-drop" data-s-upload>${K.ic("file-up")}<b>Drop a PDF or a Word file</b><small>or choose a file from this computer</small></button>`
-              : `<div class="o01nn-tp">${TPL.map(t => `<div class="o01nn-tpc ${S.tpl === t.id ? "on" : ""}" data-s-tpl="${t.id}"><span class="tile sm t-soft">${K.ic("file-text")}</span><span class="t"><b>${K.esc(t.t)}</b><small class="num">Used for ${t.used} needs</small></span></div>`).join("")}</div>`;
+              : `<div class="o01nn-tp">${TPL.map(t => `<div class="o01nn-tpc ${S.tpl === t.id ? "on" : ""}" data-s-tpl="${t.id}"><span class="tile sm t-soft">${K.ic("file-text")}</span><span class="t"><b>${K.esc(t.t)}</b></span></div>`).join("")}</div>`;
       return `<div class="o01nn-body">
       <div class="o01nn-col"><section class="card o01nn-c o01nn-in" style="--i:1">
         <div class="tabs o01nn-tabs">${[

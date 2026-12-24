@@ -577,10 +577,6 @@ div.o01nn-st.later:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.o01nn-tpc small {
-  color: var(--sub);
-  font-size: 11.5px;
-}
 .o01nn-nm {
   display: flex;
   align-items: center;
