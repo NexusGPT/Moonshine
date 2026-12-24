@@ -84,3 +84,76 @@
     padding: 0 16px;
   }
 }
+
+/* what an empty list says for another reason than a missing part, and the line above its rows (list-empty.ts) */
+[data-list-said] {
+  outline: 0;
+}
+.nc-tile.good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.nc-tile.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.nc-tile.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.o01pp-k .tile.t-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.o01pp-k .tile.t-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.nc-tile .o01cx-spin {
+  width: 18px;
+  height: 18px;
+}
+.nc-block .o01cx-cpw {
+  font-size: inherit;
+}
+.nc-block .btn .ic {
+  width: 15px;
+  height: 15px;
+}
+.o01nt-empty:has(> .nc-block) {
+  padding: 0;
+}
+.list-above {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 16px 4px;
+}
+.list-above .btn {
+  flex: none;
+}
+/* the empty list says it in the place of its rows */
+[data-t-card]:has(.o01nt-empty) > .list-above {
+  display: none;
+}
+@media (max-width: 760px) {
+  .list-above {
+    padding: 4px 0 10px;
+  }
+  .list-above .o01cx-cpt {
+    margin: 0;
+  }
+  .list-above .btn {
+    height: 44px;
+    margin-left: auto;
+    padding: 0 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* a spinner that does not turn says nothing: its word shows */
+  .nc-tile:has(.o01cx-spin) + b .o01cx-cps {
+    position: static;
+    clip-path: none;
+  }
+}

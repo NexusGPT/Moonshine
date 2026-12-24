@@ -109,7 +109,6 @@ export type ClientsMemory = {
   logoAsked?: boolean;
   logoLast: number;
   logoStill: number;
-  running?: boolean;
   reveal?: string | null;
   slide?: boolean;
   clh?: number;
@@ -127,6 +126,7 @@ import { O01INBOX } from "./screen-inbox.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { hit, near, one, oneOf, qsa } from "./dom.ts";
+import { listCopy } from "./list-empty.ts";
 
 export let O01CLIENTS: { T: import("./screen-table.ts").Table<ClientRow>; Q: ClientsMemory } | undefined;
 export let O01CLSDOC: number | undefined;
@@ -369,6 +369,10 @@ export function start() {
           }
           Q.rows = a.clients.map(mk);
           Q.total = a.total;
+          if (!a.total) {
+            Q.phase = "empty";
+            return redraw(K);
+          }
           Q.firstMs = performance.now() - t0;
           Q.short = false;
           if (a.total <= a.clients.length) {
@@ -497,54 +501,24 @@ export function start() {
       }
       return n;
     };
-    const pct = (s: ClientsStatus | null | undefined) => {
-      const o = s && s.run && s.run.progress && s.run.progress.objects;
-      if (!o) return null;
-      let t = 0,
-        r = 0;
-      Object.values(o).forEach(c => {
-        t += (c && c.total) || 0;
-        r += (c && c.read) || 0;
-      });
-      return t ? Math.round((100 * r) / t) : null;
-    };
+    /* what an empty list says and how the copy stands, decided once for People and Clients */
+    const EMPTY = listCopy("clients", {
+      live: O01COPY?.mode === "real",
+      here: () => !!one(document, ".o01cls-page"),
+      redraw: () => again(APP),
+      ended: () => reload(APP),
+      status: () => Q.status
+    });
     function crmTile(K: App) {
       const s = Q.status,
-        run = s && s.run,
-        p = pct(s),
-        bad = s && s.lastFailed;
-      const line =
-        Q.phase === "empty" && !run
-          ? "Not synced"
-          : run
-            ? p != null
-              ? `${p}%`
-              : "Importing"
-            : !s
-              ? "Reading"
-              : s.syncedAt
-                ? agoIso(s.syncedAt)
-                : bad
-                  ? "No answer"
-                  : "Not synced";
-      const tip = run
-        ? "The copy is being read from the CRM"
-        : s && s.syncedAt
-          ? "Synced with the CRM " + agoIso(s.syncedAt)
-          : bad
-            ? "The last sync did not finish"
-            : "No import has run yet";
-      const btn =
-        Q.phase === "empty" && !run
-          ? ""
-          : run
-            ? `<button class="btn icon sm" data-cls-stop data-tip="Stop the import" style="margin-left:auto">${K.ic("square")}</button>`
-            : `<button class="btn icon sm" data-cls-sync data-tip="Sync now" style="margin-left:auto">${K.ic("refresh-cw")}</button>`;
-      const g = s && s.logos,
-        lg = g
-          ? ` Logos read from the clients' web domains: ${fmt(g.found)} found, ${fmt(g.none)} none, ${fmt(g.unknown)} to read.`
-          : "";
-      return `<span class="tile sm t-soft">${K.ic("database")}</span><div class="o01cls-sync" data-tip="${K.esc(tip + (lg ? "." + lg : ""))}"${g ? " data-cls-logos" : ""}><b>CRM</b><small>${run ? `<i class="o01cls-spin">${K.ic("loader")}</i>` : ""}<span>${K.esc(line)}</span></small></div>${btn}`;
+        g = s?.logos,
+        tip = [
+          s?.syncedAt ? `Copied from the CRM ${agoIso(s.syncedAt)}` : "",
+          g
+            ? `Logos read from the clients' web domains: ${fmt(g.found)} found, ${fmt(g.none)} none, ${fmt(g.unknown)} to read.`
+            : ""
+        ];
+      return EMPTY.tile(K, { cls: "o01cls-sync", tip: tip.filter(Boolean).join(". "), when: agoIso });
     }
     const patchCrm = () => {
       const K = APP,
@@ -844,6 +818,7 @@ export function start() {
       title: "Clients",
       file: "app-clients",
       oneLabel: true /* small-texts: a group that shows one column has one label (screen-table.ts head) */,
+      banner: K => EMPTY.above(K),
       cols: columns,
       name: {
         l: "Name",
@@ -1226,7 +1201,7 @@ export function start() {
       <div class="o01cls-pa"><button class="btn pri sm" data-cls-newneed="${K.esc(r.name)}">${K.ic("plus")}New need</button><button class="btn sm" data-cls-page data-go="o01-client" data-arg="${arg}">${K.ic("arrow-up-right")}Open the page</button></div>
       <div class="o01cls-four">${fig("Relationship", r.lvl && l.relationship ? `<span class="o01cls-rel${r.lvl === "none" ? " long" : ""}" data-tip="${K.esc(relTip(r, l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>` : "")}${fig("Accepted", acc)}${fig("Last contact", ago(r.days))}${fig("Placed now", l.placedNow ?? "")}</div>
       <div class="o01pb o01cls-pb" data-cls-body>${body(K, r)}</div>
-      <footer><span class="muted">${K.ic("database")}<span data-cls-sy>${Q.status && Q.status.syncedAt ? "Synced with the CRM " + agoIso(Q.status.syncedAt) : "CRM"}</span></span></footer></aside>`;
+      <footer><span class="muted">${K.ic("database")}<span data-cls-sy>${Q.status && Q.status.syncedAt ? "Copied from the CRM " + agoIso(Q.status.syncedAt) : "CRM"}</span></span></footer></aside>`;
     }
     function patchPanel(K: App) {
       const r = Q.openKey != null && byId(Q.openKey),
@@ -1240,7 +1215,7 @@ export function start() {
     const emptyBody = (K: App) =>
       Q.phase === "off"
         ? `<div class="o01cls-empty" data-cls-off><span class="tile t-soft">${K.ic("cloud-off")}</span><b>The copy did not answer</b><p>${K.esc(Q.reason || `${APPBRAND.name} could not read its CRM copy.`)}</p><button class="btn sm" data-cls-retry>${K.ic("rotate-cw")}Try again</button></div>`
-        : `<div class="o01cls-empty"><span class="tile t-soft">${K.ic("building-2")}</span><b>No client yet</b><p>Clients, their contacts and their requests arrive with the first import from the CRM. Nothing is typed by hand.</p><button class="btn pri sm" data-cls-import ${Q.status && Q.status.run ? "disabled" : ""}>${K.ic("database")}${Q.status && Q.status.run ? "Importing" : "Start the import"}</button></div>`;
+        : `<div class="o01nt-empty">${EMPTY.body(K, false)}</div>`;
     const SORTL: { [column: string]: string } = {
       name: "name",
       rel: "relationship",
@@ -1395,7 +1370,7 @@ export function start() {
         ["loaded", "All clients"],
         ["panel", "A client beside the list"],
         ["find", "A find with a filter"],
-        ["empty", "Before the first import"]
+        ["empty", "No client"]
       ],
       crumbs: () => `<b>Clients</b>`,
       /* a phone (a window of 760 px or less) shows no export */
@@ -1408,7 +1383,14 @@ export function start() {
           setState(K, st);
         }
         const fresh = !one(document, ".o01cls-page");
-        if (fresh) Q.logoAsked = false;
+        if (fresh) {
+          Q.logoAsked = false;
+          EMPTY.open();
+          if (Q.phase === "empty" && !Q.forceEmpty) {
+            Q.phase = "idle"; /* a copy may have ended on another screen */
+            C().forget();
+          }
+        }
         ME = meNames();
         app(K);
         if (fresh && Q.phase !== "idle" && !Q.forceEmpty)
@@ -1478,6 +1460,7 @@ export function start() {
           }
           K.icons();
         }
+        EMPTY.follow();
         size(root);
         if (Q.keep) root.scrollTop = Q.top;
         Q.keep = false;
@@ -1550,48 +1533,13 @@ export function start() {
             }
             return;
           } /* the client page opens at an address with no chrome=0 */
-          const z = near(
-            e,
-            "[data-cls-close],[data-cls-sync],[data-cls-stop],[data-cls-import],[data-cls-retry],[data-cls-need],[data-cls-recretry]"
-          );
+          if (EMPTY.press(e)) return;
+          const z = near(e, "[data-cls-close],[data-cls-retry],[data-cls-need],[data-cls-recretry]");
           if (!z) return;
           const d = z.dataset;
           if (z.hasAttribute("data-cls-close")) {
             Q.openKey = null;
             again(K);
-          } else if (z.hasAttribute("data-cls-sync")) {
-            if (z instanceof HTMLButtonElement) z.disabled = true;
-            C()
-              .sync.start("manual")
-              .then(() => C().status())
-              .then((s: ClientsStatus | null | undefined) => {
-                Q.status = s;
-                patchCrm();
-                poll(K);
-              });
-          } else if (z.hasAttribute("data-cls-stop")) {
-            if (z instanceof HTMLButtonElement) z.disabled = true;
-            C()
-              .sync.stop()
-              .then(() => C().status())
-              .then((s: ClientsStatus | null | undefined) => {
-                Q.status = s;
-                patchCrm();
-              });
-          } else if (z.hasAttribute("data-cls-import")) {
-            if (z instanceof HTMLButtonElement) z.disabled = true;
-            C()
-              .sync.start("first")
-              .then(() => C().status())
-              .then((s: ClientsStatus | null | undefined) => {
-                Q.status = s;
-                Q.forceEmpty = false;
-                Q.phase = "idle";
-                Q.gen++;
-                C().forget();
-                redraw(K);
-                poll(K);
-              });
           } else if (z.hasAttribute("data-cls-retry")) reload(K);
           else if (d.clsRecretry) {
             Q.rec.delete(d.clsRecretry);
@@ -1616,33 +1564,7 @@ export function start() {
         return T.key(k, e, K);
       }
     });
-    /* while a sync runs the tile follows it (real mode: the server moves on; sample: it stays until it is stopped) */
-    let PT: ReturnType<typeof setTimeout> | undefined;
     let PHCX: CanvasRenderingContext2D | null = null;
-    function poll(K: App) {
-      clearTimeout(PT);
-      const run = Q.status && Q.status.run;
-      if (!run) {
-        if (Q.running || Q.phase === "empty" || Q.phase === "off") {
-          Q.running = false;
-          Q.rec.clear();
-          reload(K);
-        }
-        return;
-      } /* the sync ended: the lines are read again */
-      Q.running = true;
-      PT = setTimeout(() => {
-        if (!one(document, ".o01cls-page")) return;
-        C().forget();
-        C()
-          .status()
-          .then((s: ClientsStatus | null | undefined) => {
-            Q.status = s;
-            patchCrm();
-            poll(K);
-          });
-      }, 4000);
-    }
     /* the buttons of the top bar sit outside the view */
     if (!O01CLSDOC) {
       O01CLSDOC = 1;

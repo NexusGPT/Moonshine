@@ -1405,91 +1405,6 @@ mark.o01pp-mk {
   display: block;
   padding: 2px 8px 6px;
 }
-.o01pp-bn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 10px 16px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--inset);
-  font-size: 13px;
-  animation: o01pp-bn 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@keyframes o01pp-bn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.o01pp-bn > b {
-  flex: none;
-  font-weight: 600;
-  color: var(--ink);
-}
-.o01pp-bn.warn {
-  background: #fff6df;
-  border-color: #f3d9a4;
-  color: #7a5200;
-}
-.o01pp-bn.warn > b {
-  color: #7a5200;
-}
-.o01pp-bn > .ic {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  color: #9a6200;
-}
-.o01pp-bs .ic {
-  width: 15px;
-  height: 15px;
-  animation: o01pp-spin 1s linear infinite;
-  color: var(--blue);
-}
-.o01pp-bb {
-  flex: 0 1 220px;
-  min-width: 80px;
-  height: 6px;
-  border-radius: 4px;
-  background: #dfe3e8;
-  overflow: hidden;
-}
-.o01pp-bb i {
-  display: block;
-  height: 100%;
-  background: var(--blue);
-  border-radius: 4px;
-  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.o01pp-bt {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--sub);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01pp-bn.warn .o01pp-bt {
-  color: #7a5200;
-}
-.o01pp-bn .btn {
-  margin-left: auto;
-  flex: none;
-}
-@keyframes o01pp-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.o01pp-spin:active .ic {
-  animation: o01pp-spin 0.6s linear 1;
-}
 .o01pp-hl {
   list-style: none;
   margin: 0;
@@ -1546,14 +1461,12 @@ mark.o01pp-mk {
 @media (prefers-reduced-motion: reduce) {
   .o01pp-skb,
   .o01pp-rise [data-t-row],
-  .o01pp-bn,
   .o01pp-pn {
     animation: none !important;
   }
 }
 html.still .o01pp-skb,
 html.still .o01pp-rise [data-t-row],
-html.still .o01pp-bn,
 html.still .o01pp-pn {
   animation: none !important;
 }
@@ -1661,10 +1574,6 @@ html.still .o01nt-pop.o01pp-popin {
 .o01pp-strip .o01pp-lg span {
   white-space: nowrap;
 }
-.o01pp-spinning .ic,
-.o01pp-spinning svg {
-  animation: o01pp-spin 1s linear infinite;
-}
 .o01pp-more {
   flex: none;
   padding: 0 6px;
@@ -1727,9 +1636,6 @@ html.still .o01nt-pop.o01pp-popin {
 .o01pp-strip .o01pp-lg {
   gap: 6px;
   font-size: 11px;
-}
-.o01pp-bn {
-  margin: 10px 16px;
 }
 .o01pp-page [data-t-row] .bc > .pill:not(:has(svg)) {
   height: 22px;
@@ -1993,32 +1899,6 @@ html.still .o01pp-page.quiet .o01pp-pn .o01cv-in {
 .o01pp-li svg {
   width: 14px;
   height: 14px;
-}
-/* contract 8: the paused import: its name, the full records when known, Resume import */
-.o01pp-k.o01pp-pz > .o01pp-t {
-  gap: 2px;
-}
-.o01pp-k.o01pp-pz > .tile {
-  display: none;
-} /* the tile is narrow: its words take the room of the sign, the pause sign is on the button's side of the name */
-.o01pp-k.o01pp-pz > div > small {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.25;
-}
-.o01pp-k.o01pp-pz .o01pp-res {
-  align-self: flex-start;
-  margin-top: 3px;
-  height: 24px;
-  padding: 0 8px;
-  gap: 5px;
-  font-size: 12px;
-}
-.o01pp-k.o01pp-pz .o01pp-res .ic,
-.o01pp-k.o01pp-pz .o01pp-res svg {
-  width: 12px;
-  height: 12px;
 }
 /* L4: at 1280 the tiles keep their height of 1440: the Removed tile's second line is one line (its hint holds it), the first tile's lines are tighter */
 @media (max-width: 1360px) {

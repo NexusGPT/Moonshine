@@ -72,6 +72,8 @@ export type CopyAnswer = {
   stale?: boolean;
   total: number;
   tookMs?: number;
+  /** the copy was never made */
+  empty?: boolean;
   people: Line[];
   views?: { [view: string]: number };
   facets?: {
@@ -193,7 +195,6 @@ export type CopyStatus = {
   available?: boolean;
   reason?: string;
   run?: CopyRun | null;
-  staleRun?: CopyRun | null;
   syncedAt?: string;
   lastFailed?: { endedAt: string };
   counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number };
@@ -226,7 +227,6 @@ export type Pair = { ref: string; pair: string; copy?: Line; employer?: string; 
 export type CopyState = {
   log: [number, string, string][];
   st: CopyStatus | null;
-  copyAt: string | null;
   busy: boolean;
   lines: Map<number, Line>;
   pages: Map<number, Line[]>;
@@ -245,7 +245,6 @@ export type CopyState = {
   views0: { [view: string]: number } | null;
   sc: { [label: string]: number | undefined | { code: number | undefined; kind: string } };
   oid: { [name: string]: string | undefined };
-  poll: ReturnType<typeof setInterval> | 0;
   words: string[];
   cen: string | null;
   person: CopyRecord | null;
@@ -256,10 +255,6 @@ export type CopyState = {
   bmV?: number;
   gone?: { total: number; people: Line[] } | null;
   v0busy?: boolean;
-  raw?: CopyStatus;
-  pollN?: number;
-  caTried?: boolean;
-  sync?: string | null;
   hlR?: number;
   hl?: number;
   chR?: number;
@@ -280,7 +275,7 @@ export type CopyState = {
 };
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.ts";
-import { O01CLOCK, O01LOGO, O01MODE } from "./data.ts";
+import { O01CLOCK, O01LOGO } from "./data.ts";
 import { must, one, qsa } from "./dom.ts";
 import { O01COPY } from "./copy.ts";
 import { O01TABLE } from "./screen-table.ts";
@@ -293,6 +288,7 @@ import { dayTime, lastContact } from "./last-contact.ts";
 import { messagesWith } from "./replies-waiting.ts";
 import { AppCrmWrite } from "./crm-write.ts";
 import { noDetails, shared } from "./shared.ts";
+import { listCopy } from "./list-empty.ts";
 import { answerOf } from "./read-ahead.ts";
 
 export let O01PEOPLE: PeopleApi;
@@ -998,17 +994,22 @@ export function start() {
       const c = (j && j.counts) || {};
       return !!j && j.available !== false && (Number(c.candidate) || 0) + (Number(c.resource) || 0) > 0;
     };
-    /* the empty People list with no filter set says what is true, with the screen's own way to start a search;
-     "No one matches" stays for a search or a filter that leaves no one, "The copy did not answer" for a copy read that failed */
-    const EMPTY0 = ["No one here yet", "People appear when a search finds them or the CRM is connected."];
-    const plainEmpty = (root: Element, K: App) => {
-      if (!O01MODE || O01MODE.mode !== "real") return;
-      const st = T.state || {};
-      if (filtered(st) || (COPY && CP.fail)) return;
-      const box = root.querySelector(".o01nt-empty");
-      if (!box || box.hasAttribute("data-pp-empty0")) return;
-      box.setAttribute("data-pp-empty0", "");
-      box.innerHTML = `<span class="tile t-soft">${K.ic("users")}</span><b>${EMPTY0[0]}</b><small>${EMPTY0[1]}</small><button class="btn sm pri" data-go="o01-search">${K.ic("search")}New search</button>`;
+    /* What an empty list says, and why, is decided once for People and Clients (list-empty.ts); "No one matches" stays for a search
+     or a filter that leaves no one, "The copy did not answer" for a copy read that failed. */
+    const EMPTY = listCopy("people", {
+      live: O01COPY?.mode === "real",
+      here: () => !!document.querySelector(".o01pp-page"),
+      redraw: () => again(APP),
+      ended: () => readAnew(),
+      status: () => CP.st
+    });
+    const plainEmpty = (root: ParentNode, K: App) => {
+      const box = root.querySelector(".o01pp-page .o01nt-empty");
+      if (!box || (COPY && CP.fail)) return;
+      const says = EMPTY.body(K, filtered(T.state || {}));
+      if (says === null) return;
+      box.innerHTML = says;
+      K.icons();
     };
     const OC = O01COPY;
     let COPY =
@@ -1025,7 +1026,6 @@ export function start() {
     const CP: CopyState = {
       log: [],
       st: null,
-      copyAt: null,
       busy: false,
       lines: new Map(),
       pages: new Map(),
@@ -1044,7 +1044,6 @@ export function start() {
       views0: null,
       sc: {},
       oid: {},
-      poll: 0,
       words: [],
       cen: null,
       person: null,
@@ -1238,8 +1237,9 @@ export function start() {
       return isNaN(+t) ? "" : String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
     };
     /* the time of a copy as the tile shows it: the hour today, else the day and the hour */
-    const when = (iso: string) => {
-      const t = new Date(iso);
+    const when = (at: string | null) => {
+      const iso = at ?? "",
+        t = new Date(iso);
       return isNaN(+t) ? "" : (t.toDateString() === new Date().toDateString() ? "" : dm(iso) + " ") + hm(iso);
     };
     const ini = (nm: string | null | undefined) =>
@@ -1513,7 +1513,7 @@ export function start() {
         }
         lg("answer", tk + ":" + st.q + " total " + (a && a.total));
         if (a.available === false) {
-          CP.fail = a.reason || "The copy did not answer";
+          CP.fail = a.empty ? "" : a.reason || "The copy did not answer";
           CP.ready = true;
           CP.total = 0;
           CP.rmN = 0;
@@ -1666,19 +1666,6 @@ export function start() {
       }, 320);
     }
     const nOnly = (K: App) => only(K).length;
-    const ir = (K: App, v: { all?: number }) => {
-      const n = impN();
-      return n === null
-        ? 1
-        : Math.min(
-            1,
-            (n - nOnly(K)) / Math.max(1, v.all || 1)
-          ); /* during an import every view is counted over the people imported so far */
-    };
-    const impN = () =>
-      CP.st && CP.st.run && !filtered(CP.stt)
-        ? allCount(APP)
-        : null; /* during an import one count: what is read so far */
     const allCount = (K: App) => {
       const c = (CP.st && CP.st.counts) || {};
       return (c.candidate || 0) + (c.resource || 0) + nOnly(K);
@@ -1723,7 +1710,7 @@ export function start() {
         }
         return [...CP.A, ...Array.from({ length: n }, (_, i) => CP.lines.get(i)).filter(l => !!l)];
       },
-      cN: () => (CP.ready ? (impN() ?? CP.A.length + CP.total) : 0),
+      cN: () => (CP.ready ? CP.A.length + CP.total : 0),
       count: () => fmt(REMOTE.cN()),
       of: () => (CP.ready && filtered(CP.stt) ? ` of ${fmt(allCount(APP))}` : ""),
       viewCount(id: string) {
@@ -1731,15 +1718,15 @@ export function start() {
           v = CP.views0 || {};
         const n =
           id === "all"
-            ? (impN() ?? (v.all || 0) + nOnly(K))
+            ? (v.all || 0) + nOnly(K)
             : id === "inneed"
               ? inNeedPeople(K).length
               : id === "notcontacted"
-                ? Math.round((v.notcontacted || 0) * ir(K, v)) + only(K).filter(p => furthest(K, p) < 2).length
+                ? (v.notcontacted || 0) + only(K).filter(p => furthest(K, p) < 2).length
                 : String(id).startsWith("crm:")
                   ? (CV.ids[id] || []).length
-                  : Math.round((v[id] || 0) * ir(K, v));
-        return fmt(Math.min(n, id === "all" ? n : (impN() ?? n)));
+                  : v[id] || 0;
+        return fmt(n);
       },
       gh: (h: { __gh: string }) => {
         const K = APP,
@@ -1747,14 +1734,14 @@ export function start() {
           n = a ? CP.A.length : CP.total;
         return `<div class="o01nt-gh o01pp-gh" data-pp-gh="${h.__gh}" role="row"><span class="o01nt-ghi">${K.ic(a ? "cloud-off" : "database")}<b class="o01nt-gl">${a ? `In ${K.esc(APPBRAND.name)} only` : "In the CRM"}</b><span class="o01nt-gn num">${fmt(n)} ${n === 1 ? "person" : "people"}</span><small class="o01pp-ghs">${a ? "Not in the CRM, sorted apart" : "The CRM copy"}</small></span></div>`;
       },
-      emptyTitle: () => (CP.fail ? "The copy did not answer" : filtered(CP.stt) ? "No one matches" : EMPTY0[0]),
+      emptyTitle: () => (CP.fail ? "The copy did not answer" : filtered(CP.stt) ? "No one matches" : ""),
       emptyText: () =>
         CP.fail ||
         (CP.stt.q
           ? `Nothing for “${CP.stt.q}” in the CRM copy`
           : filtered(CP.stt)
             ? "The filters leave no one in the CRM copy"
-            : EMPTY0[1]),
+            : ""),
       foot(first: number) {
         if (!CP.ready) return "";
         const st = CP.stt,
@@ -1831,146 +1818,31 @@ export function start() {
         find: ["skills", "loc"]
       }
     };
-    /* the status of the copy: the tile, the banner, the polling while an import runs */
-    /* The server calls a heartbeat
-     older than 60 s stale and its next tick resumes that run (crm-copy/run.ts STALE_HEARTBEAT_SECONDS); after three of them the page shows
-     the import as paused, not running. CP.raw is the answer as it came; CP.st the same answer with such a run moved to staleRun. */
-    const STALE_MS = 180000;
-    const really = (r: CopyRun | null | undefined) => {
-      if (!r) return null;
-      const hb = Date.parse(r.heartbeatAt || "");
-      return !isNaN(hb) && Date.now() - hb > STALE_MS ? null : r;
-    };
-    function newStatus(s0: CopyStatus, redraw: boolean) {
-      const was = CP.st && CP.st.run,
-        r = really(s0.run),
-        s = r === s0.run ? s0 : { ...s0, run: null, staleRun: s0.run };
-      CP.raw = s0;
-      CP.st = s;
-      if (s.syncedAt) CP.copyAt = s.syncedAt;
-      /* a running copy is read again every quarter second for its first 4 s (a short copy's end shows at once), every second up to 30 s, then every 5 s */
-      if (s0.run && !CP.poll) {
-        CP.pollN = 0;
-        CP.poll = setInterval(() => {
-          if (!document.querySelector(".o01pp-page") || !(CP.raw && CP.raw.run)) {
-            clearInterval(CP.poll);
-            CP.poll = 0;
-            return;
-          }
-          const n = (CP.pollN = (CP.pollN ?? 0) + 1);
-          if (n > 16 && (n > 120 ? n % 20 : n % 4)) return;
-          OC.forget();
-          refresh();
-        }, 250);
-      }
-      if (was && !s.run) {
-        OC.forget();
-        T.state._qk = undefined;
-        ask(T.state.q !== undefined ? { q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view } : CP.stt);
-      }
-      if (redraw) again(APP);
-    }
+    /* the status of the copy, for its counts; how the copy stands is followed by list-empty.ts */
     function refresh() {
       if (CP.busy) return;
       CP.busy = true;
       OC.status().then((s: CopyStatus | null) => {
         CP.busy = false;
-        if (s && s.available !== false && s !== CP.raw) newStatus(s, true);
-        else if (s && s.available === false && !CP.st) {
-          CP.st = s;
-          again(APP);
-        }
-      });
-    }
-    /* the sample copy hides its date in the no-answer state: it is read once from the synced state, then the no-answer state is put back (sample mode only) */
-    function sampleCopyAt() {
-      if (CP.caTried || OC.mode === "real" || !OC.sample) return;
-      CP.caTried = true;
-      OC.sample.set("synced");
-      OC.forget();
-      OC.status().then((g: CopyStatus | null) => {
-        if (g && g.syncedAt) CP.copyAt = g.syncedAt;
-        OC.sample.set("noanswer");
-        OC.forget();
-        refresh();
+        if (!s || s === CP.st || (s.available === false && CP.st)) return;
+        CP.st = s;
+        again(APP);
       });
     }
     function copySt() {
       const pk = OC.peek("status");
-      if (pk) {
-        if (CP.raw !== pk) newStatus(pk, false);
-        if (failedNow(pk) && !CP.copyAt) sampleCopyAt();
-      } else refresh();
-      return CP.st;
+      if (pk) CP.st = pk;
+      else refresh();
     }
-    const failedNow = (s: CopyStatus | null | undefined) =>
-      !!(s && s.lastFailed && (!s.syncedAt || Date.parse(s.lastFailed.endedAt) > Date.parse(s.syncedAt)));
-    function copyTile(K: App) {
-      const s = CP.st,
-        run = s && s.run,
-        fl = failedNow(s),
-        o = run && run.progress && run.progress.objects,
-        pc = o
-          ? Math.round(
-              (100 * ((o.candidate?.read ?? NaN) + (o.resource?.read ?? NaN))) /
-                Math.max(1, (o.candidate?.total ?? NaN) + (o.resource?.total ?? NaN))
-            )
-          : 0;
-      const left =
-        run && run.progress && run.progress.speed && run.progress.speed.projectedEnd
-          ? Math.max(1, Math.round((Date.parse(run.progress.speed.projectedEnd) - Date.now()) / 60000))
-          : 0;
-      if (run)
-        return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="o01pp-gauge" style="--v:${pc}"><b class="num">${pc}%</b></span><div class="o01pp-t"><b>Importing</b><small>${left ? left + " min left" : `CRM to ${K.esc(APPBRAND.name)}`}</small></div></div>`;
-      if (!s)
-        return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small>Reading the copy</small></div></div>`;
-      if (s.available === false)
-        return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small>No import yet</small></div><button class="btn icon sm o01pp-sub" data-pp-sync data-tip="Sync now">${K.ic("refresh-cw")}</button></div>`;
-      if (paused(s)) {
-        const f = fullN(s);
-        return `<div class="card o01pp-k o01pp-hide o01pp-pz" data-pp-copy data-pp-paused><span class="tile sm t-warn">${K.ic("pause")}</span><div class="o01pp-t"><b>Import paused</b>${f ? `<small data-pp-fulln data-tip="${fmt(f[0])} of ${fmt(f[1])} people of the CRM have their full record in ${K.esc(APPBRAND.name)}">${fmt(f[0])} of ${fmt(f[1])} full records</small>` : ""}<button class="btn xs o01pp-res" data-pp-resume>${K.ic("play")}Resume import</button></div></div>`;
-      }
-      if (fl)
-        return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-warn">${K.ic("triangle-alert")}</span><div class="o01pp-t"><b>CRM</b><small ${CP.copyAt ? `data-tip="Copy of ${K.esc(dm(CP.copyAt) + " " + hm(CP.copyAt))}"` : ""}>No answer</small></div></div>`;
-      return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small data-tip="Copy made ${K.esc(s.syncedAt ? dm(s.syncedAt) + " " + hm(s.syncedAt) + ", " + ago(s.syncedAt) : "never")}">${CP.sync === "busy" ? "Checking" : CP.sync === "done" ? "Up to date, just now" : s.syncedAt ? "Copied " + when(s.syncedAt) : "Not yet"}</small></div><button class="btn icon sm o01pp-sub o01pp-spin ${CP.sync === "busy" ? "o01pp-spinning" : ""}" data-pp-sync data-tip="Sync now" title="Sync with the CRM now" aria-label="Sync with the CRM now">${K.ic("refresh-cw")}</button></div>`;
-    }
-    /*
-     The second line counts the full records when the answer gives them: the stalled run's own counters, else counts.fullPeople of the copy. */
-    const paused = (s: CopyStatus) => !!s && s.available !== false && !s.run && !s.syncedAt && !failedNow(s);
-    const fullN = (s: CopyStatus) => {
-      const o = s.staleRun && s.staleRun.progress && s.staleRun.progress.objects,
-        c = s.counts || {};
-      if (
-        o &&
-        o.candidate &&
-        o.resource &&
-        Number.isFinite(o.candidate.written + o.resource.written) &&
-        o.candidate.total + o.resource.total > 0
-      )
-        return [o.candidate.written + o.resource.written, o.candidate.total + o.resource.total];
-      const t = (c.candidate || 0) + (c.resource || 0);
-      return typeof c.fullPeople === "number" && Number.isFinite(c.fullPeople) && t > 0
-        ? [Math.min(c.fullPeople, t), t]
-        : null;
-    };
-    function banner(K: App) {
-      if (!COPY) return "";
-      const s = CP.st;
-      if (!s) return "";
-      if (s.run) {
-        const o = (s.run.progress && s.run.progress.objects) || {},
-          rd = (o.candidate?.read ?? NaN) + (o.resource?.read ?? NaN),
-          tt = (o.candidate?.total ?? NaN) + (o.resource?.total ?? NaN),
-          wr = (o.candidate?.written ?? NaN) + (o.resource?.written ?? NaN),
-          pc = Math.round((100 * rd) / Math.max(1, tt));
-        const sp = s.run.progress && s.run.progress.speed,
-          left =
-            sp && sp.projectedEnd ? Math.max(1, Math.round((Date.parse(sp.projectedEnd) - Date.now()) / 60000)) : 0;
-        return `<div class="o01pp-bn" data-pp-banner><span class="o01pp-bs">${K.ic("loader")}</span><b>Importing from the CRM</b><span class="o01pp-bb"><i style="width:${pc}%"></i></span><span class="o01pp-bt">${fmt(rd)} of ${fmt(tt)} people from the CRM · full records ${fmt(wr)}${left ? " · about " + left + " min left" : ""}</span><button class="btn xs" data-pp-stop>Stop</button></div>`;
-      }
-      if (failedNow(s))
-        return `<div class="o01pp-bn warn" data-pp-banner>${K.ic("triangle-alert")}<b>The CRM did not answer at ${hm(s.lastFailed?.endedAt ?? "")}.</b><span class="o01pp-bt">${CP.copyAt ? `You see the copy of ${dm(CP.copyAt)} ${hm(CP.copyAt)}.` : "You see the copy of the last import."} ${K.esc(APPBRAND.name)} tries again every hour.</span><button class="btn xs" data-pp-retry>Retry now</button></div>`;
-      return "";
+    /* a copy ended: its people and its counts are asked again, with the filters as the person set them */
+    function readAnew() {
+      OC.forget();
+      HELD = null;
+      copyNow();
+      if (!COPY) return;
+      refresh();
+      T.state._qk = undefined;
+      ask(T.state.q !== undefined ? { q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view } : CP.stt);
     }
     /* the line of a person of Moonshine in the shape the cells read, so a line of CRM and a person of Moonshine share every column */
     const atl = (K: App, p: Person): LineView => {
@@ -2956,7 +2828,7 @@ export function start() {
       keep(K);
       T.keep();
       Q.keep = true;
-      Q.quiet = !(COPY && (Q.pnNew || Q.shNew || CP.sync === "busy" || (T.state && T.state._pn)));
+      Q.quiet = !(COPY && (Q.pnNew || Q.shNew || (T.state && T.state._pn)));
       K.redraw();
     }; /* a redraw plays nothing (the page's quiet class), except the slide of a panel and the fade of a menu */
     /* Group by need or by client: a person in two needs shows in each of the two groups (one row per need), so a group never hides anyone. */
@@ -3001,6 +2873,8 @@ export function start() {
               settle();
               paintMarks();
               phScan();
+              plainEmpty(document, APP);
+              EMPTY.follow();
             }
           : undefined,
         afterSlide: COPY
@@ -3010,7 +2884,7 @@ export function start() {
               phScan();
             }
           : undefined,
-        banner: COPY ? banner : undefined,
+        banner: (K: App) => EMPTY.above(K),
         rowCls: COPY ? (p: Row | Line) => (isL(p) && p.removedAt ? "o01pp-gone" : "") : undefined,
         name: COPY
           ? nameCopy
@@ -3195,7 +3069,7 @@ export function start() {
           ""
         )}</div><div class="o01pp-lg">${src.map(([s, v]) => `<span data-tip="${K.esc(SL(s))}: ${fmt(v)}"><i style="background:${COLS[s]}"></i><em style="display:inline-block;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-style:normal">${SL(s)}</em><b class="num">${fmt(v)}</b></span>`).join("")}</div></div>
       <div class="card o01pp-k w o01pp-hide"><div class="o01pp-kh"><b>Furthest step</b><small>${plural(nn.length, "need")}</small></div><div class="o01pp-steps">${st.map((v: number, i: number) => `<span data-tip="${STEPS[i]} or further: ${v}"><b class="num">${v}</b><i style="height:${Math.max(3, Math.round((v / Math.max(1, n0)) * 22))}px" class="${i === 0 ? "a" : ""}"></i>${K.ic(SIC[i])}</span>`).join("")}</div></div>
-      ${COPY ? copyTile(K) : `<div class="card o01pp-k o01pp-hide o01pp-gk"><span class="o01pp-gauge" style="--v:${n ? Math.round((100 * b) / n) : 0}"><b class="num">${b}</b></span><div class="o01pp-t"><b>In the CRM</b><small>${n - b} not yet</small></div></div>`}
+      ${COPY ? `<div class="card o01pp-k o01pp-hide" data-pp-copy>${EMPTY.tile(K, { cls: "o01pp-t", tip: CP.st?.syncedAt ? `Copy made ${dm(CP.st.syncedAt)} ${hm(CP.st.syncedAt)}, ${ago(CP.st.syncedAt)}` : "", when })}</div>` : `<div class="card o01pp-k o01pp-hide o01pp-gk"><span class="o01pp-gauge" style="--v:${n ? Math.round((100 * b) / n) : 0}"><b class="num">${b}</b></span><div class="o01pp-t"><b>In the CRM</b><small>${n - b} not yet</small></div></div>`}
       <button class="card o01pp-k a ${d ? "warn" : ""}" data-pp-open="dup"><span class="tile sm ${d ? "" : "t-soft"}">${K.ic("copy")}</span><div class="o01pp-t"><b>${d ? plural(d, "duplicate") : "No duplicates"}</b><small>${d ? "Review and merge" : DB.ok ? "Nothing to review" : RL(K) ? (Q.bdq.state === "done" ? "Checked with the CRM" : "Check with the CRM") : "Checked " + O01CLOCK.todayAt(240)}</small></div>${K.ic("chevron-right")}</button>
       <button class="card o01pp-k a" data-pp-open="removed"><span class="tile sm t-soft">${K.ic("trash-2")}</span><div class="o01pp-t"><b>${r ? fmt(r) + " removed" : "Removed"}</b>${(t => `<small data-tip="${t}">${t}</small>`)(r ? (COPY && cc.removedPeople ? "Gone from the CRM" : "Restore them") : "None yet")}</div>${K.ic("chevron-right")}</button>
     </section>`;
@@ -3917,6 +3791,10 @@ export function start() {
           : `${data(K).real ? "" : `<button class="btn" data-pp-new="cv">${K.ic("upload")}<span class="lbl">Import CVs</span></button>`}<button class="btn" data-pp-new="hand">${K.ic("user-plus")}<span class="lbl">Add a person</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
       html(K: App, st0) {
         const st = st0 || "loaded";
+        if (!document.querySelector(".o01pp-page")) {
+          EMPTY.open();
+          if (HELD === false) OC.forget();
+        }
         copyNow();
         if (st !== Q.last) {
           Q.last = st;
@@ -3937,7 +3815,8 @@ export function start() {
       mount(root, K: App) {
         if (COPY) sizePage(root);
         T.mount(root, K);
-        plainEmpty(root, K);
+        plainEmpty(document, K);
+        EMPTY.follow();
         phoneSort(root, K);
         if (!Q.phw && typeof window.matchMedia === "function") {
           Q.phw = 1;
@@ -4011,10 +3890,8 @@ export function start() {
         }
         root.addEventListener("click", e => {
           const tg = e.target;
-          if (!(tg instanceof Element) || tg.closest(".o01ck,a[href]")) return;
-          const cz = tg.closest(
-            "[data-pp-sync],[data-pp-stop],[data-pp-retry],[data-pp-resume],[data-pp-full],[data-pp-dretry],[data-pp-dsame],[data-pp-dtwo]"
-          );
+          if (!(tg instanceof Element) || tg.closest(".o01ck,a[href]") || EMPTY.press(e)) return;
+          const cz = tg.closest("[data-pp-full],[data-pp-dretry],[data-pp-dsame],[data-pp-dtwo]");
           if (cz instanceof HTMLElement && !(cz.hasAttribute("data-pp-full") && cz.dataset.arg)) {
             const z = cz.dataset;
             if (z.ppFull) {
@@ -4031,48 +3908,7 @@ export function start() {
             if (cz.hasAttribute("data-pp-dsame") || cz.hasAttribute("data-pp-dtwo"))
               dDecide(K, cz.hasAttribute("data-pp-dsame") ? "same" : "two");
             else if (cz.hasAttribute("data-pp-dretry")) checkDups(K);
-            else if (cz.hasAttribute("data-pp-resume")) {
-              if (cz instanceof HTMLButtonElement) cz.disabled = true;
-              OC.sync.start("manual").then(() => {
-                OC.forget();
-                refresh();
-              });
-            } else if (cz.hasAttribute("data-pp-stop"))
-              OC.sync.stop().then(() => {
-                OC.forget();
-                refresh();
-              });
-            else if (OC.mode === "real")
-              OC.sync.start("manual").then((r: { available?: boolean; started?: boolean; reason?: string } | null) => {
-                if (r && (r.available === false || (r.started === false && r.reason !== "already-running")))
-                  K.toast("The copy did not start: " + (r.reason || "no answer"));
-                OC.forget();
-                refresh();
-              }); /* a started run shows as the Importing tile, read again every 5 s until it ends; its end gives the tile the new time */
-            else if (cz.hasAttribute("data-pp-sync")) {
-              if (CP.sync === "busy") return;
-              CP.sync = "busy";
-              again(K);
-              const t0 = Date.now();
-              OC.forget();
-              OC.status().then((st: CopyStatus | null) => {
-                setTimeout(
-                  () => {
-                    CP.sync = "done";
-                    if (st && st.available !== false) {
-                      CP.st = st;
-                      if (st.syncedAt) CP.copyAt = st.syncedAt;
-                    }
-                    again(K);
-                    setTimeout(() => {
-                      CP.sync = null;
-                      again(K);
-                    }, 2500);
-                  },
-                  Math.max(0, 1000 - (Date.now() - t0))
-                );
-              });
-            } /* a click always shows that something happens: the turning sign, Checking, Up to date, just now */ else {
+            else {
               OC.forget();
               refresh();
             }

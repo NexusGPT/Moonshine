@@ -5,10 +5,10 @@
    Red first today: J24#1, "J24: expected: the find box narrows the table" (no person is signed in; the People page draws no planted CRM person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people", "Sources", "Furthest step", a CRM tile with its "Sync now" button.
+     J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people", "Sources", "Furthest step", a CRM tile with its "Copy now" button.
      J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.ts:224); the plan also names "Free within 60 days (from the connector)".
      J24#4  "Open in the CRM" is the plan's word; the panel's own wording is read from the screen at the probe.
-     J24#6  the plan names the CRM tile's "Sync now"; the screen has the icon button data-pp-sync with the tip "Sync now" (screen-people.ts).
+     J24#6  the plan names the CRM tile's "Sync now"; the screen has an icon button with the tip "Copy now" (list-empty.ts).
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -30,7 +30,7 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   tileSources: ["text", "Sources", "screen-people.ts:612|Sources", "people", true],
   sourcesLine: ["css", ".o01pp-strip .o01pp-src1", "screen-people.ts:611|o01pp-src1", "people", true], // the sources on the count tile; the Sources tile is hidden below 1360 px (lane-people.css:191)
   copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.ts:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
-  sync: ["css", "[data-pp-sync]", "screen-people.ts:356|data-pp-sync", "people", true],
+  sync: ["css", "[data-pp-copy] [data-list-copy]", "list-empty.ts|data-list-copy", "people", true],
   syncLine: ["css", "[data-pp-total]", "screen-people.ts:284|data-pp-total", "people", true],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
   viewConsultants: ["css", '[data-t-view="consultants"]', "screen-people.ts:284|data-t-view", "people", true],
@@ -146,7 +146,7 @@ async function plantHead({ plant, ids }) {
       started_at: yesterdayAt(PLANT_H - 1),
       ended_at: yesterdayAt(PLANT_H),
       state: "done",
-      progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } }
+      progress: { connector: "sample", objects: { people: { read: 3, written: 3, failed: 0 } } } // a whole copy of the CRM in use
     }
   ]);
   return { n1, people, yara, tomas, mira, run };
@@ -271,10 +271,10 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await page.keyboard.press("Escape");
     const [{ n: before }] = await plant.sql("select count(*)::int as n from crm_sync_run");
     const lineBefore = (await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? [];
-    await expect(L("sync").first(), m + ' (the icon button whose tip is "Sync now")').toHaveAttribute(
+    await expect(L("sync").first(), m + ' (the icon button whose tip is "Copy now")').toHaveAttribute(
       "data-tip",
-      "Sync now"
-    ); // signed J24.6
+      "Copy now"
+    );
     await L("sync").first().click();
     await expect(L("syncLine"), m).toBeVisible(); // a progress line
     await L("find").fill("Pell"); // typing still narrows during the copy
