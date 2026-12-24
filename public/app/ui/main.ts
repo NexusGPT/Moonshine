@@ -8,8 +8,7 @@ import * as words from "./words.ts";
 import * as kitBrand from "../_kit/brand.ts";
 import * as aiBadge from "./ai-badge.ts";
 import * as aiSampleLine from "./ai-sample-line.ts";
-import * as kitAlts from "../_kit/alts.ts";
-import * as kitRoutes from "../_kit/routes.ts";
+import * as kitTeam from "../_kit/team.ts";
 import * as kitTip from "../_kit/tip.ts";
 import * as logosIndex from "./logos/index.ts";
 import * as data from "./data.ts";
@@ -58,8 +57,7 @@ const modules = [
   kitBrand,
   aiBadge,
   aiSampleLine,
-  kitAlts,
-  kitRoutes,
+  kitTeam,
   kitTip,
   logosIndex,
   data,
@@ -140,8 +138,7 @@ if (APPBRAND?.name) document.title = APPBRAND.name;
 kitBrand.start();
 aiBadge.start();
 aiSampleLine.start();
-kitAlts.start();
-kitRoutes.start();
+kitTeam.start();
 kitTip.start();
 logosIndex.start();
 data.start();

@@ -149,7 +149,7 @@ export function start(K: App) {
   const at = addRead(data(K));
   M.read = null;
   O01SRGO(at);
-  K.go("o01-searches", null, "s=" + at);
+  K.go("o01-searches", "s=" + at);
   K.setState("one");
 }
 

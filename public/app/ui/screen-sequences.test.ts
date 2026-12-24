@@ -34,9 +34,10 @@ function sequences(
   live: boolean | null = null,
   campaigns: boolean = false,
   sending: typeof BRUSSELS = BRUSSELS,
-  page: { Date: new () => Date; Intl: typeof Intl } = { Date, Intl }
+  page: { Date: new () => Date; Intl: typeof Intl } = { Date, Intl },
+  more: object = {}
 ) {
-  const win: { [name: string]: unknown; SEQ?: Seq } = {
+  const win: { [name: string]: unknown; SEQ?: Seq; O01SEQ?: { all(): { id: string }[] } } = {
     APPSERVICE: {
       networkHead: "The network",
       network: "the network",
@@ -59,14 +60,15 @@ function sequences(
     sampleSequences,
     sendingTimes,
     FRESH,
-    addEventListener() {}
+    addEventListener() {},
+    ...more
   };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-sequences.ts")),
     vm.createContext({ window: win, document: { addEventListener() {} }, ...page })
   );
-  assert.ok(win.SEQ);
-  return win.SEQ;
+  assert.ok(win.SEQ && win.O01SEQ);
+  return Object.assign(win.SEQ, { others: win.O01SEQ });
 }
 const st = run => sequences().runLine(run)?.st ?? null;
 
@@ -118,6 +120,35 @@ test("a person's steps done say dry run only when every one of them was a dry ru
   assert.equal(Q.doneLine({ steps: { 0: { dry: true } } }, s, 1).st, "Step 1 done, dry run");
   assert.equal(Q.doneLine({ steps: { 0: { dry: false } } }, s, 1).st, "Step 1 done");
   assert.equal(Q.doneLine({ steps: { 0: { dry: false }, 1: { dry: false } } }, s, 2).st, "Every step done");
+});
+
+test("Results says of each step what its record says: a dry run only for a dry run", () => {
+  const on = "2026-12-01T11:03:00.000Z",
+    records = [
+      { on, dry: false },
+      { on, dry: true },
+      { on, dry: false, already: "connected" },
+      { on, failed: "the account is off" },
+      { on, by: "timer" }
+    ];
+  assert.deepEqual(
+    records.map(r => said.recordSaid(r).st),
+    [
+      "Sent",
+      "Not sent: dry run",
+      "Not needed: already connected",
+      "Failed: the account is off",
+      "Sending, not confirmed yet"
+    ]
+  );
+  assert.equal(said.recordsLine(records), "1 sent, 1 dry run, 1 failed, 2 other");
+  assert.equal(
+    said.recordsLine([
+      { on, dry: true },
+      { on, dry: true }
+    ]),
+    "0 sent, 2 dry runs"
+  );
 });
 
 test("when the messaging connection runs each sequence as a campaign: an invitation first and messages only, no note, and a started sequence keeps its steps", () => {
@@ -383,4 +414,28 @@ test("a person who replies in a campaign ends as replied, and the sequence's Rep
   assert.equal(r.stopped, "replied", "replied, not taken out");
   assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
   assert.equal(sequences(true, true).runLine(r)?.st, "Stopped: they replied");
+});
+
+test("a hidden sample sequence takes no place in the list the other screens read: the first is one that shows", () => {
+  const seq = (id: string) => ({ id, name: id, need: 0, state: "draft", steps: [], people: 0 }),
+    doc = { list: [seq("hidden"), seq("own")], enrolled: {}, runs: {}, tests: [] },
+    hideSequences = (list: object[]) => {
+      /* the view of data.ts: a hole where a sequence is hidden, passed over when the list is spread */
+      const view = [...list];
+      delete view[0];
+      return Object.assign(view, {
+        *[Symbol.iterator]() {
+          yield* list.slice(1);
+        }
+      });
+    },
+    Q = sequences(true, false, BRUSSELS, undefined, {
+      APP: { P: [] },
+      O01: () => ({}),
+      O01X: { hideSequences },
+      AppStore: { get: () => doc, save() {} }
+    }),
+    all = Q.others.all();
+  assert.equal(all.length, 1);
+  assert.equal(all[0]?.id, "own");
 });

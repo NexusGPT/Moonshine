@@ -9,7 +9,7 @@ export let APPTIP: { hide(keep?: boolean): void; layer(): HTMLDivElement };
 export function start() {
   (() => {
     if (APPTIP) return;
-    const SEL = "[data-tip], :is(.rail, .collapsed .side) [data-tip-r]:not(.ndock *)",
+    const SEL = "[data-tip], .collapsed .side [data-tip-r]",
       WAIT = 350,
       CHAIN = 300,
       GAP = 6,

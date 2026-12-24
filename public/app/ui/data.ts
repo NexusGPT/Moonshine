@@ -24,7 +24,7 @@ import type {
 import { DATA_VERSION } from "../_data/data.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
-import { TEAM } from "../_kit/alts.ts";
+import { TEAM } from "../_kit/team.ts";
 import { O01LOGOS } from "./logos/index.ts";
 import { O01NEEDPPL } from "./screen-need.ts";
 import { O01SEQSAMPLE } from "./screen-sequences.ts";
@@ -194,7 +194,7 @@ export function start() {
       return crm(String((e instanceof Error && e.message) || e));
     }
   })();
-  /* REAL: the kit's team (TEAM) holds placeholder members, a team lead, other teams and week figures. Trimmed in place here, before the
+  /* REAL: the kit's team (TEAM) holds placeholder members, a team lead and other teams. Trimmed in place here, before the
    screen files load (the Team screen seeds its document from it at load): the member marked me (the signed-in person the sidebar shows)
    without figures, the team lead "Not stated" and left out of the members, no other member, need or team. */
   /* REAL: the signed-in person, from the server (AppStore.me(): { userId, email } of the state route). O01ME = { name, email, role, team, id }:
@@ -278,9 +278,6 @@ export function start() {
     T.owners = (T.owners || []).map(() => [0]);
     T.extra = [];
     T.other = [];
-    T.teams = [{ n: T.name, p: "Not stated", members: T.members.length, needs: 0, int: 0, mine: true }];
-    if (T.week)
-      T.week = { days: T.week.days, sent: T.week.days.map(() => 0), replies: T.week.days.map(() => 0), today: 0 };
   }
   /* REAL: the invented people of the data file leave before the kit reads them at its load (its AI panel draws a sample chat from them);
    a person from CRM or from People Data Labs stays. Window.O01 does the same on the same array (K.P). */

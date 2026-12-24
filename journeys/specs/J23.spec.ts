@@ -135,6 +135,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
       /assistant|chat/i
     );
     await expect(needLine("Data engineer"), m + " (N1 absent before the click)").toBeHidden(); // a folded client keeps its need lines in the page, hidden (shell.ts:179)
+    expect(await uiDoc(), m + " (x.ui holds no open client yet)").not.toContain("Brivane Group");
     await hit(client("Brivane Group").locator(".chv"), m, "click");
     await expect(needLine("Data engineer"), m).toBeVisible();
     await expect(needLine("Backend developer"), m).toBeVisible();
@@ -147,7 +148,6 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     ).toBe("function");
     const m = "J23: expected: the open clients are kept";
     await expect(needLine("Data engineer").locator(".o01cl-d").first(), m + " (a dot per need)").toBeVisible(); // the need line's dot (shell.ts:104)
-    await expect.poll(uiDoc, { message: m + " (x.ui holds no open client yet)" }).not.toContain("Brivane Group");
     await hit(needLine("Data engineer").first(), m, "click");
     await expect.poll(uiDoc, { message: m + " (x.ui holds the open client)" }).toContain("Brivane Group"); // the page saves x.ui a moment after the change (store.ts save, 400 ms)
     await page.reload();

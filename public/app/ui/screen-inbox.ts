@@ -25,7 +25,8 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { one } from "./dom.ts";
 
-/** what the other screens read: who waits for an answer (one count for Home, the Dashboard and the side bar), and every conversation */
+/** what the other screens read: how many conversations wait on you (Home and the side bar, as "My turn" here), the ones that wait on
+    anyone of the team (the Dashboard and each need), and every conversation */
 export let O01INBOX: { waiting(K: App): number; waitingIds(K: App): string[]; threads(K: App): InboxLine[] };
 export let INBOX: ReturnType<typeof model>;
 
@@ -33,7 +34,7 @@ export let INBOX: ReturnType<typeof model>;
 export function start() {
   INBOX = model();
   O01INBOX = {
-    waiting: K => INBOX.waitingIds(K).length,
+    waiting: INBOX.myTurn,
     waitingIds: INBOX.waitingIds,
     threads: INBOX.lines
   };
@@ -851,6 +852,7 @@ function model() {
       DD = null;
       K.redraw();
     },
+    myTurn: (K: App) => all(K).filter(t => turnOf(t) === "me" && !C(t).archived).length,
     waitingIds: (K: App) =>
       all(K)
         .filter(t => C(t).status === "waiting" && !C(t).snooze && !C(t).archived)

@@ -16,22 +16,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const PIC = "https://pics.example.com/invented-person.jpg";
 /* the page's scripts in their order of index.html (app.ts last), in a jsdom that runs a picture's own onerror */
 function page() {
-  const dom = new JSDOM(
-    `<!doctype html><html><head></head><body data-alt="06" data-view="o01-home"><div id="app"></div></body></html>`,
-    {
-      url: "http://127.0.0.1/app/ui/index.html",
-      runScripts: "dangerously",
-      pretendToBeVisual: true,
-      virtualConsole: new VirtualConsole()
-    }
-  );
+  const dom = new JSDOM(`<!doctype html><html><head></head><body data-alt="06"><div id="app"></div></body></html>`, {
+    url: "http://127.0.0.1/app/ui/index.html",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole()
+  });
   const w = dom.window;
   w.lucide = { createIcons() {} };
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
-    "public/app/_kit/alts.ts",
-    "public/app/_kit/routes.ts",
+    "public/app/_kit/team.ts",
     "public/app/_kit/tip.ts",
     "public/app/_kit/app.ts"
   ])

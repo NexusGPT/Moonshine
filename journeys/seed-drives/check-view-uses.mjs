@@ -14,30 +14,51 @@ const here = path.dirname(fileURLToPath(import.meta.url)),
 /* allowed: [file, a piece of the line, the reason] */
 const ALLOWED = [
   [
-    "screen-need.ts",
+    "needs-list.ts",
     "i = X.needs.length",
-    "the place of a new need (it goes after every stored place, hidden ones included)"
+    "the place of a new record (it goes after every stored place, hidden ones included)"
   ],
   [
-    "screen-newneed.ts",
+    "newneed/create.ts",
     "i = X.needs.length",
-    "the place of a new need (it goes after every stored place, hidden ones included)"
-  ],
-  ["screen-searches.ts", "R.sel = X.searches.length - 1 + 1", "the place of the search just pushed"],
-  [
-    "screen.ts",
-    "return di >= 0 ? di : X.searches.length - 1;",
-    "the place of the search just pushed (New search, addRead)"
+    "the place of a new record (it goes after every stored place, hidden ones included)"
   ],
   [
-    "screen-newneed.ts",
-    "S.madeAt = di >= 0 ? di : X.searches.length - 1;",
-    "the place of the search just pushed (New need)"
+    "newneed/create.ts",
+    "at = draft < 0 ? X.searches.length : draft",
+    "the place of a new record (it goes after every stored place, hidden ones included)"
   ],
   [
-    "screen-people.ts",
-    "for (let i = 0; i < L.length; i++) if (X.needOpen(L[i]))",
-    "a walk over every place: the index i is the need's place"
+    "newneed/state.ts",
+    "X.searches[at < 0 ? X.searches.length : at] =",
+    "the place of a new record (it goes after every stored place, hidden ones included)"
+  ],
+  ["search/sentence.ts", "return di >= 0 ? di : X.searches.length - 1;", "the place of the search just pushed"],
+  ["searches/moves.ts", "x.at === X.searches.length - 1", "the place of the search just pushed"],
+  [
+    "dash/dashboard.tsx",
+    "{X.needs.length} open",
+    "the Dashboard's own X: its needs are already filtered, so none is hidden"
+  ],
+  [
+    "dash/tiles.tsx",
+    "active = X.needs.length - paused",
+    "the Dashboard's own X: its needs are already filtered, so none is hidden"
+  ],
+  [
+    "dash/tiles.tsx",
+    "plus(X.needs.length,",
+    "the Dashboard's own X: its needs are already filtered, so none is hidden"
+  ],
+  [
+    "dash/tiles.tsx",
+    "<Count n={X.needs.length}",
+    "the Dashboard's own X: its needs are already filtered, so none is hidden"
+  ],
+  [
+    "screen-dash.ts",
+    "D.closed = all.length - X.needs.length",
+    "the Dashboard's own X: its needs are already filtered, so none is hidden"
   ]
 ];
 const LISTS = "needs|tasks|searches|crm",
@@ -46,8 +67,8 @@ let bad = 0,
   n = 0;
 const found = [];
 for (const f of fs
-  .readdirSync(UI)
-  .filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+  .readdirSync(UI, { recursive: true })
+  .filter(f => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"))
   .sort()) {
   const src = fs.readFileSync(path.join(UI, f), "utf8"),
     lines = src.split("\n");
@@ -128,10 +149,20 @@ const closeAt = (s, i) => {
   return -1;
 };
 for (const f of fs
-  .readdirSync(UI)
-  .filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+  .readdirSync(UI, { recursive: true })
+  .filter(f => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"))
+  .filter(f => !f.startsWith("dash/")) /* the Dashboard's own X is already filtered: its lists hold no hidden place */
   .sort()) {
   const src = fs.readFileSync(path.join(UI, f), "utf8");
+  /* a list taken by name (`const { tasks } = X`) and then counted or cut */
+  for (const m of src.matchAll(new RegExp(String.raw`\{([^{}]*)\}\s*=\s*${ROOT}\s*[;,\n]`, "g")))
+    for (const [name] of m[1].matchAll(new RegExp(String.raw`\b(?:${LISTS})\b`, "g")))
+      if (new RegExp(String.raw`(?<![\w$.])${name}\.(?:length|slice)\b`).test(src)) {
+        bad++;
+        console.log(
+          `BAD ${f} { ${name} } = X, then ${name}.length or .slice: hidden places are counted; use X.count, or spread it first`
+        );
+      }
   const alias = [
     ...src.matchAll(new RegExp(String.raw`\b([A-Za-z_$][\w$]*)\s*=\s*${ROOT}\.(?:${LISTS})\b(?!\s*[.[(])`, "g"))
   ]

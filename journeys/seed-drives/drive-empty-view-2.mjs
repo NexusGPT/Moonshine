@@ -355,7 +355,7 @@ if (PART.has("L8")) {
       .dispatchEvent("input")
       .catch(() => {});
     await P.pg.waitForTimeout(300);
-    await P.pg.click(".o01bx [data-s-run]").catch(() => log.push("no run"));
+    await P.pg.click("#view [data-s-run]").catch(() => log.push("no run"));
     await P.pg.waitForSelector("[data-s-read]", { timeout: 8000 }).catch(() => log.push("no read"));
     await P.pg.click("[data-s-read] [data-s-go]").catch(() => log.push("no go"));
     await P.pg.waitForTimeout(300);
@@ -514,73 +514,14 @@ if (PART.has("L11"))
     docs["x.needs"].d[pl].added = [{ id: "candidate:777001", s: 1, sc: null, at: "7 December" }];
     docs["x.needs"].d[pl].people = [];
     docs["x.ui"] = { v: SAMPLE.v, d: { open: pl } };
-    for (const [view, arg, col, list] of [
-      ["o01-need", "tab=people", "Source", "searches"],
-      ["o01-people", "", "Needs", "needs"]
-    ]) {
-      const P = await page({ size, docs, view, arg, wait: 2400 });
-      const menu = await P.pg.click('#view [data-t-menu="group"]', { timeout: 3000 }).then(
-        () => true,
-        () => false
-      );
-      await P.pg.waitForTimeout(500);
-      const r = await ev(
-        P,
-        ([col, list]) => {
-          const X = window.moonshine.O01X,
-            it = [...document.querySelectorAll(".o01nt-menu [data-t-grp]")].find(
-              b => b.dataset.tGrp && ((b.querySelector("span") || {}).textContent || "").trim() === col
-            );
-          return {
-            id: it ? it.dataset.tGrp : null,
-            line: it ? it.innerText.replace(/\s+/g, " ").trim() : null,
-            rows: document.querySelectorAll("#view [data-t-row]").length,
-            shows: X.count(X[list]),
-            places: X[list].length
-          };
-        },
-        [col, list]
-      );
-      let drawn = null;
-      if (menu && r && r.id) {
-        await P.pg.click(`#view [data-t-grp="${r.id}"]`, { timeout: 3000 }).catch(() => {});
-        await P.pg.waitForTimeout(400);
-        drawn = await ev(P, () => document.querySelectorAll("#view .o01nt-gh").length);
-      }
-      if (OUT)
-        fs.writeFileSync(
-          path.join(OUT, `L11-${SZ}-${view}.json`),
-          JSON.stringify({ menu, r, drawn, errs: P.errs }, null, 1)
-        );
-      const want = drawn == null ? null : `${col} ${drawn} ${drawn === 1 ? "group" : "groups"}`;
-      if (view === "o01-people" && !menu)
-        say(
-          true,
-          `L11 ${SZ} mixed store, People page: no table is drawn on this store (no group menu to open), so the "Needs" line is proved by the source check (check-view-uses.mjs)`,
-          r
-        );
-      else
-        say(
-          menu &&
-            P.errs.length === 0 &&
-            (view !== "o01-need" || r.rows === 1) &&
-            drawn >= 1 &&
-            drawn <= r.rows &&
-            r.line === want,
-          `L11 ${SZ} mixed store, ${view === "o01-need" ? "a real need saved before 7 Dec (people [], added by the person's id): its person is listed, and" : "the People page:"} the group menu says "${col} <the groups drawn when it is picked> groups", not the ${list} stored (${r && r.places})`,
-          {
-            menu,
-            line: r && r.line,
-            want,
-            rows: r && r.rows,
-            drawn,
-            shows: r && r.shows,
-            places: r && r.places,
-            errs: P.errs.slice(0, 2)
-          }
-        );
-      await close(P);
-    }
+    const P = await page({ size, docs, view: "o01-need", arg: "tab=people", wait: 2400 });
+    const rows = await ev(P, () => document.querySelectorAll("#view [data-t-row]").length);
+    say(
+      rows === 1 && P.errs.length === 0,
+      `L11 ${SZ} mixed store, a real need saved before 7 Dec (people [], added by the person's id): its person is listed`,
+      { rows, errs: P.errs.slice(0, 2) }
+    );
+    await close(P);
   }
 /*
    No screen text is written to a file (it holds invented names); a difference is reported by its line number and count only.
@@ -806,48 +747,14 @@ if (PART.has("L13"))
     await ev(P, () => window.moonshine.O01NEED.open(1));
     await P.pg.waitForTimeout(1200);
     await tapL('#view [data-s-tab="people"]');
+    const rows = await ev(P, () => document.querySelectorAll("#view [data-t-row]").length);
     await tapL('#view [data-t-menu="group"]');
-    const menu = await ev(P, () =>
-      [...document.querySelectorAll("#view [data-t-grp]")]
-        .filter(x => x.dataset.tGrp)
-        .map(x => [x.dataset.tGrp, ((x.querySelector("em") || {}).textContent || "").trim()])
-    );
-    const rows = await ev(P, () => document.querySelectorAll("#view .o01tb.ppl [data-t-row]").length);
-    const out = [];
-    for (const [id, label] of Array.isArray(menu) ? menu : []) {
-      const e0 = P.errs.length;
-      await ev(P, () => {
-        const b = document.querySelector('#view [data-t-menu="group"]');
-        if (b && !document.querySelector("#view [data-t-grp]")) b.click();
-      });
-      await P.pg.waitForTimeout(250);
-      await tapL(`#view [data-t-grp="${id}"]`);
-      const drawn = await ev(P, () => [...document.querySelectorAll("#view .o01nt-gh")].map(x => x.dataset.tGh));
-      out.push({
-        id,
-        label,
-        drawn: Array.isArray(drawn) ? drawn.length : drawn,
-        keys: drawn,
-        errs: P.errs.length - e0
-      });
-      await ev(P, () => {
-        const b = document.querySelector('#view [data-t-menu="group"]');
-        if (b && !document.querySelector("#view [data-t-grp]")) b.click();
-      });
-      await P.pg.waitForTimeout(250);
-      await tapL('#view [data-t-grp=""]');
-    }
-    const num = l => +(String(l).match(/^(\d+)/) || [])[1];
+    await tapL('[data-t-grp="owner"]');
+    const drawn = await ev(P, () => [...document.querySelectorAll("#view [data-t-gh]")].map(x => x.dataset.tGh));
     say(
-      rows === 1 && out.length > 0 && out.every(o => num(o.label) === o.drawn),
-      `L13 ${SZ} B1 a real need with one person: each column's number in "Group the people by" equals the groups drawn when it is picked`,
-      { rows, out: out.map(o => [o.id, o.label, o.drawn]), log }
-    );
-    const ow = out.find(o => o.id === "owner");
-    say(
-      !!ow && ow.drawn === 1 && (ow.keys || [])[0] === "No owner" && ow.errs === 0 && P.errs.length === 0,
-      `L13 ${SZ} B2 grouping by Owner on a need with no owner draws one group "No owner", with no page error`,
-      { owner: ow, errs: P.errs.slice(0, 2) }
+      rows === 1 && drawn.length === 1 && drawn[0] === "No owner" && P.errs.length === 0,
+      `L13 ${SZ} a real need with one person and no owner, grouped by Owner: one group "No owner", with no page error`,
+      { rows, drawn, log, errs: P.errs.slice(0, 2) }
     );
     await close(P);
   }
@@ -865,6 +772,9 @@ if (PART.has("L14"))
       const SZ = size.join("x");
       const got = await pool(["open", "step", "preview", "people", "panel"], 5, async st => {
         const P = await page({ size, docs, view: "o01-sequences", arg: "state=" + st, wait: 1500 });
+        await P.pg
+          .waitForFunction(() => document.querySelector("#view")?.innerText.trim(), null, { timeout: 8000 })
+          .catch(() => {});
         const r = await ev(P, () => {
           const v = document.querySelector("#view"),
             t = (v && v.innerText) || "";

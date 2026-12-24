@@ -116,10 +116,11 @@ function model() {
   const save = () => {
     if (!Q.copy) AppStore.save(KEY);
   };
-  /** in real mode the sample's sequences a store kept are hidden by a view (data.ts hideSequences); nothing is written */
+  /** in real mode the sample's sequences a store kept are hidden by a view (data.ts hideSequences); nothing is written. The view keeps a
+   *  hole for each hidden one: spread, the list holds only what shows, so its length and its places are right */
   const shownOf = (list: Seq[]): Seq[] => {
     const X = O01X || (shared.O01 && APP ? data(APP) : null);
-    return X?.hideSequences?.(list) ?? list;
+    return [...(X?.hideSequences?.(list) ?? list)];
   };
   /** Add people only adds: the people ticked join those already in the sequence, and nobody is taken out by being left unticked (a
    *  teammate's add never removes anyone; in a campaign a person taken out never joins again). */

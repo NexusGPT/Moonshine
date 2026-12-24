@@ -10,6 +10,7 @@ import { Face, Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Side } from "../../_kit/react/side.tsx";
 import { SEQ } from "../screen-sequences.ts";
+import { recordSaid, recordsLine } from "./said.ts";
 import type { Seq, Where } from "./types.ts";
 import { Channel, Line, Pill, Rich } from "./parts.tsx";
 
@@ -64,7 +65,8 @@ export function PersonPanel({ K, s, p }: Of & { p: Person }) {
           label="Open the full profile"
           tooltip="Open the full profile"
           icon={<Icon name="maximize-2" size={15} />}
-          data-peek={String(K.idx(p))}
+          data-go="o01-person"
+          data-arg={`p=${K.idx(p)}`}
         />
       }
       onClose={() => SEQ.pickPerson(K, K.idx(p))}
@@ -225,14 +227,14 @@ export function Results({ K, s }: Of) {
   if (!rows.length)
     return (
       <Nobody
-        title="No dry run recorded yet"
-        text="Add people: each step is recorded here per person, as a dry run. Nothing is sent."
+        title="No step sent yet"
+        text={`Add people: each step is recorded here per person.${SEQ.dryRuns() ? " Nothing is sent: dry run." : ""}`}
       />
     );
   return (
     <section>
       <Title said={s.steps.map((_, i) => `step ${i + 1}: ${rows.filter(y => y.i === i).length}`).join(" · ")}>
-        {rows.length} dry runs recorded, 0 sent
+        {recordsLine(rows.map(y => y.r))}
       </Title>
       <table className="ms-table o01sq-people">
         <thead>
@@ -240,7 +242,7 @@ export function Results({ K, s }: Of) {
             <th>Person</th>
             <th className="c-at">Step</th>
             <th>Status</th>
-            <th className="c-next">Would go at</th>
+            <th className="c-next">When</th>
             <th className="c-own">Owner</th>
           </tr>
         </thead>
@@ -259,7 +261,7 @@ export function Results({ K, s }: Of) {
                   </small>
                 </td>
                 <td>
-                  <Pill of={{ st: "Not sent: dry run", tone: "mute", ic: "flask-conical" }} />
+                  <Pill of={recordSaid(r)} />
                 </td>
                 <td className="num c-next">
                   {r.at || ""}

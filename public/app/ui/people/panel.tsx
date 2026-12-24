@@ -272,7 +272,7 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
     person = () => p ?? (copyId ? personOf(K, copyId, full) : null),
     whole = () => {
       const who = person();
-      if (who) K.go("o01-person", null, `p=${idx(K, who)}`);
+      if (who) K.go("o01-person", `p=${idx(K, who)}`);
     };
   return (
     <Side

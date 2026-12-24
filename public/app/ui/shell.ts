@@ -47,9 +47,8 @@ export function start() {
     const X = shared.O01(K),
       n = X.open,
       SC: { [id: string]: Screen } = shared.SCREENS || {};
-    const to = (go: string) => (SC[go] ? `data-go="${go}"` : `data-act="soon"`);
     const it = ([go, label, icon, cnt, cls]: [string, string, string, (string | number)?, string?]) =>
-      `<a class="ni ${cls || ""}" ${to(go)} data-tip-r="${label}">${K.ic(icon)}<span class="t">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</a>`;
+      `<a class="ni ${cls || ""}" data-go="${go}" data-tip-r="${label}">${K.ic(icon)}<span class="t">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</a>`;
     const grp = (g: string, items: [string, string, string, (string | number)?, string?][]) =>
       `${g ? `<div class="glabel">${g}</div>` : ""}${items.map(it).join("")}`;
     nav.innerHTML =
@@ -106,7 +105,7 @@ export function start() {
         if (
           e.key !== "Escape" ||
           (e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) ||
-          one(document, "#cmd.open,#help.open,#pop.on,#peek.open")
+          one(document, "#cmd.open,#help.open,#pop.on")
         )
           return;
         const id = (((one(document, "#view .scr") || {}).className || "").match(/v-(\S+)/) || [])[1],
@@ -627,7 +626,7 @@ export function start() {
         } catch (e) {
           tb = null;
         }
-        K.go(kk.dataset.sbGo ?? "", null, kk.dataset.sbArg);
+        K.go(kk.dataset.sbGo ?? "", kk.dataset.sbArg);
         /* the need page reads its tab from the address only on a need it was not showing: on the same need, the line's tab (People) is picked by its own tab button */
         if (tb)
           requestAnimationFrame(() => {
@@ -641,7 +640,7 @@ export function start() {
       const group = near(e, ".o01cl-c");
       if (group && near(e, ".o01cl-lk")) {
         if (group.dataset.sbC === "No client") return toggle(group);
-        return K.go("o01-client", null, "client=" + encodeURIComponent(String(group.dataset.sbC)));
+        return K.go("o01-client", "client=" + encodeURIComponent(String(group.dataset.sbC)));
       }
       if (near(e, ".o01cl-h b"))
         return K.go("o01-clients"); /* 6 Dec: the title of the group opens the list of all clients */
@@ -736,7 +735,7 @@ export function start() {
         cls = M.filter(c => c.name !== "No client" && has(c.name));
       const waitTxt = (x: SbNeed) =>
         x.rv ? x.rv + " to review" : x.rp ? x.rp + " replies waiting" : x.so ? "closes soon" : "quiet";
-      const kit: { People: Element[]; Do: Element[]; [group: string]: Element[] } = { People: [], Do: [] };
+      const kit: { [group: string]: Element[] } = { "Go to": [], "People": [], "Do": [] };
       let g = "";
       [...box.children].forEach(n => {
         if (n.classList.contains("cg")) g = (n.textContent ?? "").trim();
@@ -765,9 +764,10 @@ export function start() {
               )
               .join("")
           : "");
-      if (kit.People.length) {
-        box.insertAdjacentHTML("beforeend", `<div class="cg o01sx-g">People</div>`);
-        kit.People.forEach(n => box.appendChild(n));
+      for (const group of ["People", "Go to"]) {
+        if (!kit[group].length) continue;
+        box.insertAdjacentHTML("beforeend", `<div class="cg o01sx-g">${group}</div>`);
+        box.append(...kit[group]);
       }
       if (runs.length || kit.Do.length) {
         box.insertAdjacentHTML("beforeend", `<div class="cg o01sx-g">Run</div>` + runs.join(""));
@@ -784,7 +784,7 @@ export function start() {
       if (id.startsWith("n:") && O01NEED) return O01NEED.open(id.slice(2));
       if (id.startsWith("c:")) {
         SB.openClient?.(id.slice(2));
-        return K.go("o01-client", null, "client=" + encodeURIComponent(id.slice(2)));
+        return K.go("o01-client", "client=" + encodeURIComponent(id.slice(2)));
       } /* 6 Dec: a client line opens the client page */
       if (id.startsWith("new:")) return newNeed(id.slice(4));
     };
@@ -823,8 +823,7 @@ export function start() {
 
   /* Popups: a popup darkens and blurs the whole window behind it, the side menu and the top bar included.
    The popup layer of every screen (.o01ov) is lifted into the browser's top layer the moment it is drawn; its ::backdrop is the dark, blurred layer
-   (screen.css). The app's message (#toast) follows it there while a popup is open. From a screen that already shows a person beside its content
-   (the Inbox), "Open the full profile" shows the person panel as a popup, with a button that expands it to the full window. */
+   (screen.css). The app's message (#toast) follows it there while a popup is open. */
   (function () {
     if (!("showPopover" in HTMLElement.prototype)) return; /* older browsers keep the layer inside the page */
     const show = (el: HTMLElement) => {
@@ -850,7 +849,7 @@ export function start() {
     const toast = () => {
       const t = document.getElementById("toast");
       if (!t) return;
-      const on = t.classList.contains("on") && !!one(document, ".o01ov:popover-open,.peek.pop:popover-open");
+      const on = t.classList.contains("on") && !!one(document, ".o01ov:popover-open");
       if (on) {
         t.setAttribute("popover", "manual");
         hide(t);
@@ -860,56 +859,8 @@ export function start() {
         t.removeAttribute("popover");
       }
     };
-    let popNext = false;
-    document.addEventListener(
-      "click",
-      e => {
-        const b = near(e, "[data-peek]");
-        popNext = !!(b && b.closest(".o01ib"));
-      },
-      true
-    );
-    const peek = () => {
-      const p = document.getElementById("peek");
-      if (!p) return;
-      if (p.classList.contains("open") && (popNext || p.classList.contains("pop"))) {
-        if (!p.classList.contains("pop")) {
-          p.classList.add("pop");
-          p.setAttribute("popover", "manual");
-        }
-        show(p);
-        const x = one(p, '[data-act="closepeek"]');
-        if (x && !one(p, "[data-peek-full]")) {
-          const full = p.classList.contains("full");
-          x.insertAdjacentHTML(
-            "beforebegin",
-            `<button class="btn icon sm" data-peek-full aria-pressed="${full}" data-tip="${full ? "Back to the window" : "Expand to the full screen"}" aria-label="${full ? "Back to the window" : "Expand to the full screen"}">${APP ? APP.ic(full ? "minimize-2" : "maximize-2") : ""}</button>`
-          );
-          if (APP && APP.icons) APP.icons();
-        }
-      } else if (!p.classList.contains("open") && p.classList.contains("pop")) {
-        hide(p);
-        p.classList.remove("pop", "full");
-        p.removeAttribute("popover");
-        popNext = false;
-      }
-    };
-    document.addEventListener(
-      "click",
-      e => {
-        const b = near(e, "[data-peek-full]");
-        if (!b) return;
-        e.stopPropagation();
-        const p = document.getElementById("peek");
-        p?.classList.toggle("full");
-        b.remove();
-        peek();
-      },
-      true
-    );
     new MutationObserver(() => {
       lift();
-      peek();
       toast();
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     lift();

@@ -384,7 +384,8 @@ export function RuledOut({ K, ms }: Props) {
             label="Open the full profile"
             tooltip="Open the full profile"
             icon={<Icon name="maximize-2" size={15} />}
-            data-peek={i}
+            data-go="o01-person"
+            data-arg={`p=${i}`}
           />
         </>
       }

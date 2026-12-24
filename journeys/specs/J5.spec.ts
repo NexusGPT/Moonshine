@@ -242,7 +242,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     // a connector named "off" in the settings (e-mail, typing suggestions) does nothing: its tile says Off, never Connected
     const offKinds = Object.keys(connectors).filter(k => connectors[k] === "off");
     const kinds = Object.keys(connectors).filter(k => k !== "ai-steps" && !offKinds.includes(k));
-    // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.ts:14). The Connections screen (public/app/ui/screen-connections.ts):
+    // side menu "Setup" > "Connections": a[data-go="o01-connections"] (public/app/_kit/app.ts, PAGES). The Connections screen (public/app/ui/screen-connections.ts):
     // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
     // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
     // one is a line [data-cx-row] that opens its card. Test keeps a typed key on the server (no separate save).

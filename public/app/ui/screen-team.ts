@@ -71,7 +71,7 @@ export type AtClient = { p: Person; i: number; c: string };
 import { AppStore } from "./store.ts";
 import { dayIn } from "./sequence-figures.ts";
 import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
-import { TEAM } from "../_kit/alts.ts";
+import { TEAM } from "../_kit/team.ts";
 import { O01CLOCK, O01MODE } from "./data.ts";
 import { O01SEQ } from "./screen-sequences.ts";
 import { O01FIG } from "./screen-dash.ts";
@@ -472,6 +472,8 @@ function model() {
     ask: { m: TeamMember; ask: Ask; busy: boolean } | null;
     /** the invitation being written */
     invite: { mail: string; role: string; share: number[] } | null;
+    /** the server is asked for the invitation */
+    inviting: boolean;
     /** the rule being changed, with the values not saved yet */
     edit: Rule | null;
     draft: ReturnType<typeof draftNow>;
@@ -489,6 +491,7 @@ function model() {
     newTeam: "",
     ask: null,
     invite: null,
+    inviting: false,
     edit: null,
     draft: { lim: {}, wait: 0, who: 0, free: 0, clients: [] },
     ro: null,
@@ -565,17 +568,19 @@ function model() {
   const mailOk = () => /\S+@\S+\.\S+/.test(UI.invite?.mail ?? "");
   async function send() {
     const v = UI.invite;
-    if (!v || !mailOk()) return;
+    if (!v || !mailOk() || UI.inviting) return;
     const mail = v.mail.trim();
-    DOC.invites.push({
-      mail,
-      role: v.role,
-      needs: v.share,
-      at: new Date().toISOString().slice(0, 16),
-      state: "dry run"
-    });
-    if (!signedIn()) return saved(`Not sent: dry run. The invitation would go to ${mail}`, { invite: null });
-    saved(`Not sent: dry run. ${APPBRAND.name} sends no e-mail: give ${mail} the code shown once`, { invite: null });
+    if (!signedIn()) {
+      DOC.invites.push({
+        mail,
+        role: v.role,
+        needs: v.share,
+        at: new Date().toISOString().slice(0, 16),
+        state: "dry run"
+      });
+      return saved(`Not sent: dry run. The invitation would go to ${mail}`, { invite: null });
+    }
+    set({ inviting: true });
     /* the server asks for a name: "noor.halvik@" reads as Noor Halvik until the person writes their own */
     const name = mail
       .split("@")[0]
@@ -584,12 +589,13 @@ function model() {
       .map(w => w[0].toUpperCase() + w.slice(1))
       .join(" ");
     const refused = await O01TLIST.invite({
-        name: name || mail,
-        email: mail,
-        role: v.role === "lead" ? "partner" : "member"
-      }),
-      say = refused || O01TLIST.mailToast();
-    if (say) APP.toast(say);
+      name: name || mail,
+      email: mail,
+      role: v.role === "lead" ? "partner" : "member"
+    });
+    /* a refusal leaves the form open with what was typed: nothing is invited */
+    set(refused ? { inviting: false } : { inviting: false, invite: null });
+    APP.toast(refused || O01TLIST.mailToast() || `${APPBRAND.name} sends no e-mail: give ${mail} the code shown once`);
   }
   /* ---------- the rules of contact ---------- */
   const WHO: [name: string, says: string][] = [

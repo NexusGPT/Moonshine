@@ -10,9 +10,15 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
-function team(fetch) {
+type Crew = {
+  ui: { invite: unknown; inviting: boolean };
+  DOC: { invites: unknown[] };
+  set(to: object): void;
+  send(): Promise<void>;
+};
+function team(fetch, more: object = {}) {
   const matchMedia = () => ({ matches: false, addEventListener() {} });
-  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown } } = {
+  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown }; CREW?: Crew } = {
     APPSERVICE: {
       networkHead: "The network",
       emailHead: "E-mail",
@@ -26,7 +32,8 @@ function team(fetch) {
     O01CLOCK: { todayAt: () => "10:00", todayIn: () => "10:00" },
     TEAM: { partner: { n: "Noor Example" }, members: [] },
     matchMedia,
-    addEventListener() {}
+    addEventListener() {},
+    ...more
   };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-team.ts")),
@@ -39,7 +46,8 @@ function team(fetch) {
     })
   );
   assert.ok(win.O01TEAM);
-  return win.O01TEAM;
+  assert.ok(win.CREW);
+  return Object.assign(win.O01TEAM, { crew: win.CREW });
 }
 
 test("a member connected through the messaging connector's own sign-in reads Connected; one the read does not name stays as it was", async () => {
@@ -60,4 +68,34 @@ test("a member connected through the messaging connector's own sign-in reads Con
   ]);
   assert.equal(T.accounts("member-noor"), null);
   assert.deepEqual(asked, ["/api/v3/connections/team-accounts"], "asked once a page");
+});
+
+test("signed in, an invitation the server refuses is not recorded and keeps the form; one it takes closes it", async () => {
+  const said: string[] = [],
+    asked: object[] = [];
+  let refusal: string | null = "This e-mail already has an account.";
+  const { crew } = team(async () => ({ ok: true, json: async () => ({}) }), {
+      O01MODE: { mode: "real" },
+      APP: { toast: (t: string) => said.push(t), redraw() {} },
+      O01TLIST: {
+        state: { data: null },
+        invite: async (who: object) => {
+          asked.push(who);
+          return refusal;
+        },
+        mailToast: () => null
+      }
+    }),
+    typed = { mail: "noor.halvik@example.com", role: "recruiter", share: [] };
+  crew.set({ invite: typed });
+  const first = crew.send();
+  crew.send(); /* a second click while the server answers */
+  await first;
+  assert.equal(asked.length, 1);
+  assert.deepEqual([crew.DOC.invites.length, crew.ui.invite, crew.ui.inviting], [0, typed, false]);
+  assert.deepEqual(said, [refusal]);
+  refusal = null;
+  await crew.send();
+  assert.deepEqual([crew.DOC.invites.length, crew.ui.invite], [0, null]);
+  assert.match(said[1], /give noor\.halvik@example\.com the code shown once/);
 });

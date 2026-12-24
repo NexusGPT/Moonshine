@@ -26,7 +26,13 @@ export const Rich = ({ text, values }: { text: string | undefined; values?: { [v
     );
   });
 
-const TONE: { [tone: string]: BadgeVariant } = { good: "success", warn: "warning", info: "info", mute: "neutral" };
+const TONE: { [tone: string]: BadgeVariant } = {
+  bad: "error",
+  good: "success",
+  warn: "warning",
+  info: "info",
+  mute: "neutral"
+};
 export const Pill = ({ of: { st, tone, ic }, why }: { of: Said; why?: string }) => (
   <Badge
     variant={TONE[tone]}

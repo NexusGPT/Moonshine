@@ -205,7 +205,7 @@ function model() {
     interviews: (_K: App, needs?: Need[]) => (needs || O01X.needs).reduce((a, n) => a + countNeed(n, "all").c[4], 0)
   };
   /** the people who wait for an answer, in the needs counted now */
-  const waiting = (K: App, X: Needs) => (D.client || D.member ? waitsOf(X.needs) : O01INBOX.waiting(K));
+  const waiting = (K: App, X: Needs) => (D.client || D.member ? waitsOf(X.needs) : O01INBOX.waitingIds(K).length);
 
   /* the colours of the drawings: they are in dash.css, taken from the painting */
   const PAL = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)"],
@@ -292,7 +292,7 @@ function model() {
       persist();
       K.redraw();
     },
-    person: (K: App, i: number) => K.go("o01-person", undefined, `p=${i}`),
+    person: (K: App, i: number) => K.go("o01-person", `p=${i}`),
     need(K: App, n: Need) {
       O01NEED.open(data(K).needs.indexOf(n));
     }

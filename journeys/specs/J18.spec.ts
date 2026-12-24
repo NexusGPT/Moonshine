@@ -413,7 +413,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await expect(at(page, "send"), MSG).toBeEnabled();
     await go(at(page, "roleFirst"));
     await go(at(page, "send"));
-    await expect(at(page, "toast"), MSG).toContainText("dry run");
+    await expect(at(page, "toast"), MSG).toContainText("give new.member@example.com the code shown once");
     await expect(at(page, "memberRows").filter({ hasText: "new.member@example.com" }), MSG).toContainText("nvited");
     expect(
       (await app.journal?.calls("messaging"))?.length,
@@ -424,12 +424,10 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
       at(page, "memberRows").filter({ hasText: "new.member@example.com" }),
       "J18: expected: the member listed as invited; nothing leaves (after a reload)"
     ).toHaveCount(1);
-    await expect
-      .poll(async () => JSON.stringify((await team()).invites), {
-        message:
-          "J18: expected: the member listed as invited; nothing leaves (data home x.team: the invited member and the role)"
-      })
-      .toContain("new.member@example.com"); // read until the page's write has landed
+    expect(
+      (await team()).invites ?? [],
+      "J18: expected: the member listed as invited; nothing leaves (the server holds the invitation, the page's own document no copy)"
+    ).toEqual([]);
   });
 
   await step("J18#4", async () => {

@@ -37,7 +37,7 @@ function runNow(K: App, X: Needs) {
   if (!s || at == null) return K.toast("The first search was not found");
   if (!X.searchOK(s)) X.confirmSearch(s, X.needs[s.need ?? -1]);
   O01SRGO(at);
-  K.go("o01-searches", null, `s=${at}`);
+  K.go("o01-searches", `s=${at}`);
   K.setState("one");
 }
 

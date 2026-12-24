@@ -180,7 +180,7 @@ html.still .o01 * {
   width: auto;
   margin: 0;
 }
-.collapsed .side:not(.rail) .nav a[data-go="o01-inbox"] .cnt {
+.collapsed .side .nav a[data-go="o01-inbox"] .cnt {
   display: grid;
   position: absolute;
   top: 1px;
@@ -533,77 +533,6 @@ html.still .o01cl-c .add {
   height: 12px;
   color: var(--blue);
 }
-.o01ta {
-  width: 100%;
-  min-height: 150px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 11px 12px;
-  resize: none;
-  outline: 0;
-  font: 400 13px / 1.5 var(--font);
-  color: var(--text);
-  background: #fff;
-}
-.o01ta:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-soft);
-}
-.o01ta.code {
-  font:
-    500 13px / 1.6 ui-monospace,
-    "SF Mono",
-    Menlo,
-    monospace;
-  min-height: 96px;
-  background: var(--inset);
-  border-color: transparent;
-}
-.o01parse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.o01parse .g {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  padding: 5px 7px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.o01parse .g small {
-  font-size: 11px;
-  color: var(--faint);
-  margin-right: 2px;
-}
-.o01parse .g.not {
-  border-color: var(--bad-line);
-  background: var(--bad-soft);
-}
-.o01parse .op {
-  font: 600 10.5px / 1 var(--font);
-  color: var(--blue-ink);
-  letter-spacing: 0.04em;
-}
-.o01bal {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.o01bal .ic {
-  width: 13px;
-  height: 13px;
-}
-.o01bal.ok {
-  color: var(--good);
-}
-.o01bal.bad {
-  color: var(--bad);
-}
 /* the list of needs */
 .scr.v-o01-need {
   height: 100%;
@@ -924,20 +853,6 @@ html.still .o01cl-c .add {
   color: var(--sub);
   flex: none;
 }
-.o01ib {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text);
-  white-space: nowrap;
-}
-.o01ib .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--faint);
-  flex: none;
-}
 /* ===== 4 Dec, fix-table: the shared table at narrow widths. A view tab is never cut in a word (the tabs that do not fit go under
    "More views"), a quick filter hidden for room is counted under "More filters", and the right edge says how many columns lie beyond it ===== */
 .o01nt-menu button[hidden] {
@@ -969,33 +884,6 @@ html.still .o01cl-c .add {
   margin: 0;
   border: 0;
   overflow: visible;
-}
-/* the full profile as a popup (opened from a screen that already shows the person beside its content), with a button that expands it to the full window */
-.peek.pop[popover] {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(980px, calc(100vw - 48px));
-  height: min(880px, calc(100vh - 48px));
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--canvas);
-  box-shadow: var(--sh-lg);
-  transform: none;
-  transition: none;
-  overflow: hidden;
-  color: inherit;
-}
-.peek.pop.full[popover] {
-  width: calc(100vw - 24px);
-  height: calc(100vh - 24px);
-}
-.peek.pop:popover-open {
-  display: block;
-  animation: o01pop 0.2s var(--ease);
 }
 /* client logos */
 /* The letter shows first; the picture fades in once it has loaded. */
@@ -1137,8 +1025,7 @@ html.still .o01cl-c .add {
   flex: 1;
 }
 /* a popup darkens and blurs the page behind it */
-.o01ov::backdrop,
-.peek.pop::backdrop {
+.o01ov::backdrop {
   background: rgba(15, 17, 21, 0.5);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);

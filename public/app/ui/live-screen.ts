@@ -61,23 +61,3 @@ export function liveScreen() {
   });
   return { draw, close };
 }
-
-/* What a text screen keeps on a redraw: a window, side panel or menu that is already open stays still, and only what
-   changed inside it fades in. */
-export const openSig = (el: Element) =>
-  el.tagName +
-  "|" +
-  String(el.className)
-    .replace(/\s*\bo01-(keep|swap)\b/g, "")
-    .trim();
-const openHtml = (el: Element) => el.outerHTML.replace(/\s*\bo01-(keep|swap)\b/g, "");
-export function swapMark(o: Element, n: Element, d: number) {
-  if (openHtml(o) === openHtml(n)) return;
-  const oc = o.children,
-    nc = n.children;
-  if (d >= 4 || !nc.length || oc.length !== nc.length) {
-    if (d > 0) n.classList.add("o01-swap");
-    return;
-  }
-  for (let i = 0; i < nc.length; i++) swapMark(oc[i], nc[i], d + 1);
-}

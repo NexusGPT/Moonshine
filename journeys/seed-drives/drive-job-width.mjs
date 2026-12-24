@@ -114,7 +114,7 @@ for (const [mode, base] of [
     await pg.goto(u.toString(), { waitUntil: "load" });
     try {
       await pg.waitForSelector(".ned-job", { state: "attached" });
-    } catch (e) {
+    } catch {
       /* measured below: no Job text */
     }
     await pg.waitForTimeout(1500);
@@ -159,17 +159,14 @@ for (const [mode, base] of [
     await pg.waitForTimeout(300);
     await pg.keyboard.press("Escape");
     await pg.waitForTimeout(600);
-    const r = await pg.evaluate(() =>
-      ["place", "expertise"].map(k => {
-        const e = document.querySelector(`[data-s-cl="${k}"] .v`);
-        if (e) return e.textContent.trim();
-        const f = document.querySelector(`[data-s-fold] [data-s-fk="${k}"]`);
-        return f ? f.closest("[data-s-fold]").getAttribute("data-s-fold") : null;
-      })
-    );
+    const r = await pg.evaluate(() => [
+      document.querySelector('#view [data-s-ced="place"]')?.innerText.trim(),
+      !!document.querySelector('#view [data-s-cl="expertise"]'),
+      document.querySelector("#view").innerText.includes("Not in the CRM")
+    ]);
     say(
-      r[0] === "Belgium" && r[1] === "Not in the CRM",
-      'the panel shows Place "Belgium" for worldeuropebelgium and Expertise "Not in the CRM" for -1',
+      r[0] === "Belgium" && !r[1] && r[2],
+      'the panel shows Place "Belgium" for worldeuropebelgium, and names Expertise -1 as not in the CRM',
       r
     );
   } catch (e) {
