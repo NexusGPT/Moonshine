@@ -6,12 +6,12 @@
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
      POST /api/v3/crm-sync/start  body { kind: "first" | "manual" }  -> { started: true, id } or { started: false, reason }
             reason "already-running" while a run runs, "not-connected" while the CRM waits for its key (nothing is written then).
-            When the last run was stopped, start resumes THAT run at its cursor (same id).
+            When the last run was stopped, or a restart left it behind, start resumes THAT run at its cursor (same id).
      POST /api/v3/crm-sync/stop   -> { stopped: true } (the run ends its current step and takes the state "stopped"), or
             { stopped: false, reason: "not-running" }
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
             the scheduler's call: it resumes a run whose heartbeat is older than 60 s; with { nightly: true } it starts a nightly run when no run
-            started in the last 20 hours. Guarded like routes/campaigns/_tick-guard.ts (the app token + the tick secret; else the router's 404).
+            started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/campaigns/_tick-guard.ts (the app token + the tick secret; else the router's 404).
 
    Every route but tick needs a signed-in person or the app's own token (401 otherwise, like routes/v3/crm.ts).
    The engine: with CRM_MODE "real" and a CRM call wired in this server, the built-in copy (crm-copy/run.ts, mode "real"); else the
@@ -20,7 +20,7 @@
    With neither (no connector loads) every route answers { available: false, reason: "no CRM is connected" } (the plain reason of the
    mode answer, routes/v3/crm.ts) and makes no call to CRM and no table.
    Nothing runs at boot: the tables are made, and the CRM calls made, only when a route above is used. The loop of a run lives in this
-   process; a server restart leaves the run "running" with an old heartbeat, and tick resumes it where its cursor says.
+   process; a server restart leaves the run "running" with an old heartbeat, and start or tick resumes it where its cursor says.
    Log lines: the object, counts and a code (crm-copy/log.ts). Never a name, a mail, a phone or a text of CRM. */
 
 import type { Ctx } from "../../router.ts";
@@ -184,6 +184,7 @@ export const routes = [
       const s = await source();
       if (s.stop) return s.stop;
       const { nightly } = await bodyOf(ctx, syncTickBodySchema);
+      if (await s.crm?.refused?.()) return { resumed: null, started: null };
       return engineFor(ctx, s).tick({ nightly });
     }
   }

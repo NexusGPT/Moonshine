@@ -218,7 +218,6 @@
     "scripts/lib/source-text.ts": 1,
     "scripts/scan-markers.ts": 1,
     "server/app/adapters/providers/store.ts": 3,
-    "server/app/crm-copy/contract-copy.ts": 1,
     "server/app/crm-copy/person-photos.test.ts": 1,
     "server/app/crm-copy/person-photos.ts": 1,
     "server/app/crm-copy/read/tests/clients.test.ts": 3,

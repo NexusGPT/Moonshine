@@ -20,10 +20,13 @@
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
+     no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
+               marked removed, and the cursor stays where it is for the next start.
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
-               loses or repeats a page. start resumes a stopped run at its cursor; tick resumes a run whose heartbeat is old.
+               loses or repeats a page. start resumes a stopped run at its cursor; start and tick take up a run of this CRM whose
+               heartbeat is old, which a restart left behind.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
 import { randomUUID } from "node:crypto";
@@ -221,8 +224,9 @@ const codeOfError = (e: unknown) => {
   const { code } = faultOf(e);
   return typeof code === "string" && /^[a-z-]{2,30}$/.test(code) ? code : "internal";
 };
-/** The plain reason of a run that read nothing. */
+/** The plain reason of a run that read nothing, or that stopped because the CRM has no key now. */
 const REASON: Record<string, string> = {
+  "not-connected": "the CRM is waiting for its key",
   "not-found": "the CRM answered that a list is not there",
   refused: "the CRM refused the key",
   unavailable: "the CRM did not answer",
@@ -344,6 +348,10 @@ export function createContractCopy({
       typeof read === "function"
         ? await readPage(input => read.call(c, input), object, cursor.after)
         : { code: "not-wired" };
+    if (got.code === "not-connected") {
+      await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
+      return { ended: true, state: "stopped" };
+    }
     if (got.code !== undefined) {
       p.failed += 1;
       p.pagesFailed += 1;
@@ -443,6 +451,32 @@ export function createContractCopy({
   let lastLaunch: Promise<LoopEnd | undefined> = Promise.resolve(undefined);
   const launch = (id: string) => runLoop(id).catch(() => undefined);
 
+  const isOwn = (progress: unknown) => isProgress(progress) && progress.connector === name;
+  type Live = Pick<SyncRunRow, "id" | "progress"> & { stale: boolean };
+  async function liveRun() {
+    const { rows }: Rows<Live> = await db.query(
+      `select id, progress, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
+    );
+    return rows[0];
+  }
+  /**
+   * Takes up the run a restart left behind. False when it still runs, here or in another process. A run of another CRM is ended
+   * instead: its place says nothing about this one's lists.
+   */
+  async function takeUp(run: Live) {
+    if (!run.stale || active.has(run.id)) return false;
+    const own = isOwn(run.progress);
+    const r = await db.query(
+      `update crm_sync_run set heartbeat_at = now()${own ? "" : ", state = 'stopped', ended_at = now()"}
+      where id = $1 and state = 'running' and heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS})`,
+      [run.id]
+    );
+    if (!r.rowCount) return false;
+    lg("run", "stalled");
+    lg("run", own ? "run-resumed" : "run-stopped");
+    return true;
+  }
+
   async function start({
     kind = "manual",
     by = null,
@@ -456,18 +490,20 @@ export function createContractCopy({
     await ensureCrmCopy(db);
     let id: string | null = null;
     try {
-      const {
-        rows: [live]
-      }: Rows<{ id: string }> = await db.query("select id from crm_sync_run where state = 'running' limit 1");
-      if (live) return { started: false, reason: "already-running" };
+      const live = await liveRun();
+      if (live) {
+        if (!(await takeUp(live))) return { started: false, reason: "already-running" };
+        if (isOwn(live.progress)) id = live.id;
+      }
       const {
         rows: [last]
       }: Rows<Pick<SyncRunRow, "id" | "state" | "progress">> = await db.query(
         "select id, state, progress from crm_sync_run order by started_at desc limit 1"
       );
-      if (last && last.state === "stopped" && isProgress(last.progress) && last.progress.connector === name) {
+      if (!id && last && last.state === "stopped" && isOwn(last.progress)) {
+        /* why it stopped goes with the stop: a run that then ends well must not carry it */
         const r = await db.query(
-          "update crm_sync_run set state = 'running', ended_at = null, heartbeat_at = now() where id = $1 and state = 'stopped'",
+          "update crm_sync_run set state = 'running', ended_at = null, heartbeat_at = now(), progress = progress - 'reason' - 'lastCode' where id = $1 and state = 'stopped'",
           [last.id]
         );
         if (r.rowCount) {
@@ -513,15 +549,8 @@ export function createContractCopy({
 
   async function tick({ autorun = true }: { autorun?: boolean } = {}) {
     await ensureCrmCopy(db);
-    const {
-      rows: [run]
-    }: Rows<{ id: string; stale: boolean }> = await db.query(
-      `select id, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
-    );
-    if (!run || !run.stale || active.has(run.id)) return { resumed: null, started: null };
-    await db.query("update crm_sync_run set heartbeat_at = now() where id = $1 and state = 'running'", [run.id]);
-    lg("run", "stalled");
-    lg("run", "run-resumed");
+    const run = await liveRun();
+    if (!run || !(await takeUp(run)) || !isOwn(run.progress)) return { resumed: null, started: null };
     if (autorun) lastLaunch = launch(run.id);
     return { resumed: run.id, started: null };
   }
