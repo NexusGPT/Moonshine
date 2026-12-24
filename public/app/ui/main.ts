@@ -52,7 +52,6 @@ import * as clientTabs from "./client-tabs.ts";
 import * as clientTabsRecords from "./client-tabs-records.ts";
 import * as screenClients from "./screen-clients.ts";
 import * as kitApp from "../_kit/app.ts";
-import { SETUP_URL } from "./setup-card.ts";
 import { mountNotConnected } from "./not-connected.ts";
 import { safeWords } from "./safe-words.ts";
 import * as shell from "./shell.ts";
@@ -61,7 +60,7 @@ import * as emptyPopups from "./empty-popups.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
-import { readAhead } from "./read-ahead.ts";
+import { readAhead, SETUP_URL } from "./read-ahead.ts";
 
 /* For the click tests and a developer's console: every module's exports by name, read live, and the shared values
    (window.moonshine.AppStore.flush()). The app itself reads none of it. */

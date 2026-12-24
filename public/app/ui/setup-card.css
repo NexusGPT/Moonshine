@@ -22,6 +22,26 @@
   border-top: 1px solid var(--line-2);
   outline: 0;
 }
+/* while the row has no button the focus waits on it */
+.setup-card li:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.setup-card li.goes {
+  overflow: hidden;
+  animation: setup-fold 0.18s var(--ease) forwards;
+}
+@keyframes setup-fold {
+  from {
+    max-height: 104px;
+  }
+  to {
+    min-height: 0;
+    max-height: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+}
 .setup-card li b {
   flex: none;
   font-size: 13px;
@@ -97,6 +117,30 @@
 .setup-link:hover {
   color: var(--text);
 }
+.setup-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.setup-link[disabled] {
+  cursor: default;
+}
+/* one quiet link, under the card */
+.setup-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 2px 2px 0;
+}
+.setup-sample .setup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.setup-sample .setup-link > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .setup-clear {
   display: flex;
   flex-wrap: wrap;
@@ -114,15 +158,20 @@
 }
 .setup-failed {
   margin: 0;
-  padding: 0 18px 14px;
   color: var(--bad);
   font-size: 13px;
+}
+.setup-card > .setup-failed {
+  padding: 0 18px 14px;
 }
 /* a phone: Home orders its parts itself (screen.css), and the card comes after the greeting. A row with more to say than its name
    and its button takes a second line, under the name */
 @media (max-width: 760px) {
   .o01h > .setup-card {
     order: 1;
+  }
+  .setup-card h3 {
+    padding-inline: 14px;
   }
   .setup-card li {
     padding: 4px 14px;
@@ -138,9 +187,13 @@
   }
   .setup-card li.two > .setup-do {
     justify-content: space-between;
+    margin-left: 0;
   }
   .setup-card li.two > .setup-how + .setup-do {
     justify-self: end;
+  }
+  .setup-clear {
+    padding-inline: 14px;
   }
   .setup-do .btn,
   .setup-clear .btn {
@@ -153,10 +206,15 @@
 }
 @media (prefers-reduced-motion: reduce) {
   /* a spinner that does not turn says nothing: its word shows */
-  .setup-card .tile:has(.o01cx-spin) ~ .setup-how .o01cx-cps {
+  .setup-card .tile:has(.o01cx-spin) ~ .setup-how .o01cx-cps,
+  .setup-link .o01cx-spin + .ck-sr {
     position: static;
     width: auto;
     height: auto;
     clip-path: none;
+    font-size: 13px;
+  }
+  .setup-card li.goes {
+    animation: none;
   }
 }

@@ -1,6 +1,10 @@
 /* The reads the app's files used to make with a synchronous request, which froze the page while it waited. main.ts
    makes them first, with fetch, and awaits them before it starts the files, so a file's start(), and a call it makes
    later, finds the answer at once. An answer has the shape the files read: { status, responseText }. */
+
+/** What is set up on this installation ("Get set up" on Home, setup-card.ts). */
+export const SETUP_URL = "/api/v3/setup";
+
 type Answer = { status: number; responseText: string };
 const answers = new Map();
 

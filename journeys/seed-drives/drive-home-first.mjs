@@ -2,8 +2,8 @@
 // invented database) with the store played inside the page as journeys/v3/drive-empty-spacing.mjs does it (GET /api/v3/boot 404, GET
 // /api/v3/state the scenario's store, PUTs kept in memory, CRM not connected unless the scenario connects it); the copy's three count
 // routes are played per scenario: all three, one missing, none. APP_BASE: sample mode. Every address carries nopdl=1; every request that
-// leaves this computer is aborted. OUT=<folder>: pictures, measures.json and the fingerprints of H6 (fp.json).
-// DRAW=<address of the drawing of the first-day Home>: H5a and H5b compare the built page with it; without DRAW they say SKIP.
+// leaves this computer is aborted. OUT=<folder>: pictures and the fingerprints of H6 (fp.json). The person is not the
+// administrator, so Home draws the start of a first need. "Get set up" is tested by public/app/ui/setup-card.test.ts.
 // FP_BASE=<fp.json of a base run>: H6a compares with it; without FP_BASE it says SKIP.
 import "./lib/env.mjs";
 import fs from "node:fs";
@@ -19,12 +19,10 @@ const OUT = process.env.OUT || "";
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.APP_BASE || "http://localhost:5347/app/ui/index.html",
   REAL = process.env.APP_REAL || "http://localhost:5348/app/ui/index.html";
-const DRAW = process.env.DRAW || "";
 if (/:4000\b/.test(REAL)) {
   console.log("BAD APP_REAL points at port 4000");
   process.exit(2);
 }
-const SIZES = (process.env.SIZES || "1440x900,1280x800").split(",").map(s => s.split("x").map(Number));
 const b = await chromium.launch({ headless: true });
 let bad = 0,
   n = 0;
@@ -82,6 +80,7 @@ async function page(o) {
               ? { mode: "real", available: true, reason: null }
               : { mode: "real", available: false, reason: "CRM is not connected" }
           );
+        if (p === "/api/v3/setup") return J(200, { admin: false });
         if (p === "/api/v3/copy/team") return J(200, o.team || { people: [], teams: [], total: 0, at: null });
         for (const [route, key] of [
           ["people", "people"],
@@ -137,7 +136,6 @@ const homeState = P =>
       filters: v.querySelectorAll("[data-s-days],[data-s-client],[data-s-mine]").length,
       createNew: !!q("[data-s-new]"),
       h1: t(q("h1")),
-      sub: t(q(".o01hf-sub")),
       title: t(q(".o01hf-start b")),
       sent: t(q(".o01hf-start span.t")),
       btns: [...v.querySelectorAll(".o01hf-start .btn")].map(e => [
@@ -151,12 +149,6 @@ const homeState = P =>
         t(e.querySelector("span.t"))
       ]),
       row: !!q(".o01hf-tiles"),
-      blocks: [...v.querySelectorAll(".o01hf-blk")].map(e => [
-        t(e.querySelector(".o01hf-cap")),
-        t(e.querySelector("h3")),
-        t(e.querySelector("p")),
-        !!e.querySelector(".o01hf-s .tile svg")
-      ]),
       digits: (v.innerText.match(/\d/g) || []).length,
       text: v.innerText.slice(0, 400)
     };
@@ -190,7 +182,6 @@ const ONE_NEED = {
     ]
   }
 };
-const SENT = "Moonshine is ready. Your people and your clients are already here.";
 
 /* ---------------- H1: when, and only when ---------------- */
 {
@@ -243,7 +234,6 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
     s = await homeState(P);
   const okText =
     /^Good (morning|afternoon|evening)$/.test(s.h1 || "") &&
-    s.sub === SENT &&
     s.title === "Start your first need" &&
     s.sent === "Pick a request from the CRM: Moonshine writes the search from its job description." &&
     JSON.stringify(s.btns) ===
@@ -253,39 +243,15 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
       ]);
   say(
     okText,
-    'H2a the greeting (no name the app does not know), the sentence, the card "Start your first need" with its two buttons (CRM the primary one)',
+    'H2a the greeting (no name the app does not know), the card "Start your first need" with its two buttons (CRM the primary one)',
     s
-  );
-  say(
-    JSON.stringify(s.blocks) ===
-      JSON.stringify([
-        ["Needs you today", "Nothing waits for you", "Replies to answer and people to review show here.", true],
-        [
-          "Where your needs stand",
-          "No need yet",
-          "Each need shows here with its people: found, contacted, replied, interview.",
-          true
-        ]
-      ]),
-    "H2b the two blocks, each with its icon, title and one sentence",
-    s.blocks
   );
   const g = await ev(P, () => {
     const v = document.querySelector("#view").getBoundingClientRect(),
-      c = document.querySelector("#view [data-o01hf] .o01hf-start").getBoundingClientRect(),
-      cap = [...document.querySelectorAll("#view .o01hf-cap")].map(e => getComputedStyle(e).textTransform);
-    const blk = [...document.querySelectorAll("#view .o01hf-s > div")].map(d => {
-      const a = d.getBoundingClientRect(),
-        p = d.closest(".o01hf-s").getBoundingClientRect();
-      return Math.round(((a.left + a.right) / 2 - (p.left + p.right) / 2) * 10) / 10;
-    });
-    return { left: Math.round(c.left - v.left), right: Math.round(v.right - c.right), cap, blk };
+      c = document.querySelector("#view [data-o01hf] .o01hf-start").getBoundingClientRect();
+    return { left: Math.round(c.left - v.left), right: Math.round(v.right - c.right) };
   });
-  say(
-    g && Math.abs(g.left - g.right) <= 2 && g.cap.every(x => x === "uppercase") && g.blk.every(x => Math.abs(x) <= 1),
-    "H2c a centred column; the block captions in capitals; each block's content centred",
-    g
-  );
+  say(g && Math.abs(g.left - g.right) <= 2, "H2c a centred column", g);
   await shot(P, "h4-all-three-1440");
   await close(P);
   const T = {
@@ -387,7 +353,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   const P = await page({ real: true, copy: { people: "fail", clients: 1624, requests: 12 } }),
     s = await homeState(P);
   say(
-    JSON.stringify(s.tiles.map(x => x[0])) === '["clients","requests"]' && s.sub === SENT && s.tiles[0][1] === "1,624",
+    JSON.stringify(s.tiles.map(x => x[0])) === '["clients","requests"]' && s.tiles[0][1] === "1,624",
     "H4c one count missing (people route fails): its tile is not drawn, the two others are",
     s.tiles
   );
@@ -402,8 +368,8 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   const P = await page({ real: true, copy: { people: "off", clients: "fail", requests: "abort" } }),
     s = await homeState(P);
   say(
-    s.row === false && s.tiles.length === 0 && s.sub === "Moonshine is ready. Start with your first need.",
-    'H4e no count readable (copy off, route fails, request lost): no tile row, the sentence reads "Moonshine is ready. Start with your first need." (never the people and clients one)',
+    s.row === false && s.tiles.length === 0,
+    "H4e no count readable (copy off, route fails, request lost): no tile row",
     s
   );
   say(s.digits === 0, "H4f no number anywhere on the first-day Home when no count is read", {
@@ -413,196 +379,6 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   await shot(P, "h4-none-1440");
   await close(P);
 }
-
-/* ---------------- H5: measured against the drawing at two sizes ---------------- */
-const MEAS = [];
-const measure = (P, sel) =>
-  ev(
-    P,
-    S => {
-      const q = s => document.querySelector(s),
-        A = s => [...document.querySelectorAll(s)],
-        R = e => e.getBoundingClientRect(),
-        r1 = v => Math.round(v * 10) / 10;
-      const root = q(S.root),
-        card = q(S.card),
-        tiles = A(S.tile),
-        blocks = A(S.blk),
-        h1 = root.querySelector("h1");
-      const font = e => {
-        const c = getComputedStyle(e);
-        return [parseFloat(c.fontSize), +c.fontWeight];
-      };
-      const tb = e => {
-        const g = document.createRange();
-        g.selectNodeContents(e);
-        const rs = [...g.getClientRects()].filter(r => r.width > 0);
-        return rs.length
-          ? {
-              t: Math.min(...rs.map(r => r.top)),
-              b: Math.max(...rs.map(r => r.bottom)),
-              l: Math.min(...rs.map(r => r.left)),
-              r: Math.max(...rs.map(r => r.right))
-            }
-          : null;
-      };
-      /* icons on their text's line: each button's and caption's icon against its own text */
-      const iconLine = [...A(S.card + " .btn"), ...A(S.cap)]
-        .map(e => {
-          const i = e.querySelector("svg"),
-            t = [...e.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
-          if (!i || !t) return null;
-          const g = document.createRange();
-          g.selectNodeContents(t);
-          const tr = g.getBoundingClientRect(),
-            ir = R(i);
-          return r1((ir.top + ir.bottom) / 2 - (tr.top + tr.bottom) / 2);
-        })
-        .filter(x => x !== null);
-      /* nothing alone on a line: a text broken on two lines or more never leaves one word alone on its last line */
-      const alone = [];
-      root.querySelectorAll("h1,h3,p,b,span.t,.o01hf-sub,.e29-home .sub,.btn").forEach(e => {
-        [...e.childNodes]
-          .filter(x => x.nodeType === 3 && x.textContent.trim())
-          .forEach(t => {
-            const words = [],
-              re = /\S+/g;
-            let m;
-            while ((m = re.exec(t.textContent))) {
-              const g = document.createRange();
-              g.setStart(t, m.index);
-              g.setEnd(t, m.index + m[0].length);
-              const rr = g.getClientRects()[0];
-              if (rr) words.push([m[0], Math.round(rr.top)]);
-            }
-            const lines = [...new Set(words.map(w => w[1]))];
-            if (lines.length > 1) {
-              const last = words.filter(w => w[1] === lines[lines.length - 1]);
-              if (last.length === 1) alone.push(last[0][0]);
-            }
-          });
-      });
-      const vw = document.documentElement.clientWidth,
-        past = [...root.querySelectorAll("*")]
-          .filter(e => R(e).width > 0 && R(e).right > vw + 0.5)
-          .map(e => (e.className && e.className.baseVal === undefined ? e.className : e.tagName))
-          .slice(0, 5);
-      const C = R(card),
-        T0 = tiles[0] ? R(tiles[0]) : null,
-        T1 = tiles[1] ? R(tiles[1]) : null,
-        B0 = R(blocks[0]),
-        B1 = R(blocks[1]),
-        H = tb(h1);
-      return {
-        colLeft: r1(C.left),
-        colRight: r1(C.right),
-        h1Left: r1(H.l),
-        cardH: r1(C.height),
-        tileH: T0 ? r1(T0.height) : null,
-        gapCardTiles: T0 ? r1(T0.top - C.bottom) : null,
-        gapTiles: T1 ? r1(T1.left - T0.right) : null,
-        gapTilesBlocks: T0 ? r1(B0.top - T0.bottom) : null,
-        blk0H: r1(B0.height),
-        blk1H: r1(B1.height),
-        gapBlocks: r1(B1.left - B0.right),
-        headToCard: r1(C.top - H.b),
-        h1Font: font(h1),
-        titleFont: font(card.querySelector("b")),
-        numFont: tiles[0] ? font(tiles[0].querySelector("b")) : null,
-        h3Font: font(blocks[0].querySelector("h3")),
-        iconLine,
-        alone,
-        past,
-        vw
-      };
-    },
-    sel
-  );
-const SEL_D = { root: ".e29-home", card: ".e29-start", tile: ".e29-tile", blk: ".e29-zero > .card", cap: ".e29-cap" };
-const SEL_B = { root: "[data-o01hf]", card: ".o01hf-start", tile: ".o01hf-tile", blk: ".o01hf-blk", cap: ".o01hf-cap" };
-for (const [w, h] of SIZES) {
-  const P = await page({ real: true, copy: ALL3, size: [w, h] }),
-    mb = await measure(P, SEL_B),
-    bp = await shot(P, `built-${w}`);
-  await close(P);
-  if (mb.err) {
-    say(false, `H5 ${w} measures of the built page could not be taken`, { mb });
-    continue;
-  }
-  say(
-    mb.iconLine.length >= 4 && mb.iconLine.every(x => Math.abs(x) <= 1),
-    `H5c ${w}x${h} every icon centred on its text's line (buttons, captions)`,
-    mb.iconLine
-  );
-  say(mb.alone.length === 0, `H5d ${w}x${h} nothing alone on a line`, mb.alone);
-  say(mb.past.length === 0, `H5e ${w}x${h} no element past the right edge`, mb.past);
-  if (!DRAW) {
-    console.log(`SKIP H5a H5b ${w}x${h}: no DRAW given, nothing to compare the built page with`);
-    continue;
-  }
-  const D = await page({ url: DRAW + "?nopdl=1", size: [w, h], wait: 900 }),
-    md = await measure(D, SEL_D),
-    dp = await shot(D, `drawing-${w}`);
-  await close(D);
-  if (md.err) {
-    say(false, `H5 ${w} measures of the drawing could not be taken`, { md });
-    continue;
-  }
-  const rows = [
-    "colLeft",
-    "colRight",
-    "h1Left",
-    "cardH",
-    "tileH",
-    "gapCardTiles",
-    "gapTiles",
-    "gapTilesBlocks",
-    "blk0H",
-    "blk1H",
-    "gapBlocks",
-    "headToCard"
-  ].map(k => ({
-    size: w,
-    k,
-    drawing: md[k],
-    built: mb[k],
-    diff: mb[k] === null || md[k] === null ? null : Math.round((mb[k] - md[k]) * 10) / 10
-  }));
-  const fonts = ["h1Font", "titleFont", "numFont", "h3Font"].map(k => ({
-    size: w,
-    k,
-    drawing: md[k],
-    built: mb[k],
-    diff: JSON.stringify(md[k]) === JSON.stringify(mb[k]) ? 0 : "differs"
-  }));
-  MEAS.push(...rows, ...fonts);
-  rows.forEach(r => console.log(`  ${w} ${r.k}: drawing ${r.drawing} built ${r.built} diff ${r.diff}`));
-  fonts.forEach(r =>
-    console.log(`  ${w} ${r.k}: drawing ${JSON.stringify(r.drawing)} built ${JSON.stringify(r.built)}`)
-  );
-  say(
-    rows.every(r => r.diff !== null && Math.abs(r.diff) <= 2),
-    `H5a ${w}x${h} edges, heights and gaps within 2 px of the drawing`,
-    rows.filter(r => r.diff === null || Math.abs(r.diff) > 2)
-  );
-  say(
-    fonts.every(r => r.diff === 0),
-    `H5b ${w}x${h} type sizes and weights of the greeting, the card title, the tile numbers and the block titles equal the drawing's`,
-    fonts.filter(r => r.diff !== 0)
-  );
-  if (OUT && dp && bp) {
-    const S = await b.newContext({ viewport: { width: w * 2 + 20, height: h } }),
-      sp = await S.newPage(),
-      im = f => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
-    await sp.setContent(
-      `<body style="margin:0;background:#888;display:flex;gap:20px"><img src="${im(dp)}" width="${w}"><img src="${im(bp)}" width="${w}"></body>`
-    );
-    await sp.waitForTimeout(300);
-    await sp.screenshot({ path: path.join(OUT, `side-by-side-${w}.png`) });
-    await S.close();
-  }
-}
-if (OUT) fs.writeFileSync(path.join(OUT, "measures.json"), JSON.stringify(MEAS, null, 1));
 
 /* ---------------- H6: nothing else changes ---------------- */
 {

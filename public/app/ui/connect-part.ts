@@ -11,8 +11,7 @@ import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { keepRefusedStart } from "./crm-copy-state.ts";
 import { messagingService, offerSignIn, signInNext } from "./own-account.ts";
-import { readAnew } from "./read-ahead.ts";
-import { SETUP_URL } from "./setup-card.ts";
+import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore, type BootApp } from "./store.ts";
 import { APPBRAND, APPSERVICE, start as readNames } from "./words.ts";
 

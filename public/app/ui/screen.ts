@@ -103,7 +103,7 @@ import { O01TEAM } from "./screen-team.ts";
 import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
-import { mountSetupCard, setupCard } from "./setup-card.ts";
+import { mountSetupCard, redrawHome, setupCard } from "./setup-card.ts";
 import { nameOf } from "./verdicts.ts";
 import { near, oneOf, one, qsa, hit as hits, field as textField, must } from "./dom.ts";
 
@@ -285,13 +285,13 @@ export function start() {
       `<div class="o01menu"><a data-go="o01-newneed"><span class="tile sm t-ink">${K.ic("briefcase")}</span><span class="tx"><b>Need</b><small>A client's request, with its searches and its people</small></span>${K.kbd("N")}</a><a data-go="o01-sequences"><span class="tile sm t-soft">${K.ic("workflow")}</span><span class="tx"><b>Sequence</b><small>Steps of contact on a schedule</small></span>${K.kbd("S")}</a></div>`;
     /* Shown when, and only when, the app is in real mode AND the person
      holds no need: the Needs page's own test for its "No need yet" state (screen-need.ts, html of o01-needs: !X.count(X.needs)). Sample mode never.
+     "Get set up" is the page then; with no card (not the administrator, or what is set up could not be read) the first need is started here.
      The two buttons carry the attributes of the Needs page's two buttons (data-e29-crm, data-e29-jd): empty-popups.ts opens the same popups.
-     The three tiles are REAL counts of the app's copy of CRM, one cheap read each, once per page load (the copy keeps an answer 60 s):
+     The three tiles are REAL counts of the app's copy of CRM, one cheap read each, once per page load and again when a copy ends:
      people  O01COPY.people({ limit: 0, removed: "without" })  the People page's own count form (no line read);
      clients O01COPY.clients({ limit: 1, offset: 0 })          the Clients page's route, one line (the route's least);
      requests POST /api/v3/copy/requests { open: true, limit: 1 } the Needs page's route, one line (the route's least).
-     A count that cannot be read (the copy off, the route failing, no number) hides its tile; no tile left, no row, and the sentence is
-     "Moonshine is ready." alone. No number is ever made up. */
+     A count of zero, or one that cannot be read (the copy off, the route failing, no number), draws no tile. No number is ever made up. */
     const HF: { st: string; n: { [key: string]: number | null } } = {
       st: "idle",
       n: { people: null, clients: null, requests: null }
@@ -332,7 +332,7 @@ export function start() {
       ]).then(([p, c, q]) => {
         HF.n = { people: hfNum(p), clients: hfNum(c), requests: hfNum(q) };
         HF.st = "ok";
-        if (document.querySelector("#view [data-o01hf]")) K.redraw();
+        if (document.querySelector("#view [data-o01hf]")) redrawHome(K);
       });
     }
     const hfFirst = (X: Needs) => {
@@ -358,26 +358,15 @@ export function start() {
               ["people", "users", "People"],
               ["clients", "building", "Clients"],
               ["requests", "database", "Open Requests in CRM"]
-            ].filter(([k]) => HF.n[k] != null)
+            ].filter(([k]) => (HF.n[k] ?? 0) > 0)
           : [];
-      const block = (cap: string, capIc: string, ic: string, t: string, s: string, i: number) =>
-        `<section class="card o01hf-blk" style="--i:${i}"><div class="o01hf-cap">${K.ic(capIc)}${cap}</div><div class="o01hf-s"><div><span class="tile">${K.ic(ic)}</span><h3>${t}</h3><p>${s}</p><div class="o01hf-acts"></div></div></div></section>`;
-      /* the sentence follows the counts read: people or clients there, or none (also when no count could be read) */
-      const some = T.some(([k]) => k !== "requests" && (HF.n[k] ?? 0) > 0),
-        sub = some
-          ? `${K.esc(APPBRAND.name)} is ready. Your people and your clients are already here.`
-          : HF.st === "ok"
-            ? `${K.esc(APPBRAND.name)} is ready. Start with your first need.`
-            : `${K.esc(APPBRAND.name)} is ready.`;
-      /* a CRM connected (the mode answer: a live CRM can be asked): start from its request; none: the job description first, and the CRM button says what it needs */
+      /* a CRM connected (the mode answer: a live CRM can be asked): start from its request; none: from the job description */
       const crm = !!(O01MODE && O01MODE.available === true);
       const start = crm
         ? `<span class="t">Pick a request from the CRM: ${K.esc(APPBRAND.name)} writes the search from its job description.</span></div><button class="btn pri" data-e29-crm>${K.ic("database")}Start from a CRM request</button><button class="btn" data-e29-jd>${K.ic("file-text")}From a job description</button>`
-        : `<span class="t">Paste or upload a job description: ${K.esc(APPBRAND.name)} writes the search from it.</span></div><button class="btn pri" data-e29-jd>${K.ic("file-text")}From a job description</button><button class="btn" data-go="o01-connections" data-o01hf-crm>${K.ic("plug")}Connect a CRM first</button>`;
-      return `<div class="o01 o01hf" data-o01hf><div style="--i:0"><h1>${nm ? `${greet}, ${K.esc(nm)}` : greet}</h1><div class="o01hf-sub">${sub}</div></div>${setupCard(K, { empty: true })}
-      <section class="card o01hf-start" style="--i:1"><span class="tile">${K.ic("briefcase")}</span><div class="o01hf-st"><b>Start your first need</b>${start}</section>
-      ${T.length ? `<div class="o01hf-tiles" style="--n:${T.length};--i:2">${T.map(([k, ic, l]) => `<section class="card o01hf-tile" data-o01hf-n="${k}"><span class="tile">${K.ic(ic)}</span><div><b>${f(HF.n[k])}</b><span class="t">${l}</span></div></section>`).join("")}</div>` : ""}
-      <div class="o01hf-zero">${block("Needs you today", "inbox", "check", "Nothing waits for you", "Replies to answer and people to review show here.", 3)}${block("Where your needs stand", "chart-column", "chart-column", "No need yet", "Each need shows here with its people: found, contacted, replied, interview.", 4)}</div></div>`;
+        : `<span class="t">Paste or upload a job description: ${K.esc(APPBRAND.name)} writes the search from it.</span></div><button class="btn pri" data-e29-jd>${K.ic("file-text")}From a job description</button>`;
+      return `<div class="o01 o01hf" data-o01hf><h1>${nm ? `${greet}, ${K.esc(nm)}` : greet}</h1>${setupCard(K, { empty: true }) || `<section class="card o01hf-start"><span class="tile">${K.ic("briefcase")}</span><div class="o01hf-st"><b>Start your first need</b>${start}</section>`}
+      ${T.length ? `<div class="o01hf-tiles" style="--n:${T.length};--i:2">${T.map(([k, ic, l]) => `<section class="card o01hf-tile" data-o01hf-n="${k}"><span class="tile">${K.ic(ic)}</span><div><b>${f(HF.n[k])}</b><span class="t">${l}</span></div></section>`).join("")}</div>` : ""}</div>`;
     }
     reg("o01-home", {
       title: "Home",
@@ -427,7 +416,10 @@ export function start() {
         </section></div>`;
       },
       mount(root, K: App) {
-        mountSetupCard(root, K);
+        mountSetupCard(root, K, () => {
+          O01COPY?.forget();
+          HF.st = "idle";
+        });
         const X = data(K);
         root.addEventListener("click", e => {
           const o = near(e, "[data-s-open]");
