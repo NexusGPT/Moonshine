@@ -56,13 +56,14 @@ const STEPS = {
   ]
 };
 
-/* What the token request of index.ts can point at (its TokenMark). */
+/* What the test of index.ts can point at: its TokenMark, and no-api, where neither a box nor a step is wrong. */
 const MARKS = {
   address: { box: "address", words: "Paste the address from step 1." },
   id: { box: "id", words: "Copy it again, or wait 10 minutes if the app is new." },
   secret: { box: "secret", words: "Salesforce refused this secret." },
   /* the same answer when the flow is off in step 5: naming Run As alone would send that person to the wrong line */
-  "run-as": { step: 5, words: "In step 5, tick the flow and fill in Run As." }
+  "run-as": { step: 5, words: "In step 5, tick the flow and fill in Run As." },
+  "no-api": { words: "This Salesforce gives no access to its API." }
 };
 
 /** The rule of address.ts once more, as a browser cannot read that file: it helps the person who types, and the server

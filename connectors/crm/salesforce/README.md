@@ -74,7 +74,7 @@ It signs in again, then reads one Contact, one Account and one Opportunity (one 
 | the token is refused | `refused`, with the mark below when Salesforce says which part is wrong |
 | 403 `REQUEST_LIMIT_EXCEEDED` | `rate-limited`, with no time: Salesforce documents none |
 | 5xx, or no answer | `unavailable` |
-| 403 `API_DISABLED_FOR_ORG` | failed with no code: this edition has no access to the API |
+| 403 `API_DISABLED_FOR_ORG` | failed with no code and the mark `no-api`: this Salesforce has no access to the API |
 
 A token refused, a limit or no answer ends the test and is what is told, whatever was found missing before.
 
@@ -86,6 +86,7 @@ The marks name what to fix in the Connect window:
 | `id` | the consumer key, or the app is less than 10 minutes old | `invalid_client_id` |
 | `secret` | the consumer secret | `invalid_client` |
 | `run-as` | step 5: the flow is not ticked under Policies, or there is no Run As user | `invalid_grant`, "no client credentials user enabled" |
+| `no-api` | nothing in the window: it only says that this Salesforce gives no access to its API | none: the token is given, and the first read is refused |
 
 Any other token answer is a plain refusal with no mark. A change under Policies counted within seconds, so the window asks nobody to wait after one. Creating a Contact and Access Activities are not tested, so they are never named as missing or as read.
 

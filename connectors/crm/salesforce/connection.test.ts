@@ -383,7 +383,7 @@ test("a Run As user who may read nothing has the three rights named, and no fiel
 });
 
 test("a token refused, a limit or no answer ends the test and is the failure told, whatever was missing before", async () => {
-  const ends: [Reply | null, string | undefined][] = [
+  const ends: [reply: Reply | null, code: string | undefined, mark?: string][] = [
     [refusal(403, "REQUEST_LIMIT_EXCEEDED"), "rate-limited"],
     [refusal(401, "INVALID_SESSION_ID"), "refused"],
     [refusal(403, "INVENTED_UNKNOWN_CODE"), "refused"],
@@ -391,14 +391,15 @@ test("a token refused, a limit or no answer ends the test and is the failure tol
     [null, "unavailable"],
     [{ status: 200, body: "a page" }, "unavailable"],
     [refusal(400, "MALFORMED_QUERY"), "invalid"],
-    [refusal(403, "API_DISABLED_FOR_ORG"), undefined],
+    [refusal(403, "API_DISABLED_FOR_ORG"), undefined, "no-api"],
     [refusal(404, "NOT_FOUND"), undefined]
   ];
   const lacks = { [CONTACT]: refusal(400, "INVALID_TYPE") };
-  for (const [reply, want] of ends) {
+  for (const [reply, want, mark] of ends) {
     const { answer, asked } = await testOf({ ...lacks, [ACCOUNT]: reply });
     const { reason, ...facts } = { reason: "", ...answer };
-    assert.deepEqual(facts, { state: "failed", ...(want ? { code: want } : {}) }, String(want));
+    const told = { state: "failed", ...(want ? { code: want } : {}), ...(mark ? { mark } : {}) };
+    assert.deepEqual(facts, told, String(want));
     assert.ok(reason);
     assert.ok(!asked.includes(OPPORTUNITY), "nothing is asked after it");
   }

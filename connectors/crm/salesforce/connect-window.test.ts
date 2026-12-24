@@ -280,6 +280,15 @@ test("a right that is missing is marked in step 5, and a hidden field marks its 
   }
 });
 
+test("a Salesforce without API access is told in one sentence, and nothing is marked", async () => {
+  const { type, connect, marked, says, doc } = open({ state: "failed", mark: "no-api", reason: "an invented reason" });
+  type(TYPED);
+  await connect();
+  assert.equal(says(), "This Salesforce gives no access to its API.");
+  assert.deepEqual(marked(), []);
+  assert.equal(doc.querySelectorAll(".ck-bad").length, 0);
+});
+
 test("the window opens on the failure that was kept", () => {
   const { marked, says } = open({}, { state: { state: "failed", last4: "77AB", code: "refused", mark: "secret" } });
   assert.deepEqual(marked(), ["secret"]);

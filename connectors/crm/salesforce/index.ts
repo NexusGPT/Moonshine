@@ -573,7 +573,7 @@ export function createSalesforce({
         const s = k ? { ...k, token: null } : null;
         try {
           const { noApi, read, missing } = await readAll(s);
-          if (noApi) return { state: "failed", reason: "This Salesforce gives no access to its API." };
+          if (noApi) return { state: "failed", mark: "no-api", reason: "This Salesforce gives no access to its API." };
           if (missing.length)
             return {
               state: "failed",
