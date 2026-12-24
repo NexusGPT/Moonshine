@@ -7,7 +7,7 @@ Every connector ships the window a person uses to connect it: its boxes, a Conne
 - The file: `connectors/<kind>/<name>/connect-window.js` (the fixtures: `server/connectors/fixtures/<kind>/connect-window.js`).
 - The server serves it at `/connectors/<kind>/<name>/connect-window.js`, for the connector in use and for every other connector of the installation an administrator may pick.
 - An administrator can open the window of a connector that is not in use. Its test runs beside the one in use, and the connector takes over only when the test passes.
-- The Connections page loads it into the kit's pop-up frame (`public/app/_kit/connect-kit.js`): the page behind is darkened and blurred.
+- The Connections page loads it into the kit's pop-up frame (`public/app/_kit/connect-kit.js`): the page behind is darkened and blurred. The kit's second file, `connect-kit-answers.js`, holds what a window shows once the service has answered; a test of a window that uses `failed` or `connected` runs both files, in this order.
 
 ## What it is
 
@@ -21,7 +21,8 @@ An ES module whose default export is `mount(kit, ctx)`:
   - `step` on a box is the number of the step that fills it. The same round number stands before the step and before the box.
   - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths). Use it when the answer decides which boxes to draw.
   - `pack(values)`: several values as the one key the server keeps sealed. The connector opens it with `unpack` of `connectors/_lib/packed-key.ts`.
-  - `testButton(onTest)`: the main button. It reads Connect, then Try again beside Cancel after a failure.
+  - `testButton(onTest)`: the main button. It reads Connect, then Try again beside Cancel after a failure. A window with steps or with `failed` has no Cancel: the × closes it.
+  - `failed({ service, steps, boxes, marks, stillMissing })` and `connected(answer, { again })`: what the service answered (see "What the test answered" below).
   - `stateLine(state, words)`: the state in words. `set("missing", words)` says what is still to be typed; `say(words, good)` writes your own words, green or red.
   - `good(text)`: what works now, with a tick. `action(text, onPress, leads)`: another button, black when it leads. `row(...els)`: buttons side by side.
   - `cost(text)`: one line above the button that says what a use of the service costs. A key is all a paid service needs: once it is connected, it may be used.
@@ -30,7 +31,7 @@ An ES module whose default export is `mount(kit, ctx)`:
 - `ctx.kept`: true when it is set up already, here or on the server, so it can be tested as it is.
 - `ctx.brand`: the brand styles of the settings (`{ name, colour, accent }`).
 - `ctx.call(path, body)`: the only way to reach the server. It calls `/api/v3/connections/<kind>/<name>/<path>`; the core forwards it to the connector's connect functions (`connect.test` and the others the connector defines).
-- `ctx.done(answer)`: `{ result: "connected" }` ends the window, `{ result: "failed", reason }` leaves it open to try again, `{ result: "closed" }` says the person closed it.
+- `ctx.done(answer)`: `{ result: "connected" }` ends the window, with `next: "copy"` when the person pressed "Copy now", `{ result: "failed", reason }` leaves it open to try again, `{ result: "closed" }` says the person closed it.
 
 The window may call only `/api/v3/connections/<kind>/<name>/*`. It names no other route: the contract test `window-calls` fails when it does.
 
@@ -76,6 +77,61 @@ frame.side.append(key.el, test.el);
 - `mark(step, item)` marks a step red, and one of its permissions or named acts; `mark()` clears every mark. `read(permissions)` gives a green check to those the test could read. `stepOf(permission)` is the number of its step, `text()` the copied text.
 - Beside steps, pressing Connect with an empty box marks that box and sends nothing: no sentence is needed.
 - A member, who types no key, sees no step.
+
+## What the test answered
+
+A window with steps shows a failure where it is to be fixed, and stays open on the account it reached:
+
+```js
+const failed = kit.failed({
+  service: "Invented CRM",
+  steps,
+  boxes: key,
+  marks: {
+    address: { box: "address", words: "This address is not one of theirs." },
+    "run-as": { step: 5, item: "Run As", words: "Fill in Run As in step 5." }
+  },
+  stillMissing: "Invented CRM can take a few minutes to apply it."
+});
+const test = kit.testButton(async () => {
+  const typed = key.value();
+  const answer = await ctx.call("test", typed ? { key: typed } : {});
+  if (answer.state === "connected") reached(answer);
+  else failed.set(answer);
+});
+frame.body.prepend(steps.el);
+frame.side.append(key.el, failed.el, test.el);
+const whole = [...frame.body.children];
+function reached(answer) {
+  const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+  frame.body.replaceChildren(panel.el);
+  panel.focus();
+}
+failed.set(ctx.state);
+if (ctx.state.state === "connected") reached(ctx.state);
+```
+
+`failed` reads the answer's `code`, `missing`, `read`, `retryAfter` and `mark`, never its `reason`. It draws one sentence and one icon above the button:
+
+| The answer | What is marked | Sentence |
+|---|---|---|
+| `refused` | the box, its text selected | ... refused this key. |
+| `refused` with `missing` | those permissions and their step; the ones in `read` get a check | Missing: the first in the order of the steps, and how many more |
+| `unavailable` | nothing | ... did not answer. |
+| `rate-limited` | nothing; with `retryAfter` the button counts down | ... asks to wait. |
+| a `mark` the window declares in `marks` | its box (by name), or its step and one of its acts | its `words` |
+| anything else | nothing | The test did not finish. |
+
+- Red is something of the person's to fix. Amber is a wait: it marks nothing of theirs.
+- A `mark` wins over the code. `saved-key` needs no declaration: the box is emptied, "The saved key cannot be read."
+- A permission is found by its whole name, or by the part before a colon: "Contact: Title" marks the line "Contact: Read, Create".
+- `stillMissing` is for a service that takes a moment to give a permission. It is said in place of "Missing: ..." when what is missing was already missing at the test before. The mark stays.
+- What was typed stays in the boxes.
+- `failed.set(ctx.state)` draws the failure the window opens on. A state that is no failure draws nothing.
+
+`connected` shows the service's logo, the account's name, "Test account" only when the answer has `testAccount: true`, and "Copy now", which has the focus. It says nothing the service did not say: no name when there is none, and no word that an account is the real one. Opened on a service in use, it also has "Use another key", which calls `again`. A member gets no button.
+
+Such a window closes only from the panel's button or the ×. "Copy now" answers `{ result: "connected", next: "copy" }`: the page that opened the window starts the copy and shows how it goes. After the ×, the service stays connected and nothing is copied.
 
 ## Who runs its code
 

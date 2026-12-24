@@ -25,7 +25,9 @@
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
                                         "Cancel" when the test failed (no "Cancel" where failed() or steps() are drawn); Enter in a
                                         box presses it. -> { el }
-     failed(given)                      what a test that failed says, and what it marks (connect-kit-answers.js)
+     failed(given), connected(answer, { again })
+                                        what a test that failed says and marks; the account that was reached, in place of the
+                                        steps and the boxes (both in connect-kit-answers.js)
      pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed
      action(text, onPress), row(...els), good(text)
                                         a second button; buttons side by side; what works now, with a tick
@@ -46,11 +48,11 @@
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} Steps
  * @typedef {{ el: HTMLElement, names: string[], permission: boolean }} Drawn an act on screen, and the names it answers to
  * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null, account?: string | null }, brand?: Brand,
- *   done?: (answer: { result?: string, reason?: string }) => void, services?: Service[], pick?: (name: string) => void,
+ *   done?: (answer: { result?: string, reason?: string, next?: string }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools what connect-kit-answers.js draws with
- * @typedef {Pick<import("../../../server/connectors/contracts/_shapes.ts").WindowKit, "failed">} Answers
+ * @typedef {Pick<import("../../../server/connectors/contracts/_shapes.ts").WindowKit, "failed" | "connected">} Answers
  * @typedef {{ answers?: (tools: Tools) => Answers, open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (
@@ -118,6 +120,8 @@
     lock: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4",
     cloud:
       "m2 2 20 20M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
+    flask:
+      "M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7",
     clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 6v6l4 2",
     alert: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 8v4M12 16h.01"
   };
@@ -209,10 +213,11 @@
     const mine = others.find(s => s.name === ctx.name);
     /* a sample or "off" service in use has nothing to connect: the way on is another one of the list */
     const resting = !!mine?.idle && mine.current && others.some(s => s.loads && !s.idle);
-    /* what the last call sent and got: the button and the state line read it, and failed() of connect-kit-answers.js */
+    /* what the last call sent and got: the button and the state line read it, and the parts of connect-kit-answers.js */
     const /** @type {Tools["last"]} */ last = {
         failed: false,
         trial: false,
+        passed: false,
         wait: 0,
         box: null,
         clear: null,
@@ -248,7 +253,7 @@
     /** What was typed stays for a visit to another service; a key that connected is not needed again.
      * @param {boolean} worked */
     function keep(worked) {
-      for (const { name, input, usual } of drawnBoxes())
+      for (const { name, input, usual } of worked ? boxes : drawnBoxes())
         if (asks || worked || input.value === usual()) typedHere.delete(placeOf(name));
         else typedHere.set(placeOf(name), input.value);
     }
@@ -750,7 +755,7 @@
     /** A connector may say that it needs a key while its window draws no box for one (docs/guides/write-a-connector.md): the box is
         drawn here, and its key goes with the test. */
     function askKey() {
-      if (!mine?.needsKey || !inside || inside.querySelector("input, [data-ck-pick], .ck-good")) return;
+      if (!mine?.needsKey || !inside || inside.querySelector("input, [data-ck-pick], .ck-good, .ck-account")) return;
       const box = keyBox({ last4: ctx.state?.last4 });
       asked = box.value;
       inside.prepend(box.el);
@@ -812,6 +817,7 @@
       last.trial = !!body?.key || !!(mine && !mine.current);
       const answer = await send(p, body);
       last.failed = answer?.state === "failed";
+      last.passed ||= p === "test" && answer?.state === "connected";
       last.wait = (answer?.code === "rate-limited" && answer.retryAfter) || 0;
       /* the server put it in use: a window that stays open says so */
       if (p === "test" && answer?.state === "connected" && mine && !mine.current) {
@@ -823,7 +829,7 @@
       return answer;
     }
     return {
-      ...root.ConnectKit?.answers?.({ ctx, el, icon, boxes: drawnBoxes, last }),
+      ...root.ConnectKit?.answers?.({ ctx, el, icon, logoOf, letter, action, boxes: drawnBoxes, last }),
       frame,
       keyBox,
       fields,
@@ -849,6 +855,7 @@
     root.clearTimeout(waiting);
     const { call, askKey, keep, ...kit } = blocks({
       ...ctx,
+      done: answer => done(answer),
       pick: name => {
         keep(works);
         going = true;
@@ -862,7 +869,7 @@
     });
     /* connected ends it, whichever way the window closes. A window closed during its test says nothing more, unless that test
        did connect the service. */
-    const done = (/** @type {{ result?: string, reason?: string }} */ answer) => {
+    const done = (/** @type {{ result?: string, reason?: string, next?: string }} */ answer) => {
       if (works && answer?.result === "closed") answer = { result: "connected" };
       const result = String(answer?.result);
       if (said === "connected" || (said === "closed" && result !== "connected")) return;
@@ -893,7 +900,9 @@
     const first =
       wrong ??
       empty ??
-      doc().querySelector("[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test") ??
+      doc().querySelector(
+        "[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test, [data-ck-veil] .ck-account button"
+      ) ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
       doc().querySelector("[data-ck-veil] .ck-close");
     /* on a phone the first box is under the steps: the sheet opens on its top all the same */

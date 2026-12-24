@@ -3955,6 +3955,89 @@
     Menlo,
     monospace;
 }
+/* the account that was reached: the chip stands where the title was, and nothing else is above it */
+.ck-card:has(.ck-account) {
+  position: relative;
+  width: 460px;
+}
+.ck-card:has(.ck-account) h3 {
+  visibility: hidden;
+}
+.ck-card:has(.ck-new) .ck-services {
+  display: none;
+}
+.ck-card:has(.ck-account) .ck-body {
+  display: block;
+}
+.ck-account {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px 0 12px;
+  text-align: center;
+  animation: ck-fade 0.18s var(--ease);
+}
+.ck-now,
+.ck-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ck-now {
+  position: absolute;
+  top: 22px;
+  left: 20px;
+  border-color: var(--good-line);
+  background: var(--good-soft);
+  color: var(--good);
+}
+.ck-pill {
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.ck-face {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--inset);
+}
+.ck-face svg {
+  width: 28px;
+  height: 28px;
+}
+.ck-face .ck-letter {
+  width: 28px;
+  height: 28px;
+  background: none;
+  font-size: 22px;
+  text-transform: uppercase;
+}
+/* two lines at most: the button stays in view, whatever the name */
+.ck-whose {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ck-account > .ck-actions {
+  margin-top: 8px;
+}
 @keyframes ck-fade {
   from {
     opacity: 0;
@@ -3986,7 +4069,8 @@
   .ck-act {
     transition: none;
   }
-  .ck-failed p {
+  .ck-failed p,
+  .ck-account {
     animation: none;
   }
   .ck-copied .ck-icon {
@@ -4223,6 +4307,13 @@
   }
   .ck-wide:has(.ck-failed p) {
     scroll-padding-bottom: 160px;
+  }
+  /* the chip beside a taller ×, and buttons as wide as the sheet */
+  .ck-now {
+    top: 30px;
+  }
+  .ck-account > .ck-actions {
+    width: 100%;
   }
   /* the last thing of the sheet: its own space below is the sheet's */
   .ck-body:last-child > .ck-side > .ck-actions {

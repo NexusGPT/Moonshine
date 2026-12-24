@@ -162,6 +162,12 @@ export type WindowKit = {
         moment to give a permission says so here */
     stillMissing?: string;
   }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
+  /** The account that was reached, in place of the steps and the boxes, with "Copy now". again: puts back what the body held,
+      for "Use another key", which shows when the window opened on a service in use. */
+  connected: (
+    answer: Pick<WindowAnswer, "account" | "testAccount">,
+    given: { again: () => void }
+  ) => { el: HTMLElement; focus: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
   stateLine: (
@@ -180,18 +186,30 @@ export type WindowKit = {
 };
 /** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
 export type KitTools = {
-  ctx: { brand?: { name?: string } };
+  ctx: {
+    name: string;
+    brand?: { name?: string };
+    state?: { state?: string };
+    services?: { name: string; label: string; logo?: WindowLogo }[];
+    mayType?: boolean;
+    done?: (answer: { result: "connected"; next: "copy" }) => void;
+  };
   el: <K extends keyof HTMLElementTagNameMap>(
     tag: K,
     attrs?: { [name: string]: string } | null,
     ...kids: (Node | string | null)[]
   ) => HTMLElementTagNameMap[K];
-  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert") => Element;
+  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask") => Element;
+  logoOf: (logo: WindowLogo) => Element;
+  letter: (label: string) => Element;
+  action: WindowKit["action"];
   /** the boxes on screen */
   boxes: () => { name: string; input: HTMLInputElement }[];
   last: {
     failed: boolean;
     trial: boolean;
+    /** a test of this window connected the service */
+    passed: boolean;
     /** the seconds the service asked to wait */
     wait: number;
     /** the box the failure on screen marks, which has the focus */
@@ -211,7 +229,10 @@ export type WindowCtx = {
   mayType?: boolean;
   /** set up already, here or on the server: it can be tested as it is */
   kept?: boolean;
-  done: (answer: { result: "connected" } | { result: "closed" } | { result: "failed"; reason: string }) => void;
+  /** next: the page that opened the window starts the copy, and says there how it goes */
+  done: (
+    answer: { result: "connected"; next?: "copy" } | { result: "closed" } | { result: "failed"; reason: string }
+  ) => void;
 };
 /** The default export of a connector's connect-window.js. */
 export type Mount = (kit: WindowKit, ctx: WindowCtx) => { el: HTMLElement; body: HTMLElement; close: () => void };

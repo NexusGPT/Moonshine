@@ -1,5 +1,6 @@
 /* What a Connect window shows after "Connect" (public/app/_kit/connect-kit-answers.js), rendered in jsdom: one of four failures,
-   each with its own icon and its own place. The service, its permissions and its keys are invented.
+   each with its own icon and its own place, or the account that was reached. The service, its permissions, its keys and its
+   accounts are invented.
    Run: node --test server/connectors/connect-kit-answers.test.ts */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { el, input } from "../page-of.ts";
 import { ROOT } from "../settings/load.ts";
-import type { WindowAnswer, WindowCtx, WindowField, WindowKit, WindowSteps } from "./contracts/_shapes.ts";
+import type { WindowAnswer, WindowCtx, WindowField, WindowKit, WindowLogo, WindowSteps } from "./contracts/_shapes.ts";
 
 const KIT = ["connect-kit.js", "connect-kit-answers.js"].map(f =>
   readFileSync(path.join(ROOT, "public/app/_kit", f), "utf8")
@@ -48,6 +49,7 @@ type Given = {
   state?: WindowCtx["state"];
   brand?: object;
   mayType?: boolean;
+  logo?: WindowLogo;
 };
 /** A window as a connector writes it, each press of Connect answered with the next of `answers`; an Error is a server that does
     not answer. The clock and its waits are the test's own: `pass` lets time go by. */
@@ -89,14 +91,23 @@ function page(answers: (Partial<WindowAnswer> | Error)[], given: Given = {}) {
       const steps = given.plain ? undefined : kit.steps(STEPS);
       const failed =
         steps && kit.failed({ service: "Invented", steps, boxes, marks: MARKS, stillMissing: given.stillMissing });
+      if (steps) frame.body.prepend(steps.el);
+      frame.side.append(boxes.el, failed?.el ?? line.el);
+      const reached = (answer: Partial<WindowAnswer>) => {
+        const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+        frame.body.replaceChildren(panel.el);
+        panel.focus();
+      };
       const button = kit.testButton(async () => {
         const answer = await ctx.call("test", { key: kit.pack(Object.values(boxes.values())) });
-        if (failed) failed.set(answer);
+        if (failed && answer.state === "connected") reached(answer);
+        else if (failed) failed.set(answer);
         else line.set(answer.state, answer.reason);
       });
-      if (steps) frame.body.prepend(steps.el);
-      frame.side.append(boxes.el, failed?.el ?? line.el, button.el);
+      frame.side.append(button.el);
+      const whole = [...frame.body.children];
       failed?.set(ctx.state);
+      if (ctx.state.state === "connected") reached(ctx.state);
       return frame;
     }
   };
@@ -107,6 +118,14 @@ function page(answers: (Partial<WindowAnswer> | Error)[], given: Given = {}) {
     state: given.state ?? {},
     brand: given.brand ?? { name: "Moonshine" },
     mayType: given.mayType,
+    /* a member is given no services (public/app/ui/connector-window.ts) */
+    services:
+      given.mayType === false
+        ? undefined
+        : [
+            { name: "invented", label: "Invented", loads: true, current: true, needsKey: true, logo: given.logo },
+            { name: "other", label: "Other", loads: true, current: false }
+          ],
     done: (a: object) => done.push({ ...a })
   });
   const box = (name = "key") => input(doc, `[data-ck-field="${name}"]`);
@@ -184,7 +203,7 @@ test("the four failures, one after the other in one window: four icons, each wit
   assert.equal(new Set(looks).size, 4);
   await w.connect();
   assert.deepEqual(w.said, ["", "", "", "", ""], "a failure is gone before the next test starts");
-  assert.equal(w.words(), "");
+  assert.equal(w.doc.querySelector('[role="alert"]'), null);
 });
 
 test("a wrong key: its box has the focus, its text selected and still there", async () => {
@@ -397,4 +416,156 @@ test("a window with no place for a failure keeps its sentence and Cancel, and co
   assert.equal(w.button().textContent, "Try again");
   assert.ok(w.doc.querySelector("[data-ck-cancel]"));
   assert.equal(w.timers.size, 0);
+});
+
+const LOGO: WindowLogo = { box: "0 0 9 9", paths: [["#123456", "M0 0h9v9z"]] };
+/** The words of the panel, part by part, and its buttons. */
+const panel = (doc: Document) => ({
+  chip: el(doc, '.ck-account [role="status"]').textContent,
+  name: doc.querySelector(".ck-whose")?.textContent,
+  pill: doc.querySelector(".ck-pill")?.textContent,
+  buttons: [...doc.querySelectorAll(".ck-account button")].map(b => b.textContent)
+});
+
+test("a test that passed: the window stays, names the account and offers to copy; nothing is asked of the server", async () => {
+  const w = page([{ state: "connected", account: "Invented agency", testAccount: true }], { logo: LOGO });
+  w.fill();
+  await w.connect();
+  assert.deepEqual(panel(w.doc), {
+    chip: "Connected",
+    name: "Invented agency",
+    pill: "Test account",
+    buttons: ["Copy now"]
+  });
+  assert.equal(
+    w.doc.querySelectorAll(".ck-steps, .ck-keybox, .ck-test").length,
+    0,
+    "in place of the steps and the boxes"
+  );
+  assert.equal(w.doc.querySelectorAll('.ck-account path[fill="#123456"]').length, 1, "its logo, once");
+  assert.equal(w.doc.activeElement?.textContent, "Copy now");
+  assert.equal(w.calls.length, 1);
+  assert.deepEqual(w.done, [], "it closes from its button or the ×");
+});
+
+test("Copy now ends the window and asks for the copy, once; the × leaves it connected with no copy", async () => {
+  const w = page([{ state: "connected" }]);
+  w.fill();
+  await w.connect();
+  const copy = el(w.doc, ".ck-account button");
+  copy.click();
+  copy.click();
+  await wait();
+  copy.click();
+  el(w.doc, ".ck-close").click();
+  assert.deepEqual(w.done, [{ result: "connected", next: "copy" }]);
+  assert.equal(w.calls.length, 1, "the page starts the copy, not the window");
+  const closed = page([{ state: "connected" }]);
+  closed.fill();
+  await closed.connect();
+  el(closed.doc, ".ck-close").click();
+  assert.deepEqual(closed.done, [{ result: "connected" }]);
+});
+
+test("what the service did not say is not invented: no name, no pill; with no logo, the first letter of the service", async () => {
+  for (const answer of [{}, { testAccount: false }]) {
+    const w = page([{ state: "connected", ...answer }]);
+    w.fill();
+    await w.connect();
+    assert.deepEqual(panel(w.doc), { chip: "Connected", name: undefined, pill: undefined, buttons: ["Copy now"] });
+    assert.equal(el(w.doc, ".ck-account").textContent, "ConnectedICopy now");
+    assert.equal(el(w.doc, ".ck-account .ck-letter").textContent, "I");
+  }
+});
+
+test("an account's name is text, however long and whatever it holds", async () => {
+  const account = `<i>${"Invented agency ".repeat(7)}</i>`.slice(0, 120);
+  const w = page([{ state: "connected", account }]);
+  w.fill();
+  await w.connect();
+  assert.equal(panel(w.doc).name, account);
+  assert.equal(el(w.doc, ".ck-whose").childElementCount, 0);
+  assert.equal(el(w.doc, ".ck-whose").title, account, "whole, where it is cut");
+});
+
+test("opened on a service in use: the same panel, and Use another key brings back the steps and the boxes", async () => {
+  const w = page([{ state: "connected", account: "Second agency" }], {
+    fields: THREE,
+    state: { state: "connected", last4: "7abc", account: "Invented agency" }
+  });
+  assert.deepEqual(panel(w.doc), {
+    chip: "Connected",
+    name: "Invented agency",
+    pill: undefined,
+    buttons: ["Copy now", "Use another key"]
+  });
+  assert.equal(w.doc.querySelectorAll(".ck-key").length, 0, "no box beside the panel");
+  assert.equal(w.doc.activeElement?.textContent, "Copy now");
+  w.doc.querySelectorAll<HTMLElement>(".ck-account button")[1].click();
+  assert.equal(w.doc.querySelector(".ck-account"), null);
+  assert.equal(w.doc.querySelectorAll(".ck-step").length, 3);
+  assert.equal(w.doc.activeElement, w.box("address"));
+  w.fill();
+  await w.connect();
+  assert.deepEqual([panel(w.doc).name, panel(w.doc).buttons], ["Second agency", ["Copy now"]]);
+});
+
+test("a member sees whose account it is, and no button that would refuse them", async () => {
+  const tested = page([{ state: "connected", account: "Invented agency" }], { mayType: false });
+  await tested.connect();
+  assert.deepEqual(panel(tested.doc).buttons, []);
+  assert.equal(tested.doc.activeElement, el(tested.doc, ".ck-close"));
+  const w = page([], { mayType: false, state: { state: "connected", account: "Invented agency" } });
+  assert.deepEqual(panel(w.doc), { chip: "Connected", name: "Invented agency", pill: undefined, buttons: [] });
+  assert.equal(w.doc.activeElement, el(w.doc, ".ck-close"));
+});
+
+test("a key that connected is not kept for a visit to another service, though its box has left the screen", async () => {
+  const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
+  dom.window.fetch = async () => Response.json({ state: "connected" });
+  for (const file of KIT) dom.window.eval(file);
+  const win = {
+    default(kit: WindowKit, ctx: WindowCtx) {
+      const frame = kit.frame({ title: STEPS.title });
+      const button = kit.testButton(async () => {
+        await ctx.call("test", { key: TYPED });
+        frame.body.replaceChildren(kit.connected({}, { again() {} }).el);
+      });
+      frame.body.append(ctx.kept ? kit.connected({}, { again() {} }).el : kit.fields(KEY).el, button.el);
+      return frame;
+    }
+  };
+  const services = ["one", "two", "three"].map(name => ({
+    name,
+    label: name,
+    loads: true,
+    current: name === "two",
+    needsKey: true,
+    keyed: name === "three"
+  }));
+  const open = (name: string) => {
+    const frame = dom.window.ConnectKit.open(win, {
+      kind: "crm",
+      name,
+      services,
+      pick: (other: string) => {
+        frame.close();
+        open(other);
+      }
+    });
+  };
+  const doc = dom.window.document;
+  const pick = (name: string) => el(doc, `[data-ck-service="${name}"]`).click();
+  open("one");
+  input(doc, ".ck-key").value = TYPED;
+  pick("two");
+  pick("one");
+  assert.equal(input(doc, ".ck-key").value, TYPED);
+  el(doc, ".ck-test").click();
+  await wait();
+  pick("two");
+  pick("one");
+  assert.equal(input(doc, ".ck-key").value, "");
+  pick("three");
+  assert.equal(doc.querySelector(".ck-key"), null, "the kit adds no box of its own to the panel");
 });

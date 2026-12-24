@@ -5,15 +5,18 @@
                     one of four failures, told apart by its icon and by what it marks: a wrong key marks its box, a missing
                     permission its line in the steps; no answer and too many requests are nobody's fault and mark nothing.
                     -> { el, set(answer), clear() }
+     connected({ account, testAccount }, { again })
+                    the account that was reached, in place of the steps and the boxes, and "Copy now". A real account has no
+                    mark of its own: the service may not say. -> { el, focus() }
    The sentences are here and come from the code of the answer, never from the service's own words. */
 /**
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowKit} WindowKit
- * @typedef {Pick<Window, "document"> & { ConnectKit?: { answers?: (tools: Tools) => Pick<WindowKit, "failed"> } }} Page
+ * @typedef {Pick<Window, "document"> & { ConnectKit?: { answers?: (tools: Tools) => Pick<WindowKit, "failed" | "connected"> } }} Page
  */
 ((/** @type {Page} */ root) => {
   if (!root.ConnectKit) return;
-  root.ConnectKit.answers = ({ ctx, el, icon, boxes, last }) => {
+  root.ConnectKit.answers = ({ ctx, el, icon, logoOf, letter, action, boxes, last }) => {
     /** @type {WindowKit["failed"]} */
     function failed({ service, steps, boxes: asked, marks = {}, stillMissing }) {
       const place = el("div", { class: "ck-failed" });
@@ -106,6 +109,36 @@
       };
       return { el: place, set, clear };
     }
-    return { failed };
+
+    /** @type {WindowKit["connected"]} */
+    function connected({ account, testAccount }, { again }) {
+      const mine = ctx.services?.find(s => s.name === ctx.name);
+      const copy = action("Copy now", () => ctx.done?.({ result: "connected", next: "copy" }), true).el;
+      const other = action("Use another key", () => {
+        again();
+        boxes()
+          .find(b => !b.input.value)
+          ?.input.focus();
+      }).el;
+      /* a key that was just accepted needs no other one, nor another service */
+      const found = ctx.state?.state === "connected" && !last.passed;
+      const actions = ctx.mayType === false ? [] : found ? [copy, other] : [copy];
+      const panel = el(
+        "div",
+        { class: found ? "ck-account" : "ck-account ck-new" },
+        el("p", { class: "ck-now", role: "status" }, icon("check"), "Connected"),
+        el("div", { class: "ck-face" }, mine?.logo ? logoOf(mine.logo) : letter(mine?.label ?? ctx.name)),
+        account ? el("b", { class: "ck-whose", id: "ck-whose", title: account, text: account }) : null,
+        testAccount ? el("span", { class: "ck-pill" }, icon("flask"), "Test account") : null,
+        actions.length ? el("div", { class: "ck-actions" }, ...actions) : null
+      );
+      if (account) copy.setAttribute("aria-describedby", "ck-whose");
+      const focus = () => {
+        const to = actions[0] ?? panel.closest(".ck-card")?.querySelector(".ck-close");
+        if (to && "focus" in to && typeof to.focus === "function") to.focus();
+      };
+      return { el: panel, focus };
+    }
+    return { failed, connected };
   };
 })(window);
