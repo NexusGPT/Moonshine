@@ -1,0 +1,284 @@
+/* The list of needs (view o01-needs). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
+   class starts with o01nl. The painting and its colours are in _kit/react/sky.css. */
+.scr.v-o01-needs {
+  height: 100%;
+  padding: 0;
+  overflow: auto;
+  container-type: size;
+}
+.o01nl {
+  flex: none;
+  min-height: 100%;
+}
+:where(.o01nl) small {
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01nl) .z {
+  color: var(--faint);
+}
+:where(.o01nl) .w,
+:where(.o01nl) .w .ic {
+  color: var(--warn);
+}
+
+/* the painting, with the controls on it */
+.o01nl-sky {
+  gap: 18px;
+}
+:where(.o01nl-sky) p {
+  margin-top: 4px;
+  font: 500 17px / 1.2 var(--serif);
+  color: #fff;
+}
+.o01nl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:where(.o01nl-bar) .ic {
+  color: var(--sub);
+}
+:where(.o01nl-bar) > :nth-child(3) {
+  width: 240px;
+  margin-left: auto;
+}
+
+.o01nl-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding: 22px 32px 40px;
+}
+.o01nl-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.o01nl-none {
+  padding: 48px 16px;
+}
+
+/* a need as a card */
+.o01nl-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr));
+  gap: 16px;
+}
+.o01nl-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 14px 18px 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.o01nl-card:hover {
+  border-color: color-mix(in srgb, var(--c0) 35%, var(--line));
+  box-shadow: var(--sh);
+}
+:where(.o01nl-card) > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:where(.o01nl-card) .who {
+  flex: 1;
+  min-width: 0;
+}
+:where(.o01nl-card) .who small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the need's name: it reads as a title and works as a button */
+.o01nl-open {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.25;
+  letter-spacing: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+}
+.o01nl-six {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+:where(.o01nl-six) span {
+  display: grid;
+  gap: 1px;
+}
+:where(.o01nl-six) small {
+  font-size: 11.5px;
+}
+:where(.o01nl-six) b {
+  font: 500 24px / 1.1 var(--serif);
+  font-feature-settings: "lnum";
+}
+:where(.o01nl-card) .o01fsvg {
+  display: block;
+  width: 100%;
+  height: 30px;
+}
+.o01nl-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01nl-line) > span:not(.ms-html) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.o01nl-line) > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+:where(footer.o01nl-line) {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-2);
+}
+
+/* the needs as a table */
+.o01nl-table {
+  width: 100%;
+  font-size: 13px;
+}
+:where(.o01nl-table) th {
+  padding: 0 14px 8px 0;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--sub);
+}
+:where(.o01nl-table) td {
+  height: 52px;
+  padding: 4px 14px 4px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.o01nl-table) :is(th, td):last-child {
+  width: 40px;
+  padding-right: 0;
+}
+:where(.o01nl-table) .r {
+  text-align: right;
+}
+:where(.o01nl-table) .c-5 {
+  padding-right: 32px;
+}
+:where(.o01nl-table) .c-need {
+  width: 24%;
+}
+:where(.o01nl-table) .c-day {
+  white-space: nowrap;
+}
+:where(.o01nl-table) .tk {
+  width: 34px;
+}
+:where(.o01nl-table) .who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:where(.o01nl-table) .who > :last-child {
+  display: grid;
+  min-width: 0;
+}
+:where(.o01nl-table) .o01nl-open {
+  justify-self: start;
+  font-weight: 600;
+}
+:where(.o01nl-table) tbody tr {
+  cursor: pointer;
+}
+:where(.o01nl-table) tbody tr:is(:hover, .on) {
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+.o01nl-bulk {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r);
+  color: #fff;
+  background: #17131a;
+}
+:where(.o01nl-bulk) > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+/* the first visit */
+.o01nl-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.o01nl-new {
+  margin-top: 14px;
+  color: var(--ink);
+}
+
+@container (max-width: 1080px) {
+  :where(.o01nl-table) :is(.c-more, .c-own) {
+    display: none;
+  }
+}
+@container (max-width: 860px) {
+  :where(.o01nl-table) :is(.c-0, .c-2, .c-4, .c-day) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .o01nl-page {
+    gap: 24px;
+    padding: 16px 16px 32px;
+  }
+  /* the painting shows between the title and the controls */
+  .o01nl-bar {
+    margin-top: 26px;
+  }
+  :where(.o01nl-bar) > :nth-child(3) {
+    width: 100%;
+  }
+  .o01nl-view {
+    display: none;
+  }
+  /* a long name takes two lines, and what to do next takes the whole width */
+  .o01nl-open,
+  :where(.o01nl-card) .who small {
+    white-space: normal;
+  }
+  :where(.o01nl-line) > :last-child:not(:first-child) {
+    margin-left: 0;
+  }
+  :where(.o01nl-line) > button {
+    width: 100%;
+  }
+  .o01nl-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

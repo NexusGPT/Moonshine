@@ -873,9 +873,6 @@
 .o01pt2 .o01dnc {
   margin-left: 2px;
 }
-.o01due.o01bref {
-  margin-right: 10px;
-}
 .o01sl-nc {
   position: relative;
   display: flex;
@@ -974,69 +971,6 @@
 /* The source tag of a card, and the group of CRM's open requests under the needs (screen-need.js bgroup) */
 .o01nsrc {
   flex: none;
-}
-.o01bg {
-  padding: 0;
-  overflow: hidden;
-  flex: none;
-  margin-top: var(--gap);
-}
-.o01bg .mh {
-  padding: 14px 16px;
-}
-.o01bg .o01pl {
-  display: flex;
-  flex-direction: column;
-}
-.o01bgr {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 16px;
-  border-top: 1px solid var(--line-2);
-}
-.o01bgr .t {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.o01bgr .t b {
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01bgr .t small {
-  color: var(--sub);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01bgl {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line-2);
-  font-size: 12.5px;
-  color: var(--sub);
-}
-.o01bgl .ic {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
-.o01bgm {
-  margin: 10px 16px 14px;
-}
-.o01bg .mh .muted {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 /* Every class starts with o01nt- . One easing, var(--ease) = cubic-bezier(.2,.8,.2,1).
@@ -2568,56 +2502,6 @@ html.still .v-o01-need .o01nd > aside.o01pn.person.o01nd-pin {
 .o01nt-slr [data-s-runnow] {
   flex: none;
 }
-/* the three dots: on a card at the top right, at the end of a table line, on a side bar line; shown on hover and on keyboard focus */
-.o01nx-dots {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  opacity: 0;
-  transform: scale(0.92);
-  transition:
-    opacity 0.14s var(--ease),
-    transform 0.14s var(--ease),
-    background 0.14s;
-}
-.o01nc:hover .o01nx-dots,
-.o01tr:hover .o01nx-dots,
-.o01tr.o01nx-sel .o01nx-dots,
-.o01nx-dots:focus-visible,
-.o01nx-dots.on,
-.o01nx-closed .o01nx-dots {
-  opacity: 1;
-  transform: none;
-}
-.o01nx-dots.on {
-  background: var(--inset);
-  border-color: var(--line);
-}
-.o01nc header .o01nx-dots {
-  width: 0;
-  min-width: 0;
-  margin-left: -10px;
-  padding: 0;
-  border-width: 0;
-  overflow: hidden;
-  transition:
-    opacity 0.14s var(--ease),
-    transform 0.14s var(--ease),
-    width 0.16s var(--ease),
-    margin 0.16s var(--ease),
-    background 0.14s;
-}
-.o01nc:hover header .o01nx-dots,
-.o01nc header .o01nx-dots:focus-visible,
-.o01nc header .o01nx-dots.on,
-.o01nc.o01nx-closed header .o01nx-dots {
-  width: 28px;
-  margin-left: 0;
-  border-width: 1px;
-}
-.o01nc header .o01nx-reopen {
-  flex: none;
-}
 /* the menu: the app's own (o01nt-pop o01nt-menu), fixed under its button */
 .o01nt-pop.o01nx-menu {
   position: fixed;
@@ -2645,102 +2529,6 @@ html.still .v-o01-need .o01nd > aside.o01pn.person.o01nd-pin {
   }
 }
 /* the table: a tick box first, the dots last; the bar of the ticked over the table */
-.o01tb.needs.o01nx-tb .o01tr {
-  grid-template-columns: 22px minmax(170px, 1.7fr) minmax(100px, 1fr) 64px repeat(6, minmax(54px, 0.5fr)) minmax(
-      88px,
-      0.8fr
-    ) 100px 28px;
-}
-@media (max-width: 1360px) {
-  .o01tb.needs.o01nx-tb .o01tr {
-    grid-template-columns: 20px minmax(140px, 1.5fr) minmax(80px, 0.8fr) 56px repeat(6, minmax(68px, 0.55fr)) minmax(
-        84px,
-        0.8fr
-      ) 96px 28px;
-    gap: 6px;
-  }
-}
-.o01nx-tkc {
-  display: grid;
-  place-items: center;
-  align-self: stretch;
-}
-.o01nx-tk {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--ink);
-  cursor: pointer;
-}
-.o01tr.o01nx-sel,
-.o01tr.o01nx-sel:hover {
-  background: #f3f8fe;
-}
-.o01nx-dc {
-  display: flex;
-  justify-content: flex-end;
-}
-.o01nx-bulk {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px 8px 14px;
-  margin: 0 0 10px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 13px;
-  min-width: 0;
-}
-.o01nx-bulk[hidden] {
-  display: none;
-}
-.o01nx-bulk b {
-  font-weight: 600;
-  flex: none;
-}
-.o01nx-bulk .o01nx-bnames {
-  opacity: 0.7;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.o01nx-bulk .sp {
-  flex: 1;
-}
-.o01nx-bulk .btn {
-  height: 30px;
-  flex: none;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #fff;
-}
-.o01nx-bulk .btn .ic {
-  color: #fff;
-}
-.o01nx-bulk .btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-.o01nx-bulk .btn.w {
-  background: #fff;
-  color: var(--ink);
-  border-color: #fff;
-}
-.o01nx-bulk .btn.w .ic {
-  color: var(--ink);
-}
-.o01nx-bulk .btn.w:hover {
-  background: #f1f2f4;
-}
-/* a closed card: the grey funnel (paused colour), "Searches stopped", the closing date muted */
-.o01nx-due,
-.o01nx-due .ic {
-  color: var(--faint);
-}
-.o01nx-stop {
-  color: var(--sub);
-}
 /* the need page header: "Close need", a secondary button */
 .o01nh .o01nx-cbtn {
   flex: none;
@@ -2960,7 +2748,6 @@ html.still .v-o01-need .o01nd > aside.o01pn.person.o01nd-pin {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .o01nx-dots,
   .o01cl-dots,
   .o01nx-rd::after,
   .o01nx-r {
@@ -2970,7 +2757,6 @@ html.still .v-o01-need .o01nd > aside.o01pn.person.o01nd-pin {
     animation: none;
   }
 }
-html.still .o01nx-dots,
 html.still .o01cl-dots {
   transition: none;
 }
@@ -2980,61 +2766,6 @@ html.still .o01nt-pop.o01nx-menu {
 /* needs-empty r1 (drawing board 31 e1-needs-empty; make.mjs .x31-empty, .x31-eb): the card of a Needs tab with no need to show, in the place of the
    old grey line. A card of the app, content centered: a soft tile of 44px, the title 17px semibold, one sentence in the sub colour at most 460px
    wide, 14px under it a row of 36px buttons. It rises once with the app's rise (o01in) when it comes; none with reduce motion. */
-.o01ne {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-  padding: 44px 24px 40px;
-  margin: 0 0 16px;
-}
-.o01ne.o01ne-in {
-  animation: o01in 0.42s var(--ease) both;
-}
-.o01ne .tile {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-}
-.o01ne .tile svg,
-.o01ne .tile .ic {
-  width: 20px;
-  height: 20px;
-}
-.o01ne b {
-  font: 600 17px / 1.3 var(--font);
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.o01ne p {
-  margin: 0;
-  color: var(--sub);
-  font-size: 14px;
-  max-width: 460px;
-}
-.o01ne-b {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-}
-.o01ne-b .btn {
-  height: 36px;
-  padding: 0 14px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .o01ne.o01ne-in {
-    animation: none;
-  }
-}
-html.still .o01ne.o01ne-in {
-  animation: none;
-}
 .o01nt-nw {
   margin-left: 6px;
   vertical-align: middle;

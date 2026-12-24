@@ -14,7 +14,8 @@ import { closesIn, daysLeft } from "../need-dates.ts";
 import { DASH, type Panel } from "../screen-dash.ts";
 import { O01NEED } from "../screen-need.ts";
 import { APPWORDS } from "../words.ts";
-import { Logo, Mini, NeedState, plus } from "./parts.tsx";
+import { Logo, NeedState } from "../need-parts.tsx";
+import { Mini, plus } from "./parts.tsx";
 
 /** What a panel shows; `count` is its one number, drawn in the head or, where a figure below says it already, on that figure. */
 type Shown = {

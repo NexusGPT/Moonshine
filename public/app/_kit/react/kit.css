@@ -39,8 +39,13 @@
   border-color: var(--ink);
   color: #fff;
 }
+/* an empty tick box is a control, so its edge shows */
+.astryx-checkbox-indicator:not([data-checked]) {
+  border-color: #868e99;
+}
 /* an open menu stands clear of the cards under it */
-.astryx-selector-popup {
+.astryx-selector-popup,
+.astryx-popover {
   box-shadow:
     0 0 0 1px var(--line),
     var(--sh-lg);

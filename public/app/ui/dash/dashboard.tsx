@@ -8,10 +8,11 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Selector } from "@astryxdesign/core/Selector";
 import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Face, Faces, Icon } from "../../_kit/react/kit.tsx";
+import { Sky } from "../../_kit/react/sky.tsx";
 import { O01ME } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
 import { DASH } from "../screen-dash.ts";
-import { APPBRAND, APPWORDS } from "../words.ts";
+import { APPWORDS } from "../words.ts";
 import { SidePanel } from "./panel.tsx";
 import { Figure, Num, Row } from "./parts.tsx";
 import { Clients, Funnel, Head, Stand, States, Week } from "./tiles.tsx";
@@ -48,20 +49,13 @@ function Filters({ K }: { K: App }) {
   );
 }
 
-/** an agency that gives the app its own name gets its own colour, not Moonshine's painting */
-const sky = () => (APPBRAND.name === "Moonshine" ? "o01ds-sky" : "o01ds-sky own");
-
-/* asked for with the code of the screen, not once the page is drawn: the painting and its typeface are there from the start */
-if (APPBRAND.name === "Moonshine") new Image().src = new URL("./moonrise.webp", import.meta.url).href;
-document.fonts.load('500 22px "EB Garamond"');
-
 /** The painting: the team, who waits for it, and what the page counts. */
 function Moonrise({ K, X }: { K: App; X: Needs }) {
   const wait = DASH.waiting(K, X),
     waits = DASH.waits(X),
     team = O01ME?.team || K.T.name;
   return (
-    <header className={sky()}>
+    <Sky className="o01ds-sky">
       <Heading level={1}>{/\bteam$/i.test(team) ? team : `${team} team`}</Heading>
       <Filters K={K} />
       <Figure K={K} k="replies" a="all" label={`${wait} waiting for an answer: see who`} className="o01ds-say">
@@ -69,7 +63,7 @@ function Moonrise({ K, X }: { K: App; X: Needs }) {
         {wait ? <Faces who={DASH.team().flatMap((b, i) => (waits[i] ? [DASH.youB(K, b)] : []))} size={20} /> : null}
         <Icon name="arrow-right" size={18} />
       </Figure>
-    </header>
+    </Sky>
   );
 }
 
@@ -199,7 +193,7 @@ const Dashboard: ScreenView = ({ K, state }) => {
   if (!X)
     return (
       <div className="o01ds" data-e29-empty="dash">
-        <header className={`${sky()} first`}>
+        <Sky className="first">
           <Heading level={1}>Your first need starts it all</Heading>
           <p>
             Create one from a CRM request. This page then counts the people found, contacted, replied and interviewed.
@@ -210,13 +204,13 @@ const Dashboard: ScreenView = ({ K, state }) => {
             aria-haspopup="dialog"
             data-e29-dcrm=""
           />
-        </header>
+        </Sky>
       </div>
     );
   return (
     // biome-ignore lint/a11y: on a small screen the panel lies over the page: a tap beside it closes it, as Escape and its Close button do
     <div
-      className={`o01ds ${pn ? "open" : ""}`}
+      className={`o01ds ms-serif ${pn ? "open" : ""}`}
       onClick={e => {
         if (pn && e.target === e.currentTarget && DASH.SMALL.matches) DASH.close(K);
       }}

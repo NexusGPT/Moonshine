@@ -16,6 +16,8 @@ const NEEDS = [
   "Signalling lead"
 ];
 const [ALPHA, BETA, GAMMA, DELTA, EPSILON, ZETA] = NEEDS;
+/* a sample need nobody touched, still held by an older store: never listed, never counted */
+const SAMPLE = { need: "Data engineer", client: CLIENT, state: "open", mine: true, i: NEEDS.length };
 const REQUEST = 3490;
 const NOTE = "The client hired through another firm (invented note)";
 
@@ -31,11 +33,13 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
   await plant.data({
     people: roster.map(p => ({ id: p.id, name: p.name, headline: p.headline, stage: "Sourced", kept: true }))
   });
+  await plant.sql(
+    `update app_state set value = jsonb_set(value, '{d,home,campaigns}', '${JSON.stringify([SAMPLE])}') where key = 'data'`
+  );
   /** The stored needs, each running unless `states` says otherwise; a closed one carries its close record. */
   const plantNeeds = (states: Record<string, string>) =>
-    plant.doc(
-      "x.needs",
-      NEEDS.map((need, i) => {
+    plant.doc("x.needs", [
+      ...NEEDS.map((need, i) => {
         const state = states[need] ?? (need === GAMMA ? "paused" : "running");
         return {
           id: 3400 + i,
@@ -61,8 +65,9 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
           i,
           ...(need === ZETA ? { boId: `opportunity:${REQUEST}` } : {})
         };
-      })
-    );
+      }),
+      SAMPLE
+    ]);
   await plantNeeds({});
   await plant.clearClients([CLIENT]);
   await plant.rows("crm_company", [{ crm_id: "3480", name: CLIENT, name_search: CLIENT.toLowerCase(), state: 1 }]);
@@ -85,17 +90,17 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
   const storedNeed: (name: string) => Promise<StoredNeed | undefined> = async name =>
     (await stored()).find(n => n.need === name);
   const line: (p: Page, name: string) => import("@playwright/test").Locator = (p, name) =>
-    p.locator("#view a.o01tr[data-s-need]").filter({ hasText: name });
+    p.locator("#view tr[data-s-need]").filter({ hasText: name });
   const openNeeds: (p: Page, tab: "open" | "closed") => Promise<void> = async (p, tab) => {
     await p.goto("/app/ui/index.html?view=o01-needs");
-    await p.locator("#view .o01tl [data-s-tab]").first().waitFor();
+    await p.locator("#view .o01nl [data-s-tab]").first().waitFor();
     await p.locator('#view [data-s-view="table"]').click();
-    await p.locator(`#view .o01tl [data-s-tab="${tab}"]`).click();
+    await p.locator(`#view .o01nl [data-s-tab="${tab}"]`).click();
   };
   const menuDo: (p: Page, name: string, what: string) => Promise<void> = async (p, name, what) => {
     await line(p, name).hover();
-    await line(p, name).locator("[data-nx-dots]").click();
-    await p.locator("[data-nx-menu] button").filter({ hasText: what }).click();
+    await line(p, name).getByRole("button", { name: "Actions on" }).click();
+    await p.getByRole("menuitem", { name: what }).click();
   };
   const view: (p: Page) => import("@playwright/test").Locator = p => p.locator("#view");
   const popup = page.locator(".o01nx-ov[data-nx-pop]");
@@ -137,15 +142,15 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     expect((await storedNeed(ALPHA))?.state, msg).toBe("closed");
     await openNeeds(page, "open");
     await expect(line(page, ALPHA), msg).toHaveCount(0);
-    await page.locator('#view .o01tl [data-s-tab="closed"]').click();
+    await page.locator('#view .o01nl [data-s-tab="closed"]').click();
     await expect(line(page, ALPHA), msg).toBeVisible();
   });
 
   await step("J34#3", async () => {
     const msg = "J34: expected: both ticked needs are closed together";
     await openNeeds(page, "open");
-    for (const name of [BETA, DELTA]) await line(page, name).locator("[data-nx-tick]").check();
-    await page.locator("[data-nx-bclose]").click();
+    for (const name of [BETA, DELTA]) await line(page, name).getByRole("checkbox").check();
+    await page.getByRole("toolbar", { name: "Ticked needs" }).getByRole("button", { name: "Close" }).click();
     await popup.locator("label").filter({ hasText: "Cancelled by the client" }).click();
     await closeButton.click();
     await expect
@@ -199,7 +204,7 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     await expect(line(other, EPSILON), msg).toHaveCount(0);
     await other.evaluate(() => window.moonshine.AppStore.flush());
     expect(await storedNeed(EPSILON), msg).toMatchObject({ state: "closed", closed: { outcome: "us" } });
-    await page.locator('#view .o01tl [data-s-tab="closed"]').click();
+    await page.locator('#view .o01nl [data-s-tab="closed"]').click();
     await menuDo(page, EPSILON, "Reopen");
     await expect.poll(async () => (await storedNeed(EPSILON))?.state, { message: msg }).toBe("running");
     await menuDo(other, BETA, "Pause the searches");
@@ -289,7 +294,7 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
       { name: "Pipeline engineers in Ghent (invented)", running: false },
       { name: "Services developers in Ghent (invented)", running: true }
     ]);
-    await page.locator('#view .o01tl [data-s-tab="closed"]').click();
+    await page.locator('#view .o01nl [data-s-tab="closed"]').click();
     await menuDo(page, ALPHA, "Reopen");
     await expect.poll(async () => (await storedNeed(ALPHA))?.state, { message: msg }).toBe("running");
     await page.evaluate(() => window.moonshine.AppStore.flush());
@@ -305,8 +310,8 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     const closedNames = [ALPHA, BETA];
     const figure = (text: string | null | undefined) => Number(/-?\d+/.exec(text ?? "")?.[0]);
     await openNeeds(page, "open");
-    const open = figure(await page.locator('#view .o01tl [data-s-tab="open"] .cnt').textContent());
-    const closed = figure(await page.locator('#view .o01tl [data-s-tab="closed"] .cnt').textContent());
+    const open = figure(await page.locator('#view .o01nl [data-s-tab="open"]').textContent());
+    const closed = figure(await page.locator('#view .o01nl [data-s-tab="closed"]').textContent());
     expect([open, closed], msg).toEqual([4, 2]);
     await page.goto("/app/ui/index.html?view=o01-dash");
     const count = page.locator("#view .o01ds-open-n");

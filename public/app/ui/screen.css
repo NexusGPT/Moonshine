@@ -1439,7 +1439,6 @@ html.still .o01cl-c .add {
 }
 
 /* the list of needs */
-.scr.v-o01-needs,
 .scr.v-o01-need {
   height: 100%;
   overflow: auto;
@@ -1468,64 +1467,8 @@ html.still .o01cl-c .add {
 .o01lw {
   min-width: 0;
 }
-.o01ng {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: var(--gap);
-}
-.o01nc {
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  cursor: pointer;
-  transition:
-    transform 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    border-color 0.18s;
-}
-.o01nc.on {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-soft);
-}
-.o01nc header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.o01nc .tt {
-  flex: 1;
-  min-width: 0;
-}
-.o01nc .tt b {
-  display: block;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01nc .tt small {
-  color: var(--sub);
-  font-size: 12px;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01nc footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 11px;
-  border-top: 1px solid var(--line-2);
-  font-size: 12px;
-}
 
 /* tables of this version */
-.o01tbw {
-  overflow: hidden;
-}
 .o01tb {
   display: flex;
   flex-direction: column;
@@ -2059,7 +2002,6 @@ html.still .o01cl-c .add {
 }
 
 /* the page of one need: everything on the left, the person docked on the right over the full height */
-.o01nl,
 .o01nd {
   flex-shrink: 0;
 }
@@ -2576,60 +2518,6 @@ html.still .o01cl-c .add {
 .o01cg > header .muted {
   font-size: 12px;
 }
-.o01nc {
-  padding: 14px 14px 11px;
-  gap: 11px;
-}
-.o01nc header {
-  align-items: flex-start;
-}
-.o01nc .tt b {
-  font-size: 14.5px;
-}
-.o01nc .tt small {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-}
-.o01nc .tt small .ic {
-  width: 12px;
-  height: 12px;
-  color: var(--faint);
-  flex: none;
-}
-.o01mf {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.o01mfl {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.o01mfl span {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  padding-left: 1px;
-}
-.o01mfl small {
-  font-size: 10.5px;
-  color: var(--faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01mfl b {
-  font: 650 16px / 1 var(--num);
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-.o01mfl b.z {
-  color: var(--faint);
-  font-weight: 500;
-}
 .o01fsvg.mini {
   position: static;
   display: block;
@@ -2640,28 +2528,6 @@ html.still .o01cl-c .add {
   display: block;
   padding: 10px 0 2px;
   cursor: pointer;
-}
-.o01nm {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--sub);
-}
-.o01nm span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.o01nm .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--faint);
-}
-.o01nm .warn,
-.o01nm .warn .ic {
-  color: var(--warn);
 }
 .o01tm {
   display: inline-flex;
@@ -2678,17 +2544,6 @@ html.still .o01cl-c .add {
 }
 
 /* after reading the captures of 4 Dec 01:30 */
-.o01ng {
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-}
-.o01mfl {
-  column-gap: 6px;
-}
-.o01nm .run {
-  padding-left: 10px;
-  margin-left: 2px;
-  border-left: 1px solid var(--line);
-}
 .o01flow.home .o01fc {
   padding: 10px 9px 8px;
 }
@@ -2715,12 +2570,6 @@ html.still .o01cl-c .add {
 }
 .o01flow.home .o01fc .l {
   font-size: 11.5px;
-}
-.o01pn .o01mfl {
-  column-gap: 2px;
-}
-.o01pn .o01mfl small {
-  font-size: 10px;
 }
 /* the need page ribbon: one band per source, as the bands per need of the Dashboard */
 .o01flow.need {
@@ -3103,64 +2952,12 @@ html.still .o01cl-c .add {
   font: 500 11.5px / 1 var(--font);
   color: var(--faint);
 }
-.o01ng.v-a {
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-}
-.o01ng.v-b,
-.o01ng.v-c {
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-}
-.o01nc header {
-  align-items: center;
-  gap: 11px;
-}
-.o01nc .tt b {
-  font-size: 14.5px;
-  letter-spacing: -0.005em;
-}
-.o01nc .tt small {
-  gap: 6px;
-  margin-top: 3px;
-}
-.o01nc .tt small em {
-  font-style: normal;
-  color: var(--text);
-  font-weight: 500;
-}
-.o01nc .tt small i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--faint);
-  flex: none;
-}
-.o01nc footer {
-  padding-top: 10px;
-}
-.o01due {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--sub);
-  white-space: nowrap;
-}
-.o01due .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--faint);
-}
-.o01due.warn,
-.o01due.warn .ic {
-  color: var(--warn);
-}
-.o01nm .lnk,
 .o01sth .lnk {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
-.o01nm .lnk .ic,
 .o01sth .lnk .ic {
   width: 13px;
   height: 13px;
@@ -3629,10 +3426,6 @@ html.still .o01cl-c .add {
 }
 .o01seg button {
   white-space: nowrap;
-}
-.o01pn .o01mfl small {
-  font-size: 10px;
-  letter-spacing: -0.01em;
 }
 .o01nf {
   position: sticky;
@@ -5015,167 +4808,3 @@ label.o01ck:focus-within {
 }
 
 /* the list of needs on a phone: Open | Closed, the three scopes and the search, one under the other; cards only; the CRM requests as rows */
-@media (max-width: 760px) {
-  .o01nl .o01tl {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .o01nl .o01tl > .sp,
-  .o01nl .o01tl > .o01seg:has([data-s-view]) {
-    display: none;
-  }
-  .o01nl .o01tl > .tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px;
-    padding: 2px;
-    background: var(--inset);
-    border-radius: var(--r-md);
-  }
-  .o01nl .o01tl > .tabs .tab {
-    height: 44px;
-    justify-content: center;
-    font-size: 15px;
-    border-radius: 8px;
-  }
-  .o01nl .o01tl > .tabs .tab.on {
-    background: var(--canvas);
-    color: var(--ink);
-    box-shadow: var(--sh-xs);
-  }
-  .o01nl .o01tl > .o01seg {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .o01nl .o01tl > .o01seg button {
-    height: 44px;
-    justify-content: center;
-    font-size: 14px;
-  }
-  .o01nl .o01tl > .o01in.q {
-    width: auto;
-    height: 44px;
-  }
-  .o01nl .o01split {
-    display: block;
-  }
-  .o01nl .o01ng {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .o01nl .o01nc {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 10px;
-    row-gap: 12px;
-    padding: 14px;
-  }
-  .o01nl .o01nc > * {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-  .o01nl .o01nc header {
-    flex-wrap: nowrap;
-  }
-  .o01nl .o01nc header .o01nx-dots {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    margin: -8px -8px 0 0;
-    border-width: 0;
-    opacity: 1;
-    transform: none;
-  }
-  .o01nl .o01nc .tt b {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    font-size: 15px;
-  }
-  .o01nl .o01mfl {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 10px;
-  }
-  .o01nl .o01mfl small {
-    font-size: 12px;
-  }
-  .o01nl .o01nm {
-    display: contents;
-  }
-  .o01nl .o01nm > span:first-child {
-    grid-column: 1;
-  }
-  .o01nl .o01nm > .run {
-    grid-column: 2;
-    justify-self: start;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .o01nl .o01nm > .sp,
-  .o01nl .o01nm > .muted {
-    display: none;
-  }
-  .o01nl .o01nm > .lnk {
-    grid-column: 1 / -1;
-    order: 9;
-    justify-content: center;
-    height: 44px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--canvas);
-    color: var(--ink);
-    font-size: 14px;
-    font-weight: 500;
-    box-shadow: var(--sh-xs);
-  }
-  .o01nl .o01nc footer {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    font-size: 13px;
-  }
-  .o01nl .o01nc footer > .faces,
-  .o01nl .o01nc footer > .o01tm,
-  .o01nl .o01nc footer > .sp {
-    display: none;
-  }
-  .o01nl .o01nc footer .o01due {
-    white-space: normal;
-  }
-  .o01nl .o01bgr {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 10px;
-    row-gap: 10px;
-    align-items: start;
-    padding: 12px 14px;
-  }
-  .o01nl .o01bgr > .t {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .o01nl .o01bgr > .t b {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-  .o01nl .o01bgr > .o01nsrc {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .o01nl .o01bgr > .btn {
-    grid-column: 2 / 4;
-    grid-row: 2;
-    height: 44px;
-    justify-content: center;
-    font-size: 14px;
-  }
-  .o01nl .o01bgm {
-    width: calc(100% - 32px);
-    height: 44px;
-    justify-content: center;
-  }
-}

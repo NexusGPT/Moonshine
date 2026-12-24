@@ -1,11 +1,5 @@
 /* The dashboard (view o01-dash). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
-   class starts with o01ds-. The painting is Caspar David Friedrich's Moonrise over the Sea (public domain). */
-@font-face {
-  font-family: "EB Garamond";
-  src: url(../../welcome/EBGaramond-500.woff2) format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
+   class starts with o01ds-. The painting and its colours are in _kit/react/sky.css. */
 .scr.v-o01-dash {
   height: 100%;
   padding: 0;
@@ -13,13 +7,6 @@
   container-type: size;
 }
 .o01ds {
-  --serif: "EB Garamond", Georgia, serif;
-  --moon: #f2b33d;
-  /* the colours of the painting: its dusk, its moon, its sea, its clouds */
-  --c0: #54477f;
-  --c1: #e9ab3c;
-  --c2: #2e7377;
-  --c3: #b9b0c9;
   /* one step after another, from pale to dark */
   --s0: #e4e0ea;
   --s1: color-mix(in srgb, var(--c0) 30%, #fff);
@@ -43,13 +30,6 @@
   font-size: 12px;
   color: var(--sub);
 }
-:where(.o01ds) :is(h1, h2) {
-  font: 500 28px / 1.1 var(--serif);
-  letter-spacing: -0.012em;
-}
-:where(.o01ds) h2 {
-  font-size: 22px;
-}
 /* a figure of zero is quiet; one that waits is amber */
 :where(.o01ds) .z {
   color: var(--faint);
@@ -60,38 +40,10 @@
   font-weight: 600;
 }
 
-/* an agency with its own name: the colour of its charts */
-.o01ds:has(> .o01ds-main > .own) {
-  --c0: var(--chart);
-  --c1: #4b5563;
-  --c2: #7cc4ea;
-  --c3: #aab2bd;
-}
-
-/* the painting */
 .o01ds-sky {
-  display: grid;
   grid-template: auto 1fr / minmax(0, 1fr) auto;
   gap: 0 20px;
   height: 148px;
-  padding: 20px 32px 22px;
-  color: #fff;
-  background:
-    radial-gradient(120% 150% at 0 0, rgb(20 14 26 / 0.85), transparent 52%),
-    linear-gradient(
-      180deg,
-      rgb(20 14 26 / 0.5),
-      rgb(20 14 26 / 0.12) 40%,
-      rgb(16 11 14 / 0.3) 58%,
-      rgb(16 11 14 / 0.88) 92%
-    ),
-    #17131a url(moonrise.webp) 50% 48% / cover;
-}
-.o01ds-sky.own {
-  background: color-mix(in srgb, var(--brand) 40%, #101114);
-}
-:where(.o01ds-sky) h1 {
-  color: #fff;
 }
 .o01ds-fil {
   display: flex;
@@ -115,30 +67,6 @@
 .o01ds-say:hover .ic {
   transform: translateX(4px);
 }
-.o01ds-sky :focus-visible {
-  outline-color: var(--moon);
-}
-/* nothing to count yet: the painting alone, with what to do */
-.o01ds-sky.first {
-  height: 100cqh;
-  grid-template: 1fr auto auto / minmax(0, 520px);
-  gap: 14px;
-  padding: 44px;
-}
-:where(.o01ds-sky.first) h1 {
-  align-self: end;
-  font-size: 46px;
-}
-:where(.o01ds-sky.first) p {
-  color: #fff;
-  font-size: 15px;
-  line-height: 1.5;
-}
-:where(.o01ds-sky.first) button {
-  justify-self: start;
-  color: var(--ink);
-}
-
 /* Astryx cuts a card at its round corners: these have no box to round */
 .o01ds-fig {
   overflow: visible;
@@ -549,7 +477,6 @@
     grid-template: auto / minmax(0, 1fr);
     gap: 10px;
     height: auto;
-    padding: 18px 16px;
   }
   .o01ds-say {
     font-size: 24px;
@@ -558,14 +485,6 @@
     flex-wrap: wrap;
     order: 1;
     margin-top: 34px;
-  }
-  .o01ds-sky.first {
-    height: 100cqh;
-    padding: 24px 16px 110px;
-    grid-template: 1fr auto auto / minmax(0, 1fr);
-  }
-  :where(.o01ds-sky.first) h1 {
-    font-size: 35px;
   }
   .o01ds-page {
     padding: 22px 16px 32px;

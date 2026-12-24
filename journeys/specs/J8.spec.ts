@@ -12,7 +12,7 @@ const V = "o01-need&tab=people";
 const NEEDS = "o01-needs";
 const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
-  needCard: [".o01nc", NEEDS, "drive-need.mjs:36"],
+  needCard: [".o01nl-card", NEEDS, "drive-need.mjs:36"],
   colsButton: ['[data-t-menu="cols"]', V, "screen-table.ts:224"],
   colsCount: ['[data-t-menu="cols"] em.num', V, "screen-table.ts:224"],
   colsMenu: [".o01cm.o01nt-cm", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],

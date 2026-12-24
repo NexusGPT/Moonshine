@@ -14,7 +14,7 @@ const TICK0 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [dat
 const TICK1 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=1`;
 const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
-  needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
+  needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
   tick: ["[data-t-tick]", V, "drive-need.mjs:76"],
   markSelected: [

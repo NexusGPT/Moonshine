@@ -1,14 +1,14 @@
 /* The parts of the dashboard under its painting: the funnel, the clients, the needs by state, where people stand, this week. */
-import { memo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { App, Needs } from "../../../../src/screen-types.ts";
-import { Count, Html } from "../../_kit/react/kit.tsx";
-import { O01FLOW, type FlowLayer } from "../flow.ts";
+import { Count } from "../../_kit/react/kit.tsx";
+import { Logo, Ribbon } from "../need-parts.tsx";
 import { DASH, fourLayers } from "../screen-dash.ts";
 import { APPSERVICE } from "../words.ts";
-import { Bar, Figure, Logo, Num, Row, people, picked, plus } from "./parts.tsx";
+import { Bar, Figure, Num, Row, people, picked, plus } from "./parts.tsx";
 
 type Of = { K: App; X: Needs };
 
@@ -17,12 +17,6 @@ export const Head = ({ title, children }: { title: string; children?: ReactNode 
     <Heading level={2}>{title}</Heading>
     {children}
   </div>
-);
-
-/* flow.ts gives its drawing a new id each time: it is drawn again only when a figure of it changes */
-const Ribbon = memo(
-  ({ layers }: { layers: FlowLayer[] }) => <Html html={O01FLOW.svg(layers, { h: 190, align: "left", pad: 0.1 })} />,
-  (a, b) => JSON.stringify(a) === JSON.stringify(b)
 );
 
 export function Funnel({ K, X }: Of) {
@@ -54,7 +48,7 @@ export function Funnel({ K, X }: Of) {
         </SegmentedControl>
       </Head>
       <div className="o01ds-six">
-        <Ribbon layers={layers.map(({ v }, i) => ({ col: DASH.PAL[i], v }))} />
+        <Ribbon layers={layers.map(({ v }, i) => ({ col: DASH.PAL[i], v }))} look={{ h: 190, pad: 0.1 }} />
         {DASH.STEPS.map((step, i) => (
           <Figure
             key={step}
