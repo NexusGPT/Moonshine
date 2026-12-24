@@ -1444,11 +1444,6 @@ html.still .o01cl-c .add {
   overflow: auto;
   position: relative;
 }
-.o01tl {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .o01in.q {
   flex: none;
   width: 240px;
@@ -3437,9 +3432,6 @@ html.still .o01cl-c .add {
 @media (max-width: 1360px) {
   .o01ver > span {
     display: none;
-  }
-  .o01tl .o01in.q {
-    width: 180px;
   }
 }
 /* rules of the criteria screen restored after the clean-up of the old calibration styles */

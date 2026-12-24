@@ -8,134 +8,158 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 const MENU = '.side .nav a.ni[data-go="o01-inbox"]';
 const LOC = {
   menuInbox: { sel: MENU, src: "public/app/ui/shell.ts:12", screen: "o01-home", pre: [] },
-  list: { sel: ".o01ib-lc", src: "public/app/ui/screen-inbox.ts:211", screen: "o01-inbox", pre: [] },
+  list: { sel: "[data-ib-list]", src: "public/app/ui/inbox/list.tsx", screen: "o01-inbox", pre: [] },
   rows: {
-    sel: ".o01ib-lw .o01ib-r[data-s-th]",
-    src: "journeys/seed-drives/drive-inbox.mjs:26",
+    sel: "[data-ib-list] [data-s-th]",
+    src: "public/app/ui/inbox/list.tsx",
     screen: "o01-inbox",
     pre: []
   },
-  turnMenu: { sel: '[data-s-menu="turn"]', src: "public/app/ui/screen-inbox.ts:182", screen: "o01-inbox", pre: [] },
   turnMe: {
     sel: '[data-s-turn="me"]',
-    src: "public/app/ui/screen-inbox.ts:185",
-    screen: "o01-inbox",
-    pre: ['[data-s-menu="turn"]']
-  },
-  yourTurn: { sel: ".o01ib-tp.me", src: "public/app/ui/screen-inbox.ts:173", screen: "o01-inbox", pre: [] },
-  personGroup: { sel: ".o01ib-pg", src: "public/app/ui/screen-inbox.ts:203", screen: "o01-inbox", pre: [] },
-  conversation: { sel: ".o01ib-cv", src: "journeys/seed-drives/drive-inbox.mjs:39", screen: "o01-inbox", pre: [] },
-  convName: { sel: ".o01ib-ch .tt b", src: "journeys/seed-drives/drive-inbox.mjs:28", screen: "o01-inbox", pre: [] },
-  stateLine: { sel: ".o01ib-sl2", src: "journeys/seed-drives/drive-inbox.mjs:48", screen: "o01-inbox", pre: [] },
-  needChip: { sel: ".o01ib-nc", src: "journeys/seed-drives/drive-inbox.mjs:48", screen: "o01-inbox", pre: [] },
-  colleagueLetter: {
-    sel: ".o01ib-m.w-col",
-    src: "journeys/seed-drives/drive-inbox.mjs:47",
-    screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="rietje"]']
-  },
-  profileOpen: { sel: ".o01ib-who", src: "journeys/seed-drives/drive-inbox.mjs:52", screen: "o01-inbox", pre: [] },
-  profile: { sel: ".o01ib-pp", src: "public/app/ui/screen-inbox.ts:353", screen: "o01-inbox", pre: [".o01ib-who"] },
-  profileRing: {
-    sel: ".o01ib-pp .o01ib-nd .ring",
-    src: "journeys/seed-drives/drive-inbox.mjs:53",
-    screen: "o01-inbox",
-    pre: [".o01ib-who"]
-  },
-  profileCriteria: {
-    sel: ".o01ib-pp .o01ib-cr",
-    src: "journeys/seed-drives/drive-inbox.mjs:53",
-    screen: "o01-inbox",
-    pre: [".o01ib-who"]
-  },
-  draftBtn: {
-    sel: ".o01ib-cp [data-s-draft]",
-    src: "journeys/seed-drives/drive-inbox.mjs:59",
+    src: "public/app/ui/inbox/inbox.tsx",
     screen: "o01-inbox",
     pre: []
   },
-  draftText: { sel: "[data-s-text]", src: "public/app/ui/screen-inbox.ts:417", screen: "o01-inbox", pre: [] },
-  draftOn: { sel: ".o01ib-cp.on", src: "public/app/ui/screen-inbox.ts:278", screen: "o01-inbox", pre: ["key:u"] },
-  draftReasons: {
-    sel: ".o01ib-cp.on .o01ib-wy",
-    src: "public/app/ui/screen-inbox.ts:278",
+  yourTurn: {
+    sel: '[data-ib-list] [data-ib-turn="me"]',
+    src: "public/app/ui/inbox/parts.tsx",
+    screen: "o01-inbox",
+    pre: []
+  },
+  personGroup: { sel: "[data-s-fold]", src: "public/app/ui/inbox/list.tsx", screen: "o01-inbox", pre: [] },
+  conversation: { sel: "[data-ib-conversation]", src: "public/app/ui/inbox/thread.tsx", screen: "o01-inbox", pre: [] },
+  convName: { sel: "[data-ib-top] .ms-open", src: "public/app/ui/inbox/thread.tsx", screen: "o01-inbox", pre: [] },
+  stateLine: {
+    sel: "[data-ib-conversation] .o01ib-stands",
+    src: "public/app/ui/inbox/parts.tsx",
+    screen: "o01-inbox",
+    pre: []
+  },
+  needChip: { sel: "[data-ib-chip]", src: "public/app/ui/inbox/thread.tsx", screen: "o01-inbox", pre: [] },
+  colleagueLetter: {
+    sel: '[data-ib-by="colleague"]',
+    src: "public/app/ui/inbox/parts.tsx",
+    screen: "o01-inbox",
+    pre: ['[data-s-th="rietje"]']
+  },
+  profileOpen: { sel: ".o01ib-who [data-s-prof]", src: "public/app/ui/inbox/thread.tsx", screen: "o01-inbox", pre: [] },
+  profile: {
+    sel: ".o01ib-profile",
+    src: "public/app/ui/inbox/profile.tsx",
+    screen: "o01-inbox",
+    pre: [".o01ib-who [data-s-prof]"]
+  },
+  profileRing: {
+    sel: ".o01ib-profile [data-ib-needs] .num",
+    src: "public/app/ui/inbox/profile.tsx",
+    screen: "o01-inbox",
+    pre: [".o01ib-who [data-s-prof]"]
+  },
+  profileCriteria: {
+    sel: ".o01ib-profile [data-ib-crit]",
+    src: "public/app/ui/inbox/profile.tsx",
+    screen: "o01-inbox",
+    pre: [".o01ib-who [data-s-prof]"]
+  },
+  draftBtn: {
+    sel: "[data-ib-box] [data-s-draft]",
+    src: "public/app/ui/inbox/composer.tsx",
+    screen: "o01-inbox",
+    pre: []
+  },
+  draftText: { sel: "[data-s-text]", src: "public/app/ui/inbox/composer.tsx", screen: "o01-inbox", pre: [] },
+  draftOn: {
+    sel: '[data-ib-box="draft"]',
+    src: "public/app/ui/inbox/composer.tsx",
     screen: "o01-inbox",
     pre: ["key:u"]
   },
-  draftDry: { sel: ".o01ib-dry", src: "public/app/ui/screen-inbox.ts:280", screen: "o01-inbox", pre: ["key:u"] },
+  draftReasons: {
+    sel: '[data-ib-box="draft"] [data-ib-why]',
+    src: "public/app/ui/inbox/composer.tsx",
+    screen: "o01-inbox",
+    pre: ["key:u"]
+  },
+  draftDry: {
+    sel: '[data-ib-box="draft"] [data-ib-goes]',
+    src: "public/app/ui/inbox/composer.tsx",
+    screen: "o01-inbox",
+    pre: ["key:u"]
+  },
   sampleAnswer: {
     sel: "[data-ai-sample]",
-    src: "public/app/ui/ai-badge.ts:13 (the Inbox draws no sample-answer line yet: listed)",
+    src: "public/app/ui/inbox/composer.tsx",
     screen: "o01-inbox",
     pre: ["key:u"]
   },
-  sendBtn: { sel: "[data-s-send]", src: "public/app/ui/screen-inbox.ts:285", screen: "o01-inbox", pre: ["key:u"] },
+  sendBtn: { sel: "[data-s-send]", src: "public/app/ui/inbox/composer.tsx", screen: "o01-inbox", pre: ["key:u"] },
   dryLetter: {
-    sel: ".o01ib-m.dry",
-    src: "public/app/ui/screen-inbox.ts:294",
+    sel: "[data-ib-conversation] [data-ib-dry]",
+    src: "public/app/ui/inbox/parts.tsx",
     screen: "o01-inbox",
     pre: ["key:u", "[data-s-send]"]
   },
   dryLetterLabel: {
-    sel: ".o01ib-m.dry .o01ib-dl",
-    src: "journeys/seed-drives/drive-inbox.mjs:63",
+    sel: "[data-ib-conversation] [data-ib-dry] .o01ib-dry",
+    src: "public/app/ui/inbox/parts.tsx",
     screen: "o01-inbox",
     pre: ["key:u", "[data-s-send]"]
   },
-  doneBtn: { sel: "[data-s-done]", src: "public/app/ui/screen-inbox.ts:300", screen: "o01-inbox", pre: [] },
+  doneBtn: { sel: "[data-s-done]", src: "public/app/ui/inbox/thread.tsx", screen: "o01-inbox", pre: [] },
   application: {
-    sel: '.o01ib-lw [data-s-th="fahd"]',
-    src: "journeys/seed-drives/drive-inbox.mjs:78",
+    sel: '[data-s-th="fahd"]',
+    src: "public/app/ui/inbox/list.tsx",
     screen: "o01-inbox",
     pre: []
   },
   noNeedChip: {
-    sel: ".o01ib-nc.no",
-    src: "journeys/seed-drives/drive-inbox.mjs:78",
+    sel: '[data-ib-chip="none"]',
+    src: "public/app/ui/inbox/thread.tsx",
     screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="fahd"]']
+    pre: ['[data-s-th="fahd"]']
   },
   cvCard: {
-    sel: ".o01ib-st .o01ib-fl",
-    src: "public/app/ui/screen-inbox.ts:303",
+    sel: "[data-ib-conversation] [data-ib-file]",
+    src: "public/app/ui/inbox/parts.tsx",
     screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="fahd"]']
+    pre: ['[data-s-th="fahd"]']
   },
   addToNeed: {
-    sel: ".o01ib-pp .o01ib-fa [data-s-add]",
-    src: "journeys/seed-drives/drive-inbox.mjs:79",
+    sel: ".o01ib-profile [data-s-add]",
+    src: "public/app/ui/inbox/profile.tsx",
     screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc"]
+    pre: ['[data-s-th="fahd"]', "[data-ib-chip]"]
   },
   needOption: {
-    sel: ".o01ib-so",
-    src: "journeys/seed-drives/drive-inbox.mjs:80",
+    sel: "[data-s-pick]",
+    src: "public/app/ui/inbox/windows.tsx",
     screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc", ".o01ib-pp .o01ib-fa [data-s-add]"]
+    pre: ['[data-s-th="fahd"]', "[data-ib-chip]", ".o01ib-profile [data-s-add]"]
   },
   addOk: {
     sel: "[data-s-addok]",
-    src: "journeys/seed-drives/drive-inbox.mjs:83",
+    src: "public/app/ui/inbox/windows.tsx",
     screen: "o01-inbox",
-    pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc", ".o01ib-pp .o01ib-fa [data-s-add]"]
+    pre: ['[data-s-th="fahd"]', "[data-ib-chip]", ".o01ib-profile [data-s-add]"]
   },
   profileNeeds: {
-    sel: ".o01ib-pp .o01ib-ph",
-    src: "journeys/seed-drives/drive-inbox.mjs:53",
+    sel: ".o01ib-profile [data-ib-needs]",
+    src: "public/app/ui/inbox/profile.tsx",
     screen: "o01-inbox",
-    pre: [".o01ib-who"]
+    pre: [".o01ib-who [data-s-prof]"]
   },
   readingZone: {
-    sel: ".o01ib-rs h2",
-    src: "public/app/ui/screen-inbox.ts:224",
+    sel: "#view h1",
+    src: "public/app/ui/inbox/inbox.tsx",
     screen: "o01-inbox",
-    pre: ["key:Escape"]
+    pre: []
   },
   seeEvery: {
-    sel: '.o01ib-rs [data-s-turn="all"]',
-    src: "public/app/ui/screen-inbox.ts:224",
+    sel: "[data-ib-every]",
+    src: "public/app/ui/inbox/inbox.tsx",
     screen: "o01-inbox&state=empty",
-    pre: []
+    pre: ['[data-s-turn="me"]']
   },
   figuresRow: {
     sel: ".o01ib-k",
@@ -315,7 +339,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     await go(at(page, "menuInbox"));
     await expect(at(page, "list"), "J16: expected: the waiting rows (the list)").toBeVisible();
     await expect(
-      page.locator('[data-s-th="rietje"] .o01ib-wa'),
+      page.locator('[data-s-th="rietje"] [data-held]'),
       "J16: expected: the waiting rows (a colleague's conversation names the colleague)"
     ).toHaveAttribute("aria-label", "Held by Jodie Varn");
     // the two waiting people are the planted P04 and P06 (red today: the page draws its own sample people)
@@ -328,8 +352,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       at(page, "yourTurn").filter({ hasText: "Your turn" }),
       "J16: expected: the waiting rows (waiting on you 2)"
     ).toHaveCount(2);
-    // signed J16.1: no figures on top; the waiting rows are reached by the filter "Turn" › "My turn" (screen-inbox.ts:185)
-    await go(at(page, "turnMenu"));
+    // signed J16.1: no figures on top; the waiting rows are reached by "My turn"
     await go(at(page, "turnMe"));
     await expect(
       at(page, "yourTurn").filter({ hasText: "Your turn" }),
@@ -339,7 +362,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
 
   await step("J16#2", async () => {
     MSG = "J16: expected: the conversation opens beside the list";
-    const names = await page.locator(".o01ib-lw .o01ib-r[data-s-th] .l1 b").allInnerTexts();
+    const names = await page.locator("[data-ib-list] [data-s-th] .o01ib-name b").allInnerTexts();
     expect(
       names.indexOf(P04.name),
       "J16: expected: the conversation opens beside the list (P04, the longest wait, first)"
@@ -361,7 +384,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       at(page, "colleagueLetter"),
       "J16: expected: the draft box (the earlier contact by Jodie Varn)"
     ).not.toHaveCount(0);
-    await expect(page.locator(".o01ib-cp.on"), "J16: expected: the draft box (absent before key U)").toHaveCount(0);
+    await expect(at(page, "draftOn"), "J16: expected: the draft box (absent before key U)").toHaveCount(0);
     await page.keyboard.press("u");
     await expect(at(page, "draftOn"), "J16: expected: the draft box").toHaveCount(1);
     await expect(
@@ -456,14 +479,13 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       at(page, "profileNeeds").first(),
       "J16: expected: the person is in the need (In 1 need)"
     ).toContainText("In 1 need");
-    await expect(page.locator(".o01ib-pp"), "J16: expected: the person is in the need (Data engineer)").toContainText(
+    await expect(at(page, "profile"), "J16: expected: the person is in the need (Data engineer)").toContainText(
       "Data engineer"
     );
     await page.reload();
-    await expect(
-      page.locator(".o01ib-pp, .o01ib-nc"),
-      "J16: expected: the person is in the need (after a reload)"
-    ).toContainText("Data engineer");
+    await expect(at(page, "needChip"), "J16: expected: the person is in the need (after a reload)").toContainText(
+      "Data engineer"
+    );
     // read until the page's write has landed (the store writes a moment after the change)
     await expect
       .poll(
@@ -507,6 +529,8 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     await expect(at(page, "readingZone"), "J16: expected: every conversation listed (nobody waits on you)").toHaveText(
       /Nobody waits on you|wait on you/
     );
+    // under a filter that hides them, one button brings every conversation back
+    await go(at(page, "turnMe"));
     await expect(at(page, "seeEvery"), "J16: expected: every conversation listed (See every thread)").toBeVisible();
     await go(at(page, "seeEvery"));
     await expect(at(page, "rows"), "J16: expected: every conversation listed (the 10 planted threads)").toHaveCount(10);

@@ -138,25 +138,6 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.e29-tpl {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-.e29-tpl .chip {
-  cursor: pointer;
-  font-family: inherit;
-}
-.e29-tpl .chip svg {
-  width: 12px;
-  height: 12px;
-}
-.e29-tpl .chip:hover {
-  border-color: var(--line-strong, var(--sub));
-  color: var(--ink);
-}
 /* a tab of Needs that holds nothing while another tab holds needs: one small line */
 .e29-tab {
   display: flex;

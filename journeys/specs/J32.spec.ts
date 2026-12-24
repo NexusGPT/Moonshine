@@ -45,7 +45,7 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
     if (r.method() === "PUT" && r.url().includes("/api/v3/state/")) writes.push(r.url());
   });
   const badge = page.locator("#app-store-badge");
-  const rows = page.locator("#view .o01ib-r[data-s-th]");
+  const rows = page.locator("#view [data-s-th]");
   const talks = page.locator("#view [data-o01cl2t-thread]");
   const open = async (query: string) => {
     await page.goto(`${HOME}?${query}`);
@@ -119,11 +119,11 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
     const msg = "J32: expected: the new thread is stored with the person it is for";
     await rows.first().click();
     // a stored holder who is not the reader is a place in a list, so nobody is guessed at
-    await expect(page.locator("#view .o01ib-cv .o01ib-ch"), msg).toContainText("Held by A colleague");
-    await page.locator("#view .o01ib-cv [data-s-prof]").first().click();
-    await page.locator("#view .o01ib-pp [data-s-nt]").click();
-    await page.locator('.o01ov [data-s-ntch="li"]').click();
-    await page.locator(".o01ov [data-s-ntok]").click();
+    await expect(page.locator("#view [data-ib-top]"), msg).toContainText("Held by A colleague");
+    await page.locator("#view [data-ib-top] [data-s-prof]").first().click();
+    await page.locator("#view .o01ib-profile [data-s-nt]").click();
+    await page.locator('[data-s-ntch="li"]').click();
+    await page.locator("[data-s-ntok]").click();
     await expect(rows, msg).toHaveCount(2);
     await expect
       .poll(
@@ -145,8 +145,8 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
     await open("view=o01-inbox");
     await expect(rows, msg).toHaveCount(2);
     await rows.first().click();
-    await expect(page.locator("#view .o01ib-cv .o01ib-ch"), msg).toContainText(second.name);
-    await expect(page.locator("#view .o01ib-lc"), msg).not.toContainText(reversed[0].name);
+    await expect(page.locator("#view [data-ib-top]"), msg).toContainText(second.name);
+    await expect(page.locator("#view [data-ib-list]"), msg).not.toContainText(reversed[0].name);
     await openClient();
     await expect(talks, msg).toHaveCount(2);
     for (const i of [0, 1]) await expect(talks.nth(i), msg).toContainText(second.name);

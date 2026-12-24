@@ -1,0 +1,521 @@
+/* The Inbox (view o01-inbox). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with o01ib-.
+   The painting, the panel beside a page and the windows are in _kit/react. */
+/* the window is the page: the painting, then the desk whose columns scroll on their own */
+.o01ib-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+:where(.o01ib-screen) > .ms-head {
+  flex: none;
+}
+.o01ib-pick {
+  width: auto;
+  max-width: 190px;
+}
+.o01ib-find {
+  width: 190px;
+}
+.o01ib-turns {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.o01ib-desk {
+  flex: 1;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 330px minmax(0, 1fr);
+  min-height: 0;
+}
+.o01ib-desk.with {
+  grid-template-columns: 300px minmax(0, 1fr) 350px;
+}
+.o01ib-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* the small logo of a need, as beside a word */
+:where(.o01ib-screen) .tile.xs {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+/* a mark after a radio stands clear of it */
+.o01ib-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  margin-left: 8px;
+}
+
+/* ---- the list ---- */
+.o01ib-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+:where(.o01ib-list) > .o01ib-scroll {
+  padding: 8px;
+}
+:where(.o01ib-list) > footer {
+  padding: 6px 14px;
+  border-top: 1px solid var(--line-2);
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.o01ib-line {
+  align-items: start;
+}
+.o01ib-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.o01ib-name) > :is(b, .o01ib-facts) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.o01ib-name) > .un {
+  font-weight: 600;
+}
+.o01ib-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.o01ib-sub {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.o01ib-last {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01ib-last) > :last-child:not(.o01ib-turn) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01ib-turn {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.o01ib-turn.w {
+  color: var(--warn);
+}
+.under,
+.o01ib-under {
+  margin-left: 42px;
+}
+.o01ib-line.beside {
+  box-shadow: inset 2px 0 var(--blue);
+}
+.o01ib-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 6px 8px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+/* ---- what every conversation names: its channel, its need, who holds it ---- */
+.o01ib-facts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+:where(.o01ib-facts) > [data-ib-need] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+:where(.o01ib-facts) > [data-ib-need].z {
+  color: var(--sub);
+}
+.o01ib-ch,
+.o01ib-hold {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--sub);
+}
+.o01ib-hold {
+  min-width: 20px;
+  height: 20px;
+}
+
+/* ---- the conversation ---- */
+.o01ib-conv {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.o01ib-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 18px 4px;
+}
+.o01ib-back {
+  display: none;
+}
+.o01ib-who {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+:where(.o01ib-who) > .ms-open {
+  font-size: 15px;
+}
+:where(.o01ib-who) small {
+  white-space: nowrap;
+}
+.o01ib-need {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  background: none;
+}
+.o01ib-need:hover {
+  background: var(--hover);
+}
+.o01ib-need-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01ib-does {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.o01ib-stands {
+  display: flex;
+  gap: 6px;
+  padding: 2px 18px 10px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 12.5px;
+  color: var(--sub);
+}
+:where(.o01ib-stands) .ic {
+  flex: none;
+  margin-top: 3px;
+}
+/* laid from the bottom: what is under it can grow without moving the last letter out of sight; a short one stands at the top */
+.o01ib-end {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0 18px;
+}
+:where(.o01ib-end) > * {
+  margin-bottom: auto;
+}
+.o01ib-letters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 14px 0;
+}
+.o01ib-day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.o01ib-day::before,
+.o01ib-day::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-2);
+}
+:where(.o01ib-letters) > article {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+}
+:where(.o01ib-letters) header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+:where(.o01ib-letters) p {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+/* a dry run: written, not sent */
+:where(.o01ib-letters) [data-ib-dry] p {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.o01ib-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+:where(.o01ib-file) > span {
+  display: grid;
+  min-width: 90px;
+}
+
+/* read beside another one: the panel has its own margins */
+:where(.o01ib-beside) .o01ib-stands {
+  padding: 0 0 10px;
+}
+:where(.o01ib-beside) .o01ib-letters {
+  padding: 0;
+}
+:where(.o01ib-beside) > footer > button {
+  flex: auto;
+}
+
+/* ---- the reply box ---- */
+.o01ib-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 18px 14px;
+}
+.o01ib-ro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+:where(.o01ib-ro) > span {
+  flex: 1 1 200px;
+}
+.o01ib-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+.o01ib-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+:where(.o01ib-foot) > .ms-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+:where(.o01ib-foot) > small,
+:where(.o01ib-from) > *,
+.o01ib-dry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.o01ib-rest,
+.o01ib-new {
+  align-self: center;
+}
+
+/* ---- beside it: the profile, or another conversation ---- */
+:where(.o01ib-profile) .astryx-collapsible-trigger {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.o01ib-profile :where(.astryx-collapsible-trigger b) {
+  font-weight: 600;
+}
+.o01ib-in {
+  display: grid;
+  gap: 10px;
+}
+:where(.o01ib-in) > h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.o01ib-nline {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+:where(.o01ib-nline) > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.o01ib-crit {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+}
+:where(.o01ib-crit) > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+:where(.o01ib-crit) b {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.o01ib-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+:where(.o01ib-next) > span {
+  display: grid;
+}
+.o01ib-pickend,
+.o01ib-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o01ib-wait {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  max-width: 340px;
+  padding: 18px;
+}
+/* the top bar's line of the accounts */
+.o01ib-sy {
+  font-size: 12.5px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+/* the panel is a column of the desk here, not of the page */
+@media (min-width: 1024px) {
+  :where(.o01ib-desk) > .ms-side {
+    position: static;
+    height: auto;
+    min-height: 0;
+  }
+  /* three columns do not fit: the panel takes the list's place, and a button brings the list back */
+  @container (max-width: 1130px) {
+    .o01ib-desk.with {
+      grid-template-columns: minmax(0, 1fr) 380px;
+    }
+    :where(.o01ib-desk.with) > .o01ib-list {
+      display: none;
+    }
+    :where(.o01ib-desk.with) .o01ib-back {
+      display: inline-flex;
+    }
+  }
+}
+@media (max-width: 1023px) {
+  .o01ib-desk.with {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+/* a phone shows the list, or one conversation that fills the window */
+@media (max-width: 760px) {
+  .o01ib-wait {
+    max-width: none;
+  }
+  /* counts of three figures stay whole: the row of turns slides */
+  .o01ib-turns button[role="radio"] {
+    flex: none;
+  }
+  .o01ib-list {
+    border: 0;
+  }
+  body:has(.o01ib-screen.one) .o01bb,
+  .o01ib-screen.one > .ms-head,
+  .o01ib-screen.one .o01ib-list,
+  .o01ib-screen:not(.one) .o01ib-rest,
+  :where(.o01ib-list) > footer {
+    display: none;
+  }
+  .o01ib-desk,
+  .o01ib-desk.with {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .o01ib-find {
+    flex: 1;
+    order: 1;
+    min-width: 200px;
+  }
+  .o01ib-screen .ms-bar > [data-s-clear] {
+    order: 1;
+  }
+  .o01ib-turns {
+    width: 100%;
+  }
+  /* a finger has no keys */
+  .o01ib-conv kbd,
+  .o01ib-profile kbd {
+    display: none;
+  }
+  .o01ib-pick {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  /* the top bar holds the name; the button Profile opens it */
+  :where(.o01ib-top) > .ms-html,
+  :where(.o01ib-who) > .ms-open {
+    display: none;
+  }
+  .o01ib-who {
+    flex-basis: 100%;
+  }
+  .o01ib-does .astryx-button,
+  .o01ib-foot .astryx-button {
+    padding: 0 9px;
+  }
+  .o01ib-foot [data-s-suggest] :has(> .ic) {
+    display: none;
+  }
+}

@@ -1,0 +1,39 @@
+/* When a message was written, in the words of the Inbox. */
+import { dayWords } from "../need-dates.ts";
+
+/** its time in milliseconds: an ISO time, or "HH:MM" with the day written as "8 December" (this year's, or last year's when it would be ahead) */
+export const msOf = (m: { at?: string; day?: string }) => {
+  const a = String(m.at || "");
+  if (/^\d{4}-\d\d-\d\dT/.test(a)) return Date.parse(a);
+  const y = new Date().getFullYear(),
+    t = Date.parse(`${m.day || ""} ${y} ${a}`);
+  return t > Date.now() + 864e5 ? Date.parse(`${m.day || ""} ${y - 1} ${a}`) : t;
+};
+const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+export const dayLabel = (ms: number, day?: string) => {
+  if (!Number.isFinite(ms)) return day || "";
+  const d = new Date(ms),
+    ago = Math.round((midnight(new Date()) - midnight(d)) / 864e5);
+  return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : dayWords(d);
+};
+export const hhmm = (ms: number, at?: string) =>
+  Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : String(at || "");
+/** its hour when it is of today, else its day */
+export const timeOf = (ms: number, m: { at?: string; day?: string } = {}) =>
+  dayLabel(ms, m.day) === "Today" ? hhmm(ms, m.at) : dayLabel(ms, m.day);
+/** how long ago: "12 min", "3 h", "2 days" */
+export const ageOf = (ms: number) => {
+  if (!Number.isFinite(ms)) return "";
+  const m = Math.max(0, Math.round((Date.now() - ms) / 6e4));
+  if (m < 60) return `${m} min`;
+  return m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)}${m < 2880 ? " day" : " days"}`;
+};
+/** a day inside a sentence: "today", "in March 2025", "on Monday 30 November" */
+export const whenIn = (day: string | undefined) =>
+  !day
+    ? ""
+    : /^(today|yesterday)$/i.test(day)
+      ? day.toLowerCase()
+      : /^[A-Z][a-z]+ \d{4}$/.test(day)
+        ? `in ${day}`
+        : `on ${day}`;

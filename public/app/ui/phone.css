@@ -367,6 +367,9 @@
   }
   .toast {
     bottom: calc(var(--o01bb-h) + 12px);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
   }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {

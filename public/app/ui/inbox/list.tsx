@@ -1,0 +1,156 @@
+/* The list of the Inbox: the people, each with their conversations, those that wait on the reader first. */
+import { useLayoutEffect, useRef } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Kbd } from "@astryxdesign/core/Kbd";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
+import type { App } from "../../../../src/screen-types.ts";
+import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { INBOX } from "../screen-inbox.ts";
+import { Facts, NewThreadRow, type Of, Turn } from "./parts.tsx";
+import type { Thread } from "./types.ts";
+
+const Name = ({ K, t, unread, time }: Of & { unread: boolean; time: string }) => (
+  <span className="o01ib-name">
+    <b className={unread ? "un" : ""}>{K.P[t.p].short}</b>
+    <small className="num">{time}</small>
+    {unread ? <i className="o01ib-dot" role="img" aria-label="Unread" /> : null}
+  </span>
+);
+/** one conversation; under its person when they have several */
+function Line({ K, t, under }: Of & { under?: boolean }) {
+  const c = INBOX.entry(t),
+    said = INBOX.last(K, t),
+    time = c.snooze ? "Snoozed" : t.time;
+  return (
+    <ListItem
+      className={`o01ib-line ${under ? "under" : ""} ${INBOX.Q.beside === t.id ? "beside" : ""}`}
+      startContent={under ? undefined : <Html html={K.av(K.P[t.p], 32)} />}
+      label={
+        under ? (
+          <span className="o01ib-name">
+            <Facts K={K} t={t} />
+            <small className="num">{time}</small>
+            {c.unread ? <i className="o01ib-dot" role="img" aria-label="Unread" /> : null}
+          </span>
+        ) : (
+          <Name K={K} t={t} unread={!!c.unread} time={time} />
+        )
+      }
+      description={
+        <span className="o01ib-sub">
+          {under ? null : <Facts K={K} t={t} />}
+          <span className="o01ib-last">
+            <Turn K={K} t={t} />
+            <span>
+              {said?.by ? `${said.by}: ` : ""}
+              {said?.text}
+            </span>
+          </span>
+        </span>
+      }
+      isSelected={INBOX.Q.sel === t.id}
+      onClick={() => INBOX.go(K, t.id)}
+      data-s-th={t.id}
+      data-ib-under={under ? "" : undefined}
+    />
+  );
+}
+/** a person with several conversations: the one that waits the most speaks for them until they are unfolded */
+function Person({ K, p, ts }: { K: App; p: number; ts: Thread[] }) {
+  const open = INBOX.Q.open.has(p),
+    turns = ["me", "col", "cand"],
+    first = ts.toSorted((a, b) => turns.indexOf(INBOX.turnOf(a)) - turns.indexOf(INBOX.turnOf(b)))[0];
+  return (
+    <>
+      <ListItem
+        className="o01ib-line"
+        startContent={<Html html={K.av(K.P[p], 32)} />}
+        label={
+          <Name K={K} t={first} unread={!open && ts.some(t => INBOX.entry(t).unread)} time={open ? "" : first.time} />
+        }
+        description={
+          <span className="o01ib-last">
+            <span>{ts.length} threads</span>
+            {open ? null : <Turn K={K} t={first} />}
+          </span>
+        }
+        endContent={
+          <>
+            <VisuallyHidden>{open ? "Unfolded" : "Folded"}</VisuallyHidden>
+            <Icon name={open ? "chevron-down" : "chevron-right"} />
+          </>
+        }
+        onClick={() => INBOX.fold(K, p)}
+        data-s-fold={p}
+      />
+      {open ? ts.map(t => <Line key={t.id} K={K} t={t} under />) : null}
+      {open ? (
+        <li className="o01ib-under">
+          <NewThreadRow K={K} p={p} />
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+export function Threads({ K }: { K: App }) {
+  const { Q } = INBOX,
+    groups = INBOX.groups(K),
+    box = useRef<HTMLDivElement>(null),
+    hidden = !!Q.sel && !groups.some(g => g.ts.some(t => t.id === Q.sel)),
+    mine = INBOX.count().length;
+  /* the place in the list is the tab's: it comes back after a reload and after another screen */
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollTop = Number(INBOX.tab.get("top")) || 0;
+  }, []);
+  /* a key moved the selection out of sight */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the open conversation is what starts it
+  useLayoutEffect(() => {
+    box.current?.querySelector("[data-s-th][data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [Q.sel]);
+  return (
+    <section className="o01ib-list" aria-label="Threads, by person" data-ib-list="" data-n-me={mine}>
+      <div className="o01ib-scroll" ref={box} onScroll={e => INBOX.tab.put("top", String(e.currentTarget.scrollTop))}>
+        {INBOX.reading() === "fail" ? (
+          <Banner
+            status="error"
+            title="Your replies could not be read"
+            endContent={<Button size="sm" label="Try again" onClick={() => INBOX.readAgain(K)} />}
+          />
+        ) : null}
+        {hidden ? (
+          <p className="o01ib-hidden" role="status">
+            <span>The open thread is hidden by the filters.</span>
+            <Button size="sm" variant="ghost" label="Show it" data-s-show="" onClick={() => INBOX.clear(K)} />
+          </p>
+        ) : null}
+        {groups.length ? (
+          <List>
+            {groups.map(g =>
+              g.ts.length === 1 ? <Line key={g.p} K={K} t={g.ts[0]} /> : <Person key={g.p} K={K} p={g.p} ts={g.ts} />
+            )}
+          </List>
+        ) : (
+          <EmptyState
+            isCompact
+            headingLevel={2}
+            icon={<Icon name={Q.q ? "search-x" : "inbox"} size={20} />}
+            title={
+              Q.q
+                ? "No thread holds these words"
+                : Q.turn === "me"
+                  ? "Nothing waits here"
+                  : "No thread with these filters"
+            }
+          />
+        )}
+      </div>
+      <footer>
+        <Kbd keys="j" /> <Kbd keys="k" /> move
+      </footer>
+    </section>
+  );
+}
