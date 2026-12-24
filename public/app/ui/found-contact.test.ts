@@ -1,130 +1,123 @@
-/* "Get contact details" of a person a search found (screen-searches-prof.ts ctBox): offered only when the people search gives contact
-   details, asked only on the click, then the e-mail and phone found, or "No email or phone found", or the server's refusal in its words.
-   Invented people and placeholder addresses only.
+/* How to reach a person a search found (searches/contact.ts): the details are offered only when the people search gives them, asked only
+   on the press and once, then shown, or "No email or phone found", or the server's refusal in its words. Invented people and
+   placeholder addresses only.
    Run: node --test public/app/ui/found-contact.test.ts */
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { JSDOM, VirtualConsole } from "jsdom";
-import { el } from "../../../server/page-of.ts";
-import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
+import { STANDS, askReach, linksOf, reachOf } from "./searches/contact.ts";
+import { pdlPerson } from "./searches/person.ts";
+import { shared } from "./shared.ts";
+import { APPSERVICE, start as words } from "./words.ts";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-/* the page's scripts in their order of index.html (app.ts last); `contact`: the boot answer's app.search.contact */
-function page(contact) {
-  const dom = new JSDOM(
-    `<!doctype html><html><head></head><body data-alt="06" data-view="o01-home"><div id="app"></div></body></html>`,
-    {
-      url: "http://127.0.0.1/app/ui/index.html",
-      runScripts: "dangerously",
-      pretendToBeVisual: true,
-      virtualConsole: new VirtualConsole()
-    }
-  );
-  const w = dom.window;
-  w.lucide = { createIcons() {} };
-  w.APPBOOT = {
-    app: { connectors: { "people-search": { label: "Invented Search" } }, search: { defaultPlace: "", contact } }
-  };
-  for (const f of [
-    "public/app/_data/data.ts",
-    "public/app/ui/words.ts",
-    "public/app/_kit/alts.ts",
-    "public/app/_kit/routes.ts",
-    "public/app/_kit/tip.ts",
-    "public/app/ui/screen-searches-prof.ts",
-    "public/app/ui/screen-searches.ts",
-    "public/app/_kit/app.ts"
-  ])
-    w.eval(scriptOf(path.join(ROOT, f)));
-  return w;
-}
-const person = () => ({
-  pdl: true,
-  id: "pdl-per_a1b2c3d4e5f6a7b8c9d0e1f2",
-  name: "Ines Vandaal",
-  linkedin: "https://www.linkedin.com/in/ines-vandaal-invented"
-});
-/** The box drawn in the page, a fetch that answers `answer` ([status, body]) and records what it was asked. */
-function drawn(w, p, answer) {
+/* the few parts of a page's object that a test needs */
+const part = v => v;
+const RUN = "run-invented-1",
+  K = part({ redraw() {} });
+Object.assign(shared, { O01: () => ({}) });
+words();
+const person = () =>
+  part({
+    pdl: true,
+    id: "pdl-per_a1b2c3d4e5f6a7b8c9d0e1f2",
+    name: "Ines Vandaal",
+    linkedin: "https://www.linkedin.com/in/ines-vandaal-invented"
+  });
+/** a server that answers `status` and `body`, and records what it was asked */
+function server(status, body) {
   const asked: [string, unknown][] = [];
-  w.fetch = async (url, init) => {
-    asked.push([url, JSON.parse(init.body)]);
-    return { status: answer[0], json: async () => answer[1] };
-  };
-  const box = w.document.createElement("div");
-  box.innerHTML = w.O01SRP.ctBox(w.APP, p, "run-invented-1");
-  w.document.body.appendChild(box);
-  return { box, asked };
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (url, init) => {
+      asked.push([url, JSON.parse(init.body)]);
+      return { status, json: async () => body };
+    }
+  });
+  return asked;
 }
-const settle = () => new Promise(ok => setTimeout(ok, 20));
-
-test("not offered when the people search gives no contact details: the contact lines only, no button", () => {
-  const w = page(false);
-  const html = w.O01SRP.ctBox(w.APP, person(), "run-invented-1");
-  assert.ok(!html.includes("data-ct-ask"));
+beforeEach(() => {
+  STANDS.clear();
+  APPSERVICE.searchContact = true;
 });
 
-test("offered: one button, nothing asked before the click; the click asks the run's person once and draws what was found", async () => {
-  const w = page(true),
-    p = person();
-  const { box, asked } = drawn(w, p, [
-    200,
-    {
+test("not offered when the people search gives no contact details, nor for a person of no run", () => {
+  assert.equal(reachOf(person(), "").button, null);
+  APPSERVICE.searchContact = false;
+  assert.equal(reachOf(person(), RUN).button, null);
+});
+
+test("offered: one button, nothing asked before the press; two presses ask the run's person once, and what was found is shown", async () => {
+  const p = person(),
+    asked = server(200, {
       contact: { email: "ines.vandaal@example.com", phone: "+44 7700 900123", askedAt: "2026-12-21T10:00:00.000Z" },
       paid: true
-    }
-  ]);
-  assert.match(box.textContent, /Get contact details/);
-  assert.ok(!/No email or phone found/.test(box.textContent), 'not asked yet is not "nothing found"');
-  assert.equal(asked.length, 0, "nothing is asked by drawing the box");
-  box.querySelector("[data-ct-ask]").click();
-  await settle();
-  assert.deepEqual(asked, [
-    ["/api/v3/people-search/contact", { runId: "run-invented-1", id: "per_a1b2c3d4e5f6a7b8c9d0e1f2" }]
-  ]);
-  const now = el(w.document, "[data-ct-box]");
-  assert.match(now.textContent, /ines\.vandaal@example\.com/);
-  assert.match(now.textContent, /\+44 7700 900123/);
-  assert.equal(now.querySelector("[data-ct-ask]"), null, "asked once: no button again");
+    });
+  const before = reachOf(p, RUN);
+  assert.equal(before.button?.text, "Get contact details");
+  assert.match(before.note?.text ?? "", /paid with its credits/, "the price is said before the press");
+  assert.deepEqual(before.none, [], 'not asked yet is not "nothing found"');
+  assert.equal(asked.length, 0, "nothing is asked by reading it");
+  const first = askReach(K, p, RUN);
+  assert.equal(reachOf(p, RUN).button?.busy, true);
+  await Promise.all([first, askReach(K, p, RUN)]);
+  assert.deepEqual(asked, [["/api/v3/people-search/contact", { runId: RUN, id: "per_a1b2c3d4e5f6a7b8c9d0e1f2" }]]);
+  const now = reachOf(p, RUN);
+  assert.deepEqual(
+    [...now.mails, ...now.phones].map(w => w.value),
+    ["ines.vandaal@example.com", "+44 7700 900123"]
+  );
+  assert.equal(now.button, null, "asked once: no button again");
 });
 
 test('nothing found: "No email or phone found" and no button', async () => {
-  const w = page(true);
-  const { box } = drawn(w, person(), [
-    200,
-    { contact: { email: null, phone: null, askedAt: "2026-12-21T10:00:00.000Z" }, paid: true }
-  ]);
-  box.querySelector("[data-ct-ask]").click();
-  await settle();
-  const now = el(w.document, "[data-ct-box]");
-  assert.match(now.textContent, /No email or phone found for this person/);
-  assert.equal(now.querySelector("[data-ct-ask]"), null);
+  const p = person();
+  server(200, { contact: { email: null, phone: null, askedAt: "2026-12-21T10:00:00.000Z" }, paid: true });
+  await askReach(K, p, RUN);
+  assert.deepEqual(reachOf(p, RUN).none, ["No email or phone found for this person."]);
+  assert.equal(reachOf(p, RUN).button, null);
 });
 
 test("a refusal is said in the server's words, with Try again", async () => {
-  const w = page(true);
-  const words = "The people search has no credits left: add credits, then try again.";
-  const { box } = drawn(w, person(), [400, { error: { code: "refused", message: words, field: null } }]);
-  box.querySelector("[data-ct-ask]").click();
-  await settle();
-  const now = el(w.document, "[data-ct-box]");
-  assert.equal(el(now, "[data-ct-fail]").textContent, words);
-  assert.match(el(now, "[data-ct-ask]").textContent, /Try again/);
+  const p = person(),
+    said = "The people search has no credits left: add credits, then try again.";
+  server(400, { error: { code: "refused", message: said, field: null } });
+  await askReach(K, p, RUN);
+  assert.equal(reachOf(p, RUN).note?.text, said);
+  assert.equal(reachOf(p, RUN).button?.text, "Try again");
 });
 
 test("a person read again with the contact details kept for them shows them at once, with no button", () => {
-  const w = page(true);
-  const p = w.O01PDL.person({
-    id: "per_a1b2c3d4e5f6a7b8c9d0e1f2",
-    name: "Ines Vandaal",
-    linkedin: "https://www.linkedin.com/in/ines-vandaal-invented",
-    contactKept: { email: "ines.vandaal@example.com", phone: "+44 7700 900123", askedAt: "2026-12-21T10:00:00.000Z" }
-  });
-  const box = w.document.createElement("div");
-  box.innerHTML = w.O01SRP.ctBox(w.APP, p, "run-invented-1");
-  assert.match(box.textContent, /ines\.vandaal@example\.com/);
-  assert.match(box.textContent, /\+44 7700 900123/);
-  assert.equal(box.querySelector("[data-ct-ask]"), null, "asked before: no button");
+  const p = pdlPerson(
+    {
+      id: "per_a1b2c3d4e5f6a7b8c9d0e1f2",
+      name: "Ines Vandaal",
+      linkedin: "https://www.linkedin.com/in/ines-vandaal-invented",
+      contactKept: { email: "ines.vandaal@example.com", phone: "+44 7700 900123", askedAt: "2026-12-21T10:00:00.000Z" }
+    },
+    0
+  );
+  const now = reachOf(p, RUN);
+  assert.deepEqual(
+    [...now.mails, ...now.phones].map(w => w.value),
+    ["ines.vandaal@example.com", "+44 7700 900123"]
+  );
+  assert.equal(now.button, null, "asked before: no button");
+});
+
+test("a stored address that is a script is no link; each page stands once", () => {
+  const url = "https://www.linkedin.com/in/ines-vandaal-invented";
+  assert.deepEqual(
+    linksOf(
+      part({
+        linkedin: "javascript:alert(1)",
+        contact: {
+          profiles: [
+            { network: "github", url: " JavaScript:alert(1)" },
+            { network: "linkedin", url },
+            { network: "linkedin", url: `${url}/` }
+          ]
+        }
+      })
+    ).map(l => l.url),
+    [url]
+  );
 });

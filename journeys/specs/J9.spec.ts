@@ -16,28 +16,28 @@ const LOC = {
   "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: public/app/ui/screen.ts (nav), seen in the sample menu
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
   "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.ts:788, journeys/seed-drives/drive-search.mjs:40
-  "search:lit": ".o01hl mark", // fields lit inside the sentence: drive-search.mjs:44
+  "search:lit": "[data-s-hl] mark", // fields lit inside the sentence: drive-search.mjs:44
   "search:source": "[data-s-src]", // the two sources: public/app/ui/screen.ts:1053
   "search:paperclip": "[data-s-file]", // public/app/ui/screen.ts:1073, drive-search.mjs:43
-  "file:row": ".o01file", // the file in the box: screen.ts:314, drive-search.mjs:43
+  "file:row": "[data-s-filerow]", // the file in the box: screen.ts:314, drive-search.mjs:43
   "file:remove": "[data-s-nofile]", // public/app/ui/screen.ts:1074, drive-search.mjs:44
   "search:wayFind": '[data-s-way="similar"]', // public/app/ui/screen.ts:316 and :726
   "search:wayJob": '[data-s-way="jd"]', // screen.ts:316
   "search:wayBool": '[data-s-way="boolean"]', // screen.ts:316
   "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.ts:1017
-  "similar:sheet": ".o01sheet.w-similar", // screen.ts:611 (class "o01sheet w-<way>")
-  "jd:sheet": ".o01sheet.w-jd", // screen.ts:611
+  "similar:sheet": 'dialog:has([data-s-sheet="similar"])', // screen.ts:611 (class "o01sheet w-<way>")
+  "jd:sheet": 'dialog:has([data-s-sheet="jd"])', // screen.ts:611
   "jd:crmRow": "[data-s-crm], [data-s-boreq]", // the CRM requests of the sheet: the sample's rows, and a signed-in person's rows read from the copy of the CRM (screen.ts boRows)
-  "boolean:sheet": ".o01sheet.w-boolean", // screen.ts:611
+  "boolean:sheet": 'dialog:has([data-s-sheet="boolean"])', // screen.ts:611
   "boolean:expr": "[data-s-bool]", // the expression: screen.ts:488
-  "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.ts:1261
+  "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/searches/confirm.tsx
   "search:go": "[data-s-go]", // "Run the search": public/app/ui/screen-search-read.ts:34 (signed J9.6, J9.7)
-  "crit:query": "[data-c-q]", // screen-searches.ts:1546
-  "results:stop": "[data-sr-stop], [data-run-stop]", // "Stop" while a run goes: screen-searches.ts:1314
-  "results:count": "[data-sr-count]", // "<n> of <total> read": screen-searches.ts:1334
-  "results:person": ".o01tr[data-sr-person]", // the people rows: screen-searches.ts:1122, drive-search.mjs:128
-  "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.ts:1390
-  "searches:row": ".o01sr-row[data-sr-open]", // a search of the list: screen-searches.ts:956
+  "crit:query": "[data-c-q]", // public/app/ui/search/state.ts
+  "results:stop": "[data-sr-stop], [data-run-stop]", // "Stop" while a run goes: searches/one.tsx
+  "results:count": "[data-sr-count]", // "<n> of <total> read": searches/results.tsx
+  "results:person": "#view [data-t-row]", // the people rows: public/app/ui/table/table.tsx
+  "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.ts
+  "searches:row": "tr[data-sr-open]", // a search of the list: searches/list.tsx
   "side:need": ".side .o01cl-n", // a need's line in the side menu: shell.ts nline
   "side:nextRun": '.side [data-sb-k="run"]', // the open need's "Next run" line, to its Searches list: shell.ts info
   "need:peopleTab": "[data-s-tab]", // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.ts)
@@ -161,7 +161,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   let newPeople: { name: string }[] = []; // [{ name }] read from the search table at J9#8
   const closeSheet = async M => {
     await page.keyboard.press("Escape");
-    await expect(page.locator(".o01sheet"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
+    await expect(page.locator("[data-s-sheet]"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
     await expect(sel(page, "search:sentence"), M).toBeVisible();
   };
 
@@ -304,7 +304,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await app.restart?.();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // ends by itself
     await expect(sel(page, "results:person"), M).toHaveCount(total);
-    const names = (await sel(page, "results:person").locator("b.nm .e").allInnerTexts()).map(t => t.trim()); // the name cell (the row's first line is the avatar's initials)
+    const names = (await sel(page, "results:person").locator(".ms-open").allInnerTexts()).map(t => t.trim()); // the name cell
     expect(new Set(names).size, M).toBe(total); // each name once
     const runs = await plant.sql("select key, value from app_state where key ~ '^@server/people-run\\.[^.]+$'");
     expect(runs.length, M).toBe(runsBefore + 1);
@@ -328,21 +328,19 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
 
   await step("J9#8", async () => {
     const M = "J9: expected: the Need page opens";
-    await expect(page.locator("#view [data-crit-line] .o01sr-crl-g[data-cl='titles']").first(), M).toContainText(
-      /engineer/i
-    ); // the criteria as chips (the criteria line, screen-searches-crit.ts line())
+    await expect(page.locator("#view [data-crit-line] [data-cl='titles']").first(), M).toContainText(/engineer/i); // the criteria as chips (the criteria line, searches/criteria.tsx)
     const rows = sel(page, "results:person");
     await expect(rows.first(), M).toBeVisible();
     newPeople = [];
     for (const r of await rows.all()) {
-      newPeople.push({ name: (await r.locator("b.nm .e").first().innerText()).trim() }); // the name cell (the row's first line is the avatar's initials)
+      newPeople.push({ name: (await r.locator(".ms-open").first().innerText()).trim() }); // the name cell
       await expect(r.locator("[data-noscore]").first(), M + " (no AI connected: no score, and why)").toHaveAttribute(
         "data-tip",
         /Connect one/
       );
     }
     // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page.
-    // The Searches list shows the searches of the open need only (screen-searches.ts ofNeed): a person opens N3 by its line of the
+    // The Searches list shows the searches of the open need only (searches/list.tsx): a person opens N3 by its line of the
     // side menu, then its "Next run" line (shell.ts info), which shows N3's Searches list
     const openSide = async (client, need) => {
       const c = page.locator(`.side .o01cl-c[data-sb-c="${client}"]`);
@@ -363,10 +361,13 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     ).toBeVisible();
     await sel(page, "searches:row").filter({ hasText: "Product analysts" }).first().click();
     await expect(page.locator("#view").getByText(n3People[0].name).first(), M + " (N3: its people)").toBeVisible();
-    await expect(page.locator("#view .o01tr[data-sr-person]").filter({ hasText: /\b\d{2,3}\b/ }), M).toHaveCount(0);
+    await expect(sel(page, "results:person").locator("[data-noscore]"), M + " (N3: no score)").toHaveCount(
+      n3People.length
+    );
+    await page.locator("#view [data-score-bar] [data-sr-setcrit]").click(); // "Set the criteria" opens them beside the list
     await expect(
-      page.locator('#view a[data-go="o01-criteria"]').first(),
-      M + " (N3: the line to the Criteria page)"
+      page.locator('#view [data-go="o01-criteria"]').first(),
+      M + " (N3: the way to the Criteria page)"
     ).toBeVisible();
     // back to N1's Searches the same way; its crumb "Needs > Data engineer" opens the need
     await openSide("Brivane Group", "Data engineer");

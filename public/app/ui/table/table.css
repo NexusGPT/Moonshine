@@ -180,7 +180,8 @@
   gap: 6px;
   min-width: 0;
 }
-:where(.ms-ic, .ms-two, .ms-toks) > span {
+:where(.ms-ic, .ms-two, .ms-toks) > span,
+:where(.ms-two) > small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

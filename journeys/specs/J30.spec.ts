@@ -17,7 +17,7 @@ const LOC = {
   "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.ts nav)
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
   "search:wayFind": '[data-s-way="similar"]', // the way "Find similar" (the window of the row): public/app/ui/screen.ts:316, drive-similar-pop.mjs:67
-  "similar:window": ".o01sheet.w-similar", // drive-similar-pop.mjs:55
+  "similar:window": 'dialog:has([data-s-sheet="similar"])', // public/app/ui/search/ways.tsx
   "similar:ways": "[data-s-pq], [data-sp-find], [data-s-cv]", // paste an address, find in our people, upload a resume: screen.ts:441-448, :1067
   "similar:find": "[data-sp-find]", // "Find in our people": screen.ts:448, drive-similar-pop.mjs:80
   "similar:findList": "[data-sp-flist]", // the list it opens: screen.ts:449, drive-similar-pop.mjs:80
@@ -39,9 +39,9 @@ const LOC = {
   "similar:minus": "[data-sp-minus]", // screen.ts:459, drive-similar-pop.mjs:110
   "similar:cost": "[data-sp-cost]", // the cost line: screen.ts:460
   "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.ts:432
-  "similar:use": "footer button.pri", // "Use this search": screen.ts:616 (footer of the window)
+  "similar:use": ".ms-win [data-s-run]", // "Use this search": public/app/ui/search/ways.tsx
   "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.ts:246
-  "results:person": ".o01tr[data-sr-person]" // the people of a search: public/app/ui/screen-searches.ts:1122
+  "results:person": "#view [data-t-row]" // the people of a search: public/app/ui/table/table.tsx
 };
 const WORDS = {
   "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)

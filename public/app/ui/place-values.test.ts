@@ -7,7 +7,6 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { declarationsAfter } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -40,14 +39,9 @@ test("a picked place is one value; typed text is cut at each comma or semicolon"
   assert.deepEqual(JSON.parse(JSON.stringify(PK.valuesOf(field("  ", false)))), []);
 });
 
-test("every screen's Enter on a criteria field reads the picker's values, so New search's confirm view keeps a picked place whole too", () => {
-  for (const f of ["screen.ts", "screen-searches.ts"]) {
-    const src = fs.readFileSync(path.join(HERE, f), "utf8");
-    const enter = declarationsAfter(src, "vs", ['if (e.key !== "Enter") return;', "e.preventDefault();"]);
-    assert.ok(enter.length >= 1, `${f}: the criteria field's Enter`);
-    assert.ok(
-      enter.every(l => l.includes("O01PK.valuesOf(t)")),
-      `${f}: a picked place is kept whole`
-    );
-  }
+test("Enter on a field of the criteria reads the picker's values, so a picked place stays whole on every screen that draws them", () => {
+  const rows = fs.readFileSync(path.join(HERE, "search/rows.tsx"), "utf8");
+  assert.match(rows, /e\.key === "Enter" \? O01PK\.valuesOf\(e\.currentTarget\)/, "the rows of the criteria");
+  for (const f of ["search/read-box.tsx", "searches/criteria.tsx", "searches/confirm.tsx"])
+    assert.match(fs.readFileSync(path.join(HERE, f), "utf8"), /rows\.tsx"/, `${f} draws those rows`);
 });

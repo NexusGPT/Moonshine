@@ -171,7 +171,7 @@ const PRODUCT_OF: { [channel: string]: string | undefined } = {
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
-/* the words the screens write where a person has no name or a need no title (screen-searches.ts, screen-need.ts) */
+/* the words the screens write where a person has no name or a need no title (searches/base.ts, screen-need.ts) */
 const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n: number) => String(n).padStart(2, "0");
 export const str = (v: unknown) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
@@ -401,7 +401,7 @@ export function needOf(
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
 }
 
-/** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.ts mails), else their profile link. */
+/** Where a step goes: the person's first e-mail address as the screens list them (searches/people-table.ts), else their profile link. */
 export function addressOf(p: JobPerson, channel: string) {
   if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
   const c = p.contact || {};

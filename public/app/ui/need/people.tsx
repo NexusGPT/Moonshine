@@ -12,8 +12,8 @@ import type { App, Need, Person } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
-import { O01SRNEXT } from "../screen-searches.ts";
-import { O01CW } from "../screen.ts";
+import { needNext } from "../searches/schedule.ts";
+import { cwConfirm, cwPropose } from "../search/crit.ts";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
 import { PersonCard, StatusMenu, drawPeople } from "./cells.tsx";
@@ -32,7 +32,7 @@ function Setup({ K, n }: { K: App; n: Need }) {
     groups = isReal() && !searches.length ? [] : P.criteriaOf(n),
     crit = P.critOwn(n) ? X.model.crit : [],
     { w, neutral } = X.model.S,
-    next = searches.length ? O01SRNEXT(X, n) : "None";
+    next = searches.length ? needNext(X, n) : "None";
   return (
     <section className="nd-setup">
       <Press
@@ -157,7 +157,7 @@ function FirstCriterion({ K, bump }: PartOf) {
   const S = P.writer(),
     X = P.data(K),
     share = Math.round(100 / (X.model.scored.length + 1)),
-    propose = () => O01CW.propose("need", S.text, bump);
+    propose = () => cwPropose("need", S.text, bump);
   return (
     <section className="nd-first" data-s-nocrit="">
       <TextInput
@@ -199,7 +199,7 @@ function FirstCriterion({ K, bump }: PartOf) {
             icon={<Icon name="check" />}
             data-s-cwok="need"
             onClick={() => {
-              const k = O01CW.confirm(X, "need");
+              const k = cwConfirm(X, "need");
               if (k)
                 K.toast(
                   `${k} assessment ${k === 1 ? "criterion is" : "criteria are"} confirmed. The AI now reads the people of this need.`

@@ -30,25 +30,6 @@ export function assignmentsOf(src: string, target: string) {
   return out;
 }
 
-/** Each declaration of `name` whose statement comes right after `before`, statement by statement, in its block. */
-export function declarationsAfter(src: string, name: string, before: string[]) {
-  const out: string[] = [];
-  walk(parse(src), n => {
-    if (!ts.isVariableDeclaration(n) || !ts.isIdentifier(n.name) || n.name.text !== name) return;
-    const statement = n.parent.parent;
-    const holder = statement.parent;
-    if (
-      !(ts.isBlock(holder) || ts.isSourceFile(holder) || ts.isModuleBlock(holder) || ts.isCaseOrDefaultClause(holder))
-    )
-      return;
-    const list = holder.statements;
-    const at = list.indexOf(statement);
-    const prior = list.slice(Math.max(0, at - before.length), at).map(p => p.getText());
-    if (at >= before.length && prior.every((t, i) => t === before[i])) out.push(n.getText());
-  });
-  return out;
-}
-
 /** Each declaration of `name` under the nearest `if` whose condition holds `condition`. */
 export function declarationsUnder(src: string, name: string, condition: string) {
   const out: string[] = [];

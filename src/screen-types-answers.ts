@@ -3,7 +3,7 @@
 import type { Criterion, EvaluationStatus, Person, ServicePerson } from "./screen-types.ts";
 import type { CrmLine, LeftOut } from "./screen-types-search.ts";
 
-/* ---------- what the people search of the server answers (ui/screen-searches.ts) ---------- */
+/* ---------- what the people search of the server answers (ui/searches/) ---------- */
 /** One field the search could not use, as the server tells it. */
 export interface NotSearchedField {
   id?: string;

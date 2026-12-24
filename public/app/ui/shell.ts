@@ -13,7 +13,7 @@ import { APPBRAND, APPWORDS } from "./words.ts";
 import { APPMARK } from "../_kit/brand.ts";
 import { O01LOGO, O01ME } from "./data.ts";
 import { O01NEED, O01NEEDCLOSE } from "./screen-need.ts";
-import { O01SRNEXT } from "./screen-searches.ts";
+import { needNext } from "./searches/schedule.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { repliesByNeed } from "./replies-waiting.ts";
 import { APP } from "../_kit/app.ts";
@@ -254,8 +254,8 @@ export function start() {
           return { name, needs, w: needs.reduce((a, x) => a + x.w, 0) };
         });
     };
-    /* the next run of the searches of need n, as the Searches screen writes it in its tile "Next run" (screen-searches.ts O01SRNEXT) */
-    const run = (n: Need) => (O01SRNEXT ? O01SRNEXT(X, n) : "None");
+    /* the next run of the searches of need n, as the Searches screen writes it in its tile "Next run" (searches/schedule.ts) */
+    const run = (n: Need) => needNext(X, n);
     /* ---- drawing ---- */
     const tag = (v: string | number, k: string) => (v ? `<span class="sbt ${k}">${v}</span>` : "");
     const cTag = (c: SbClient) => (c.w ? tag(c.w, "b") : c.needs.length ? tag(c.needs.length, "q") : "");

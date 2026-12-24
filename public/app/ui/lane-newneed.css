@@ -3060,7 +3060,7 @@ html.still .o01nn-why {
 }
 /* One row per required group, 8 px apart, the full
    width; a muted "and" in the left margin between two required rows; "Narrow with" and its dashed chips for the optional groups. The chips are the
-   search screen's (.o01sr-v, lane-searches.css); only what the rows add is here. ---- */
+   old search page's (.o01sr-v, lane-searches.css); only what the rows add is here. ---- */
 .o01nn-sr2[data-s-row="keywords"] .v {
   display: block;
 }

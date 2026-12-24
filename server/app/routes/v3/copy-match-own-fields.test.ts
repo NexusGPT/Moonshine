@@ -1,4 +1,4 @@
-// The Best matches of a "CRM" search (public/app/ui/screen-search-own.ts) read fields of ONE answer: POST /api/v3/copy/match.
+// The Best matches of a "CRM" search (public/app/ui/searches/own.ts) read fields of ONE answer: POST /api/v3/copy/match.
 // This test builds a real answer with the route's own handler on a scratch database of invented people (as copy-match-calib-fields.test.ts
 // does) and checks every field the screen reads is there with its type, and that EVERY reason code the model can give (server/app/match/
 // model.ts CODES) has a phrase in the screen's table or is listed there as left out on purpose.
@@ -16,14 +16,13 @@ import { ApiError } from "../../router.ts";
 import type { Ctx, Route } from "../../router.ts";
 import { routes as MATCH } from "./copy-match.ts";
 import { CODES } from "../../match/model.ts";
-import { untypedText } from "../../../../scripts/lib/module-as-script.ts";
+import { REASONS } from "../../../../public/app/ui/searches/own.ts";
 
 const ADMIN =
   process.env.MATCH_ADMIN_URL ??
   (process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").replace(/\/[^/]*$/, "/postgres");
 const NAME = `app_own_fields_${process.pid}`;
 const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
-const SCREEN = new URL("../../../../public/app/ui/screen-search-own.ts", import.meta.url);
 let db: Database;
 const ctxOf = (body: unknown): Ctx => {
   const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers: PERSON });
@@ -57,7 +56,7 @@ const ANSWER = ren([
   ["total", "number"],
   ["people", "array"]
 ]);
-/* per person: what screen-search-own.ts reads (rank, hasCv, reasons) and what X.crm.toPerson (data.ts) reads of a line */
+/* per person: what searches/own.ts reads (rank, hasCv, reasons) and what X.crm.toPerson (data.ts) reads of a line */
 const PERSON_FIELDS = ren([
   ["id", "string"],
   ["rank", "number"],
@@ -96,16 +95,6 @@ const missing = (o, list) =>
   list
     .filter(([f, t]) => !(has(o, f) && typeOk(at(o, f), t)))
     .map(([f, t]) => `${f}:${t}=${has(o, f) ? JSON.stringify(at(o, f)) : "absent"}`);
-/* the screen's table, read from its file: the keys of REASONS and the strings of LEFT_OUT */
-function screenTable() {
-  const src = untypedText(SCREEN),
-    r = /const REASONS = \{([\s\S]*?)\};/.exec(src),
-    l = /const LEFT_OUT = \[([^\]]*)\]/.exec(src);
-  assert.ok(r && l, "screen-search-own.ts holds REASONS and LEFT_OUT");
-  const phrases = Object.fromEntries([...r[1].matchAll(/(\w+):\s*"([^"]+)"/g)].map(m => [m[1], m[2]]));
-  return { phrases, left: [...l[1].matchAll(/"(\w+)"/g)].map(m => m[1]) };
-}
-
 before(async () => {
   process.env.CRM_MODE = "real";
   const a = new pg.Client({ connectionString: ADMIN });
@@ -178,14 +167,13 @@ test("R4 every field the Best matches screen reads is in the real answer of POST
   );
 });
 
-test("R4 every reason code the model can give has a phrase on the screen or is left out on purpose", () => {
-  const codes = [...CODES, ...(process.env.OWN_CODE ? [process.env.OWN_CODE] : [])],
-    { phrases, left } = screenTable();
-  const lost = codes.filter(c => !(c in phrases) && !left.includes(c)),
-    extra = Object.keys(phrases).filter(c => !codes.includes(c));
-  assert.deepEqual(lost, [], "codes with no phrase and not left out");
+test("R4 every reason code the model can give has a phrase on the screen", () => {
+  const codes = [...CODES, ...(process.env.OWN_CODE ? [process.env.OWN_CODE] : [])];
+  const lost = codes.filter(c => !(c in REASONS)),
+    extra = Object.keys(REASONS).filter(c => !codes.includes(c));
+  assert.deepEqual(lost, [], "codes with no phrase");
   assert.deepEqual(extra, [], "phrases for codes the model does not give");
-  for (const [c, t] of Object.entries(phrases))
+  for (const [c, t] of Object.entries(REASONS))
     assert.ok(t.trim().split(/\s+/).length <= 4, `the phrase of ${c} has at most 4 words`);
-  console.log(`R4 codes: ${codes.length}; with a phrase ${Object.keys(phrases).length}; left out ${left.length}`);
+  console.log(`R4 codes: ${codes.length}; with a phrase ${Object.keys(REASONS).length}`);
 });

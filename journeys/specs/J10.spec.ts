@@ -12,27 +12,27 @@ const LOC = {
   "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.ts nav)
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
   "search:wayManual": '[data-s-way="manual"]', // public/app/ui/screen.ts:316, drive-search.mjs:45
-  "manual:sheet": ".o01sheet.w-manual", // screen.ts:611
-  "manual:summaryHead": ".o01man aside .o01lab", // the label "Your search" (with a count beside it): public/app/ui/screen.ts:606
-  "manual:summary": ".o01man aside .o01sum", // "Your search" rows: journeys/seed-drives/drive-search.mjs:45
-  "manual:sources": ".o01man aside .o01by", // the two sources: drive-search.mjs:45
-  "manual:section": ".o01ns", // the 7 sections: drive-search.mjs:46
-  "manual:suggestion": ".o01sugg", // suggested values: drive-search.mjs:47
-  "manual:chipInc": ".o01man section .o01v.inc", // chips (Can have): drive-search.mjs:57
-  "manual:chipExc": ".o01man section .o01v.exc", // chips left out: drive-search.mjs:57
+  "manual:sheet": 'dialog:has([data-s-sheet="manual"])', // public/app/ui/search/ways.tsx
+  "manual:summaryHead": "[data-s-sumhead]", // the label "Your search" (with a count beside it): public/app/ui/screen.ts:606
+  "manual:summary": "[data-s-sum]", // "Your search" rows: journeys/seed-drives/drive-search.mjs:45
+  "manual:sources": "[data-s-where] [data-s-src]", // the two sources: drive-search.mjs:45
+  "manual:section": "[data-s-sec]", // the 7 sections: drive-search.mjs:46
+  "manual:suggestion": "[data-s-sug]", // suggested values: drive-search.mjs:47
+  "manual:chipInc": '[data-s-val="inc"]', // chips (Can have): drive-search.mjs:57
+  "manual:chipExc": '[data-s-val="exc"]', // chips left out: drive-search.mjs:57
   "manual:find": "[data-s-ta]", // the typing box of a list field: drive-search.mjs:59
-  "manual:dropdown": ".o01sl-dd", // the list under the box: drive-search.mjs:60
-  "manual:tag": ".o01sl-tag", // "Searched on ..." tag: drive-search.mjs:62
-  "manual:none": ".o01sl-none", // a city not in the list: drive-search.mjs:68
-  "manual:addRow": ".o01sl-o.add", // the "live search" row: drive-search.mjs:68
+  "manual:dropdown": "[data-s-tal]", // the list under the box: drive-search.mjs:60
+  "manual:tag": "[data-s-from]", // "Searched on ..." tag: drive-search.mjs:62
+  "manual:none": "[data-s-none]", // a city not in the list: drive-search.mjs:68
+  "manual:addRow": "[data-s-typed]", // the "live search" row: drive-search.mjs:68
   "manual:prof": "[data-s-prof]", // proficiency levels: drive-search.mjs:73
   "manual:seniorFind": "[data-s-of]", // seniority find box: drive-search.mjs:75
-  "manual:option": ".o01op", // the seniority values: drive-search.mjs:75
+  "manual:option": "[data-s-opt]", // the seniority values: drive-search.mjs:75
   "manual:rangeFrom": '[data-s-r="0"]', // years from: public/app/ui/screen.ts:578
   "manual:rangeTo": '[data-s-r="1"]', // years to: screen.ts:578
   "manual:keywords": "[data-s-kexpr]", // the keyword box: screen.ts:583, drive-search.mjs:77
-  "manual:keywordWarn": ".o01sl-stop", // the note / warning on ignored words: drive-search.mjs:77
-  "manual:run": ".o01sheet [data-s-run]", // "Run search" of the open sheet, not the box behind it (screen.ts:350)
+  "manual:keywordWarn": "[data-s-kstop]", // the note / warning on ignored words: drive-search.mjs:77
+  "manual:run": ".ms-win [data-s-run]", // "Run search" of the open sheet, not the box behind it (screen.ts:350)
   "manual:spotlights": '[data-s-sec="spot"]' // the Spotlights section: screen.ts (data-s-sec), data.ts:185
 };
 const FIELD = {
@@ -125,7 +125,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     const before = await sel(page, "manual:chipInc").count();
     await box.click();
     await box.fill("softw");
-    await expect(page.locator(".o01sl-dd mark").first(), M).toBeVisible(); // the typing narrows and marks the match (drive-search.mjs:60)
+    await expect(page.locator("[data-s-tal] mark").first(), M).toBeVisible(); // the typing narrows and marks the match (drive-search.mjs:60)
     await page.keyboard.press("Enter"); // Enter adds a chip
     await expect(sel(page, "manual:chipInc"), M).toHaveCount(before + 1);
     await box.fill("util");
@@ -137,7 +137,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     const M = "J10: expected: the area chip";
     await openField(page, "locations", M);
     await sel(page, "manual:find").click();
-    await expect(sel(page, "manual:dropdown").locator(".o01sl-o.grp").first(), M).toBeVisible(); // regions, countries and metro areas by group
+    await expect(sel(page, "manual:dropdown").locator("[data-s-tag]").first(), M).toBeVisible(); // regions, countries and metro areas by group
     const before = await sel(page, "manual:chipInc").count();
     await sel(page, "manual:find").fill("bruss");
     await sel(page, "manual:dropdown").locator('[data-s-tav="Brussels Area, Belgium"]').click(); // drive-search.mjs:67
@@ -159,7 +159,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect(sel(page, "manual:prof"), M).toHaveCount(5); // five proficiency levels
     await sel(page, "manual:prof").nth(3).click(); // the fourth of the five levels (drive-search.mjs:73)
     await expect(sel(page, "manual:chipInc").filter({ hasText: /Dutch/i }).first(), M).toBeVisible();
-    await expect(page.locator(".o01sl-lv button.on"), M).toContainText(/Full professional/i);
+    await expect(page.locator('[data-s-prof][aria-checked="true"]'), M).toContainText(/Full professional/i);
   });
 
   await step("J10#5", async () => {
@@ -177,12 +177,12 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     const M = "J10: expected: the value ticked";
     await openField(page, "seniority", M);
     await expect(sel(page, "manual:option"), M).toHaveCount(10); // 10 values with a find box
-    await expect(page.locator(".o01op.on"), M).toHaveCount(0); // absent before
+    await expect(page.locator('[data-s-opt][aria-checked="true"]'), M).toHaveCount(0); // absent before
     await sel(page, "manual:seniorFind").fill("sen");
     await page.keyboard.press("Enter"); // Enter ticks the first match (drive-search.mjs:75)
     await expect(
       page
-        .locator(".o01op.on")
+        .locator('[data-s-opt][aria-checked="true"]')
         .filter({ hasText: /Senior/i })
         .first(),
       M
@@ -205,8 +205,8 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await openField(page, "keywords", M);
     const box = sel(page, "manual:keywords");
     await expect(box, M).toBeVisible();
-    await expect(page.locator("#view").getByText("AND", { exact: false }).first(), M).toBeVisible();
-    await expect(page.locator("#view").getByText("OR", { exact: false }).first(), M).toBeVisible();
+    await expect(page.locator('[data-s-kop="AND"]'), M).toBeVisible();
+    await expect(page.locator('[data-s-kop="OR"]'), M).toBeVisible();
     await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/skips|ignores/i); // the note on the words the search ignores
     await box.fill("Python AND (Airflow OR Dagster)");
     await box.press("Tab"); // the page takes the expression when it changes (screen.ts, "change" on [data-s-kexpr])

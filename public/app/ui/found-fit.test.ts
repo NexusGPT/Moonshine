@@ -1,7 +1,6 @@
 /* The picture and the fit a people search gave, on the Searches screen. The kit's circle shows a person's https picture over their
    letters and drops it when it does not load (the letters stay); the screen's person carries the server person's picture and fit;
-   the fit box draws the search's own number, reason and checks as text, named "Search fit", with the connector's label and no other
-   name, never as the app's score. Invented people and placeholder addresses only.
+   the search's own number, reason and checks are read for the page (searches/judged.ts), never as the app's score. Invented people and placeholder addresses only.
    Run: node --test public/app/ui/found-fit.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,11 +9,13 @@ import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { el } from "../../../server/page-of.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
+import { fitOf } from "./searches/judged.ts";
+import { pdlPerson } from "./searches/person.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PIC = "https://pics.example.com/invented-person.jpg";
 /* the page's scripts in their order of index.html (app.ts last), in a jsdom that runs a picture's own onerror */
-function page(label?) {
+function page() {
   const dom = new JSDOM(
     `<!doctype html><html><head></head><body data-alt="06" data-view="o01-home"><div id="app"></div></body></html>`,
     {
@@ -26,21 +27,20 @@ function page(label?) {
   );
   const w = dom.window;
   w.lucide = { createIcons() {} };
-  if (label) w.APPBOOT = { app: { connectors: { "people-search": { label } } } };
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
     "public/app/_kit/alts.ts",
     "public/app/_kit/routes.ts",
     "public/app/_kit/tip.ts",
-    "public/app/ui/screen-searches-prof.ts",
-    "public/app/ui/screen-searches.ts",
     "public/app/_kit/app.ts"
   ])
     w.eval(scriptOf(path.join(ROOT, f)));
   return w;
 }
-const fitOf = (over = {}) => ({
+/* the few parts of a page's object that a test needs */
+const part = v => v;
+const given = (over = {}) => ({
   score: 82.6,
   reason: "Invented reason: plans <b>site</b> works.",
   checks: [
@@ -69,47 +69,31 @@ test("the kit's circle: an https picture over the letters, sent with no referrer
 });
 
 test("the screen's person of a server person keeps its https picture and the search's fit; a plain http picture is left out", () => {
-  const w = page(),
-    base = { id: "inv-1", name: "Invented Person", title: "Planner", experience: [] };
-  const p = w.O01PDL.person({ ...base, picture: PIC, fit: fitOf() });
+  const base = { id: "inv-1", name: "Invented Person", title: "Planner", experience: [] };
+  const p = pdlPerson({ ...base, picture: PIC, fit: part(given()) }, 0);
   assert.equal(p.picture, PIC);
-  assert.equal(p.fit.score, 82.6);
+  assert.equal(p.fit?.score, 82.6);
   assert.equal(p.score, null, "the search's number is not the app's score");
-  assert.equal(
-    "picture" in w.O01PDL.person({ ...base, picture: "http://pics.example.com/invented-person.jpg" }),
-    false
-  );
-  assert.equal("fit" in w.O01PDL.person(base), false);
+  assert.equal("picture" in pdlPerson({ ...base, picture: "http://pics.example.com/invented-person.jpg" }, 0), false);
+  assert.equal("fit" in pdlPerson(base, 0), false);
 });
 
-test("the fit box: the search's own number as Search fit, its reason and one line per check, as text, with the connector's label and no other name", () => {
-  const w = page("Invented Search"),
-    K = w.APP,
-    box = w.document.createElement("div");
-  box.innerHTML = w.O01SRP.fit(K, { fit: fitOf() });
-  assert.equal(el(box, "[data-search-fit-score]").textContent, "83");
-  assert.match(box.textContent, /out of 100, from Invented Search/);
-  assert.equal(
-    el(box, "[data-search-fit-reason]").textContent,
-    "Invented reason: plans <b>site</b> works.",
-    "the reason is text"
-  );
-  assert.equal(box.querySelector("b b"), null);
-  const lines = [...box.querySelectorAll("[data-search-fit-check]")].filter(l => l instanceof w.HTMLElement);
+test("the search's own judgment: its number, its reason and one line for each check, all as text; a verdict it does not know is no line", () => {
+  const f = fitOf({ fit: part(given()) });
+  assert.equal(f?.score, 83);
+  assert.equal(f?.reason, "Invented reason: plans <b>site</b> works.", "the reason is text");
   assert.deepEqual(
-    lines.map(l => [l.dataset.searchFitCheck, el(l, ".e").textContent, !!l.querySelector("small")]),
+    f?.checks.map(c => [c.verdict, c.label, c.preferred, c.hint]),
     [
-      ["met", "locations: Belgium", false],
-      ["not_shown", "seniority: senior", true],
-      ["not_met", "industries: construction", true]
-    ],
-    "a verdict word the box does not know draws no line"
+      ["met", "locations: Belgium", false, "Met: Ghent, Belgium"],
+      ["not_shown", "seniority: senior", true, "Not shown"],
+      ["not_met", "industries: construction", true, "Not met: Invented industry"]
+    ]
   );
-  assert.equal(lines[2].dataset.tip, "Not met: Invented industry");
-  assert.equal(w.O01SRP.fit(K, { fit: { score: null, reason: null, checks: [] } }), "", "nothing judged: no box");
-  assert.equal(w.O01SRP.fit(K, {}), "");
-  const plain = page(),
-    pbox = plain.document.createElement("div");
-  pbox.innerHTML = plain.O01SRP.fit(plain.APP, { fit: fitOf() });
-  assert.match(pbox.textContent, /out of 100, from the people search/, "no connector label: the neutral words");
+  assert.equal(
+    fitOf(part({ fit: { score: null, reason: null, checks: [] } })),
+    null,
+    "nothing judged: nothing to draw"
+  );
+  assert.equal(fitOf({}), null);
 });

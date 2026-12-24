@@ -156,13 +156,15 @@ import { APPBRAND, APPSERVICE } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
 import { O01LOGO, O01ME, O01X } from "./data.ts";
 import { O01WW } from "./writer-wait.ts";
-import { O01READOF, O01SHEET } from "./screen.ts";
+import { booleanText } from "./search/boolean-text.ts";
+import { readOf } from "./search/sentence.ts";
 import { newOwner } from "./need-owner.ts";
 import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
 import { dayAhead, dayNth, dayWords, nextDates } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
 import { O01CRPOP } from "./screen-criteria.ts";
-import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.ts";
+import { O01NEEDADD, O01SRGO } from "./screen-searches.ts";
+import { listVal, pdlBody } from "./searches/body.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
@@ -649,10 +651,7 @@ export function start() {
       X.save("ui");
       /* The need's
        own search criteria (data.ts X.groupsOf) take the same fields, so the need counts them. No card (the search part skipped): as before. */
-      const rd =
-        S.srch && typeof O01READOF === "function"
-          ? O01READOF(X, S.jd.trim() || S.title.trim(), { fields: sFields(S.srch) }, "write")
-          : null;
+      const rd = S.srch ? readOf(X, S.jd.trim() || S.title.trim(), { fields: sFields(S.srch) }, "write") : null;
       if (rd && typeof X.groupsOf === "function")
         X.groupsOf(n).forEach(g => {
           const v = rd.fields[g.id];
@@ -1654,10 +1653,10 @@ export function start() {
         .filter(Boolean)
         .slice(0, 3)
         .join(" ");
-    /* A place or a language goes to the count as the Searches screen sends it (screen-searches.ts listVal): a value of the people search's
+    /* A place or a language goes to the count as the Searches screen sends it (searches/body.ts listVal): a value of the people search's
      own list ("Antwerp" is "Antwerp Area, Belgium") or a place the picker offers, as written; any other value is left out of the count
      and named in the count's tip. */
-    const lcList = (sec: string, v: string) => O01LISTVAL(sec, v);
+    const lcList = (sec: string, v: string) => listVal(sec, v);
     const lcFields = (s: NewNeedSearch) => {
       const f = sFields(s),
         out: string[] = [];
@@ -1674,7 +1673,7 @@ export function start() {
       });
       return { f, out };
     };
-    /* The one request of these fields, for the count and the first run alike: the Searches screen's body (O01PDL.body), so the default place
+    /* The one request of these fields, for the count and the first run alike: the Searches screen's body (searches/body.ts pdlBody), so the default place
      (the need's place, here the place of the request it is made from, else the settings' default place) comes in the same way in both */
     const reqOf = (f: NNFields, at: number | null | undefined, place: string) => {
       const crit = Object.entries(f).map(([id, v]) => ({
@@ -1685,9 +1684,7 @@ export function start() {
         exc: v.exc || [],
         range: v.range ? [v.range.min, v.range.max] : null
       }));
-      return O01PDL && typeof O01PDL.body === "function"
-        ? O01PDL.body(crit, null, at ?? undefined, typeof place === "string" ? place : "")
-        : { criteria: { fields: f } };
+      return pdlBody({ crit, kg: null, ...(at == null ? {} : { at }), needPlace: place });
     };
     /* the people search's count of these fields: { n } or { n: null, why } */
     const psCount = (f: NNFields, place: string = S.place || ""): Promise<{ n: number | null; why?: string }> =>
@@ -2619,25 +2616,27 @@ export function start() {
       const b = document.querySelector("#view [data-s-puse]");
       if (b instanceof HTMLButtonElement) b.disabled = !pqText();
     };
-    function promptPop(K: App) {
-      const E = K.esc;
-      return `<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov><div class="o01sheet w-jd o01nn-pw" role="dialog" aria-modal="true" aria-labelledby="o01nn-pwh"><header><span class="tile sm t-soft">${K.ic("sparkles")}</span><h2 id="o01nn-pwh">A prompt</h2><span class="muted">${K.esc(APPBRAND.name)} detects the filters. A client brief can be attached.</span><span class="sp"></span><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
-      <div class="o01sb"><textarea class="o01ta" data-s-npq rows="3" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.pq || "")}</textarea>
-        <div class="o01bx"><label class="btn sm" data-s-pbriefl>${K.ic("paperclip")}${S.pbrief ? E(S.pbrief.name) : "Attach a client brief"}<input type="file" data-s-pbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">${K.esc(APPBRAND.name)} writes the search from your words${S.pbrief && S.pbrief.text ? " and the brief" : ""}</span></div>
-        <div class="o01lab">The filters detected</div><div class="o01sg" data-s-pdet>${pqDet(K)}</div></div>
-      <footer><span class="sp"></span><button class="btn" data-s-close>Cancel</button>${useBtn(K).replace("data-s-puse", `data-s-puse${pqText() ? "" : " disabled"}`)}</footer></div></div>`;
-    }
-    function popHtml(K: App, X: Needs) {
+    /** a start window: a prompt or a Boolean, with what is read in it under its text */
+    function popHtml(K: App) {
       if (!S.pop) return "";
-      if (S.pop === "jd") return promptPop(K);
-      if (typeof O01SHEET !== "function") return "";
-      const o = S.pop === "boolean" ? { bool: S.boolTxt != null ? S.boolTxt : S.srch ? boolOf(S.srch) : "" } : {};
-      let h = O01SHEET(K, X, S.pop, o).replace(
-        '<div class="o01ov" data-s-close>',
-        '<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov>'
-      );
-      if (S.pop === "boolean") h = h.replace(/<button class="btn pri" data-s-run[^>]*>[\s\S]*?<\/button>/, useBtn(K));
-      return h;
+      const E = K.esc,
+        window = (way: string, icon: string, title: string, says: string, body: string, use: string) =>
+          `<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov><div class="o01sheet w-${way}" role="dialog" aria-modal="true" aria-labelledby="o01nn-pwh"><header><span class="tile sm t-soft">${K.ic(icon)}</span><h2 id="o01nn-pwh">${title}</h2><span class="muted">${says}</span><span class="sp"></span><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
+      <div class="o01sb">${body}</div>
+      <footer><span class="sp"></span><button class="btn" data-s-close>Cancel</button>${use}</footer></div></div>`;
+      if (S.pop === "jd")
+        return window(
+          "jd o01nn-pw",
+          "sparkles",
+          "A prompt",
+          `${E(APPBRAND.name)} detects the filters. A client brief can be attached.`,
+          `<textarea class="o01ta" data-s-npq rows="3" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.pq || "")}</textarea>
+        <div class="o01bx"><label class="btn sm" data-s-pbriefl>${K.ic("paperclip")}${S.pbrief ? E(S.pbrief.name) : "Attach a client brief"}<input type="file" data-s-pbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">${E(APPBRAND.name)} writes the search from your words${S.pbrief && S.pbrief.text ? " and the brief" : ""}</span></div>
+        <div class="o01lab">The filters detected</div><div class="o01sg" data-s-pdet>${pqDet(K)}</div>`,
+          useBtn(K).replace("data-s-puse", `data-s-puse${pqText() ? "" : " disabled"}`)
+        );
+      const body = booleanText(K, S.boolTxt ?? (S.srch ? boolOf(S.srch) : ""));
+      return window("boolean", "braces", "Boolean", "Write the expression yourself", body, useBtn(K));
     }
     /* "Use this search" of a pop-up: the search of the prompt (read again when its answer is not there yet), or the Boolean as written */
     function popUse(K: App, X: Needs) {
@@ -4116,8 +4115,7 @@ export function start() {
       return Promise.all(ppl.map(p => runPerson(K, X, p, s.name)))
         .then(all => {
           const qs = all.filter(q => q !== null);
-          if (qs.length && typeof O01NEEDADD === "function")
-            O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at ?? undefined, run: s.runId });
+          if (qs.length) O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at ?? undefined, run: s.runId });
           return (AppStore && typeof AppStore.flush === "function" ? AppStore.flush() : Promise.resolve()).then(
             () => qs
           );
@@ -4556,7 +4554,7 @@ export function start() {
           S.offer && st === "start"
             ? `<p class="o01rf-draft" data-rf-draft>${K.ic("file-clock")}<span>You started a need: <b>${K.esc(S.offer.title)}</b></span><button class="btn xs" data-rf-continue>Continue</button><button class="btn xs" data-rf-discard>Discard</button></p>`
             : "";
-        const out = `<div class="o01 o01nn ${S.quiet ? "quiet" : ""} ${S.swap ? "swap" : ""}" data-step="${st}">${offer}${head(K, X, st)}${stepper(K, st)}${BODY[st](K, X)}${foot(K, X, st)}${st === "criteria" ? popHtml(K, X) + askHtml(K) + (O01CRPOP ? O01CRPOP.html(K, X) : "") : ""}</div>`;
+        const out = `<div class="o01 o01nn ${S.quiet ? "quiet" : ""} ${S.swap ? "swap" : ""}" data-step="${st}">${offer}${head(K, X, st)}${stepper(K, st)}${BODY[st](K, X)}${foot(K, X, st)}${st === "criteria" ? popHtml(K) + askHtml(K) + (O01CRPOP ? O01CRPOP.html(K, X) : "") : ""}</div>`;
         if (st !== "done") {
           persist();
           keepDraft(X);
@@ -4929,7 +4927,7 @@ export function start() {
             if (!s) return K.toast("The first search was not found");
             if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function")
               X.confirmSearch(s, X.needs[s.need ?? -1]);
-            if (O01SRGO && at != null) O01SRGO(at);
+            if (at != null) O01SRGO(at);
             K.go("o01-searches", null, "s=" + at);
             return K.setState("one");
           }

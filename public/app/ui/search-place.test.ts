@@ -1,19 +1,37 @@
 /* Invented needs, places and counts only. The place of a people search that names none, and the run's "why so few, why nobody":
-   words.ts reads the settings' default place from the boot answer; screen-searches.ts builds the search's request body (window.O01PDL.body:
-   its list of places and its place field) and says what the connector's checks left out (window.O01RUNWHY); screen-searches-crit.ts
-   draws the "default" chip. The body, the field and the chip read one decision.
+   words.ts reads the settings' default place from the boot answer; searches/body.ts builds the search's request body (its list of places
+   and its place field); searches/why.ts and searches/notes.ts say what the connector's checks left out. The body, the field and the
+   "default" value of the criteria read one decision (dfltPlace).
    Run: node --test public/app/ui/search-place.test.ts */
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
+import { start as places } from "./li-places.ts";
+import { start as picks, O01PK } from "./place-pick.ts";
+import { dfltPlace, listOut, listVal, nsWords, pdlBody } from "./searches/body.ts";
+import { counters, notUsed, runNotes } from "./searches/notes.ts";
+import { missText, rnRun, zeroOf } from "./searches/why.ts";
+import { shared } from "./shared.ts";
+import { APPSEARCH, start as words } from "./words.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* the few parts of a page's object that a test needs */
+const part = v => v;
 const run = (ctx, f) => vm.runInContext(scriptOf(path.join(HERE, f)), ctx);
-/* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
-   people search's lists (lists.ts), when a test names them */
+/* the document of the needs, one for every test as on a page: each test fills it */
+const X: { needs: object[]; searches: object[]; groups: object[] } = { needs: [], searches: [], groups: [] };
+const setWindow = (o: object) => Object.defineProperty(globalThis, "window", { value: o, configurable: true });
+Object.assign(shared, { O01: () => X });
+Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+setWindow({});
+words();
+/* what the module reads of the page: the settings' default place, the store's needs and searches, the people search's lists (lists.ts)
+   when a test names them, the place picker when it asks for it. The settings are read by words.ts and New need's own count runs, each in
+   a context whose window holds the few parts it reads. */
 /** @returns the window: the globals the page files set are read as the platform gives them */
 function page({
   defaultPlace,
@@ -32,12 +50,14 @@ function page({
   asked?: unknown[];
   picker?: boolean;
 } = {}): { [global: string]: ReturnType<typeof JSON.parse> } {
-  const X = { needs, searches, groups: [] };
-  const win = {
+  Object.assign(X, { needs, searches });
+  const win: { [global: string]: ReturnType<typeof JSON.parse> } = {
     APPBOOT: { app: { words: {}, brand: {}, ...(defaultPlace != null ? { search: { defaultPlace } } : {}) } },
     O01: () => X,
     APP: { P: [] },
     O01SRC: { groups: () => [] },
+    listVal,
+    pdlBody,
     ...(lists ? { O01LISTS: lists } : {})
   };
   const ctx = vm.createContext({
@@ -51,42 +71,44 @@ function page({
     setTimeout,
     clearTimeout,
     addEventListener() {},
-    fetch: async (u, init) => {
+    fetch: async (_url, init) => {
       asked.push(JSON.parse(init.body));
       return { ok: true, json: async () => ({ total: null, unknown: true }) };
     }
   });
-  /* picker: the page's own place list (lists.ts) and the place picker with its names (li-places.ts, place-pick.ts), as the app loads them */
-  for (const f of [
-    ...(picker ? ["lists.ts", "li-places.ts", "place-pick.ts"] : []),
-    "words.ts",
-    "screen-searches-crit.ts",
-    "screen-searches.ts",
-    ...(wizard ? ["screen-newneed.ts"] : [])
-  ])
-    run(ctx, f);
+  for (const f of [...(picker ? ["lists.ts"] : []), "words.ts", ...(wizard ? ["screen-newneed.ts"] : [])]) run(ctx, f);
+  Object.assign(APPSEARCH, win.APPSEARCH);
+  setWindow({ O01LISTS: win.O01LISTS });
+  if (picker && !O01PK) {
+    Object.defineProperty(globalThis, "document", { value: { addEventListener() {} }, configurable: true });
+    Object.defineProperty(globalThis, "addEventListener", { value() {}, configurable: true });
+    places();
+    picks();
+  }
   return win;
 }
+beforeEach(() => void page());
 const cr = (id, inc, exc: string[] = []) => ({ id, inc, exc, range: null });
 const crit = (o = {}) => Object.entries(o).map(([id, inc]) => cr(id, inc));
 /* the request body as it goes to the server: serialized */
-const sent = (w, S) => JSON.stringify(w.O01PDL.bodyOf(S));
-const placesOf = (w, S) => {
-  const b = JSON.parse(sent(w, S)).criteria;
+const sent = S => JSON.stringify(pdlBody(S));
+const placesOf = S => {
+  const b = JSON.parse(sent(S)).criteria;
   return { locations: b.locations, loc: b.fields.loc ?? null };
 };
-const K = { esc: s => String(s).replace(/</g, "&lt;"), ic: n => `<i data-ic="${n}"></i>` };
-const X0 = { groups: [] };
-const chipOf = (w, S) =>
-  (w.O01SRL.line(K, X0, S, {}).match(/data-cl="loc"[^>]*>[^]*?([^<>]+) <small class="o01sk-dflt">default/) || [])[1] ??
-  null;
+const chipOf = S => dfltPlace(S)?.place ?? null;
+const said = list => list.map(n => n.text).join("\n");
+
+test("the criteria draw their default place from the same decision as the request", () => {
+  assert.match(readFileSync(path.join(HERE, "searches/criteria.tsx"), "utf8"), /dfltPlace\(S\)/);
+});
 
 test("no place set, no need place and no default place: the request sends no location in either form (it looks everywhere), and no chip", () => {
   const w = page(),
     S = { crit: crit({ titles: ["Planner"] }) };
   assert.equal(w.APPSEARCH.defaultPlace, "");
   assert.equal(
-    sent(w, S),
+    sent(S),
     JSON.stringify({
       criteria: {
         titles: ["Planner"],
@@ -101,12 +123,9 @@ test("no place set, no need place and no default place: the request sends no loc
       }
     })
   );
-  assert.deepEqual(
-    placesOf(page({ needs: [{ need: "Invented need" }], searches: [{ need: 0 }] }), { ...S, at: 0 }),
-    { locations: [], loc: null },
-    "a need with no place adds none"
-  );
-  assert.equal(chipOf(w, S), null);
+  page({ needs: [{ need: "Invented need" }], searches: [{ need: 0 }] });
+  assert.deepEqual(placesOf({ ...S, at: 0 }), { locations: [], loc: null }, "a need with no place adds none");
+  assert.equal(chipOf(S), null);
 });
 
 test("the need's own place, else the settings' default place, in both forms of the request; the search's own place wins", () => {
@@ -116,70 +135,69 @@ test("the need's own place, else the settings' default place, in both forms of t
     S = o => ({ crit: crit({ titles: ["Planner"] }), ...o });
   assert.equal(w.APPSEARCH.defaultPlace, "Portugal");
   assert.deepEqual(
-    placesOf(w, S({ at: 0 })),
+    placesOf(S({ at: 0 })),
     { locations: ["Ghent"], loc: { inc: ["Ghent"], exc: [], range: null } },
     "the need's place"
   );
   assert.deepEqual(
-    placesOf(w, S({ at: 1 })),
+    placesOf(S({ at: 1 })),
     { locations: ["Portugal"], loc: { inc: ["Portugal"], exc: [], range: null } },
     "a need with no place: the settings' default"
   );
   assert.deepEqual(
-    placesOf(w, S({})),
+    placesOf(S({})),
     { locations: ["Portugal"], loc: { inc: ["Portugal"], exc: [], range: null } },
     "a search of no need: the settings' default"
   );
   assert.deepEqual(
-    placesOf(w, { crit: crit({ titles: ["Planner"], loc: ["Lisbon"] }), at: 0 }),
+    placesOf({ crit: crit({ titles: ["Planner"], loc: ["Lisbon"] }), at: 0 }),
     { locations: ["Lisbon"], loc: { inc: ["Lisbon"], exc: [], range: null } },
     "the search's own place"
   );
-  assert.deepEqual([chipOf(w, S({ at: 0 })), chipOf(w, S({}))], ["Ghent", "Portugal"]);
+  assert.deepEqual([chipOf(S({ at: 0 })), chipOf(S({}))], ["Ghent", "Portugal"]);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(w.O01PDL.body(crit({ titles: ["Planner"] }), null, 0))).criteria.locations,
+    JSON.parse(JSON.stringify(pdlBody({ crit: part(crit({ titles: ["Planner"] })), kg: null, at: 0 }))).criteria
+      .locations,
     ["Ghent"],
     "a new need's first run: the need's place"
   );
 });
 
 test("'Search everywhere': no location in either form of the request and no chip, a need's place and a default place set or not", () => {
-  const w = page({
+  page({
     defaultPlace: "Portugal",
     needs: [{ need: "Invented planner", place: "Ghent" }],
     searches: [{ need: 0 }]
   });
   const S = { crit: crit({ titles: ["Planner"] }), at: 0, noPlace: true };
-  assert.deepEqual(placesOf(w, S), { locations: [], loc: null });
-  assert.doesNotMatch(sent(w, S), /Ghent|Portugal/);
-  assert.equal(chipOf(w, S), null);
+  assert.deepEqual(placesOf(S), { locations: [], loc: null });
+  assert.doesNotMatch(sent(S), /Ghent|Portugal/);
+  assert.equal(chipOf(S), null);
 });
 
 test("one decision for the list, the field and the chip: a place left out keeps the default; a place named but not on the list adds none", () => {
-  const w = page({ defaultPlace: "Portugal" });
+  page({ defaultPlace: "Portugal" });
   const out = { crit: [cr("titles", ["Planner"]), cr("loc", [], ["Ghent"])] };
   assert.deepEqual(
-    placesOf(w, out),
+    placesOf(out),
     { locations: ["Portugal"], loc: { inc: ["Portugal"], exc: ["Ghent"], range: null } },
     "Portugal, less Ghent"
   );
-  assert.equal(chipOf(w, out), "Portugal", "the chip says what the request asks");
-  const listed = page({
+  assert.equal(chipOf(out), "Portugal", "the chip says what the request asks");
+  page({
     defaultPlace: "Portugal",
     lists: { loc: { values: [{ v: "Belgium" }] }, lang: { values: [] } }
   });
   const named = { crit: crit({ titles: ["Planner"], loc: ["Invented Town"] }) };
   assert.deepEqual(
-    placesOf(listed, named),
+    placesOf(named),
     { locations: [], loc: null },
     "the recruiter named a place: no default comes in its stead"
   );
-  assert.equal(chipOf(listed, named), null);
+  assert.equal(chipOf(named), null);
 });
 
 test("a run whose connector answers its checks: the lines say what each check left out, and a run that kept nobody says why", () => {
-  const w = page(),
-    R = w.O01RUNWHY;
   const answer = {
     source: "inv-search",
     progress: {
@@ -193,61 +211,59 @@ test("a run whose connector answers its checks: the lines say what each check le
     },
     notSearched: []
   };
-  const p = { ...answer.progress, ...R.run(answer) };
+  const p = { ...answer.progress, ...rnRun(answer) };
   assert.equal(p.src, "inv-search");
   assert.deepEqual(JSON.parse(JSON.stringify(p.lb)), answer.progress.leftOutBy);
-  const z = R.zero(p);
-  assert.equal(z.t, "zero");
+  const z = zeroOf(p);
+  assert.equal(z?.t, "zero");
   assert.equal(
-    R.text(z),
+    missText(part(z)),
     "No new person: the people search left out the people it found for your filters: Locations: Ghent (14 not met, 3 not shown on the profile); Years of experience, at least: 5 (6 not met)."
   );
-  const notes = R.notes(K, { at: 0, runP: p });
+  const notes = said(runNotes(part({ at: 0, runP: p })));
   assert.match(notes, /At least 17 left out by your filters/);
   assert.match(notes, /Locations: Ghent \(14 not met, 3 not shown on the profile\)/);
   assert.doesNotMatch(notes, /keywords and languages/, "the words of one connector's own checks are not another's");
   /* a connector that answers none of them: nothing changes (the screens as before) */
-  assert.deepEqual(JSON.parse(JSON.stringify(R.run({ source: "inv-other", progress: { taken: 0, done: true } }))), {});
-  assert.equal(R.zero({ taken: 0, done: true }), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(rnRun({ source: "inv-other", progress: { taken: 0, done: true } }))), {});
+  assert.equal(zeroOf({ taken: 0, done: true }), null);
 });
 
 test("a connector that answers its checks' lines alone, with no filtered count: the lines and the sentence still say them", () => {
-  const w = page(),
-    R = w.O01RUNWHY;
   const p = {
     taken: 0,
     done: true,
-    ...R.run({
+    ...rnRun({
       source: "inv-search",
       progress: { taken: 0, done: true, leftOutBy: [{ label: "Schools: invented", notMet: 4, notShown: 2 }] }
     })
   };
   assert.equal(p.src, "inv-search");
   assert.equal(
-    R.text(R.zero(p)),
+    missText(part(zeroOf(p))),
     "No new person: the people search left out the people it found for your filters: Schools: invented (4 not met, 2 not shown on the profile)."
   );
-  assert.match(R.notes(K, { at: 0, runP: p }), /Schools: invented \(4 not met, 2 not shown on the profile\)/);
+  assert.match(said(runNotes(part({ at: 0, runP: p }))), /Schools: invented \(4 not met, 2 not shown on the profile\)/);
 });
 
 test("no connector's own words: a count with no reported checks is 'your filters', whichever connector answered it", () => {
-  const w = page(),
-    R = w.O01RUNWHY;
   for (const source of ["renidly", "inv-search"]) {
-    const p = { taken: 0, done: true, ...R.run({ source, progress: { taken: 0, done: true, filtered: 5 } }) };
-    assert.equal(R.text(R.zero(p)), "No new person: the 5 people this run read were left out by your filters.", source);
-    assert.match(R.notes(K, { at: 0, runP: p }), /5 left out by your filters/, source);
-    assert.match(
-      R.strip(K, { critOK: () => false }, { at: 0, runP: p }),
-      /data-o01sk-c="filtered" data-tip="Left out by your filters"/,
+    const p = { taken: 0, done: true, ...rnRun({ source, progress: { taken: 0, done: true, filtered: 5 } }) };
+    assert.equal(
+      missText(part(zeroOf(p))),
+      "No new person: the 5 people this run read were left out by your filters.",
+      source
+    );
+    assert.match(said(runNotes(part({ at: 0, runP: p }))), /5 left out by your filters/, source);
+    assert.equal(
+      counters(part({ at: 0, runP: p })).find(n => n.k === "filtered")?.tip,
+      "Left out by your filters",
       source
     );
   }
 });
 
 test("a field asked only loosely is said so, never as 'not searched' or 'not used'", () => {
-  const w = page(),
-    R = w.O01RUNWHY;
   const ns = [
     {
       id: "lang",
@@ -261,19 +277,19 @@ test("a field asked only loosely is said so, never as 'not searched' or 'not use
   const p = {
     taken: 0,
     done: true,
-    ...R.run({ source: "inv-search", progress: { taken: 0, done: true, filtered: 0 }, notSearched: ns })
+    ...rnRun({ source: "inv-search", progress: { taken: 0, done: true, filtered: 0 }, notSearched: ns })
   };
-  const notes = R.notes(K, { at: 0, runP: p });
+  const notes = said(runNotes(part({ at: 0, runP: p })));
   assert.match(
     notes,
     /Asked loosely: Spoken languages \(Dutch, French\)\. Why: any of these is asked in the text, not as a strict filter/
   );
   assert.match(notes, /Not searched: Postal code \(9000 Ghent\)\. Why: the people search has no filter for it/);
   assert.deepEqual(
-    [R.words(ns, false), R.words(ns, true)],
+    [nsWords(ns, false), nsWords(ns, true)],
     [["Postal code (9000 Ghent)"], ["Spoken languages (Dutch, French)"]]
   );
-  const used = R.used(K, { crit: [], notSearched: R.words(ns, false), loose: R.words(ns, true) });
+  const used = said(notUsed(part({ crit: [], notSearched: nsWords(ns, false), loose: nsWords(ns, true) })));
   assert.match(used, /Not used by this search: Postal code \(9000 Ghent\)\./);
   assert.match(used, /Asked loosely, not as a filter: Spoken languages \(Dutch, French\)\./);
 });
@@ -294,33 +310,14 @@ test("a new need's count and its first run ask the same request, the default pla
   }
 });
 
-test("one page's answer keeps its checks' lines, a page with nobody too, and says why it holds nobody", () => {
-  const w = page(),
-    R = w.O01RUNWHY,
-    lines = [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }];
-  const empty: { pdlMiss?: unknown } = {};
-  assert.equal(R.page(empty, { source: "inv-search", people: [], filtered: 5, leftOutBy: lines }, 0), true);
-  assert.equal(
-    R.text(empty.pdlMiss),
-    "No new person: the people search left out the people it found for your filters: Locations: Ghent (4 not met, 1 not shown on the profile)."
-  );
-  const full: { runP?: unknown } = {};
-  R.page(full, { source: "inv-search", people: [{}, {}], filtered: 5, leftOutBy: lines }, 2);
-  assert.match(R.notes(K, { at: 0, runP: full.runP }), /Locations: Ghent \(4 not met, 1 not shown on the profile\)/);
-  assert.equal("pdlMiss" in full, false, "people on the page: no 'nobody' sentence");
-  assert.equal(R.page({}, { source: "inv-other", people: [] }, 0), false, "an answer with no checks changes nothing");
-});
-
 test("no claim that people already in the search are not paid again: no connector says so", () => {
-  const w = page(),
-    R = w.O01RUNWHY;
   const p = {
     taken: 0,
     done: true,
-    ...R.run({ source: "inv-search", progress: { taken: 0, done: true, filtered: 0, read: 10, excluded: 4 } })
+    ...rnRun({ source: "inv-search", progress: { taken: 0, done: true, filtered: 0, read: 10, excluded: 4 } })
   };
-  const notes = R.notes(K, { at: 0, runP: p }),
-    strip = R.strip(K, { critOK: () => false }, { at: 0, runP: p });
+  const notes = said(runNotes(part({ at: 0, runP: p }))),
+    strip = said(counters(part({ at: 0, runP: p })));
   assert.match(notes, /4 already in this search/);
   assert.match(strip, /4 already here/);
   assert.doesNotMatch(notes + strip, /paid/);
@@ -333,34 +330,34 @@ test("the default place goes to the people search as a typed place does, a value
       { need: "Invented planner", place: "Invented Town" }
     ],
     searches = [{ need: 0 }, { need: 1 }];
-  const w = page({ lists, needs, searches }),
-    S = at => ({ crit: crit({ titles: ["Planner"] }), at });
+  page({ lists, needs, searches });
+  const S = at => ({ crit: crit({ titles: ["Planner"] }), at });
   assert.deepEqual(
-    placesOf(w, S(0)),
+    placesOf(S(0)),
     { locations: ["Lyon Area, France"], loc: { inc: ["Lyon Area, France"], exc: [], range: null } },
     "the list's own value, in both forms"
   );
-  assert.equal(chipOf(w, S(0)), "Lyon Area, France");
+  assert.equal(chipOf(S(0)), "Lyon Area, France");
   assert.deepEqual(
-    JSON.parse(JSON.stringify(w.O01PDL.body(crit({ titles: ["Planner"] }), null, undefined, "Lyon"))).criteria
-      .locations,
+    JSON.parse(JSON.stringify(pdlBody({ crit: part(crit({ titles: ["Planner"] })), kg: null, needPlace: "Lyon" })))
+      .criteria.locations,
     ["Lyon Area, France"],
     "a new need's place too"
   );
-  assert.deepEqual(placesOf(w, S(1)), { locations: [], loc: null }, "not on the list: no place is sent");
-  assert.equal(chipOf(w, S(1)), null);
-  assert.match(w.O01RUNWHY.used(K, S(1)), /Not used by this search: Invented Town \(the need's place\)\./);
+  assert.deepEqual(placesOf(S(1)), { locations: [], loc: null }, "not on the list: no place is sent");
+  assert.equal(chipOf(S(1)), null);
+  assert.match(said(notUsed(part(S(1)))), /Not used by this search: Invented Town \(the need's place\)\./);
 });
 
 test("a town the list does not hold goes under the picker's name for it, written alone or with its country; the list's own value first", () => {
-  const w = page({ picker: true, needs: [{ need: "Invented planner", place: "Ghent" }], searches: [{ need: 0 }] }),
-    sent = (v: string) => placesOf(w, { crit: crit({ titles: ["Planner"], loc: [v] }) }).locations;
+  page({ picker: true, needs: [{ need: "Invented planner", place: "Ghent" }], searches: [{ need: 0 }] });
+  const sent = (v: string) => placesOf({ crit: crit({ titles: ["Planner"], loc: [v] }) }).locations;
   assert.deepEqual(sent("Ghent"), ["Ghent, Flemish Region"]);
   assert.deepEqual(sent("ghent, Belgium"), ["Ghent, Flemish Region"]);
   assert.deepEqual(sent("Antwerp"), ["Antwerp Area, Belgium"]);
   assert.deepEqual(sent("Invented Town"), []);
   assert.deepEqual(
-    placesOf(w, { crit: crit({ titles: ["Planner"] }), at: 0 }).locations,
+    placesOf({ crit: crit({ titles: ["Planner"] }), at: 0 }).locations,
     ["Ghent, Flemish Region"],
     "a need's own place"
   );
@@ -372,18 +369,18 @@ test("a place the picker offered is used as written, whatever the page's own pla
     at = "Leuven, Flemish Region",
     S = { crit: crit({ titles: ["Planner"], loc: [at] }) };
   assert.ok(
-    w.O01PK.suggest("Leuven").some(s => s.name === at),
+    O01PK.suggest("Leuven").some(s => s.name === at),
     "the picker offers it"
   );
   assert.ok(!w.O01LISTS.loc.values.some(o => o.v === at), "the page's own place list does not hold it");
   assert.deepEqual(
-    placesOf(w, S),
+    placesOf(S),
     { locations: [at], loc: { inc: [at], exc: [], range: null } },
     "the Searches screen sends it, in both forms"
   );
-  assert.doesNotMatch(w.O01RUNWHY.used(K, S), /Not used by this search/);
+  assert.doesNotMatch(said(notUsed(part(S))), /Not used by this search/);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(w.O01LISTOUT(S.crit))),
+    JSON.parse(JSON.stringify(listOut(part(S.crit)))),
     [],
     "New search's confirm view names nothing as not searched"
   );
@@ -405,9 +402,9 @@ test("a place the picker offered is used as written, whatever the page's own pla
   assert.deepEqual(asked[0].criteria.locations, [at]);
   const T = { crit: crit({ titles: ["Planner"], loc: ["Invented Town"] }) };
   assert.deepEqual(
-    placesOf(w, T),
+    placesOf(T),
     { locations: [], loc: null },
     "a typed place neither the list nor the picker holds is still left out"
   );
-  assert.match(w.O01RUNWHY.used(K, T), /Not used by this search: Invented Town\./);
+  assert.match(said(notUsed(part(T))), /Not used by this search: Invented Town\./);
 });
