@@ -3,6 +3,7 @@ import type { App, SearchRec } from "../../../../src/screen-types.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { data, nf, pl } from "./base.ts";
 import { listOut, dfltPlace } from "./body.ts";
+import { best } from "./own.ts";
 import { RD } from "./reads.ts";
 import { RNFULL, lbText, missOf, rnOf } from "./why.ts";
 
@@ -148,10 +149,13 @@ export function source(K: App, S: SearchRec, real: boolean): { text: string; tip
   if (S.src === "Moonshine") return { text: `${S.people.length} of ${K.P.length} people in ${APPBRAND.name} match` };
   if (real && crm)
     return {
-      text: X.crm.available
-        ? `CRM, ${S.btotal || 0} found${S.bq ? ` for "${S.bq}"` : ""}`
-        : `The CRM did not answer${X.crm.reason ? `: ${X.crm.reason}` : ""}`
+      text:
+        X.crm.available || best(K, S)
+          ? `CRM, ${S.btotal || 0} found${S.bq ? ` for "${S.bq}"` : ""}`
+          : `The CRM did not answer${X.crm.reason ? `: ${X.crm.reason}` : ""}`
     };
+  /* a real list says it above its rows */
+  if (real) return { text: "" };
   return { text: `Needs a connected ${crm ? "CRM" : APPSERVICE.searchName} account`, sample: !real };
 }
 

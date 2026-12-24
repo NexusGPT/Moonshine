@@ -1,4 +1,5 @@
 import type { App } from "../../../../src/screen-types.ts";
+import { closed } from "../search-asked.ts";
 import { R, again, clock, shown, still } from "./base.ts";
 import { put } from "./keep.ts";
 import { model } from "./model.ts";
@@ -18,6 +19,11 @@ export function startRun(K: App, i: number, read?: number) {
   const M = model(K),
     S = M.L[i];
   stopTimer();
+  if (closed(S)) {
+    /* askPDL asks for a run that was started here only */
+    R.run = null;
+    return;
+  }
   R.run = { s: i, read: read || 0, tot: S.k === "e" ? 7 : Math.max(1, S.people.length) };
   if (S.k === "e") {
     S.people = M.top.slice(0, R.run.tot);

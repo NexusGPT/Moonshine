@@ -21,6 +21,8 @@ import { loadState } from "../../../seed/index.ts";
 import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.ts";
 import { startWriteMessageDouble } from "./_write-message-double.ts";
 import { StepError, promptText } from "../../../../ai/step.ts";
+import { loadSettings } from "../../../../settings/load.ts";
+import { currentConnectors } from "../../../../connectors/registry.ts";
 import { useStepRunner } from "../write-step.ts";
 import { readOutreach } from "../read-outreach.ts";
 import { readOutreachSend } from "../read-outreach-send.ts";
@@ -538,5 +540,40 @@ describe("api-outreach", () => {
       body: { draftIds: ["draft-matheo"], sendMode: "dry run", confirm: confirm() }
     });
     assert.equal(again.status, 409, "a sent draft is not sent twice");
+  });
+
+  it("a sample draft refuses the whole send while real sending is on, and stays a dry run while it is off", async () => {
+    const ids = ["draft-matheo", "draft-ines"];
+    await db.query("update message_draft set sample = (id = 'draft-ines') where id = any($1::text[])", [ids]);
+    assert.equal((await call("POST", "/api/actions/approve-message-draft", { body: { draftIds: ids } })).status, 200);
+    const connector = (await currentConnectors(loadSettings())).messaging.connector;
+    const own = { send: connector.send, live: connector.live };
+    let live = true;
+    const sends: string[] = [];
+    connector.live = async () => ({ live });
+    connector.send = async input => {
+      sends.push(input.to);
+      return { id: `msg-invented-${sends.length}`, state: live ? "sent" : "dry-run" };
+    };
+    const send = () =>
+      call("POST", "/api/actions/send-message", {
+        body: { draftIds: ids, sendMode: "dry run", confirm: confirm() }
+      });
+    try {
+      const refused = await send();
+      assert.equal(sends.length, 0, "a draft left while one of them is a sample");
+      assert.equal(refused.status, 422, JSON.stringify(refused.body));
+      assert.equal(refused.body.error.code, "refused");
+      const { firstName, lastName } = await one("select first_name, last_name from person where id = $1", [P.ines]);
+      assert.ok(refused.body.error.message.startsWith(`${firstName} ${lastName}: `), refused.body.error.message);
+      assert.match(refused.body.error.message, /sample text/);
+      assert.equal(await count("select count(*) as n from message_draft where status = 'sent'"), 0);
+      live = false;
+      const rehearsed = await send();
+      assert.equal(rehearsed.status, 200, JSON.stringify(rehearsed.body));
+      assert.equal(sends.length, 2);
+    } finally {
+      Object.assign(connector, own);
+    }
   });
 });

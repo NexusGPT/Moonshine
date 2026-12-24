@@ -158,7 +158,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       e => ({ output: String(e?.message ?? e) })
     );
     expect(`${refused.output ?? ""}`, msg).toMatch(/colour/);
-    st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
+    st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml"), seed: true });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
     st.db = plantFor(st.started.databaseUrl);
   });
@@ -208,6 +208,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
         { message: msg }
       )
       .toBe(true);
+    // the sample agency the copy was started with: its ten people
+    const people = (
+      await dbOf().sql("select jsonb_array_length(value->'d'->'people') as n from app_state where key = 'data'")
+    )[0];
+    expect(people?.n, "J5: expected: the sample agency is there").toBe(10);
   });
 
   await step("J5#6", async () => {

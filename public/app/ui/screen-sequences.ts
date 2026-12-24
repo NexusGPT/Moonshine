@@ -7,6 +7,8 @@ import type { Step } from "./sequences/ready.ts";
 import type { Run, Runs, Seq, SeqDoc, Where } from "./sequences/types.ts";
 import { AppStore } from "./store.ts";
 import { APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
+import { asTemplate, draftOf, noAi } from "./ai-draft.ts";
+import { notReady } from "./not-connected.ts";
 import { O01CLOCK, O01X } from "./data.ts";
 import { O01REASON } from "./reason.ts";
 import { O01CONN } from "./screen-connections.ts";
@@ -186,7 +188,7 @@ function model() {
     asking: boolean;
     /** what the last test of the preview said */
     tested: string;
-    ai: { step: Step; busy?: boolean; note?: string; sample?: boolean } | null;
+    ai: { step: Step; busy?: boolean; note?: string; none?: boolean } | null;
     K: App | null;
   };
   const Q: State = {
@@ -312,7 +314,7 @@ function model() {
   /** where a person stands in a sequence, from their own run */
   function where(K: App, s: Seq, p: Person): Where {
     const R = runOf(K, s, p),
-      plan0 = nextStep(s, R, APPSENDING.zone, new Date(), dueDay()),
+      plan0 = notReady("messaging") ? null : nextStep(s, R, APPSENDING.zone, new Date(), dueDay()),
       next = plan0 ? goesAt(plan0.day) : "",
       done = Object.keys(R?.steps ?? {}).length,
       w: Where =
@@ -384,7 +386,7 @@ function model() {
       })
       .sort((a, b) => a.i - b.i || String(a.r.at).localeCompare(String(b.r.at)));
   };
-  /* ---------- Write with AI: POST ai/write-message; on failure the text stays, with a note ---------- */
+  /* ---------- Write with AI: POST ai/write-message; the step changes only on a real answer (ai-draft.ts) ---------- */
   type UiDoc = { lang: { [key: string]: string } };
   let UI: UiDoc | null = null;
   const ui = () => {
@@ -402,44 +404,42 @@ function model() {
     const s = openSeq(),
       i = Q.step,
       x = s.steps[i],
-      p = readers(K, s)[0],
+      p = readers(K, s).at(0),
       n = needOf(K, s),
-      company = (pos(p).company || "").trim(),
+      v = valuesFor(K, s, p),
       c = CH[x.ch];
+    if (noAi()) return set(K, { ai: { step: x, none: true } });
     set(K, { ai: { step: x, busy: true } });
-    try {
-      const body: import("../../../src/screen-types.ts").WriteMessageBody = {
-        person: {
-          name: p.short,
-          first: K.first(p),
-          current: p.current || "",
-          title: pos(p).title || "",
-          company: pos(p).company || "",
-          city: K.city(p)
-        },
-        need: { title: n ? n.need : "consultant", client: n ? n.client : "" },
-        step: { channel: c.l, intent: i ? `follow-up, step ${i + 1}` : "first contact" },
-        tone: "short, warm, professional",
-        language: draftLang(s, i)
-      };
-      const r = await AppStore.ai("write-message", body);
-      if (typeof r?.text !== "string" || !r.text.trim()) throw new Error("no text");
+    const body: import("../../../src/screen-types.ts").WriteMessageBody = {
+      person: {
+        name: p?.short,
+        first: v.first,
+        current: p?.current || "",
+        title: (p && pos(p).title) || "",
+        company: v.company,
+        city: p ? K.city(p) : ""
+      },
+      need: { title: n ? n.need : "consultant", client: n ? n.client : "" },
+      step: { channel: c.l, intent: i ? `follow-up, step ${i + 1}` : "first contact" },
+      tone: "short, warm, professional",
+      language: draftLang(s, i)
+    };
+    const r = draftOf(await AppStore.ai("write-message", body).catch((e: unknown) => e));
+    if ("none" in r)
+      Q.ai = { step: x, note: r.none === "unread" ? "AI not reached. Try again." : "", none: r.none === "no-ai" };
+    else {
       /* the answer is written for one person: their name and company become the variables again */
-      const general = (t: string) => {
-        let v = String(t);
-        if (K.first(p)) v = v.split(K.first(p)).join("{first}");
-        return company ? v.split(company).join("{company}") : v;
-      };
-      Object.assign(x, { b: general(r.text).slice(0, c.max || 5000), ok: false, ai: true });
-      if (c.subj && r.subject) x.subj = general(r.subject);
-      Q.ai = { step: x, sample: r.sample === true };
+      Object.assign(x, { b: asTemplate(r.text, v).slice(0, c.max || 5000), ok: false, ai: true });
+      if (c.subj && r.subject) x.subj = asTemplate(r.subject, v);
+      Q.ai = { step: x };
       save();
-      K.toast("Written by AI. Check it: every send stays a dry run");
-    } catch {
-      Q.ai = { step: x, note: "AI not reached: sample shown" };
+      K.toast(`Written by AI. Check it${dryRuns() ? ": every send stays a dry run" : ""}`);
     }
     if (document.body.dataset.cur === VIEW) K.redraw();
   }
+  document.addEventListener("app:connected", e => {
+    if (Q.ai?.none && "detail" in e && e.detail === "ai-steps") Q.ai = null;
+  });
 
   /* ---------- a new sequence ---------- */
   /** the open needs a sequence can be for; a need that closed since is no longer the pick */
@@ -622,6 +622,8 @@ function model() {
     },
     pause(K: App) {
       const s = openSeq();
+      /* asked again here: a button drawn before the messaging was taken away starts nothing either */
+      if (s.state === "paused" && notReady("messaging")) return;
       s.state = s.state === "paused" ? "active" : "paused";
       save();
       K.toast(
@@ -687,6 +689,7 @@ function model() {
     setText: (K: App, b: string) =>
       change(K, x => {
         x.b = b;
+        if (Q.ai?.none) Q.ai = null;
       }),
     setSubject: (K: App, subj: string) =>
       change(K, x => {
@@ -722,6 +725,7 @@ function model() {
       set(K, { who: ((Q.who % n) + by + n) % n, tested: "" });
     },
     test(K: App) {
+      if (notReady("messaging")) return;
       const { ch } = openStep(),
         at = O01CLOCK.todayIn(10),
         { tests } = Q.D;
@@ -751,6 +755,7 @@ function model() {
     },
     /** adds the ticked people and starts the sequence; the open needs they are not in yet first ask why each person fits */
     async addPeople(K: App) {
+      if (notReady("messaging")) return;
       const s = openSeq(),
         ps = [...Q.add].flatMap(i => K.P[i] ?? []);
       set(K, { asking: true });

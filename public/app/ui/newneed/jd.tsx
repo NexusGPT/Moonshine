@@ -11,8 +11,10 @@ import type { Needs } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { SaidLine } from "../missing.tsx";
+import { nothingConnected } from "../not-connected.ts";
 import { APPBRAND } from "../words.ts";
-import { READY, pickReady, reading, swapSpare, takeFile, type } from "./copy.ts";
+import { READY, noCrm, pickReady, reading, swapSpare, takeFile, type } from "./copy.ts";
 import type { StepOf } from "./newneed.tsx";
 import { FindRequest, Line, RequestText, Requests } from "./parts.tsx";
 import { clearText, read } from "./read.ts";
@@ -81,13 +83,7 @@ const Ready = ({ X }: { X: Needs }) => (
       onChange={id => pickReady(X, id)}
     >
       {READY.map(r => (
-        <RadioListItem
-          key={r.id}
-          value={r.id}
-          label={r.title}
-          description={`Used for ${r.used} needs`}
-          data-s-tpl={r.id}
-        />
+        <RadioListItem key={r.id} value={r.id} label={r.title} data-s-tpl={r.id} />
       ))}
     </RadioList>
   </div>
@@ -125,7 +121,7 @@ function Source({ K, X }: StepOf) {
     return (
       <>
         {X.real && S.reqObj && S.reqNoText && !reading.busy && !reading.err && !S.jd.trim() ? <NoText /> : null}
-        {X.real ? <FindRequest /> : null}
+        {X.real && !noCrm() ? <FindRequest /> : null}
         <Requests K={K} X={X} />
         <RequestText X={X} />
       </>
@@ -180,7 +176,8 @@ const Said = () => {
   return <span data-s-said="">{S.aiSample ? "Review the text in Criteria" : "Job description read"}</span>;
 };
 function Found({ X, light }: { X: Needs; light: (field: string) => void }) {
-  const text = S.jd.trim();
+  const text = S.jd.trim(),
+    noAi = X.real ? nothingConnected("ai-steps") : null;
   /* found or not, never a value: a reading by the AI decides the fields it covers */
   const all = found(X, S.jd).map(f => ({ ...f, has: S.fpres?.[f.id] ?? f.values.length > 0 })),
     missing = all.filter(f => !f.has && f.add);
@@ -198,17 +195,20 @@ function Found({ X, light }: { X: Needs; light: (field: string) => void }) {
           Nothing to read yet. Paste or upload the job description: {APPBRAND.name} marks here what it finds in it.
         </p>
       )}
+      <SaidLine said={noAi} />
       <div className="nn-row">
-        <Button
-          size="sm"
-          variant="secondary"
-          label={S.reading ? "Reading the text" : "Read the text"}
-          icon={<Icon name="sparkles" />}
-          isLoading={S.reading}
-          isDisabled={!text}
-          data-s-read=""
-          onClick={() => read()}
-        />
+        {noAi ? null : (
+          <Button
+            size="sm"
+            variant="secondary"
+            label={S.reading ? "Reading the text" : "Read the text"}
+            icon={<Icon name="sparkles" />}
+            isLoading={S.reading}
+            isDisabled={!text}
+            data-s-read=""
+            onClick={() => read()}
+          />
+        )}
         <Said />
       </div>
       {S.ai === "ok" && S.aiSample ? <Html html={AiSampleLine.html(true)} className="nn-sample" /> : null}

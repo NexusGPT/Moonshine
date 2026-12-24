@@ -1,9 +1,11 @@
 /* A search of the CRM by its words: a page of at most 50 people, then each one read in full behind the list, ten at a time (two CRM
    calls each). Nothing is written to the CRM. */
 import type { App, CrmLine, Person, SearchRec } from "../../../../src/screen-types.ts";
+import { closed } from "../search-asked.ts";
 import { R, again, clock, data, shown } from "./base.ts";
 import { put } from "./keep.ts";
 import { best, runBest } from "./own.ts";
+import { endState } from "./run.ts";
 
 const reads = new Set<string | number>(),
   queue: { K: App; S: SearchRec; id: string | number }[] = [];
@@ -50,12 +52,17 @@ export async function runWords(K: App, S: SearchRec, page = 1) {
   S.people = peopleOf(K, S.blines);
   S.found = S.people.length;
   S.pool = S.btotal;
-  put(K, S, ["blines", "btotal", "bpage", "bq", "bkind", "last", "found"]);
+  endState(S, "done");
+  put(K, S, ["blines", "btotal", "bpage", "bq", "bkind", "last", "found", "state"]);
   readAll(K, S);
   soon(K);
 }
 /** the search of the CRM, by the way it goes by */
-export const runCrm = (K: App, S: SearchRec) => (best(K, S) ? runBest(K, S) : runWords(K, S));
+export function runCrm(K: App, S: SearchRec) {
+  if (closed(S)) return;
+  if (best(K, S)) runBest(K, S);
+  else runWords(K, S);
+}
 
 export function readAll(K: App, S: SearchRec) {
   for (const { bo, bfull } of S.people)

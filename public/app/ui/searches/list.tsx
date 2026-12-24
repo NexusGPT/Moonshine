@@ -294,7 +294,7 @@ export function SearchList({ K }: { K: App }) {
             description={
               X.open
                 ? `Start one from New search: a sentence, a job description, Boolean, the ${APPSERVICE.searchName} fields or the CRM.`
-                : "Create a need from a CRM request, then start a search."
+                : "Create a need, then start a search."
             }
             actions={
               <>

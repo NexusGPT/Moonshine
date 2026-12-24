@@ -75,27 +75,27 @@ function Own() {
 
 const Count = ({ n }: { n: number }) => <span data-cx-n="">{n}</span>;
 
-function Group({ title, list, words }: { title: string; list: Card[]; words?: string }) {
+/** @param first only the first row is the next step: a page of black buttons has no next step */
+function Group(props: { title: string; list: Card[]; words?: string; first?: boolean }) {
+  const { title, list, words, first } = props;
   if (!list.length && !words) return null;
   return (
     <section>
       <Title said={<Count n={list.length} />}>{title}</Title>
       {words ? <small>{words}</small> : null}
-      {list.map(c => (
-        <Row key={keyOf(c)} c={c} />
+      {list.map((c, i) => (
+        <Row key={keyOf(c)} c={c} quiet={first && i > 0} />
       ))}
     </section>
   );
 }
 
 const IS: { [state: string]: string } = {
-  "waits for its key": "is not connected",
-  "not connected": "is not connected",
   "failed": "failed its last test",
   "stopped": "stopped"
 };
 /** what matters now, in one line */
-function headline({ attention, sample }: ReturnType<typeof CONN.groups>) {
+function headline({ attention, never, sample }: ReturnType<typeof CONN.groups>) {
   const [a, b, ...more] = attention;
   if (N.tab === "team") return "Accounts of the team";
   if (!N.cards || (!OFFLINE && !ME.d && !ME.failed)) return "Reading your connections";
@@ -104,7 +104,7 @@ function headline({ attention, sample }: ReturnType<typeof CONN.groups>) {
     return `${nameOf(a)}${more.length ? "," : " and"} ${nameOf(b)}${more.length ? ` and ${more.length} more` : ""} need attention`;
   if (a) return `${nameOf(a)} ${IS[a.state] || "needs attention"}`;
   const own = CONN.own();
-  if (sample.length) return "Connect your own services";
+  if (sample.length || never.length) return "Connect your own services";
   return own && "does" in own && own.does
     ? `Connect your ${APPSERVICE.networkHead} account`
     : "Everything is connected";
@@ -118,6 +118,10 @@ const Connections: ScreenView = ({ K }) => {
   }, []);
   /* another service was connected: the page is read again once no window is open */
   useEffect(() => void readAgain());
+  /* the copy of a connected CRM is followed while the page is open */
+  useEffect(() => {
+    if (!OFFLINE && CONN.cards().some(CONN.canCopy)) CONN.COPY.follow();
+  });
   const list = CONN.groups(),
     team = N.tab === "team",
     last = (N.cards || []).reduce((a, c) => (c.testedAt && c.testedAt > a ? c.testedAt : a), "");
@@ -151,6 +155,7 @@ const Connections: ScreenView = ({ K }) => {
             {N.cards ? (
               <>
                 <Group title="Needs attention" list={list.attention} />
+                <Group title="Not connected" list={list.never} first />
                 <Group
                   title="Sample data"
                   list={list.sample}

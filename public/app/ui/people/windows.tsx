@@ -51,7 +51,7 @@ export function AddToNeed({ K }: { K: App }) {
           data-pp-noneed=""
           icon={<Icon name="briefcase" size={22} />}
           title="No open need yet"
-          description="Create one from a CRM request, then add people to it."
+          description="Create one, then add people to it."
         />
       </Window>
     );

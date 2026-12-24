@@ -65,10 +65,12 @@ type Offer = {
   network: string;
   service: string;
   signIn: () => unknown;
+  /** the screen it may be drawn over: Connections, or the one where messaging was connected */
+  over?: string;
 };
 /** Offers the person's own sign-in, once, when messaging was connected just now and their account is not. */
-export async function offerSignIn({ kit, me, network, service, signIn }: Offer) {
-  const free = () => document.querySelector(".scr.v-o01-connections") && !document.querySelector("[data-ck-veil]");
+export async function offerSignIn({ kit, me, network, service, signIn, over = ".scr.v-o01-connections" }: Offer) {
+  const free = () => document.querySelector(over) && !document.querySelector("[data-ck-veil]");
   if (!sessionStorage.getItem(NEXT) || !free()) return;
   const [d, ui] = await Promise.all([me(), kit()]);
   if (!free()) return;

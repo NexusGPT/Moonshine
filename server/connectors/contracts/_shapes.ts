@@ -49,8 +49,14 @@ export type ConnectorOf<C extends { functions: Record<string, FunctionSpec> }> =
   [K in keyof C["functions"] as C["functions"][K]["required"] extends true ? K : never]: Call<C["functions"][K]>;
 } & { [K in keyof C["functions"] as C["functions"][K]["required"] extends true ? never : K]?: Call<C["functions"][K]> };
 
+/** What the last test found, as a window reads it: the parts of connectTestOutput below, each only when it was said. */
+export type TestFacts = Pick<ConnectTestFailed, "code" | "missing" | "read" | "retryAfter" | "mark"> &
+  Pick<ConnectTestPassed, "testAccount"> & {
+    /** the box the server refused before any test ran */
+    field?: string;
+  };
 /** What a connector's own server functions answer its window: a state, a link, or the route's refusal. */
-export type WindowAnswer = {
+export type WindowAnswer = TestFacts & {
   state: string;
   reason?: string;
   /** whose account answered, after a test; null when the service answers and nobody is signed in there */
@@ -60,7 +66,8 @@ export type WindowAnswer = {
   to?: string;
   on?: boolean;
   locked?: boolean;
-  error?: { message?: string };
+  /** the refusal of the app's own server, which asked nobody: its code and its field stand above as well */
+  error?: { code?: string; message?: string; field?: string | null };
 };
 /** The Connect kit (public/app/_kit/connect-kit.js) as a window uses it. */
 export type WindowField = {
@@ -73,20 +80,54 @@ export type WindowField = {
   optional?: boolean;
   /** drawn on the line of the box before it */
   beside?: boolean;
+  /** the number of the step that fills it */
+  step?: number;
   help?: WindowHelp;
 };
 /** "Where do I find this?": what to do on the service's own page, and its address. With action, the words and a button to that
     page stand above the box, for what a person has to do first. */
 export type WindowHelp = { words: string; url?: string; action?: string };
+/** One act of a step. Its shape says the verb on screen; the copied text writes the verb out. */
+export type WindowAct =
+  /** a link to the service's own page, in a new tab */
+  | { open: string; url: string }
+  /** the names of its menus, in order */
+  | { go: string[] }
+  /** a button of the service */
+  | { press: string }
+  /** a box to tick in the service */
+  | { tick: string }
+  /** text to give to the service, exactly as it writes it. label: where it goes there. permission: a failed test can mark it */
+  | { copy: string; label?: string; permission?: true }
+  /** a few plain words */
+  | { say: string };
+export type WindowStep = {
+  /** the section's name on the service's page: in the copied text only */
+  section?: string;
+  acts: WindowAct[];
+};
+/** What a person does at the service, step by step. who: "For a ..."; whoElse is added to it in the copied text. */
+export type WindowSteps = { title: string; who: string; whoElse?: string; list: WindowStep[] };
 /** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
 export type WindowLogo = { box: string; paths?: string[][]; line?: string };
 export type WindowKit = {
-  frame: (given: { title: string; brand?: { colour?: string }; onClose?: () => void }) => {
+  frame: (given: {
+    title: string;
+    brand?: { colour?: string };
+    onClose?: () => void;
+    /** room for steps beside the boxes */
+    wide?: boolean;
+  }) => {
     el: HTMLElement;
     body: HTMLElement;
+    /** where the boxes, the button and the result go beside the steps; the body itself in a window that is not wide */
+    side: HTMLElement;
     close: () => void;
   };
-  keyBox: (given: { label: string; last4?: string; help?: WindowHelp }) => { el: HTMLElement; value: () => string };
+  keyBox: (given: { label: string; last4?: string; help?: WindowHelp; step?: number }) => {
+    el: HTMLElement;
+    value: () => string;
+  };
   fields: (
     list: WindowField[],
     given?: { last4?: string; fresh?: boolean }
@@ -97,6 +138,36 @@ export type WindowKit = {
     typed: () => boolean;
     missing: () => string | null;
   };
+  steps: (given: WindowSteps) => {
+    el: HTMLElement;
+    /** marks a step red, and one of its permissions or named acts; no argument clears every mark */
+    mark: (step?: number, item?: string) => void;
+    /** permissions read with success get the plain green check */
+    read: (permissions: string[]) => void;
+    /** the number of the step that holds this permission */
+    stepOf: (permission: string) => number | null;
+    text: () => string;
+  };
+  /** Where a test that failed shows, between the boxes and the button: one sentence with its icon, and what it marks. set draws
+      the answer of a test, or the state the window opens on; an answer that is no failure draws nothing. */
+  failed: (given: {
+    /** the service's name, for the sentence */
+    service: string;
+    steps?: ReturnType<WindowKit["steps"]>;
+    boxes: { el: HTMLElement };
+    /** what each mark of this connector points at: a box by its name, or a step and one of its acts; words replace the usual
+        sentence */
+    marks?: { [mark: string]: { box?: string; step?: number; item?: string; words?: string } };
+    /** said in place of "Missing: ..." when what is missing was missing at the last test already: a service that takes a
+        moment to give a permission says so here */
+    stillMissing?: string;
+  }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
+  /** The account that was reached, in place of the steps and the boxes, with "Copy now". again: puts back what the body held,
+      for "Use another key", which shows when the window opened on a service in use. */
+  connected: (
+    answer: Pick<WindowAnswer, "account" | "testAccount">,
+    given: { again: () => void }
+  ) => { el: HTMLElement; focus: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
   stateLine: (
@@ -104,7 +175,8 @@ export type WindowKit = {
     words?: string
   ) => { el: HTMLElement; set: (state: string, words?: string) => void; say: (words: string, good?: boolean) => void };
   cost: (text: string) => { el: HTMLElement };
-  pick: <O extends { label: string; logo: WindowLogo }>(
+  /** one tile per option, its logo or its first letter; an empty question when the title of the window asks it */
+  pick: <O extends { label: string; logo?: WindowLogo }>(
     question: string,
     options: O[],
     onPick: (o: O) => void
@@ -113,16 +185,55 @@ export type WindowKit = {
   row: (...els: HTMLElement[]) => { el: HTMLElement };
   good: (text: string) => { el: HTMLElement };
 };
+/** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
+export type KitTools = {
+  ctx: {
+    name: string;
+    brand?: { name?: string };
+    state?: { state?: string };
+    services?: { name: string; label: string; logo?: WindowLogo }[];
+    mayType?: boolean;
+    done?: (answer: { result: "connected"; next: "copy" }) => void;
+  };
+  el: <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    attrs?: { [name: string]: string } | null,
+    ...kids: (Node | string | null)[]
+  ) => HTMLElementTagNameMap[K];
+  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask") => Element;
+  logoOf: (logo: WindowLogo) => Element;
+  letter: (label: string) => Element;
+  action: WindowKit["action"];
+  /** the boxes on screen */
+  boxes: () => { name: string; input: HTMLInputElement }[];
+  last: {
+    failed: boolean;
+    trial: boolean;
+    /** a test of this window connected the service */
+    passed: boolean;
+    /** the seconds the service asked to wait */
+    wait: number;
+    /** the box the failure on screen marks, which has the focus */
+    box: HTMLInputElement | null;
+    /** takes the failure away; null in a window with no place for one */
+    clear: (() => void) | null;
+    /** writes the main button again */
+    label: () => void;
+  };
+};
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: { state?: string; last4?: string; reason?: string; account?: string };
+  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */
   mayType?: boolean;
   /** set up already, here or on the server: it can be tested as it is */
   kept?: boolean;
-  done: (answer: { result: "connected" } | { result: "closed" } | { result: "failed"; reason: string }) => void;
+  /** next: the page that opened the window starts the copy, and says there how it goes */
+  done: (
+    answer: { result: "connected"; next?: "copy" } | { result: "closed" } | { result: "failed"; reason: string }
+  ) => void;
 };
 /** The default export of a connector's connect-window.js. */
 export type Mount = (kit: WindowKit, ctx: WindowCtx) => { el: HTMLElement; body: HTMLElement; close: () => void };
@@ -158,13 +269,40 @@ export type Given = {
 };
 
 /* Every connector answers its Connect window's Test through connect.test({ key? }). account: whose account answered, in words the
-   Connections row shows ("Connected as noor@example.com"); never a key. */
+   Connections row shows ("Connected as noor@example.com"); never a key. testAccount: true when the service says it is one.
+   code: which failure it is, a word of errors.ts. refused with missing is a permission that was not given; refused without it is
+   a wrong key. Every part is optional: a connector that cannot tell says only its reason. */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();
-export const connectTestOutput = z.union([
-  z.object({ state: z.literal("connected"), account: z.string().min(1).max(120).nullable().optional() }).strict(),
-  z.object({ state: z.literal("failed"), reason: z.string().min(1) }).strict()
-]);
+const connectTestPassed = z
+  .object({
+    state: z.literal("connected"),
+    /* null: the service answers, and nobody is signed in there */
+    account: z.string().min(1).max(120).nullable().optional(),
+    testAccount: z.boolean().optional()
+  })
+  .strict();
+export const connectTestFailed = z
+  .object({
+    state: z.literal("failed"),
+    reason: z.string().min(1),
+    code: z.enum(["refused", "rate-limited", "unavailable", "invalid", "not-connected"]).optional(),
+    /** the permissions the service did not give, in its own names */
+    missing: z.array(z.string().min(1).max(80)).max(20).optional(),
+    /** the permissions that were read with success */
+    read: z.array(z.string().min(1).max(80)).max(20).optional(),
+    /** the seconds the service asks to wait */
+    retryAfter: z.number().int().min(1).max(86400).optional(),
+    /** the box or the step to mark, a name the connector's own window knows */
+    mark: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .optional()
+  })
+  .strict();
+export const connectTestOutput = z.union([connectTestPassed, connectTestFailed]);
 export type ConnectTestInput = z.infer<typeof connectTestInput>;
+type ConnectTestPassed = z.infer<typeof connectTestPassed>;
+export type ConnectTestFailed = z.infer<typeof connectTestFailed>;
 export type ConnectTestOutput = z.infer<typeof connectTestOutput>;
 
 export const position = z

@@ -41,7 +41,8 @@ function page({
   lists,
   wizard = false,
   asked = [],
-  picker = false
+  picker = false,
+  off = []
 }: {
   defaultPlace?: unknown;
   needs?: object[];
@@ -50,6 +51,7 @@ function page({
   wizard?: boolean;
   asked?: unknown[];
   picker?: boolean;
+  off?: string[];
 } = {}): { [global: string]: ReturnType<typeof JSON.parse> } {
   Object.assign(X, { needs, searches });
   const win: { [global: string]: ReturnType<typeof JSON.parse> } = {
@@ -59,6 +61,7 @@ function page({
     O01SRC: { groups: () => [] },
     listVal,
     pdlBody,
+    notReady: (kind: string) => off.includes(kind),
     ...(lists ? { O01LISTS: lists } : {})
   };
   const ctx = vm.createContext({

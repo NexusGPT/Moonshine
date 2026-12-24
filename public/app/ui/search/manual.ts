@@ -89,16 +89,16 @@ export function linesOf(g: SearchField): { parts: Lines; none?: boolean; foot: s
     list = g.list || [],
     chosen = (v: string) => g.inc.includes(v) || g.exc.includes(v);
   if (g.live) {
-    const sample = [...new Set([...(g.sug || []), ...g.inc])].filter(v => !nq || nrm(v).includes(nq)),
-      typed = q && !sample.some(v => nrm(v) === nq);
+    const near = [...new Set([...(g.sug || []), ...g.inc])].filter(v => !nq || nrm(v).includes(nq)),
+      typed = q && !near.some(v => nrm(v) === nq);
     return {
       parts: [
         ...(typed
           ? [{ lines: [{ v: q, typed: `Add “${q}”`, sub: `${APPSERVICE.searchCap} matches it as you type` }] }]
           : []),
-        ...(sample.length ? [{ head: "Sample suggestions", n: sample.length, lines: sample.map(v => ({ v })) }] : [])
+        ...(near.length ? [{ head: "Suggestions", n: near.length, lines: near.map(v => ({ v })) }] : [])
       ],
-      foot: `Sample. ${APPSERVICE.searchCap} suggests live`
+      foot: ""
     };
   }
   const groups = groupsOf(list),

@@ -1,14 +1,16 @@
-/* The HubSpot CRM connector (kind crm, docs/connectors/crm.md). It reads HubSpot's CRM API v3 at https://api.hubapi.com
-   with a private app access token (Authorization: Bearer <token>); it only reads.
-     contacts  -> people    GET /crm/v3/objects/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
-                            POST /crm/v3/objects/contacts/search { query, limit, after, properties }   (listPeople with a query)
-                            GET /crm/v3/objects/contacts/<id>?properties=&associations=notes
-     notes     -> history   POST /crm/v3/objects/notes/batch/read { properties, inputs: [{ id }] }
-     companies -> clients   GET /crm/v3/objects/companies?limit=&after=&properties=;  /crm/v3/objects/companies/<id>
-     deals     -> needs     GET /crm/v3/objects/deals?limit=&after=&properties=&associations=companies;  /crm/v3/objects/deals/<id>
-     owners    -> a need's owner   GET /crm/v3/owners/<ownerId>
-     pipelines -> a need's state   GET /crm/v3/pipelines/deals, then GET /crm/v3/pipelines/deals/<pipelineId>/stages
-                                   (once per connector): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
+/* The HubSpot CRM connector (kind crm, docs/connectors/crm.md). It reads HubSpot's CRM API at https://api.hubapi.com
+   with a key of the account (Authorization: Bearer <key>); it only reads. HubSpot dates its versions, and the date stands
+   after the family of an address: /crm/objects/<version>, /crm/owners/<version>, /crm/pipelines/<version>. Below, <v> is
+   VERSION, the one place it is written.
+     contacts  -> people    GET /crm/objects/<v>/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
+                            POST /crm/objects/<v>/contacts/search { query, limit, after, properties }   (listPeople with a query)
+                            GET /crm/objects/<v>/contacts/<id>?properties=&associations=notes
+     notes     -> history   POST /crm/objects/<v>/notes/batch/read { properties, inputs: [{ id }] }
+     companies -> clients   GET /crm/objects/<v>/companies?limit=&after=&properties=;  /crm/objects/<v>/companies/<id>
+     deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
+     owners    -> a need's owner   GET /crm/owners/<v>/<ownerId>
+     pipelines -> a need's state   GET /crm/pipelines/<v>/deals, then GET /crm/pipelines/<v>/deals/<pipelineId>/stages
+                                   (kept once read): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
    Every object and property name of HubSpot is in the table NAMES below; connector_settings.crm.hubspot overrides each
    one by its setting name (for example person_job_title: my_title_property).
 
@@ -20,9 +22,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { z } from "zod";
+import { z } from "zod";
 import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
+import type { ConnectTestFailed, ConnectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 
 /* the shape of its logo, from Simple Icons (CC0) */
 const LOGO =
@@ -31,6 +34,19 @@ const LOGO =
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const F = contract.functions;
 const BASE = "https://api.hubapi.com";
+const VERSION = "2026-09";
+const OBJECTS = `/crm/objects/${VERSION}`;
+const OWNERS = `/crm/owners/${VERSION}`;
+const DEAL_PIPELINES = `/crm/pipelines/${VERSION}/deals`;
+const ACCOUNT = `/account-info/${VERSION}/details`;
+/* The permissions a read may need, in HubSpot's own names. The notes of a contact are read with the contacts', the deal
+   pipelines with the deals'. */
+const SCOPE = {
+  contacts: "crm.objects.contacts.read",
+  companies: "crm.objects.companies.read",
+  deals: "crm.objects.deals.read",
+  owners: "crm.objects.owners.read"
+};
 const TIMEOUT_MS = 10000;
 
 /** What HubSpot answers: an object, a page of objects, an owner, a pipeline or a stage; each field is there only for some. */
@@ -130,7 +146,8 @@ export function isoTime(v: string | number | null | undefined) {
 }
 const isoDay = (v: string | number | null | undefined) => isoTime(v)?.slice(0, 10) ?? null;
 
-/* The stage ids of HubSpot's default deal pipeline that mean won and lost: used only when the pipelines read fails. */
+/* The stage ids of HubSpot's default deal pipeline that mean won and lost: used only when the pipelines could not be
+   read for another reason than a refusal. */
 export const FALLBACK_WON = "closedwon";
 export const FALLBACK_LOST = "closedlost";
 const BATCH_MAX = 100; /* an object batch read takes at most 100 inputs (using-object-apis.md, Limits) */
@@ -163,7 +180,8 @@ export function replyKey(method: string, route: string, { after, query, ids }: M
   return `${method} ${route}${q.length ? "?" + new URLSearchParams(q).toString() : ""}`;
 }
 
-/** A HubSpot reply's status -> the error code of the contract, or null for a 2xx. */
+/** A HubSpot reply's status -> the error code of the contract, or null for a 2xx. 401 is a wrong key and 403 a permission
+    that was not given: both are "refused", and refusalOf tells them apart with missing. */
 export function errorOf(status: number) {
   if (status >= 200 && status < 300) return null;
   if (status === 401 || status === 403) return "refused";
@@ -173,6 +191,42 @@ export function errorOf(status: number) {
   return "unavailable";
 }
 
+/** The error of a reply that is not a 2xx. A 403 names the permission of the read that asked: HubSpot's own error lists
+    every permission that would do, not the one that is missing. Of the body, only a category in capital words is kept. */
+function refusalOf(
+  code: NonNullable<ReturnType<typeof errorOf>>,
+  { status, body, scope, wait }: { status: number; body?: Hs | null; scope?: string; wait?: string | null }
+) {
+  const category = String(body?.category ?? body?.errorType ?? "");
+  const e = new ConnectorError(
+    code,
+    `HubSpot answered ${status}${/^[A-Z_]{1,40}$/.test(category) ? " " + category : ""}`
+  );
+  if (status === 403 && scope) e.missing = [scope];
+  const seconds = /^\d{1,5}$/.test(wait ?? "") ? Number(wait) : 0;
+  if ((code === "rate-limited" || code === "unavailable") && seconds >= 1 && seconds <= 86400) e.retryAfter = seconds;
+  return e;
+}
+
+/** What the connection test answers for a read that ended it. */
+function failureOf(e: unknown): ConnectTestFailed {
+  const code = codeOf(e);
+  if (code === "refused")
+    return { state: "failed", code, reason: "HubSpot refused the key: check that it is copied whole and still in use" };
+  const known = code === "rate-limited" || code === "invalid" ? code : code === "not-found" ? "invalid" : "unavailable";
+  const retryAfter = e instanceof ConnectorError ? e.retryAfter : undefined;
+  return { state: "failed", code: known, reason: messageOf(e), ...(retryAfter ? { retryAfter } : {}) };
+}
+
+/* The part of HubSpot's account details the test tells. */
+const accountDetails = z.object({
+  portalId: z.number().int().positive(),
+  portalName: z.string().nullish(),
+  accountType: z.string().nullish()
+});
+const TEST_ACCOUNTS = ["DEVELOPER_TEST", "SANDBOX"];
+const ACCOUNT_NAME_MAX = 120;
+
 export function createHubspot({
   key = null,
   own = {},
@@ -181,7 +235,10 @@ export function createHubspot({
 }: {
   key?: string | null;
   own?: Own;
-  fetch?: (url: string | URL, init: RequestInit) => Promise<Pick<Response, "status" | "json">>;
+  fetch?: (
+    url: string | URL,
+    init: RequestInit
+  ) => Promise<Pick<Response, "status" | "json"> & Partial<Pick<Response, "headers">>>;
   replies?: { [key: string]: { status: number; body?: Hs } } | null;
 } = {}) {
   const N = namesOf(own);
@@ -196,8 +253,14 @@ export function createHubspot({
     {
       query = {},
       body = null,
-      mark = {}
-    }: { query?: { [name: string]: string | number | undefined }; body?: object | null; mark?: Mark } = {},
+      mark = {},
+      scope
+    }: {
+      query?: { [name: string]: string | number | undefined };
+      body?: object | null;
+      mark?: Mark;
+      scope?: string;
+    } = {},
     useKey: string | null = liveKey()
   ): Promise<Hs> {
     if (!useKey) {
@@ -205,10 +268,12 @@ export function createHubspot({
       const r = recorded[replyKey(method, route, mark)];
       if (!r) throw new ConnectorError("not-found", `no recorded reply for ${method} ${route}`);
       const code = errorOf(r.status);
-      const category = r.body?.category ?? r.body?.errorType;
-      if (code) throw new ConnectorError(code, `HubSpot answered ${r.status}${category ? " " + category : ""}`);
+      if (code) throw refusalOf(code, { status: r.status, body: r.body, scope });
       return r.body ?? {};
     }
+    /* A header takes no other character: without this, the dots of a hidden key would read as "no answer". */
+    if (!/^[\x21-\x7e]+$/.test(useKey.trim()))
+      throw new ConnectorError("refused", "the key holds a character no key has");
     const url = new URL(route, BASE);
     for (const [k, v] of Object.entries(query)) if (v != null && v !== "") url.searchParams.set(k, String(v));
     const headers: { [name: string]: string } = { authorization: `Bearer ${useKey}`, accept: "application/json" };
@@ -226,17 +291,13 @@ export function createHubspot({
     }
     const code = errorOf(res.status);
     if (code) {
-      let category = "";
+      let answer: Hs | null = null;
       try {
-        const b = await res.json();
-        category = String(b?.category ?? b?.errorType ?? "");
+        answer = await res.json();
       } catch {
         /* a body that is not JSON: the status says it */
       }
-      throw new ConnectorError(
-        code,
-        `HubSpot answered ${res.status}${/^[A-Z_]{1,40}$/.test(category) ? " " + category : ""}`
-      );
+      throw refusalOf(code, { status: res.status, body: answer, scope, wait: res.headers?.get("retry-after") });
     }
     try {
       return await res.json();
@@ -266,7 +327,7 @@ export function createHubspot({
     N.need_description
   );
   const route = (object: string | number, id?: string | number | null) =>
-    `/crm/v3/objects/${encodeURIComponent(object)}${id != null ? "/" + encodeURIComponent(id) : ""}`;
+    `${OBJECTS}/${encodeURIComponent(object)}${id != null ? "/" + encodeURIComponent(id) : ""}`;
   const next = (r: Hs) => r.paging?.next?.after ?? null;
   const text = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v).trim());
 
@@ -310,47 +371,65 @@ export function createHubspot({
   const companyNames: Map<string, string> = new Map();
   async function companyName(id: string) {
     if (!companyNames.has(id)) {
-      const o = await call("GET", route(N.object_client, id), { query: { properties: CLIENT_PROPS } });
+      const o = await call("GET", route(N.object_client, id), {
+        query: { properties: CLIENT_PROPS },
+        scope: SCOPE.companies
+      });
       companyNames.set(id, client(o).name);
     }
     return companyNames.get(id);
   }
+  /* A name must not cost a need: an owner that could not be read is null. A refused or unknown owner is not asked again;
+     one HubSpot was too busy for is, at the next reading, or the name would be missing for as long as the connector runs. */
   const ownerNames: Map<string, string | null> = new Map();
+  const ownersToAskAgain: Set<string> = new Set();
+  function forgetUnansweredOwners() {
+    for (const id of ownersToAskAgain) ownerNames.delete(id);
+    ownersToAskAgain.clear();
+  }
   async function ownerName(id: string) {
     if (!ownerNames.has(id)) {
       let name = null;
       try {
-        const o = await call("GET", `/crm/v3/owners/${encodeURIComponent(id)}`);
+        const o = await call("GET", `${OWNERS}/${encodeURIComponent(id)}`, { scope: SCOPE.owners });
         name = [o.firstName, o.lastName].map(text).filter(Boolean).join(" ") || null;
       } catch (e) {
-        if (codeOf(e) !== "not-found") throw e;
+        const code = codeOf(e);
+        if (code === undefined) throw e;
+        if (code === "rate-limited" || code === "unavailable") ownersToAskAgain.add(id);
       }
       ownerNames.set(id, name);
     }
-    return ownerNames.get(id);
+    return ownerNames.get(id) ?? null;
   }
-  /* The probability of each deal stage, by stage id: read once per connector, or null when the read failed. */
-  let stagesRead: Promise<Map<string, number> | null> | null = null;
-  function stageProbabilities() {
-    stagesRead ??= (async () => {
-      try {
-        const pipelines = (await call("GET", "/crm/v3/pipelines/deals")).results ?? [];
-        const map: Map<string, number> = new Map();
-        for (const p of pipelines) {
-          const stages =
-            (await call("GET", `/crm/v3/pipelines/deals/${encodeURIComponent(String(p.id))}/stages`)).results ?? [];
-          for (const s of stages) {
-            const v = Number(s.metadata?.probability);
-            if (s.id != null && s.metadata?.probability != null && Number.isFinite(v)) map.set(String(s.id), v);
-          }
-        }
-        return map;
-      } catch (e) {
-        if (!(e instanceof Error) || e.name !== "ConnectorError") throw e;
-        return null;
+  /* The probability of each deal stage, by stage id. */
+  async function readStages() {
+    const pipelines = (await call("GET", DEAL_PIPELINES, { scope: SCOPE.deals })).results ?? [];
+    const map: Map<string, number> = new Map();
+    for (const p of pipelines) {
+      const route = `${DEAL_PIPELINES}/${encodeURIComponent(String(p.id))}/stages`;
+      const stages = (await call("GET", route, { scope: SCOPE.deals })).results ?? [];
+      for (const s of stages) {
+        const v = Number(s.metadata?.probability);
+        if (s.id != null && s.metadata?.probability != null && Number.isFinite(v)) map.set(String(s.id), v);
       }
-    })();
-    return stagesRead;
+    }
+    return map;
+  }
+  /* Kept once read; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
+     may answer the deals while it refuses their stages: a won deal would then be told as open, so the refusal is the answer.
+     After any other failure the reading goes on with null, the default stage ids. */
+  let stagesRead: Promise<Map<string, number>> | null = null;
+  async function stageProbabilities() {
+    stagesRead ??= readStages();
+    const reading = stagesRead;
+    try {
+      return await reading;
+    } catch (e) {
+      if (stagesRead === reading) stagesRead = null;
+      if (!(e instanceof ConnectorError) || e.code === "refused") throw e;
+      return null;
+    }
   }
   /* won or lost by the settings first, then by the stage's probability (1.0 won, 0.0 lost); with no pipelines read,
      by the default stage ids closedwon and closedlost. */
@@ -386,11 +465,48 @@ export function createHubspot({
       const group = ids.slice(i, i + BATCH_MAX);
       const r = await call("POST", `${route(N.object_note)}/batch/read`, {
         body: { properties: [N.note_body, N.note_time], inputs: group.map(id => ({ id })) },
-        mark: { ids: group }
+        mark: { ids: group },
+        scope: SCOPE.contacts
       });
       notes.push(...(r.results ?? []));
     }
     return notes;
+  }
+
+  /* What the copy reads, one record of each with the copy's own fields, in the order the steps show the permissions. */
+  const READS: { scope: string; route: string; query: { [name: string]: string | number } }[] = [
+    { scope: SCOPE.contacts, route: route(N.object_person), query: { limit: 1, properties: PERSON_PROPS } },
+    { scope: SCOPE.companies, route: route(N.object_client), query: { limit: 1, properties: CLIENT_PROPS } },
+    {
+      scope: SCOPE.deals,
+      route: route(N.object_need),
+      query: { limit: 1, properties: NEED_PROPS, associations: N.object_client }
+    },
+    { scope: SCOPE.deals, route: DEAL_PIPELINES, query: {} },
+    { scope: SCOPE.owners, route: OWNERS, query: { limit: 1 } }
+  ];
+
+  /** Whose account the key opens. It never decides the test: with no answer, or one of another shape, nothing is told. */
+  async function accountOf(useKey: string | null): Promise<{ account?: string; testAccount?: true }> {
+    let answer: unknown;
+    try {
+      answer = await call("GET", ACCOUNT, {}, useKey);
+    } catch {
+      return {};
+    }
+    const details = accountDetails.safeParse(answer);
+    if (!details.success) return {};
+    const { portalId, portalName, accountType } = details.data;
+    /* cut to the length the contract takes, and never in the middle of a character written as two */
+    const name = portalName
+      ?.trim()
+      .slice(0, ACCOUNT_NAME_MAX)
+      .replace(/[\uD800-\uDBFF]$/, "")
+      .trim();
+    return {
+      account: name || `Account ${portalId}`,
+      ...(accountType && TEST_ACCOUNTS.includes(accountType) ? { testAccount: true } : {})
+    };
   }
 
   return {
@@ -398,30 +514,44 @@ export function createHubspot({
     logo: { box: "0 0 24 24", paths: [["#ff7a59", LOGO]] },
     connect: {
       needsKey: async () => !liveKey(),
-      /* With a key: one live read of a contact; an accepted key is kept in memory for the calls that follow.
-         With no key: the recorded replies (or the key of the environment). */
-      async test({ key: given }: { key?: string } = {}) {
-        try {
-          await call("GET", route(N.object_person), { query: { limit: 1 } }, given || liveKey());
-          if (given) typedKey = given;
-          return { state: "connected" };
-        } catch (e) {
+      /* Connected once all the copy reads was read. A permission that was not given does not end the test, so every one is
+         named; a wrong key, a wait or no answer does, and is what is told. An accepted key is kept in memory for the calls
+         that follow. With no key: the recorded replies (or the key of the environment). The permission to write is not
+         tested: that would write. */
+      async test({ key: given }: { key?: string } = {}): Promise<ConnectTestOutput> {
+        const useKey = given || liveKey();
+        const missing: Set<string> = new Set();
+        const read: Set<string> = new Set();
+        for (const r of READS) {
+          try {
+            await call("GET", r.route, { query: r.query, scope: r.scope }, useKey);
+            read.add(r.scope);
+          } catch (e) {
+            if (!(e instanceof ConnectorError) || !e.missing) return failureOf(e);
+            missing.add(r.scope);
+          }
+        }
+        if (missing.size)
           return {
             state: "failed",
-            reason:
-              codeOf(e) === "refused"
-                ? "HubSpot refused the key: check the private app's token and its read scopes"
-                : messageOf(e)
+            code: "refused",
+            reason: `HubSpot did not give this key: ${[...missing].join(", ")}`,
+            missing: [...missing],
+            read: [...read].filter(scope => !missing.has(scope))
           };
-        }
+        const whose = await accountOf(useKey);
+        if (given) typedKey = given;
+        return { state: "connected", ...whose };
       }
     },
 
     async listNeeds(args: unknown) {
       const { state = "open", after } = input("listNeeds", F.listNeeds.input, args);
+      forgetUnansweredOwners();
       const r = await call("GET", route(N.object_need), {
         query: { limit: N.pageSize, after, properties: NEED_PROPS, associations: N.object_client },
-        mark: { after }
+        mark: { after },
+        scope: SCOPE.deals
       });
       const probabilities = await stageProbabilities();
       const deals = (r.results ?? [])
@@ -434,8 +564,10 @@ export function createHubspot({
 
     async getNeed(args: unknown) {
       const { id } = input("getNeed", F.getNeed.input, args);
+      forgetUnansweredOwners();
       const d = await call("GET", route(N.object_need, id), {
-        query: { properties: NEED_PROPS, associations: N.object_client }
+        query: { properties: NEED_PROPS, associations: N.object_client },
+        scope: SCOPE.deals
       });
       if (!inPipeline(d)) throw new ConnectorError("not-found", "the deal is not in the pipeline of needs");
       return need(d, await stageProbabilities());
@@ -447,11 +579,13 @@ export function createHubspot({
       const r = q
         ? await call("POST", `${route(N.object_person)}/search`, {
             body: { query: q, limit: N.pageSize, after, properties: PERSON_PROPS.split(",") },
-            mark: { after, query: q }
+            mark: { after, query: q },
+            scope: SCOPE.contacts
           })
         : await call("GET", route(N.object_person), {
             query: { limit: N.pageSize, after, properties: PERSON_PROPS },
-            mark: { after }
+            mark: { after },
+            scope: SCOPE.contacts
           });
       return { items: (r.results ?? []).map(c => person(c)), next: next(r) };
     },
@@ -459,7 +593,8 @@ export function createHubspot({
     async getPerson(args: unknown) {
       const { id } = input("getPerson", F.getPerson.input, args);
       const c = await call("GET", route(N.object_person, id), {
-        query: { properties: PERSON_PROPS, associations: N.object_note }
+        query: { properties: PERSON_PROPS, associations: N.object_note },
+        scope: SCOPE.contacts
       });
       return person(c, await notesOf(c));
     },
@@ -468,7 +603,8 @@ export function createHubspot({
       const { after } = input("listClients", F.listClients.input, args);
       const r = await call("GET", route(N.object_client), {
         query: { limit: N.pageSize, after, properties: CLIENT_PROPS },
-        mark: { after }
+        mark: { after },
+        scope: SCOPE.companies
       });
       return { items: (r.results ?? []).map(client), next: next(r) };
     },

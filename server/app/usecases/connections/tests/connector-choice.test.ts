@@ -10,6 +10,7 @@ import { readSettings } from "../../../../settings/load.ts";
 import { STATE_SQL } from "../../../crm-copy/schema.ts";
 import { createDatabase } from "../../../db/database.ts";
 import { testDatabaseUrl } from "../../../db/test-server.ts";
+import { MARK } from "../../setup/start.ts";
 import { applyChoices, CHOICE_KEY, choicesOf, choose, readChoices } from "../connector-choice.ts";
 
 const SCRATCH = `ms_scratch_connector_choice_t${process.pid}`;
@@ -96,4 +97,29 @@ test("the choices name every connector of the installation, the one in use and t
   assert.equal(c.crm.current, "sample");
   assert.equal(c.crm.file, "sample");
   assert.ok(c["people-search"].options.some((o: { name: string }) => o.name === "pdl"));
+});
+
+test("the sample services bring the sample agency back only where it was chosen, whatever is in use now", {
+  skip
+}, async () => {
+  const samples = async (settings = fresh()): Promise<string[]> => {
+    const kinds = await choicesOf(settings, db);
+    return PICKABLE.flatMap(kind => kinds[kind].options.filter(o => o.sample).map(o => o.name));
+  };
+  assert.deepEqual(await samples(), [], "an installation on its own data");
+  await db.query("insert into app_state (key, value) values ($1, 'true')", [MARK]);
+  try {
+    const names = ["sample", "sample", "dry-run", "canned"];
+    assert.deepEqual((await samples()).sort(), [...names].sort());
+    const settings = fresh();
+    Object.assign(settings.connectors, {
+      crm: "folio",
+      "people-search": "pdl",
+      messaging: "prism",
+      "ai-steps": "direct"
+    });
+    assert.deepEqual((await samples(settings)).sort(), [...names].sort(), "nothing of the sample is in use");
+  } finally {
+    await db.query("delete from app_state where key = $1", [MARK]);
+  }
 });

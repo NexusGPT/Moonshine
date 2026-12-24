@@ -116,6 +116,7 @@ export function stepReason(error: unknown, step: string, timeoutMs: number) {
   if (err.timedOut) return `the AI step ${step} gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds`;
   if (err.name === "StepError")
     return `the AI step ${step} is not ready on this server: ${String(err.message).replace(/^AI step [a-z0-9-]+: /, "")}`;
+  if (err.code === "not-connected") return "No AI is connected";
   if (err.code === "refused") return `the AI step ${step} refused the request`;
   if (err.code === "internal") return `the AI step ${step} answered something ${productName()} cannot read`;
   return `the AI step ${step} could not be reached`;

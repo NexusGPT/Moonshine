@@ -69,6 +69,39 @@ test("connect.test with no tool ids: failed, with a reason that names the settin
   await assert.rejects(half.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
 });
 
+test("connect.needsKey: it waits until the tool, its sign-in, the key and the address are all set, and asks nobody", async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("no call leaves this machine");
+  };
+  try {
+    const waits = async (given: Parameters<typeof create>[0]) => {
+      const { connect } = create(given);
+      assert.ok("needsKey" in connect, "the connector says whether it waits");
+      return connect.needsKey();
+    };
+    const ids = { [TOOL_VAR]: "tool-invented-1", [CREDENTIAL_VAR]: "cred-invented-1" };
+    const base = { CRM_RELAY_BASE_URL: "http://127.0.0.1:9" };
+    const key = { CRM_RELAY_API_KEY: KEY };
+    assert.equal(await waits({ env: {} }), true, "nothing is set");
+    assert.equal(await waits({ env: { [TOOL_VAR]: "tool-invented-1", ...base, ...key } }), true, "one id of two");
+    assert.equal(await waits({ env: { ...ids, ...base } }), true, "both ids and no key");
+    assert.equal(await waits({ env: { ...ids, ...key } }), true, "no address");
+    assert.equal(await waits({ env: { ...ids, ...base, ...key } }), false, "everything is set");
+    let typed = "";
+    const c = create({ env: { ...ids, ...base }, typedKey: () => typed });
+    assert.ok("needsKey" in c.connect);
+    assert.equal(await c.connect.needsKey(), true, "no key typed yet");
+    typed = "invented-typed-key-7777";
+    assert.equal(await c.connect.needsKey(), false, "a key typed after the start is seen at the next question");
+    assert.equal(calls, 0, "no call was made");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("search input: the seven sections, the keywords and the page become the tool's input; an unknown section is invalid", async () => {
   assert.deepEqual(
     inputOfSearch({

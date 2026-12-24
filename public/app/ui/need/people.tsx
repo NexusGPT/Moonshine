@@ -11,6 +11,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Need, Person } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
+import { SaidLine } from "../missing.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { needNext } from "../searches/schedule.ts";
 import { cwConfirm, cwPropose } from "../search/crit.ts";
@@ -386,24 +387,27 @@ export function People(part: PartOf) {
           actions={toSearches(searches ? "See the searches" : "Set up a search")}
         />
       ) : (
-        <BigTable
-          K={K}
-          T={P.T}
-          draw={drawPeople(K)}
-          open={P.Q.person}
-          top={<Aside K={K} />}
-          bulk={<Bulk K={K} />}
-          roll={ps => {
-            const score = average(K, ps);
-            return score == null ? null : (
-              <small>
-                average score <b className="num">{score}</b>
-              </small>
-            );
-          }}
-          card={(p, rank) => <PersonCard K={K} p={p} rank={rank} />}
-          lineClass={p => (P.skipped(p) || P.failsGate(p) ? "nd-out" : "")}
-        />
+        <>
+          <SaidLine said={P.data(K).scoreLine(P.ranked())} />
+          <BigTable
+            K={K}
+            T={P.T}
+            draw={drawPeople(K)}
+            open={P.Q.person}
+            top={<Aside K={K} />}
+            bulk={<Bulk K={K} />}
+            roll={ps => {
+              const score = average(K, ps);
+              return score == null ? null : (
+                <small>
+                  average score <b className="num">{score}</b>
+                </small>
+              );
+            }}
+            card={(p, rank) => <PersonCard K={K} p={p} rank={rank} />}
+            lineClass={p => (P.skipped(p) || P.failsGate(p) ? "nd-out" : "")}
+          />
+        </>
       )}
     </>
   );

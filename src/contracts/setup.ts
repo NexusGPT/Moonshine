@@ -1,0 +1,47 @@
+/* What is set up on an installation, as the server says it and the screens draw it. Types only: a screen takes them with
+   `import type`, so nothing of this file reaches the browser. */
+
+/** How the copy of the CRM in use stands (server/app/crm-copy/copy-state.ts). */
+export type CopyState = {
+  /** none: never copied; whole: every page of every list was read; partial: it ended and a page could not be read;
+      stopped: it ended before its lists did, or a restart left it behind; refused: the CRM refused the key */
+  state: "none" | "copying" | "whole" | "partial" | "stopped" | "refused";
+  /** the people read by the run now, else by the last one */
+  people: number;
+  /** when it ended, null while it has not */
+  at: string | null;
+};
+
+/** Whether a part of the app may be used now (server/app/usecases/connections/service-states.ts), as the start answer says it
+    in app.connectors[kind].state. ready: its service may be asked; waiting: a service was picked and its key is missing or
+    cannot be used; none: nothing is connected, a sample service without the sample agency included. */
+export type ServiceState = "ready" | "waiting" | "none";
+
+type WindowLogo = import("../../server/connectors/contracts/_shapes.ts").WindowLogo;
+/** One of the four services of "Get set up". */
+export type SetupPart = {
+  /** the word of its card on Connections */
+  state: string;
+  /** the account its key opens, when its test named one */
+  account: string | null;
+  testAccount: boolean;
+  /** of the service in use */
+  logo: WindowLogo | null;
+  /** of the services that can be picked and have one */
+  logos: WindowLogo[];
+};
+/** A part an agency can do without. */
+export type Skippable = "crm" | "ai-steps";
+/** The answer of GET /api/v3/setup. */
+export type SetupAnswer =
+  | { admin: false }
+  | {
+      admin: true;
+      steps: { crm: boolean; search: boolean; messaging: boolean; ai: boolean; need: boolean };
+      skipped: Skippable[];
+      parts: { [kind in "crm" | "people-search" | "messaging" | "ai-steps"]: SetupPart };
+      /** null when no CRM is connected */
+      copy: CopyState | null;
+      /** the sample agency's records are still there */
+      sample: boolean;
+    };

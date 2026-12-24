@@ -190,10 +190,11 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
   wireCrmExecute(fake.execute);
   delete process.env.CRM_SYNC_PARALLEL;
   const idle = await call("GET", BASE);
-  assert.deepEqual(Object.keys(idle).sort(), ["available", "counts", "last", "mode", "run"]);
+  assert.deepEqual(Object.keys(idle).sort(), ["available", "copy", "counts", "last", "mode", "run"]);
   assert.deepEqual([idle.mode, idle.available, idle.run, idle.last], ["real", true, null, null]);
   assert.deepEqual(Object.keys(idle.counts).sort(), [...OBJECTS].sort());
   assert.ok(Object.values(idle.counts).every(n => n === 0));
+  assert.deepEqual(idle.copy, { state: "none", people: 0, at: null });
   assert.equal(await tableExists("crm_company"), true, "the tables are made when the sync is used");
 
   assert.equal(
@@ -224,6 +225,7 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
     [mid.run.id, mid.run.kind, mid.run.state, mid.run.endedAt, mid.last],
     [s.id, "first", "running", null, null]
   );
+  assert.equal(mid.copy.state, "copying");
   await until(async () => (await call("GET", BASE)).run === null);
   const done = await call("GET", BASE);
   assert.deepEqual(Object.keys(done.last).sort(), [
@@ -239,6 +241,8 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
   assert.ok(done.last.endedAt && done.last.progress && typeof done.last.progress === "object");
   assert.deepEqual(done.counts, fake.totals());
   assert.deepEqual(done.counts, await copyCounts(db));
+  const people = SMALL.candidates + SMALL.resources;
+  assert.deepEqual(done.copy, { state: "whole", people, at: done.last.endedAt });
 });
 
 test("T11 the app's own token is accepted (a person is still checked for the group)", async () => {

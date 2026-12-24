@@ -24,11 +24,15 @@ import { writeMessageStep } from "../../usecases/outreach/write-step.ts";
 
 const stamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
+const messaging = async () => (await currentConnectors(loadSettings())).messaging.connector;
+
 /** The ports, read at call time. writeMessage: the AI step write-message (write-step.ts). send: the messaging connector
-    the settings name, as the server's start loaded it (server/connectors/registry.ts). */
+    the settings name, as the server's start loaded it (server/connectors/registry.ts). live: whether that connector sends
+    for real now; one without live() never does. */
 const ports = {
   writeMessage: (input: Parameters<typeof writeMessageStep>[0]) => writeMessageStep(input),
-  send: messagingSend(async () => (await currentConnectors(loadSettings())).messaging.connector)
+  send: messagingSend(messaging),
+  live: async () => (await (await messaging()).live?.({}))?.live === true
 };
 
 function action<N extends ActionNameKey>(

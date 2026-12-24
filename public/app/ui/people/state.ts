@@ -7,7 +7,7 @@ import { esc as escFile } from "../person/files.ts";
 import { AppStore } from "../store.ts";
 import { tableModel, type Id, type Model } from "../table/model.ts";
 import { shape } from "./columns.ts";
-import { CP, byRecord, decide, refresh } from "./copy.ts";
+import { CP, LIST, byRecord, decide, refresh } from "./copy.ts";
 import { compare, openPairs } from "./doubles.ts";
 import {
   Q,
@@ -160,6 +160,7 @@ export function enter(K: App, st: string) {
 /** the page comes on screen: what other pages changed since is read again */
 export function arrive(K: App) {
   Q.M = null;
+  LIST.open();
   if (mode.copy) refresh();
   compare(K);
   if (CP.ready) table().ask(true);

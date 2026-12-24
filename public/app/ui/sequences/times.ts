@@ -1,5 +1,6 @@
 /* The days and hours of the sends, in the zone of the sending hours, and how they are said. */
 import type { APPSENDING, APPSERVICE } from "../words.ts";
+import { notReady } from "../not-connected.ts";
 import { dayAfter, dayIn, sendDay, sendTime } from "../sequence-figures.ts";
 import type { Seq } from "./types.ts";
 
@@ -16,8 +17,8 @@ export function sendingTimes(sending: typeof APPSENDING, service: typeof APPSERV
   const clock = (v: string) => v.replace(/^Today /, "").replace(/^Tomorrow (.*)$/, "$1 tomorrow");
   const goesFirst = (s: Pick<Seq, "rules">) => goesAt(sendDay(s, dueDay()));
   /* the screen says "dry run" of a step to come only when the messaging connection sends dry runs (words.ts APPSERVICE.live
-     false); sending for real, or not known: queued, the next run sends it */
-  const dryRuns = () => service?.live === false,
+     false), and one is connected; sending for real, or not known: queued, the next run sends it */
+  const dryRuns = () => !notReady("messaging") && service?.live === false,
     dryNote = () => (dryRuns() ? ", dry run" : "");
   const firstStep = (s: Pick<Seq, "rules"> = {}) => {
     const when = goesFirst(s)

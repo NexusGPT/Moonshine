@@ -255,7 +255,12 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     // pnpm run up hands the copy's .env to the app it starts (scripts/up.ts, --env-file .env); the runner's start reads .env.local only, so the step hands it the same names
     const dotEnv = parseEnv(readFileSync(path.join(copy, ".env"), "utf8"));
     expect(Object.keys(dotEnv).sort(), msg).toEqual([st.keyVar, st.urlVar].sort());
-    st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml"), env: dotEnv });
+    // the sample agency is there: the step after next looks at its screens
+    st.started = await app.startCopy(copy, {
+      settings: path.join(copy, "moonshine.settings.yaml"),
+      env: dotEnv,
+      seed: true
+    });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
   });
 

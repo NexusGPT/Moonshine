@@ -39,14 +39,16 @@ import * as screenPeople from "./screen-people.ts";
 import * as screenClient from "./screen-client.ts";
 import * as screenClients from "./screen-clients.ts";
 import * as kitApp from "../_kit/app.ts";
-import { SETUP_URL } from "./setup-card.ts";
+import { mountNotConnected } from "./not-connected.ts";
+import { demoLine, keepDemoLocal } from "./demo.ts";
+import { safeWords } from "./safe-words.ts";
 import * as shell from "./shell.ts";
 import * as crmWrite from "./crm-write.ts";
 import * as emptyPopups from "./empty-popups.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
-import { readAhead } from "./read-ahead.ts";
+import { readAhead, SETUP_URL } from "./read-ahead.ts";
 
 /* For the click tests and a developer's console: every module's exports by name, read live, and the shared values
    (window.moonshine.AppStore.flush()). The app itself reads none of it. */
@@ -105,6 +107,7 @@ const [bootRead, stateRead] = store.startAddresses();
 if (bootRead && (await readAhead(bootRead)).status !== 200) await readAhead(stateRead);
 dataData.start();
 store.start();
+keepDemoLocal();
 /* Welcome: a visitor with no session (the start read of store.ts answered 401) goes to the Welcome page, public/app/welcome/; the one
    place this is decided. With ?nostore=1 (the pages' own sample mode) nothing is read, so nothing is sent. A signed-in visitor who opens
    the Welcome page is sent here by public/app/welcome/welcome.ts (go). */
@@ -172,6 +175,12 @@ screenPeople.start();
 screenClient.start();
 screenClients.start();
 kitApp.start();
+/* every "Connect" that stands where a result would be, on any screen */
+mountNotConnected({
+  redraw: () => kitApp.APP.redraw(),
+  say: (message, fallback) => safeWords(message, fallback, APPBOOT?.app?.admin === true)
+});
 shell.start();
+demoLine();
 crmWrite.start();
 emptyPopups.start();

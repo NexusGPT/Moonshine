@@ -1,7 +1,25 @@
 // The card "What matters for this hire?" on an invented hiring brief.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readAnew } from "../read-ahead.ts";
+import { start as startStore, startAddresses } from "../store.ts";
 import { chosen, decide, question, questions, rows } from "./clarify.ts";
+
+/** what the start answer says of the AI: the page's store, on a fake server */
+async function setAi(state: "none" | "ready") {
+  const part = { status: 200, body: {} };
+  const app = { connectors: { "ai-steps": { name: "folio", label: "Folio", state } }, skipped: [], admin: true };
+  const put = {
+    window: { addEventListener() {} },
+    document: { addEventListener() {} },
+    location: { search: "" },
+    fetch: async () => Response.json({ status: 200, docs: {}, at: {}, crm: part, signin: part, app })
+  };
+  for (const [name, value] of Object.entries(put))
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  await readAnew(startAddresses()[0]);
+  startStore();
+}
 
 type Assessed = Parameters<typeof rows>[0];
 const state = (): Assessed => ({
@@ -14,6 +32,7 @@ const state = (): Assessed => ({
   pick: null,
   undo: null,
   dtouch: false,
+  autoRead: "",
   wby: null
 });
 
@@ -38,6 +57,22 @@ test("sample excerpts require a decision and never turn a waived degree into a m
   assert.equal(question(s, rows(s)[2]), "Can you confirm this on the first call?");
   assert.equal(s.ac.length, 0);
   s.aiSample = false;
+  assert.equal(rows(s).length, 0);
+});
+
+test("with no AI connected the lines of the text are offered at once, as nothing else will read it", async () => {
+  const s: Assessed = { ...state(), ai: null, aiSample: false };
+  assert.equal(rows(s).length, 0, "an AI is connected and has not read it yet");
+  await setAi("none");
+  assert.deepEqual(
+    rows(s).map(c => c.name),
+    ["French required", "Dutch preferred", "Available within 30 days"]
+  );
+  assert.equal(s.ac.length, 0, "nothing is a criterion until the person chooses");
+  await setAi("ready");
+  s.autoRead = s.jd;
+  assert.equal(rows(s).length, 3, "one connected over the page takes nothing away before it is asked to read");
+  s.ai = "ok";
   assert.equal(rows(s).length, 0);
 });
 

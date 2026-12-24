@@ -23,6 +23,11 @@ test("only the parts that are stand-ins are named", () => {
   assert.deepEqual(tagWords({ crm: {}, messaging: S }), { head: "Test setup", text: "No message is sent." });
 });
 
+test("an installation that works on its own data has no tag, though the services nobody chose are still the sample ones", () => {
+  const none = { name: "sample", state: "none" };
+  assert.equal(tagWords({ crm: none, "people-search": none, messaging: none, "ai-steps": none }), null);
+});
+
 test("no line when nothing is a stand-in, or when the server did not say", () => {
   assert.equal(tagWords({ crm: {}, "people-search": {}, messaging: {}, "ai-steps": {} }), null);
   assert.equal(tagWords(undefined), null);

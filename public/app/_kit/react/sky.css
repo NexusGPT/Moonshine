@@ -64,7 +64,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
-:where(.ms-sky.first) button {
+:where(.ms-sky.first) button:not(.astryx-card button) {
   justify-self: start;
   color: var(--ink);
 }

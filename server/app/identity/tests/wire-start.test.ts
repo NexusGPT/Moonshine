@@ -1,11 +1,12 @@
 /* The real start (node server/server.ts) on an EMPTY scratch database, with settings that pick the sample connectors
    and the timer (a copy of moonshine.settings.yaml with those lines changed, in a temporary folder):
-   - the sample data (scripts/seed-sample.ts) is written at the first start, and a second start writes nothing;
+   - a start writes no document of a page, no mark of the sample agency and no line of the CRM copy, the first time or later;
+   - a database that held the sample agency before the start keeps every row as it was;
    - the timer of the settings is started with the job registry's jobs and calls one at its first due time (the next
      whole minute: every_minutes 1);
    - GET / opens the app's first page.
    A free port of its own (start-server.ts). Scratch database ms_scratch_wire_server_s<pid><hex>, made from
-   DATABASE_URL, dropped at the end. Every document written is the invented sample of sample/state. */
+   DATABASE_URL, dropped at the end. The sample agency a test writes by hand is the invented one of sample/state. */
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { startServer, stopServer } from "./start-server.ts";
-import { sampleRows, MARK } from "../../../../scripts/seed-sample.ts";
+import { sampleRows, seedSample, MARK } from "../../../../scripts/seed-sample.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -98,11 +99,24 @@ after(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test("the first start writes the sample data once", async () => {
-  const want = [...sampleRows().map(r => r.key), MARK].sort();
-  assert.match(srv.output(), new RegExp(`sample data: wrote ${want.length - 1} documents`), srv.output().slice(-3000));
-  const keys = (await q("select key from app_state where key = any($1::text[])", [want])).map(r => r.key).sort();
-  assert.deepEqual(keys, want);
+/** Every row a start must leave alone, with the time of its last write: the documents of the pages, all the sample wrote, its
+    mark too, and the lines of the CRM copy. The server's own rows (a job's lease, a key "@...") are not among them. */
+async function records() {
+  const documents = await q(
+    "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 or updated_by = 'seed-sample' order by key",
+    [MARK]
+  );
+  const copied: { [table: string]: unknown[] } = {};
+  for (const table of ["crm_person", "crm_company", "crm_contact", "crm_opportunity"]) {
+    const [{ there }] = await q("select to_regclass($1) is not null as there", [table]);
+    copied[table] = there ? await q(`select crm_id, to_jsonb(t) as line from ${table} t order by crm_id`) : [];
+  }
+  return { documents, copied };
+}
+const NOTHING = { documents: [], copied: { crm_person: [], crm_company: [], crm_contact: [], crm_opportunity: [] } };
+
+test("the first start on an empty database writes no sample and no mark", async () => {
+  assert.deepEqual(await records(), NOTHING);
 });
 
 test("GET / opens the app's first page", async () => {
@@ -144,20 +158,31 @@ test("the timer of the settings is started with the jobs and calls one in the ru
   assert.ok(leases.length >= 1, "a lease document of a run");
 });
 
-test("a second start on the same database writes nothing", async () => {
-  /* stopped before the first look, and started again with a timer that is not due: a job writes on its own (a step of the
-     sample is sent in the sending hours), and only what the start itself writes is asked here */
+/* Stopped before the first look, and started again with a timer that is not due: a job writes on its own (a step of the
+   sample is sent in the sending hours), and only what the start itself writes is asked here. */
+async function stopWithNoJobDue() {
   await stopServer(srv.child);
   writeFileSync(settingsPath, sampleSettings().replace("every_minutes: 1", "every_minutes: 1440"));
-  const before = await q(
-    "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
-    [MARK]
-  );
+}
+
+test("a second start on the same database writes nothing", async () => {
+  await stopWithNoJobDue();
   srv = await start();
-  assert.match(srv.output(), /sample data: wrote nothing/, srv.output().slice(-3000));
-  const again = await q(
-    "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
-    [MARK]
-  );
-  assert.deepEqual(again, before);
+  assert.deepEqual(await records(), NOTHING);
+});
+
+test("an installation that holds the sample agency keeps every row as it was", async () => {
+  await stopWithNoJobDue();
+  const db = new pg.Client({ connectionString: url });
+  await db.connect();
+  try {
+    await seedSample(db);
+  } finally {
+    await db.end();
+  }
+  const before = await records();
+  assert.deepEqual(before.documents.map(d => d.key).sort(), [...sampleRows().map(r => r.key), MARK].sort());
+  for (const [table, lines] of Object.entries(before.copied)) assert.ok(lines.length > 0, `${table} holds the sample`);
+  srv = await start();
+  assert.deepEqual(await records(), before);
 });

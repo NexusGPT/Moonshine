@@ -145,9 +145,15 @@ const stateOf = ({ page }: ReturnType<typeof screen>) => {
 };
 /** the connectors under each heading, as a screen reader hears them */
 function heard({ page }: ReturnType<typeof screen>) {
-  const { attention, sample, connected, off } = page.groups(),
+  const { attention, never, sample, connected, off } = page.groups(),
     names = (list: Card[]) => list.map(c => `${page.nameOf(c)}: ${page.rowOf(c).state}`);
-  return { attention: names(attention), sample: names(sample), connected: names(connected), off: names(off) };
+  return {
+    attention: names(attention),
+    never: names(never),
+    sample: names(sample),
+    connected: names(connected),
+    off: names(off)
+  };
 }
 
 test("the member's own account: not connected shows Connect, stopped shows Sign in again, connected shows no button", async () => {
@@ -352,7 +358,7 @@ const FAILED = {
 
 test("the messaging row follows the member's own network account: with none connected it says so", async () => {
   const off = await shows([MESSAGING], { state: "not connected" });
-  assert.deepEqual(heard(off).attention, ["The network messages: Not connected"]);
+  assert.deepEqual(heard(off).never, ["The network messages: Not connected"]);
   assert.match(off.page.rowOf(off.page.cards()[0]).why, /Your own account is not connected yet/);
   assert.deepEqual(heard(await shows([MESSAGING])).connected, ["The network messages: Connected"]);
 });
@@ -392,12 +398,13 @@ test("each connector is under one heading: to do, invented data, off, or working
     t = await shows(cards);
   assert.deepEqual(heard(t), {
     attention: ["Your CRM: Failed"],
+    never: [],
     sample: ["The network messages: Sample data"],
     connected: ["Company logos: Connected", "Sign-in: Connected"],
     off: ["Email: Off"]
   });
   const buttons = (page: ReturnType<typeof screen>["page"]) => cards.map(c => page.rowOf(c).action);
-  assert.deepEqual(buttons(t.page), ["Try again", "", "", "", ""]);
+  assert.deepEqual(buttons(t.page), ["", "", "", "", ""], "the CRM is the administrator's");
   const admin = await shows(cards, { admin: true });
   assert.deepEqual(
     buttons(admin.page),
@@ -414,11 +421,11 @@ test("a people search an administrator connected reads Connected for everybody",
 test("a failed connector: the administrator reads the setting that is missing, a member does not", async () => {
   const why = async (admin: boolean) => (await shows([FAILED], { admin })).page.rowOf(FAILED).why;
   assert.match(await why(true), /APP_CRM_KEY is not set/);
-  assert.equal(await why(false), "The last test failed: no reason was given.");
+  assert.equal(await why(false), "An administrator connects it.");
 });
 
 test("the parts of a Connect window keep their styles: the kit that draws them names them only as text", () => {
-  const css = readFileSync(new URL("./connections/connections.css", import.meta.url), "utf8"),
+  const css = readFileSync(new URL("./connect-window.css", import.meta.url), "utf8"),
     bare = ["ck-card", "ck-close", "ck-keybox", "ck-key", "ck-last4", "ck-test", "ck-state", "ck-veil"].filter(
       part => !css.includes(`.${part}`)
     );

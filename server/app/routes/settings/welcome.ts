@@ -5,10 +5,13 @@
                                  signUpClosed: the one sentence of every refused sign-up }. No record, no person.
    POST /api/welcome/first-team  the first account, signed in through the sign-in connector (its own address
                                  /api/auth/sign-up/email made the account; the connector makes the first account the
-                                 administrator and refuses later ones without an invitation). Body { teamName } strict.
+                                 administrator and refuses later ones without an invitation).
+                                 Body { teamName } strict.
                                  Only the connector's administrator, only while the installation holds no person:
-                                 member + team + membership "partner" (team lead). 401 no session, 403 not the
-                                 administrator, 409 the first team exists or a second click, 400 a bad body. */
+                                 member + team + membership "partner" (team lead). Nothing invented is written: the demo
+                                 (/app/ui/index.html?nostore=1) lives in the browser alone.
+                                 401 no session, 403 not the administrator, 409 the first team exists or a second click,
+                                 400 a bad body. */
 
 import type { Ctx } from "../../router.ts";
 import { z } from "zod";
@@ -18,13 +21,17 @@ import { unauthenticatedWords } from "../../identity/gate.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { signInInUse, accountOfRequest } from "../../identity/signin.ts";
 import { SettingsRefusal } from "../../usecases/settings/index.ts";
-import { firstAccountOpen, createFirstTeam } from "../../usecases/settings/welcome.ts";
+import { createFirstTeam, firstAccountOpen } from "../../usecases/settings/welcome.ts";
 import { SIGN_UP_CLOSED } from "../../identity/invitations.ts";
 import { listenPlan } from "../../identity/listen.ts";
 
 export const TEAM_NAME_MAX = 120;
 export const NOT_ADMINISTRATOR = "Only the administrator of this installation creates its first team.";
-const inputSchema = z.object({ teamName: z.string().trim().min(1, "teamName is empty").max(TEAM_NAME_MAX) }).strict();
+export const firstTeamBody = z
+  .object({
+    teamName: z.string().trim().min(1, "teamName is empty").max(TEAM_NAME_MAX)
+  })
+  .strict();
 
 const fail = (ctx: Ctx, code: import("../../router.ts").ErrorCode, message: string, field: string | null = null) => {
   ctx.json(ERROR_STATUS[code], { error: { code, message, field } });
@@ -58,7 +65,7 @@ async function firstTeam(ctx: Ctx) {
   if (!caller.userId) return fail(ctx, "unauthenticated", unauthenticatedWords(loadSettings().product.name));
   const account = await accountOfRequest(ctx.req);
   if (!account || account.administrator !== true) return fail(ctx, "forbidden", NOT_ADMINISTRATOR);
-  const parsed = inputSchema.safeParse(await ctx.readJson());
+  const parsed = firstTeamBody.safeParse(await ctx.readJson());
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue.path.length
@@ -75,10 +82,13 @@ async function firstTeam(ctx: Ctx) {
       field
     );
   }
+  const { teamName } = parsed.data;
   const identity = caller.userId;
   const name = String(account.name || "").trim() || String(account.email || identity).split("@")[0];
   try {
-    return await ctx.db.transaction(tx => createFirstTeam(tx, { identity, name, teamName: parsed.data.teamName }));
+    const team = await ctx.db.transaction(tx => createFirstTeam(tx, { identity, name, teamName }));
+    console.log(`[welcome] req=${ctx.requestId} first team`);
+    return team;
   } catch (e) {
     if (e instanceof SettingsRefusal) return fail(ctx, e.code, e.message, e.field);
     throw e;

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tryConnector } from "../../../server/connectors/registry.ts";
 import { loadSettings } from "../../../server/settings/load.ts";
-import { connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
+import { canTest, connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const VIEW: RowView = {
@@ -41,13 +41,6 @@ test("each state has one main action", () => {
   ]);
 });
 
-test("a connected row says whose account is in use, to an administrator, when the service told it", () => {
-  assert.equal(row({ account: "noor@example.com" }).why, "Connected as noor@example.com.");
-  assert.equal(row({}).why, "");
-  assert.equal(row({ account: "noor@example.com" }, { admin: false }).why, "");
-  assert.doesNotMatch(row({ state: "failed", account: "noor@example.com" }).why, /Connected as/);
-});
-
 test("a failed or stopped row says why, and can be left; a working one cannot", () => {
   const failed = row({ state: "failed", reason: "the key was refused" });
   assert.equal(failed.why, "The last test failed: the key was refused.");
@@ -71,7 +64,8 @@ test("a member is offered only what a member can do", () => {
   assert.equal(member({ state: "waits for its key" }).why, "An administrator connects it.");
   assert.equal(member({ state: "switched off" }).action, "");
   assert.equal(member({ state: "not connected", kind: "messaging" }).action, "Connect", "their own account");
-  assert.equal(member({ state: "failed" }).action, "Try again");
+  assert.equal(member({ state: "failed", kind: "messaging" }).action, "Try again");
+  assert.equal(member({ state: "failed" }).action, "", "the CRM is the administrator's");
   assert.equal(member({ state: "stopped", kind: "messaging" }).action, "Reconnect");
 });
 
@@ -115,7 +109,66 @@ test("invented data never reads Connected: it says so, and the next thing to do 
 });
 
 test("what is left to do comes first; each card is in one group", () => {
-  const cards = [{}, { state: "failed" }, { sample: true }, { state: "switched off" }].map(c => ({ ...CARD, ...c }));
+  const cards = [
+    {},
+    { state: "failed" },
+    { sample: true },
+    { state: "switched off" },
+    { state: "not connected" },
+    { state: "waits for its key" }
+  ].map(c => ({ ...CARD, ...c }));
   const g = connectorGroups(cards);
   assert.deepEqual([g.attention, g.sample, g.off, g.connected], [[cards[1]], [cards[2]], [cards[3]], [cards[0]]]);
+  assert.deepEqual(g.never, [cards[4], cards[5]], "a service that waits for its key never broke");
+});
+
+test("what the last test found: a key refused, a permission missing, a service that does not answer or asks to wait", () => {
+  const failed = (more: Partial<Card>) => {
+    const { state, action, tone, tries, lacks } = row({ state: "failed", ...more });
+    return [state, action, tone, tries, lacks];
+  };
+  assert.deepEqual(failed({ code: "refused" }), ["Key refused", "Reconnect", "error", false, []]);
+  assert.deepEqual(failed({ code: "refused", missing: ["Read people"] }), [
+    "Permission missing",
+    "Reconnect",
+    "error",
+    false,
+    ["Read people"]
+  ]);
+  assert.deepEqual(failed({ code: "unavailable" }), ["No answer", "Try again", "warning", true, []]);
+  assert.deepEqual(failed({ code: "rate-limited" }), ["Asked to wait", "Try again", "warning", true, []]);
+});
+
+test("a service nobody chose is not named, nor one that is off; one that waits for its key is", () => {
+  const none = { state: "not connected", source: null, noAccount: true };
+  assert.equal(row(none).by, "");
+  assert.equal(row({ state: "switched off" }).by, "");
+  assert.equal(row({ ...none, state: "waits for its key" }).by, "Folio");
+});
+
+test("the account and what a key lacks are for the administrator alone", () => {
+  assert.equal(row({ account: "Invented Ltd" }).who, "Invented Ltd");
+  assert.equal(row({ account: "Invented Ltd" }, { admin: false }).who, "");
+  const lacks = { state: "failed", code: "refused", missing: ["Read people"] } satisfies Partial<Card>;
+  assert.deepEqual(row(lacks, { admin: false }).lacks, []);
+});
+
+test("only a service that was set up can be tested: Test all never counts another as connected", () => {
+  const card = (state: string, more: { sample?: boolean; can?: string[] } = {}): Card => ({
+    kind: "crm",
+    name: "x",
+    source: null,
+    last4: null,
+    state,
+    can: ["test"],
+    ...more
+  });
+  assert.deepEqual(
+    [card("connected"), card("failed"), card("not connected"), card("waits for its key"), card("switched off")].map(
+      canTest
+    ),
+    [true, true, false, false, false]
+  );
+  assert.equal(canTest(card("connected", { sample: true })), false, "a sample service would always pass");
+  assert.equal(canTest(card("connected", { can: [] })), false);
 });

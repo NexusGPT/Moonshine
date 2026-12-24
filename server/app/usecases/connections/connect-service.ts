@@ -5,7 +5,7 @@
 import type { Database } from "../../db/database.ts";
 import { tryConnector, type LoadedMap } from "../../../connectors/registry.ts";
 import { choose, type Settings } from "./connector-choice.ts";
-import { ConnectionRefusal, connectorKey, needsKey, windowCall } from "./connector-keys.ts";
+import { ConnectionRefusal, connectorKey, needsKey, whyItWaits, windowCall } from "./connector-keys.ts";
 
 export async function connectService({
   db,
@@ -38,7 +38,14 @@ export async function connectService({
   const none = { state: "failed", reason: "type its key first", source: null, last4: null };
   /* a connector that says it has no key would answer invented replies, and its test would pass on them */
   const says = loaded.connector.connect.needsKey !== undefined && (await needsKey(loaded));
-  if (!typed && says && !(await connectorKey(db, kind, name)).key) return none;
+  const saved = await connectorKey(db, kind, name);
+  /* a saved key that does not open is there: the test below says so */
+  if (!typed && says && !saved.key && !saved.error) {
+    /* one that would still wait with a key lacks something else too, such as a setting of the server: it says what */
+    const { loaded: keyed } = await tryConnector(kind, name, { settings, db, key: "any-key" });
+    const more = typeof keyed?.connector.connect.needsKey === "function" && (await needsKey(keyed));
+    return { ...none, ...(more ? await whyItWaits(loaded) : null) };
+  }
   const answer = await windowCall(ask);
   if (answer.state === "connected") await choose({ db, settings, kind, name, by });
   return answer;

@@ -7,6 +7,7 @@ import type { App, SearchField } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { APPBRAND, APPSERVICE } from "../words.ts";
+import { sourceReady } from "../search-asked.ts";
 import { SOURCES, pressSource } from "./box.tsx";
 import { FieldOf } from "./field.tsx";
 import { SECS } from "./lists.ts";
@@ -88,7 +89,7 @@ function Summary({ K, total }: { K: App; total: number }) {
     <aside>
       <Title>Where {APPBRAND.name} searches</Title>
       <div className="sch-toks" data-s-where="">
-        {SOURCES.map(s => (
+        {SOURCES.filter(s => sourceReady(s.id)).map(s => (
           <ToggleButton
             key={s.id}
             size="sm"
@@ -125,7 +126,8 @@ function Summary({ K, total }: { K: App; total: number }) {
 export function Manual({ K }: { K: App }) {
   const X = data(K),
     g = fieldOf(X),
-    total = manualCount(X);
+    /* every count and share here is invented: only the sample mode shows them */
+    total = X.real ? 0 : manualCount(X);
   return (
     <div className="sch-man">
       <Sections K={K} />

@@ -13,7 +13,8 @@ const L2_WORDS =
 const SENT = {
   wrong: "The e-mail or the password is wrong.",
   closed: "This sign-up is not open. Ask your team lead for an invitation code.",
-  none: "Moonshine's server does not answer. Check that it runs, then try again."
+  none: "Moonshine's server does not answer. Check that it runs, then try again.",
+  busy: "The database is busy. Try again in a minute."
 };
 const A = {
   name: "Ysolde Vantreck",
@@ -360,28 +361,82 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     await expect(page.locator("#f .sub"), msg).toHaveText("You can change it later on the Team screen.");
     expect(await fieldNames(page), msg).toEqual(["team"]);
     await expect(page.locator("#go"), msg).toHaveText(/^Open /);
-    // a session with no team that opens the app lands on Welcome's "Name your team"
+    const FIRST_TEAM = /\/api\/welcome\/first-team$/;
+    // a session with no team that opens the app lands on Welcome's "Name your team", ready to type
     {
       const p = await another();
       await p.goto(APP());
       await expect(p, msg).toHaveURL(ON_WELCOME);
       await expect(p.locator("body"), msg).toHaveAttribute("data-state", "team");
       await expect(p.locator("#f h1"), msg).toHaveText("Name your team");
+      await expect(p.locator("#x-team"), msg).toBeFocused();
       await p.close();
     }
+    // a name that is missing or too long is refused in place; a refusal of the server keeps the name
+    {
+      const why = "J31: expected: a refused team name says why, and nothing typed is lost";
+      const p = await another();
+      const sent: unknown[] = [];
+      let release = () => {};
+      const held = new Promise(r => {
+        release = () => r(null);
+      });
+      await p.route(FIRST_TEAM, async r => {
+        sent.push(r.request().postDataJSON());
+        await held;
+        return r.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "unavailable", message: SENT.busy, field: null } })
+        });
+      });
+      await p.goto(APP());
+      const name = p.locator("#x-team");
+      await expect(name, why).toBeFocused();
+      await p.locator("#go").click();
+      await expect(p.locator("#l-team"), why).toHaveClass(/\bbad\b/);
+      await expect(p.locator("#l-team .why"), why).toHaveText("Type a team name.");
+      await expect(name, why).toBeFocused();
+      await name.fill("n".repeat(121));
+      await name.press("Enter");
+      await expect(p.locator("#l-team"), why).toHaveClass(/\bbad\b/);
+      await expect(p.locator("#l-team .why"), why).toHaveText("Use at most 120 characters.");
+      await expect(name, why).toBeFocused();
+      expect(sent, `${why} (nothing sent)`).toEqual([]);
+      await name.fill(A.team);
+      await expect(p.locator("#l-team"), why).not.toHaveClass(/\bbad\b/);
+      // while the team is made: the arrow turns, and a second press sends nothing
+      await p.locator("#go").click();
+      await expect(p.locator("#go"), why).toHaveClass(/\bbusy\b/);
+      await expect(p.locator("#go svg"), why).toHaveCSS("animation-name", "spin");
+      await name.press("Enter");
+      release();
+      await expect(p.locator("#refused"), why).toHaveText(SENT.busy);
+      await expect(name, why).toHaveValue(A.team);
+      expect(sent, `${why} (sent once)`).toEqual([{ teamName: A.team }]);
+      await expect(p.locator("#go"), `${why} (the button works again)`).not.toHaveClass(/\bbusy\b/);
+      await p.close();
+    }
+    // the sample agency is never written into the database from here: the demo is a page of its own, which keeps nothing
+    await expect(page.getByRole("link", { name: "Explore the demo" }), msg).toHaveAttribute("href", /\?nostore=1$/);
+    // Tab walks from the name to the button; one press makes the team
+    await expect(page.locator("#x-team"), msg).toBeFocused();
+    await page.keyboard.type(A.team);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#go"), msg).toBeFocused();
     // the server's own answer passes through unchanged; the test keeps its team id (the page leaves at once, so it is read here)
-    const FIRST_TEAM = /\/api\/welcome\/first-team$/;
+    const posted: unknown[] = [];
     await page.route(FIRST_TEAM, async r => {
+      posted.push(r.request().postDataJSON());
       const res = await r.fetch();
       const body = await res.text();
       st.teamId = String(JSON.parse(body)?.teamId ?? "");
       await r.fulfill({ response: res, body });
     });
-    await page.locator("#x-team").focus();
-    await page.keyboard.type(A.team);
     await page.keyboard.press("Enter");
     await expect(page, msg).toHaveURL(/\/app\/ui\/index\.html/);
     await page.unroute(FIRST_TEAM);
+    expect(posted, `${msg} (one press sends the name)`).toEqual([{ teamName: A.team }]);
     expect(st.teamId, `${msg} (the first team was made)`).not.toBe("");
     await expect(chip, msg).toHaveAttribute("aria-label", `Account of ${A.name}`);
     // a session with a team that opens the app's first page stays in the app
@@ -401,14 +456,16 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     await expect(pop.locator(".me-mh b"), msg).toHaveText(A.name);
     await expect(pop.locator(".me-mh small"), msg).toHaveText(A.email);
     await expect(pop.locator(".me-mh small"), msg).toHaveAttribute("title", A.email);
-    expect(await pop.locator("[role=menuitem]").allTextContents(), msg).toEqual(["Sign out"]);
+    expect(await pop.locator("[role=menuitem]").allTextContents(), msg).toEqual(["Explore the demo", "Sign out"]);
     await expect(chip, msg).toHaveAttribute("aria-expanded", "true");
     // Escape closes it and gives the focus back to the chip
     await page.keyboard.press("Escape");
     await expect(pop, msg).not.toHaveClass(/\bon\b/);
     await expect(chip, msg).toBeFocused();
-    // Enter on the chip opens it with the focus on Sign out
+    // Enter on the chip opens it with the focus on its first line; Tab goes to Sign out
     await page.keyboard.press("Enter");
+    await expect(pop.getByRole("menuitem", { name: "Explore the demo" }), msg).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(signOut, msg).toBeFocused();
     await page.keyboard.press("Escape");
     // a click outside closes it, and the chip says so
@@ -524,10 +581,11 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     expect(inv.status, `${msg} (the lead invites a second person)`).toBe(200);
     expect(inv.code, `${msg} (the invitation's code is shown once)`).not.toBe("");
     st.code = inv.code;
-    // Enter on the chip, Enter on Sign out
+    // Enter on the chip, Tab to Sign out, Enter
     await page.goto(APP());
     await chip.focus();
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
     await expect(page.locator("#pop [data-me-out]"), msg).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page, msg).toHaveURL(ON_WELCOME, { timeout: 12_000 });

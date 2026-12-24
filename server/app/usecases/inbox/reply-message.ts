@@ -3,7 +3,8 @@
    account must be the caller's connection, never a colleague's, even for a conversation the caller holds. It goes into the
    service's own thread of the conversation, kept by the messaging events job when the person's reply landed
    (keepServiceThread below, schedule/messaging-events.ts); a conversation with none kept is refused, never guessed.
-   Refused before any request: a sample conversation, and a person a send-message would not write to either, read in the same
+   Refused before any request: a sample conversation, a text that is the sample letter written to an invented person
+   (outreach/sample-text.ts), and a person a send-message would not write to either, read in the same
    statement as the conversation: a rule of contact on them or their client (outreach/block-sql.ts ruleSql, the firm's or the
    caller's team's), a "no" of theirs in the last SAID_NO_MONTHS (saidNoSql), both in blockOf's words; or the CRM's "Do not
    contact" mark on the CRM person of the same LinkedIn handle.
@@ -36,6 +37,7 @@ import messaging from "../../../connectors/contracts/messaging.ts";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.ts";
 import { SAY, SAID_NO_MONTHS } from "../outreach/constants.ts";
 import { monthsBefore } from "../outreach/language.ts";
+import { isSampleText } from "../outreach/sample-text.ts";
 import { handleSql } from "../../found/identity.ts";
 
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
@@ -57,6 +59,7 @@ export const SAY_REPLY = {
   colleague: "Not sent: this conversation is on a colleague's account. Only they can answer it from here.",
   noReply: "Not sent: this messaging connection does not answer conversations from the Inbox.",
   sample: "Not sent: a sample conversation sends nothing.",
+  sampleText: "Not sent: this is a sample text. Write your own message.",
   crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
   noThread:
     "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
@@ -112,6 +115,7 @@ export async function replyMessage(
   if (t.memberId !== memberId) throw new InboxError("forbidden", SAY_REPLY.colleague, "threadId");
   if (typeof connector?.reply !== "function") throw new InboxError("refused", SAY_REPLY.noReply, null);
   if (t.sample) throw new InboxError("refused", SAY_REPLY.sample, "threadId");
+  if (isSampleText(text)) throw new InboxError("refused", SAY_REPLY.sampleText, "text");
   const block = blockOf(t.rule, t.saidNo, SAY);
   if (block) throw new InboxError("refused", `Not sent: ${block.label}.`, "threadId");
   if (t.crmDoNotContact === true) throw new InboxError("refused", SAY_REPLY.crmDoNotContact, "threadId");

@@ -22,6 +22,7 @@ import { startSearchJob, launchJob, resumeOpenJobs, createSteps } from "../index
 import { loadNeedContext } from "../need-context.ts";
 import { samplePeople } from "../sources.ts";
 import { TIME_ZONE } from "../constants.ts";
+import { MARK } from "../../../usecases/setup/start.ts";
 import { portOf } from "../../../../port-of.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATE = join(HERE, "../../../migrations/run.ts");
@@ -148,6 +149,8 @@ describe("search job", () => {
     assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
     db = createDatabase({ connectionString: scratchUrl, applicationName: "app-search-job-test" });
     await loadState("J1", { db, now: NOW, env: { APP_TWIN: "1" } });
+    /* the job finds the sample people of an installation that has the sample agency */
+    await db.query("insert into app_state (key, value) values ($1, '{}'::jsonb)", [MARK]);
     const members = (
       await db.query(
         `select b.id, b.identity from member b where exists (select 1 from membership m where m.member_id = b.id and m.effective_from <= current_date) order by b.id limit 2`

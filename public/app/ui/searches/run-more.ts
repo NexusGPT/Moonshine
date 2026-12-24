@@ -1,5 +1,6 @@
 import type { App, RunAnswer, SearchRec, ServicePerson } from "../../../../src/screen-types.ts";
 import { timeWords } from "../need-dates.ts";
+import { closed } from "../search-asked.ts";
 import { tellStop } from "../screen-search-read.ts";
 import { PDL, R, again, clock, noPDL, shown, str, svcId } from "./base.ts";
 import { decideAll, put } from "./keep.ts";
@@ -15,7 +16,7 @@ import { rnRun, zeroOf } from "./why.ts";
 function askMore(K: App, i: number, runId: string | undefined) {
   const M = model(K),
     S = M.L[i];
-  if (!S) return;
+  if (!S || closed(S)) return;
   fetch("/api/v3/people-search/run", {
     method: "POST",
     headers: { "content-type": "application/json" },

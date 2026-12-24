@@ -7,6 +7,9 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { noAiLine, notReached } from "../ai-draft.ts";
+import { SaidLine } from "../missing.tsx";
+import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import type { Of } from "./parts.tsx";
@@ -29,7 +32,7 @@ const ReadOnly = ({ K, t }: Of) => (
 const aiSaid = (real: boolean | undefined, sample: boolean) => {
   const { ai } = INBOX.Q;
   if (ai === "wait") return "Writing…";
-  if (ai === "fail") return real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown";
+  if (ai === "fail") return notReached(!real, "reply");
   return ai === "ok" && !sample ? `Written by ${APPBRAND.name} AI` : "";
 };
 const by = (ch: string) =>
@@ -97,6 +100,7 @@ export function Composer({ K, t }: Of) {
         value={text}
         onChange={v => {
           INBOX.write(t.id, v);
+          if (Q.ai === "none") Q.ai = null;
           draw(n => n + 1);
         }}
         onKeyDown={onKeyDown}
@@ -105,7 +109,10 @@ export function Composer({ K, t }: Of) {
         onBlur={() => INBOX.tab.put("focus", "")}
         data-s-text=""
       />
-      {INBOX.liveReply(t) ? (
+      {Q.ai === "none" ? <SaidLine said={noAiLine()} /> : null}
+      {notReady("messaging") ? (
+        <SaidLine said={nothingConnected("messaging")} />
+      ) : INBOX.liveReply(t) ? (
         <small className="o01ib-dry" data-s-live="">
           <Icon name="send" size={12} /> Send writes from your {APPSERVICE.networkName} now. Answering them yourself
           takes them out of any sequence they are in.
@@ -182,6 +189,7 @@ export function Composer({ K, t }: Of) {
             icon={<Icon name="send" />}
             tooltip={/Mac|iPhone|iPad/.test(navigator.userAgent) ? "Send (⌘ Enter)" : "Send (Ctrl Enter)"}
             isLoading={Q.sending}
+            {...held("messaging")}
             data-s-send=""
             onClick={send}
           />

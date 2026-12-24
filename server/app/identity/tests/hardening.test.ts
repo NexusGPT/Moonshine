@@ -899,7 +899,8 @@ test("round 2: GET /api/welcome gives the sign-in connector's own label, and no 
   const others = Object.entries(all).filter(([k]) => k !== "sign-in");
   const { KINDS } = await import("../../../connectors/kinds.ts");
   assert.deepEqual(Object.keys(all).sort(), [...KINDS].sort());
-  const text = JSON.stringify(r.body);
+  /* the answer's values, without its field names: the field "sample" is a word of this route, not the connector of that name */
+  const text = JSON.stringify(r.body).replace(/"\w+":/g, "");
   const leaks = others.flatMap(([k, c]) =>
     [c.label, c.name]
       .filter(w => typeof w === "string" && w.length > 3 && text.includes(`"${w}"`))

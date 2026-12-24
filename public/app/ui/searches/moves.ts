@@ -1,5 +1,6 @@
 /* What the buttons of the page do to a search: open, run, stop, pause, plan, name, copy, archive, and change its fields. */
 import type { App, SearchField, SearchRec } from "../../../../src/screen-types.ts";
+import { askedOf, closed } from "../search-asked.ts";
 import { APPBRAND } from "../words.ts";
 import { HELD, MY, R, ST, again, data, itemOf, nameOf, okOf, still } from "./base.ts";
 import { runCrm, runWords } from "./crm.ts";
@@ -34,7 +35,7 @@ export function runNow(K: App, i: number) {
   const M = model(K),
     S = M.L[i];
   if (!S || isGoing(S, i)) return;
-  if (!okOf(K, S)) {
+  if (!okOf(K, S) || closed(S)) {
     stopTimer();
     R.run = null;
     return openSearch(K, i);
@@ -160,8 +161,6 @@ export function duplicate(K: App, S: SearchRec) {
   const copy = {
     ...structuredClone(it),
     name: `${S.name} (copy)`,
-    src: S.src,
-    ic: S.ic,
     sched: S.sched ?? "",
     f: structuredClone(S.f),
     fields: fieldsOf(X, S.crit),
@@ -202,6 +201,7 @@ export function restoreAll(K: App) {
 export function confirmRun(K: App, S: SearchRec, i: number) {
   const it = itemOf(K, S);
   if (R.go != null) return;
+  if (closed(S)) return;
   if (it) data(K).confirmSearch(it);
   Object.assign(R, { conf: false, go: i });
   fresh();
@@ -245,7 +245,8 @@ export function openFields(K: App, S: SearchRec) {
     const c = S.crit.find(x => x.id === g.id);
     f[g.id] = { inc: [...(c?.inc ?? [])], exc: [...(c?.exc ?? [])], range: c?.range ? [...c.range] : null };
   }
-  R.fd = { src: S.src, f };
+  /* the sources it names, not the one it is asked in now */
+  R.fd = { src: itemOf(K, S)?.src || S.src, f };
   again(K);
 }
 /** a click on a value: include it, then leave it out, then neither */
@@ -272,6 +273,8 @@ export function saveFields(K: App, S: SearchRec) {
     cls: src === "CRM" ? "b" : "a"
   });
   put(K, S, ["fields", "src", "ic"]);
+  /* one that names both sources is read again: it may be asked of the CRM alone now */
+  if (src !== "CRM" && askedOf(src) === "crm") HELD.m = undefined;
   R.fd = null;
   K.toast(
     `${nameOf(S)}: ${S.crit.length} search criteria saved${src === "Moonshine" ? `. Run it to read the people in ${APPBRAND.name}` : ""}`

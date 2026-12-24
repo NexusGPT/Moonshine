@@ -357,10 +357,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const row = page.locator('[data-cx-tile="crm/talmerei"]'),
       open = page.locator('[data-cx-open="crm/talmerei"]'),
       win = page.locator("[data-ck-veil]");
-    await expect(row, msg).toHaveAttribute("aria-label", "Your CRM: Not connected");
-    // a connector that waits for its key is under "Needs attention"
+    await expect(row, msg).toHaveAttribute("aria-label", "Your CRM: Waiting for its key");
+    // a connector that waits for its key was never connected: it is under "Not connected"
     await expect(
-      page.locator("section", { has: page.getByRole("heading", { name: "Needs attention" }) }).locator(row),
+      page.locator("section", { has: page.getByRole("heading", { name: "Not connected" }) }).locator(row),
       msg
     ).toBeVisible();
     // a key the CRM refuses: the window says the connector's own reason and stays open, and nothing is connected
@@ -370,7 +370,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(win, `${msg} (a refused key says why)`).toContainText(
       "Not connected: the outside service refused the key or the request. Nothing has changed."
     );
-    await expect(row, `${msg} (a refused key connects nothing)`).toHaveAttribute("aria-label", /: Not connected$/);
+    await expect(row, `${msg} (a refused key connects nothing)`).toHaveAttribute(
+      "aria-label",
+      /: Waiting for its key$/
+    );
     const bodies: Promise<string>[] = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));
@@ -432,23 +435,20 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   });
 
   await step("J2#9", async () => {
-    const msg = "J2: expected: the CRM card shows the counts of the last copy";
+    const msg = "J2: expected: the CRM card says the copy is whole, and the History holds its counts";
     expect(typeof app.standIn?.service, `J2#9: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
     const before = (await dbOf().sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
-    // "Copy now" [data-cx-copy] is under the row of the connected CRM (public/app/ui/screen-connections.ts copyBlock())
+    // "Copy now" [data-cx-copy] is under the row of the connected CRM (public/app/ui/connections/card.tsx)
     const card = page.locator('[data-cx-tile="crm/talmerei"]');
-    await card.locator("[data-cx-copy]").click();
-    // waits for the end: the card says how the last copy ended, and when
-    await expect(card.locator("[data-cx-copied]"), msg).toContainText(/the last copy/i, { timeout: 30_000 });
-    for (const [what, n] of [
-      ["read", "3"],
-      ["written", "3"],
-      ["failed", "0"]
-    ])
-      await expect(card.locator(`[data-n="${what}"]`).first(), msg).toHaveText(n);
-    st.cardTime = ((await card.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
+    await card.locator("[data-cx-copy] button").click();
+    // waits for the end: "Copied" stands only over a whole copy; how many lines it read, and when, is one line of the History
+    await expect(card.locator("[data-cx-copy]"), msg).toContainText("Copied", { timeout: 30_000 });
+    const line = page.locator("[data-cx-ev]", { hasText: "Your CRM: copied" });
+    await line.click();
+    await expect(page.locator("[data-cx-ev-open]"), msg).toContainText("People: 3 read, 3 written, 0 failed.");
+    st.cardTime = ((await line.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
     await expect.poll(async () => (await dbOf().sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);

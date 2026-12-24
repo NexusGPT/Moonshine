@@ -241,7 +241,7 @@ export async function needSearch(text: string, title: string | null, limitMs = S
     return done(
       null,
       `failed ${fail.name === "StepError" ? "not-ready" : (fail.code ?? "error")}`,
-      fail.name === "StepError"
+      fail.name === "StepError" || fail.code === "not-connected"
         ? stepReason(err, NEED_SEARCH_STEP, limitMs)
         : `${SEARCH_TASK} failed: ${cutText(fail.message ?? err, text)}`
     );

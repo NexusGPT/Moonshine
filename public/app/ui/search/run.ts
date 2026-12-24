@@ -11,7 +11,7 @@ import { parseB } from "./lists.ts";
 import { newSession } from "./service.ts";
 import { spFields, spKey, spS, spSaveUse, SPU, swOff } from "./similar.ts";
 import { addRead, manWhen, readOf } from "./sentence.ts";
-import { M, WAYS, data, way } from "./state.ts";
+import { M, WAYS, asked, data, way } from "./state.ts";
 import type { ReadOut } from "./types.ts";
 
 /** the longest the page waits for the AI that reads a text: it answers in 19 to 25 s */
@@ -44,7 +44,7 @@ export function askCount(K: App) {
   const R = M.read,
     X = data(K),
     off = !!AppStore.off || new URLSearchParams(location.search).get("nopdl") === "1";
-  if (!R || (off && !window.__appPdlCountAsk)) return;
+  if (!R || (off && !window.__appPdlCountAsk) || asked() !== "people") return;
   const c = critOf(X, R.fields),
     { criteria } = pdlBody({ crit: c, kg: R.kg }),
     sig = JSON.stringify(criteria);
@@ -158,7 +158,7 @@ export function run(K: App) {
   const st = K.state(),
     w = way(st),
     X = data(K);
-  if (!canRun(K, st)) return;
+  if (!canRun(K, st) || (WAYS.some(x => x[0] === w) && w !== "similar" && !asked())) return;
   if (st === "loaded") return readText(K, M.q);
   const text =
     w === "jd" && M.jd === "paste"
@@ -204,8 +204,11 @@ export function run(K: App) {
 
 /** Run the search. Over 250 people it asks once more; while it is not known which people search answers, it asks that again and starts nothing. */
 export function go(K: App, sure = false) {
-  const R = M.read;
-  if (!R) return;
+  const R = M.read,
+    to = asked();
+  if (!R || !to) return;
+  /* the CRM is asked for nothing that costs */
+  if (to === "crm") return start(K);
   if (!sure && (R.max || 100) > 250) {
     R.ask = true;
     return K.redraw();

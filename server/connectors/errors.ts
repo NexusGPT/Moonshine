@@ -2,9 +2,9 @@
    shows the screen's own error state for it and never the connector's raw message to a person.
    busy is a wait, not a failure: a people-search run keeps running and asks the same page again later
    (server/app/routes/v3/people-run.ts RUN_WAITS). not-yet is a wait too: the sequences job holds the step and asks again
-   the next day (server/app/schedule/sequences.ts). A connector may set retryAfter on the error: the seconds the
-   outside service asks to wait; and accepted: true when the service took a paid ask but its answer could not be read, so the caller
-   counts its price (a similar run's credit ceiling). */
+   the next day (server/app/schedule/sequences.ts).
+   A connector adds what it knows with Object.assign(new ConnectorError(code, words), { ... }): the optional fields of the class
+   below. They are only declared: an error that was given none has none, so "retryAfter" in e says whether a wait was named. */
 
 export const ERROR_CODES = Object.freeze({
   "not-connected": "the connector has no key or no sign-in yet: open Connections",
@@ -22,6 +22,16 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 
 export class ConnectorError extends Error {
   code: ErrorCode;
+  /** the seconds the outside service asks to wait */
+  declare retryAfter?: number;
+  /** true when the service took a paid ask but its answer could not be read: the caller counts its price */
+  declare accepted?: boolean;
+  /** with refused: the permissions the service did not give, in its own names; without them the key itself is wrong */
+  declare missing?: string[];
+  /** the permissions that were read with success */
+  declare read?: string[];
+  /** the box or the step of the Connect window to mark */
+  declare mark?: string;
   constructor(code: ErrorCode, message?: string) {
     if (!Object.hasOwn(ERROR_CODES, code))
       throw new TypeError(`ConnectorError: ${code} is not an error word of server/connectors/errors.ts`);

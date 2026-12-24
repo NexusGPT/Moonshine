@@ -6,7 +6,7 @@ import { O01X } from "../data.ts";
 import { O01NEED } from "../screen-need.ts";
 import { shared } from "../shared.ts";
 import { AppStore } from "../store.ts";
-import { APPSERVICE } from "../words.ts";
+import { askedOf, sourceWords } from "../search-asked.ts";
 import type { MState } from "./types.ts";
 
 export const data = (K: App): Needs => {
@@ -80,8 +80,10 @@ export const avLabel = (a: { now: boolean; soon: boolean; days: number }) =>
         ? `Free in ${a.days} days`
         : "Any time";
 export const srcShare = () => (M.src.has("LinkedIn") ? 0.925 : 0) + (M.src.has("CRM") ? 0.075 : 0);
-export const srcLabel = () =>
-  [...M.src].map(s => (s === "LinkedIn" ? APPSERVICE.search : s)).join(" and ") || "no source";
+export const sources = () => [...M.src].join(" and ");
+export const srcLabel = () => sourceWords([...M.src]);
+/** where what is asked now goes: nothing runs while it is nowhere */
+export const asked = () => askedOf(sources());
 export const TRY = [
   "Claim managers in Brussels or Antwerp, 8+ years in rail or energy, FIDIC, Dutch",
   "Contract engineers in Belgium with 5 to 10 years in construction, French",

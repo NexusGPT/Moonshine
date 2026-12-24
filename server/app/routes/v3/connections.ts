@@ -64,7 +64,7 @@ import { bodyOf, objectOf } from "../_body.ts";
           of the one in use; when it fails, nothing changes; another function (a sign-in link) puts nothing in use
           (usecases/connections/connect-service.ts). */
 /* The service of each part (usecases/connections/connector-choice.ts), admin only:
-   GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads, idle, needsKey, keyed }] } } }
+   GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads, idle, sample, needsKey, keyed }] } } }
    PUT  /api/v3/connections/choice   { kind, name } -> { ok, kind, name, label }: in use at once; the settings file's own
           connector forgets the pick; one that does not load is refused and changes nothing. */
 export const choiceBodySchema = z.preprocess(

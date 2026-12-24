@@ -301,7 +301,7 @@ const NewSearch: ScreenView = ({ K, state }) => {
           <EmptyState
             icon={<Icon name="briefcase" size={22} />}
             title="No need yet"
-            description="A search belongs to a need: create one from a CRM request."
+            description="A search belongs to a need: create one first."
             actions={
               <Button variant="primary" label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />
             }

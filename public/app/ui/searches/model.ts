@@ -2,6 +2,8 @@ import type { App, Person, Search, SearchFieldState, SearchRec } from "../../../
 import { storedRun, timeWords } from "../need-dates.ts";
 import { O01NEEDPPL } from "../screen-need.ts";
 import { HELD, PDL, PRIV, RUNS, ST, again, data, shown, str, svcId } from "./base.ts";
+import { askedOf } from "../search-asked.ts";
+import { peopleOf } from "./crm.ts";
 import { offOf } from "./keywords.ts";
 import { load } from "./own.ts";
 import { matchApp } from "./in-app.ts";
@@ -102,6 +104,10 @@ export function model(K: App) {
       s.src = it.src;
       s.ic = it.ic || s.ic;
     }
+    /* with no people search, one that names the CRM too is asked there; one that holds people of the people search keeps them */
+    const holds = it.run || it.pdlPeople?.length || (it.found && !it.blines);
+    if (RL && it.way !== "similar" && !holds && s.src !== "Moonshine" && askedOf(s.src) === "crm")
+      Object.assign(s, { src: "CRM", ic: "database", cls: "b" });
     s.archived = !!it.archived;
     if (it.fields) s.crit = critFrom(X, it.fields, s.crit);
     {
@@ -220,6 +226,7 @@ export function model(K: App) {
       s.foundAt = () => timeWords(storedRun(it) || "Not run yet");
       s.runs = RUNS(it.runs);
     }
+    const ofCrm = RL ? peopleOf(K, Array.isArray(it.blines) ? it.blines : []) : [];
     /* a CRM search in real mode: the people it listed, by their CRM id (kept with the people of Moonshine by X.crm.add or as lines) */
     if (RL && s.src === "CRM") {
       s.bq = it.bq != null ? it.bq : null;
@@ -228,8 +235,7 @@ export function model(K: App) {
       s.btotal = it.btotal || 0;
       s.bpage = it.bpage || 0;
       load(s, it);
-      const lines = Array.isArray(it.blines) ? it.blines : [];
-      s.people = lines.map(l => K.P.find(p => p?.bo && p.bo.id === l.id) || X.crm.toPerson(l));
+      s.people = ofCrm;
       s.found = s.people.length;
       s.pool = s.btotal || s.found;
       s.isNew = () => false;
@@ -310,6 +316,12 @@ export function model(K: App) {
           }
         });
       }
+    }
+    /* asked of the CRM while there was no people search: its people stay beside those the people search finds */
+    if (s.src !== "CRM" && ofCrm.length) {
+      s.people = [...s.people, ...ofCrm.filter(p => !s.people.includes(p))];
+      s.found = s.people.length;
+      s.pool = Math.max(s.pool ?? 0, s.found);
     }
   });
   const L = [...SEEDS, ...XS];

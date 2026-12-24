@@ -23,11 +23,6 @@
 .o01hm-setup {
   padding: 14px 16px 12px;
 }
-.o01hm-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 4px 24px;
-}
 :where(.o01hm-steps) li {
   padding-inline: 0;
 }
@@ -37,6 +32,49 @@
 }
 :where(.o01hm-steps) .ic {
   color: var(--faint);
+}
+.o01hm-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.o01hm-do svg.o01cx-logo {
+  height: 16px;
+  max-width: 64px;
+}
+@container (max-width: 480px) {
+  .o01hm-do svg.o01cx-logo {
+    display: none;
+  }
+}
+.o01hm-said {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+:where(.o01hm-said.good) .ic {
+  color: var(--good);
+}
+:where(.o01hm-said.warn) .ic {
+  color: var(--warn);
+}
+:where(.o01hm-said.bad) .ic {
+  color: var(--bad);
+}
+.o01hm-demo {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.o01hm-demo a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 :where(.o01hm-steps) .done .ic {
   color: var(--good);

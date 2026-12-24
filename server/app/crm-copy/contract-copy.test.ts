@@ -205,3 +205,102 @@ test("stop and resume: the run resumes at the connector's cursor", async () => {
   assert.equal(run.state, "done");
   assert.equal(run.progress.objects.people.read, 3, "each page read once");
 });
+
+/** The lines marked removed, of the three tables. */
+const removedLines = async () =>
+  (
+    await db.query(`select (select count(*)::int from crm_person where removed_at is not null) as people,
+      (select count(*)::int from crm_company where removed_at is not null) as clients,
+      (select count(*)::int from crm_opportunity where removed_at is not null) as needs`)
+  ).rows[0];
+const runOf = async (id: string) => {
+  const {
+    rows
+  }: import("../db/database.ts").Rows<{
+    state: string;
+    cursor: import("./contract-copy.ts").Cursor;
+    progress: import("./contract-copy.ts").Progress;
+  }> = await db.query("select state, cursor, progress from crm_sync_run where id = $1", [id]);
+  return rows[0];
+};
+const notConnected = async () => {
+  throw Object.assign(new Error("x"), { code: "not-connected" });
+};
+
+test("a CRM that loses its key half-way stops the run at its place, marks nobody removed, and the next start goes on from there", async () => {
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 2 });
+  const said: string[] = [];
+  const log = (l: string) => said.push(l);
+  const whole = createContractCopy({ db, name: "fixture", connector: fx.connector, log });
+  await whole.start({ kind: "manual" });
+  await whole.idle();
+  assert.equal((await lastRun()).state, "done");
+  const before = await removedLines();
+
+  let lost = true;
+  const connector = () => (lost ? { ...fx.connector, listClients: notConnected } : fx.connector);
+  const copy = createContractCopy({ db, name: "fixture", connector, log });
+  const first = await copy.start({ kind: "manual" });
+  assert.ok(first.started);
+  await copy.idle();
+  const stopped = await runOf(first.id);
+  assert.equal(stopped.state, "stopped");
+  assert.deepEqual(stopped.cursor, { object: "clients", after: null, pages: 0 }, "its place is kept");
+  assert.equal(stopped.progress.objects.people.read, 3, "both pages of people were read");
+  assert.deepEqual([stopped.progress.objects.clients.failed, stopped.progress.objects.needs.failed], [0, 0]);
+  assert.deepEqual(
+    [stopped.progress.lastCode, stopped.progress.reason],
+    ["not-connected", "the CRM is waiting for its key"]
+  );
+  assert.deepEqual(await removedLines(), before, "nobody is marked removed");
+
+  lost = false;
+  const again = await copy.start({ kind: "manual" });
+  assert.ok(again.started);
+  assert.equal(again.id, first.id, "the same run");
+  await copy.idle();
+  const done = await runOf(first.id);
+  assert.equal(done.state, "done");
+  assert.deepEqual(
+    [done.progress.objects.people.read, done.progress.objects.clients.read],
+    [3, 2],
+    "the people are not read again"
+  );
+  assert.deepEqual([done.progress.lastCode, done.progress.reason], [undefined, undefined], "the old reason is gone");
+  assert.deepEqual(await removedLines(), before);
+  for (const l of said)
+    assert.ok(!/Ines|Vandaal|Quillon|Feltrane|@example/.test(l), `no name or e-mail in a log line: ${l}`);
+});
+
+test("a run a restart left behind is taken up at its place by the next start; one that still runs, or of another CRM, is not", async () => {
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const engine = (name: string) => createContractCopy({ db, name, connector: fx.connector, log: () => {} });
+  const leftBehind = async () => {
+    const copy = engine("fixture");
+    const s = await copy.start({ kind: "manual", autorun: false });
+    assert.ok(s.started);
+    await copy.runLoop(s.id, { maxSteps: 2 });
+    return s.id;
+  };
+  const makeStale = (id: string) =>
+    db.query("update crm_sync_run set heartbeat_at = now() - interval '10 minutes' where id = $1", [id]);
+
+  const id = await leftBehind();
+  const restarted = engine("fixture");
+  assert.deepEqual(await restarted.start({ kind: "manual" }), { started: false, reason: "already-running" });
+  await makeStale(id);
+  assert.deepEqual(await restarted.start({ kind: "manual" }), { started: true, id });
+  await restarted.idle();
+  const run = await runOf(id);
+  assert.deepEqual([run.state, run.progress.objects.people.read], ["done", 3], "each page read once");
+
+  const foreign = await leftBehind();
+  await makeStale(foreign);
+  const other = engine("another");
+  const own = await other.start({ kind: "manual", autorun: false });
+  assert.ok(own.started);
+  assert.notEqual(own.id, foreign, "the place in one CRM says nothing about another");
+  assert.equal((await runOf(foreign)).state, "stopped");
+  assert.deepEqual((await runOf(own.id)).cursor, { object: "people", after: null, pages: 0 });
+  await other.stop();
+});

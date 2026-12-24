@@ -153,14 +153,7 @@ const NoNeed = () => (
       icon={<Icon name="briefcase" size={22} />}
       title="No need yet"
       description="A need is a role a client asks you to fill."
-      actions={
-        <Button
-          variant="primary"
-          label="Create a need from a CRM request"
-          icon={<Icon name="plus" />}
-          data-go="o01-newneed"
-        />
-      }
+      actions={<Button variant="primary" label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
     />
   </div>
 );

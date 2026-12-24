@@ -6,13 +6,15 @@ import { Badge } from "@astryxdesign/core/Badge";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { SaidLine } from "../missing.tsx";
+import { missing, unread } from "../search-asked.ts";
 import { PSV } from "../searches/why.ts";
 import { O01RUNMAX, critSet, editRead } from "../screen-search-read.ts";
 import { APPSERVICE } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
 import { CritRows } from "./rows.tsx";
 import { askCount, go } from "./run.ts";
-import { M, data, fmt } from "./state.ts";
+import { M, asked, data, fmt, sources } from "./state.ts";
 import type { MState } from "./types.ts";
 import "./search.css";
 
@@ -137,6 +139,7 @@ export function AtMost(props: { value: number; hook: object; label: string; tip?
 export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void }) {
   const X = data(K),
     max = R.max || 100,
+    to = asked(),
     calls = Math.ceil(max / 50),
     unknown = !R.count?.rn && !!PSV.fail,
     take = R.count?.total != null ? Math.min(R.count.total, max) : max,
@@ -160,7 +163,9 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
           job description.
         </p>
       ) : R.aiRead?.ok === false ? (
-        <small data-s-readvia="box">The AI reading was not available; the marks of the box were used.</small>
+        <div data-s-readvia="box">
+          <SaidLine said={unread()} />
+        </div>
       ) : null}
       <div className="sch-run">
         <span className="sch-toks">
@@ -172,29 +177,39 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
             />
           ))}
         </span>
-        <Cost R={R} max={max} />
-        {/* biome-ignore lint/a11y/noLabelWithoutControl: the number is the field of these words */}
-        <label>
-          Take at most
-          <AtMost
-            value={max}
-            label="The most people this run takes"
-            tip={
-              R.count?.rn
-                ? "The most people this run reads: one credit a call of up to 50 people"
-                : "The most people this run takes: each costs one credit"
-            }
-            hook={{ "data-s-max": "" }}
-            take={n => {
-              R.maxOver = n > O01RUNMAX;
-              R.max = Math.min(O01RUNMAX, n);
-              R.ask = false;
-              K.redraw();
-            }}
-          />
-          people
-        </label>
-        {R.ask ? (
+        {to === "people" ? (
+          <>
+            <Cost R={R} max={max} />
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the number is the field of these words */}
+            <label>
+              Take at most
+              <AtMost
+                value={max}
+                label="The most people this run takes"
+                tip={
+                  R.count?.rn
+                    ? "The most people this run reads: one credit a call of up to 50 people"
+                    : "The most people this run takes: each costs one credit"
+                }
+                hook={{ "data-s-max": "" }}
+                take={n => {
+                  R.maxOver = n > O01RUNMAX;
+                  R.max = Math.min(O01RUNMAX, n);
+                  R.ask = false;
+                  K.redraw();
+                }}
+              />
+              people
+            </label>
+          </>
+        ) : to ? (
+          <p data-count-state="none">
+            <b>Ready to run</b>
+          </p>
+        ) : (
+          <SaidLine said={missing(sources())} />
+        )}
+        {!to ? null : R.ask ? (
           <span className="sch-ask" data-s-ask="" role="alertdialog" aria-label="Confirm the run">
             <span>
               {unknown

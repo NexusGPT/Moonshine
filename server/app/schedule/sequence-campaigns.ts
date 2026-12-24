@@ -7,7 +7,8 @@
    safe. For each sequence with (or that may have) a campaign:
      1. first, for every sequence before any other work: the status wanted now. Active only while real sending is on, the
         sequence runs, no hold applies to it (a step a campaign cannot take: an e-mail, a paid message, an invitation with a
-        note or not first; "Ask me before each send"; no owner, an owner not a member or with no own LinkedIn account connected;
+        note or not first, a sample letter; "Ask me before each send"; no owner, an owner not a member or with no own LinkedIn
+        account connected;
         its need not found or closed) and its campaign is bound to its owner's account now; stopped for a sequence archived
         or no longer in the list; else paused. A campaign of the sequence other than its own is stopped. A pause and a stop
         always go: they only send less.
@@ -94,6 +95,7 @@ import {
   contactedElsewhere,
   ELSEWHERE
 } from "./sequences.ts";
+import { isSampleText } from "../usecases/outreach/sample-text.ts";
 
 export const CAMPAIGN = "@campaign";
 /* this installation's own id, made once on the server: every campaign it makes keeps it in its metadata, and it never touches
@@ -140,7 +142,9 @@ export function stepsOf(
       if (i > 0) return { why: "an invitation goes only as the first step of a campaign" };
       if (str(x.b)) return { why: "an invitation with a note cannot go in a campaign: remove its note" };
       steps.push({ type: "invitation" });
-    } else if (x?.ch === "msg" && str(x.b)) steps.push({ type: "message", text: str(x.b), delayHours });
+    } else if (x?.ch === "msg" && isSampleText(x.b))
+      return { why: `step ${i + 1} holds a sample text: write your own` };
+    else if (x?.ch === "msg" && str(x.b)) steps.push({ type: "message", text: str(x.b), delayHours });
     else
       return {
         why:

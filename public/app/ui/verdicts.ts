@@ -31,9 +31,17 @@ const STATUS: Record<string, Status> = {
   "not met": "not_met"
 };
 const AT_ONCE = 4;
-/** Beside an empty ring: why a person has no score yet. */
+/** Under the pointer, where a score is not there yet: the AI is at it, or it is the sample agency's, which reads nobody. */
 export const UNREAD = "No score yet: the AI is reading this person against the criteria.";
 export const NOAI = "No score: the AI reads and scores people. Connect one on Connections.";
+/** The place of a score that is not there. why "": one line above the list says it for everybody, so the ring is only empty. */
+export const noScore = (
+  size = 34,
+  why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
+) =>
+  why
+    ? `<span data-noscore data-tip="${why}" style="display:inline-grid;place-items:center;width:${size}px;height:${size}px;color:var(--sub);font-weight:500">–</span>`
+    : `<span data-noscore role="img" aria-label="No score" style="display:inline-block;flex:none;width:${size}px;height:${size}px;border:1.5px dashed var(--faint);border-radius:50%"></span>`;
 
 /** What a criterion asks, in one text: its name, and its definition when that says more. */
 const textOf = (c: Criterion) => {
@@ -148,8 +156,10 @@ export function profileReader<P extends Person>({
 }
 
 const SAID: Record<Status, string> = { met: "Met", probable: "Likely", not_stated: "Not stated", not_met: "Not met" };
-/** The reading of a criterion in one or two words, as every screen says it: r is the answer of X.model.read. */
-export const saidOf = (r: { status: Status; pending?: boolean }) => (r.pending ? "Not read yet" : SAID[r.status]);
+/** The reading of a criterion in one or two words, as every screen says it: r is the answer of X.model.read. Nothing while nobody
+    reads it: the line at the head of the list says that once. */
+export const saidOf = (r: { status: Status; pending?: boolean; ev?: string }) =>
+  r.pending ? (r.ev ? "Not read yet" : "") : SAID[r.status];
 
 /** Where a person stands on the must-haves: 0 none is open, 1 one is to check (the profile does not say), 2 one is failed. */
 export const mustRank = (musts: Array<Status | undefined>) =>
