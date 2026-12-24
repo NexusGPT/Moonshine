@@ -92,7 +92,7 @@ import { O01SIDEBAR } from "./shell.ts";
 import { shared } from "./shared.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { fromCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
-import { reset as resetRequests } from "./need/requests.ts";
+import { resetRequests } from "./need/requests.ts";
 import { tableModel, type Col, type Id, type Model } from "./table/model.ts";
 
 /** the people of the open need in the order the table shows */

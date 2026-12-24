@@ -27,7 +27,7 @@ const sampleId = (r: CopyLine) =>
       .replace(/\W+/g, "-")}`,
   many = (n: number) => n.toLocaleString("en-US");
 
-export function reset() {
+export function resetRequests() {
   S = fresh();
   used = null;
 }
