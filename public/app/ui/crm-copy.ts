@@ -34,16 +34,16 @@ export async function copyAsk(method: string, route: string, body?: CopyBody) {
     let j = null;
     try {
       j = await r.json();
-    } catch (e) {
-      j = null;
+    } catch {
+      /* no JSON: j stays null */
     }
     if (!r.ok)
       return {
         available: false,
-        reason: (j && (j.reason || (j.error && j.error.message))) || "The copy did not answer (" + r.status + ")"
+        reason: j?.reason || j?.error?.message || "The copy did not answer (" + r.status + ")"
       };
     return j && typeof j === "object" ? j : { available: false, reason: "The copy gave no answer" };
-  } catch (e) {
+  } catch {
     return { available: false, reason: "The copy could not be reached" };
   }
 }
