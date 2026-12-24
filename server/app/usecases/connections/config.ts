@@ -5,17 +5,20 @@ import { unpack } from "../../../../connectors/_lib/packed-key.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { masterSecret } from "../../adapters/providers/store.ts";
 import type { Database } from "../../db/database.ts";
-import { typedKeyOf } from "./connector-keys.ts";
+import { typedKeyState } from "./connector-keys.ts";
 import { DSN_VAR, KEY_VAR, NOTIFY_SECRET_VAR, PUBLIC_URL_VAR, READ_VARS, SIGN_IN_VARS } from "./constants.ts";
 
 const isSet = (env: NodeJS.Dict<string>, name: string) => typeof env[name] === "string" && env[name].trim() !== "";
 
 /** The environment as the members' own accounts read it: the address and the key typed on Connections win, while the service
-    is in use. With no secret set to sign the callback address, one is drawn from the secret those are sealed with. */
+    is in use. When those cannot be opened on this server there is no address and no key, never the server's own. With no
+    secret set to sign the callback address, one is drawn from the secret those are sealed with. */
 export async function withTyped(db: Database, env: NodeJS.Dict<string> = process.env): Promise<NodeJS.Dict<string>> {
   if (loadSettings().connectors.messaging !== "unipile") return env;
   const { secret } = masterSecret(env);
-  const parts = secret ? unpack(await typedKeyOf(db, "messaging", "unipile", { env }), 2) : null;
+  const typed = await typedKeyState(db, "messaging", "unipile", { env });
+  if (typed.unreadable) return { ...env, [DSN_VAR]: undefined, [KEY_VAR]: undefined };
+  const parts = unpack(typed.key, 2);
   if (!parts || !secret) return env;
   const signs = env[NOTIFY_SECRET_VAR]?.trim() || createHmac("sha256", secret).update(NOTIFY_SECRET_VAR).digest("hex");
   return { ...env, [DSN_VAR]: parts[0], [KEY_VAR]: parts[1], [NOTIFY_SECRET_VAR]: signs };

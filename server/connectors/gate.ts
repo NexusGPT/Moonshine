@@ -30,11 +30,16 @@ export function gated<C extends AnyConnector>(
     functions: string[];
     /** typed on Connections, or in the environment */
     hasKey: boolean;
+    /** a key was typed on Connections and does not open on this server: nothing may answer in its place */
+    unreadable?: boolean;
     sampleChosen: () => Promise<boolean>;
   }
 ): { connector: C; refused: () => Promise<ConnectorError | null> } {
   const refused = async () => {
-    const no = (await waits(connector, given.hasKey)) || (connector.sample === true && !(await given.sampleChosen()));
+    const no =
+      given.unreadable ||
+      (await waits(connector, given.hasKey)) ||
+      (connector.sample === true && !(await given.sampleChosen()));
     return no ? new ConnectorError("not-connected") : null;
   };
   const asks = new Set(given.functions.filter(name => !LEFT_ALONE.includes(name)));

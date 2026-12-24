@@ -8,7 +8,8 @@
 
    Key precedence (docs/CONTRACT.md "Key precedence", server/connectors/keys.ts keyFor): the key typed in the Connect window wins
    over the environment's copy ENV_PREFIX<KIND>_<NAME> (upper case, every other sign "_"); the card names the source: "typed",
-   "environment" or null.
+   "environment" or null. A typed key that does not open on this server (its secret is another one) still wins: the service
+   refuses until the key is typed again, because the environment's copy may be the key of another account.
 
    The state of a card in words: "connected", "waits for its key" (a connector whose window has a key box and that has no key),
    "failed" with the reason of its last test, or "switched off" (a connector that declares off: true does nothing, so it
@@ -179,26 +180,29 @@ export async function connectorKey(
   return { key: k.key, source: k.source === "connections" ? "typed" : k.source };
 }
 
-/** The key typed on Connections for a connector, opened, or null (none typed, no database yet, no keys secret, a box that does
-    not open). For the registry, which hands it to the connector's create() at start and after a new key is typed. Never logged. */
-export async function typedKeyOf(
+/** The key typed on Connections for a connector: opened, none (none typed, no database yet), or there and not readable on this
+    server. For the registry, which hands it to the connector's create() at start and after a new key is typed. Never logged. */
+export async function typedKeyState(
   db: Database | null,
   kind: string,
   name: string,
   { env = process.env }: { env?: NodeJS.Dict<string> } = {}
-) {
-  if (!db) return null;
+): Promise<{ key: string; unreadable?: undefined } | { key: null; unreadable?: true }> {
+  if (!db) return { key: null };
   try {
     /* the first start reads the keys before the database steps made the table: asked for first, so no failed query is logged */
     const there = await db.query("select to_regclass('app_state') as t");
-    if (there && there.rows && there.rows[0] && there.rows[0].t === null) return null;
+    if (there && there.rows && there.rows[0] && there.rows[0].t === null) return { key: null };
     const doc = await readDoc(db);
     const t = typedOf(doc[idOf(kind, name)], idOf(kind, name), env);
-    return t.key || null;
+    if (t.error) return { key: null, unreadable: true };
+    return { key: t.key || null };
   } catch {
-    return null;
+    return { key: null };
   } /* a database that does not answer: no typed key */
 }
+/** The opened key only, for a connector that reads it again at each call: one that does not open never gets that far (gate.ts). */
+export const typedKeyOf = async (...asked: Parameters<typeof typedKeyState>) => (await typedKeyState(...asked)).key;
 
 /** One card of a loaded connector (registry.ts loadConnector's answer), never a key. */
 export async function cardOf(
@@ -349,6 +353,7 @@ export async function windowCall({
   if (fn !== "test") {
     const { key: _drop, ...rest } = b;
     const k = await connectorKey(db, kind, name, { env });
+    if (k.error) throw new ConnectionRefusal("refused", k.error);
     const call = connect[fn];
     if (typeof call !== "function")
       throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
@@ -392,7 +397,7 @@ export async function windowCall({
     return false;
   });
   /* the accepted key reaches every function of the connector now, with no restart: the registry makes it again with that key
-     (a dynamic import: the registry reads typedKeyOf above at start) */
+     (a dynamic import: the registry reads typedKeyState above at start) */
   if (typed && passed && !replaced) {
     const { reloadConnector } = await import("../../../connectors/registry.ts");
     await reloadConnector(kind, name, { key: typed, connectors });
