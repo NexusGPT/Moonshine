@@ -22,13 +22,13 @@ const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found 
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
-  rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
+  row: ["css", ".pp [data-t-row]", "table/table.tsx|data-t-row", "people", true],
+  rowName: ["css", ".ms-open", "people/cells.tsx|ms-open", "people", true],
   find: ["css", "[data-t-q]", "screen-table.ts:118|data-t-q", "people", true],
   count: ["css", "[data-t-count]", "screen-table.ts:349|data-t-count", "people", true],
   match: ["css", "[data-t-row] mark", "screen-table.ts:107|mark", "people", true],
   tileSources: ["text", "Sources", "screen-people.ts:612|Sources", "people", true],
-  sourcesLine: ["css", ".o01pp-strip .o01pp-src1", "screen-people.ts:611|o01pp-src1", "people", true], // the sources on the count tile; the Sources tile is hidden below 1360 px (lane-people.css:191)
+  sourcesLine: ["css", "[data-pp-sources]", "people/people.tsx|data-pp-sources", "people", true], // the sources, beside the count
   copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.ts:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
   sync: ["css", "[data-pp-sync]", "screen-people.ts:356|data-pp-sync", "people", true],
   syncLine: ["css", "[data-pp-total]", "screen-people.ts:284|data-pp-total", "people", true],
@@ -38,15 +38,14 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   viewFree: ["css", '[data-t-view="free60"]', "screen-people.ts:284|data-t-view", "people", true],
   viewInNeed: ["css", '[data-t-view="inneed"]', "screen-people.ts:284|data-t-view", "people", true],
   viewNotContacted: ["css", '[data-t-view="notcontacted"]', "screen-people.ts:284|data-t-view", "people", true],
-  viewsMore: ["css", '[data-t-menu="vmore"]', 'screen-table.ts:113|data-t-menu="vmore"', "people", true],
-  quickFilter: ["css", ".o01nt-qfs .o01nt-qf", "screen-table.ts:219|o01nt-qf", "people", true],
+  quickFilter: ["css", '[data-t-menu^="qf:"]', "table/bar.tsx|qf:", "people", true],
   quickValue: ["css", "[data-t-qv]", "screen-table.ts:137|data-t-qv", "people", true],
   reasonIn: ["css", "[data-rs-pop] [data-rs-in]", "reason.ts:130|data-rs-in", "people-sheet", true],
-  chip: ["css", ".o01nt-fc", "screen-table.ts:228|o01nt-fc", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
-  addToNeed: ["css", "aside.o01pp-pn [data-pp-addone]", "screen-people.ts:538|data-pp-addone", "people-panel", true],
+  chip: ["css", "[data-t-fx]", "table/bar.tsx|data-t-fx", "people", true],
+  panel: ["css", "aside.pp-side", "people/panel.tsx|pp-side", "people-panel", true],
+  addToNeed: ["css", "aside.pp-side [data-pp-addone]", "screen-people.ts:538|data-pp-addone", "people-panel", true],
   openInCrm: ["text", "Open in the CRM", "screen-person.ts:484|Open in the CRM", "person", true], // today on the full page of the person (screen-person.ts), not in the panel
-  panelNeed: ["css", ".o01pp-pnn", "screen-people.ts:537|o01pp-pnn", "people-panel", true],
+  panelNeed: ["css", "[data-pp-need]", "people/panel.tsx|data-pp-need", "people-panel", true],
   needCard: ["css", "[data-pp-to]", "screen-people.ts:284|data-pp-to", "people-sheet", true],
   statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.ts:650|data-pp-ast", "people-sheet", true],
   addOk: ["css", "[data-pp-addok]", "screen-people.ts:651|data-pp-addok", "people-sheet", true]
@@ -194,21 +193,11 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
 
   await step("J24#3", async () => {
     const m = M("the view and filters kept for the person");
-    // each view is a tab, or, when the tabs do not fit the width, an entry of "More" (screen-table.ts:111, vMore)
-    for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"]) {
-      const named = LOC[v][1].match(/"(.+)"/);
-      if (!named) throw new Error(`J24: the locator ${v} names no view`);
-      const id = named[1];
-      const tab = page.locator(`.o01nt-vt [data-t-view="${id}"]`);
-      if (await tab.isVisible()) continue;
-      await L("viewsMore").click();
-      await expect(page.locator(`[data-t-vmi="${id}"]`), m).toBeVisible();
-      await L("viewsMore").click();
-      await expect(page.locator(`[data-t-vmi="${id}"]`), m).toHaveCount(0);
-    }
+    for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"])
+      await expect(L(v), `${m} (${v})`).toBeVisible();
     await expect(rowOf(TOMAS), m).toBeVisible();
     await L("viewBench").click();
-    await expect(L("viewBench"), m).toHaveClass(/on/);
+    await expect(L("viewBench"), m).toHaveAttribute("aria-checked", "true");
     await expect(rowOf(YARA), m).toBeVisible();
     await expect(rowOf(TOMAS), m).toHaveCount(0);
     // a quick filter: the filter set is shown as a chip and can be removed (a view sets no filter chip: screen-table.ts:228 draws S.f)
@@ -218,7 +207,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("quickValue").first().click();
     await page.keyboard.press("Escape");
     await expect(L("chip").first(), m).toBeVisible(); // the filters shown, removable
-    await L("chip").first().locator("[data-t-fx]").click();
+    await L("chip").first().getByRole("button").click();
     await expect(L("chip"), m).toHaveCount(0);
     // the page writes its documents 0.4 s after the last change (store.ts save): the reload waits for the stored view
     await expect
@@ -226,7 +215,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
       .toMatch(/"view":"bench"/);
     await page.reload();
     await L("sideMenuPeople").click();
-    await expect(L("viewBench"), m).toHaveClass(/on/); // kept for the person
+    await expect(L("viewBench"), m).toHaveAttribute("aria-checked", "true"); // kept for the person
     await expect(rowOf(TOMAS), m).toHaveCount(0);
     await expect.poll(async () => JSON.stringify(await stored("ui.people")), { message: m }).toContain("bench"); // data home: ui.people, the view "bench" (read until the page's write has landed)
   });

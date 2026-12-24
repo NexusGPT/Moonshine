@@ -8,6 +8,7 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { Need, ScreenView } from "../../../../src/screen-types.ts";
 import { Count, Faces, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Head } from "../../_kit/react/page.tsx";
+import { Beside } from "../../_kit/react/side.tsx";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
@@ -182,60 +183,57 @@ const NeedPage: ScreenView = ({ K, state }) => {
     beside = tab === "people" && person != null ? K.P[person] : null,
     part: PartOf = { K, n, bump };
   return (
-    <div className={`ms-screen nd ${beside ? "open" : ""}`}>
-      <div className="nd-main">
-        <Head
-          title={
-            <span className="nd-title">
-              {noClient(n) ? null : <Logo K={K} n={n} size="sm" />}
-              <span>{n.need}</span>
-            </span>
-          }
-          said={<About n={n} />}
-        >
-          {P.isDraft(n) ? <Badge label="Draft" /> : <NeedState n={n} />}
-          <Faces who={(n.own || []).map(b => P.asMe(b))} />
-          <Actions n={n} />
-        </Head>
-        <KeepDocument {...part} />
-        <div className="ms-page">
-          <Funnel n={n} />
-          <div>
-            <TabList
-              role="tablist"
-              edge="outsetStart"
-              value={tab}
-              onChange={P.pickTab}
-              hasDivider
-              aria-label="Parts of the need"
-            >
-              {P.TABS.map(t => (
-                <Tab
-                  key={t.id}
-                  value={t.id}
-                  label={t.id === "brief" ? t.l : `${t.l} ${many(count[t.id])}`}
-                  icon={<Icon name={t.ic} />}
-                  panelId="nd-part"
-                  data-s-tab={t.id}
-                />
-              ))}
-            </TabList>
-            <div className="nd-part" id="nd-part" role="tabpanel" data-tp={tab} key={tab}>
-              {tab === "brief" ? (
-                <Brief {...part} />
-              ) : tab === "people" ? (
-                <People {...part} />
-              ) : tab === "searches" ? (
-                <Searches {...part} />
-              ) : (
-                <Notes {...part} />
-              )}
-            </div>
+    <Beside className="nd" side={beside ? <PersonPanel key={person} K={K} p={beside} /> : null}>
+      <Head
+        title={
+          <span className="nd-title">
+            {noClient(n) ? null : <Logo K={K} n={n} size="sm" />}
+            <span>{n.need}</span>
+          </span>
+        }
+        said={<About n={n} />}
+      >
+        {P.isDraft(n) ? <Badge label="Draft" /> : <NeedState n={n} />}
+        <Faces who={(n.own || []).map(b => P.asMe(b))} />
+        <Actions n={n} />
+      </Head>
+      <KeepDocument {...part} />
+      <div className="ms-page">
+        <Funnel n={n} />
+        <div>
+          <TabList
+            role="tablist"
+            edge="outsetStart"
+            value={tab}
+            onChange={P.pickTab}
+            hasDivider
+            aria-label="Parts of the need"
+          >
+            {P.TABS.map(t => (
+              <Tab
+                key={t.id}
+                value={t.id}
+                label={t.id === "brief" ? t.l : `${t.l} ${many(count[t.id])}`}
+                icon={<Icon name={t.ic} />}
+                panelId="nd-part"
+                data-s-tab={t.id}
+              />
+            ))}
+          </TabList>
+          <div className="nd-part" id="nd-part" role="tabpanel" data-tp={tab} key={tab}>
+            {tab === "brief" ? (
+              <Brief {...part} />
+            ) : tab === "people" ? (
+              <People {...part} />
+            ) : tab === "searches" ? (
+              <Searches {...part} />
+            ) : (
+              <Notes {...part} />
+            )}
           </div>
         </div>
       </div>
-      {beside ? <PersonPanel key={person} K={K} p={beside} /> : null}
-    </div>
+    </Beside>
   );
 };
 

@@ -173,6 +173,91 @@
   min-height: 32px;
   font-size: 13px;
 }
+/* the cells the tables share (cells.tsx): an icon and a word, two lines, a few tokens, a person's name */
+.ms-ic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+:where(.ms-ic, .ms-two, .ms-toks) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-twho,
+.ms-tname {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+:where(.ms-twho) > .ms-tdb {
+  margin-left: auto;
+}
+:where(.ms-twho) > small:first-child {
+  width: 16px;
+  text-align: right;
+}
+:where(.ms-twho) > span:nth-of-type(2) {
+  display: grid;
+  min-width: 0;
+}
+:where(.ms-twho) small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.ms-twho) > a {
+  color: var(--faint);
+}
+.ms-two {
+  display: grid;
+  min-width: 0;
+}
+.ms-tdb {
+  color: var(--faint);
+}
+.ms-toks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ms-tcard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+:where(.ms-tcard) > :is(p, .wide) {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.ms-ttop {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* the letters the search found */
+:where(.ms-tbox) mark {
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in srgb, var(--c0) 18%, #fff);
+}
+/* the first lines on their way */
+.ms-twait {
+  display: grid;
+  gap: 22px;
+  padding: 18px 8px;
+}
+/* the values of a filter that are asked as one types */
+.ms-tpick {
+  min-width: 0;
+}
+
 .ms-tcards {
   display: grid;
   gap: 8px;

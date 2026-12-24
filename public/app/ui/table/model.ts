@@ -4,7 +4,6 @@ import { AppStore } from "../store.ts";
 import {
   OPS,
   compare,
-  csvOf,
   has,
   low,
   optionsOf,
@@ -31,12 +30,40 @@ export type Col<R> = Values<R> & {
   /** the words of its two sort orders, the high end first */
   dir?: [string, string];
 };
+/** what a remote table is asked */
+export type Question = { q: string; f: TFilter[]; sort: TSort[]; view: string };
+/** the lines come from the server, a page at a time: it finds, filters, sorts and counts */
+export type Remote<R> = {
+  /** the lines read so far, in the order of the answer */
+  rows(): R[];
+  /** how many lines match; null before the first answer */
+  found(): number | null;
+  all(): number;
+  viewCount(id: string): number;
+  /** why the last question has no answer; "" when it has one */
+  failed(): string;
+  ask(s: Question): void;
+  more(): void;
+  /** the values of a column among the lines found, the most frequent first; null when a newer question replaced this one */
+  values(col: string, word: string, s: Question): Promise<{ v: string; n: number }[] | null>;
+  /** a line read before, whatever the question was */
+  line(id: Id): R | undefined;
+  /** every line that matches, for a file */
+  every(): Promise<R[]>;
+  /** the columns it can filter by and sort by */
+  filter: string[];
+  sort: string[];
+  /** sorted lines can stand in parts that are sorted apart; null when they do not */
+  parts(): { of(r: R): string; size(part: string): number } | null;
+};
 export type Spec<R> = {
   id: string;
   title: string;
   /** the start of the name of an exported file */
   file: string;
   noun: [one: string, many: string];
+  /** what the empty search says it looks in */
+  findIn?: string;
   cols(): Col<R>[];
   /** the first column: always shown, in its place while the others move sideways */
   name: { l: string; g: string; w: number; v(r: R): string; q?(r: R): string };
@@ -56,6 +83,7 @@ export type Spec<R> = {
   /** false, or a promise of false, stops the change */
   beforeEdit?(ids: Id[], value: string): boolean | Promise<boolean>;
   remove?(ids: Id[]): void;
+  remote?: Remote<R>;
   open(id: Id): void;
   redraw(): void;
 };
@@ -150,9 +178,22 @@ export function tableModel<R>(spec: Spec<R>) {
   }
   restore();
 
+  const { remote } = spec;
+  let asked = "";
+  /** asks the server when the question changed, or again when what it goes by did */
+  function ask(again = false) {
+    if (!remote) return;
+    const now: Question = { q: S.q, f: S.f, sort: S.sort, view: S.view },
+      key = JSON.stringify(now);
+    if (key === asked && !again) return;
+    asked = key;
+    remote.ask(clone(now));
+  }
+
   /** keeps what changed and draws the page again */
   const done = () => {
     persist();
+    ask();
     spec.redraw();
   };
   const change = (what: () => void) => {
@@ -206,12 +247,17 @@ export function tableModel<R>(spec: Spec<R>) {
   /** what is on screen now: worked out once per drawing */
   function look() {
     const C = cols(),
-      all = spec.rows(),
-      rows = lines(C, all),
-      groupCol = S.group ? C.find(c => c.id === S.group) : undefined,
+      all = remote ? remote.rows() : spec.rows(),
+      rows = remote ? all : lines(C, all),
+      part = remote?.parts() ?? null,
+      groupCol: Col<R> | undefined = part
+        ? { id: "part", l: "", g: "", w: 0, v: part.of }
+        : S.group
+          ? C.find(c => c.id === S.group)
+          : undefined,
       groups = new Map<string, R[]>();
     if (groupCol) {
-      const order = optionsOf(groupCol, all),
+      const order = part ? [] : optionsOf(groupCol, all),
         place = (k: string) => (order.includes(k) ? order.indexOf(k) : 999);
       const by = new Map<string, R[]>();
       for (const r of rows) {
@@ -227,25 +273,35 @@ export function tableModel<R>(spec: Spec<R>) {
       C,
       all,
       rows,
+      /** how many lines match, and how many there are */
+      found: remote ? (remote.found() ?? 0) : rows.length,
+      total: remote ? remote.all() : all.length,
+      wait: remote ? remote.found() === null : false,
+      /** how many lines a group holds, those not read yet with them */
+      sizeOf: (k: string) => part?.size(k) ?? groups.get(k)?.length ?? 0,
       groupCol,
       groups,
       shown,
       vis: C.filter(c => !S.hide.has(c.id)),
-      rank: new Map([...all].sort(spec.tie ?? (() => 0)).map((r, i) => [spec.key(r), i + 1])),
+      rank: new Map(remote ? [] : [...all].sort(spec.tie ?? (() => 0)).map((r, i) => [spec.key(r), i + 1])),
       changed: viewKey(snap()) !== viewKey(viewOf(S.view).st)
     };
   }
   let shown: R[] = [];
 
-  const countOf = (v: TSaved, C: Col<R>[], all: R[]) => lines(C, all, { f: v.st.f || [], sort: [] }, "").length;
+  const countOf = (v: TSaved, C: Col<R>[], all: R[]) =>
+    remote ? remote.viewCount(v.id) : lines(C, all, { f: v.st.f || [], sort: [] }, "").length;
+  /** the rules a filter on a column can have; the server knows "is", and a number's two bounds */
+  const opsOf = (t = "text") =>
+    !remote ? OPS[t] : t === "num" ? OPS.num.filter(([op]) => op !== "eq") : [["in", "is"]];
   const quick = (id: string) => S.f.find(f => f.c === id && f.op === "in");
 
   function setFilter(i: number, patch: Partial<TFilter>) {
     const f = { ...S.f[i], ...patch },
       c = colOf(spec.cols(), f.c);
     if (patch.c && c) {
-      f.op = OPS[c.t ?? "text"][0][0];
-      f.v = c.t === "enum" ? [] : "";
+      f.op = opsOf(c.t)[0][0];
+      f.v = f.op === "in" ? [] : "";
     }
     if ((f.op === "in" || f.op === "out") && !Array.isArray(f.v)) f.v = [f.v];
     change(() => S.f.splice(i, 1, f));
@@ -253,7 +309,7 @@ export function tableModel<R>(spec: Spec<R>) {
 
   /** what the words typed could also mean: a value of a column, or the word in one column */
   function suggest(C: Col<R>[], all: R[]) {
-    if (!S.q) return [];
+    if (!S.q || remote) return [];
     const values = C.filter(c => c.t === "enum").flatMap(c =>
         optionsOf(c, all)
           .filter(o => low(o).includes(low(S.q)))
@@ -280,16 +336,23 @@ export function tableModel<R>(spec: Spec<R>) {
     );
   }
 
+  /** how many sorts can follow each other */
+  const most = remote ? 1 : 3;
   const lineOf = (r: R, vis: Col<R>[]): TCell[] => [spec.name.v(r), ...vis.map(c => c.v(r))];
-  /** the lines and columns of a file: those on screen, or the ticked ones */
-  function sheet(which: "view" | "ticked") {
+  /** the lines and columns of a file: those of the view, or the ticked ones */
+  async function sheet(which: "view" | "ticked") {
     const { all, rows, vis } = look(),
-      rs = which === "ticked" ? all.filter(r => S.tick.has(spec.key(r))) : rows;
+      ticked = () =>
+        remote ? [...S.tick].flatMap(id => remote.line(id) ?? []) : all.filter(r => S.tick.has(spec.key(r))),
+      rs = which === "ticked" ? ticked() : remote ? await remote.every() : rows;
     return { head: [spec.name.l, ...vis.map(c => c.l)], lines: rs.map(r => lineOf(r, vis)) };
   }
 
+  /** "1 person", "1,204 people" */
+  const many = (n: number) => `${n.toLocaleString("en-GB")} ${spec.noun[n === 1 ? 0 : 1]}`;
   return {
     spec,
+    many,
     state: S,
     look,
     countOf,
@@ -300,9 +363,18 @@ export function tableModel<R>(spec: Spec<R>) {
     sheet,
     persist,
     restore,
-    csv: (which: "view" | "ticked") => {
-      const { head, lines: ls } = sheet(which);
-      return csvOf([head, ...ls]);
+    ask,
+    opsOf,
+    /** the columns a filter or a sort can go by */
+    filterable: (C: Col<R>[]) => C.filter(c => c.t && (!remote || remote.filter.includes(c.id))),
+    sortable: (C: Col<R>[]) => C.filter(c => (remote ? remote.sort.includes(c.id) : c.t && c.t !== "list")),
+    /** the values of a column a filter can pick, from the lines or from the server */
+    async values(c: Col<R>, word = "") {
+      if (remote) return remote.values(c.id, word, { q: S.q, f: S.f, sort: S.sort, view: S.view });
+      const { all } = look();
+      return optionsOf(c, all)
+        .filter(o => low(o).includes(low(word)))
+        .map(o => ({ v: o, n: all.filter(r => valuesOf(c, r).includes(o)).length }));
     },
     find: (q: string) => change(() => (S.q = q)),
     pick: (id: string, values: string[]) =>
@@ -311,7 +383,7 @@ export function tableModel<R>(spec: Spec<R>) {
         if (values.length) S.f.push({ c: id, op: "in", v: values });
       }),
     addFilter(id?: string) {
-      const c = colOf(spec.cols(), id ?? spec.edits ?? "name");
+      const c = colOf(spec.cols(), id ?? spec.edits ?? remote?.filter[0] ?? "name");
       if (!c) return;
       S.f.push({ c: c.id, op: "", v: "" });
       setFilter(S.f.length - 1, { c: c.id });
@@ -327,7 +399,8 @@ export function tableModel<R>(spec: Spec<R>) {
         S.q = "";
         S.f = [];
       }),
-    sort: (sort: TSort[]) => change(() => (S.sort = sort.slice(0, 3))),
+    sort: (sort: TSort[]) => change(() => (S.sort = sort.slice(0, most))),
+    most,
     /** the header of a column: high numbers first, then the other way round */
     sortBy(id: string, more: boolean) {
       const c = colOf(spec.cols(), id),
@@ -336,7 +409,7 @@ export function tableModel<R>(spec: Spec<R>) {
       change(() => {
         if (!more) S.sort = [S.sort.length === 1 || i < 0 ? next : { k: id, d: c?.t === "num" ? -1 : 1 }];
         else if (i >= 0) S.sort.splice(i, 1, next);
-        else if (S.sort.length < 3) S.sort.push(next);
+        else if (S.sort.length < most) S.sort.push(next);
       });
     },
     group: (id: string | null) =>
@@ -419,7 +492,7 @@ export function tableModel<R>(spec: Spec<R>) {
       spec.redraw();
     },
     more() {
-      if (S.limit >= shown.length) return;
+      if (S.limit >= shown.length) return remote?.more();
       S.limit += BATCH;
       spec.redraw();
     },
@@ -437,6 +510,7 @@ export function tableModel<R>(spec: Spec<R>) {
       Object.assign(S, rest);
       if (p.saved?.length) S.view = p.saved[p.saved.length - 1].id;
       if (!Object.keys(p).length) restore();
+      ask();
     },
     /** the keys of the table; true when the key was one of them */
     key(k: string, e: Pick<KeyboardEvent, "preventDefault">): boolean {

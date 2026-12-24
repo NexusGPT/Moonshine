@@ -39,14 +39,14 @@ const L = {
     '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelPage: [
-    "aside.person [data-s-place]",
+    "aside.person [data-ms-place]",
     "o01-need&tab=people",
     "drive-need.mjs:62",
     "after: a click on a person's name",
     '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelNext: [
-    'aside.person [data-s-nav="1"]',
+    'aside.person [data-ms-walk="1"]',
     "o01-need&tab=people",
     "drive-need.mjs:64",
     "after: a click on a person's name",

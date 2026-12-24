@@ -1,0 +1,154 @@
+/* The People page (people.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with pp-. The table, the
+   side panel and the windows bring their own. */
+.pp-copy,
+.pp-two {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+:where(.pp-copy) small {
+  color: #fff;
+}
+/* the step a person is at, as its icon beside the need */
+.pp-step {
+  flex: none;
+  color: var(--sub);
+}
+
+/* the six steps on one line: a word, its figure, its share of everyone in a need */
+.pp-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+:where(.pp-steps) > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+:where(.pp-steps) > li::after {
+  content: "";
+  flex: 1 1 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+}
+:where(.pp-steps) b {
+  font-size: 15px;
+}
+
+/* the person beside the table */
+.pp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  font-size: 13px;
+}
+:where(.pp-body) > .ms-html:empty {
+  display: none;
+}
+.pp-body .o01pf-fxrow {
+  padding: 0;
+}
+.pp-toks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.pp-jobs {
+  display: grid;
+  gap: 10px;
+}
+.pp-past {
+  display: grid;
+  gap: 12px;
+}
+:where(.pp-past) > li {
+  display: grid;
+}
+
+/* the windows */
+.pp-form {
+  display: grid;
+  gap: 16px;
+}
+/* the logo of a need stands clear of its radio button */
+:where(.pp-form) [data-pp-to] .ms-html > * {
+  margin-left: 10px;
+}
+.pp-pair {
+  width: 100%;
+  margin-bottom: 14px;
+  table-layout: fixed;
+  font-size: 13px;
+}
+:where(.pp-pair) :is(th, td) {
+  height: 40px;
+  padding: 4px 8px 4px 0;
+  border-top: 1px solid var(--line-2);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+:where(.pp-pair) thead :is(th, td) {
+  border-top: 0;
+  vertical-align: bottom;
+}
+:where(.pp-pair) thead td {
+  width: 92px;
+}
+:where(.pp-pair) thead small {
+  display: block;
+  font-weight: 400;
+}
+:where(.pp-pair) tbody th {
+  font-weight: 400;
+  color: var(--sub);
+}
+.pp-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 4px 8px 4px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--sub);
+}
+.pp-pick.on {
+  color: var(--ink);
+}
+:where(.pp-pick.on) .ic {
+  color: var(--c0);
+}
+
+@media (max-width: 760px) {
+  .pp-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* the name of a line stands over its two values */
+  :where(.pp-pair) thead td {
+    display: none;
+  }
+  :where(.pp-pair) tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(.pp-pair) tbody th {
+    grid-column: 1 / -1;
+    height: auto;
+  }
+  :where(.pp-pair) tbody td {
+    height: auto;
+    border-top: 0;
+  }
+  :where(.pp-pair) td[colspan] {
+    grid-column: 1 / -1;
+  }
+}

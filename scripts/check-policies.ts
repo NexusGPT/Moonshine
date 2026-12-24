@@ -204,17 +204,6 @@ const SERVICE_KEPT: Kept[] = [
   { file: "public/app/ui/screen-newneed.ts", part: '[...S.src].join(" and ") || "LinkedIn"', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'S.src.has("LinkedIn")', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'srcC("LinkedIn", "search", li,', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: 'LinkedIn: ["linkedin"', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: '"Application" : "LinkedIn" : inB0(K, p)', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: '=== 5 ? "Application" : "LinkedIn";', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: 'v === "LinkedIn" ?', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: 's === "LinkedIn" ?', why: SRC_KEY },
-  { file: "public/app/ui/screen-people.ts", part: '["LinkedIn", ao.filter(', why: SRC_KEY },
-  {
-    file: "public/app/ui/screen-people.ts",
-    part: "const COLS: { [source: string]: string } = { LinkedIn:",
-    why: SRC_KEY
-  },
   { file: "public/app/ui/screen-searches.ts", part: 'src: "LinkedIn", ic: "search"', why: SRC_KEY },
   { file: "public/app/ui/screen-searches.ts", part: 'src: it.src || "LinkedIn"', why: SRC_KEY },
   { file: "public/app/ui/screen-searches.ts", part: '[["LinkedIn", APPSERVICE.searchHead]', why: SRC_KEY },

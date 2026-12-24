@@ -18,7 +18,7 @@
   color: var(--ink);
   margin: 0;
 }
-.o01 .tile.xs {
+:is(.o01, .ms-react) .tile.xs {
   width: 20px;
   height: 20px;
   border-radius: 6px;

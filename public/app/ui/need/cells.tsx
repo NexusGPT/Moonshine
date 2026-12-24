@@ -3,59 +3,14 @@ import type { ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
-import { Token } from "@astryxdesign/core/Token";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
+import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { saidOf } from "../verdicts.ts";
-import { APPSERVICE } from "../words.ts";
 import { isReal } from "./facts.ts";
-
-type Tone = "neutral" | "info" | "success" | "warning" | "error" | "cyan";
-/** the app's own names of the tones, as Astryx names them */
-const TONES: { [tone: string]: Tone } = { good: "success", warn: "warning", bad: "error", info: "info", sky: "cyan" };
-export const Pill = ({ tone, icon, label }: { tone: string; icon: string; label: string }) => (
-  <Badge
-    variant={TONES[tone] ?? "neutral"}
-    className={tone === "ink" ? "ms-ink" : ""}
-    label={label}
-    icon={<Icon name={icon} size={12} />}
-  />
-);
-export const StepPill = ({ v }: { v: string }) => {
-  const i = P.STEPS.indexOf(v);
-  return i < 0 ? <Pill tone="mute" icon="minus" label={v} /> : <Pill tone={P.STONE[i]} icon={P.SIC[i]} label={v} />;
-};
-export const NoContact = () => (
-  <span data-tip="Marked Do not contact in the CRM: no message, no sequence">
-    <Pill tone="bad" icon="ban" label="Do not contact" />
-  </span>
-);
-
-const None = ({ said = "Not stated" }: { said?: string }) => <span className="z">{said}</span>;
-const Text = ({ children }: { children: string }) => (children ? <span title={children}>{children}</span> : <None />);
-const Two = ({ a, b }: { a: string; b?: string }) =>
-  a ? (
-    <span className="nd-two" title={[a, b].filter(Boolean).join("\n")}>
-      <span>{a}</span>
-      {b ? <small>{b}</small> : null}
-    </span>
-  ) : (
-    <None />
-  );
-const Tokens = ({ xs }: { xs: string[] }) =>
-  xs.length ? (
-    <span className="nd-toks" title={xs.join(", ")}>
-      {xs.slice(0, 2).map(x => (
-        <Token key={x} size="sm" label={x} />
-      ))}
-      {xs.length > 2 ? <small className="num">+{xs.length - 2}</small> : null}
-    </span>
-  ) : (
-    <None />
-  );
 
 /** the steps a person or the ticked people can be put at, then Skipped */
 export function StatusMenu(props: {
@@ -111,7 +66,7 @@ function Status({ K, p }: { K: App; p: Person }) {
     now = skip ? "Skipped" : P.STEPS[P.stepOf(p)],
     i = K.idx(p);
   return (
-    <span className="nd-status">
+    <span className="nd-status wide">
       <StatusMenu K={K} ids={() => [i]} now={now} menu={`st:${i}`} label={`${now}: change the status of ${p.short}`}>
         <StepPill v={now} />
       </StatusMenu>
@@ -222,7 +177,7 @@ function Crm({ K, p }: { K: App; p: Person }) {
             : "";
   if (said)
     return (
-      <span className="nd-ic" data-s-incrm="">
+      <span className="ms-ic" data-s-incrm="">
         <Icon name="database" />
         {said}
       </span>
@@ -249,7 +204,7 @@ function Company({ p }: { p: Person }) {
   return name ? (
     <Press
       label={name}
-      className="nd-lnk"
+      className="ms-lnk"
       data-t-pick="company"
       data-v={name}
       data-tip={`Show only the people of ${name}${industry ? `, ${industry}` : ""}`}
@@ -301,7 +256,7 @@ function cell(K: App, c: Col<Person>, p: Person): ReactNode {
     case "source": {
       const s = P.sourceOf(p);
       return (
-        <span className="nd-ic" title={P.nameOf(s)}>
+        <span className="ms-ic" title={P.nameOf(s)}>
           <Icon name={s.ic} />
           <span>{P.nameOf(s)}</span>
         </span>
@@ -317,13 +272,13 @@ function cell(K: App, c: Col<Person>, p: Person): ReactNode {
 }
 
 const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
-  <span className="nd-who">
+  <span className="ms-twho">
     <small className="num" data-tip="Rank by score" data-s-rank="">
       {P.skipped(p) ? "" : rank}
     </small>
     <Html html={K.av(p, 30)} />
     <span>
-      <span className="nd-name">
+      <span className="ms-tname">
         <Press label={p.short} className="ms-open" data-tip={p.short} onClick={() => P.T.spec.open(K.idx(p))}>
           {p.short}
         </Press>
@@ -340,21 +295,11 @@ const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
     </span>
     {P.noContact(p) ? <NoContact /> : null}
     {P.inCrm(p) ? (
-      <span className="nd-db" role="img" aria-label="In the CRM" data-tip="In the CRM">
+      <span className="ms-tdb" role="img" aria-label="In the CRM" data-tip="In the CRM">
         <Icon name="database" />
       </span>
     ) : null}
-    {p.linkedin ? (
-      <a
-        href={p.linkedin}
-        target="_blank"
-        rel="noopener"
-        aria-label={`Open ${p.short} in ${APPSERVICE.search}`}
-        data-tip={`Open in ${APPSERVICE.search}`}
-      >
-        <Icon name="external-link" />
-      </a>
-    ) : null}
+    <Profile of={p.short} href={p.linkedin} />
   </span>
 );
 
@@ -391,12 +336,12 @@ export function PersonCard({ K, p, rank }: { K: App; p: Person; rank: number }) 
             )
             .slice(0, 2);
   return (
-    <div className="nd-card">
+    <div className="ms-tcard">
       <Who K={K} p={p} rank={rank} />
       <Match K={K} p={p} size={34} />
       <p>{[title, company].filter(Boolean).join(" at ")}</p>
       {top.map(c => (
-        <span key={c.id} className="nd-top">
+        <span key={c.id} className="ms-ttop">
           <small>{c.name}</small>
           <Reading K={K} p={p} c={c} />
         </span>

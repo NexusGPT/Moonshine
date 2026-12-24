@@ -466,16 +466,16 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = "J2: expected: the person opens beside the list";
     expect(typeof app.startCopy, `J2#10: needs the runner part L2: ${L2}`).toBe("function");
     // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/routes.ts:11). The people table is drawn with div rows [data-t-row] inside #view
-    // (public/app/ui/screen-table.ts:246); the person panel is aside.o01pp-pn (public/app/ui/screen-people.ts:533).
+    // (public/app/ui/screen-table.ts:246); the person panel is aside.pp-side (public/app/ui/people/panel.tsx).
     await page.locator('a[data-go="o01-people"]').click();
     const table = page.locator("#view");
     for (const p of PEOPLE) await expect(table, msg).toContainText(p.name);
     const roster = JSON.parse(readFileSync(path.join(copy, "sample", "roster.json"), "utf8")).people;
     for (const p of roster) await expect(table, msg).not.toContainText(p.name);
     await expect(page.getByText(st.cardTime).first(), msg).toBeVisible();
-    await expect(page.locator("aside.o01pp-pn"), msg).toHaveCount(0);
+    await expect(page.locator("aside.pp-side"), msg).toHaveCount(0);
     await page.locator("[data-t-row]").first().click();
-    await expect(page.locator("aside.o01pp-pn").first(), msg).toContainText(PEOPLE[0].name);
+    await expect(page.locator("aside.pp-side").first(), msg).toContainText(PEOPLE[0].name);
     await dbOf().close();
     await standInOf().stop();
   });

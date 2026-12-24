@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tableModel, type Spec } from "./model.ts";
-import { csvCell } from "./rules.ts";
+import { csvCell, csvOf } from "./rules.ts";
 
 type P = { id: number; name: string; step: string; score: number | null; skills: string[]; skipped?: boolean };
 const PEOPLE: P[] = [
@@ -139,17 +139,18 @@ test("a view is changed once its filters, sort, groups or columns differ, and ca
   );
 });
 
-test("the file holds the shown columns, and quotes stay whole", () => {
+test("the file holds the shown columns, and quotes stay whole", async () => {
   const t = model({ rows: () => [{ ...PEOPLE[0], name: 'Ada "A" Lo' }, PEOPLE[1]] });
   t.show("more", false);
+  const { head, lines } = await t.sheet("view");
   assert.equal(
-    t.csv("view"),
+    csvOf([head, ...lines]),
     '"Name","Status","Score","Skills"\n"Ada ""A"" Lo","Sourced","91","Python; SQL"\n"Bo","Contacted","47","Go"'
   );
   assert.equal(csvCell("=HYPERLINK(1)"), `"'=HYPERLINK(1)"`, "a name is never run as a formula");
   assert.equal(csvCell(-3), '"-3"');
   t.tick([2], true);
-  assert.equal(t.csv("ticked").split("\n").length, 2);
+  assert.equal((await t.sheet("ticked")).lines.length, 1);
 });
 
 test("a change waits for the page: no changes nothing, yes clears the ticks", async () => {
@@ -183,4 +184,40 @@ test("the keys move the line in focus, tick it and stop at both ends", () => {
   assert.ok(t.esc() && t.esc() && t.esc());
   assert.equal(t.esc(), false);
   assert.ok(drawn);
+});
+
+test("a table read from a server asks each question once, and shows the answer as it came", () => {
+  const asked: string[] = [];
+  let ready = false;
+  const t = model({
+    remote: {
+      rows: () => (ready ? PEOPLE.slice(1, 3) : []),
+      found: () => (ready ? 2 : null),
+      all: () => 40,
+      viewCount: () => 7,
+      failed: () => "",
+      ask: s => void asked.push(JSON.stringify([s.q, s.f, s.view])),
+      more: () => {},
+      values: async () => [],
+      line: id => PEOPLE.find(p => p.id === id),
+      every: async () => PEOPLE,
+      filter: ["step"],
+      sort: ["score"],
+      parts: () => null
+    }
+  });
+  assert.equal(t.look().wait, true);
+  ready = true;
+  const now = t.look();
+  assert.deepEqual([now.wait, now.found, now.total], [false, 2, 40]);
+  /* the order is the server's, not the one of the view */
+  assert.deepEqual(names(t), ["Bo", "Cy"]);
+  assert.deepEqual(
+    t.filterable(now.C).map(c => c.id),
+    ["step"]
+  );
+  const before = asked.length;
+  t.pick("step", ["Sourced"]);
+  assert.equal(asked.length, before + 1);
+  assert.match(asked[before], /"Sourced"/);
 });

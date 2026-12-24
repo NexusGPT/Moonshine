@@ -15,7 +15,7 @@ export const ClientLink = ({ n }: { n: Need }) =>
   ) : (
     <Press
       label={n.client}
-      className="nd-lnk"
+      className="ms-lnk"
       data-go="o01-client"
       data-arg={`client=${encodeURIComponent(n.client)}`}
       data-tip="Open the page of the client"

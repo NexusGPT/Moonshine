@@ -449,7 +449,7 @@ export function start() {
     };
     /* review-fix-c (C6): a person of Candidates opens in the People page's own panel, docked beside this page's list (the right column gives way, the list
      narrows; no redraw, so the tab and its scroll stay). Its previous and next come from this page's list; Esc or its close takes it away; its expand opens the full page. */
-    const D: { id: string | null; ids: string[]; rec: import("./screen-people.ts").CopyRecord | null } = {
+    const D: { id: string | null; ids: string[]; rec: import("./people/types.ts").CopyRecord | null } = {
       id: null,
       ids: [],
       rec: null
@@ -493,7 +493,7 @@ export function start() {
       if (ids) D.ids = [...new Set(ids)];
       D.rec = null;
       dockDraw();
-      const done = (r: (import("./screen-people.ts").CopyRecord & CopyAnswer) | null) => {
+      const done = (r: (import("./people/types.ts").CopyRecord & CopyAnswer) | null) => {
         if (D.id !== id) return;
         D.rec = r && r.available !== false ? r : { fail: (r && r.reason) || "The copy did not answer", id };
         dockDraw();

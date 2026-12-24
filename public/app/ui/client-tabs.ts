@@ -41,7 +41,6 @@ import { O01COPY } from "./copy.ts";
 import { O01FLOW } from "./flow.ts";
 import { O01REASON } from "./reason.ts";
 import { O01NEED } from "./screen-need.ts";
-import { O01PEOPLE } from "./screen-people.ts";
 import { O01CLIENT } from "./screen-client.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
@@ -829,8 +828,7 @@ export function start() {
             ? `<small class="o01cl2t-atl">Your reason in ${esc(APPBRAND.name)}: ${esc(a.text)}</small>`
             : `<b>${esc(a.text)}</b><small>your reason in ${esc(APPBRAND.name)}${a.at ? " · " + short(a.at) : ""}</small>`
           : "";
-      const pid =
-        r.person.id && String(r.person.id).includes(":") && O01PEOPLE && O01PEOPLE.openPerson ? r.person.id : "";
+      const pid = r.person.id && String(r.person.id).includes(":") ? r.person.id : "";
       return `<div class="o01cl2-tr o01cl2t-tr" ${pid ? `data-o01cl2t-person="${esc(pid)}" tabindex="0" role="button"` : ""} data-o01cl2t-prop data-cls="${esc(r.outcome && r.outcome.class)}" style="grid-template-columns:${GRID}"><span class="o01cl2-who">${P.av(r.person.name)}<span><b>${esc(r.person.name)}${r.person.doNotContact ? ` <i class="o01cl2t-dnc" data-tip="Do not contact">DNC</i>` : ""}</b><small class="o01cl2t-nd">${r.need.title ? `<span class="o01cl2t-nt" data-tip="${esc(r.need.title)}">${esc(r.need.title)}</span>` : ""}${esc(
         [r.need.team, short(r.at)]
           .filter(Boolean)

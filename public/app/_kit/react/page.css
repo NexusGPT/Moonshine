@@ -211,6 +211,22 @@
   background: none;
 }
 
+/* a word of a text that opens or filters something */
+.ms-lnk {
+  display: inline;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  color: inherit;
+  background: none;
+}
+.ms-lnk:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* what can be done to every ticked line at once */
 .ms-bulk {
   position: sticky;

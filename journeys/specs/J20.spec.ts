@@ -22,7 +22,7 @@ import { dropFoundDocs } from "../lib/plant-j20.ts";
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
-  tilePeople: ["css", ".o01pp-k:has([data-pp-total])", "screen-people.ts|data-pp-total", "people", true],
+  tilePeople: ["css", "[data-pp-total]", "screen-people.ts|data-pp-total", "people", true],
   tileDup: ["css", '[data-pp-open="dup"]', "screen-people.ts:603|data-pp-open", "people", true],
   tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.ts:603|data-pp-open", "people", true],
   tileFurthest: ["text", "Furthest step", "screen-people.ts:145|Furthest step", "people", true],
@@ -30,12 +30,12 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   daysLeft: ["text", "days left", "screen-people.ts:683|days left", "people-removed", true],
   noMatch: ["text", "No one matches", "screen-table.ts:256|No one matches", "people-filter", true],
   tileCrm: ["text", "Sources", "screen-people.ts:600|Sources", "people", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
-  rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
+  row: ["css", ".pp [data-t-row]", "table/table.tsx|data-t-row", "people", true],
+  rowName: ["css", ".ms-open", "people/cells.tsx|ms-open", "people", true],
   qfNeed: ["css", '[data-t-menu="qf:needs"]', "screen-table.ts:147|qf:", "people", true],
   qfClient: ["css", '[data-t-menu="qf:client"]', "screen-table.ts:147|qf:", "people", true],
   qValue: ["css", "[data-t-qv]", "screen-table.ts:137|data-t-qv", "people-filter", true],
-  chip: ["css", ".o01nt-fc", "screen-table.ts:228|o01nt-fc", "people-filter", true],
+  chip: ["css", "[data-t-fx]", "table/bar.tsx|data-t-fx", "people-filter", true],
   count: ["css", "[data-t-count]", "screen-table.ts:349|data-t-count", "people", true],
   clearAll: ["css", "[data-t-fclr]", "screen-table.ts:155|data-t-fclr", "people-filter", true],
   find: ["css", "[data-t-q]", "screen-table.ts:118|data-t-q", "people", true],
@@ -55,23 +55,17 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   ],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
   viewByNeed: ["css", '[data-t-view="byneed"]', "docs/test-plan/tests-criteria-people.md:80|By need", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
-  panelNeed: ["css", ".o01pp-pnn", "screen-people.ts:537|o01pp-pnn", "people-panel", true],
-  panelFull: [
-    "css",
-    'aside.o01pp-pn .btn.pri[data-go="o01-person"]',
-    'screen-people.ts:612|data-go="o01-person"',
-    "people-panel",
-    true
-  ],
-  panelNext: ["css", '[data-pp-nav="1"]', "screen-people.ts:534|data-pp-nav", "people-panel", true],
+  panel: ["css", "aside.pp-side", "people/panel.tsx|pp-side", "people-panel", true],
+  panelNeed: ["css", "[data-pp-need]", "people/panel.tsx|data-pp-need", "people-panel", true],
+  panelFull: ["css", "aside.pp-side [data-pp-full]", "people/panel.tsx|data-pp-full", "people-panel", true],
+  panelNext: ["css", 'aside.pp-side [data-ms-walk="1"]', "side.tsx|data-ms-walk", "people-panel", true],
   personPage: ["css", ".v-o01-person", "screen-person.ts:1|o01-person", "person", true],
-  tick: ["css", "[data-t-tick]", "screen-table.ts:214|data-t-tick", "people", true],
+  tick: ["css", 'input[type="checkbox"]', "table/table.tsx|getIsItemSelected", "people", true],
   bulkNeed: ["css", '[data-pp-bulk="need"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
   bulkSeq: ["css", '[data-pp-bulk="seq"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
   bulkCrm: ["css", '[data-pp-bulk="crm"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
   bulkRemove: ["css", '[data-pp-bulk="rm"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
-  bulkCsv: ["css", '[data-t-csv="ticked"]', "screen-table.ts:129|data-t-csv", "people-bulk", true],
+  bulkCsv: ["css", '[data-pp-bulk="csv"]', "people/people.tsx|data-pp-bulk", "people-bulk", true],
   needCard: ["css", "[data-pp-to]", "screen-people.ts:284|data-pp-to", "people-sheet", true],
   statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.ts:650|data-pp-ast", "people-sheet", true],
   addOk: ["css", "[data-pp-addok]", "screen-people.ts:651|data-pp-addok", "people-sheet", true],
@@ -79,16 +73,22 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   reasonAll: ["css", "[data-rs-pop] [data-rs-all] input", "reason.ts|data-rs-all", "people-sheet", true],
   dupMerge: ["css", "[data-pp-merge]", "screen-people.ts:678|data-pp-merge", "people-dup", true],
   dupPickCrm: ["css", '[data-pp-pick][data-side="b"]', "screen-people.ts|data-pp-pick", "people-dup", true],
-  dupSame: ["css", "[data-pp-dsame]", "screen-people.ts:775|data-pp-dsame", "people-dup", true],
+  dupSame: ["css", "[data-pp-merge]", "people/double.tsx|data-pp-merge", "people-dup", true],
   dupPair: ["text", "Pair 1 of 2", "screen-people.ts:670|Pair ", "people-dup", true],
-  removeOk: ["css", "[data-pp-rmok]", "screen-people.ts:691|data-pp-rmok", "people-sheet", true],
+  removeOk: [
+    "css",
+    '[role="alertdialog"] >> role=button[name="Remove"]',
+    "people/windows.tsx|actionLabel",
+    "people-sheet",
+    true
+  ],
   restore: ["css", "[data-pp-restore]", "screen-people.ts:683|data-pp-restore", "people-removed", true],
   filterMenu: ["css", '[data-t-menu="filter"]', "screen-table.ts:113|data-t-menu", "people", true],
   filterAdd: ["css", "[data-t-fadd]", "screen-table.ts:166|data-t-fadd", "people-filter", true],
   filterCol: ["css", '[data-t-fc="0"]', "screen-table.ts:155|data-t-fc", "people-filter", true],
   filterOp: ["css", '[data-t-fo="0"]', "screen-table.ts:163|data-t-fo", "people-filter", true],
   filterVal: ["css", '[data-t-fv="0"]', "screen-table.ts:158|data-t-fv", "people-filter", true],
-  empty: ["css", ".o01nt-empty", "screen-table.ts:255|o01nt-empty", "people", true],
+  empty: ["css", "[data-t-none]", "table/table.tsx|data-t-none", "people", true],
   exportMenu: ["css", '[data-t-menu="export"]', "screen-table.ts:113|data-t-menu", "people", true],
   csvView: ["css", '[data-t-csv="view"]', "screen-table.ts:129|data-t-csv", "people-export", true]
 };
@@ -185,7 +185,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
       ? c.evaluate(r =>
           [
             "innerText" in r ? r.innerText : "",
-            ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map(e => e.getAttribute("data-tip"))
+            ...[...r.querySelectorAll("[data-pp-nds]")].map(e => e.getAttribute("data-pp-nds"))
           ]
             .join(" ")
             .replace(/\s+/g, " ")
@@ -253,7 +253,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
       await expect(page.locator("[data-t-view]").filter({ hasText: v }).first(), m + " (" + v + ")").toBeVisible();
     await expect(L("viewByNeed"), m).toHaveCount(0);
     await expect(L("row"), m).toHaveCount(10);
-    await expect(L("viewAll"), m).toHaveClass(/on/);
+    await expect(L("viewAll"), m).toHaveAttribute("aria-checked", "true");
   });
 
   await step("J20#5", async () => {
@@ -373,7 +373,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("restore").first().click();
     await page.keyboard.press("Escape");
     await expect(L("row").filter({ hasText: p[9].name }), m).toHaveCount(1);
-    await expect(L("tileRemoved"), m).toContainText("None yet");
+    await expect(L("tileRemoved"), m).toContainText("none yet");
     // data home: ui.people, field removed, no longer holds P10 (the page's store writes a moment after the change: read until it has)
     await expect
       .poll(
@@ -390,12 +390,14 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     const m = M("a CSV file of the view");
     await L("filterMenu").click();
     await L("filterAdd").click();
-    await L("filterCol").selectOption("exp");
-    await L("filterOp").selectOption("gte");
+    await L("filterCol").click();
+    await page.getByRole("option", { name: "Experience", exact: true }).click();
+    await L("filterOp").click();
+    await page.getByRole("option", { name: "at least", exact: true }).click();
     await L("filterVal").fill("40");
     await L("filterVal").press("Tab");
     await expect(L("empty"), m).toBeVisible(); // this step is itself the empty state
-    await expect(L("noMatch"), m).toBeVisible();
+    await expect(L("empty"), m).toContainText(LOC.noMatch[1]);
     await page.keyboard.press("Escape");
     await L("clearAll").first().click();
     await expect(L("row"), m).toHaveCount(10);

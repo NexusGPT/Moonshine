@@ -1,7 +1,7 @@
 /* The panel beside a page (side.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
 .ms-beside {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) var(--side, 380px);
 }
 .ms-main {
   container-type: inline-size;
@@ -21,6 +21,30 @@
   align-items: flex-start;
   gap: 10px;
   padding: 14px 10px 12px 16px;
+}
+.ms-side-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 0 10px 10px 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+:where(.ms-side-bar) > .ms-end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.ms-edge {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.ms-edge:hover {
+  background: linear-gradient(90deg, transparent 3px, var(--c0) 3px 5px, transparent 5px);
 }
 .ms-side-t {
   flex: 1;
@@ -42,14 +66,22 @@
   padding: 4px 16px 20px;
   overflow: auto;
 }
+.ms-side-bar + .ms-side-b {
+  padding-top: 14px;
+}
 :where(.ms-side) > footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   padding: 10px 16px;
   border-top: 1px solid var(--line-2);
 }
 :where(.ms-side) > footer > button {
-  flex: 1;
+  flex: 1 1 auto;
+}
+:where(.ms-side) > footer > p {
+  flex: 1 1 100%;
 }
 .ms-scrim {
   display: none;
@@ -58,6 +90,9 @@
 @media (max-width: 1023px) {
   .ms-beside {
     display: block;
+  }
+  .ms-edge {
+    display: none;
   }
   .ms-scrim {
     display: block;

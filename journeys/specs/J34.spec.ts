@@ -217,7 +217,7 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
   await step("J34#6", async () => {
     const msg = "J34: expected: only the open needs are offered, and the closed ones are not";
     await page.goto("/app/ui/index.html?view=o01-people");
-    await page.locator("[data-t-tick]").first().check();
+    await page.locator('[data-t-row] input[type="checkbox"]').first().check();
     await page.locator('[data-pp-bulk="need"]').click();
     const offered = page.locator("[data-pp-to]");
     await expect(offered, msg).toHaveCount(4);

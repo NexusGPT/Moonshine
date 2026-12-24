@@ -19,12 +19,12 @@ import { createHash } from "node:crypto";
 /*LOC-BEGIN*/
 const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.ts:11|o01-people", "home", true],
-  row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.ts:270|o01pp-page", "people", true],
-  rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
-  panel: ["css", "aside.o01pp-pn", "screen-people.ts:533|o01pp-pn", "people-panel", true],
+  row: ["css", ".pp [data-t-row]", "table/table.tsx|data-t-row", "people", true],
+  rowName: ["css", ".ms-open", "people/cells.tsx|ms-open", "people", true],
+  panel: ["css", "aside.pp-side", "people/panel.tsx|pp-side", "people-panel", true],
   panelFull: [
     "css",
-    'aside.o01pp-pn [aria-label="Full profile"]',
+    'aside.pp-side [aria-label="Full profile"]',
     'screen-people.ts:546,624|aria-label="Full profile"',
     "people-panel",
     true
@@ -169,7 +169,7 @@ test("J26: Read a person's resume and files on the profile", async ({ page, app,
     await expect(L("main"), m).toHaveCount(0);
     await row.locator(LOC.rowName[1]).first().click(); // a click on the person
     await expect(L("panel"), m).toContainText(head.p4.name);
-    await expect(L("panelFull"), m).toHaveAttribute("title", "Full profile"); // signed J26.1: "Full profile" in the panel; the files are on the full page
+    await expect(L("panelFull"), m).toHaveAttribute("aria-label", "Full profile"); // signed J26.1: "Full profile" in the panel; the files are on the full page
     await L("panelFull").click();
     await expect(L("main"), m).toBeVisible();
     await expect(L("fileLine"), m).toHaveCount(2); // the block "Files" with the two files

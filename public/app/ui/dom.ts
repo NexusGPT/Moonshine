@@ -31,3 +31,15 @@ export const oneOf = <T extends HTMLElement>(root: ParentNode, sel: string, type
   const t = root.querySelector(sel);
   return t instanceof type ? t : null;
 };
+
+/** a typed or stored address as a link that is safe to open: http or https, with "https://" put before one without it; "" for any other */
+export function webLink(address: string | null | undefined) {
+  const t = String(address ?? "").trim();
+  if (!t) return "";
+  try {
+    const u = new URL(/^[a-z][a-z\d+.-]*:/i.test(t) ? t : `https://${t}`);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
