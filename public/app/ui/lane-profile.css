@@ -1218,6 +1218,9 @@
   font-weight: 500;
   color: var(--ink);
 }
+.o01pf-cmp > .nc-line {
+  padding: 8px 12px 0;
+}
 .o01pf-cmh > .ic {
   width: 13px;
   height: 13px;
@@ -1245,6 +1248,13 @@
   padding: 7px 8px 8px 12px;
   border-top: 1px solid var(--line-2);
   background: #fcfcfd;
+}
+/* the line that nothing is connected has its own row, so its words are not squeezed beside "Send" */
+.o01pf-cmf:has(.nc-line) {
+  flex-wrap: wrap;
+}
+.o01pf-cmf > .nc-line {
+  flex: 1 1 100%;
 }
 .o01pf-cmf small {
   display: flex;

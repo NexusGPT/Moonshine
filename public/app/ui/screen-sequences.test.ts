@@ -11,13 +11,14 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { dayAfter, dayIn, nextStep, sendDay, sendTime, stepCounts } from "./sequence-figures.ts";
+import * as figures from "./sequence-figures.ts";
 import { settingsSchema } from "../../../server/settings/schema.ts";
 import { readStep } from "../../../server/ai/step.ts";
 import * as draft from "./ai-draft.ts";
 import { nothingConnected, partState } from "./not-connected.ts";
 import { readAnew } from "./read-ahead.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { plural } from "./words.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -53,10 +54,8 @@ function sequences(
     APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
     APPBRAND: { name: "Moonshine" },
     APPSENDING: sending,
-    dayAfter,
-    dayIn,
-    sendDay,
-    sendTime,
+    ...figures,
+    partState,
     addEventListener() {}
   };
   vm.runInContext(
@@ -530,14 +529,10 @@ async function screen(
     }),
     O01CLOCK: { todayIn: () => "10:10" },
     O01LOGO: no,
-    dayAfter,
-    dayIn,
-    sendDay,
-    sendTime,
-    nextStep,
-    stepCounts,
+    ...figures,
     nothingConnected,
     partState,
+    plural,
     ...draft,
     addEventListener() {}
   };
@@ -656,4 +651,94 @@ test("a real answer is written into the step and saved; an AI that does not answ
   await silent.press(AI);
   assert.match(silent.text(), /AI not reached\. Try again\./);
   assert.deepEqual([silent.doc.list[0].steps[1].b, silent.at.saves, silent.line("ai-steps")], [MINE, 0, null]);
+});
+
+/* the acts that would send or start, each as the person reaches it: the view it is in, the presses before it, its button */
+const ACTS: { act: string; st: string; state: string; on: string[]; button: string }[] = [
+  { act: "Start again", st: "open", state: "paused", on: [], button: "[data-sq-pause]" },
+  { act: "the add that starts a draft", st: "open", state: "draft", on: ["[data-sq-addp]"], button: "[data-sq-addok]" },
+  { act: "the add to a paused one", st: "open", state: "paused", on: ["[data-sq-addp]"], button: "[data-sq-addok]" },
+  { act: "a test to myself", st: "preview", state: "draft", on: [], button: "[data-sq-test]" }
+];
+const OWN_AI = { "ai-steps": { state: "ready" } } satisfies { [kind: string]: Part };
+
+test("with own data and no messaging, each act that starts or sends is disabled beside the line, and a press writes nothing", async () => {
+  for (const { act, st, state, on, button } of ACTS) {
+    const h = await screen({ ...OWN_AI, "messaging": { state: "none" } }, { st, state });
+    for (const sel of on) await h.press(sel);
+    const [b] = h.all(button),
+      was = JSON.stringify(h.doc);
+    const drawn = [b.hasAttribute("disabled"), b.getAttribute("aria-describedby")];
+    await h.press(button);
+    assert.equal(JSON.stringify(h.doc), was, act);
+    assert.deepEqual(drawn, [true, "nc-line-messaging"], act);
+    assert.equal(h.line("messaging"), "No messaging connected", act);
+    assert.equal(h.all("#nc-line-messaging").length, 1, `${act}: said once on the page`);
+    b.removeAttribute("disabled"); /* a button drawn before the messaging was taken away */
+    await h.press(button);
+    assert.equal(JSON.stringify(h.doc), was, act);
+    assert.deepEqual([h.at.saves, h.at.said], [0, ""], act);
+  }
+});
+
+test("people ticked while no messaging is connected stay ticked, and start the sequence once it is", async () => {
+  const h = await screen({ ...OWN_AI, "messaging": { state: "none" } }, { st: "open", live: true });
+  await h.press("[data-sq-addp]");
+  const ticks = () => h.all("[data-sq-addt]").map(x => x.hasAttribute("checked"));
+  await h.press('[data-sq-addt="0"]');
+  assert.equal(h.all("[data-sq-addok]")[0].hasAttribute("disabled"), true, "a tick does not open the start");
+  assert.ok(APPBOOT?.app?.connectors);
+  APPBOOT.app.connectors.messaging = { name: "folio", label: "Folio", state: "ready" };
+  h.redraw();
+  assert.deepEqual([ticks(), h.line("messaging")], [[false, true], null]);
+  await h.press("[data-sq-addok]");
+  assert.deepEqual([h.doc.list[0].state, h.at.saves], ["active", 1]);
+  assert.match(h.at.said, /Queued: the next run sends step 1/);
+});
+
+test("with own data and no messaging, no view of a sequence speaks of a dry run or plans a send", async () => {
+  for (const st of ["panel", "open", "people", "preview", "step"])
+    for (const state of ["draft", "active", "paused"]) {
+      const h = await screen({ ...OWN_AI, "messaging": { state: "none" } }, { st, state });
+      assert.doesNotMatch(h.text(), /dry run|Queued/i, `${st}, ${state}`);
+      if (st === "people") {
+        await h.press("[data-sq-pp]");
+        assert.doesNotMatch(h.text(), /dry run|Today from|Tomorrow from/, `a person's panel, ${state}`);
+      }
+      if (st === "open") {
+        await h.press('[data-sq-tab="results"]');
+        assert.doesNotMatch(h.text(), /dry run/i, `results, ${state}`);
+      }
+    }
+  const panel = await screen({ ...OWN_AI, "messaging": { state: "none" } }, { st: "panel", state: "active" });
+  assert.equal(panel.line("messaging"), "No messaging connected", "in the place of the next sends");
+});
+
+test("pausing needs no messaging; a service with no key is named; a member reads who connects it", async () => {
+  const run = await screen({ ...OWN_AI, "messaging": { state: "none" } }, { st: "open", state: "active" });
+  await run.press("[data-sq-pause]");
+  assert.deepEqual([run.doc.list[0].state, run.at.saves], ["paused", 1]);
+  const waiting = await screen({ ...OWN_AI, "messaging": { state: "waiting" } }, { st: "open", state: "paused" });
+  assert.equal(waiting.line("messaging"), "Folio is waiting for its key");
+  const none = { ...OWN_AI, "messaging": { state: "none" } } satisfies { [kind: string]: Part };
+  const member = await screen(none, { st: "open", state: "paused", admin: false });
+  assert.equal(member.line("messaging"), "No messaging connected. An administrator connects it.");
+});
+
+test("the sample agency keeps its rehearsal: the start, the test and their words", async () => {
+  const add = await screen(SAMPLE, { st: "open" });
+  await add.press("[data-sq-addp]");
+  assert.match(add.text(), /in dry run\. Nothing is sent\./);
+  await add.press("[data-sq-addok]");
+  assert.deepEqual([add.doc.list[0].state, add.at.saves, add.line("messaging")], ["active", 1, null]);
+  assert.match(add.at.said, /in dry run/);
+
+  const test = await screen(SAMPLE, { st: "preview" });
+  await test.press("[data-sq-test]");
+  assert.equal(Array.isArray(test.doc.tests) && test.doc.tests.length, 1);
+  assert.match(test.at.said, /^Not sent: dry run\./);
+
+  const again = await screen(SAMPLE, { st: "open", state: "paused" });
+  await again.press("[data-sq-pause]");
+  assert.deepEqual([again.doc.list[0].state, again.at.said], ["active", "Running again, in dry run"]);
 });

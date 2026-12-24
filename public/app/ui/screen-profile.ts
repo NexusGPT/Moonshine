@@ -678,8 +678,12 @@ export function start() {
       ];
       return `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d], j) => `<li class="${j < rec(K, p).act.length ? "new" : ""}"><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`;
     }
+    /* with own data and no messaging nothing goes, not even a dry run: the line beside "Send", "" when a send may go. The one question
+     for the screen: the button and its press ask it alike */
+    const noSend = (K: App) => nothingConnected(K, "messaging", "line");
+    const dryWords = () => `Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}`;
     const cmpBox = (K: App, p: Person, i: number, draft: string | null | undefined) =>
-      `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div>${S.aiNone === i ? nothingConnected(K, "ai-steps", "line") : ""}<textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${aino(K)}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
+      `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div>${S.aiNone === i ? nothingConnected(K, "ai-steps", "line") : ""}<textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf">${noSend(K)}<small class="muted">${noSend(K) ? "" : `${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}`}${S.aiNoMsg === i || (S.draftSample && S.draft) ? `${noSend(K) ? "" : " · "}<b class="o01pf-ain" data-pf-aino>${aino(K)}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send ${noSend(K) ? 'disabled aria-describedby="nc-line-messaging"' : ""}>${K.ic("send")}Send</button></div></div>`;
     /* The person's conversation in the saved document x.inbox: the entry under the person's id ({ seq: { name, done, stoppedOnReply },
      replies: [{ from, text, at }], dry: [{ t, at }] }), or an entry of the Inbox's own list (c) made with this person (who "id:<p.id>"). */
     const inbox = (): InboxDoc => {
@@ -989,9 +993,9 @@ export function start() {
         q = SEQS[S.sq];
       return `<div class="o01ov" data-pf-ov><div class="o01sheet o01pf-sheet"><header><span class="tile sm t-soft">${K.ic("workflow")}</span><h2>Add ${f} to a sequence</h2><span class="sp"></span><button class="btn icon sm" data-pf-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pf-sqb"><div class="o01pf-sql">${SEQS.map(([l, ic, d, t], j) => `<button class="${S.sq === j ? "on" : ""}" data-pf-sq="${j}"><span class="tile sm t-soft">${K.ic(ic)}</span><span class="t"><b>${l}</b><small>${d}</small><em>${t}</em></span>${S.sq === j ? K.ic("circle-check") : ""}</button>`).join("")}</div>
-        <div class="o01pf-sqp"><small class="o01pf-k">Step 1, written for ${f}</small><div class="o01pf-msg me dry"><p>Hello ${f}, I work with infrastructure owners in Belgium on contract and claim roles. Your path at ${K.esc(dec(pos.company || "your company"))} caught my eye. Glad to connect.</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from ${q[1] === "mail" ? `your ${APPSERVICE.emailName}` : `your ${APPSERVICE.networkName}`} at ${O01CLOCK.todayIn(10)}</small></div>
+        <div class="o01pf-sqp"><small class="o01pf-k">Step 1, written for ${f}</small><div class="o01pf-msg me dry"><p>Hello ${f}, I work with infrastructure owners in Belgium on contract and claim roles. Your path at ${K.esc(dec(pos.company || "your company"))} caught my eye. Glad to connect.</p>${noSend(K) ? "" : `<small>${K.ic("flask-conical")}Not sent: dry run. Would go from ${q[1] === "mail" ? `your ${APPSERVICE.emailName}` : `your ${APPSERVICE.networkName}`} at ${O01CLOCK.todayIn(10)}</small>`}</div>
           <div class="o01pf-bn">${K.ic("info")}<span>A reply stops the sequence. Each later step waits for your approval.</span></div></div></div>
-      <footer><span class="muted">${K.ic("flask-conical")}Dry run: nothing is sent</span><span class="sp"></span><button class="btn" data-pf-shut>Cancel</button><button class="btn pri" data-pf-sqok>${K.ic("check")}Add to ${K.esc(q[0])}</button></footer></div></div>`;
+      <footer><span class="muted">${noSend(K) ? "" : `${K.ic("flask-conical")}Dry run: nothing is sent`}</span><span class="sp"></span><button class="btn" data-pf-shut>Cancel</button><button class="btn pri" data-pf-sqok>${K.ic("check")}Add to ${K.esc(q[0])}</button></footer></div></div>`;
     }
 
     /* ---------------- actions ---------------- */
@@ -1391,11 +1395,11 @@ export function start() {
               "workflow",
               "mute",
               `Added to the sequence ${SEQS[S.sq][0]}`,
-              "By you. Step 1 waits: dry run",
+              noSend(K) ? "By you" : "By you. Step 1 waits: dry run",
               "Just now"
             ]);
             S.tab = "messages";
-            K.toast(`Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}`);
+            K.toast(noSend(K) ? `Added to the sequence ${SEQS[S.sq][0]}` : dryWords());
             again(K);
             return;
           }
@@ -1509,10 +1513,8 @@ export function start() {
             }
             return;
           }
-          if (t.hasAttribute("data-pf-bopen")) {
-            K.toast("Sample: the CRM is not connected, so the record does not open");
-            return;
-          }
+          if (t.hasAttribute("data-pf-bopen"))
+            return K.toast("Sample: the CRM is not connected, so the record does not open");
           if (t.hasAttribute("data-pf-more")) {
             if (!S.more.delete(d.pfMore ?? "")) S.more.add(d.pfMore ?? "");
             again(K);
@@ -1521,7 +1523,7 @@ export function start() {
           if (t.hasAttribute("data-pf-send")) {
             const ta: HTMLTextAreaElement | null = root.querySelector("[data-pf-draft]"),
               v = ta ? ta.value.trim() : "";
-            if (!v) return;
+            if (!v || noSend(K)) return;
             const r = rec(K, p, 1),
               th = threadOf(p);
             if (th) {
@@ -1533,7 +1535,7 @@ export function start() {
             r.draft = "";
             S.draft = "";
             log(K, p, ["send", "sky", "Reply written", "Not sent: dry run", "Just now"]);
-            K.toast(`Not sent: dry run. Would go from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}`);
+            K.toast(dryWords());
             again(K);
             const pn = document.querySelector("[data-pf-pane]");
             if (pn) pn.scrollTop = pn.scrollHeight;

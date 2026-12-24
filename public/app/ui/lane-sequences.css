@@ -2066,6 +2066,10 @@
 /* sequences on a phone: the list as cards (name, state, steps and people), the figures 2 by 2, the chart, the limits; a sequence's steps
    one under another, each a card (channel, wait, two lines of its text); its rail after them; a sequence of the list and a step's editor
    are sheets (screen-sequences.js draws them in the app's popup layer on a phone); the head's actions are in the top bar */
+/* "No messaging connected" stands under the buttons of the head, where "Start again" is */
+.o01sq-hd + .nc-line {
+  justify-content: flex-end;
+}
 @media (max-width: 760px) {
   .o01sq small {
     font-size: 13px;
@@ -2533,6 +2537,16 @@
     font-size: 14px;
   }
   .o01sq-ed > footer .btn.pri {
+    flex: 1 1 100%;
+  }
+  .o01sq-hd + .nc-line {
+    justify-content: flex-start;
+  }
+  /* a sheet's foot: the line has its own row, so its words are not squeezed beside the buttons */
+  .o01sq .o01sheet > footer:has(.nc-line) {
+    flex-wrap: wrap;
+  }
+  .o01sq .o01sheet > footer > .nc-line {
     flex: 1 1 100%;
   }
 }

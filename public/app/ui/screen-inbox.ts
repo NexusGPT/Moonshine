@@ -238,6 +238,9 @@ export function start() {
     /* the account key of a channel ("network", "email") drawn as the label of the messaging channel */
     const SVL = (k: string) =>
       k === "email" ? APPSERVICE.emailName : APPSERVICE.networkName; /* after "your" and "No" */
+    /* with own data and no messaging nothing goes, not even a dry run: the line beside "Send", "" when a send may go. The one question
+     for the screen: the button and send() ask it alike */
+    const noSend = (K: App) => nothingConnected(K, "messaging", "line");
     /* a conversation Send answers for real: from the app's database (srv), on the reader's own account (mine), while the messaging connection
      answers conversations itself and real sending is on (boot.ts app.messaging.replies and .live) */
     const liveReply = (t: Thread) =>
@@ -1520,7 +1523,7 @@ export function start() {
               : ""; /* a sample answer is not the AI's own: its line says so below */
       return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from ${K.esc(APPBRAND.name)}</b>${why ? why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.sel != null && Q.smp[Q.sel] && AiSampleLine ? AiSampleLine.html(true) : ""}` : ""}${Q.ai === "none" ? nothingConnected(K, "ai-steps", "line") : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
-      ${liveReply(t) ? `<div class="o01ib-dry" data-s-live>${K.ic("send")}<span>${LIVE_LINE()}</span></div>` : Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
+      ${noSend(K) ? `<div class="o01ib-dry">${noSend(K)}</div>` : liveReply(t) ? `<div class="o01ib-dry" data-s-live>${K.ic("send")}<span>${LIVE_LINE()}</span></div>` : Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
         <button class="btn icon sm" data-s-smp="A file goes with a connected account: none is connected (sample)" data-tip="Attach a file" aria-label="Attach a file">${K.ic("paperclip")}</button>
         ${
@@ -1528,7 +1531,7 @@ export function start() {
             ? `<button class="btn sm" data-s-suggest="shorter" data-tip="Suggest a shorter reply">${K.ic("scissors")}Shorter</button><button class="btn sm" data-s-suggest="friendly" data-tip="Suggest another reply">${K.ic("refresh-cw")}Another</button><button class="btn sm" data-s-undraft>Discard</button>`
             : `<button class="btn sm" ${d ? "data-s-draft" : `data-s-suggest="friendly"`} data-tip="Put ${K.esc(APPBRAND.name)}'s draft in the box">${K.ic("sparkles")}Draft${K.kbd("U")}</button>`
         }
-        <button class="btn sm pri" data-s-send>${K.ic("send")}Send${Q.draft ? K.kbd("mod ↵") : ""}</button></div></div>`;
+        <button class="btn sm pri" data-s-send ${noSend(K) ? 'disabled aria-describedby="nc-line-messaging"' : ""}>${K.ic("send")}Send${Q.draft ? K.kbd("mod ↵") : ""}</button></div></div>`;
     }
     function conversation(K: App, X: Needs, t: Thread) {
       const p = K.P[t.p],
@@ -2408,13 +2411,10 @@ export function start() {
     }
     function send(K: App) {
       const t = tOf(Q.sel);
-      if (!t) return;
+      if (!t || noSend(K)) return;
       const ta = oneOf(document, "#view [data-s-text]", HTMLTextAreaElement),
         v = (ta ? ta.value : Q.text[t.id] || "").trim();
-      if (!v) {
-        K.toast("Write a message first");
-        return;
-      }
+      if (!v) return K.toast("Write a message first");
       if (liveReply(t)) return sendLive(K, t, v);
       keepDry(K, t, v);
     }

@@ -72,6 +72,11 @@
 .nc-line .btn {
   flex: none;
 }
+/* the action that waits beside a line looks as it is: it cannot be pressed */
+.btn[disabled][aria-describedby^="nc-line-"] {
+  opacity: 0.45;
+  cursor: default;
+}
 @media (max-width: 760px) {
   .nc-block .btn,
   .nc-line .btn {

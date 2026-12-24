@@ -645,6 +645,12 @@
   font-size: 12.5px;
   color: var(--sub);
 }
+.o01ib-cp > .nc-line {
+  padding: 10px 14px 0;
+}
+.o01ib-dry > .nc-line {
+  min-width: 0;
+}
 .o01ib-dh b {
   display: inline-flex;
   align-items: center;
