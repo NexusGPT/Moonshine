@@ -84,6 +84,27 @@ export type WindowField = {
 /** "Where do I find this?": what to do on the service's own page, and its address. With action, the words and a button to that
     page stand above the box, for what a person has to do first. */
 export type WindowHelp = { words: string; url?: string; action?: string };
+/** One act of a step. Its shape says the verb on screen; the copied text writes the verb out. */
+export type WindowAct =
+  /** a link to the service's own page, in a new tab */
+  | { open: string; url: string }
+  /** the names of its menus, in order */
+  | { go: string[] }
+  /** a button of the service */
+  | { press: string }
+  /** a box to tick in the service */
+  | { tick: string }
+  /** text to give to the service, exactly as it writes it. label: where it goes there. permission: a failed test can mark it */
+  | { copy: string; label?: string; permission?: true }
+  /** a few plain words */
+  | { say: string };
+export type WindowStep = {
+  /** the section's name on the service's page: in the copied text only */
+  section?: string;
+  acts: WindowAct[];
+};
+/** What a person does at the service, step by step. who: "For a ..."; whoElse is added to it in the copied text. */
+export type WindowSteps = { title: string; who: string; whoElse?: string; list: WindowStep[] };
 /** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
 export type WindowLogo = { box: string; paths?: string[][]; line?: string };
 export type WindowKit = {
@@ -102,6 +123,16 @@ export type WindowKit = {
     values: () => Record<string, string>;
     typed: () => boolean;
     missing: () => string | null;
+  };
+  steps: (given: WindowSteps) => {
+    el: HTMLElement;
+    /** marks a step red, and one of its permissions or named acts; no argument clears every mark */
+    mark: (step?: number, item?: string) => void;
+    /** permissions read with success get the plain green check */
+    read: (permissions: string[]) => void;
+    /** the number of the step that holds this permission */
+    stepOf: (permission: string) => number | null;
+    text: () => string;
   };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };

@@ -13,6 +13,9 @@
                                         its last 4 characters. -> { el, value() }
      fields(list, { last4 })            several boxes, for a service that needs more than a key.
                                         -> { el, values(), typed(), missing() }
+     steps({ title, who, whoElse, list })  what to do at the service, every step at once: each act has its own shape, and
+                                        "Copy these steps" copies them in words, never what is in a box.
+                                        -> { el, mark(step, item), read(permissions), stepOf(permission), text() }
      pack(values)                       several values as one key: one word, whatever each value holds. The connector
                                         opens it with connectors/_lib/packed-key.ts
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
@@ -32,13 +35,19 @@
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowLogo} Logo
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowField} Field
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowAnswer} Answer
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowAct} Act
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowStep} Step
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} Steps
+ * @typedef {{ el: HTMLElement, names: string[], permission: boolean }} Drawn an act on screen, and the names it answers to
  * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null, account?: string | null }, brand?: Brand,
  *   done?: (answer: { result?: string, reason?: string }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
  * @typedef {{ open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
-(function (/** @type {Pick<Window, "document" | "fetch"> & { ConnectKit?: Kit }} */ root) {
+(function (
+  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout"> & { ConnectKit?: Kit }} */ root
+) {
   "use strict";
   const doc = () => root.document;
   /**
@@ -84,6 +93,59 @@
       svg.append(p);
     }
     return svg;
+  };
+
+  /* the app's own icons (Lucide), each as one line: the kit is served as it is and cannot load the app's set */
+  const ICONS = {
+    chevron: "M9 18l6-6-6-6",
+    press:
+      "M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z",
+    tick: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 12l2 2 4-4",
+    copy: "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+    check: "M20 6 9 17l-5-5",
+    cross: "M18 6 6 18M6 6l12 12",
+    who: "M21 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM10 15H6a4 4 0 0 0-4 4v2M21.7 16.4l-.9-.3M15.2 13.9l-.9-.3M16.6 18.7l.3-.9M19.1 12.2l.3-.9M19.6 18.7l-.4-1M16.8 12.3l-.4-1M14.3 16.6l1-.4M20.7 13.8l1-.4",
+    away: "M7 7h10v10M7 17 17 7"
+  };
+  const icon = (/** @type {keyof typeof ICONS} */ name) => {
+    const svg = logoOf({ box: "0 0 24 24", line: ICONS[name] });
+    svg.setAttribute("class", "ck-icon");
+    return svg;
+  };
+  /** Words for a screen reader, where a shape says it on screen. @param {string} text */
+  const unseen = text => el("span", { class: "ck-sr", text });
+
+  /** One step in words, for a person who does not see the window. @param {Step} step @param {number} i */
+  const stepText = ({ section, acts }, i) => {
+    /** @type {string[]} */
+    const lines = [];
+    /** @type {string[]} */
+    let sentences = [];
+    const end = () => {
+      if (sentences.length) lines.push(sentences.map(s => (/[.:!?]$/.test(s) ? s : `${s}.`)).join(" "));
+      sentences = [];
+    };
+    let listing = false;
+    for (const act of acts) {
+      const permission = "copy" in act && !!act.permission;
+      if ("go" in act) sentences.push(`Go to ${act.go.join(" › ")}`);
+      else if ("press" in act) sentences.push(`Press "${act.press}"`);
+      else if ("tick" in act) sentences.push(`Tick "${act.tick}"`);
+      else if ("say" in act) {
+        const before = sentences.pop();
+        sentences.push(before ? `${before}, ${act.say}` : act.say.slice(0, 1).toUpperCase() + act.say.slice(1));
+      } else {
+        /* an address, a text to copy and a permission end their line, so that nothing sticks to them */
+        if (permission && !listing && !sentences.at(-1)?.endsWith(":")) sentences.push("Tick:");
+        end();
+        if ("open" in act) lines.push(`${act.open}: ${act.url}`);
+        else if (permission) lines.push(act.copy);
+        else lines.push(`Copy${act.label ? ` to ${act.label}` : ""}: ${act.copy}`);
+      }
+      listing = permission;
+    }
+    end();
+    return `${i + 1}. ${section ? `${section}: ` : ""}${lines.join("\n")}`;
   };
 
   const letter = (/** @type {string} */ label) =>
@@ -336,6 +398,182 @@
       };
     }
 
+    /** What to do at the service, every step at once. A member connects nothing and sees none.
+     * @param {Steps} given */
+    function steps(given) {
+      const { title, who, whoElse, list } = given;
+      const text = () => [title, whoElse ? `${who}, ${whoElse}` : who, ...list.map(stepText)].join("\n");
+      const said = el("p", { class: "ck-sr", role: "status" });
+      /** puts back what the last copy changed */
+      let undo = () => {};
+      /** @param {Attrs} attrs @param {() => string} what @param {() => HTMLElement} byHand shows the text, selected */
+      const copier = (attrs, what, byHand) => {
+        const b = button(attrs, async () => {
+          let copied = true;
+          try {
+            /* a page opened without https has no clipboard at all */
+            await root.navigator.clipboard.writeText(what());
+          } catch {
+            copied = false;
+          }
+          undo();
+          if (!copied) {
+            const hint = byHand();
+            said.textContent = "Copy it by hand";
+            undo = () => {
+              hint.remove();
+              said.textContent = "";
+            };
+            return;
+          }
+          const [was, check] = [b.querySelector("svg"), icon("check")];
+          was?.replaceWith(check);
+          b.classList.add("ck-copied");
+          said.textContent = "Copied";
+          const back = () => {
+            if (was) check.replaceWith(was);
+            b.classList.remove("ck-copied");
+            said.textContent = "";
+          };
+          undo = back;
+          root.setTimeout(() => {
+            if (undo === back) undo();
+          }, 1600);
+        });
+        b.prepend(icon("copy"));
+        return b;
+      };
+      const hintOf = (/** @type {HTMLElement[]} */ ...more) =>
+        el("div", { class: "ck-hand" }, el("span", { "aria-hidden": "true", text: "Copy it by hand" }), ...more);
+
+      /** Text to give to the service, exactly as it writes it. @param {string} copy @param {HTMLElement} into */
+      const copyInto = (copy, into) => {
+        const words = el("code", { text: copy });
+        into.append(
+          unseen("Copy "),
+          words,
+          copier(
+            { class: "ck-copy", "aria-label": `Copy ${copy}` },
+            () => copy,
+            () => {
+              const hint = hintOf();
+              into.append(hint);
+              doc().getSelection()?.selectAllChildren(words);
+              return hint;
+            }
+          )
+        );
+        return into;
+      };
+      /** @param {Act} act @returns {Drawn} */
+      const draw = act => {
+        const permission = "copy" in act && !!act.permission;
+        const n = el(permission ? "li" : "span", { class: "ck-act" });
+        if ("open" in act) {
+          n.append(el("a", { href: act.url, target: "_blank", rel: "noopener" }, act.open, icon("away")));
+          return { el: n, names: [act.open], permission };
+        }
+        if ("go" in act) {
+          n.append(unseen("Go to "));
+          act.go.forEach((name, i) => {
+            if (i) n.append(unseen(", "), icon("chevron"));
+            n.append(el("span", { class: "ck-name", text: name }));
+          });
+          return { el: n, names: act.go, permission };
+        }
+        if ("copy" in act) {
+          if (act.label) n.append(el("span", { class: "ck-label", text: act.label }));
+          if (permission) {
+            n.classList.add("ck-perm");
+            n.append(icon("tick"));
+          }
+          copyInto(act.copy, permission ? n : n.appendChild(el("span", { class: "ck-text" })));
+          return { el: n, names: act.label ? [act.copy, act.label] : [act.copy], permission };
+        }
+        if ("say" in act) {
+          n.textContent = act.say;
+          return { el: n, names: [act.say], permission };
+        }
+        const name = "press" in act ? act.press : act.tick;
+        n.append(unseen("press" in act ? "Press " : "Tick "), icon("press" in act ? "press" : "tick"));
+        n.append(el("span", { class: "ck-name", text: name }));
+        return { el: n, names: [name], permission };
+      };
+      const drawn = list.map((step, i) => {
+        const does = el("div", { class: "ck-does" });
+        /** @type {HTMLElement | null} */
+        let line = null;
+        const acts = step.acts.map(act => {
+          const one = draw(act);
+          const labelled = "copy" in act && !!act.label;
+          const kind = one.permission ? "UL" : "DIV";
+          /* the permissions are a list; a tick and a labelled text each start a line, where they are found again */
+          if (line?.tagName !== kind || labelled || "tick" in act) {
+            line = one.permission ? el("ul", { class: "ck-perms", role: "list" }) : el("div", { class: "ck-line" });
+            does.append(line);
+          }
+          line.append(one.el);
+          return one;
+        });
+        const n = el("li", { class: "ck-step" }, el("span", { class: "ck-num", text: String(i + 1) }), does);
+        return { el: n, acts };
+      });
+      /** @param {Drawn} act @param {"ck-bad" | "ck-read"} [look] */
+      const paint = (act, look) => {
+        act.el.classList.remove("ck-bad", "ck-read");
+        if (look) act.el.classList.add(look);
+        if (!act.permission) return;
+        act.el.querySelector(".ck-missing")?.remove();
+        act.el.querySelector("svg")?.replaceWith(icon(look ? (look === "ck-bad" ? "cross" : "check") : "tick"));
+        if (look === "ck-bad") act.el.append(el("span", { class: "ck-sr ck-missing", text: " missing" }));
+      };
+      /** @param {number} [step] @param {string} [item] */
+      const mark = (step, item) => {
+        if (step === undefined) {
+          for (const s of drawn) {
+            s.el.classList.remove("ck-bad");
+            for (const act of s.acts) paint(act);
+          }
+          return;
+        }
+        const at = drawn[step - 1];
+        if (!at) return;
+        /* the first one marked is the one to look at */
+        if (!drawn.some(s => s.el.classList.contains("ck-bad"))) at.el.scrollIntoView?.({ block: "center" });
+        at.el.classList.add("ck-bad");
+        for (const act of at.acts)
+          if (item && act.names.some(name => name === item || name.startsWith(`${item}:`))) paint(act, "ck-bad");
+      };
+      const holds = (/** @type {Drawn} */ act, /** @type {string} */ permission) =>
+        act.permission && act.names.includes(permission);
+      const head = el("div", { class: "ck-who" }, icon("who"), el("span", { class: "ck-for", text: who }));
+      head.append(
+        copier({ class: "ck-plain" }, text, () => {
+          const all = el("textarea", { readonly: "", rows: "6", "aria-label": title });
+          all.value = text();
+          const hint = hintOf(all);
+          head.after(hint);
+          all.focus();
+          all.select();
+          return hint;
+        })
+      );
+      head.lastElementChild?.append("Copy these steps");
+      const box = el("div", { class: "ck-steps" }, head, el("ol", { role: "list" }, ...drawn.map(s => s.el)), said);
+      if (!mayType) box.replaceChildren();
+      return {
+        el: box,
+        mark,
+        read: (/** @type {string[]} */ permissions) => {
+          for (const s of drawn)
+            for (const act of s.acts) if (permissions.some(p => holds(act, p))) paint(act, "ck-read");
+        },
+        stepOf: (/** @type {string} */ permission) =>
+          drawn.findIndex(s => s.acts.some(act => holds(act, permission))) + 1 || null,
+        text
+      };
+    }
+
     /** @param {() => Promise<unknown>} onTest */
     function testButton(onTest) {
       if (resting) return { el: el("p", { text: "Pick a service above to connect your own." }) };
@@ -450,7 +688,7 @@
       }
       return answer;
     }
-    return { frame, keyBox, fields, pack, testButton, stateLine, cost, pick, action, row, good, call, askKey };
+    return { frame, keyBox, fields, steps, pack, testButton, stateLine, cost, pick, action, row, good, call, askKey };
   }
 
   /** @param {{ default(api: object, ctx: object): unknown }} windowModule @param {OpenCtx} ctx */

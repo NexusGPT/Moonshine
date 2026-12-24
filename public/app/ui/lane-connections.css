@@ -3649,6 +3649,245 @@
   color: var(--bad);
 }
 
+/* the steps at the service: each kind of act has its own shape, and none of them looks like a button of ours */
+.ck-steps {
+  position: relative;
+  min-width: 0;
+}
+.ck-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  user-select: none;
+}
+.ck-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ck-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 12px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 9px;
+  background: var(--inset);
+  font-weight: 600;
+}
+.ck-for {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-who > .ck-plain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.ck-steps ol,
+.ck-perms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ck-steps ol {
+  display: grid;
+  gap: 12px;
+}
+.ck-step {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+}
+.ck-num {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--text);
+  font: 600 12px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.ck-does {
+  display: grid;
+  gap: 4px;
+}
+.ck-line,
+.ck-perms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ck-perms {
+  row-gap: 8px;
+  margin: 4px 0;
+}
+.ck-act {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-name {
+  min-width: 0;
+  font-weight: 600;
+}
+.ck-act > .ck-icon {
+  color: var(--sub);
+}
+.ck-act a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ck-label {
+  flex: none;
+  min-width: 84px;
+  color: var(--sub);
+}
+.ck-text,
+.ck-perm {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-left: 8px;
+  border-radius: 6px;
+  background: var(--inset);
+}
+.ck-perm {
+  flex-wrap: nowrap;
+  padding-left: 4px;
+}
+.ck-act code {
+  min-width: 0;
+  font:
+    400 12px / 20px ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+.ck-copy {
+  all: unset;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--sub);
+  cursor: pointer;
+}
+.ck-copy .ck-icon {
+  width: 12px;
+  height: 12px;
+}
+.ck-copy:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.ck-copy:focus-visible,
+.ck-act a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-copied .ck-icon {
+  color: var(--good);
+  animation: ck-in 0.16s var(--ease);
+}
+@keyframes ck-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.ck-hand {
+  flex: none;
+  padding-right: 8px;
+  font: 600 12px / 1.45 var(--font);
+}
+.ck-who + .ck-hand {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 0;
+}
+.ck-hand textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: 0;
+  resize: vertical;
+  color: var(--text);
+  font:
+    400 12px / 1.45 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+.ck-hand textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(20, 20, 20, 0.08);
+}
+/* what a failed test marks: the thing to fix, where it is */
+.ck-bad > .ck-num {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+}
+.ck-act.ck-bad,
+.ck-act.ck-bad > .ck-icon,
+.ck-act.ck-bad > .ck-label {
+  color: var(--bad);
+}
+.ck-perm.ck-bad {
+  background: var(--bad-soft);
+}
+.ck-perm.ck-read > .ck-icon {
+  color: var(--good);
+}
+.ck-perm:is(.ck-bad, .ck-read) > .ck-icon {
+  stroke-width: 2.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ck-copied .ck-icon {
+    animation: none;
+  }
+}
+
 /* Connections on a phone: "Test all" is the top bar's main action and History is in its "more actions" sheet; each
    row takes two lines (the name and its state, the service and the button); the Connect window is a sheet from the bottom */
 @media (max-width: 760px) {
@@ -3844,5 +4083,36 @@
   body:has(.v-o01-connections) .ck-close {
     width: 44px;
     height: 44px;
+  }
+  /* the steps on a phone: a whole line copies when it is pressed anywhere, unless its text is being copied by hand */
+  .ck-card .ck-who > .ck-plain {
+    flex: none;
+    height: 44px;
+    padding: 0 12px;
+  }
+  .ck-act a {
+    min-height: 44px;
+  }
+  .ck-label {
+    width: 100%;
+  }
+  .ck-line > .ck-act:has(> .ck-text),
+  .ck-text,
+  .ck-perm {
+    width: 100%;
+    min-height: 44px;
+  }
+  .ck-text code,
+  .ck-perm code {
+    flex: 1;
+  }
+  .ck-copy {
+    width: 44px;
+    height: 44px;
+  }
+  :not(:has(> .ck-hand)) > .ck-copy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 }
