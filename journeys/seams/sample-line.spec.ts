@@ -170,6 +170,7 @@ test("sample-line: the sample-answer line beside every AI answer of the canned r
       );
       const other = await app.startCopy(root, {
         settings,
+        seed: true,
         env: {
           MOONSHINE_AI_DIRECT_ADDRESS: ai.url + "/v1",
           MOONSHINE_AI_DIRECT_KEY: "invented-stand-in-key",

@@ -102,7 +102,7 @@ export const carried = () =>
 /** Starts an app on a scratch database of its own. Answers { url, stop() }; stop() ends the app and drops the database. */
 async function freshApp(tag) {
   const adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL;
-  const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: PREFIX, tag });
+  const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: PREFIX, tag, seed: true });
   let app = null,
     port = null;
   /* Stopped by a signal or an uncaught error: the app stops, its port lock goes, then the database is dropped (scratch-db.ts). */

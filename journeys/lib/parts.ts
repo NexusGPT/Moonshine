@@ -5,10 +5,11 @@
      L1 app.restart()                         the run's app stopped and started again on the same address and
                                                scratch database; returns { url, pid } when it answers again
                                                (through the runner's control address, JOURNEYS_CONTROL_URL)
-     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with pnpm run up
+     L2 app.startCopy(copyDir, { settings, databaseUrl?, seed? })   the copy's .env reaches the app, as with pnpm run up
                                                a second app from a copy, with that settings file (MOONSHINE_SETTINGS),
                                                on its own new scratch database with the app's database steps applied
-                                               (or on `databaseUrl` when given); { url, databaseUrl, pid, logFile, stop() }.
+                                               (or on `databaseUrl` when given); the new database is empty, and
+                                               holds the sample agency with seed: true; { url, databaseUrl, pid, logFile, stop() }.
                                                A copy that does not start rejects with the server's own last lines.
      L4 app.standIn.ai(options)               journeys/lib/stand-ins.ts
      L5 app.standIn.service(kind, options)    journeys/lib/stand-ins.ts; the same kind twice in a test is the
@@ -153,8 +154,9 @@ export async function buildApp({
     {
       settings,
       databaseUrl = null,
-      env: extraEnv = {}
-    }: { settings?: string; databaseUrl?: string | null; env?: NodeJS.ProcessEnv } = {}
+      env: extraEnv = {},
+      seed = false
+    }: { settings?: string; databaseUrl?: string | null; env?: NodeJS.ProcessEnv; seed?: boolean } = {}
   ) => {
     const root = path.resolve(copyDir);
     if (!existsSync(path.join(root, "server", "server.ts")))
@@ -169,7 +171,8 @@ export async function buildApp({
       const db = await createScratchDb({
         repoRoot: root,
         prefix: env.JOURNEYS_DB_PREFIX || "ms_journeys_",
-        tag: `c${n}${tag}`.slice(0, 12)
+        tag: `c${n}${tag}`.slice(0, 12),
+        seed
       });
       dbUrl = db.url;
       cleanups.push(async () => {
