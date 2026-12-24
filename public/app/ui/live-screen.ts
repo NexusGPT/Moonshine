@@ -24,7 +24,7 @@ export function liveScreen() {
     el.className = `scr v-${id}`;
     return el;
   };
-  /** Draws the screen the page is on. While its code is being read, the screen before stays. */
+  /** Draws the screen the page is on. While its code is being read, the screen before stays and the answer is false. */
   const draw = (K: App, load: NonNullable<Screen["view"]>) => {
     const id = K.S.view,
       v = must(document, "#view", HTMLElement);
@@ -33,9 +33,10 @@ export function liveScreen() {
       v.dataset.cur = id;
       v.dataset.arg = K.S.arg ? K.S.arg.toString() : "";
       must(v, ".scr", HTMLElement).dataset.st = K.S.state;
-      return live.view.draw(K, K.S.state);
+      live.view.draw(K, K.S.state);
+      return true;
     }
-    if (reading === id) return;
+    if (reading === id) return false;
     reading = id;
     v.setAttribute("aria-busy", "true");
     const left = () => K.S.view !== id || reading !== id;
@@ -49,6 +50,7 @@ export function liveScreen() {
         if (!left()) box(id).textContent = "This screen did not load. Reload the page to try again.";
       }
     );
+    return false;
   };
   /* the code of a React screen is read while the pointer is still on its link, so the click opens it at once */
   document.addEventListener("pointerover", e => {
