@@ -33,6 +33,7 @@ import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
 import { NOAI, UNREAD, mustRank, noScore, profileReader, verdictOf } from "./verdicts.ts";
 import { nothingConnected, notReady } from "./not-connected.ts";
+import { emptyFields } from "./search-fields.ts";
 import { qsa } from "./dom.ts";
 
 export type ModeAnswer = { mode: string; available: boolean; reason: string | null; unread?: boolean; part?: string };
@@ -1154,10 +1155,8 @@ export function start() {
         opt: ["The firm's rules"]
       }
     ];
-    const G0 =
-      JSON.stringify(
-        groups
-      ); /* need-search-own r12: the fields as written above, before a person changed any (a seed need's own copy starts from them) */
+    /* the fields as written above, before a person changed any: a seed need's own copy starts from them */
+    const G0 = JSON.stringify(groups);
     /*
      A scored criterion has a definition and a weight; points = weight x what the AI found (0 to 10, READ below) / 10; the score of a
      person is the sum, 0 to 100. */
@@ -1554,7 +1553,7 @@ export function start() {
       tasks: hideTasks(keep("tasks", tasks)),
       searches: hideSearches(keep("searches", searches)),
       crm: Object.assign(hideCrm(keep("crm", crm)), crmApi),
-      groups: keep("groups", groups),
+      groups: keep("groups", REAL ? emptyFields(groups) : groups),
       sum,
       spec: SPEC,
       save: k => {

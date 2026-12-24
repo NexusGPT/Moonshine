@@ -20,7 +20,7 @@ export type Writer = {
   text?: string;
   label?: string;
 };
-import { APPBRAND } from "./words.ts";
+import { APPBRAND, APPSERVICE } from "./words.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
 import { O01PSVEND } from "./screen-searches.ts";
@@ -34,6 +34,14 @@ export function askedOf(sources: string): "people" | "crm" | null {
   if (sources !== "CRM" && !closed("people-search")) return "people";
   return /\bCRM\b/.test(sources) && !closed("crm") ? "crm" : null;
 }
+/** The sources that can be searched now, of the ones named "LinkedIn" (the people search) and "CRM". */
+export const sourceReady = (source: string) => !closed(source === "CRM" ? "crm" : "people-search");
+/** The sources a search runs in now, by name. */
+export const sourceWords = (sources: string[]) =>
+  sources
+    .filter(sourceReady)
+    .map(s => (s === "CRM" ? s : APPSERVICE.search))
+    .join(" and ") || "no source";
 /** What a search is missing, in one line with "Connect": the people search, or the CRM for a search of the CRM alone. "" when nothing is. */
 export const missingLine = (K: RowKit, sources: string) =>
   nothingConnected(K, sources === "CRM" && !closed("people-search") ? "crm" : "people-search", "line");

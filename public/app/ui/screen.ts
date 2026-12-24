@@ -96,7 +96,8 @@ import { O01FLOW } from "./flow.ts";
 import { O01NEED, O01NEEDPPL, O01NEEDSRCH } from "./screen-need.ts";
 import { O01PK } from "./place-pick.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
-import { askedOf, unreadLine } from "./screen-search-read.ts";
+import { askedOf, missingLine, sourceReady, sourceWords, unreadLine } from "./screen-search-read.ts";
+import { rangeBars } from "./search-fields.ts";
 import { O01LISTOUT, O01PDL, O01PSVEND, O01READ, O01SIM, O01SRGO } from "./screen-searches.ts";
 import { O01RUNMAX, O01SREAD } from "./screen-search-read.ts";
 import { O01INBOX } from "./screen-inbox.ts";
@@ -1248,7 +1249,7 @@ export function start() {
       ["CRM", "database"]
     ];
     const asked = () => askedOf([...M.src].join(" and "));
-    const srcLabel = () => [...M.src].map(s => (s === "LinkedIn" ? APPSERVICE.search : s)).join(" and ") || "no source";
+    const srcLabel = () => sourceWords([...M.src]);
     function checks(K: App, X: Needs, file: boolean) {
       if (!file) return boxRow(K, X, M.q);
       let r: [string, string, boolean, boolean][] = read(file ? M.fq : M.q).map(x => [...x, false]);
@@ -2330,31 +2331,22 @@ export function start() {
       g.exc = x.filter(y => y.not).map(y => y.terms.join(" OR "));
     };
     function field(K: App, g: SearchField, tot: number) {
-      const { min = 0, max = 0, hist = [], presets = [], opts = [], sug = [] } = g;
+      const { min = 0, max = 0, presets = [], opts = [], sug = [] } = g;
       const share = (sh: string | number) => fmt(Math.round((tot * +sh) / 100));
       if (g.kind === "range") {
         const [a, b] = g.range || [min, max],
           span = max - min,
-          step = span / hist.length,
-          mx = Math.max(...hist),
-          all = hist.reduce((x, y) => x + y, 0),
-          pos = (v: number) => ((v - min) / span) * 100,
-          u = g.unit ? " " + g.unit : "";
-        return `<div class="o01rg ${g.range ? "" : "off"}"><div class="o01rgh">${hist
-          .map((h, i) => {
-            const lo = min + i * step;
-            return `<i class="${g.range && lo + step > a && lo < b ? "on" : ""}" style="height:${Math.max(6, Math.round((h / mx) * 100))}%" data-tip="${Math.round(lo)} to ${Math.round(lo + step)}${u}: ${fmt(Math.round((tot * h) / all))} people"></i>`;
-          })
-          .join("")}</div>
+          pos = (v: number) => ((v - min) / span) * 100;
+        return `<div class="o01rg ${g.range ? "" : "off"}">${tot ? rangeBars(g, tot) : ""}
           <div class="o01rgt"><u style="left:${pos(a).toFixed(1)}%;width:${(pos(b) - pos(a)).toFixed(1)}%"></u><b style="left:${pos(a).toFixed(1)}%"></b><b style="left:${pos(b).toFixed(1)}%"></b></div>
           <div class="o01rgx">${[0, 0.25, 0.5, 0.75, 1].map(f => `<span>${Math.round(min + span * f)}${f === 1 && g.unit ? "+" : ""}</span>`).join("")}</div></div>
         <div class="o01rgf"><label>From<input type="number" data-s-r="0" min="${min}" max="${max}" value="${g.range ? a : ""}" placeholder="${min}"></label><label>To<input type="number" data-s-r="1" min="${min}" max="${max}" value="${g.range ? b : ""}" placeholder="${max}"></label>${g.unit ? `<span class="muted">${g.unit}</span>` : ""}<span class="sp"></span>${g.range ? `<button class="btn sm" data-s-rp="">${K.ic("x")}Clear</button>` : `<span class="muted">No limit set</span>`}</div>
         <div class="o01lab">Usual ranges</div><div class="o01sg">${presets.map(([x, y]) => `<button class="chip ${g.range && g.range[0] === x && g.range[1] === y ? "on" : ""}" data-s-rp="${x}-${y}">${rlab({ ...g, range: [x, y] })}</button>`).join("")}</div>`;
       }
       if (g.kind === "toggles")
-        return `${g.list ? `<div class="o01sl-from" data-tip="${K.esc(srcTip(g))}">${K.ic("search")}The ${opts.length} spotlights of ${APPSERVICE.search}</div>` : ""}<div class="o01tgs">${opts.map(([l, d, sh]) => `<a class="o01tg ${g.inc.includes(String(l)) ? "on" : ""}" data-s-opt="${K.esc(l)}"><span class="t"><b>${K.esc(l)}</b><small>${K.esc(d)}</small></span><em class="num">${share(sh)} people</em><i class="o01sw"></i></a>`).join("")}</div>`;
+        return `${g.list ? `<div class="o01sl-from" data-tip="${K.esc(srcTip(g))}">${K.ic("search")}The ${opts.length} spotlights of ${APPSERVICE.search}</div>` : ""}<div class="o01tgs">${opts.map(([l, d, sh]) => `<a class="o01tg ${g.inc.includes(String(l)) ? "on" : ""}" data-s-opt="${K.esc(l)}"><span class="t"><b>${K.esc(l)}</b><small>${K.esc(d)}</small></span>${tot ? `<em class="num">${share(sh)} people</em>` : ""}<i class="o01sw"></i></a>`).join("")}</div>`;
       if (g.kind === "options")
-        return `${g.list && opts.length > 6 ? `<label class="o01in o01sl-in o01sl-of">${K.ic("search")}<input data-s-of autocomplete="off" placeholder="Find in ${opts.length} values"><span class="o01sl-tag" data-tip="${K.esc(srcTip(g))}">${K.ic("linkedin")}${APPSERVICE.searchHead} list<b class="num">${opts.length}</b></span></label>` : g.list ? `<div class="o01sl-from" data-tip="${K.esc(srcTip(g))}">${K.ic("linkedin")}The ${opts.length} values of ${APPSERVICE.search}</div>` : ""}<div class="o01ops">${opts.map(([l, sh]) => `<a class="o01op ${g.list ? "o01sl-op" : ""} ${g.inc.includes(String(l)) ? "on" : ""} ${g.one ? "one" : ""}" data-s-opt="${K.esc(l)}" data-v="${K.esc(l)}"><i class="ck">${K.ic("check")}</i><span>${K.esc(l)}</span><u><s style="width:${sh}%"></s></u><b class="num">${share(sh)}</b></a>`).join("")}</div>`;
+        return `${g.list && opts.length > 6 ? `<label class="o01in o01sl-in o01sl-of">${K.ic("search")}<input data-s-of autocomplete="off" placeholder="Find in ${opts.length} values"><span class="o01sl-tag" data-tip="${K.esc(srcTip(g))}">${K.ic("linkedin")}${APPSERVICE.searchHead} list<b class="num">${opts.length}</b></span></label>` : g.list ? `<div class="o01sl-from" data-tip="${K.esc(srcTip(g))}">${K.ic("linkedin")}The ${opts.length} values of ${APPSERVICE.search}</div>` : ""}<div class="o01ops">${opts.map(([l, sh]) => `<a class="o01op ${g.list ? "o01sl-op" : ""} ${g.inc.includes(String(l)) ? "on" : ""} ${g.one ? "one" : ""}" data-s-opt="${K.esc(l)}" data-v="${K.esc(l)}"><i class="ck">${K.ic("check")}</i><span>${K.esc(l)}</span>${tot ? `<u><s style="width:${sh}%"></s></u><b class="num">${share(sh)}</b>` : ""}</a>`).join("")}</div>`;
       if (g.kind === "bool")
         return `<textarea class="o01ta code o01kx" data-s-kexpr spellcheck="false" placeholder='"contract management" AND (FIDIC OR NEC)'>${K.esc(g.expr || "")}</textarea>
         <div class="o01sg">${["AND", "OR", "NOT", "( )", '" "'].map(o => `<button class="chip sm o01kop" data-s-kop="${K.esc(o)}">${K.esc(o)}</button>`).join("")}<span class="sp"></span>${sug.map(v => `<button class="chip sm" data-s-ksug="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>
@@ -2365,14 +2357,15 @@ export function start() {
         <div class="o01lab">Can have${g.inc.length ? `<span class="cntb">${g.inc.length}</span>` : ""}</div><div class="o01sg">${g.inc.map(v => chip(v, "inc")).join("") || `<span class="muted">Nothing yet. Pick a suggestion or type one.</span>`}</div>
         ${g.exc.length ? `<div class="o01lab">Doesn't have<span class="cntb">${g.exc.length}</span></div><div class="o01sg">${g.exc.map(v => chip(v, "exc")).join("")}</div>` : ""}
         ${prof(K, g)}
-        <div class="o01lab">${K.ic("sparkles")}Close to these</div><div class="o01sg">${sug.map(v => `<button class="chip o01sugg" data-s-sug="${K.esc(v)}" data-tip="People this adds">${K.ic("plus")}${K.esc(v)}<em class="num">+${40 + (hsh(v) % 380)}</em></button>`).join("") || `<span class="muted">No more suggestion</span>`}</div>
+        ${!tot && !sug.length ? "" : `<div class="o01lab">${K.ic("sparkles")}Close to these</div><div class="o01sg">${sug.map(v => `<button class="chip o01sugg" data-s-sug="${K.esc(v)}" ${tot ? `data-tip="People this adds"` : ""}>${K.ic("plus")}${K.esc(v)}${tot ? `<em class="num">+${40 + (hsh(v) % 380)}</em>` : ""}</button>`).join("") || `<span class="muted">No more suggestion</span>`}</div>`}
         <span class="sp"></span><div class="o01hint">${K.ic("lightbulb")}<span>Too few people? Move a narrow search criterion to the assessment criteria. It then ranks people and removes nobody.</span><button class="btn xs" data-go="o01-criteria">Move a criterion</button></div>`;
     }
     function manual(K: App, X: Needs) {
       prep(X);
       const g = X.groups.find(x => x.id === M.grp) || X.groups[0],
         n = (x: SearchField) => x.inc.length + x.exc.length,
-        tot = manualCount(X),
+        /* every count and share here is invented: only the pages' own sample mode shows them */
+        tot = X.real ? 0 : manualCount(X),
         bo = Math.round(tot * 0.075),
         by: { [key: string]: number } = { LinkedIn: tot - bo, CRM: bo },
         ff = M.ff.trim().toLowerCase();
@@ -2388,10 +2381,12 @@ export function start() {
         ${field(K, g, tot)}
       </section>
       <aside><div class="o01lab">Where ${K.esc(APPBRAND.name)} searches</div>
-        ${SOURCES.map(
-          ([l, i]) =>
-            `<a class="o01by ${M.src.has(l) ? "on" : ""}" data-s-src="${l}" data-tip="${M.src.has(l) ? "Click to leave it out" : "Click to search it"}"><span>${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</span><i><u style="width:${M.src.has(l) && !X.real ? Math.max(6, Math.round((by[l] / tot) * 100)) : 0}%"></u></i><b class="num">${M.src.has(l) ? (X.real ? "on" : fmt(by[l])) : "off"}</b></a>`
-        ).join("")}
+        ${SOURCES.filter(([l]) => sourceReady(l))
+          .map(
+            ([l, i]) =>
+              `<a class="o01by ${M.src.has(l) ? "on" : ""}" data-s-src="${l}" data-tip="${M.src.has(l) ? "Click to leave it out" : "Click to search it"}"><span>${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</span><i><u style="width:${M.src.has(l) && !X.real ? Math.max(6, Math.round((by[l] / tot) * 100)) : 0}%"></u></i><b class="num">${M.src.has(l) ? (X.real ? "on" : fmt(by[l])) : "off"}</b></a>`
+          )
+          .join("")}
         <div class="o01prev">${K.ic("history")}Earlier searches always included</div>
         <div class="o01lab">Your search<span class="cntb">${X.groups.reduce((a, x) => a + n(x), 0)}</span></div>
         ${X.groups
@@ -2412,7 +2407,7 @@ export function start() {
         cnt = st === "manual" ? manualCount(X) : COUNT[st];
       return `<div class="o01ov" data-s-close><div class="o01sheet w-${st}"><header><span class="tile sm t-soft">${K.ic(W[2])}</span><h2>${W[1]}</h2><span class="muted">${W[3]}</span><span class="sp"></span>${st === "manual" ? `<button class="btn sm" data-s-preset data-tip="Keep this manual search as a preset">${K.ic("bookmark")}Presets</button>` : ""}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb">${body}</div>
-      <footer>${st === "similar" ? spFootHTML(K, spS(K)) : `<span class="o01cnt">${K.ic("users")}${X.real ? `People are counted when the search runs in ${srcLabel()}` : `<b class="num" data-s-count>${fmt(Math.round(cnt * srcShare()))}</b>people match in ${srcLabel()}`}</span>`}<span class="sp"></span><button class="btn" data-s-close>Cancel</button><button class="btn pri" data-s-run ${jdEmpty(K, X, st) || (st === "similar" && swOff(K)) ? "disabled" : ""} data-go="o01-searches" data-arg="state=confirm">${K.ic("play")}${st === "similar" ? "Use this search" : "Run search"}${K.kbd("mod ↵")}</button></footer></div></div>`;
+      <footer>${st === "similar" ? spFootHTML(K, spS(K)) : !asked() ? missingLine(K, [...M.src].join(" and ")) : `<span class="o01cnt">${K.ic("users")}${X.real ? `People are counted when the search runs in ${srcLabel()}` : `<b class="num" data-s-count>${fmt(Math.round(cnt * srcShare()))}</b>people match in ${srcLabel()}`}</span>`}<span class="sp"></span><button class="btn" data-s-close>Cancel</button><button class="btn pri" data-s-run ${jdEmpty(K, X, st) || (st === "similar" ? swOff(K) : !asked()) ? "disabled" : ""} data-go="o01-searches" data-arg="state=confirm">${K.ic("play")}${st === "similar" ? "Use this search" : "Run search"}${K.kbd("mod ↵")}</button></footer></div></div>`;
     }
     /* newneed-search: the New need wizard opens two of these popups ("Or start over from": a prompt = the Job description popup on its
      Paste tab, with the need's own text; a Boolean). Only the drawing of the popup is lent; its own behaviour is unchanged. */
@@ -4788,7 +4783,7 @@ export function start() {
           }
           if (t.hasAttribute("data-s-drop"))
             return K.toast(
-              "Sample: a PDF or Word file is read by the agent of this search once the file reader is connected"
+              "A file is not read here yet. Add it with the paperclip of the search box, or paste its text."
             );
           if (t.hasAttribute("data-s-preset")) {
             const r = SR();
