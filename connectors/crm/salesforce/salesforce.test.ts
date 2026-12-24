@@ -39,6 +39,7 @@ function fakeFetch({
   };
   return { fetch, calls };
 }
+const NONE: Reply = { status: 200, body: { totalSize: 0, done: true, records: [] } };
 const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch, testHosts: [HOST] });
 const code = c => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === c;
 
@@ -124,7 +125,7 @@ test("paging: the locator of nextRecordsUrl is the cursor; leads follow the cont
             body: {
               totalSize: 3,
               done: false,
-              nextRecordsUrl: "/services/data/v62.0/query/01gINVENTEDLIVE-2",
+              nextRecordsUrl: "/services/data/v68.0/query/01gINVENTEDLIVE-2",
               records: []
             }
           }
@@ -132,7 +133,7 @@ test("paging: the locator of nextRecordsUrl is the cursor; leads follow the cont
   const c = live(f);
   assert.equal((await c.listClients({})).next, "01gINVENTEDLIVE-2");
   assert.equal((await c.listClients({ after: "01gINVENTEDLIVE-2" })).next, null);
-  assert.equal(f.calls[f.calls.length - 1].url, `${ADDRESS}/services/data/v62.0/query/01gINVENTEDLIVE-2`);
+  assert.equal(f.calls[f.calls.length - 1].url, `${ADDRESS}/services/data/v68.0/query/01gINVENTEDLIVE-2`);
 });
 
 test("a name query is a SOQL LIKE with the quote and the wildcards escaped", async () => {
@@ -300,8 +301,37 @@ test("the key never leaves: the secret goes only in the body of the token reques
         errors.push(`${e.code} ${e.message} ${e.stack}`);
       }
     }
-    const bad = live(fakeFetch({ token: () => LIVE.tokenRefused }));
-    said.push(JSON.stringify(await bad.connect.test({ key: KEY })), JSON.stringify(await c.connect.test({})));
+    /* every field a test may answer: code and mark, code alone, missing and read, account and testAccount. The bodies quote
+       the key and the token back, as an error text of Salesforce may */
+    const quote = `${KEY} ${LIVE.token.body.access_token}`;
+    const org = { Name: "Brivane Group", IsSandbox: true, OrganizationType: quote };
+    const answers = [
+      fakeFetch({ token: () => ({ status: 401, body: { error: "invalid_client", error_description: quote } }) }),
+      fakeFetch({ token: () => ({ status: 400, body: { error: quote, error_description: quote } }) }),
+      fakeFetch({ data: () => ({ status: 403, body: [{ message: quote, errorCode: quote }] }) }),
+      fakeFetch({ data: () => LIVE.limitExceeded }),
+      fakeFetch({
+        data: url =>
+          url.includes("Website") ? { status: 400, body: [{ message: quote, errorCode: "INVALID_TYPE" }] } : NONE
+      }),
+      fakeFetch({ data: url => (url.includes("Organization") ? { status: 200, body: { records: [org] } } : NONE) })
+    ];
+    const fields = new Set<string>();
+    for (const g of [...answers, f]) {
+      const answer = await live(g).connect.test({ key: `${ADDRESS}|${KEY}` });
+      for (const name of Object.keys(answer)) fields.add(name);
+      said.push(JSON.stringify(answer));
+    }
+    assert.deepEqual([...fields].sort(), [
+      "account",
+      "code",
+      "mark",
+      "missing",
+      "read",
+      "reason",
+      "state",
+      "testAccount"
+    ]);
     const text = [...said, ...errors, JSON.stringify(c), c.mode()].join("\n");
     assert.ok(
       !text.includes(SECRET) &&
@@ -309,7 +339,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
         !text.includes(LIVE.token.body.access_token),
       "a key or a token in an answer, an error or a log"
     );
-    for (const x of f.calls) {
+    for (const x of [...answers, f].flatMap(g => g.calls)) {
       assert.ok(!x.url.includes(SECRET), "the secret in an address");
       if (!x.url.endsWith("/oauth2/token"))
         assert.ok(
@@ -326,10 +356,10 @@ test("connect.test: a typed key is tested and kept in memory", async () => {
   const f = fakeFetch();
   const c = createSalesforce({ fetch: f.fetch, testHosts: [HOST] });
   assert.equal(c.mode(), "recorded");
-  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected" });
+  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected", account: HOST });
   assert.equal(c.mode(), "live");
   await c.listClients({});
-  assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v62.0/query?q=`));
+  assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v68.0/query?q=`));
   assert.deepEqual(await sf().connect.test({}), { state: "connected" }, "no key: the recorded replies answer");
 });
 

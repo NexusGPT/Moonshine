@@ -6,8 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeOf } from "../../../server/connectors/errors.ts";
+import { connectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 import { instanceOf } from "./address.ts";
-import { createSalesforce } from "./index.ts";
+import { createSalesforce, type Own } from "./index.ts";
 
 /* a login inside an address reads as an e-mail to the scan for private data, so its sign is put in here */
 const AT = "@";
@@ -154,7 +155,6 @@ test("a redirect is not followed: it could carry the secret to another host", as
   assert.deepEqual(modes, ["manual"]);
 });
 
-/* Read by the Connect window's test too: the window writes the same rule once more. */
 test("instanceOf: any address of a Salesforce becomes its my.salesforce.com form, and nothing else does", () => {
   const good: [string, string][] = [
     ["agency.lightning.force.com/lightning/page/home", "https://agency.my.salesforce.com"],
@@ -197,4 +197,234 @@ test("instanceOf: any address of a Salesforce becomes its my.salesforce.com form
     undefined
   ];
   for (const typed of bad) assert.equal(instanceOf(typed), null, String(typed));
+});
+
+/* ---- what the test reads, and what it says ---- */
+
+const refusal = (status: number, errorCode: string): Reply => ({
+  status,
+  body: [{ message: "a sentence that quotes Ysolde Vantreck", errorCode }]
+});
+const CONTACT = "SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact LIMIT 1";
+const LEAD = "SELECT Id, Name, Title, Email, Company, City, Country FROM Lead LIMIT 1";
+const ACCOUNT = "SELECT Id, Name, Website FROM Account LIMIT 1";
+const OPPORTUNITY =
+  "SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity LIMIT 1";
+const ORGANIZATION = "SELECT Name, IsSandbox, OrganizationType FROM Organization LIMIT 1";
+const describeOf = (object: string) => `/services/data/v68.0/sobjects/${object}/describe`;
+/** The description of an object that shows these fields; "AccountId>Account" is a link to an Account named so. */
+const shows = (...fields: string[]): Reply => ({
+  status: 200,
+  body: {
+    fields: fields.map(f => {
+      const [name, relationshipName = null] = f.split(">");
+      return { name, relationshipName, referenceTo: relationshipName ? [relationshipName] : [], label: "a label" };
+    })
+  }
+});
+const CONTACT_FIELDS = ["Id", "Name", "Title", "Email", "AccountId>Account", "MailingCity", "MailingCountry"];
+
+/** The test of a typed key, on a Salesforce that answers these; anything not named is an empty page. */
+async function testOf(
+  answers: { [asked: string]: Reply | null } = {},
+  { own = {}, address = ADDRESS, token }: { own?: Own; address?: string; token?: () => Reply | null } = {}
+) {
+  const s = salesforce({ token, data: asked => (asked in answers ? answers[asked] : rows()) });
+  const c = createSalesforce({ own, fetch: s.fetch, testHosts: [HOST] });
+  const answer = connectTestOutput.parse(await c.connect.test({ key: `${address}|${PAIR}` }));
+  return { answer, asked: s.asked, needsKey: await c.connect.needsKey() };
+}
+
+test("the test reads people, clients and needs with the fields of the copy, then the account; no row is no failure", async () => {
+  const { answer, asked, needsKey } = await testOf();
+  assert.deepEqual(asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY, ORGANIZATION]);
+  assert.deepEqual(answer, { state: "connected", account: HOST });
+  assert.equal(needsKey, false, "the key is kept");
+  const withLeads = await testOf({}, { own: { lead_people: true } });
+  assert.deepEqual(withLeads.asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY, LEAD, ORGANIZATION]);
+});
+
+test("an object that cannot be read is named as a right, and the others are still asked", async () => {
+  const one = await testOf({ [ACCOUNT]: refusal(400, "INVALID_TYPE") });
+  assert.deepEqual(one.answer, {
+    state: "failed",
+    code: "refused",
+    reason: "Missing: Account: Read",
+    missing: ["Account: Read"],
+    read: ["Contact: Read", "Opportunity: Read"]
+  });
+  assert.deepEqual(one.asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY], "no account is asked for a test that failed");
+  assert.equal(one.needsKey, true, "the key is not kept");
+
+  const all = await testOf({
+    [CONTACT]: refusal(400, "INVALID_TYPE"),
+    [ACCOUNT]: refusal(400, "INVALID_TYPE"),
+    [OPPORTUNITY]: refusal(400, "INVALID_TYPE")
+  });
+  assert.deepEqual("missing" in all.answer && all.answer.missing, [
+    "Contact: Read",
+    "Account: Read",
+    "Opportunity: Read"
+  ]);
+  assert.deepEqual("reason" in all.answer && all.answer.reason, "Missing: Contact: Read, +2");
+  const custom = await testOf(
+    { [CONTACT.replace("Contact", "Candidate__c")]: refusal(400, "INVALID_TYPE") },
+    { own: { person_object: "Candidate__c" } }
+  );
+  assert.deepEqual("missing" in custom.answer && custom.answer.missing, ["Candidate__c: Read"]);
+});
+
+test("a hidden field is named by its object and its name; when none can be named, the object is", async () => {
+  const hidden = refusal(400, "INVALID_FIELD");
+  const without = (...names: string[]) => shows(...CONTACT_FIELDS.filter(f => !names.includes(f)));
+  const missing = async (answers: { [asked: string]: Reply | null }) => {
+    const { answer } = await testOf(answers);
+    return "missing" in answer ? answer.missing : answer;
+  };
+  const about = describeOf("Contact");
+  assert.deepEqual(await missing({ [CONTACT]: hidden, [about]: without("Title") }), ["Contact: Title"]);
+  assert.deepEqual(await missing({ [CONTACT]: hidden, [about]: without("Title", "AccountId>Account") }), [
+    "Contact: Title",
+    "Contact: Account.Name"
+  ]);
+  assert.deepEqual(await missing({ [CONTACT]: hidden, [about]: without() }), ["Contact: Read"], "no difference");
+  assert.deepEqual(await missing({ [CONTACT]: hidden, [about]: refusal(404, "NOT_FOUND") }), ["Contact: Read"]);
+  assert.deepEqual(await missing({ [CONTACT]: hidden, [about]: { status: 200, body: { odd: 1 } } }), ["Contact: Read"]);
+});
+
+test("a contact refused only for the name of an account that cannot be read names the account alone", async () => {
+  const noAccount = { [CONTACT]: refusal(400, "INVALID_FIELD"), [ACCOUNT]: refusal(400, "INVALID_TYPE") };
+  for (const fields of [CONTACT_FIELDS, CONTACT_FIELDS.filter(f => f !== "AccountId>Account")]) {
+    const { answer } = await testOf({ ...noAccount, [describeOf("Contact")]: shows(...fields) });
+    assert.deepEqual("missing" in answer && [answer.missing, answer.read], [["Account: Read"], ["Opportunity: Read"]]);
+  }
+});
+
+test("a token refused marks the box or the step Salesforce names, and nothing when it names none", async () => {
+  const NO_USER = "no client credentials user enabled";
+  const cases: [number, unknown, string | undefined][] = [
+    [400, { error: "invalid_client_id", error_description: "client identifier invalid" }, "id"],
+    [401, { error: "invalid_client", error_description: "invalid client credentials" }, "secret"],
+    [400, { error: "invalid_grant", error_description: NO_USER }, "run-as"],
+    [400, { error: "invalid_grant", error_description: "request not supported on this domain" }, "address"],
+    [400, { error: "invalid_grant", error_description: "an invented sentence" }, undefined],
+    [400, { error: "invalid_grant" }, undefined],
+    [400, { error: "invented_word", error_description: NO_USER }, undefined],
+    [403, { error: "invalid_client" }, undefined],
+    [400, [{ errorCode: "invalid_client" }], undefined],
+    [400, "a page", undefined],
+    [401, null, undefined]
+  ];
+  for (const [status, body, mark] of cases) {
+    const { answer, asked } = await testOf({}, { token: () => ({ status, body }) });
+    const said = JSON.stringify(body);
+    assert.equal(answer.state, "failed", said);
+    assert.equal("code" in answer && answer.code, "refused", said);
+    assert.equal("mark" in answer ? answer.mark : undefined, mark, said);
+    assert.equal("missing" in answer, false, said);
+    assert.deepEqual(asked, ["token"], said);
+  }
+});
+
+test("a token refused, a limit or no answer ends the test and is the failure told, whatever was missing before", async () => {
+  const ends: [Reply | null, string | undefined][] = [
+    [refusal(403, "REQUEST_LIMIT_EXCEEDED"), "rate-limited"],
+    [refusal(401, "INVALID_SESSION_ID"), "refused"],
+    [refusal(403, "INVENTED_UNKNOWN_CODE"), "refused"],
+    [refusal(503, "SERVER_UNAVAILABLE"), "unavailable"],
+    [null, "unavailable"],
+    [{ status: 200, body: "a page" }, "unavailable"],
+    [refusal(400, "MALFORMED_QUERY"), "invalid"],
+    [refusal(403, "API_DISABLED_FOR_ORG"), undefined],
+    [refusal(404, "NOT_FOUND"), undefined]
+  ];
+  const lacks = { [CONTACT]: refusal(400, "INVALID_TYPE") };
+  for (const [reply, want] of ends) {
+    const { answer, asked } = await testOf({ ...lacks, [ACCOUNT]: reply });
+    const { reason, ...facts } = { reason: "", ...answer };
+    assert.deepEqual(facts, { state: "failed", ...(want ? { code: want } : {}) }, String(want));
+    assert.ok(reason);
+    assert.ok(!asked.includes(OPPORTUNITY), "nothing is asked after it");
+  }
+  const later = await testOf({
+    [CONTACT]: refusal(400, "INVALID_FIELD"),
+    [describeOf("Contact")]: refusal(403, "REQUEST_LIMIT_EXCEEDED")
+  });
+  assert.equal("code" in later.answer && later.answer.code, "rate-limited");
+});
+
+test("a connected account shows its name and whether it is a test account; the answer about it decides nothing", async () => {
+  const org = (record: object) => ({ [ORGANIZATION]: rows({ attributes: { type: "Organization" }, ...record }) });
+  const of = async (answers: { [asked: string]: Reply | null }, address?: string) =>
+    (await testOf(answers, address ? { address } : {})).answer;
+  const Name = "Brivane Group";
+  assert.deepEqual(await of(org({ Name, IsSandbox: true, OrganizationType: "Enterprise Edition" })), {
+    state: "connected",
+    account: Name,
+    testAccount: true
+  });
+  assert.deepEqual(await of(org({ Name, IsSandbox: false, OrganizationType: "Developer Edition" })), {
+    state: "connected",
+    account: Name,
+    testAccount: true
+  });
+  assert.deepEqual(await of(org({ Name, IsSandbox: false, OrganizationType: "Enterprise Edition" })), {
+    state: "connected",
+    account: Name
+  });
+  for (const reply of [refusal(400, "INVALID_TYPE"), refusal(403, "REQUEST_LIMIT_EXCEEDED"), null, rows({ Name: 7 })]) {
+    const none = { [ORGANIZATION]: reply };
+    assert.deepEqual(await of(none, "https://agency.my.salesforce.com"), {
+      state: "connected",
+      account: "agency.my.salesforce.com"
+    });
+    for (const host of ["agency--uat.sandbox.my.salesforce.com", "agency-dev-ed.develop.my.salesforce.com"])
+      assert.deepEqual(await of(none, `https://${host}`), { state: "connected", account: host, testAccount: true });
+  }
+  const long = await of(org({ Name: `${"n".repeat(119)}\u{1F600}`, IsSandbox: false }));
+  assert.equal(
+    "account" in long && long.account,
+    "n".repeat(119),
+    "cut to the 120 characters of a card, never in a sign"
+  );
+});
+
+test("a failed test of a typed key leaves the key in use and its token as they were, even while it runs", async () => {
+  const sent: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>(go => {
+    release = go;
+  });
+  const fetch = async (url: string, init: RequestInit) => {
+    const u = new URL(url);
+    const other = u.hostname.startsWith("other");
+    if (u.pathname === "/services/oauth2/token")
+      return { status: 200, json: async () => ({ access_token: other ? "two" : "one" }) };
+    sent.push(`${other ? "other" : "agency"} ${new Headers(init.headers).get("authorization")}`);
+    if (other) await held;
+    const r = other ? refusal(403, "INVENTED_UNKNOWN_CODE") : rows();
+    return { status: r.status, json: async () => r.body };
+  };
+  const c = createSalesforce({ key: `https://agency.my.salesforce.com|${PAIR}`, fetch });
+  await c.listClients({});
+  const running = c.connect.test({ key: `https://other.my.salesforce.com|${PAIR}` });
+  await new Promise(done => setImmediate(done));
+  await c.listClients({});
+  release();
+  assert.equal((await running).state, "failed");
+  await c.listClients({});
+  assert.deepEqual(sent, ["agency Bearer one", "other Bearer two", "agency Bearer one", "agency Bearer one"]);
+});
+
+test("the test of the key in use signs in again: a token given before proves nothing", async () => {
+  let refused = false;
+  const s = salesforce({
+    token: () =>
+      refused ? { status: 401, body: { error: "invalid_client" } } : { status: 200, body: { access_token: TOKEN } }
+  });
+  const c = createSalesforce({ key: KEY, fetch: s.fetch, testHosts: [HOST] });
+  assert.equal((await c.connect.test({})).state, "connected");
+  refused = true;
+  const again = await c.connect.test({});
+  assert.deepEqual([again.state, "mark" in again && again.mark], ["failed", "secret"]);
 });
