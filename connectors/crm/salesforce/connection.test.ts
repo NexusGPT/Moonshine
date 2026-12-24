@@ -9,6 +9,7 @@ import { codeOf } from "../../../server/connectors/errors.ts";
 import { connectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 import { instanceOf } from "./address.ts";
 import { createSalesforce, type Own } from "./index.ts";
+import { checkShapes } from "./live-check/shapes.ts";
 
 /* a login inside an address reads as an e-mail to the scan for private data, so its sign is put in here */
 const AT = "@";
@@ -427,4 +428,84 @@ test("the test of the key in use signs in again: a token given before proves not
   refused = true;
   const again = await c.connect.test({});
   assert.deepEqual([again.state, "mark" in again && again.mark], ["failed", "secret"]);
+});
+
+/* ---- the live check ---- */
+
+test("the live check with no key calls nothing and says it did not run", async () => {
+  const s = salesforce();
+  const lines: string[] = [];
+  assert.deepEqual(await checkShapes({ env: {}, fetch: s.fetch, say: l => lines.push(l) }), { ran: false });
+  assert.match(lines.join("\n"), /^not run/);
+  assert.deepEqual(s.urls, []);
+});
+
+test("the live check prints shapes, never a value: no name, address, key, token or sentence", async () => {
+  const quote = `${PAIR} ${TOKEN} Ysolde Vantreck`;
+  const secrets = [CLIENT_ID, SECRET, TOKEN, "Ysolde", "Vantreck", "Brivane", "agency", "example.test", "003INVENTED"];
+  const contact = {
+    attributes: { type: "Contact", url: "/services/data/v68.0/sobjects/Contact/003INVENTED0000001" },
+    Id: "003INVENTED0000001",
+    Name: "Ysolde Vantreck",
+    Title: null,
+    Account: { Name: "Brivane Group" },
+    [`${TOKEN} as a name`]: 1
+  };
+  const org = { Name: "Brivane Group", IsSandbox: false, OrganizationType: "Developer Edition" };
+  const passed = (asked: string): Reply => {
+    if (asked === ORGANIZATION) return rows(org);
+    return asked === describeOf("Contact") ? shows(...CONTACT_FIELDS) : rows(contact);
+  };
+  const tokenSays = (error: string, error_description: string) => () => ({
+    status: 400,
+    body: { error, error_description }
+  });
+  const run = async (
+    given: Parameters<typeof salesforce>[0],
+    address = "agency.lightning.force.com/lightning/page/home"
+  ) => {
+    const s = salesforce(given);
+    const methods = new Set<string>();
+    const lines: string[] = [];
+    const fetch = (url: string, init: RequestInit) => {
+      methods.add(`${init.method ?? "GET"}${url.endsWith("/services/oauth2/token") ? " token" : ""}`);
+      return s.fetch(url, init);
+    };
+    const env = { MOONSHINE_KEY_CRM_SALESFORCE: `${address}|${PAIR}` };
+    assert.deepEqual(await checkShapes({ env, fetch, say: l => lines.push(l) }), { ran: true });
+    const out = lines.join("\n");
+    for (const secret of secrets) assert.ok(!out.includes(secret), `${secret} in:\n${out}`);
+    for (const m of methods) assert.ok(m === "GET" || m === "POST token", m);
+    return out;
+  };
+
+  const good = await run({ data: passed });
+  assert.match(good, /^address typed: Lightning form$/m);
+  assert.match(good, /^POST \/services\/oauth2\/token -> 200 \{ access_token: text \}$/m);
+  assert.match(good, /^GET \/services\/data\/v68\.0\/query \(query on Contact\) -> 200 .*Title: empty/m);
+  assert.match(good, /^account: readable; edition written "Developer Edition": yes$/m);
+  assert.match(good, /^Contact: fields of the copy its description does not show: none$/m);
+  assert.match(good, /^the test: connected; test account: yes$/m);
+
+  const noUser = await run({ token: tokenSays("invalid_grant", "no client credentials user enabled") });
+  assert.match(
+    noUser,
+    /-> 400 .*error invalid_grant, known sentence "no client credentials user enabled"; marks: run-as/
+  );
+  const other = await run({ token: tokenSays("invalid_grant", `the user ${quote} is inactive`) });
+  assert.match(other, /another sentence, holding: user, .*inactive; marks: nothing/);
+  assert.match(await run({ token: tokenSays(quote, quote) }), /error \(not a plain word\)/);
+  assert.match(await run({ token: () => null }), /-> no answer/);
+  assert.match(await run({}, "https://agency.example.test"), /^address typed: another form$/m);
+
+  const noAccounts = await run({
+    data: asked =>
+      asked === ACCOUNT ? { status: 400, body: [{ message: quote, errorCode: "INVALID_TYPE" }] } : passed(asked)
+  });
+  assert.match(noAccounts, /\(query on Account\) -> 400 .*; errorCode INVALID_TYPE$/m);
+  assert.match(
+    noAccounts,
+    /^the test: failed; code refused; marks nothing; missing Account: Read; read Contact: Read, Opp/m
+  );
+  assert.match(await run({ data: () => ({ status: 403, body: [{ message: quote, errorCode: quote }] }) }), /-> 403/);
 });
