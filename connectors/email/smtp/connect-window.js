@@ -137,7 +137,7 @@ export default function mount(kit, ctx) {
     );
   }
 
-  /** @param {string | undefined} address @param {boolean} now */
+  /** @param {string | null | undefined} address @param {boolean} now */
   function inUse(address, now) {
     line.say("");
     const test = kit.action("Send me a test email", async () => {
