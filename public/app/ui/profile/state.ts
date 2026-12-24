@@ -2,7 +2,7 @@
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { data, idx, isReal } from "../people/members.ts";
 import { readRecord } from "../person/record.ts";
-import type { LineApi, Reason } from "../reason.ts";
+import type { Reason } from "../reason.ts";
 import { O01NEEDPAGE as P, O01NEEDPPL } from "../screen-need.ts";
 import { quoteOf } from "./marks.ts";
 
@@ -15,8 +15,7 @@ export const S: {
   /** the criteria that are unfolded */
   open: Set<string>;
   /** the reason that is asked before a yes or a no is saved */
-  ask: { kind: "yes" | "no"; reason: Reason | null } | null;
-  line: LineApi | null;
+  ask: { kind: "yes" | "no"; reason: Reason } | null;
   /** the window of the sequences */
   sheet: boolean;
   /** the page went on to this person by itself or with J and K: it says so once */
@@ -29,7 +28,6 @@ export const S: {
   pick: null,
   open: new Set(),
   ask: null,
-  line: null,
   sheet: false,
   next: false,
   at: 0

@@ -1,5 +1,5 @@
 /* The page of one need (need.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with nd-.
-   The document (ned-*), the searches read in place (o01nt-sx*, o01nsx-*) and the line of a reason (o01rs-*) bring their own. */
+   The document (ned-*) and the searches read in place (o01nt-sx*, o01nsx-*) bring their own. */
 
 .nd-title {
   display: inline-flex;

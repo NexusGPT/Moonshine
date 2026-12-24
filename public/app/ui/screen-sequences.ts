@@ -750,19 +750,10 @@ function model() {
     async addPeople(K: App) {
       const s = openSeq(),
         ps = [...Q.add].flatMap(i => K.P[i] ?? []);
-      if (O01REASON && O01X && O01REASON.openNeeds(O01X, ps).length) {
-        set(K, { asking: true });
-        const r = await O01REASON.askNeed(K, O01X, ps, {
-          sub: (k, n) =>
-            k
-              ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}`
-              : `Every person has a reason on the need ${n.need}`
-        });
-        Q.asking = false;
-        if (!r) return K.redraw();
-        const { need } = r;
-        if (need) for (const x of r.res) O01REASON.save(need, x.person, "yes", x.reason);
-      }
+      set(K, { asking: true });
+      const go = await O01REASON.askSequence(K, O01X, ps, s.name);
+      Q.asking = false;
+      if (!go) return K.redraw();
       const ids = added(
         Q.D.enrolled[s.id],
         ps.map(p => pid(K, p))

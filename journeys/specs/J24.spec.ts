@@ -82,16 +82,27 @@ async function plantHead({ plant, ids }) {
     assess: [`Read ${name} (invented rule)`],
     keys: []
   });
-  await plant.doc("x.needs", [
-    {
-      id: n1,
-      need: "Data engineer",
-      client: "Brivane Group",
-      clientTeam: "Data platform",
-      invented: true,
-      crit: [crit("c1", "Python", 100)]
-    }
-  ]);
+  await plant.doc(
+    "x.needs",
+    await plant.criteria([
+      {
+        id: ids.next(),
+        need: "Site buyer",
+        client: "Brivane Group",
+        clientTeam: "Purchasing",
+        invented: true,
+        crit: [crit("c1", "Negotiation", 100)]
+      },
+      {
+        id: n1,
+        need: "Data engineer",
+        client: "Brivane Group",
+        clientTeam: "Data platform",
+        invented: true,
+        crit: [crit("c1", "Python", 100)]
+      }
+    ])
+  );
   await plant.data({
     invented: true,
     people: people.map(p => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" }))
@@ -245,6 +256,11 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("reasonIn").first().fill("Knows the data platform (invented reason)");
     await L("reasonIn").first().press("Enter"); // Enter saves a valid reason (the Save button's key)
     await expect(page.locator("[data-rs-pop]"), m).toHaveCount(0);
+    // the choice is kept with the criteria of the need it is about, not of the need opened last ("Site buyer", the first)
+    const kept = async () =>
+      JSON.stringify((await plant.sql("select value from app_state where key like '%choices.%'")).map(r => r.value));
+    await expect.poll(kept, { message: m }).toContain('"name":"Python"');
+    expect(await kept(), m).not.toContain("Negotiation");
     await expect(L("panelNeed").filter({ hasText: "Data engineer" }), m).toContainText("Sourced");
     await page.reload();
     await L("sideMenuPeople").click();

@@ -1,6 +1,6 @@
 /* The page of one person in one need: who they are and where they stand, the full profile, and beside it their score, what happened, the
    messages, the CRM record and the notes. */
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -15,6 +15,7 @@ import { data, idx, isReal, noContact, steps } from "../people/members.ts";
 import { Notes } from "../person/tabs.tsx";
 import { allNotes, placesOf } from "../person/talk.ts";
 import { decode } from "../person/text.ts";
+import type { Reason } from "../reason.ts";
 import { O01NEED, O01NEEDPAGE as P } from "../screen-need.ts";
 import { NoContact, Pill, StepPill } from "../table/cells.tsx";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
@@ -134,7 +135,8 @@ function Status({ K, p }: Of) {
 
 /** where they stand in the need and what can be done with them */
 function Bar({ K, p }: Of) {
-  const X = data(K),
+  const [, draw] = useState<Reason>(),
+    X = data(K),
     skip = P.skipped(p),
     shut = closed(K),
     record = inCrm(K, p),
@@ -160,8 +162,9 @@ function Bar({ K, p }: Of) {
           K={K}
           p={p}
           ask={S.ask}
-          onLine={line => {
-            S.line = line;
+          onChange={r => {
+            if (S.ask) S.ask.reason = r;
+            draw(r);
           }}
           onCancel={() => ask(K, null)}
           onSave={() => saveReason(K, p)}

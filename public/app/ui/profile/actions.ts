@@ -3,7 +3,7 @@
 import type { App, Person, PersonNeedRecord } from "../../../../src/screen-types.ts";
 import { data, idx, isReal, steps } from "../people/members.ts";
 import { decode } from "../person/text.ts";
-import { O01REASON } from "../reason.ts";
+import { blank, O01REASON } from "../reason.ts";
 import { O01NEEDPAGE as P, O01NEEDPPL } from "../screen-need.ts";
 import { AppStore } from "../store.ts";
 import { APPSERVICE, APPWORDS } from "../words.ts";
@@ -39,7 +39,7 @@ export const log = (K: App, p: Person, icon: string, what: string, how: string) 
 
 function setStep(K: App, p: Person, to: number) {
   const was = P.skipped(p) ? "" : steps()[P.stepOf(p)];
-  O01NEEDPPL.set(p, to, S.line?.get());
+  O01NEEDPPL.set(p, to, S.ask?.reason);
   keep(K, p, r => {
     r.out = false;
     r.st = null;
@@ -56,7 +56,7 @@ function setStep(K: App, p: Person, to: number) {
 }
 export const closed = (K: App) => !!data(K).needClosed(data(K).open);
 export function ask(K: App, kind: "yes" | "no" | null) {
-  S.ask = kind && { kind, reason: null };
+  S.ask = kind && { kind, reason: blank() };
   K.redraw();
 }
 /** Selected and Skipped ask why first, as on the page of the need */
@@ -68,11 +68,11 @@ export function changeStep(K: App, p: Person, to: number) {
   K.redraw();
 }
 export function saveReason(K: App, p: Person) {
-  const { ask: asked, line } = S;
-  if (!asked || !line || !O01REASON.valid(line.get())) return;
+  const { ask: asked } = S;
+  if (!asked || !O01REASON.valid(asked.reason)) return;
   const { after, before } = around(K, p),
     next = after ?? before;
-  O01REASON.save(data(K).open, p, asked.kind, line.get());
+  O01REASON.save(data(K).open, p, asked.kind, asked.reason);
   setStep(K, p, asked.kind === "yes" ? 1 : -1);
   S.ask = null;
   if (asked.kind === "yes") {

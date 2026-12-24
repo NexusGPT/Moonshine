@@ -1,0 +1,84 @@
+/* The line a reason is written on, and its list of criteria (line.tsx). */
+.rs-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 13px;
+  cursor: text;
+}
+.rs-line:focus-within {
+  border-color: var(--ink);
+}
+.rs-line .rs-in {
+  flex: 1 1 110px;
+  min-width: 110px;
+}
+.rs-line .rs-type {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+}
+.rs-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  font-size: 13px;
+  color: var(--text);
+  cursor: default;
+}
+:where(.rs-menu) > b {
+  display: block;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sub);
+}
+:where(.rs-menu) [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+:where(.rs-menu) [role="option"]:hover,
+:where(.rs-menu) .on {
+  background: var(--inset);
+}
+:where(.rs-menu) [role="option"] > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(.rs-menu) small {
+  flex: none;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.rs-menu) .g {
+  color: var(--good);
+}
+:where(.rs-menu) .w {
+  color: var(--warn);
+}
+:where(.rs-menu) .b {
+  color: var(--blue-ink);
+}
+:where(.rs-menu) .ai-sample-line {
+  padding: 0 8px 5px;
+}

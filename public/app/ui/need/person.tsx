@@ -18,7 +18,18 @@ const reading = (K: App, p: Person, c: Criterion) => {
   return { r, tone, icon, good: tone === "good" || tone === "info" };
 };
 
-function Criteria({ K, p, reason }: { K: App; p: Person; reason: Reason | null }) {
+function Criteria({
+  K,
+  p,
+  reason,
+  onReason
+}: {
+  K: App;
+  p: Person;
+  /** the reason being written, when one is asked */
+  reason?: Reason;
+  onReason: (r: Reason) => void;
+}) {
   const { model, scoreOf } = P.data(K);
   if (scoreOf(p) == null)
     return (
@@ -31,15 +42,11 @@ function Criteria({ K, p, reason }: { K: App; p: Person; reason: Reason | null }
       </ul>
     );
   const toggle = (c: Criterion) => {
-    const line = P.Q.rsLine;
-    if (!line) return;
-    const now = line.get(),
-      to = reading(K, p, c).good ? "good" : "weak",
-      had = now[to].includes(c.id);
-    for (const k of ["good", "weak"] as const) now[k] = now[k].filter(id => id !== c.id);
-    if (!had) now[to].push(c.id);
-    line.set(now);
-    line.focus();
+    if (!reason) return;
+    const to = reading(K, p, c).good ? "good" : "weak",
+      less = { good: reason.good.filter(id => id !== c.id), weak: reason.weak.filter(id => id !== c.id) };
+    onReason({ ...reason, ...less, [to]: reason[to].includes(c.id) ? less[to] : [...less[to], c.id] });
+    document.querySelector<HTMLInputElement>("[data-s-rspanel] input")?.focus();
   };
   return (
     <ul className="nd-reads">
@@ -53,7 +60,7 @@ function Criteria({ K, p, reason }: { K: App; p: Person; reason: Reason | null }
             <span className={`nd-mk t-${tone}`}>
               <Icon name={icon} size={12} />
             </span>
-            {P.Q.rs ? (
+            {reason ? (
               <Press label={c.name} aria-pressed={!!picked} data-tip="Use it in your reason" onClick={() => toggle(c)}>
                 {name}
               </Press>
@@ -89,8 +96,13 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
     at = ids.indexOf(i),
     skip = P.skipped(p),
     dnc = P.noContact(p),
-    asked = Q.rs?.i === i,
-    [reason, setReason] = useState<Reason | null>(null),
+    asked = Q.rs?.i === i ? Q.rs : null,
+    [, draw] = useState<Reason>(),
+    /* kept where the page keeps its state; this panel alone is drawn again */
+    setReason = (r: Reason) => {
+      if (Q.rs) Q.rs.reason = r;
+      draw(r);
+    },
     close = () => {
       Q.person = null;
       P.again(K);
@@ -143,14 +155,10 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
           </>
         ) : asked ? (
           <Why
-            key={Q.rs?.kind}
+            key={asked.kind}
             K={K}
             p={p}
-            ask={Q.rs}
-            up
-            onLine={line => {
-              Q.rsLine = line;
-            }}
+            ask={asked}
             onChange={setReason}
             onCancel={() => P.askReason(i, null)}
             onSave={P.saveReason}
@@ -193,7 +201,7 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
       <div className="nd-sidebody">
         {P.data(K).scoreOf(p) != null && p.reason ? <p>{p.reason}</p> : null}
         <h3>Assessment criteria</h3>
-        <Criteria K={K} p={p} reason={asked ? reason : null} />
+        <Criteria K={K} p={p} reason={asked?.reason} onReason={setReason} />
         {p.to_check?.length ? (
           <>
             <h3>To check with the person</h3>

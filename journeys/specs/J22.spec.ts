@@ -35,14 +35,14 @@ const L = {
     [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
   ],
   popupLayer: [
-    ".o01ov.o01rs-ov",
+    ".ms-win[data-rs-pop]",
     V,
     "reason.ts:169; its darkening and blur on its ::backdrop, screen.css:1090",
     "after: Mark as selected is clicked on a ticked row",
     [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
   ],
   popupHead: [
-    "[data-rs-pop] .o01rs-dh b",
+    "[data-rs-pop] h2",
     V,
     "drive-need-reasons.mjs:141",
     "after: Mark as selected is clicked on a ticked row",
@@ -86,7 +86,7 @@ const L = {
     "after: a word is typed in the reason line"
   ],
   popupToken: [
-    "[data-rs-pop] .o01rs-tk",
+    "[data-rs-pop] [data-rs-tk]",
     V,
     "drive-need-reasons.mjs:147",
     "after: a criterion is picked in the reason line"
@@ -370,7 +370,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.keyboard.press("s");
     await expect(page.locator(sel("panelLine")), m + " (the buttons become one reason line)").toBeVisible();
     await hit(page.locator(sel("panelCrit")).filter({ hasText: "Data pipelines" }), m, "click");
-    await expect(page.locator("aside.person .o01rs-tk"), m).toContainText("Data pipelines");
+    await expect(page.locator("aside.person [data-rs-tk]"), m).toContainText("Data pipelines");
     await page.keyboard.press("Enter");
     await expect(panel(), m + " (the next person opens)").toContainText(p08.name);
     await stored(before + 1, m + " (one more choice)");

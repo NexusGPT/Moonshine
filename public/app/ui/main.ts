@@ -20,7 +20,6 @@ import * as screenHome from "./screen-home.ts";
 import * as screen from "./screen.ts";
 import * as screenTable from "./screen-table.ts";
 import * as needDoc from "./need-doc.ts";
-import * as reason from "./reason.ts";
 import * as screenNeed from "./screen-need.ts";
 import * as calibCore from "./calib-core.ts";
 import * as calibEngine from "./calib-engine.ts";
@@ -81,7 +80,6 @@ const modules = [
   screen,
   screenTable,
   needDoc,
-  reason,
   screenNeed,
   calibCore,
   calibEngine,
@@ -178,7 +176,6 @@ screenHome.start();
 screen.start();
 screenTable.start();
 needDoc.start();
-reason.start();
 screenNeed.start();
 calibCore.start();
 calibEngine.start();

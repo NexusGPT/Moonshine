@@ -31,9 +31,8 @@ export type NeedPage = {
   last: string;
   own: { [place: number]: string };
   mem: { [key: string]: PersonMark | undefined };
-  /** the reason being written in the panel, and the line it is written in */
-  rs: { i: number; kind: string; reason: ReasonValue | null } | null;
-  rsLine: ReasonLine | null;
+  /** the reason being written in the panel */
+  rs: { i: number; kind: string; reason: ReasonValue } | null;
   scroll: { [tab: string]: number };
   hideSkipped: boolean;
   skipUndo: { ids: number[]; at: number } | null;
@@ -41,10 +40,6 @@ export type NeedPage = {
 };
 /** why a person was kept or skipped (reason.ts) */
 export type ReasonValue = { good: string[]; weak: string[]; new: string[]; text: string };
-/** one answer of the reason pop-up */
-export type ReasonChoice = { person: Person; reason: ReasonValue };
-/** a reason line mounted in the panel */
-export type ReasonLine = import("./reason.ts").LineApi;
 /** one request of the CRM copy as the list shows it, or a sample request of the data file */
 export type CopyLine = {
   id?: string | number | null;
@@ -84,7 +79,7 @@ import { APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK, O01ME, O01NEEDSHUT, O01SNAME, O01X } from "./data.ts";
 import { O01CW, O01SEARCHFOR } from "./screen.ts";
 import { O01NEEDDOC } from "./need-doc.ts";
-import { O01REASON } from "./reason.ts";
+import { blank, O01REASON } from "./reason.ts";
 import { O01SRGO, O01SRTAKE } from "./screen-searches.ts";
 import { O01NSX } from "./screen-need-search.ts";
 import { O01TEAM } from "./screen-team.ts";
@@ -632,7 +627,6 @@ function build() {
     own: {},
     mem: {},
     rs: null,
-    rsLine: null,
     scroll: {},
     hideSkipped: false,
     skipUndo: null
@@ -2025,12 +2019,11 @@ function build() {
     if (!up.length) return true;
     const said = await O01REASON.ask(
       K,
-      X,
       n,
       up.map(i => K.P[i]),
       "yes"
     );
-    if (!Array.isArray(said)) return false;
+    if (!said) return false;
     for (const r of said) O01REASON.save(n, r.person, "yes", r.reason);
     return true;
   }
@@ -2042,12 +2035,11 @@ function build() {
     if (!ids.length) return;
     const said = await O01REASON.ask(
       K,
-      X,
       n,
       ids.map(i => K.P[i]),
       "no"
     );
-    if (!Array.isArray(said)) return;
+    if (!said) return;
     for (const r of said) O01REASON.save(n, r.person, "no", r.reason);
     skipPeople(
       K,
@@ -2059,10 +2051,9 @@ function build() {
   /** the reason written in the panel is saved: the person is selected or skipped, and the next one opens */
   function saveReason() {
     const K = APP,
-      r = Q.rs,
-      line = Q.rsLine;
-    if (!r || !line || !O01REASON.valid(line.get())) return;
-    const reason = line.get(),
+      r = Q.rs;
+    if (!r || !O01REASON.valid(r.reason)) return;
+    const { reason } = r,
       ids = order(),
       at = ids.indexOf(r.i);
     O01REASON.save(data(K).open, K.P[r.i], r.kind, reason);
@@ -2079,7 +2070,7 @@ function build() {
     again(K);
   }
   const askReason = (i: number, kind: "yes" | "no" | null) => {
-    Q.rs = kind ? { i, kind, reason: null } : null;
+    Q.rs = kind ? { i, kind, reason: blank() } : null;
     again(APP);
   };
   /** Puts people into a sequence. Those with no "yes" yet get the question of its reason first; a cancel adds nobody. */
@@ -2097,13 +2088,12 @@ function build() {
     if (ask.length) {
       const said = await O01REASON.ask(
         K,
-        X,
         n,
         ask.map(i => K.P[i]),
         "yes",
         { sub: `${people(ask.length)}, into the sequence ${name}` }
       );
-      if (!Array.isArray(said)) return again(K);
+      if (!said) return again(K);
       for (const r of said) O01REASON.save(n, r.person, "yes", r.reason);
       const low = ask.filter(i => stp(K, K.P[i]) < 1);
       if (low.length) setStat(K, low, 1);
