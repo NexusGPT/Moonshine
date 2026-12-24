@@ -43,13 +43,13 @@ The address of any page of the Salesforce will do (`address.ts`), typed with or 
 
 `<name>` keeps its second part: `--uat.sandbox` for a sandbox, `-dev-ed.develop` for a Developer Edition. Anything else is refused before any call: `http`, an IP address, a port, a user name in the address, `login.salesforce.com`, another site.
 
-How to make it at Salesforce. Salesforce has turned off the making of connected apps in every account, and only its support can turn it on; a connected app that exists still works here, as the token request is the same.
+How to make it at Salesforce, as the Connect window says it step by step. Salesforce has turned off the making of connected apps in every account, and only its support can turn it on; a connected app that exists still works here, as the token request is the same.
 
 1. Open Salesforce and copy the address of the page.
-2. Setup, External Client App Manager, **New External Client App**. Any name, your e-mail.
-3. **API (Enable OAuth Settings)**: tick **Enable OAuth**. Callback URL `https://localhost/callback`, which is required and never used. Scope `Manage user data via APIs (api)`.
-4. **Flow Enablement**: tick **Enable Client Credentials Flow**, then **Create**.
-5. Policies, Edit, OAuth Policies: tick **Enable Client Credentials Flow** again, and fill in **Run As**. Save.
+2. Setup, Apps, External Client Apps, External Client App Manager, **New External Client App**. Any name, your e-mail.
+3. Open the section **API (Enable OAuth Settings)**, which is closed, and tick **Enable OAuth**. Callback URL `https://localhost/callback`, which is required and never used. OAuth Scopes: pick `Manage user data via APIs (api)` on the left and press the arrow between the two lists.
+4. **Flow Enablement**: tick **Enable Client Credentials Flow**, confirm with **OK**, then **Create**.
+5. Policies, Edit, open **OAuth Policies**, which is closed: tick **Enable Client Credentials Flow** again, and fill in **Run As (Username)**. Its hint asks for an email address, but it wants the Salesforce username, which looks like one and can be another address: Setup, Users lists it. Save.
 6. Settings, OAuth Settings, **Consumer Key and Secret**. Salesforce e-mails a code first. A new app can take about 10 minutes to work.
 
 Every call has the rights of the Run As user. An administrator can name their own account; any other user needs:
@@ -133,7 +133,8 @@ Nothing here has run against a live Salesforce yet.
 Checked on 24 December 2026:
 
 - From Salesforce's own guides, version 68.0: v68.0 is the current version, making a connected app is off by default, `REQUEST_LIMIT_EXCEEDED` and `API_DISABLED_FOR_ORG` (REST API guide), the fields `Name`, `IsSandbox` and `OrganizationType` of `Organization` (Object Reference), and the host names of a sandbox and a Developer Edition (Identity guide, Enhanced Domains, read through search results only).
-- From other people's guides only, because Salesforce's help pages gave no text: the six steps ([AWS](https://docs.aws.amazon.com/connect/latest/adminguide/real-time-data-integration-credentials.html), [AWS Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-salesforce-oauth2-setup.html) and [an independent guide](https://www.samarthahuja.org/blogs?post=external-client-apps-in-salesforce)), and the token errors and their two sentences (the same independent guide).
+- From other people's guides only, because Salesforce's help pages gave no text: the order of the six steps ([AWS](https://docs.aws.amazon.com/connect/latest/adminguide/real-time-data-integration-credentials.html), [AWS Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-salesforce-oauth2-setup.html) and [an independent guide](https://www.samarthahuja.org/blogs?post=external-client-apps-in-salesforce)), and the token errors and their two sentences (the same independent guide).
+- Read on the screens of a Developer Edition, up to the policies of a new app: the labels of steps 2 to 5. The page with the consumer key and secret, step 6, was not opened.
 - Assumed, with no page to cite: the text `Developer Edition` of `OrganizationType`, that `describe` lists only the fields the user may see, and that the Lightning and Setup hosts share the name of the `my.salesforce.com` one.
 
 `live-check/shapes.ts` is made to settle them on a test account.
@@ -172,5 +173,6 @@ A name that differs at one agency can be set in the settings without a code chan
 - `pnpm run test:connector crm salesforce`: the contract tests, on the recorded replies.
 - `node --test connectors/crm/salesforce/salesforce.test.ts`: the mapping, the paging, each error, the token, the key never leaving, the settings.
 - `node --test connectors/crm/salesforce/connection.test.ts`: the keys and addresses accepted, what the test reads and says, the live check.
+- `node --test connectors/crm/salesforce/connect-window.test.ts`: the steps, the boxes, the copied text, what each answer marks, and that the window and `address.ts` accept the same addresses.
 - `node connectors/crm/salesforce/live-check/shapes.ts`: the live check. It needs a key in `MOONSHINE_KEY_CRM_SALESFORCE`, and calls nothing without one. It only reads, and prints the names and types of fields, statuses and error words: never a value, an address or a key.
 - `node scripts/check-invented.ts connectors/crm/salesforce`: the names of the recorded replies.

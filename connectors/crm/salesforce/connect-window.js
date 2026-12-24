@@ -1,45 +1,131 @@
-/* The Connect window of the Salesforce CRM, built from the kit only (public/app/_kit/connect-kit.js).
-   Three boxes: the instance address, the client id and the client secret of the connected app, joined into the one key the
-   connector reads, "<address>|<client id>|<client secret>", and posted to its own test. With the boxes left empty the kept
-   key is tested. ctx: { state, brand, call(path, body), done(answer) }. */
+/* The Connect window of the Salesforce CRM, built from the kit only (public/app/_kit/connect-kit.js): the six steps of an
+   external client app, beside the three boxes they fill. The boxes make the one key the connector reads,
+   "<address>|<consumer key>|<consumer secret>"; left empty, the kept key is tested. */
+
+/* Written as Salesforce writes them: steps 1 to 5 read on its screens on 24 December 2026, step 6 in other people's guides. The
+   sections it keeps closed are named, as nothing in them can be seen until they are opened. */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} */
+const STEPS = {
+  title: "Connect your CRM",
+  who: "For a Salesforce administrator",
+  list: [
+    { acts: [{ open: "Open Salesforce", url: "https://login.salesforce.com/" }, { say: "copy the page's address" }] },
+    {
+      acts: [
+        { go: ["Setup", "External Client App Manager"] },
+        { press: "New External Client App" },
+        { say: "any name, your email" }
+      ]
+    },
+    {
+      acts: [
+        { press: "API (Enable OAuth Settings)" },
+        { tick: "Enable OAuth" },
+        { copy: "https://localhost/callback", label: "Callback URL" },
+        { copy: "Manage user data via APIs (api)", label: "OAuth Scopes" },
+        { say: "pick it, then press the arrow" }
+      ]
+    },
+    { section: "Flow Enablement", acts: [{ tick: "Enable Client Credentials Flow" }, { press: "Create" }] },
+    {
+      acts: [
+        { go: ["Policies"] },
+        { press: "Edit" },
+        { press: "OAuth Policies" },
+        { tick: "Enable Client Credentials Flow" },
+        { say: "again" },
+        /* its hint there asks for an e-mail address: it wants the username, which looks like one and can be another */
+        { go: ["Run As (Username)"] },
+        { say: "from Setup › Users, not your email: you, or a user with:" },
+        { copy: "API Enabled", permission: true },
+        { copy: "Contact: Read, Create", permission: true },
+        { copy: "Account: Read", permission: true },
+        { copy: "Opportunity: Read", permission: true },
+        { copy: "Access Activities", permission: true },
+        { press: "Save" }
+      ]
+    },
+    { acts: [{ go: ["Settings", "OAuth Settings", "Consumer Key and Secret"] }, { say: "the code comes by email" }] }
+  ]
+};
+
+/* What the token request of index.ts can point at (its TokenMark). */
+const MARKS = {
+  address: { box: "address", words: "Paste the address from step 1." },
+  id: { box: "id", words: "Copy it again, or wait 10 minutes if the app is new." },
+  secret: { box: "secret", words: "Salesforce refused this secret." },
+  "run-as": { step: 5, item: "Run As (Username)", words: "Fill in Run As in step 5." }
+};
+
+/** The rule of address.ts once more, as a browser cannot read that file: it helps the person who types, and the server
+    decides. connect-window.test.ts compares the two. @param {string} typed */
+function instanceOf(typed) {
+  const address = typed.trim();
+  let u;
+  try {
+    u = new URL(address.includes("://") ? address : `https://${address}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.port || u.username || u.password) return null;
+  const name =
+    /^([a-z0-9-]+(?:\.[a-z0-9-]+)?)\.(?:my\.salesforce\.com|my\.salesforce-setup\.com|lightning\.force\.com)$/.exec(
+      u.hostname
+    )?.[1];
+  return name ? `https://${name}.my.salesforce.com` : null;
+}
+
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
-    title: "Connect Salesforce",
+    title: STEPS.title,
     brand: ctx.brand,
+    wide: true,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const fields = kit.fields(
+  const steps = kit.steps(STEPS);
+  const boxes = kit.fields(
     [
-      {
-        name: "address",
-        label: "Address of your Salesforce",
-        type: "url",
-        placeholder: "https://your-domain.my.salesforce.com"
-      },
-      { name: "id", label: "Client ID of the connected app", type: "secret" },
-      {
-        name: "secret",
-        label: "Client secret of the connected app",
-        type: "secret",
-        help: {
-          words:
-            "In Salesforce, a connected app that uses the client credentials flow has both, as its consumer key and consumer secret."
-        }
-      }
+      { name: "address", label: "Address", type: "url", placeholder: "https://", step: 1 },
+      { name: "id", label: "Consumer key", type: "secret", step: 6 },
+      { name: "secret", label: "Consumer secret", type: "secret", step: 6 }
     ],
     { last4: ctx.state.last4 }
   );
-  const line = kit.stateLine(ctx.state.state);
-  const test = kit.testButton(async () => {
-    const missing = fields.missing();
-    if (missing) return line.set("missing", missing);
-    line.set("testing");
-    const { address, id, secret } = fields.values();
-    const r = await ctx.call("test", fields.typed() ? { key: [address, id.trim(), secret.trim()].join("|") } : {});
-    line.set(r.state, r.reason);
-    if (r.state === "connected") ctx.done({ result: "connected" });
+  const failed = kit.failed({ service: "Salesforce", steps, boxes, marks: MARKS });
+
+  /* any page of their Salesforce will do: leaving the box shows the address that will be used, or that it is another site's */
+  const first = boxes.el.querySelector("input");
+  first?.addEventListener("blur", () => {
+    const address = instanceOf(first.value);
+    if (address) first.value = address;
+    else if (first.value.trim()) first.setAttribute("aria-invalid", "true");
   });
-  frame.body.append(fields.el, test.el, line.el);
+
+  const test = kit.testButton(async () => {
+    /** @type {{ key?: string }} */
+    const body = {};
+    if (boxes.typed()) {
+      const { address, id, secret } = boxes.values();
+      const instance = instanceOf(address);
+      if (!instance) return failed.set({ state: "failed", mark: "address" });
+      body.key = [instance, id.trim(), secret.trim()].join("|");
+    }
+    const answer = await ctx.call("test", body);
+    if (answer.state === "connected") reached(answer);
+    else failed.set(answer);
+  });
+
+  frame.body.prepend(steps.el);
+  frame.side.append(boxes.el, failed.el, test.el);
+  const whole = [...frame.body.children];
+  /** @param {{ account?: string, testAccount?: boolean }} answer */
+  function reached(answer) {
+    const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+    frame.body.replaceChildren(panel.el);
+    panel.focus();
+  }
+  failed.set(ctx.state);
+  if (ctx.state.state === "connected") reached(ctx.state);
   return frame;
 }
