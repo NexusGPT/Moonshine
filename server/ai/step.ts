@@ -7,14 +7,15 @@
 
    readStep(name) -> { name, dir, prompt, inputSchema, outputSchema, cases: [{ name, input, expected }] }  or throws StepError
    runStep(name, input, { settings, runner }) -> { output, sample }  through the runner the settings name for the step;
-     an output that does not hold in the step's own output.schema.json throws StepError with its first fault */
+     an output that does not hold in the step's own output.schema.json throws StepError with its first fault; a runner
+     that waits for its key, or a sample one without the sample agency, throws ConnectorError "not-connected" */
 
 import type { Settings } from "../settings/schema.ts";
 import type { AiStepsConnector, RunInput } from "../connectors/contracts/ai-steps.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, loadSettings } from "../settings/load.ts";
-import { inUse, loadConnector } from "../connectors/registry.ts";
+import { inUse, tryConnector } from "../connectors/registry.ts";
 import { runOutput } from "../connectors/contracts/ai-steps.ts";
 import { lintJsonSchema } from "../connectors/lint-inputs.ts";
 import { validate } from "../../scripts/lib/json-schema.ts";
@@ -95,6 +96,17 @@ export function runnerOf(step: string, settings: Settings | null | undefined, ov
   return override || settings?.ai_steps?.[step]?.runner || settings?.connectors?.["ai-steps"] || "canned";
 }
 
+/** The runner of that name: the AI connector in use, else another one, loaded with what the connectors of this process were loaded
+    with, so that it too refuses to answer while no AI is connected (server/connectors/gate.ts). */
+async function runnerNamed(which: string, settings: Settings | null): Promise<Pick<AiStepsConnector, "run">> {
+  const used = await inUse("ai-steps", which);
+  const { loaded, problem }: Awaited<ReturnType<typeof tryConnector>> = used
+    ? { loaded: used }
+    : await tryConnector("ai-steps", which, settings ? { settings } : {});
+  if (!loaded || !("run" in loaded.connector)) throw new Error(problem ?? `${which} is not an AI runner`);
+  return loaded.connector;
+}
+
 export async function runStep(
   name: string,
   input: RunInput["input"],
@@ -106,8 +118,7 @@ export async function runStep(
 ) {
   const step = readStep(name);
   const which = runnerOf(name, settings, runner);
-  const c =
-    connector ?? ((await inUse("ai-steps", which)) ?? (await loadConnector("ai-steps", which, { settings }))).connector;
+  const c = connector ?? (await runnerNamed(which, settings));
   const out = await c.run({
     step: name,
     prompt: step.prompt,
