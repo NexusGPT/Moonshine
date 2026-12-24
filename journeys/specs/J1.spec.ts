@@ -1,11 +1,12 @@
 /* J1 · Start it alone on my machine. Rows: docs/test-plan/tests-builders.md (J1#1 to J1#7).
-   Invented data only: account Noor Example at example.com, the sample the start command makes.
+   Invented data only: account Noor Example at example.com, the sample agency written by scripts/seed-sample.ts.
    Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"): L2 (start an app from a copy).
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
 
 import { test, expect, step } from "../lib/journey.ts";
 import { plantFor } from "../lib/plant.ts";
 import { productName } from "../lib/product-name.ts";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -48,11 +49,23 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     db: ReturnType<typeof plantFor> | null;
     needName: string;
     keyBoxes: number;
-    countsAtStart: { people: number; needs: number; clients: number; sequences: number } | null;
-  } = { started: null, command: "", db: null, needName: "", keyBoxes: 0, countsAtStart: null };
+  } = { started: null, command: "", db: null, needName: "", keyBoxes: 0 };
   const dbOf = () => {
     if (!state.db) throw new Error("J1: the copy's database is read before J1#2 started the copy");
     return state.db;
+  };
+
+  const counts = async () => ({
+    people: (await dbOf().sql("select value from app_state where key = 'data'"))[0]?.value,
+    needs: (await dbOf().sql("select value from app_state where key = 'x.needs'"))[0]?.value,
+    clients: (await dbOf().sql("select count(*)::int as n from crm_company"))[0].n,
+    contacts: (await dbOf().sql("select count(*)::int as n from crm_contact"))[0].n,
+    sequences: (await dbOf().sql("select value from app_state where key = 'x.sequences'"))[0]?.value
+  });
+  // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.ts get); the sequences document is { list, ... }
+  const listOf = v => {
+    const d = v && typeof v === "object" && "d" in v ? v.d : v;
+    return Array.isArray(d) ? d : (d?.people ?? d?.needs ?? d?.list ?? d?.items ?? []);
   };
 
   const keyBoxCount = async () => page.locator("input[data-cc-key], input[aria-label^='API key of']").count();
@@ -102,81 +115,6 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       page.getByRole("button", { name: "Create the first account" }),
       "J1: expected: terminal prints the app's address (the cut tree has no start command)"
     ).toBeVisible();
-
-    const counts = async () => ({
-      people: (await dbOf().sql("select value from app_state where key = 'data'"))[0]?.value,
-      needs: (await dbOf().sql("select value from app_state where key = 'x.needs'"))[0]?.value,
-      clients: (await dbOf().sql("select count(*)::int as n from crm_company"))[0].n,
-      contacts: (await dbOf().sql("select count(*)::int as n from crm_contact"))[0].n,
-      sequences: (await dbOf().sql("select value from app_state where key = 'x.sequences'"))[0]?.value
-    });
-    // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.ts get); the sequences document is { list, ... }
-    const listOf = v => {
-      const d = v && typeof v === "object" && "d" in v ? v.d : v;
-      return Array.isArray(d) ? d : (d?.people ?? d?.needs ?? d?.list ?? d?.items ?? []);
-    };
-    const c = await counts();
-    const people = listOf(c.people);
-    expect(people.length, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(
-      10
-    );
-    expect(
-      people.every(p => p && (p.sample === true || p.isSample === true || p.sampleMark)),
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toBe(true);
-    expect(
-      listOf(c.needs).length,
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toBe(1);
-    // the signed step: "invented clients with contacts" in the database
-    expect(
-      c.clients,
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toBeGreaterThan(0);
-    expect(
-      c.contacts,
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toBeGreaterThan(0);
-    expect(
-      listOf(c.sequences).length,
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toBe(1);
-    state.countsAtStart = {
-      people: people.length,
-      needs: listOf(c.needs).length,
-      clients: c.clients,
-      sequences: listOf(c.sequences).length
-    };
-
-    // restart check (M32): the same command a second time on the same copy, then after a stop; the counts do not move
-    const second = await app.startCopy(copy, {
-      settings: path.join(copy, "moonshine.settings.yaml"),
-      databaseUrl: started.databaseUrl
-    });
-    expect(
-      second.url ?? "",
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
-    await second.stop();
-    const third = await app.startCopy(copy, {
-      settings: path.join(copy, "moonshine.settings.yaml"),
-      databaseUrl: started.databaseUrl
-    });
-    expect(
-      third.url ?? "",
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
-    const again = await counts();
-    expect(
-      {
-        people: listOf(again.people).length,
-        needs: listOf(again.needs).length,
-        clients: again.clients,
-        sequences: listOf(again.sequences).length
-      },
-      "J1: expected: terminal prints the app's address (the cut tree has no start command)"
-    ).toEqual(state.countsAtStart);
-    state.started = third;
   });
 
   await step("J1#3", async () => {
@@ -257,6 +195,62 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
         { message: "J1: expected: Home opens, signed in as the administrator" }
       )
       .toEqual(["Noor Example team"]);
+
+    // a new installation holds no record: the sample agency comes only with its command
+    const empty = "J1: expected: a new installation starts empty";
+    const none = await counts();
+    expect([listOf(none.people).length, listOf(none.needs).length, none.clients, none.contacts], empty).toEqual([
+      0, 0, 0, 0
+    ]);
+    const chosen = "J1: expected: the sample agency written by its command is there, once";
+    const seeded = spawnSync(process.execPath, ["scripts/seed-sample.ts"], {
+      cwd: copy,
+      env: { ...process.env, DATABASE_URL: copyStarted.databaseUrl },
+      encoding: "utf8"
+    });
+    expect(seeded.status, `${chosen}: ${seeded.stderr}`).toBe(0);
+    const c = await counts();
+    const people = listOf(c.people);
+    expect(people.length, chosen).toBe(10);
+    expect(
+      people.every(p => p && (p.sample === true || p.isSample === true || p.sampleMark)),
+      chosen
+    ).toBe(true);
+    expect(listOf(c.needs).length, chosen).toBe(1);
+    expect(c.clients, chosen).toBeGreaterThan(0);
+    expect(c.contacts, chosen).toBeGreaterThan(0);
+    expect(listOf(c.sequences).length, chosen).toBe(1);
+    const once = {
+      people: people.length,
+      needs: listOf(c.needs).length,
+      clients: c.clients,
+      sequences: listOf(c.sequences).length
+    };
+
+    // the same command a second time on the same copy, then after a stop: the counts do not move, and the person is still signed in
+    const again = () =>
+      app.startCopy(copy, {
+        settings: path.join(copy, "moonshine.settings.yaml"),
+        databaseUrl: copyStarted.databaseUrl
+      });
+    const second = await again();
+    expect(second.url ?? "", chosen).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
+    await second.stop();
+    const third = await again();
+    expect(third.url ?? "", chosen).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
+    const after = await counts();
+    expect(
+      {
+        people: listOf(after.people).length,
+        needs: listOf(after.needs).length,
+        clients: after.clients,
+        sequences: listOf(after.sequences).length
+      },
+      chosen
+    ).toEqual(once);
+    state.started = third;
+    await page.goto(third.url);
+    await expect(page.getByText(account.name, { exact: true }).first(), chosen).toBeVisible();
   });
 
   await step("J1#4", async () => {

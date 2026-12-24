@@ -2,8 +2,10 @@
    HTML text, so this part is text too: the list with its search, "Use" on a request, and the line that takes it back. */
 import type { App, Need, Needs } from "../../../../src/screen-types.ts";
 import { near } from "../dom.ts";
-import { COPYEMPTY, copyAsk, copyLine, heldIds } from "../crm-copy.ts";
+import { copyAsk, copyLine, heldIds } from "../crm-copy.ts";
+import { requestsWait } from "../crm-requests.ts";
 import { O01LOGO } from "../data.ts";
+import type { Said } from "../not-connected.ts";
 import type { CopyLine } from "../screen-need.ts";
 import { sampleText } from "../newneed/copy.ts";
 import { isReal, markRead, snapshot } from "./facts.ts";
@@ -14,9 +16,8 @@ type State = {
   total: number;
   q: string;
   shown: CopyLine[];
-  why: string;
 };
-const fresh = (): State => ({ st: "idle", list: [], total: 0, q: "", shown: [], why: "" });
+const fresh = (): State => ({ st: "idle", list: [], total: 0, q: "", shown: [] });
 let S = fresh();
 /** the need just filled from a request, and what it held before */
 let used: { n: Need; before: Partial<Need>; had: string[] } | null = null;
@@ -41,22 +42,44 @@ function rows(X: Needs, n: Need) {
   return all.filter(r => `${r.t} ${r.c}`.toLowerCase().includes(q));
 }
 
-function listHtml(K: App, X: Needs, n: Need) {
+const button = (attrs: string, words: string, size = "xs") =>
+  `<button type="button" class="btn ${size}" ${attrs}>${words}</button>`;
+/** the line of missing.tsx as text, for the document */
+let press: (() => void) | undefined;
+function saidHtml(K: App, { kind, icon, words, act }: Said) {
+  press = act?.press;
+  const to = act?.connect ? `data-nc-connect="${act.connect}"` : "data-s-rqact";
+  const does = act
+    ? button(`${to} aria-label="${K.esc(act.name ?? act.says)}" ${act.busy ? "disabled" : ""}`, act.says, "sm")
+    : "";
+  return `<div class="nc-line" data-nc>${K.ic(kind ? "unplug" : icon)}<span>${K.esc(words)}</span>${does}</div>`;
+}
+function listHtml(K: App, X: Needs, n: Need, el?: HTMLElement) {
   if (isReal() && S.st === "wait")
     return `<div class="o01nt-rq sk"><span class="o01nt-sk r"></span><span class="t"><span class="o01nt-sk" style="width:46%"></span><span class="o01nt-sk s" style="width:30%"></span></span></div>`.repeat(
       3
     );
-  if (isReal() && S.st === "off") return `<p class="o01nt-rqm">${K.ic("cloud-off")}<span>${K.esc(S.why)}</span></p>`;
+  if (isReal() && S.st === "off")
+    return `<p class="o01nt-rqm">${K.ic("cloud-off")}<span>The CRM copy did not answer.</span></p>`;
   const all = rows(X, n);
   S.shown = all.slice(0, 3);
+  const wait =
+    isReal() && !all.length && !S.q && el
+      ? requestsWait(
+          "#view [data-s-rqbox]",
+          () => load(K, X, n, el, true),
+          () => paint(K, X, n, el)
+        )
+      : null;
+  if (wait) return saidHtml(K, wait);
   if (!all.length)
     return `<p class="o01nt-rqm">${K.ic("database")}<span>${S.q ? "No open request matches." : "No open request in the CRM."}</span></p>`;
   const lines = S.shown.map(
       (r, i) =>
-        `<div class="o01nt-rq" data-s-rq style="--i:${i}">${O01LOGO(K, { client: r.c || "?", domain: "", tone: "soft" }, "sm")}<span class="t"><b>${K.esc(r.t || "Untitled request")}</b><small>${K.esc([r.c || "No client in the CRM", String(r.d || "").replace(/^Received /, "")].filter(Boolean).join(" · "))}</small></span><button class="btn xs" data-s-use="${i}">Use</button></div>`
+        `<div class="o01nt-rq" data-s-rq style="--i:${i}">${O01LOGO(K, { client: r.c || "?", domain: "", tone: "soft" }, "sm")}<span class="t"><b>${K.esc(r.t || "Untitled request")}</b><small>${K.esc([r.c || "No client in the CRM", String(r.d || "").replace(/^Received /, "")].filter(Boolean).join(" · "))}</small></span>${button(`data-s-use="${i}"`, "Use")}</div>`
     ),
     total = isReal() ? S.total : X.crm.filter(b => !b.on).length;
-  return `${lines.join("")}<div class="o01nt-act"><button class="btn xs" data-go="o01-needs">See all ${many(Math.max(total, all.length))}${K.ic("arrow-up-right")}</button></div>`;
+  return `${lines.join("")}<div class="o01nt-act">${button('data-go="o01-needs"', `See all ${many(Math.max(total, all.length))}${K.ic("arrow-up-right")}`)}</div>`;
 }
 
 const part = (K: App, X: Needs, n: Need, more: boolean) =>
@@ -71,7 +94,7 @@ export const filledNote = (K: App, X: Needs, n: Need) =>
 function paint(K: App, X: Needs, n: Need, el: HTMLElement) {
   const box = el.querySelector("[data-s-rqbox]");
   if (!box) return;
-  box.innerHTML = listHtml(K, X, n);
+  box.innerHTML = listHtml(K, X, n, el);
   K.icons();
 }
 
@@ -87,23 +110,23 @@ export function openSlot(K: App, X: Needs, n: Need, el: HTMLElement, way: string
   }
   if (!box) return;
   box.innerHTML = way === "crm" ? part(K, X, n, false) : "";
+  paint(K, X, n, el);
   K.icons();
   const field = box.querySelector("[data-s-rqf]");
   if (field instanceof HTMLElement) field.focus();
 }
 
 /** reads the open requests of the CRM copy once, without those that are a need already */
-export async function load(K: App, X: Needs, n: Need, el: HTMLElement) {
-  if (!isReal() || S.st !== "idle") return;
+export async function load(K: App, X: Needs, n: Need, el: HTMLElement, anew = false) {
+  if (!isReal() || (S.st !== "idle" && !anew)) return;
   const mine = S,
     held = heldIds(X);
   mine.st = "wait";
   const r = await copyAsk("POST", "/requests", { open: true, limit: 20, ...(held.length ? { exclude: held } : {}) });
-  if (!r || r.available === false || !Array.isArray(r.requests)) {
-    mine.st = "off";
-    mine.why = r?.empty === true ? COPYEMPTY : "The CRM copy did not answer.";
-  } else {
-    mine.list = r.requests.map(copyLine);
+  /* a copy that was never made has no request: crm-requests.ts says why */
+  if (!r?.empty && (!r || r.available === false || !Array.isArray(r.requests))) mine.st = "off";
+  else {
+    mine.list = (r.requests ?? []).map(copyLine);
     mine.total = Number(r.total) || mine.list.length;
     mine.st = "ok";
   }
@@ -186,8 +209,9 @@ export function wire(K: App, X: Needs, n: Need, el: HTMLElement, refresh: () => 
     paint(K, X, n, el);
   });
   el.addEventListener("click", e => {
-    const b = near(e, "[data-s-use],[data-s-undo]");
+    const b = near(e, "[data-s-use],[data-s-undo],[data-s-rqact]");
     if (!b) return;
+    if (b.hasAttribute("data-s-rqact")) return press?.();
     if (b.dataset.sUse == null) return undo(K, X);
     const r = S.shown[Number(b.dataset.sUse)];
     if (r) use(K, X, n, r, refresh);

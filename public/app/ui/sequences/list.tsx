@@ -10,6 +10,8 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Faces, Html, Icon } from "../../_kit/react/kit.tsx";
 import { Figure, Figures, Head, Title, plus } from "../../_kit/react/page.tsx";
 import { Beside, Side } from "../../_kit/react/side.tsx";
+import { SaidLine } from "../missing.tsx";
+import { notReady, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPWORDS } from "../words.ts";
@@ -219,7 +221,8 @@ function Panel({ K, s }: { K: App; s: Seq }) {
             <span className="num">{SEQ.clock(w.next)}</span>
           </div>
         ))}
-        {next.length ? null : (
+        <SaidLine said={nothingConnected("messaging")} />
+        {next.length || notReady("messaging") ? null : (
           <small>
             {s.state === "draft"
               ? "Nothing yet. Add people to start it."

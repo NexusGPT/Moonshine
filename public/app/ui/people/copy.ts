@@ -3,6 +3,7 @@
 import { APP } from "../../_kit/app.ts";
 import type { App, CrmLine, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { listCopy } from "../list-empty.ts";
 import { answerOf } from "../read-ahead.ts";
 import { APPBOOT } from "../store.ts";
 import type { Question, Remote } from "../table/model.ts";
@@ -10,18 +11,13 @@ import type { TFilter } from "../table/rules.ts";
 import { APPBRAND } from "../words.ts";
 import { DB } from "./doubles.ts";
 import { Q, again, data, furthest, idx, mode, ms, openNeeds, ownerOf, page, shown } from "./members.ts";
-import type { CopyAnswer, CopyQuestion, CopyRun, CopyStatus, Facet, Row } from "./types.ts";
+import type { CopyAnswer, CopyQuestion, CopyStatus, Facet, Row } from "./types.ts";
 
 const PAGE = 50;
 export const CP: {
   /** the status of the copy; `raw` is the answer as it came */
   st: CopyStatus | null;
-  raw: CopyStatus | null;
   busy: boolean;
-  poll: ReturnType<typeof setInterval> | 0;
-  ticks: number;
-  /** "busy" while a person's "Sync now" is read, "done" for a moment after */
-  sync: "" | "busy" | "done";
   /** the number of the last question, and of the last answer on screen */
   asks: number;
   shown: number;
@@ -48,11 +44,7 @@ export const CP: {
   gone: CopyAnswer | null;
 } = {
   st: null,
-  raw: null,
   busy: false,
-  poll: 0,
-  ticks: 0,
-  sync: "",
   asks: 0,
   shown: 0,
   ready: false,
@@ -304,7 +296,7 @@ async function ask(s: Question) {
   if (mine !== CP.asks || a.stale) return;
   const off = a.available === false;
   Object.assign(CP, {
-    fail: off ? a.reason || "The copy did not answer" : "",
+    fail: off && !a.empty ? a.reason || "The copy did not answer" : "",
     said: s,
     q,
     words: flat(s.q).split(/\s+/).filter(Boolean),
@@ -431,78 +423,38 @@ export const remote: Remote<Row> = {
 
 /* ---- the status of the copy ---- */
 
-/** the server restarts a run that has been silent for a minute; after three the page says it is paused */
-const SILENT = 180_000;
-const answers = (r: CopyRun | null | undefined) => {
-  const at = Date.parse(r?.heartbeatAt || "");
-  return r && (Number.isNaN(at) || Date.now() - at <= SILENT) ? r : null;
-};
-export const failed = (s: CopyStatus | null) =>
-  !!s?.lastFailed && (!s.syncedAt || Date.parse(s.lastFailed.endedAt) > Date.parse(s.syncedAt));
-export const paused = (s: CopyStatus | null) => !!s && s.available !== false && !s.run && !s.syncedAt && !failed(s);
-
-function take(raw: CopyStatus) {
-  const had = CP.st?.run,
-    run = answers(raw.run);
-  CP.raw = raw;
-  CP.st = run === (raw.run ?? null) ? raw : { ...raw, run: null, staleRun: raw.run };
-  if (raw.run && !CP.poll) {
-    CP.ticks = 0;
-    CP.poll = setInterval(poll, 250);
-  }
-  if (had && !CP.st.run) {
-    O01COPY.forget();
-    page.T?.ask(true);
-  }
-}
-/** a running copy is read four times a second at first (a short one ends at once), every second to half a minute, then every 5 s */
-function poll() {
-  if (!shown() || !CP.raw?.run) {
-    if (CP.poll) clearInterval(CP.poll);
-    CP.poll = 0;
-    return;
-  }
-  const n = ++CP.ticks;
-  if (n > 16 && (n > 120 ? n % 20 : n % 4)) return;
-  O01COPY.forget();
-  refresh();
-}
 export async function refresh() {
   if (CP.busy) return;
   CP.busy = true;
   const s: CopyStatus | null = await O01COPY.status();
   CP.busy = false;
-  if (!s || s === CP.raw) return;
-  if (s.available !== false) take(s);
-  else if (CP.st) return;
-  else CP.st = s;
+  if (!s || s === CP.st || (s.available === false && CP.st)) return;
+  CP.st = s;
   again();
-}
-/** "Sync now", "Retry now" and "Resume import": a started run shows as the import, and its end gives the new time */
-export async function sync() {
-  const K = APP;
-  if (CP.sync === "busy") return;
-  CP.sync = "busy";
-  again();
-  if (O01COPY.mode === "real") {
-    const r: { available?: boolean; started?: boolean; reason?: string } | null = await O01COPY.sync.start("manual");
-    if (r && (r.available === false || (r.started === false && r.reason !== "already-running")))
-      K.toast(`The copy did not start: ${r.reason || "no answer"}`);
-  } else await new Promise(done => setTimeout(done, 900));
-  O01COPY.forget();
-  CP.sync = "done";
-  await refresh();
-  again();
-  setTimeout(() => {
-    CP.sync = "";
-    again();
-  }, 2500);
 }
 export async function stopImport() {
   await O01COPY.sync.stop();
   O01COPY.forget();
   refresh();
 }
+/** what the list says of the CRM and its copy, and "Copy now": the same on Clients */
+export const LIST = listCopy("people", {
+  live: () => O01COPY.mode === "real",
+  here: shown,
+  redraw(copying) {
+    /* the figures of a copy that runs are read with it */
+    if (copying) O01COPY.forget();
+    refresh();
+    again();
+  },
+  /* its people and its counts are asked again, with the filters as the person set them */
+  ended() {
+    O01COPY.forget();
+    held = null;
+    page.T?.ask(true);
+  },
+  status: () => CP.st
+});
 
 /* ---- the copy or the app's own people ---- */
 

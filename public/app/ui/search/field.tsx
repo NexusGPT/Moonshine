@@ -44,19 +44,21 @@ function Range({ K, g, total }: Of & { total: number }) {
     };
   return (
     <>
-      <div className={`sch-hist ${g.range ? "" : "off"}`}>
-        {hist.map((h, i) => {
-          const lo = min + i * step;
-          return (
-            <i
-              key={lo}
-              className={g.range && lo + step > from && lo < to ? "on" : ""}
-              style={{ height: `${Math.max(6, Math.round((h / top) * 100))}%` }}
-              data-tip={`${Math.round(lo)} to ${Math.round(lo + step)} ${g.unit ?? ""}: ${fmt(Math.round((total * h) / all))} people`}
-            />
-          );
-        })}
-      </div>
+      {total ? (
+        <div className={`sch-hist ${g.range ? "" : "off"}`}>
+          {hist.map((h, i) => {
+            const lo = min + i * step;
+            return (
+              <i
+                key={lo}
+                className={g.range && lo + step > from && lo < to ? "on" : ""}
+                style={{ height: `${Math.max(6, Math.round((h / top) * 100))}%` }}
+                data-tip={`${Math.round(lo)} to ${Math.round(lo + step)} ${g.unit ?? ""}: ${fmt(Math.round((total * h) / all))} people`}
+              />
+            );
+          })}
+        </div>
+      ) : null}
       <div className="sch-axis num">
         {[0, 0.25, 0.5, 0.75, 1].map(f => (
           <small key={f}>
@@ -127,7 +129,7 @@ const Switches = ({ K, g, total }: Of & { total: number }) => (
           onChange={() => toggle(K, String(v))}
           data-s-opt={v}
         />
-        <small className="num">{fmt(Math.round((total * Number(share)) / 100))} people</small>
+        {total ? <small className="num">{fmt(Math.round((total * Number(share)) / 100))} people</small> : null}
       </li>
     ))}
   </ul>
@@ -169,8 +171,12 @@ function Options({ K, g, total }: Of & { total: number }) {
                 <span>
                   <Found text={String(v)} typed={q} />
                 </span>
-                <i style={{ "--v": Number(share) / 100 }} />
-                <small className="num">{fmt(Math.round((total * Number(share)) / 100))}</small>
+                {total ? (
+                  <>
+                    <i style={{ "--v": Number(share) / 100 }} />
+                    <small className="num">{fmt(Math.round((total * Number(share)) / 100))}</small>
+                  </>
+                ) : null}
               </Press>
             </li>
           );
@@ -367,7 +373,7 @@ function Finder({ K, g }: Of) {
             </section>
           ))}
           <footer>
-            <small>{foot}</small>
+            {foot ? <small>{foot}</small> : null}
             {g.id === "loc" ? <small data-tip={g.gap}>Cities: live in {APPSERVICE.search}</small> : null}
             <small className="ms-end">
               <Kbd keys="up" /> <Kbd keys="down" /> <Kbd keys="enter" /> add · <Kbd keys="shift+enter" /> leave out

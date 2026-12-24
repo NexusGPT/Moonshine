@@ -1,28 +1,20 @@
 /* One connector on its row: what it does, the service behind it, its state and the one thing to do next, which opens the
    connector's own window; the copy of a CRM is under its row. */
-import { useEffect } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "../../_kit/react/kit.tsx";
-import type { Logo } from "../connector-row.ts";
 import { CONN, type Card } from "../screen-connections.ts";
-import { COPY, copyNow, readCopy } from "./copy.ts";
-import { connect, leave, stopUsing } from "./run.ts";
+import { copySaid } from "../crm-copy-state.ts";
+import { SaidLine } from "../missing.tsx";
+import { ServiceMark } from "../service-mark.tsx";
+import { connect, leave, stopUsing, tryAgain } from "./run.ts";
 
-const { N, CHOICES } = CONN;
-
-const Mark = ({ box, paths = [] }: Logo) => (
-  <svg className="o01cx-logo" viewBox={box} aria-hidden="true">
-    {paths.map(([fill, d]) => (
-      <path key={d} fill={fill} d={d} />
-    ))}
-  </svg>
-);
+const { N, COPY } = CONN;
 
 /** The way out of a service that does not work: a click says what comes back, a second one does it. */
 function Leave({ c }: { c: Card }) {
-  const words = CHOICES.leave(c.kind),
+  const words = CONN.choices().leave(c.kind),
     asked = N.leaving?.kind === c.kind ? N.leaving : null;
   if (!words) return null;
   if (!asked)
@@ -49,43 +41,75 @@ function Leave({ c }: { c: Card }) {
   );
 }
 
-export function Row({ c }: { c: Card }) {
+/** the service behind the part, then the account it reached or the permission it lacks */
+function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
+  const [lacks, ...more] = r.lacks;
+  return (
+    <small className="o01cx-is">
+      {r.by ? <span className="o01cx-by">{r.by}</span> : null}
+      {lacks ? (
+        <span className="o01cx-who">
+          Missing <code>{lacks}</code>
+          {more.length ? ` and ${more.length} more` : ""}
+        </span>
+      ) : r.who ? (
+        <span className="o01cx-who" title={r.who}>
+          {r.who}
+        </span>
+      ) : null}
+      {r.testAccount ? <span className="o01cx-who">Test account</span> : null}
+      {r.by ? null : r.does}
+    </small>
+  );
+}
+
+/** @param quiet another row of its group is the next step */
+export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
   const r = CONN.rowOf(c),
     k = CONN.keyOf(c),
-    off = c.state === "switched off",
     says = [r.why, N.says[k]].filter(Boolean),
-    copies = c.kind === "crm" && c.state === "connected" && !CONN.isSample(c) && c.can.includes("test");
+    copy = CONN.copyOf(c),
+    press = () => (r.tries ? tryAgain(c) : connect(c));
   return (
     // biome-ignore lint/a11y/useSemanticElements: a connector and its controls are one group, not a set of form fields
-    <div role="group" data-cx-tile={k} data-state={c.state} aria-label={`${r.name}: ${r.state}`}>
+    <div
+      role="group"
+      data-cx-tile={k}
+      data-state={c.state}
+      aria-label={`${r.name}: ${N.busy[k] ? "Testing" : r.state}`}
+    >
       {/* the whole line takes the click, its button takes the keyboard */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the button on the line does the same */}
       <div
         className="o01cx-top o01cx-row"
         data-open={r.action ? "" : undefined}
-        onClick={() => r.action && !N.busy[k] && connect(c)}
+        onClick={() => r.action && !N.busy[k] && press()}
       >
-        {c.logo && !off ? <Mark {...c.logo} /> : <Icon name={r.icon} size={16} />}
+        {c.logo && r.by ? <ServiceMark {...c.logo} /> : <Icon name={r.icon} size={16} />}
         <b>{r.name}</b>
-        <small>
-          {off ? "" : <span className="o01cx-by">{c.label || c.name}</span>} {r.does}
-        </small>
-        <Badge variant={r.tone} label={N.busy[k] ? "Testing" : r.state} />
+        <Service r={r} />
+        <Badge
+          variant={N.busy[k] ? "neutral" : r.tone}
+          icon={N.busy[k] ? undefined : <Icon name={r.sign} />}
+          label={N.busy[k] ? "Testing" : r.state}
+        />
         <span className="o01cx-do">
           {r.fixed ? <small>Set on the server</small> : null}
           {r.action ? (
             <Button
               size="sm"
-              variant={r.action === "Change" || off ? "ghost" : "secondary"}
-              label={r.action}
-              aria-label={`${r.action}: ${r.name}`}
+              variant={r.main ? (quiet ? "secondary" : "primary") : r.tries ? "secondary" : "ghost"}
+              label={r.label}
               isDisabled={N.busy[k]}
-              data-cx-open={k}
-            />
+              data-cx-open={r.tries ? undefined : k}
+              data-cx-try={r.tries ? k : undefined}
+            >
+              {r.action}
+            </Button>
           ) : null}
         </span>
       </div>
-      {says.length || r.broken || copies ? (
+      {says.length || r.broken || copy ? (
         <div className="o01cx-body">
           {says.map(t => (
             <p key={t} role="status">
@@ -93,71 +117,13 @@ export function Row({ c }: { c: Card }) {
             </p>
           ))}
           {r.broken ? <Leave c={c} /> : null}
-          {copies ? <Copy /> : null}
+          {/* how its copy stands: the row above keeps its own state, for the key works */}
+          {copy ? (
+            <div data-cx-copy="">
+              <SaidLine said={copySaid(copy, !!N.me?.admin, { start: COPY.start, again: COPY.again })} />
+            </div>
+          ) : null}
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** the last copy of the CRM into the app: one line for each kind of record */
-function Copy() {
-  useEffect(readCopy, []);
-  const { rows, line, busy } = COPY,
-    ran = rows.some(r => r.read != null),
-    n = (v?: number) => (v == null ? "" : v.toLocaleString("en"));
-  return (
-    <div className="o01cx-copy">
-      <div className="o01cx-key">
-        <Button
-          variant="secondary"
-          label="Copy now"
-          icon={<Icon name="refresh-cw" />}
-          isLoading={busy}
-          onClick={copyNow}
-          data-cx-copy=""
-        />
-        <small role="status" data-cx-copied="">
-          {line}
-        </small>
-      </div>
-      {rows.length ? (
-        <table className="ms-table" data-cx-copy-counts="">
-          <thead>
-            <tr>
-              <th>Records</th>
-              {busy ? null : <th className="r">In the copy</th>}
-              {ran
-                ? ["Read", "Written", "Failed"].map(h => (
-                    <th key={h} className="r">
-                      {h}
-                    </th>
-                  ))
-                : null}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(r => (
-              <tr key={r.of}>
-                <td>{r.of[0].toUpperCase() + r.of.slice(1)}</td>
-                {busy ? null : <td className="r num">{n(r.held)}</td>}
-                {ran ? (
-                  <>
-                    <td className="r num" data-n="read">
-                      {n(r.read)}
-                    </td>
-                    <td className="r num" data-n="written">
-                      {n(r.written)}
-                    </td>
-                    <td className={`r num ${r.failed ? "w" : "z"}`} data-n="failed">
-                      {n(r.failed)}
-                    </td>
-                  </>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
       ) : null}
     </div>
   );

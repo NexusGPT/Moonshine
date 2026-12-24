@@ -12,11 +12,12 @@ import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title, plus } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
-import { COPYEMPTY } from "../crm-copy.ts";
+import { SaidLine } from "../missing.tsx";
 import { Logo } from "../need-parts.tsx";
 import * as list from "../needs-list.ts";
 import type { CopyLine } from "../screen-need.ts";
 import { O01NEEDLIST } from "../screen-need.ts";
+import { notReady } from "../not-connected.ts";
 import { APPBRAND } from "../words.ts";
 import { Cards, Table } from "./rows.tsx";
 import "./needs.css";
@@ -107,38 +108,41 @@ function FromCrm({ K, X }: { K: App; X: Needs }) {
     if (old) list.readCopy(K, X);
   }, [K, X, old]);
   const q = list.ui().q.trim(),
-    line =
-      st === "empty"
-        ? COPYEMPTY
-        : st === "off"
-          ? "The CRM copy did not answer."
-          : st === "wait"
-            ? "Reading the open requests of the CRM"
-            : rows.length
-              ? ""
-              : q
-                ? `No open request in the CRM matches “${q}”.`
-                : "Every open request of the CRM is a need already";
+    wait = list.noRequests(K, X),
+    line = wait
+      ? null
+      : st === "off"
+        ? "The CRM copy did not answer."
+        : st === "wait"
+          ? "Reading the open requests of the CRM"
+          : rows.length
+            ? ""
+            : q
+              ? `No open request in the CRM matches “${q}”.`
+              : X.needs.some(n => n.boId)
+                ? "Every open request of the CRM is a need already"
+                : "No open request in the CRM";
   return (
     <Card className="o01nl-crm">
       <Title
-        said={total && !line ? `${plus(total, "open request")} with no need yet` : line}
+        said={wait ? null : total && !line ? `${plus(total, "open request")} with no need yet` : line}
         end={
-          st === "off" ? (
+          st === "off" && !wait ? (
             <Button size="sm" variant="secondary" label="Try again" onClick={() => list.readCopy(K, X)} />
           ) : null
         }
       >
         From the CRM
       </Title>
-      {line ? null : (
+      <SaidLine said={wait} />
+      {line || wait ? null : (
         <List hasDividers>
           {rows.map((r, i) => (
             <Request key={r.id ?? r.si} K={K} X={X} r={r} i={i} />
           ))}
         </List>
       )}
-      {!line && total > rows.length ? (
+      {!line && !wait && total > rows.length ? (
         <Button
           size="sm"
           variant="ghost"
@@ -194,12 +198,14 @@ function First({ K }: { K: App }) {
           your messages.
         </p>
         <div className="o01nl-ways">
-          <Button
-            label="Start from a CRM request"
-            icon={<Icon name="database" />}
-            aria-haspopup="dialog"
-            data-e29-crm=""
-          />
+          {notReady("crm") ? null : (
+            <Button
+              label="Start from a CRM request"
+              icon={<Icon name="database" />}
+              aria-haspopup="dialog"
+              data-e29-crm=""
+            />
+          )}
           <Button
             label="From a job description"
             icon={<Icon name="file-text" />}

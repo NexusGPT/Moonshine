@@ -11,12 +11,14 @@ import type { NewNeedSearch, NewNeedValue } from "../../../../src/screen-types-a
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { SaidLine } from "../missing.tsx";
 import { many } from "../need/parts.tsx";
+import { nothingConnected, notReady } from "../not-connected.ts";
 import { O01PK } from "../place-pick.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
 import { crmClients } from "./copy.ts";
-import { N, recount } from "./counts.ts";
+import { N, noSource, recount } from "./counts.ts";
 import { Keywords } from "./keywords.tsx";
 import { BriefFile, Line, Quotes } from "./parts.tsx";
 import { applyTweak, dropBoolean, edit, handEdited, read, tweak, waitHeight, write } from "./read.ts";
@@ -75,7 +77,7 @@ function Add({ id, label }: { id: ListKey; label: string }) {
 }
 const Filter = ({ s, of: f }: { s: NewNeedSearch; of: typeof PLACE }) => (
   <Row icon={f.icon} label={f.label} id={f.id}>
-    {s[f.id].length ? null : <span className="z">Not in the job description</span>}
+    {s[f.id].length || notReady("ai-steps") ? null : <span className="z">Not in the job description</span>}
     {s[f.id].map((x, i) => (
       <Token
         key={x.value}
@@ -254,20 +256,27 @@ function Tweak() {
 export const Counts = () => {
   recount();
   const said = (n: number | null) => (n == null ? (N.busy ? "…" : "–") : many(n)),
-    where = APPSERVICE.search;
+    where = APPSERVICE.search,
+    crmOnly = notReady("people-search");
   return (
     <span
       data-s-counts=""
       aria-busy={N.busy}
       data-tip={
-        N.why ||
-        `People who match in ${where}, then in the CRM. A count spends nothing.${N.out.length ? ` Not a place or language of ${where}, so not counted: ${N.out.join(", ")}.` : ""}`
+        crmOnly
+          ? "People who match in the CRM. A count spends nothing."
+          : N.why ||
+            `People who match in ${where}, then in the CRM. A count spends nothing.${N.out.length ? ` Not a place or language of ${where}, so not counted: ${N.out.join(", ")}.` : ""}`
       }
     >
-      <b className="num" data-s-count-ps="">
-        {said(N.people)}
-      </b>{" "}
-      in {where},{" "}
+      {crmOnly ? null : (
+        <>
+          <b className="num" data-s-count-ps="">
+            {said(N.people)}
+          </b>{" "}
+          in {where},{" "}
+        </>
+      )}
       <b className="num" data-s-count-crm="">
         {said(N.crm)}
       </b>{" "}
@@ -282,7 +291,8 @@ const byHand = () => {
 
 /** no job description and no search: the ways to start one */
 function Empty({ X }: { X: Needs }) {
-  const r = X.real && S.reqNoText ? S.reqObj : null;
+  const r = X.real && S.reqNoText ? S.reqObj : null,
+    noAi = nothingConnected("ai-steps");
   /* a request with no text starts from what the CRM holds of it, once, all selected so that typing replaces it */
   useEffect(() => {
     if (!r || S.sqFor === r.id || S.sq) return;
@@ -294,32 +304,38 @@ function Empty({ X }: { X: Needs }) {
     <>
       <p>
         {r
-          ? "The CRM holds no job description for this request. Start the search from its title, or describe the person."
+          ? `The CRM holds no job description for this request. ${noAi ? "Start it one of these ways." : "Start the search from its title, or describe the person."}`
           : "A need with no job description has no search yet. Start it one of these ways."}
       </p>
-      <TextArea
-        label="Who you are looking for"
-        isLabelHidden
-        rows={2}
-        placeholder="Describe who you are looking for: a place, languages, keywords…"
-        value={S.sq}
-        onChange={sq => set({ sq })}
-        data-s-sq=""
-      />
-      <div className="nn-row">
-        <Button
-          size="sm"
-          variant="secondary"
-          label="Write the search"
-          icon={<Icon name="sparkles" />}
-          data-s-sgo=""
-          onClick={write}
-        />
-        <BriefFile of={S.sbrief} keep={sbrief => set({ sbrief })} hook="data-s-sbrief" />
-        <small>
-          {APPBRAND.name} writes the search from your words{S.sbrief?.text ? " and the brief" : ""}.
-        </small>
-      </div>
+      {noAi ? (
+        <SaidLine said={noAi} />
+      ) : (
+        <>
+          <TextArea
+            label="Who you are looking for"
+            isLabelHidden
+            rows={2}
+            placeholder="Describe who you are looking for: a place, languages, keywords…"
+            value={S.sq}
+            onChange={sq => set({ sq })}
+            data-s-sq=""
+          />
+          <div className="nn-row">
+            <Button
+              size="sm"
+              variant="secondary"
+              label="Write the search"
+              icon={<Icon name="sparkles" />}
+              data-s-sgo=""
+              onClick={write}
+            />
+            <BriefFile of={S.sbrief} keep={sbrief => set({ sbrief })} hook="data-s-sbrief" />
+            <small>
+              {APPBRAND.name} writes the search from your words{S.sbrief?.text ? " and the brief" : ""}.
+            </small>
+          </div>
+        </>
+      )}
       <Ways said="Or start from" list={["similar", "boolean"]}>
         <Button
           size="sm"
@@ -394,7 +410,9 @@ export function SearchCard({ X }: { X: Needs }) {
     text = !!S.jd.trim(),
     s = S.srch ?? (text ? readSearchForm() : null),
     view = S.sv === "bool" ? "bool" : "manual",
-    unread = !S.srch || S.snull;
+    unread = !S.srch || S.snull,
+    noAi = nothingConnected("ai-steps"),
+    noWhere = noSource();
   return (
     <section
       className="nn-search"
@@ -404,7 +422,7 @@ export function SearchCard({ X }: { X: Needs }) {
       style={wait ? { minHeight: waitHeight() } : undefined}
     >
       <Title
-        said={<Counts />}
+        said={noWhere ? null : <Counts />}
         end={
           s ? (
             <SegmentedControl size="sm" label="How the search is shown" value={view} onChange={sv => set({ sv })}>
@@ -416,11 +434,14 @@ export function SearchCard({ X }: { X: Needs }) {
       >
         Search criteria
       </Title>
+      <SaidLine said={noWhere} />
       {wait ? (
         <Html html={O01WW.card("nn")} className="nn-scene" />
       ) : s ? (
         <>
-          {text && unread ? (
+          {noAi && text ? (
+            <SaidLine said={noAi} />
+          ) : text && unread ? (
             <Line
               icon="info"
               act={
@@ -454,8 +475,8 @@ export function SearchCard({ X }: { X: Needs }) {
               <Token key={v} size="sm" label={v} icon={<Icon name="ban" size={12} />} />
             ))}
           </div>
-          <Tweak />
-          <Ways said="Or start over from" list={["jd", "similar", "boolean"]} />
+          {noAi ? null : <Tweak />}
+          <Ways said="Or start over from" list={noAi ? ["similar", "boolean"] : ["jd", "similar", "boolean"]} />
         </>
       ) : (
         <Empty X={X} />

@@ -1,4 +1,4 @@
-/* The Messages part: the sequence they are in, what was said, and the box that answers. Every send is a dry run. */
+/* The Messages part: the sequence they are in, what was said, and the box that answers. With messaging connected every send is a dry run; without, nothing goes. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -8,6 +8,9 @@ import type { App, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
 import "../inbox/inbox.css";
+import { noAiLine, notReached } from "../ai-draft.ts";
+import { SaidLine } from "../missing.tsx";
+import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { isReal, noContact } from "../people/members.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { closed, openSequences } from "./actions.ts";
@@ -26,7 +29,7 @@ export const Letter = ({ K, p, m, from }: Of & { m: Said; from?: string }) => (
         <small className="num">{m.when}</small>
       </header>
       <p>{m.text}</p>
-      {m.dry ? (
+      {m.dry && !notReady("messaging") ? (
         <small className="o01ib-dry">
           <Icon name="shield-check" size={12} /> {notSent(from)}
         </small>
@@ -35,17 +38,17 @@ export const Letter = ({ K, p, m, from }: Of & { m: Said; from?: string }) => (
   </article>
 );
 
-function Answer({ K, p, draft }: Of & { draft: string }) {
+function Answer({ K, p }: Of) {
   const [, draw] = useState(0),
+    /* read here, not passed in: typing draws this box alone */
+    draft = talkOf(K, p).draft ?? "",
     mine = ai.of === p ? ai.st : null,
     said =
-      mine === "sample" || (mine === "fail" && !isReal(K))
-        ? "AI not reached: sample shown"
-        : mine === "fail"
-          ? "AI not reached: write the message yourself"
-          : mine === "wait"
-            ? "Writing…"
-            : "";
+      mine === "sample" || mine === "fail"
+        ? notReached(mine === "sample" || !isReal(K), "message")
+        : mine === "wait"
+          ? "Writing…"
+          : "";
   return (
     <div className="pf-answer">
       <div className="o01ib-foot">
@@ -83,14 +86,19 @@ function Answer({ K, p, draft }: Of & { draft: string }) {
         value={draft}
         onChange={v => {
           keepDraft(K, p, v);
+          if (ai.st === "none") ai.of = null;
           draw(n => n + 1);
         }}
         data-pf-draft=""
       />
+      {mine === "none" ? <SaidLine said={noAiLine()} /> : null}
+      <SaidLine said={nothingConnected("messaging")} />
       <div className="o01ib-foot">
-        <small>
-          <Icon name="shield-check" size={12} /> Dry run: nothing leaves {APPBRAND.name}
-        </small>
+        {notReady("messaging") ? null : (
+          <small>
+            <Icon name="shield-check" size={12} /> Dry run: nothing leaves {APPBRAND.name}
+          </small>
+        )}
         <span className="ms-end">
           <Button
             size="sm"
@@ -98,6 +106,7 @@ function Answer({ K, p, draft }: Of & { draft: string }) {
             label="Send"
             icon={<Icon name="send" />}
             isDisabled={!draft.trim()}
+            {...held("messaging")}
             data-tip={`From your ${APPSERVICE.networkName}`}
             data-pf-send=""
             onClick={() => send(K, p)}
@@ -167,7 +176,7 @@ export function Messages({ K, p }: Of) {
           }
         />
       )}
-      {draft == null ? null : <Answer K={K} p={p} draft={draft} />}
+      {draft == null ? null : <Answer K={K} p={p} />}
     </div>
   );
 }

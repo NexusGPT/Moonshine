@@ -2,6 +2,7 @@
    needs/needs.tsx draws it; the page of one need (screen-need.ts) owns what a need is and what can be done to it. */
 import type { App, Need, Needs } from "../../../src/screen-types.ts";
 import { copyAsk, copyLine, heldIds } from "./crm-copy.ts";
+import { requestsWait } from "./crm-requests.ts";
 import { dayFull } from "./need-dates.ts";
 import { isMine, newOwner } from "./need-owner.ts";
 import { O01NEEDLIST, O01NEEDMADE, O01NEEDTPL, type CopyBody, type CopyLine } from "./screen-need.ts";
@@ -54,8 +55,8 @@ export const ticked = (X: Needs) =>
 
 /* ---- the open requests of the CRM that are no need yet ---- */
 type Copy = {
-  /** "idle" nothing asked, "wait" the first answer is on its way, "ok", "empty" no import has run, "off" no answer */
-  st: "idle" | "wait" | "ok" | "empty" | "off";
+  /** "idle" nothing asked, "wait" the first answer is on its way, "ok", "off" no answer */
+  st: "idle" | "wait" | "ok" | "off";
   list: CopyLine[];
   total: number;
   /** the search and the needs of the last question */
@@ -84,21 +85,32 @@ export async function readCopy(K: App, X: Needs, more = false) {
   const r = await copyAsk("POST", "/requests", body);
   if (mine !== turn) return; /* a later question was asked: this answer is dropped */
   copy.busy = false;
-  if (r && r.available !== false && Array.isArray(r.requests)) {
-    const rows = r.requests.map(copyLine);
+  /* a copy that was never made has no request: crm-requests.ts says why */
+  if (r?.empty || (r && r.available !== false && Array.isArray(r.requests))) {
+    const rows = (r.requests ?? []).map(copyLine);
     copy.list = more ? copy.list.concat(rows) : rows;
     copy.total = Number(r.total) || copy.list.length;
     copy.q = q;
     copy.st = "ok";
   } else {
-    copy.st = r?.empty === true ? "empty" : more ? "ok" : "off";
-    if (r?.reason && copy.st !== "empty") console.info(`[app needs] copy: ${r.reason}`);
+    copy.st = more ? "ok" : "off";
+    if (r?.reason) console.info(`[app needs] copy: ${r.reason}`);
   }
   again(K);
 }
 const again = (K: App) => {
   if (document.querySelector("#view .o01nl")) K.redraw();
 };
+
+/** why there is no request to list, when the CRM or its copy is the reason */
+export const noRequests = (K: App, X: Needs) =>
+  O01NEEDLIST.real() && !asked() && copy.st !== "wait" && !requests(X).rows.length
+    ? requestsWait(
+        "#view .o01nl",
+        () => readCopy(K, X),
+        () => K.redraw()
+      )
+    : null;
 
 /** true when the copy was never read, or a need was made or removed since */
 export const copyOld = (X: Needs) =>

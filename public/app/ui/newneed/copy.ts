@@ -3,7 +3,9 @@
 import type { Needs } from "../../../../src/screen-types.ts";
 import { APP } from "../../_kit/app.ts";
 import { copyAsk, copyLine, heldIds } from "../crm-copy.ts";
+import { requestsRead, requestsWait } from "../crm-requests.ts";
 import { O01X } from "../data.ts";
+import { notReady } from "../not-connected.ts";
 import type { CopyBody, CopyRequest } from "../screen-need.ts";
 import { read } from "./read.ts";
 import { S, addTeam, again, asked, draw, putText, real, request, shown, teamsOf } from "./state.ts";
@@ -26,10 +28,9 @@ type List<T> = {
   q: string;
   busy: boolean;
   done: boolean;
-  empty: boolean;
   err: string | null;
 };
-const blank = <T>(): List<T> => ({ list: [], total: 0, q: "", busy: false, done: false, empty: false, err: null });
+const blank = <T>(): List<T> => ({ list: [], total: 0, q: "", busy: false, done: false, err: null });
 export const requests = blank<Row>();
 export const crmClients = blank<CrmClient>();
 /** the text of the picked request, as it is read */
@@ -57,16 +58,15 @@ async function load<T>(
   take: (a: { total?: unknown; [list: string]: unknown }) => T[] | null
 ) {
   if (to.busy) return false;
-  Object.assign(to, { busy: true, err: null, empty: false });
+  Object.assign(to, { busy: true, err: null });
   draw();
   const { q } = to,
     a = await copyAsk("POST", route, body());
   to.busy = false;
   if (q !== to.q) return load(to, route, body, take);
   to.done = true;
-  const list = a.available === false ? null : take(a);
+  const list = a.empty ? [] : a.available === false ? null : take(a);
   if (list) Object.assign(to, { list, total: Number(a.total) || list.length });
-  else if (a.empty === true) to.empty = true;
   else {
     to.err = a.reason || "The copy did not answer";
     /* the reason may name a setting: it is for the console, the page says only that nothing answered */
@@ -74,8 +74,16 @@ async function load<T>(
   }
   return true;
 }
+/** no CRM is connected: there is no request to look for */
+export const noCrm = () => real() && notReady("crm");
+/** why there is no request to list, when the CRM or its copy is the reason */
+export const noRequests = () =>
+  real() && (noCrm() || (!requests.q && !requests.list.length && requests.done && !requests.busy && !requests.err))
+    ? requestsWait("#view .nn", () => Promise.all([loadRequests(), loadClients()]), draw)
+    : null;
 /** the open requests that are no need yet, twenty at a time */
 export async function loadRequests(more = false) {
+  requestsRead();
   const X = O01X,
     held = heldIds(X);
   const got = await load<Row>(
@@ -304,25 +312,21 @@ export const READY = [
   {
     id: "t1",
     title: "Contract Manager, infrastructure",
-    used: 6,
     text: "Contract Manager for infrastructure projects in Belgium. Master in engineering or law. At least 5 years in contract management and claim management on rail or energy works. French and Dutch. Knows FIDIC."
   },
   {
     id: "t2",
     title: "Claim Manager, energy",
-    used: 3,
     text: "Claim Manager for energy grid projects. At least 8 years in claim management with contractors. Master degree. Dutch and English. Brussels or Antwerp."
   },
   {
     id: "t3",
     title: "Bid Manager",
-    used: 4,
     text: "Bid Manager for civil works. Five years or more in tenders and public procurement. French and Dutch. Based in Belgium."
   },
   {
     id: "t4",
     title: "Project Controller",
-    used: 2,
     text: "Project Controller for construction projects in Ghent. At least 3 years of cost control and planning with Primavera. Bachelor or Master. Dutch and English."
   }
 ];

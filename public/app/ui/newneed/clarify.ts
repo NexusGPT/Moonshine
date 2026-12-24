@@ -1,6 +1,7 @@
 /* The card "What matters for this hire?": how each line is assessed, by a must-have, by a weight, or by a question kept for the first call.
    With no live reader it offers short excerpts of the text word for word; nothing enters the assessment until the person decides. */
 import type { NewNeedCriterion, NewNeedFollowUp } from "../../../../src/screen-types-answers.ts";
+import { notReady } from "../not-connected.ts";
 import type { State } from "./types.ts";
 
 export const CHOICES = [
@@ -13,7 +14,10 @@ export const CHOICES = [
 /** a line of the text the person has not decided on yet */
 type Excerpt = { name: string; suggestion: true };
 export type Line = NewNeedCriterion | Excerpt;
-type Assessed = Pick<State, "jd" | "ai" | "aiSample" | "ac" | "calls" | "w" | "pick" | "undo" | "dtouch" | "wby">;
+type Assessed = Pick<
+  State,
+  "jd" | "ai" | "autoRead" | "aiSample" | "ac" | "calls" | "w" | "pick" | "undo" | "dtouch" | "wby"
+>;
 
 const key = (text: string) => text.trim().toLowerCase();
 const tier = (c: NewNeedCriterion) => (c.must ? "must" : c.priority || "scored");
@@ -37,10 +41,12 @@ function excerpts(text: string) {
     )
   ].slice(0, 6);
 }
+/** no AI reads the text, or one was connected over the page and was not asked to yet: the excerpts stay */
+const unread = (s: Assessed) => notReady("ai-steps") || (!s.ai && s.autoRead === s.jd);
 export function rows(s: Assessed): Line[] {
   const list: Line[] = [...s.ac, ...s.calls],
     names = new Set(list.map(c => key(c.name)));
-  if ((s.aiSample && s.ai === "ok") || s.ai === "fail")
+  if ((s.aiSample && s.ai === "ok") || s.ai === "fail" || unread(s))
     for (const name of excerpts(s.jd))
       if (!names.has(key(name))) {
         list.push({ name, suggestion: true });

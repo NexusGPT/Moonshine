@@ -1,0 +1,260 @@
+/* How the copy of a CRM is drawn, started and followed (public/app/ui/crm-copy-state.ts), on a fake server and a fake clock.
+   Invented figures. Run: node --test public/app/ui/crm-copy-state.test.ts */
+import assert from "node:assert/strict";
+import { mock, test, type TestContext } from "node:test";
+import { JSDOM } from "jsdom";
+import type { CopyState } from "../../../src/contracts/setup.ts";
+import { copyFollower, copySaid, copySince, copyView, keepRefusedStart } from "./crm-copy-state.ts";
+
+const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
+const seen = (copy: CopyState | "unread" | null) => {
+  const v = copyView(copy, "The app");
+  return [v.icon, v.tone, v.words, v.act, v.main];
+};
+const does = { start() {}, again() {} };
+
+test("each state of a copy has its icon, its tone, its words and the one thing to do", () => {
+  assert.deepEqual(seen(copyIs("none")), ["database", "", "", "copy", true]);
+  assert.deepEqual(seen(copyIs("copying", 1240)), ["loader", "", "1,240 people", "copy", false]);
+  assert.deepEqual(seen(copyIs("copying", 1)), ["loader", "", "1 person", "copy", false]);
+  assert.deepEqual(seen(copyIs("whole", 1240)), ["check", "good", "Copied", "copy", false]);
+  assert.deepEqual(seen(copyIs("whole", 0)), seen(copyIs("whole", 1240)), "a CRM with nobody in it was copied whole");
+  assert.deepEqual(seen(copyIs("partial", 900)), ["circle-alert", "warn", "Copied in part", "copy", true]);
+  assert.deepEqual(seen(copyIs("stopped", 900)), ["circle-alert", "warn", "The copy stopped.", "copy", true]);
+  assert.deepEqual(seen(copyIs("refused", 900)), ["key-round", "bad", "Key refused", "reconnect", true]);
+  assert.deepEqual(seen("unread"), ["cloud-off", "warn", "The app did not answer.", "read", true]);
+  assert.deepEqual(seen(null), ["database", "", "", null, false], "nothing known yet");
+});
+
+test("what an icon says to the eye is there in words, a running copy's button waits, and only an administrator reconnects", () => {
+  const said = (copy: CopyState, admin = true) => copySaid(copyView(copy, "The app"), admin, does);
+  assert.equal(said(copyIs("none")).words, "Nothing copied yet");
+  assert.equal(said(copyIs("copying", 2)).words, "Copying 2 people");
+  assert.equal(
+    said(copyIs("copying")).words,
+    "Copying",
+    "nobody read yet: no figure that would be wrong a moment later"
+  );
+  assert.equal(said(copyIs("copying", 2)).act?.busy, true);
+  assert.equal(said(copyIs("whole", 2)).words, "Copied");
+  assert.equal(said(copyIs("refused")).act?.connect, "crm");
+  assert.equal(said(copyIs("refused"), false).act, undefined);
+});
+
+const tick = () => new Promise(r => setImmediate(r));
+const answer = (state: string, people = 0, more = {}) => ({
+  available: true,
+  copy: { state, people, at: null },
+  ...more
+});
+function followed(t: TestContext, { started = { started: true } }: { started?: object | null } = {}) {
+  const dom = new JSDOM(`<!doctype html><body></body>`, { url: "http://localhost/" });
+  const names = { document: dom.window.document, sessionStorage: dom.window.sessionStorage };
+  const before = Object.keys(names).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
+  for (const [k, value] of Object.entries(names))
+    Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const asked: string[] = [];
+  const at: { here: boolean; answer: object | null; redraws: number } = {
+    here: true,
+    answer: answer("copying", 3),
+    redraws: 0
+  };
+  const fetchMock = mock.method(globalThis, "fetch", async (url: string, init?: { method?: string }) => {
+    asked.push(`${init?.method ?? "GET"} ${url}`);
+    const said = init?.method ? started : at.answer;
+    if (!said) throw new TypeError("no answer");
+    return Response.json(said);
+  });
+  t.after(() => {
+    mock.timers.reset();
+    fetchMock.mock.restore();
+    for (const [k, was] of before)
+      if (was) Object.defineProperty(globalThis, k, was);
+      else Reflect.deleteProperty(globalThis, k);
+  });
+  const copy = copyFollower({ redraw: () => at.redraws++, here: () => at.here });
+  const pass = async (ms: number) => {
+    for (let s = 0; s < Math.max(1, ms / 1000); s++) {
+      mock.timers.tick(Math.min(ms, 1000));
+      for (let i = 0; i < 4; i++) await tick();
+    }
+  };
+  const now = () => {
+    const c = copy.now();
+    return c && c !== "unread" ? [c.state, c.people] : c;
+  };
+  const told = (role: string) => {
+    const all = [...dom.window.document.querySelectorAll(`[role="${role}"]`)];
+    assert.ok(all.length <= 1, "one place says it");
+    return all[0]?.textContent ?? "";
+  };
+  return { copy, asked, at, pass, now, told, document: dom.window.document };
+}
+
+test("a page that is drawn again and again follows a copy once, each second, until it ends", async t => {
+  const f = followed(t);
+  f.copy.follow();
+  f.copy.follow();
+  await f.pass(0);
+  assert.equal(f.asked.length, 1);
+  assert.deepEqual(f.now(), ["copying", 3]);
+  await f.pass(1000);
+  f.at.answer = answer("whole", 9);
+  await f.pass(1000);
+  assert.equal(f.asked.length, 3);
+  assert.deepEqual(f.now(), ["whole", 9]);
+  f.copy.follow();
+  await f.pass(60_000);
+  assert.equal(f.asked.length, 3, "an ended copy is not asked about again");
+});
+
+test("nothing is asked once the screen was left, and the copy is followed again when it is opened", async t => {
+  const f = followed(t);
+  f.copy.follow();
+  await f.pass(0);
+  f.copy.leave();
+  await f.pass(60_000);
+  assert.equal(f.asked.length, 1);
+  f.copy.follow();
+  await f.pass(0);
+  assert.equal(f.asked.length, 2);
+  f.at.here = false;
+  await f.pass(60_000);
+  assert.equal(f.asked.length, 2, "a page that is gone stops by itself");
+});
+
+test("progress that cannot be read: the figure goes, the spinner stays for 30 seconds, then the app did not answer", async t => {
+  const f = followed(t);
+  f.copy.follow();
+  await f.pass(0);
+  f.at.answer = null;
+  await f.pass(1000);
+  assert.deepEqual(f.now(), ["copying", 0]);
+  await f.pass(28_000);
+  assert.deepEqual(f.now(), ["copying", 0], "29 seconds");
+  await f.pass(2000);
+  assert.equal(f.now(), "unread", "31 seconds");
+  assert.equal(f.told("alert"), "The app did not answer.");
+  const asked = f.asked.length;
+  await f.pass(10_000);
+  assert.equal(f.asked.length, asked, "it waits for Try again");
+  f.at.answer = answer("copying", 40);
+  f.copy.again();
+  assert.deepEqual([f.told("status"), f.told("alert")], ["Copying", ""]);
+  assert.deepEqual(f.now(), ["copying", 0]);
+  await f.pass(0);
+  assert.deepEqual(f.now(), ["copying", 40]);
+  assert.ok(
+    f.asked.every(a => a === "GET /api/v3/crm-sync"),
+    "the progress is read, the key is not tested"
+  );
+});
+
+test("a server that takes the question and never answers counts as no answer too", async t => {
+  const f = followed(t);
+  mock.method(globalThis, "fetch", () => new Promise(() => {}));
+  f.copy.follow();
+  await f.pass(29_000);
+  assert.notEqual(f.now(), "unread");
+  await f.pass(2000);
+  assert.equal(f.now(), "unread");
+});
+
+test("an answer that is not one says nothing: no check over it", async t => {
+  const f = followed(t);
+  for (const odd of [{ available: true }, answer("finished", 3), { available: true, copy: { state: "whole" } }, []]) {
+    f.at.answer = odd;
+    f.copy.leave();
+    f.copy.follow();
+    await f.pass(0);
+    assert.deepEqual(f.now(), ["copying", 0], JSON.stringify(odd));
+  }
+  f.at.answer = { available: false, reason: "no CRM is connected" };
+  await f.pass(1000);
+  assert.equal(f.now(), null);
+});
+
+test("the start and the end are said once to a screen reader, the figures never; a failure is one alert", async t => {
+  const f = followed(t);
+  await f.copy.start();
+  assert.deepEqual(f.asked.slice(0, 1), ["POST /api/v3/crm-sync/start"]);
+  assert.deepEqual([f.told("status"), f.told("alert")], ["Copying", ""]);
+  await f.pass(3000);
+  assert.equal(f.told("status"), "Copying");
+  f.at.answer = answer("whole", 1240);
+  await f.pass(1000);
+  assert.deepEqual([f.told("status"), f.told("alert")], ["Copied: 1,240 people", ""]);
+  f.at.answer = answer("copying", 2);
+  await f.copy.start();
+  await f.pass(0);
+  f.at.answer = answer("partial", 2);
+  await f.pass(1000);
+  assert.deepEqual([f.told("status"), f.told("alert")], ["", "Copied in part"]);
+});
+
+test("a copy that ended before the screen was opened is drawn, not announced", async t => {
+  const f = followed(t);
+  f.at.answer = answer("stopped", 12);
+  f.copy.follow();
+  await f.pass(0);
+  assert.deepEqual([f.now(), f.told("alert")], [["stopped", 12], ""]);
+});
+
+test("a start that was refused, or that nobody answered, reads as a copy that stopped, also after the page was read again", async t => {
+  for (const started of [{ started: false, reason: "not-connected" }, { available: false }, null]) {
+    const f = followed(t, { started });
+    f.at.answer = answer("whole", 7);
+    await f.copy.start();
+    assert.deepEqual([f.now(), f.told("alert")], [["stopped", 0], "The copy stopped."]);
+    keepRefusedStart();
+    assert.equal(sessionStorage.length, 1);
+    f.copy.leave();
+    f.copy.follow();
+    assert.equal(sessionStorage.length, 0, "kept for the next page, once");
+    await f.pass(0);
+    assert.deepEqual(f.now(), ["stopped", 7], "the last copy does not take its place");
+    mock.timers.reset();
+    mock.restoreAll();
+  }
+});
+
+test("a copy that runs already is followed, and a start that works makes an earlier refusal old", async t => {
+  const f = followed(t, { started: { started: false, reason: "already-running" } });
+  await f.copy.start();
+  await f.pass(0);
+  assert.deepEqual(f.now(), ["copying", 3]);
+  f.at.answer = answer("whole", 9);
+  await f.pass(1000);
+  assert.deepEqual(f.now(), ["whole", 9]);
+});
+
+test("what the last copy read of each list is kept for the History, once it ended", async t => {
+  const f = followed(t);
+  f.copy.follow();
+  await f.pass(0);
+  assert.equal(f.copy.last(), null);
+  f.at.answer = {
+    available: true,
+    copy: { state: "partial", people: 3, at: "2026-12-24T10:00:00Z" },
+    last: { progress: { objects: { people: { read: 3, written: 2, failed: 1 }, clients: { read: 1240 }, odd: "x" } } }
+  };
+  await f.pass(1000);
+  assert.deepEqual(f.copy.last(), {
+    at: "2026-12-24T10:00:00Z",
+    how: "copied in part",
+    lists: "People: 3 read, 2 written, 1 failed. Clients: 1,240 read, 0 written, 0 failed."
+  });
+});
+
+test("a key tested since the copy was refused is not refused any more; one never tested, or tested before, is", () => {
+  const refused: CopyState = { ...copyIs("refused"), at: "2026-12-24T10:00:00Z" };
+  const after = (testedAt: string | null) => {
+    const c = copySince(refused, testedAt);
+    return c && c !== "unread" && c.state;
+  };
+  assert.equal(after("2026-12-24T11:00:00Z"), "stopped");
+  assert.equal(after("2026-12-24T09:00:00Z"), "refused");
+  assert.equal(after(null), "refused");
+  assert.equal(copySince("unread", "2026-12-24T11:00:00Z"), "unread");
+});

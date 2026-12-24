@@ -8,6 +8,7 @@ import type {
   ReadNeedCriterion
 } from "../../../../src/screen-types-answers.ts";
 import { APP } from "../../_kit/app.ts";
+import { notReady } from "../not-connected.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
@@ -63,6 +64,8 @@ export const changed = () => !!S.jd.trim() && S.srchFor != null && S.srchFor.tri
 /** the reading that starts by itself on the step Criteria: the first of a text, or again when nothing of the last one was touched */
 export function readAlone() {
   if (!alone() || S.reading || S.writing || !S.jd.trim() || S.autoRead === S.jd) return;
+  /* an AI connected over this step reads the text when it is asked to, not by itself */
+  if (notReady("ai-steps")) return void set({ autoRead: S.jd });
   const untouched = !S.dtouch && S.ac.every(c => c.drafted);
   if ((!S.srch && !S.snull) || (changed() && untouched)) {
     S.autoRead = S.jd;
@@ -144,7 +147,7 @@ function takeReading(r: ReadNeedAnswer, over: boolean) {
 }
 /** reads the job description. `over` puts its search in the place of one changed by hand. */
 export async function read(over = false) {
-  if (S.reading || S.writing) return;
+  if (S.reading || S.writing || notReady("ai-steps")) return;
   const text = S.jd;
   if (!text.trim()) return APP.toast("Paste the job description first");
   const same = asked(),

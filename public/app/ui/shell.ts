@@ -13,6 +13,7 @@ import { APPBRAND, APPWORDS } from "./words.ts";
 import { APPMARK } from "../_kit/brand.ts";
 import { O01LOGO, O01ME } from "./data.ts";
 import { O01NEED, O01NEEDCLOSE } from "./screen-need.ts";
+import { DEMO_URL } from "./demo.ts";
 import { needNext } from "./searches/schedule.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { repliesByNeed } from "./replies-waiting.ts";
@@ -45,7 +46,6 @@ export function start() {
       nav = one(document, ".side .nav");
     if (!K || !nav || !shared.O01) return;
     const X = shared.O01(K),
-      n = X.open,
       SC: { [id: string]: Screen } = shared.SCREENS || {};
     const it = ([go, label, icon, cnt, cls]: [string, string, string, (string | number)?, string?]) =>
       `<a class="ni ${cls || ""}" data-go="${go}" data-tip-r="${label}">${K.ic(icon)}<span class="t">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</a>`;
@@ -105,7 +105,7 @@ export function start() {
         if (
           e.key !== "Escape" ||
           (e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) ||
-          one(document, "#cmd.open,#help.open,#pop.on")
+          one(document, "#cmd.open,#help.open,#pop.on,[data-ck-veil]")
         )
           return;
         const id = (((one(document, "#view .scr") || {}).className || "").match(/v-(\S+)/) || [])[1],
@@ -339,7 +339,7 @@ export function start() {
         if (!c) return;
         K.popUp(
           c,
-          `<div class="me-menu" role="menu" aria-label="Account">${head()}<button type="button" class="po" role="menuitem" data-me-out>${K.ic("log-out")}<span>Sign out</span></button></div>`,
+          `<div class="me-menu" role="menu" aria-label="Account">${head()}<a class="po" role="menuitem" href="${DEMO_URL}" data-me-demo>${K.ic("flask-conical")}<span>Explore the demo</span></a><button type="button" class="po" role="menuitem" data-me-out>${K.ic("log-out")}<span>Sign out</span></button></div>`,
           "me"
         );
         c.setAttribute("aria-expanded", "true");

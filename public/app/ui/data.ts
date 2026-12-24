@@ -31,7 +31,9 @@ import { O01SEQSAMPLE } from "./screen-sequences.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
-import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.ts";
+import { NOAI, UNREAD, mustRank, noScore, profileReader, verdictOf } from "./verdicts.ts";
+import { nothingConnected, notReady } from "./not-connected.ts";
+import { emptyFields } from "./search-fields.ts";
 import { qsa } from "./dom.ts";
 
 export type ModeAnswer = { mode: string; available: boolean; reason: string | null; unread?: boolean; part?: string };
@@ -140,6 +142,9 @@ export let O01NEEDSHUT: NeedShut;
 export let O01SAMPLEN: SampleNeeds;
 export let O01SNAME: (s: { name?: unknown } | string | null | undefined) => unknown;
 export let O01X: Needs;
+
+/** Nobody is read: no AI is connected, or it is the sample agency's. Asked at each use, as one may be connected over the screen. */
+export const noAi = () => notReady("ai-steps") || APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
 
 /** One of the page's built-in sample people: not the seeded sample agency's (a roster id), nor one found by a search. */
 export function builtInSample(p: { id?: string | number; xf?: unknown; roster?: unknown }) {
@@ -1147,10 +1152,8 @@ export function start() {
         opt: ["The firm's rules"]
       }
     ];
-    const G0 =
-      JSON.stringify(
-        groups
-      ); /* need-search-own r12: the fields as written above, before a person changed any (a seed need's own copy starts from them) */
+    /* the fields as written above, before a person changed any: a seed need's own copy starts from them */
+    const G0 = JSON.stringify(groups);
     /*
      A scored criterion has a definition and a weight; points = weight x what the AI found (0 to 10, READ below) / 10; the score of a
      person is the sum, 0 to 100. */
@@ -1269,7 +1272,6 @@ export function start() {
      holds, only who is in the need, or whom a screen names (X.judge). A screen learns of a new reading by "app:readings" ({ id }). */
     const needKey = (n: Need) => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
-    const noAi = APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
     const verdict = (p: Person, c: Criterion) => {
       const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
       return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);
@@ -1283,7 +1285,7 @@ export function start() {
       }
     });
     const readPeople = (ps: Person[], n = openNeed()) =>
-      ST.off || noAi || n !== openNeed() || !O01X?.critOK?.(n)
+      ST.off || noAi() || n !== openNeed() || !O01X?.critOK?.(n)
         ? Promise.resolve()
         : reader(
             ps.filter(p => p?.id && crit.some(c => !verdict(p, c))),
@@ -1310,7 +1312,7 @@ export function start() {
           v: 0,
           sure: 0,
           status: "not_stated",
-          ev: noAi ? "Not read: connect an AI on Connections." : "Not read yet: the AI reads each person of the need.",
+          ev: noAi() ? "" : "Not read yet: the AI reads each person of the need.",
           computed: true,
           pending: true
         };
@@ -1548,7 +1550,7 @@ export function start() {
       tasks: hideTasks(keep("tasks", tasks)),
       searches: hideSearches(keep("searches", searches)),
       crm: Object.assign(hideCrm(keep("crm", crm)), crmApi),
-      groups: keep("groups", groups),
+      groups: keep("groups", REAL ? emptyFields(groups) : groups),
       sum,
       spec: SPEC,
       save: k => {
@@ -1702,6 +1704,7 @@ export function start() {
        X.confirmSearch(s, n)  the member confirms them now; saved with the searches
        X.scoreOf(p, n)        the score of a person in a need, or null while the criteria of the need are not confirmed
        X.ringOf(p, size, n)   the score ring, or the quiet place holder X.noScore(size)
+       X.scoreLine(people)    "No AI connected", once at the head of a list where some have no score; null when an AI is there
        X.critLine(n)          one line that leads to the Criteria page, or "" when the criteria are confirmed
        X.okDate(ok)           "1 December" */
     const SEEDN = REAL ? 0 : K.NEEDS().length,
@@ -1734,26 +1737,22 @@ export function start() {
     };
     const okDate = (ok: Confirmation | null) =>
       ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
-    const noScore = (
-      s = 34,
-      why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
-    ) =>
-      `<span data-noscore data-tip="${why}" style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;color:var(--sub);font-weight:500">–</span>`;
+    Object.defineProperty(X, "noAi", { get: noAi });
     Object.assign(X, {
-      noAi,
       critOK,
       confirmCrit,
       searchOK,
       confirmSearch,
       okDate,
-      noScore,
+      noScore: (s?: number, why?: string) => noScore(s, notReady("ai-steps") ? "" : why),
+      scoreLine: (ps: Person[]) => (ps.some(p => X.scoreOf(p) == null) ? nothingConnected("ai-steps") : null),
       scoreOf: (p: Person, n: Need | undefined) => {
         if (!critOK(n)) return null;
         if (p.score == null) askFor(p);
         return p.score;
       },
       ringOf: (p: Person, s: number | undefined, n: Need | undefined) =>
-        !critOK(n) ? noScore(s) : X.scoreOf(p, n) == null ? noScore(s, noAi ? NOAI : UNREAD) : K.ring(p, s),
+        X.scoreOf(p, n) == null ? X.noScore(s, critOK(n) ? (noAi() ? NOAI : UNREAD) : undefined) : K.ring(p, s),
       critLine: (n: Need | undefined) =>
         critOK(n)
           ? ""

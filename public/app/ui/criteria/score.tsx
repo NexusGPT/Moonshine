@@ -4,6 +4,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import type { App, Criterion, Needs } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
+import { SaidLine } from "../missing.tsx";
 import { saidOf } from "../verdicts.ts";
 import { example, step } from "./state.ts";
 import { share, total } from "./weights.ts";
@@ -66,6 +67,7 @@ export function HowScored({ K, X }: { K: App; X: Needs }) {
       >
         How a score is computed
       </Title>
+      <SaidLine said={X.scoreLine([p])} />
       <div className="cr-who">
         <Html html={K.av(p, 34)} />
         <span>

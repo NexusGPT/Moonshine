@@ -8,7 +8,9 @@ import { Manual } from "./manual.tsx";
 import { keepPreset, manualCount } from "./manual.ts";
 import { canRun, run } from "./run.ts";
 import { Similar, SimilarFoot } from "./similar.tsx";
-import { COUNT, WAYS, data, fmt, srcLabel, srcShare, way } from "./state.ts";
+import { SaidLine } from "../missing.tsx";
+import { missing } from "../search-asked.ts";
+import { COUNT, WAYS, asked, data, fmt, sources, srcLabel, srcShare, way } from "./state.ts";
 import { BooleanText, JobDescription } from "./texts.tsx";
 import { closeWay } from "./visit.ts";
 import "./search.css";
@@ -35,6 +37,8 @@ export function WayWindow({ K, state }: { K: App; state: string }) {
         <>
           {id === "similar" ? (
             <SimilarFoot K={K} />
+          ) : !asked() ? (
+            <SaidLine said={missing(sources())} />
           ) : (
             <small>
               {X.real ? (
@@ -64,7 +68,7 @@ export function WayWindow({ K, state }: { K: App; state: string }) {
               variant="primary"
               label={id === "similar" ? "Use this search" : "Run search"}
               icon={<Icon name="play" />}
-              isDisabled={!canRun(K, state)}
+              isDisabled={!canRun(K, state) || (id !== "similar" && !asked())}
               data-tip="⌘↵"
               data-s-run=""
               onClick={() => run(K)}

@@ -7,12 +7,13 @@ import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import type { App, Needs, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
+import { SaidLine } from "../missing.tsx";
 import { many } from "../need/parts.tsx";
 import { O01NEEDPPL } from "../screen-need.ts";
 import { O01SRGO } from "../screen-searches.ts";
 import { shared } from "../shared.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
-import { SAMPLE, N } from "./counts.ts";
+import { SAMPLE, N, noSource } from "./counts.ts";
 import type { StepOf } from "./newneed.tsx";
 import { Line } from "./parts.tsx";
 import { made, ranOn } from "./run.ts";
@@ -46,6 +47,7 @@ function Found({ K, X, people }: StepOf & { people: Person[] }) {
   return (
     <>
       <small>Found so far, best score first</small>
+      <SaidLine said={X.scoreLine(people)} />
       <List>
         {people.map(p => (
           <ListItem
@@ -82,7 +84,8 @@ function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
     failed = !!run && !run.busy && !!run.err && !run.source,
     running = run ? !failed : people.length > 0,
     sources = [...S.src].map(s => (s === "CRM" ? "the CRM" : APPSERVICE.search)).join(" and "),
-    waits = !run && !people.length;
+    waits = !run && !people.length,
+    none = noSource();
   return (
     <section {...(run ? { "data-s-frun": "" } : {})}>
       <Title
@@ -96,7 +99,7 @@ function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
           )
         }
         end={
-          (waits || failed) && S.first === "now" && S.madeAt != null ? (
+          (waits || failed) && !none && S.first === "now" && S.madeAt != null ? (
             <Button
               size="sm"
               variant="secondary"
@@ -126,9 +129,10 @@ function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
       ) : waits ? (
         <Line icon="search">
           The search has not run on this need yet. Its people show here, and under People on the need, once it runs
-          {S.first === "now" ? "" : " tomorrow at 07:00"}. It looks in {sources}.
+          {S.first === "now" || none ? "" : " tomorrow at 07:00"}.{none ? "" : ` It looks in ${sources}.`}
         </Line>
       ) : null}
+      {waits ? <SaidLine said={none} /> : null}
       {run && S.src.has("CRM") ? (
         <Line icon="database">
           The CRM is read from its copy in {APPBRAND.name}:{" "}

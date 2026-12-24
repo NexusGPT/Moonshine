@@ -4,6 +4,7 @@ import type { App, Need, Needs, Person, Search, ServicePerson } from "../../../.
 import type { RunAnswer } from "../../../../src/screen-types-answers.ts";
 import { APP } from "../../_kit/app.ts";
 import { O01X } from "../data.ts";
+import { notReady } from "../not-connected.ts";
 import { O01NEEDADD } from "../screen-searches.ts";
 import { AppStore } from "../store.ts";
 import { APPSERVICE } from "../words.ts";
@@ -51,7 +52,7 @@ export async function firstRun(K: App, n: Need) {
   const X = O01X,
     at = S.madeAt,
     s = made(X);
-  if (!real() || at == null || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
+  if (!real() || at == null || !s || S.first !== "now" || !S.src.has("LinkedIn") || notReady("people-search")) return;
   const same = asked(),
     { criteria } = bodyOf(S.srch ? askedFields(S.srch).fields : {}, at, S.place || "");
   S.frun = { busy: true, source: "", found: 0, err: null };

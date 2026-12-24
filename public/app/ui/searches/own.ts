@@ -4,6 +4,7 @@ import type { App, CrmLine, Need, Person, Search, SearchRec } from "../../../../
 import { again, clock, data, shown, str } from "./base.ts";
 import { put } from "./keep.ts";
 import { peopleOf, readAll } from "./crm.ts";
+import { endState } from "./run.ts";
 
 type MatchLine = CrmLine & { rank?: number; hasCv?: boolean; reasons?: string[] };
 type MatchAnswer = {
@@ -132,7 +133,8 @@ export async function runBest(K: App, S: SearchRec, more = false) {
   S.found = S.people.length;
   S.pool = S.btotal;
   ASKED.delete(S.at);
-  put(K, S, ["omode", "ocv", "omatch", "oidx", "blines", "btotal", "bpage", "last", "found"]);
+  endState(S, "done");
+  put(K, S, ["omode", "ocv", "omatch", "oidx", "blines", "btotal", "bpage", "last", "found", "state"]);
   readAll(K, S);
   draw();
 }

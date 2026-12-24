@@ -201,6 +201,12 @@ export async function readCopied(K: App) {
   K.redraw();
 }
 
+/** A copy ended: what was counted is not true any more. */
+export function recount(K: App) {
+  copied.asked = false;
+  if (document.querySelector("[data-o01hf]")) void readCopied(K);
+}
+
 export const review = (n: Need) => O01NEED.review(n);
 
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */

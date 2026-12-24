@@ -1,6 +1,7 @@
 /* Helper of the pipeline routes (not loaded by the router: leading "_"): one action route.
    The caller (requireRole member), the input parsed with the contract (strict), the use case, then AFTER the
    write: one `pipeline-entry.moved` per stage change and one `record.changed`, to each person to tell.
+   Without a real CRM the port is the sample one: every action is refused unless the installation has the sample agency.
    A refusal answers its contract status with { ok: false, action, error }. */
 
 import type { Ctx, ErrorCode } from "../../router.ts";
@@ -20,7 +21,8 @@ import { publish } from "../../stream/index.ts";
 import { ACTIONS, ERROR_STATUS, parseActionInput, actionResultSchema } from "../../../../src/contracts/index.ts";
 import { actionApiFor } from "../../../../src/contracts/screens.ts";
 import { ActionRefusal } from "../../usecases/dashboard/action-error.ts";
-import { createCrmPort } from "../../../../src/contracts/crm-connector.ts";
+import { createCrmPort, crmMode } from "../../../../src/contracts/crm-connector.ts";
+import { sampleChosen } from "../../usecases/setup/start.ts";
 import { faultOf } from "../../db/database.ts";
 import { nowIso } from "./_screen.ts";
 
@@ -59,6 +61,8 @@ export function actionRoute<N extends ActionNameKey>(
         const field = issue.path.length ? String(issue.path[0]) : null;
         return failWith(ctx, action, "invalid", `${issue.path.join(".") || "input"}: ${issue.message}`, field);
       }
+      if (crmMode() !== "real" && !(await sampleChosen(ctx.db)))
+        return failWith(ctx, action, "refused", "No CRM is connected", null);
       const at = nowIso();
       let out;
       try {

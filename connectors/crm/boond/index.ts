@@ -7,14 +7,16 @@
      CRM_RELAY_API_KEY (or the file CRM_RELAY_KEY_FILE), CRM_RELAY_BASE_URL   the Nexus key and address, read at call
                                       time (lib/nexus/tool-client.ts); a key typed on Connections wins
      CRM_WRITES                       "1" turns the connector's writes on; off by default (lib/connector/guard.ts)
-   With both ids set the connector calls the tool ("live"). Without them it answers its hand-written recorded replies
-   (lib/connector/recorded/, invented data) and connect.test answers failed, naming the missing variables ("recorded").
+   With both ids set the connector calls the tool ("live"). Without them, loaded alone, it answers its hand-written
+   recorded replies (lib/connector/recorded/, invented data) and connect.test answers failed, naming the missing variables
+   ("recorded"). connect.needsKey says that it waits while an id or the key is missing: a running server refuses it then,
+   so no invented person is shown as the agency's own.
    Every call goes through the writes switch: a read passes, a change of the CRM only with the switch on, a send never.
    The product's name stays in this folder: the label says "CRM". */
 
 import type { Signal } from "./lib/connector/reads.ts";
 import { crmExecuteFromEnv } from "./lib/nexus/crm-wiring.ts";
-import { FIRM_KEY_VAR } from "../../_lib/nexus-client/config.ts";
+import { FIRM_KEY_VAR, firmKey } from "../../_lib/nexus-client/config.ts";
 import { callCrm } from "./lib/call.ts";
 import { isRecord } from "../../_lib/outside.ts";
 import { codeOf } from "../../../server/connectors/errors.ts";
@@ -51,7 +53,8 @@ export default function create({
   now?: () => Date;
 } = {}) {
   const writes = writesOn(env);
-  const toolFor = (key: string | null) => crmExecuteFromEnv(key ? { ...env, [FIRM_KEY_VAR]: key } : env);
+  const envWith = (key: string | null) => (key ? { ...env, [FIRM_KEY_VAR]: key } : env);
+  const toolFor = (key: string | null) => crmExecuteFromEnv(envWith(key));
   const { missing, execute: liveExecute } = toolFor(kept);
   const mode = missing.length ? "recorded" : "live";
   const execute = guardExecute(mode === "live" ? liveExecute : recordedExecute, { writes });
@@ -59,6 +62,15 @@ export default function create({
   const deps = (run = execute) => {
     const signal: Signal = {};
     return { execute: noting(run, signal), now, signal };
+  };
+
+  /** Whether a Nexus key can be read now, where a call reads it: typed, in the environment or in its file. */
+  const hasKey = () => {
+    try {
+      return firmKey(envWith(kept)) !== "";
+    } catch {
+      return false;
+    }
   };
 
   async function test({ key }: { key?: string } = {}) {
@@ -96,7 +108,7 @@ export default function create({
     writes,
     execute,
     copy: { lists: LIST_CALLS, details: DETAIL_CALLS },
-    connect: { test },
+    connect: { needsKey: async () => missing.length > 0 || !hasKey(), test },
     listNeeds: (input: Parameters<typeof listNeeds>[1]) => {
       const d = deps();
       return listNeeds(d, input);

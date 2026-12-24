@@ -14,6 +14,8 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { SaidLine } from "../missing.tsx";
+import { unread } from "../search-asked.ts";
 import { AppStore } from "../store.ts";
 import { Pill } from "../table/cells.tsx";
 import { APPBRAND } from "../words.ts";
@@ -110,17 +112,21 @@ function Paste({ K }: { K: App }) {
       />
       {ai && !ai.off && !ai.wait && ai.sample ? <Html html={AiSampleLine.html(true)} /> : null}
       <Finds list={DET.map(([label, icon]) => ({ label, icon, found: !!ai?.found.includes(label) }))} />
-      <small data-s-ainote={ai?.off ? "" : undefined}>
-        {ai?.off
-          ? "AI not reached: sample shown"
-          : ai?.wait
+      {ai?.off ? (
+        <div data-s-ainote="">
+          <SaidLine said={unread()} />
+        </div>
+      ) : (
+        <small>
+          {ai?.wait
             ? `${APPBRAND.name} is reading the text`
             : ai?.local
               ? "Read on this computer. Paste or edit to ask the agent"
               : ai?.sample
                 ? "Sample reading"
                 : "Read by the agent of this search"}
-      </small>
+        </small>
+      )}
     </>
   );
 }
@@ -139,9 +145,7 @@ function Upload({ K }: { K: App }) {
         onClick={() =>
           X.real
             ? chosen.current?.click()
-            : K.toast(
-                "Sample: a PDF or Word file is read by the agent of this search once the file reader is connected"
-              )
+            : K.toast("A file is not read here yet. Add it with the paperclip of the search box, or paste its text.")
         }
       />
       <input

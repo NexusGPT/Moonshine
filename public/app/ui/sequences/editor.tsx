@@ -11,7 +11,9 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Window } from "../../_kit/react/window.tsx";
-import { AiSampleLine } from "../ai-sample-line.ts";
+import { noAiLine } from "../ai-draft.ts";
+import { SaidLine } from "../missing.tsx";
+import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPBRAND, APPSENDING, APPSERVICE } from "../words.ts";
@@ -312,7 +314,7 @@ export function Editor({ K, s }: Of) {
         ) : (
           <Message K={K} text={x.b} />
         )}
-        {ai?.sample ? <Html html={AiSampleLine.html(true)} /> : null}
+        {ai?.none ? <SaidLine said={noAiLine()} /> : null}
         <div className="o01sq-does">
           <Length K={K} s={s} text={x.b} max={c.max} />
           {ai?.note ? <small className="w">{ai.note}</small> : null}
@@ -368,8 +370,8 @@ export function Preview({ K, s }: Of) {
     x = s.steps[Q.step],
     c = SEQ.CH[x.ch],
     all = SEQ.readers(K, s),
-    at = Q.who % all.length,
-    p = all[at],
+    at = Q.who % Math.max(1, all.length),
+    p = all.at(at),
     v = SEQ.valuesFor(K, s, p),
     used = Object.keys(SEQ.VARS).filter(k => `${x.b}${x.subj || ""}`.includes(`{${k}}`)),
     missing = used.filter(k => !v[k]).length,
@@ -392,10 +394,15 @@ export function Preview({ K, s }: Of) {
             variant="secondary"
             label="Send a test to myself"
             icon={<Icon name="send" />}
+            {...held("messaging")}
             data-sq-test=""
             onClick={() => SEQ.test(K)}
           />
-          <small>{SEQ.dryRuns() ? "Every send is a dry run" : "The test is a dry run"}</small>
+          {notReady("messaging") ? (
+            <SaidLine said={nothingConnected("messaging")} />
+          ) : (
+            <small>{SEQ.dryRuns() ? "Every send is a dry run" : "The test is a dry run"}</small>
+          )}
           <span className="ms-end">
             <Button variant="secondary" label="Close" onClick={() => SEQ.back(K)} />
             <Button
@@ -410,17 +417,18 @@ export function Preview({ K, s }: Of) {
       }
     >
       <div className="o01sq-reader" data-sq-preview="">
-        <Html html={K.av(p, 30)} />
+        {p ? <Html html={K.av(p, 30)} /> : null}
         <span>
-          <b>{p.short}</b>
+          <b>{p ? p.short : "No one to preview it with yet"}</b>
           <small className="num">
-            {at + 1} of {all.length} people
+            {p ? `${at + 1} of ${all.length} people` : "Each person's own values stand here once you have people"}
           </small>
         </span>
         <IconButton
           size="sm"
           variant="secondary"
           label="Previous person"
+          isDisabled={all.length < 2}
           icon={<Icon name="chevron-left" />}
           data-sq-who="-1"
           onClick={() => SEQ.reader(K, -1)}
@@ -429,6 +437,7 @@ export function Preview({ K, s }: Of) {
           size="sm"
           variant="secondary"
           label="Next person"
+          isDisabled={all.length < 2}
           icon={<Icon name="chevron-right" />}
           data-sq-who="1"
           onClick={() => SEQ.reader(K, 1)}
@@ -444,22 +453,24 @@ export function Preview({ K, s }: Of) {
             ) : null}
             <Rich text={x.b} values={v} />
           </div>
-          <small className="o01sq-dry" data-sq-dry="">
-            {Q.tested || (
-              <>
-                <b>Not sent: dry run.</b> Would go from your {from} at{" "}
-                {Q.step ? APPSENDING.start : SEQ.clock(SEQ.goesFirst(s))}
-              </>
-            )}
-          </small>
+          {notReady("messaging") ? null : (
+            <small className="o01sq-dry" data-sq-dry="">
+              {Q.tested || (
+                <>
+                  <b>Not sent: dry run.</b> Would go from your {from} at{" "}
+                  {Q.step ? APPSENDING.start : SEQ.clock(SEQ.goesFirst(s))}
+                </>
+              )}
+            </small>
+          )}
         </section>
         <aside>
-          <Title>Filled for this person</Title>
+          <Title>{p ? "Filled for this person" : "Filled for each person"}</Title>
           <MetadataList label={{ position: "top" }}>
             {[
               ...used.map(k => (
                 <MetadataListItem key={k} label={`${SEQ.VARS[k]}, ${source(k)}`}>
-                  {v[k] || <b className="w">Not on the profile</b>}
+                  {v[k] || (p ? <b className="w">Not on the profile</b> : "From the profile")}
                 </MetadataListItem>
               )),
               <MetadataListItem key="length" label="Length">
@@ -468,7 +479,7 @@ export function Preview({ K, s }: Of) {
               </MetadataListItem>
             ]}
           </MetadataList>
-          {missing ? (
+          {!p ? null : missing ? (
             <small className="w">
               This person misses {missing} value{missing === 1 ? "" : "s"}. Edit the text, or {APPBRAND.name} skips the
               step for this person.

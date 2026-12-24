@@ -9,12 +9,13 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { COPYEMPTY } from "../crm-copy.ts";
+import { SaidLine } from "../missing.tsx";
 import { Logo } from "../need-parts.tsx";
 import {
   crmClients,
   find,
   loadRequests,
+  noRequests,
   pickRequest,
   pickSample,
   readRequest,
@@ -112,13 +113,14 @@ export function Requests({ K, X }: { K: App; X: Needs }) {
   const list = listed(X),
     picked = X.real ? S.reqObj?.id : S.req == null ? null : String(S.req),
     newest = list[0]?.at;
+  const wait = noRequests();
+  if (wait && !list.length) return <SaidLine said={wait} />;
   if (requests.err)
     return (
       <Line icon="cloud-off" act={<Again data-s-rtry="" onClick={() => loadRequests()} />} data-nn-bfail="">
         The CRM copy did not answer.
       </Line>
     );
-  if (X.real && requests.empty) return <Line icon="database">{COPYEMPTY}</Line>;
   if (X.real && !list.length && (!requests.done || requests.busy))
     return <Loading label="Reading the open requests of the copy" />;
   if (!list.length)

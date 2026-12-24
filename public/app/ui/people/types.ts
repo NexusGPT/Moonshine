@@ -50,6 +50,8 @@ export type CopyAnswer = {
   available?: boolean;
   reason?: string;
   stale?: boolean;
+  /** the CRM was never copied */
+  empty?: boolean;
   total: number;
   tookMs?: number;
   people: CrmLine[];
@@ -76,7 +78,6 @@ export type CopyQuestion = {
 };
 export type CopyCount = { read: number; total: number; written: number };
 export type CopyRun = {
-  heartbeatAt?: string;
   progress?: { objects?: { candidate?: CopyCount; resource?: CopyCount }; speed?: { projectedEnd?: string } };
 };
 /** the status of the copy of the CRM */
@@ -84,8 +85,6 @@ export type CopyStatus = {
   available?: boolean;
   reason?: string;
   run?: CopyRun | null;
-  /** a run that stopped answering */
-  staleRun?: CopyRun | null;
   syncedAt?: string;
   lastFailed?: { endedAt: string };
   counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number };

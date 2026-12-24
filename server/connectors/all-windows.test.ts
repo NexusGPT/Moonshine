@@ -11,7 +11,9 @@ import { el } from "../page-of.ts";
 import { ROOT } from "../settings/load.ts";
 import { KINDS } from "./kinds.ts";
 
-const KIT = readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8");
+const KIT = ["connect-kit.js", "connect-kit-answers.js"].map(f =>
+  readFileSync(path.join(ROOT, "public/app/_kit", f), "utf8")
+);
 const windows = KINDS.flatMap(kind =>
   readdirSync(path.join(ROOT, "connectors", kind))
     .map(name => ({ kind, name, file: path.join(ROOT, "connectors", kind, name, "connect-window.js") }))
@@ -27,7 +29,6 @@ test("every connector of the installation has a window", () => {
 
 const KEY_PAGES: { [service: string]: string } = {
   "ai-steps/direct": "https://platform.openai.com/api-keys",
-  "crm/hubspot": "https://app.hubspot.com/l/private-apps",
   "email/smtp": "https://myaccount.google.com/apppasswords",
   "messaging/prism": "https://tryprism.com/developers",
   "messaging/unipile": "https://dashboard.unipile.com",
@@ -39,7 +40,7 @@ for (const { kind, name, file } of windows)
   test(`${kind}/${name}: one main button, a close button, its services and a way out`, async t => {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
     dom.window.fetch = async () => Response.json({ state: "failed", reason: "an invented refusal" });
-    dom.window.eval(KIT);
+    for (const file of KIT) dom.window.eval(file);
     const had = globalThis.document;
     globalThis.document = dom.window.document;
     t.after(() => {
@@ -65,8 +66,10 @@ for (const { kind, name, file } of windows)
     assert.equal(doc.querySelectorAll(".ck-test").length, 1);
     assert.equal(doc.querySelectorAll("[data-ck-service]").length, 2);
     assert.ok(el(doc, "[data-ck-leave]"));
-    const page = doc.querySelector(".ck-first a")?.getAttribute("href") ?? undefined;
-    assert.equal(page, KEY_PAGES[`${kind}/${name}`], "a button opens the page where the key is");
+    const at = (sel: string) => doc.querySelector(sel)?.getAttribute("href") ?? undefined;
+    /* a window with steps names its page in them, checked by its own tests; the table is about the windows without */
+    if (doc.querySelector(".ck-steps")) assert.match(at(".ck-steps a") ?? "", /^https:\/\//, "its steps open the page");
+    else assert.equal(at(".ck-first a"), KEY_PAGES[`${kind}/${name}`], "a button opens the page where the key is");
     const words = el(doc, ".ck-card").textContent;
     assert.doesNotMatch(words, /\bTest\b/, "no word names a button that is gone");
     el(doc, ".ck-close").click();

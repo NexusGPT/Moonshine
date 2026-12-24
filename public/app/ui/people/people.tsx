@@ -1,6 +1,6 @@
 /* The People page: everyone the CRM and the searches hold, in one table. The painting says how many and how fresh the copy of the CRM is; under
    it, how far the people in needs are, then the table. state.ts and the files beside it hold the state and the rules; this page draws them. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -11,10 +11,11 @@ import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
-import { APPBRAND, plural } from "../words.ts";
-import { addToCrm, addToSequence, askRemove, openAdd, openNew, ticked } from "./actions.ts";
+import { SaidBlock, SaidLine } from "../missing.tsx";
+import { plural } from "../words.ts";
+import { addToCrm, addToSequence, askRemove, openAdd, ticked } from "./actions.ts";
 import { Average, PersonCard, drawPeople } from "./cells.tsx";
-import { CP, all, failed, inNeed, only, paused, stopImport, sync } from "./copy.ts";
+import { CP, LIST, all, inNeed, only, stopImport } from "./copy.ts";
 import { doublesSaid, pairCount } from "./doubles.ts";
 import { Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
 import { PersonPanel, openRow } from "./panel.tsx";
@@ -34,39 +35,26 @@ function Sources({ K }: { K: App }) {
   return <span data-pp-sources="">{said.length ? `Sources: ${said.join(" · ")}` : "No source yet"}</span>;
 }
 
-/** how old the copy of the CRM is, and "Sync now" */
+/** how the CRM stands, and "Copy now" */
 function Copy() {
-  const { st, sync: now } = CP;
-  if (!mode.copy || st?.run || paused(st)) return null;
-  const said = !st
-    ? "Reading the CRM"
-    : now === "busy"
-      ? "Checking the CRM"
-      : now === "done"
-        ? "CRM up to date"
-        : st.syncedAt
-          ? `CRM copied ${when(st.syncedAt)}`
-          : "No CRM import yet";
+  const { words, copy } = LIST.head(when),
+    at = CP.st?.syncedAt;
+  if (!words) return null;
   return (
     <span className="pp-copy" data-pp-copy="">
-      <small
-        data-tip={
-          st?.syncedAt ? `Copy made ${dayOf(st.syncedAt)} ${when(st.syncedAt)}, ${ago(st.syncedAt)}` : "No copy yet"
-        }
-      >
-        {said}
-      </small>
-      <Button
-        size="sm"
-        variant="secondary"
-        isIconOnly
-        label="Sync now"
-        icon={<Icon name="refresh-cw" />}
-        isLoading={now === "busy"}
-        data-tip="Sync now"
-        data-pp-sync=""
-        onClick={sync}
-      />
+      <small data-tip={at ? `Copy made ${dayOf(at)} ${when(at)}, ${ago(at)}` : undefined}>{words}</small>
+      {copy ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          isIconOnly
+          label="Copy now"
+          icon={<Icon name="refresh-cw" />}
+          data-tip="Copy now"
+          data-pp-sync=""
+          onClick={copy}
+        />
+      ) : null}
     </span>
   );
 }
@@ -75,58 +63,27 @@ const sum = (r: CopyRun | null | undefined, get: "read" | "total" | "written") =
   const o = r?.progress?.objects;
   return (o?.candidate?.[get] ?? 0) + (o?.resource?.[get] ?? 0);
 };
-/** an import that runs, waits or failed */
-function Notice() {
-  const { st } = CP;
-  if (!mode.copy || !st) return null;
-  if (st.run) {
-    const end = Date.parse(st.run.progress?.speed?.projectedEnd ?? ""),
-      left = Number.isNaN(end) ? 0 : Math.max(1, Math.round((end - Date.now()) / 60_000)),
-      total = sum(st.run, "total");
-    return (
-      <Banner
-        status="info"
-        title="Importing from the CRM"
-        data-pp-banner=""
-        description={
-          <ProgressBar
-            label={`${many(sum(st.run, "read"))} of ${many(total)} people read, ${many(sum(st.run, "written"))} full records${left ? `, about ${left} min left` : ""}`}
-            value={sum(st.run, "read")}
-            max={total || 1}
-          />
-        }
-        endContent={<Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />}
-      />
-    );
-  }
-  if (paused(st)) {
-    const { candidate = 0, resource = 0, fullPeople } = st.counts ?? {},
-      total = sum(st.staleRun, "total") || candidate + resource,
-      full = sum(st.staleRun, "total") ? sum(st.staleRun, "written") : fullPeople;
-    return (
-      <Banner
-        status="warning"
-        title="The import from the CRM is paused"
-        data-pp-paused=""
-        description={
-          full != null && total ? (
-            <span data-pp-fulln="">
-              {many(Math.min(full, total))} of {many(total)} people have their full record here
-            </span>
-          ) : undefined
-        }
-        endContent={<Button size="sm" variant="secondary" label="Resume import" data-pp-resume="" onClick={sync} />}
-      />
-    );
-  }
-  if (!failed(st)) return null;
+/** a copy that runs, or that has something to say, over the rows it left */
+function Notice({ total }: { total: number }) {
+  const run = CP.st?.run;
+  if (!total) return null;
+  if (!mode.copy || !run) return <SaidLine said={LIST.above()} />;
+  const end = Date.parse(run.progress?.speed?.projectedEnd ?? ""),
+    left = Number.isNaN(end) ? 0 : Math.max(1, Math.round((end - Date.now()) / 60_000)),
+    all = sum(run, "total");
   return (
     <Banner
-      status="warning"
-      title={`The CRM did not answer at ${when(st.lastFailed?.endedAt)}`}
+      status="info"
+      title="Copying from the CRM"
       data-pp-banner=""
-      description={`You see the copy of ${st.syncedAt ? when(st.syncedAt) : "the last import"}. ${APPBRAND.name} tries again every hour.`}
-      endContent={<Button size="sm" variant="secondary" label="Retry now" data-pp-retry="" onClick={sync} />}
+      description={
+        <ProgressBar
+          label={`${many(sum(run, "read"))} of ${many(all)} people read, ${many(sum(run, "written"))} full records${left ? `, about ${left} min left` : ""}`}
+          value={sum(run, "read")}
+          max={all || 1}
+        />
+      }
+      endContent={<Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />}
     />
   );
 }
@@ -190,25 +147,14 @@ function noneFor(K: App) {
       />
     );
   if (mode.copy ? all(K) : here(K).length) return undefined;
-  return (
-    <EmptyState
-      data-pp-nobody=""
-      icon={<Icon name="users" size={22} />}
-      title="No one here yet"
-      description="People come from the CRM, from a search, or by hand."
-      actions={
-        <>
-          <Button variant="secondary" label="Add a person" onClick={() => openNew("hand")} />
-          <Button variant="secondary" label="New search" data-go="o01-search" />
-        </>
-      }
-    />
-  );
+  const said = LIST.body(false);
+  return <SaidBlock said={said === "reading" || !said ? { icon: "loader", words: "Reading the CRM" } : said} />;
 }
 
 const PeoplePage: ScreenView = ({ K, state }) => {
   enter(K, state);
   useState(() => arrive(K));
+  useEffect(() => LIST.follow());
   const beside = openRow(K),
     { removedPeople = 0 } = CP.st?.counts ?? {},
     gone = Q.removed.size + (mode.copy ? removedPeople : 0),
@@ -251,7 +197,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
           </span>
         </Head>
         <div className="ms-page">
-          <Notice />
+          <Notice total={total} />
           <Steps K={K} />
           <BigTable
             K={K}

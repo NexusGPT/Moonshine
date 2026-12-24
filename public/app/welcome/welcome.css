@@ -126,23 +126,28 @@ body {
   color: var(--sub);
   min-height: 18px;
 }
-.top a {
+.top a,
+.demo a {
   color: var(--text);
   font-weight: 600;
-  margin-left: 6px;
   text-decoration: none;
   border-bottom: 1px solid var(--line);
   padding-bottom: 1px;
   transition: border-color 0.2s;
 }
-.top a:hover {
+.top a {
+  margin-left: 6px;
+}
+.top a:hover,
+.demo a:hover {
   border-color: var(--ink);
 }
 /* built: the top right link comes after the form in the page (Tab walks the fields, the button, then the link) and stands first on screen */
 .top {
   order: -1;
 }
-.top a:focus-visible {
+.top a:focus-visible,
+.demo a:focus-visible {
   outline: none;
   border-radius: 4px;
   border-bottom-color: transparent;
@@ -279,6 +284,13 @@ button.busy svg {
   font-size: 13px;
   color: var(--sub);
   justify-content: center;
+}
+.demo {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--sub);
 }
 .note i {
   width: 7px;

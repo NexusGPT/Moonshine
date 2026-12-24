@@ -5,7 +5,9 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import create from "./index.ts";
@@ -105,6 +107,34 @@ test("connect.test without the tool ids: failed, with a reason naming the variab
   assert.ok(r.reason != null);
   assert.match(r.reason, /CRM_TOOL_ID/);
   assert.match(r.reason, /CRM_CREDENTIAL_ID/);
+});
+
+const TOOL_SET = { CRM_TOOL_ID: "tool-invented-7", CRM_CREDENTIAL_ID: "cred-invented-9" };
+
+test("connect.needsKey: it waits while a setting of the tool or the Nexus key is missing, and asks nobody", async () => {
+  const waits = async (given: Parameters<typeof create>[0]) => {
+    const { connect } = create(given);
+    assert.ok("needsKey" in connect, "the connector says whether it waits");
+    return connect.needsKey();
+  };
+  const key = "invented-key-0000";
+  assert.equal(await waits({ env: {} }), true, "nothing is set");
+  assert.equal(await waits({ env: { CRM_TOOL_ID: "tool-invented-7", CRM_RELAY_API_KEY: key } }), true, "one id of two");
+  assert.equal(await waits({ env: {}, key }), true, "a typed key does not replace the ids");
+  assert.equal(await waits({ env: TOOL_SET }), true, "the ids and no key");
+  assert.equal(await waits({ env: { ...TOOL_SET, CRM_RELAY_API_KEY: key } }), false, "the key of the environment");
+  assert.equal(await waits({ env: TOOL_SET, key }), false, "the key typed on Connections");
+  const dir = mkdtempSync(path.join(tmpdir(), "crm-key-"));
+  try {
+    const file = path.join(dir, "key");
+    const env = { ...TOOL_SET, CRM_RELAY_KEY_FILE: file };
+    assert.equal(await waits({ env }), true, "the file of the key is not there");
+    writeFileSync(file, `${key}\n`);
+    assert.equal(await waits({ env }), false, "the key in its file");
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+  assert.deepEqual(outside, [], "no call was made");
 });
 
 test("the label says CRM and never the product's name", async () => {
@@ -226,6 +256,20 @@ test("live mode: the tool id and the credential id come from the environment, th
       "a typed key wins over the environment's copy"
     );
     assert.equal(await codeOf(c.listClients({})), "unavailable");
+  } finally {
+    s.server.close();
+  }
+});
+
+test("while it waits for its key only, the window's test still tries the typed key on the tool", async () => {
+  const s = await standIn();
+  try {
+    const c = create({ env: { ...TOOL_SET, CRM_RELAY_BASE_URL: s.base } });
+    assert.deepEqual(await c.connect.test({ key: "invented-typed-key-1111" }), { state: "connected" });
+    assert.deepEqual(
+      s.seen.map(r => r.key),
+      ["invented-typed-key-1111"]
+    );
   } finally {
     s.server.close();
   }

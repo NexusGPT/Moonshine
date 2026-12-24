@@ -16,3 +16,4 @@
 @import "./lane-empty.css" layer(legacy);
 @import "./lane-writer-wait.css" layer(legacy);
 @import "./phone.css" layer(legacy);
+@import "./connect-window.css";

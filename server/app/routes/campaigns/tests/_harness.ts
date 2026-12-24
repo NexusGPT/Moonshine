@@ -12,6 +12,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.ts";
 import { createAppRouter } from "../../../router.ts";
 import { loadState } from "../../../seed/index.ts";
+import { MARK } from "../../../usecases/setup/start.ts";
 import { portOf } from "../../../../port-of.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTES = path.resolve(HERE, "..");
@@ -44,6 +45,8 @@ export async function scratch(state) {
   if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
   const db = createDatabase({ connectionString: url, applicationName: "app-campaigns-test" });
   await loadState(state, { db, now: NOW, env: { APP_TWIN: "1" } });
+  /* the older search job finds its sample people only on an installation that has the sample agency */
+  await db.query("insert into app_state (key, value) values ($1, '{}'::jsonb)", [MARK]);
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "/", "http://127.0.0.1")));
   await new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(undefined)));

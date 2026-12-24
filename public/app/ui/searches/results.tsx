@@ -10,6 +10,8 @@ import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { plus } from "../../_kit/react/page.tsx";
 import { O01CO } from "../data.ts";
+import { SaidLine } from "../missing.tsx";
+import { blocked, closed, missing } from "../search-asked.ts";
 import { O01RUNMAX } from "../screen-search-read.ts";
 import { NoContact, None, Pill, Profile, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
@@ -417,6 +419,7 @@ function Foot({ K, S }: { K: App; S: SearchRec }) {
               icon={<Icon name="plus" />}
               data-tip={rnOf(S) ? "It costs credits of the people search" : undefined}
               data-sr-more=""
+              {...blocked(S)}
               onClick={() => readMore(K)}
             />
           ) : null}
@@ -438,7 +441,9 @@ export function Results({ K, S }: { K: App; S: SearchRec }) {
     };
   return (
     <section className="srs-people">
+      {S.src === "Moonshine" ? null : <SaidLine said={missing(S.src)} />}
       {running ? <Running K={K} S={S} /> : null}
+      <SaidLine said={data(K).scoreLine(S.people)} />
       <BigTable
         K={K}
         T={T}
@@ -451,8 +456,12 @@ export function Results({ K, S }: { K: App; S: SearchRec }) {
         none={
           wait ? (
             <span />
-          ) : S.people.length ? undefined : (
-            <p className="z">No one yet. Run the search to find people in {APPSERVICE.search}.</p>
+          ) : S.people.length ? undefined : closed(S) ? (
+            <span />
+          ) : (
+            <p className="z">
+              No one yet. Run the search to find people in {S.src === "CRM" ? "the CRM" : APPSERVICE.search}.
+            </p>
           )
         }
       />

@@ -2,10 +2,12 @@
    which key reached them. Used by typed-key.test.ts only; never named in a settings file. */
 export default function create({
   key = null,
-  own = {}
+  own = {},
+  env = {}
 }: {
   key?: string | null;
   own?: { [setting: string]: unknown };
+  env?: { [name: string]: string | undefined };
 } = {}) {
   const page = items => ({ items, next: null });
   return {
@@ -35,7 +37,7 @@ export default function create({
       throw Object.assign(new Error("not found"), { code: "not-found" });
     },
     listClients: async () => page([]),
-    /* what this instance was made with: the key and its own settings */
-    seen: () => ({ key, own: { ...own } })
+    /* what this instance was made with: the key, its own settings and the environment */
+    seen: () => ({ key, own: { ...own }, env: { ...env } })
   };
 }

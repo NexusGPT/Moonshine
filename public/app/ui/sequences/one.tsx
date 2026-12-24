@@ -12,6 +12,8 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Face, Faces, Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
+import { SaidLine } from "../missing.tsx";
+import { held, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPBRAND, APPSENDING } from "../words.ts";
@@ -80,6 +82,7 @@ function Top({ K, s }: Of) {
             variant="secondary"
             label={paused ? "Start again" : "Pause"}
             icon={<Icon name={paused ? "play" : "pause"} />}
+            {...(paused ? held("messaging") : {})}
             data-sq-pause=""
             onClick={() => SEQ.pause(K)}
           />
@@ -335,6 +338,7 @@ export function One({ K, s }: Of) {
       <Top K={K} s={s} />
       <div className="ms-page">
         {why ? <Banner status="warning" title={why} /> : null}
+        {s.state === "archived" || Q.over ? null : <SaidLine said={nothingConnected("messaging")} />}
         {s.fresh ? <Guide K={K} s={s} /> : null}
         {Q.mode === "step" ? (
           <Editor K={K} s={s} />

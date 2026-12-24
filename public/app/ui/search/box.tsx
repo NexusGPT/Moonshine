@@ -12,6 +12,8 @@ import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { AppStore } from "../store.ts";
 import { Pill } from "../table/cells.tsx";
+import { SaidLine } from "../missing.tsx";
+import { unread } from "../search-asked.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { Marked } from "./marked.tsx";
 import { ADD, SIX, piecesOf, wordOf } from "./marks.ts";
@@ -223,9 +225,13 @@ function FileInBox({ K, narrow }: { K: App; narrow: (v: string) => void }) {
         />
       </div>
       <Finds list={finds} />
-      <small data-s-ainote={f.text && M.ai?.off ? "" : undefined}>
-        {f.text && M.ai?.off ? "AI not reached: sample shown" : "Read from the file by the agent of this search"}
-      </small>
+      {f.text && M.ai?.off ? (
+        <div data-s-ainote="">
+          <SaidLine said={unread()} />
+        </div>
+      ) : (
+        <small>Read from the file by the agent of this search</small>
+      )}
       {miss ? (
         <div className="sch-toks">
           <small>Add {miss.label.toLowerCase()}</small>

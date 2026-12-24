@@ -7,6 +7,8 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
+import { SaidLine } from "../missing.tsx";
+import { blocked, closed, missing } from "../search-asked.ts";
 import { CritRows } from "../search/rows.tsx";
 import { R, again, data } from "./base.ts";
 import { costOf } from "./cost.ts";
@@ -121,7 +123,7 @@ function Assess({ K, S }: { K: App; S: SearchRec }) {
 export function Confirm({ K, S, i, hosted }: { K: App; S: SearchRec; i: number; hosted: boolean }) {
   const X = data(K),
     crm = model(K).real && S.src === "CRM",
-    missing = S.said
+    unsaid = S.said
       ? ["titles", "loc", "years", "ind", "lang", "skills", "key"].filter(id => !S.crit.some(c => c.id === id))
       : [],
     run = () => {
@@ -139,10 +141,11 @@ export function Confirm({ K, S, i, hosted }: { K: App; S: SearchRec; i: number; 
           label="Confirm and search"
           icon={<Icon name="play" />}
           isDisabled={R.go != null}
+          {...blocked(S)}
           data-c-run=""
           onClick={run}
         />
-        <Price K={K} S={S} />
+        {closed(S) ? <SaidLine said={missing(S.src)} /> : <Price K={K} S={S} />}
       </Top>
       <div className="ms-page srs-confirm">
         <div className="srs-ask-first">
@@ -169,7 +172,7 @@ export function Confirm({ K, S, i, hosted }: { K: App; S: SearchRec; i: number; 
               extra={id => <Extra K={K} S={S} field={id} />}
             >
               <Unsure K={K} S={S} />
-              {missing.map(id => {
+              {unsaid.map(id => {
                 const [icon, name] = labOf(X, id);
                 return (
                   <div key={id} data-notsaid={id}>

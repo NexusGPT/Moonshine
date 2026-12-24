@@ -2,8 +2,10 @@
    made from the step the person is at. */
 import type { App, InboxConv, InboxDoc, Person, WriteMessageBody } from "../../../../src/screen-types.ts";
 import { O01CLOCK, O01SNAME } from "../data.ts";
+import { draftToShow, noAi } from "../ai-draft.ts";
 import { dayTime, sentBy } from "../last-contact.ts";
 import { data, idx, isReal, noContact, steps } from "../people/members.ts";
+import { notReady } from "../not-connected.ts";
 import { decode } from "../person/text.ts";
 import { messagesWith } from "../replies-waiting.ts";
 import { O01INBOX } from "../screen-inbox.ts";
@@ -145,7 +147,7 @@ export const keepDraft = (K: App, p: Person, text: string) =>
 export function send(K: App, p: Person) {
   const text = talkOf(K, p).draft?.trim(),
     t = threadOf(K, p);
-  if (!text) return;
+  if (!text || notReady("messaging")) return;
   if (t) {
     t.dry = [...(t.dry ?? []), { t: text, at: now(), dry: true }];
     t.draft = null;
@@ -179,9 +181,15 @@ export function setLang(K: App, p: Person, to: string) {
   K.redraw();
 }
 /** the last draft that was asked here: for whom, and how it went */
-export const ai: { of: Person | null; st: "wait" | "fail" | "sample" | "ok" } = { of: null, st: "ok" };
+export const ai: { of: Person | null; st: "wait" | "fail" | "none" | "sample" | "ok" } = { of: null, st: "ok" };
 export async function writeDraft(K: App, p: Person) {
   if (ai.of && ai.st === "wait") return;
+  /* no AI: the text stays and a line says so; nothing is asked */
+  if (noAi()) {
+    Object.assign(ai, { of: p, st: "none" });
+    K.redraw();
+    return document.querySelector<HTMLElement>("[data-pf-draft]")?.focus();
+  }
   const n = data(K).open,
     person: WriteMessageBody["person"] = {
       first: K.first(p),
@@ -197,17 +205,18 @@ export async function writeDraft(K: App, p: Person) {
   Object.assign(ai, { of: p, st: "wait" });
   K.redraw();
   try {
-    const a = await AppStore.ai("write-message", {
+    const r = draftToShow(
+      await AppStore.ai("write-message", {
         person,
-        need: { title: n.need, client: n.client },
+        need: { title: n?.need ?? "", client: n?.client ?? "" },
         step: { channel: "linkedin", intent: "reply" },
         tone: "warm",
         language: langOf(p)
-      }),
-      text = typeof a?.text === "string" ? a.text.trim() : "";
-    if (!text) throw new Error("no text");
-    keepDraft(K, p, text);
-    ai.st = a?.sample === true ? "sample" : "ok";
+      })
+    );
+    if ("none" in r) throw new Error("no text");
+    keepDraft(K, p, r.text);
+    ai.st = r.sample ? "sample" : "ok";
     K.toast(
       ai.st === "sample" ? "Sample draft. Nothing is sent" : `Draft written by ${APPBRAND.name} AI. Nothing is sent`
     );

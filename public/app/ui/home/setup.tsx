@@ -11,37 +11,91 @@ import { Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
 import { O01MODE } from "../data.ts";
-import { copied, greeting, readCopied } from "../screen-home.ts";
-import { SETUP, change, clearSample, setup } from "../setup-card.ts";
+import { DEMO_URL } from "../demo.ts";
+import { copied, greeting, readCopied, recount } from "../screen-home.ts";
+import { ServiceMark } from "../service-mark.tsx";
+import { SETUP, change, clearSample, doWithout, followCopy, openHome, type Row, setup } from "../setup-card.ts";
 import { APPBRAND } from "../words.ts";
+import "../missing.css";
 import "./home.css";
 
-export function Steps({ K, need = true }: { K: App; need?: boolean }) {
-  const left = setup({ need });
+/** Puts the focus on a row's button once the row it was on is gone or drawn again. */
+const focusRow = (kind: string) =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-setup-row="${kind}"] button`)?.focus());
+
+function Part({ K, r, next, main }: { K: App; r: Row; next?: Row; main: boolean }) {
+  const { act, said, skip } = r;
+  const without = async (part: NonNullable<Row["skip"]>["part"]) => {
+    if (next) focusRow(next.kind);
+    if (await doWithout(K, part)) return;
+    K.toast("Not saved. Try again.");
+    focusRow(r.kind);
+  };
+  return (
+    <ListItem
+      data-setup-row={r.kind}
+      data-nc=""
+      className={r.done ? "done" : ""}
+      startContent={<Icon name={r.done ? "check" : r.icon} size={18} />}
+      label={r.name}
+      description={
+        said ? (
+          <span className={`o01hm-said ${said.tone ?? ""}`}>
+            <Icon name={said.icon} size={13} className={said.icon === "loader" ? "nc-spin" : ""} /> {said.words}
+          </span>
+        ) : r.done ? (
+          (r.account ?? (r.kind === "crm" ? "Copied" : "Connected"))
+        ) : undefined
+      }
+      endContent={
+        <span className="o01hm-do">
+          {r.logos
+            .filter(l => l.paths?.length)
+            .map(l => (
+              <ServiceMark key={l.paths?.[0]?.[1]} {...l} />
+            ))}
+          {skip ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              label={skip.says}
+              data-setup-skip={skip.part}
+              onClick={() => without(skip.part)}
+            />
+          ) : null}
+          {act ? (
+            <Button
+              size="sm"
+              variant={main ? "primary" : "secondary"}
+              label={act.name ?? act.says}
+              data-nc-connect={act.connect}
+              data-go={act.go}
+              data-said-act=""
+              onClick={act.press}
+            >
+              {act.says}
+            </Button>
+          ) : null}
+        </span>
+      }
+    />
+  );
+}
+
+export function Steps({ K, empty = false }: { K: App; empty?: boolean }) {
+  const left = setup({ empty });
+  useEffect(() => openHome(K, () => recount(K)), [K]);
+  useEffect(followCopy);
   if (!left) return null;
-  const { rows, done, sample } = left;
+  const { rows, sample } = left,
+    main = SETUP.sure ? undefined : rows.find(r => r.act);
   return (
     <Card className="o01hm-setup" data-setup="">
-      <Title said={done && rows.length ? `${done} of ${rows.length} done` : null}>
-        {rows.length ? "Get set up" : "Ready for your own work"}
-      </Title>
+      <Title>{rows.length ? "Get set up" : "Ready for your own work"}</Title>
       {rows.length ? (
-        <List className="o01hm-steps">
-          {rows.map(r => (
-            <ListItem
-              key={r.title}
-              className={r.done ? "done" : ""}
-              startContent={<Icon name={r.done ? "circle-check" : "circle"} size={18} />}
-              label={r.title}
-              description={r.done ? "Done" : r.until}
-              endContent={
-                r.done ? null : (
-                  <Button size="sm" variant="secondary" label={`${r.act}: ${r.title}`} data-go={r.go}>
-                    {r.act}
-                  </Button>
-                )
-              }
-            />
+        <List className="o01hm-steps" hasDividers>
+          {rows.map((r, i) => (
+            <Part key={r.kind} K={K} r={r} next={rows[i + 1]} main={r === main} />
           ))}
         </List>
       ) : null}
@@ -56,7 +110,11 @@ export function Steps({ K, need = true }: { K: App; need?: boolean }) {
             onClick={() => change(K, { sure: true, failed: false })}
           />
         </div>
-      ) : null}
+      ) : (
+        <p className="o01hm-demo">
+          <a href={DEMO_URL}>Explore the demo</a> The people and clients in it are invented. Nothing is saved.
+        </p>
+      )}
       {SETUP.failed ? (
         <Banner
           status="error"
@@ -68,7 +126,7 @@ export function Steps({ K, need = true }: { K: App; need?: boolean }) {
       <AlertDialog
         isOpen={SETUP.sure}
         title="Clear the sample data?"
-        description="This deletes the sample need, its ten people and their messages, sequence and tasks. What you made stays. It can’t be undone."
+        description="This deletes the sample agency: its need with the searches run on it, and its people, clients, messages and tasks. What you made stays. It can’t be undone."
         cancelLabel="Keep it"
         actionLabel="Delete the sample"
         isActionLoading={SETUP.busy}
@@ -91,50 +149,50 @@ function already() {
   return asks ? `${asks} in the CRM.` : "";
 }
 
-/** no need yet: the ways to a first one, and the steps that are left */
+/** No need yet: for the administrator the card is the page; anybody else starts a first need here. */
 export function First({ K }: { K: App }) {
   useEffect(() => {
     void readCopied(K);
   }, [K]);
   const crm = O01MODE?.available === true,
-    jd = (
-      <Button
-        key="jd"
-        label="From a job description"
-        icon={<Icon name="file-text" />}
-        aria-haspopup="dialog"
-        data-e29-jd=""
-      />
-    );
+    here = already(),
+    card = setup({ empty: true });
   return (
     <div className="ms-screen o01hm" data-o01hf="">
       <Sky className="first">
         <Heading level={1}>{greeting(K)}</Heading>
         <p>
-          {APPBRAND.name} is ready. {already()} Start your first need:{" "}
-          {crm
-            ? `pick a request from the CRM and ${APPBRAND.name} writes the search from its job description.`
-            : `paste or upload a job description and ${APPBRAND.name} writes the search from it.`}
+          {[
+            `${APPBRAND.name} is ready.`,
+            here,
+            card
+              ? ""
+              : crm
+                ? `Start your first need: pick a request from the CRM and ${APPBRAND.name} writes the search from its job description.`
+                : `Start your first need: paste or upload a job description and ${APPBRAND.name} writes the search from it.`
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </p>
-        <div className="o01hm-ways">
-          {crm ? (
-            <>
+        {card ? null : (
+          <div className="o01hm-ways">
+            {crm ? (
               <Button
                 label="Start from a CRM request"
                 icon={<Icon name="database" />}
                 aria-haspopup="dialog"
                 data-e29-crm=""
               />
-              {jd}
-            </>
-          ) : (
-            <>
-              {jd}
-              <Button label="Connect a CRM first" icon={<Icon name="plug" />} data-go="o01-connections" />
-            </>
-          )}
-        </div>
-        <Steps K={K} need={false} />
+            ) : null}
+            <Button
+              label="From a job description"
+              icon={<Icon name="file-text" />}
+              aria-haspopup="dialog"
+              data-e29-jd=""
+            />
+          </div>
+        )}
+        <Steps K={K} empty />
       </Sky>
     </div>
   );

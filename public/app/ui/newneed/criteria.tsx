@@ -7,6 +7,7 @@ import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
 import { CriterionWindow } from "../criteria/window.tsx";
+import { notReady } from "../not-connected.ts";
 import { APPBRAND } from "../words.ts";
 import { Matters } from "./clarify.tsx";
 import { add, adding, change, flip, remove, setWeight, undo } from "./list.ts";
@@ -93,12 +94,15 @@ function Assessment() {
     sum = total(),
     musts = S.ac.filter(c => c.must),
     scored = S.ac.filter(c => !c.must),
-    stale = changed(),
-    draft = S.jd.trim() && !S.drafted && !stale;
+    stale = changed() && !notReady("ai-steps"),
+    noAi = notReady("ai-steps"),
+    draft = !noAi && S.jd.trim() && !S.drafted && !stale;
   return (
     <section data-s-assess="">
       <Title
-        said="The AI reads each person against these words and quotes the line of the profile it rests on."
+        said={
+          noAi ? null : "The AI reads each person against these words and quotes the line of the profile it rests on."
+        }
         end={
           <>
             {draft ? (
@@ -193,8 +197,8 @@ function Assessment() {
         </>
       ) : (
         <p data-s-nocrit="">
-          No criterion yet. {APPBRAND.name} scores every person on these: a must-have is a yes or a no, a scored one
-          counts with its weight.
+          No criterion yet. {noAi ? "" : `${APPBRAND.name} scores every person on these. `}A must-have is a yes or a no,
+          a scored one counts with its weight.
         </p>
       )}
     </section>

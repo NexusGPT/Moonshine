@@ -5,11 +5,12 @@ import type { App, Need } from "../../../../src/screen-types.ts";
 import { daysTo } from "../client/days.ts";
 import { LEVELS } from "../client/levels.ts";
 import { data, flat } from "../client/record.ts";
-import { copy, follow, read, type On } from "../client/sync.ts";
+import { copy, read, type On } from "../client/sync.ts";
 import type { ClientAnswer, ClientFound } from "../client/types.ts";
 import { O01COPY } from "../copy.ts";
 import { O01ME } from "../data.ts";
 import { one } from "../dom.ts";
+import { listCopy } from "../list-empty.ts";
 import { O01NEED } from "../screen-need.ts";
 import { shared } from "../shared.ts";
 import { tableModel, type Col, type Id, type Model } from "../table/model.ts";
@@ -294,7 +295,7 @@ async function load() {
     Object.assign(S, { phase: a?.empty ? "empty" : "off", reason: a?.reason ?? "", rows: [], total: 0 });
     return again();
   }
-  Object.assign(S, { rows: a.clients, total: a.total, short: false, phase: "ready" });
+  Object.assign(S, { rows: a.clients, total: a.total, short: false, phase: a.total ? "ready" : "empty" });
   if (a.total > a.clients.length) {
     S.phase = "part";
     again();
@@ -319,9 +320,22 @@ export function reload() {
   again();
 }
 export const on: On = { shown, redraw: again, ended: reload };
+/** what the list says of the CRM and its copy, and "Copy now": the same on People */
+export const LIST = listCopy("clients", {
+  live: () => O01COPY.mode === "real",
+  here: shown,
+  redraw(copying) {
+    if (copying) {
+      O01COPY.forget();
+      readStatus();
+    }
+    again();
+  },
+  ended: reload,
+  status: () => copy.st
+});
 async function readStatus() {
   await read();
-  follow(on);
   readLogos();
   again();
 }
@@ -399,6 +413,7 @@ export function enter(K: App, state: string) {
 /** the page comes on screen: how old the copy is is read again */
 export function arrive() {
   asked = false;
+  LIST.open();
   if (S.phase !== "reading" && S.state !== "empty") readStatus();
 }
 export function esc() {

@@ -1,13 +1,14 @@
 /* Use case: send approved drafts (action send-message). The person asks a dry run; the messaging connector decides.
-   In: { draftIds, confirm, sendMode } (schema-checked by the route), the caller, now, and the port
+   In: { draftIds, confirm, sendMode } (schema-checked by the route), the caller, now, and two ports:
    `send({ channel, to, text })`: send() of the messaging connector the settings name (./messaging.ts, checked
-   against server/connectors/contracts/messaging.ts), answering { id, state: "dry-run" | "sent" }.
+   against server/connectors/contracts/messaging.ts), answering { id, state: "dry-run" | "sent" }; `live()`: whether that
+   connector sends for real now, asked before any send, as a send says it only once the message has left.
    1. Refused before any read: sendMode live; a confirm by someone else than the caller.
    2. Two reads: the drafts (own open need, person, block, the caller's thread with the person, the
       pipeline row, the source) and the caller's account rows.
    3. Refused as a whole: a draft not the caller's, not approved, already sent, a blocked person,
-      a channel other than LinkedIn, more than 25, no LinkedIn line, a line not connected, fewer
-      Recruiter credits than messages.
+      a channel other than LinkedIn, a sample draft while real sending is on, more than 25, no LinkedIn line,
+      a line not connected, fewer Recruiter credits than messages.
    4. send() once per message, in order. "dry-run" (real sending off, the default): nothing left this machine.
       "sent": the connector sent it for real (the server's live switch is on).
       The first error stops the sends; the messages answered before it are still recorded (one may have gone).
@@ -26,6 +27,7 @@ export type DraftRow = {
   channel: string;
   text: string;
   status: string;
+  sample: boolean;
   firstName: string;
   lastName: string;
   profileUrl: string | null;
@@ -45,7 +47,7 @@ import { accountProblem } from "./rows.ts";
 import { OutreachError } from "./errors.ts";
 import { sendError } from "./messaging.ts";
 
-const DRAFTS_SQL = `select d.id, d.need_id, d.person_id, d.channel, d.text, d.status, p.first_name, p.last_name, p.profile_url,
+const DRAFTS_SQL = `select d.id, d.need_id, d.person_id, d.channel, d.text, d.status, d.sample, p.first_name, p.last_name, p.profile_url,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
     (select t.id from thread t where t.person_id = p.id and t.owner_member_id = $1 and t.connection_id = $5 order by t.id limit 1) as thread_id,
     (select s.kind from source s where s.person_id = p.id order by s.at desc, s.id limit 1) as source_kind,
@@ -63,12 +65,14 @@ export async function sendDrafts(
     memberId,
     teamId,
     now,
-    send
+    send,
+    live
   }: {
     memberId: string;
     teamId: string | null;
     now: Date;
     send: (input: { channel: string; to: string; text: string }) => Promise<{ id: string; state: "sent" | "dry-run" }>;
+    live: () => Promise<boolean>;
   }
 ) {
   if (input.sendMode !== "dry run") throw new OutreachError("refused", SAY.liveOff, "sendMode");
@@ -94,6 +98,8 @@ export async function sendDrafts(
   ]);
   const missing = ids.find(id => !rows.some(r => r.id === id));
   if (missing) throw new OutreachError("not-found", `${SAY.noDraft}: ${missing}`, "draftIds");
+  /* a rehearsal may use a sample draft: it is refused only when it would really leave */
+  const leaves = rows.some(r => r.sample) && (await live());
   for (const r of rows) {
     const who = `${r.firstName} ${r.lastName}`;
     const block = blockOf(r.rule, r.saidNo, SAY);
@@ -101,6 +107,8 @@ export async function sendDrafts(
     if (r.status === "sent") throw new OutreachError("conflict", `${who}: ${SAY.alreadySent}`, "draftIds");
     if (r.status !== "approved") throw new OutreachError("refused", `${who}: ${SAY.approveFirst}`, "draftIds");
     if (r.channel !== "LinkedIn") throw new OutreachError("refused", `${who}: ${SAY.onlyLinkedIn}`, "draftIds");
+    if (r.sample && leaves)
+      throw new OutreachError("refused", `${who}: Not sent: the draft is a sample text`, "draftIds");
   }
 
   const answered: { r: DraftRow; mode: "live" | "dry run"; ref: string | null }[] = [];

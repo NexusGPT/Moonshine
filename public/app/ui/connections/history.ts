@@ -1,14 +1,15 @@
 /* The history of Connections, worked out from the cards' own last test and key, and from the log of x.connections, where the
    hourly check writes one line per check (ev "check", "stop" when the account stopped). */
-import { CONN, type Card, type LogLine } from "../screen-connections.ts";
+import { connectionsDoc as doc, OWN, type LogLine } from "../connect-part.ts";
+import { CONN, type Card } from "../screen-connections.ts";
 
-const { OWN, doc, nameOf, safeMsg } = CONN;
+const { COPY, nameOf, safeMsg } = CONN;
 const WEEK = 7 * 864e5;
 /** the end of the kept key; "" when the server keeps none of it to show */
 const ends = (c: Card) => (c.last4 && c.last4 !== "····" ? c.last4 : "");
 export type Event = { at: string; what: string; more: string };
 
-/** The tests, the kept keys, the stops and the repairs, the newest first. */
+/** The tests, the kept keys, the last copy of the CRM, the stops and the repairs, the newest first. */
 export function events(cards: Card[]): Event[] {
   const out: Event[] = [];
   for (const c of cards) {
@@ -31,6 +32,9 @@ export function events(cards: Card[]): Event[] {
         more: `Typed on this page.${ends(c) ? ` It ends in ${ends(c)}.` : ""}`
       });
   }
+  const crm = cards.find(c => c.kind === "crm"),
+    copy = COPY.last();
+  if (crm && copy) out.push({ at: copy.at, what: `${nameOf(crm)}: ${copy.how}`, more: copy.lists });
   for (const l of doc().log || []) {
     const c = l && cards.find(x => OWN[x.kind] === l.id);
     if (!c || !(l.ev === "stop" || l.ev === "repair") || Date.now() - Date.parse(l.at) > WEEK) continue;

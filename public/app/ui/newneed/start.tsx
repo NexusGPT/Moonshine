@@ -9,7 +9,6 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import type { Needs } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
-import { COPYEMPTY } from "../crm-copy.ts";
 import { Logo, NeedState } from "../need-parts.tsx";
 import { Pill } from "../table/cells.tsx";
 import { APPBRAND } from "../words.ts";
@@ -19,6 +18,7 @@ import {
   find,
   loadClients,
   newClient,
+  noCrm,
   pickClient,
   pickPool,
   pickTeam,
@@ -61,7 +61,7 @@ function Clients({ K, X }: StepOf) {
         : []),
       ...first
     ],
-    off = X.real && X.crm.available === false;
+    off = noCrm();
   return (
     <section>
       <Title
@@ -82,16 +82,11 @@ function Clients({ K, X }: StepOf) {
       >
         Pick a client
       </Title>
-      {X.real && crmClients.err ? (
-        <Line
-          icon={off ? "plug" : "cloud-off"}
-          act={off ? null : <Again data-s-ctry="" onClick={() => loadClients()} />}
-          data-nn-bfail=""
-        >
-          {off ? "The CRM is not connected." : "The CRM did not answer."} Type the client, or go on with no client.
+      {X.real && crmClients.err && !off ? (
+        <Line icon="cloud-off" act={<Again data-s-ctry="" onClick={() => loadClients()} />} data-nn-bfail="">
+          The CRM did not answer. Type the client, or go on with no client.
         </Line>
       ) : null}
-      {X.real && crmClients.empty ? <Line icon="database">{COPYEMPTY}</Line> : null}
       {X.real && !list.length && !crmClients.err && (!crmClients.done || crmClients.busy) ? (
         <Loading label="Reading the companies in the CRM" />
       ) : null}
@@ -149,11 +144,15 @@ function Clients({ K, X }: StepOf) {
             />
           }
         >
-          {list.length ? "Not the one you look for?" : `No client named "${q}" in the CRM.`}
+          {list.length
+            ? "Not the one you look for?"
+            : off
+              ? `Go on with "${q}".`
+              : `No client named "${q}" in the CRM.`}
         </Line>
       ) : null}
-      {X.real && !q && !list.length && crmClients.done && !crmClients.busy && !crmClients.err && !crmClients.empty ? (
-        <Line icon="building-2">No company in the CRM yet. Type the name of the client.</Line>
+      {X.real && !q && !list.length && crmClients.done && !crmClients.busy && (off || !crmClients.err) ? (
+        <Line icon="building-2">{off ? "" : "No company in the CRM yet. "}Type the name of the client.</Line>
       ) : null}
     </section>
   );
@@ -287,8 +286,8 @@ function FromCrm({ K, X }: StepOf) {
   const from = request(X);
   return (
     <section>
-      <Title said={requests.err ? null : waiting(X)}>Open requests in the CRM</Title>
-      {X.real ? <FindRequest /> : null}
+      <Title said={requests.err || noCrm() ? null : waiting(X)}>Open requests in the CRM</Title>
+      {X.real && !noCrm() ? <FindRequest /> : null}
       {S.carry ? (
         <Line
           icon="check"
@@ -307,7 +306,7 @@ function FromCrm({ K, X }: StepOf) {
         >
           {X.real ? "Client, title, place and text" : "Client, team and text"} taken from <b>{from.t}</b>
         </Line>
-      ) : S.carry ? null : (
+      ) : S.carry || noCrm() ? null : (
         <small>
           {X.real
             ? "A request fills the client, the title, the place and the text."

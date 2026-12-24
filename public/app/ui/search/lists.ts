@@ -127,7 +127,7 @@ export function prep(X: Needs) {
     if (lang.prof == null) lang.prof = 2;
   }
   const ra = GS.find(g => g.id === "ract");
-  if (ra && LS.ract) ra.note = `Sample activity types: ${APPSERVICE.searchCap} does not publish the list.`;
+  if (ra && LS.ract) ra.note = `${APPSERVICE.searchCap} does not publish its list of activity types.`;
   const ky = GS.find(g => g.id === "key");
   if (ky && LS.key_stop) ky.stop = LS.key_stop.values.map(x => x.v);
 }

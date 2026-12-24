@@ -1,5 +1,6 @@
 /* What a run will take and cost, said before the click that starts it. */
 import type { App, RunAnswer, SearchRec } from "../../../../src/screen-types.ts";
+import { closed } from "../search-asked.ts";
 import { O01RUNMAX } from "../screen-search-read.ts";
 import { APPBRAND } from "../words.ts";
 import { again, data, nf, noPDL, shown } from "./base.ts";
@@ -54,7 +55,7 @@ export function costOf(K: App, S: SearchRec): Cost | null {
 
 /** asks how many people match, once for each set of criteria; the smallest question the service takes, one credit when anybody matches */
 export function askCost(K: App, S: SearchRec) {
-  if (!S.mine || S.src === "Moonshine" || (model(K).real && S.src === "CRM")) return;
+  if (!S.mine || closed(S) || S.src === "Moonshine" || (model(K).real && S.src === "CRM")) return;
   const draw = () => shown() && again(K);
   if (PSV.v == null) {
     if (!PSV.p) psVendor().then(v => v != null && draw());

@@ -1,6 +1,7 @@
 /* The two AI steps of the Inbox: which open need an application fits, and a draft of the reply. */
 import type { App, Criterion, Need, Needs } from "../../../../src/screen-types.ts";
 import type { Fit, Thread } from "./types.ts";
+import { draftToShow } from "../ai-draft.ts";
 import { AppStore } from "../store.ts";
 
 /* the criteria of a need, 1 to 12, as the AI step reads them */
@@ -53,7 +54,14 @@ export async function askNeed(X: Needs, t: Thread): Promise<Fit> {
 }
 
 /** "write a message": a reply to the last message of the person; throws when no text came back */
-export async function askReply(K: App, t: Thread, n: Need, channel: string, tone: string, language: string) {
+export async function askReply(
+  K: App,
+  t: Thread,
+  n: Need | undefined,
+  channel: string,
+  tone: string,
+  language: string
+) {
   const p = K.P[t.p],
     answer = await AppStore.ai("write-message", {
       person: {
@@ -66,13 +74,12 @@ export async function askReply(K: App, t: Thread, n: Need, channel: string, tone
           .map(x => ({ title: x.title, company: x.company, from: x.from, to: x.to })),
         lastMessage: t.msgs.findLast(m => m.by === "them")?.t || ""
       },
-      need: { title: n.need, client: n.client },
+      need: { title: n?.need ?? "", client: n?.client ?? "" },
       step: { channel, intent: "reply" },
       tone,
       language
     }),
-    r: { text?: string; sample?: boolean } = typeof answer === "object" && answer ? answer : {},
-    text = String(r.text || "").trim();
-  if (!text) throw new Error("no text");
-  return { text, sample: r.sample === true };
+    r = draftToShow(answer);
+  if ("none" in r) throw new Error("no text");
+  return r;
 }

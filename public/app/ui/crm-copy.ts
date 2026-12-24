@@ -5,7 +5,6 @@ import type { CopyBody, CopyLine, CopyRequest } from "./screen-need.ts";
 
 const CPY = "/api/v3/copy";
 export const NOTEAM = /^no team stated$/i;
-export const COPYEMPTY = "The CRM copy is empty. Run the first import from the clients page.";
 
 /** one line of the copy as the page lists it */
 export const copyLine = (l: CopyRequest | null | undefined): CopyLine => ({

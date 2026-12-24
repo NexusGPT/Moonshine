@@ -15,6 +15,7 @@ import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } f
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { messagesIn } from "./last-contact.ts";
+import { notReady } from "./not-connected.ts";
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK } from "./data.ts";
@@ -530,6 +531,8 @@ function model() {
   };
   /** a draft of the AI step "write a message"; what the person does meanwhile wins: a text typed in the box stays, a reply sent closes the draft */
   const suggest = async (K: App, t: Thread, tone: string, focus = false) => {
+    /* no AI: the box keeps what it holds and has the focus again; a line says so, and nothing is asked */
+    if (notReady("ai-steps")) return set(K, { ai: "none", focus: true });
     const n = needOf(t) || data(K).open,
       had = Q.text[t.id],
       sent = C(t).replies?.length || 0,
@@ -587,6 +590,8 @@ function model() {
   };
   const send = (K: App, t: Thread) => {
     const v = textOf(t).trim();
+    /* asked again here: Ctrl Enter sends without the button */
+    if (notReady("messaging")) return false;
     if (!v) K.toast("Write a message first");
     else if (liveReply(t)) sendLive(K, t, v);
     else keepDry(K, t, v);

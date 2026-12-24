@@ -6,6 +6,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import type { NewNeedKeywordGroup, NewNeedSearch } from "../../../../src/screen-types-answers.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
+import { notReady } from "../not-connected.ts";
 import { Quotes } from "./parts.tsx";
 import { edit } from "./read.ts";
 import { MOST_GROUPS, addWords, changeWord, groupName, searchedIn, wordsOf } from "./search.ts";
@@ -169,7 +170,7 @@ export function Keywords({ s }: { s: NewNeedSearch }) {
     });
   return (
     <div className="nn-groups">
-      {must.length ? null : <span className="z">Not in the job description</span>}
+      {must.length || notReady("ai-steps") ? null : <span className="z">Not in the job description</span>}
       {must.map((g, i) => (
         <div key={idOf(g)} className="nn-gline">
           <Group g={g} first={!i} />

@@ -16,6 +16,7 @@ import {
 import { readPipeline } from "../../../usecases/pipeline/read-pipeline.ts";
 import { readHome } from "../../../usecases/pipeline/read-home.ts";
 import { undoCrmRecord } from "../../../usecases/pipeline/undo-crm-record.ts";
+import { MARK } from "../../../usecases/setup/start.ts";
 import { createCrmSampleAdapter } from "../../../../../connectors/crm/sample/lib/index.ts";
 import { scratch, serve, call, spyEvents, counting } from "./_harness.ts";
 
@@ -228,6 +229,35 @@ describe("api-pipeline", () => {
       (e: { code?: string; message: string }) => e.code === "refused" && /5 minutes/.test(e.message)
     );
     assert.equal((await entry(entryOf(P.matheo))).stage, "In the CRM");
+  });
+
+  it("CRM: with no CRM and no sample agency each action is refused and writes nothing; a real CRM never needs the mark", async t => {
+    await s.load("J21");
+    const mode = process.env.CRM_MODE;
+    t.after(() => {
+      if (mode === undefined) delete process.env.CRM_MODE;
+      else process.env.CRM_MODE = mode;
+    });
+    delete process.env.CRM_MODE;
+    await s.db.query("delete from app_state where key = $1", [MARK]);
+    const stored = async () => [
+      (await s.db.query("select * from pipeline_entry order by id")).rows,
+      (await s.db.query("select * from crm_record order by id")).rows
+    ];
+    const before = await stored(),
+      move = { entryId: entryOf(P.matheo), stage: "Replied" };
+    for (const [action, body] of [
+      ["move-pipeline-entry", move],
+      ["write-crm-record", { personId: P.matheo, needId: NEED, notes: "Invented notes" }],
+      ["undo-crm-record", { recordId: "invented-record" }]
+    ]) {
+      const r = await post(LENA, action, body);
+      assert.equal(r.status, 422, `${action}: ${JSON.stringify(r.body)}`);
+      assert.deepEqual(r.body.error, { code: "refused", message: "No CRM is connected", field: null });
+    }
+    assert.deepEqual(await stored(), before);
+    process.env.CRM_MODE = "real";
+    assert.equal((await post(LENA, "move-pipeline-entry", move)).status, 200);
   });
 
   it("the five screens answer ScreenRead<id>, each in one SQL query", async () => {

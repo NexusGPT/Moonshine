@@ -9,7 +9,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Face, Faces, Icon } from "../../_kit/react/kit.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
-import { O01ME } from "../data.ts";
+import { O01ME, O01MODE } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
 import { DASH } from "../screen-dash.ts";
 import { APPWORDS } from "../words.ts";
@@ -188,7 +188,8 @@ function TheTeam({ K, X }: { K: App; X: Needs }) {
 
 const Dashboard: ScreenView = ({ K, state }) => {
   const X = DASH.read(K, state),
-    { pn } = DASH.D;
+    { pn } = DASH.D,
+    crm = O01MODE?.available === true;
   /* no page of zeros is drawn while nothing exists */
   if (!X)
     return (
@@ -196,14 +197,19 @@ const Dashboard: ScreenView = ({ K, state }) => {
         <Sky className="first">
           <Heading level={1}>Your first need starts it all</Heading>
           <p>
-            Create one from a CRM request. This page then counts the people found, contacted, replied and interviewed.
+            {crm ? "Create one from a CRM request." : "Create one from a job description."} This page then counts the
+            people found, contacted, replied and interviewed.
           </p>
-          <Button
-            label="Start from a CRM request"
-            icon={<Icon name="database" />}
-            aria-haspopup="dialog"
-            data-e29-dcrm=""
-          />
+          {crm ? (
+            <Button
+              label="Start from a CRM request"
+              icon={<Icon name="database" />}
+              aria-haspopup="dialog"
+              data-e29-dcrm=""
+            />
+          ) : (
+            <Button label="Create your first need" icon={<Icon name="plus" />} data-go="o01-newneed" />
+          )}
         </Sky>
       </div>
     );

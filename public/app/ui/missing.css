@@ -1,0 +1,43 @@
+/* What stands in the place of something a screen cannot show (missing.tsx): plain words with their icon, no box around them */
+.nc-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.nc-line > .ic {
+  flex: none;
+}
+.nc-line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nc-line.good > .ic,
+.nc-block.good .ic {
+  color: var(--good);
+}
+.nc-line.warn > .ic,
+.nc-block.warn .ic {
+  color: var(--warn);
+}
+.nc-line.bad > .ic,
+.nc-block.bad .ic {
+  color: var(--bad);
+}
+.nc-spin {
+  animation: nc-spin 1s linear infinite;
+}
+@keyframes nc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-spin {
+    animation: none;
+  }
+}

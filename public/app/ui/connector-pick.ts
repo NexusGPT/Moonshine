@@ -1,16 +1,23 @@
 /* The services an administrator can put behind each part of the app on Connections (screen-connections.ts), from
    GET /api/v3/connections/choices, read once, before the rows are first drawn; and the way back from one that is not wanted:
-   which service "Stop using it" returns to, the words that say what comes back, and PUT /api/v3/connections/choice.
+   which service "Stop using it" returns to, the words that say what follows, and PUT /api/v3/connections/choice.
    A new service is not switched to here: its window tests it first and the server switches (connector-window.ts).
    Sign-in and scheduled jobs answer no choices: they are set in the settings file. */
+
+import type { WindowLogo } from "../../../server/connectors/contracts/_shapes.ts";
 
 export type Option = {
   name: string;
   label: string;
   loads: boolean;
   idle: boolean;
+  /** its data is the sample agency's, which this installation chose */
+  sample?: boolean;
   needsKey?: boolean;
   keyed?: boolean;
+  /** shows how a connector is written, for no firm to use */
+  example?: boolean;
+  logo?: WindowLogo;
 };
 export type Choices = { current: string; file: string; options: Option[] };
 
@@ -24,16 +31,23 @@ export function leaveTo({ current, file, options }: Choices): string | null {
   return (others.find(o => o.name === file) ?? others.find(o => o.idle))?.name ?? null;
 }
 
+/* with your own data the service underneath brings nothing in; on the sample agency it brings invented data back */
+const STOPS: { [kind: string]: string } = {
+  "people-search": "Searches stop until a service is connected again.",
+  "crm": "Nothing more is copied until a CRM is connected again.",
+  "messaging": "No message goes out until a service is connected again.",
+  "email": "The app sends no email until a service is connected again.",
+  "ai-steps": "Nothing is drafted or scored until an AI is connected again.",
+  "typing-suggestions": "Nothing is suggested while you type."
+};
 const COMES_BACK: { [kind: string]: string } = {
   "people-search": "You'll see invented people again.",
   "crm": "You'll see invented clients and contacts again.",
-  "messaging": "No message goes out until a service is connected again.",
-  "email": "The app sends no email until a service is connected again.",
-  "ai-steps": "Job descriptions and CVs get sample answers again.",
-  "typing-suggestions": "Nothing is suggested while you type."
+  "ai-steps": "Job descriptions and CVs get sample answers again."
 };
-/** What the person sees once the service they stop using is replaced by this one. */
-export const leaveWords = (kind: string, to: Option) => (to.idle && COMES_BACK[kind]) || `${to.label} is used again.`;
+/** What follows once the service they stop using is replaced by this one. */
+export const leaveWords = (kind: string, to: Option) =>
+  (to.sample && COMES_BACK[kind]) || (to.idle && STOPS[kind]) || `${to.label} is used again.`;
 
 export function connectorChoices({
   reload,

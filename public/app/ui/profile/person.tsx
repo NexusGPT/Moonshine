@@ -23,6 +23,7 @@ import { addToCrm, ask, changeStep, closed, crmWriter, inCrm, openSequences, sav
 import { Crm, Events } from "./crm.tsx";
 import { Messages } from "./messages.tsx";
 import { Profile } from "./profile.tsx";
+import { noAi } from "../ai-draft.ts";
 import { Score } from "./score.tsx";
 import { Sequences } from "./sequences.tsx";
 import { S, type Tab as Part, around, enter, personOf, show, tab } from "./state.ts";
@@ -281,7 +282,15 @@ function Stands({ K, p }: Of) {
     <Press label="How the score is made" className="pf-sc" data-pf-score="" onClick={() => tab(K, "score")}>
       {score == null ? null : <Html html={X.ringOf(p, 52)} />}
       <span>
-        <b>{score == null ? "No score yet" : place ? `Rank ${place}` : "Out of the ranking: skipped"}</b>
+        <b>
+          {score == null
+            ? noAi()
+              ? "No score: no AI is connected"
+              : "No score yet"
+            : place
+              ? `Rank ${place}`
+              : "Out of the ranking: skipped"}
+        </b>
         {gate ? (
           <small className={`ms-ic ${gate[2]}`}>
             <Icon name={gate[1]} size={12} />
@@ -367,7 +376,7 @@ const Nobody = ({ K }: { K: App }) => {
         description={
           open
             ? `Run a search of this need, or add people ${APPBRAND.name} already has.`
-            : "Create a need from a CRM request, then search for people."
+            : "Create a need, then search for people."
         }
         actions={
           <Button

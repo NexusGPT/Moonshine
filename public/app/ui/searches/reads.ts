@@ -1,5 +1,6 @@
 import type { RawDoc, RdState } from "./types.ts";
 import type { App, Person, RunAnswer, SearchRec, ServicePerson } from "../../../../src/screen-types.ts";
+import { closed } from "../search-asked.ts";
 import { PRIV, R, ST, again, noPDL, shown, str, svcId } from "./base.ts";
 import { RAWV, decideAll } from "./keep.ts";
 import { model } from "./model.ts";
@@ -193,7 +194,13 @@ export function rdNext(K: App, S: SearchRec, st: RdState) {
 }
 /* the start: a renidly run that has ended (or a search opened) with short lines and no reads yet on this page; a paused round goes on */
 export const rdAuto = (K: App, S: SearchRec, running: boolean) => {
-  if (!S || running || (S.runP && S.runP.status === "running" && !S.runP.done) || (noPDL() && !window.__appPdlAsk))
+  if (
+    !S ||
+    running ||
+    closed(S) ||
+    (S.runP && S.runP.status === "running" && !S.runP.done) ||
+    (noPDL() && !window.__appPdlAsk)
+  )
     return;
   const st = RD.get(S);
   if (st) {

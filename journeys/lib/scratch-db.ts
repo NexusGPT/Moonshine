@@ -221,17 +221,34 @@ function urlFor(adminUrl, name) {
   return u.toString();
 }
 
-/** Makes the database and applies the migrations of `repoRoot` (the copy the app runs from). */
+/** Writes the sample agency into the new database `url`, with the script of `repoRoot` (the copy the app runs from). */
+async function seedInto(repoRoot, url) {
+  const { seedSample } = await import(pathToFileURL(path.join(repoRoot, "scripts/seed-sample.ts")).href);
+  const { Client } = pgModule();
+  const c = new Client({ connectionString: url });
+  await c.connect();
+  try {
+    const r = await seedSample(c);
+    if (!r.wrote) throw new Error(`scratch-db: the sample agency was not written: ${r.why}`);
+  } finally {
+    await c.end();
+  }
+}
+
+/** Makes the database and applies the migrations of `repoRoot` (the copy the app runs from). With `seed`, the sample agency is
+    written into it too; without, it stays empty, as a new installation does. */
 export async function createScratchDb({
   repoRoot,
   adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
   prefix,
-  tag = ""
+  tag = "",
+  seed = false
 }: {
   repoRoot: string;
   adminUrl?: string;
   prefix?: string;
   tag?: string;
+  seed?: boolean;
 }): Promise<{ name: string; url: string; drop: () => Promise<void>; applied: string[] }> {
   if (!adminUrl) throw new Error("scratch-db: set JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine)");
   assertLocal(adminUrl);
@@ -241,6 +258,7 @@ export async function createScratchDb({
   try {
     const runner = await import(pathToFileURL(path.join(repoRoot, "server/app/migrations/runner.ts")).href);
     const applied = await runner.up({ connectionString: url, allowRemote: false });
+    if (seed) await seedInto(repoRoot, url);
     return { name, url, drop, applied };
   } catch (e) {
     await drop();

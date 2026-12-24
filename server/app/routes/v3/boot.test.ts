@@ -763,7 +763,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
     !("chart" in app.brand),
     "no chart colour in the settings: none in the answer, the pages draw their own blue"
   );
-  assert.deepEqual(app.connectors.crm, { name: "fixture", label: "Fixture CRM" });
+  assert.deepEqual(app.connectors.crm, { name: "fixture", label: "Fixture CRM", state: "ready" });
   const { KINDS } = await import("../../../connectors/kinds.ts");
   assert.deepEqual(Object.keys(app.connectors).sort(), [...KINDS].sort());
   assert.deepEqual(app.crm.views, [
@@ -789,8 +789,8 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
     { defaultPlace: "", contact: false },
     "no default place in the settings: a search with no place looks everywhere; the fixture people search gives no contact details"
   );
-  /* no connectors' names either */
-  const { crm: _crm, messaging: _messaging, connectors: _names, search: _search, sending: _sending, ...bare } = app;
+  /* no connectors' names either, nor what is skipped */
+  const bare = { words: app.words, brand: app.brand };
   assert.deepEqual(alone.body, bare);
   const noOne = await get("/api/v3/boot?with=app");
   assert.deepEqual(noOne.body.app, bare, "boot?with=app with no session follows the same rule");

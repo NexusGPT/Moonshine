@@ -11,6 +11,8 @@
 (function () {
   "use strict";
   const APP = "/app/ui/index.html";
+  /* the app with invented data that lives in the browser alone (ui/store.ts OFF) */
+  const DEMO = APP + "?nostore=1";
   const NO_ANSWER = () => W.product + "'s server does not answer. Check that it runs, then try again.";
   const WRONG = "The e-mail or the password is wrong.";
   type Fault = { message?: string; error?: { message?: string } } | null;
@@ -31,17 +33,23 @@
     fields: string[];
     button: string;
     note: string;
+    /** a way to look around before anything is set up */
+    demo?: boolean;
     top: { text: string; link: string; to: string } | null;
   };
-  const RULES: { [key: string]: { ok(v: string): boolean; why: string } } = {
-    name: { ok: (v: string) => v.trim().length > 1, why: "Type your name." },
+  const RULES: { [key: string]: { ok(v: string): boolean; why(v: string): string } } = {
+    name: { ok: (v: string) => v.trim().length > 1, why: () => "Type your name." },
     email: {
       ok: (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()),
-      why: "Type a full e-mail address."
+      why: () => "Type a full e-mail address."
     },
-    password: { ok: (v: string) => v.length >= 10, why: "Use at least 10 characters." },
-    code: { ok: (v: string) => v.trim().length > 0, why: "Type the code." },
-    team: { ok: (v: string) => v.trim().length > 0, why: "Type a team name." }
+    password: { ok: (v: string) => v.length >= 10, why: () => "Use at least 10 characters." },
+    code: { ok: (v: string) => v.trim().length > 0, why: () => "Type the code." },
+    /* the longest name the server takes (TEAM_NAME_MAX of routes/settings/welcome.ts) */
+    team: {
+      ok: (v: string) => v.trim().length > 0 && v.trim().length <= 120,
+      why: (v: string) => (v.trim() ? "Use at most 120 characters." : "Type a team name.")
+    }
   };
   const ARROW = '<path d="M5 12h14M13 6l6 6-6 6"/>',
     TURN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
@@ -131,6 +139,7 @@
       fields: ["team"],
       button: "Open " + W.product,
       note: "",
+      demo: true,
       top: null
     }),
     elsewhere: () => ({
@@ -191,7 +200,7 @@
       '<span class="why" id="' +
       id +
       '-why" aria-live="polite">' +
-      esc(RULES[k === "team" ? "team" : k].why) +
+      esc(RULES[k].why("")) +
       "</span></label>"
     );
   }
@@ -224,6 +233,9 @@
           's"><i></i>' +
           esc(s.note) +
           "</div>"
+        : "") +
+      (s.demo
+        ? `<p class="demo in" style="animation-delay:.62s"><a href="${DEMO}">Explore the demo</a> The people and clients in it are invented. Nothing is saved.</p>`
         : "");
     need("top").innerHTML = s.top
       ? esc(s.top.text) + '<a href="#' + s.top.to + '" data-to="' + s.top.to + '">' + esc(s.top.link) + "</a>"
@@ -245,6 +257,7 @@
     if (show || good) {
       lab.classList.toggle("bad", !good);
       inp.setAttribute("aria-invalid", good ? "false" : "true");
+      if (!good) need("x-" + k + "-why").textContent = RULES[k].why(inp.value);
     }
     return good;
   }
@@ -461,6 +474,7 @@
     if (signedIn) {
       if (wel.body.firstAccountOpen || location.hash === "#team") {
         draw("team");
+        focusFirst();
         return;
       }
       return go();

@@ -1,15 +1,17 @@
 /* The window of a connector on Connections (screen-connections.ts), opened from its row: the connector's own
    connect-window.js in the frame of the kit (public/app/_kit/connect-kit.js). An administrator sees the other services of
-   the part beside it; picking one opens its window in place of this one. The server tests a service before it switches:
+   the part beside it; picking one opens its window in place of this one. With no CRM in use, the CRMs are asked for first, as
+   tiles, and no connector's window is loaded before one is pressed. The server tests a service before it switches:
    a window closed before a test leaves the one in use as it was, and one closed during a test says when it did connect. */
-import type { Card } from "./connector-row.ts";
+import type { TestFacts, WindowCtx, WindowKit } from "../../../server/connectors/contracts/_shapes.ts";
+import { actOn, type Card } from "./connector-row.ts";
 import type { Choices, Option } from "./connector-pick.ts";
 
-export type KitAnswer = { result?: string; reason?: string } | undefined;
+export type KitAnswer = { result?: string; reason?: string; next?: string } | undefined;
 export type KitWindow = {
   kind: string;
   name: string;
-  state: { state: string; last4: string | null; reason?: string | null; account?: string | null };
+  state: { state: string; last4: string | null; reason?: string | null; account?: string | null } & TestFacts;
   brand: unknown;
   services?: (Option & { current: boolean })[];
   pick?: (name: string) => void;
@@ -18,7 +20,7 @@ export type KitWindow = {
   say?: (message: unknown, fallback: string) => string;
   done: (answer: KitAnswer) => void;
 };
-export type ConnectKitApi = { open(mod: unknown, opts: KitWindow): { close?(): void } };
+export type ConnectKitApi = { answers?: unknown; open(mod: unknown, opts: KitWindow): { close?(): void } };
 export type WindowDeps = {
   kit: () => Promise<ConnectKitApi>;
   /** the connector's own connect-window.js */
@@ -29,42 +31,56 @@ export type WindowDeps = {
   choices: Choices | null;
   leave: { words: string; go: () => Promise<string | undefined> } | null;
   say: (message: unknown, fallback: string) => string;
-  /** connected, failed (the window stays open) or closed; changed: another service is in use now */
-  answered: (answer: { result: string; changed: boolean }) => void;
+  /** connected, failed (the window stays open) or closed; changed: another service is in use now; copy: "Copy now" was
+      pressed, so whoever opened the window starts the copy, and says so when it does not start */
+  answered: (answer: { result: string; changed: boolean; copy: boolean }) => void;
 };
 
 let coming: Promise<ConnectKitApi> | null = null;
+/** The kit once both its files are here: connect-kit.js sets window.ConnectKit, connect-kit-answers.js adds answers to it. */
 const kitNow = () => {
   const k: ConnectKitApi | undefined = Reflect.get(window, "ConnectKit");
-  return k;
+  return k?.answers ? k : undefined;
 };
-/** The kit, from _kit/connect-kit.js, which sets window.ConnectKit: loaded at the first window. */
-export function windowKit(): Promise<ConnectKitApi> {
-  const loaded = kitNow();
-  if (loaded) return Promise.resolve(loaded);
-  coming ||= new Promise((res, rej) => {
+const script = (file: string) =>
+  new Promise((ok, no) => {
     const s = document.createElement("script");
-    const no = () => {
-      coming = null; /* the next press asks again */
-      rej(new Error("the window kit did not load"));
-    };
-    s.src = "../_kit/connect-kit.js";
-    s.onload = () => {
-      const k = kitNow();
-      if (k) res(k);
-      else no();
-    };
+    s.src = `../_kit/${file}`;
+    s.async = false; /* both are asked for at once and run in this order */
+    s.onload = ok;
     s.onerror = no;
     document.head.appendChild(s);
   });
+/** The kit, loaded at the first window. */
+export function windowKit(): Promise<ConnectKitApi> {
+  const loaded = kitNow();
+  if (loaded) return Promise.resolve(loaded);
+  coming ||= Promise.all([script("connect-kit.js"), script("connect-kit-answers.js")])
+    .catch(() => {})
+    .then(() => {
+      const k = kitNow();
+      if (k) return k;
+      coming = null; /* the next press asks again */
+      throw new Error("the window kit did not load");
+    });
   return coming;
 }
 
-/** The service to open on: the one in use, or the only real one when nothing real is in use yet. */
-function first(card: Card, choices: Choices | null) {
+/** The services to offer. A CRM that only shows how a connector is written is left out, unless it is in use or set up. */
+const offered = (kind: string, choices: Choices | null) =>
+  choices && kind === "crm"
+    ? { ...choices, options: choices.options.filter(o => !o.example || o.keyed || o.name === choices.current) }
+    : choices;
+
+/** The service to open on: the one in use, or the only real one when nothing real is in use yet. None when the person has to
+    say which one is theirs first. */
+function first(card: Card, choices: Choices | null): { name: string } | { which: Option[] } {
   const mine = choices?.options.find(o => o.name === card.name);
   const real = choices?.options.filter(o => !o.idle && o.loads) ?? [];
-  return mine?.idle && real.length === 1 ? real[0].name : card.name;
+  if (!mine?.idle) return card;
+  if (real.length === 1) return real[0];
+  /* with own data nothing is in use: the sample's window would speak of invented answers nobody gets */
+  return (card.kind === "crm" || card.state === "not connected") && real.length ? { which: real } : card;
 }
 
 let opening = false;
@@ -82,8 +98,18 @@ export async function openConnector(card: Card, d: WindowDeps): Promise<void> {
 
 async function draw(card: Card, d: WindowDeps): Promise<void> {
   const kit = await d.kit();
+  const choices = offered(card.kind, d.choices);
   /* the service in use, which a window that stays open may have changed */
   let current = card.name;
+  /* one window gives way to another: until it is there, a press on the page opens nothing more */
+  const next = (name: string) => {
+    opening = true;
+    show(name)
+      .catch(() => d.answered({ result: "unopened", changed: false, copy: false }))
+      .finally(() => {
+        opening = false;
+      });
+  };
   async function show(name: string) {
     const mod = await d.load(card.kind, name);
     const inUse = name === card.name && current === name;
@@ -92,16 +118,27 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
       kind: card.kind,
       name,
       state: inUse
-        ? { state, last4: card.last4, reason: card.reason, account: card.account }
+        ? {
+            state,
+            last4: card.last4,
+            reason: card.reason,
+            account: card.account,
+            code: card.code,
+            missing: card.missing,
+            read: card.read,
+            mark: card.mark,
+            retryAfter: card.retryAfter,
+            testAccount: card.testAccount
+          }
         : { state: "not-connected", last4: null },
       brand: d.brand,
-      services: d.choices?.options.map(o => ({
+      services: choices?.options.map(o => ({
         ...o,
-        current: o.name === (current === card.name ? d.choices?.current : current)
+        current: o.name === (current === card.name ? choices.current : current)
       })),
       pick: other => {
         frame.close?.();
-        show(other).catch(() => d.answered({ result: "unopened", changed: false }));
+        next(other);
       },
       leave: inUse ? d.leave : null,
       mayType: d.admin,
@@ -111,9 +148,33 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
         if (result === "connected") frame.close?.();
         const changed = result === "connected" && name !== current;
         if (changed) current = name;
-        d.answered({ result, changed });
+        d.answered({ result, changed, copy: a?.next === "copy" });
       }
     });
   }
-  await show(first(card, d.choices));
+  const start = first(card, choices);
+  if ("name" in start) return show(start.name);
+  const which = (k: WindowKit, ctx: WindowCtx) => {
+    const frame = k.frame({
+      title: actOn("Connect", card.kind),
+      brand: ctx.brand,
+      onClose: () => ctx.done({ result: "closed" })
+    });
+    const tiles = k.pick("", start.which, o => {
+      frame.close();
+      next(o.name);
+    });
+    frame.body.append(tiles.el);
+    return frame;
+  };
+  kit.open(
+    { default: which },
+    {
+      kind: card.kind,
+      name: "",
+      state: { state: "not-connected", last4: null },
+      brand: d.brand,
+      done: () => d.answered({ result: "closed", changed: false, copy: false })
+    }
+  );
 }

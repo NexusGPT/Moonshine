@@ -660,13 +660,18 @@ test("cards C1: one card per connector of the settings, with its kind, name, lab
   assert.deepEqual(cardsOf(a).crm.can, ["test", "put-key"], "an admin may test and type a key from the window");
 });
 
-test("cards C2: with only the environment copy the card is connected and its source reads 'environment'; no key in the answer", async () => {
+test("cards C2: with only the environment copy the card is connected once that key was tested, and its source reads 'environment'; no key in the answer", async () => {
   process.env[ENV_CRM] = ENV_COPY_CRM;
   try {
-    const r = await ask(await serve(fakeDb()), "GET", "/api/v3/connections");
-    const crm = cardsOf(r).crm;
-    assert.deepEqual([crm.state, crm.source, crm.last4], ["connected", "environment", null]);
-    noConnectorKeyIn(r.text);
+    const base = await serve(fakeDb());
+    for (const state of ["not connected", "connected"]) {
+      const r = await ask(base, "GET", "/api/v3/connections");
+      const crm = cardsOf(r).crm;
+      assert.deepEqual([crm.state, crm.source, crm.last4], [state, "environment", null]);
+      noConnectorKeyIn(r.text);
+      const t = await call(base, "crm", "fixture", "test");
+      assert.equal(t.body.state, "connected", t.text);
+    }
   } finally {
     delete process.env[ENV_CRM];
   }

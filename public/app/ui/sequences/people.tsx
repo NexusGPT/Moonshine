@@ -9,6 +9,7 @@ import type { App, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Side } from "../../_kit/react/side.tsx";
+import { notReady } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import { recordSaid, recordsLine } from "./said.ts";
 import type { Seq, Where } from "./types.ts";
@@ -227,7 +228,7 @@ export function Results({ K, s }: Of) {
   if (!rows.length)
     return (
       <Nobody
-        title="No step sent yet"
+        title={notReady("messaging") ? "Nothing sent yet" : "No step sent yet"}
         text={`Add people: each step is recorded here per person.${SEQ.dryRuns() ? " Nothing is sent: dry run." : ""}`}
       />
     );

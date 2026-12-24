@@ -34,11 +34,6 @@ import { createRequestHandler } from "./app/identity/gate.ts";
 import { invitationCheck } from "./app/identity/invitations.ts";
 import { FIXTURE } from "./connectors/kinds.ts";
 import { startSchedule, stopSchedule } from "./app/schedule/index.ts";
-import { seedSample, seedsFor } from "../scripts/seed-sample.ts";
-import { createRequire } from "node:module";
-
-const pg = createRequire(import.meta.url)("pg");
-/** The sample connectors of the settings: the sample's documents are written for them on an empty database. */
 
 const NO_DATABASE_SETTING =
   "database: no database is set: set DATABASE_URL to a Postgres database (postgres://<role>@<host>:<port>/<database>) and start again; the server does not start";
@@ -135,24 +130,6 @@ if (env.DATABASE_URL) {
     );
     console.error(`[server] database steps not applied: ${code} ${fault.message ?? e}`);
     process.exit(1);
-  }
-  /* The invented sample agency (scripts/seed-sample.ts), when the settings name the sample CRM connector: written once,
-     on a database that holds no page document; any later start writes nothing. Another CRM starts with its own people
-     and no sample. A failure is logged; the start goes on. */
-  if (!CHECK_ONLY && seedsFor(settings)) {
-    const client = new pg.Client({ connectionString: env.DATABASE_URL });
-    try {
-      await client.connect();
-      const r = await seedSample(client);
-      console.log(
-        r.wrote ? `[server] sample data: wrote ${r.wrote} documents` : `[server] sample data: wrote nothing (${r.why})`
-      );
-    } catch (e) {
-      const fault = faultOf(e);
-      console.error(`[server] sample data: not written: ${fault.code ?? fault.name ?? "error"}`);
-    } finally {
-      await client.end().catch(() => {});
-    }
   }
 }
 /* Hardening round 3: the setup code of a network start, now that the table of the accounts exists. */

@@ -1,31 +1,68 @@
-/* The Connect window of the HubSpot CRM, built from the kit only (public/app/_kit/connect-kit.js).
-   The key is the access token of a HubSpot private app, tested with one read of a contact. ctx: { state, brand, call(path, body), done(answer) }. */
+/* The Connect window of HubSpot, drawn through the kit only (docs/connectors/connect-window.md): how to make a service key,
+   beside the one box it goes in. The names of the menus and buttons are those HubSpot shows, seen on a test account on 24
+   December 2026. The first four permissions are those the connector's test reads with, in its order. The last one saves a
+   person: it is asked for now so that nobody has to change their key later, and the test cannot tell whether it was given,
+   since that would write. */
+/** @type {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} */
+const STEPS = {
+  title: "Connect your CRM",
+  who: "For a HubSpot super admin",
+  whoElse: "or someone with the Developer tools access permission.",
+  list: [
+    {
+      acts: [
+        { open: "Open HubSpot", url: "https://app.hubspot.com/l/service-keys" },
+        { go: ["Development", "Keys", "Service Keys"] }
+      ]
+    },
+    { acts: [{ press: "Create service key" }, { say: "any name" }] },
+    {
+      acts: [
+        { press: "Add new scope" },
+        { copy: "crm.objects.contacts.read", permission: true },
+        { copy: "crm.objects.companies.read", permission: true },
+        { copy: "crm.objects.deals.read", permission: true },
+        { copy: "crm.objects.owners.read", permission: true },
+        { press: "Update" }
+      ]
+    },
+    { acts: [{ press: "Create" }, { say: "then again to confirm" }] },
+    { acts: [{ press: "Copy" }, { say: "beside the hidden key" }] }
+  ]
+};
+
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
-    title: "Connect HubSpot",
+    title: STEPS.title,
     brand: ctx.brand,
+    wide: true,
     onClose: () => ctx.done({ result: "closed" })
   });
-  const words = document.createElement("p");
-  words.textContent = "Reads the contacts, companies and deals of your HubSpot.";
-  const key = kit.keyBox({
-    label: "Private app access token",
-    last4: ctx.state.last4,
-    help: {
-      words: "Make a private app that may read contacts, companies and deals. HubSpot then shows its access token.",
-      url: "https://app.hubspot.com/l/private-apps",
-      action: "Open private apps in HubSpot"
-    }
+  const steps = kit.steps(STEPS);
+  const key = kit.keyBox({ label: "Service key", last4: ctx.state.last4, step: STEPS.list.length });
+  const failed = kit.failed({
+    service: "HubSpot",
+    steps,
+    boxes: key,
+    stillMissing: "HubSpot can take a few minutes to apply a permission."
   });
-  const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
-    line.set("testing");
     const typed = key.value();
-    const r = await ctx.call("test", typed ? { key: typed } : {});
-    line.set(r.state, r.reason);
-    if (r.state === "connected") ctx.done({ result: "connected" });
+    const answer = await ctx.call("test", typed ? { key: typed } : {});
+    if (answer.state === "connected") reached(answer);
+    else failed.set(answer);
   });
-  frame.body.append(words, key.el, test.el, line.el);
+  frame.body.prepend(steps.el);
+  frame.side.append(key.el, failed.el, test.el);
+  const whole = [...frame.body.children];
+  /** @param {Parameters<typeof kit.connected>[0]} answer */
+  function reached(answer) {
+    const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+    frame.body.replaceChildren(panel.el);
+    panel.focus();
+  }
+  failed.set(ctx.state);
+  if (ctx.state.state === "connected") reached(ctx.state);
   return frame;
 }

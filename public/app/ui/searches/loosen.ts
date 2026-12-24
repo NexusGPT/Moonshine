@@ -7,6 +7,7 @@ import type {
   SearchField,
   SearchRec
 } from "../../../../src/screen-types.ts";
+import { closed } from "../search-asked.ts";
 import { R, again, shown, str } from "./base.ts";
 import { pdlBody } from "./body.ts";
 import { fieldsOf, put } from "./keep.ts";
@@ -26,7 +27,7 @@ const LZ_SAY: { [id: string]: string } = {
   comp: "Any company",
   lang: "Any language"
 };
-function lzChanges(X: Needs, S: SearchRec) {
+export function lzChanges(X: Needs, S: SearchRec) {
   const out: LzChange[] = [];
   const G = (id: string): Partial<SearchField> & { l: string; ic: string } =>
     X.groups.find(g => g.id === id) || { l: id, ic: "list-checks" };
@@ -66,7 +67,7 @@ function lzChanges(X: Needs, S: SearchRec) {
   });
   return out;
 }
-const lzApply = (crit: SearchCrit[], chs: LzChange[]): SearchCrit[] =>
+export const lzApply = (crit: SearchCrit[], chs: LzChange[]): SearchCrit[] =>
   chs.reduce((cr, ch) => {
     const inc = ch.inc;
     return inc == null
@@ -84,7 +85,14 @@ const lzCount = (S: SearchRec, chs: LzChange[]) =>
     .then((j: RunAnswer | null) => (j && Number.isFinite(Number(j.total)) && j.total !== null ? Number(j.total) : null))
     .catch(() => null);
 export const lzEmpty = (S: SearchRec, running: boolean) =>
-  S && S.k !== "e" && S.mine && !running && !(S.people || []).length && !!S.pdlMiss && S.pdlMiss.t === "none";
+  S &&
+  S.k !== "e" &&
+  S.mine &&
+  !running &&
+  !closed(S) &&
+  !(S.people || []).length &&
+  !!S.pdlMiss &&
+  S.pdlMiss.t === "none";
 const lzRedraw = (K: App) => {
   if (shown()) again(K);
 };

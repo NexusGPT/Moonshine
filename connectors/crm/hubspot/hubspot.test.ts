@@ -249,14 +249,14 @@ test("HubSpot's error answers map to the contract's errors", async () => {
 test("live, the key goes in the Authorization header only and the paging cursor is passed as after", async () => {
   const f = fakeFetch(200, {
     results: [],
-    paging: { next: { after: "61009", link: "https://api.hubapi.com/crm/v3/objects/companies?after=61009" } }
+    paging: { next: { after: "61009", link: "https://api.hubapi.com/crm/objects/2026-09/companies?after=61009" } }
   });
   const c = createHubspot({ key: INVENTED_KEY, fetch: f });
   assert.equal(c.mode(), "live");
   assert.deepEqual(await c.listClients({ after: "61005" }), { items: [], next: "61009" });
   const { url, init } = f.seen[0];
   assert.equal(new URL(url).origin, "https://api.hubapi.com");
-  assert.equal(new URL(url).pathname, "/crm/v3/objects/companies");
+  assert.equal(new URL(url).pathname, "/crm/objects/2026-09/companies");
   assert.equal(new URL(url).searchParams.get("after"), "61005");
   assert.equal(init.method, "GET");
   assert.equal(init.headers.authorization, `Bearer ${INVENTED_KEY}`);
@@ -339,7 +339,7 @@ test("correction 2: each recorded owner answer has the fields the documentation 
   const { readFileSync } = await import("node:fs");
   const replies = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).replies;
   const owners = Object.entries<{ body: { type: string } }>(replies).filter(([k]) =>
-    k.startsWith("GET /crm/v3/owners/")
+    k.startsWith("GET /crm/owners/2026-09/")
   );
   assert.equal(owners.length, 2);
   for (const [k, r] of owners) {
@@ -400,20 +400,116 @@ const DEALS = {
 };
 function dealRoutes(pipelinesStatus = 200) {
   return routeFetch((method, p) => {
-    if (p === "/crm/v3/pipelines/deals")
+    if (p === "/crm/pipelines/2026-09/deals")
       return pipelinesStatus === 200
         ? [200, PIPELINES]
         : [
             pipelinesStatus,
-            { status: "error", message: "Invented refusal.", correlationId: "invented-p", category: "MISSING_SCOPES" }
+            { status: "error", message: "Invented limit.", correlationId: "invented-p", errorType: "RATE_LIMIT" }
           ];
-    if (p === "/crm/v3/pipelines/deals/77001/stages") return [200, STAGES_77001];
-    const m = /^\/crm\/v3\/objects\/deals\/(\d+)$/.exec(p);
+    if (p === "/crm/pipelines/2026-09/deals/77001/stages") return [200, STAGES_77001];
+    const m = /^\/crm\/objects\/2026-09\/deals\/(\d+)$/.exec(p);
     if (m && DEALS[m[1]]) return [200, DEALS[m[1]]];
-    if (p === "/crm/v3/objects/deals") return [200, { results: Object.values(DEALS) }];
+    if (p === "/crm/objects/2026-09/deals") return [200, { results: Object.values(DEALS) }];
     return [404, { status: "error", message: "Invented not found.", correlationId: "invented-n" }];
   });
 }
+
+/** HubSpot on any version of its API: answers by the family of the address and what follows the version. */
+function anyVersion(owner: object = { id: "91001", firstName: "Ysolde", lastName: "Vantreck" }, ownerStatus = 200) {
+  const note = {
+    id: "71001",
+    properties: { hs_note_body: "Invented note.", hs_timestamp: "2026-11-01T09:00:00.000Z" }
+  };
+  const contact = {
+    id: "51001",
+    properties: { firstname: "Maelis" },
+    associations: { notes: { results: [{ id: "71001" }] } }
+  };
+  const company = { id: "61001", properties: { name: "Vardelune Works" } };
+  const need = {
+    id: "81001",
+    properties: { dealname: "Site engineer", dealstage: "77002", hubspot_owner_id: "91001" },
+    associations: { companies: { results: [{ id: "61001" }] } }
+  };
+  return routeFetch((method, p) => {
+    if (/\/owners\//.test(p)) return [ownerStatus, owner];
+    if (/\/stages$/.test(p)) return [200, STAGES_77001];
+    if (/\/pipelines\//.test(p)) return [200, PIPELINES];
+    const records = /\/contacts/.test(p) ? contact : /\/companies/.test(p) ? company : /\/deals/.test(p) ? need : note;
+    return [200, method === "GET" && /\/\d+$/.test(p) ? records : { results: [records] }];
+  });
+}
+
+test("every address carries the current API version, in its place of each family", async () => {
+  const f = anyVersion();
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  const walk = {
+    listNeeds: [() => c.listNeeds({ state: "all" })],
+    getNeed: [() => c.getNeed({ id: "81001" })],
+    listPeople: [() => c.listPeople({}), () => c.listPeople({ query: "ounsley" })],
+    getPerson: [() => c.getPerson({ id: "51001" })],
+    listClients: [() => c.listClients({})]
+  };
+  assert.deepEqual(
+    Object.keys(walk).sort(),
+    Object.keys(contract.functions)
+      .filter(name => name in c)
+      .sort(),
+    "every function of the contract the connector has is walked"
+  );
+  for (const calls of Object.values(walk)) for (const ask of calls) await ask();
+  const paths = f.seen.map(s => s.path);
+  assert.deepEqual(
+    paths.filter(p => !/^\/crm\/(objects|owners|pipelines)\/2026-09\//.test(p) || p.includes("/crm/v3/")),
+    []
+  );
+  for (const family of ["objects", "owners", "pipelines"])
+    assert.ok(
+      paths.some(p => p.startsWith(`/crm/${family}/`)),
+      `${family} was read`
+    );
+});
+
+test("no recorded reply is of the old version, in its key or its link", async () => {
+  const { readFileSync } = await import("node:fs");
+  assert.doesNotMatch(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8"), /\/crm\/v3\//);
+});
+
+test("an owner that is a queue has no name: the need stays, with owner null", async () => {
+  const f = anyVersion({ id: "91001", type: "QUEUE", archived: false });
+  const n = await createHubspot({ key: INVENTED_KEY, fetch: f }).getNeed({ id: "81001" });
+  assert.deepEqual([n.id, n.owner], ["81001", null]);
+});
+
+test("an owner that could not be read never costs a need, and is asked again only when the failure may pass", async () => {
+  for (const [status, asked] of [
+    [403, 1],
+    [404, 1],
+    [429, 2],
+    [500, 2]
+  ]) {
+    const f = anyVersion({ status: "error", message: "Invented refusal.", correlationId: "invented-o" }, status);
+    const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+    for (let i = 0; i < 2; i++) {
+      const { items } = await c.listNeeds({ state: "all" });
+      assert.deepEqual(
+        items.map(n => [n.id, n.owner]),
+        [["81001", null]],
+        `status ${status}`
+      );
+    }
+    assert.equal(f.seen.filter(s => /\/owners\//.test(s.path)).length, asked, `status ${status}`);
+  }
+});
+
+test("two readings of the needs at once ask for the pipelines once", async () => {
+  const f = anyVersion();
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  await Promise.all([c.listNeeds({}), c.listNeeds({})]);
+  assert.equal(f.seen.filter(s => /\/pipelines\/.*deals$/.test(s.path)).length, 1);
+  assert.equal(f.seen.filter(s => /\/stages$/.test(s.path)).length, 1);
+});
 
 test("correction 3: a deal's state comes from its stage's probability in the pipeline (1.0 won, 0.0 lost), numeric stage ids included", async () => {
   const f = dealRoutes();
@@ -436,20 +532,20 @@ test("correction 3: a deal's state comes from its stage's probability in the pip
     ["81103", "81104"]
   );
   assert.equal(
-    f.seen.filter(s => s.path === "/crm/v3/pipelines/deals").length,
+    f.seen.filter(s => s.path === "/crm/pipelines/2026-09/deals").length,
     1,
     "the pipelines are read once per connector"
   );
   assert.equal(
-    f.seen.filter(s => s.path === "/crm/v3/pipelines/deals/77001/stages").length,
+    f.seen.filter(s => s.path === "/crm/pipelines/2026-09/deals/77001/stages").length,
     1,
     "each pipeline's stages are read once"
   );
-  assert.ok(f.seen.filter(s => s.path.startsWith("/crm/v3/pipelines")).every(s => s.method === "GET"));
+  assert.ok(f.seen.filter(s => s.path.startsWith("/crm/pipelines/2026-09")).every(s => s.method === "GET"));
 });
 
-test("correction 3: when the pipelines read fails, the default stage ids closedwon and closedlost are the fallback", async () => {
-  const c = createHubspot({ key: INVENTED_KEY, fetch: dealRoutes(403) });
+test("correction 3: when the pipelines read fails without a refusal, the default stage ids closedwon and closedlost are the fallback", async () => {
+  const c = createHubspot({ key: INVENTED_KEY, fetch: dealRoutes(429) });
   assert.equal((await c.getNeed({ id: "81104" })).state, "won");
   assert.equal((await c.getNeed({ id: "81101" })).state, "open");
 });
@@ -457,10 +553,10 @@ test("correction 3: when the pipelines read fails, the default stage ids closedw
 test("correction 3: the recorded replies hold the deal pipelines and their stages as the documentation shows them", async () => {
   const { readFileSync } = await import("node:fs");
   const replies = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).replies;
-  const list = replies["GET /crm/v3/pipelines/deals"];
+  const list = replies["GET /crm/pipelines/2026-09/deals"];
   assert.equal(list?.status, 200);
   for (const p of list.body.results) {
-    const stages = replies[`GET /crm/v3/pipelines/deals/${p.id}/stages`];
+    const stages = replies[`GET /crm/pipelines/2026-09/deals/${p.id}/stages`];
     assert.equal(stages?.status, 200, p.id);
     for (const s of stages.body.results)
       assert.match(String(s.metadata?.probability), /^[01]\.\d+$/, `${p.id} ${s.id}`);
@@ -470,7 +566,7 @@ test("correction 3: the recorded replies hold the deal pipelines and their stage
 test("correction 4: a person's notes are read in batches of at most 100 ids", async () => {
   const noteIds = Array.from({ length: 150 }, (_, i) => String(72001 + i));
   const f = routeFetch((method, p, body) => {
-    if (p === "/crm/v3/objects/contacts/51001")
+    if (p === "/crm/objects/2026-09/contacts/51001")
       return [
         200,
         {
@@ -482,7 +578,7 @@ test("correction 4: a person's notes are read in batches of at most 100 ids", as
           associations: { notes: { results: noteIds.map(id => ({ id, type: "contact_to_note" })) } }
         }
       ];
-    if (p === "/crm/v3/objects/notes/batch/read")
+    if (p === "/crm/objects/2026-09/notes/batch/read")
       return [
         200,
         {
@@ -501,7 +597,7 @@ test("correction 4: a person's notes are read in batches of at most 100 ids", as
     return [404, { status: "error", message: "Invented not found.", correlationId: "invented-n" }];
   });
   const p = await createHubspot({ key: INVENTED_KEY, fetch: f }).getPerson({ id: "51001" });
-  const batches = f.seen.filter(s => s.path === "/crm/v3/objects/notes/batch/read");
+  const batches = f.seen.filter(s => s.path === "/crm/objects/2026-09/notes/batch/read");
   assert.deepEqual(
     batches.map(b => b.body.inputs.length),
     [100, 50]
@@ -515,7 +611,7 @@ test("correction 4: a person's notes are read in batches of at most 100 ids", as
 
 test("correction 5: only the first page of a contact's note associations is read, with no guessed route", async () => {
   const f = routeFetch((method, p, body) => {
-    if (p === "/crm/v3/objects/contacts/51001")
+    if (p === "/crm/objects/2026-09/contacts/51001")
       return [
         200,
         {
@@ -532,7 +628,7 @@ test("correction 5: only the first page of a contact's note associations is read
           }
         }
       ];
-    if (p === "/crm/v3/objects/notes/batch/read")
+    if (p === "/crm/objects/2026-09/notes/batch/read")
       return [
         200,
         {
@@ -549,7 +645,7 @@ test("correction 5: only the first page of a contact's note associations is read
   assert.equal(p.history.length, 1);
   assert.deepEqual(
     f.seen.map(s => `${s.method} ${s.path}`),
-    ["GET /crm/v3/objects/contacts/51001", "POST /crm/v3/objects/notes/batch/read"]
+    ["GET /crm/objects/2026-09/contacts/51001", "POST /crm/objects/2026-09/notes/batch/read"]
   );
   const { readFileSync } = await import("node:fs");
   const readme = readFileSync(new URL("./README.md", import.meta.url), "utf8");
@@ -564,22 +660,23 @@ test("correction 6: a 429 on the search route is rate-limited like any 429, and 
   assert.equal(e.code, "rate-limited");
   assert.match(e.message, /RATE_LIMIT/);
   assert.equal(f.seen.length, 1);
-  assert.equal(new URL(f.seen[0].url).pathname, "/crm/v3/objects/contacts/search");
+  assert.equal(new URL(f.seen[0].url).pathname, "/crm/objects/2026-09/contacts/search");
   assert.equal(f.seen[0].init.method, "POST");
 });
 
-test("correction 7: the README says what was checked against the documentation, and that nothing ran live", async () => {
+test("correction 7: the README says what was checked against the documentation, and what was run on an account", async () => {
   const { readFileSync } = await import("node:fs");
   const readme = readFileSync(new URL("./README.md", import.meta.url), "utf8");
-  assert.match(readme, /^## Checked against HubSpot's documentation on 10 December 2026$/m);
-  assert.match(readme, /^Not yet run against a live HubSpot account\.$/m);
+  assert.match(readme, /^## Checked against HubSpot's documentation on 24 December 2026$/m);
+  assert.match(readme, /^## Run on a test account on 24 December 2026$/m);
+  assert.doesNotMatch(readme, /Not yet run against a live/);
   assert.doesNotMatch(readme, /have not been checked/);
   assert.doesNotMatch(readme, /Documentation pages used: none/);
   for (const w of [
     "OBJECT_NOT_FOUND",
     "INVALID_AUTHENTICATION",
     "closedwon",
-    "https://developers.hubspot.com/docs/api-reference/legacy/crm/pipelines/guide.md",
+    "https://developers.hubspot.com/docs/api-reference/latest/crm/objects/contacts/guide.md",
     "https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines.md"
   ])
     assert.ok(readme.includes(w), w);

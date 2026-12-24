@@ -14,6 +14,7 @@ import { arrive, enter } from "./arrive.ts";
 import { judging, undecided } from "./calibrate.ts";
 import { Calibrate } from "./calibrate.tsx";
 import { loadCopy } from "./copy.ts";
+import { noSource } from "./counts.ts";
 import { create } from "./create.ts";
 import { Criteria } from "./criteria.tsx";
 import { Done } from "./done.tsx";
@@ -161,8 +162,14 @@ function Foot({ K, step }: { K: App; step: string }) {
       {last ? <small>{scheduleSaid()}</small> : null}
       <Button
         variant={step === "calibrate" && judging() ? "secondary" : "primary"}
-        label={last ? "Create the need and run the search" : `Next: ${STEPS[at + 1].label.toLowerCase()}`}
-        icon={last ? <Icon name="play" /> : undefined}
+        label={
+          last
+            ? noSource()
+              ? "Create the need"
+              : "Create the need and run the search"
+            : `Next: ${STEPS[at + 1].label.toLowerCase()}`
+        }
+        icon={last && !noSource() ? <Icon name="play" /> : undefined}
         endContent={last ? undefined : <Icon name="arrow-right" />}
         isDisabled={blocked}
         data-s-next=""

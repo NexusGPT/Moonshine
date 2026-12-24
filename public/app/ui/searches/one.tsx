@@ -2,6 +2,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { blocked } from "../search-asked.ts";
 import { R } from "./base.ts";
 import { Criteria } from "./criteria.tsx";
 import { FieldsWindow } from "./fields.tsx";
@@ -78,6 +79,7 @@ function Moves({ K, S, i }: { K: App; S: SearchRec; i: number }) {
             label="Run now"
             icon={<Icon name="play" />}
             data-sr-runnow={i}
+            {...blocked(S)}
             onClick={() => runNow(K, i)}
           />
         )}

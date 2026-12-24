@@ -164,9 +164,9 @@ export function step(K: App, X: Needs, by: number) {
 
 export function confirm(K: App, X: Needs) {
   X.confirmCrit();
-  const unread = peopleOf(K, X).some(p => X.scoreOf(p) == null),
-    next = X.noAi ? " Connect an AI on Connections to get the scores." : " The AI now reads the people of this need.";
-  K.toast(`Criteria confirmed.${unread ? next : ""}`);
+  const unread = peopleOf(K, X).some(p => X.scoreOf(p) == null);
+  /* with no AI the page says so beside the score */
+  K.toast(`Criteria confirmed.${unread && !X.noAi ? " The AI now reads the people of this need." : ""}`);
   again();
 }
 

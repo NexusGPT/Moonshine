@@ -1,9 +1,13 @@
 /* How many people match the search of a new need, and the request it is asked with. A count is a number only and spends nothing. */
 import type { NewNeedSearch } from "../../../../src/screen-types-answers.ts";
 import { O01X } from "../data.ts";
+import { nothingConnected, notReady } from "../not-connected.ts";
 import { listVal, pdlBody } from "../searches/body.ts";
 import { fieldsOf, required, wordsOf, type Fields } from "./search.ts";
 import { S, draw, real } from "./state.ts";
+
+/** no service to run a search on: what stands in the place of what would run or count it */
+export const noSource = () => (real() && notReady("crm") ? nothingConnected("people-search") : null);
 
 /** SAMPLE: the invented count of the invented search */
 export const SAMPLE = { people: 1240, crm: 93 };
@@ -40,6 +44,7 @@ export const bodyOf = (fields: Fields, at: number | null, place: string) =>
     needPlace: place
   });
 export async function countPeople(fields: Fields, place = S.place ?? ""): Promise<{ n: number | null; why: string }> {
+  if (notReady("people-search")) return { n: null, why: "No people search is connected" };
   try {
     const r = await fetch("/api/v3/people-search/count", {
       method: "POST",
@@ -86,7 +91,7 @@ export function recount() {
           .slice(0, 3)
           .join(" ")
       : "",
-    now = JSON.stringify([fields, words]);
+    now = JSON.stringify([fields, words, notReady("people-search")]);
   if (now === sig) return;
   sig = now;
   clearTimeout(timer);

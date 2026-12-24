@@ -16,7 +16,10 @@
      env       the environment, with MOONSHINE_KEY_<KIND>_<NAME> set to the typed key when one is kept
      typedKey  a function answering the key typed on Connections, or null
    The typed key is read from the app's database (deps.db) at start; a new key accepted by the Connect window's Test makes the
-   connector again at once (usecases/connections/connector-keys.ts windowCall). A key is never logged. */
+   connector again at once (usecases/connections/connector-keys.ts windowCall). A typed key that does not open on this server
+   leaves the connector with no key at all, and refused: the environment's may be of another account. A key is never logged.
+   Loaded with the settings and a database, as the server does, a connector an administrator can pick refuses each call while it
+   waits for its key, and a sample one while the sample agency was not chosen (gate.ts); refused() answers that refusal, or null. */
 
 import type { Settings } from "../settings/schema.ts";
 import type { Env, FunctionSpec } from "./contracts/_shapes.ts";
@@ -35,10 +38,12 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { KINDS, NAME, OPTIONAL_KINDS, PICKABLE } from "./kinds.ts";
-import { ConnectorLoadError, messageOf } from "./errors.ts";
+import { ConnectorLoadError, messageOf, type ConnectorError } from "./errors.ts";
+import { gated } from "./gate.ts";
 import { connectorDir, ROOT } from "../settings/load.ts";
 import { journaled } from "../app/test-hooks/hooks.ts";
-import { typedKeyOf, envName } from "../app/usecases/connections/connector-keys.ts";
+import { typedKeyState, envName } from "../app/usecases/connections/connector-keys.ts";
+import { sampleChosen } from "../app/usecases/setup/start.ts";
 
 /** What loadConnector hands a connector's create(); a test gives a part of it. mayJoin is only passed on. */
 export type Deps = {
@@ -54,6 +59,20 @@ export const contractOf = async (kind: string): Promise<{ functions: Record<stri
 /** The entry file of a connector's folder: index.ts, or the index.mjs of a connector a firm wrote; undefined when it has none. */
 export const entryOf = (dir: string) => ["index.ts", "index.mjs"].map(f => path.join(dir, f)).find(f => existsSync(f));
 
+/** The key in use of a connector, the typed one first, and the environment that holds it. A typed key that does not open:
+    no key, in neither place. */
+async function keysOf(kind: string, name: string, deps: Deps) {
+  const env0 = deps.env ?? process.env,
+    envVar = envName(kind, name);
+  const { key: typed, unreadable = false } =
+    deps.key !== undefined
+      ? { key: deps.key || null }
+      : await typedKeyState(deps.db ?? null, kind, name, { env: env0 });
+  if (unreadable) return { typed: null, key: null, env: { ...env0, [envVar]: undefined }, unreadable };
+  const key = typed || (typeof env0[envVar] === "string" && env0[envVar].trim() ? env0[envVar].trim() : null);
+  return { typed, key, env: typed ? { ...env0, [envVar]: typed } : env0, unreadable };
+}
+
 export async function loadConnector(kind: string, name: string, deps: Deps = {}) {
   if (!KINDS.includes(kind))
     throw new ConnectorLoadError(kind, name, `${kind} is not a kind of connector (${KINDS.join(", ")})`);
@@ -66,15 +85,22 @@ export async function loadConnector(kind: string, name: string, deps: Deps = {})
   } catch (e) {
     throw new ConnectorLoadError(kind, name, messageOf(e).split("\n")[0]);
   }
-  let connector = mod.default;
+  let connector = mod.default,
+    hasKey = false,
+    unreadable = false;
   try {
-    if (typeof connector === "function") {
-      const env0 = deps.env ?? process.env,
-        envVar = envName(kind, name);
-      const typed =
-        deps.key !== undefined ? deps.key || null : await typedKeyOf(deps.db ?? null, kind, name, { env: env0 });
-      const env = typed ? { ...env0, [envVar]: typed } : env0;
-      const key = typed || (typeof env0[envVar] === "string" && env0[envVar].trim() ? env0[envVar].trim() : null);
+    /* an object is asked about its key only when it says that it needs one: the question goes to the database */
+    if (typeof connector !== "function") {
+      if (connector?.connect?.needsKey === true) {
+        const held = await keysOf(kind, name, deps);
+        hasKey = held.key !== null;
+        unreadable = held.unreadable;
+      }
+    } else {
+      const held = await keysOf(kind, name, deps),
+        { typed, key, env } = held;
+      hasKey = key !== null;
+      unreadable = held.unreadable;
       const own =
         (deps.settings &&
           deps.settings.connector_settings &&
@@ -108,7 +134,19 @@ export async function loadConnector(kind: string, name: string, deps: Deps = {})
     throw new ConnectorLoadError(kind, name, `no function ${missing.join(", ")} (the ${kind} contract)`);
   if (typeof connector.label !== "string" || !connector.label.trim())
     throw new ConnectorLoadError(kind, name, "no label");
-  return { kind, name, dir, label: connector.label, connector: journaled(kind, name, connector) };
+  const made = { kind, name, dir, label: connector.label, connector: journaled(kind, name, connector) };
+  const db = deps.db;
+  /* sign-in and scheduled jobs have no door: a wrong refusal there would lock everybody out */
+  const door =
+    deps.settings && db && PICKABLE.includes(kind)
+      ? gated(made.connector, {
+          functions: Object.keys(contract.functions),
+          hasKey,
+          unreadable,
+          sampleChosen: () => sampleChosen(db)
+        })
+      : { refused: undefined };
+  return { ...made, ...door };
 }
 
 export async function loadConnectors(settings: Settings, deps: Deps = {}) {
@@ -153,6 +191,8 @@ export type LoadedOf<K extends keyof ConnectorTypes> = {
   dir: string;
   label: string;
   connector: ConnectorTypes[K];
+  /** why it may not answer now (gate.ts), or null; undefined when it was loaded with no settings or no database */
+  refused?: () => Promise<ConnectorError | null>;
 };
 /** A connector loaded, of any kind. */
 export type Loaded = LoadedOf<keyof ConnectorTypes>;

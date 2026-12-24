@@ -22,7 +22,8 @@
      2. takes a place in the browser queue when JOURNEYS_SLOT_SCRIPT names the queue script
         (it runs itself once more through "bash $JOURNEYS_SLOT_SCRIPT", SLOTS default 4);
      3. copies the repository to a temporary folder; then, for EACH journey file on its own (so no journey meets the
-        records another planted): makes a scratch database and applies the app's own migrations to it;
+        records another planted): makes a scratch database, applies the app's own migrations to it and
+        writes the sample agency into it (scripts/seed-sample.ts);
      4. unless JOURNEYS_MESSAGING=settings: starts a messaging stand-in on 127.0.0.1 (journeys/lib/stand-ins.ts) whose
         account a test can stop and start through the control address, and names the fixture messaging connector in
         the app copy's settings, which asks that stand-in (MOONSHINE_FIXTURE_MESSAGING_STATUS) whether the account is
@@ -211,7 +212,7 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
   let code = 2;
   let untie = () => {};
   try {
-    const scratch = await createScratchDb({ repoRoot: copy.root, prefix });
+    const scratch = await createScratchDb({ repoRoot: copy.root, prefix, seed: true });
     db = scratch;
     // Stopped by a signal or an uncaught error: what this journey started stops, then its database is dropped.
     untie = atStop(async () => {

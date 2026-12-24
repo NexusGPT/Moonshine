@@ -26,11 +26,11 @@ For the builder who forks it: every outside service sits behind a connector you 
   <img src="docs/assets/readme/plate-calibrate.jpg" width="830" alt="Calibration: two people side by side; the choices set the weights.">
 </p>
 
-<p align="center"><sub>The screens show invented demo data. A new installation starts on a smaller sample agency: one need and ten people.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The sign-in page shows his <a href="https://www.metmuseum.org/art/collection/search/438417">Two Men Contemplating the Moon</a> (The Metropolitan Museum of Art, Open Access). The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
+<p align="center"><sub>The screens show invented demo data. A new installation starts empty; "Explore the demo" opens an invented agency in the browser, and saves nothing.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The sign-in page shows his <a href="https://www.metmuseum.org/art/collection/search/438417">Two Men Contemplating the Moon</a> (The Metropolitan Museum of Art, Open Access). The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
 
 ## Run it
 
-Two ways. Both start on an invented sample agency, with no key.
+Two ways. Both start empty and need no key.
 
 **With a container tool.** You need Node 22.18 or later and Docker or Podman, running.
 
@@ -38,7 +38,7 @@ Two ways. Both start on an invented sample agency, with no key.
 pnpm run up
 ```
 
-The first start writes its secrets into `.env` (git ignores it; the values are never printed), starts the app and a Postgres 17 from `docker-compose.yml`, runs the database steps and the sample seed, then prints `Moonshine is open at http://localhost:4000`. Stop it with `pnpm run up --down`; the data stays in its volume.
+The first start writes its secrets into `.env` (git ignores it; the values are never printed), starts the app and a Postgres 17 from `docker-compose.yml`, runs the database steps, then prints `Moonshine is open at http://localhost:4000`. Stop it with `pnpm run up --down`; the data stays in its volume.
 
 **With your own Postgres.** You need Node 22.18 or later and a Postgres server.
 
@@ -48,9 +48,11 @@ createdb moonshine
 DATABASE_URL=postgres://localhost:5432/moonshine pnpm start
 ```
 
-`pnpm start` builds the screens with Vite, then starts the app. The first start applies the database steps, writes the sample agency into the empty database and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C. Its log names only the database statements that fail or are slow; `MOONSHINE_SQL_LOG=1` writes them all.
+`pnpm start` builds the screens with Vite, then starts the app. The first start applies the database steps, writes no record, and listens on `http://127.0.0.1:4000` (set `PORT` for another port). No `createdb` on your machine? Create the database named moonshine with any SQL client. Stop the app with Ctrl+C. Its log names only the database statements that fail or are slow; `MOONSHINE_SQL_LOG=1` writes them all.
 
-Then open `http://127.0.0.1:4000` (or the port you set). The Welcome screen opens. Create the first account (a password of 10 characters or more), name your team, and the app opens. If you leave in between, sign in with that account and the team step comes back. The sample agency holds one client, one need and ten invented people.
+Then open `http://127.0.0.1:4000` (or the port you set). The Welcome screen opens. Create the first account (a password of 10 characters or more), name your team, and the app opens. If you leave in between, sign in with that account and the team step comes back.
+
+To look around first, press "Explore the demo" on "Name your team", on Home or in the menu of your account. Its people and clients are invented, it lives in the browser and it saves nothing; "Leave the demo" brings you back. For a test database, `node scripts/seed-sample.ts` writes a sample agency of one client, one need and ten invented people into the database `DATABASE_URL` names, as long as it holds no record of its own.
 
 ## Prove it
 

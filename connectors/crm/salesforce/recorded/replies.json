@@ -1,17 +1,17 @@
 {
-  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by salesforce.test.ts.",
+  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by the tests; the token, its refusals, objectUnread and notFound have the fields a test account answered.",
   "replies": {
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
       "status": 200,
       "body": {
         "totalSize": 5,
         "done": false,
-        "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000001-3",
+        "nextRecordsUrl": "/services/data/v68.0/query/01gINVENTED0000001-3",
         "records": [
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000001"
             },
             "Id": "003INVENTED0000001",
             "Name": "Ysolde Vantreck",
@@ -20,7 +20,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
               },
               "Name": "Brivane Group"
             },
@@ -30,7 +30,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000002"
             },
             "Id": "003INVENTED0000002",
             "Name": "Corwin Halbeck",
@@ -39,7 +39,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
               },
               "Name": "Sorrelune Systems"
             },
@@ -49,7 +49,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000003"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000003"
             },
             "Id": "003INVENTED0000003",
             "Name": "Neliah Brustor",
@@ -62,7 +62,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query/01gINVENTED0000001-3": {
+    "GET /services/data/v68.0/query/01gINVENTED0000001-3": {
       "status": 200,
       "body": {
         "totalSize": 5,
@@ -71,7 +71,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000004"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000004"
             },
             "Id": "003INVENTED0000004",
             "Name": "Tobiah Quellmar",
@@ -80,7 +80,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000003"
               },
               "Name": "Quessmoor Labs"
             },
@@ -90,7 +90,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000005"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000005"
             },
             "Id": "003INVENTED0000005",
             "Name": "Saskia Ondervel",
@@ -99,7 +99,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000004"
               },
               "Name": "Talmerei Systems"
             },
@@ -109,7 +109,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -118,7 +118,7 @@
           {
             "attributes": {
               "type": "Lead",
-              "url": "/services/data/v62.0/sobjects/Lead/00QINVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Lead/00QINVENTED0000001"
             },
             "Id": "00QINVENTED0000001",
             "Name": "Elric Mavendor",
@@ -131,7 +131,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -140,7 +140,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000001"
             },
             "Id": "003INVENTED0000001",
             "Name": "Ysolde Vantreck",
@@ -149,7 +149,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
               },
               "Name": "Brivane Group"
             },
@@ -159,7 +159,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000002' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000002' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -168,7 +168,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000002"
             },
             "Id": "003INVENTED0000002",
             "Name": "Corwin Halbeck",
@@ -177,7 +177,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
               },
               "Name": "Sorrelune Systems"
             },
@@ -187,7 +187,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000003' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000003' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -196,7 +196,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000003"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000003"
             },
             "Id": "003INVENTED0000003",
             "Name": "Neliah Brustor",
@@ -209,7 +209,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000004' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000004' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -218,7 +218,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000004"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000004"
             },
             "Id": "003INVENTED0000004",
             "Name": "Tobiah Quellmar",
@@ -227,7 +227,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000003"
               },
               "Name": "Quessmoor Labs"
             },
@@ -237,7 +237,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000005' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000005' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -246,7 +246,7 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000005"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000005"
             },
             "Id": "003INVENTED0000005",
             "Name": "Saskia Ondervel",
@@ -255,7 +255,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000004"
               },
               "Name": "Talmerei Systems"
             },
@@ -265,7 +265,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '00QINVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -273,7 +273,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead WHERE Id = '00QINVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -282,7 +282,7 @@
           {
             "attributes": {
               "type": "Lead",
-              "url": "/services/data/v62.0/sobjects/Lead/00QINVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Lead/00QINVENTED0000001"
             },
             "Id": "00QINVENTED0000001",
             "Name": "Elric Mavendor",
@@ -295,7 +295,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 2,
@@ -304,7 +304,7 @@
           {
             "attributes": {
               "type": "Task",
-              "url": "/services/data/v62.0/sobjects/Task/00TINVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Task/00TINVENTED0000001"
             },
             "WhoId": "003INVENTED0000001",
             "Subject": "Call: open to a plant role nearer home",
@@ -313,7 +313,7 @@
           {
             "attributes": {
               "type": "Task",
-              "url": "/services/data/v62.0/sobjects/Task/00TINVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Task/00TINVENTED0000002"
             },
             "WhoId": "003INVENTED0000001",
             "Subject": "E-mail: sent the role brief",
@@ -322,7 +322,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -331,7 +331,7 @@
           {
             "attributes": {
               "type": "Event",
-              "url": "/services/data/v62.0/sobjects/Event/00UINVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Event/00UINVENTED0000001"
             },
             "WhoId": "003INVENTED0000001",
             "Subject": "Meeting at the Antwerp office",
@@ -340,7 +340,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000002' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000002' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -348,7 +348,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000002' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000002' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -356,7 +356,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000003' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000003' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -364,7 +364,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000003' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000003' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -372,7 +372,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000004' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000004' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -380,7 +380,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000004' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000004' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -388,7 +388,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000005' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000005' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -396,7 +396,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000005' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000005' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -404,7 +404,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '00QINVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '00QINVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -412,7 +412,7 @@
         "records": []
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '00QINVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
+    "GET /services/data/v68.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '00QINVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -421,7 +421,7 @@
           {
             "attributes": {
               "type": "Event",
-              "url": "/services/data/v62.0/sobjects/Event/00UINVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Event/00UINVENTED0000002"
             },
             "WhoId": "00QINVENTED0000001",
             "Subject": "First call",
@@ -430,7 +430,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE IsClosed = false": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE IsClosed = false": {
       "status": 200,
       "body": {
         "totalSize": 2,
@@ -439,7 +439,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000001"
             },
             "Id": "006INVENTED0000001",
             "Name": "Plant manager, Antwerp",
@@ -447,7 +447,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
               },
               "Name": "Brivane Group"
             },
@@ -457,7 +457,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Liora Penhallow"
             },
@@ -466,7 +466,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000002"
             },
             "Id": "006INVENTED0000002",
             "Name": "Head of finance",
@@ -474,7 +474,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
               },
               "Name": "Sorrelune Systems"
             },
@@ -484,7 +484,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Dariusz Feltrane"
             },
@@ -493,17 +493,17 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity": {
       "status": 200,
       "body": {
         "totalSize": 4,
         "done": false,
-        "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000002-2",
+        "nextRecordsUrl": "/services/data/v68.0/query/01gINVENTED0000002-2",
         "records": [
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000001"
             },
             "Id": "006INVENTED0000001",
             "Name": "Plant manager, Antwerp",
@@ -511,7 +511,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
               },
               "Name": "Brivane Group"
             },
@@ -521,7 +521,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Liora Penhallow"
             },
@@ -530,7 +530,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000002"
             },
             "Id": "006INVENTED0000002",
             "Name": "Head of finance",
@@ -538,7 +538,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
               },
               "Name": "Sorrelune Systems"
             },
@@ -548,7 +548,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Dariusz Feltrane"
             },
@@ -557,7 +557,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query/01gINVENTED0000002-2": {
+    "GET /services/data/v68.0/query/01gINVENTED0000002-2": {
       "status": 200,
       "body": {
         "totalSize": 4,
@@ -566,7 +566,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000003"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000003"
             },
             "Id": "006INVENTED0000003",
             "Name": "Lab analyst",
@@ -574,7 +574,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000003"
               },
               "Name": "Quessmoor Labs"
             },
@@ -584,7 +584,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Liora Penhallow"
             },
@@ -593,7 +593,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000004"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000004"
             },
             "Id": "006INVENTED0000004",
             "Name": "Buyer",
@@ -605,7 +605,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Amaya Corvellin"
             },
@@ -614,7 +614,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -623,7 +623,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000001"
             },
             "Id": "006INVENTED0000001",
             "Name": "Plant manager, Antwerp",
@@ -631,7 +631,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
               },
               "Name": "Brivane Group"
             },
@@ -641,7 +641,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Liora Penhallow"
             },
@@ -650,7 +650,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000002' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000002' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -659,7 +659,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000002"
             },
             "Id": "006INVENTED0000002",
             "Name": "Head of finance",
@@ -667,7 +667,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
               },
               "Name": "Sorrelune Systems"
             },
@@ -677,7 +677,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Dariusz Feltrane"
             },
@@ -686,7 +686,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000003' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000003' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -695,7 +695,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000003"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000003"
             },
             "Id": "006INVENTED0000003",
             "Name": "Lab analyst",
@@ -703,7 +703,7 @@
             "Account": {
               "attributes": {
                 "type": "Account",
-                "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000003"
               },
               "Name": "Quessmoor Labs"
             },
@@ -713,7 +713,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Liora Penhallow"
             },
@@ -722,7 +722,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000004' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000004' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -731,7 +731,7 @@
           {
             "attributes": {
               "type": "Opportunity",
-              "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000004"
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000004"
             },
             "Id": "006INVENTED0000004",
             "Name": "Buyer",
@@ -743,7 +743,7 @@
             "Owner": {
               "attributes": {
                 "type": "User",
-                "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
               },
               "Name": "Amaya Corvellin"
             },
@@ -752,17 +752,17 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id, Name, Website FROM Account": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Website FROM Account": {
       "status": 200,
       "body": {
         "totalSize": 4,
         "done": false,
-        "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000003-2",
+        "nextRecordsUrl": "/services/data/v68.0/query/01gINVENTED0000003-2",
         "records": [
           {
             "attributes": {
               "type": "Account",
-              "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
             },
             "Id": "001INVENTED0000001",
             "Name": "Brivane Group",
@@ -771,7 +771,7 @@
           {
             "attributes": {
               "type": "Account",
-              "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+              "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000002"
             },
             "Id": "001INVENTED0000002",
             "Name": "Sorrelune Systems",
@@ -780,7 +780,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query/01gINVENTED0000003-2": {
+    "GET /services/data/v68.0/query/01gINVENTED0000003-2": {
       "status": 200,
       "body": {
         "totalSize": 4,
@@ -789,7 +789,7 @@
           {
             "attributes": {
               "type": "Account",
-              "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+              "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000003"
             },
             "Id": "001INVENTED0000003",
             "Name": "Quessmoor Labs",
@@ -798,7 +798,7 @@
           {
             "attributes": {
               "type": "Account",
-              "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+              "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000004"
             },
             "Id": "001INVENTED0000004",
             "Name": "Talmerei Systems",
@@ -807,7 +807,7 @@
         ]
       }
     },
-    "GET /services/data/v62.0/query?q=SELECT Id FROM Contact LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -816,9 +816,97 @@
           {
             "attributes": {
               "type": "Contact",
-              "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+              "url": "/services/data/v68.0/sobjects/Contact/003INVENTED0000001"
             },
-            "Id": "003INVENTED0000001"
+            "Id": "003INVENTED0000001",
+            "Name": "Ysolde Vantreck",
+            "Title": "Plant manager",
+            "Email": "ysolde.vantreck@example.test",
+            "Account": {
+              "attributes": {
+                "type": "Account",
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
+              },
+              "Name": "Brivane Group"
+            },
+            "MailingCity": "Antwerp",
+            "MailingCountry": "Belgium"
+          }
+        ]
+      }
+    },
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Website FROM Account LIMIT 1": {
+      "status": 200,
+      "body": {
+        "totalSize": 1,
+        "done": true,
+        "records": [
+          {
+            "attributes": {
+              "type": "Account",
+              "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
+            },
+            "Id": "001INVENTED0000001",
+            "Name": "Brivane Group",
+            "Website": "https://brivane.example.test"
+          }
+        ]
+      }
+    },
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity LIMIT 1": {
+      "status": 200,
+      "body": {
+        "totalSize": 1,
+        "done": true,
+        "records": [
+          {
+            "attributes": {
+              "type": "Opportunity",
+              "url": "/services/data/v68.0/sobjects/Opportunity/006INVENTED0000001"
+            },
+            "Id": "006INVENTED0000001",
+            "Name": "Plant manager, Antwerp",
+            "AccountId": "001INVENTED0000001",
+            "Account": {
+              "attributes": {
+                "type": "Account",
+                "url": "/services/data/v68.0/sobjects/Account/001INVENTED0000001"
+              },
+              "Name": "Brivane Group"
+            },
+            "IsClosed": false,
+            "IsWon": false,
+            "CreatedDate": "2025-09-02T08:14:00.000+0000",
+            "Owner": {
+              "attributes": {
+                "type": "User",
+                "url": "/services/data/v68.0/sobjects/User/005INVENTED0000001"
+              },
+              "Name": "Liora Penhallow"
+            },
+            "Description": "A plant manager for the Antwerp site, packaging lines."
+          }
+        ]
+      }
+    },
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead LIMIT 1": {
+      "status": 200,
+      "body": {
+        "totalSize": 1,
+        "done": true,
+        "records": [
+          {
+            "attributes": {
+              "type": "Lead",
+              "url": "/services/data/v68.0/sobjects/Lead/00QINVENTED0000001"
+            },
+            "Id": "00QINVENTED0000001",
+            "Name": "Elric Mavendor",
+            "Title": "Operations lead",
+            "Email": "elric.mavendor@example.test",
+            "Company": "Lumenhal",
+            "City": "Ghent",
+            "Country": "Belgium"
           }
         ]
       }
@@ -832,7 +920,9 @@
         "instance_url": "https://invented-agency.example.test",
         "id": "https://invented-agency.example.test/id/00DINVENTED0000001/005INVENTED0000001",
         "issued_at": "1764924000000",
-        "signature": "invented-signature"
+        "signature": "invented-signature",
+        "scope": "api",
+        "token_type": "Bearer"
       }
     },
     "tokenRefused": {
@@ -841,6 +931,29 @@
         "error": "invalid_client",
         "error_description": "invalid client credentials"
       }
+    },
+    "tokenUnknownKey": {
+      "status": 400,
+      "body": {
+        "error": "invalid_client_id",
+        "error_description": "client identifier invalid"
+      }
+    },
+    "tokenNoRunAs": {
+      "status": 400,
+      "body": {
+        "error": "invalid_grant",
+        "error_description": "no client credentials user enabled"
+      }
+    },
+    "objectUnread": {
+      "status": 400,
+      "body": [
+        {
+          "message": "an invented sentence about an object",
+          "errorCode": "INVALID_TYPE"
+        }
+      ]
     },
     "sessionEnded": {
       "status": 401,

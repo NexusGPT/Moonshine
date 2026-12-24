@@ -38,7 +38,9 @@ contact_rules:
   contact_own_clients_people: false
 
 # The connector of each kind: a folder connectors/<kind>/<name>/ with an index.mjs.
-# A new installation starts on the connectors that need no key. Beside each line: the other connectors of that kind.
+# A new installation starts on the connectors that need no key, and empty: the invented people of the sample ones come only
+# with the sample agency, which the first administrator may choose on "Name your team".
+# Beside each line: the other connectors of that kind.
 # Check one before you choose it: pnpm run test:connector <kind> <name>
 connectors:
   crm: sample                   # invented people and clients; also: the example CRM connector in connectors/crm/

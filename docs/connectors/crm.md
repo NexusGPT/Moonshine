@@ -6,15 +6,24 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 ## The folder
 
-- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (its answer is described below) and the functions below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
+
+What `connect.test()` may answer (`connectTestOutput` in `server/connectors/contracts/_shapes.ts`). A field that is not named here makes the whole answer a wrong shape, and the test counts as failed:
+
+- `{ state: "connected", account?, testAccount? }`: `account` is the name of the CRM account that answered (at most 120 characters), `testAccount: true` says that the CRM calls it a test account. Leave out what the CRM does not say.
+- `{ state: "failed", reason, code?, missing?, read?, retryAfter?, mark? }`: `reason` is one sentence for a person. `code` is `refused`, `rate-limited`, `unavailable`, `invalid` or `not-connected` ("Errors" below). `missing` lists the permissions the CRM did not give and `read` those that worked, in the CRM's own names. `retryAfter` is the wait in seconds. `mark` names the box or the step your window marks (`a-z 0-9 -`).
+
+Answer `connected` only when people, clients and needs can all be read: the CRM's row on Connections says "Connected" only after a test that passed. No field ever holds a key.
+
+A key can be there and not be enough. The row then shows what the last test answered (`reason`, `code`, `mark`), so name the setting that is missing, or say that the key is not complete. Before a test, the row only says that the CRM waits for its settings: drawing it runs no test.
 
 ## Keys, address, recorded replies
 
 - `create()` is handed `key`: the key typed on Connections (it wins), else the environment's `MOONSHINE_KEY_CRM_<NAME>` (upper case, every other sign `_`), else null. A key accepted by `connect.test({ key })` reaches every function below at once (the server calls `create()` again with it) and after a restart (docs/guides/write-a-connector.md).
 - The CRM's address and any other value that is not a secret: `connector_settings.crm.<name>` of the settings file, handed to `create()` as `own`.
-- With no key (or no address), the connector answers from recorded replies in its folder and calls nothing; set `connect.needsKey: false` so its row does not wait for a key. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.ts`).
+- With no key (or no address), a connector loaded alone, as the contract tests load it, answers from recorded replies in its folder and calls nothing. A running server never shows those: while `connect.needsKey` says that the connector waits, each call is refused with `not-connected`. Set `connect.needsKey` to a function that answers true while the key, the address or another setting is missing, with no outside call. Example: `connectors/crm/folio/` (an invented HTTP CRM, its replies in `recorded/replies.json`, its tests in `folio.test.ts`).
 
 ## The functions
 
@@ -89,7 +98,8 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 - a second copy writes the same lines again: nothing is doubled, only the times change;
 - a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
 - a page that throws counts 1 failed for its object and ends that list; the copy goes on with the next object. A copy that read nothing ends "failed" with a plain reason;
-- the CRM's row on Connections shows, per object, read, written and failed, then the time of the last copy. Stop and start again resume at the cursor of the page reached.
+- a page that throws `not-connected` (the CRM lost its key half-way) stops the copy at its place: no other list is read, that page does not count as failed, and nobody is marked removed. Once the CRM has its key again, "Copy now" goes on from the same page;
+- under the CRM's row, Connections shows how many people were read so far, then how the copy ended: a green check only when every page of every list was read, "Copied in part" when a page could not be, "The copy stopped." when it ended before its lists did or never started. The History holds the time of the last copy and, per object, read, written and failed. Stop and start again resume at the cursor of the page reached, and so does "Copy now" after a restart of the server that cut a copy short.
 
 The log lines of the copy carry the object, counts and a code: never a name, an e-mail, a phone or a text of your CRM.
 
@@ -103,6 +113,10 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with on
 - `rate-limited`: the outside service asks to wait before the next call
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
+
+A wrong key and a missing permission are both `refused`. `missing` tells them apart: with the names of the permissions, the key works and a right was not given; without it, the key itself is wrong. Name the permission of the read that failed: a CRM may list every permission that would do, which is not the one to add.
+
+A thrown error carries the same facts as a failed test: `throw Object.assign(new ConnectorError("refused", words), { missing: ["people.read"] })`, or `{ retryAfter: 42 }` with `rate-limited` when the CRM says how long to wait. When `connect.test()` throws, the core keeps the code and these facts, and shows its own words for the code.
 
 ## Prove it
 

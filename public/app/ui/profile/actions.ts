@@ -1,6 +1,7 @@
 /* What is done to a person of a need on their page: a step, a yes or a no with its reason, a sequence, a record in the CRM. What is kept
    for this page alone (its activity, a draft, what was written in a dry run) lives on the person, under the place of the need. */
 import type { App, Person, PersonNeedRecord } from "../../../../src/screen-types.ts";
+import { notReady } from "../not-connected.ts";
 import { data, idx, isReal, steps } from "../people/members.ts";
 import { decode } from "../person/text.ts";
 import { blank, O01REASON } from "../reason.ts";
@@ -125,7 +126,13 @@ export async function addTo(K: App, p: Person, name: string) {
   await P.addToSequence([idx(K, p)], name);
   /* the question of the reason can be cancelled: then nothing changed */
   if (was === name || P.seqOf(p) !== name) return;
-  log(K, p, "workflow", `Added to the sequence ${name}`, "By you. Step 1 waits: dry run");
+  log(
+    K,
+    p,
+    "workflow",
+    `Added to the sequence ${name}`,
+    notReady("messaging") ? "By you" : "By you. Step 1 waits: dry run"
+  );
   S.tab = "messages";
   K.redraw();
 }

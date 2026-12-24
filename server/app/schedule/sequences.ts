@@ -34,6 +34,7 @@
        dry-run connector never says so, so a dry run stops there; a connector that cannot tell keeps it waiting;
      - the connector answered not-yet (a network message to a person not yet a connection): the step is not recorded
        and is asked again a day later (wait), so a message after an invitation goes once it is accepted;
+     - the text is the sample letter, written to an invented person (usecases/outreach/sample-text.ts);
      - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need,
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
        the owner (their member row);
@@ -141,6 +142,7 @@ import { safeKey, SENDS } from "../routes/v3/state.ts";
 import { contactRules } from "../routes/v3/similar.ts";
 import { handleOf, handleOfValue } from "../found/identity.ts";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.ts";
+import { isSampleText } from "../usecases/outreach/sample-text.ts";
 import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.ts";
 
 export const KEY = "x.sequences";
@@ -457,6 +459,7 @@ function planOf(
   const step = s.steps[d.i],
     channel = (CHANNEL_OF[step.ch] ?? []).find(id => offered.has(id));
   if (!channel) return { why: `the messaging connector offers no channel for ${step.ch} steps` };
+  if (isSampleText(step.b)) return { why: `step ${d.i + 1} holds a sample text: write your own` };
   const t = textOf(step, valuesOf(p, n.need, (n.need && sectors.get(n.need)) || "", owner));
   if (t.why) return t;
   const to = addressOf(p, channel);

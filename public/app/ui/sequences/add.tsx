@@ -5,6 +5,8 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon, Score } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { SaidLine } from "../missing.tsx";
+import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPWORDS } from "../words.ts";
@@ -36,7 +38,11 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
       }
       footer={
         <>
-          <small data-sq-when="">{SEQ.firstStep(s)}</small>
+          {notReady("messaging") ? (
+            <SaidLine said={nothingConnected("messaging")} />
+          ) : (
+            <small data-sq-when="">{SEQ.firstStep(s)}</small>
+          )}
           <span className="ms-end">
             <Button variant="secondary" label="Cancel" onClick={() => SEQ.back(K)} />
             <Button
@@ -44,6 +50,7 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
               label={`Start with ${add.size} ${add.size === 1 ? "person" : "people"}`}
               icon={<Icon name="play" />}
               isDisabled={!add.size}
+              {...held("messaging")}
               data-sq-addok=""
               onClick={() => SEQ.addPeople(K)}
             />
