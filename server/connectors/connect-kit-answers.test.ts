@@ -295,6 +295,22 @@ test("too many requests: the button counts down, then works; it keeps the focus 
   assert.equal(w.words(), "Invented refused this key.");
 });
 
+test("a long wait is counted in whole minutes, rounded up, and in seconds once it is short", async () => {
+  const w = page([failed({ code: "rate-limited", retryAfter: 3600 })]);
+  w.fill();
+  await w.connect();
+  assert.equal(w.button().textContent, "Try again in 60 min");
+  assert.equal(w.button().getAttribute("aria-label"), "Try again in 60 min");
+  w.pass(1);
+  assert.equal(w.button().textContent, "Try again in 60 min", "never less than what is left");
+  w.pass(3508);
+  assert.equal(w.button().textContent, "Try again in 2 min", "91 seconds left");
+  w.pass(1);
+  assert.equal(w.button().textContent, "Try again in 90 s");
+  w.pass(90);
+  assert.equal(w.button().textContent, "Try again");
+});
+
 test("no countdown is left behind a window that closed, before or during its test", async () => {
   const waiting = failed({ code: "rate-limited", retryAfter: 42 });
   const w = page([waiting]);

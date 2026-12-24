@@ -681,7 +681,8 @@
         const left = until - Date.now();
         b.textContent = last.failed ? "Try again" : "Connect";
         if (left > 0) {
-          b.textContent += ` in ${Math.ceil(left / 1000)} s`;
+          const seconds = Math.ceil(left / 1000);
+          b.textContent += seconds > 90 ? ` in ${Math.ceil(seconds / 60)} min` : ` in ${seconds} s`;
           /* it keeps the focus, and one name: the seconds are not read out one by one */
           if (!b.hasAttribute("aria-disabled")) b.setAttribute("aria-label", b.textContent);
           b.setAttribute("aria-disabled", "true");
