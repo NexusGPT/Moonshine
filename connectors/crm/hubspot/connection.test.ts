@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 import { createHubspot } from "./index.ts";
+import { checkShapes } from "./live-check/shapes.ts";
 
 const KEY = "invented-pat-eu1-0000-connection-test-key"; /* invented, key-shaped */
 
@@ -296,4 +297,153 @@ test("the key is in no answer, error or log line, with every part of the answer 
   for (const part of ["missing", "read", "retryAfter", "account", "testAccount"])
     assert.ok(all.includes(`"${part}"`), `${part} was filled`);
   assert.ok(![all, ...lines].join("\n").includes(KEY));
+});
+
+/* The check a person runs with a real key (live-check/shapes.ts): what it prints is pasted elsewhere, so it must hold no
+   value of the account. */
+
+const LIVE = {
+  contact: {
+    id: "51001",
+    properties: { firstname: "Ysolde", lastname: "Vantreck", email: "ysolde.vantreck@example.test", jobtitle: null },
+    createdAt: "2026-02-03T08:15:00.000Z",
+    archived: false,
+    associations: { notes: { results: [{ id: "71001", type: "contact_to_note" }] } }
+  },
+  note: {
+    id: "71001",
+    properties: { hs_note_body: "<p>Invented talk.</p>", hs_timestamp: "2026-11-12T09:30:00.000Z" }
+  },
+  company: { id: "61001", properties: { name: "Brivane Group", domain: "brivane.example.test" } },
+  deal: {
+    id: "81001",
+    properties: { dealname: "Invented planner", dealstage: "77002", hubspot_owner_id: "91001" },
+    associations: { companies: { results: [{ id: "61001", type: "deal_to_company" }] } }
+  },
+  pipeline: { id: "77001", label: "Invented renewals" },
+  stage: { id: "77002", label: "Invented talks", metadata: { probability: "0.5" } },
+  owner: { id: "91001", email: "corwin.halbeck@example.test", firstName: "Corwin", lastName: "Halbeck", userId: 92001 }
+};
+const LIVE_READS: { [path: string]: Reply } = {
+  [CONTACTS]: ok({ results: [LIVE.contact], paging: { next: { after: "51999" } } }),
+  [`${CONTACTS}/search`]: ok({ total: 734, results: [LIVE.contact] }),
+  [`${CONTACTS}/51001`]: ok(LIVE.contact),
+  "/crm/objects/2026-09/notes/batch/read": ok({ status: "COMPLETE", results: [LIVE.note] }),
+  [COMPANIES]: ok({ results: [LIVE.company] }),
+  [`${COMPANIES}/61001`]: ok(LIVE.company),
+  [DEALS]: ok({ results: [LIVE.deal] }),
+  [`${DEALS}/81001`]: ok(LIVE.deal),
+  "/crm/objects/2026-09/0-3": ok({ results: [LIVE.deal] }),
+  [PIPELINES]: ok({ results: [LIVE.pipeline] }),
+  [`${PIPELINES}/77001/stages`]: ok({ results: [LIVE.stage] }),
+  [OWNERS]: ok({ results: [LIVE.owner] }),
+  [`${OWNERS}/91001`]: ok(LIVE.owner)
+};
+
+/** What the check prints on that account. */
+async function printed(given: { [path: string]: Reply | "no answer" } = {}, key = KEY) {
+  const lines: string[] = [];
+  const a = account({ ...LIVE_READS, ...given });
+  const r = await checkShapes({
+    env: { MOONSHINE_KEY_CRM_HUBSPOT: key },
+    fetch: a.fetch,
+    say: line => lines.push(line)
+  });
+  assert.equal(r.ran, true);
+  return { lines, text: lines.join("\n"), seen: a.seen };
+}
+
+/** Every value held by an answer, as text. */
+const valuesOf = (v: unknown): string[] =>
+  typeof v === "object" && v !== null ? Object.values(v).flatMap(valuesOf) : v === null ? [] : [String(v)];
+
+test("the live check calls nothing without a key, and says so", async () => {
+  const a = account();
+  const lines: string[] = [];
+  assert.deepEqual(await checkShapes({ env: {}, fetch: a.fetch, say: line => lines.push(line) }), { ran: false });
+  assert.deepEqual(a.seen, []);
+  assert.match(lines.join("\n"), /^not run: .*MOONSHINE_KEY_CRM_HUBSPOT/);
+});
+
+test("the live check prints each read once: its address without the ids, its status, its fields and their types", async () => {
+  const { lines } = await printed();
+  const reads = lines.filter(l => /^(GET|POST) /.test(l));
+  const addresses = new Set(reads.map(l => l.split(" ").slice(0, 3).join(" ")));
+  assert.deepEqual(
+    [...addresses].sort(),
+    [
+      `GET ${ACCOUNT} 200`,
+      `GET ${OWNERS} 200`,
+      `GET ${OWNERS}/… 200`,
+      `GET ${PIPELINES} 200`,
+      `GET ${PIPELINES}/…/stages 200`,
+      `GET ${CONTACTS} 200`,
+      `GET ${CONTACTS}/… 200`,
+      `GET ${COMPANIES} 200`,
+      `GET ${COMPANIES}/… 200`,
+      `GET ${DEALS} 200`,
+      `GET ${DEALS}/… 200`,
+      "GET /crm/objects/2026-09/0-3 200",
+      `POST ${CONTACTS}/search 200`,
+      "POST /crm/objects/2026-09/notes/batch/read 200"
+    ].sort()
+  );
+  assert.equal(new Set(reads).size, reads.length, "no line comes twice");
+  const deals = reads.find(l => l.startsWith(`GET ${DEALS} `));
+  assert.match(deals ?? "", /associations: \{ companies: \{ results: \[\{ id: text, type: text \}\] \} \}/);
+  assert.match(lines.join("\n"), /portalId: number/);
+  assert.match(lines.join("\n"), /a need has its client: yes/);
+});
+
+test("the live check prints no value of the account, and never the key", async () => {
+  const { text } = await printed();
+  const values = [...Object.values(LIVE_READS).map(r => r.body), DETAILS].flatMap(valuesOf).filter(v => v.length > 1);
+  assert.ok(values.includes("Vantreck") && values.includes("4400123") && values.includes("Brivane Group"));
+  assert.deepEqual(
+    values.filter(v => v !== "true" && v !== "false" && text.includes(v)),
+    []
+  );
+  assert.ok(!text.includes(KEY));
+
+  /* a body keyed by its values gives none away, and a name that is the key drops the line */
+  const keyed = await printed({
+    [CONTACTS]: ok({ "ysolde.vantreck@example.test": 1, "51001": 2, "Ysolde Vantreck": 3 })
+  });
+  assert.match(keyed.text, new RegExp(`GET ${CONTACTS} 200 \\{ …: number \\}`));
+  for (const v of ["ysolde", "Ysolde", "51001"]) assert.ok(!keyed.text.includes(v), v);
+  const short = "invented-short-key"; /* short enough to pass for a field's name */
+  const named = await printed({ [CONTACTS]: ok({ [short]: 4 }) }, short);
+  assert.ok(!named.text.includes(short));
+  assert.match(named.text, /a line was left out/);
+});
+
+test("the live check says how a refusal looks: the fields, HubSpot's own word, the names of the limit's headers", async () => {
+  const headers = { "x-hubspot-ratelimit-daily": "250000", "retry-after": "61", "x-invented": "17" };
+  const refused = await printed({ [DEALS]: { ...NO_PERMISSION, headers } });
+  const line = refused.lines.find(l => l.startsWith(`GET ${DEALS} 403`)) ?? "";
+  assert.match(line, /category MISSING_SCOPES/);
+  assert.match(line, /requiredGranularScopes: \[text\]/);
+  assert.match(line, /headers: retry-after, x-hubspot-ratelimit-daily$/);
+  for (const v of ["250000", "61", "Invented", "automation"]) assert.ok(!line.includes(v), v);
+  assert.match(refused.text, /missing crm\.objects\.deals\.read/);
+  assert.ok(
+    refused.seen.some(s => s.path === OWNERS),
+    "the other reads go on"
+  );
+
+  const leaking = await printed({ [CONTACTS]: { status: 401, body: { category: KEY, errorType: "ysolde" } } });
+  assert.ok(!leaking.text.includes(KEY) && !leaking.text.includes("ysolde"));
+});
+
+test("the live check stops at a wrong key and at a limit, and writes nothing", async () => {
+  for (const reply of [WRONG_KEY, BUSY]) {
+    const { seen, text } = await printed({ [CONTACTS]: reply });
+    assert.equal(seen.length, 1, `status ${reply.status}`);
+    assert.match(text, new RegExp(`GET ${CONTACTS} ${reply.status}`));
+  }
+  const { seen } = await printed();
+  assert.deepEqual(
+    [...new Set(seen.filter(s => s.method !== "GET").map(s => `${s.method} ${s.path}`))].sort(),
+    [`POST ${CONTACTS}/search`, "POST /crm/objects/2026-09/notes/batch/read"].sort()
+  );
 });

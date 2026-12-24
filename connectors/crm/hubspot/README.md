@@ -6,7 +6,7 @@ Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
     crm: hubspot
 
-Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test connectors/crm/hubspot/hubspot.test.ts` (its own tests). Both run on the recorded invented replies and call nothing.
+Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test 'connectors/crm/hubspot/*.test.ts'` (its own tests). Both run on the recorded invented replies and call nothing.
 
 ## Checked against HubSpot's documentation on 24 December 2026
 
@@ -96,6 +96,13 @@ Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes 
 The test of the Connect window reads one record of each of these, with the fields of the copy, in this order: contacts, companies, deals with their company, deal pipelines, owners. It passes when all five were read, an empty account included. A 403 is a permission that was not given: the test goes on, and names the scope of each read that was refused, from its own table, because HubSpot's error lists every scope that would do. A 401 (a wrong key), a 429 or no answer ends the test and is what is told. The scope to write people is not tested, since that would write.
 
 Last, the test asks whose account it is, with `GET /account-info/2026-09/details`: the account's name, else "Account" and its number, and whether it is a developer test account or a sandbox. A refused answer there leaves the name out and fails nothing.
+
+The live check, `live-check/shapes.ts`, is run by the person who holds the key, in their own terminal, never by the public checks. The key is typed there with `read -rs`, which shows nothing, and never goes in a file:
+
+    read -rs MOONSHINE_KEY_CRM_HUBSPOT; export MOONSHINE_KEY_CRM_HUBSPOT
+    node connectors/crm/hubspot/live-check/shapes.ts
+
+It asks through the connector, only reads, and prints for each read the address with its ids hidden, the status, and the names and types of the fields: no value of the account and never the key, so its output can be sent to someone else. With no key it calls nothing.
 
 Errors: the connector never retries a call. 401 and 403 are `refused`, 404 `not-found`, 429 `rate-limited`, 400, 409 and 422 `invalid`, any other status, a timeout (10 s) or no answer `unavailable`. An error's message carries the status and HubSpot's `category` (or `errorType` when there is no `category`), never HubSpot's message and never the key.
 
