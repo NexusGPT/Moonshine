@@ -36,7 +36,8 @@
     "J34",
     "J35",
     "J36",
-    "J37"
+    "J37",
+    "J38"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -311,6 +312,14 @@
     "J37#5": "double-clicks Run now on a confirmed search",
     "J37#6": "reads the cost line of the search not confirmed, then clicks Confirm and search",
     "J37#7": "reloads the search that ran",
-    "J37#8": "clicks Run now, then Stop before the search has answered"
+    "J37#8": "clicks Run now, then Stop before the search has answered",
+    "J38#1": "creates the first account and names the team, with its own data",
+    "J38#2": "reads Home",
+    "J38#3": "opens every screen, one by one",
+    "J38#4": "presses Connect on each part of Connections, then Test all",
+    "J38#5": "does without a CRM and without AI",
+    "J38#6": "writes a need by hand, from Home to its page",
+    "J38#7": "opens Select manually, then writes a search in a sentence",
+    "J38#8": "presses Draft and Send in the Inbox and on a profile, and the start of a sequence"
   }
 }
