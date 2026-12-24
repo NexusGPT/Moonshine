@@ -65,8 +65,10 @@ for (const { kind, name, file } of windows)
     assert.equal(doc.querySelectorAll(".ck-test").length, 1);
     assert.equal(doc.querySelectorAll("[data-ck-service]").length, 2);
     assert.ok(el(doc, "[data-ck-leave]"));
-    const page = doc.querySelector(".ck-first a")?.getAttribute("href") ?? undefined;
-    assert.equal(page, KEY_PAGES[`${kind}/${name}`], "a button opens the page where the key is");
+    const at = (sel: string) => doc.querySelector(sel)?.getAttribute("href") ?? undefined;
+    /* a window with steps names its page in them, checked by its own tests; the table is about the windows without */
+    if (doc.querySelector(".ck-steps")) assert.match(at(".ck-steps a") ?? "", /^https:\/\//, "its steps open the page");
+    else assert.equal(at(".ck-first a"), KEY_PAGES[`${kind}/${name}`], "a button opens the page where the key is");
     const words = el(doc, ".ck-card").textContent;
     assert.doesNotMatch(words, /\bTest\b/, "no word names a button that is gone");
     el(doc, ".ck-close").click();

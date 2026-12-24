@@ -6,11 +6,15 @@
                                         to every window (services, pick, leave, mayType, say); gives the window
                                         ctx.call(path, body), which reaches /api/v3/connections/<kind>/<name>/<path> only.
    and what a window is built with, each drawn for the window it was opened with:
-     frame({ title, brand, onClose })   the pop-up: a backdrop that darkens and blurs everything behind it, a card
+     frame({ title, brand, onClose, wide })
+                                        the pop-up: a backdrop that darkens and blurs everything behind it, a card
                                         with the title, a close button, the services of the kind and "Stop using it".
-                                        Escape closes it. -> { el, body, close() }
-     keyBox({ label, last4, help })     a key box: the key typed is never shown back; a key already kept shows only
-                                        its last 4 characters. -> { el, value() }
+                                        Escape closes it. wide: room for steps beside the boxes, which go in side.
+                                        -> { el, body, side, close() }
+     keyBox({ label, last4, help, step })
+                                        a key box: the key typed is never shown back; a key already kept shows only
+                                        its last 4 characters. step: the number of the step that fills it.
+                                        -> { el, value() }
      fields(list, { last4 })            several boxes, for a service that needs more than a key.
                                         -> { el, values(), typed(), missing() }
      steps({ title, who, whoElse, list })  what to do at the service, every step at once: each act has its own shape, and
@@ -46,7 +50,7 @@
  * @typedef {{ open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (
-  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout"> & { ConnectKit?: Kit }} */ root
+  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
 ) {
   "use strict";
   const doc = () => root.document;
@@ -148,6 +152,18 @@
     return `${i + 1}. ${section ? `${section}: ` : ""}${lines.join("\n")}`;
   };
 
+  /* What was typed in the boxes, for a person who looks at another service and comes back. It lives in this variable only,
+     while a window of the part is open: it is never stored, logged or sent, and closing the window forgets it. */
+  const /** @type {Map<string, string>} */ typedHere = new Map();
+  /* true while one window gives way to the one of the service just picked */
+  let going = false;
+  /** @type {number | undefined} */
+  let waiting;
+  const forget = () => {
+    root.clearTimeout(waiting);
+    typedHere.clear();
+  };
+
   const letter = (/** @type {string} */ label) =>
     el("i", { class: "ck-letter", "aria-hidden": "true", text: label.slice(0, 1) });
 
@@ -193,6 +209,37 @@
     let inside = null;
     /** the key of the box askKey() draws */
     let asked = () => "";
+    /* every box drawn in this window; needed says whether it may not stay empty */
+    const /** @type {{ name: string, input: HTMLInputElement, usual: () => string, needed: () => boolean }[]} */ boxes =
+        [];
+    const drawnBoxes = () => boxes.filter(b => b.input.isConnected);
+    const placeOf = (/** @type {string} */ name) => `${ctx.kind}/${ctx.name}/${name}`;
+    /* a window that asks a question first has other boxes for each answer: what was typed for one never fills another */
+    let asks = false;
+    /** the live region of the steps, when this window draws them. @type {HTMLElement | null} */
+    let said = null;
+
+    /** @param {string} name @param {HTMLInputElement} input @param {() => string} usual what it holds untouched
+     * @param {() => boolean} needed */
+    function box(name, input, usual, needed) {
+      input.value = (asks ? undefined : typedHere.get(placeOf(name))) ?? usual();
+      input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+      boxes.push({ name, input, usual, needed });
+    }
+    /** What was typed stays for a visit to another service; a key that connected is not needed again.
+     * @param {boolean} worked */
+    function keep(worked) {
+      for (const { name, input, usual } of drawnBoxes())
+        if (asks || worked || input.value === usual()) typedHere.delete(placeOf(name));
+        else typedHere.set(placeOf(name), input.value);
+    }
+    const nameOf = (/** @type {string} */ label, /** @type {number | undefined} */ step) =>
+      step ? `Step ${step}: ${label}` : label;
+    /** A box's label, after the number of the step that fills it. @param {string} label @param {number} [step] */
+    const labelOf = (label, step) =>
+      step
+        ? el("span", { class: "ck-tied" }, el("span", { class: "ck-num", text: String(step) }), label)
+        : el("span", { text: label });
 
     /** @type {HTMLElement | null} */
     let list = null;
@@ -245,12 +292,18 @@
       return box;
     }
 
-    /** @param {{ title?: string, brand?: Brand, onClose?: () => void }} [opts] */
-    function frame({ title, brand, onClose } = {}) {
+    /** @param {{ title?: string, brand?: Brand, onClose?: () => void, wide?: boolean }} [opts] */
+    function frame({ title, brand, onClose, wide: asked } = {}) {
+      /* a member sees no step: no room is needed for them */
+      const wide = !!asked && mayType;
       const opener = doc().activeElement;
       const remove = () => {
         veil.remove();
         doc().removeEventListener("keydown", onKey);
+        root.clearTimeout(waiting);
+        /* a service that was picked and never comes leaves no window to close */
+        if (going) waiting = root.setTimeout(forget, 30000);
+        else forget();
         if (opener && "focus" in opener && typeof opener.focus === "function") opener.focus();
       };
       const close = () => {
@@ -261,9 +314,9 @@
       const onKey = (/** @type {KeyboardEvent} */ e) => {
         if (e.key === "Escape") return close();
         if (e.key !== "Tab") return;
-        const stops = [...card.querySelectorAll("button, input, summary, .ck-first a, details[open] a")].filter(
-          n => !n.hasAttribute("disabled")
-        );
+        const stops = [
+          ...card.querySelectorAll("button, input, textarea, summary, .ck-first a, .ck-steps a, details[open] a")
+        ].filter(n => !n.hasAttribute("disabled"));
         const at = doc().activeElement,
           end = stops.at(e.shiftKey ? 0 : -1),
           to = stops.at(e.shiftKey ? -1 : 0);
@@ -273,8 +326,13 @@
         }
       };
       shut = close;
-      const body = el("div", { class: "ck-body", style: { display: "grid", gap: "12px" } });
-      inside = body;
+      const body = el(
+        "div",
+        wide ? { class: "ck-body" } : { class: "ck-body", style: { display: "grid", gap: "12px" } }
+      );
+      const side = wide ? el("div", { class: "ck-side" }) : body;
+      if (wide) body.append(side);
+      inside = side;
       body.addEventListener("keydown", e => {
         const from = e.target;
         if (e.key === "Enter" && from && "tagName" in from && from.tagName === "INPUT") press();
@@ -283,7 +341,7 @@
       const card = el(
         "div",
         {
-          class: "ck-card",
+          class: wide ? "ck-card ck-wide" : "ck-card",
           role: "dialog",
           "aria-modal": "true",
           "aria-label": title || "Connect",
@@ -292,7 +350,7 @@
             borderRadius: "16px",
             padding: "20px",
             minWidth: "340px",
-            maxWidth: "460px",
+            maxWidth: wide ? "760px" : "460px",
             boxShadow: "0 24px 60px rgba(15,17,21,.25)"
           }
         },
@@ -314,24 +372,30 @@
       veil.setAttribute("style", VEIL_STYLE);
       doc().body.append(veil);
       doc().addEventListener("keydown", onKey);
-      return { el: veil, body, close: remove };
+      return { el: veil, body, side, close: remove };
     }
 
-    /** @param {{ label?: string, last4?: string | null, help?: Help }} [opts] */
-    function keyBox({ label, last4, help } = {}) {
+    /** @param {{ label?: string, last4?: string | null, help?: Help, step?: number }} [opts] */
+    function keyBox({ label = "Key", last4, help, step } = {}) {
       const input = el("input", {
         class: "ck-key",
         type: "password",
         autocomplete: "off",
         spellcheck: "false",
         placeholder: last4 ? "•••• " + String(last4).slice(-4) : "Paste the key",
-        "aria-label": label || "Key"
+        "aria-label": nameOf(label, step)
       });
+      box(
+        label,
+        input,
+        () => "",
+        () => !last4 && !mine?.keyed
+      );
       const wrap = el(
         "div",
         { class: "ck-keybox", style: { display: "grid", gap: "4px" } },
         firstOf(help),
-        el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: label || "Key" }), input),
+        el("label", { style: { display: "grid", gap: "4px" } }, labelOf(label, step), input),
         last4 ? el("small", { class: "ck-last4", text: "Kept key ends in " + String(last4).slice(-4) }) : null,
         helpOf(help)
       );
@@ -349,7 +413,7 @@
           autocomplete: "off",
           spellcheck: "false",
           placeholder: f.placeholder || "",
-          "aria-label": f.label,
+          "aria-label": nameOf(f.label, f.step),
           "data-ck-field": f.name
         })
       );
@@ -358,7 +422,12 @@
       const kept = !fresh && (!!last4 || !!mine?.keyed);
       const usual = (/** @type {Field} */ f) => (kept ? "" : f.value || "");
       list.forEach((f, i) => {
-        inputs[i].value = usual(f);
+        box(
+          f.name,
+          inputs[i],
+          () => usual(f),
+          () => !f.optional && !(kept && !typed())
+        );
       });
       const wrap = el(
         "div",
@@ -368,7 +437,7 @@
             "div",
             { class: f.beside ? "ck-keybox ck-beside" : "ck-keybox", style: { display: "grid", gap: "4px" } },
             firstOf(f.help),
-            el("label", { style: { display: "grid", gap: "4px" } }, el("span", { text: f.label }), inputs[i]),
+            el("label", { style: { display: "grid", gap: "4px" } }, labelOf(f.label, f.step), inputs[i]),
             helpOf(f.help)
           )
         ),
@@ -403,7 +472,7 @@
     function steps(given) {
       const { title, who, whoElse, list } = given;
       const text = () => [title, whoElse ? `${who}, ${whoElse}` : who, ...list.map(stepText)].join("\n");
-      const said = el("p", { class: "ck-sr", role: "status" });
+      const status = el("p", { class: "ck-sr", role: "status" });
       /** puts back what the last copy changed */
       let undo = () => {};
       /** @param {Attrs} attrs @param {() => string} what @param {() => HTMLElement} byHand shows the text, selected */
@@ -419,21 +488,21 @@
           undo();
           if (!copied) {
             const hint = byHand();
-            said.textContent = "Copy it by hand";
+            status.textContent = "Copy it by hand";
             undo = () => {
               hint.remove();
-              said.textContent = "";
+              status.textContent = "";
             };
             return;
           }
           const [was, check] = [b.querySelector("svg"), icon("check")];
           was?.replaceWith(check);
           b.classList.add("ck-copied");
-          said.textContent = "Copied";
+          status.textContent = "Copied";
           const back = () => {
             if (was) check.replaceWith(was);
             b.classList.remove("ck-copied");
-            said.textContent = "";
+            status.textContent = "";
           };
           undo = back;
           root.setTimeout(() => {
@@ -555,12 +624,14 @@
           head.after(hint);
           all.focus();
           all.select();
+          all.scrollTop = 0;
           return hint;
         })
       );
       head.lastElementChild?.append("Copy these steps");
-      const box = el("div", { class: "ck-steps" }, head, el("ol", { role: "list" }, ...drawn.map(s => s.el)), said);
-      if (!mayType) box.replaceChildren();
+      const box = el("div", { class: "ck-steps" }, head, el("ol", { role: "list" }, ...drawn.map(s => s.el)), status);
+      if (mayType) said = status;
+      else box.replaceChildren();
       return {
         el: box,
         mark,
@@ -579,14 +650,29 @@
       if (resting) return { el: el("p", { text: "Pick a service above to connect your own." }) };
       const b = el("button", { class: "ck-test", type: "button", text: "Connect" });
       const row = el("div", { class: "ck-actions", style: { display: "flex", gap: "8px" } }, b);
+      /** @param {boolean} on */
+      const busy = on => {
+        b.disabled = on;
+        for (const { input } of boxes) input.readOnly = on;
+        if (on) b.setAttribute("aria-busy", "true");
+        else b.removeAttribute("aria-busy");
+        if (said) said.textContent = on ? "Testing…" : "";
+      };
       b.addEventListener("click", async () => {
-        b.disabled = true;
+        /* beside its steps an empty box says it by itself; a window without steps has its own sentence */
+        const empty = said && drawnBoxes().find(x => x.needed() && !x.input.value.trim());
+        if (empty) {
+          empty.input.setAttribute("aria-invalid", "true");
+          empty.input.focus();
+          return;
+        }
+        busy(true);
         b.textContent = "Testing…";
         last.failed = false;
         try {
           await onTest();
         } finally {
-          b.disabled = false;
+          busy(false);
           b.textContent = last.failed ? "Try again" : "Connect";
           if (last.failed && row.children.length < 2)
             row.append(button({ class: "ck-plain", "data-ck-cancel": "", text: "Cancel" }, () => shut()));
@@ -649,6 +735,7 @@
 
     /** @template {{ label: string, logo: Logo }} O @param {string} question @param {O[]} options @param {(o: O) => void} onPick */
     function pick(question, options, onPick) {
+      asks = true;
       const tiles = options.map(o => {
         const b = button({ class: "ck-tile", "data-ck-pick": "", "aria-pressed": "false" }, () => {
           for (const t of tiles) t.setAttribute("aria-pressed", String(t === b));
@@ -688,18 +775,41 @@
       }
       return answer;
     }
-    return { frame, keyBox, fields, steps, pack, testButton, stateLine, cost, pick, action, row, good, call, askKey };
+    return {
+      frame,
+      keyBox,
+      fields,
+      steps,
+      pack,
+      testButton,
+      stateLine,
+      cost,
+      pick,
+      action,
+      row,
+      good,
+      call,
+      askKey,
+      keep
+    };
   }
 
   /** @param {{ default(api: object, ctx: object): unknown }} windowModule @param {OpenCtx} ctx */
   function open(windowModule, ctx) {
     let said = "",
       works = false;
-    const { call, askKey, ...kit } = blocks({
+    root.clearTimeout(waiting);
+    const { call, askKey, keep, ...kit } = blocks({
       ...ctx,
       pick: name => {
-        if (works) done({ result: "connected" });
-        ctx.pick?.(name);
+        keep(works);
+        going = true;
+        try {
+          if (works) done({ result: "connected" });
+          ctx.pick?.(name);
+        } finally {
+          going = false;
+        }
       }
     });
     /* connected ends it, whichever way the window closes. A window closed during its test says nothing more, unless that test
@@ -735,7 +845,8 @@
       doc().querySelector("[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test") ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
       doc().querySelector("[data-ck-veil] .ck-close");
-    if (first && "focus" in first && typeof first.focus === "function") first.focus();
+    /* on a phone the first box is under the steps: the sheet opens on its top all the same */
+    if (first && "focus" in first && typeof first.focus === "function") first.focus({ preventScroll: true });
     return shown;
   }
 

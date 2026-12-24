@@ -3862,6 +3862,55 @@
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(20, 20, 20, 0.08);
 }
+/* the window with steps: the boxes stay in view while the steps scroll */
+.ck-wide {
+  width: calc(100% - 24px);
+}
+.ck-wide .ck-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+}
+.ck-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 12px;
+}
+.ck-tied {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ck-key[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.ck-key[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.1);
+}
+.ck-key:read-only {
+  background: var(--inset);
+  color: var(--sub);
+}
+.ck-test[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  box-sizing: border-box;
+  vertical-align: -2px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ck-turn 0.8s linear infinite;
+}
+@keyframes ck-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* what a failed test marks: the thing to fix, where it is */
 .ck-bad > .ck-num {
   border-color: var(--bad);
@@ -3885,6 +3934,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ck-copied .ck-icon {
     animation: none;
+  }
+  .ck-test[aria-busy="true"]::before {
+    display: none;
   }
 }
 
@@ -4060,10 +4112,10 @@
   .o01cn-inv-l {
     min-height: 44px;
   }
-  body:has(.v-o01-connections) .ck-veil {
+  .ck-veil {
     align-items: flex-end !important;
   }
-  body:has(.v-o01-connections) .ck-card {
+  .ck-veil .ck-card {
     width: 100%;
     min-width: 0 !important;
     max-width: none !important;
@@ -4071,27 +4123,60 @@
     padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
     font-size: 15px;
   }
-  body:has(.v-o01-connections) .ck-key {
+  .ck-key {
     height: 44px;
     font-size: 16px;
   }
-  body:has(.v-o01-connections) .ck-test,
-  body:has(.v-o01-connections) .ck-plain {
+  .ck-test,
+  .ck-plain {
     flex: 1;
     height: 44px;
   }
-  body:has(.v-o01-connections) .ck-close {
+  .ck-close {
     width: 44px;
     height: 44px;
   }
+  /* one column: the steps, then the boxes, with the button always at the bottom of the sheet */
+  .ck-wide .ck-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .ck-side {
+    display: contents;
+  }
+  /* a box that takes the focus stops above the button */
+  .ck-wide {
+    scroll-padding-bottom: 88px;
+  }
+  .ck-side > .ck-actions {
+    position: sticky;
+    bottom: calc(-20px - env(safe-area-inset-bottom));
+    padding: 12px 0 calc(20px + env(safe-area-inset-bottom));
+    background: var(--canvas);
+  }
+  /* the last thing of the sheet: its own space below is the sheet's */
+  .ck-body:last-child > .ck-side > .ck-actions {
+    margin-bottom: calc(-20px - env(safe-area-inset-bottom));
+  }
   /* the steps on a phone: a whole line copies when it is pressed anywhere, unless its text is being copied by hand */
+  .ck-who {
+    flex-wrap: wrap;
+  }
+  .ck-for {
+    flex: 1 1 140px;
+  }
   .ck-card .ck-who > .ck-plain {
     flex: none;
+    margin-left: auto;
     height: 44px;
     padding: 0 12px;
   }
+  /* 44px to press, without moving the step away from its number */
   .ck-act a {
     min-height: 44px;
+    margin: -11px 0;
   }
   .ck-label {
     width: 100%;
@@ -4105,6 +4190,15 @@
   .ck-text code,
   .ck-perm code {
     flex: 1;
+  }
+  .ck-text,
+  .ck-perm {
+    flex-wrap: wrap;
+  }
+  .ck-text > .ck-hand,
+  .ck-perm > .ck-hand {
+    width: 100%;
+    padding-bottom: 8px;
   }
   .ck-copy {
     width: 44px;

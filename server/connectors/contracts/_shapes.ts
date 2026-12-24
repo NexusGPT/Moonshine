@@ -79,6 +79,8 @@ export type WindowField = {
   optional?: boolean;
   /** drawn on the line of the box before it */
   beside?: boolean;
+  /** the number of the step that fills it */
+  step?: number;
   help?: WindowHelp;
 };
 /** "Where do I find this?": what to do on the service's own page, and its address. With action, the words and a button to that
@@ -108,12 +110,23 @@ export type WindowSteps = { title: string; who: string; whoElse?: string; list: 
 /** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
 export type WindowLogo = { box: string; paths?: string[][]; line?: string };
 export type WindowKit = {
-  frame: (given: { title: string; brand?: { colour?: string }; onClose?: () => void }) => {
+  frame: (given: {
+    title: string;
+    brand?: { colour?: string };
+    onClose?: () => void;
+    /** room for steps beside the boxes */
+    wide?: boolean;
+  }) => {
     el: HTMLElement;
     body: HTMLElement;
+    /** where the boxes, the button and the result go beside the steps; the body itself in a window that is not wide */
+    side: HTMLElement;
     close: () => void;
   };
-  keyBox: (given: { label: string; last4?: string; help?: WindowHelp }) => { el: HTMLElement; value: () => string };
+  keyBox: (given: { label: string; last4?: string; help?: WindowHelp; step?: number }) => {
+    el: HTMLElement;
+    value: () => string;
+  };
   fields: (
     list: WindowField[],
     given?: { last4?: string; fresh?: boolean }

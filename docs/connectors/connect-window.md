@@ -14,9 +14,11 @@ Every connector ships the window a person uses to connect it: its boxes, a Conne
 An ES module whose default export is `mount(kit, ctx)`:
 
 - `kit`: the building blocks of `public/app/_kit/connect-kit.js`, drawn for this window. A key-only connector's window is a few lines of them, and every window keeps one look.
-  - `frame({ title, brand, onClose })`: the pop-up. It adds the services to choose from (never a sample or "off": "Stop using it" goes back to those), a close button and "Stop using it" by itself.
-  - `keyBox({ label, last4, help })`: one key. A kept key shows only its last 4 characters.
+  - `frame({ title, brand, onClose, wide })`: the pop-up. It adds the services to choose from (never a sample or "off": "Stop using it" goes back to those), a close button and "Stop using it" by itself. `wide: true` makes room for steps beside the boxes: put the steps in `frame.body` (`prepend`), and the boxes, the button and the result in `frame.side`. In a window that is not wide, `side` is the body.
+  - `steps({ title, who, whoElse, list })`: what to do at the service, every step at once (see "Steps" below).
+  - `keyBox({ label, last4, help, step })`: one key. A kept key shows only its last 4 characters.
   - `fields(list, { last4 })`: several boxes, for a service that needs an address, a user or a model as well. `missing()` names the first empty one, `typed()` says whether anything was typed, `values()` gives them by name. Once the service is set up, here or on the server, the boxes are empty: left so, what is set up is tested; one filled asks for all of them. `fresh: true` asks for new values only, whatever is set up. `beside: true` on a field draws it on the line of the box before it.
+  - `step` on a box is the number of the step that fills it. The same round number stands before the step and before the box.
   - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths). Use it when the answer decides which boxes to draw.
   - `pack(values)`: several values as the one key the server keeps sealed. The connector opens it with `unpack` of `connectors/_lib/packed-key.ts`.
   - `testButton(onTest)`: the main button. It reads Connect, then Try again beside Cancel after a failure.
@@ -31,6 +33,49 @@ An ES module whose default export is `mount(kit, ctx)`:
 - `ctx.done(answer)`: `{ result: "connected" }` ends the window, `{ result: "failed", reason }` leaves it open to try again, `{ result: "closed" }` says the person closed it.
 
 The window may call only `/api/v3/connections/<kind>/<name>/*`. It names no other route: the contract test `window-calls` fails when it does.
+
+What was typed stays in the boxes after a failure, and while the person looks at another service of the list. It is kept in the page's memory only, and closing the window forgets it. A window that asks a question first with `pick` keeps nothing for a visit.
+
+## Steps
+
+A service that takes more than one act to connect describes them as data. The window shows them all, numbered, beside the boxes they fill:
+
+```js
+const frame = kit.frame({ title: "Connect your CRM", wide: true, onClose: () => ctx.done({ result: "closed" }) });
+const steps = kit.steps({
+  title: "Connect your CRM",
+  who: "For an administrator of the service",
+  whoElse: "or someone who may make keys",
+  list: [
+    { acts: [{ open: "Open the service", url: "https://example.com" }, { go: ["Settings", "Keys"] }] },
+    {
+      section: "Permissions",
+      acts: [{ press: "Add a permission" }, { copy: "contacts.read", permission: true }, { press: "Save" }]
+    },
+    { acts: [{ press: "Show" }] }
+  ]
+});
+const key = kit.keyBox({ label: "Key", last4: ctx.state.last4, step: 3 });
+frame.body.prepend(steps.el);
+frame.side.append(key.el, test.el);
+```
+
+| Act | On screen | In the copied text |
+|---|---|---|
+| `{ open, url }` | a link, in a new tab | its words, then the address |
+| `{ go: [...] }` | the names of the menus, chevrons between them | Go to ... |
+| `{ press }` | a pointer before the label | Press "..." |
+| `{ tick }` | a ticked square before the label | Tick "..." |
+| `{ copy, label, permission }` | the text with a copy button, exactly as the service writes it | the text; a permission has a line of its own |
+| `{ say }` | a few plain words | the same words |
+
+- Write the names as the service writes them. The shape says the verb, so no sentence repeats it.
+- `who` starts with "For a ...": it stands first, so a person sees at once whether to go on. `whoElse` and each step's `section` are in the copied text only.
+- "Copy these steps" copies the title, who can do them, the steps, the permissions and the links. The text is made from this data alone: it never holds what was typed in a box.
+- Where the browser refuses the clipboard, the text is selected and the window says "Copy it by hand".
+- `mark(step, item)` marks a step red, and one of its permissions or named acts; `mark()` clears every mark. `read(permissions)` gives a green check to those the test could read. `stepOf(permission)` is the number of its step, `text()` the copied text.
+- Beside steps, pressing Connect with an empty box marks that box and sends nothing: no sentence is needed.
+- A member, who types no key, sees no step.
 
 ## Who runs its code
 
