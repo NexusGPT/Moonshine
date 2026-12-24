@@ -9,12 +9,17 @@
             copy          how the copy of the CRM stands (crm-copy/copy-state.ts), null when no CRM is connected
             sample        the sample agency's records are still there
             mayAddSample  the sample agency can still be added (usecases/setup/start.ts), with the CRM it is made for
+   PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
+          that part; skipped is what the next GET answers. Nothing undoes it but connecting the part.
+   POST /api/v3/setup/sample        the administrator -> { ok, wrote }: the sample agency's records are added, all or none.
+          409 when the installation holds records of its own, or held the sample before; 422 with another CRM than the sample's.
    POST /api/v3/setup/clear-sample  the administrator -> { ok, cleared }: the sample's own records are deleted
           (usecases/setup/clear-sample.ts), nothing a person made. It cannot be undone. */
 
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { seedsFor } from "../../../../scripts/seed-sample.ts";
+import { z } from "zod";
+import { seedsFor, writeSample } from "../../../../scripts/seed-sample.ts";
 import type { CopyState, SetupAnswer, SetupPart, Skippable } from "../../../../src/contracts/setup.ts";
 import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
@@ -22,8 +27,10 @@ import type { Settings } from "../../../settings/schema.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
 import { readCards, STATE_WORDS } from "../../usecases/connections/connector-keys.ts";
+import { SAMPLE_NOT_WITH_THIS_CRM } from "../../usecases/settings/welcome.ts";
 import { clearSample, type Docs, holdsSample } from "../../usecases/setup/clear-sample.ts";
-import { mayAddSample, skippedParts } from "../../usecases/setup/start.ts";
+import { mayAddSample, skipPart, skippedParts } from "../../usecases/setup/start.ts";
+import { bodyOf, objectOf } from "../_body.ts";
 import { adminOf, reader, writer } from "./connections.ts";
 import { copyNow } from "./crm-sync.ts";
 
@@ -117,6 +124,38 @@ export function setupOf(given: {
   };
 }
 
+/** Everything the answer needs, read for an administrator. */
+async function setupNow(ctx: RouterCtx) {
+  await ensureState(ctx.db);
+  const settings = loadSettings();
+  const connectors = await currentConnectors(settings);
+  const cards = await readCards({ db: ctx.db, connectors });
+  const { rows } = await ctx.db.query(
+    "select key, coalesce(value->'d', value) as doc from app_state where key = any($1::text[])",
+    [["x.needs", "data"]]
+  );
+  const docs: Docs = Object.fromEntries(rows.map(r => [r.key, r.doc]));
+  const crm = cards.find(c => c.kind === "crm");
+  return setupOf({
+    connectors,
+    cards,
+    docs,
+    skipped: await skippedParts(ctx.db),
+    copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx) : null,
+    logos: await logosOf(settings),
+    mayAddSample: seedsFor(settings) && (await mayAddSample(ctx.db))
+  });
+}
+
+/** The body of a skip: one of the two parts an agency can do without. */
+export const skipBodySchema = z.preprocess(
+  objectOf,
+  z.strictObject(
+    { part: z.enum(["crm", "ai-steps"], { error: 'part is "crm" or "ai-steps"' }) },
+    { error: "send { part }, and nothing else" }
+  )
+);
+
 export const routes = [
   {
     method: "GET",
@@ -124,25 +163,36 @@ export const routes = [
     handler: async (ctx: RouterCtx): Promise<SetupAnswer> => {
       if (!adminOf(await reader(ctx)).admin) return { admin: false };
       usable(ctx);
+      return setupNow(ctx);
+    }
+  },
+  {
+    method: "PUT",
+    path: "/api/v3/setup/skip",
+    handler: async (ctx: RouterCtx) => {
+      const who = await writer(ctx);
+      usable(ctx);
+      const { part } = await bodyOf(ctx, skipBodySchema);
       await ensureState(ctx.db);
-      const settings = loadSettings();
-      const connectors = await currentConnectors(settings);
-      const cards = await readCards({ db: ctx.db, connectors });
-      const { rows } = await ctx.db.query(
-        "select key, coalesce(value->'d', value) as doc from app_state where key = any($1::text[])",
-        [["x.needs", "data"]]
+      await skipPart(ctx.db, { part, by: who, now: new Date() });
+      console.log(`[app:setup] req=${ctx.requestId} user=${who} skipped ${part}`);
+      return { ok: true, skipped: (await setupNow(ctx)).skipped };
+    }
+  },
+  {
+    method: "POST",
+    path: "/api/v3/setup/sample",
+    handler: async (ctx: RouterCtx) => {
+      const who = await writer(ctx);
+      usable(ctx);
+      if (!seedsFor(loadSettings())) ctx.fail("refused", SAMPLE_NOT_WITH_THIS_CRM);
+      await ensureState(ctx.db);
+      const r = await ctx.db.transaction(tx => writeSample(tx));
+      if (!r.wrote) ctx.fail("conflict", "This installation already holds records of its own.");
+      console.log(
+        `[app:setup] req=${ctx.requestId} user=${who} added the sample (${r.wrote} documents, ${r.people} people, ${r.companies} clients, ${r.requests} requests)`
       );
-      const docs: Docs = Object.fromEntries(rows.map(r => [r.key, r.doc]));
-      const crm = cards.find(c => c.kind === "crm");
-      return setupOf({
-        connectors,
-        cards,
-        docs,
-        skipped: await skippedParts(ctx.db),
-        copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx) : null,
-        logos: await logosOf(settings),
-        mayAddSample: seedsFor(settings) && (await mayAddSample(ctx.db))
-      });
+      return { ok: true, wrote: r.wrote };
     }
   },
   {
