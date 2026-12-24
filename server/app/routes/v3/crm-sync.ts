@@ -43,6 +43,7 @@ import { createSyncEngine } from "../../crm-copy/run.ts";
 import { createContractCopy } from "../../crm-copy/contract-copy.ts";
 import { BUILT_IN, copyStateOf } from "../../crm-copy/copy-state.ts";
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
+import { onceWhole } from "../../crm-copy/whole-copy.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { tickAllowed } from "../campaigns/_tick-guard.ts";
@@ -138,6 +139,24 @@ function engineFor(
   return engine;
 }
 
+type Wired = Parameters<typeof engineFor>[1];
+/** What the engine says of its runs, and how the copy stands. */
+async function statusOf(ctx: Ctx, s: Wired) {
+  await ensureCrmCopy(
+    ctx.db
+  ); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
+  const { run, last, counts } = await engineFor(ctx, s).status();
+  return { copy: copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date()), run, last, counts };
+}
+/** How the copy of the CRM in use stands now, and whether it was whole once, for a route that answers it among other things; null
+    when no CRM can be copied. */
+export async function copyNow(ctx: Ctx) {
+  const s = await source();
+  if (s.stop) return null;
+  const { copy } = await statusOf(ctx, s);
+  return { now: copy, onceWhole: copy.state === "whole" || (await onceWhole(ctx.db, s.crm?.name ?? BUILT_IN)) };
+}
+
 export const routes = [
   {
     method: "GET",
@@ -146,12 +165,12 @@ export const routes = [
       await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
-      await ensureCrmCopy(
-        ctx.db
-      ); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
-      const { run, last, counts } = await engineFor(ctx, s).status();
-      const copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
-      return { mode: s.mode, available: true, ...(s.crm ? { connector: s.crm.name } : {}), copy, run, last, counts };
+      return {
+        mode: s.mode,
+        available: true,
+        ...(s.crm ? { connector: s.crm.name } : {}),
+        ...(await statusOf(ctx, s))
+      };
     }
   },
   {

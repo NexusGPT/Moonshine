@@ -11,3 +11,33 @@ export type CopyState = {
   /** when it ended, null while it has not */
   at: string | null;
 };
+
+type WindowLogo = import("../../server/connectors/contracts/_shapes.ts").WindowLogo;
+/** One of the four services of "Get set up". */
+export type SetupPart = {
+  /** the word of its card on Connections */
+  state: string;
+  /** the account its key opens, when its test named one */
+  account: string | null;
+  testAccount: boolean;
+  /** of the service in use */
+  logo: WindowLogo | null;
+  /** of the services that can be picked and have one */
+  logos: WindowLogo[];
+};
+/** A part an agency can do without. */
+export type Skippable = "crm" | "ai-steps";
+/** The answer of GET /api/v3/setup. */
+export type SetupAnswer =
+  | { admin: false }
+  | {
+      admin: true;
+      steps: { crm: boolean; search: boolean; messaging: boolean; ai: boolean; need: boolean };
+      skipped: Skippable[];
+      parts: { [kind in "crm" | "people-search" | "messaging" | "ai-steps"]: SetupPart };
+      /** null when no CRM is connected */
+      copy: CopyState | null;
+      /** the sample agency's records are still there */
+      sample: boolean;
+      mayAddSample: boolean;
+    };

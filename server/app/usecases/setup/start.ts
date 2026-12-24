@@ -1,14 +1,19 @@
-/* What this installation was started with. The sample agency leaves a mark when it is written (seed-sample.ts writeSample, in the
+/* What this installation was started with, and what it does without. The sample agency leaves a mark when it is written (seed-sample.ts writeSample, in the
    same transaction); without the mark an installation holds the agency's own work, and no sample service may answer it
    (server/connectors/gate.ts).
 
    The sample may still be added while the installation holds no record of its own. The records are judged themselves: a draft or
    the test of a service is kept in the same table and is no record.
 
+   A part an agency does without (no CRM, no AI) is kept in one row, for the installation. Connecting the part later needs nothing
+   undone: whoever reads the skips counts them only while the part is not connected (server/app/routes/v3/setup.ts).
+
    The connector registry loads this file at the server's start: it imports neither the script that writes the sample nor the
    engine of the CRM copy. */
 
-import type { Database } from "../../db/database.ts";
+import { z } from "zod";
+import type { Skippable } from "../../../../src/contracts/setup.ts";
+import type { Database, Queryable, Rows } from "../../db/database.ts";
 
 /** The key of the row that says the sample agency was written here. */
 export const MARK = "@server/sample-seeded";
@@ -57,4 +62,43 @@ export async function mayAddSample(db: Pick<Database, "query">): Promise<boolean
     if (rows.length) return false;
   }
   return true;
+}
+
+/** The key of the row that says which parts this installation does without. */
+export const SETUP_KEY = "@server/setup";
+const skip = z.strictObject({ by: z.string(), at: z.iso.datetime() });
+/** The row's value: every read and every write goes through it. */
+export const setupDoc = z.strictObject({
+  skipped: z.strictObject({ crm: skip.optional(), "ai-steps": skip.optional() })
+});
+
+/** The row, or nothing skipped when it is not there or does not hold. */
+async function readSetup(db: Queryable): Promise<z.infer<typeof setupDoc>> {
+  const { rows }: Rows<{ value: unknown }> = await db.query("select value from app_state where key = $1", [SETUP_KEY]);
+  const kept = setupDoc.safeParse(rows[0]?.value);
+  return kept.success ? kept.data : { skipped: {} };
+}
+
+/** The parts this installation said it does without, connected since or not. */
+export async function skippedParts(db: Queryable): Promise<Skippable[]> {
+  const { skipped } = await readSetup(db);
+  return (["crm", "ai-steps"] as const).filter(part => skipped[part]);
+}
+
+/** Keeps that the installation does without a part. The row is read and written whole under a lock of its own, which also holds
+    while the row is not there yet: of two skips at once, neither loses the other. */
+export async function skipPart(
+  db: Pick<Database, "transaction">,
+  { part, by, now }: { part: Skippable; by: string; now: Date }
+): Promise<void> {
+  await db.transaction(async tx => {
+    await tx.query("select pg_advisory_xact_lock(hashtext($1))", [SETUP_KEY]);
+    const { skipped } = await readSetup(tx);
+    const value = setupDoc.parse({ skipped: { ...skipped, [part]: { by, at: now.toISOString() } } });
+    await tx.query(
+      `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+       on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
+      [SETUP_KEY, JSON.stringify(value), by]
+    );
+  });
 }
