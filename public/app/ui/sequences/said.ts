@@ -42,6 +42,28 @@ export const gist = (text: string) => {
   return lines.find(x => x.replace(/\{\w+\}/g, "").length > 30) || lines[0] || "";
 };
 
+/** what happened to one step of a person, from its record: `dry` is false only for a real send, and is missing while the job sends it */
+export const recordSaid = (x: Sent): Said & { kind: "sent" | "dry" | "failed" | "other" } => {
+  if (x.failed) return { kind: "failed", st: `Failed: ${x.failed}`, tone: "bad", ic: "circle-alert" };
+  if (x.dry === true) return { kind: "dry", st: "Not sent: dry run", tone: "mute", ic: "flask-conical" };
+  if (x.dry !== false) return { kind: "other", st: "Sending, not confirmed yet", tone: "warn", ic: "hourglass" };
+  if (x.already) return { kind: "other", st: `Not needed: already ${x.already}`, tone: "mute", ic: "check" };
+  return { kind: "sent", st: "Sent", tone: "good", ic: "check" };
+};
+/** the Results title: every kind that happened, and always how many really went */
+export const recordsLine = (records: Sent[]) => {
+  const n = (kind: string) => records.filter(x => recordSaid(x).kind === kind).length,
+    [dry, failed, other] = [n("dry"), n("failed"), n("other")];
+  return [
+    `${n("sent")} sent`,
+    dry && `${dry} dry run${dry === 1 ? "" : "s"}`,
+    failed && `${failed} failed`,
+    other && `${other} other`
+  ]
+    .filter(Boolean)
+    .join(", ");
+};
+
 export const stopped = (w: Said) => /stopped/i.test(w.st);
 
 /** a connected account */
@@ -93,8 +115,11 @@ export function linesOf(campaigns: () => boolean, times: ReturnType<typeof sendi
     if (s.state === "paused") return { st: "Paused", tone: "mute", ic: "pause" };
     return { st: "Draft", tone: "warn", ic: "pencil" };
   };
-  const sentAt = (x: Sent | undefined) =>
-    x ? `${x.dry === false ? "Sent" : "Not sent: dry run,"} ${dayTime(x.on)}` : "Done";
+  const sentAt = (x: Sent | undefined) => {
+    if (!x) return "Done";
+    const { kind, st } = recordSaid(x);
+    return `${st}${kind === "sent" ? "" : ","} ${dayTime(x.on)}`;
+  };
   /** a person's steps done, from their records: "dry run" only when every one of them was a dry run */
   const doneLine = (R: Run, s: Pick<Seq, "steps">, done: number): Where => {
     const n = s.steps.length,
