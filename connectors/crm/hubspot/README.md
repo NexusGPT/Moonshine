@@ -160,9 +160,22 @@ Under `connector_settings.crm.hubspot` of the settings file (plain words; never 
 
 ## The key
 
-Make it at HubSpot: Settings, Integrations, Private apps, Create a private app; on its Scopes tab give the read scopes only: `crm.objects.contacts.read`, `crm.objects.companies.read`, `crm.objects.deals.read`, `crm.objects.owners.read`. Copy the app's access token.
+A service key of the HubSpot account. The Connect window gives the steps, in the names HubSpot shows; a super admin can do them, or someone with the Developer tools access permission. The page is `https://app.hubspot.com/l/service-keys`, or Development, Keys, Service Keys in the menu. The key has five scopes:
 
-Give it to Moonshine on Connections (the HubSpot card's Connect window, then Test), or in the environment as `MOONSHINE_KEY_CRM_HUBSPOT`; a key typed on Connections wins. The key goes in the `Authorization: Bearer` header of each call and nowhere else: it is never logged, never in an answer or an error, never written to a file. With no key the connector answers from `recorded/replies.json` (invented replies) and calls nothing.
+| Scope | What it is for |
+|---|---|
+| `crm.objects.contacts.read` | the people, and their notes |
+| `crm.objects.companies.read` | the clients |
+| `crm.objects.deals.read` | the needs, and the deal pipelines that tell won from lost |
+| `crm.objects.owners.read` | the owner's name on a need |
+| `crm.objects.contacts.write` | saving a person to HubSpot, which this connector does not do yet: it is asked for now so that nobody has to change their key later |
+
+HubSpot lists sensitive variants beside these; none is needed. The Connect window's test tells which of the four read scopes are missing, never the write one, since testing it would write.
+
+- The access token of an old private app with the same scopes is sent the same way, and works until HubSpot ends those apps. HubSpot no longer lets a new account make one.
+- Leave the key's automatic rotation off, as HubSpot has it at first. A rotation ends the old key, and the connection with it, until the new key is pasted on Connections.
+
+Give it to Moonshine on Connections (HubSpot's Connect window), or in the environment as `MOONSHINE_KEY_CRM_HUBSPOT`; a key typed on Connections wins. The key goes in the `Authorization: Bearer` header of each call and nowhere else: it is never logged, never in an answer or an error, never written to a file. With no key the connector answers from `recorded/replies.json` (invented replies) and calls nothing.
 
 ## What is not built
 
