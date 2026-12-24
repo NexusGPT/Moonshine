@@ -13,30 +13,13 @@
      bulk(K, n) -> html,  act(name, ids),  edit(ids, colId, value),  editable: [colId] });
    T.html(K), T.mount(root, K), T.set(partial), T.keep(), T.esc1(), T.esc2(), T.key(k, e, K), T.state */
 import type { App } from "../../../src/screen-types.ts";
-/** the value of a column for one line */
-export type TCell = string | number | string[] | null | undefined;
-export type TFilter = { c: string; op: string; v: string | string[] };
-export type TSort = { k: string; d: number };
-export type TView = { f: TFilter[]; sort: TSort[]; group: string | null; hide: string[] };
-export type TSaved = { id: string; name: string; ic?: string; mine?: boolean; st: TView };
+import type { TCell, TFilter, TSaved, TSort, TStored, TView } from "./table/rules.ts";
+export type { TCell, TFilter, TSaved, TSort, TStored, TView };
 /** the values of a quick filter, asked from the answer */
 export type TFacet = { stale?: boolean; note?: string; menuNote?: boolean; items: { v: string; n: number }[] };
 export type TRemoteAsk = { q: string; f: TFilter[]; sort: TSort[]; view: string };
 /** one drawn line of the table */
 export type TItem = { k: string; id: string | number; f: () => string; g?: boolean };
-/** what the database keeps for one table */
-export type TStored = {
-  f: TFilter[];
-  sort: TSort[];
-  group: string | null;
-  hide: string[];
-  order: string[];
-  wd: { [colId: string]: number };
-  view: string;
-  coll: string[];
-  gone: (string | number)[];
-  mine: TSaved[];
-};
 export type TCol<R> = {
   id: string;
   g?: string;
@@ -188,6 +171,7 @@ export type TableFactory = {
 import { AppStore } from "./store.ts";
 import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
+import { OPL, OPS, has, low, test } from "./table/rules.ts";
 import { hit, near, one, oneOf, qsa } from "./dom.ts";
 
 export let O01TABLE: TableFactory;
@@ -195,60 +179,6 @@ export let O01TABLE: TableFactory;
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
   (function () {
-    const OPS: { [key: string]: string[][] } = {
-      text: [
-        ["has", "contains"],
-        ["not", "does not contain"],
-        ["empty", "is empty"],
-        ["full", "is not empty"]
-      ],
-      list: [
-        ["has", "contains"],
-        ["not", "does not contain"],
-        ["empty", "is empty"]
-      ],
-      enum: [
-        ["in", "is"],
-        ["out", "is not"]
-      ],
-      num: [
-        ["gte", "at least"],
-        ["lte", "at most"],
-        ["eq", "equal to"]
-      ]
-    };
-    const OPL = Object.fromEntries(Object.values(OPS).flat());
-    const low = (v: unknown) => String(v == null ? "" : v).toLowerCase();
-    const has = (v: TCell, q: string | string[]) =>
-      Array.isArray(v) ? v.some(x => low(x).includes(low(q))) : low(v).includes(low(q));
-    const empty = (v: TCell) => (Array.isArray(v) ? !v.length : v == null || v === "");
-    function test<R>(c: TCol<R>, f: TFilter, p: R) {
-      const v = c.v(p),
-        vs = [f.v].flat();
-      /* 4 Dec, confirm: a number held back (a score while the criteria are not confirmed: null) leaves a number filter off */
-      if (v === null && (f.op === "gte" || f.op === "lte" || f.op === "eq")) return true;
-      switch (f.op) {
-        case "in":
-          return Array.isArray(v) ? v.some(x => vs.includes(String(x))) : vs.includes(String(v));
-        case "out":
-          return Array.isArray(v) ? !v.some(x => vs.includes(String(x))) : !vs.includes(String(v));
-        case "has":
-          return f.v === "" || has(v, f.v);
-        case "not":
-          return f.v === "" || !has(v, f.v);
-        case "empty":
-          return empty(v);
-        case "full":
-          return !empty(v);
-        case "gte":
-          return f.v === "" || Number(v) >= +f.v;
-        case "lte":
-          return f.v === "" || Number(v) <= +f.v;
-        case "eq":
-          return f.v === "" || Number(v) === +f.v;
-      }
-      return true;
-    }
     const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
     O01TABLE = function <R>(spec: TableSpec<R>): Table<R> {
