@@ -88,7 +88,7 @@ const Wait = ({ lines }: { lines: number }) => (
 function Gone({ K, a }: { K: App; a: ClientMissing }) {
   const X = data(K),
     here = needsOf(X, nameSaid()),
-    go = (id: string) => K.go("o01-client", null, `client=${encodeURIComponent(id)}`),
+    go = (id: string) => K.go("o01-client", `client=${encodeURIComponent(id)}`),
     /* what the copy says of a record it does not hold; any other reason is a read that failed */
     failed = !!a.reason && !/does not hold/.test(a.reason);
   if (a.matches?.length)
@@ -149,7 +149,7 @@ function Gone({ K, a }: { K: App; a: ClientMissing }) {
                 label={n.need}
                 description={n.clientTeam || undefined}
                 endContent={<LineState l={{ key: "", title: n.need, team: "", said: "", open: true, need: n }} />}
-                onClick={() => K.go("o01-need", null, `need=${i}`)}
+                onClick={() => K.go("o01-need", `need=${i}`)}
               />
             );
           })}

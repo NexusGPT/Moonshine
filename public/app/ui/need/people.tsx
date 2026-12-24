@@ -369,7 +369,7 @@ export function People(part: PartOf) {
               label={`Open ${P.nameOf(newest)}`}
               icon={<Icon name="search" />}
               data-s-opensrch={P.data(K).searches.indexOf(newest)}
-              onClick={() => K.go("o01-searches", null, `state=one&s=${P.data(K).searches.indexOf(newest)}`)}
+              onClick={() => K.go("o01-searches", `state=one&s=${P.data(K).searches.indexOf(newest)}`)}
             />
           }
         />

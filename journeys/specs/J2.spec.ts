@@ -340,7 +340,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // the app of the copy, started at J2#6 (not the runner's own app); the person chip [data-me-menu] shows a signed-in Home
     await app.signIn(page, "A0", { url: st.started?.url });
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
-    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.ts:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
+    // side menu: group "Setup" with the items Connections and Team (public/app/_kit/app.ts, PAGES, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
     // (public/app/ui/screen-connections.ts:394), so no row is on Home and rows are on the screen.
     // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.ts, strip())
     await expect(page.locator("[data-cx-tile]"), msg).toHaveCount(0);
@@ -472,7 +472,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#10", async () => {
     const msg = "J2: expected: the person opens beside the list";
     expect(typeof app.startCopy, `J2#10: needs the runner part L2: ${L2}`).toBe("function");
-    // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/routes.ts:11). The people table is drawn with div rows [data-t-row] inside #view
+    // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/app.ts, PAGES). The people table is drawn with div rows [data-t-row] inside #view
     // (public/app/ui/screen-table.ts:246); the person panel is aside.pp-side (public/app/ui/people/panel.tsx).
     await page.locator('a[data-go="o01-people"]').click();
     const table = page.locator("#view");

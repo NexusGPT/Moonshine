@@ -1,7 +1,7 @@
 /* What was said with a person and what happened to them, over every need. In the sample the messages, the team's earlier notes and the days
    are invented, made from the step the person is at in each need. */
 import type { App, Person } from "../../../../src/screen-types.ts";
-import { TEAM } from "../../_kit/alts.ts";
+import { TEAM } from "../../_kit/team.ts";
 import { dayTime, historyOf } from "../last-contact.ts";
 import { data, idx, isReal, longDay, msAll, steps } from "../people/members.ts";
 import type { Place } from "../people/types.ts";

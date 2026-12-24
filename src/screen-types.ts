@@ -350,12 +350,8 @@ export interface HomeFigures {
   member: string;
   campaigns: (Counts & { need: string; client: string; last_run: string; state: string })[];
   accounts: { name: string; state: string; detail: string }[];
-  week: { interviews_done: number; interviews_target: number };
-  credits: { left: number; of: number; used: number };
   replies_waiting: number;
   inbox_waiting: number;
-  followups_due: number;
-  new_people: number;
 }
 
 export interface AppData {
@@ -379,80 +375,37 @@ export interface AppData {
 export type Pill = [label: string, tone: string, icon?: string];
 
 export interface AppState {
+  /** the open screen's id, its state and the values of its address */
   view: string;
-  scope: string;
-  cmd: boolean;
-  help: boolean;
-  /** the screen's own state, one of its `states` */
   state: string;
   arg: URLSearchParams;
-  peek: number | null;
-  cur: number;
-  checked: Set<number>;
-  tab: string;
-  q: string;
-  filters: { f: string; op: string; v: string | number }[];
-  sort: { f: string; d: number };
-  group: string | null;
-  hidden: Set<string>;
-  tview: string;
-  rows: Person[];
-  extraViews: { id: string; name: string; fs: { f: string; op: string; v: string | number }[] }[];
 }
 
 export interface App {
   D: AppData;
   P: Person[];
   H: HomeFigures;
-  A: import("../public/app/_kit/alts.ts").Alt;
-  T: import("../public/app/_kit/alts.ts").Team;
+  T: import("../public/app/_kit/team.ts").Team;
   S: AppState;
-  ROOT: string;
-  FULL: boolean;
-  $(selector: string, root?: ParentNode): HTMLElement | null;
-  $$(selector: string, root?: ParentNode): HTMLElement[];
   /** the text safe to write into HTML */
   esc(text: unknown): string;
   ic(name: string, className?: string): string;
   kbd(keys: string): string;
   av(p: Pick<Person, "initials"> & Partial<Person>, size?: number): string;
-  faces(ps: Person[], size?: number, max?: number): string;
-  pill(text: string, tone: string, icon?: string): string;
   ring(p: Pick<Person, "score">, size?: number): string;
-  marks(p: Person): string;
   city(p: Partial<Pick<Person, "location">>): string;
-  img(p: Partial<Person>): string;
   first(p: Pick<Person, "short">): string;
   /** its place in the people list, -1 for a person that is not in it (a panel's own person) */
   idx(p: Person | { bo?: { id: string | null } }): number;
-  names(ps: Person[]): string;
   stage(p: Person): string;
-  STG: { [stage: string]: string[] };
-  STAGES: string[];
-  ST: { [status in EvaluationStatus]: string[] };
-  ev(p: Person, criterionId: string): EvaluationStatus;
-  match(p: Person): string[];
-  nw(): Person[];
   NEEDS(): KitNeed[];
-  sbar5(c: Counts): string;
-  stepsN(n: number, of?: number): string;
-  bav(b: Member, size?: number): string;
-  bfaces(bs: Member[], size?: number): string;
-  flow(c: Counts): [label: string, n: number][];
   toast(text: string, undo?: unknown): void;
-  pop(anchor: Element, html: string): void;
   popUp(anchor: Element, html: string, key?: string): void;
   popUpAt(anchor: Element): void;
   closePop(): void;
-  go(view: string, tab?: string | null, arg?: string, back?: boolean): void;
-  soon(): void;
+  /** opens a screen; `arg` is the rest of its address ("client=…&tab=…") */
+  go(view: string, arg?: string): void;
   icons(): void;
-  toggleCmd(on?: boolean): void;
-  openPeek(i: number): void;
-  recordHTML(p: Person, mode?: string): string;
-  peopleHTML(): string;
-  homeHTML(): string;
-  dashHTML(): string;
   /** a value of the address */
   arg(name: string): string | null;
   state(): string;
@@ -471,11 +424,8 @@ export interface Screen {
   icon?: string;
   nav?: string;
   states: string[][];
-  /** the screen as text; a screen has this or `view` */
-  html?(K: App, state: string): string;
   /** the screen as a React component, read when the person opens it */
-  view?(): Promise<{ default: ScreenView }>;
-  mount?(root: HTMLElement, K: App, state?: string): void;
+  view(): Promise<{ default: ScreenView }>;
   crumbs?(K: App, state: string): string;
   acts?(K: App, state: string): string;
   /** a key was pressed: true when the screen took it */

@@ -1,6 +1,6 @@
 /* The Clients page: the lines of the CRM copy, what is worked out from them, its table and the client beside it. clients.tsx draws it. */
 import { APP } from "../../_kit/app.ts";
-import { TEAM } from "../../_kit/alts.ts";
+import { TEAM } from "../../_kit/team.ts";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { daysTo } from "../client/days.ts";
 import { LEVELS } from "../client/levels.ts";

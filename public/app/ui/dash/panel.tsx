@@ -67,19 +67,9 @@ function People({ K, list, first }: { K: App; list: { p: Person; step: number }[
                     icon={<Icon name={DASH.SIC[step]} size={12} />}
                   />
                   <Score of={p} />
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    label={`Open the profile of ${p.short || p.name}`}
-                    icon={<Icon name="arrow-up-right" />}
-                    onClick={e => {
-                      e.stopPropagation();
-                      DASH.person(K, i);
-                    }}
-                  />
                 </span>
               }
-              onClick={() => K.openPeek(i)}
+              onClick={() => DASH.person(K, i)}
             />
           );
         })}

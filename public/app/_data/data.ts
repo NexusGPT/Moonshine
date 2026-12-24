@@ -1633,13 +1633,9 @@ export function start() {
       { "name": "Certifications", "level": "Ignored" }
     ],
     "home": {
-      "credits": { "left": 109, "of": 150, "used": 41 },
       "member": "Lena",
-      "week": { "interviews_done": 1, "interviews_target": 5 },
       "replies_waiting": 1,
       "inbox_waiting": 8,
-      "followups_due": 2,
-      "new_people": 5,
       "campaigns": [
         {
           "need": "Contract & Claims Manager",

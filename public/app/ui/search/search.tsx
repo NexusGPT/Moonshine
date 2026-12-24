@@ -269,7 +269,7 @@ function Earlier({ K, n }: { K: App; n: Need }) {
                     {fmt(people)} {people === 1 ? "person" : "people"}
                   </small>
                 }
-                onClick={() => K.go("o01-searches", null, `state=one${at < 0 ? "" : `&s=${at}`}`)}
+                onClick={() => K.go("o01-searches", `state=one${at < 0 ? "" : `&s=${at}`}`)}
               />
             );
           })}

@@ -82,7 +82,7 @@ export function show(K: App, p: Person | undefined) {
   fresh();
   S.next = true;
   S.last = `${K.state()}:${i}`;
-  K.go("o01-profile", null, `p=${i}`);
+  K.go("o01-profile", `p=${i}`);
   return true;
 }
 export function back(K: App, p: Person) {

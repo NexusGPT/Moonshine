@@ -152,7 +152,8 @@ export function Profile({ K, t }: Of) {
             label="Full profile"
             tooltip="Open the full profile"
             icon={<Icon name="user" />}
-            data-peek={K.idx(p)}
+            data-go="o01-person"
+            data-arg={`p=${K.idx(p)}`}
           />
           {need ? (
             <Button variant="secondary" label="Open the need" icon={<Icon name="briefcase" />} data-go="o01-need" />

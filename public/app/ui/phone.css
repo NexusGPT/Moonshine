@@ -27,9 +27,6 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .idb {
-    display: none;
-  }
   /* the top bar: 52 px, the back arrow or the mark, the page's name, the main action, the other actions in one sheet */
   .top {
     position: sticky;

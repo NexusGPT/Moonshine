@@ -23,7 +23,7 @@ import { S, newNeed, open, order, readRecord, share, since, walk, type ClientLin
 
 /** the page of the client; its tab when one is named */
 const go = (K: App, r: ClientLine, tab = "") =>
-  K.go("o01-client", null, `client=${encodeURIComponent(r.name)}${tab ? `&tab=${tab}` : ""}`);
+  K.go("o01-client", `client=${encodeURIComponent(r.name)}${tab ? `&tab=${tab}` : ""}`);
 
 const Part = (props: { title: string; said: string; all?: () => void; none: string; children: ReactNode[] }) => (
   <section>

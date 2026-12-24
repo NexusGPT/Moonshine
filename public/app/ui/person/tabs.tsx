@@ -100,7 +100,7 @@ export function Record({ K, p }: Of) {
               variant="secondary"
               label="Open in the CRM"
               icon={<Icon name="external-link" />}
-              data-act="soon"
+              onClick={() => K.toast("Not connected here: the record shows sample values")}
               data-tip="Not connected here: the record shows sample values"
             />
           )

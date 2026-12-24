@@ -71,7 +71,7 @@ export type AtClient = { p: Person; i: number; c: string };
 import { AppStore } from "./store.ts";
 import { dayIn } from "./sequence-figures.ts";
 import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
-import { TEAM } from "../_kit/alts.ts";
+import { TEAM } from "../_kit/team.ts";
 import { O01CLOCK, O01MODE } from "./data.ts";
 import { O01SEQ } from "./screen-sequences.ts";
 import { O01FIG } from "./screen-dash.ts";

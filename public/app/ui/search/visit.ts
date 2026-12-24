@@ -84,7 +84,7 @@ export function closeWay(K: App) {
   if (K.nsxClose) return K.nsxClose();
   const from = K.arg("from") || "";
   if (/^need/.test(from) && K.arg("state") === way(K.state()))
-    return K.go("o01-need", null, from === "need-searches" ? "tab=searches" : "");
+    return K.go("o01-need", from === "need-searches" ? "tab=searches" : "");
   K.setState("loaded");
 }
 export const isWay = (st: string) => WAYS.some(w => w[0] === way(st));

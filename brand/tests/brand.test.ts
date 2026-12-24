@@ -44,12 +44,12 @@ const APP: Boot = {
   words: { roles: { recruiter: "Recruiter", lead: "Team lead" }, stages: ["A", "B", "C", "D", "E", "F"] }
 };
 
-function render(alt: string, app: Boot | null = APP) {
+function render(app: Boot | null = APP) {
   const errors: string[] = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(String(e.message || e).split("\n")[0]));
   const dom = new JSDOM(
-    `<!doctype html><html><head><title>x</title></head><body data-alt="${alt}" data-view="o01-home"><div id="app"></div></body></html>`,
+    `<!doctype html><html><head><title>x</title></head><body data-alt="06"><div id="app"></div></body></html>`,
     {
       url: "http://127.0.0.1/app/ui/index.html",
       runScripts: "outside-only",
@@ -60,15 +60,7 @@ function render(alt: string, app: Boot | null = APP) {
   const w = dom.window;
   if (app) w.APPBOOT = { app };
   w.lucide = { createIcons() {} };
-  for (const f of [
-    "_data/data.ts",
-    "ui/words.ts",
-    "_kit/brand.ts",
-    "_kit/alts.ts",
-    "_kit/routes.ts",
-    "_kit/tip.ts",
-    "_kit/app.ts"
-  ])
+  for (const f of ["_data/data.ts", "ui/words.ts", "_kit/brand.ts", "_kit/team.ts", "_kit/tip.ts", "_kit/app.ts"])
     w.eval(scriptOf(path.join(PUB, f)));
   return { w, doc: w.document, errors };
 }
@@ -106,7 +98,7 @@ test("brand/lockup.svg: the logo file's shapes in a box cut to the drawing", () 
 });
 
 test("brand.ts draws the same two forms as the files", () => {
-  const { w } = render("06");
+  const { w } = render();
   assert.equal(w.APPMARK.svg(24), read("brand/mark-24.svg").trim());
   assert.equal(w.APPMARK.svg(16), read("brand/mark-16.svg").trim());
   const shapes = t => t.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || [];
@@ -128,37 +120,32 @@ test("no other picture sits in brand/: the logo file and its three forms only (n
 });
 
 test("the kit with brand.ts and the boot answer: the name, the mark, the title, the colour, the page icon", async () => {
-  for (const [alt, where] of [
-    ["06", ".side"],
-    ["07", ".tnav"]
-  ]) {
-    const { w, doc, errors } = render(alt);
-    await settle(w);
-    assert.deepEqual(errors, []);
-    assert.deepEqual(
-      [...doc.querySelectorAll(`${where} [data-brand-name]`)].map(n => n.textContent),
-      ["Test Agency"]
-    );
-    const marks = [...doc.querySelectorAll(`${where} [data-brand-mark]`)];
-    assert.ok(marks.length >= 1, `a mark place in ${where}`);
-    for (const m of marks)
-      assert.ok(m.querySelector("svg") && m.innerHTML.includes("m110.5 223.8"), `the mark is drawn in ${where}`);
-    assert.equal(doc.title, "Test Agency");
-    assert.equal(
-      doc.documentElement.style.getPropertyValue("--blue"),
-      "#336699",
-      "the settings colour is the kit's accent"
-    );
-    assert.equal(doc.documentElement.style.getPropertyValue("--brand"), "#336699");
-    const icon = doc.querySelector("link[rel=icon]");
-    assert.ok(icon && icon.getAttribute("href")?.startsWith("data:image/svg+xml"), "the page icon is the small mark");
-    assert.ok(!doc.body.innerHTML.includes("Moonshine"), "no product-name literal is drawn");
-  }
+  const { w, doc, errors } = render();
+  await settle(w);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    [...doc.querySelectorAll(".side [data-brand-name]")].map(n => n.textContent),
+    ["Test Agency"]
+  );
+  const marks = [...doc.querySelectorAll(".side [data-brand-mark]")];
+  assert.ok(marks.length >= 1, "a mark place in the side menu");
+  for (const m of marks)
+    assert.ok(m.querySelector("svg") && m.innerHTML.includes("m110.5 223.8"), "the mark is drawn in the side menu");
+  assert.equal(doc.title, "Test Agency");
+  assert.equal(
+    doc.documentElement.style.getPropertyValue("--blue"),
+    "#336699",
+    "the settings colour is the kit's accent"
+  );
+  assert.equal(doc.documentElement.style.getPropertyValue("--brand"), "#336699");
+  const icon = doc.querySelector("link[rel=icon]");
+  assert.ok(icon && icon.getAttribute("href")?.startsWith("data:image/svg+xml"), "the page icon is the small mark");
+  assert.ok(!doc.body.innerHTML.includes("Moonshine"), "no product-name literal is drawn");
 });
 
 test("a logo in the boot answer: the kit shows it, no mark is drawn, and it is the page icon", async () => {
   const app = { ...APP, brand: { ...APP.brand, logo: "/brand/test-logo.svg", accent: "#224466" } };
-  const { w, doc, errors } = render("06", app);
+  const { w, doc, errors } = render(app);
   await settle(w);
   assert.deepEqual(errors, []);
   assert.equal(el(doc, ".side img.logo").getAttribute("src"), "/brand/test-logo.svg");
@@ -168,7 +155,7 @@ test("a logo in the boot answer: the kit shows it, no mark is drawn, and it is t
 });
 
 test("with no boot answer and no server: the product's own name and its whole logo, the word in its own lettering", async () => {
-  const { w, doc } = render("06", null);
+  const { w, doc } = render(null);
   await settle(w);
   assert.equal(doc.title, "Moonshine");
   assert.ok(doc.querySelector(".side [data-brand-lockup] svg"), "the whole logo in the side bar");

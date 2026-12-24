@@ -53,9 +53,9 @@ const openOf = (X: Needs, list: Search[]): OpenSearch | null => {
 const again = () => (document.body.dataset.cur === "o01-need" && C ? C.repaint() : APP.redraw());
 const moves = (K: App) => ({
   arg: (): string | null => null,
-  go(v: string, tab: string | null, arg: string) {
+  go(v: string, arg: string) {
     const at = v === "o01-searches" ? /(?:^|&)s=(\d+)/.exec(arg || "")?.[1] : null;
-    return at != null && document.body.dataset.cur === "o01-need" ? open(+at) : K.go(v, tab, arg);
+    return at != null && document.body.dataset.cur === "o01-need" ? open(+at) : K.go(v, arg);
   }
 });
 /** the kit of New search over the need */
@@ -67,7 +67,7 @@ const startKit = (K: App): App =>
         /* a file stands in the place of the sentence on the page of New search */
         H.st = "loaded";
         Object.assign(DR, { for: C?.key ?? null, at: Date.now() });
-        return K.go("o01-search", null, "state=file&from=need");
+        return K.go("o01-search", "state=file&from=need");
       }
       if (s === "loaded") {
         H.reads = C?.key ?? null;
@@ -136,9 +136,9 @@ function close() {
 function full() {
   if (!C) return;
   const o = openOf(C.X, C.list());
-  if (o) return C.K.go("o01-searches", null, `state=one&s=${o.at}&from=need`);
+  if (o) return C.K.go("o01-searches", `state=one&s=${o.at}&from=need`);
   DR.keep = true;
-  C.K.go("o01-search", null, "from=need");
+  C.K.go("o01-search", "from=need");
 }
 
 export const O01NSX = {
@@ -187,7 +187,7 @@ export function start() {
       e.preventDefault();
       e.stopPropagation();
       const s = document.body.dataset.cur === "o01-searches" ? sOf() : null;
-      APP.go("o01-need", null, `tab=searches${s != null ? `&s=${s}` : ""}`);
+      APP.go("o01-need", `tab=searches${s != null ? `&s=${s}` : ""}`);
     },
     true
   );

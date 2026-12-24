@@ -40,22 +40,20 @@ function walk(dir: string, keep: (file: string) => boolean, out: string[] = []):
 
 /* A jsdom render of the kit (the first scripts of index.html and app.ts) from ROOT's public/app. */
 function renderKit({
-  alt = "06",
   app = null,
   home = null
 }: {
-  alt?: string;
   app?: {
     brand: { name: string; logo: string | null; colour: string };
     words: { roles: { recruiter: string; lead: string }; stages: string[] };
   } | null;
-  home?: { campaigns: { need: string; state: string; found: number }[] } | null;
+  home?: { member: string } | null;
 } = {}) {
   const errors: string[] = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", (e: Error) => errors.push(String(e.message || e).split("\n")[0]));
   const dom = new JSDOM(
-    `<!doctype html><html><head><title>x</title></head><body data-alt="${alt}" data-view="o01-home"><div id="app"></div></body></html>`,
+    `<!doctype html><html><head><title>x</title></head><body data-alt="06"><div id="app"></div></body></html>`,
     {
       url: "http://127.0.0.1/app/ui/index.html",
       runScripts: "outside-only",
@@ -69,8 +67,7 @@ function renderKit({
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
-    "public/app/_kit/alts.ts",
-    "public/app/_kit/routes.ts",
+    "public/app/_kit/team.ts",
     "public/app/_kit/tip.ts",
     "public/app/_kit/app.ts"
   ]) {
@@ -223,16 +220,6 @@ const SERVICE_KEPT: Kept[] = [
   { file: "public/app/ui/sequences/said.ts", part: 'from === "LinkedIn" ?', why: ACC_KEY },
   { file: "public/app/ui/sequences/one.tsx", part: 'f === "Outlook"', why: ACC_KEY },
   {
-    file: "public/app/_kit/app.ts",
-    part: 'n === "LinkedIn" ? APPSERVICE.networkHead : n === "Outlook"',
-    why: ACC_KEY
-  },
-  {
-    file: "public/app/_kit/app.ts",
-    part: 'LinkedIn: "linkedin",\n        "Sales Navigator": "compass",\n        "LinkedIn Recruiter": "briefcase",\n        Outlook: "mail"',
-    why: ACC_KEY
-  },
-  {
     file: "public/app/_data/data.ts",
     part: '{"name":"LinkedIn","state":"connected","detail":"with Sales Navigator, last sync 4 min ago"}',
     why: `${ACC_KEY}; its detail names the paid seat: ${SEAT}`
@@ -365,15 +352,11 @@ function listsDrawnHits(root: string) {
 const CHECKS: { [rule: string]: () => string | Promise<string> } = {
   encoding() {
     const NAME = "<script>x</script>";
-    const base = renderKit().w.DATA.home || {};
-    const { doc } = renderKit({
-      alt: "01",
-      home: { campaigns: [{ ...(base.campaigns || [])[0], need: NAME, state: "running", found: 1 }] }
-    });
-    const shown = [...doc.querySelectorAll(".nneed .t")].map(n => n.textContent);
+    const { doc } = renderKit({ home: { member: NAME } });
+    const shown = [...doc.querySelectorAll("[data-me-name]")].map(n => n.textContent);
     if (!shown.includes(NAME))
-      return `the open need named ${NAME} is not shown as text in the side menu (shown: ${JSON.stringify(shown)})`;
-    if (doc.querySelectorAll("#app script").length) return `a script element was made from the need's name`;
+      return `the person named ${NAME} is not shown as text in the side menu (shown: ${JSON.stringify(shown)})`;
+    if (doc.querySelectorAll("#app script").length) return `a script element was made from the person's name`;
     return "";
   },
   "shared-numbers"() {
@@ -558,18 +541,11 @@ const CHECKS: { [rule: string]: () => string | Promise<string> } = {
       }
     };
     const bad: string[] = [];
-    for (const [alt, where] of [
-      ["06", ".side"],
-      ["07", ".tnav"]
-    ]) {
-      const { doc, errors } = renderKit({ alt, app });
-      if (errors.length) bad.push(`layout ${alt}: ${errors[0]}`);
-      const names = [...doc.querySelectorAll(`${where} [data-brand-name]`)].map(n => n.textContent);
-      if (names.join() !== "Test Agency")
-        bad.push(
-          `layout ${alt}: the product name in ${where} is ${JSON.stringify(names)}, not the boot answer's "Test Agency"`
-        );
-    }
+    const { doc, errors } = renderKit({ app });
+    if (errors.length) bad.push(errors[0]);
+    const names = [...doc.querySelectorAll(".side [data-brand-name]")].map(n => n.textContent);
+    if (names.join() !== "Test Agency")
+      bad.push(`the product name in the side menu is ${JSON.stringify(names)}, not the boot answer's "Test Agency"`);
     return bad.join("; ");
   },
   /* --rule core-nexus: no Nexus code in the core. Every line of server/, src/ and public/ that names the Nexus client
