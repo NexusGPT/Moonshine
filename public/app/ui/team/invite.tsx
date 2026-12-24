@@ -31,7 +31,7 @@ export function Invite({ K, ms }: { K: App; ms: MemberRow[] }) {
       data-tm-invite-form=""
       footer={
         <>
-          <small>Dry run: {APPBRAND.name} sends nothing for real.</small>
+          {CREW.signedIn() ? null : <small>Dry run: {APPBRAND.name} sends nothing for real.</small>}
           <span className="ms-end">
             <Button variant="secondary" label="Cancel" onClick={close} />
             <Button
@@ -39,6 +39,7 @@ export function Invite({ K, ms }: { K: App; ms: MemberRow[] }) {
               label="Send the invitation"
               icon={<Icon name="send" />}
               isDisabled={!CREW.mailOk()}
+              isLoading={ui.inviting}
               tooltip={CREW.mailOk() ? undefined : "Type the work email to send"}
               onClick={CREW.send}
               data-s-send=""
