@@ -13,9 +13,6 @@
 .nd-part {
   padding-top: 16px;
 }
-.nd-hosted {
-  display: block;
-}
 /* the box a sentence is written in, and the line over an open search */
 .nd-box {
   display: grid;

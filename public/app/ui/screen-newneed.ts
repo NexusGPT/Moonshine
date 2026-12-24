@@ -163,7 +163,8 @@ import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
 import { dayAhead, dayNth, dayWords, nextDates } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
 import { O01CRPOP } from "./screen-criteria.ts";
-import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.ts";
+import { O01NEEDADD, O01SRGO } from "./screen-searches.ts";
+import { listVal, pdlBody } from "./searches/body.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
@@ -1652,10 +1653,10 @@ export function start() {
         .filter(Boolean)
         .slice(0, 3)
         .join(" ");
-    /* A place or a language goes to the count as the Searches screen sends it (screen-searches.ts listVal): a value of the people search's
+    /* A place or a language goes to the count as the Searches screen sends it (searches/body.ts listVal): a value of the people search's
      own list ("Antwerp" is "Antwerp Area, Belgium") or a place the picker offers, as written; any other value is left out of the count
      and named in the count's tip. */
-    const lcList = (sec: string, v: string) => O01LISTVAL(sec, v);
+    const lcList = (sec: string, v: string) => listVal(sec, v);
     const lcFields = (s: NewNeedSearch) => {
       const f = sFields(s),
         out: string[] = [];
@@ -1672,7 +1673,7 @@ export function start() {
       });
       return { f, out };
     };
-    /* The one request of these fields, for the count and the first run alike: the Searches screen's body (O01PDL.body), so the default place
+    /* The one request of these fields, for the count and the first run alike: the Searches screen's body (searches/body.ts pdlBody), so the default place
      (the need's place, here the place of the request it is made from, else the settings' default place) comes in the same way in both */
     const reqOf = (f: NNFields, at: number | null | undefined, place: string) => {
       const crit = Object.entries(f).map(([id, v]) => ({
@@ -1683,9 +1684,7 @@ export function start() {
         exc: v.exc || [],
         range: v.range ? [v.range.min, v.range.max] : null
       }));
-      return O01PDL && typeof O01PDL.body === "function"
-        ? O01PDL.body(crit, null, at ?? undefined, typeof place === "string" ? place : "")
-        : { criteria: { fields: f } };
+      return pdlBody({ crit, kg: null, ...(at == null ? {} : { at }), needPlace: place });
     };
     /* the people search's count of these fields: { n } or { n: null, why } */
     const psCount = (f: NNFields, place: string = S.place || ""): Promise<{ n: number | null; why?: string }> =>
@@ -4116,8 +4115,7 @@ export function start() {
       return Promise.all(ppl.map(p => runPerson(K, X, p, s.name)))
         .then(all => {
           const qs = all.filter(q => q !== null);
-          if (qs.length && typeof O01NEEDADD === "function")
-            O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at ?? undefined, run: s.runId });
+          if (qs.length) O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at ?? undefined, run: s.runId });
           return (AppStore && typeof AppStore.flush === "function" ? AppStore.flush() : Promise.resolve()).then(
             () => qs
           );
@@ -4929,7 +4927,7 @@ export function start() {
             if (!s) return K.toast("The first search was not found");
             if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function")
               X.confirmSearch(s, X.needs[s.need ?? -1]);
-            if (O01SRGO && at != null) O01SRGO(at);
+            if (at != null) O01SRGO(at);
             K.go("o01-searches", null, "s=" + at);
             return K.setState("one");
           }

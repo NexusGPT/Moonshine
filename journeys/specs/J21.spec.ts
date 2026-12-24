@@ -215,7 +215,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
-  // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (screen-searches.ts pdlPerson)
+  // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (searches/person.ts pdlPerson)
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {
@@ -383,11 +383,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(sel("readBox")), m).toContainText("Belgium");
     await hit(page.locator("[data-s-read] [data-s-go]"), m, "click"); // "Run the search" (drive-need-6a.mjs:116)
     await expect(page.getByText(/running/i).first(), m).toBeVisible();
-    // the people arrive in the search's own table inside the tab (screen-searches.ts one(), drawn in the tab by screen-need-search.ts)
-    await expect(
-      page.locator('[data-tp="searches"] .o01tr[data-sr-person]').first(),
-      m + " (people arrive)"
-    ).toBeVisible();
+    // the people arrive in the search's own table inside the tab (searches/one.tsx, drawn in the tab by need/searches.tsx)
+    await expect(page.locator('[data-tp="searches"] [data-t-row]').first(), m + " (people arrive)").toBeVisible();
     expect(JSON.stringify(await doc("x.searches")), m + " (x.searches holds the sentence and the schedule)").toContain(
       "Belgium, speaks Dutch"
     );

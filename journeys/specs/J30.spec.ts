@@ -41,7 +41,7 @@ const LOC = {
   "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.ts:432
   "similar:use": ".ms-win [data-s-run]", // "Use this search": public/app/ui/search/ways.tsx
   "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.ts:246
-  "results:person": ".o01tr[data-sr-person]" // the people of a search: public/app/ui/screen-searches.ts:1122
+  "results:person": "#view [data-t-row]" // the people of a search: public/app/ui/table/table.tsx
 };
 const WORDS = {
   "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)

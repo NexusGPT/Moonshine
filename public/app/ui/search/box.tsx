@@ -77,9 +77,9 @@ function Menu({ K, X }: { K: App; X: Needs }) {
   }, [K]);
   if (!m || !mo) return null;
   const line = (r: Row, i: number) => (
-    <button
+    <Press
       key={`${r.act}${r.label}`}
-      type="button"
+      label={r.label}
       className={i === B.mi ? "on" : ""}
       data-s-mo={i}
       onClick={() => {
@@ -93,7 +93,7 @@ function Menu({ K, X }: { K: App; X: Needs }) {
       </span>
       {r.tag ? <small>{r.tag}</small> : null}
       {r.more ? <Icon name="chevron-right" /> : null}
-    </button>
+    </Press>
   );
   return (
     <div className="sch-menu" ref={el} data-s-menu="" data-view={mo.view} role="dialog" aria-label={m.name}>
@@ -351,7 +351,7 @@ export function Box({ K, state }: { K: App; state: string }) {
         value={file ? M.fq : M.q}
         pieces={file ? [] : piecesOf(M.q)}
         look={(p, i) =>
-          `${B.menu?.a === p.a ? "open" : ""} ${B.ring?.includes(p.t.toLowerCase()) ? "ring" : ""} ${B.kf === i ? "kf" : ""}`
+          `${B.menu?.a === p.a ? "open" : ""} ${B.ring?.includes(p.t.toLowerCase()) ? "hit" : ""} ${B.kf === i ? "kf" : ""}`
         }
         label="Who do you look for"
         hint={file ? "Add a sentence to narrow it" : "Describe who you are looking for: a job title, a place, years…"}

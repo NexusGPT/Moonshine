@@ -3,7 +3,9 @@
 import type { SearchCrit, SearchFieldState } from "../../../../src/screen-types-search.ts";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { critOf } from "../screen-search-read.ts";
-import { O01LISTOUT, O01PDL, O01PSVEND, O01SRGO } from "../screen-searches.ts";
+import { O01SRGO } from "../screen-searches.ts";
+import { listOut, pdlBody } from "../searches/body.ts";
+import { PSV, psVendor } from "../searches/why.ts";
 import { AppStore } from "../store.ts";
 import { parseB } from "./lists.ts";
 import { newSession } from "./service.ts";
@@ -33,7 +35,7 @@ export const canRun = (K: App, st: string) => {
 
 /** what the people search's list does not hold is left out of the search, and named under the count */
 const outLine = (c: SearchCrit[]) => {
-  const out = O01LISTOUT(c);
+  const out = listOut(c);
   return out.length ? `Not searched, not a value of the people search's list: ${out.join(", ")}.` : "";
 };
 
@@ -44,11 +46,11 @@ export function askCount(K: App) {
     off = !!AppStore.off || new URLSearchParams(location.search).get("nopdl") === "1";
   if (!R || (off && !window.__appPdlCountAsk)) return;
   const c = critOf(X, R.fields),
-    { criteria } = O01PDL.body(c, R.kg),
+    { criteria } = pdlBody({ crit: c, kg: R.kg }),
     sig = JSON.stringify(criteria);
   if (R.count && R.count.sig === sig) return;
   R.count = { sig, wait: true };
-  O01PSVEND()
+  psVendor()
     .then(vendor =>
       vendor === "renidly" /* it has no count */
         ? { rn: true }
@@ -208,10 +210,10 @@ export function go(K: App, sure = false) {
     R.ask = true;
     return K.redraw();
   }
-  if (O01PSVEND.st?.fail) {
+  if (PSV.fail) {
     R.ask = false;
     K.redraw();
-    O01PSVEND().then(vendor => {
+    psVendor().then(vendor => {
       if (M.read !== R) return;
       R.unreach = vendor == null;
       if (vendor != null) {

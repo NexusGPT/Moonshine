@@ -16,7 +16,7 @@ export type Writer = {
   text?: string;
   label?: string;
 };
-import { O01SRL, type KwState } from "./screen-searches-crit.ts";
+import { type KwState, kst, norm, offer, gdel } from "./searches/keywords.ts";
 
 /** The most people one run reads: RUN_MAX_LIMIT of server/app/routes/v3/people-run.ts, change both together. */
 export const O01RUNMAX = 10000;
@@ -73,26 +73,25 @@ export function editRead(
     },
     gs = () =>
       (Array.isArray(R.kg) && R.kg.length ? R.kg : f.key?.inc.length ? [f.key.inc.slice()] : []).map(g => g.slice());
-  const L = O01SRL,
-    apply = (st: KwState) => {
-      L.norm(st);
-      R.kg = st.kg;
-      R.kgl = st.kgl;
-      R.kgf = st.kgf;
-      R.kgo = st.kgo;
-      if (R.kg.length) {
-        const k = slot("key");
-        k.inc = [...new Set(R.kg.flat())];
-        k.groups = R.kg;
-        k.labels = R.kgl;
-      } else delete f.key;
-      if (f.key) {
-        if (R.kgo.length) f.key.more = R.kgo;
-        else delete f.key.more;
-      }
-    };
+  const apply = (st: KwState) => {
+    norm(st);
+    R.kg = st.kg;
+    R.kgl = st.kgl;
+    R.kgf = st.kgf;
+    R.kgo = st.kgo;
+    if (R.kg.length) {
+      const k = slot("key");
+      k.inc = [...new Set(R.kg.flat())];
+      k.groups = R.kg;
+      k.labels = R.kgl;
+    } else delete f.key;
+    if (f.key) {
+      if (R.kgo.length) f.key.more = R.kgo;
+      else delete f.key.more;
+    }
+  };
   const setKg = (kg: string[][]) => {
-    const st = L.kst(critSet(X, R));
+    const st = kst(critSet(X, R));
     st.kg = kg;
     apply(st);
   };
@@ -128,6 +127,6 @@ export function editRead(
     kg[i] = [...(kg[i] || []), ...vs];
     setKg(kg);
   }
-  if (a.offer != null) apply(L.offer(L.kst(critSet(X, R)), a.offer));
-  if (a.gdel != null) apply(L.gdel(L.kst(critSet(X, R)), a.gdel));
+  if (a.offer != null) apply(offer(kst(critSet(X, R)), a.offer));
+  if (a.gdel != null) apply(gdel(kst(critSet(X, R)), a.gdel));
 }

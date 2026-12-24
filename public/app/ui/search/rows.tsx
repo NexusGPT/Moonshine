@@ -6,8 +6,8 @@ import { Token } from "@astryxdesign/core/Token";
 import type { Needs, SearchLike } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { O01PK } from "../place-pick.ts";
-import { O01SRC } from "../screen-searches-cols.ts";
-import { O01SRL } from "../screen-searches-crit.ts";
+import { groups as groupsOf } from "../searches/facts.ts";
+import { KG_MAX, KW_MAX, labOf, order } from "../searches/keywords.ts";
 
 export type Edit = {
   del?: [field: string, value: string];
@@ -73,8 +73,8 @@ export function CritRows(props: { X: Needs; of: SearchLike; edit: (e: Edit) => v
     [adding, setAdding] = useState<string | number | null>(null),
     [whole, setWhole] = useState<number[]>([]),
     [allOffers, setAllOffers] = useState(false),
-    crit = O01SRL.order(S),
-    groups = O01SRC.groups(S),
+    crit = order(S),
+    groups = groupsOf(S),
     offers = S.kgo || [],
     shut = () => setAdding(null);
   const adder = (id: string, label = "Add") =>
@@ -97,7 +97,7 @@ export function CritRows(props: { X: Needs; of: SearchLike; edit: (e: Edit) => v
       />
     );
   const line = (id: string, body: ReactNode) => {
-    const [icon, label] = O01SRL.labOf(
+    const [icon, label] = labOf(
       X,
       id,
       crit.find(c => c.id === id)
@@ -157,8 +157,8 @@ export function CritRows(props: { X: Needs; of: SearchLike; edit: (e: Edit) => v
                 onClick={() => setWhole([...whole, i])}
               />
             ) : null}
-            {words.length >= O01SRL.KW_MAX ? (
-              <Quiet>{O01SRL.KW_MAX} words at most</Quiet>
+            {words.length >= KW_MAX ? (
+              <Quiet>{KW_MAX} words at most</Quiet>
             ) : adding === i ? (
               <Adder
                 hook={{ "data-kw-in": i }}
@@ -191,7 +191,7 @@ export function CritRows(props: { X: Needs; of: SearchLike; edit: (e: Edit) => v
           </span>
         );
       })}
-      {shown.length < O01SRL.KG_MAX && shown[shown.length - 1].length ? (
+      {shown.length < KG_MAX && shown[shown.length - 1].length ? (
         <Button
           size="sm"
           variant="ghost"

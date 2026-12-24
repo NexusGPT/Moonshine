@@ -159,7 +159,7 @@ export function pickRequest(K: App, i: number) {
 }
 
 /** what the page's own reading finds in the text of a job description, until the AI is asked */
-export function markJd(text: string) {
+function markJd(text: string) {
   M.ai = { key: text.slice(0, 200) + text.length, found: foundOf(text), off: false, local: true };
 }
 let later: ReturnType<typeof setTimeout> | undefined;

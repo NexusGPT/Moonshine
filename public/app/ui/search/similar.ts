@@ -6,7 +6,8 @@ import type { App, Needs, Search } from "../../../../src/screen-types.ts";
 import { APP } from "../../_kit/app.ts";
 import { O01X } from "../data.ts";
 import { O01NEEDPPL } from "../screen-need.ts";
-import { O01SIM } from "../screen-searches.ts";
+import { svcId } from "../searches/base.ts";
+import { simFilter } from "../searches/similar-run.ts";
 import { DRAFT } from "../shared.ts";
 import { AppStore } from "../store.ts";
 import { O01RUNMAX } from "../screen-search-read.ts";
@@ -69,7 +70,7 @@ export const spS = (K: App): SimSet => {
   }
   return Object.assign(s, { seeds: s.seeds });
 };
-export const spDraft = (s: SimSet) => {
+const spDraft = (s: SimSet) => {
   const X = O01X,
     K = APP;
   if (!X || !Array.isArray(X.searches) || !s || !Array.isArray(s.seeds) || typeof X.save !== "function") return;
@@ -106,7 +107,7 @@ export const spDraft = (s: SimSet) => {
   if (i < 0) X.searches.push(d);
   X.save("searches");
 };
-export const spSave = (s: SimSet | null | undefined) => {
+const spSave = (s: SimSet | null | undefined) => {
   if (s) delete s.dflt;
   AppStore.save("ui.search");
   if (s && !s.dflt) spDraft(s);
@@ -122,7 +123,7 @@ export const spHandle = (u: string | null | undefined) => {
   const m = String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i);
   return m ? m[1] : null;
 };
-export const spFrom = (K: App, s: SimSet) => {
+const spFrom = (K: App, s: SimSet) => {
   const o: { [part: string]: string[] } = { loc: [], lang: [], key: [], titles: [], ind: [], years: [] },
     yrs: number[] = [],
     add = (k: string, v0: unknown) => {
@@ -201,14 +202,14 @@ export const spOut = (K: App, s: SimSet) =>
       ? { address: z.url }
       : z.t === "p"
         ? (p =>
-            p && p.id != null ? { id: O01SIM.id(p), ...(spHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(
+            p && p.id != null ? { id: svcId(p), ...(spHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(
             spPerson(K, z.id)
           )
         : null
   );
 export const spCost = (K: App, s: SimSet, paint: () => void) => {
   const seeds = spOut(K, s).filter(Boolean),
-    flt = O01SIM.filter(spSnap(K, s)),
+    flt = simFilter(spSnap(K, s)),
     body = JSON.stringify({ seeds, depth: s.depth, max: s.max, ...(flt ? { filter: flt } : {}) });
   if (SPU.cost.key === body) return;
   SPU.cost = { key: body, ans: null };

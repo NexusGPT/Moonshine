@@ -463,7 +463,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const inTable = await page.locator("[data-t-row]").count();
     await page.goto(new URL("/app/ui/index.html?view=o01-searches", page.url()).href);
     await expect(
-      page.locator(".o01sr-row").filter({ hasText: state.needName }).locator(".o01sr-fd b"),
+      page.locator("tr[data-sr-open]").filter({ hasText: state.needName }).locator("[data-sr-found]"),
       "J1: expected: the need's search counts its people"
     ).toHaveText(String(inTable));
     await dbOf().close();

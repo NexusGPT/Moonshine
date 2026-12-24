@@ -2,7 +2,7 @@
 import type { App, Person, PersonPrivate, ServicePerson } from "./screen-types.ts";
 import type { NewNeedCriterion, NewNeedFollowUp, NewNeedState, NewNeedSuggestion } from "./screen-types-answers.ts";
 
-/* ---------- the searches of a need (ui/screen-searches.ts) ---------- */
+/* ---------- the searches of a need (ui/searches/) ---------- */
 /** When a search runs again: every `n` `rep`s (hour, day, week, month), or once on `date`. */
 export interface Sched {
   rep: string;
@@ -161,31 +161,10 @@ export interface KeywordOffer {
   words: string[];
 }
 
-/** One column of the list of people of a search. */
-export interface SearchCol {
-  id: string;
-  l: string;
-  w: string;
-  sort?: string;
-  cl?: string;
-  td: (p: Person) => string;
-}
-
-/** How many people each filter of a search's list keeps. */
-export interface ListCounts {
-  all: number;
-  new: number;
-  need: number;
-  otw: number;
-  av: number;
-  mail: number;
-  tel: number;
-}
-
 /** What the criteria rows read of a search: its criteria, and the key word groups when it has them (the writer's box has no more). */
 export type SearchLike = Pick<SearchRec, "crit"> & Partial<Omit<SearchRec, "crit">>;
 
-/** One search of a need as the Searches page holds it (screen-searches.ts model). */
+/** One search of a need as the Searches page holds it (searches/model.ts). */
 export interface SearchRec {
   /** "a", "b", "e" for the three samples, "x<n>" for the others */
   k: string;
@@ -278,7 +257,7 @@ export interface SearchRec {
   bdays?: number | null;
   btotal?: number;
   bpage?: number;
-  /** Best matches of a CRM search (screen-search-own.ts) */
+  /** Best matches of a CRM search (searches/own.ts) */
   omode?: string;
   ocv?: boolean;
   omatch?: { [personId: string]: { r: number | null; k: string[]; cv: boolean } } | null;

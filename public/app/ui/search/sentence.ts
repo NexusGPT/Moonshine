@@ -10,13 +10,13 @@ import type {
   SearchField,
   WriteSearchAnswer
 } from "../../../../src/screen-types.ts";
-import { O01SRL } from "../screen-searches-crit.ts";
+import { offOf } from "../searches/keywords.ts";
 import { APPSERVICE } from "../words.ts";
 import { DET, RID, nw, piecesOf, wordAt } from "./marks.ts";
 import { AV, M, OV, WAYS, avKind } from "./state.ts";
 import type { Piece, ReadOut } from "./types.ts";
 
-export const RANGE_B: { [key: string]: number[] } = {
+const RANGE_B: { [key: string]: number[] } = {
   years: [0, 30],
   yrsco: [0, 20],
   yrspos: [0, 20],
@@ -44,7 +44,7 @@ export const rangeOf = (t: string, g: Partial<SearchField>) => {
   if (/up to|at most|max|no more than/i.test(t)) return [0, n[0]];
   return n.length > 1 ? [Math.min(n[0], n[1]), Math.max(n[0], n[1])] : [n[0], Math.max(n[0], mx)];
 };
-export const pieceInto = (X: Needs, o: { [fieldId: string]: SearchFieldState }, x: Piece) => {
+const pieceInto = (X: Needs, o: { [fieldId: string]: SearchFieldState }, x: Piece) => {
   const g = X.groups.find(y => y.id === x.key) || X.groups.find(y => y.id === "key");
   if (!g) return o;
   o[g.id] ||= { inc: [], exc: [], range: null };
@@ -63,7 +63,7 @@ export const pieceInto = (X: Needs, o: { [fieldId: string]: SearchFieldState }, 
   if (!L.some(y => nw(y) === nw(x.t))) L.push(x.t);
   return o;
 };
-export function aiMerge(X: Needs, s: string, ans: ReadSearchAnswer) {
+function aiMerge(X: Needs, s: string, ans: ReadSearchAnswer) {
   const o = OV(),
     P = piecesOf(s),
     hand = P.filter(x => x.excl || x.src === "pick" || o.ov[x.t.toLowerCase()]?.k);
@@ -202,8 +202,7 @@ export function aiMerge(X: Needs, s: string, ans: ReadSearchAnswer) {
     }
   };
 }
-export const AIKINDS = ["soft_trait", "protected_trait", "no_field"];
-export const AIW_MS = 40000;
+const AIKINDS = ["soft_trait", "protected_trait", "no_field"];
 export const readOf = (
   X: Needs,
   s: string,
@@ -256,7 +255,7 @@ export const readOf = (
     const kgl = (Array.isArray(k.labels) ? k.labels : [])
         .slice(0, kg.length)
         .map(x => (x == null ? null : String(x).trim().slice(0, 80) || null)),
-      kgo = O01SRL ? O01SRL.offOf(k.more) : [];
+      kgo = offOf(k.more);
     if (kg.length)
       f.key = {
         inc: [...new Set(kg.flat())],

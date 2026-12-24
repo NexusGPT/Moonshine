@@ -5,7 +5,6 @@
 import { APP } from "../_kit/app.ts";
 import type { App, Need, Needs, Search } from "../../../src/screen-types.ts";
 import { near, one, oneOf } from "./dom.ts";
-import { O01SRHOST } from "./screen-searches.ts";
 import { dropRead, run as runSearch } from "./search/run.ts";
 import { DR, M } from "./search/state.ts";
 import { enter as enterState, host, isWay, openFor } from "./search/visit.ts";
@@ -22,12 +21,10 @@ export type NeedHandles = {
 export type OpenSearch = { at: number; s: Search };
 
 /** `reads` the need whose sentence is read in the tab, `st` the state of New search over the need, `focus` what takes the focus next */
-const H: { reads: string | null; st: string; shown: number | null; focus: string | null; top: number | null } = {
+const H: { reads: string | null; st: string; focus: string | null } = {
   reads: null,
   st: "loaded",
-  shown: null,
-  focus: null,
-  top: null
+  focus: null
 };
 /** the need page's handles, given at each drawing of the tab */
 let C: NeedHandles | null = null;
@@ -95,16 +92,6 @@ const pageKit = (K: App): App =>
     arg: (n: string) => (n === "state" ? "one" : null)
   });
 
-/** the page of a search knows it is drawn in the need: the address stays the need's */
-function hosted<T>(draw: () => T) {
-  O01SRHOST.on = true;
-  try {
-    return draw();
-  } finally {
-    O01SRHOST.on = false;
-  }
-}
-
 /* ---- the moves ---- */
 /** Run search in the tab, or on the page of New search when it cannot start here */
 function run(key: string, text: string) {
@@ -137,12 +124,11 @@ function change() {
 }
 function open(at: number) {
   if (H.reads) dropRead();
-  Object.assign(H, { reads: null, st: "loaded", shown: null, focus: ".o01sr-hd2 h1" });
+  Object.assign(H, { reads: null, st: "loaded", focus: ".srs-top h2" });
   setS(at);
   again();
 }
 function close() {
-  H.shown = null;
   setS(null);
   again();
   one(document, "#view [data-s-runsearch]")?.focus({ preventScroll: true });
@@ -178,21 +164,6 @@ export const O01NSX = {
     el.tabIndex = -1;
     el.focus({ preventScroll: true });
   },
-  openHTML(K: App, o: OpenSearch) {
-    if (H.shown !== o.at) {
-      H.shown = o.at;
-      O01SRHOST.open();
-    }
-    return hosted(
-      () =>
-        `<div class="scr v-o01-searches o01nsx-in" data-st="one">${shared.SCREENS?.["o01-searches"]?.html?.(pageKit(K), "one") ?? ""}</div>`
-    );
-  },
-  mountOpen(K: App, box: HTMLElement) {
-    K.icons();
-    const page = one(box, ".o01nsx-in");
-    if (page) hosted(() => shared.SCREENS?.["o01-searches"]?.mount?.(page, pageKit(K)));
-  },
   /** Escape: of the open search first, then the sentence goes back to typing */
   esc(K: App) {
     if (sOf() != null) return shared.SCREENS?.["o01-searches"]?.esc?.(pageKit(K)) === true;
@@ -203,17 +174,6 @@ export const O01NSX = {
   /** the need page after another screen: no start window stays open; a sentence that was read stays, for "Back to the need" */
   enter() {
     H.st = "loaded";
-    H.top = null;
-  },
-  /** the scroll of the page, kept over a drawing while a search is open in the tab */
-  keepTop() {
-    const sc = document.querySelector("#view .scr");
-    H.top = sc && sOf() != null ? sc.scrollTop : null;
-  },
-  putTop() {
-    const sc = document.querySelector("#view .scr");
-    if (sc && H.top != null) sc.scrollTop = H.top;
-    H.top = null;
   }
 };
 

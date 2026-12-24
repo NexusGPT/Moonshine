@@ -1,6 +1,6 @@
 /* Self-test of the test clock carried into the browser (runner part L7, the page's side): app.clock.set(isoTime)
    also sets the clock of the test's pages (Playwright's clock), and app.clock.set(null) puts it back, so what a page
-   computes from "now" (a search's next runs, public/app/ui/screen-searches.ts:35) moves with the test clock.
+   computes from "now" (a search's next runs, public/app/ui/searches/schedule.ts) moves with the test clock.
    Must PASS. The server's side of app.clock is self-tested by clock.spec.ts. */
 
 import { test, expect, step } from "../journey.ts";

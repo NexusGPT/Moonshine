@@ -31,7 +31,7 @@ const FIELDS = ["job_title.text", "summary", "skills", "experience.title.name.te
 const phrase = (f, w) => ({ match_phrase: { [f]: w } });
 const condition = words => ({ bool: { should: words.flatMap(w => FIELDS.map(f => phrase(f, w.toLowerCase()))) } });
 
-/* A body as the page sends it (screen-searches.ts pdlBody): the old keys plus fields. */
+/* A body as the page sends it (searches/body.ts pdlBody): the old keys plus fields. */
 const body = (fields, keys = {}) => ({
   criteria: {
     titles: [],

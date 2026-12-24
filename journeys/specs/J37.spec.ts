@@ -195,9 +195,9 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
   const starts = () => paid.filter(b => !b.includes('"runId"')).length;
   const openSearch = async (name: string) => {
     await page.goto(`${HOME}?view=o01-searches`);
-    await page.locator("#view .o01sr-row[data-sr-open]").filter({ hasText: name }).click();
+    await page.locator("#view tr[data-sr-open]").filter({ hasText: name }).click();
   };
-  const people = page.locator("#view .o01tr[data-sr-person]");
+  const people = page.locator("#view [data-t-row]");
 
   await step("J37#4", async () => {
     const m = "J37: expected: opening and reloading a search asks the paid search for nothing, and keeps its people";
@@ -214,7 +214,7 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
     Number(
       (await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[^.]+$'"))[0].n
     );
-  const names = async () => (await people.locator("b.nm .e").allInnerTexts()).map(t => t.trim()).sort();
+  const names = async () => (await people.locator(".ms-open").allInnerTexts()).map(t => t.trim()).sort();
 
   await step("J37#5", async () => {
     const m = "J37: expected: a double click on Run now asks for one run";

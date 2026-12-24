@@ -1,5 +1,5 @@
 /* One picker for every input marked data-o01pk: the Location field of a search's criteria
-   (screen-searches-crit.ts) and of New need's search step (screen-newneed.ts). Typing shows at most 8 of the people search's own place names
+   (searches/edit.ts) and of New need's search step (screen-newneed.ts). Typing shows at most 8 of the people search's own place names
    (O01PLACES, li-places.ts): those with a word that starts with what was typed, compared without case and accents; the country first
    when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
    own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no
@@ -7,7 +7,7 @@
    O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value), townOf(value) }. valuesOf: the values a field's Enter
    adds: a picked place whole ("Ghent, Belgium" is one place), else what was typed, cut at each comma or semicolon; every screen's Enter
    reads it. nameOf: the picker's own name for a value, or null: a place the picker offers is a place of the people search, and every
-   screen sends it as it is written, whatever the page's own place list holds (screen-searches.ts listVal). */
+   screen sends it as it is written, whatever the page's own place list holds (searches/body.ts listVal). */
 import { O01PLACES } from "./li-places.ts";
 
 export type Suggestion = { name: string; kind: string; n: number };

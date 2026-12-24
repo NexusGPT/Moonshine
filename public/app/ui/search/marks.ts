@@ -1,9 +1,9 @@
 /* The pieces of a sentence: what the sentence service read in it (/api/v3/autocomplete), or the page's own reading when that service reads
-   nothing, then what the person changed. One vocabulary with the reading of a search (O01READ), so the box and the criteria never disagree. */
+   nothing, then what the person changed. One vocabulary with the reading of a search (searches/read-sentence.ts), so the box and the criteria never disagree. */
 import type { BoxAnswer, BoxPiece } from "../../../../src/screen-types-search.ts";
 import type { ReadNeedAnswer } from "../../../../src/screen-types.ts";
 import { O01X } from "../data.ts";
-import { O01READ } from "../screen-searches.ts";
+import { readSentence } from "../searches/read-sentence.ts";
 import { AppStore } from "../store.ts";
 import { EX, M, OV } from "./state.ts";
 import type { Det, DetSpan, Piece } from "./types.ts";
@@ -70,11 +70,11 @@ export const RID: { [key: string]: string } = {
   Languages: "lang",
   Skills: "skills"
 };
-export const saidIds = (s: string) => {
+const saidIds = (s: string) => {
   if (!String(s || "").trim()) return null;
   try {
     return new Set(
-      O01READ(O01X, s)
+      readSentence(O01X, s)
         .filter(c => c.inc?.length)
         .map(c => c.id)
     );
@@ -82,7 +82,7 @@ export const saidIds = (s: string) => {
     return null;
   }
 };
-export const FAMS: { [key: string]: string[] } = {
+const FAMS: { [key: string]: string[] } = {
   role: ["titles", "func", "emp"],
   company: ["comp", "pastco", "csize", "ctype", "ind"],
   edu: ["school", "degree", "field", "grad"],
@@ -90,7 +90,7 @@ export const FAMS: { [key: string]: string[] } = {
   skill: ["skills", "lang", "plang"],
   time: ["years", "yrsco", "yrspos", "level", "seen"]
 };
-export const famOf = (id: string) => Object.keys(FAMS).find(f => FAMS[f].includes(id)) || "other";
+const famOf = (id: string) => Object.keys(FAMS).find(f => FAMS[f].includes(id)) || "other";
 export const REG = () => {
   const X = O01X;
   return X ? X.groups.map(g => ({ key: g.id, label: g.l, ic: g.ic, fam: famOf(g.id) })) : [];
@@ -121,7 +121,7 @@ export const keyOf = (t: string | undefined) => {
       r.find(x => sg(nw(x.label)).includes(sg(n)) || sg(n).includes(sg(nw(x.label))));
   return hit ? hit.key : "key";
 };
-export const svcSpans = (s: string, f: Fields | null) => {
+const svcSpans = (s: string, f: Fields | null) => {
   if (!f) return null;
   const lo = String(s).toLowerCase();
   const out: BoxPiece[] = [];
@@ -138,14 +138,14 @@ export const svcSpans = (s: string, f: Fields | null) => {
   });
   return out;
 };
-export const localSpans = (s: string) => {
+const localSpans = (s: string) => {
   s = String(s || "");
   if (!s.trim()) return [];
   const lo = s.toLowerCase();
   const out: BoxPiece[] = [];
   try {
     if (O01X)
-      for (const c of O01READ(O01X, s))
+      for (const c of readSentence(O01X, s))
         for (const v of c.inc || []) {
           const a = lo.indexOf(String(v).toLowerCase());
           if (v && a >= 0) out.push({ key: c.id, a, b: a + String(v).length, src: "local", unsure: "" });

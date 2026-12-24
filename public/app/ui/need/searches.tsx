@@ -1,14 +1,15 @@
 /* The Searches part: a sentence to start one, the ways to start from something else, and the searches of the need. A sentence that is read
    and a search that is open stay in this part, drawn by the parts of their own pages (screen-need-search.ts holds the moves). */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Token } from "@astryxdesign/core/Token";
 import type { SearchField } from "../../../../src/screen-types.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NSX } from "../screen-need-search.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -23,6 +24,8 @@ import { APPSERVICE } from "../words.ts";
 import { Pill } from "../table/cells.tsx";
 import { isReal } from "./facts.ts";
 import { type PartOf, many } from "./parts.tsx";
+
+const OpenSearch = lazy(() => import("../searches/searches.tsx").then(m => ({ default: m.SearchPage })));
 
 const WAYS = [
   { id: "similar", icon: "users", label: "Find similar" },
@@ -223,17 +226,13 @@ export function Searches(part: PartOf) {
     X = P.data(K),
     key = P.SKEY(n),
     list = P.searchesOf(n),
-    hosted = useRef<HTMLDivElement>(null),
-    drawing = useRef(0),
     open = O01NSX.openOf(X, list),
     reads = !open && O01NSX.readsFor(key),
     own = O01NSX.startKit(K),
     way = open ? null : O01NSX.way();
   useLayoutEffect(() => {
-    if (hosted.current) O01NSX.mountOpen(K, hosted.current);
     /* its moves press a button of the new drawing at once */
     O01NSX.drawn({ K, X, n, key, list: () => P.searchesOf(n), repaint: () => flushSync(bump) });
-    O01NSX.putTop();
   });
   if (open)
     return (
@@ -250,9 +249,9 @@ export function Searches(part: PartOf) {
           />
           <FullScreen says="Open this search on its own page" />
         </div>
-        <div ref={hosted}>
-          <Html key={++drawing.current} className="nd-hosted" html={O01NSX.openHTML(K, open)} />
-        </div>
+        <Suspense fallback={<Skeleton height={320} />}>
+          <OpenSearch key={open.at} K={O01NSX.pageKit(K)} state="one" hosted />
+        </Suspense>
       </div>
     );
   return (

@@ -196,11 +196,11 @@ const SERVICE_KEPT: Kept[] = [
   { file: "public/app/ui/screen-newneed.ts", part: '[...S.src].join(" and ") || "LinkedIn"', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'S.src.has("LinkedIn")', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'srcC("LinkedIn", "search", li,', why: SRC_KEY },
-  { file: "public/app/ui/screen-searches.ts", part: 'src: "LinkedIn", ic: "search"', why: SRC_KEY },
-  { file: "public/app/ui/screen-searches.ts", part: 'src: it.src || "LinkedIn"', why: SRC_KEY },
-  { file: "public/app/ui/screen-searches.ts", part: '[["LinkedIn", APPSERVICE.searchHead]', why: SRC_KEY },
+  { file: "public/app/ui/searches/samples.ts", part: 'src: "LinkedIn"', why: SRC_KEY },
+  { file: "public/app/ui/searches/model.ts", part: 'src: it.src || "LinkedIn"', why: SRC_KEY },
+  { file: "public/app/ui/searches/fields.tsx", part: '["LinkedIn", APPSERVICE.searchHead]', why: SRC_KEY },
   {
-    file: "public/app/ui/screen-searches.ts",
+    file: "public/app/ui/searches/person.ts",
     part: "https(x.companyLinkedin)",
     why: "a field name of the people search's answer (companyLinkedin), not drawn"
   },

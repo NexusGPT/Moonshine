@@ -912,7 +912,7 @@ function build() {
     return pstOf(K, p);
   };
   /* New: a person still at the first step whom the last run of a search of need n found (its add carries that run), or a found person whose
-     record names a search of this need with no run and no list of its own, as the Searches screen counts it (screen-searches.ts ownFound) */
+     record names a search of this need with no run and no list of its own, as the Searches screen counts it (searches/model.ts) */
   const newIn = (K: App, n: Need, p: Person) => {
     const a = addedOf(n, p);
     if (!a || typeof a !== "object" || stepN(K, n, p) !== 0) return false;

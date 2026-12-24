@@ -12,7 +12,7 @@ import type { App, Need, Person } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
-import { O01SRNEXT } from "../screen-searches.ts";
+import { needNext } from "../searches/schedule.ts";
 import { cwConfirm, cwPropose } from "../search/crit.ts";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
@@ -32,7 +32,7 @@ function Setup({ K, n }: { K: App; n: Need }) {
     groups = isReal() && !searches.length ? [] : P.criteriaOf(n),
     crit = P.critOwn(n) ? X.model.crit : [],
     { w, neutral } = X.model.S,
-    next = searches.length ? O01SRNEXT(X, n) : "None";
+    next = searches.length ? needNext(X, n) : "None";
   return (
     <section className="nd-setup">
       <Press

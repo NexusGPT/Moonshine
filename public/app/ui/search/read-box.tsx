@@ -6,7 +6,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
-import { O01PSVEND } from "../screen-searches.ts";
+import { PSV } from "../searches/why.ts";
 import { O01RUNMAX, critSet, editRead } from "../screen-search-read.ts";
 import { APPSERVICE } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
@@ -69,7 +69,7 @@ function Cost({ R, max }: { R: Read; max: number }) {
         the search and {fmt(max)} for their full records)
       </p>
     );
-  if (O01PSVEND.st?.fail)
+  if (PSV.fail)
     return (
       <p data-count-state="unknown">
         {R.unreach ? (
@@ -138,7 +138,7 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
   const X = data(K),
     max = R.max || 100,
     calls = Math.ceil(max / 50),
-    unknown = !R.count?.rn && !!O01PSVEND.st?.fail,
+    unknown = !R.count?.rn && !!PSV.fail,
     take = R.count?.total != null ? Math.min(R.count.total, max) : max,
     long = R.aiRead?.ok === false ? R.aiRead.tooLong : undefined;
   return (

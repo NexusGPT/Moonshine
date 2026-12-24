@@ -26,13 +26,9 @@ import * as calibEngine from "./calib-engine.ts";
 import * as calibProfile from "./calib-profile.ts";
 import * as calibDock from "./calib-dock.ts";
 import * as screenCriteria from "./screen-criteria.ts";
-import * as screenSearchesCols from "./screen-searches-cols.ts";
 import * as liPlaces from "./li-places.ts";
 import * as placePick from "./place-pick.ts";
-import * as screenSearchesCrit from "./screen-searches-crit.ts";
-import * as screenSearchesScore from "./screen-searches-score.ts";
 import * as screenSearchesProf from "./screen-searches-prof.ts";
-import * as screenSearchOwn from "./screen-search-own.ts";
 import * as screenSearches from "./screen-searches.ts";
 import * as screenSearchRead from "./screen-search-read.ts";
 import * as screenNeedSearch from "./screen-need-search.ts";
@@ -86,13 +82,9 @@ const modules = [
   calibProfile,
   calibDock,
   screenCriteria,
-  screenSearchesCols,
   liPlaces,
   placePick,
-  screenSearchesCrit,
-  screenSearchesScore,
   screenSearchesProf,
-  screenSearchOwn,
   screenSearches,
   screenSearchRead,
   screenNeedSearch,
@@ -182,13 +174,9 @@ calibEngine.start();
 calibProfile.start();
 calibDock.start();
 screenCriteria.start();
-screenSearchesCols.start();
 liPlaces.start();
 placePick.start();
-screenSearchesCrit.start();
-screenSearchesScore.start();
 screenSearchesProf.start();
-screenSearchOwn.start();
 screenSearches.start();
 screenNeedSearch.start();
 screenProfile.start();

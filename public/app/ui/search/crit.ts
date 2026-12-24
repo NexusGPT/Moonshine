@@ -10,8 +10,8 @@ export const CW: { [where: string]: CwState } = {
   need: { open: false, st: "edit", text: "", props: [] },
   page: { open: false, st: "edit", text: "", props: [] }
 };
-export const CWCORE = ["titles", "years", "lang"];
-export const lst = (a: string[]) => (a.length < 2 ? a[0] || "" : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+const CWCORE = ["titles", "years", "lang"];
+const lst = (a: string[]) => (a.length < 2 ? a[0] || "" : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 export const cwSentence = (s: string) => {
   const P = piecesOf(s).filter(p => !p.excl && p.key !== "loc");
   if (!P.length) return String(s || "").trim();

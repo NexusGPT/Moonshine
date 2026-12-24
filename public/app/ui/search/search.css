@@ -143,7 +143,7 @@
   outline: 1.5px dashed var(--faint);
   outline-offset: 1px;
 }
-.sch-hl :is(.open, .ring, .kf) {
+.sch-hl :is(.open, .hit, .kf) {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }

@@ -29,7 +29,7 @@ export const balanced = (s: string) => {
   }
   return d === 0 && (s.match(/"/g) || []).length % 2 === 0;
 };
-export const BWORD = new Set([
+const BWORD = new Set([
   "titles",
   "func",
   "skills",

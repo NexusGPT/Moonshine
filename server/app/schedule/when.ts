@@ -1,7 +1,7 @@
 /* When a job's work is due. Pure: every function takes its "now"; local time, as the screens draw it.
 
    searchDue(f, { since, now, anchor }) -> Date | null
-     f is the schedule a person set on a search of x.searches (public/app/ui/screen-searches.ts schedText, nextRuns):
+     f is the schedule a person set on a search of x.searches (public/app/ui/searches/schedule.ts schedText, nextRuns):
      { rep: "once" | "hour" | "day" | "week" | "month", n, days (0 is Monday), at "HH:MM", dom, date }.
      The answer is the latest time of the schedule after since and at or before now, else null. The counts of
      "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
