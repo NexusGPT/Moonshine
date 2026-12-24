@@ -5,7 +5,8 @@
         (BETTER_AUTH_SECRET), the keys secret (APP_KEYS_SECRET), the database password and the app's DATABASE_URL;
      3. starts the two services of docker-compose.yml, the app (Dockerfile) and a Postgres: through `<tool> compose`
         when the tool has it, else with plain `<tool>` commands that make the same two containers;
-     4. runs the database steps and the sample seed (scripts/seed-sample.ts, when this copy has it) in the app;
+     4. runs the database steps in the app; the installation starts empty, and the first administrator may choose a sample
+        agency on the page that names the team;
      5. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
    Options: --settings <file of this copy> (default moonshine.settings.yaml), --port <n> (default 4000, or
    MOONSHINE_PORT), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
@@ -331,17 +332,6 @@ async function main(argv: string[]) {
   const steps = services.exec(["node", "server/app/migrations/run.ts", "up"]);
   for (const l of (steps.stdout + steps.stderr).trim().split("\n").filter(Boolean)) say(`database steps: ${l}`);
   if (steps.status !== 0) process.exit(1);
-
-  if (existsSync(path.join(ROOT, "scripts", "seed-sample.ts"))) {
-    const seed = services.exec(["node", "scripts/seed-sample.ts"]);
-    for (const l of (seed.stdout + seed.stderr).trim().split("\n").filter(Boolean)) say(`sample data: ${l}`);
-    if (seed.status !== 0) {
-      say("sample data: the seed did not end well; the app runs without it");
-      process.exit(1);
-    }
-  } else {
-    say("sample data: skipped, this copy has no scripts/seed-sample.ts yet");
-  }
 
   const first = await answers(`${base}/`);
   if (first !== 200) {

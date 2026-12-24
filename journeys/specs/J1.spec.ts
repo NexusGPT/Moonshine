@@ -114,9 +114,6 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       page.getByRole("button", { name: "Create the first account" }),
       "J1: expected: terminal prints the app's address (the cut tree has no start command)"
     ).toBeVisible();
-    // the server's start still writes the sample agency: taken out again, so the installation is empty and the sample comes from the choice
-    await dbOf().sql("delete from app_state where updated_by = 'seed-sample'");
-    await dbOf().sql("truncate crm_person, crm_company, crm_contact, crm_opportunity");
   });
 
   await step("J1#3", async () => {

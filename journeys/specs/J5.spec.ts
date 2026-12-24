@@ -161,9 +161,6 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
     st.db = plantFor(st.started.databaseUrl);
-    // the server's start still writes the sample agency: taken out again, so the installation is empty and the sample comes from the choice
-    await dbOf().sql("delete from app_state where updated_by = 'seed-sample'");
-    await dbOf().sql("truncate crm_person, crm_company, crm_contact, crm_opportunity");
   });
 
   await step("J5#5", async () => {

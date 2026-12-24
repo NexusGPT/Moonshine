@@ -25,8 +25,8 @@
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
    Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <p> people, <n> clients, <m> contacts and <k> open requests into the CRM copy", or
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
-   Also used by the start: import { seedSample } from "./seed-sample.ts"; await seedSample(db) with a pg Pool or Client; and,
-   inside a transaction the caller opened, writeSample(tx). */
+   Also used by the runner of the journeys: import { seedSample } from "./seed-sample.ts"; await seedSample(db) with a pg Pool or
+   Client; and by the choice of an administrator, inside a transaction the caller opened: writeSample(tx). No start calls it. */
 
 import type { Queryable, Rows } from "../server/app/db/database.ts";
 import { readdirSync, readFileSync } from "node:fs";
@@ -97,8 +97,8 @@ export function movedBy(v: Json, days: number): Json {
   });
 }
 
-/** Whether a start writes the sample agency (its people, its need, its clients): only when the settings name the sample CRM
-    connector. Settings that name another CRM start with that CRM's own people and no sample. */
+/** Whether the sample agency (its people, its need, its clients) is offered: only when the settings name the sample CRM
+    connector. Settings that name another CRM show that CRM's own people and no sample. */
 export const seedsFor = (settings: { connectors?: { crm?: string } } | null | undefined) =>
   settings?.connectors?.crm === SAMPLE_CRM;
 
