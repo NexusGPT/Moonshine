@@ -125,8 +125,8 @@ async function visit(page, base, signIn) {
   await act("P4", page.locator("[data-o01cc-keep]"), "the redraft dialog: Keep");
   await page.goto(base + "/app/ui/index.html?view=o01-search", { waitUntil: "load" });
   await act("P6", page.locator("[data-s-q]"), "New search: the sentence box", SENTENCE);
-  await act("P6", page.locator(".o01bx [data-s-run]"), "New search: Run");
-  await shows("P6", page.locator(".o01box.read"), "New search: the reading of the sentence", 30000);
+  await act("P6", page.locator("#view [data-s-run]"), "New search: Run");
+  await shows("P6", page.locator("[data-s-read]"), "New search: the reading of the sentence", 30000);
   at.P6 = await count(`#view ${LINE}`);
   at.words = (await count(`${LINE} span`)) ? (await page.locator(`${LINE} span`).first().textContent()) || "" : ""; // no line (a model): nothing to read, no wait on a missing element
   return at;

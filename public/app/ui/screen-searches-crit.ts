@@ -38,6 +38,7 @@ export let O01SRL: {
   offer: (st: KwState, j: number) => KwState;
   gdel: (st: KwState, i: number) => KwState;
   offOf: (more: unknown) => KeywordOffer[];
+  labOf: (X: Needs, id: string, c?: SearchCrit) => string[];
 };
 
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
@@ -61,7 +62,7 @@ export function start() {
       yrs: ["calendar", "Last placement"],
       rules: ["shield", "Rules of contact"]
     };
-    const labOf = (X: Needs, id: string, c: SearchCrit | undefined) =>
+    const labOf = (X: Needs, id: string, c?: SearchCrit) =>
       LAB[id] ||
       ((g: Partial<SearchField>) => [
         (c && c.ic) || g.ic || (KNOWN[id] || [])[0] || "list-checks",
@@ -266,6 +267,6 @@ export function start() {
       return `<section class="card o01sr-crl open" data-crit-line data-crit-open><div class="o01sr-crl-h"><button class="o01sr-crl-t" data-cl-tog aria-expanded="true">${K.ic("chevron-up")}Criteria <span class="cntb">${C.length}</span></button><span class="muted">A person matches when the profile holds at least one word of each keyword group.</span><span class="sp"></span><a class="lnk o01sr-crl-f" data-sr-fields data-tip="Every ${APPSERVICE.searchName} field of this search">All fields</a><a class="lnk o01sr-crl-e" data-cl-tog>Done</a></div>
       <div class="o01sr-crl-rows">${out.join("")}</div>${o.notes ? `<div class="o01sr-crl-notes">${o.notes}</div>` : ""}</section>`;
     }
-    O01SRL = { line, rows, order, nOf, KG_MAX, KW_MAX, kst, norm, offer, gdel, offOf };
+    O01SRL = { line, rows, order, nOf, KG_MAX, KW_MAX, kst, norm, offer, gdel, offOf, labOf };
   })();
 }

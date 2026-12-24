@@ -1,9 +1,9 @@
 /* A framed bar in the People card says it, with a link to the Criteria page, "Set the criteria" and "Later"; each line shows a
    dashed ring. "Set the criteria" opens the need's assessment criteria beside the list. The criteria come from the need (data.ts model) or,
-   when it has none, from the writer of New search (O01CW). After the confirm the AI reads the list on them. O01SRS: bar, ring, panel. */
+   when it has none, from the writer of New search (search/crit.ts). After the confirm the AI reads the list on them. O01SRS: bar, ring, panel. */
 import type { App, Needs, SearchRec } from "../../../src/screen-types.ts";
 export type Proposal = { name: string; must?: boolean; source?: string };
-import { O01CW } from "./screen.ts";
+import { CW, cwConfirm, cwPropose } from "./search/crit.ts";
 
 export let O01SRS: {
   bar: (K: App, n: number) => string;
@@ -16,13 +16,7 @@ export let O01SRS: {
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
   (() => {
-    const WHERE = "page";
-    const cw = () => {
-      const W = O01CW;
-      if (!W) return null;
-      if (!W.CW[WHERE]) W.CW[WHERE] = { open: false, st: "edit", text: "", props: [] };
-      return W;
-    };
+    const st = CW.page;
     const bar = (
       K: App,
       n: number
@@ -32,8 +26,7 @@ export function start() {
       `<button class="o01sr-ring0" data-sr-setcrit data-noscore style="--s:${s || 32}px" aria-label="Not scored yet: set the criteria" data-tip="Not scored yet: set the criteria">${K.ic("scale")}</button>`;
     /* the criteria shown: the writer's proposals when there are some, else the need's own criteria */
     const items = (X: Needs) => {
-      const W = cw(),
-        P = W ? W.CW[WHERE].props : [];
+      const P = st.props;
       if (P.length) {
         const ni = P.filter((p: Proposal) => !p.must),
           sh = ni.length ? Math.round(100 / ni.length) : 0;
@@ -56,10 +49,7 @@ export function start() {
     };
     /* opens: with no criterion on the need and no proposal yet, Moonshine proposes from the search's sentence (once per opening) */
     function open(X: Needs, S: SearchRec, repaint: () => void) {
-      const W = cw();
-      if (!W) return;
-      const st = W.CW[WHERE];
-      if (!(X.model.crit || []).length && !st.props.length) W.propose(WHERE, S.sentence || S.name || "", repaint);
+      if (!(X.model.crit || []).length && !st.props.length) cwPropose("page", S.sentence || S.name || "", repaint);
     }
     function panel(K: App, X: Needs, S: SearchRec, n: number) {
       const L = items(X),
@@ -80,9 +70,7 @@ export function start() {
     }
     /* the confirm: the proposals join the need's criteria (the writer's own confirm), else the need's criteria are confirmed as they are */
     function confirm(X: Needs) {
-      const W = cw(),
-        st = W ? W.CW[WHERE] : null;
-      if (W && st && st.props.length) return W.confirm(X, WHERE);
+      if (st.props.length) return cwConfirm(X, "page");
       if (!(X.model.crit || []).length) return 0;
       X.confirmCrit();
       return X.model.crit.length;

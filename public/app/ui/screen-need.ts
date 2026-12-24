@@ -77,7 +77,8 @@ import { must, near, one, qsa } from "./dom.ts";
 import { AppStore } from "./store.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK, O01ME, O01NEEDSHUT, O01SNAME, O01X } from "./data.ts";
-import { O01CW, O01SEARCHFOR } from "./screen.ts";
+import { CW } from "./search/crit.ts";
+import { sentenceOf } from "./search/state.ts";
 import { O01NEEDDOC } from "./need-doc.ts";
 import { blank, O01REASON } from "./reason.ts";
 import { O01SRGO, O01SRTAKE } from "./screen-searches.ts";
@@ -676,7 +677,6 @@ function build() {
     K.redraw();
   };
   /** the writer of a first criterion: one sentence, shown for review before it scores anyone (screen.ts) */
-  const CWN = () => O01CW.CW.need;
   const RUN0 = "Today " + O01CLOCK.todayAt(250);
   const YEAR = 2026,
     LAST = [
@@ -2271,7 +2271,7 @@ function build() {
         ? `Yesterday ${hm}`
         : `${t.getDate()} ${MONS[t.getMonth()]}${t.getFullYear() === now.getFullYear() ? "" : " " + t.getFullYear()} ${hm}`;
   };
-  /* What is typed in the Searches tab is this need's draft (O01SEARCHFOR, one per need, kept after a reload). Run search reads it in the
+  /* What is typed in the Searches tab is this need's draft (one per need, kept after a reload). Run search reads it in the
        tab (screen-need-search.ts); with nothing typed, it runs the criteria the need has.
        The key names this need only: NKEY is "client|title" for a need with no id, so two alike get the uid (else the place) added. */
   const SKEY = (n: Need) => {
@@ -2279,7 +2279,7 @@ function build() {
       L = data(APP).needs;
     return L.filter(m => m && NKEY(m) === k).length < 2 ? k : `${k}#${n.uid ?? L.indexOf(n)}`;
   };
-  const draftOf = (n: Need) => O01SEARCHFOR.draft(SKEY(n));
+  const draftOf = (n: Need) => sentenceOf(SKEY(n));
   /** the search criteria this need has, never another need's */
   const criteriaOf = (n: Need) =>
     data(APP)
@@ -2288,7 +2288,7 @@ function build() {
   const runSearch = (n: Need, text: string) => {
     const t = text.trim();
     if (!t && !criteriaOf(n).length) return;
-    if (!O01NSX.run(t)) O01SEARCHFOR.run(SKEY(n), t);
+    O01NSX.run(SKEY(n), t);
   };
   /** starts a search that was never run and opens it; the click is the person's go for its criteria */
   const runNow = (n: Need, s: Search) => {
@@ -2407,7 +2407,7 @@ function build() {
   /** a new visit of the page: no writer and no start window is left open */
   function arrive() {
     O01NSX.enter();
-    Object.assign(CWN(), { st: "edit", props: [], reason: "" });
+    Object.assign(CW.need, { st: "edit", props: [], reason: "" });
   }
   const setNeutral = (v: number) => {
     const X = data(APP);
@@ -2578,7 +2578,7 @@ function build() {
     reopen: (n: Need) => reopenNeeds(APP, [n]),
     critOk: (n: Need) => critOwn(n) && data(APP).critOK(),
     critOwn,
-    writer: CWN,
+    writer: () => CW.need,
     setNeutral,
     peopleCount,
     searchesOf: (n: Need) => searchesOf(data(APP), n),

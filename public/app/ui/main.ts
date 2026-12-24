@@ -190,7 +190,6 @@ screenSearchesScore.start();
 screenSearchesProf.start();
 screenSearchOwn.start();
 screenSearches.start();
-screenSearchRead.start();
 screenNeedSearch.start();
 screenProfile.start();
 screenPerson.start();

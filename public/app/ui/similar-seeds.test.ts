@@ -79,7 +79,7 @@ test("the cost estimate is asked with the run's own filter, so it refuses what t
     ),
     { countries: ["belgium"], towns: ["Ghent"], languages: ["Dutch"] }
   );
-  const src = fs.readFileSync(path.join(HERE, "screen.ts"), "utf8"),
+  const src = fs.readFileSync(path.join(HERE, "search/similar.ts"), "utf8"),
     cost = declarationsOf(src, "spCost")[0];
   assert.ok(cost && cost.includes("O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
 });
@@ -123,7 +123,7 @@ test("Find similar leaves out everyone the need already holds: every search unde
 test("the cost estimate's seeds carry the people search's own ids, as the run's do", () => {
   const w = page();
   assert.equal(w.O01SIM.id({ id: "pdl-per_0123456789abcdef01234567" }), "per_0123456789abcdef01234567");
-  const src = fs.readFileSync(path.join(HERE, "screen.ts"), "utf8"),
+  const src = fs.readFileSync(path.join(HERE, "search/similar.ts"), "utf8"),
     out = declarationsOf(src, "spOut")[0];
   assert.ok(
     out && out.includes("O01SIM.id(p)") && !out.includes("id: String(p.id)"),

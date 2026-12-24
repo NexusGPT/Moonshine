@@ -41,7 +41,13 @@ test("a picked place is one value; typed text is cut at each comma or semicolon"
 });
 
 test("every screen's Enter on a criteria field reads the picker's values, so New search's confirm view keeps a picked place whole too", () => {
-  for (const f of ["screen.ts", "screen-searches.ts"]) {
+  const rows = fs.readFileSync(path.join(HERE, "search/rows.tsx"), "utf8");
+  assert.match(
+    rows,
+    /e\.key === "Enter" \? O01PK\.valuesOf\(e\.currentTarget\)/,
+    "the rows of a sentence that was read"
+  );
+  for (const f of ["screen-searches.ts"]) {
     const src = fs.readFileSync(path.join(HERE, f), "utf8");
     const enter = declarationsAfter(src, "vs", ['if (e.key !== "Enter") return;', "e.preventDefault();"]);
     assert.ok(enter.length >= 1, `${f}: the criteria field's Enter`);

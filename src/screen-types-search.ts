@@ -397,9 +397,6 @@ export interface BoxMenu {
   from: string;
   a?: number;
   k?: string;
-  /** the field the menu was opened on, kept while a field is chosen for a piece */
-  kk?: string;
-  focus?: boolean;
 }
 
 /** The page state of the search box (never saved). */
@@ -412,12 +409,7 @@ export interface BoxState {
   done: { t: string; soft?: number; find?: number } | null;
   undo: { q: string; ov: string; force: string; ex?: string[] } | null;
   mi: number;
-  items: { act: string; k?: string; v?: string }[];
-  box: Element | null;
   av?: boolean;
-  selFn?: (() => void) | null;
-  pump?: (now?: boolean) => void;
-  paint?: () => void;
 }
 
 /** What the sentence service answered for the box: its fields, and what its next question hands back. */

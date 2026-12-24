@@ -898,8 +898,7 @@
   color: var(--faint);
 }
 .o01nt-ch .sp,
-.o01nt-clh .sp,
-.o01nt-sxh .sp {
+.o01nt-clh .sp {
   flex: 1;
 }
 .o01nt-clh {
@@ -1127,10 +1126,6 @@
   height: 14px;
 }
 /* the empty need: three ways to start, and CRM's open requests */
-.o01nt-lab {
-  font: 500 12px / 1.3 var(--font);
-  color: var(--sub);
-}
 .o01nt-rqs {
   min-height: 132px;
 }
@@ -1193,19 +1188,6 @@
   gap: 6px;
   margin-top: 6px;
   flex-wrap: wrap;
-}
-/* the Searches tab */
-.o01nt-sx {
-  padding: 16px 18px 12px;
-}
-.o01nt-sxh {
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.o01nt-sxh small {
-  font: 400 11.5px / 1 var(--font);
-  color: var(--faint);
 }
 /* focus ring on every control of the page */
 .o01nt-bmr:focus-visible {
@@ -1279,88 +1261,8 @@
 }
 
 /* need-searchtab r11 */
-/* the field of the Searches card: the New search box in small (its type: 500 15px/1.7), the focus ring of the page's fields; a fixed height, so the caret moves nothing */
-.o01nt-sxq {
-  display: block;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  cursor: text;
-  transition:
-    border-color 0.14s var(--ease),
-    box-shadow 0.14s var(--ease);
-}
-.o01nt-sxq.under {
-  margin-top: 10px;
-}
-.o01nt-sxq:hover {
-  border-color: #d5d9df;
-}
-.o01nt-sxq:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-soft);
-}
-.o01nt-sxq textarea {
-  display: block;
-  width: 100%;
-  height: calc(2 * 1.7em);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  resize: none;
-  overflow-y: auto;
-  background: transparent;
-  font: 500 15px / 1.7 var(--font);
-  letter-spacing: -0.005em;
-  color: var(--ink);
-}
-.o01nt-sxq textarea::placeholder {
-  color: var(--faint);
-  font-weight: 400;
-}
 /* a search line opens its people */
-@media (prefers-reduced-motion: reduce) {
-  .o01nt-sxq {
-    transition: none;
-  }
-}
 /* need-search-own r12 */
-/* the field of the Searches card marks what it reads as the New search box does: the box's layer (.o01hl, its pieces .o01sl-pk and caret) under a field whose own text is clear */
-.o01nt-sxq .o01nt-sxm {
-  display: block;
-  position: relative;
-}
-.o01nt-sxq .o01nt-sxm .o01hl {
-  font: 500 15px / 1.7 var(--font);
-  letter-spacing: -0.005em;
-  color: var(--ink);
-}
-.o01nt-sxq .o01nt-sxm textarea {
-  position: relative;
-  color: transparent;
-  caret-color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-.o01nt-sxq .o01nt-sxm textarea::placeholder {
-  color: var(--faint);
-  -webkit-text-fill-color: var(--faint);
-}
-.o01nt-sxq .o01nt-sxm textarea::selection {
-  background: transparent;
-}
-.o01nt-sxq .o01hl .o01sl-pk {
-  cursor: text;
-}
-/* New search's list "Searches of this need": the people of the need's list each search brought, as on the need's Searches tab */
-.o01set .o01s-pp {
-  margin-left: auto;
-  color: var(--sub);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 /* judge-need-4 L3: the message of a skip (screen-need.js skipToast) sits at the top of the page, under the top bar, so the skipped line at the foot of the table keeps its reason readable */
 .toast.o01tst-up {
   top: 64px;

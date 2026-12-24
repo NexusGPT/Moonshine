@@ -127,7 +127,7 @@ export type RState = {
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSEARCH, APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK, O01ME, O01SNAME, O01X } from "./data.ts";
-import { O01DET } from "./screen.ts";
+import { DET } from "./search/marks.ts";
 import { O01TABLE } from "./screen-table.ts";
 import { O01REASON } from "./reason.ts";
 import { O01NEEDPPL } from "./screen-need.ts";
@@ -1416,8 +1416,7 @@ export function start() {
             cut(new RegExp("\\b(?:(?:speaks|speaking|speak|fluent in|fluent)\\s+)?" + short + "\\b", "i"));
           }
         });
-      /* industries and skills: the patterns of the sentence detector of New search (screen.ts, O01DET: field 3 Industry, field 5 Skills). One vocabulary. */
-      const DET = Array.isArray(O01DET) ? O01DET : [];
+      /* industries and skills: the patterns of the sentence detector of New search (search/marks.ts: field 3 Industry, field 5 Skills). One vocabulary. */
       const DETS: [number, string][] = [
         [3, "ind"],
         [5, "skills"]

@@ -16,19 +16,19 @@ const LOC = {
   "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: public/app/ui/screen.ts (nav), seen in the sample menu
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.ts:1199 (acts)
   "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.ts:788, journeys/seed-drives/drive-search.mjs:40
-  "search:lit": ".o01hl mark", // fields lit inside the sentence: drive-search.mjs:44
+  "search:lit": "[data-s-hl] mark", // fields lit inside the sentence: drive-search.mjs:44
   "search:source": "[data-s-src]", // the two sources: public/app/ui/screen.ts:1053
   "search:paperclip": "[data-s-file]", // public/app/ui/screen.ts:1073, drive-search.mjs:43
-  "file:row": ".o01file", // the file in the box: screen.ts:314, drive-search.mjs:43
+  "file:row": "[data-s-filerow]", // the file in the box: screen.ts:314, drive-search.mjs:43
   "file:remove": "[data-s-nofile]", // public/app/ui/screen.ts:1074, drive-search.mjs:44
   "search:wayFind": '[data-s-way="similar"]', // public/app/ui/screen.ts:316 and :726
   "search:wayJob": '[data-s-way="jd"]', // screen.ts:316
   "search:wayBool": '[data-s-way="boolean"]', // screen.ts:316
   "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.ts:1017
-  "similar:sheet": ".o01sheet.w-similar", // screen.ts:611 (class "o01sheet w-<way>")
-  "jd:sheet": ".o01sheet.w-jd", // screen.ts:611
+  "similar:sheet": 'dialog:has([data-s-sheet="similar"])', // screen.ts:611 (class "o01sheet w-<way>")
+  "jd:sheet": 'dialog:has([data-s-sheet="jd"])', // screen.ts:611
   "jd:crmRow": "[data-s-crm], [data-s-boreq]", // the CRM requests of the sheet: the sample's rows, and a signed-in person's rows read from the copy of the CRM (screen.ts boRows)
-  "boolean:sheet": ".o01sheet.w-boolean", // screen.ts:611
+  "boolean:sheet": 'dialog:has([data-s-sheet="boolean"])', // screen.ts:611
   "boolean:expr": "[data-s-bool]", // the expression: screen.ts:488
   "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.ts:1261
   "search:go": "[data-s-go]", // "Run the search": public/app/ui/screen-search-read.ts:34 (signed J9.6, J9.7)
@@ -161,7 +161,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   let newPeople: { name: string }[] = []; // [{ name }] read from the search table at J9#8
   const closeSheet = async M => {
     await page.keyboard.press("Escape");
-    await expect(page.locator(".o01sheet"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
+    await expect(page.locator("[data-s-sheet]"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
     await expect(sel(page, "search:sentence"), M).toBeVisible();
   };
 

@@ -182,16 +182,15 @@ const ACC_KEY =
 const SEAT =
   "the paid seat of the people search and its InMail channel: the boot answer has no label for them; kept for the connector assignment";
 const SERVICE_KEPT: Kept[] = [
-  { file: "public/app/ui/screen.ts", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
-  { file: "public/app/ui/screen.ts", part: 'M.src.has("LinkedIn")', why: SRC_KEY },
-  {
-    file: "public/app/ui/screen.ts",
-    part: "by: { [key: string]: number } = { LinkedIn: tot - bo, CRM: bo }",
-    why: SRC_KEY
-  },
-  { file: "public/app/ui/screen.ts", part: '[["LinkedIn", "linkedin"], ["CRM", "database"]]', why: SRC_KEY },
-  { file: "public/app/ui/screen.ts", part: 'x === "LinkedIn" || x === "CRM"', why: SRC_KEY },
-  { file: "public/app/ui/screen.ts", part: 's === "LinkedIn" ? APPSERVICE.search', why: SRC_KEY },
+  { file: "public/app/ui/search/state.ts", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
+  { file: "public/app/ui/search/state.ts", part: 'M.src.has("LinkedIn")', why: SRC_KEY },
+  { file: "public/app/ui/search/state.ts", part: 's === "LinkedIn" ? APPSERVICE.search', why: SRC_KEY },
+  { file: "public/app/ui/search/visit.ts", part: 'x === "LinkedIn" || x === "CRM"', why: SRC_KEY },
+  { file: "public/app/ui/search/sentence.ts", part: 's === "LinkedIn" ? APPSERVICE.searchHead', why: SRC_KEY },
+  { file: "public/app/ui/search/manual.tsx", part: "{ LinkedIn: total - crm, CRM: crm }", why: SRC_KEY },
+  { file: "public/app/ui/search/box.tsx", part: 'id: "LinkedIn", icon: "linkedin"', why: SRC_KEY },
+  { file: "public/app/ui/search/read-box.tsx", part: 's === "LinkedIn" ? APPSERVICE.searchHead', why: SRC_KEY },
+  { file: "public/app/ui/search/read-box.tsx", part: 's === "LinkedIn" ? "linkedin"', why: SRC_KEY },
   { file: "public/app/ui/data.ts", part: 'src: "LinkedIn", ic: "linkedin"', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: '[...S.src].join(" and ") || "LinkedIn"', why: SRC_KEY },
@@ -321,10 +320,10 @@ async function serviceHits(root: string) {
   );
   return { out, kept, stopped, stale };
 }
-/* The texts of lists.ts a screen draws (screen.ts prep): "gap" of a list (the tip of a field searched live, and of the
+/* The texts of lists.ts a screen draws (prep of search/lists.ts): "gap" of a list (the tip of a field searched live, and of the
    location foot), "examples" (the field's suggestions) and "d" of a value (the line under a spotlight). lists.ts ships
    unchanged from its seed, so a text that names a service is
-   drawn through screen.ts instead: GSAY for a "gap" (the list's id as the key), DSAY for a "d" (the value as the key).
+   drawn through search/lists.ts instead: GSAY for a "gap" (the list's id as the key), DSAY for a "d" (the value as the key).
    The source records ("source", "page", "saved", "quote") and "note" are not drawn. "Recruiter" counts here: in these
    texts it is the product, never the role. */
 function listsDrawnHits(root: string) {
@@ -337,7 +336,7 @@ function listsDrawnHits(root: string) {
   } = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx);
   const names = [...serviceNames(), "Recruiter"];
-  const screen = readFileSync(path.join(root, "public/app/ui/screen.ts"), "utf8");
+  const screen = readFileSync(path.join(root, "public/app/ui/search/lists.ts"), "utf8");
   const said: Set<string> = new Set();
   const saidGap: Set<string> = new Set();
   const dsay = /const DSAY\b.*? = \{([\s\S]*?)\};/.exec(screen),

@@ -20,7 +20,7 @@
     "journeys/seed-drives/needs-pointer-property.test.ts": 189,
     "journeys/specs/J15.spec.ts": 17,
     "public/app/_data/data.ts": 886,
-    "public/app/_kit/app.ts": 1138,
+    "public/app/_kit/app.ts": 1139,
     "public/app/ui/calib-dock.ts": 252,
     "public/app/ui/calib-engine.ts": 306,
     "public/app/ui/data.ts": 1624,

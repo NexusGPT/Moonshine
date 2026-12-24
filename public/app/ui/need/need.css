@@ -16,6 +16,24 @@
 .nd-hosted {
   display: block;
 }
+/* the box a sentence is written in, and the line over an open search */
+.nd-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.nd-box:focus-within {
+  border-color: var(--blue);
+}
+.nd-back {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
 .nd-stack > :empty {
   display: none;
 }
