@@ -1,16 +1,16 @@
 /* The person beside the People table: where they stand in each need, their profile, what the CRM keeps of them, how to go on. */
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Person } from "../../../../src/screen-types.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
-import { Title } from "../../_kit/react/page.tsx";
+import { Icon } from "../../_kit/react/kit.tsx";
 import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
 import { Logo } from "../need-parts.tsx";
-import { O01PCOPY, O01PFULL } from "../screen-person.ts";
+import { Clip, CvShort, Files, GetFull, Jobs, Part } from "../person/parts.tsx";
+import { between, list, newest, plainText } from "../person/text.ts";
 import { NoContact, Pill, Profile, StepPill } from "../table/cells.tsx";
 import { APPBRAND, plural } from "../words.ts";
 import { NOWRITE, addToCrm, addToSequence, openAdd, personOf } from "./actions.ts";
@@ -41,10 +41,10 @@ import {
   steps,
   table
 } from "./members.ts";
-import { ago, freeOn, stateTone } from "./said.ts";
+import { ago, eventSaid, freeOn, stateTone } from "./said.ts";
 import { at, beside, open, order, setWidth, walk } from "./state.ts";
 import type { Id } from "../table/model.ts";
-import type { CopyEvent, CopyPerson, CopyRecord, Row } from "./types.ts";
+import type { CopyPerson, CopyRecord, Row } from "./types.ts";
 
 /** the line whose person is open; one that left the list is still read from what the app holds */
 export function openRow(K: App): Row | null {
@@ -55,13 +55,6 @@ export function openRow(K: App): Row | null {
     line = beside.record?.person ?? CP.byId.get(id);
   return { id, line, p: byRecord(K).get(id) };
 }
-
-const Part = ({ title, said, children }: { title: string; said?: ReactNode; children: ReactNode }) => (
-  <section>
-    <Title said={said}>{title}</Title>
-    {children}
-  </section>
-);
 
 /** the open needs, then the closed ones: a click opens the need */
 function InNeeds({ K, p }: { K: App; p: Person }) {
@@ -146,47 +139,32 @@ function Facts({ K, r, full }: { K: App; r: Row; full?: CopyPerson }) {
 }
 
 /** the newest jobs and the diplomas of the full record */
-function Past({ K, full, more }: { K: App; full: CopyPerson; more: () => void }) {
-  const jobs = O01PCOPY.newest(full.positions),
-    diplomas = O01PCOPY.list(full.diplomas).map(String),
+function Past({ full, more }: { full: CopyPerson; more: () => void }) {
+  const jobs = newest(full.positions).map(x => ({
+      title: x.title || "Not stated",
+      at: x.company,
+      when: [between(x.from, x.to), x.location].filter(Boolean).join(" · ")
+    })),
+    diplomas = list(full.diplomas).map(d => ({ title: String(d) })),
     rest = jobs.length - 3;
   return (
     <>
       {jobs.length ? (
         <Part title="Experience" said={plural(jobs.length, "job")}>
-          <Html
-            className="pp-jobs"
-            html={jobs
-              .slice(0, 3)
-              .map(j => O01PCOPY.job(K, j))
-              .join("")}
-          />
+          <Jobs xs={jobs.slice(0, 3)} />
           {rest > 0 ? <Button size="sm" variant="ghost" label={`${rest} more`} onClick={more} /> : null}
         </Part>
       ) : null}
       {diplomas.length ? (
         <Part title="Education">
-          <ul className="pp-jobs">
-            {diplomas.slice(0, 3).map(d => (
-              <li key={d}>{d}</li>
-            ))}
-          </ul>
+          <Jobs xs={diplomas.slice(0, 3)} />
         </Part>
       ) : null}
     </>
   );
 }
 
-const eventSaid = (h: CopyEvent): [string, string] => {
-  if (h.kind === "entered") return ["Entered the CRM", ""];
-  if (h.kind === "proposal")
-    return [
-      `Proposed to ${[h.need?.title || "a need", h.need?.client?.name].filter(Boolean).join(", ")}`,
-      [h.outcome?.label?.toLowerCase(), h.reason].filter(Boolean).join(": ")
-    ];
-  return [`${h.type?.label || "Action"}${h.by?.name ? ` with ${h.by.name}` : ""}`, ""];
-};
-function History({ K, id, record }: { K: App; id: string; record: CopyRecord | null }) {
+function History({ record }: { record: CopyRecord | null }) {
   const list = record?.history ?? [];
   return (
     <Part title="CRM history" said={record?.person ? list.length || "Nothing yet" : null}>
@@ -195,13 +173,13 @@ function History({ K, id, record }: { K: App; id: string; record: CopyRecord | n
       <ol className="pp-past">
         {list.slice(0, 12).map((h, i) => {
           const [said, end] = eventSaid(h),
-            text = String(h.text ?? "").trim();
+            text = plainText(h.text)?.trim();
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the history of a record has no id and keeps its order
             <li key={i}>
               <b>{said}</b>
               <small>{[longDay(h.at), end].filter(Boolean).join(" · ")}</small>
-              {text && h.kind !== "proposal" ? <Html html={O01PCOPY.clip(K, text, 3, `${id}:h${i}`)} /> : null}
+              {text && h.kind !== "proposal" ? <Clip text={text} lines={3} /> : null}
             </li>
           );
         })}
@@ -211,10 +189,7 @@ function History({ K, id, record }: { K: App; id: string; record: CopyRecord | n
 }
 
 /** what the CRM holds of a person of the copy: the record, the text of the CV, the files */
-function Record({ id, r, record }: { id: string; r: Row; record: CopyRecord | null }) {
-  const files = O01PCOPY.files,
-    cvs = Number(record?.person?.cvs ?? 0),
-    count = files?.count(id);
+function Record({ id, r, record, more }: { id: string; r: Row; record: CopyRecord | null; more: () => void }) {
   return (
     <>
       <Part title="CRM record">
@@ -223,10 +198,8 @@ function Record({ id, r, record }: { id: string; r: Row; record: CopyRecord | nu
           <small> {record?.syncedAt ? `Synced ${ago(record.syncedAt)}` : "In the CRM copy"}</small>
         </p>
       </Part>
-      <Html html={O01PCOPY.cv?.slot(id, "short") ?? ""} />
-      <Part title="Files" said={count || (cvs > 0 ? `${plural(cvs, "CV")} in the CRM` : null)}>
-        <Html html={files?.block(id, 3) ?? ""} />
-      </Part>
+      <CvShort person={id} open={more} />
+      <Files person={id} first={3} cvs={Number(record?.person?.cvs ?? 0)} />
     </>
   );
 }
@@ -286,8 +259,7 @@ function Contact({ K, p }: { K: App; p: Person }) {
 /** `way`: the list of another page the person was opened from; else the People table */
 type Way = { ids: Id[]; walk: (by: number) => void; close: () => void };
 export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
-  const body = useRef<HTMLDivElement>(null),
-    { p, line } = r,
+  const { p, line } = r,
     name = about.name(r),
     copyId = p && !line ? null : String(r.id),
     record = copyId ? beside.record : null,
@@ -302,12 +274,6 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
       const who = person();
       if (who) K.go("o01-person", null, `p=${idx(K, who)}`);
     };
-  /* the older parts (a cut text, the files, the CV, the photo) bring their own clicks */
-  useEffect(() => {
-    const el = body.current?.closest("aside") ?? null;
-    if (copyId) O01PCOPY.mount(el instanceof HTMLElement ? el : null);
-    O01PCOPY.photo?.scan(el);
-  });
   return (
     <Side
       className="pp-side"
@@ -362,22 +328,22 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
       }
     >
       {way ? null : <Edge keep={setWidth} />}
-      <div ref={body} className="pp-body">
-        <Html
-          html={O01PFULL.panel(
-            K,
+      <div className="pp-body">
+        <GetFull
+          K={K}
+          p={
             copyId
               ? { bo: { id: copyId }, linkedin: line?.linkedin ?? null, linkedinFrom: line?.linkedinFrom }
               : (p ?? { bo: { id: null }, linkedin: null, linkedinFrom: null })
-          )}
+          }
         />
         {p ? <InNeeds K={K} p={p} /> : null}
         <Facts K={K} r={r} full={full} />
-        {full ? <Past K={K} full={full} more={whole} /> : null}
+        {full ? <Past full={full} more={whole} /> : null}
         {copyId ? (
           <>
-            <History K={K} id={copyId} record={record} />
-            <Record id={copyId} r={r} record={record} />
+            <History record={record} />
+            <Record id={copyId} r={r} record={record} more={whole} />
           </>
         ) : p ? (
           <Contact K={K} p={p} />

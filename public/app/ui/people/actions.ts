@@ -24,6 +24,7 @@ import {
   newForm,
   openNeeds,
   openPlace,
+  page,
   placeOf,
   recordOf,
   table
@@ -185,7 +186,8 @@ export async function addToNeed(K: App) {
   X.save("needs");
   X.save("data");
   Q.M = null;
-  table().state.tick = new Set();
+  /* asked from the page of a person, the table may not be made yet */
+  if (page.T) page.T.state.tick = new Set();
   K.toast(`${people(fresh.length)} added to ${n.need}. Not scored yet for this need`);
   again();
 }

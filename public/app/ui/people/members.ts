@@ -33,10 +33,10 @@ export const table = () => {
 };
 /** the People page is the one on screen */
 export const shown = () => document.body.dataset.cur === "o01-people";
-/** keeps what changed and draws the page again; another screen on screen is left as it is */
+/** keeps what changed and draws the page again, or the page of the person that asked it; another screen is left as it is */
 export function again() {
   keep(APP);
-  if (shown()) APP.redraw();
+  if (shown() || document.body.dataset.cur === "o01-person") APP.redraw();
 }
 
 /* ---- the memory of the page ---- */
@@ -157,7 +157,7 @@ function sampleMembers(K: App) {
         ];
       if (hse > -1 && /safety|hse|prevention/.test(title)) m.push({ n: hse, s: 2, sc: 86, t: 8, at: "28 November" });
       else if (bid > -1 && /contract manager/.test(title) && k < 3) {
-        const sc = Math.min(94, (p.score ?? 0) + 9 - k * 4);
+        const sc = p.score == null ? null : Math.min(94, p.score + 9 - k * 4);
         m.push({ n: bid, s: k === 0 ? 1 : 0, sc, t: 6 - k, at: "26 November" });
         k++;
       }

@@ -4,7 +4,7 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE } from "../screen-need.ts";
-import { O01PCOPY } from "../screen-person.ts";
+import { CopyPhoto } from "../person/parts.tsx";
 import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
@@ -39,22 +39,18 @@ const Found = ({ children }: { children: string }) =>
     : children;
 
 /** the picture of a line: the photo of the CRM copy, asked once the line is in view, or the person's initials */
-export const Photo = ({ K, r, size, lazy }: { K: App; r: Row; size: number; lazy?: boolean }) => (
-  <Html
-    html={
-      r.line || !r.p
-        ? (O01PCOPY.photo?.circle(
-            String(r.line?.id ?? r.id),
-            r.line?.photo,
-            size,
-            K.esc(initials(about.name(r))),
-            "av",
-            lazy
-          ) ?? "")
-        : K.av(r.p, size)
-    }
-  />
-);
+export const Photo = ({ K, r, size, lazy }: { K: App; r: Row; size: number; lazy?: boolean }) =>
+  r.line || !r.p ? (
+    <CopyPhoto
+      id={String(r.line?.id ?? r.id)}
+      photo={r.line?.photo}
+      letters={initials(about.name(r))}
+      size={size}
+      lazy={lazy}
+    />
+  ) : (
+    <Html html={K.av(r.p, size)} />
+  );
 
 /** a score as a ring; a person without one says why */
 export const Points = ({ of: { sc, nc }, size = 28 }: { of: Pick<Place, "sc" | "nc">; size?: number }) =>

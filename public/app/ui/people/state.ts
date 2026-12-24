@@ -3,7 +3,7 @@ import { APP } from "../../_kit/app.ts";
 import type { App } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
 import { one } from "../dom.ts";
-import { O01PCOPY } from "../screen-person.ts";
+import { esc as escFile } from "../person/files.ts";
 import { AppStore } from "../store.ts";
 import { tableModel, type Id, type Model } from "../table/model.ts";
 import { shape } from "./columns.ts";
@@ -168,7 +168,7 @@ export function arrive(K: App) {
 export function esc() {
   const T = table();
   /* an open file of the person closes first */
-  if (O01PCOPY.files?.esc()) return true;
+  if (escFile()) return true;
   /* an open window or menu of the page takes the key itself */
   if (document.querySelector("#view dialog[open], #view [popover]:popover-open")) {
     if (!T.state.menu) return;

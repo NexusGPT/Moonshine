@@ -129,9 +129,9 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
   await step("J37#1", async () => {
     const m = "J37: expected: the person page's Add to a need stores the person on the need";
     await page.goto(`${HOME}?view=o01-person&p=0`);
-    await page.locator("#view .o01pn-addb[data-pn-add]").click();
-    await page.locator(`[data-pn-to="0"]`).click();
-    await page.locator("[data-pn-ok]").click();
+    await page.locator("[data-pn-add]").click();
+    await page.locator(`[data-pp-to="0"]`).click();
+    await page.locator("[data-pp-addok]").click();
     const why = page.locator("[data-rs-pop] [data-rs-all] input, [data-rs-pop] [data-rs-ln='0'] input").first();
     await why.fill("Builds data pipelines in the same stack");
     await why.press("Enter");

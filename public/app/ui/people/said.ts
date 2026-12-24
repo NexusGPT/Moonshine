@@ -1,4 +1,6 @@
 /* How the People page says a date, a time, a count and a state of the CRM. */
+import type { CopyEvent } from "./types.ts";
+
 export const many = (n: number) => n.toLocaleString("en-GB");
 const day = (t: Date) => t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const hour = (t: Date) => t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -55,4 +57,15 @@ export function cuts(text: string, words: string[]): [string, boolean][] {
     else out.push([c, hit[i]]);
   });
   return out;
+}
+
+/** an event of the CRM's history: what it was, and how it ended */
+export function eventSaid(h: CopyEvent): [string, string] {
+  if (h.kind === "entered") return ["Entered the CRM", ""];
+  if (h.kind === "proposal")
+    return [
+      `Proposed to ${[h.need?.title || "a need", h.need?.client?.name].filter(Boolean).join(", ")}`,
+      [h.outcome?.label?.toLowerCase(), h.reason].filter(Boolean).join(": ")
+    ];
+  return [`${h.type?.label || "Action"}${h.by?.name ? ` with ${h.by.name}` : ""}`, ""];
 }

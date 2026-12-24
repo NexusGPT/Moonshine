@@ -64,7 +64,7 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
     await page.locator('#view [data-pn-tab="notes"]').click();
     await expect(page.locator("#view [data-pn-note]"), "J32: expected: the tab Notes opens").toBeVisible();
   };
-  const notes = page.locator("#view .o01pn-note p");
+  const notes = page.locator("#view [data-pn-said] p");
 
   await signIn(page, "R1");
 

@@ -309,10 +309,6 @@ button.o01pp-k.warn .tile {
 .o01sheet.w-pp-rmq {
   width: min(520px, 100%);
 }
-.o01pp-avb {
-  background: #e5e7eb;
-  color: var(--sub);
-}
 .o01pp-dnote {
   display: flex;
   align-items: flex-start;
@@ -595,33 +591,10 @@ html.still .o01nt-ok {
 /* L5: at 1280 the second line of the removed and duplicates tiles wraps inside the tile instead of being cut */
 
 /* person from the copy */
-.o01pp-pn .o01pc-b {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .o01pp-pn .o01pc-jobs {
   display: flex;
   flex-direction: column;
   gap: 9px;
-}
-.o01pp-hi .o01pc-cl {
-  margin-top: 3px;
-}
-.o01pp-hi .o01pc-tx {
-  font-size: 12px;
-  color: var(--sub);
-}
-
-/* person-files r1 */
-.o01pp-pn .o01fl-list {
-  margin: 0 -6px;
-}
-.o01pp-pn .o01fl-ln {
-  padding: 6px;
-}
-.o01pp-pn .o01fl-sk {
-  padding: 6px;
 }
 
 /* person-photos r1 */

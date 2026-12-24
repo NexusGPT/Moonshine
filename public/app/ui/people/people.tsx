@@ -1,6 +1,6 @@
 /* The People page: everyone the CRM and the searches hold, in one table. The painting says how many and how fresh the copy of the CRM is; under
    it, how far the people in needs are, then the table. state.ts and the files beside it hold the state and the rules; this page draws them. */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -9,7 +9,6 @@ import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
-import { O01PCOPY } from "../screen-person.ts";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
 import { APPBRAND, plural } from "../words.ts";
@@ -208,11 +207,8 @@ function noneFor(K: App) {
 }
 
 const PeoplePage: ScreenView = ({ K, state }) => {
-  const page = useRef<HTMLDivElement>(null);
   enter(K, state);
   useState(() => arrive(K));
-  /* a photo is asked once its line is in view */
-  useEffect(() => O01PCOPY.photo?.scan(page.current));
   const beside = openRow(K),
     { removedPeople = 0 } = CP.st?.counts ?? {},
     gone = Q.removed.size + (mode.copy ? removedPeople : 0),
@@ -224,7 +220,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
       width={width()}
       side={beside ? <PersonPanel key={String(beside.id)} K={K} r={beside} /> : null}
     >
-      <div ref={page}>
+      <div>
         <Head
           title={
             <>
