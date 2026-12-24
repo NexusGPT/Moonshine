@@ -32,7 +32,11 @@ type Desk = {
   reading(): string;
   readAgain(k: object): void;
 };
-type Inbox = { threads(k: object): { name: string; [field: string]: unknown }[]; waiting(k: object): number };
+type Inbox = {
+  threads(k: object): { name: string; [field: string]: unknown }[];
+  waiting(k: object): number;
+  waitingIds(k: object): string[];
+};
 /** @param saved the stored x.inbox */
 function page(
   saved: object,
@@ -222,7 +226,7 @@ const readBy = async (saved: object, memberId: string) => {
   I.threads(me);
   await new Promise(r => setTimeout(r, 20));
   mock.restoreAll();
-  return JSON.parse(JSON.stringify(I.threads(me)))[0];
+  return JSON.parse(JSON.stringify({ ...I.threads(me)[0], badge: I.waiting(me), waits: I.waitingIds(me) }));
 };
 const writers = (t: { messages: { by: string }[] }) => t.messages.map(m => m.by);
 
@@ -243,6 +247,8 @@ test("a conversation one member holds is theirs alone, and each member sees who 
   const jodie = await readBy(saved, "m-jodie"),
     ilse = await readBy(saved, "m-ilse");
   assert.deepEqual([jodie.mine, ilse.mine], [true, false]);
+  assert.deepEqual([jodie.badge, ilse.badge], [1, 0], "the side bar counts only what waits on you");
+  assert.deepEqual([jodie.waits, ilse.waits], [["a"], ["a"]], "the need still shows that the person waits");
   assert.deepEqual(writers(jodie), ["Ilse", "", "You"]);
   assert.deepEqual(writers(ilse), ["You", "", "Jodie"]);
 });
