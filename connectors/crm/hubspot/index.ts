@@ -10,7 +10,7 @@
      deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
      owners    -> a need's owner   GET /crm/owners/<v>/<ownerId>
      pipelines -> a need's state   GET /crm/pipelines/<v>/deals, then GET /crm/pipelines/<v>/deals/<pipelineId>/stages
-                                   (once per connector): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
+                                   (kept once read): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
    Every object and property name of HubSpot is in the table NAMES below; connector_settings.crm.hubspot overrides each
    one by its setting name (for example person_job_title: my_title_property).
 
@@ -146,7 +146,8 @@ export function isoTime(v: string | number | null | undefined) {
 }
 const isoDay = (v: string | number | null | undefined) => isoTime(v)?.slice(0, 10) ?? null;
 
-/* The stage ids of HubSpot's default deal pipeline that mean won and lost: used only when the pipelines read fails. */
+/* The stage ids of HubSpot's default deal pipeline that mean won and lost: used only when the pipelines could not be
+   read for another reason than a refusal. */
 export const FALLBACK_WON = "closedwon";
 export const FALLBACK_LOST = "closedlost";
 const BATCH_MAX = 100; /* an object batch read takes at most 100 inputs (using-object-apis.md, Limits) */
@@ -401,28 +402,34 @@ export function createHubspot({
     }
     return ownerNames.get(id) ?? null;
   }
-  /* The probability of each deal stage, by stage id: read once per connector, or null when the read failed. */
-  let stagesRead: Promise<Map<string, number> | null> | null = null;
-  function stageProbabilities() {
-    stagesRead ??= (async () => {
-      try {
-        const pipelines = (await call("GET", DEAL_PIPELINES, { scope: SCOPE.deals })).results ?? [];
-        const map: Map<string, number> = new Map();
-        for (const p of pipelines) {
-          const route = `${DEAL_PIPELINES}/${encodeURIComponent(String(p.id))}/stages`;
-          const stages = (await call("GET", route, { scope: SCOPE.deals })).results ?? [];
-          for (const s of stages) {
-            const v = Number(s.metadata?.probability);
-            if (s.id != null && s.metadata?.probability != null && Number.isFinite(v)) map.set(String(s.id), v);
-          }
-        }
-        return map;
-      } catch (e) {
-        if (!(e instanceof Error) || e.name !== "ConnectorError") throw e;
-        return null;
+  /* The probability of each deal stage, by stage id. */
+  async function readStages() {
+    const pipelines = (await call("GET", DEAL_PIPELINES, { scope: SCOPE.deals })).results ?? [];
+    const map: Map<string, number> = new Map();
+    for (const p of pipelines) {
+      const route = `${DEAL_PIPELINES}/${encodeURIComponent(String(p.id))}/stages`;
+      const stages = (await call("GET", route, { scope: SCOPE.deals })).results ?? [];
+      for (const s of stages) {
+        const v = Number(s.metadata?.probability);
+        if (s.id != null && s.metadata?.probability != null && Number.isFinite(v)) map.set(String(s.id), v);
       }
-    })();
-    return stagesRead;
+    }
+    return map;
+  }
+  /* Kept once read; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
+     may answer the deals while it refuses their stages: a won deal would then be told as open, so the refusal is the answer.
+     After any other failure the reading goes on with null, the default stage ids. */
+  let stagesRead: Promise<Map<string, number>> | null = null;
+  async function stageProbabilities() {
+    stagesRead ??= readStages();
+    const reading = stagesRead;
+    try {
+      return await reading;
+    } catch (e) {
+      if (stagesRead === reading) stagesRead = null;
+      if (!(e instanceof ConnectorError) || e.code === "refused") throw e;
+      return null;
+    }
   }
   /* won or lost by the settings first, then by the stage's probability (1.0 won, 0.0 lost); with no pipelines read,
      by the default stage ids closedwon and closedlost. */

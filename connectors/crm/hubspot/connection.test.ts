@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { connectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 import { createHubspot } from "./index.ts";
 import { checkShapes } from "./live-check/shapes.ts";
@@ -30,9 +31,15 @@ const SCOPES = [...new Set(READS.map(([, scope]) => scope))];
 type Reply = { status: number; body?: object | null; headers?: Record<string, string> };
 
 const ok = (body: object): Reply => ({ status: 200, body });
+/* the fields of both refusals are those HubSpot sent on a test account; their texts are invented */
 const WRONG_KEY: Reply = {
   status: 401,
-  body: { status: "error", message: "Invented: no such key.", category: "INVALID_AUTHENTICATION" }
+  body: {
+    status: "error",
+    message: "Invented: no such key.",
+    correlationId: "invented-0000-401",
+    category: "INVALID_AUTHENTICATION"
+  }
 };
 /* HubSpot lists every permission that would do for the address, the one that is missing among them */
 const ALTERNATIVES = [
@@ -46,8 +53,10 @@ const NO_PERMISSION: Reply = {
   body: {
     status: "error",
     message: `Invented: one of these is required: ${ALTERNATIVES.join(", ")}`,
-    category: "MISSING_SCOPES",
-    errors: [{ message: "Invented.", context: { requiredGranularScopes: ALTERNATIVES } }]
+    correlationId: "invented-0000-403",
+    errors: [{ message: "Invented.", context: { requiredGranularScopes: ALTERNATIVES } }],
+    links: { scopes: "https://example.test/scopes" },
+    category: "MISSING_SCOPES"
   }
 };
 const BUSY: Reply = {
@@ -269,6 +278,103 @@ test("a read of the copy that is refused says which permission it needed; a wron
       );
   assert.deepEqual((await error(NO_PERMISSION)).missing, ["crm.objects.companies.read"]);
   assert.ok(!("missing" in (await error(WRONG_KEY))));
+});
+
+/* HubSpot takes a few minutes to apply a permission, and answers both ways meanwhile: the deals can be read while their
+   pipelines are refused, though both need the same permission. */
+const won = { id: "81001", properties: { dealname: "Site engineer", pipeline: "77001", dealstage: "77003" } };
+const STAGES = `${PIPELINES}/77001/stages`;
+const DEALS_ANSWERED: { [path: string]: Reply } = {
+  [DEALS]: ok({ results: [won] }),
+  [`${DEALS}/81001`]: ok(won),
+  [PIPELINES]: ok({ results: [{ id: "77001" }] }),
+  [STAGES]: ok({ results: [{ id: "77003", metadata: { isClosed: "true", probability: "1.0" } }] })
+};
+
+test("deals whose stages are refused are not told as open: the reading is refused and names the permission", async () => {
+  for (const path of [PIPELINES, STAGES]) {
+    const c = createHubspot({ key: KEY, fetch: account({ ...DEALS_ANSWERED, [path]: NO_PERMISSION }).fetch });
+    for (const ask of [() => c.listNeeds({ state: "open" }), () => c.getNeed({ id: "81001" })]) {
+      const e = await ask().then(
+        answer => assert.fail(`${path}: it answered ${JSON.stringify(answer)}`),
+        e => e
+      );
+      assert.equal(e.code, "refused", path);
+      assert.deepEqual(e.missing, ["crm.objects.deals.read"], path);
+    }
+  }
+});
+
+test("stages that could not be read are asked for again at the next reading, and kept once read", async () => {
+  for (const failed of [NO_PERMISSION, BUSY, { status: 500, body: { status: "error" } }]) {
+    const settling = account({ ...DEALS_ANSWERED, [PIPELINES]: failed });
+    const settled = account(DEALS_ANSWERED);
+    let now = settling;
+    const c = createHubspot({ key: KEY, fetch: (address, init) => now.fetch(address, init) });
+    await c.listNeeds({ state: "all" }).catch(() => null);
+    now = settled;
+    for (let i = 0; i < 2; i++)
+      assert.deepEqual(
+        (await c.listNeeds({ state: "all" })).items.map(n => n.state),
+        ["won"],
+        `status ${failed.status}`
+      );
+    assert.equal(settled.paths().filter(path => path === PIPELINES).length, 1);
+  }
+});
+
+/** The names of the fields of an answer, in one order. */
+const fieldsOf = (o: object) => Object.keys(o).sort();
+const fields = (names: string) => names.split(" ").sort();
+
+test("the recorded replies have the fields HubSpot answered on a test account", () => {
+  const { replies } = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8"));
+  const records = (path: string) =>
+    Object.keys(replies)
+      .filter(k => k.startsWith(`GET ${path}`) && replies[k].status === 200)
+      .flatMap(k => replies[k].body.results ?? [replies[k].body]);
+  const own: [path: string, properties: string][] = [
+    [CONTACTS, "city company country createdate email firstname hs_object_id jobtitle lastmodifieddate lastname"],
+    [COMPANIES, "createdate domain hs_lastmodifieddate hs_object_id name"],
+    [DEALS, "createdate dealname dealstage description hs_lastmodifieddate hs_object_id hubspot_owner_id pipeline"]
+  ];
+  for (const [path, properties] of own) {
+    assert.ok(records(path).length > 1, path);
+    for (const record of records(path)) {
+      const { associations, ...rest } = record;
+      assert.deepEqual(
+        fieldsOf(rest),
+        fields("id properties createdAt updatedAt archived url"),
+        `${path} ${record.id}`
+      );
+      assert.deepEqual(fieldsOf(record.properties), fields(properties), `${path} ${record.id}`);
+      if (associations && path === DEALS)
+        for (const company of associations.companies.results) assert.deepEqual(fieldsOf(company), ["id", "type"]);
+    }
+  }
+  const pipelines = replies[`GET ${PIPELINES}`].body.results;
+  for (const pipeline of pipelines) {
+    assert.deepEqual(fieldsOf(pipeline), fields("id label displayOrder stages createdAt updatedAt archived"));
+    assert.deepEqual(pipeline.stages, replies[`GET ${PIPELINES}/${pipeline.id}/stages`].body.results);
+    for (const stage of pipeline.stages) {
+      assert.deepEqual(
+        fieldsOf(stage),
+        fields("id label displayOrder metadata createdAt updatedAt writePermissions archived")
+      );
+      assert.deepEqual([typeof stage.metadata.isClosed, typeof stage.metadata.probability], ["string", "string"]);
+    }
+  }
+  for (const owner of records(OWNERS))
+    assert.deepEqual(
+      fieldsOf(owner),
+      fields("id email type firstName lastName userId userIdIncludingInactive createdAt updatedAt archived")
+    );
+  assert.deepEqual(
+    fieldsOf(replies[`GET ${ACCOUNT}`].body),
+    fields(
+      "portalId accountType timeZone companyCurrency additionalCurrencies utcOffset utcOffsetMilliseconds portalName createdAt uiDomain dataHostingLocation"
+    )
+  );
 });
 
 test("the key is in no answer, error or log line, with every part of the answer filled", async () => {

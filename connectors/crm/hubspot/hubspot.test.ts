@@ -405,7 +405,7 @@ function dealRoutes(pipelinesStatus = 200) {
         ? [200, PIPELINES]
         : [
             pipelinesStatus,
-            { status: "error", message: "Invented refusal.", correlationId: "invented-p", category: "MISSING_SCOPES" }
+            { status: "error", message: "Invented limit.", correlationId: "invented-p", errorType: "RATE_LIMIT" }
           ];
     if (p === "/crm/pipelines/2026-09/deals/77001/stages") return [200, STAGES_77001];
     const m = /^\/crm\/objects\/2026-09\/deals\/(\d+)$/.exec(p);
@@ -544,8 +544,8 @@ test("correction 3: a deal's state comes from its stage's probability in the pip
   assert.ok(f.seen.filter(s => s.path.startsWith("/crm/pipelines/2026-09")).every(s => s.method === "GET"));
 });
 
-test("correction 3: when the pipelines read fails, the default stage ids closedwon and closedlost are the fallback", async () => {
-  const c = createHubspot({ key: INVENTED_KEY, fetch: dealRoutes(403) });
+test("correction 3: when the pipelines read fails without a refusal, the default stage ids closedwon and closedlost are the fallback", async () => {
+  const c = createHubspot({ key: INVENTED_KEY, fetch: dealRoutes(429) });
   assert.equal((await c.getNeed({ id: "81104" })).state, "won");
   assert.equal((await c.getNeed({ id: "81101" })).state, "open");
 });
@@ -664,11 +664,12 @@ test("correction 6: a 429 on the search route is rate-limited like any 429, and 
   assert.equal(f.seen[0].init.method, "POST");
 });
 
-test("correction 7: the README says what was checked against the documentation, and that nothing ran live", async () => {
+test("correction 7: the README says what was checked against the documentation, and what was run on an account", async () => {
   const { readFileSync } = await import("node:fs");
   const readme = readFileSync(new URL("./README.md", import.meta.url), "utf8");
   assert.match(readme, /^## Checked against HubSpot's documentation on 24 December 2026$/m);
-  assert.match(readme, /^Not yet run against a live HubSpot account\.$/m);
+  assert.match(readme, /^## Run on a test account on 24 December 2026$/m);
+  assert.doesNotMatch(readme, /Not yet run against a live/);
   assert.doesNotMatch(readme, /have not been checked/);
   assert.doesNotMatch(readme, /Documentation pages used: none/);
   for (const w of [

@@ -8,13 +8,26 @@ Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
 Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test 'connectors/crm/hubspot/*.test.ts'` (its own tests). Both run on the recorded invented replies and call nothing.
 
+## Run on a test account on 24 December 2026
+
+The live check (below) was run with a service key on a developer test account that held invented records only. It only read. What HubSpot answered:
+
+- every list, single read and search of the table "What it reaches" answered 200 on `2026-09`, but for the notes, which were not asked: none of the first contacts had one;
+- a deal answers its company under `associations.companies`, and the need had its client;
+- a service key may read `/account-info/2026-09/details`; `portalName` and `accountType` came back, and the account was marked as a test account;
+- a wrong key is a 401 with the category `INVALID_AUTHENTICATION`; a permission that was not given is a 403 with `MISSING_SCOPES`, on the deals and on their pipelines alike;
+- the list of pipelines holds the stages of each, with the same fields as the read of the stages; `metadata.probability` and `metadata.isClosed` are text;
+- the list of deals answers on `/deals` and on `/0-3`. With the deals permission taken away, `/deals` was refused while `/0-3` still answered, about two minutes later; the connector asks for `/deals`.
+
+The recorded replies were given the fields of these answers, with invented values.
+
+A permission added to a key, or taken from it, is not applied at once. Seconds after `crm.objects.deals.read` was taken away, everything still answered 200; about two minutes later the deals were refused. Just after it was given back, the same address answered 200, then 403, then 200, within ten seconds; about three minutes later the test passed. So a person who adds a missing permission and tries again at once may be told that it is still missing: wait a few minutes. A test can also pass just before a later read is refused. While the deals answer and their stages are refused, `listNeeds` and `getNeed` are refused with the name of the permission: without its stages, a won deal would be told as open. The connector adds no wait of its own.
+
+Not seen on an account yet: a contact's notes, an owner that is a queue, a search that finds someone, a 404, a 429, an account that is not a test account.
+
 ## Checked against HubSpot's documentation on 24 December 2026
 
 The names of this connector were checked against HubSpot's public documentation pages, first on 10 December 2026 for version 3, then on 24 December 2026 for the move to `2026-09` (addresses below). Nothing was called at HubSpot for either check.
-
-Not yet run against a live HubSpot account.
-
-Everything on this page follows the documentation until that run.
 
 The version: HubSpot dates its versions, supports each for 18 months, and ends its support of version 3 in September 2027. The version is written once, in the constant `VERSION` of `index.ts`. It stands after the family of an address: `/crm/objects/2026-09/`, `/crm/owners/2026-09/`, `/crm/pipelines/2026-09/`. In what the connector reads, the pages show no other change, except that an owner may be a queue (`type: QUEUE`), with no first or last name.
 
@@ -33,16 +46,14 @@ What was changed to agree with the documentation:
 
 1. The rate limit answer: HubSpot's 429 body carries `errorType` (`RATE_LIMIT`) and `policyName` (for example `DAILY` or `TEN_SECONDLY_ROLLING`), not `category`. An error's message now names `category`, or `errorType` when there is no `category`. The search routes allow five requests per second per account and their answers carry no rate limit headers: a 429 there is `rate-limited` like any 429, and the connector never retries a call.
 2. The recorded answers of the owners route now carry the field `type` (`PERSON`), which the documentation requires in that answer. A need whose owner is a queue, or whose owner could not be read, keeps its place with no owner's name.
-3. Won, lost or open: a deal's stage is won when the stage's `metadata.probability` in its pipeline is 1.0, lost when it is 0.0, else open (custom pipelines have numeric stage ids). The connector reads the deal pipelines once per connector, with `GET /crm/pipelines/2026-09/deals` and then `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` for each pipeline, and keeps each stage's probability in memory. When that read fails (any error answer, including a refused scope or a 429), the connector falls back to the stage ids of HubSpot's default pipeline, `closedwon` (won) and `closedlost` (lost), for as long as it runs. The recorded replies hold the pipelines and their stages.
+3. Won, lost or open: a deal's stage is won when the stage's `metadata.probability` in its pipeline is 1.0, lost when it is 0.0, else open (custom pipelines have numeric stage ids). The connector reads the deal pipelines with `GET /crm/pipelines/2026-09/deals` and then `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` for each pipeline, and keeps each stage's probability in memory. A read that failed is not kept: the next reading of the needs asks again. When it is refused, the needs are refused too (above). When it fails for another reason, such as a 429, that reading uses the stage ids of HubSpot's default pipeline, `closedwon` (won) and `closedlost` (lost): a deal that ended in another stage is told as open until the next reading. The recorded replies hold the pipelines and their stages.
 4. Notes of a person: an object batch read takes at most 100 inputs, so the note ids go in groups of at most 100.
 5. Associations: in an object read, the associations of each object type are paged (`paging.next.after`). The documentation gives no route to read the further pages of an object read's associations, so the connector reads only the first page of the contact's note associations: a person's history holds the notes of that first page only, and any note after it is left out. The documentation does not say how many associations the first page holds. A deal's client is the first associated company, so for deals only the first page is needed.
 
 What the documentation does not say:
 
-- the key under `associations` in an answer (the connector reads `associations.notes` and `associations.companies`, the names it asks for in `?associations=`); the answer is only described as a map of associated object types;
-- the error categories `OBJECT_NOT_FOUND` and `INVALID_AUTHENTICATION` (used in the recorded 404 replies and the tests) are on none of the saved pages;
-- the answers of the pipeline and stage reads are described in words (each pipeline's and each stage's `id`, `label`, `displayOrder`, when it was created and updated), not shown as JSON; the recorded ones follow the stage fields of the pipeline examples (`metadata.probability` as text, such as "1.0"), in a `results` list;
-- whether the list of deals is answered on `/deals` only: its guide writes the name, its reference page writes the number `0-3`.
+- the key under `associations` for the notes of a contact (the connector reads `associations.notes`, the name it asks for in `?associations=`); the answer is only described as a map of associated object types, and the key of a deal's companies was seen on the account;
+- the error category `OBJECT_NOT_FOUND`, used in the recorded 404 replies, is on none of the saved pages.
 
 The documentation pages used for `2026-09`:
 
@@ -89,7 +100,7 @@ The documentation pages used for the names and the shapes, on version 3:
 | companies | clients | `GET /crm/objects/2026-09/companies`; `GET /crm/objects/2026-09/companies/<id>` |
 | deals | needs | `GET /crm/objects/2026-09/deals?associations=companies`; `GET /crm/objects/2026-09/deals/<id>` |
 | owners | a need's owner | `GET /crm/owners/2026-09/<ownerId>` |
-| deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (once per connector) |
+| deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (kept once read) |
 
 Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes HubSpot's `paging.next.after` back as `after`; no `paging.next` is the last page.
 
@@ -124,7 +135,7 @@ Each HubSpot name below is in the table `NAMES` at the top of `index.ts`; the se
 | client `own` | true for the company ids of the setting `own_company_ids` |
 | need `id`, `title` | the deal's `id`, `need_title: dealname` |
 | need `client` | the first company associated with the deal, its name read once per company |
-| need `state` | `need_stage: dealstage`: `won` for the stages of the setting `won_stages`, `lost` for `lost_stages` (both empty by default); else by the stage's probability in its pipeline, 1.0 `won`, 0.0 `lost`, any other `open`; when the pipelines read failed, `closedwon` `won`, `closedlost` `lost`, any other `open` |
+| need `state` | `need_stage: dealstage`: `won` for the stages of the setting `won_stages`, `lost` for `lost_stages` (both empty by default); else by the stage's probability in its pipeline, 1.0 `won`, 0.0 `lost`, any other `open`; when the pipelines read failed without a refusal, `closedwon` `won`, `closedlost` `lost`, any other `open` |
 | need `openedOn` | `need_opened: createdate`, its day |
 | need `owner` | `need_owner: hubspot_owner_id`, answered as the owner's first and last name |
 | need `description` | `need_description: description` |

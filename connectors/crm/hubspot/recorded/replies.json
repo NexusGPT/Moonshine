@@ -21,7 +21,8 @@
             },
             "createdAt": "2026-02-03T08:15:00.000Z",
             "updatedAt": "2026-11-20T10:02:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51001"
           },
           {
             "id": "51002",
@@ -39,7 +40,8 @@
             },
             "createdAt": "2026-02-04T09:00:00.000Z",
             "updatedAt": "2026-10-01T14:30:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51002"
           },
           {
             "id": "51003",
@@ -57,7 +59,8 @@
             },
             "createdAt": "2026-03-10T11:45:00.000Z",
             "updatedAt": "2026-09-12T16:20:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51003"
           },
           {
             "id": "51004",
@@ -75,7 +78,8 @@
             },
             "createdAt": "2026-04-22T07:30:00.000Z",
             "updatedAt": "2026-04-22T07:30:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51004"
           }
         ],
         "paging": {
@@ -103,7 +107,8 @@
             },
             "createdAt": "2026-05-02T12:00:00.000Z",
             "updatedAt": "2026-08-30T09:10:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51005"
           },
           {
             "id": "51006",
@@ -121,7 +126,8 @@
             },
             "createdAt": "2026-05-15T13:20:00.000Z",
             "updatedAt": "2026-07-01T08:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51006"
           },
           {
             "id": "51007",
@@ -139,7 +145,8 @@
             },
             "createdAt": "2026-06-01T10:00:00.000Z",
             "updatedAt": "2026-06-01T10:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51007"
           }
         ]
       }
@@ -165,7 +172,8 @@
             },
             "createdAt": "2026-05-02T12:00:00.000Z",
             "updatedAt": "2026-08-30T09:10:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51005"
           }
         ]
       }
@@ -189,6 +197,7 @@
         "createdAt": "2026-02-03T08:15:00.000Z",
         "updatedAt": "2026-11-20T10:02:00.000Z",
         "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51001",
         "associations": {
           "notes": {
             "results": [{ "id": "71001", "type": "contact_to_note" }, { "id": "71002", "type": "contact_to_note" }]
@@ -250,7 +259,8 @@
         },
         "createdAt": "2026-02-04T09:00:00.000Z",
         "updatedAt": "2026-10-01T14:30:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51002"
       }
     },
     "GET /crm/objects/2026-09/contacts/51003": {
@@ -271,7 +281,8 @@
         },
         "createdAt": "2026-03-10T11:45:00.000Z",
         "updatedAt": "2026-09-12T16:20:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51003"
       }
     },
     "GET /crm/objects/2026-09/contacts/51004": {
@@ -292,7 +303,8 @@
         },
         "createdAt": "2026-04-22T07:30:00.000Z",
         "updatedAt": "2026-04-22T07:30:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51004"
       }
     },
     "GET /crm/objects/2026-09/contacts/51005": {
@@ -313,7 +325,8 @@
         },
         "createdAt": "2026-05-02T12:00:00.000Z",
         "updatedAt": "2026-08-30T09:10:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51005"
       }
     },
     "GET /crm/objects/2026-09/contacts/51006": {
@@ -334,7 +347,8 @@
         },
         "createdAt": "2026-05-15T13:20:00.000Z",
         "updatedAt": "2026-07-01T08:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51006"
       }
     },
     "GET /crm/objects/2026-09/contacts/51007": {
@@ -355,7 +369,8 @@
         },
         "createdAt": "2026-06-01T10:00:00.000Z",
         "updatedAt": "2026-06-01T10:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-1/51007"
       }
     },
     "GET /crm/objects/2026-09/contacts/no-such-person": {
@@ -364,7 +379,9 @@
         "status": "error",
         "message": "Object not found.  objectId are usually numeric.",
         "correlationId": "invented-0000-404",
-        "context": { "id": ["no-such-person"] },
+        "context": {
+          "id": ["no-such-person"]
+        },
         "category": "OBJECT_NOT_FOUND"
       }
     },
@@ -383,7 +400,8 @@
             },
             "createdAt": "2026-01-10T09:00:00.000Z",
             "updatedAt": "2026-09-01T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-2/61001"
           },
           {
             "id": "61002",
@@ -396,7 +414,8 @@
             },
             "createdAt": "2026-01-11T09:00:00.000Z",
             "updatedAt": "2026-08-01T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-2/61002"
           }
         ],
         "paging": {
@@ -419,7 +438,8 @@
             },
             "createdAt": "2026-01-12T09:00:00.000Z",
             "updatedAt": "2026-07-01T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-2/61003"
           },
           {
             "id": "61004",
@@ -432,7 +452,8 @@
             },
             "createdAt": "2026-01-13T09:00:00.000Z",
             "updatedAt": "2026-06-01T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-2/61004"
           }
         ]
       }
@@ -441,30 +462,51 @@
       "status": 200,
       "body": {
         "id": "61001",
-        "properties": { "name": "Vardelune Works", "domain": "vardelune.example.test", "hs_object_id": "61001" },
+        "properties": {
+          "name": "Vardelune Works",
+          "domain": "vardelune.example.test",
+          "hs_object_id": "61001",
+          "createdate": "2026-01-10T09:00:00.000Z",
+          "hs_lastmodifieddate": "2026-09-01T09:00:00.000Z"
+        },
         "createdAt": "2026-01-10T09:00:00.000Z",
         "updatedAt": "2026-09-01T09:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-2/61001"
       }
     },
     "GET /crm/objects/2026-09/companies/61002": {
       "status": 200,
       "body": {
         "id": "61002",
-        "properties": { "name": "Quessmoor Labs", "domain": null, "hs_object_id": "61002" },
+        "properties": {
+          "name": "Quessmoor Labs",
+          "domain": null,
+          "hs_object_id": "61002",
+          "createdate": "2026-01-11T09:00:00.000Z",
+          "hs_lastmodifieddate": "2026-08-01T09:00:00.000Z"
+        },
         "createdAt": "2026-01-11T09:00:00.000Z",
         "updatedAt": "2026-08-01T09:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-2/61002"
       }
     },
     "GET /crm/objects/2026-09/companies/61003": {
       "status": 200,
       "body": {
         "id": "61003",
-        "properties": { "name": "Tindrabel Freight", "domain": "tindrabel.example.test", "hs_object_id": "61003" },
+        "properties": {
+          "name": "Tindrabel Freight",
+          "domain": "tindrabel.example.test",
+          "hs_object_id": "61003",
+          "createdate": "2026-01-12T09:00:00.000Z",
+          "hs_lastmodifieddate": "2026-07-01T09:00:00.000Z"
+        },
         "createdAt": "2026-01-12T09:00:00.000Z",
         "updatedAt": "2026-07-01T09:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-2/61003"
       }
     },
     "GET /crm/objects/2026-09/deals": {
@@ -478,15 +520,20 @@
               "pipeline": "default",
               "dealstage": "appointmentscheduled",
               "createdate": "2026-11-02T08:00:00.000Z",
-              "closedate": "2027-01-15T00:00:00.000Z",
               "hubspot_owner_id": "91001",
               "description": "Invented need: plans road and rail freight.",
-              "hs_object_id": "81001"
+              "hs_object_id": "81001",
+              "hs_lastmodifieddate": "2026-11-20T08:00:00.000Z"
             },
             "createdAt": "2026-11-02T08:00:00.000Z",
             "updatedAt": "2026-11-20T08:00:00.000Z",
             "archived": false,
-            "associations": { "companies": { "results": [{ "id": "61003", "type": "deal_to_company" }] } }
+            "url": "https://app.example.test/contacts/4400123/record/0-3/81001",
+            "associations": {
+              "companies": {
+                "results": [{ "id": "61003", "type": "deal_to_company" }]
+              }
+            }
           },
           {
             "id": "81002",
@@ -495,15 +542,20 @@
               "pipeline": "default",
               "dealstage": "closedwon",
               "createdate": "2026-10-14T08:00:00.000Z",
-              "closedate": "2026-11-30T00:00:00.000Z",
               "hubspot_owner_id": "91002",
               "description": null,
-              "hs_object_id": "81002"
+              "hs_object_id": "81002",
+              "hs_lastmodifieddate": "2026-11-30T08:00:00.000Z"
             },
             "createdAt": "2026-10-14T08:00:00.000Z",
             "updatedAt": "2026-11-30T08:00:00.000Z",
             "archived": false,
-            "associations": { "companies": { "results": [{ "id": "61001", "type": "deal_to_company" }] } }
+            "url": "https://app.example.test/contacts/4400123/record/0-3/81002",
+            "associations": {
+              "companies": {
+                "results": [{ "id": "61001", "type": "deal_to_company" }]
+              }
+            }
           }
         ],
         "paging": {
@@ -522,15 +574,20 @@
               "pipeline": "default",
               "dealstage": "qualifiedtobuy",
               "createdate": "2026-11-20T08:00:00.000Z",
-              "closedate": null,
               "hubspot_owner_id": null,
               "description": "Invented need: runs the invented lab's tests.",
-              "hs_object_id": "81003"
+              "hs_object_id": "81003",
+              "hs_lastmodifieddate": "2026-11-21T08:00:00.000Z"
             },
             "createdAt": "2026-11-20T08:00:00.000Z",
             "updatedAt": "2026-11-21T08:00:00.000Z",
             "archived": false,
-            "associations": { "companies": { "results": [{ "id": "61002", "type": "deal_to_company" }] } }
+            "url": "https://app.example.test/contacts/4400123/record/0-3/81003",
+            "associations": {
+              "companies": {
+                "results": [{ "id": "61002", "type": "deal_to_company" }]
+              }
+            }
           },
           {
             "id": "81004",
@@ -539,14 +596,15 @@
               "pipeline": "default",
               "dealstage": "closedlost",
               "createdate": "2026-09-01T08:00:00.000Z",
-              "closedate": "2026-10-01T00:00:00.000Z",
               "hubspot_owner_id": null,
               "description": null,
-              "hs_object_id": "81004"
+              "hs_object_id": "81004",
+              "hs_lastmodifieddate": "2026-10-01T08:00:00.000Z"
             },
             "createdAt": "2026-09-01T08:00:00.000Z",
             "updatedAt": "2026-10-01T08:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-3/81004"
           },
           {
             "id": "81005",
@@ -555,14 +613,15 @@
               "pipeline": "77001",
               "dealstage": "77002",
               "createdate": "2026-08-01T08:00:00.000Z",
-              "closedate": null,
               "hubspot_owner_id": "91001",
               "description": null,
-              "hs_object_id": "81005"
+              "hs_object_id": "81005",
+              "hs_lastmodifieddate": "2026-08-02T08:00:00.000Z"
             },
             "createdAt": "2026-08-01T08:00:00.000Z",
             "updatedAt": "2026-08-02T08:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-3/81005"
           }
         ]
       }
@@ -576,15 +635,20 @@
           "pipeline": "default",
           "dealstage": "appointmentscheduled",
           "createdate": "2026-11-02T08:00:00.000Z",
-          "closedate": "2027-01-15T00:00:00.000Z",
           "hubspot_owner_id": "91001",
           "description": "Invented need: plans road and rail freight.",
-          "hs_object_id": "81001"
+          "hs_object_id": "81001",
+          "hs_lastmodifieddate": "2026-11-20T08:00:00.000Z"
         },
         "createdAt": "2026-11-02T08:00:00.000Z",
         "updatedAt": "2026-11-20T08:00:00.000Z",
         "archived": false,
-        "associations": { "companies": { "results": [{ "id": "61003", "type": "deal_to_company" }] } }
+        "url": "https://app.example.test/contacts/4400123/record/0-3/81001",
+        "associations": {
+          "companies": {
+            "results": [{ "id": "61003", "type": "deal_to_company" }]
+          }
+        }
       }
     },
     "GET /crm/objects/2026-09/deals/81002": {
@@ -596,15 +660,20 @@
           "pipeline": "default",
           "dealstage": "closedwon",
           "createdate": "2026-10-14T08:00:00.000Z",
-          "closedate": "2026-11-30T00:00:00.000Z",
           "hubspot_owner_id": "91002",
           "description": null,
-          "hs_object_id": "81002"
+          "hs_object_id": "81002",
+          "hs_lastmodifieddate": "2026-11-30T08:00:00.000Z"
         },
         "createdAt": "2026-10-14T08:00:00.000Z",
         "updatedAt": "2026-11-30T08:00:00.000Z",
         "archived": false,
-        "associations": { "companies": { "results": [{ "id": "61001", "type": "deal_to_company" }] } }
+        "url": "https://app.example.test/contacts/4400123/record/0-3/81002",
+        "associations": {
+          "companies": {
+            "results": [{ "id": "61001", "type": "deal_to_company" }]
+          }
+        }
       }
     },
     "GET /crm/objects/2026-09/deals/81005": {
@@ -616,14 +685,15 @@
           "pipeline": "77001",
           "dealstage": "77002",
           "createdate": "2026-08-01T08:00:00.000Z",
-          "closedate": null,
           "hubspot_owner_id": "91001",
           "description": null,
-          "hs_object_id": "81005"
+          "hs_object_id": "81005",
+          "hs_lastmodifieddate": "2026-08-02T08:00:00.000Z"
         },
         "createdAt": "2026-08-01T08:00:00.000Z",
         "updatedAt": "2026-08-02T08:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "url": "https://app.example.test/contacts/4400123/record/0-3/81005"
       }
     },
     "GET /crm/objects/2026-09/deals/no-such-need": {
@@ -632,7 +702,9 @@
         "status": "error",
         "message": "Object not found.  objectId are usually numeric.",
         "correlationId": "invented-0000-405",
-        "context": { "id": ["no-such-need"] },
+        "context": {
+          "id": ["no-such-need"]
+        },
         "category": "OBJECT_NOT_FOUND"
       }
     },
@@ -646,7 +718,49 @@
             "displayOrder": 0,
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "stages": [
+              {
+                "id": "appointmentscheduled",
+                "label": "Appointment scheduled",
+                "displayOrder": 0,
+                "metadata": { "isClosed": "false", "probability": "0.2" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              },
+              {
+                "id": "qualifiedtobuy",
+                "label": "Qualified to buy",
+                "displayOrder": 1,
+                "metadata": { "isClosed": "false", "probability": "0.4" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              },
+              {
+                "id": "closedwon",
+                "label": "Closed won",
+                "displayOrder": 2,
+                "metadata": { "isClosed": "true", "probability": "1.0" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              },
+              {
+                "id": "closedlost",
+                "label": "Closed lost",
+                "displayOrder": 3,
+                "metadata": { "isClosed": "true", "probability": "0.0" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              }
+            ]
           },
           {
             "id": "77001",
@@ -654,7 +768,39 @@
             "displayOrder": 1,
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "stages": [
+              {
+                "id": "77002",
+                "label": "Invented renewal talks",
+                "displayOrder": 0,
+                "metadata": { "isClosed": "false", "probability": "0.5" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              },
+              {
+                "id": "77003",
+                "label": "Invented renewal signed",
+                "displayOrder": 1,
+                "metadata": { "isClosed": "true", "probability": "1.0" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              },
+              {
+                "id": "77004",
+                "label": "Invented renewal dropped",
+                "displayOrder": 2,
+                "metadata": { "isClosed": "true", "probability": "0.0" },
+                "createdAt": "2026-01-05T09:00:00.000Z",
+                "updatedAt": "2026-01-05T09:00:00.000Z",
+                "archived": false,
+                "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
+              }
+            ]
           }
         ]
       }
@@ -670,7 +816,8 @@
             "metadata": { "isClosed": "false", "probability": "0.2" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           },
           {
             "id": "qualifiedtobuy",
@@ -679,7 +826,8 @@
             "metadata": { "isClosed": "false", "probability": "0.4" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           },
           {
             "id": "closedwon",
@@ -688,7 +836,8 @@
             "metadata": { "isClosed": "true", "probability": "1.0" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           },
           {
             "id": "closedlost",
@@ -697,7 +846,8 @@
             "metadata": { "isClosed": "true", "probability": "0.0" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           }
         ]
       }
@@ -713,7 +863,8 @@
             "metadata": { "isClosed": "false", "probability": "0.5" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           },
           {
             "id": "77003",
@@ -722,7 +873,8 @@
             "metadata": { "isClosed": "true", "probability": "1.0" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           },
           {
             "id": "77004",
@@ -731,7 +883,8 @@
             "metadata": { "isClosed": "true", "probability": "0.0" },
             "createdAt": "2026-01-05T09:00:00.000Z",
             "updatedAt": "2026-01-05T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "writePermissions": "CRM_PERMISSIONS_ENFORCEMENT"
           }
         ]
       }
@@ -749,10 +902,13 @@
             "type": "PERSON",
             "createdAt": "2026-01-01T09:00:00.000Z",
             "updatedAt": "2026-01-01T09:00:00.000Z",
-            "archived": false
+            "archived": false,
+            "userIdIncludingInactive": 92001
           }
         ],
-        "paging": { "next": { "after": "91002", "link": "https://api.hubapi.com/crm/owners/2026-09?after=91002" } }
+        "paging": {
+          "next": { "after": "91002", "link": "https://api.hubapi.com/crm/owners/2026-09?after=91002" }
+        }
       }
     },
     "GET /account-info/2026-09/details": {
@@ -767,7 +923,8 @@
         "utcOffset": "+01:00",
         "utcOffsetMilliseconds": 3600000,
         "uiDomain": "app.example.test",
-        "dataHostingLocation": "eu1"
+        "dataHostingLocation": "eu1",
+        "createdAt": 1767607200000
       }
     },
     "GET /crm/owners/2026-09/91001": {
@@ -781,7 +938,8 @@
         "type": "PERSON",
         "createdAt": "2026-01-01T09:00:00.000Z",
         "updatedAt": "2026-01-01T09:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "userIdIncludingInactive": 92001
       }
     },
     "GET /crm/owners/2026-09/91002": {
@@ -795,7 +953,8 @@
         "type": "PERSON",
         "createdAt": "2026-01-01T09:00:00.000Z",
         "updatedAt": "2026-01-01T09:00:00.000Z",
-        "archived": false
+        "archived": false,
+        "userIdIncludingInactive": 92002
       }
     }
   }
