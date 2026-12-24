@@ -16,7 +16,7 @@
                in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
                marked. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts):
                a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
-               invented lines of that object removed (and, with the clients, the sample contacts of those clients). No line is deleted.
+               invented lines of that object removed (and, with the clients, the sample contacts of those clients). A copy deletes no line: only clearing the sample does (drop-sample.ts).
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.

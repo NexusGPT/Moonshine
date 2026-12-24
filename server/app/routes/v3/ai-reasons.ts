@@ -682,7 +682,8 @@ function reasonOf(d: Dropped) {
   return parts.length ? `${parts.join("; ")}.` : null;
 }
 
-/* ---- the cache: one task call per body per minute ---- */
+/* ---- the cache: one task call per body per minute. A sample answer is not kept: it costs nothing, and it would still be answered
+   after the sample agency is cleared ---- */
 const cache: Map<string, { at: number; answer: Raw }> = new Map();
 let clock: () => number = () => Date.now();
 /** Tests only: a fixed clock and an empty cache. */
@@ -821,7 +822,7 @@ export const routes = [
           answer = { available: true, texts: v.texts, added: v.added, reason: reasonOf(d), sample: got.sample };
         }
       }
-      keep(key, answer);
+      if (!answer.sample) keep(key, answer);
       return answer;
     }
   }

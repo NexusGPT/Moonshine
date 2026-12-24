@@ -106,7 +106,7 @@ for (const object of ["people", "clients", "needs"] as const)
     assert.equal(await count("app_state"), 0);
   });
 
-test("a sample written once is never written again, cleared or not", async () => {
+test("a sample whose records were emptied by hand is not written again while its mark is there", async () => {
   assert.ok((await seedSample(db)).wrote > 0);
   assert.deepEqual(await seedSample(db), REFUSED);
   await db.query("delete from app_state where key <> $1", [MARK]);

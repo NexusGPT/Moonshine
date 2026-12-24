@@ -46,6 +46,8 @@ function lived() {
   found["roster-1"] = { person: { name: "Ysolde Vantreck" } };
   d["ui.needpage"] = { fold: true, cal: { 0: "a", 1: "b", 2: "c", "uid:x": "d" } };
   d["x.ui"] = { open: 1, openKey: "x" };
+  d["x.spec"]._add = [{ id: "n1", name: "Own criterion" }];
+  d["x.model"].ids.push("n1");
   return { d, found: { "x.found.0": found } };
 }
 
@@ -83,10 +85,12 @@ test("what a person made stays, and still points at its own need once the sample
   assert.deepEqual(Object.keys(found["x.found.0"]), ["roster-1"]);
   assert.deepEqual(out["ui.needpage"].cal, { 0: "a", 1: "c", "uid:x": "d" });
   assert.deepEqual(out["x.ui"], { open: 0, openKey: "" });
+  assert.deepEqual(out["x.spec"], { _add: [{ id: "n1", name: "Own criterion" }] });
+  assert.deepEqual([out["x.model"].ids, out["x.model"].so, out["x.model"].w], [["n1"], [], {}]);
   assert.equal(holdsSample(out), false);
 });
 
-test("on Postgres: an untouched sample leaves no page document, a start never writes it again, a second clear changes nothing", {
+test("on Postgres, before the copy's tables are made: an untouched sample leaves no document, a second clear changes nothing, and it can be added again", {
   skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set"
 }, async () => {
   const name = `ms_scratch_clear_sample_t${process.pid}`;
@@ -100,10 +104,9 @@ test("on Postgres: an untouched sample leaves no page document, a start never wr
       });
     seed();
     assert.ok((await clearSample(db, "u-inv")).cleared > 5);
-    const { rows } = await db.query("select key, value from app_state where left(key, 1) <> '@' order by key");
-    for (const r of rows) assert.doesNotMatch(JSON.stringify(r), /sample-\d|Brivane|Ysolde/);
+    assert.deepEqual((await db.query("select key from app_state")).rows, []);
     assert.deepEqual(await clearSample(db, "u-inv"), { cleared: 0 });
-    assert.match(seed(), /wrote nothing/, "a start never writes the sample again");
+    assert.match(seed(), /wrote \d+ documents/);
   } finally {
     await db.close();
     await admin.query(`drop database if exists ${name}`);

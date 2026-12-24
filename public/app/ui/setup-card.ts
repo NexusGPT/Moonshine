@@ -127,7 +127,7 @@ const lookAround = () =>
 function clearing() {
   const off = doing ? "disabled" : "";
   const asks = sure
-    ? `<div class="setup-clear" role="group" aria-label="Clear the sample data"><p>This deletes the sample need, its ten people and their messages, sequence and tasks. What you made stays. It can’t be undone.</p><button class="btn sm" data-setup-keep ${off}>Keep it</button><button class="btn sm pri" data-setup-clear ${off}>Delete the sample</button></div>`
+    ? `<div class="setup-clear" role="group" aria-label="Clear the sample data"><p>This deletes the sample agency: its need, people, clients, messages and tasks. What you made stays. It can’t be undone.</p><button class="btn sm" data-setup-keep ${off}>Keep it</button><button class="btn sm pri" data-setup-clear ${off}>Delete the sample</button></div>`
     : `<div class="setup-clear"><p>The Data engineer need and its people are a sample to look around with.</p><button class="btn sm" data-setup-sure>Clear sample data</button></div>`;
   return failed === "clear-sample" ? `${asks}<p class="setup-failed" role="alert">${FAILED["clear-sample"]}</p>` : asks;
 }

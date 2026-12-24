@@ -13,9 +13,10 @@
    PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
           that part; skipped is what the next GET answers. Nothing undoes it but connecting the part.
    POST /api/v3/setup/sample        the administrator -> { ok, wrote }: the sample agency's records are added, all or none.
-          409 when the installation holds records of its own, or held the sample before; 422 with another CRM than the sample's.
-   POST /api/v3/setup/clear-sample  the administrator -> { ok, cleared }: the sample's own records are deleted
-          (usecases/setup/clear-sample.ts), nothing a person made. It cannot be undone. */
+          409 when the installation holds records of its own, or the sample; 422 with another CRM than the sample's.
+   POST /api/v3/setup/clear-sample  the administrator -> { ok, cleared }: the sample's own records are deleted, its lines in the
+          CRM copy too, and its services answer no more (usecases/setup/clear-sample.ts). Nothing a person made is. It cannot be
+          undone; the sample can be added again while the installation holds no record of its own. */
 
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -38,7 +39,7 @@ import { copyNow } from "./crm-sync.ts";
 
 export type AppDb = import("../../usecases/connections/connector-choice.ts").Db & {
   configured?: boolean;
-  transaction: <T>(fn: (tx: import("../../usecases/setup/clear-sample.ts").Tx) => Promise<T>) => Promise<T>;
+  transaction: import("../../db/database.ts").Database["transaction"];
 };
 export type Ctx = {
   db: AppDb;

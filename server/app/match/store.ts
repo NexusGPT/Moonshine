@@ -231,7 +231,7 @@ export async function indexFor(
   if (wait) return { ready: await mine.building };
   return { building: true };
 }
-/** Forget the kept index (tests). */
+/** Forget the kept index: the copy changed without a run (the sample was cleared), or a test. A build under way is not kept. */
 export const forgetIndex = () => {
   slot = null;
 };

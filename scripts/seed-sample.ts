@@ -16,7 +16,8 @@
    Once: the sample is written only while the database holds no record of its own and no mark "@server/sample-seeded"
    (server/app/usecases/setup/start.ts mayAddSample); then every document, that mark and the CRM copy's lines are written in one
    transaction. A page's draft or a tested service does not count and stays as it is. Any later run writes nothing, so records a
-   person made are never mixed with invented ones, and a sample a person has emptied comes not back.
+   person made are never mixed with invented ones, and a sample a person has emptied by hand comes not back. "Clear sample data" takes
+   the mark away with the rest (server/app/usecases/setup/clear-sample.ts): the sample can then be asked for again.
    A file of sample/state is { key, v, d } (a page document: the page reads the envelope { v, d }, public/app/ui/store.ts get) or
    { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.ts would read as one.

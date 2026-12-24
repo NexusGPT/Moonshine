@@ -1,20 +1,26 @@
-/* Clears the sample agency's own records from the screens' documents (what scripts/seed-sample.ts wrote): its need, that need's
-   searches, conversations, sequence and document, its ten people with their notes, and its tasks. Everything a person of
-   this installation made stays: their needs and what belongs to them, the people they found or added, their own tasks.
+/* Clears the sample agency (what scripts/seed-sample.ts wrote), so the installation goes on as if it had started empty. From the
+   screens' documents: its need, that need's criteria, searches, conversations, sequence and document, its ten people with their
+   notes, and its tasks. From the CRM copy: its lines in every table (crm-copy/drop-sample.ts). And its mark (start.ts): from the
+   next call on, the sample services refuse. Everything a person of this installation made stays: their needs and what belongs to
+   them, the people they found or added, their own tasks; and every line a real CRM brought.
 
    What is the sample's, and nothing else:
      a need      seed "sample" (the seed marks it)
      a person    id "sample-<n>" (a person a search finds has another id, the same invented name included)
+     a criterion one of the document "data", which only the sample writes; one a person added is kept elsewhere (x.spec, _add)
      a task      equal in title and line to a task of sample/state/x.tasks.json (a task has no id)
    A document names a need by its place in x.needs, so the places after a cleared need move up in every document that points at one.
    A document left with nothing is deleted: the pages then start as on an installation that never had a sample.
-   The seed's mark stays, so no start writes the sample again. The CRM copy's tables are not touched: the sample CRM's clients
-   leave when another CRM's first whole copy is done (crm-copy/contract-copy.ts).
-   One transaction, the rows locked: all of it or none. */
+   One transaction, the rows locked: all of it or none. What the server remembers of the copy is forgotten after it. */
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT } from "../../../settings/load.ts";
+import { dropSample } from "../../crm-copy/drop-sample.ts";
+import { forgetKept } from "../../crm-copy/read/kept.ts";
+import type { Database, Rows } from "../../db/database.ts";
+import { forgetIndex } from "../../match/store.ts";
+import { MARK } from "./start.ts";
 
 export type Fields = { [field: string]: unknown };
 export type Need = Fields & { seed?: unknown; added?: Array<{ id?: unknown }> };
@@ -35,7 +41,9 @@ export type Docs = {
   "x.tasks"?: Task[] | null;
   "x.inbox"?: ({ c: Record<string, Thread> } & Fields) | null;
   "x.sequences"?: Sequences | null;
-  data?: ({ people?: Array<{ id?: unknown } | null> } & Fields) | null;
+  "x.spec"?: Fields | null;
+  "x.model"?: ({ ids?: unknown[]; so?: unknown[]; w?: Fields } & Fields) | null;
+  data?: ({ people?: Array<{ id?: unknown } | null>; criteria?: Array<{ id?: unknown }> } & Fields) | null;
   "ui.person"?: Fields | null;
   "ui.needpage"?: ({ cal?: Fields } & Fields) | null;
   "x.ui"?: ({ open?: unknown } & Fields) | null;
@@ -44,12 +52,11 @@ export type Docs = {
 export type Found = Record<string, Fields>;
 /** A stored document, in its envelope (d) or bare. */
 export type Stored = Fields & { d?: Fields };
-export type Tx = {
-  query: (sql: string, values?: unknown[]) => Promise<{ rows: Array<{ key: string; value: Stored }> }>;
-};
 
 const SEEDED_BY = "seed-sample";
-const KEYS = ["data", "x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.person", "ui.needpage", "x.ui"];
+/** The documents the seed writes that may hold nothing of a person's: a row nobody changed since goes whole. */
+const SEEDED = ["ui.person", "x.model", "x.spec"];
+const KEYS = ["data", "x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage", "x.ui", ...SEEDED];
 export const samplePerson = (id: unknown) => /^(id:)?sample-\d+$/.test(String(id));
 const sampleNeed = (n: Need | null) => n?.seed === "sample";
 const filled = (o: object) => Object.keys(o).length > 0;
@@ -120,6 +127,19 @@ export function withoutSample(
       list = mine.map(s => ({ ...moved(s), people: enrolled[s.id]?.length ?? s.people }));
     out["x.sequences"] = list.length ? { ...S, list, enrolled, runs } : null;
   }
+  const criteria = new Set((docs.data?.criteria ?? []).map(c => c.id)),
+    own = (id: unknown) => !criteria.has(id);
+  if (docs["x.spec"]) {
+    const kept = only(docs["x.spec"], own);
+    out["x.spec"] = filled(kept) ? kept : null;
+  }
+  const model = docs["x.model"];
+  if (model) {
+    const ids = (model.ids ?? []).filter(own);
+    out["x.model"] = ids.length
+      ? { ...model, ids, so: (model.so ?? []).filter(own), w: only(model.w ?? {}, own) }
+      : null;
+  }
   if (docs.data) {
     const people = (docs.data.people ?? []).filter(p => !samplePerson(p?.id));
     /* the need, its criteria and the Home figures of this document are the sample's own */
@@ -167,9 +187,16 @@ export const holdsSample = (docs: Docs) =>
 const inner = (v: Stored) => (v && typeof v === "object" && v.d !== undefined ? v.d : v);
 
 /** Clears the sample; answers how many documents changed. */
-export const clearSample = (db: { transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> }, by: string) =>
-  db.transaction(async (tx: Tx) => {
-    const { rows } = await tx.query(
+export async function clearSample(db: Pick<Database, "transaction">, by: string): Promise<{ cleared: number }> {
+  const cleared = await db.transaction(async tx => {
+    /* the sample need's own document and its planted duplicate pair too: rows the seed wrote and nobody has changed since */
+    await tx.query(
+      `delete from app_state where key = $1
+         or (updated_by = $2 and (key = any($3::text[]) or left(key, 8) = 'needdoc.' or left(key, 20) = '@server/crm-doubles.'))`,
+      [MARK, SEEDED_BY, SEEDED]
+    );
+    await dropSample(tx);
+    const { rows }: Rows<{ key: string; value: Stored }> = await tx.query(
       `select key, value from app_state where key = any($1::text[]) or key ~ '^x\\.found\\.[0-9]+$' order by key for update`,
       [KEYS]
     );
@@ -177,7 +204,7 @@ export const clearSample = (db: { transaction: <T>(fn: (tx: Tx) => Promise<T>) =
     const split = (found: boolean) =>
       Object.fromEntries(rows.filter(r => r.key.startsWith("x.found.") === found).map(r => [r.key, inner(r.value)]));
     const docs = split(false);
-    if (!holdsSample(docs)) return { cleared: 0 };
+    if (!holdsSample(docs)) return 0;
     const out = withoutSample(docs, split(true), seededTasks()),
       next = { ...out.docs, ...out.found };
     for (const [key, d] of Object.entries(next)) {
@@ -192,10 +219,10 @@ export const clearSample = (db: { transaction: <T>(fn: (tx: Tx) => Promise<T>) =
         ]);
       }
     }
-    /* the sample need's own document and its planted duplicate pair: rows the seed wrote and nobody has changed since */
-    await tx.query(
-      "delete from app_state where updated_by = $1 and (left(key, 8) = 'needdoc.' or left(key, 20) = '@server/crm-doubles.')",
-      [SEEDED_BY]
-    );
-    return { cleared: Object.keys(next).length };
+    return Object.keys(next).length;
   });
+  /* no run of a copy tells these two that its lines changed */
+  forgetKept(db);
+  forgetIndex();
+  return { cleared };
+}

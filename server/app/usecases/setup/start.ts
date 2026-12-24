@@ -1,6 +1,6 @@
 /* What this installation was started with, and what it does without. The sample agency leaves a mark when it is written (seed-sample.ts writeSample, in the
-   same transaction); without the mark an installation holds the agency's own work, and no sample service may answer it
-   (server/connectors/gate.ts).
+   same transaction), which goes when the sample is cleared (clear-sample.ts); without the mark an installation holds the agency's
+   own work, and no sample service may answer it (server/connectors/gate.ts).
 
    The sample may still be added while the installation holds no record of its own. The records are judged themselves: a draft or
    the test of a service is kept in the same table and is no record.
@@ -15,10 +15,10 @@ import { z } from "zod";
 import type { Skippable } from "../../../../src/contracts/setup.ts";
 import type { Database, Queryable, Rows } from "../../db/database.ts";
 
-/** The key of the row that says the sample agency was written here. */
+/** The key of the row that says the sample agency was written here, and not cleared since. */
 export const MARK = "@server/sample-seeded";
 
-/** Whether the sample agency was written on this installation. A table that is not there yet: no. */
+/** Whether the sample agency is on this installation: written, and not cleared since. A table that is not there yet: no. */
 export async function sampleChosen(db: Pick<Database, "query">): Promise<boolean> {
   /* the connectors load before the database steps make the table: asked for first, so no failed query is logged */
   const there = await db.query("select to_regclass('app_state') as t");
@@ -39,7 +39,7 @@ const COPIED = [
 /** The connector the sample's own lines name. A line that names none was copied by an older copy: the installation's own. */
 const SAMPLE = "sample";
 
-/** Whether the sample may still be written: never written before, and nothing of the installation's own is there. A document
+/** Whether the sample may be written: it is not there (never written, or cleared since), and nothing of the installation's own is there. A document
     that is there but empty counts: the sample leaves every document it finds as it is, so its own would be missing. */
 export async function mayAddSample(db: Pick<Database, "query">): Promise<boolean> {
   const { rows: there } = await db.query<{ name: string }>(

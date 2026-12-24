@@ -1,4 +1,4 @@
-/* What an administrator changes from "Get set up" (setup.ts): a part skipped, the sample agency added; and that nobody else can.
+/* What an administrator changes from "Get set up" (setup.ts): a part skipped, the sample agency added and cleared; and that nobody else can.
    The router with a stand-in sign-in of two invented accounts, on a scratch database made from DATABASE_URL and dropped at the
    end. The settings are the repository's own (the sample CRM, no key) unless a test names others. Invented data only.
    Run: DATABASE_URL=... node --test server/app/routes/v3/setup-writes.test.ts */
@@ -105,7 +105,8 @@ async function call(method: string, p: string, { as, body }: { as?: string; body
 }
 const ADMIN = "inv-administrator";
 const SKIP = "/api/v3/setup/skip",
-  SAMPLE = "/api/v3/setup/sample";
+  SAMPLE = "/api/v3/setup/sample",
+  CLEAR = "/api/v3/setup/clear-sample";
 const read = async (as = ADMIN) => (await call("GET", "/api/v3/setup", { as })).body;
 /** every row the two addresses could write */
 async function rows() {
@@ -167,6 +168,32 @@ test("the sample agency added to an empty installation: its records are there at
   assert.deepEqual([now.sample, now.mayAddSample, now.steps.need], [true, false, false]);
   assert.deepEqual([now.steps.crm, now.copy], [false, null], "the sample's CRM is no connected CRM");
   assert.ok((await rows()).includes(MARK));
+});
+
+/** What the AI reads in one reason a recruiter gave: the sample's answer while the sample agency is there. */
+const reasons = async () => {
+  const need = { title: "Invented need", criteria: [{ id: "c1", name: "Claims", kind: "must", text: "", levels: [] }] };
+  const body = { need, reasons: [{ kind: "yes", good: ["c1"], weak: [], new: [], text: "led two claims" }] };
+  return (await call("POST", "/api/v3/ai-reasons", { as: ADMIN, body })).body;
+};
+test("the sample cleared: the next read finds an empty installation, its services refuse at once, and it is offered again", async t => {
+  t.mock.method(console, "log", () => {});
+  await call("PUT", SKIP, { as: ADMIN, body: { part: "ai-steps" } });
+  assert.equal((await call("POST", SAMPLE, { as: ADMIN })).status, 200);
+  const { crm } = await currentConnectors(loadSettings());
+  assert.ok((await crm.connector.listPeople({})).items.length > 0);
+  assert.equal((await reasons()).sample, true);
+  assert.equal((await call("POST", CLEAR, { as: "inv-recruiter" })).status, 403);
+  assert.ok((await rows()).includes(MARK));
+
+  const r = await call("POST", CLEAR, { as: ADMIN });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(await rows(), [SETUP_KEY], "what was skipped is theirs");
+  await assert.rejects(crm.connector.listPeople({}), { code: "not-connected" });
+  const asked = await reasons();
+  assert.deepEqual([asked.available, asked.sample], [false, false], "the answer to the same question was not kept");
+  const now = await read();
+  assert.deepEqual([now.sample, now.mayAddSample, now.steps.need, now.skipped], [false, true, false, ["ai-steps"]]);
 });
 
 const TOO_LATE = {

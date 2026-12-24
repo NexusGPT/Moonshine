@@ -1,8 +1,9 @@
 /* Whether the copy of a CRM was ever whole: what makes the CRM step of "Get set up" done for good. How the copy stands now is
    another question (copy-state.ts), and the judge of a run is that file's.
 
-   No run is ever deleted and one that ended "done" never changes, so a process judges each of them once: it remembers a whole
-   copy, or the last run it judged. With a copy a day there are hundreds, and Home asks each time it opens. */
+   A run that ended "done" never changes, and none of a real CRM is ever deleted, so a process judges each of them once: it
+   remembers a whole copy, or the last run it judged. With a copy a day there are hundreds, and Home asks each time it opens.
+   The runs of the sample go when the sample is cleared (drop-sample.ts): the sample is no connected CRM, so nobody asks for its. */
 
 import type { Queryable, Rows } from "../db/database.ts";
 import { BUILT_IN, copyStateOf, type Run } from "./copy-state.ts";
