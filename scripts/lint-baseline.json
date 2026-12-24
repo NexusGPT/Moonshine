@@ -201,7 +201,7 @@
     "public/app/ui/screen-searches-crit.ts": 5,
     "public/app/ui/screen-searches-prof.ts": 21,
     "public/app/ui/screen-searches-score.ts": 2,
-    "public/app/ui/screen-searches.ts": 202,
+    "public/app/ui/screen-searches.ts": 200,
     "public/app/ui/screen-sequences.test.ts": 1,
     "public/app/ui/screen-sequences.ts": 23,
     "public/app/ui/screen-table.ts": 34,

@@ -1,5 +1,6 @@
 /* What People and Clients say where their rows would be (public/app/ui/list-empty.ts): each reason a list is empty for, then a
-   copy started and followed over a list, with the real store. Invented data only.
+   copy started and followed over a list, with the real store. Then what a search says where its count and its run would be
+   (public/app/ui/screen-search-read.ts). Invented data only.
    Run: node --test public/app/ui/list-empty.test.ts */
 import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
@@ -8,7 +9,8 @@ import type { CopyState } from "../../../src/contracts/setup.ts";
 import { type EmptyGiven, emptyList, listCopy } from "./list-empty.ts";
 import type { PartState } from "./not-connected.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
-import { start as startStore, startAddresses } from "./store.ts";
+import { askedOf, endOfBox, missingLine } from "./screen-search-read.ts";
+import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
 
 const K = {
   esc: (s: unknown) => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
@@ -231,4 +233,53 @@ test("with no CRM, or a service that waits, the copy is not asked about; the til
   const h = await opened(t, { crm: "none" });
   await h.pass();
   assert.deepEqual([h.body(), h.tile(), h.asked.length], ["No CRM connectedConnect", "Not connected", 0]);
+});
+
+/* ---- a search ---- */
+const BOTH = "LinkedIn and CRM";
+/** The page with these parts in these states. */
+async function withParts(t: TestContext, states: { [kind: string]: "ready" | "waiting" | "none" }) {
+  if (!APPBOOT) await opened(t);
+  assert.ok(APPBOOT?.app);
+  APPBOOT.app.connectors = Object.fromEntries(
+    Object.entries(states).map(([kind, state]) => [kind, { name: "folio", label: "Folio", state }])
+  );
+}
+const PAID = { count: `<b class="num">12 people match.</b>`, question: "" };
+/** The end of the box: its words beside the buttons, then the buttons. */
+function end(sources: string, question = "") {
+  const el = drawn(endOfBox(K, sources, { ...PAID, question })),
+    buttons = [...el.querySelectorAll("button")].map(b => b.textContent);
+  for (const b of el.querySelectorAll("button")) b.remove();
+  return [el.textContent?.trim(), ...buttons];
+}
+
+test("a search is asked of the people search while it is ready, else of the CRM it names, else nowhere", async t => {
+  await withParts(t, { "crm": "ready", "people-search": "ready" });
+  assert.deepEqual([BOTH, "LinkedIn", "CRM"].map(askedOf), ["people", "people", "crm"]);
+  assert.deepEqual(
+    [BOTH, "LinkedIn", "CRM"].map(s => missingLine(K, s)),
+    ["", "", ""]
+  );
+  await withParts(t, { "crm": "ready", "people-search": "waiting" });
+  assert.deepEqual([BOTH, "LinkedIn", "CRM", ""].map(askedOf), ["crm", null, "crm", null]);
+  assert.match(missingLine(K, BOTH), /Folio is waiting for its key/);
+  await withParts(t, { "crm": "none", "people-search": "none" });
+  assert.deepEqual([BOTH, "LinkedIn", "CRM"].map(askedOf), [null, null, null]);
+  await withParts(t, { "crm": "none", "people-search": "ready" });
+  assert.deepEqual([BOTH, "CRM"].map(askedOf), ["people", null]);
+  assert.match(missingLine(K, "CRM"), /No CRM connected/);
+  await withParts(t, {});
+  assert.deepEqual([BOTH, "CRM"].map(askedOf), ["people", "crm"], "not known: as ever");
+});
+
+test("the box: Connect stands where the run was, a CRM alone runs without a count, and the people search is as ever", async t => {
+  await withParts(t, { "crm": "none", "people-search": "none" });
+  assert.deepEqual(end(BOTH), ["No people search connected", "Connect"]);
+  await withParts(t, { "crm": "ready", "people-search": "none" });
+  assert.deepEqual(end(BOTH, "<i>for 300 credits?</i>"), ["Ready to run", "Run the search"]);
+  assert.deepEqual(end("LinkedIn"), ["No people search connected", "Connect"], "the CRM was left out by hand");
+  await withParts(t, { "crm": "ready", "people-search": "ready" });
+  assert.deepEqual(end(BOTH), ["12 people match.", "Run the search"], "connected over the box: the run is back");
+  assert.deepEqual(end(BOTH, "<i>for 300 credits?</i>"), ["12 people match.for 300 credits?"]);
 });

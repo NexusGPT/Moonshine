@@ -24,6 +24,32 @@ import { APPBRAND } from "./words.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
 import { O01PSVEND } from "./screen-searches.ts";
+import type { RowKit } from "./connector-row.ts";
+import { nothingConnected, partState } from "./not-connected.ts";
+
+const closed = (kind: string) => (partState(kind)?.state ?? "ready") !== "ready";
+/** Where a search is asked now, from the sources it names ("LinkedIn and CRM", "CRM"): the people search, the CRM alone, or nowhere
+    (null). Both sources are the people search's while it is ready, as ever; without it, a search that names the CRM runs there. */
+export function askedOf(sources: string): "people" | "crm" | null {
+  if (sources !== "CRM" && !closed("people-search")) return "people";
+  return /\bCRM\b/.test(sources) && !closed("crm") ? "crm" : null;
+}
+/** What a search is missing, in one line with "Connect": the people search, or the CRM for a search of the CRM alone. "" when nothing is. */
+export const missingLine = (K: RowKit, sources: string) =>
+  nothingConnected(K, sources === "CRM" && !closed("people-search") ? "crm" : "people-search", "line");
+/**
+ * The end of the box: how many match, and the run. A search asked of the CRM alone is not counted and costs nothing; one that can be
+ * asked nowhere says what is missing, with "Connect" where the run was.
+ * @param paid of the people search: the count with "Take at most", and the question before a large run ("" when none is asked)
+ */
+export function endOfBox(K: RowKit, sources: string, paid: { count: string; question: string }) {
+  const to = askedOf(sources),
+    run = `<button class="btn pri o01s-go" data-s-go>${K.ic("play")}Run the search</button>`;
+  if (!to) return missingLine(K, sources);
+  return to === "people"
+    ? paid.count + (paid.question || run)
+    : `<span class="o01s-rn"><b>Ready to run</b></span>${run}`;
+}
 
 /** The most people one run reads. */
 export let O01RUNMAX: number;
@@ -118,6 +144,7 @@ export function start() {
       const bump = R._mxShown != null && R._mxShown !== mx ? " o01s-bump" : "";
       R._mxShown = mx;
       const menu = `<label class="o01s-max" data-tip="${rn ? "The most people this run reads: one credit a call of up to 50 people" : "The most people this run takes: each costs one credit"}">Take at most<input class="o01s-maxin num" data-s-max type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="7" value="${n(mx)}" aria-label="The most people this run takes">people</label>${R.maxOver ? `<span class="o01s-maxover" data-s-maxover role="status">A run takes at most ${n(O01RUNMAX)} people.</span>` : ""}`;
+      const sources = src.map(([l]) => l).join(" and ");
       const unk =
         !rn &&
         !!(
@@ -142,13 +169,16 @@ export function start() {
             : R.aiRead && R.aiRead.ok === false
               ? `<p class="muted o01s-rv" data-s-readvia="box">The AI reading was not available; the marks of the box were used.</p>`
               : "";
+      const question = !R.ask
+        ? ""
+        : `<span class="o01s-ask" data-s-ask role="alertdialog" aria-label="Confirm the run"><span>${unk ? `Run the search for up to ${n(mx)} people? The cost shows when the people search answers.` : rn ? `Read up to ${n(mx)} people for about ${n(cr + mx)} credits (${n(cr)} for the search and ${n(mx)} for their full records)?` : `Take ${n(take)} people for ${n(take)} credits?`}</span><button class="btn sm" data-s-cancel>Cancel</button><button class="btn pri sm" data-s-gook>${K.ic("play")}Run</button></span>`;
       /* long-text F3: a text over LONG_AT characters is drawn in the page's body size, folded to 4 lines with "Show all" and "Show less" */
       const tx = String(R.text || R.label || ""),
         lg = tx.trim().length > LONG_AT,
         op = lg && OPEN.has(tx);
       return `<div class="o01s-read" data-s-read><div class="o01s-sent${lg ? ` o01lt-sent${op ? " o01lt-open" : ""}` : ""}"><span data-s-sent>${E(tx)}</span>${lg ? `<button type="button" class="o01lt-more" data-lt-more aria-expanded="${op}">${op ? "Show less" : "Show all"}</button>` : ""}<button class="o01s-chg" data-s-edit data-tip="Change the sentence">${K.ic("pencil")}Change</button></div>
       ${O01SRL.rows(K, X, ps, { R: R.ui, bare: true })}${via}
-      <div class="o01s-run">${src.map(([l, i]) => `<span class="chip" data-tip="${E(l)}" aria-label="${E(l)}">${K.ic(i)}${E(l)}</span>`).join("")}<span class="sp"></span>${cnt}${menu}${R.ask ? `<span class="o01s-ask" data-s-ask role="alertdialog" aria-label="Confirm the run"><span>${unk ? `Run the search for up to ${n(mx)} people? The cost shows when the people search answers.` : rn ? `Read up to ${n(mx)} people for about ${n(cr + mx)} credits (${n(cr)} for the search and ${n(mx)} for their full records)?` : `Take ${n(take)} people for ${n(take)} credits?`}</span><button class="btn sm" data-s-cancel>Cancel</button><button class="btn pri sm" data-s-gook>${K.ic("play")}Run</button></span>` : `<button class="btn pri o01s-go" data-s-go>${K.ic("play")}Run the search</button>`}</div></div>`;
+      <div class="o01s-run">${src.map(([l, i]) => `<span class="chip" data-tip="${E(l)}" aria-label="${E(l)}">${K.ic(i)}${E(l)}</span>`).join("")}<span class="sp"></span>${endOfBox(K, sources, { count: cnt + menu, question })}</div></div>`;
     }
     /* the box's own waiting state, up to 40 seconds: the line scene of board 32 (writer-wait W4; writer-wait.ts), the grey bars when the module is absent */
     const wait = (K: App) =>

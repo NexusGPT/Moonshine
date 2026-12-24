@@ -96,6 +96,7 @@ import { O01FLOW } from "./flow.ts";
 import { O01NEED, O01NEEDPPL, O01NEEDSRCH } from "./screen-need.ts";
 import { O01PK } from "./place-pick.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
+import { askedOf } from "./screen-search-read.ts";
 import { O01LISTOUT, O01PDL, O01PSVEND, O01READ, O01SIM, O01SRGO } from "./screen-searches.ts";
 import { O01RUNMAX, O01SREAD } from "./screen-search-read.ts";
 import { O01INBOX } from "./screen-inbox.ts";
@@ -1242,6 +1243,11 @@ export function start() {
       <div class="o01sl-more">Nothing ticked: every candidate of the CRM.</div></div>`;
     };
     const srcShare = () => (M.src.has("LinkedIn") ? 0.925 : 0) + (M.src.has("CRM") ? 0.075 : 0);
+    const SOURCES = [
+      ["LinkedIn", "linkedin"],
+      ["CRM", "database"]
+    ];
+    const asked = () => askedOf([...M.src].join(" and "));
     const srcLabel = () => [...M.src].map(s => (s === "LinkedIn" ? APPSERVICE.search : s)).join(" and ") || "no source";
     function checks(K: App, X: Needs, file: boolean) {
       if (!file) return boxRow(K, X, M.q);
@@ -2386,15 +2392,10 @@ export function start() {
         ${field(K, g, tot)}
       </section>
       <aside><div class="o01lab">Where ${K.esc(APPBRAND.name)} searches</div>
-        ${[
-          ["LinkedIn", "linkedin"],
-          ["CRM", "database"]
-        ]
-          .map(
-            ([l, i]) =>
-              `<a class="o01by ${M.src.has(l) ? "on" : ""}" data-s-src="${l}" data-tip="${M.src.has(l) ? "Click to leave it out" : "Click to search it"}"><span>${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</span><i><u style="width:${M.src.has(l) && !X.real ? Math.max(6, Math.round((by[l] / tot) * 100)) : 0}%"></u></i><b class="num">${M.src.has(l) ? (X.real ? "on" : fmt(by[l])) : "off"}</b></a>`
-          )
-          .join("")}
+        ${SOURCES.map(
+          ([l, i]) =>
+            `<a class="o01by ${M.src.has(l) ? "on" : ""}" data-s-src="${l}" data-tip="${M.src.has(l) ? "Click to leave it out" : "Click to search it"}"><span>${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</span><i><u style="width:${M.src.has(l) && !X.real ? Math.max(6, Math.round((by[l] / tot) * 100)) : 0}%"></u></i><b class="num">${M.src.has(l) ? (X.real ? "on" : fmt(by[l])) : "off"}</b></a>`
+        ).join("")}
         <div class="o01prev">${K.ic("history")}Earlier searches always included</div>
         <div class="o01lab">Your search<span class="cntb">${X.groups.reduce((a, x) => a + n(x), 0)}</span></div>
         ${X.groups
@@ -2894,26 +2895,18 @@ export function start() {
                   K,
                   X,
                   M.read,
-                  [
-                    ["LinkedIn", "linkedin"],
-                    ["CRM", "database"]
-                  ].filter(([l]) => M.src.has(l))
+                  SOURCES.filter(([l]) => M.src.has(l))
                 )
               : ""
           }<div class="o01q"><div class="o01hl" data-s-hl aria-hidden="true">${mirror(K, file ? M.fq : M.q)}</div><textarea data-s-q rows="2" spellcheck="false" placeholder="${file ? "Add a sentence to narrow it" : "Describe who you are looking for: a job title, a place, years…"}">${K.esc(file ? M.fq : M.q)}</textarea></div>
             ${file && M.file ? fileRow(K) : ""}
             <div data-s-checks>${checks(K, X, file)}</div>
-            <div class="o01bx"><button class="btn icon sm" data-s-file data-tip="Add a file: a need, a job description or a profile">${K.ic("paperclip")}</button><input type="file" data-s-fpick hidden accept=".pdf,.doc,.docx,.txt,.md,text/plain"><span class="muted">Search in</span>${[
-              ["LinkedIn", "linkedin"],
-              ["CRM", "database"]
-            ]
-              .map(
-                ([l, i]) =>
-                  `<button class="chip o01src ${M.src.has(l) ? "on" : ""}" data-s-src="${l}">${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</button>`
-              )
-              .join(
-                ""
-              )}<button class="o01sl-av" data-s-av ${M.src.has("CRM") ? "" : "hidden"} data-tip="Availability in the CRM">${K.esc(avLabel(AV()))}${K.ic("chevron-down")}</button><span class="sp"></span>
+            <div class="o01bx"><button class="btn icon sm" data-s-file data-tip="Add a file: a need, a job description or a profile">${K.ic("paperclip")}</button><input type="file" data-s-fpick hidden accept=".pdf,.doc,.docx,.txt,.md,text/plain"><span class="muted">Search in</span>${SOURCES.map(
+              ([l, i]) =>
+                `<button class="chip o01src ${M.src.has(l) ? "on" : ""}" data-s-src="${l}">${K.ic(i)}${l === "CRM" ? "CRM" : APPSERVICE.searchHead}</button>`
+            ).join(
+              ""
+            )}<button class="o01sl-av" data-s-av ${M.src.has("CRM") ? "" : "hidden"} data-tip="Availability in the CRM">${K.esc(avLabel(AV()))}${K.ic("chevron-down")}</button><span class="sp"></span>
               <button class="btn pri" data-s-run ${(file ? M.fq || M.file : M.q || "")?.toString().trim() && !M.reading ? "" : "disabled"} data-go="o01-searches" data-arg="state=confirm">${runLabel(K)}</button></div><div class="o01prev" data-tip="People found by an earlier search of the firm are always in the results">${K.ic("history")}Earlier searches always included</div>${file ? "" : `<div data-s-mw>${menuHtml(K, X, M.q)}</div><div data-s-avw>${B.av ? avMenu(K) : ""}</div>`}${M.reading && O01SREAD ? O01SREAD.wait(K) : ""}</div>${
                 M.read && !file && O01SREAD
                   ? `<div data-s-critw>${critRow(K, X)}</div>${O01SREAD.people(K)}`
@@ -3891,7 +3884,7 @@ export function start() {
         const noPdl = () => !!AppStore.off || new URLSearchParams(location.search).get("nopdl") === "1";
         const askCount = () => {
           const R = M.read;
-          if (!R || (noPdl() && !window.__appPdlCountAsk) || !O01PDL) return;
+          if (!R || (noPdl() && !window.__appPdlCountAsk) || !O01PDL || asked() !== "people") return;
           const c = O01SREAD.critOf(X, R.fields),
             body = O01PDL.body(c, R.kg),
             sig = JSON.stringify(body.criteria);
@@ -3923,9 +3916,14 @@ export function start() {
                         line: [typeof j.line === "string" ? j.line : "", outLine(c)].filter(Boolean).join(" ")
                       }
                     : { sig };
-              if (document.querySelector("#view .scr.v-o01-search")) K.redraw();
+              if (!document.querySelector("#view .scr.v-o01-search")) return;
+              /* the focus stood where "Connect" was (not-connected.ts): the run took its place */
+              const connected = document.activeElement?.matches(".o01s-run [tabindex='-1'], .o01s-run[tabindex='-1']");
+              K.redraw();
+              if (connected) one(document, "[data-s-go]")?.focus();
             });
         };
+        if (M.read && !M.read.count) askCount(); /* a people search was connected over the box */
         /* a place or a language the people search's list does not hold is left out of the search (screen-searches.ts listOut): named under the count */
         const outLine = (c: import("../../../src/screen-types-search.ts").SearchCrit[]) => {
           const o = O01LISTOUT ? O01LISTOUT(c) : [];
@@ -4124,7 +4122,7 @@ export function start() {
               R.ask = false;
               return K.redraw();
             }
-            if (t.hasAttribute("data-s-go") && (R.max || 100) > 250 && !R.ask) {
+            if (t.hasAttribute("data-s-go") && (R.max || 100) > 250 && !R.ask && asked() === "people") {
               R.ask = true;
               K.redraw();
               return focusIn("[data-s-gook]");
@@ -4133,7 +4131,8 @@ export function start() {
               (t.hasAttribute("data-s-go") || t.hasAttribute("data-s-gook")) &&
               O01PSVEND &&
               O01PSVEND.st &&
-              O01PSVEND.st.fail
+              O01PSVEND.st.fail &&
+              asked() === "people"
             ) {
               R.ask = false;
               return O01PSVEND().then(v => {
@@ -4147,6 +4146,7 @@ export function start() {
               });
             } /* fix-batch S1c: the vendor is not known: ask again; still failing, the run does not start; answered, the box shows the cost and the next press runs */
             if (t.hasAttribute("data-s-go") || t.hasAttribute("data-s-gook")) {
+              if (!asked()) return;
               const at = addRead(K, X);
               M.read = null;
               if (O01SRGO) O01SRGO(at);

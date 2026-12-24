@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsOf } from "../../../scripts/lib/source-text.ts";
 import { storedRun, timeWords } from "./need-dates.ts";
+import { askedOf } from "./screen-search-read.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,7 @@ function page(X?, more?) {
     O01SRC: { groups: () => [] },
     storedRun,
     timeWords,
+    askedOf,
     ...more
   };
   const ctx = vm.createContext({

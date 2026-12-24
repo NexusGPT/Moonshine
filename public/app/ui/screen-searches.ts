@@ -137,7 +137,8 @@ import { O01SRL } from "./screen-searches-crit.ts";
 import { O01SRS } from "./screen-searches-score.ts";
 import { O01SRP } from "./screen-searches-prof.ts";
 import { O01SO } from "./screen-search-own.ts";
-import { O01RUNMAX, pressKey, tellStop } from "./screen-search-read.ts";
+import { lzApply, lzChanges } from "./search-loosen.ts";
+import { askedOf, missingLine, O01RUNMAX, pressKey, tellStop } from "./screen-search-read.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { dayNth, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
@@ -398,6 +399,13 @@ export function start() {
 
     /* ---------------- the searches ---------------- */
     let SS: Model | undefined;
+    /* where a search is asked depends on what is connected: the searches are read again after a part was */
+    document.addEventListener("app:connected", () => {
+      SS = undefined;
+    });
+    /** Nothing that this search names can be asked now: it does not run, whatever is pressed. */
+    const closed = (S: SearchRec) =>
+      S.src !== "Moonshine" && askedOf(S.src === "CRM" ? S.src : "the people search alone") === null;
     function model(K: App) {
       if (SS && SS.n === data(K).count(data(K).searches)) return SS;
       const X = data(K),
@@ -584,6 +592,13 @@ export function start() {
           s.src = it.src;
           s.ic = it.ic || s.ic;
         }
+        /* with no people search, one that names the CRM too is asked there; one that holds people of the people search keeps them */
+        const holds = it.run || it.pdlPeople?.length || (it.found && !it.blines);
+        if (RL && it.way !== "similar" && !holds && askedOf(s.src) === "crm") {
+          s.src = "CRM";
+          s.ic = "database";
+          s.cls = "b";
+        }
         s.archived = !!it.archived;
         if (it.fields) s.crit = critFrom(X, it.fields, s.crit);
         {
@@ -704,6 +719,8 @@ export function start() {
           s.foundAt = () => timeWords(storedRun(it) || "Not run yet");
           s.runs = RUNS(it.runs);
         }
+        const lines = RL && Array.isArray(it.blines) ? it.blines : [],
+          ofCrm = lines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || X.crm.toPerson(l));
         /* a CRM search in real mode: the people it listed, by their CRM id (kept with the people of Moonshine by X.crm.add or as lines) */
         if (RL && s.src === "CRM") {
           s.bq = it.bq != null ? it.bq : null;
@@ -713,8 +730,7 @@ export function start() {
           s.bpage = it.bpage || 0;
           if (O01SO)
             O01SO.load(s, it); /* own-match r1 (M7): the mode, the toggle, the ranks and reasons kept with the item */
-          const lines = Array.isArray(it.blines) ? it.blines : [];
-          s.people = lines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || X.crm.toPerson(l));
+          s.people = ofCrm;
           s.found = s.people.length;
           s.pool = s.btotal || s.found;
           s.isNew = () => false;
@@ -795,6 +811,12 @@ export function start() {
               }
             });
           }
+        }
+        /* asked of the CRM while there was no people search: its people stay beside those the people search finds */
+        if (s.src !== "CRM" && ofCrm.length) {
+          s.people = [...s.people, ...ofCrm.filter(p => !s.people.includes(p))];
+          s.found = s.people.length;
+          s.pool = Math.max(s.pool ?? 0, s.found);
         }
       });
       const L = RL ? XS : [A, B, E, ...XS];
@@ -1175,7 +1197,13 @@ export function start() {
     };
     /* the start: a renidly run that has ended (or a search opened) with short lines and no reads yet on this page; a paused round goes on */
     const rdAuto = (K: App, S: SearchRec, running: boolean) => {
-      if (!S || running || (S.runP && S.runP.status === "running" && !S.runP.done) || (noPDL() && !window.__appPdlAsk))
+      if (
+        !S ||
+        running ||
+        closed(S) ||
+        (S.runP && S.runP.status === "running" && !S.runP.done) ||
+        (noPDL() && !window.__appPdlAsk)
+      )
         return;
       const st = RD.get(S);
       if (st) {
@@ -2469,7 +2497,7 @@ export function start() {
     function askMore(K: App, i: number, runId: string | undefined) {
       const M = model(K),
         S = M.L[i];
-      if (!S) return;
+      if (!S || closed(S)) return;
       fetch("/api/v3/people-search/run", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -3457,7 +3485,10 @@ export function start() {
     /* own-match r1 (W): Best matches of the firm's own database (screen-search-own.ts) writes through this screen's put and redraw */
     if (O01SO)
       O01SO.hook({
-        put: (K: App, S: SearchRec, keys) => put(K, S, keys),
+        put: (K: App, S: SearchRec, keys) => {
+          if (keys.includes("blines")) endState(S, "done");
+          put(K, S, [...keys, "state"]);
+        },
         redraw: (K: App) => bredraw(K),
         words: (K: App, S: SearchRec) => crmRun(K, S, 1),
         clock: () => clock(),
@@ -3510,7 +3541,8 @@ export function start() {
       S.people = S.blines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || X.crm.toPerson(l));
       S.found = S.people.length;
       S.pool = S.btotal;
-      put(K, S, ["blines", "btotal", "bpage", "bq", "bkind", "last", "found"]);
+      endState(S, "done");
+      put(K, S, ["blines", "btotal", "bpage", "bq", "bkind", "last", "found", "state"]);
       S.people.forEach(p => {
         if (p && p.bo && p.bo.id && !p.bfull && !BREAD.has(p.bo.id)) {
           BREAD.add(p.bo.id);
@@ -3548,6 +3580,12 @@ export function start() {
             bpump();
           });
       }
+    }
+    /** Asks the CRM: its best matches for the need, or the words of the search. */
+    function askCRM(K: App, S: SearchRec) {
+      if (closed(S)) return;
+      if (O01SO && O01SO.best(K, S)) O01SO.run(K, S);
+      else crmRun(K, S, 1);
     }
     const crmBar = (K: App, S: SearchRec) =>
       R.bErr
@@ -4931,6 +4969,7 @@ export function start() {
     /* search-all: before the click, what the run will take, from the smallest request the vendor allows (POST people-search/count, size 1; it
      costs one credit when anything matches). Asked once per set of criteria, on a page with the paid search (or a check's hook). */
     function countLine(K: App, S: SearchRec) {
+      if (closed(S)) return missingLine(K, S.src);
       const sig = JSON.stringify(pdlBody(S).criteria),
         c = S.count && S.count.sig === sig ? S.count : null,
         n = (v: unknown) => Number(v || 0).toLocaleString("en-US");
@@ -4974,6 +5013,11 @@ export function start() {
       if (!c) return "";
       return `<span class="o01sr-cn" data-c-count2>${c.total ? (c.total > 100 ? `${n(c.total)} people match. A run takes the first 100: 100 credits.` : `${n(c.total)} people match. A run takes all of them: ${n(c.total)} credits.`) : "Nobody matches these criteria."}${c.line ? `<small data-run-place>${K.esc(c.line)}</small>` : ""}</span>`;
     }
+    /* a run that has to wait is described by the line that says what is missing */
+    const blocked = (S: SearchRec) =>
+      closed(S)
+        ? `disabled aria-describedby="nc-line-${S.src === "CRM" && askedOf("") ? "crm" : "people-search"}"`
+        : "";
     function confirmView(K: App, X: Needs, M: Model, S: SearchRec) {
       const MD = X.model,
         ok = X.critOK(),
@@ -4998,7 +5042,7 @@ export function start() {
             ? countLine(K, S)
             : `<span class="o01sr-cn" data-c-count>${app || M.real ? "" : `<span class="o01sr-smp">sample</span>`}<b class="num">${n}</b> ${app ? `of ${K.P.length} people in ${K.esc(APPBRAND.name)} match` : "people match"}</span>`
       }
-      <button class="btn pri" data-c-run>${K.ic("play")}Confirm and search</button></section>`;
+      <button class="btn pri" data-c-run ${blocked(S)}>${K.ic("play")}Confirm and search</button></section>`;
       const cg2 = (g: SearchCrit) =>
         `<span class="o01sr-cg"><em>${K.ic(g.ic)}${K.esc(g.l)}</em>${whenLabel(K, S, g.id)}${g.inc.map(v => `<b>${K.esc(v)}${aiTag(S, g.id, v)}<button class="o01sr-cx2" data-c-del="${K.esc(g.id)}" data-v="${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></b>`).join("")}${g.exc.map(v => `<b class="x" data-tip="Left out">${K.ic("ban")}${K.esc(v)}<button class="o01sr-cx2" data-c-del="${K.esc(g.id)}" data-v="${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></b>`).join("")}${empChip(K, S, g.id, true)}${aiChips(K, S, g.id)}${g.id === "titles" ? aiResearch(K, S) : ""}${aiShare(K, S, g.id)}</span>`;
       const cbar = `<section class="card o01sr-cb o01sr-cf" data-c-crit><span class="o01sr-cbl">${K.ic("list-checks")}Search criteria<span class="cntb">${S.crit.length}</span></span><div class="o01sr-cgs">${S.crit.map(cg2).join("")}${aiOnly(K, X, S, S.crit)}${aiResearchGroup(K, S, S.crit)}${
@@ -5197,7 +5241,7 @@ export function start() {
       <span class="sp"></span>${stPill(K, S, R.sel)}
       ${S.at != null ? `<button class="btn icon" data-sr-ren data-tip="Rename">${K.ic("pencil")}</button><button class="btn icon" data-sr-dup data-tip="Duplicate">${K.ic("copy")}</button><button class="btn icon" data-sr-arch data-tip="Archive">${K.ic("archive")}</button>` : ""}
       ${S.draft ? `<button class="btn" disabled data-tip="Save to the need: possible once it finds people">${K.ic("bookmark")}<span class="lbl">Save to the need</span></button>` : `<button class="btn" data-sr-sched="${R.sel}">${K.ic("calendar-clock")}<span class="lbl">Schedule</span></button>${S.f.rep === "once" ? "" : `<button class="btn icon" data-sr-pause="${R.sel}" data-tip="${S.paused ? "Resume" : "Pause"}">${K.ic(S.paused ? "rotate-cw" : "pause")}</button>`}`}
-      ${running ? `<button class="btn" data-sr-stop>${K.ic("square")}Stop</button>` : S.o01skGo ? `<button class="btn" data-run-stop data-o01sk-going>${K.ic("square")}Stop</button>` : `<button class="btn pri" data-sr-runnow="${R.sel}">${K.ic("play")}Run now</button>`}</section>`;
+      ${running ? `<button class="btn" data-sr-stop>${K.ic("square")}Stop</button>` : S.o01skGo ? `<button class="btn" data-run-stop data-o01sk-going>${K.ic("square")}Stop</button>` : `<button class="btn pri" data-sr-runnow="${R.sel}" ${blocked(S)}>${K.ic("play")}Run now</button>`}</section>`;
       /* the criteria: one line at rest, rows in place when opened; the notes of the old block only when opened */
       const S2 = crit === S.crit ? S : { ...S, crit },
         nSug = aiUns(S).length;
@@ -5226,7 +5270,8 @@ export function start() {
         : O01SRL.line(K, X, S2, { nSug });
       const notScored = !X.critOK() && rows.length > 0,
         later = !!(MY().later || {})[S.at != null ? "s" + S.at : S.k];
-      const dock = !!sel || !!R.critPan;
+      const dock = !!sel || !!R.critPan,
+        missing = S.src === "Moonshine" ? "" : missingLine(K, S.src);
       let body;
       if (S.k === "e" && !S.people.length) {
         const tot = (S.loosen || []).filter((_, i) => R.loosen.has(i)).reduce((a, l) => a + l[5], 0),
@@ -5241,7 +5286,7 @@ export function start() {
         rdAuto(K, S, running); /* renidly-full F1 */
         const nw = rows.filter(S.isNew).length,
           nIn = all0.filter(p => !isOut(K, p)).length;
-        const meta = `${S.runLine && !runLine(K, S) ? `<span class="o01sr-place" data-run-place>${K.ic("info")}${K.esc(S.runLine)}</span>` : ""}${wdOn ? wdTotals(K, M, S) : running ? "" : `${missOf(S) ? `${S.mine || missOf(S)?.t === "none" || missOf(S)?.t === "zero" ? "" : `<span class="o01sr-smp">sample</span>`}${above(S) ? "" : missLine(K, S)}` : S.pdl ? `<span class="o01sr-pdl" data-pdl data-tip="${rnOf(S) ? "Live profiles, read by the server from " + RNFULL : `Live profiles, read by the server from ${APPSERVICE.search}`}">${K.ic("database")}${S.pdl.n} real profiles from the paid people search</span>` : S.src === "Moonshine" ? `<span>${K.ic("users")}${rows.length} of ${K.P.length} people in ${K.esc(APPBRAND.name)} match</span>` : M.real && S.src === "CRM" ? (X.crm.available ? `<span data-crm-state>${K.ic("database")}CRM, ${S.btotal || 0} found${S.bq ? ` for "${K.esc(S.bq)}"` : ""}</span>` : `<span data-crm-state>${K.ic("database")}The CRM did not answer${X.crm.reason ? ": " + K.esc(X.crm.reason) : ""}</span>`) : M.real ? `<span>Needs a connected ${S.src === "CRM" ? "CRM" : APPSERVICE.searchName} account</span>` : `<span class="o01sr-smp">sample</span><span>Needs a connected ${S.src === "CRM" ? "CRM" : APPSERVICE.searchName} account</span>`}${missOf(S) ? "" : `<span>${all0.length} of ${Math.max(S.pool || 0, all0.length)} evaluated</span>`}${nw ? `<span class="o01sr-nd"><i class="o01new"></i>${nw} new</span>` : ""}${S.hidden ? `<span data-tip="Contacted in the last 90 days">${K.ic("shield")}${S.hidden} left out by the rules of contact</span>` : ""}`}`;
+        const meta = `${S.runLine && !runLine(K, S) ? `<span class="o01sr-place" data-run-place>${K.ic("info")}${K.esc(S.runLine)}</span>` : ""}${wdOn ? wdTotals(K, M, S) : running ? "" : `${missOf(S) ? `${S.mine || missOf(S)?.t === "none" || missOf(S)?.t === "zero" ? "" : `<span class="o01sr-smp">sample</span>`}${above(S) ? "" : missLine(K, S)}` : S.pdl ? `<span class="o01sr-pdl" data-pdl data-tip="${rnOf(S) ? "Live profiles, read by the server from " + RNFULL : `Live profiles, read by the server from ${APPSERVICE.search}`}">${K.ic("database")}${S.pdl.n} real profiles from the paid people search</span>` : S.src === "Moonshine" ? `<span>${K.ic("users")}${rows.length} of ${K.P.length} people in ${K.esc(APPBRAND.name)} match</span>` : M.real && S.src === "CRM" ? (X.crm.available || O01SO?.best(K, S) ? `<span data-crm-state>${K.ic("database")}CRM, ${S.btotal || 0} found${S.bq ? ` for "${K.esc(S.bq)}"` : ""}</span>` : `<span data-crm-state>${K.ic("database")}The CRM did not answer${X.crm.reason ? ": " + K.esc(X.crm.reason) : ""}</span>`) : M.real ? "" : `<span class="o01sr-smp">sample</span><span>Needs a connected ${S.src === "CRM" ? "CRM" : APPSERVICE.searchName} account</span>`}${missOf(S) ? "" : `<span>${all0.length} of ${Math.max(S.pool || 0, all0.length)} evaluated</span>`}${nw ? `<span class="o01sr-nd"><i class="o01new"></i>${nw} new</span>` : ""}${S.hidden ? `<span data-tip="Contacted in the last 90 days">${K.ic("shield")}${S.hidden} left out by the rules of contact</span>` : ""}`}`;
         body = `<section class="card o01ptw big o01sr-res"><div class="mh"><h3>People</h3>${running ? `<span class="cntb o01sr-rdc"><b data-sr-count>${run.read}</b> of ${run.tot} read</span>` : `<span class="cntb" data-sr-count>${rows.filter(p => !isOut(K, p)).length}</span>`}
           ${running ? `<span class="o01sr-prog" data-tip="Reading the new profiles"><i style="width:${Math.round((run.read / run.tot) * 100)}%"></i></span>` : `<span class="o01sr-fl2" data-sr-filters>${nmChip(K, outTab(K, O01SRC.bar(K, R0, FL.n), nOut), nNm)}</span>`}${runLine(K, S)}
           ${R.chg === 1 && S.k === "a" ? `<span class="chip sm o01sr-chc">${K.ic("sparkles")}Changed by the chat<button data-sr-undo data-tip="Undo">${K.ic("undo-2")}</button></span>` : ""}<span class="sp"></span>
@@ -5256,8 +5301,8 @@ export function start() {
                 )}<button class="btn icon sm" data-sr-untick data-tip="Clear the selection">${K.ic("x")}</button></span>`
               : `<label class="o01in o01pf">${K.ic("search")}<input data-sr-find placeholder="Find a person" value="${K.esc(R.find)}"></label><span class="o01sr-cmw"><span class="muted o01sr-cout" data-sr-colsout hidden></span><button class="btn sm" data-sr-cols aria-expanded="${!!R.colsOpen}">${K.ic("columns-3")}Columns</button>${R.colsOpen ? colsMenu() : ""}</span><button class="btn sm" data-sr-export>${K.ic("download")}Export</button>`
           }</div>
-        ${M.real && S.src === "CRM" ? (O01SO && O01SO.best(K, S) ? O01SO.bar(K, S) : crmBar(K, S)) : ""}${stripOf(K, X, S, running)}${notScored && !later && !running && !R.critPan ? O01SRS.bar(K, nIn) : ""}${running ? `<div class="o01sr-steps"><span class="ok">${K.ic("circle-check")}<b>Search ${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</b><small>${rows.length} ${rows.length === 1 ? "person" : "people"} found</small></span><i></i><span class="on"><i class="o01sr-spin"></i><b>Read the new profiles</b><small>${run.read} of ${run.tot}</small></span><i></i><span>${K.ic("circle-dashed")}<b>Score on ${X.model.crit.length} criteria</b><small>Then mark the new people</small></span></div>` : ""}
-        ${notUsed(K, S)}${zeroLine(K, S)}${table(K, X, M, S, shown, sel, skel, dock)}
+        ${missing && `<div class="o01sr-berr">${missing}</div>`}${M.real && S.src === "CRM" ? (O01SO && O01SO.best(K, S) ? O01SO.bar(K, S) : crmBar(K, S)) : ""}${stripOf(K, X, S, running)}${notScored && !later && !running && !R.critPan ? O01SRS.bar(K, nIn) : ""}${running ? `<div class="o01sr-steps"><span class="ok">${K.ic("circle-check")}<b>Search ${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</b><small>${rows.length} ${rows.length === 1 ? "person" : "people"} found</small></span><i></i><span class="on"><i class="o01sr-spin"></i><b>Read the new profiles</b><small>${run.read} of ${run.tot}</small></span><i></i><span>${K.ic("circle-dashed")}<b>Score on ${X.model.crit.length} criteria</b><small>Then mark the new people</small></span></div>` : ""}
+        ${X.scoreLine(rows)}${notUsed(K, S)}${zeroLine(K, S)}${table(K, X, M, S, shown, sel, skel, dock)}
         <div class="o01sr-foot"><span class="o01sr-meta">${meta}</span><span class="sp"></span>${moreLine(K, S, running)}<span class="muted" data-sr-lines>${rows.length === all0.length ? `Lines 1 to ${all0.length} of ${all0.length}` : `Lines 1 to ${rows.length} of ${all0.length}`}</span></div></section>`;
       }
       if (!sel) R.pvLast = null; /* the panel shut: the next person opened fades in and starts at the top */
@@ -5328,65 +5373,10 @@ export function start() {
       const e = q1(root, ".o01sr-crl:not(.open) .o01sr-crl-e");
       if (e) e.textContent = hid.length ? `Edit, ${hid.length} more` : "Edit";
     }
-    /* ---------------- what to loosen, for a search whose run found nobody ----------------
-     The changes come from the search's own criteria: a place widened to its country, a required skill made an assessment criterion,
-     the minimum years lowered, a language left out, a job title, keyword, industry or company left out. Each is counted alone by the
-     people search's count (POST people-search/count: a number only, nothing spent). The 4 that bring most are shown; the one that
-     brings most is ticked, then the one that brings most beside it; the total is the count of the search with the ticked changes. */
-    const LZ_SAY: { [id: string]: string } = {
-      titles: "Any job title",
-      key: "No keyword",
-      ind: "Any industry",
-      comp: "Any company",
-      lang: "Any language"
-    };
-    function lzChanges(X: Needs, S: SearchRec) {
-      const out: LzChange[] = [];
-      const G = (id: string): Partial<SearchField> & { l: string; ic: string } =>
-        X.groups.find(g => g.id === id) || { l: id, ic: "list-checks" };
-      const txt = (a: unknown[]) => a.map(str).filter(Boolean).join(", ");
-      S.crit.forEach(c => {
-        if (!c || !c.id || c.id === "rules" || !(c.inc || []).length) return;
-        const g = G(c.id),
-          base = { id: c.id, ic: g.ic, l: g.l, from: txt(c.inc) };
-        if (c.id === "loc") {
-          const to = [...new Set(c.inc.map(v => str(String(v).split(",").pop())).filter(Boolean))];
-          if (to.join("|").toLowerCase() !== c.inc.map(str).join("|").toLowerCase())
-            out.push({ ...base, to: txt(to), inc: to });
-        } else if (c.id === "skills")
-          out.push({
-            ...base,
-            from: base.from + ", required",
-            to: base.from + ", as an assessment criterion",
-            inc: null
-          });
-        else if (c.id === "years") {
-          const lo =
-            Array.isArray(c.range) && Number.isFinite(Number(c.range[0]))
-              ? Number(c.range[0])
-              : Number((String(c.inc[0]).match(/\d+/) || [])[0]);
-          if (!(lo > 0)) return;
-          const n = Math.max(0, Math.floor((lo * 2) / 3)),
-            hi = Array.isArray(c.range) && c.range[1] != null ? +c.range[1] : null;
-          out.push({
-            ...base,
-            to: hi != null && hi < (g.max || 30) ? `${n} to ${hi} years` : `${n} years or more`,
-            inc: [hi != null && hi < (g.max || 30) ? `${n} to ${hi} years` : `${n} years or more`],
-            range: [n, hi]
-          });
-        } else if (c.id === "lang" && c.inc.length > 1)
-          out.push({ ...base, to: txt(c.inc.slice(0, -1)), inc: c.inc.slice(0, -1) });
-        else if (LZ_SAY[c.id]) out.push({ ...base, to: LZ_SAY[c.id], inc: null });
-      });
-      return out;
-    }
-    const lzApply = (crit: SearchCrit[], chs: LzChange[]): SearchCrit[] =>
-      chs.reduce((cr, ch) => {
-        const inc = ch.inc;
-        return inc == null
-          ? cr.filter(c => c.id !== ch.id)
-          : cr.map(c => (c.id === ch.id ? { ...c, inc: [...inc], ...(ch.range ? { range: [...ch.range] } : {}) } : c));
-      }, crit);
+    /* ---------------- what to loosen, for a search whose run found nobody (search-loosen.ts) ----------------
+     Each change is counted alone by the people search's count (POST people-search/count: a number only, nothing spent). The 4 that
+     bring most are shown; the one that brings most is ticked, then the one that brings most beside it; the total is the count of the
+     search with the ticked changes. */
     /* the free count of the search with these changes: a number, or null when the people search gives none */
     const lzCount = (S: SearchRec, chs: LzChange[]) =>
       fetch("/api/v3/people-search/count", {
@@ -5400,7 +5390,14 @@ export function start() {
         )
         .catch(() => null);
     const lzEmpty = (S: SearchRec, running: boolean) =>
-      S && S.k !== "e" && S.mine && !running && !(S.people || []).length && !!S.pdlMiss && S.pdlMiss.t === "none";
+      S &&
+      S.k !== "e" &&
+      S.mine &&
+      !running &&
+      !closed(S) &&
+      !(S.people || []).length &&
+      !!S.pdlMiss &&
+      S.pdlMiss.t === "none";
     const lzRedraw = (K: App) => {
       if (document.querySelector("#view .scr.v-o01-searches")) again(K);
     };
@@ -5492,6 +5489,10 @@ export function start() {
       const M = model(K),
         S = M.L[i];
       stopTimer();
+      if (closed(S)) {
+        R.run = null;
+        return;
+      } /* askPDL asks for a run that was started here only */
       R.run = { s: i, read: read || 0, tot: S.k === "e" ? 7 : Math.max(1, S.people.length) };
       if (S.k === "e") {
         S.people = M.top.slice(0, R.run.tot);
@@ -5668,7 +5669,7 @@ export function start() {
             R.conf = false;
             const S = M.L[R.sel];
             if (S.src === "Moonshine") runApp(K, S);
-            else if (M.real && S.src === "CRM") O01SO && O01SO.best(K, S) ? O01SO.run(K, S) : crmRun(K, S, 1);
+            else if (M.real && S.src === "CRM") askCRM(K, S);
             else if (!(S.o01skGo || (R.run && R.run.s === R.sel))) {
               startRun(K, R.sel, 0);
               askPDL(K, R.sel);
@@ -6396,7 +6397,7 @@ export function start() {
                 range: c && c.range ? [...c.range] : null
               };
             });
-            R.fd = { src: S.src, f };
+            R.fd = { src: itemOf(K, S)?.src || S.src, f };
             return again(K);
           }
           if (d.srFsrc) {
@@ -6451,8 +6452,6 @@ export function start() {
             const cp = {
               ...JSON.parse(JSON.stringify(it)),
               name: S.name + " (copy)",
-              src: S.src,
-              ic: S.ic,
               sched: S.sched,
               f: JSON.parse(JSON.stringify(S.f)),
               fields: fieldsOf(X, S.crit),
@@ -6542,7 +6541,7 @@ export function start() {
               S = M.L[i];
             if (S && (S.o01skGo || (R.run && R.run.s === i)))
               return; /* search-keep K6: this search is starting or running: one click, one run */
-            if (!okOf(K, S)) {
+            if (!okOf(K, S) || closed(S)) {
               stopTimer();
               R.run = null;
               R.sel = i;
@@ -6553,7 +6552,7 @@ export function start() {
               R.sel = i;
               R.conf = false;
               R.person = null;
-              O01SO && O01SO.best(K, S) ? O01SO.run(K, S) : crmRun(K, S, 1);
+              askCRM(K, S);
               return K.redraw();
             }
             if (S.src === "Moonshine") {
