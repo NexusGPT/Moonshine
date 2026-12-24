@@ -329,12 +329,12 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
       .toBe(open);
     for (const name of closedNames) await expect(view(page), msg).not.toContainText(name);
     await page.goto(`/app/ui/index.html?view=o01-client&client=${encodeURIComponent(CLIENT)}&tab=needs`);
-    const past = page.locator('#view [data-o01cl2t-card="past"]');
+    const past = page.locator('#view [data-cl-needs="past"]');
     for (const name of closedNames) {
-      await expect(past.locator(`.o01cl2t-need[data-o01cl2t-need="${name}"]`), msg).toHaveCount(1);
-      await expect(page.locator(`#view [data-o01cl2t-card="open"] [data-o01cl2t-need="${name}"]`), msg).toHaveCount(0);
+      await expect(past.locator(`[data-cl-need="${name}"]`), msg).toHaveCount(1);
+      await expect(page.locator(`#view [data-cl-needs="open"] [data-cl-need="${name}"]`), msg).toHaveCount(0);
     }
-    await expect(past.locator(".o01cl2t-need").first().locator(".pill"), msg).toContainText("Filled by us");
+    await expect(past.locator("[data-cl-need]").first(), msg).toContainText("Filled by us");
     /* a need of another team's member is under All teams only; one nobody owns is the team's to take */
     await plantNeeds({});
     await plant.sql(

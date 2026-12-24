@@ -46,15 +46,18 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
   });
   const badge = page.locator("#app-store-badge");
   const rows = page.locator("#view [data-s-th]");
-  const talks = page.locator("#view [data-o01cl2t-thread]");
+  const talks = page.locator("#view [data-cl-talk]");
   const open = async (query: string) => {
     await page.goto(`${HOME}?${query}`);
     await expect(page.locator("#view .scr"), `J32: expected: the page of ${query} draws`).toBeVisible();
   };
   const openClient = async () => {
     await open(`view=o01-client&client=${encodeURIComponent(CLIENT)}`);
-    await page.locator('.o01cl2-menu [data-cl2-tab="conversations"]').click();
-    await expect(page.locator(".o01cl2-panel.on"), "J32: expected: the tab Conversations opens").toBeVisible();
+    await page.locator('[role=tab][data-cl2-tab="conversations"]').click();
+    await expect(
+      page.locator('[data-cl2-panel="conversations"]'),
+      "J32: expected: the tab Conversations opens"
+    ).toBeVisible();
   };
   const openNotes = async (place: number) => {
     await open(`view=o01-person&p=${place}`);
@@ -89,7 +92,7 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
     await expect(badge, msg).toHaveText(APP_LINE);
     await expect(rows, msg).toHaveCount(1);
     await page.unroute(start);
-    // the Clients list is told of more clients, and the page that holds them does not answer: its foot says so
+    // the Clients list is told of more clients, and the page that holds them does not answer: the head says so
     const clients = "**/api/v3/copy/clients";
     await page.route(clients, async r => {
       if (r.request().postDataJSON()?.offset)
@@ -99,8 +102,8 @@ test("J32: What was stored stays with its person", async ({ page, app }: Fixture
       return r.fulfill({ response: res, json: { ...answer, total: answer.clients.length + 400 } });
     });
     await open("view=o01-clients");
-    await expect(page.locator("[data-cls-ft]"), msg).toContainText(
-      /^\d+ clients?.* · some clients could not be read; reload to try again$/
+    await expect(page.locator("#view .cls .ms-head"), msg).toContainText(
+      /some clients could not be read; reload to try again/i
     );
     await page.unroute(clients);
     // no start read at all

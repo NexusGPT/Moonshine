@@ -3668,3 +3668,12 @@ label.o01ck:focus-within {
 /* home on a phone: greeting, filter chips, figures 2 by 2, Tasks, Recent needs, the funnel as a list, people selected per week */
 
 /* the list of needs on a phone: Open | Closed, the three scopes and the search, one under the other; cards only; the CRM requests as rows */
+
+/* a client's name opens its page, the title of the group the list of all clients (shell.ts); the arrow still folds */
+:is(.o01cl-c .nm, .o01cl-h b) {
+  cursor: pointer;
+}
+:is(.o01cl-c .nm, .o01cl-h b):hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

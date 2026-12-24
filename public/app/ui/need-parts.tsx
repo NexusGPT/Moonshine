@@ -7,9 +7,15 @@ import { O01LOGO } from "./data.ts";
 import { O01FLOW, type FlowLayer, type FlowOptions } from "./flow.ts";
 import { O01NEED, O01NEEDCLOSE } from "./screen-need.ts";
 
-export const Logo = ({ K, n, size }: { K: App; n: Pick<Need, "client" | "domain" | "tone">; size: string }) => (
-  <Html html={O01LOGO(K, n, size)} />
-);
+export const Logo = ({
+  K,
+  n,
+  size
+}: {
+  K: App;
+  n: Pick<Need, "client" | "domain" | "tone" | "clientId">;
+  size: string;
+}) => <Html html={O01LOGO(K, n, size)} />;
 
 export function NeedState({ n }: { n: Need }) {
   const closed = O01NEEDCLOSE.said(n);

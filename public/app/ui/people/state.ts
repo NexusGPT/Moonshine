@@ -29,13 +29,13 @@ import type { CopyRecord, Row, Sheet } from "./types.ts";
 
 /** the record of the CRM of the open person: null for a person only the app holds */
 export const beside: { id: string; record: CopyRecord | null } = { id: "", record: null };
-export function readRecord(id: string) {
+export function readRecord(id: string, redraw = again) {
   if (beside.id === id) return;
   Object.assign(beside, { id, record: { loading: true, id } });
   O01COPY.person(id).then((r: (CopyRecord & { available?: boolean; reason?: string }) | null) => {
     if (beside.id !== id) return;
     beside.record = r && r.available !== false ? r : { fail: r?.reason || "The copy did not answer", id };
-    again();
+    redraw();
   });
 }
 /** opens the person of a line beside the table; the same line again closes them */
@@ -77,15 +77,6 @@ export function openSheet(sheet: Sheet | null) {
       again();
     });
   again();
-}
-
-/** another screen asked for a person of the CRM; the next drawing opens them */
-let asked = "";
-export function openPerson(id: string) {
-  if (!id.includes(":") || /[?&]copy=0(&|$)/.test(location.search)) return false;
-  asked = id;
-  APP.go("o01-people");
-  return true;
 }
 
 function make(copy: boolean) {
@@ -165,12 +156,6 @@ export function sampleState() {
 export function enter(K: App, st: string) {
   decide(turn);
   if (st !== Q.last) setState(K, st);
-  if (asked && mode.copy) {
-    const id = asked;
-    asked = "";
-    Q.open = id;
-    readRecord(id);
-  }
 }
 /** the page comes on screen: what other pages changed since is read again */
 export function arrive(K: App) {

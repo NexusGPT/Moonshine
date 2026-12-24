@@ -49,8 +49,6 @@ import * as clarify from "./clarify.ts";
 import * as screenNewneed from "./screen-newneed.ts";
 import * as screenPeople from "./screen-people.ts";
 import * as screenClient from "./screen-client.ts";
-import * as clientTabs from "./client-tabs.ts";
-import * as clientTabsRecords from "./client-tabs-records.ts";
 import * as screenClients from "./screen-clients.ts";
 import * as kitApp from "../_kit/app.ts";
 import { SETUP_URL } from "./setup-card.ts";
@@ -112,8 +110,6 @@ const modules = [
   screenNewneed,
   screenPeople,
   screenClient,
-  clientTabs,
-  clientTabsRecords,
   screenClients,
   kitApp,
   shell,
@@ -211,8 +207,6 @@ clarify.start();
 screenNewneed.start();
 screenPeople.start();
 screenClient.start();
-clientTabs.start();
-clientTabsRecords.start();
 screenClients.start();
 kitApp.start();
 shell.start();

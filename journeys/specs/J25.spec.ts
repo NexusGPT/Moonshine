@@ -6,134 +6,128 @@ import { test, expect, step } from "../lib/journey.ts";
 // LOC-BEGIN
 const LOC = {
   sideTitle: { sel: ".o01cl-h b", src: "public/app/ui/shell.ts:154", screen: "o01-home", pre: [] },
-  page: { sel: ".o01cls-page", src: "public/app/ui/screen-clients.ts", screen: "o01-clients", pre: [] },
-  strip: { sel: ".o01cls-strip", src: "public/app/ui/screen-clients.ts", screen: "o01-clients", pre: [] },
+  page: { sel: "#view .cls", src: "public/app/ui/clients/clients.tsx", screen: "o01-clients", pre: [] },
+  strip: { sel: "#view .cls .ms-head", src: "public/app/ui/clients/clients.tsx", screen: "o01-clients", pre: [] },
   findBox: { sel: "[data-t-q]", src: "journeys/seed-drives/drive-clients.mjs:294", screen: "o01-clients", pre: [] },
   rows: {
-    sel: ".o01cls-page [data-t-row]",
-    src: "public/app/ui/screen-table.ts:246 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: "#view .cls [data-t-row]",
+    src: "public/app/ui/table/table.tsx",
     screen: "o01-clients",
     pre: []
   },
   panel: {
-    sel: "aside.o01cls-pn",
-    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: "aside.cls-side",
+    src: "public/app/ui/clients/panel.tsx",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
   panelNewNeed: {
-    sel: "aside.o01cls-pn [data-cls-newneed]",
-    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: "aside.cls-side [data-cls-newneed]",
+    src: "public/app/ui/clients/panel.tsx",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
   panelOpenPage: {
-    sel: "aside.o01cls-pn [data-cls-page]",
-    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: "aside.cls-side [data-cls-page]",
+    src: "public/app/ui/clients/panel.tsx",
     screen: "o01-clients",
     pre: ["key:ClickFirstRow"]
   },
-  panelExpand: {
-    sel: "aside.o01cls-pn [data-cls-expand]",
-    src: "public/app/ui/screen-clients.ts:271 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
-    screen: "o01-clients",
-    pre: ["key:ClickFirstRow"]
-  },
-  clientName: { sel: ".o01cl2-name", src: "journeys/seed-drives/drive-client.mjs:50", screen: "o01-client", pre: [] },
+  clientName: { sel: "[data-cl2-name]", src: "public/app/ui/client/client.tsx", screen: "o01-client", pre: [] },
   idCard: {
-    sel: '[data-cl2="idcard"]',
-    src: "journeys/seed-drives/drive-client.mjs:90",
+    sel: "#view .cl-page .ms-head",
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
-  newNeedBtn: { sel: "[data-cl2-newneed]", src: "public/app/ui/screen-client.ts:119", screen: "o01-client", pre: [] },
+  newNeedBtn: { sel: "[data-cl2-newneed]", src: "public/app/ui/screen-client.ts", screen: "o01-client", pre: [] },
   menuTabs: {
-    sel: ".o01cl2-menu [data-cl2-tab]",
-    src: "journeys/seed-drives/drive-client.mjs:198",
+    sel: "[role=tab][data-cl2-tab]",
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   tabNeeds: {
-    sel: '.o01cl2-menu [data-cl2-tab="needs"]',
-    src: "public/app/ui/screen-client.ts:123",
+    sel: '[role=tab][data-cl2-tab="needs"]',
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   tabTeams: {
-    sel: '.o01cl2-menu [data-cl2-tab="teams"]',
-    src: "public/app/ui/screen-client.ts:123",
+    sel: '[role=tab][data-cl2-tab="teams"]',
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   tabActivity: {
-    sel: '.o01cl2-menu [data-cl2-tab="activity"]',
-    src: "public/app/ui/screen-client.ts:123",
+    sel: '[role=tab][data-cl2-tab="activity"]',
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   tabContacts: {
-    sel: '.o01cl2-menu [data-cl2-tab="contacts"]',
-    src: "public/app/ui/screen-client.ts:123",
+    sel: '[role=tab][data-cl2-tab="contacts"]',
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   panelBody: {
-    sel: ".o01cl2-panel.on",
-    src: "public/app/ui/screen-client.ts (one panel per tab; the open tab's panel has the class on)",
+    sel: "[data-cl2-panel]",
+    src: "public/app/ui/client/client.tsx",
     screen: "o01-client",
     pre: []
   },
   tileRelationship: {
     sel: '[data-cl2-tile="relationship"]',
-    src: "public/app/ui/screen-client.ts:197 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/overview.tsx",
     screen: "o01-client",
     pre: []
   },
   tileAcceptance: {
-    sel: '[data-cl2-tile="acceptance"]',
-    src: "public/app/ui/screen-client.ts:198 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: '.ms-fig:has([data-cl2-tile="acceptance"])',
+    src: "public/app/ui/client/overview.tsx",
     screen: "o01-client",
     pre: []
   },
   tilePlaced: {
-    sel: '[data-cl2-tile="placed"]',
-    src: "public/app/ui/screen-client.ts:200 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: '.ms-fig:has([data-cl2-tile="placed"])',
+    src: "public/app/ui/client/overview.tsx",
     screen: "o01-client",
     pre: []
   },
   contactsCard: {
     sel: '[data-cl2-card="contacts"]',
-    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
   contactsFold: {
     sel: '[data-cl2-card="contacts"] [data-cl2-fold]',
-    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
   contactsExpand: {
     sel: '[data-cl2-card="contacts"] [data-cl2-expand]',
-    src: "public/app/ui/screen-client.ts:155 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
   popup: {
-    sel: ".o01ov[data-cl2-pop]",
-    src: "public/app/ui/screen-client.ts:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    sel: ".ms-win:has([data-cl2-pop])",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
   popupFind: {
     sel: "[data-cl2-find]",
-    src: "public/app/ui/screen-client.ts:39 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
   popupOpenTab: {
     sel: "[data-cl2-pop-tab]",
-    src: "public/app/ui/screen-client.ts:248 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)",
+    src: "public/app/ui/client/rail.tsx",
     screen: "o01-client",
     pre: []
   },
@@ -337,7 +331,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     // signed J25.1: the table's columns name, Relationship, Open needs, Placed now, Accepted, Last contact, Owner
     for (const h of ["Relationship", "Open needs", "Placed now", "Accepted", "Last contact", "Owner"])
       await expect(
-        page.locator("#view").getByText(h, { exact: true }).first(),
+        at(page, "page").locator("thead").getByText(h, { exact: true }).first(),
         "J25: expected: the client opens beside the list (column " + h + ")"
       ).toBeVisible();
     const count = await at(page, "rows").count();
@@ -385,13 +379,18 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     await expect(
       at(page, "tabNeeds"),
       "J25: expected: the tab opens (absent before the click: the Needs tab is not open)"
-    ).not.toHaveClass(/on/);
+    ).toHaveAttribute("aria-selected", "false");
     await go(at(page, "tabNeeds"));
     await expect(at(page, "panelBody"), MSG).toContainText("Data engineer");
   });
 
   await step("J25#4", async () => {
     MSG = "J25: expected: the open tab is kept";
+    // each line stands once: as many lines as the tab counts
+    await go(at(page, "tabActivity"));
+    await expect(at(page, "panelBody").locator("[data-cl-month] li"), MSG).toHaveCount(
+      Number(/\d+/.exec(await at(page, "tabActivity").innerText())?.[0])
+    );
     for (const k of ["tabActivity", "tabContacts"]) {
       await go(at(page, k));
       await expect(
@@ -410,7 +409,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     ).toContainText("Data platform");
     await go(at(page, "contactsFold"));
     await page.reload();
-    await expect(at(page, "tabTeams"), MSG).toHaveClass(/on/);
+    await expect(at(page, "tabTeams"), MSG).toHaveAttribute("aria-selected", "true");
     // the plan names a stored document for the open tab; the settled data map says it is not stored (the address keeps it): the address is read
     expect(
       new URL(page.url()).searchParams.get("tab"),
@@ -421,8 +420,7 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
   await step("J25#5", async () => {
     MSG = "J25: expected: every line of the card";
     await go(at(page, "tabContacts"));
-    // the first lines are in .o01cl2-rows, the others in .o01cl2-xtra, shown when it has the class open (screen-client.ts:154, fold :274)
-    const lines = at(page, "contactsCard").locator(".o01cl2-rows > *, .o01cl2-xtra.open .in > *");
+    const lines = at(page, "contactsCard").locator("[data-cl2-row]");
     await expect(lines, "J25: expected: every line of the card (3 lines before the unfold)").toHaveCount(3);
     await go(at(page, "contactsFold"));
     await expect(lines, MSG).toHaveCount(7);

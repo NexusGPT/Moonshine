@@ -49,10 +49,12 @@ type Props<R> = {
   lineClass?: (r: R) => string;
   /** what stands in place of the lines when there are none, for a reason of the page's own */
   none?: ReactNode;
+  /** the page still reads the lines */
+  wait?: boolean;
 };
 
 const SMALL = matchMedia("(max-width:760px)");
-const usePhone = () =>
+export const usePhone = () =>
   useSyncExternalStore(
     f => {
       SMALL.addEventListener("change", f);
@@ -101,15 +103,15 @@ export function BigTable<R>(p: Props<R>) {
       ) : (
         <Tools K={K} T={T} now={now} value={p.draw.value} />
       )}
-      {now.wait ? (
+      {now.wait || p.wait ? (
         <Waiting />
       ) : !now.rows.length ? (
         (p.none ?? (
           <EmptyState
             data-t-none=""
             icon={<Icon name="search-x" size={22} />}
-            title="No one matches"
-            description={`${T.state.q ? `Nothing for “${T.state.q}”` : "The filters leave no one"} in the ${now.total} ${T.spec.noun[1]} of this list.`}
+            title={T.spec.noun[0] === "person" ? "No one matches" : `No ${T.spec.noun[0]} matches`}
+            description={`${T.state.q ? `Nothing for “${T.state.q}”` : "The filters leave nothing"} in the ${now.total} ${T.spec.noun[1]} of this list.`}
             actions={<Button label="Clear the search and filters" onClick={T.clear} data-t-reset="" />}
           />
         ))

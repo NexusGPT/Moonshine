@@ -1,0 +1,269 @@
+/* The page of one client (client.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with cl-. What
+   the list of clients shares with it is in parts.css. */
+.cl-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+:where(.cl-page) .ms-end {
+  margin-left: auto;
+}
+:where(.cl-page) .ms-page {
+  gap: 18px;
+}
+.cl-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 40px;
+}
+.cl-stack,
+.cl-rail,
+.cl-wait {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+.cl-wait {
+  gap: 12px;
+}
+.cl-meta {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.cl-meta :is(dt, dd) {
+  min-height: 24px;
+  padding-block: 2px;
+  line-height: 20px;
+}
+.cl-all {
+  display: grid;
+  gap: 10px;
+}
+.cl-fig {
+  display: flex;
+  align-items: center;
+  min-height: 27.5px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cl-none {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.cl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.cl-new {
+  color: var(--c0);
+}
+.cl-unread::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--c0);
+}
+
+/* the words of a line of a list start where its heading does */
+:where(.cl-stack, .cl-rail, .cl-team, .cl-files) .astryx-list {
+  margin-inline: -8px;
+}
+/* the choice of a list and its search on one line */
+.cl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+:where(section) > .cl-tools {
+  margin-bottom: 12px;
+}
+.cl-tools:empty {
+  display: none;
+}
+.cl-find {
+  width: 200px;
+  margin-left: auto;
+}
+
+/* four steps over their ribbon */
+.cl-four {
+  --rib: 92px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cl-leg {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.cl-leg) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.cl-leg) b {
+  font-weight: 500;
+  color: var(--text);
+}
+:where(.cl-leg) i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.cl-cols,
+.cl-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 28px 32px;
+}
+
+/* the tables of the tabs */
+:where(.cl-table) td {
+  height: auto;
+  padding-block: 8px;
+  vertical-align: middle;
+}
+:where(.cl-table) b {
+  font-weight: 600;
+}
+:where(.cl-act) {
+  white-space: nowrap;
+}
+:where(.cl-act) > * + * {
+  margin-left: 4px;
+}
+.cl-reason {
+  display: grid;
+}
+
+/* a team */
+.cl-teams {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.cl-team h3 {
+  margin: 16px 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cl-toks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-block: 8px;
+}
+
+/* the notes */
+.cl-write {
+  display: grid;
+  gap: 8px;
+}
+.cl-write > .cl-foot {
+  margin-top: 0;
+}
+.cl-note {
+  padding-block: 14px;
+  border-top: 1px solid var(--line-2);
+}
+.cl-note:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+:where(.cl-note) b {
+  font-weight: 600;
+}
+:where(.cl-note) p {
+  max-width: 72ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:where(.cl-note) p.cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+:where(.cl-note) footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-top: 4px;
+}
+
+/* the files; an open one stands beside the list, in the place of what the CRM says */
+.cl-files > section {
+  display: grid;
+  gap: 12px;
+}
+.cl-slot:empty {
+  display: none;
+}
+.cl-files:has(.cl-slot:not(:empty)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 32px;
+}
+.cl-two:has(.cl-slot:not(:empty)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.cl-two):has(.cl-slot:not(:empty)) > .cl-rail {
+  display: none;
+}
+@container (max-width: 960px) {
+  .cl-two,
+  .cl-files:has(.cl-slot:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* on a phone a line of a table is a card: the name takes the first line, what to do the end of the last */
+@media (max-width: 760px) {
+  .cl-find,
+  .ms-end:has(> .cl-find) {
+    width: 100%;
+  }
+  /* what the CRM says stands once, under the overview */
+  .cl-two:not(:has(> [data-cl2-panel="overview"])) > .cl-rail {
+    display: none;
+  }
+  :where(.cl-table) thead {
+    display: none;
+  }
+  .cl-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line-2);
+  }
+  .cl-table td {
+    padding: 0;
+    border: 0;
+  }
+  .cl-table td:first-child {
+    flex: 1 1 100%;
+  }
+  .cl-table td[data-l]::before {
+    content: attr(data-l) " ";
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .cl-table .cl-act {
+    margin-left: auto;
+  }
+}

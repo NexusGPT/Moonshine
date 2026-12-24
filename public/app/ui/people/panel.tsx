@@ -43,6 +43,7 @@ import {
 } from "./members.ts";
 import { ago, freeOn, stateTone } from "./said.ts";
 import { at, beside, open, order, setWidth, walk } from "./state.ts";
+import type { Id } from "../table/model.ts";
 import type { CopyEvent, CopyPerson, CopyRecord, Row } from "./types.ts";
 
 /** the line whose person is open; one that left the list is still read from what the app holds */
@@ -282,14 +283,16 @@ function Contact({ K, p }: { K: App; p: Person }) {
   );
 }
 
-export function PersonPanel({ K, r }: { K: App; r: Row }) {
+/** `way`: the list of another page the person was opened from; else the People table */
+type Way = { ids: Id[]; walk: (by: number) => void; close: () => void };
+export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
   const body = useRef<HTMLDivElement>(null),
     { p, line } = r,
     name = about.name(r),
     copyId = p && !line ? null : String(r.id),
     record = copyId ? beside.record : null,
     full = record?.person,
-    ids = order(),
+    ids = way?.ids ?? order(),
     state = about.state(r),
     dnc = !!line?.doNotContact || (!!p && noContact(K, p)),
     score = p ? best(ms(K, p)) : null,
@@ -313,7 +316,7 @@ export function PersonPanel({ K, r }: { K: App; r: Row }) {
       title={name}
       sub={about.title(r) || p?.current}
       end={score?.sc == null ? null : <Points of={score} size={34} />}
-      onClose={() => open(null)}
+      onClose={way?.close ?? (() => open(null))}
       bar={
         <>
           {dnc ? (
@@ -324,7 +327,11 @@ export function PersonPanel({ K, r }: { K: App; r: Row }) {
             <StepPill v={steps()[furthest(K, p)]} />
           ) : null}
           <Profile of={name} href={line ? (full?.linkedin ?? line.linkedin) : p?.linkedin} />
-          <Walk at={at(ids)} of={mode.copy ? Math.max(ids.length, table().look().found) : ids.length} by={walk}>
+          <Walk
+            at={way ? ids.indexOf(r.id) : at(ids)}
+            of={mode.copy && !way ? Math.max(ids.length, table().look().found) : ids.length}
+            by={way?.walk ?? walk}
+          >
             <Button
               size="sm"
               variant="ghost"
@@ -338,21 +345,23 @@ export function PersonPanel({ K, r }: { K: App; r: Row }) {
       }
       footer={
         <>
-          <Button
-            variant="secondary"
-            label="Add to a need"
-            icon={<Icon name="briefcase" />}
-            data-pp-addone=""
-            onClick={() => {
-              const who = person();
-              if (who) openAdd(K, [who]);
-            }}
-          />
+          {way ? null : (
+            <Button
+              variant="secondary"
+              label="Add to a need"
+              icon={<Icon name="briefcase" />}
+              data-pp-addone=""
+              onClick={() => {
+                const who = person();
+                if (who) openAdd(K, [who]);
+              }}
+            />
+          )}
           <Button variant="primary" label="Open the full profile" data-pp-full="" onClick={whole} />
         </>
       }
     >
-      <Edge keep={setWidth} />
+      {way ? null : <Edge keep={setWidth} />}
       <div ref={body} className="pp-body">
         <Html
           html={O01PFULL.panel(

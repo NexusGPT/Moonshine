@@ -1,0 +1,88 @@
+/* The Clients page (clients.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with cls-. */
+:where(.cls-figs) .ms-figs {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.cls-rel {
+  gap: 8px;
+  padding-right: 24px;
+}
+:where(.cls-rel) > div {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+:where(.cls-rel) > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+:where(.cls-rel) p small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.cls-rel) i {
+  background: var(--s0);
+}
+:where(.cls-rel) p i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+:where(.cls-rel) b {
+  font-weight: 500;
+  color: var(--text);
+}
+/* the strongest is the darkest */
+:where(.cls-rel) i[data-l="top"] {
+  background: var(--c0);
+}
+:where(.cls-rel) i[data-l="strong"] {
+  background: rgb(from var(--c0) r g b / 0.65);
+}
+:where(.cls-rel) i[data-l="average"] {
+  background: rgb(from var(--c0) r g b / 0.4);
+}
+:where(.cls-rel) i[data-l="low"] {
+  background: rgb(from var(--c0) r g b / 0.2);
+}
+.cls-wait {
+  display: grid;
+  gap: 10px;
+}
+.cls-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+:where(.cls) .ms-head small {
+  color: #fff;
+}
+@container (max-width: 900px) {
+  :where(.cls-figs) .ms-figs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cls-rel {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
+  .cls-rel + .ms-fig {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .ms-fig.cls-rel {
+    padding: 0;
+  }
+}
+/* a client without a sector keeps the height of the others; the search leaves room for the filters on one line */
+:where(.cls) .ms-twho {
+  min-height: 36px;
+}
+:where(.cls) .ms-tfind {
+  width: 232px;
+}

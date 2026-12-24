@@ -21,10 +21,6 @@
 @import "./lane-welcome.css" layer(legacy);
 @import "./lane-need-doc.css" layer(legacy);
 @import "./lane-reason.css" layer(legacy);
-@import "./lane-client.css" layer(legacy);
-@import "./lane-client-tabs.css" layer(legacy);
-@import "./lane-client-tabs-records.css" layer(legacy);
-@import "./lane-clients.css" layer(legacy);
 @import "./lane-need-card.css" layer(legacy);
 @import "./lane-crm-write.css" layer(legacy);
 @import "./lane-empty.css" layer(legacy);
