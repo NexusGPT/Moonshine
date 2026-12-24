@@ -244,7 +244,7 @@ export async function cardOf(
       ...base,
       state: STATE_WORDS.failed,
       reason: test.reason || "the last test failed",
-      ...said(factsSchema.parse(test)),
+      ...said({ ...factsSchema.parse(test), account: test.account }),
       testedAt: test.at ?? null,
       can
     };
@@ -419,7 +419,10 @@ export async function windowCall({
     const before = (await readDoc(tx))[id];
     const changed = before?.box?.n !== doc[id]?.box?.n;
     if (changed && (!typed || (before?.at ?? "") > typedAt)) return true;
-    const entry: Entry = { ...before, test: { ...answer, at } };
+    /* a service that is out for a while is still the account this key reached before */
+    const waits = answer.state === "failed" && (answer.code === "unavailable" || answer.code === "rate-limited");
+    const account = waits ? before?.test?.account : undefined;
+    const entry: Entry = { ...before, test: { ...said({ account }), ...answer, at } };
     if (typed && secret && passed)
       Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at: typedAt });
     if ((!typed && !trial) || passed) await writeEntry(tx, id, entry, by);

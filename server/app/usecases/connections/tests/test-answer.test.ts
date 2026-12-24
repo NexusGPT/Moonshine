@@ -112,6 +112,21 @@ test("a failed answer with no code, or with an empty list, names no permission",
   assert.deepEqual(part(r, ...FACTS), { state: "failed", missing: [] });
 });
 
+test("a service that does not answer, or asks to wait, is still the account that was reached before; a refused key is not", async () => {
+  const { ask, kept, card } = setUp();
+  await ask(async () => ({ state: "connected", account: "Invented agency", testAccount: true }));
+  for (const code of ["unavailable", "rate-limited"] as const) {
+    const r = await ask(async () => ({ state: "failed", code, reason: "invented" }));
+    assert.equal("account" in r, false, "this test reached nobody");
+    assert.deepEqual(part((await kept()).test, ...FACTS), { state: "failed", code, account: "Invented agency" });
+    assert.deepEqual(part(await card(), ...FACTS), { state: "failed", code, account: "Invented agency" });
+  }
+  await ask(async () => ({ state: "failed", code: "refused", reason: "invented" }));
+  assert.deepEqual(part(await card(), "account"), {});
+  await ask(async () => ({ state: "failed", code: "unavailable", reason: "invented" }));
+  assert.deepEqual(part(await card(), "account"), {}, "nor is it said again later");
+});
+
 test("a test that passed says whose account answered, and that it is a test account", async () => {
   const { ask, kept, card } = setUp();
   await ask(async () => ({ state: "failed", code: "refused", missing: ["b.read"], reason: "a right is missing" }));

@@ -3076,7 +3076,7 @@
 }
 .o01cx-line {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1.5fr) minmax(0, 1fr) 106px 104px;
+  grid-template-columns: 38px minmax(0, 1.5fr) minmax(0, 1fr) 156px 104px;
   align-items: center;
   gap: 12px;
 }
@@ -3084,7 +3084,48 @@
   font-size: 14px;
 }
 .o01cx-by {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
   overflow-wrap: anywhere;
+}
+/* the account it reached: one line, whatever its length, so the state and the button stay. A permission wraps: its end is what
+   tells it from the others */
+.o01cx-who {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01cx-who:has(code) {
+  white-space: normal;
+}
+.o01cx-who code {
+  color: var(--text);
+  font:
+    400 12px / 1.45 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+.o01cx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border: 1px solid var(--warn-line);
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font: 600 12px / 1.45 var(--font);
+  white-space: nowrap;
+}
+.o01cx-pill > :first-child {
+  width: 13px;
+  height: 13px;
 }
 .o01cx-line .o01cx-chip {
   justify-self: start;
@@ -3095,7 +3136,7 @@
   color: var(--sub);
   font-size: 12.5px;
 }
-[data-cx-open]::after {
+:is([data-cx-open], [data-cx-try])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -3104,10 +3145,10 @@
 .o01cx-row.can:hover .o01cx-tile {
   background: var(--line);
 }
-[data-cx-open]:focus-visible {
+:is([data-cx-open], [data-cx-try]):focus-visible {
   outline: 0;
 }
-[data-cx-open]:focus-visible::after {
+:is([data-cx-open], [data-cx-try]):focus-visible::after {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -4081,8 +4122,8 @@
   }
 }
 
-/* Connections on a phone: "Test all" is the top bar's main action and History is in its "more actions" sheet; each
-   row takes two lines (the name and its state, the service and the button); the Connect window is a sheet from the bottom */
+/* Connections on a phone: "Test all" is the top bar's main action and History is in its "more actions" sheet; in
+   each row the state, the service and the button stand under the name; the Connect window is a sheet from the bottom */
 @media (max-width: 760px) {
   .o01cx {
     padding: 16px 16px calc(var(--o01bb-h) + 16px);
@@ -4156,10 +4197,25 @@
   .o01cx-kv2 {
     font-size: 13px;
   }
-  /* a row: the name and its state, then the service and the button */
+  /* a row: the name, its state, the service, then the button as wide as the row */
   .o01cx-line {
-    grid-template-columns: 38px minmax(0, 1fr) auto;
+    grid-template-columns: 38px minmax(0, 1fr);
     gap: 8px 10px;
+  }
+  .o01cx-by:empty,
+  .o01cx-do:empty {
+    display: none;
+  }
+  .o01cx-do {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    font-size: 14px;
+  }
+  .o01cx-do:not(:has(button)) {
+    grid-column: 2;
+  }
+  .o01cx-do .o01cx-btn {
+    width: 100%;
   }
   .o01cx-by {
     grid-column: 2;
@@ -4167,9 +4223,13 @@
     font-size: 14px;
   }
   .o01cx-line .o01cx-chip {
-    grid-row: 1;
-    grid-column: 3;
-    justify-self: end;
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .o01cx-who,
+  .o01cx-who code,
+  .o01cx-pill {
+    font-size: 13px;
   }
   .o01cx-link {
     min-height: 44px;

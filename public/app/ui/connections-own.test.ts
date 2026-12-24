@@ -605,6 +605,24 @@ test("Copy now sits under the CRM's own row, and only once a CRM is connected", 
   assert.doesNotMatch(invented, /data-cx-copy /, "invented clients are not copied");
 });
 
+test("Try again on the CRM's row tests from there: no window opens, and the row reads what the test found", async () => {
+  let card: object = { ...CRM, state: "failed", code: "unavailable", reason: "invented" };
+  const t = asAdmin("failed", {
+    "GET /api/v3/connections": () => [200, { cards: [card], me: { admin: true } }],
+    "POST /api/v3/connections/crm/folio/test": () => {
+      card = { ...CRM, state: "connected", account: "Invented agency" };
+      return [200, card];
+    }
+  });
+  assert.match(await drawn(t), /data-cx-try="crm\/folio"/);
+  t.clickOn("cxTry", "crm/folio");
+  assert.match(t.s.html(K), /aria-label="Your CRM: Testing"/);
+  for (let i = 0; i < 6; i++) await tick();
+  assert.equal(t.windows.length, 0);
+  assert.equal(t.asked.filter(a => a.method === "POST").length, 1);
+  assert.match(t.s.html(K), /aria-label="Your CRM: Connected"[\s\S]*Invented agency/);
+});
+
 /** The window of the CRM's row, once it was opened. */
 async function crmWindow(started: Answer) {
   const run = { progress: {}, state: "running" };

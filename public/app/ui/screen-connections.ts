@@ -464,12 +464,15 @@ export function start() {
       card0("email", "off", "Email off", "switched off", [])
     ];
     const redraw = () => {
-      const K = APP;
-      if (K && document.querySelector(".scr.v-o01-connections")) {
-        const r = document.querySelector("#view .scr");
-        N.top = r ? r.scrollTop : 0;
+      if (APP && document.querySelector(".scr.v-o01-connections")) {
+        const at = document.activeElement
+          ?.closest(".o01cx-do")
+          ?.closest("[data-cx-tile]")
+          ?.getAttribute("data-cx-tile");
+        N.top = document.querySelector("#view .scr")?.scrollTop ?? 0;
         N.keep = true;
-        K.redraw();
+        APP.redraw();
+        if (at) toRow(at, true);
       }
     };
     const CHOICES = connectorChoices({ reload: () => location.reload(), say: safeMsg });
@@ -536,10 +539,7 @@ export function start() {
     async function testAll(K: App) {
       if (N.all || !N.cards) return;
       const list = N.cards.filter(c => (c.can || []).includes("test"));
-      if (!list.length) {
-        K.toast("No connector of the settings has a test.");
-        return;
-      }
+      if (!list.length) return K.toast("No connector of the settings has a test.");
       N.all = { done: 0, of: list.length };
       redraw();
       for (const c of list) {
@@ -563,6 +563,11 @@ export function start() {
       location.reload();
       return true;
     }
+    /* the row is drawn again after a window or a test: the focus goes back to its button, whatever the button says now */
+    function toRow(id: string, still = false) {
+      const b = document.querySelector(`[data-cx-tile="${CSS.escape(id)}"] .o01cx-do button`);
+      if (b instanceof HTMLElement && !document.querySelector("[data-ck-veil]")) b.focus({ preventScroll: still });
+    }
     /* a click on a row: its window opens. Connected changes the row there and then. */
     async function connect(c: Card) {
       const k = keyOf(c),
@@ -582,8 +587,7 @@ export function start() {
         await load();
         if (a.result === "failed") return;
         if (c.kind === "messaging") await nextStep();
-        const row = document.querySelector(`[data-cx-open="${CSS.escape(k)}"]`);
-        if (row instanceof HTMLElement && !document.querySelector("[data-ck-veil]")) row.focus();
+        toRow(k);
       };
       try {
         await openConnector(c, {
@@ -1087,15 +1091,12 @@ export function start() {
           if (et.closest("[data-cx-me]:not([disabled])")) return signIn();
           if (et.closest("[data-cx-me-again]")) return loadMe();
           const t = et.closest(
-            "[data-cx-open],[data-cx-leave],[data-cx-leave-yes],[data-cx-stay],[data-cx-all],[data-cx-ev],[data-cx-evx],[data-cx-copy],[data-cx-heat-of]"
+            "[data-cx-open],[data-cx-try],[data-cx-leave],[data-cx-leave-yes],[data-cx-stay],[data-cx-all],[data-cx-ev],[data-cx-evx],[data-cx-copy],[data-cx-heat-of]"
           );
           if (!(t instanceof HTMLButtonElement) || t.disabled) return;
           const d = t.dataset;
-          if (d.cxOpen) {
-            const c = cardsNow().find(x => keyOf(x) === d.cxOpen);
-            if (c) connect(c);
-            return;
-          }
+          const c = cardsNow().find(x => keyOf(x) === (d.cxOpen || d.cxTry));
+          if (c) return d.cxTry ? test(c).then(() => toRow(keyOf(c))) : connect(c);
           if (d.cxLeaveYes) return stopUsing(d.cxLeaveYes);
           if (d.cxLeave || t.hasAttribute("data-cx-stay")) {
             N.leaving = d.cxLeave ? { kind: d.cxLeave, problem: "" } : null;

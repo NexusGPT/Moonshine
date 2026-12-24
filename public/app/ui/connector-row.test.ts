@@ -2,12 +2,13 @@
    (public/app/ui/connector-row.ts). Invented data only.
    Run: node --test public/app/ui/connector-row.test.ts */
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { tryConnector } from "../../../server/connectors/registry.ts";
+import type { Mount } from "../../../server/connectors/contracts/_shapes.ts";
 import { loadSettings } from "../../../server/settings/load.ts";
 import { connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
 
@@ -35,9 +36,18 @@ const CARD: Card = {
 function row(card: Partial<Card>, view: Partial<RowView> = {}) {
   const html = connectorRow(K, { ...CARD, ...card }, { ...VIEW, ...view });
   const doc = new JSDOM(`<!doctype html><body>${html}</body>`).window.document;
-  const open = [...doc.querySelectorAll("[data-cx-open]")];
+  const open = [...doc.querySelectorAll(".o01cx-do button")];
+  const chip = doc.querySelector(".o01cx-chip");
   return {
     doc,
+    /** the state as it is seen: its colour, its icon, its word */
+    chip: [chip?.classList[1], chip?.querySelector("[data-lucide]")?.getAttribute("data-lucide"), chip?.textContent],
+    /** under the name of the part: the service, and what the row says of it */
+    by: [...(doc.querySelector(".o01cx-by")?.children ?? [])].map(n => n.textContent?.trim()),
+    /** what a press of the button does: the window, or a test from the row */
+    does: open.map(b => (b.hasAttribute("data-cx-try") ? "try" : b.hasAttribute("data-cx-open") ? "open" : "")),
+    black: open.some(b => b.classList.contains("pri")),
+    why: [...doc.querySelectorAll(".o01cx-why")].map(p => p.textContent),
     text: (doc.body.textContent ?? "").replace(/\s+/g, " "),
     said: doc.querySelector("[data-cx-tile]")?.getAttribute("aria-label"),
     main: open.map(b => b.textContent?.trim()),
@@ -58,6 +68,122 @@ test("each state shows one main action", () => {
 test("what is off can wait: its button is quiet, the ones to do first are not", () => {
   const leads = (state: string) => row({ state }).doc.querySelector("[data-cx-open]")?.classList.contains("pri");
   assert.deepEqual([leads("waits for its key"), leads("failed"), leads("switched off")], [true, true, false]);
+});
+
+const FAILED = { state: "failed", reason: "invented words of the service", account: "Invented agency" };
+
+test("a failed CRM tells its four failures apart by icon and word, with one thing to do and no sentence", () => {
+  const refused = row({ ...FAILED, code: "refused" });
+  assert.deepEqual(refused.chip, ["bad", "key-round", "Key refused"]);
+  assert.deepEqual([refused.main, refused.does, refused.black], [["Reconnect"], ["open"], true]);
+  assert.deepEqual(refused.by, ["Folio"]);
+  assert.equal(refused.said, "Your CRM: Key refused");
+
+  const missing = row({ ...FAILED, code: "refused", missing: ["b.read"] });
+  assert.deepEqual(missing.chip, ["bad", "lock", "Permission missing"]);
+  assert.deepEqual([missing.main, missing.does, missing.black], [["Reconnect"], ["open"], true]);
+  assert.deepEqual(missing.by, ["Folio", "b.read"]);
+  assert.deepEqual(row({ ...FAILED, code: "refused", missing: ["b.read", "c.read", "d.read"] }).by, [
+    "Folio",
+    "b.read +2"
+  ]);
+  assert.deepEqual(row({ ...FAILED, code: "refused", missing: [] }).chip, refused.chip, "no permission is named");
+
+  const none = row({ ...FAILED, code: "unavailable" });
+  assert.deepEqual(none.chip, ["warn", "cloud-off", "No answer"]);
+  assert.deepEqual([none.main, none.does, none.black], [["Try again"], ["try"], false]);
+  assert.deepEqual(none.by, ["Folio", "Invented agency"]);
+
+  const many = row({ ...FAILED, code: "rate-limited", retryAfter: 42 });
+  assert.deepEqual(many.chip, ["warn", "clock", "Asked to wait"]);
+  assert.deepEqual([many.main, many.does, many.black], [["Try again"], ["try"], false]);
+  assert.deepEqual(many.by, ["Folio", "Invented agency"]);
+
+  for (const r of [refused, missing, none, many]) assert.deepEqual(r.why, [], "the chip says it");
+});
+
+test("the row and the window show the same failure with the same icon and the same colour", () => {
+  const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
+  for (const file of ["_vendor/lucide.min.js", "_kit/connect-kit.js", "_kit/connect-kit-answers.js"])
+    dom.window.eval(readFileSync(path.join(ROOT, "public/app", file), "utf8"));
+  const mount: Mount = (kit, ctx) => {
+    const frame = kit.frame({ title: "Connect your CRM" });
+    const failed = kit.failed({ service: "Folio", boxes: kit.keyBox({ label: "Key" }) });
+    failed.set(ctx.state);
+    frame.body.append(failed.el);
+    return frame;
+  };
+  const icons = (
+    [
+      { code: "refused" },
+      { code: "refused", missing: ["b.read"] },
+      { code: "unavailable" },
+      { code: "rate-limited" }
+    ] as const
+  ).map(({ code, ...more }) => {
+    const facts = { state: "failed", code, missing: "missing" in more ? [...more.missing] : undefined };
+    const [tone, name] = row({ ...FAILED, ...facts }).chip;
+    const window = dom.window.ConnectKit.open({ default: mount }, { kind: "crm", name: "folio", state: facts });
+    const line = window.el.querySelector(".ck-failed p");
+    const drawn = line?.querySelector("path")?.getAttribute("d") ?? "";
+    /* the kit draws an icon as one path: the strokes of the app's own icon are in it */
+    const strokes: unknown = dom.window.eval(
+      `lucide.icons[${JSON.stringify(name)}.replace(/(^|-)(.)/g, (all, dash, first) => first.toUpperCase())][2].map(([, s]) => s.d || (s.points && "M" + s.points.split(" ").slice(0, 2).join(" "))).filter(Boolean)`
+    );
+    assert.ok(Array.isArray(strokes));
+    assert.ok(
+      strokes.some(d => drawn.includes(String(d))),
+      `${code}: ${name}`
+    );
+    assert.equal({ bad: "bad", wait: "warn" }[line?.getAttribute("data-tone") ?? ""], tone);
+    window.close();
+    return name;
+  });
+  assert.deepEqual(icons, ["key-round", "lock", "cloud-off", "clock"]);
+});
+
+test("a failure of no known kind says why in one sentence, and its window is where it is put right", () => {
+  const old = row({ ...FAILED });
+  assert.deepEqual(old.chip, ["bad", "circle-alert", "Failed"]);
+  assert.deepEqual([old.main, old.does], [["Try again"], ["open"]], "it may be the key: the window has the box for it");
+  assert.deepEqual(old.why, ["The last test failed: invented words of the service."]);
+  const waits = row({ ...FAILED, code: "not-connected", reason: "waits for its settings" });
+  assert.deepEqual(waits.why, ["Waits for its settings."], "no test failed");
+  assert.deepEqual(row({ ...FAILED, code: "not-connected", reason: "This key is not complete." }).why, [
+    "This key is not complete."
+  ]);
+});
+
+test("a CRM nobody connected: Connect for the administrator, and for a member who does it", () => {
+  const mine = row({
+    state: "not connected",
+    source: null,
+    last4: null,
+    label: "Invented clients",
+    logo: { box: "0 0 9 9" }
+  });
+  assert.deepEqual(mine.chip, ["plain", "unplug", "Not connected"]);
+  assert.deepEqual([mine.main, mine.does, mine.black, mine.why], [["Connect"], ["open"], true, []]);
+  assert.deepEqual(mine.by, [], "a service nobody chose is not named");
+  assert.equal(mine.doc.querySelector(".o01cx-tile svg"), null);
+  assert.deepEqual(row({ state: "not connected", source: "environment" }).by, ["Folio"], "set up on the server");
+  const member = row({ state: "not connected", source: null }, { admin: false, leaveWords: null });
+  assert.deepEqual([member.main, member.why], [[], ["An administrator connects it."]]);
+  const practice = { kind: "messaging", state: "not connected", source: null, noAccount: true };
+  assert.deepEqual(row(practice).why, [], "a practice service has no account of anybody");
+  assert.deepEqual(row(practice, { admin: false }).why, ["An administrator connects it."]);
+  const account = row({ kind: "messaging", state: "not connected", source: null }, { admin: false });
+  assert.deepEqual([account.main, account.why], [["Connect"], ["Your own account is not connected yet."]]);
+  assert.deepEqual(account.by, ["Folio"]);
+});
+
+test("a member who sees a failed CRM reads who connects it, and is offered nothing", () => {
+  for (const code of ["refused", "unavailable", "rate-limited", undefined] as const) {
+    const r = row({ ...FAILED, code, missing: ["b.read"] }, { admin: false, leaveWords: null });
+    assert.deepEqual([r.main, r.why, r.by], [[], ["An administrator connects it."], ["Folio"]], `${code}`);
+  }
+  const working = row({ account: "Invented agency", testAccount: true }, { admin: false });
+  assert.deepEqual([working.main, working.why], [[], []]);
 });
 
 test("a CRM without its key says that it waits for it, in words and with a key, and offers one way on", () => {
@@ -90,19 +216,25 @@ test("the button names its connector, for the screen and for a screen reader", (
   const { doc, said } = row({});
   const button = doc.querySelector("[data-cx-open]");
   assert.equal(button?.getAttribute("data-cx-open"), "crm/folio");
-  assert.equal(button?.getAttribute("aria-label"), "Change: Your CRM");
+  assert.equal(button?.getAttribute("aria-label"), "Change your CRM");
+  const named = (card: Partial<Card>) => row(card).doc.querySelector(".o01cx-do button")?.getAttribute("aria-label");
+  assert.equal(named({ state: "waits for its key" }), "Connect your CRM");
+  assert.equal(named({ ...FAILED, code: "refused" }), "Reconnect your CRM");
+  assert.equal(named({ ...FAILED, code: "unavailable" }), "Try again: Your CRM");
+  assert.equal(named({ state: "stopped", kind: "messaging" }), "Reconnect LinkedIn messages");
   assert.equal(said, "Your CRM: Connected");
 });
 
 test("a connected row says whose account is in use, when the service told it", () => {
-  assert.match(row({ account: "noor@example.com" }).text, /Connected as noor@example\.com\./);
-  assert.doesNotMatch(row({}).text, /Connected as/);
-  assert.doesNotMatch(
-    row({ account: "noor@example.com" }, { admin: false }).text,
-    /Connected as/,
-    "not a member's own account"
-  );
-  assert.doesNotMatch(row({ state: "failed", account: "noor@example.com" }).text, /Connected as/);
+  const working = row({ account: "noor@example.com" });
+  assert.deepEqual([working.by, working.why], [["Folio", "noor@example.com"], []]);
+  assert.deepEqual(working.chip, ["good", "check", "Connected"]);
+  assert.deepEqual(row({}).by, ["Folio"]);
+  assert.deepEqual(row({ account: "noor@example.com" }, { admin: false }).by, ["Folio"], "not a member's own account");
+  const tried = row({ account: "Invented sandbox", testAccount: true });
+  assert.deepEqual(tried.by, ["Folio", "Invented sandbox", "Test account"]);
+  assert.equal(tried.doc.querySelector(".o01cx-by [data-lucide]")?.getAttribute("data-lucide"), "flask-conical");
+  assert.deepEqual(row({ testAccount: false }).by, ["Folio"], "nothing is said of a real one");
 });
 
 test("a failed or stopped row says why, and offers a way out; a working one does not", () => {
@@ -142,7 +274,7 @@ test("a member is offered only what a member can do", () => {
   assert.match(row({ state: "waits for its key" }, member).text, /An administrator connects it\./);
   assert.deepEqual(row({ state: "switched off" }, member).main, []);
   assert.deepEqual(row({ state: "not connected", kind: "messaging" }, member).main, ["Connect"], "their own account");
-  assert.deepEqual(row({ state: "failed" }, member).main, ["Try again"]);
+  assert.deepEqual(row({ state: "failed", kind: "messaging" }, member).main, ["Try again"]);
   assert.deepEqual(row({ state: "stopped", kind: "messaging" }, member).main, ["Reconnect"]);
 });
 
@@ -152,11 +284,17 @@ test("while it is tested the row says so and its button waits", () => {
   assert.ok(r.doc.querySelector(".o01cx-chip .o01cx-spin"));
   assert.equal(r.doc.querySelector(".o01cx-chip [data-lucide]"), null, "the state it had is not shown beside it");
   assert.equal(r.doc.querySelector("[data-cx-open]")?.hasAttribute("disabled"), true);
+  assert.equal(r.said, "Your CRM: Testing");
+  const again = row({ ...FAILED, code: "unavailable" }, { testing: true });
+  assert.equal(again.doc.querySelector("[data-cx-try]")?.hasAttribute("disabled"), true);
+  assert.equal(again.chip[0], "plain", "what it was before says nothing of this test");
 });
 
 test("a connector's own words are text, never HTML", () => {
   const { doc } = row({ label: "<img src=x>", state: "failed", reason: "<b>no</b>" });
   assert.equal(doc.querySelectorAll("img, p b").length, 0);
+  assert.deepEqual(row({ account: "<img src=x>" }).by, ["Folio", "<img src=x>"]);
+  assert.deepEqual(row({ ...FAILED, code: "refused", missing: ["<img src=x>"] }).by, ["Folio", "<img src=x>"]);
 });
 
 test("a recruiter's words: no row names a protocol, a runner or a dry run", async () => {
