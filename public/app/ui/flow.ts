@@ -1,6 +1,6 @@
 /* The funnel drawing of the Moonshine version: one flowing ribbon across the steps.
    The path maths come from the signed Dashboard A "Flow" (3-app-product/dash-a/screen.js, flowSVG).
-   Use: O01FLOW.svg([{ col, v: [n0..n5] }, ...], { h, min, pad, solid, glow, cls, align: "left" })   one layer per need, or one layer alone.
+   Use: O01FLOW.svg([{ col, v: [n0..n5] }, ...], { h, min, pad, cls, align: "left" })   one layer per need, or one layer alone.
         O01FLOW.col(K, label, icon, value, valueOfTheStepBefore, attributes, picked)   the column drawn over the ribbon.
         O01FLOW.paint(colour)   the kit's blue (#0078d7) as var(--chart), the charts' colour of the settings (product.chart, _kit/brand.ts); any other colour as given. */
 import type { App } from "../../../src/screen-types.ts";
@@ -10,8 +10,6 @@ export type FlowOptions = {
   h?: number;
   min?: number;
   pad?: number | null;
-  solid?: boolean;
-  glow?: boolean;
   cls?: string;
   align?: string;
 };
@@ -25,7 +23,6 @@ export let O01FLOW: Flow;
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
   O01FLOW = (function () {
-    let uid = 0;
     const paint = (c: string | undefined) => (String(c).toLowerCase() === "#0078d7" ? "var(--chart)" : c);
     function svg(layers: FlowLayer[], o: FlowOptions = {}) {
       const W = 1000,
@@ -73,23 +70,13 @@ export function start() {
         });
         return d;
       };
-      const id = "o01f" + ++uid;
-      const defs = layers
-        .map(
-          (L, j) =>
-            `<linearGradient id="${id}g${j}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:${paint(L.col)}" stop-opacity="${o.solid ? 0.95 : 0.94}"/><stop offset="1" style="stop-color:${paint(L.col)}" stop-opacity="${o.solid ? 0.55 : 0.4}"/></linearGradient>`
-        )
-        .join("");
       const paths = layers
         .map(
           (L, j) =>
-            `<path d="${edge(lay[j].t, true)}${edge(lay[j].b, false)}Z" fill="url(#${id}g${j})"${layers.length > 1 ? ` stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"` : ""}/>`
+            `<path d="${edge(lay[j].t, true)}${edge(lay[j].b, false)}Z" fill="${paint(L.col)}"${layers.length > 1 ? ` stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"` : ""}/>`
         )
         .join("");
-      const glow = o.glow
-        ? `<path d="${edge(lay[0].t, true)}${edge(lay[layers.length - 1].b, false)}Z" fill="url(#${id}hal)" transform="translate(0 7)" opacity=".55"/>`
-        : "";
-      return `<svg class="o01fsvg ${o.cls || ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<linearGradient id="${id}hal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--chart)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--chart)" stop-opacity=".12"/></linearGradient></defs>${glow}${paths}</svg>`;
+      return `<svg class="o01fsvg ${o.cls || ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>`;
     }
     const col = (
       K: App,

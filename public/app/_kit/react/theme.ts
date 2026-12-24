@@ -3,12 +3,6 @@
    the page runs. The app is light only. */
 import { defineTheme } from "@astryxdesign/core/theme";
 
-const pill = (tone: string) => ({
-  backgroundColor: `var(--${tone}-soft)`,
-  color: `var(--${tone})`,
-  borderColor: `var(--${tone}-line)`
-});
-
 export const theme = defineTheme({
   name: "moonshine",
   tokens: {
@@ -49,7 +43,7 @@ export const theme = defineTheme({
     "--color-error-muted": "var(--bad-soft)",
     "--size-element-sm": "28px",
     "--size-element-md": "32px",
-    "--radius-inner": "7px",
+    "--radius-inner": "4px",
     "--radius-element": "9px",
     "--radius-container": "var(--r)",
     "--shadow-low": "var(--sh-xs)",
@@ -67,25 +61,22 @@ export const theme = defineTheme({
         boxShadow: "var(--sh-xs)"
       }
     },
+    /* a state is plain words in its colour: no box, no pill */
     badge: {
       base: {
-        height: "21px",
-        borderRadius: "var(--pill-r)",
-        borderWidth: "1px",
-        borderStyle: "solid",
-        fontSize: "11.5px",
+        height: "auto",
+        paddingInline: "0",
+        borderRadius: "0",
+        backgroundColor: "transparent",
+        fontSize: "12px",
         fontWeight: "500"
       },
-      "variant:neutral": {
-        backgroundColor: "var(--inset)",
-        color: "var(--sub)",
-        borderColor: "var(--line)"
-      },
-      "variant:info": { ...pill("blue"), color: "var(--blue-ink)" },
-      "variant:success": pill("good"),
-      "variant:warning": pill("warn"),
-      "variant:error": pill("bad"),
-      "variant:cyan": { backgroundColor: "#e6f6fc", color: "#0b6f95", borderColor: "#c4e8f6" }
+      "variant:neutral": { backgroundColor: "transparent", color: "var(--sub)" },
+      "variant:info": { backgroundColor: "transparent", color: "var(--blue-ink)" },
+      "variant:success": { backgroundColor: "transparent", color: "var(--good)" },
+      "variant:warning": { backgroundColor: "transparent", color: "var(--warn)" },
+      "variant:error": { backgroundColor: "transparent", color: "var(--bad)" },
+      "variant:cyan": { backgroundColor: "transparent", color: "#0b6f95" }
     },
     selector: {
       "variant:secondary": {

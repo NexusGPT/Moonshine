@@ -1,6 +1,5 @@
 /* The small cells the big tables share: a step, a mark, a text, two lines, a few tokens. */
 import { Badge } from "@astryxdesign/core/Badge";
-import { Token } from "@astryxdesign/core/Token";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { webLink } from "../dom.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -60,9 +59,7 @@ export function Tokens({ xs: all, first = [] }: { xs: string[]; first?: string[]
     xs = first.length ? [...all.filter(has), ...all.filter(x => !has(x))] : all;
   return xs.length ? (
     <span className="ms-toks" title={xs.join(", ")}>
-      {xs.slice(0, 2).map(x => (
-        <Token key={x} size="sm" label={x} />
-      ))}
+      <span>{xs.slice(0, 2).join(", ")}</span>
       {xs.length > 2 ? <small className="num">+{xs.length - 2}</small> : null}
     </span>
   ) : (

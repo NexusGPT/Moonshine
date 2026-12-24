@@ -117,14 +117,6 @@
     clip-path: inset(-20px 0 -20px 0);
   }
 }
-@keyframes o01nt-shim {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
 .o01nt-fld {
   display: flex;
   align-items: center;
@@ -187,9 +179,7 @@
   display: block;
   height: 10px;
   border-radius: 5px;
-  background: linear-gradient(90deg, var(--line-2), #f8f9fb, var(--line-2));
-  background-size: 200% 100%;
-  animation: o01nt-shim 1.3s linear infinite;
+  background: var(--line-2);
 }
 .o01nt-sk.s {
   height: 8px;

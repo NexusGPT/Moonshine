@@ -125,7 +125,7 @@
   border-left: 0;
 }
 .ms-step:is(:hover, .on) {
-  background: linear-gradient(rgb(from var(--c0) r g b / 0.08), rgb(from var(--c0) r g b / 0.02));
+  background: rgb(from var(--c0) r g b / 0.06);
 }
 :where(.ms-step) span {
   font-size: 12.5px;

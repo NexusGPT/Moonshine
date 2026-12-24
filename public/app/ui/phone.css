@@ -149,9 +149,9 @@
   }
   .o01bb-i .cnt {
     position: absolute;
-    top: -6px;
-    left: 13px;
-    font-weight: 500;
+    top: 2px;
+    left: 26px;
+    font-weight: 600;
   }
   .o01bb-t {
     max-width: 100%;
@@ -204,7 +204,7 @@
     width: 36px;
     height: 4px;
     margin: 0 0 8px;
-    border-radius: var(--pill-r);
+    border-radius: 6px;
     background: var(--line);
   }
   @keyframes o01sheet {

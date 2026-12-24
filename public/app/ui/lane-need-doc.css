@@ -506,7 +506,7 @@
   height: 26px;
   padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 6px;
   background: #fff;
   color: var(--text);
   font: 500 12px / 1 var(--font);
@@ -1004,10 +1004,6 @@ textarea.ned-in {
   display: inline-flex;
   align-items: center;
   height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--inset);
-  border: 1px solid var(--line);
   color: var(--sub);
   font: 500 11px / 1 var(--font);
   white-space: nowrap;
@@ -1199,7 +1195,7 @@ textarea.ned-in {
   height: 26px;
   padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 6px;
   background: #fff;
   color: var(--sub);
   font: 500 12px / 1 var(--font);
@@ -1259,10 +1255,6 @@ textarea.ned-in {
   display: inline-flex;
   align-items: center;
   height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--blue-soft);
-  border: 1px solid var(--blue-line);
   color: var(--blue-ink);
   font: 500 11px / 1 var(--font);
 }
@@ -2480,12 +2472,10 @@ iframe.ned-dxf {
 .o01bt-v.o01bt-fold {
   max-height: calc(24 * 13.5px * 1.65);
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
+  border-bottom: 1px solid var(--line);
 }
 .o01bt-v.o01bt-fold.o01bt-open {
-  -webkit-mask-image: none;
-  mask-image: none;
+  border-bottom: 0;
 }
 .o01bt-bar {
   display: flex;

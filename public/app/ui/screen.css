@@ -103,8 +103,7 @@ html.still .o01 * {
   scrollbar-width: thin;
 }
 .o01cl-scr.more {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  border-bottom: 1px solid var(--line);
 }
 .o01cl-c {
   display: flex;
@@ -170,9 +169,6 @@ html.still .o01 * {
 .o01clm .sbt {
   flex: none;
   height: 18px;
-  min-width: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
   font: 600 10.5px / 16px var(--num, var(--font));
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -185,19 +181,13 @@ html.still .o01 * {
   position: absolute;
   top: 1px;
   right: 5px;
-  min-width: 15px;
   height: 15px;
-  padding: 0 4px;
-  font-size: 9.5px;
-  background: var(--blue);
-  color: #fff;
-  border-color: var(--blue);
+  font-size: 10.5px;
+  color: var(--blue-ink);
 }
 .o01cl .sbt.b,
 .o01clm .sbt.b {
-  background: var(--blue-soft);
   color: var(--blue-ink);
-  border: 1px solid var(--blue-line);
 }
 .o01cl .sbt.q {
   color: var(--faint);
@@ -366,15 +356,8 @@ html.still .o01 * {
   top: -3px;
   right: -4px;
   height: 15px;
-  min-width: 15px;
-  padding: 0 4px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 13px;
-}
-.o01clm .sbt.b {
-  background: var(--blue);
-  color: #fff;
-  border-color: var(--blue);
 }
 .o01sx-r {
   height: 44px;
@@ -689,11 +672,11 @@ html.still .o01cl-c .add {
   border-left-color: transparent;
 }
 .o01fc:hover {
-  background: linear-gradient(180deg, rgba(0, 120, 215, 0.07), rgba(0, 120, 215, 0) 85%);
+  background: rgba(0, 120, 215, 0.04);
 }
 .o01fc.on,
 .o01fc.on:hover {
-  background: linear-gradient(180deg, rgba(0, 120, 215, 0.13), rgba(0, 120, 215, 0.02));
+  background: rgba(0, 120, 215, 0.08);
 }
 .o01fc.on::after {
   content: "";
@@ -734,10 +717,6 @@ html.still .o01cl-c .add {
   align-items: center;
   gap: 2px;
   height: 17px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--inset);
-  border: 1px solid var(--line);
   font: 500 10.5px / 1 var(--num);
   font-style: normal;
   color: var(--sub);

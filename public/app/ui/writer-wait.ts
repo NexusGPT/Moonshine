@@ -120,11 +120,7 @@ export function start() {
       const id = "ww" + ++uid;
       svg.textContent = "";
       const defs = el("defs", {}, svg),
-        g = el("linearGradient", { id: id + "s", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-      el("stop", { offset: "0", "stop-color": C.blue, "stop-opacity": 0 }, g);
-      el("stop", { offset: ".5", "stop-color": C.blue, "stop-opacity": 0.13 }, g);
-      el("stop", { offset: "1", "stop-color": C.blue, "stop-opacity": 0 }, g);
-      const clip = el("clipPath", { id: id + "c" }, defs);
+        clip = el("clipPath", { id: id + "c" }, defs);
       el("rect", { x: 8, y: 8, width: 168, height: 220, rx: 14 }, clip);
       /* the job text */
       el("rect", { x: 8, y: 8, width: 168, height: 220, rx: 14, fill: "#fff", stroke: C.line }, svg);
@@ -133,7 +129,7 @@ export function start() {
       );
       const scan = el(
         "rect",
-        { x: 8, y: 0, width: 168, height: 34, fill: `url(#${id}s)`, "clip-path": `url(#${id}c)` },
+        { x: 8, y: 0, width: 168, height: 34, fill: C.blue, "fill-opacity": 0.08, "clip-path": `url(#${id}c)` },
         svg
       );
       /* the groups of the search */
@@ -309,13 +305,7 @@ export function start() {
     }
     /* ---------- the one-line scene of the search box (774 x 64) ---------- */
     function line(svg: Element) {
-      const id = "ww" + ++uid;
       svg.textContent = "";
-      const defs = el("defs", {}, svg),
-        g = el("linearGradient", { id: id + "s", x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
-      el("stop", { offset: "0", "stop-color": C.blue, "stop-opacity": 0 }, g);
-      el("stop", { offset: ".5", "stop-color": C.blue, "stop-opacity": 0.16 }, g);
-      el("stop", { offset: "1", "stop-color": C.blue, "stop-opacity": 0 }, g);
       const words = [
         [0, 0, 62],
         [70, 0, 44],
@@ -329,7 +319,7 @@ export function start() {
       words.forEach(([x, r, w]) =>
         el("rect", { x: 6 + x, y: 18 + r * 20, width: w, height: 8, rx: 4, fill: C.bar }, svg)
       );
-      const scan = el("rect", { x: 0, y: 10, width: 60, height: 44, fill: `url(#${id}s)` }, svg);
+      const scan = el("rect", { x: 0, y: 10, width: 60, height: 44, fill: C.blue, "fill-opacity": 0.08 }, svg);
       el(
         "path",
         {
