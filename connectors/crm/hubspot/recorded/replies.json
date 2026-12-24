@@ -736,6 +736,40 @@
         ]
       }
     },
+    "GET /crm/owners/2026-09": {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "id": "91001",
+            "email": "ysolde.vantreck@example.test",
+            "firstName": "Ysolde",
+            "lastName": "Vantreck",
+            "userId": 92001,
+            "type": "PERSON",
+            "createdAt": "2026-01-01T09:00:00.000Z",
+            "updatedAt": "2026-01-01T09:00:00.000Z",
+            "archived": false
+          }
+        ],
+        "paging": { "next": { "after": "91002", "link": "https://api.hubapi.com/crm/owners/2026-09?after=91002" } }
+      }
+    },
+    "GET /account-info/2026-09/details": {
+      "status": 200,
+      "body": {
+        "portalId": 4400123,
+        "portalName": "Brivane Group",
+        "accountType": "DEVELOPER_TEST",
+        "timeZone": "Europe/Brussels",
+        "companyCurrency": "EUR",
+        "additionalCurrencies": [],
+        "utcOffset": "+01:00",
+        "utcOffsetMilliseconds": 3600000,
+        "uiDomain": "app.example.test",
+        "dataHostingLocation": "eu1"
+      }
+    },
     "GET /crm/owners/2026-09/91001": {
       "status": 200,
       "body": {

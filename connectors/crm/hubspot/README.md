@@ -49,6 +49,7 @@ The documentation pages used for `2026-09`:
 - https://developers.hubspot.com/docs/api-reference/latest/crm/objects/contacts/guide.md
 - https://developers.hubspot.com/docs/api-reference/latest/crm/search-the-crm.md
 - https://developers.hubspot.com/docs/api-reference/latest/crm/associations/associate-records/guide.md
+- https://developers.hubspot.com/docs/api-reference/latest/account/account-information/get-account-details.md
 - https://developers.hubspot.com/docs/api-reference/legacy/migration-guide.md
 - https://developers.hubspot.com/docs/developer-tooling/platform/versioning.md
 - https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines.md
@@ -91,6 +92,10 @@ The documentation pages used for the names and the shapes, on version 3:
 | deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (once per connector) |
 
 Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes HubSpot's `paging.next.after` back as `after`; no `paging.next` is the last page.
+
+The test of the Connect window reads one record of each of these, with the fields of the copy, in this order: contacts, companies, deals with their company, deal pipelines, owners. It passes when all five were read, an empty account included. A 403 is a permission that was not given: the test goes on, and names the scope of each read that was refused, from its own table, because HubSpot's error lists every scope that would do. A 401 (a wrong key), a 429 or no answer ends the test and is what is told. The scope to write people is not tested, since that would write.
+
+Last, the test asks whose account it is, with `GET /account-info/2026-09/details`: the account's name, else "Account" and its number, and whether it is a developer test account or a sandbox. A refused answer there leaves the name out and fails nothing.
 
 Errors: the connector never retries a call. 401 and 403 are `refused`, 404 `not-found`, 429 `rate-limited`, 400, 409 and 422 `invalid`, any other status, a timeout (10 s) or no answer `unavailable`. An error's message carries the status and HubSpot's `category` (or `errorType` when there is no `category`), never HubSpot's message and never the key.
 
