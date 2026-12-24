@@ -91,7 +91,7 @@ export type SeqApi = {
 };
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS, plural } from "./words.ts";
-import { AiSampleLine } from "./ai-sample-line.ts";
+import { asTemplate, draftOf, dropAiLine, noAi, noAiLine } from "./ai-draft.ts";
 import { O01CLOCK, O01LOGO, O01X } from "./data.ts";
 import { O01REASON } from "./reason.ts";
 import { O01CONN } from "./screen-connections.ts";
@@ -536,7 +536,7 @@ export function start() {
     const Q: {
       D: SeqDoc | null;
       ro: boolean;
-      ai: { i: number; busy?: boolean; note: string; sample?: boolean } | null;
+      ai: { i: number; busy?: boolean; note: string; none?: boolean } | null;
       scope: string;
       last: string;
       mode: string;
@@ -1219,7 +1219,7 @@ export function start() {
               : `${ro ? "" : `<div class="o01sq-vb"><small>Insert</small>${VARS.map(([k, l]) => `<button data-sq-var="${k}">${K.ic("braces")}${l}</button>`).join("")}</div>`}
           <div class="o01sq-tx" contenteditable="${ro ? "false" : "true"}" data-sq-tx spellcheck="false">${rich(K, x.b)}</div>`
           }
-          ${Q.ai && Q.ai.i === i && Q.ai.sample && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span>${ro || bare ? "" : `<button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div>`}</div></div>
+          ${Q.ai?.none && Q.ai.i === i ? noAiLine(K) : ""}<div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span>${ro || bare ? "" : `<button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div>`}</div></div>
         <footer><button class="btn" data-sq-back>${K.ic("arrow-left")}All steps</button><span class="sp"></span><button class="btn ${x.ok ? "on" : ""}" data-sq-ok>${K.ic(x.ok ? "check-check" : "check")}${x.ok ? "Checked" : "Mark as checked"}</button><button class="btn pri" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></footer></section></div>`;
     }
 
@@ -1414,51 +1414,48 @@ export function start() {
       return WL.some(([k]) => k === v) ? v : String(s.lang || "EN").toLowerCase();
     };
 
-    /* ---------- Write with AI: POST ai/write-message; on failure the drawn text stays, with a note ---------- */
+    /* ---------- Write with AI: POST ai/write-message; the step changes only on a real answer (ai-draft.ts), else a line or a note says why ---------- */
     async function aiWrite(K: App, s: Seq, i: number) {
       const x = s.steps[i],
         P = inSeq(K, s),
-        p = P[0] || [...K.P].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0],
-        n = needOf(K, s);
-      Q.ai = { i, busy: true, note: "" };
+        p: Person | undefined = P[0] || [...K.P].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0],
+        n = needOf(K, s),
+        v = vals(K, s, p);
+      Q.ai = { i, busy: !noAi(), note: "", none: noAi() };
       again(K);
-      try {
-        const wmBody: import("../../../src/screen-types.ts").WriteMessageBody = {
-          person: {
-            name: p.short,
-            first: K.first(p),
-            current: p.current || "",
-            title: pos(p).title || "",
-            company: pos(p).company || "",
-            city: K.city(p)
-          },
-          need: { title: n ? n.need : "consultant", client: n ? n.client : "" },
-          step: { channel: CH[x.ch].l, intent: i ? "follow-up, step " + (i + 1) : "first contact" },
-          tone: "short, warm, professional",
-          language: wl(s, i)
-        };
-        const r = await AppStore.ai("write-message", wmBody);
-        if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text");
-        const gen = (t: string) => {
-          let v = String(t);
-          const f = K.first(p),
-            c = String(pos(p).company || "").trim();
-          if (f) v = v.split(f).join("{first}");
-          if (c) v = v.split(c).join("{company}");
-          return v;
-        };
-        x.b = gen(r.text).slice(0, CH[x.ch].max || 5000);
-        if (CH[x.ch].subj && r.subject) x.subj = gen(r.subject);
+      if (Q.ai.none) return;
+      const wmBody: import("../../../src/screen-types.ts").WriteMessageBody = {
+        person: {
+          name: p?.short,
+          first: v.first,
+          current: p?.current || "",
+          title: (p && pos(p).title) || "",
+          company: v.company,
+          city: p ? K.city(p) : ""
+        },
+        need: { title: n ? n.need : "consultant", client: n ? n.client : "" },
+        step: { channel: CH[x.ch].l, intent: i ? "follow-up, step " + (i + 1) : "first contact" },
+        tone: "short, warm, professional",
+        language: wl(s, i)
+      };
+      const r = draftOf(await AppStore.ai("write-message", wmBody).catch((e: unknown) => e));
+      if ("none" in r)
+        Q.ai = { i, note: r.none === "unread" ? "AI not reached. Try again." : "", none: r.none === "no-ai" };
+      else {
+        x.b = asTemplate(r.text, v).slice(0, CH[x.ch].max || 5000);
+        if (CH[x.ch].subj && r.subject) x.subj = asTemplate(r.subject, v);
         x.ok = false;
         x.ai = true;
-        Q.ai = { i, note: "", sample: r.sample === true };
+        Q.ai = { i, note: "" };
         sv();
         K.toast("Written by AI. Check it: every send stays a dry run");
-      } catch (e) {
-        Q.ai = { i, note: "AI not reached: sample shown" };
       }
       if (seq() === s && (Q.mode === "step" || Q.mode === "preview")) again(K);
     }
+
+    document.addEventListener("app:connected", e => {
+      if (Q.ai?.none && "detail" in e && e.detail === "ai-steps") Q.ai = null;
+    });
 
     /* ---------- reset from the URL state ---------- */
     function reset(K: App, st: string) {
@@ -1973,6 +1970,8 @@ export function start() {
             const s = openSeq();
             const x = s.steps[Q.step];
             x.b = flat(t);
+            if (Q.ai?.none) Q.ai = null;
+            dropAiLine(root);
             const c = CH[x.ch],
               v = vals(K, s, inSeq(K, s)[0] || null),
               f = fill(x.b, v),

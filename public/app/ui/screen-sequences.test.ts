@@ -1,5 +1,5 @@
-/* What a person's line says on the Sequences screen from their run in x.sequences: why the next step waits (held, the sequences job's
-   own words, escaped) and who stopped them. Invented data only.
+/* The Sequences screen: what a person's line says from their run in x.sequences (why the next step waits, in the sequences job's own
+   words, escaped, and who stopped them), and what a press on a step's own controls does to it. Invented data only.
    Run: node --test public/app/ui/screen-sequences.test.ts */
 import type { PersonRun } from "../../../server/app/schedule/stored-docs.ts";
 import { test } from "node:test";
@@ -8,10 +8,16 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { dayAfter, dayIn, sendDay, sendTime } from "./sequence-figures.ts";
+import { dayAfter, dayIn, nextStep, sendDay, sendTime, stepCounts } from "./sequence-figures.ts";
 import { settingsSchema } from "../../../server/settings/schema.ts";
+import { readStep } from "../../../server/ai/step.ts";
+import * as draft from "./ai-draft.ts";
+import { nothingConnected, partState } from "./not-connected.ts";
+import { readAnew } from "./read-ahead.ts";
+import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -374,4 +380,280 @@ test("a person who replies in a campaign ends as replied, and the sequence's Rep
   assert.equal(r.stopped, "replied", "replied, not taken out");
   assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
   assert.equal(sequences(true, true).line({ esc: x => x }, r)?.st, "Stopped: they replied");
+});
+
+/* ---- a press on the screen: an invented sequence, drawn with a stand-in for the page's kit, over the real start answer ---- */
+type Part = { state: "ready" | "none" | "waiting"; sample?: boolean; label?: string };
+type Doc = { list: { id: string; steps: { b: string; [field: string]: unknown }[]; [field: string]: unknown }[] } & {
+  [part: string]: unknown;
+};
+/** The sample agency: every service answers, from samples. */
+const SAMPLE: { [kind: string]: Part } = {
+  "ai-steps": { state: "ready", sample: true },
+  "messaging": { state: "ready", sample: true }
+};
+const NOTHING: { [kind: string]: Part } = { "ai-steps": { state: "none" }, "messaging": { state: "none" } };
+/** What the step write-message answers for anybody while no AI is connected: a letter to an invented person. */
+const LETTER = readStep("write-message").cases[0].expected.text;
+const MINE = "Hello {first}, these are my own words.";
+
+/** The start answer as the page keeps it, with these services in it. */
+async function startAnswer(connectors: { [kind: string]: Part }, admin = true) {
+  const { window } = new JSDOM("", { url: "http://localhost/" });
+  const app = {
+    connectors: Object.fromEntries(
+      Object.entries(connectors).map(([k, c]) => [k, { name: "x", label: "Folio", ...c }])
+    ),
+    skipped: [],
+    admin
+  };
+  const answer = {
+    status: 200,
+    docs: {},
+    at: {},
+    crm: { status: 200, body: {} },
+    signin: { status: 200, body: {} },
+    app
+  };
+  const put = {
+    window,
+    document: window.document,
+    localStorage: window.localStorage,
+    sessionStorage: window.sessionStorage,
+    location: { search: "" },
+    fetch: async () => Response.json(answer)
+  };
+  for (const [name, value] of Object.entries(put))
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  await readAnew(startAddresses()[0]);
+  startStore();
+}
+
+async function screen(
+  connectors: { [kind: string]: Part },
+  {
+    st = "step",
+    state = "draft",
+    live = false,
+    admin = true,
+    ai = async (): Promise<unknown> => assert.fail("no AI is asked")
+  } = {}
+) {
+  await startAnswer(connectors, admin);
+  const { window } = new JSDOM(`<!doctype html><body data-cur="o01-sequences"><div id="view"></div></body>`);
+  const { document } = window;
+  const step = (ch: string, d: number, b: string) => ({ ch, d, b, ok: true });
+  const doc: Doc = {
+    list: [
+      {
+        id: "s1",
+        name: "Planners",
+        need: null,
+        own: [0],
+        state,
+        people: 0,
+        sent: 0,
+        replied: 0,
+        steps: [step("inv", 0, "Hello {first}."), step("msg", 3, MINE)]
+      }
+    ],
+    enrolled: { s1: ["p-2"] },
+    runs: {},
+    tests: []
+  };
+  const at = { asked: 0, saves: 0, said: "" };
+  const person = (id: string, name: string) => ({
+    id,
+    name,
+    short: name,
+    current: "Planner",
+    positions: [{ title: "Planner", company: "Harbour" }]
+  });
+  const P = [person("p-1", "Noor Example"), person("p-2", "Olga Example")];
+  const no = () => "";
+  const K = {
+    P,
+    T: { members: [{ n: "Ines Example", me: true }] },
+    esc: (s: unknown) => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
+    ic: no,
+    av: no,
+    bav: no,
+    bfaces: no,
+    kbd: no,
+    ring: no,
+    city: no,
+    pill: (t: string) => t,
+    stage: () => "Kept",
+    idx: (p: object) => P.findIndex(x => x === p),
+    first: (p: { name: string }) => p.name.split(" ")[0],
+    toast: (t: string) => {
+      at.said = t;
+    },
+    go() {},
+    redraw() {
+      const view = document.querySelector("#view"),
+        root = document.createElement("div");
+      root.className = "scr";
+      root.innerHTML = win.SCREENS?.["o01-sequences"].html(K, st) ?? "";
+      view?.replaceChildren(root);
+      win.SCREENS?.["o01-sequences"].mount(root, K);
+    }
+  };
+  const win: { [name: string]: unknown; SCREENS?: { [id: string]: { html: Fn<string>; mount: Fn } } } = {
+    APPSERVICE: {
+      networkHead: "The network",
+      network: "the network",
+      networkName: "network",
+      emailName: "e-mail",
+      live
+    },
+    APPWORDS: { KEY: { replied: "Replied" }, stage: () => "Selected", stageOf: String },
+    APPBRAND: { name: "Moonshine" },
+    APPSENDING: BRUSSELS,
+    AppStore: {
+      get: (key: string, make: unknown) =>
+        key === "x.sequences" ? doc : typeof make === "function" ? make() : structuredClone(make),
+      save: (key: string) => {
+        if (key === "x.sequences") at.saves++;
+      },
+      ai: () => {
+        at.asked++;
+        return ai();
+      }
+    },
+    O01: () => ({
+      needs: [],
+      real: true,
+      openNeeds: () => [],
+      needClosed: () => null,
+      count: (l: object[]) => l.length
+    }),
+    O01CLOCK: { todayIn: () => "10:10" },
+    O01LOGO: no,
+    dayAfter,
+    dayIn,
+    sendDay,
+    sendTime,
+    nextStep,
+    stepCounts,
+    nothingConnected,
+    partState,
+    ...draft,
+    addEventListener() {}
+  };
+  const {
+    CustomEvent,
+    Element,
+    HTMLElement,
+    HTMLInputElement,
+    HTMLTextAreaElement,
+    HTMLSelectElement,
+    HTMLButtonElement,
+    Event
+  } = window;
+  const ELEMENTS = {
+    Element,
+    HTMLElement,
+    HTMLInputElement,
+    HTMLTextAreaElement,
+    HTMLSelectElement,
+    HTMLButtonElement,
+    Event
+  };
+  vm.runInContext(
+    scriptOf(path.join(HERE, "screen-sequences.ts")),
+    vm.createContext({ window: win, document, console, getSelection: () => window.getSelection(), ...ELEMENTS })
+  );
+  K.redraw();
+  const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
+  return {
+    doc,
+    at,
+    all,
+    document,
+    CustomEvent,
+    redraw: K.redraw,
+    /** the line of a part, as it is read; null when it is not drawn */
+    line: (kind: string) => document.querySelector(`#nc-line-${kind}`)?.textContent ?? null,
+    text: () => document.querySelector("#view")?.textContent ?? "",
+    press: async (sel: string) => {
+      const b = document.querySelector<HTMLElement>(sel);
+      assert.ok(b, `${sel} is there`);
+      b.click();
+      await new Promise(r => setTimeout(r, 0));
+    },
+    type: (sel: string, text: string) => {
+      const box = document.querySelector<HTMLElement>(sel);
+      assert.ok(box, `${sel} is there`);
+      box.textContent = text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+}
+const AI = "[data-sq-ai]";
+
+test('"Write with AI" on the sample agency leaves the step as it was: the sample letter is not written into it, nor saved', async () => {
+  const h = await screen(SAMPLE, { ai: async () => ({ text: LETTER, subject: "A role", sample: true }) }),
+    was = JSON.stringify(h.doc);
+  await h.press(AI);
+  assert.equal(h.doc.list[0].steps[1].b, MINE, "a letter to an invented person is in the step");
+  assert.equal(JSON.stringify(h.doc), was, "its text, its subject, its check and its AI mark");
+  assert.equal(h.at.saves, 0, "x.sequences is not saved");
+  assert.equal(h.line("ai-steps"), "No AI connected");
+  assert.doesNotMatch(h.text(), /sample/i);
+});
+
+test('"Write with AI" with own data and no AI: the same line, and nothing is asked; a refusal of the server reads the same', async () => {
+  const none = await screen(NOTHING);
+  await none.press(AI);
+  assert.deepEqual([none.at.asked, none.at.saves, none.line("ai-steps")], [0, 0, "No AI connected"]);
+  assert.equal(none.doc.list[0].steps[1].b, MINE);
+
+  const gone = await screen(
+    { ...NOTHING, "ai-steps": { state: "ready" } },
+    { ai: () => Promise.reject(new Error("No AI is connected")) }
+  );
+  await gone.press(AI);
+  assert.deepEqual([gone.at.asked, gone.at.saves, gone.line("ai-steps")], [1, 0, "No AI connected"]);
+  assert.doesNotMatch(gone.text(), /AI not reached/);
+  assert.equal(gone.doc.list[0].steps[1].b, MINE);
+
+  const waiting = await screen({ ...NOTHING, "ai-steps": { state: "waiting" } });
+  await waiting.press(AI);
+  assert.equal(waiting.line("ai-steps"), "Folio is waiting for its key");
+  const member = await screen(NOTHING, { admin: false });
+  await member.press(AI);
+  assert.equal(member.line("ai-steps"), "No AI connected. An administrator connects it.");
+});
+
+test("the line is there only after the press; it leaves when the person types, or once an AI is connected", async () => {
+  const h = await screen(NOTHING);
+  assert.equal(h.line("ai-steps"), null);
+  await h.press(AI);
+  h.type("[data-sq-tx]", "Hello {first}, one more word.");
+  assert.equal(h.line("ai-steps"), null);
+  assert.equal(h.doc.list[0].steps[1].b, "Hello {first}, one more word.");
+
+  const c = await screen(SAMPLE, { ai: async () => ({ text: LETTER, sample: true }) });
+  await c.press(AI);
+  assert.ok(APPBOOT?.app?.connectors);
+  APPBOOT.app.connectors["ai-steps"] = { name: "folio", label: "Folio", state: "ready" };
+  c.document.dispatchEvent(new c.CustomEvent("app:connected", { detail: "ai-steps" }));
+  c.redraw();
+  assert.equal(c.line("ai-steps"), null);
+  assert.equal(c.doc.list[0].steps[1].b, MINE);
+});
+
+test("a real answer is written into the step and saved; an AI that does not answer says so, and shows no sample", async () => {
+  const real = { ...NOTHING, "ai-steps": { state: "ready" } } satisfies { [kind: string]: Part };
+  const h = await screen(real, { ai: async () => ({ text: "Hello Olga, a real letter.", sample: false }) });
+  await h.press(AI);
+  const [, x] = h.doc.list[0].steps;
+  assert.deepEqual([x.b, x.ok, x.ai, h.at.saves], ["Hello {first}, a real letter.", false, true, 1]);
+  assert.equal(h.line("ai-steps"), null);
+
+  const silent = await screen(real, { ai: () => Promise.reject(new Error("the AI step could not be reached")) });
+  await silent.press(AI);
+  assert.match(silent.text(), /AI not reached\. Try again\./);
+  assert.deepEqual([silent.doc.list[0].steps[1].b, silent.at.saves, silent.line("ai-steps")], [MINE, 0, null]);
 });
