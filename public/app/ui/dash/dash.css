@@ -7,9 +7,6 @@
   --s3: color-mix(in srgb, var(--c0) 80%, #fff);
   --s4: var(--c0);
   --s5: var(--ink);
-  /* as tall as what it holds, so the panel can stay in view all the way down */
-  flex: none;
-  min-height: 100%;
 }
 .o01ds.open {
   display: grid;
@@ -18,14 +15,6 @@
 .o01ds-main {
   container: dash / inline-size;
   min-width: 0;
-}
-:where(.o01ds) small {
-  font-size: 12px;
-  color: var(--sub);
-}
-/* a figure of zero is quiet; one that waits is amber */
-:where(.o01ds) .z {
-  color: var(--faint);
 }
 :where(.o01ds) .w {
   color: var(--warn);

@@ -192,7 +192,7 @@ const Dashboard: ScreenView = ({ K, state }) => {
   /* no page of zeros is drawn while nothing exists */
   if (!X)
     return (
-      <div className="o01ds" data-e29-empty="dash">
+      <div className="ms-screen o01ds" data-e29-empty="dash">
         <Sky className="first">
           <Heading level={1}>Your first need starts it all</Heading>
           <p>
@@ -210,7 +210,7 @@ const Dashboard: ScreenView = ({ K, state }) => {
   return (
     // biome-ignore lint/a11y: on a small screen the panel lies over the page: a tap beside it closes it, as Escape and its Close button do
     <div
-      className={`o01ds ${pn ? "open" : ""}`}
+      className={`ms-screen o01ds ${pn ? "open" : ""}`}
       onClick={e => {
         if (pn && e.target === e.currentTarget && DASH.SMALL.matches) DASH.close(K);
       }}
