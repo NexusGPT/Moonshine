@@ -3,7 +3,7 @@
 import type { App, Needs, Person } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
 import { ageOf, dayLabel, hhmm, msOf, timeOf } from "./times.ts";
-import type { InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
+import type { Entry, InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
 
 /** the person's own id as a conversation stores it: "bo:<CRM id>" of a person read from the firm's database, else "id:<id>" */
 export const whoOf = (p: Person | undefined) => {
@@ -28,6 +28,21 @@ export const madeAt = (m: Made | null | undefined, real: boolean, P: Person[], a
   if (m.who == null) return !real && m.mode == null && typeof m.p === "number" && P[m.p] ? m.p : -1;
   return at.get(m.who) ?? -1;
 };
+
+/** what the document keeps of a conversation nobody touched yet */
+export const entryOf = (t: Thread, person: number | null): Entry => ({
+  unread: t.unread,
+  own: t.own,
+  status: t.wait ? "waiting" : "answered",
+  snooze: null,
+  archived: false,
+  need: t.need ? t.need.i : null,
+  person,
+  replies: [],
+  since: t.since || 0
+});
+/** when the last message of these conversations was written; 0 when none has a time */
+export const newest = (ts: Thread[]) => Math.max(0, ...ts.flatMap(t => t.msgs.map(m => m.ms || 0)));
 
 /* the account's product, as the server names it, in lower case */
 const PRODUCT: { [product: string]: string } = { linkedin: "li", "linkedin recruiter": "rec", outlook: "ol" };

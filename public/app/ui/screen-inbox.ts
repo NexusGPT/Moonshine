@@ -11,7 +11,7 @@ import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
-import { joinPeople, madeAt, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
+import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { messagesIn } from "./last-contact.ts";
@@ -155,16 +155,6 @@ function model() {
   /* the saved document "x.inbox": one entry per conversation, by id, with what a person did to it: read or unread, the owner, the
      status (waiting, answered, done, declined), a snooze, the archive mark, the need (a place in X.needs) and the dry-run replies.
      `made` holds the conversations started here, each with the id of its person; one that does not show stays as it is. */
-  const entryOf = (t: Thread, person: number | null): Entry => ({
-    unread: t.unread,
-    own: t.own,
-    status: t.wait ? "waiting" : "answered",
-    snooze: null,
-    archived: false,
-    need: t.need ? t.need.i : null,
-    person,
-    replies: []
-  });
   const madeThread = (m: Made, p: number): Thread => ({
     id: m.id,
     p,
@@ -197,8 +187,16 @@ function model() {
   };
   const C = (t: Thread) => {
     if (!DD) throw new Error("the Inbox document is read before a thread is");
-    return (DD.c[t.id] ??= entryOf(t, null));
+    const c = (DD.c[t.id] ??= entryOf(t, null)),
+      since = t.since || 0;
+    if (c.since != null && c.status !== "waiting" && since > c.since) {
+      Object.assign(c, { since, unread: true, status: "waiting" });
+      Q.done.delete(t.id);
+    }
+    return c;
   };
+  /** the conversation waits on nobody, until the person writes after what they wrote so far */
+  const settle = (t: Thread, status: string) => Object.assign(C(t), { status, since: t.since || 0 });
   /** every conversation, with its document read */
   const all = (K: App) => {
     data(K);
@@ -433,9 +431,10 @@ function model() {
         n = needOf(t);
       return [p.name, p.current, n?.need, n?.client, last(K, t)?.text, CH[t.ch].name].join(" ").toLowerCase();
     };
+    /* those that wait keep their order, the longest wait first; the others go by their last message, the newest first */
     return [...by]
       .map(([p, ts]) => ({ p, ts, rank: Math.min(...ts.map(t => RANK[turnOf(t)])) }))
-      .sort((a, b) => a.rank - b.rank)
+      .sort((a, b) => a.rank - b.rank || (a.rank === RANK.cand ? newest(b.ts) - newest(a.ts) : 0))
       .filter(g => !q || g.ts.some(t => says(t).includes(q)));
   };
   const threadsOf = (p: number) => inbox().filter(t => t.p === p);
@@ -571,6 +570,8 @@ function model() {
     else {
       const it = SRV.items.find(x => x.threadId === t.id);
       if (it) (it.sent ??= []).push({ text: v, at: new Date().toISOString() });
+      settle(t, "answered");
+      save();
       TH = null;
       DD = null;
       all(K);
@@ -626,7 +627,7 @@ function model() {
   const done = (K: App) => {
     const t = tOf(Q.sel);
     if (!t || !waits(t)) return;
-    C(t).status = "done";
+    settle(t, "done");
     saveNow();
     Q.done.add(t.id);
     const next = inbox().find(x => turnOf(x) === "me" && shown(x));
@@ -645,7 +646,7 @@ function model() {
     const c = C(t);
     c.need = Q.pick;
     if (holder(t) == null) c.own = ME;
-    if (t.kind && c.status === "waiting") c.status = "answered";
+    if (t.kind && c.status === "waiting") settle(t, "answered");
     const at = joinPeople(K, K.P[t.p]);
     c.person = at.i;
     if (at.isNew) data(K).save("data");

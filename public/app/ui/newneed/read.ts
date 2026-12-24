@@ -232,12 +232,8 @@ export function edit(change: (s: NewNeedSearch) => void) {
   Object.assign(S, { snull: false, tw: null });
   again();
 }
-/** the same for the keywords: a Boolean typed by hand said them, so it gives way */
-export const editWords = (change: (s: NewNeedSearch) => void) =>
-  edit(s => {
-    change(s);
-    S.boolTxt = null;
-  });
+/** the search runs on the keywords again, not on the Boolean typed by hand */
+export const dropBoolean = () => set({ boolTxt: null, tw: null });
 /** what the words in S.twq would change, with the count after it. Nothing changes before "Apply". */
 export async function tweak() {
   const words = S.twq.trim();

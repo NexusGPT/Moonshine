@@ -11,7 +11,7 @@ import { askNeed, askReply } from "./inbox/ask.ts";
 import { dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { sampleThreads } from "./inbox/sample.ts";
-import { joinPeople, madeAt, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
+import { entryOf, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
@@ -28,6 +28,7 @@ type Desk = {
   reopen(k: object, t: Line): void;
   turnOf(t: Line): string;
   thread(id: string): Line;
+  groups(k: object): { ts: Line[] }[];
   write(id: string, v: string): void;
   reading(): string;
   readAgain(k: object): void;
@@ -57,6 +58,8 @@ function page(
     dayOf,
     joinPeople,
     madeAt,
+    entryOf,
+    newest,
     placesOf,
     postReply,
     readThreads,
@@ -282,6 +285,35 @@ test("a conversation marked done and reopened waits on the reader again at once"
   assert.equal(desk.turnOf(desk.thread("a")), "cand");
   desk.reopen(used, desk.thread("a"));
   assert.equal(desk.turnOf(desk.thread("a")), "me");
+});
+
+test("a conversation marked done waits again when the person writes after it", () => {
+  const doc: { c: { [id: string]: ReturnType<typeof entry> } } = { c: { a: entry({ who: "id:sample-2" }) } },
+    { desk } = page(doc);
+  desk.open(used, "");
+  desk.go(used, "a");
+  desk.done(used);
+  assert.equal(desk.turnOf(desk.thread("a")), "cand");
+  /* the page read again, first with nothing new, then with a later message */
+  const again = () => {
+    const other = page(doc).desk;
+    other.open(used, "");
+    return other.turnOf(other.thread("a"));
+  };
+  assert.equal(again(), "cand", "nothing new was written");
+  doc.c.a.msgs.push({ by: "them", at: "2026-01-05T09:00:00Z", t: "One more question (invented)" });
+  assert.equal(again(), "me");
+});
+
+test("the conversations that wait on nobody show the newest first", () => {
+  const at = (who: string, day: string) =>
+      entry({ who, status: "answered", msgs: [{ by: "them", at: `2026-01-${day}T10:00:00Z`, t: "Hello (invented)" }] }),
+    { desk } = page({ c: { old: at("id:sample-1", "02"), recent: at("id:sample-2", "09") } });
+  desk.open(used, "");
+  assert.deepEqual(
+    [...desk.groups(used)].map(g => g.ts[0].id),
+    ["recent", "old"]
+  );
 });
 
 test("a half-written reply and the open conversation come back after a reload, for the member who wrote it only", () => {

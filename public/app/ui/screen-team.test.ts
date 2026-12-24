@@ -99,3 +99,24 @@ test("signed in, an invitation the server refuses is not recorded and keeps the 
   assert.deepEqual([crew.DOC.invites.length, crew.ui.invite], [0, null]);
   assert.match(said[1], /give noor\.halvik@example\.com the code shown once/);
 });
+
+test("an invitation that is taken gives the ticked needs to the member, and only those", async () => {
+  const needs = [
+      { i: 0, own: [{ n: "Ilse Marvent", i: "IM", ind: [] }] },
+      { i: 1, own: [] }
+    ],
+    saves: string[] = [],
+    { crew } = team(async () => ({ ok: true, json: async () => ({}) }), {
+      O01MODE: { mode: "real" },
+      O01: () => ({ needs, save: (key: string) => saves.push(key) }),
+      APP: { toast() {}, redraw() {} },
+      O01TLIST: { state: { data: null }, invite: async () => null, mailToast: () => null }
+    });
+  crew.set({ invite: { mail: "noor.halvik@example.com", role: "recruiter", share: [0] } });
+  await crew.send();
+  assert.deepEqual(JSON.parse(JSON.stringify(needs.map(n => n.own.map(o => o.n)))), [
+    ["Ilse Marvent", "Noor Halvik"],
+    []
+  ]);
+  assert.deepEqual(saves, ["needs"]);
+});

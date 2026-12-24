@@ -15,7 +15,7 @@ import type { Seq } from "./types.ts";
 import { APPWORDS } from "../words.ts";
 import { Chain, Closed, forWhom, length, Mark, Outline, State } from "./parts.tsx";
 
-const SCOPES = { mine: "Mine", team: "My team", all: "All teams" };
+const SCOPES = { mine: "Mine", team: "Everyone's" };
 const STATES: { [state: string]: { tab: string; many: string; none: string } } = {
   all: { tab: "In use", many: "in use", none: "A sequence comes here once people are added to it." },
   draft: { tab: "Drafts", many: "in draft", none: "A new sequence is a draft until its people are added." },
@@ -36,7 +36,10 @@ function Overview({ K }: { K: App }) {
           <small>in {plus(o.sequences, "sequence")}</small>
         </Figure>
         <Figure name="Steps sent" value={o.sent30} quiet={!o.sent30}>
-          <small>in 30 days{SEQ.dryNote()}</small>
+          <small>
+            in 30 days
+            {o.dry30 ? `, ${plus(o.dry30, "dry run")} apart` : ""}
+          </small>
         </Figure>
         <Figure name={APPWORDS.stage(3)} value={o.replied} quiet={!o.replied}>
           <small>{o.share}% of the people</small>
@@ -51,7 +54,7 @@ function Overview({ K }: { K: App }) {
             <span className="o01sq-leg">
               <span>
                 <i />
-                Sent{SEQ.dryNote()}
+                Sent
               </span>
               <span>
                 <i className="f" />
@@ -67,7 +70,7 @@ function Overview({ K }: { K: App }) {
             <li
               key={d.label}
               className={`${d.sent ? "" : "f"} ${d.today ? "on" : ""}`}
-              data-tip={`${d.n} ${d.sent ? `sent${SEQ.dryNote()}` : "planned"} · ${d.label}`}
+              data-tip={`${d.n} ${d.sent ? "sent" : "planned"} · ${d.label}`}
             >
               <b className="num">{d.n || ""}</b>
               <i style={{ height: `${(d.n / most) * 100}%` }} />
@@ -242,13 +245,15 @@ function None({ K, q, clear }: { K: App; q: string; clear: () => void }) {
         icon={<Icon name={q ? "search-x" : "workflow"} size={22} />}
         title={q ? "No sequence matches" : "No sequence of yours"}
         description={
-          q ? `No sequence here matches “${q}”.` : `${plus(others, "sequence")} ${STATES[state].many} in My team.`
+          q
+            ? `No sequence here matches “${q}”.`
+            : `${plus(others, "sequence")} of your colleagues ${STATES[state].many}.`
         }
         actions={
           q ? (
             <Button label="Clear the search" icon={<Icon name="x" />} onClick={clear} />
           ) : (
-            <Button label="Show my team" icon={<Icon name="users" />} onClick={() => SEQ.pickScope(K, "team")} />
+            <Button label="Show everyone's" icon={<Icon name="users" />} onClick={() => SEQ.pickScope(K, "team")} />
           )
         }
         data-sq-none={scope}

@@ -15,6 +15,13 @@ export function closing() {
   const d = new Date(`${S.closes}T12:00`);
   return S.closes && !Number.isNaN(d.getTime()) ? dayWords(d) : "";
 }
+/** whether the repeats stop at the closing date: with no date typed there is nothing to stop at */
+export const ends = () => S.until === "close" && !!closing();
+/** the choice "The closing date": a need with none yet starts from a month ahead */
+export const untilClosing = () => ({
+  until: "close",
+  closes: S.closes || (real() ? dayAhead(30).toLocaleDateString("en-CA") : "")
+});
 export const hourSaid = (d: Date) => d.toTimeString().slice(0, 5);
 export function daySaid(d: Date) {
   const midnight = (x: Date) => new Date(x).setHours(0, 0, 0, 0),
@@ -42,7 +49,7 @@ export function schedule(): Sched {
     ...(weekly ? { days } : some ? { only: days } : {}),
     ...(S.unit === "month" ? { dom: new Date().getDate() } : {}),
     ...(now ? {} : { first: `${date(tomorrow)}T07:00` }),
-    ...(S.until === "close" ? { until: "close" } : {})
+    ...(ends() ? { until: "close" } : {})
   };
 }
 /** at most this many runs are worked out: a search with no end shows "400+" */
@@ -50,7 +57,7 @@ export const MOST_RUNS = 400;
 export function runs() {
   const now = new Date(),
     first = S.first === "now" ? now : dayAhead(1, 7),
-    end = S.until !== "close" ? null : real() ? S.closes && new Date(`${S.closes}T23:59`) : dayAhead(7, 23, 59);
+    end = !ends() ? null : real() ? new Date(`${S.closes}T23:59`) : dayAhead(7, 23, 59);
   if (!S.rep) return [first];
   const next = nextDates(schedule(), MOST_RUNS, now).filter(t => t > first && !(end && t > end));
   return [first, ...next].slice(0, MOST_RUNS);
@@ -82,6 +89,6 @@ export function scheduleSaid() {
         ? "every weekday"
         : `every day${days}`
       : `every ${S.n > 1 ? plural(S.n, S.unit) : S.unit}${S.unit === "month" ? "" : days}`,
-    until = S.until === "close" ? `, until ${closing() || "the closing date"}` : "";
+    until = ends() ? `, until ${closing()}` : "";
   return `${first}, then ${every}${S.unit === "hour" ? ", 07:00 to 18:00" : ` at ${S.time}`}${until}`;
 }

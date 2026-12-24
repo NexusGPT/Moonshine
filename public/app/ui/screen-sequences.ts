@@ -349,7 +349,9 @@ function model() {
     return {
       sequences: S.length,
       people: ppl,
-      sent30: F.sent30,
+      /* SAMPLE: a sample sequence keeps its own figure, as in its line of the list */
+      sent30: S.reduce((a, s) => a + (s.real ? 0 : s.sent), F.sent30),
+      dry30: F.dry30,
       replied: rep,
       share: Math.round((rep / Math.max(1, ppl)) * 100),
       due: F.due[7] + (today ? 0 : F.due[8]),

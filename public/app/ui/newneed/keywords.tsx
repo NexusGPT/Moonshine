@@ -7,7 +7,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { NewNeedKeywordGroup, NewNeedSearch } from "../../../../src/screen-types-answers.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Quotes } from "./parts.tsx";
-import { editWords } from "./read.ts";
+import { edit } from "./read.ts";
 import { MOST_GROUPS, addWords, changeWord, groupName, searchedIn, wordsOf } from "./search.ts";
 
 /* a group keeps its line, and what is typed in it, when another one is removed */
@@ -76,14 +76,14 @@ function Group({ g, first }: { g: NewNeedKeywordGroup; first: boolean }) {
           label="Name of the group"
           value={g.concept}
           keep={v =>
-            editWords(() => {
+            edit(() => {
               g.concept = v.trim();
             })
           }
           close={() => {
             type(words.length ? null : "+");
             /* neither a name nor a word was given */
-            if (!g.concept && !words.length) editWords(s => s.keywords.splice(s.keywords.indexOf(g), 1));
+            if (!g.concept && !words.length) edit(s => s.keywords.splice(s.keywords.indexOf(g), 1));
           }}
           hook="data-kname"
         />
@@ -104,7 +104,7 @@ function Group({ g, first }: { g: NewNeedKeywordGroup; first: boolean }) {
             key={word}
             label={`Change ${word}`}
             value={word}
-            keep={v => editWords(() => changeWord(g, word, v.trim()))}
+            keep={v => edit(() => changeWord(g, word, v.trim()))}
             close={close}
             hook="data-kedit"
           />
@@ -116,7 +116,7 @@ function Group({ g, first }: { g: NewNeedKeywordGroup; first: boolean }) {
             data-kw={word}
             data-tip={searchedIn(langs)}
             onClick={() => type(`=${word}`)}
-            onRemove={() => editWords(() => changeWord(g, word, ""))}
+            onRemove={() => edit(() => changeWord(g, word, ""))}
           />
         )
       )}
@@ -134,7 +134,7 @@ function Group({ g, first }: { g: NewNeedKeywordGroup; first: boolean }) {
         <Typed
           label={`Add a word to ${name}`}
           keep={v =>
-            editWords(() => {
+            edit(() => {
               addWords(g, v);
             })
           }
@@ -162,7 +162,7 @@ export function Keywords({ s }: { s: NewNeedSearch }) {
     must = s.keywords.filter(g => !g.offered),
     more = s.keywords.filter(g => g.offered);
   const offer = (g: NewNeedKeywordGroup, offered: boolean) =>
-    editWords(() => {
+    edit(() => {
       if (offered) g.offered = true;
       else delete g.offered;
       setOpen(null);
@@ -192,7 +192,7 @@ export function Keywords({ s }: { s: NewNeedSearch }) {
               onClick={() => {
                 const at = s.keywords.indexOf(g);
                 setGone({ g, at });
-                editWords(() => s.keywords.splice(at, 1));
+                edit(() => s.keywords.splice(at, 1));
               }}
             />
           </span>
@@ -207,7 +207,7 @@ export function Keywords({ s }: { s: NewNeedSearch }) {
             label="Undo"
             data-kundo=""
             onClick={() => {
-              editWords(() => s.keywords.splice(gone.at, 0, gone.g));
+              edit(() => s.keywords.splice(gone.at, 0, gone.g));
               setGone(null);
             }}
           />
@@ -223,7 +223,7 @@ export function Keywords({ s }: { s: NewNeedSearch }) {
             icon={<Icon name="plus" />}
             data-knew=""
             onClick={() =>
-              editWords(() => {
+              edit(() => {
                 s.keywords.push({ concept: "", fr: [], nl: [], en: [], from: "" });
               })
             }

@@ -25,8 +25,6 @@ export function Weeks({ K, X }: { K: App; X: Needs }) {
   return (
     <section className="o01hm-weeks">
       <Title
-        /* the weeks are counted for the whole team: said when the rest of the page shows fewer needs */
-        said={w && home.filtered() ? "in all needs" : null}
         end={
           w ? (
             <SegmentedControl
@@ -83,7 +81,11 @@ export function Weeks({ K, X }: { K: App; X: Needs }) {
           </div>
         </>
       ) : (
-        <p className="o01hm-none">No person selected yet. The weeks fill in as people are selected in a need.</p>
+        <p className="o01hm-none">
+          {home.filtered()
+            ? "No person selected in these needs in the last eight weeks."
+            : "No person selected yet. The weeks fill in as people are selected in a need."}
+        </p>
       )}
     </section>
   );

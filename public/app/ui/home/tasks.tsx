@@ -7,6 +7,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
+import { dueOf } from "../need-dates.ts";
 import * as home from "../screen-home.ts";
 
 const SHOWN = 6;
@@ -15,6 +16,11 @@ const TONE = new Map<string, "warning" | "error" | "info">([
   ["bad", "error"],
   ["info", "info"]
 ]);
+
+function Due({ of }: { of: Needs["tasks"][number] }) {
+  const { said, tone } = dueOf(of);
+  return <Badge variant={TONE.get(tone) ?? "neutral"} label={said} />;
+}
 
 export function Tasks({ K, X }: { K: App; X: Needs }) {
   const [all, setAll] = useState(false),
@@ -55,7 +61,7 @@ export function Tasks({ K, X }: { K: App; X: Needs }) {
                   data-s-done=""
                 />
               }
-              endContent={<Badge variant={TONE.get(t.tone) ?? "neutral"} label={t.due} />}
+              endContent={<Due of={t} />}
             />
           ))}
         </List>

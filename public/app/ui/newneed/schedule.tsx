@@ -17,7 +17,7 @@ import { many } from "../need/parts.tsx";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { N, recount } from "./counts.ts";
 import { Line } from "./parts.tsx";
-import { DAYS, MOST_RUNS, UNITS, WEEK, closing, daySaid, hourSaid, runs } from "./schedule.ts";
+import { DAYS, MOST_RUNS, UNITS, WEEK, closing, daySaid, ends, hourSaid, runs, untilClosing } from "./schedule.ts";
 import { S, again, quietly, real, set } from "./state.ts";
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -192,14 +192,14 @@ function When() {
             <Choice
               id="until"
               label="Until"
-              value={S.until}
+              value={ends() ? "close" : "never"}
               options={[
                 ["close", ["The closing date", closing()].filter(Boolean).join(", ")],
                 ["never", "No end"]
               ]}
-              pick={until => set({ until })}
+              pick={until => set(until === "close" ? untilClosing() : { until })}
             />
-            {real() && S.until === "close" ? (
+            {real() && ends() ? (
               <span data-tip={`Typed in ${APPBRAND.name}: the CRM holds no closing date`}>
                 <DateInput
                   size="sm"
@@ -221,7 +221,7 @@ function When() {
 function Next() {
   const list = runs(),
     more = list.length - 6,
-    end = S.until === "close" ? closing() : "";
+    end = ends() ? closing() : "";
   return (
     <section>
       <Title said={list.length >= MOST_RUNS ? `${MOST_RUNS}+` : list.length}>Next runs</Title>

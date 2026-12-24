@@ -4,7 +4,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { searchDue } from "../../../server/app/schedule/when.ts";
-import { closesIn, dayNth, daysLeft, lastRunAt, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
+import {
+  closesIn,
+  dayNth,
+  daysLeft,
+  dueOf,
+  lastRunAt,
+  nextDates,
+  nextDay,
+  storedRun,
+  timeWords
+} from "./need-dates.ts";
 import type { Search } from "../../../src/screen-types.ts";
 import type { Sched } from "../../../src/screen-types-search.ts";
 import type { Schedule } from "../../../server/app/schedule/stored-docs.ts";
@@ -117,4 +127,12 @@ test("the runs the screens list are the runs the server makes", () => {
     }
     assert.deepEqual(nextDates(f, 6, made, made).map(String), ran.map(String), JSON.stringify(f));
   }
+});
+
+test("a reminder is worded by the day it is read: tomorrow, then today, then the day it has waited since", () => {
+  const one = { t: "Follow up", s: "", due: "Tomorrow", on: "2026-12-24", tone: "mute", ic: "bell", go: "o01-need" },
+    said = (day: number) => dueOf(one, new Date(2026, 11, day, 9)).said;
+  assert.deepEqual([23, 24, 26].map(said), ["Tomorrow", "Today", "Since 24 December"]);
+  assert.equal(dueOf({ ...one, on: undefined }, NOW).said, "Reminder", "one added before its day was kept");
+  assert.equal(dueOf({ ...one, on: undefined, ic: "reply", due: "Blocked" }, NOW).said, "Blocked");
 });
