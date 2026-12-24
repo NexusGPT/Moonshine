@@ -41,7 +41,6 @@ export type NeedPage = {
 export type ReasonValue = { good: string[]; weak: string[]; new: string[]; text: string };
 /** one answer of the reason pop-up */
 export type ReasonChoice = { person: Person; reason: ReasonValue };
-import type { AskResult } from "./reason.ts";
 /** a reason line mounted in the panel */
 export type ReasonLine = import("./reason.ts").LineApi;
 /** one request of the CRM copy as the list shows it, or a sample request of the data file */
@@ -1052,7 +1051,7 @@ function build() {
       const b = near(e, '[data-go="o01-criteria"]');
       if (!b || b.closest("#view .scr")) return;
       const K = APP;
-      if (!K || !document.querySelector("#view .scr.v-o01-need")) return;
+      if (!K || document.body.dataset.cur !== "o01-need") return;
       const X = data(K),
         n = X.open;
       if (n && n.state !== "filled" && !SHUT(n) && critOkN(X) && peopleCount(n) > 0) shared.O01CRGO = Date.now();
@@ -1086,7 +1085,7 @@ function build() {
       M0 = O01ME || {};
     return String((REAL() ? M0.name : m && m.n) || (m && m.n) || M0.name || "Signed-in person").trim();
   };
-  const onNeedPage = () => !!document.querySelector("#view .scr.v-o01-need");
+  const onNeedPage = () => document.body.dataset.cur === "o01-need";
   const redrawAll = (K: App) => {
     if (onNeedPage()) again(K);
     else K.redraw();
@@ -1993,18 +1992,23 @@ function build() {
   const order = () => T.look().shown.map(p => APP.idx(p));
   const tickedIds = () => [...T.state.tick].map(Number);
   /** The step of these people. A step for many never moves a person backward: one who is already further keeps it. */
-  function setStatus(ids: number[], v: string, bulk: boolean): string | void {
+  function setStatus(ids: number[], v: string, bulk: boolean): string | undefined {
     const K = APP,
       to = STEPS.indexOf(v);
-    if (v === "Skipped")
-      return skipPeople(
+    if (v === "Skipped") {
+      skipPeople(
         K,
         ids.map(i => ({ i })),
         true
       );
+      return;
+    }
     const back = ids.filter(i => K.P[i] && skipOf(K, K.P[i]));
     if (back.length) unskip(K, back);
-    if (!bulk) return setStat(K, ids, to);
+    if (!bulk) {
+      setStat(K, ids, to);
+      return;
+    }
     const mv = ids.filter(i => K.P[i] && stp(K, K.P[i]) < to),
       far = ids.length - mv.length;
     setStat(K, mv, to);

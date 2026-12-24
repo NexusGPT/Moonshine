@@ -5,7 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
-import { Face, Html, Icon } from "../../_kit/react/kit.tsx";
+import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
@@ -247,8 +247,8 @@ function Company({ p }: { p: Person }) {
     { company, industry } = P.job(p),
     name = String(company || "").trim();
   return name ? (
-    <button
-      type="button"
+    <Press
+      label={name}
       className="nd-lnk"
       data-t-pick="company"
       data-v={name}
@@ -256,7 +256,7 @@ function Company({ p }: { p: Person }) {
       onClick={() => T.pick("company", [name])}
     >
       {name}
-    </button>
+    </Press>
   ) : (
     <None />
   );
@@ -324,9 +324,9 @@ const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
     <Html html={K.av(p, 30)} />
     <span>
       <span className="nd-name">
-        <button type="button" className="ms-open" title={p.short} onClick={() => P.T.spec.open(K.idx(p))}>
+        <Press label={p.short} className="ms-open" data-tip={p.short} onClick={() => P.T.spec.open(K.idx(p))}>
           {p.short}
-        </button>
+        </Press>
         {P.isNew(p) ? (
           <span className="nd-new" data-tip="New since the last run">
             {" New "}

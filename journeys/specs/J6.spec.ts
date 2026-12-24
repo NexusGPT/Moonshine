@@ -273,13 +273,15 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
       rows.slice(0, 5).map(r => {
         const b = r.querySelector(".t b, .ms-open"),
           ring = r.querySelector(".ring b");
-        const name = b
-          ? [...b.childNodes]
-              .filter(x => x.nodeType === 3)
-              .map(x => x.textContent)
-              .join("")
-              .trim()
-          : "";
+        const name = b?.matches(".ms-open")
+          ? b.textContent.trim()
+          : b
+            ? [...b.childNodes]
+                .filter(x => x.nodeType === 3)
+                .map(x => x.textContent)
+                .join("")
+                .trim()
+            : "";
         return `${name} ${ring ? ring.textContent.trim() : "no score"}`;
       })
     );

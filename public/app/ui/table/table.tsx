@@ -16,7 +16,7 @@ import {
   type TablePlugin
 } from "@astryxdesign/core/Table";
 import type { App } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Tools, Top } from "./bar.tsx";
 import type { Col, Id, Model } from "./model.ts";
 import "./table.css";
@@ -282,8 +282,8 @@ function Cards<R>({ T, now, draw, card, roll, lineClass }: Props<R> & { now: Ret
       {now.groupCol ? (
         [...now.groups].map(([k, rs]) => (
           <div key={k}>
-            <button
-              type="button"
+            <Press
+              label={k}
               className="ms-tgroup"
               aria-expanded={!S.coll.has(k)}
               onClick={() => T.fold(k)}
@@ -293,7 +293,7 @@ function Cards<R>({ T, now, draw, card, roll, lineClass }: Props<R> & { now: Ret
               {(now.groupCol && draw.value?.(now.groupCol, k)) ?? <b>{k}</b>}
               <small>{`${rs.length} ${T.spec.noun[rs.length === 1 ? 0 : 1]}`}</small>
               {roll?.(rs)}
-            </button>
+            </Press>
             {S.coll.has(k) ? null : <ul className="ms-tcards">{rs.slice(0, S.limit).map(one)}</ul>}
           </div>
         ))

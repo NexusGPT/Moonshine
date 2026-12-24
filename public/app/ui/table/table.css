@@ -16,10 +16,6 @@
   gap: 8px;
   margin-left: auto;
 }
-:where(.ms-tbar) > small b {
-  font-weight: 600;
-  color: var(--text);
-}
 :where(.ms-tbar) > [role="radiogroup"] {
   max-width: 100%;
   overflow-x: auto;
@@ -192,6 +188,10 @@
 }
 :where(.ms-tcards) > li.on {
   border-color: var(--c0);
+}
+:where(.ms-tbar) > small b {
+  font-weight: 600;
+  color: var(--text);
 }
 
 @media (max-width: 760px) {

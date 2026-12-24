@@ -52,7 +52,7 @@ export type Spec<R> = {
   views: [TSaved, ...TSaved[]];
   /** the column that can be changed in place and for every ticked line */
   edits?: string;
-  edit?(ids: Id[], value: string, bulk: boolean): string | void;
+  edit?(ids: Id[], value: string, bulk: boolean): string | undefined;
   /** false, or a promise of false, stops the change */
   beforeEdit?(ids: Id[], value: string): boolean | Promise<boolean>;
   remove?(ids: Id[]): void;
@@ -235,7 +235,7 @@ export function tableModel<R>(spec: Spec<R>) {
       changed: viewKey(snap()) !== viewKey(viewOf(S.view).st)
     };
   }
-  let shown = Array<R>();
+  let shown: R[] = [];
 
   const countOf = (v: TSaved, C: Col<R>[], all: R[]) => lines(C, all, { f: v.st.f || [], sort: [] }, "").length;
   const quick = (id: string) => S.f.find(f => f.c === id && f.op === "in");

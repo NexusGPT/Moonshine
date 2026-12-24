@@ -1379,7 +1379,7 @@ export function start() {
       e => {
         const a = near(e, '[data-go="o01-search"]');
         if (!a) return;
-        DR.for = document.querySelector("#view .scr.v-o01-need") ? needKey() : null;
+        DR.for = document.body.dataset.cur === "o01-need" ? needKey() : null;
         DR.at = Date.now();
       },
       true

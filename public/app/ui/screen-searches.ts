@@ -143,7 +143,7 @@ import { shared } from "./shared.ts";
 import { dayNth, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import { saidOf } from "./verdicts.ts";
 import { must, oneOf, qsa } from "./dom.ts";
-import { csvCell } from "./table/rules.ts";
+import { csvOf } from "./table/rules.ts";
 
 export type KwState = import("./screen-searches-crit.ts").KwState;
 export type DfltPlace = { place: string | null; unlisted?: string; why: string };
@@ -826,7 +826,7 @@ export function start() {
             delete S.run.people;
             put(K, S, ["run"]);
             if (document.querySelector("#view .scr.v-o01-searches")) again(K);
-            else if (q1(document, "#view .scr.v-o01-need")) K.redraw();
+            else if (document.body.dataset.cur === "o01-need") K.redraw();
           });
       });
     }
@@ -6502,9 +6502,8 @@ export function start() {
           }
           if (t.hasAttribute("data-sr-export")) {
             const S = M.L[R.sel ?? -1],
-              rs = rowsOf(K, S),
-              q = (v: unknown) => csvCell(String(v ?? ""));
-            const csv = [
+              rs = rowsOf(K, S);
+            const csv = csvOf([
               ["Name", "Job title", "Company", "City", "Score", "Found"],
               ...rs.map(p => [
                 p.short,
@@ -6514,9 +6513,7 @@ export function start() {
                 sc(K, p) == null ? "" : sc(K, p),
                 S.foundAt(p)
               ])
-            ]
-              .map(r => r.map(q).join(","))
-              .join("\n");
+            ]);
             const a = document.createElement("a");
             a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
             a.download = (S.name.replace(/[^a-z0-9]+/gi, "-") || "search") + ".csv";

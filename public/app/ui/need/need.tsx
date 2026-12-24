@@ -6,7 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { Need, ScreenView } from "../../../../src/screen-types.ts";
-import { Count, Faces, Icon } from "../../_kit/react/kit.tsx";
+import { Count, Faces, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Head } from "../../_kit/react/page.tsx";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -96,6 +96,8 @@ function Funnel({ n }: { n: Need }) {
           { name: APPSERVICE.searchHead, v: cl, col: "var(--c0)" },
           { name: "CRM", v: cb, col: "var(--c1)" }
         ];
+  const share = (i: number) =>
+    i && c[i - 1] && c[i] ? `${Math.round((100 * c[i]) / c[i - 1])}% of ${P.STEPS[i - 1].toLowerCase()}` : "\u00a0";
   return (
     <section className={`nd-fun ${folded ? "fold" : ""}`} aria-label="Funnel" data-s-funnel="">
       <div className="nd-leg">
@@ -121,9 +123,9 @@ function Funnel({ n }: { n: Need }) {
       <div className="ms-six">
         {folded ? null : <Ribbon layers={layers.map(({ v, col }) => ({ v, col }))} look={{ h: 92, pad: 0.1 }} />}
         {P.STEPS.map((l, i) => (
-          <button
+          <Press
+            label={[l, c[i], share(i)].filter(x => x !== "").join(" ")}
             key={l}
-            type="button"
             className={`ms-step ${step === i ? "on" : ""}`}
             style={{ "--v": c[0] ? Math.min(1, c[i] / c[0]) : 0 }}
             aria-pressed={step === i}
@@ -132,16 +134,10 @@ function Funnel({ n }: { n: Need }) {
             data-tip={!i && found ? `Found by ${by} ${by === 1 ? "search" : "searches"}` : undefined}
             onClick={() => P.pickStep(i)}
           >
-            <span>{l}</span>
+            <span className="l">{l}</span>
             <Count n={c[i]} run={0} />
-            {folded ? null : (
-              <small>
-                {i && c[i - 1] && c[i]
-                  ? `${Math.round((100 * c[i]) / c[i - 1])}% of ${P.STEPS[i - 1].toLowerCase()}`
-                  : "\u00a0"}
-              </small>
-            )}
-          </button>
+            {folded ? null : <small>{share(i)}</small>}
+          </Press>
         ))}
       </div>
     </section>

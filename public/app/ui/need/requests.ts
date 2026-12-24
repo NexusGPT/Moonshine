@@ -146,10 +146,7 @@ async function use(K: App, X: Needs, n: Need, r: CopyLine, refresh: () => void) 
     });
   if (!isReal()) {
     /* a request of the sample brings its own text */
-    const text = O01NNREQTEXT?.(
-      K,
-      X.crm.findIndex(b => b === r)
-    );
+    const text = O01NNREQTEXT?.(K, X.crm.indexOf(r));
     if (text) n.jobText = String(text);
     else delete n.jobText;
   }

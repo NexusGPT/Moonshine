@@ -4,7 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { App, Need } from "../../../../src/screen-types.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
@@ -123,9 +123,9 @@ function Best({ K, n }: PartOf) {
         Best matches
       </Title>
       {top.slice(0, 3).map(p => (
-        <button
+        <Press
+          label={p.short}
           key={K.idx(p)}
-          type="button"
           className="ms-who nd-best"
           data-s-bmrow={K.idx(p)}
           onClick={() => {
@@ -134,12 +134,12 @@ function Best({ K, n }: PartOf) {
           }}
         >
           <Html html={K.av(p, 28)} />
-          <span>
+          <span className="t">
             <b>{p.short}</b>
             <small title={p.current}>{[P.STEPS[P.stepOf(p)], p.current].filter(Boolean).join(" · ")}</small>
           </span>
           <Html html={P.data(K).ringOf(p, 30)} />
-        </button>
+        </Press>
       ))}
       {top.length ? null : running ? (
         <Skeleton height={36} />

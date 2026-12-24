@@ -39,6 +39,27 @@
   border-color: var(--ink);
   color: #fff;
 }
+/* a button that looks like what it holds (Press): its own look and its two inner boxes step aside */
+:where(.ms-press) {
+  display: block;
+  place-items: normal;
+  transform: none;
+  justify-content: normal;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  white-space: inherit;
+  color: inherit;
+  background: none;
+}
+.ms-press > span:first-child,
+.ms-press > span:first-child > span:only-child {
+  display: contents;
+}
 /* an empty tick box is a control, so its edge shows */
 .astryx-checkbox-indicator:not([data-checked]) {
   border-color: #868e99;
@@ -53,6 +74,7 @@
 
 /* a window darkens and blurs the page behind it, as every window of the app does */
 .astryx-dialog::backdrop {
+  background: rgba(15, 17, 21, 0.5);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }

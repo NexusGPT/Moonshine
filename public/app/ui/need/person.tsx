@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01REASON, type Reason } from "../reason.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { saidOf } from "../verdicts.ts";
@@ -52,9 +52,9 @@ function Criteria({ K, p, reason }: { K: App; p: Person; reason: Reason | null }
               <Icon name={icon} size={12} />
             </span>
             {P.Q.rs ? (
-              <button type="button" aria-pressed={!!picked} data-tip="Use it in your reason" onClick={() => toggle(c)}>
+              <Press label={c.name} aria-pressed={!!picked} data-tip="Use it in your reason" onClick={() => toggle(c)}>
                 {name}
-              </button>
+              </Press>
             ) : (
               name
             )}

@@ -8,7 +8,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Token } from "@astryxdesign/core/Token";
 import type { SearchField } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NSX } from "../screen-need-search.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -202,16 +202,12 @@ export function Searches(part: PartOf) {
     key = P.SKEY(n),
     list = P.searchesOf(n),
     box = useRef<HTMLDivElement>(null),
-    hosted = useRef<HTMLDivElement>(null),
-    windows = useRef<HTMLDivElement>(null),
+    drawing = useRef(0),
     open = O01NSX.openOf(X, list),
     reading = !open && O01NSX.s1On(key);
   /* the hosted screens are HTML with their own code: drawn and mounted again at each drawing of this part, as those screens expect */
   useLayoutEffect(() => {
     O01NSX.keepTop();
-    if (hosted.current)
-      hosted.current.innerHTML = open ? O01NSX.openHTML(K, open, list.length) : reading ? O01NSX.s1HTML(K, headOf) : "";
-    if (windows.current) windows.current.innerHTML = open ? "" : O01NSX.wayHTML(K);
     K.icons();
     O01NSX.mount({
       K,
@@ -228,14 +224,18 @@ export function Searches(part: PartOf) {
   });
   return (
     <div className="nd-stack" ref={box}>
-      <div ref={hosted} />
+      <Html
+        key={`hosted${++drawing.current}`}
+        className="nd-hosted"
+        html={open ? O01NSX.openHTML(K, open, list.length) : reading ? O01NSX.s1HTML(K, headOf) : ""}
+      />
       {open ? null : (
         <>
           {reading ? null : <Write {...part} />}
           <Lines {...part} />
         </>
       )}
-      <div ref={windows} />
+      <Html key={`windows${drawing.current}`} className="nd-hosted" html={open ? "" : O01NSX.wayHTML(K)} />
     </div>
   );
 }

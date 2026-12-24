@@ -12,7 +12,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import type { ReactNode } from "react";
 import type { App } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { printPdf, saveCsv } from "./files.ts";
 import type { Col, Model } from "./model.ts";
 import { OPL, OPS, optionsOf, valuesOf, type TFilter } from "./rules.ts";
@@ -178,6 +178,7 @@ function Search<R>({ T, now }: Of<R>) {
     { q } = T.state,
     found = open && q ? T.suggest(now.C, now.all) : [];
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears the search field inside it lose the focus
     <div className="ms-tfind" onBlur={() => setOpen(false)}>
       <TextInput
         size="sm"
@@ -198,21 +199,21 @@ function Search<R>({ T, now }: Of<R>) {
         /* a press here must not take the focus out of the search before the click arrives */
         // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the focus, the buttons inside do the work
         <div className="ms-tsug" onMouseDown={e => e.preventDefault()}>
-          <button type="button" data-t-sugq="" onClick={() => setOpen(false)}>
+          <Press label={`Find ${q} in every column`} data-t-sugq="" onClick={() => setOpen(false)}>
             <Icon name="search" />
             <span>
               Find <b>{q}</b> in every column
             </span>
             <small>{now.rows.length}</small>
-          </button>
+          </Press>
           {found.map(s => (
-            <button key={s.c + s.v} type="button" data-t-sug={s.c} onClick={() => T.take(s)}>
+            <Press label={`${s.l} ${OPL[s.op]} ${s.v}`} key={s.c + s.v} data-t-sug={s.c} onClick={() => T.take(s)}>
               <Icon name="list-filter" />
               <span>
                 <b>{s.l}</b> {OPL[s.op]} {s.v}
               </span>
               <small>{s.n}</small>
-            </button>
+            </Press>
           ))}
         </div>
       ) : null}
@@ -470,9 +471,8 @@ function ColumnLine<R>({ T, c, all }: { T: Model<R>; c: Col<R>; all: Col<R>[] })
         onChange={on => T.show(c.id, on)}
         data-t-col={c.id}
       />
-      <button
-        type="button"
-        aria-label={`Move ${c.l}: drag it, or press the arrow keys`}
+      <Press
+        label={`Move ${c.l}: drag it, or press the arrow keys`}
         data-t-grip={c.id}
         onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerUp={e => T.move(c.id, under(e))}
@@ -484,7 +484,7 @@ function ColumnLine<R>({ T, c, all }: { T: Model<R>; c: Col<R>; all: Col<R>[] })
         }}
       >
         <Icon name="grip-vertical" />
-      </button>
+      </Press>
     </div>
   );
 }
@@ -578,8 +578,8 @@ export function Tools<R>({ value, ...of }: Of<R> & Shown<R>) {
       {f.length ? (
         <div className="ms-tbar" data-t-chips="">
           {f.map((x, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a filter has no name of its own, its place is what it is
             <Token
+              // biome-ignore lint/suspicious/noArrayIndexKey: a filter has no name of its own, its place is what it is
               key={i}
               size="sm"
               label={said(now, T.spec.name.l, x)}

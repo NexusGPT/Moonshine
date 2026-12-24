@@ -6,7 +6,7 @@ import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { Need } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -80,17 +80,16 @@ function Facts({ K, n, bump }: PartOf) {
             ) : id === "reference" ? (
               <span className="num">{fact.said}</span>
             ) : (
-              <button
-                type="button"
+              <Press
+                label={`${label}: ${fact.said}. Edit`}
                 className="nd-val"
-                aria-label={`${label}: ${fact.said}. Edit`}
-                title={fact.tip ?? fact.said}
+                data-tip={fact.tip ?? fact.said}
                 data-s-ced={id}
                 onClick={() => setOn(id)}
               >
                 <span>{fact.said}</span>
                 {fact.more ? <small>{fact.more}</small> : null}
-              </button>
+              </Press>
             )}
             {fact.edited && on !== id ? (
               <small className="nd-edited" data-tip={fact.edited}>
@@ -119,15 +118,14 @@ function Facts({ K, n, bump }: PartOf) {
                 {x.id === "reference" ? (
                   x.label
                 ) : (
-                  <button
-                    type="button"
+                  <Press
+                    label={`Add: ${x.label.toLowerCase()}`}
                     className="nd-lnk"
-                    aria-label={`Add: ${x.label.toLowerCase()}`}
                     data-s-ced={x.id}
                     onClick={() => setOn(x.id)}
                   >
                     {x.label}
-                  </button>
+                  </Press>
                 )}
               </span>
             ))}

@@ -30,6 +30,9 @@
 .nd-part {
   padding-top: 16px;
 }
+.nd-hosted {
+  display: block;
+}
 .nd-stack > :empty {
   display: none;
 }
@@ -83,40 +86,11 @@
   height: 8px;
   border-radius: 2px;
 }
-.nd-fun.fold {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 44px;
-  border-block: 1px solid var(--line-2);
-}
-:where(.nd-fun.fold) .ms-six {
-  flex: 1;
-  order: -1;
-}
-:where(.nd-fun.fold) .nd-leg {
-  margin: 0;
-}
-:where(.nd-fun.fold) .nd-leg > :is(span, small) {
-  display: none;
-}
-.nd-fun.fold .ms-step {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding-block: 4px;
-}
-:where(.nd-fun.fold) .ms-step b {
-  font-size: 15px;
-}
 
 :where(.nd-fun) .ms-step {
   grid-template-columns: auto 1fr;
   align-items: baseline;
   gap: 0 8px;
-}
-:where(.nd-fun) .ms-step > span {
-  grid-column: 1 / -1;
 }
 
 /* what the searches and the scores go by */
@@ -308,9 +282,6 @@
 .nd-read i.warn {
   background: linear-gradient(90deg, var(--warn) calc(var(--v) * 100%), var(--s0) 0);
 }
-.nd-out td > * {
-  opacity: 0.55;
-}
 .nd-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -348,11 +319,6 @@
   align-items: center;
   gap: 12px;
   padding: 16px 16px 8px;
-}
-:where(.nd-side) header b {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
 }
 :where(.nd-side) header small {
   display: block;
@@ -419,6 +385,7 @@
   inset: 0;
 }
 :where(.nd-reads) button {
+  position: static;
   height: auto;
   padding: 0;
   font: inherit;
@@ -511,15 +478,10 @@
   font: inherit;
   text-align: left;
 }
-:where(.nd-val) > * {
+:where(.nd-val) :is(span, small) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.nd-val:hover > span {
-  text-decoration: underline;
-  text-decoration-color: var(--faint);
-  text-underline-offset: 3px;
 }
 .nd-in {
   width: 100%;
@@ -557,7 +519,7 @@
   font-size: 13px;
   text-align: left;
 }
-.nd-best > span:not(.ms-html) {
+:where(.nd-best) .t {
   flex: 1;
   display: grid;
   min-width: 0;
@@ -650,6 +612,48 @@
   .nd-two-col {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.nd-fun.fold {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  border-block: 1px solid var(--line-2);
+}
+:where(.nd-fun.fold) .ms-six {
+  flex: 1;
+  order: -1;
+}
+:where(.nd-fun.fold) .nd-leg {
+  margin: 0;
+}
+:where(.nd-fun.fold) .nd-leg > :is(span, small) {
+  display: none;
+}
+.nd-fun.fold .ms-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 4px;
+}
+.nd-out td > * {
+  opacity: 0.55;
+}
+:where(.nd-side) header b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+:where(.nd-fun .ms-step) .l {
+  grid-column: 1 / -1;
+}
+:where(.nd-fun.fold) .ms-step b {
+  font-size: 15px;
+}
+.nd-val:hover span {
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
 }
 @media (max-width: 1023px) {
   /* no room beside the page: the person lies over it */

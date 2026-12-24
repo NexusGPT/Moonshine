@@ -7,7 +7,7 @@ import { dayFull, dayWords, nearYear } from "../need-dates.ts";
 import type { BqIn, BqView, ClContact } from "../screen-need.ts";
 
 /** true when the app reads the firm's own data, false in the sample */
-export const isReal = () => !!(O01X && O01X.real);
+export const isReal = () => !!O01X?.real;
 /** the need comes from a request of the CRM; in the sample, the first need does */
 export const fromCrm = (n: Need) => !!(n && (n.boId || (!isReal() && n.i === 0)));
 /** the CRM request of a need, whichever way it was stored */

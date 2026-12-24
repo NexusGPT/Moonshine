@@ -139,7 +139,7 @@ export function start() {
           H.st1 = "loaded";
           const w = document.querySelector("#view [data-nsx-hostw]");
           if (w) w.innerHTML = "";
-          const ta = one(document, '#view [data-tp="searches"] [data-s-sq]');
+          const ta = one(document, "#view [data-s-sq]");
           if (ta) ta.focus({ preventScroll: true });
         }
       });
@@ -310,7 +310,7 @@ export function start() {
       H.st1 = "loaded";
       if (CTX) {
         CTX.repaint();
-        const ta = oneOf(document, '#view [data-tp="searches"] [data-s-sq]', HTMLTextAreaElement);
+        const ta = oneOf(document, "#view [data-s-sq]", HTMLTextAreaElement);
         if (ta) {
           ta.focus({ preventScroll: true });
           ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -339,7 +339,7 @@ export function start() {
       if (!C) return;
       C.fold(false);
       C.repaint(true);
-      const b = one(document, '#view [data-tp="searches"] [data-s-runsearch]');
+      const b = one(document, "#view [data-s-runsearch]");
       if (b) b.focus({ preventScroll: true });
     }
     function full() {

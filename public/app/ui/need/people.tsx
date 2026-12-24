@@ -9,9 +9,10 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Need, Person } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
+import { O01SRNEXT } from "../screen-searches.ts";
 import { O01CW } from "../screen.ts";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
@@ -31,11 +32,11 @@ function Setup({ K, n }: { K: App; n: Need }) {
     groups = isReal() && !searches.length ? [] : P.criteriaOf(n),
     crit = P.critOwn(n) ? X.model.crit : [],
     { w, neutral } = X.model.S,
-    next = isReal() ? (searches.length ? "as scheduled" : "") : "Monday 07:00";
+    next = searches.length ? O01SRNEXT(X, n) : "None";
   return (
     <section className="nd-setup">
-      <button
-        type="button"
+      <Press
+        label="Criteria and schedule"
         className="nd-open"
         aria-expanded={Q.open}
         data-s-open=""
@@ -51,12 +52,12 @@ function Setup({ K, n }: { K: App; n: Need }) {
             plus(groups.length, "search criterion", "search criteria"),
             P.critOk(n) ? plus(crit.length, "assessment criterion", "assessment criteria") : "no assessment criteria",
             plus(searches.length, "search", "searches"),
-            next ? `next run ${next}` : ""
+            next === "None" ? "" : `next run ${next}`
           ]
             .filter(Boolean)
             .join(" · ")}
         </small>
-      </button>
+      </Press>
       {Q.open ? (
         <div className="nd-three">
           <div>

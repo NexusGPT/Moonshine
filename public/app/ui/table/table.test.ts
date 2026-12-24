@@ -86,10 +86,11 @@ test("filters: a number held back stays, one of a few, words in a list whatever 
   assert.equal(names(t).length, 4);
 });
 
-test("a new filter starts with the first value of its column, and changing its column starts it again", () => {
+test("a new filter starts with nothing picked and hides nobody, and changing its column starts it again", () => {
   const t = model();
   t.addFilter();
-  assert.deepEqual(t.state.f, [{ c: "step", op: "in", v: ["Sourced"] }]);
+  assert.deepEqual(t.state.f, [{ c: "step", op: "in", v: [] }]);
+  assert.equal(names(t).length, 4);
   t.setFilter(0, { c: "score" });
   assert.deepEqual(t.state.f, [{ c: "score", op: "gte", v: "" }]);
   assert.equal(names(t).length, 4, "a filter with no value yet hides nobody");
