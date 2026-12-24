@@ -50,6 +50,7 @@ function Ask({ K, q, onDone }: { K: App; q: Question; onDone: (a: Answer) => voi
       title={`Why ${to}?`}
       sub={sub ?? `${plural(n, "person", "people")}, for the need ${need.need}`}
       width={680}
+      purpose="form"
       data-rs-pop=""
       onClose={() => onDone(null)}
       footer={
@@ -58,7 +59,7 @@ function Ask({ K, q, onDone }: { K: App; q: Question; onDone: (a: Answer) => voi
             {APPBRAND.name} may then propose changes to the criteria. Nothing changes before you accept.
           </small>
           <span className="ms-end">
-            <Button variant="ghost" label="Cancel" data-rs-x="" onClick={() => onDone(null)} />
+            <Button variant="secondary" label="Cancel" data-rs-x="" onClick={() => onDone(null)} />
             <Button
               variant="primary"
               label={done < n && !one ? `${done} of ${n} reasons` : "Save"}

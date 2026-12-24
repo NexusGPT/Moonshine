@@ -62,28 +62,30 @@ export function NewThread({ K, nt }: { K: App; nt: Starting }) {
         </span>
       }
     >
-      <RadioList label="Channel" value={nt.ch} onChange={ch => INBOX.set(K, { nt: { ...nt, ch } })}>
-        {INBOX.STARTS.map(ch => (
-          <RadioListItem
-            key={ch}
-            value={ch}
-            label={INBOX.CH[ch].name}
-            description={
-              taken(ch)
-                ? "You already hold this thread for this need"
-                : `From your ${INBOX.CH[ch].kind === "li" ? "network" : "email"}`
-            }
-            startContent={
-              <span className="o01ib-mark">
-                <Icon name={INBOX.CH[ch].icon} size={16} />
-              </span>
-            }
-            isDisabled={taken(ch)}
-            data-s-ntch={ch}
-          />
-        ))}
-      </RadioList>
-      <Needs K={K} value={nt.need} onPick={need => INBOX.set(K, { nt: { ...nt, need } })} />
+      <div className="o01ib-nt">
+        <RadioList label="Channel" value={nt.ch} onChange={ch => INBOX.set(K, { nt: { ...nt, ch } })}>
+          {INBOX.STARTS.map(ch => (
+            <RadioListItem
+              key={ch}
+              value={ch}
+              label={INBOX.CH[ch].name}
+              description={
+                taken(ch)
+                  ? "You already hold this thread for this need"
+                  : `From your ${INBOX.CH[ch].kind === "li" ? "network" : "email"}`
+              }
+              startContent={
+                <span className="o01ib-mark">
+                  <Icon name={INBOX.CH[ch].icon} size={16} />
+                </span>
+              }
+              isDisabled={taken(ch)}
+              data-s-ntch={ch}
+            />
+          ))}
+        </RadioList>
+        <Needs K={K} value={nt.need} onPick={need => INBOX.set(K, { nt: { ...nt, need } })} />
+      </div>
     </Window>
   );
 }

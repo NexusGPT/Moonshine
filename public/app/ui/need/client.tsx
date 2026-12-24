@@ -1,12 +1,11 @@
 /* The client of a need and what the request says: each value is edited where it stands, and kept in Moonshine only. */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { Need } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
+import { Window } from "../../_kit/react/window.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -162,38 +161,30 @@ function NewClient({ K, n, close }: { K: PartOf["K"]; n: Need; close: () => void
       />
     );
   return (
-    <Dialog isOpen onOpenChange={close} width={440} purpose="form" data-s-clpop="">
-      <Layout
-        header={<DialogHeader title="New client" subtitle={`Saved in ${APPBRAND.name} only`} onOpenChange={close} />}
-        content={
-          <LayoutContent>
-            <div className="nd-form">
-              {field("name", "Client name")}
-              {known ? (
-                <small data-s-nclbo="">A client with this name exists already. {APPBRAND.name} links the two.</small>
-              ) : null}
-              {field("team", "Team of the client", "Team or department")}
-              {field("contact", "Contact person", "Name or role")}
-              {field("place", "Place", "City")}
-            </div>
-          </LayoutContent>
-        }
-        footer={
-          <LayoutFooter>
-            <div className="nd-foot">
-              <Button variant="secondary" label="Cancel" onClick={close} />
-              <Button
-                variant="primary"
-                label="Create the client"
-                isDisabled={!name}
-                data-s-ncl-ok=""
-                onClick={create}
-              />
-            </div>
-          </LayoutFooter>
-        }
-      />
-    </Dialog>
+    <Window
+      title="New client"
+      sub={`Saved in ${APPBRAND.name} only`}
+      width={440}
+      purpose="form"
+      onClose={close}
+      data-s-clpop=""
+      footer={
+        <span className="ms-end">
+          <Button variant="secondary" label="Cancel" onClick={close} />
+          <Button variant="primary" label="Create the client" isDisabled={!name} data-s-ncl-ok="" onClick={create} />
+        </span>
+      }
+    >
+      <div className="nd-form">
+        {field("name", "Client name")}
+        {known ? (
+          <small data-s-nclbo="">A client with this name exists already. {APPBRAND.name} links the two.</small>
+        ) : null}
+        {field("team", "Team of the client", "Team or department")}
+        {field("contact", "Contact person", "Name or role")}
+        {field("place", "Place", "City")}
+      </div>
+    </Window>
   );
 }
 

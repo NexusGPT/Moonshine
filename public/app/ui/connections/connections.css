@@ -156,12 +156,7 @@
 .o01cx-repair {
   display: grid;
   gap: 16px;
-  padding: 0 16px 16px;
   font-size: 13px;
-}
-:where(.o01cx-repair) > footer {
-  display: flex;
-  justify-content: flex-end;
 }
 
 @container (max-width: 960px) {

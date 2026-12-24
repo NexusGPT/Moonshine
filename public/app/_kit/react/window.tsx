@@ -11,17 +11,20 @@ export function Window(props: {
   className?: string;
   /** false hides it and keeps it, while another window asks something */
   isOpen?: boolean;
+  /** "form" keeps what is typed when the page behind is pressed */
+  purpose?: "form";
   onClose: () => void;
   footer: ReactNode;
   children: ReactNode;
   /** what the older code and the journeys find it by */
   [hook: `data-${string}`]: string;
 }) {
-  const { title, sub, width, className, isOpen, onClose, footer, children, ...hooks } = props;
+  const { title, sub, width, className, isOpen, purpose, onClose, footer, children, ...hooks } = props;
   return (
     <Dialog
       {...hooks}
       isOpen={isOpen ?? true}
+      purpose={purpose}
       onOpenChange={onClose}
       width={width}
       maxHeight="88dvh"
