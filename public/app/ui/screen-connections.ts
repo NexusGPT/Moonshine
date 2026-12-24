@@ -10,27 +10,6 @@
    "o01conn" event after each answer. */
 import type { App, Screen } from "../../../src/screen-types.ts";
 import type { Card } from "./connector-row.ts";
-export type Account = {
-  kind: string;
-  state: string;
-  real: boolean;
-  paused: boolean;
-  lim: number[];
-  rules: { spread: boolean; wait: boolean };
-  reason?: string;
-  downAt?: string;
-};
-export type LogLine = {
-  at: string;
-  id: string | null;
-  kind?: string;
-  name?: string;
-  ev: string;
-  t?: string;
-  ok?: boolean;
-  reason?: string;
-};
-export type Doc = { accounts: { [id: string]: Account }; log: LogLine[]; range: string; team: string };
 export type AccountRow = {
   id: string;
   kind: string;
@@ -46,10 +25,6 @@ export type AccountRow = {
   lim: number[];
   rules: { spread: boolean; wait: boolean };
 };
-export type Counted = { read?: number | string; written?: number | string; failed?: number | string };
-export type Per = { [object: string]: Counted | string | undefined };
-export type Progress = Per & { objects?: Per };
-export type Run = { progress?: Progress; state?: string; endedAt?: string; ended_at?: string };
 export type TeamLine = { memberId?: string; id?: string; name?: string; access?: string; inviteEndsAt?: string | null };
 export type MemberAccounts = { network?: boolean; email?: boolean };
 export type Body = {
@@ -57,8 +32,6 @@ export type Body = {
   state?: string;
   last4?: string;
   reason?: string;
-  started?: boolean;
-  available?: boolean;
   connected?: boolean;
   account?: string;
   since?: string;
@@ -66,20 +39,11 @@ export type Body = {
   cap?: number | string;
   cards?: Card[];
   me?: { admin?: boolean; reason?: string } | null;
-  run?: Run | null;
-  last?: Run;
-  counts?: { [object: string]: number };
   data?: { members?: TeamLine[]; viewer?: { memberId?: string } | null } & MeData;
   members?: { [id: string]: MemberAccounts };
   error?: { message?: string; field?: string; code?: string };
-  changes?: { field: string; after?: { url?: string; expiresAt?: string } }[];
 };
-export type CopyState = {
-  busy: boolean;
-  line: string;
-  rows: [string, number, number, number][] | null;
-  counts?: [string, number][];
-};
+export type { CopyState } from "./crm-copy-state.ts";
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE } from "./words.ts";
 import { O01X } from "./data.ts";
@@ -87,8 +51,19 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
-import { copySaid, keepCopySaid, openConnector, windowKit } from "./connector-window.ts";
-import { accountCard, messagingService, offerSignIn, signInNext, type MeData, type OwnAccount } from "./own-account.ts";
+import { copySaid, keepCopySaid, windowKit } from "./connector-window.ts";
+import {
+  connectionsDoc,
+  connectPart,
+  keepOwn,
+  OWN,
+  ownOf,
+  signInPage,
+  signInWindow,
+  type LogLine
+} from "./connect-part.ts";
+import { copyFollower } from "./crm-copy-state.ts";
+import { accountCard, messagingService, offerSignIn, type MeData, type OwnAccount } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
 export let O01CONN: { refresh(): Promise<AccountRow[]>; accounts(): AccountRow[]; live(kind: string): boolean };
@@ -103,47 +78,7 @@ export function start() {
 
     /* ---------- the accounts other screens read (O01CONN), unchanged in what they answer ---------- */
     const ST = AppStore;
-    /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
-    const SEED = (): Doc => ({
-      accounts: {
-        li: {
-          kind: "linkedin",
-          state: ST && !ST.off ? "off" : "ok",
-          real: false,
-          paused: false,
-          lim: [80, 150, 150],
-          rules: { spread: true, wait: true }
-        },
-        ol: {
-          kind: "outlook",
-          state: "ok",
-          real: false,
-          paused: false,
-          lim: [300, 0, 0],
-          rules: { spread: true, wait: true }
-        },
-        bd: {
-          kind: "crm",
-          state: "ok",
-          real: false,
-          paused: false,
-          lim: [5000, 0, 0],
-          rules: { spread: true, wait: true }
-        },
-        pd: {
-          kind: "people",
-          state: "off",
-          real: false,
-          paused: false,
-          lim: [50, 0, 0],
-          rules: { spread: true, wait: true }
-        }
-      },
-      log: [],
-      range: "7 days",
-      team: ""
-    });
-    const CD: Doc = ST ? ST.get("x.connections", SEED, 1) : SEED();
+    const CD = connectionsDoc();
     O01CONN = {
       /* state: ok, fresh, fixed (connected), off (not connected), down (stopped); live: connected for real; sample: true while the account is the drawing.
        refresh(): asks the servers once (never with nostore=1) and resolves when the answers are in; a "o01conn" event fires on window after each answer. */
@@ -333,19 +268,6 @@ export function start() {
       return t ? t[0].toUpperCase() + t.slice(1) : t;
     };
     const keyOf = (c: Card) => c.kind + "/" + c.name;
-    /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
-     answers only the caller's: routes/v3/state.ts PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
-     over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes. Only for
-     messaging: one key of the agency serves everybody's people search, so a member who never opened its window can search too.
-     A card with noAccount (the sample people search, the dry run: no outside account) has no own account: the server's state stands. */
-    const OWN: { [kind: string]: string } = { "messaging": "li", "people-search": "pd" };
-    /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
-    const doc = (): Doc => {
-      const d = ST && !OFFLINE ? ST.get("x.connections", SEED, 1) : CD;
-      if (!d.accounts) d.accounts = SEED().accounts;
-      return d;
-    };
-    const ownOf = (c: Card) => (!c.noAccount && OWN[c.kind] && doc().accounts[OWN[c.kind]]) || null;
     /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
      line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
     /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
@@ -363,27 +285,6 @@ export function start() {
         : c;
     };
     const cardsNow = () => (N.cards || []).map(view);
-    function logOwn(c: Card, ev: string, t: string) {
-      const D = doc();
-      D.log = Array.isArray(D.log) ? D.log : [];
-      D.log.unshift({ at: new Date().toISOString(), id: OWN[c.kind] || null, kind: c.kind, name: c.name, ev, t });
-      D.log.length = Math.min(D.log.length, 400);
-    }
-    /* a passed test or Connect of an own account connects it; every test is one line of the log; saved in x.connections */
-    function keepOwn(c: Card, ok: boolean, how: string) {
-      const a = ownOf(c);
-      if (a && ok && a.state === "down") {
-        a.state = "ok";
-        delete a.reason;
-        logOwn(c, "repair", `Repaired: ${nameOf(c)}`);
-      }
-      if (a && ok) a.state = "ok";
-      logOwn(c, how, `${nameOf(c)} ${how === "connect" ? "connected" : "tested"}: ${ok ? "connected" : "failed"}`);
-      /* written at once: the screen says connected only once x.connections holds it */
-      if (!ST || OFFLINE) return Promise.resolve();
-      ST.save("x.connections");
-      return ST.flush().catch(e => console.info("[app connections] save: " + ((e && e.message) || e)));
-    }
     const PHONE = () => !!(typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches);
     /* on a phone the history is below the connectors: the top bar's button goes to it */
     document.addEventListener("click", e => {
@@ -410,13 +311,11 @@ export function start() {
       leaving: { kind: string; problem: string } | null;
       ev: number | null;
       all: { done: number; of: number } | null;
-      copy: CopyState | null;
       asked: boolean;
       tab: string;
       top?: number;
       keep?: boolean;
       heatOf?: string;
-      copyAsked?: boolean;
       stale?: boolean;
     } = {
       cards: null,
@@ -427,7 +326,6 @@ export function start() {
       leaving: null,
       ev: null,
       all: null,
-      copy: copySaid(),
       asked: false,
       tab: "connectors"
     };
@@ -463,8 +361,9 @@ export function start() {
       card0("ai-steps", "canned", "Sample answers, no AI yet", "connected", []),
       card0("email", "off", "Email off", "switched off", [])
     ];
+    const onScreen = () => !!document.querySelector(".scr.v-o01-connections");
     const redraw = () => {
-      if (APP && document.querySelector(".scr.v-o01-connections")) {
+      if (APP && onScreen()) {
         const at = document.activeElement
           ?.closest(".o01cx-do")
           ?.closest("[data-cx-tile]")
@@ -475,7 +374,17 @@ export function start() {
         if (at) toRow(at, true);
       }
     };
-    const CHOICES = connectorChoices({ reload: () => location.reload(), say: safeMsg });
+    const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
+    let CHOICES = readChoices();
+    /* a part was connected over another screen: what this one read before is old */
+    document.addEventListener("app:connected", e => {
+      N.asked = false;
+      N.cards = null;
+      CHOICES = readChoices();
+      const kind = e instanceof CustomEvent && e.detail;
+      if (kind === "messaging") loadMe();
+      if (kind === "people-search") psStatus();
+    });
     function load() {
       if (OFFLINE) {
         N.cards = N.cards || SAMPLE();
@@ -556,8 +465,7 @@ export function start() {
     /* another service changes the names, the sample line and the people shown too, so the page is read again: at once, or when
        the person is back here with no window open, for they may be typing */
     function readAgain() {
-      const now =
-        N.stale && document.querySelector(".scr.v-o01-connections") && !document.querySelector("[data-ck-veil]");
+      const now = N.stale && onScreen() && !document.querySelector("[data-ck-veil]");
       if (!now) return false;
       N.stale = false;
       location.reload();
@@ -569,44 +477,27 @@ export function start() {
       if (b instanceof HTMLElement && !document.querySelector("[data-ck-veil]")) b.focus({ preventScroll: still });
     }
     /* a click on a row: its window opens. Connected changes the row there and then. */
-    async function connect(c: Card) {
-      const k = keyOf(c),
-        words = CHOICES.leave(c.kind);
+    function connect(c: Card) {
+      const k = keyOf(c);
       N.says[k] = "";
-      const answered = async (a: { result: string; changed: boolean; copy: boolean }) => {
-        /* another service took the place of c, which may be a sample with no account of its own */
-        if (a.result === "connected") await keepOwn(a.changed ? { ...c, noAccount: false } : c, true, "connect");
-        if (a.result === "connected" && c.kind === "messaging") signInNext();
-        /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
-        if (a.copy) await copyNow();
-        if (a.copy && a.changed) keepCopySaid(N.copy);
-        N.stale ||= a.changed;
-        if (readAgain()) return;
-        if (a.result === "connected" && !a.copy && APP) APP.toast(`${nameOf(c)}: connected`);
-        if (a.result === "unopened") N.says[k] = "Its window could not open here. Try again.";
-        await load();
-        if (a.result === "failed") return;
-        if (c.kind === "messaging") await nextStep();
-        toRow(k);
-      };
-      try {
-        await openConnector(c, {
-          kit: windowKit,
-          load: (kind, name) =>
-            import(
-              /* @vite-ignore */ `/connectors/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/connect-window.js`
-            ),
-          brand: APPBRAND || {},
-          admin: !!N.me?.admin,
-          choices: CHOICES.of(c.kind),
-          leave: words ? { words, go: () => CHOICES.stop(c.kind) } : null,
-          say: safeMsg,
-          answered
-        });
-      } catch (e) {
-        console.info("[app connections] window: " + (e instanceof Error ? e.message : String(e)));
-        await answered({ result: "unopened", changed: false, copy: false });
-      }
+      return connectPart(c.kind, {
+        held: { card: c, admin: !!N.me?.admin, choices: CHOICES },
+        redraw,
+        say: safeMsg,
+        async answered(a) {
+          /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
+          if (a.copy) await COPY.start();
+          if (a.copy && a.changed) keepCopySaid(COPY.now());
+          N.stale ||= a.changed;
+          if (readAgain()) return;
+          if (a.result === "connected" && !a.copy && APP) APP.toast(`${nameOf(c)}: connected`);
+          if (a.result === "unopened") N.says[k] = "Its window could not open here. Try again.";
+          await load();
+          if (a.result === "failed") return;
+          if (c.kind === "messaging") await nextStep();
+          toRow(k);
+        }
+      });
     }
     /* the second click of "Stop using it" on a row */
     async function stopUsing(kind: string) {
@@ -615,71 +506,6 @@ export function start() {
       N.leaving = { kind, problem };
       redraw();
     }
-    /* "Copy now" under the CRM row: POST /api/v3/crm-sync/start, then the run's progress per object until it ends, then the last counts */
-    async function copyNow() {
-      if (N.copy && N.copy.busy) return;
-      N.copy = { busy: true, line: "Starting the copy", rows: null };
-      redraw();
-      if (OFFLINE) {
-        N.copy = { busy: false, line: "Sample: no server is asked, nothing was copied.", rows: null };
-        return redraw();
-      }
-      const s = await post("/api/v3/crm-sync/start", { kind: "manual" });
-      if (!(s.status === 200 && s.j && (s.j.started || s.j.reason === "already-running"))) {
-        N.copy = {
-          busy: false,
-          line: s.j?.started === false ? "The copy did not start." : why(s, "The copy did not start."),
-          rows: null
-        };
-        return redraw();
-      }
-      copyFollow();
-    }
-    /* the people first, then the clients and the needs, then any other object of the run */
-    const COUNTED: (keyof Counted)[] = ["read", "written", "failed"];
-    const COPY_ORDER = ["people", "clients", "needs", "candidate", "resource", "company", "contact", "opportunity"];
-    /* GET /api/v3/crm-sync: the running run per object (asked again each second until it ends), else the counts and the time of the last copy */
-    async function copyFollow() {
-      let j = null;
-      try {
-        j = await getJson("/api/v3/crm-sync");
-      } catch (e) {
-        N.copy = { busy: false, line: "The copy's progress could not be read.", rows: null };
-        return redraw();
-      }
-      if (j.available === false) {
-        N.copy = { busy: false, line: safeMsg(j.reason, "No CRM is connected."), rows: null };
-        return redraw();
-      }
-      const run = j.run || j.last,
-        p = run && run.progress && typeof run.progress === "object" ? run.progress : {};
-      const per = p.objects && typeof p.objects === "object" ? p.objects : p,
-        rank = (o: string) => {
-          const i = COPY_ORDER.indexOf(o);
-          return i < 0 ? COPY_ORDER.length : i;
-        };
-      const rows: [string, number, number, number][] = [];
-      for (const o of Object.keys(per).sort((a, b) => rank(a) - rank(b))) {
-        const c = per[o];
-        if (c && typeof c === "object" && COUNTED.some(x => Number.isFinite(Number(c[x]))))
-          rows.push([o, Number(c.read) || 0, Number(c.written) || 0, Number(c.failed) || 0]);
-      }
-      const counts = j.counts && typeof j.counts === "object" ? Object.entries(j.counts) : [];
-      if (j.run) {
-        N.copy = { busy: true, line: "Copying", rows };
-        redraw();
-        setTimeout(copyFollow, 1000);
-        return;
-      }
-      const end = run && (run.endedAt || run.ended_at),
-        said: { [state: string]: string } = { done: "ended", failed: "failed", stopped: "was stopped" };
-      const line = !run
-        ? "No copy has run yet."
-        : `The last copy ${said[run.state || ""] || "ended"}${end ? " at " + when(end) : ""}${run.state === "failed" && p.reason ? ": " + safeMsg(p.reason, "no reason was given") : ""}`;
-      N.copy = { busy: false, line, rows, counts };
-      redraw();
-    }
-
     /* ---------- the Team tab: one line per member of the signed-in person's team who signed in (GET /api/screens/team; an
      invitation nobody took yet has no account to show: it is one line below the members, with "Remind to sign in"), each member's own
      accounts (GET /api/v3/connections/team-accounts: two states per member, nothing else of another person), "Needs
@@ -870,36 +696,21 @@ export function start() {
       ME.msg = null;
       ME.link = null;
       redraw();
-      const r = await post("/api/actions/connect-connection", { product: ME.d.product });
+      const to = await signInPage(ME.d.product, safeMsg);
       ME.busy = false;
-      const link =
-        r.status === 200 && r.j && r.j.ok
-          ? ((r.j.changes || []).find(c => c.field === "signInLink") || {}).after
-          : null;
-      const err = (r.j && r.j.error) || {};
-      if (!link || !link.url) {
-        ME.msg = {
-          ok: false,
-          t:
-            r.status === 0
-              ? APPBRAND.name + "'s server does not answer. Check that it runs, then try again."
-              : err.field === "origin"
-                ? "The sign-in cannot report back: this app has no public address yet. Ask the administrator to set it."
-                : err.code === "unavailable"
-                  ? "Signing in is not set up on this server yet. Ask the administrator."
-                  : why(r, "The sign-in could not start.")
-        };
+      if ("problem" in to) {
+        ME.msg = { ok: false, t: to.problem };
         return redraw();
       }
-      const w = window.open(link.url, "connect-network", "popup,width=520,height=720");
-      ME.link = w ? null : link.url;
+      const w = signInWindow(to.url);
+      ME.link = w ? null : to.url;
       ME.msg = {
         ok: true,
         t: w
           ? "Finish signing in in the window that opened. This line changes when it is done."
           : "Open the sign-in page and finish signing in there. This line changes when it is done."
       };
-      followMe(Date.parse(link.expiresAt || "") || Date.now() + 30 * 6e4);
+      followMe(to.until);
       redraw();
     }
     /* ---------- drawing ---------- */
@@ -911,6 +722,7 @@ export function start() {
         ? t
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t;
     };
+    const COPY = copyFollower({ redraw, say: safeMsg, when, here: onScreen, said: copySaid() });
     const row = (K: App, c: Card) =>
       connectorRow(K, c, {
         admin: !!N.me?.admin,
@@ -927,12 +739,8 @@ export function start() {
             : ""
       });
     function copyBlock(K: App) {
-      /* the counts of the last copy are asked once when the row first shows */
-      if (!N.copy && !N.copyAsked && !OFFLINE) {
-        N.copyAsked = true;
-        setTimeout(copyFollow, 0);
-      }
-      const C = N.copy;
+      if (!OFFLINE) COPY.follow();
+      const C = COPY.now();
       /* one line per object, each count with its word: People · Read 3 · Written 3 · Failed 0 */
       return `<div class="o01cx-copy"><button class="o01cx-btn" data-cx-copy ${C && C.busy ? "disabled" : ""}>${C && C.busy ? `<i class="o01cx-spin"></i>Copying` : `${K.ic("refresh-cw")}Copy now`}</button>${C ? `<span class="o01cx-cl" role="status">${K.esc(C.line)}</span>` : ""}
       ${C && C.rows && C.rows.length ? `<div class="o01cx-ct" data-cx-copy-counts>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>Read ${r}</i><i>Written ${w}</i><i>Failed ${f}</i>`).join("")}</div>` : ""}
@@ -965,7 +773,7 @@ export function start() {
       });
       /* the stops and repairs of the person's own accounts, from the log of x.connections */
       const since = Date.now() - 7 * 864e5;
-      (doc().log || []).forEach(l => {
+      (connectionsDoc().log || []).forEach(l => {
         const c = l && cards.find(x => OWN[x.kind] === l.id);
         if (!c || !(l.ev === "stop" || l.ev === "repair") || new Date(l.at).getTime() < since) return;
         out.push({
@@ -986,7 +794,7 @@ export function start() {
     /* the hourly checks of 7 days of one own account at a time (one cell per hour: passed, stopped or not checked): the account
      picked with its button, else the one that stopped last, else the first checked */
     function heat(K: App, cards: Card[]) {
-      const log = doc().log || [],
+      const log = connectionsDoc().log || [],
         now = Date.now(),
         H = 36e5,
         checked = (l: LogLine) => l && (l.ev === "check" || l.ev === "stop");
@@ -1056,6 +864,7 @@ export function start() {
           ? `<button class="btn" data-cx-test>${K.ic("play")}<span class="lbl">Test all</span></button>${events(cardsNow()).length ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>` : ""}`
           : "",
       html(K: App) {
+        if (!onScreen()) COPY.leave(); /* opened from another screen: the copy is asked about again */
         if (N.stale) setTimeout(readAgain);
         if (!N.asked) {
           N.asked = true;
@@ -1111,7 +920,7 @@ export function start() {
             N.ev = null;
             return redraw();
           }
-          if (t.hasAttribute("data-cx-copy")) return copyNow();
+          if (t.hasAttribute("data-cx-copy")) return COPY.start();
           if (d.cxHeatOf) {
             N.heatOf = d.cxHeatOf;
             return redraw();
