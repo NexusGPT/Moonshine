@@ -13,7 +13,7 @@ import { O01ME } from "../data.ts";
 import { O01REASON } from "../reason.ts";
 import { O01NEEDPPL } from "../screen-need.ts";
 import { HELD, MY, R, ST, again, svcId, data, per, pid, privOf, pst, shown, str } from "./base.ts";
-import { APPWORDS } from "../words.ts";
+import { APPWORDS, plural } from "../words.ts";
 import { model } from "./model.ts";
 import { RNF, fillRn } from "./reads.ts";
 
@@ -345,27 +345,29 @@ export const askYes = (K: App, places: number[], go: () => Promise<Added> | unde
   const ps = places.map(i => per(K, i)).filter(p => p && !inNeed(K, p)),
     k = ps.length;
   if (!k) return go();
-  RS.ask(K, n, ps, "yes", { sub: `${plural(k, "person", "people")}, from the search to the need ${n.need}` }).then(res => {
-    if (!res) return again(K);
-    /* a reason only for the people the add really added (keepAdded's `added`, read by identity: the need holds them now and did not before,
+  RS.ask(K, n, ps, "yes", { sub: `${plural(k, "person", "people")}, from the search to the need ${n.need}` }).then(
+    res => {
+      if (!res) return again(K);
+      /* a reason only for the people the add really added (keepAdded's `added`, read by identity: the need holds them now and did not before,
        or a removal of them was cleared); none for `failed`, none for `had`. Sample mode or a search with no need of its own (need null): every asked person not failed. */
-    const real = !!(HELD.m?.real && needOfS(K, S) === n),
-      was = real ? new Set(res.map(r => r.person).filter(p => inNeedW(K, p))) : null;
-    Promise.resolve(go()).then(ka => {
-      const bad = new Set(ka?.failed || []),
-        after = real && ka?.need;
-      const got = (p: Person) => {
-        if (bad.has(p)) return false;
-        if (!after) return true;
-        NW.k = null;
-        return !was?.has(p) && inNeedW(K, p);
-      };
-      res.forEach(r => {
-        if (got(r.person)) RS.save(n, r.person, "yes", r.reason);
+      const real = !!(HELD.m?.real && needOfS(K, S) === n),
+        was = real ? new Set(res.map(r => r.person).filter(p => inNeedW(K, p))) : null;
+      Promise.resolve(go()).then(ka => {
+        const bad = new Set(ka?.failed || []),
+          after = real && ka?.need;
+        const got = (p: Person) => {
+          if (bad.has(p)) return false;
+          if (!after) return true;
+          NW.k = null;
+          return !was?.has(p) && inNeedW(K, p);
+        };
+        res.forEach(r => {
+          if (got(r.person)) RS.save(n, r.person, "yes", r.reason);
+        });
+        again(K);
       });
-      again(K);
-    });
-  });
+    }
+  );
 };
 /* the message of an add: "added to the need" only when a need got the person */
 export const addMsg = (r: Added, one: string | null, k: number, tail?: string) =>
