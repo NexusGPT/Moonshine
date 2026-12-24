@@ -1,5 +1,5 @@
 /* The dates of a need: its closing day against today, and when its searches last ran. */
-import type { Search } from "../../../src/screen-types.ts";
+import type { Needs, Search } from "../../../src/screen-types.ts";
 import type { Sched } from "../../../src/screen-types-search.ts";
 
 const MONTHS = [
@@ -60,7 +60,7 @@ export function closesIn(days: number): string {
 }
 
 /** The day `n` days from today, at that time. */
-export function dayAhead(n: number, hour: number, minute = 0): Date {
+export function dayAhead(n: number, hour = 0, minute = 0): Date {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, hour, minute);
 }
@@ -125,4 +125,12 @@ export function nextDates(f: Sched, k: number, made: Date | number, now: Date = 
     }
   }
   return out;
+}
+
+/** When a task of Home is due, against today. A reminder of before its day was kept has no day to say. */
+export function dueOf({ on, due, tone, ic, done }: Needs["tasks"][number], now: Date = new Date()) {
+  const ahead = on ? Math.round((Date.parse(on) - Date.parse(now.toLocaleDateString("en-CA"))) / 864e5) : 0;
+  if (!on) return { said: ic === "bell" ? "Reminder" : due, tone };
+  if (ahead < 0) return { said: `Since ${dayWords(new Date(`${on}T12:00`))}`, tone: done ? tone : "warn" };
+  return { said: ahead ? "Tomorrow" : "Today", tone: ahead || done ? tone : "info" };
 }

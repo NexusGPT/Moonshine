@@ -486,6 +486,12 @@
   .e29-cards {
     grid-template-columns: minmax(0, 1fr);
   }
+  .e29-pf {
+    flex-wrap: wrap;
+  }
+  .e29-pf small {
+    flex-basis: 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .e29-ov .e29-pop {

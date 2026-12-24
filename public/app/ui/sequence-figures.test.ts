@@ -14,6 +14,7 @@ const step = (day: string, ch: string = "msg", more: object = { dry: true }) => 
   by: "timer",
   ...more
 });
+const sent = (day: string) => step(day, "msg", { dry: false });
 const ZONE = "Europe/Brussels";
 const NOW = new Date("2026-12-22T10:00:00Z"); /* 11:00 in Brussels, Tuesday 22 December */
 
@@ -37,13 +38,13 @@ test("sent: the steps that went on each of the 7 days before today; due: step 1 
     enrolled: { s1: ["p1", "p2", "p3", "p4", "p5"], s2: ["q1"] },
     runs: {
       s1: {
-        p1: { steps: { 0: step("2026-12-20") } } /* went on the 20th; step 2 due 4 days later, the 24th */,
-        p2: { steps: { 0: step("2026-12-15") } } /* step 2 was due the 19th: overdue, it goes today */,
-        p4: { steps: { 0: step("2026-12-18") }, stopped: "replied" } /* nothing due */,
+        p1: { steps: { 0: sent("2026-12-20") } } /* went on the 20th; step 2 due 4 days later, the 24th */,
+        p2: { steps: { 0: sent("2026-12-15") } } /* step 2 was due the 19th: overdue, it goes today */,
+        p4: { steps: { 0: sent("2026-12-18") }, stopped: "replied" } /* nothing due */,
         p5: { steps: { 0: step("2026-12-10"), 1: step("2026-12-14", "out") } } /* step 3 due the 21st: today */,
-        gone: { steps: { 0: step("2026-12-21"), 1: step("2026-12-21", "msg", { dry: true, failed: "refused" }) } }
+        gone: { steps: { 0: sent("2026-12-21"), 1: step("2026-12-21", "msg", { dry: true, failed: "refused" }) } }
       },
-      s2: { q1: { steps: { 0: step("2026-12-21") } } } /* step 2 waits for the invitation: no day */
+      s2: { q1: { steps: { 0: sent("2026-12-21") } } } /* step 2 waits for the invitation: no day */
     }
   };
   const F = figuresOf(doc, ZONE, NOW);
@@ -55,7 +56,8 @@ test("sent: the steps that went on each of the 7 days before today; due: step 1 
   /* today: p2 (overdue), p3 (step 1, no record), p5 (due the 21st); the 24th: p1 */
   assert.deepEqual(F.due.slice(7), [3, 0, 1, 0, 0, 0, 0]);
   assert.deepEqual(F.due.slice(0, 7), [0, 0, 0, 0, 0, 0, 0]);
-  assert.equal(F.sent30, 7, "the 30 days to today: p1, p2, p4, p5 twice, gone and q1; the failed one not");
+  assert.equal(F.sent30, 5, "the 30 days to today: p1, p2, p4, gone and q1; the failed one not");
+  assert.equal(F.dry30, 2, "the two dry runs of p5 are counted apart: they sent nothing");
 });
 
 test("today's use of the limits: real sends and the timer's claims not answered yet, by limit key; dry runs and failures count nothing", () => {
@@ -80,13 +82,18 @@ test("today's use of the limits: real sends and the timer's claims not answered 
 test("the counts of a step are read from the runs, never worked out from the number of people", () => {
   const s = { id: "s1", steps: [{ d: 0 }, { d: 4 }, { d: 7 }] };
   const runs = {
-    p1: { steps: { 0: step("2026-12-15"), 1: step("2026-12-19") }, stopped: "replied" },
-    p2: { steps: { 0: step("2026-12-15") }, stopped: "replied" },
-    p3: { steps: { 0: step("2026-12-16"), 1: step("2026-12-20", "msg", { failed: "refused" }) } },
+    p1: { steps: { 0: sent("2026-12-15"), 1: sent("2026-12-19") }, stopped: "replied" },
+    p2: { steps: { 0: sent("2026-12-15") }, stopped: "replied" },
+    p3: {
+      steps: {
+        0: step("2026-12-16") /* a dry run: nothing was sent */,
+        1: step("2026-12-20", "msg", { failed: "refused" })
+      }
+    },
     p4: { steps: {}, stopped: "replied" }
   };
   assert.deepEqual(stepCounts(s, runs), [
-    { sent: 3, replied: 1 },
+    { sent: 2, replied: 1 },
     { sent: 1, replied: 1 },
     { sent: 0, replied: 0 }
   ]);

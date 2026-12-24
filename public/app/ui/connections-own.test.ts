@@ -4,6 +4,7 @@
    Run: node --test public/app/ui/connections-own.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -374,4 +375,12 @@ test("a switched-off connector says Off, sits under Switched off, never under Ne
   );
   await visit(t);
   assert.deepEqual(heard(t), { attention: [], connected: [], off: ["E-mail: Off", "Typing suggestions: Off"] });
+});
+
+test("the parts of a Connect window keep their styles: the kit that draws them names them only as text", () => {
+  const css = readFileSync(new URL("./connections/connections.css", import.meta.url), "utf8"),
+    bare = ["ck-card", "ck-close", "ck-keybox", "ck-key", "ck-last4", "ck-test", "ck-state", "ck-veil"].filter(
+      part => !css.includes(`.${part}`)
+    );
+  assert.deepEqual(bare, []);
 });

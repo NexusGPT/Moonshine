@@ -62,12 +62,14 @@ export function nextStep(s: Sequence, r: Run | undefined, zone: string, now: Dat
   return { step, day: sendDay(s, at < first ? first : at) };
 }
 
-/** For each step: the people it went to, and the people who replied after it (their last step). */
+/** A step that left for real: a dry run, a failure and a step that was already sent elsewhere did not. */
+const left = (x: StepRecord | undefined) => x?.dry === false && !x.failed && !x.already;
+/** For each step: the people it was sent to, and the people who replied after it (their last step). */
 export function stepCounts(s: Sequence, runs: Record<string, Run>): { sent: number; replied: number }[] {
   const all = Object.values(runs),
     went = (r: Run, i: number) => !!r.steps?.[i] && !r.steps[i].failed;
   return s.steps.map((_, i) => ({
-    sent: all.filter(r => went(r, i)).length,
+    sent: all.filter(r => left(r.steps?.[i])).length,
     replied: all.filter(r => r.stopped === "replied" && went(r, i) && !s.steps.some((_, k) => k > i && went(r, k)))
       .length
   }));
@@ -76,7 +78,8 @@ export function stepCounts(s: Sequence, runs: Record<string, Run>): { sent: numb
  * @param zone the time zone of the sending hours (words.ts APPSENDING.zone)
  * @param from the first day something can still go (nextStep)
  * @returns days: the 7 days before today, today and the 6 after, labels the same as "22 Dec"; sent and due: one count per day (due is
- *   0 before today); used: today's sends by limit key; sent30: the steps that went in the 30 days to today
+ *   0 before today); used: today's sends by limit key; sent30: the steps sent in the 30 days to today; dry30: the dry runs
+ *   of the same days, which sent nothing
  */
 export function figuresOf(
   {
@@ -87,7 +90,15 @@ export function figuresOf(
   zone: string,
   now: Date = new Date(),
   from?: string
-): { days: string[]; labels: string[]; sent: number[]; due: number[]; used: Record<string, number>; sent30: number } {
+): {
+  days: string[];
+  labels: string[];
+  sent: number[];
+  due: number[];
+  used: Record<string, number>;
+  sent30: number;
+  dry30: number;
+} {
   const dayOf = dayIn(zone),
     today = dayOf(now),
     days = Array.from({ length: 14 }, (_, i) => dayAfter(today, i - 7)),
@@ -95,7 +106,8 @@ export function figuresOf(
     due = days.map(() => 0),
     used = Object.fromEntries(Object.keys(LIMITS).map(k => [k, 0])),
     from30 = dayAfter(today, -29);
-  let sent30 = 0;
+  let sent30 = 0,
+    dry30 = 0;
   for (const s of list) {
     const mine = runs[s.id] ?? {};
     for (const r of Object.values(mine))
@@ -103,10 +115,12 @@ export function figuresOf(
         if (!x || x.failed || !Number.isFinite(Date.parse(x.on ?? ""))) continue;
         const d = dayOf(x.on ?? ""),
           i = days.indexOf(d);
-        if (i >= 0 && i < 7) sent[i] += 1;
-        if (d >= from30 && d <= today) sent30 += 1;
-        const real = x.dry === false && !x.already,
-          claimed = x.by === "timer" && x.dry !== true && x.dry !== false;
+        const real = left(x),
+          in30 = d >= from30 && d <= today;
+        if (real && i >= 0 && i < 7) sent[i] += 1;
+        if (real && in30) sent30 += 1;
+        if (x.dry === true && in30) dry30 += 1;
+        const claimed = x.by === "timer" && x.dry !== true && x.dry !== false;
         if (d === today && (real || claimed)) used[LIMIT_OF[x.ch ?? ""] ?? x.ch ?? ""] += 1;
       }
     for (const person of enrolled[s.id] ?? []) {
@@ -118,5 +132,5 @@ export function figuresOf(
   const labels = days.map(d =>
     new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
   );
-  return { days, labels, sent, due, used, sent30 };
+  return { days, labels, sent, due, used, sent30, dry30 };
 }

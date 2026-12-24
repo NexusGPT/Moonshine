@@ -579,7 +579,17 @@ export interface Needs {
   ui: { open: number; openKey?: string; sbOpen?: string[] | null; sbScroll?: number; sbCollapsed?: boolean };
   funnel: [label: string, n: number, icon: string][];
   weeks: { labels: string[]; linkedin: number[]; app: number[]; recent: number };
-  tasks: { t: string; s: string; due: string; tone: string; ic: string; go: string; done?: boolean }[];
+  tasks: {
+    t: string;
+    s: string;
+    due: string;
+    /** the day a reminder is due, "2026-12-24"; its words follow the day they are read on */
+    on?: string;
+    tone: string;
+    ic: string;
+    go: string;
+    done?: boolean;
+  }[];
   searches: Search[];
   crm: { t: string; c: string; d: string; on?: boolean; id?: string | number | null }[] & CrmApi;
   groups: SearchField[];

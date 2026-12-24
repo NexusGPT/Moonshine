@@ -67,13 +67,15 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export const host: Host = {
   redraw: draw,
   many: true,
-  add({ name, desc, must, w }) {
+  add({ name, desc, must, w }, saved) {
     if (S.ac.some(c => same(c.name, name))) return `Already in the list: ${name}.`;
     let k = 1;
     while (S.ac.some(c => c.id === `w${k}`)) k++;
     const id = `w${k}`;
     S.ac.push({ id, name, must, def: desc || name, isNew: true });
-    if (!must) weigh(id, Math.max(5, Math.min(80, Math.round(w))));
+    /* a ready one is added without a weight chosen: it gets an equal share */
+    const share = saved ? 100 / S.ac.filter(c => !c.must).length : Math.max(5, Math.min(80, w));
+    if (!must) weigh(id, share);
     Object.assign(S, { wby: "hand", wline: "" });
     again();
     return "";

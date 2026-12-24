@@ -79,9 +79,10 @@ export function newTeam() {
 export function join(K: App, at: number) {
   const [v] = CREW.DOC.invites.splice(at, 1);
   CREW.DOC.seq = (CREW.DOC.seq || 0) + 1;
+  const name = `New member ${CREW.DOC.seq}`;
   CREW.DOC.members.push({
     id: `n${Date.now().toString(36)}`,
-    n: `New member ${CREW.DOC.seq}`,
+    n: name,
     i: `N${CREW.DOC.seq}`,
     role: v.role,
     team: K.T.name,
@@ -90,6 +91,7 @@ export function join(K: App, at: number) {
     ind: [],
     kit: null
   });
+  CREW.share(K, name, v.needs);
   CREW.saved("Added to the team. Saved.", { sel: CREW.DOC.members.length - 1 });
 }
 export function drop(at: number) {

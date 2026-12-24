@@ -524,7 +524,7 @@ function model() {
       ro: state === "ruled-out" ? (out.at(-1)?.i ?? null) : null
     });
   }
-  const newInvite = () => ({ mail: "", role: "recruiter", share: [0] });
+  const newInvite = () => ({ mail: "", role: "recruiter", share: [] });
   const tab = (to: string) => set({ tab: to, sel: null, full: false, ro: null, edit: null });
   const open = (i: number | null) => set({ sel: i, full: UI.full && i != null, manage: false });
   const step = (K: App, by: number) => open(Math.max(0, Math.min(members(K).length - 1, (UI.sel ?? 0) + by)));
@@ -566,6 +566,14 @@ function model() {
   };
   /* ---------- an invitation ---------- */
   const mailOk = () => /\S+@\S+\.\S+/.test(UI.invite?.mail ?? "");
+  /** the needs ticked in an invitation are the member's too, by the name the team list has for them */
+  function share(K: App, name: string, needs: number[]) {
+    if (!needs.length) return;
+    const X = data(K),
+      theirs = X.needs.filter(n => needs.includes(n.i) && !ownsNeed(n, name, false));
+    for (const n of theirs) n.own = [...(n.own ?? []), { n: name, i: ini(name), ind: [] }];
+    if (theirs.length) X.save("needs");
+  }
   async function send() {
     const v = UI.invite;
     if (!v || !mailOk() || UI.inviting) return;
@@ -582,17 +590,19 @@ function model() {
     }
     set({ inviting: true });
     /* the server asks for a name: "noor.halvik@" reads as Noor Halvik until the person writes their own */
-    const name = mail
-      .split("@")[0]
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map(w => w[0].toUpperCase() + w.slice(1))
-      .join(" ");
+    const name =
+      mail
+        .split("@")[0]
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map(w => w[0].toUpperCase() + w.slice(1))
+        .join(" ") || mail;
     const refused = await O01TLIST.invite({
-      name: name || mail,
+      name,
       email: mail,
       role: v.role === "lead" ? "partner" : "member"
     });
+    if (!refused) share(APP, name, v.share);
     /* a refusal leaves the form open with what was typed: nothing is invited */
     set(refused ? { inviting: false } : { inviting: false, invite: null });
     APP.toast(refused || O01TLIST.mailToast() || `${APPBRAND.name} sends no e-mail: give ${mail} the code shown once`);
@@ -726,6 +736,7 @@ function model() {
     newInvite,
     mailOk,
     send,
+    share,
     clientList,
     atClient,
     isBack,

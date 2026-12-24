@@ -95,6 +95,15 @@ test("a reply equal to a case's input answers sample false", async () => {
   assert.equal(r.body.sample, false);
 });
 
+test("the canned runner's sample message greets the person asked about, not the one of its case", () => {
+  const about = (firstName: string) => ({ person: { firstName } }),
+    cases = [{ name: "one", input: about("Corwin"), expected: { subject: null, text: "Hello Corwin, (invented)" } }];
+  assert.deepEqual(cannedAnswer({ input: about("Neliah"), cases }), {
+    output: { subject: null, text: "Hello Neliah, (invented)" },
+    sample: true
+  });
+});
+
 test("an application: fit-application marks the criteria; the route names the need and scores it", async () => {
   fake.seen.length = 0;
   fake.reply = canned({ "fit-application": [{ name: "one", input: { lines: [] }, expected: FIT }] });

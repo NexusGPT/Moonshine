@@ -215,3 +215,115 @@
     color: var(--sub);
   }
 }
+
+/* The Connect window on this page (public/app/_kit/connect-kit.js draws it; no stylesheet of the kit names its parts yet):
+   the app's own type, field, buttons and state words, so a connector's window keeps the page's look */
+.ck-card {
+  font: 400 13px / 1.45 var(--font);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.ck-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.ck-close {
+  all: unset;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--sub);
+  font-size: 18px;
+  line-height: 1;
+}
+.ck-close:hover {
+  background: var(--inset);
+}
+.ck-close:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.ck-keybox > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.ck-key {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+  font: 400 13px var(--font);
+  color: var(--text);
+  box-shadow: var(--sh-xs);
+  outline: 0;
+}
+.ck-key:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(20, 20, 20, 0.08);
+}
+.ck-last4 {
+  color: var(--faint);
+  font-size: 12px;
+}
+.ck-test {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font: 600 13px / 1 var(--font);
+  cursor: pointer;
+  justify-self: start;
+}
+.ck-test[disabled] {
+  opacity: 0.7;
+}
+.ck-test:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-state {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.ck-state[data-state="connected"] {
+  color: var(--good);
+}
+.ck-state[data-state="failed"] {
+  color: var(--bad);
+}
+@media (max-width: 760px) {
+  body:has(.v-o01-connections) .ck-veil {
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
+    align-items: flex-end !important;
+  }
+  body:has(.v-o01-connections) .ck-card {
+    width: 100%;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
+    min-width: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
+    max-width: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
+    border-radius: var(--r) var(--r) 0 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+    font-size: 15px;
+  }
+  body:has(.v-o01-connections) .ck-key {
+    height: 44px;
+    font-size: 16px;
+  }
+  body:has(.v-o01-connections) .ck-test {
+    justify-self: stretch;
+    height: 44px;
+  }
+  body:has(.v-o01-connections) .ck-close {
+    width: 44px;
+    height: 44px;
+  }
+}

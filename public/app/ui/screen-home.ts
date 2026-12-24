@@ -3,6 +3,7 @@
 import type { App, Counts, Member, Need, Needs, Screen } from "../../../src/screen-types.ts";
 import { O01COPY } from "./copy.ts";
 import { O01ME } from "./data.ts";
+import { dayAhead } from "./need-dates.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { DASH, fourLayers, O01FIG } from "./screen-dash.ts";
 import { O01NEED } from "./screen-need.ts";
@@ -37,11 +38,13 @@ export function choose(K: App, v: Partial<HomeView>) {
 /** Every client with a need, for the filter. */
 export const clients = (X: Needs) => [...new Set(X.needs.filter(Boolean).map(n => n.client))];
 export const filtered = () => !!(view().client || view().mine);
-/** The open needs of the filter: a closed one is neither listed nor counted, as on the list of needs. */
-export function needs(X: Needs) {
+/** The needs of the filter, the closed ones too. */
+function chosen(X: Needs) {
   const { client, mine } = view();
-  return X.needs.filter(n => X.needOpen(n) && (!client || n.client === client) && (!mine || n.mine));
+  return X.needs.filter(n => (!client || n.client === client) && (!mine || n.mine));
 }
+/** The open needs of the filter: a closed one is neither listed nor counted, as on the list of needs. */
+export const needs = (X: Needs) => chosen(X).filter(n => X.needOpen(n));
 
 /** How many people of a need reached each of the six steps: the Dashboard's figures. */
 export function reached(K: App, n: Need) {
@@ -85,11 +88,11 @@ export const layers = (K: App, ns: Need[]) =>
 
 /** A signed-in agency has no stored weeks at first: they are counted from its needs, a person in the week they were added
     and selected; the last eight weeks, the newest last. */
-function weeksOfNeeds(X: Needs): Needs["weeks"] {
+function weeksOfNeeds(ns: Need[]): Needs["weeks"] {
   const wk = 7 * 864e5,
     now = Date.now(),
     search: number[] = Array(8).fill(0);
-  for (const n of X.needs.filter(Boolean))
+  for (const n of ns)
     for (const a of n.added ?? []) {
       if (!a || typeof a !== "object" || (a.s ?? 0) < 1) continue;
       const back = Math.floor((now - Date.parse(a.at ?? "")) / wk);
@@ -104,10 +107,19 @@ function weeksOfNeeds(X: Needs): Needs["weeks"] {
   };
 }
 
+/** SAMPLE: invented totals of the whole team; the needs of the filter get their share of them, by the people they kept. */
+function sampleWeeks(X: Needs): Needs["weeks"] {
+  if (!filtered()) return X.weeks;
+  const kept = (ns: Need[]) => sum(ns.map(n => +(n.kept ?? 0) || 0)),
+    share = kept(chosen(X)) / Math.max(1, kept(X.needs.filter(Boolean))),
+    of = (a: number[]) => a.map(v => Math.round(v * share));
+  return { ...X.weeks, linkedin: of(X.weeks.linkedin), app: of(X.weeks.app) };
+}
+
 /** The people selected in each of the last weeks and in the period chosen; null while nobody was. */
 export function weeks(X: Needs) {
   const any = (w: Needs["weeks"]) => w.linkedin.some((v, i) => v + (w.app[i] || 0) > 0),
-    w = !X.real || any(X.weeks) ? X.weeks : weeksOfNeeds(X);
+    w = !X.real ? sampleWeeks(X) : any(X.weeks) && !filtered() ? X.weeks : weeksOfNeeds(chosen(X));
   if (!any(w)) return null;
   const days = view().days === 7 ? 7 : 30,
     span = days === 7 ? 1 : w.recent,
@@ -142,6 +154,7 @@ export function addReminder(K: App) {
     t: `Follow up on ${n ? n.need : "this need"}`,
     s: n ? n.need : "",
     due: "Tomorrow",
+    on: dayAhead(1).toLocaleDateString("en-CA"),
     tone: "mute",
     ic: "bell",
     go: n ? "o01-need" : "o01-needs"

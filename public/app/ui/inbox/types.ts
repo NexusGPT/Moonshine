@@ -88,6 +88,8 @@ export type Entry = {
   ch?: string;
   msgs?: StoredMsg[];
   application?: { file?: string[]; via?: string } | null;
+  /** the person's last message when it was answered or done: a later one waits on an answer again */
+  since?: number;
 };
 export type InboxDoc = { c: { [id: string]: Entry }; made?: Made[] };
 export type Starting = { p: number; ch: string; need: number | null };

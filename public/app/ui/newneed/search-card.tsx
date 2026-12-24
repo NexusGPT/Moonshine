@@ -19,7 +19,7 @@ import { crmClients } from "./copy.ts";
 import { N, recount } from "./counts.ts";
 import { Keywords } from "./keywords.tsx";
 import { BriefFile, Line, Quotes } from "./parts.tsx";
-import { applyTweak, edit, handEdited, read, tweak, waitHeight, write } from "./read.ts";
+import { applyTweak, dropBoolean, edit, handEdited, read, tweak, waitHeight, write } from "./read.ts";
 import { leftOut } from "./rules.ts";
 import {
   LANGUAGE,
@@ -215,6 +215,7 @@ function Tweak() {
           <p data-s-twn="" data-tip={tw.why || undefined}>
             {tw.n == null ? "No new count" : `${many(tw.n)} people in ${APPSERVICE.search} after the change`}
           </p>
+          {S.boolTxt == null ? null : <p data-s-twbool="">Apply replaces the Boolean you wrote.</p>}
           <span className="nn-row">
             <Button
               size="sm"
@@ -343,7 +344,14 @@ function Manual({ X, s }: { X: Needs; s: NewNeedSearch }) {
         <Row icon="key-round" label="Keywords" id="keywords">
           {S.boolTxt == null ? null : (
             <small data-s-boolsaid="">
-              The keywords are searched as the Boolean you wrote. Changing them here replaces it.
+              The search runs on the Boolean you wrote, not on these keywords.{" "}
+              <Button
+                size="sm"
+                variant="ghost"
+                label="Search these keywords instead"
+                data-s-booldrop=""
+                onClick={dropBoolean}
+              />
             </small>
           )}
           <Keywords s={s} />
