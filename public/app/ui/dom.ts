@@ -31,3 +31,17 @@ export const oneOf = <T extends HTMLElement>(root: ParentNode, sel: string, type
   const t = root.querySelector(sel);
   return t instanceof type ? t : null;
 };
+/** Draws the screen again, then gives the box the person types in its focus and its caret back. The drawing puts a new box in its
+    place, and without this the next letters would go to the page, whose shortcuts are single letters. */
+export function keepBox(draw: () => void): void {
+  const box = document.activeElement;
+  const name = box?.getAttributeNames().find(n => n.startsWith("data-s-"));
+  const typing = box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement ? box : null;
+  const { selectionStart = null, selectionEnd = null } = typing ?? {};
+  draw();
+  if (!name || !typing || typing.isConnected) return;
+  const now = document.querySelector(`#view [${name}]`);
+  if (!(now instanceof HTMLInputElement || now instanceof HTMLTextAreaElement)) return;
+  now.focus({ preventScroll: true });
+  if (selectionStart !== null) now.setSelectionRange(selectionStart, selectionEnd);
+}

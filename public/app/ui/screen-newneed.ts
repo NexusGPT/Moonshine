@@ -167,7 +167,7 @@ import { O01TEAM } from "./screen-team.ts";
 import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
-import { field, near, one, oneOf, qsa } from "./dom.ts";
+import { field, keepBox, near, one, oneOf, qsa } from "./dom.ts";
 import { copyAsk, requestsRead, requestsWait } from "./crm-requests.ts";
 import { nothingConnected, notReady } from "./not-connected.ts";
 
@@ -1031,7 +1031,7 @@ export function start() {
       done: boolean;
     } = { list: [], q: null, busy: false, err: null, done: false };
     const redraw = (K: App) => {
-      if (document.querySelector("#view .o01nn")) again(K);
+      if (document.querySelector("#view .o01nn")) keepBox(() => again(K));
     };
     /* The requests that are a need already are left out (`exclude`). */
     const NOTEAM = /^no team stated$/i;
@@ -4805,12 +4805,7 @@ export function start() {
           }
           if (t.matches("[data-s-cq]")) {
             S.q = t.value;
-            again(K);
-            const f = oneOf(document, "#view [data-s-cq]", HTMLInputElement);
-            if (f) {
-              f.focus();
-              f.setSelectionRange(f.value.length, f.value.length);
-            }
+            redraw(K);
           } else if (t.matches("[data-s-title]")) {
             S.title = t.value;
             S.titled = true;
