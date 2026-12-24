@@ -6,7 +6,8 @@
      an entity and a team named teamName, the member row of the session's identity, and a membership with the
      role "partner" (the team lead) in force from today. Refused (409) when the installation already holds a person
      of its own, or this identity already has a member row (a second click). The caller checks first that the
-     sign-in connector says this account is the administrator (routes/settings/welcome.ts). */
+     sign-in connector says this account is the administrator (routes/settings/welcome.ts), and adds the sample agency
+     in the same transaction when it is asked for. */
 
 import type { Database, Queryable } from "../../db/database.ts";
 import { randomUUID } from "node:crypto";
@@ -19,6 +20,10 @@ import { loadSettings } from "../../../settings/load.ts";
 export const LEAD_ROLE = ROLES[1];
 export const FIRST_TEAM_TAKEN =
   "The first team of this installation exists already: ask your team lead for an invitation.";
+/** The sample agency is asked for, and the settings name a CRM it is not made for. */
+export const SAMPLE_NOT_WITH_THIS_CRM = "The sample agency is not available with this CRM.";
+/** The sample agency is asked for, and the installation holds records of its own, or held the sample before. */
+export const SAMPLE_TOO_LATE = "The sample agency can no longer be added: this installation already holds records.";
 /** The words of a second click, with the product's name from the settings. */
 export const alreadyIn = (productName: string) => `You already have a ${productName} profile.`;
 
