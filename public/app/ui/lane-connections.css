@@ -3948,6 +3948,18 @@
   display: grid;
   gap: 12px;
 }
+/* "Stop using it" under the boxes, where there is room beside the steps: below them it would make the window scroll. It takes no
+   height of its own and grows upwards, so its question fits there too */
+@media (min-width: 761px) {
+  .ck-wide:has(.ck-steps) .ck-leave {
+    width: 300px;
+    height: 0;
+    align-content: flex-end;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+}
 .ck-tied {
   display: flex;
   align-items: center;
