@@ -161,6 +161,9 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
     st.db = plantFor(st.started.databaseUrl);
+    // the server's start still writes the sample agency: taken out again, so the installation is empty and the sample comes from the choice
+    await dbOf().sql("delete from app_state where updated_by = 'seed-sample'");
+    await dbOf().sql("truncate crm_person, crm_company, crm_contact, crm_opportunity");
   });
 
   await step("J5#5", async () => {
@@ -168,7 +171,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     expect(typeof app.startCopy, `J5#5: needs the runner part L2: ${L2}`).toBe("function");
     await page.goto(st.started?.url ?? "");
     // WELCOME (public/app/welcome/welcome.ts): the brand of the settings in #pname and #mark; the fields name, email, password;
-    // after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
+    // after "Create the first account" the state "Name your team" (field team, the two starts, button "Open <product>"), then Home opens.
     await expect(page.locator("#pname"), msg).toHaveText(WANT.name);
     await expect(page.locator("#mark img"), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
     await page.locator("input[name=name]").fill(account.name);
@@ -176,6 +179,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await page.locator("input[name=password]").fill(password);
     await page.getByRole("button", { name: "Create the first account" }).click();
     await page.locator("input[name=team]").fill("Lumenhal Talent team");
+    await page.getByRole("radio", { name: "A sample agency" }).check();
     await page.getByRole("button", { name: `Open ${WANT.name}` }).click();
     // HOME: the brand of the side menu (public/app/_kit/app.ts: img.logo and [data-brand-name]) and the person chip [data-me-menu]
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
@@ -208,6 +212,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
         { message: msg }
       )
       .toBe(true);
+    // the start chosen on the page: the ten people of the sample agency
+    const people = (
+      await dbOf().sql("select jsonb_array_length(value->'d'->'people') as n from app_state where key = 'data'")
+    )[0];
+    expect(people?.n, "J5: expected: the sample agency chosen on the page is there").toBe(10);
   });
 
   await step("J5#6", async () => {

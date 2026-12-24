@@ -13,7 +13,9 @@ const L2_WORDS =
 const SENT = {
   wrong: "The e-mail or the password is wrong.",
   closed: "This sign-up is not open. Ask your team lead for an invitation code.",
-  none: "Moonshine's server does not answer. Check that it runs, then try again."
+  none: "Moonshine's server does not answer. Check that it runs, then try again.",
+  busy: "The database is busy. Try again in a minute.",
+  late: "The sample agency can no longer be added: this installation already holds records."
 };
 const A = {
   name: "Ysolde Vantreck",
@@ -54,6 +56,16 @@ const marked = (l: Locator) =>
     const cs = getComputedStyle(e);
     return cs.boxShadow !== "none" || (cs.outlineStyle !== "none" && cs.outlineWidth !== "0px");
   });
+
+/** The two starts of "Name your team", as a person finds them: by the group's name and each choice's own. */
+const starts = (p: Page) => {
+  const group = p.getByRole("radiogroup", { name: "Start with" });
+  return {
+    group,
+    own: group.getByRole("radio", { name: "My own data" }),
+    sample: group.getByRole("radio", { name: "A sample agency" })
+  };
+};
 
 /** A planted answer: every request to a matching path gets this status, body and headers. */
 const plantAnswer = (p: Page, re: RegExp, status: number, body: object, headers: { [name: string]: string } = {}) =>
@@ -357,31 +369,143 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     await page.keyboard.press("Enter");
     await expect(page.locator("body"), msg).toHaveAttribute("data-state", "team");
     await expect(page.locator("#f h1"), msg).toHaveText("Name your team");
-    await expect(page.locator("#f .sub"), msg).toHaveText("You can change it later on the Team screen.");
-    expect(await fieldNames(page), msg).toEqual(["team"]);
+    await expect(page.locator("#f .sub"), msg).toHaveCount(0);
+    expect(await fieldNames(page), msg).toEqual(["team", "start", "start"]);
     await expect(page.locator("#go"), msg).toHaveText(/^Open /);
-    // a session with no team that opens the app lands on Welcome's "Name your team"
+    const FIRST_TEAM = /\/api\/welcome\/first-team$/;
+    // a session with no team that opens the app lands on Welcome's "Name your team", ready to type
     {
       const p = await another();
       await p.goto(APP());
       await expect(p, msg).toHaveURL(ON_WELCOME);
       await expect(p.locator("body"), msg).toHaveAttribute("data-state", "team");
       await expect(p.locator("#f h1"), msg).toHaveText("Name your team");
+      await expect(p.locator("#x-team"), msg).toBeFocused();
       await p.close();
     }
+    // a name that is missing or too long is refused in place; a refusal of the server keeps the name and the choice
+    {
+      const why = "J31: expected: a refused team name or start says why, and nothing typed or chosen is lost";
+      const p = await another();
+      const sent: unknown[] = [];
+      let release = () => {};
+      const held = new Promise(r => {
+        release = () => r(null);
+      });
+      await p.route(FIRST_TEAM, async r => {
+        sent.push(r.request().postDataJSON());
+        if (sent.length > 1)
+          return r.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "conflict", message: SENT.late, field: "start" } })
+          });
+        await held;
+        return r.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "unavailable", message: SENT.busy, field: null } })
+        });
+      });
+      await p.goto(APP());
+      const name = p.locator("#x-team");
+      const { own, sample } = starts(p);
+      await expect(name, why).toBeFocused();
+      await p.locator("#go").click();
+      await expect(p.locator("#l-team"), why).toHaveClass(/\bbad\b/);
+      await expect(p.locator("#l-team .why"), why).toHaveText("Type a team name.");
+      await expect(name, why).toBeFocused();
+      await name.fill("n".repeat(121));
+      await name.press("Enter");
+      await expect(p.locator("#l-team"), why).toHaveClass(/\bbad\b/);
+      await expect(p.locator("#l-team .why"), why).toHaveText("Use at most 120 characters.");
+      await expect(name, why).toBeFocused();
+      expect(sent, `${why} (nothing sent)`).toEqual([]);
+      await name.fill(A.team);
+      await expect(p.locator("#l-team"), why).not.toHaveClass(/\bbad\b/);
+      // while the team is made: the arrow turns, a second press sends nothing, the choice stays the one that was sent
+      await p.getByText("A sample agency").click();
+      await expect(sample, why).toBeChecked();
+      await p.locator("#go").click();
+      await expect(p.locator("#go"), why).toHaveClass(/\bbusy\b/);
+      await expect(p.locator("#go svg"), why).toHaveCSS("animation-name", "spin");
+      await name.press("Enter");
+      await p.getByText("My own data").click();
+      await sample.press("ArrowLeft");
+      await expect(sample, why).toBeChecked();
+      release();
+      await expect(p.locator("#refused"), why).toHaveText(SENT.busy);
+      await expect(name, why).toHaveValue(A.team);
+      await expect(sample, why).toBeChecked();
+      expect(sent, `${why} (sent once)`).toEqual([{ teamName: A.team, start: "sample" }]);
+      // the button works again; a sample that can no longer be added leaves the person here, to choose their own data
+      await p.locator("#go").click();
+      await expect(p.locator("#refused"), why).toHaveText(SENT.late);
+      await expect(p, why).toHaveURL(ON_WELCOME);
+      await expect(name, why).toHaveValue(A.team);
+      await expect(sample, why).toBeChecked();
+      await own.check();
+      await expect(own, why).toBeChecked();
+      await p.close();
+    }
+    // on a phone the two starts stay side by side and nothing scrolls sideways
+    {
+      const phone = "J31: expected: at 390 px wide the two starts stay side by side";
+      const p = await another();
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto(APP());
+      const { group } = starts(p);
+      await expect(group, phone).toBeVisible();
+      const [own, sample] = await group.locator("label").evaluateAll(ls =>
+        ls.map(l => {
+          const { top, left, right } = l.getBoundingClientRect();
+          return { top, left, right };
+        })
+      );
+      expect(sample.top, phone).toBe(own.top);
+      expect(sample.left, phone).toBeGreaterThan(own.right);
+      const wide = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      expect(wide[0], phone).toBe(wide[1]);
+      await p.close();
+    }
+    // settings that name another CRM: the sample is not offered, so nothing is asked
+    {
+      const p = await another();
+      await plantAnswer(p, /^\/api\/welcome$/, 200, { ...SIGN_IN_ANSWER, firstAccountOpen: true, sample: false });
+      await p.goto(`${WEL()}#team`);
+      await expect(p.locator("body"), msg).toHaveAttribute("data-state", "team");
+      expect(await fieldNames(p), `${msg} (no choice without the sample)`).toEqual(["team"]);
+      await p.close();
+    }
+    // Tab walks the name, the choice, the button; the arrow keys switch the choice; one press makes the team
+    const { own, sample } = starts(page);
+    const cardShadow = () => own.locator("xpath=..").evaluate(e => getComputedStyle(e).boxShadow);
+    await expect(own, msg).toBeChecked();
+    await expect(page.locator("#x-team"), msg).toBeFocused();
+    await page.keyboard.type(A.team);
+    const before = await cardShadow();
+    await page.keyboard.press("Tab");
+    await expect(own, msg).toBeFocused();
+    await expect.poll(cardShadow, { message: `${msg} (the choice shows its focus)` }).not.toBe(before);
+    await page.keyboard.press("ArrowRight");
+    await expect(sample, msg).toBeChecked();
+    await page.keyboard.press("ArrowLeft");
+    await expect(own, msg).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#go"), msg).toBeFocused();
     // the server's own answer passes through unchanged; the test keeps its team id (the page leaves at once, so it is read here)
-    const FIRST_TEAM = /\/api\/welcome\/first-team$/;
+    const posted: unknown[] = [];
     await page.route(FIRST_TEAM, async r => {
+      posted.push(r.request().postDataJSON());
       const res = await r.fetch();
       const body = await res.text();
       st.teamId = String(JSON.parse(body)?.teamId ?? "");
       await r.fulfill({ response: res, body });
     });
-    await page.locator("#x-team").focus();
-    await page.keyboard.type(A.team);
     await page.keyboard.press("Enter");
     await expect(page, msg).toHaveURL(/\/app\/ui\/index\.html/);
     await page.unroute(FIRST_TEAM);
+    expect(posted, `${msg} (one press sends the name and the start)`).toEqual([{ teamName: A.team, start: "own" }]);
     expect(st.teamId, `${msg} (the first team was made)`).not.toBe("");
     await expect(chip, msg).toHaveAttribute("aria-label", `Account of ${A.name}`);
     // a session with a team that opens the app's first page stays in the app
