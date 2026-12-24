@@ -4447,6 +4447,10 @@
   .ck-perm code {
     flex: 1;
   }
+  /* the longest permission stays on one line of the narrowest phone */
+  .ck-perm code {
+    font-size: clamp(10.5px, 3.4vw, 12px);
+  }
   .ck-text,
   .ck-perm {
     flex-wrap: wrap;
