@@ -49,8 +49,14 @@ export type ConnectorOf<C extends { functions: Record<string, FunctionSpec> }> =
   [K in keyof C["functions"] as C["functions"][K]["required"] extends true ? K : never]: Call<C["functions"][K]>;
 } & { [K in keyof C["functions"] as C["functions"][K]["required"] extends true ? never : K]?: Call<C["functions"][K]> };
 
+/** What the last test found, as a window reads it: the parts of connectTestOutput below, each only when it was said. */
+export type TestFacts = Pick<ConnectTestFailed, "code" | "missing" | "read" | "retryAfter" | "mark"> &
+  Pick<ConnectTestPassed, "testAccount"> & {
+    /** the box the server refused before any test ran */
+    field?: string;
+  };
 /** What a connector's own server functions answer its window: a state, a link, or the route's refusal. */
-export type WindowAnswer = {
+export type WindowAnswer = TestFacts & {
   state: string;
   reason?: string;
   /** whose account answered, after a test */
@@ -115,7 +121,7 @@ export type WindowKit = {
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: { state?: string; last4?: string; reason?: string; account?: string };
+  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */
@@ -158,13 +164,39 @@ export type Given = {
 };
 
 /* Every connector answers its Connect window's Test through connect.test({ key? }). account: whose account answered, in words the
-   Connections row shows ("Connected as noor@example.com"); never a key. */
+   Connections row shows ("Connected as noor@example.com"); never a key. testAccount: true when the service says it is one.
+   code: which failure it is, a word of errors.ts. refused with missing is a permission that was not given; refused without it is
+   a wrong key. Every part is optional: a connector that cannot tell says only its reason. */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();
-export const connectTestOutput = z.union([
-  z.object({ state: z.literal("connected"), account: z.string().min(1).max(120).optional() }).strict(),
-  z.object({ state: z.literal("failed"), reason: z.string().min(1) }).strict()
-]);
+const connectTestPassed = z
+  .object({
+    state: z.literal("connected"),
+    account: z.string().min(1).max(120).optional(),
+    testAccount: z.boolean().optional()
+  })
+  .strict();
+export const connectTestFailed = z
+  .object({
+    state: z.literal("failed"),
+    reason: z.string().min(1),
+    code: z.enum(["refused", "rate-limited", "unavailable", "invalid", "not-connected"]).optional(),
+    /** the permissions the service did not give, in its own names */
+    missing: z.array(z.string().min(1).max(80)).max(20).optional(),
+    /** the permissions that were read with success */
+    read: z.array(z.string().min(1).max(80)).max(20).optional(),
+    /** the seconds the service asks to wait */
+    retryAfter: z.number().int().min(1).max(86400).optional(),
+    /** the box or the step to mark, a name the connector's own window knows */
+    mark: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .optional()
+  })
+  .strict();
+export const connectTestOutput = z.union([connectTestPassed, connectTestFailed]);
 export type ConnectTestInput = z.infer<typeof connectTestInput>;
+type ConnectTestPassed = z.infer<typeof connectTestPassed>;
+export type ConnectTestFailed = z.infer<typeof connectTestFailed>;
 export type ConnectTestOutput = z.infer<typeof connectTestOutput>;
 
 export const position = z

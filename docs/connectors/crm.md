@@ -6,9 +6,16 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 ## The folder
 
-- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (its answer is described below) and the functions below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
+
+What `connect.test()` may answer (`connectTestOutput` in `server/connectors/contracts/_shapes.ts`). A field that is not named here makes the whole answer a wrong shape, and the test counts as failed:
+
+- `{ state: "connected", account?, testAccount? }`: `account` is the name of the CRM account that answered (at most 120 characters), `testAccount: true` says that the CRM calls it a test account. Leave out what the CRM does not say.
+- `{ state: "failed", reason, code?, missing?, read?, retryAfter?, mark? }`: `reason` is one sentence for a person. `code` is `refused`, `rate-limited`, `unavailable`, `invalid` or `not-connected` ("Errors" below). `missing` lists the permissions the CRM did not give and `read` those that worked, in the CRM's own names. `retryAfter` is the wait in seconds. `mark` names the box or the step your window marks (`a-z 0-9 -`).
+
+Answer `connected` only when people, clients and needs can all be read. No field ever holds a key.
 
 ## Keys, address, recorded replies
 
@@ -103,6 +110,10 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with on
 - `rate-limited`: the outside service asks to wait before the next call
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
+
+A wrong key and a missing permission are both `refused`. `missing` tells them apart: with the names of the permissions, the key works and a right was not given; without it, the key itself is wrong. Name the permission of the read that failed: a CRM may list every permission that would do, which is not the one to add.
+
+A thrown error carries the same facts as a failed test: `throw Object.assign(new ConnectorError("refused", words), { missing: ["people.read"] })`, or `{ retryAfter: 42 }` with `rate-limited` when the CRM says how long to wait. When `connect.test()` throws, the core keeps the code and these facts, and shows its own words for the code.
 
 ## Prove it
 
