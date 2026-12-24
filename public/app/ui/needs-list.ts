@@ -1,8 +1,9 @@
 /* The list of needs without its drawing: which needs show, what is ticked, and the open requests of the CRM under them.
    needs/needs.tsx draws it; the page of one need (screen-need.ts) owns what a need is and what can be done to it. */
-import type { App, Member, Need, Needs } from "../../../src/screen-types.ts";
+import type { App, Need, Needs } from "../../../src/screen-types.ts";
 import { copyAsk, copyLine, heldIds } from "./crm-copy.ts";
 import { dayFull } from "./need-dates.ts";
+import { isMine, newOwner } from "./need-owner.ts";
 import { O01NEEDLIST, O01NEEDMADE, O01NEEDTPL, type CopyBody, type CopyLine } from "./screen-need.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { shared } from "./shared.ts";
@@ -34,9 +35,9 @@ export function viewOf(state: string): string {
 
 const holds = (q: string, words: (string | undefined)[]) => words.join(" ").toLowerCase().includes(q.toLowerCase());
 /** Mine, My team (a need nobody owns yet is the team's to take) or All teams. */
-function inScope(K: App): (n: Need) => boolean {
+function inScope(K: App, X: Needs): (n: Need) => boolean {
   const { scope } = ui();
-  if (scope === 0) return n => !!n.mine;
+  if (scope === 0) return n => isMine(X, n);
   if (scope === 2) return () => true;
   const team = O01TEAM.names(K);
   return n => !team.size || !n.own?.length || n.own.some(o => o.me || team.has(o.n));
@@ -44,7 +45,7 @@ function inScope(K: App): (n: Need) => boolean {
 
 /** the needs of the tab and the scope, before the search */
 export function listed(K: App, X: Needs, tab = ui().tab): Need[] {
-  const mine = inScope(K);
+  const mine = inScope(K, X);
   return X.needs.filter(n => (tab === "closed") === O01NEEDLIST.shut(n) && mine(n));
 }
 export const found = (ns: Need[]) => ns.filter(n => holds(asked(), [n.need, n.client, n.clientTeam, n.team]));
@@ -150,7 +151,7 @@ export async function createNeed(K: App, X: Needs, r: CopyLine) {
     mine: true,
     i,
     boId: r.id,
-    own: structuredClone((like.own || []).filter((o: Member) => o?.me).slice(0, 1)),
+    own: newOwner(X),
     team: like.team || "",
     g: known ? known.g : Math.max(-1, ...X.needs.map(x => x.g || 0)) + 1,
     domain: known?.domain || "",

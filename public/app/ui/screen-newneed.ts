@@ -132,7 +132,6 @@ import type {
   App,
   Need,
   Needs,
-  Member,
   NewNeedCriterion,
   NewNeedFieldValue,
   NewNeedKeywordGroup,
@@ -158,6 +157,7 @@ import { AiSampleLine } from "./ai-sample-line.ts";
 import { O01LOGO, O01ME, O01X } from "./data.ts";
 import { O01WW } from "./writer-wait.ts";
 import { O01READOF, O01SHEET } from "./screen.ts";
+import { newOwner } from "./need-owner.ts";
 import { O01NEED, O01NEEDMADE, O01NEEDPPL, O01NEEDTPL } from "./screen-need.ts";
 import { dayAhead, dayNth, dayWords, nextDates } from "./need-dates.ts";
 import { O01CALDOCK } from "./calib-dock.ts";
@@ -595,8 +595,7 @@ export function start() {
 
     /* "Create the need": one more need in X.needs, with exactly the keys of the needs already there; every count starts at 0. */
     function create(K: App, X: Needs) {
-      const tpl = X.needs.find(Boolean) || O01NEEDTPL.keys,
-        c = S.pool ? null : cOf(X, S.client),
+      const c = S.pool ? null : cOf(X, S.client),
         i = X.needs.length,
         n = O01NEEDTPL.blank(X); /* the one template of a new need (screen-need.ts) */
       Object.assign(n, {
@@ -605,8 +604,8 @@ export function start() {
         clientTeam: S.pool ? "" : S.team || "",
         closes: XR ? cdate(S.closes) : S.rep && S.until === "close" ? dayWords(sampleClose()) : "",
         state: "running",
-        own: JSON.parse(JSON.stringify((tpl.own || []).filter((o: Member) => o && o.me).slice(0, 1))),
-        team: tpl.team || "",
+        own: newOwner(X),
+        team: X.needs.find(Boolean)?.team || "",
         mine: true,
         i,
         g: c ? c.needs[0].g : Math.max(-1, ...X.needs.filter(Boolean).map(x => x.g || 0)) + 1,
