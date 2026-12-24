@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* node scripts/seed-sample.ts [--database <name or postgres address>] [--report]
    Writes the invented sample of the agency (sample/state/*.json: every person, company, address and message is invented) into the
-   table app_state, once, on an empty database: the need with its 4 criteria, its searches and found people, one sequence with
+   table app_state, once, on a database with no record of its own: the need with its 4 criteria, its searches and found people, one sequence with
    enrolments, the Inbox's threads with replies and one application, notes, one duplicate pair and the Home figures. In the same
    transaction it writes the sample CRM (connectors/crm/sample) into the CRM copy's tables: its people, clients and open requests as
    the rows "Copy now" writes over that connector (crm_person, crm_company, crm_opportunity: same ids, same shapes), then, on those ids,
@@ -13,9 +13,10 @@
    a day "2026-12-07", a day in words "18 December") is moved by the days from SAMPLE_DAY to the day it is written: a new
    installation finds replies of today and a need that closes in ten days, never a sample frozen in December 2026.
 
-   Once: the documents are written only when app_state holds no page document (no key that does not start with "@") and no mark
-   "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
-   database a person has used is never changed, and a sample a person has emptied comes not back.
+   Once: the sample is written only while the database holds no record of its own and no mark "@server/sample-seeded"
+   (server/app/usecases/setup/start.ts mayAddSample); then every document, that mark and the CRM copy's lines are written in one
+   transaction. A page's draft or a tested service does not count and stays as it is. Any later run writes nothing, so records a
+   person made are never mixed with invented ones, and a sample a person has emptied comes not back.
    A file of sample/state is { key, v, d } (a page document: the page reads the envelope { v, d }, public/app/ui/store.ts get) or
    { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.ts would read as one.
@@ -24,7 +25,8 @@
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
    Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <p> people, <n> clients, <m> contacts and <k> open requests into the CRM copy", or
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
-   Also used by the start: import { seedSample } from "./seed-sample.ts"; await seedSample(db) with a pg Pool or Client. */
+   Also used by the start: import { seedSample } from "./seed-sample.ts"; await seedSample(db) with a pg Pool or Client; and,
+   inside a transaction the caller opened, writeSample(tx). */
 
 import type { Queryable, Rows } from "../server/app/db/database.ts";
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,13 +37,14 @@ import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm
 import { createSample } from "../connectors/crm/sample/index.ts";
 import { testDatabaseUrl } from "../server/app/db/test-server.ts";
 import { dayIn } from "../server/app/usecases/campaigns/clock.ts";
+import { MARK, mayAddSample } from "../server/app/usecases/setup/start.ts";
 import { loadSettings } from "../server/settings/load.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
 export const CRM_FILE = path.join(ROOT, "sample", "crm", "clients.json");
 export const REQUESTS_FILE = path.join(ROOT, "sample", "crm", "requests.json");
-export const MARK = "@server/sample-seeded";
+export { MARK };
 const BY = "seed-sample";
 export const SAMPLE_CRM = SAMPLE_CONNECTOR; /* the copy's lines carry it (raw.connector) */
 const LOCK = 7314260; /* one seeder at a time on a database */
@@ -115,22 +118,24 @@ export function sampleRows(dir: string = STATE_DIR): { key: string; value: Json 
 
 export type Conn = { query: Queryable["query"] };
 export type Pool = Conn & { totalCount?: number; connect?: () => Promise<Conn & { release(): void }> };
-/** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }. */
-export async function seedSample(
-  pool: Pool | import("pg").Client,
-  {
-    dir = STATE_DIR,
-    crmFile = CRM_FILE,
-    requestsFile = REQUESTS_FILE,
-    now = new Date()
-  }: { dir?: string; crmFile?: string; requestsFile?: string; now?: Date } = {}
-): Promise<{ wrote: number; why?: string; people?: number; companies?: number; contacts?: number; requests?: number }> {
+/** Other files or another day than the sample's own and today. */
+export type Given = { dir?: string; crmFile?: string; requestsFile?: string; now?: Date };
+export type Wrote = {
+  wrote: number;
+  why?: string;
+  people?: number;
+  companies?: number;
+  contacts?: number;
+  requests?: number;
+};
+/** Writes the sample when it may still be added, in a transaction of its own. Answers { wrote: <n>, why? }. */
+export async function seedSample(pool: Pool | import("pg").Client, given: Given = {}): Promise<Wrote> {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
   const lent =
       "totalCount" in pool && typeof pool.totalCount === "number" && pool.connect ? await pool.connect() : null,
     db = lent ?? pool;
   try {
-    return await seedOn(db, dir, crmFile, requestsFile, daysFrom(now));
+    return await seedOn(db, given);
   } finally {
     lent?.release();
   }
@@ -226,8 +231,15 @@ async function seedCrm(db: Conn, file: string, requestsFile: string) {
   return { people: n.people, companies: n.clients, contacts: x.contacts.length, requests: n.needs };
 }
 
-/** @param days the days the sample's dates move (daysFrom) */
-async function seedOn(db: Conn, dir: string, crmFile: string, requestsFile: string, days: number) {
+/** Writes the sample in the caller's transaction: takes the lock, asks mayAddSample, writes the rows, the mark and the CRM
+    copy's lines. The table app_state must be there. Anything it throws is the caller's to roll back. */
+export async function writeSample(
+  tx: Conn,
+  { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE, now = new Date() }: Given = {}
+): Promise<Wrote> {
+  await tx.query("select pg_advisory_xact_lock($1)", [LOCK]);
+  if (!(await mayAddSample(tx))) return { wrote: 0, why: "the database already holds the app's documents" };
+  const days = daysFrom(now);
   /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.ts) */
   const rows = sampleRows(dir)
     .map(r =>
@@ -236,27 +248,22 @@ async function seedOn(db: Conn, dir: string, crmFile: string, requestsFile: stri
         : r
     )
     .map(r => ({ ...r, value: movedBy(r.value, days) }));
+  const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map(r => r.key) } }];
+  await tx.query(
+    "insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
+    [all.map(r => r.key), all.map(r => JSON.stringify(r.value)), BY]
+  );
+  return { wrote: rows.length, ...(await seedCrm(tx, crmFile, requestsFile)) };
+}
+
+/** The write with its own table, begin and commit. */
+async function seedOn(db: Conn, given: Given) {
   await db.query(STATE_SQL);
   await db.query("begin");
   try {
-    await db.query("select pg_advisory_xact_lock($1)", [LOCK]);
-    const heldRows: Rows<{ n: number }> = await db.query(
-      "select count(*)::int as n from app_state where left(key, 1) <> '@' or key = $1",
-      [MARK]
-    );
-    const held = heldRows.rows[0].n;
-    if (held > 0) {
-      await db.query("rollback");
-      return { wrote: 0, why: "the database already holds the app's documents" };
-    }
-    const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map(r => r.key) } }];
-    await db.query(
-      "insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
-      [all.map(r => r.key), all.map(r => JSON.stringify(r.value)), BY]
-    );
-    const crm = await seedCrm(db, crmFile, requestsFile);
+    const r = await writeSample(db, given);
     await db.query("commit");
-    return { wrote: rows.length, ...crm };
+    return r;
   } catch (e) {
     await db.query("rollback").catch(() => {});
     throw e;
