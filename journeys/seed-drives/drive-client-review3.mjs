@@ -102,7 +102,7 @@ for (const mode of MODES)
       const pg = P.pg; /* clients 3 to 8: read only until one with past needs only is found */
       const r = await pg.evaluate(() => {
         const v = document.querySelector("#view"),
-          on = v && v.querySelector('.o01cl2-panel.on, [data-cl2-panel="overview"]');
+          on = v && v.querySelector("[data-cl2-panel]");
         const txt = on ? on.innerText.replace(/\s+/g, " ") : "";
         const pl = v && v.querySelector("[data-cl2-pastline]");
         const ec = v && v.querySelector("[data-e29-empty] h3, [data-e29-empty] p");
@@ -138,8 +138,8 @@ for (const mode of MODES)
         await pg.click('#view [data-cl2-state="pastonly"] [data-cl2-quick="needs"]');
         await pg.waitForTimeout(600);
         const on = await pg.evaluate(() =>
-          (document.querySelector("#view [data-cl2-tab].on") || {}).dataset
-            ? document.querySelector("#view [data-cl2-tab].on").dataset.cl2Tab
+          (document.querySelector('#view [data-cl2-tab][aria-selected="true"]') || {}).dataset
+            ? document.querySelector('#view [data-cl2-tab][aria-selected="true"]').dataset.cl2Tab
             : null
         );
         say(
@@ -155,7 +155,7 @@ for (const mode of MODES)
         await pg.waitForTimeout(300);
         await pg.evaluate(() => {
           const v = document.querySelector("#view");
-          for (let e = v.querySelector(".o01cl2-panel.on") || v; e && e !== document.body; e = e.parentElement) {
+          for (let e = v.querySelector("[data-cl2-panel]") || v; e && e !== document.body; e = e.parentElement) {
             if (e.scrollHeight > e.clientHeight + 20) e.scrollTop = 120;
           }
           if (document.scrollingElement) document.scrollingElement.scrollTop = 120;
@@ -163,7 +163,7 @@ for (const mode of MODES)
         const before = await pg.evaluate(() => {
           let m = 0;
           const v = document.querySelector("#view");
-          for (let e = v.querySelector(".o01cl2-panel.on") || v; e && e !== document.body; e = e.parentElement)
+          for (let e = v.querySelector("[data-cl2-panel]") || v; e && e !== document.body; e = e.parentElement)
             m = Math.max(m, e.scrollTop);
           return Math.max(m, document.scrollingElement ? document.scrollingElement.scrollTop : 0);
         });
@@ -171,7 +171,7 @@ for (const mode of MODES)
         await pg.waitForTimeout(800);
         const after = await pg.evaluate(() => {
           const v = document.querySelector("#view"),
-            p = v.querySelector(".o01cl2-panel.on");
+            p = v.querySelector("[data-cl2-panel]");
           const sc = [];
           for (let e = p || v; e && e !== document.body; e = e.parentElement)
             if (e.scrollTop) sc.push((e.className || e.tagName).toString().slice(0, 30) + ":" + e.scrollTop);
@@ -201,13 +201,13 @@ for (const mode of MODES)
           );
         else {
           const w0 = await pg.evaluate(() => {
-            const l = document.querySelector("#view .o01cl2-panel.on");
+            const l = document.querySelector("#view [data-cl2-panel]");
             return l ? l.getBoundingClientRect().width : null;
           });
           await pg.locator("#view [data-o01cl2t-person]").first().click();
           await pg.waitForTimeout(1200);
           const r = await pg.evaluate(() => {
-            const l = document.querySelector("#view .o01cl2-panel.on"),
+            const l = document.querySelector("#view [data-cl2-panel]"),
               pn = document.querySelector("#view aside.o01pn, #view [data-cl2-person]");
             return {
               url: location.search,
@@ -229,7 +229,7 @@ for (const mode of MODES)
               )
             ]);
             const pl0 = await pg.evaluate(() => {
-              const e = document.querySelector("#view [data-cl2-dock] .o01nt-pg");
+              const e = document.querySelector("#view [data-cl2-dock] .pf-position");
               return e ? e.innerText.trim() : null;
             });
             const nx = pg.locator('#view [data-cl2-dock] [data-pp-nav="1"]');
@@ -238,7 +238,7 @@ for (const mode of MODES)
               await pg.waitForTimeout(900);
             }
             const pl1 = await pg.evaluate(() => {
-              const e = document.querySelector("#view [data-cl2-dock] .o01nt-pg"),
+              const e = document.querySelector("#view [data-cl2-dock] .pf-position"),
                 n = document.querySelector("#view [data-cl2-dock] header b");
               return { pg: e ? e.innerText.trim() : null, name: n ? n.innerText.trim() : null };
             });
@@ -252,7 +252,7 @@ for (const mode of MODES)
             const sc0 = await pg.evaluate(() => {
               let m = [];
               for (
-                let e = document.querySelector("#view .o01cl2-panel.on");
+                let e = document.querySelector("#view [data-cl2-panel]");
                 e && e !== document.body;
                 e = e.parentElement
               )
@@ -264,15 +264,16 @@ for (const mode of MODES)
             const af = await pg.evaluate(() => {
               let m = [];
               for (
-                let e = document.querySelector("#view .o01cl2-panel.on");
+                let e = document.querySelector("#view [data-cl2-panel]");
                 e && e !== document.body;
                 e = e.parentElement
               )
                 if (e.scrollTop) m.push(e.scrollTop);
-              const l = document.querySelector("#view .o01cl2-panel.on");
+              const l = document.querySelector("#view [data-cl2-panel]");
               return {
                 dock: !!document.querySelector("#view [data-cl2-dock]"),
-                tab: (document.querySelector("#view [data-cl2-tab].on") || { dataset: {} }).dataset.cl2Tab,
+                tab: (document.querySelector('#view [data-cl2-tab][aria-selected="true"]') || { dataset: {} }).dataset
+                  .cl2Tab,
                 sc: m.join(","),
                 w: l ? l.getBoundingClientRect().width : null,
                 url: location.search
