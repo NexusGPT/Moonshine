@@ -7,17 +7,11 @@
 @import "../_kit/skins.css" layer(legacy);
 @import "./screen.css" layer(legacy);
 @import "./lane-need.css" layer(legacy);
-@import "./lane-criteria.css" layer(legacy);
 @import "./lane-searches.css" layer(legacy);
 @import "./sample-tag.css" layer(legacy);
-@import "./lane-newneed.css" layer(legacy);
-@import "./calib-profile.css" layer(legacy);
-@import "./calib-dock.css" layer(legacy);
 @import "./lane-people.css" layer(legacy);
 @import "./lane-person.css" layer(legacy);
-@import "./lane-welcome.css" layer(legacy);
 @import "./lane-need-doc.css" layer(legacy);
-@import "./lane-need-card.css" layer(legacy);
 @import "./lane-crm-write.css" layer(legacy);
 @import "./lane-empty.css" layer(legacy);
 @import "./lane-writer-wait.css" layer(legacy);

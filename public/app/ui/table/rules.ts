@@ -1,5 +1,4 @@
-/* What a big table of the app does to its lines: filter, sort, find, count. No drawing and no page here, so the React table
-   (table.tsx) and the tables still drawn as text (screen-table.ts) follow the same rules. */
+/* What a big table of the app (table.tsx) does to its lines: filter, sort, find, count. No drawing and no page here. */
 
 /** the value of a column for one line */
 export type TCell = string | number | string[] | null | undefined;

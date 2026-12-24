@@ -9,7 +9,7 @@ import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it) */
 const V = "o01-newneed";
-const RQ = '.o01nn-rq[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
+const RQ = '[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
 const L = {
   homeNew: ["[data-s-new]", "o01-home", "home/home.tsx"],
   homeRecent: ["[data-hm-recent] tr[data-s-open]", "o01-home", "home/home.tsx"],
@@ -27,40 +27,28 @@ const L = {
     "after: Create new is clicked",
     "[data-s-new]"
   ],
-  clientCard: [".o01nn-cl[data-s-client]", V, "drive-newneed.mjs:28"],
+  clientCard: [".nn [data-s-client]", V, "drive-newneed.mjs:28"],
   clientPicked: [
-    ".o01nn-cl.on",
+    "[data-s-client]:has(:checked)",
     V,
     "drive-newneed.mjs:44",
     "after: a client card is clicked",
-    ".o01nn-cl[data-s-client] >> nth=0"
+    "[data-s-client] >> nth=0"
   ],
-  team: [
-    ".o01nn-tm",
-    V,
-    "drive-newneed.mjs:50",
-    "after: a client card is clicked",
-    ".o01nn-cl[data-s-client] >> nth=0"
-  ],
-  request: [".o01nn-rq[data-s-req]", V, "drive-newneed.mjs:48"],
+  team: ["[data-s-team]", V, "drive-newneed.mjs:50", "after: a client card is clicked", "[data-s-client] >> nth=0"],
+  request: ["[data-s-req]", V, "drive-newneed.mjs:48"],
   requestOn: [
-    ".o01nn-rq.on, .o01nn-rq[aria-checked=true]",
+    "[data-s-req]:has(:checked)",
     V,
     "drive-newneed.mjs:48",
     "after: a request is clicked",
-    ".o01nn-rq[data-s-req] >> nth=0"
+    "[data-s-req] >> nth=0"
   ],
   next: ["[data-s-next]", V, "drive-newneed.mjs:51"],
   back: ["[data-s-back]", V, "drive-newneed.mjs:64", "after: step 2 is open", [RQ, "[data-s-next]"]],
   jdText: ["[data-s-jd]", V, "drive-newneed.mjs:53", "after: step 2 is open", [RQ, "[data-s-next]"]],
   jdTabs: ["[data-s-tab]", V, "drive-newneed.mjs:54", "after: step 2 is open", [RQ, "[data-s-next]"]],
-  foundCount: [
-    "h3:has-text('Found in the text') + .cntb",
-    V,
-    "screen-newneed.ts:386",
-    "after: step 2 is open",
-    [RQ, "[data-s-next]"]
-  ],
+  foundCount: ["[data-s-fcount]", V, "screen-newneed.ts:386", "after: step 2 is open", [RQ, "[data-s-next]"]],
   title: ["[data-s-title]", V, "drive-newneed.mjs:56", "after: step 2 is open", [RQ, "[data-s-next]"]],
   searchPlace: [
     '[data-s-xadd="location"]',
@@ -70,13 +58,13 @@ const L = {
     [RQ, "[data-s-next]", "[data-s-next]"]
   ],
   weight: [
-    ".o01nn-ar [data-s-wv]",
+    "[data-s-w]",
     V,
     "drive-newneed.mjs:62",
     "after: criteria are added by hand (in sample mode no AI drafts any: the screen says No criterion drafted yet)"
   ],
   weightInput: [
-    ".o01nn-ar input[data-s-w]",
+    "[data-s-w]",
     V,
     "drive-newneed.mjs:62",
     "after: criteria are added by hand (in sample mode no AI drafts any: the screen says No criterion drafted yet)"
@@ -107,14 +95,14 @@ const L = {
     "after: criteria are added by hand, then Next (the dock needs scored criteria)"
   ],
   source: [
-    ".o01nn-sc",
+    "[data-s-src]",
     V,
     "drive-newneed.mjs:72",
     "after: step 5 is open",
     [RQ, "[data-s-next]", "[data-s-next]", "[data-s-next]", "[data-s-next]"]
   ],
   runTile: [
-    ".o01nn-rn > div",
+    "[data-s-run]",
     V,
     "drive-newneed.mjs:72",
     "after: step 5 is open",
@@ -134,15 +122,10 @@ const L = {
     "after: step 5 is open",
     [RQ, "[data-s-next]", "[data-s-next]", "[data-s-next]", "[data-s-next]"]
   ],
-  done: [".o01nn-dn", V, "screen-newneed.ts:924", "after: Create is clicked"],
-  hero: [".o01nn-hero", V, "screen-newneed.ts:925", "after: Create is clicked"],
-  openNeed: ['.o01nn-hero [data-go="o01-need"]', V, "drive-newneed.mjs:80", "after: Create is clicked"],
-  top: [
-    ".o01nn-dn [data-s-top]",
-    V,
-    "screen-newneed.ts:1126",
-    "after: Create is clicked and the first search has found people"
-  ],
+  done: ['.nn[data-step="done"]', V, "screen-newneed.ts:924", "after: Create is clicked"],
+  hero: [".nn-made", V, "screen-newneed.ts:925", "after: Create is clicked"],
+  openNeed: ["[data-s-open]", V, "drive-newneed.mjs:80", "after: Create is clicked"],
+  top: ["[data-s-top]", V, "screen-newneed.ts:1126", "after: Create is clicked and the first search has found people"],
   needTitle: [".nd .ms-head h1", "o01-need&tab=people", "drive-need.mjs:79"],
   funnelStep: ["[data-s-funnel] [data-s-step]", "o01-need&tab=people", "drive-need.mjs:42"],
   row: ['[data-tp="people"] [data-t-row]', "o01-need&tab=people", "drive-need.mjs:20"]
@@ -262,18 +245,17 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   const needsStored = async () => (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
   const listLen = d => (Array.isArray(d) ? d : Array.isArray(d?.d) ? d.d : []).length;
   const weightsTotal = async () =>
-    (await page.locator(sel("weight")).allInnerTexts())
-      .map(t => parseInt(t, 10))
-      .filter(Number.isFinite)
-      .reduce((a, b) => a + b, 0);
+    (
+      await page.locator(sel("weight")).evaluateAll(els => els.map(e => Number(e.getAttribute("aria-valuenow"))))
+    ).reduce((a, b) => a + b, 0);
   // the first 5 people of a list of rows, each as "<name> <score>": the name of the row (without a "New" mark) and the number of its score ring.
   // The done step and the need page draw different rows (the need page adds its columns): the person and the score are what both show.
   const firstFive = async k =>
     page.locator(sel(k)).evaluateAll(rows =>
       rows.slice(0, 5).map(r => {
-        const b = r.querySelector(".t b, .ms-open"),
+        const b = r.querySelector(".t b, .ms-open, [data-s-name]"),
           ring = r.querySelector(".ring b");
-        const name = b?.matches(".ms-open")
+        const name = b?.matches(".ms-open, [data-s-name]")
           ? b.textContent.trim()
           : b
             ? [...b.childNodes]
@@ -309,18 +291,18 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
       "J6#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))"
     ).toBe("function");
     const m = 'J6: expected: the values stay in the flow until "Create"';
-    await expect(page.locator(".o01nn-cl").filter({ hasText: "No client" }).first(), m).toBeVisible();
+    await expect(page.locator("[data-s-pool]"), m).toBeVisible();
     await hit(page.locator(sel("clientCard")).filter({ hasText: "Sorrelune Systems" }), m, "click");
     await expect(page.locator(sel("team")).filter({ hasText: "Payments" }), m).toBeVisible();
     await expect(page.locator("#view"), m).toContainText(/Weights of the Payments team|Weights of Sorrelune Systems/); // the screen's words (screen-newneed.ts:143, :145), signed J6.2
     const req = page.locator(sel("request")).filter({ hasText: "Platform engineer" }).first();
     await expect(req, m).toBeVisible();
     await expect(page.locator(sel("request")).filter({ hasText: "Support engineer" }), m).toHaveCount(1);
-    await expect(req, m + " (Platform engineer picked)").toHaveClass(/on/);
+    await expect(req.getByRole("radio"), m + " (Platform engineer picked)").toBeChecked();
     await hit(page.locator(sel("next")), m, "click");
     await expect(page.locator(sel("jdText")), m).toBeVisible();
     await hit(page.locator(sel("back")), m, "click");
-    await expect(req, m + " (the pick is kept after Back)").toHaveClass(/on/);
+    await expect(req.getByRole("radio"), m + " (the pick is kept after Back)").toBeChecked();
     await expect
       .poll(async () => listLen(await needsStored()), {
         message: m + " (x.needs still holds 3 needs: nothing saved before Create)"
@@ -337,7 +319,9 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("jdText")), m, "fill", `${jobText} Based in Ghent. You speak Dutch and English.`);
     await hit(page.locator(sel("title")), m, "fill", "Platform engineer, Payments");
     await expect(page.locator(sel("foundCount")), m).toHaveText("8 of 8");
-    await expect(page.locator(".o01nn-hl mark"), m + " (the place and the languages marked found)").not.toHaveCount(0);
+    await expect(page.locator("[data-s-hl] mark"), m + " (the place and the languages marked found)").not.toHaveCount(
+      0
+    );
     await expect(page.locator(sel("title")), m).toHaveValue("Platform engineer, Payments");
     await expect(page.getByText("Sample answer: no AI is connected"), m + " (no AI at typing time)").toHaveCount(0);
   });
@@ -345,31 +329,35 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   await step("J6#4", async () => {
     const m = "J6: expected: the weights still total 100";
     await hit(page.locator(sel("next")), m, "click");
-    await expect(page.locator('[data-s-row="location"] .chip'), m + " (absent before)").toHaveCount(0);
+    await expect(page.locator('[data-s-row="location"] [data-s-value]'), m + " (absent before)").toHaveCount(0);
     await expect(page.getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
     // Canned answers describe a different job. Choose the criteria as a recruiter would.
     await expect(page.locator("[data-s-w]")).toHaveCount(0);
     for (const [text, how] of [
-      ["Project delivery", "important"],
-      ["Mentoring colleagues", "nice"],
-      ["Notice period", "callMust"]
+      ["Project delivery", "Important"],
+      ["Mentoring colleagues", "Nice-to-have"],
+      ["Notice period", "Must-have · ask on call"]
     ]) {
       await page.locator("[data-clarify-name]").fill(text);
-      await page.locator('[data-clarify="new"]').selectOption(how);
+      await page.locator('[data-clarify="new"]').click();
+      await page.getByRole("option", { name: how, exact: true }).click();
     }
     await expect(page.locator("[data-s-w]")).toHaveCount(2);
     await expect(page.locator("#view"), m).toContainText(/must-have/i);
     expect(await weightsTotal(), m).toBe(100);
     await hit(page.locator(sel("searchPlace")), m, "fill", "Belgium");
     await page.keyboard.press("Enter");
-    await expect(page.locator('[data-s-row="location"] .chip').filter({ hasText: "Belgium" }), m).toHaveCount(1);
-    await hit(page.locator(sel("weightInput")).first(), m, "fill", "50");
-    await page.keyboard.press("Tab");
+    await expect(page.locator('[data-s-row="location"] [data-s-value]').filter({ hasText: "Belgium" }), m).toHaveCount(
+      1
+    );
+    await page.locator(sel("weightInput")).first().focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+    await expect(page.locator(sel("weightInput")).first(), m).not.toHaveAttribute("aria-valuenow", "67");
     expect(await weightsTotal(), m).toBe(100);
     await hit(page.locator(sel("addCriterion")).first(), m, "click"); // the intrinsic from the library window
     await hit(page.locator('#view [data-cr-win] [data-libadd]:has-text("Learns fast")'), m, "click");
-    await hit(page.locator('#view [data-cr-win] [data-a="close"]'), m, "click");
-    await expect(page.locator(".o01nn-ar").filter({ hasText: "Learns fast" }), m).toHaveCount(1);
+    await hit(page.locator("#view [data-cr-close]"), m, "click");
+    await expect(page.locator("[data-s-line]").filter({ hasText: "Learns fast" }), m).toHaveCount(1);
     await expect(page.getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
   });
 
@@ -392,8 +380,8 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await page.reload();
     await expect(page.locator("[data-review-count]"), m).toContainText("2 of");
     await page.locator('[data-review="summary"]').click();
-    await expect(page.locator(".crv-record"), m).toHaveCount(2);
-    await expect(page.locator(".crv-record").filter({ hasText: "No" }), m).toHaveCount(2);
+    await expect(page.locator("[data-crv-record]"), m).toHaveCount(2);
+    await expect(page.locator("[data-crv-record]").filter({ hasText: "No" }), m).toHaveCount(2);
     await page.locator('[data-review="undo"]').click();
     await expect(page.locator("[data-review-count]"), m).toContainText("1 of");
     await page.locator('[data-review="clear"]').click();
@@ -420,10 +408,13 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("time12")), m, "click");
     await expect(tiles.filter({ hasText: /Saturday/ }).first(), m).toBeVisible();
     // the next runs are at 12:00; the first tile is the first run, set for "now" when the need is created (signed J6.6: the first run, then repeats)
-    await expect(page.locator(`${sel("runTile")}:not(.first)`).filter({ hasNotText: "12:00" }), m).toHaveCount(0);
+    await expect(
+      page.locator(`${sel("runTile")}:not([data-s-run="0"])`).filter({ hasNotText: "12:00" }),
+      m
+    ).toHaveCount(0);
     await expect(
       page
-        .locator(`${sel("runTile")}:not(.first)`)
+        .locator(`${sel("runTile")}:not([data-s-run="0"])`)
         .filter({ hasText: "12:00" })
         .first(),
       m
@@ -578,6 +569,6 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(note).toHaveCount(0);
     await group.hover();
     await group.locator("[data-sb-add]").click();
-    await expect(page.locator("[data-s-pool]")).toHaveClass(/\bon\b/);
+    await expect(page.locator("[data-s-pool]").getByRole("radio")).toBeChecked();
   });
 });

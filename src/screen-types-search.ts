@@ -1,6 +1,5 @@
 /* The shapes of a search and of its value lists. Types only; screen-types.ts hands them on. */
-import type { App, Person, PersonPrivate, ServicePerson } from "./screen-types.ts";
-import type { NewNeedCriterion, NewNeedFollowUp, NewNeedState, NewNeedSuggestion } from "./screen-types-answers.ts";
+import type { Person, PersonPrivate, ServicePerson } from "./screen-types.ts";
 
 /* ---------- the searches of a need (ui/searches/) ---------- */
 /** When a search runs again: every `n` `rep`s (hour, day, week, month), or once on `date`. */
@@ -329,26 +328,6 @@ declare global {
     __appPdlStatusAsk?: boolean;
     __appPdlFake?: boolean;
     __appPdlCountAsk?: boolean;
-    NeedClarification: {
-      card(K: App, s: NewNeedState): string;
-      mount(
-        root: HTMLElement,
-        s: NewNeedState,
-        K: App,
-        normalize: () => void,
-        redraw: (K: App) => void,
-        persist: () => void
-      ): void;
-      rows(s: NewNeedState): (NewNeedCriterion | NewNeedSuggestion)[];
-      decide(
-        s: NewNeedState,
-        row: NewNeedCriterion | NewNeedSuggestion | undefined,
-        choice: string,
-        normalize: () => void
-      ): void;
-      /** the questions the reader asked, kept with the answers already typed */
-      questions(previous: NewNeedFollowUp[], incoming: unknown): NewNeedFollowUp[];
-    };
     /** the icon library of the page (a script tag); it draws the icons named in data-lucide */
     lucide?: {
       createIcons(options?: object): void;

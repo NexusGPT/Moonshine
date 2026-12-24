@@ -7,9 +7,9 @@
    (its Brief tab, then its document's "Draft again from the job text"), and the New search box.
    Each click or fill of the walk has 20 s; a control not found stops the walk with the place (P1 to P6) named.
    Places it checks (5):
-     P1 New need, the job text's reading            public/app/ui/screen-newneed.ts:403 (sline after .o01nn-rd2)
-     P2 New need, the drafted assessment criteria   public/app/ui/screen-newneed.ts:519
-     P3 New need, the search written from the text  public/app/ui/screen-newneed.ts:705 ([data-s-scard])
+     P1 New need, the job text's reading            public/app/ui/newneed/jd.tsx ([data-s-found])
+     P2 New need, the drafted assessment criteria   public/app/ui/newneed/criteria.tsx ([data-s-assess])
+     P3 New need, the search written from the text  public/app/ui/newneed/search-card.tsx ([data-s-scard])
      P4 the need document's redraft dialog          public/app/ui/need-doc.ts:674
      P6 New search, the reading of a sentence       public/app/ui/screen.ts:761
    Places of the line it does not reach in one visit ( git grep "AiSampleLine" in public/app/ui):
@@ -87,18 +87,19 @@ async function visit(page, base, signIn) {
   await act("P1", page.locator("[data-s-read]:not([disabled])"), "New need: Read the job text");
   const ans = await read;
   at.readNeed = { status: ans.status(), sample: (await ans.json().catch(() => ({}))).sample };
-  await shows("P1", page.locator("#view .o01nn-rd2"), "New need: the job text's reading", 15000);
+  await shows("P1", page.locator("#view [data-s-said]"), "New need: the job text's reading", 15000);
   await page.waitForTimeout(2500); // the writer's scene hands over to the cards
-  at.P1 = await count(`#view .o01nn-rd2 + ${LINE}`);
+  at.P1 = await count(`#view [data-s-found] ${LINE}`);
   await act("P2", page.locator("[data-s-next]"), "New need: Next after the reading");
   await shows("P3", page.locator("#view [data-s-scard]"), "New need: the search written from the text", 15000);
   await page.waitForTimeout(1500);
-  at.P2 = await page.locator("#view section.card").filter({ hasText: "Assessment criteria" }).locator(LINE).count();
+  at.P2 = await page.locator("#view [data-s-assess]").locator(LINE).count();
   at.P3 = await count(`#view [data-s-scard] ${LINE}`);
   if (at.readNeed?.sample) {
     // Canned criteria belong to another job. Confirm an excerpt before editing the saved brief.
     await expect(page.locator("[data-s-w]")).toHaveCount(0);
-    await page.getByRole("combobox", { name: /French and Dutch/ }).selectOption("important");
+    await page.getByRole("combobox", { name: /French and Dutch/ }).click();
+    await page.getByRole("option", { name: "Important", exact: true }).click();
     await expect(page.locator("[data-s-w]")).toHaveCount(1);
     await expect(page.locator("[data-brief-answer]")).toHaveCount(0);
   } else {

@@ -37,9 +37,9 @@ const L = {
     "drive-sidebar.mjs:115",
     "after: a word is typed in the top search (the probe types nothing)"
   ],
-  newNeedFlow: [".o01nn-cl", "o01-newneed", "drive-newneed.mjs"],
+  newNeedFlow: ["[data-s-client]", "o01-newneed", "drive-newneed.mjs"],
   newNeedPicked: [
-    ".o01nn-hd .tt small",
+    ".nn .ms-head",
     "o01-newneed",
     "screen-newneed.ts:328 (the head of New need names the client)",
     "after: the flow is opened by the plus of a client line"

@@ -1,0 +1,433 @@
+/* New need (newneed.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with nn-. */
+.nn {
+  --foot: 57px;
+  display: flex;
+  flex-direction: column;
+}
+.nn > .ms-page {
+  flex: 1;
+  align-content: start;
+}
+.nn-title,
+:where(.nn-weights) li {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.nn-foot {
+  position: sticky;
+  bottom: var(--o01bb-h, 0px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--foot);
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--canvas);
+}
+:where(.nn-foot) > :last-child {
+  margin-left: auto;
+}
+:where(.nn-foot) > small {
+  min-width: 0;
+}
+
+/* a step: its work, and beside it what helps */
+.nn-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 24px 48px;
+}
+.nn-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* a line that says something, and a line of controls */
+.nn-line,
+.nn-row,
+.nn-add,
+.nn-gline,
+.nn-group,
+.nn-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.nn-line {
+  flex-wrap: nowrap;
+  min-height: 36px;
+  font-size: 13px;
+}
+.nn-line > :is(.ic, button) {
+  flex: none;
+}
+.nn-line > span:not(.ms-html, .ms-end) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.nn-row {
+  min-height: 32px;
+}
+.nn-note {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  background: var(--inset);
+}
+.nn-wait {
+  display: grid;
+  gap: 8px;
+}
+.nn-win {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+:where(.nn) :is(section, .nn-win) > * + :is(.nn-row, .nn-line, .nn-note, .nn-picks, .nn-add, small, p) {
+  margin-top: 8px;
+}
+/* a small is inline, where a top margin does nothing */
+:where(.nn) section > small {
+  display: block;
+}
+:where(.nn) section > p + .astryx-text-area {
+  margin-top: 8px;
+}
+.nn-sample {
+  display: block;
+  margin-top: 8px;
+}
+
+:where(.nn) .ms-end,
+.nn-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+:where(.nn-col, .nn-matters) .astryx-list {
+  margin-inline: -8px;
+}
+.nn-logo {
+  margin-left: 8px;
+}
+
+/* 1. the client and its team */
+.nn-clients {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.nn-client {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+:where(.nn-client) > :last-child {
+  min-width: 0;
+}
+:where(.nn-clients) :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.nn-clients) b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.nn-ico {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--sub);
+}
+.nn-ws {
+  display: block;
+}
+.nn-add {
+  align-items: end;
+}
+:where(.nn-add) > :first-child {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* 2. the job description: the marks lie under the letters */
+.nn-text {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--canvas);
+}
+.nn-text:focus-within {
+  border-color: var(--ink);
+}
+.nn-text > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 320px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  font: 400 14px / 1.6 var(--font);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nn-text > div {
+  color: transparent;
+}
+.nn-text > textarea {
+  z-index: 1;
+  width: 100%;
+  overflow: hidden;
+  resize: none;
+  outline: 0;
+  color: var(--ink);
+  background: none;
+}
+:where(.nn-text) mark {
+  border-radius: 4px;
+  color: transparent;
+}
+:where(.nn-text, .nn-key) mark {
+  background: var(--blue-soft);
+  box-shadow: 0 0 0 2px var(--blue-soft);
+}
+.nn-key {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+:where(.nn-key) mark {
+  border-radius: 4px;
+  color: inherit;
+}
+:is(.nn-text, .nn-key) mark[data-f="deg"] {
+  background: var(--line);
+  box-shadow: 0 0 0 2px var(--line);
+}
+:is(.nn-text, .nn-key) mark[data-f="client"] {
+  background: none;
+  box-shadow: 0 2px 0 var(--blue);
+}
+.nn-text mark[data-lit] {
+  background: var(--blue-line);
+  box-shadow: 0 0 0 2px var(--blue-line);
+}
+/* 3. what matters, the search, the criteria */
+.nn-ask {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.nn-filters {
+  display: grid;
+  margin: 8px 0 0;
+}
+.nn-filters > div {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+:where(.nn-filters) dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 13px;
+  color: var(--sub);
+}
+:where(.nn-filters) dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  font-size: 13px;
+}
+.nn-new,
+.nn-typed {
+  display: inline-block;
+  width: 170px;
+}
+.nn-groups {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.nn-gline {
+  width: 100%;
+  align-items: start;
+}
+.nn-group {
+  flex: 1 1 260px;
+  gap: 6px;
+}
+.nn-gname {
+  flex: none;
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  background: none;
+}
+.nn-row > .nn-gname {
+  width: 72px;
+  font-weight: 400;
+  color: var(--sub);
+}
+.nn-search[inert] {
+  display: flex;
+  flex-direction: column;
+}
+.nn-scene {
+  display: flex;
+  flex: 1;
+}
+.nn-band {
+  min-height: 32px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+:where(.nn-band) b {
+  font-weight: 600;
+}
+:where(.nn-band, .nn-gline, .nn-made) .ms-end {
+  margin-left: auto;
+}
+:where(.nn) .ms-table td {
+  padding-block: 10px;
+  vertical-align: top;
+}
+:where(.nn) .ms-table p {
+  max-width: 76ch;
+  color: var(--sub);
+}
+.nn-w {
+  width: 200px;
+}
+.nn-acts {
+  width: 190px;
+  text-align: right;
+}
+
+/* 4. the weights beside an empty calibration */
+.nn-weights {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+:where(.nn-weights) li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+}
+:where(.nn-weights) i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+}
+
+/* 5. when it runs */
+.nn-days {
+  display: inline-flex;
+  gap: 4px;
+}
+.nn-date {
+  display: grid;
+  justify-items: center;
+  width: 36px;
+  line-height: 1.2;
+}
+:where(.nn-date) b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 6. it is made */
+.nn-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+:where(.nn-made) h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+:where(.nn-made) .ms-end {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 1100px) {
+  .nn-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .nn-clients {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :where(.nn) .ms-h > .ms-end {
+    margin-block: 4px;
+  }
+  .nn-row > .nn-gname {
+    width: 100%;
+  }
+  .nn > .ms-page {
+    padding-bottom: 24px;
+  }
+  .nn-foot {
+    flex-wrap: wrap;
+    padding-inline: 16px;
+  }
+  .nn-foot > small {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .nn-line {
+    flex-wrap: wrap;
+  }
+  .nn-line > .ic + span {
+    flex: 1 1 calc(100% - 30px);
+  }
+  .nn-filters > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* a criterion: its words, then its weight and what can be done under them */
+  .nn .ms-table :is(tbody, tr, td) {
+    display: block;
+    width: auto;
+  }
+  .nn .ms-table tr {
+    padding-block: 8px;
+  }
+  .nn .ms-table td {
+    height: auto;
+    padding-block: 2px;
+    border: 0;
+  }
+  .nn-acts {
+    text-align: left;
+  }
+}

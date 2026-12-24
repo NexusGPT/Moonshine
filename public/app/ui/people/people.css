@@ -51,18 +51,11 @@
 :where(.pp-body) > .ms-html:empty {
   display: none;
 }
-.pp-body .o01pf-fxrow {
-  padding: 0;
-}
 .pp-toks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-}
-.pp-jobs {
-  display: grid;
-  gap: 10px;
 }
 .pp-past {
   display: grid;

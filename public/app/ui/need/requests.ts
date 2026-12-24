@@ -5,7 +5,7 @@ import { near } from "../dom.ts";
 import { COPYEMPTY, copyAsk, copyLine, heldIds } from "../crm-copy.ts";
 import { O01LOGO } from "../data.ts";
 import type { CopyLine } from "../screen-need.ts";
-import { O01NNREQTEXT } from "../screen-newneed.ts";
+import { sampleText } from "../newneed/copy.ts";
 import { isReal, markRead, snapshot } from "./facts.ts";
 
 type State = {
@@ -146,7 +146,7 @@ async function use(K: App, X: Needs, n: Need, r: CopyLine, refresh: () => void) 
     });
   if (!isReal()) {
     /* a request of the sample brings its own text */
-    const text = O01NNREQTEXT?.(K, X.crm.indexOf(r));
+    const text = sampleText(X.crm.indexOf(r));
     if (text) n.jobText = String(text);
     else delete n.jobText;
   }

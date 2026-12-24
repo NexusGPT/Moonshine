@@ -18,13 +18,8 @@ import * as flow from "./flow.ts";
 import * as writerWait from "./writer-wait.ts";
 import * as screenHome from "./screen-home.ts";
 import * as screen from "./screen.ts";
-import * as screenTable from "./screen-table.ts";
 import * as needDoc from "./need-doc.ts";
 import * as screenNeed from "./screen-need.ts";
-import * as calibCore from "./calib-core.ts";
-import * as calibEngine from "./calib-engine.ts";
-import * as calibProfile from "./calib-profile.ts";
-import * as calibDock from "./calib-dock.ts";
 import * as screenCriteria from "./screen-criteria.ts";
 import * as liPlaces from "./li-places.ts";
 import * as placePick from "./place-pick.ts";
@@ -40,7 +35,6 @@ import * as screenConnections from "./screen-connections.ts";
 import * as screenTeam from "./screen-team.ts";
 import * as teamList from "./team-list.ts";
 import * as screenDash from "./screen-dash.ts";
-import * as clarify from "./clarify.ts";
 import * as screenNewneed from "./screen-newneed.ts";
 import * as screenPeople from "./screen-people.ts";
 import * as screenClient from "./screen-client.ts";
@@ -74,13 +68,8 @@ const modules = [
   writerWait,
   screenHome,
   screen,
-  screenTable,
   needDoc,
   screenNeed,
-  calibCore,
-  calibEngine,
-  calibProfile,
-  calibDock,
   screenCriteria,
   liPlaces,
   placePick,
@@ -96,7 +85,6 @@ const modules = [
   screenTeam,
   teamList,
   screenDash,
-  clarify,
   screenNewneed,
   screenPeople,
   screenClient,
@@ -166,13 +154,8 @@ flow.start();
 writerWait.start();
 screenHome.start();
 screen.start();
-screenTable.start();
 needDoc.start();
 screenNeed.start();
-calibCore.start();
-calibEngine.start();
-calibProfile.start();
-calibDock.start();
 screenCriteria.start();
 liPlaces.start();
 placePick.start();
@@ -187,7 +170,6 @@ screenConnections.start();
 screenTeam.start();
 teamList.start();
 screenDash.start();
-clarify.start();
 screenNewneed.start();
 screenPeople.start();
 screenClient.start();

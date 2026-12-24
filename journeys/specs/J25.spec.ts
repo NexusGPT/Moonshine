@@ -132,7 +132,7 @@ const LOC = {
     pre: []
   },
   newNeedClientPicked: {
-    sel: ".o01nn-cl.on[data-s-client]",
+    sel: "[data-s-client]:has(:checked)",
     src: "journeys/seed-drives/drive-newneed.mjs:44",
     screen: "o01-client",
     pre: ["[data-cl2-newneed]"]

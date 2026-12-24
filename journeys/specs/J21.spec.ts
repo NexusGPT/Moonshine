@@ -81,7 +81,7 @@ const L = {
     "after: the criteria part is drawn (needs people: off for an empty need)"
   ],
   card: [
-    "[data-cd-col] .pk-profile",
+    "[data-cal-card]",
     "o01-criteria",
     "calib-dock.ts:163; J13.spec.ts",
     "after: Calibrate is clicked",
