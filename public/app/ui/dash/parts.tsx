@@ -1,13 +1,9 @@
 /* What the page and its panel both draw. */
 import type { ReactNode } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import type { App, Need } from "../../../../src/screen-types.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
-import { O01LOGO } from "../data.ts";
+import type { App } from "../../../../src/screen-types.ts";
 import { DASH } from "../screen-dash.ts";
-import { O01NEED } from "../screen-need.ts";
 
 /** A figure that opens the panel with what it counts; `label` is what a screen reader hears. */
 export function Figure(props: {
@@ -38,8 +34,6 @@ export function Figure(props: {
 
 export const picked = (k: string, a: string | number) => DASH.D.pn?.k === k && DASH.D.pn.a === a;
 
-export const Logo = ({ K, n, size }: { K: App; n: Need; size: string }) => <Html html={O01LOGO(K, n, size)} />;
-
 /** a need's six figures on one line */
 export const Mini = ({ c }: { c: number[] }) => (
   <div className="o01ds-mini">
@@ -51,12 +45,6 @@ export const Mini = ({ c }: { c: number[] }) => (
     ))}
   </div>
 );
-
-export function NeedState({ n }: { n: Need }) {
-  if (n.state === "paused") return <Badge label="Paused" icon={<Icon name="pause" size={12} />} />;
-  if (O01NEED.running(n)) return <Badge variant="success" label="Searching" icon={<i className="live" />} />;
-  return <Badge variant="success" label="Open" icon={<Icon name="briefcase" size={12} />} />;
-}
 
 /** a table's row that opens the panel: the whole row takes the click, its name takes the keyboard */
 export function Row(props: {

@@ -13,8 +13,8 @@ const L = {
   openNeeds: ["text=Open needs", "o01-home", "screen.ts:28"],
   recentRow: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.ts:90"],
   allNeeds: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
-  needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
-  cardFunnel: [".o01nc .o01fsvg", "o01-needs", "drive-need.mjs:37"],
+  needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
+  cardFunnel: [".o01nl-card .o01fsvg", "o01-needs", "drive-need.mjs:37"],
   needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
   funnelStep: [".o01flow.need .o01fc", "o01-need&tab=people", "drive-need.mjs:42"],
   stepContacted: ['.o01fc[data-s-step="2"]', "o01-need&tab=people", "drive-need.mjs:43"],
@@ -195,11 +195,9 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
       "J7#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))"
     ).toBe("function");
     const m = "J7: expected: the Need page opens";
-    for (const t of ["Brivane Group", "Data platform", "2027-03-31"]) await expect(card(), m).toContainText(t);
-    // the recruiters: a face per recruiter, the name on its tip (public/app/_kit/app.ts:183)
-    await expect(card().locator('.faces [data-tip="Ilse Marvent"]'), m + " (the recruiter Ilse Marvent)").toHaveCount(
-      1
-    );
+    for (const t of ["Brivane Group", "Data platform", "31 March 2027"]) await expect(card(), m).toContainText(t);
+    // the recruiters: a face per recruiter, the name on its tip (public/app/_kit/react/kit.tsx)
+    await expect(card().locator('[data-tip="Ilse Marvent"]'), m + " (the recruiter Ilse Marvent)").toHaveCount(1);
     await expect(card().locator(".o01fsvg"), m + " (the funnel of the card)").toBeVisible();
     // N1's card counts are the funnel of the planted steps: at each step, the people who reached it (Sourced 10, Selected 5, Contacted 3)
     const reached = k => STEP_OF.filter(v => v >= k).length;

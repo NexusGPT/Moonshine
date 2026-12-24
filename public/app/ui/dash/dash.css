@@ -1,11 +1,5 @@
 /* The dashboard (view o01-dash). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
-   class starts with o01ds-. The painting is Caspar David Friedrich's Moonrise over the Sea (public domain). */
-@font-face {
-  font-family: "EB Garamond";
-  src: url(../../welcome/EBGaramond-500.woff2) format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
+   class starts with o01ds-. The painting and its colours are in _kit/react/sky.css. */
 .scr.v-o01-dash {
   height: 100%;
   padding: 0;
@@ -13,20 +7,13 @@
   container-type: size;
 }
 .o01ds {
-  --serif: "EB Garamond", Georgia, serif;
-  --moon: #f2b33d;
-  /* the colours of the painting: its dusk, its moon, its sea, its clouds */
-  --c0: #54477f;
-  --c1: #e9ab3c;
-  --c2: #2e7377;
-  --c3: #b9b0c9;
   /* one step after another, from pale to dark */
-  --s0: #e4e0ea;
+  --s0: #dfe5ec;
   --s1: color-mix(in srgb, var(--c0) 30%, #fff);
   --s2: color-mix(in srgb, var(--c0) 55%, #fff);
   --s3: color-mix(in srgb, var(--c0) 80%, #fff);
-  --s4: var(--c1);
-  --s5: #17131a;
+  --s4: var(--c0);
+  --s5: var(--ink);
   /* as tall as what it holds, so the panel can stay in view all the way down */
   flex: none;
   min-height: 100%;
@@ -43,13 +30,6 @@
   font-size: 12px;
   color: var(--sub);
 }
-:where(.o01ds) :is(h1, h2) {
-  font: 500 28px / 1.1 var(--serif);
-  letter-spacing: -0.012em;
-}
-:where(.o01ds) h2 {
-  font-size: 22px;
-}
 /* a figure of zero is quiet; one that waits is amber */
 :where(.o01ds) .z {
   color: var(--faint);
@@ -60,52 +40,22 @@
   font-weight: 600;
 }
 
-/* an agency with its own name: the colour of its charts */
-.o01ds:has(> .o01ds-main > .own) {
-  --c0: var(--chart);
-  --c1: #4b5563;
-  --c2: #7cc4ea;
-  --c3: #aab2bd;
-}
-
-/* the painting */
 .o01ds-sky {
-  display: grid;
-  grid-template: auto 1fr / minmax(0, 1fr) auto;
-  gap: 0 20px;
-  height: 148px;
-  padding: 20px 32px 22px;
-  color: #fff;
-  background:
-    radial-gradient(120% 150% at 0 0, rgb(20 14 26 / 0.85), transparent 52%),
-    linear-gradient(
-      180deg,
-      rgb(20 14 26 / 0.5),
-      rgb(20 14 26 / 0.12) 40%,
-      rgb(16 11 14 / 0.3) 58%,
-      rgb(16 11 14 / 0.88) 92%
-    ),
-    #17131a url(moonrise.webp) 50% 48% / cover;
-}
-.o01ds-sky.own {
-  background: color-mix(in srgb, var(--brand) 40%, #101114);
-}
-:where(.o01ds-sky) h1 {
-  color: #fff;
+  grid-template: auto auto / minmax(0, 1fr) auto;
+  gap: 6px 20px;
 }
 .o01ds-fil {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
   display: flex;
   gap: 8px;
 }
 .o01ds-say {
-  grid-column: 1 / -1;
   justify-self: start;
-  align-self: end;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font: 500 24px / 1.1 var(--serif);
-  letter-spacing: -0.01em;
+  gap: 8px;
+  font-size: 13px;
   color: #fff;
   text-shadow: 0 1px 12px rgb(24 16 34 / 0.6);
 }
@@ -115,30 +65,6 @@
 .o01ds-say:hover .ic {
   transform: translateX(4px);
 }
-.o01ds-sky :focus-visible {
-  outline-color: var(--moon);
-}
-/* nothing to count yet: the painting alone, with what to do */
-.o01ds-sky.first {
-  height: 100cqh;
-  grid-template: 1fr auto auto / minmax(0, 520px);
-  gap: 14px;
-  padding: 44px;
-}
-:where(.o01ds-sky.first) h1 {
-  align-self: end;
-  font-size: 46px;
-}
-:where(.o01ds-sky.first) p {
-  color: #fff;
-  font-size: 15px;
-  line-height: 1.5;
-}
-:where(.o01ds-sky.first) button {
-  justify-self: start;
-  color: var(--ink);
-}
-
 /* Astryx cuts a card at its round corners: these have no box to round */
 .o01ds-fig {
   overflow: visible;
@@ -149,20 +75,18 @@
 .o01ds-page {
   display: grid;
   grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr) minmax(0, 0.98fr);
+  grid-template-rows: auto 1fr;
   gap: 28px 40px;
-  padding: 22px 32px 40px;
+  padding: 18px 18px 32px;
 }
 .o01ds-fun {
   grid-column: 1 / 3;
 }
 .o01ds-side {
-  grid-area: 1 / 3;
+  grid-area: 1 / 3 / 3;
   display: grid;
   align-content: start;
   gap: 28px;
-}
-.o01ds-week {
-  grid-area: 2 / 3;
 }
 .o01ds-all {
   grid-column: 1 / -1;
@@ -190,16 +114,16 @@
   border-left: 0;
 }
 .o01ds-step:is(:hover, .on) {
-  background: linear-gradient(rgb(84 71 127 / 0.09), rgb(84 71 127 / 0.02));
+  background: linear-gradient(rgb(from var(--c0) r g b / 0.08), rgb(from var(--c0) r g b / 0.02));
 }
 :where(.o01ds-step) span {
   font-size: 12.5px;
 }
 :where(.o01ds-step) b,
 :where(.o01ds-big) b {
-  font: 500 34px / 1.05 var(--serif);
-  font-feature-settings: "lnum";
-  letter-spacing: -0.015em;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 .o01ds-leg {
   flex: 1;
@@ -257,6 +181,9 @@
   display: block;
   font-size: 16px;
   line-height: 1.2;
+}
+:where(.o01ds-sm) small {
+  white-space: nowrap;
 }
 :where(.o01ds-sm .on) b {
   text-decoration: underline;
@@ -368,12 +295,10 @@
   line-height: 1.25;
 }
 :where(.o01ds-pn .tt) > b {
-  font: 500 22px / 1.3 var(--serif);
+  font-size: 15px;
 }
 :where(.o01ds-pn .tt) .o01ds-pc {
   margin-left: 8px;
-  font-family: inherit;
-  font-feature-settings: "lnum";
   color: var(--sub);
 }
 .o01ds-pbd {
@@ -455,8 +380,7 @@
   font-size: 10.5px;
 }
 :where(.o01ds-pk) b {
-  font: 500 32px / 1.1 var(--serif);
-  font-feature-settings: "lnum";
+  font-size: 18px;
 }
 .o01ds-nh:hover .t b {
   text-decoration: underline;
@@ -488,23 +412,17 @@
     grid-column: 1 / -1;
   }
   .o01ds-page > .o01ds-side {
-    grid-column: span 4;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .o01ds-page > .o01ds-week {
-    grid-column: span 2;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 /* no room for two beside each other, nor for every column */
 @container dash (max-width: 700px) {
-  :where(.o01ds-sky) h1 {
-    font-size: 24px;
-  }
   .o01ds-page,
   .o01ds-page > .o01ds-side {
     grid-template-columns: minmax(0, 1fr);
   }
-  .o01ds-page > :is(*, .o01ds-side, .o01ds-week) {
+  .o01ds-page > :is(*, .o01ds-side) {
     grid-column: 1;
   }
   :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4) {
@@ -547,25 +465,11 @@
 @media (max-width: 760px) {
   .o01ds-sky {
     grid-template: auto / minmax(0, 1fr);
-    gap: 10px;
-    height: auto;
-    padding: 18px 16px;
-  }
-  .o01ds-say {
-    font-size: 24px;
   }
   .o01ds-fil {
+    grid-area: auto;
     flex-wrap: wrap;
     order: 1;
-    margin-top: 34px;
-  }
-  .o01ds-sky.first {
-    height: 100cqh;
-    padding: 24px 16px 110px;
-    grid-template: 1fr auto auto / minmax(0, 1fr);
-  }
-  :where(.o01ds-sky.first) h1 {
-    font-size: 35px;
   }
   .o01ds-page {
     padding: 22px 16px 32px;

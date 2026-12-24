@@ -102,8 +102,9 @@ export let O01TEAM: {
   members(): DocMember[];
   /** the members as this screen lists them; asks the server for them once, and the page draws again when it answers */
   rows(K: App): MemberRow[];
+  /** the names of the members of the person's own team; empty until the server has answered, and the page then draws again */
+  names(K: App): Set<string>;
   accounts(id: string | number): Acc[] | null;
-  teams(): string[];
   me(): { idx: number; n: string } | null;
   counts(n: Need): number[];
   memberCounts(name: string): number[];
@@ -555,8 +556,8 @@ export function start() {
     O01TEAM = {
       members: () => DOC.members.map(m => ({ ...m })),
       rows: K => members(K),
+      names: K => new Set(signedIn() ? serverMembers().map(m => m.n) : K.T.members.map(m => m.n)),
       accounts: id => serverAcc(id) /* the Accounts column of a member of the server, from their connection rows */,
-      teams: () => DOC.teams.slice(),
       me() {
         const K = KK || APP;
         if (!K || !K.T) return null;

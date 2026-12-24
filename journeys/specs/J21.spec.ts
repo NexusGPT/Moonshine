@@ -14,7 +14,7 @@ const V = "o01-need&tab=brief";
 const EMPTY = "after: an empty need (only the planted N4 is empty; the sample's needs are not)";
 const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
-  needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
+  needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   title: [".o01nh h1", V, "drive-need.mjs:79"],
   tabBrief: ["role=tab[name=/^Brief/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabPeople: ["role=tab[name=/^People/]", V, "drive-need-6a.mjs; the tab a person sees"],

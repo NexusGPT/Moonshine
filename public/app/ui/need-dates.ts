@@ -29,6 +29,12 @@ export function dayWords(d: Date, now: Date = new Date()): string {
   return d.getFullYear() === nearYear(d.getMonth(), now) ? day : `${day} ${d.getFullYear()}`;
 }
 
+/** The day of a stored date in words, always with its year ("18 December 2026"); "" for any other text. */
+export function dayFull(v: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
+  return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : "";
+}
+
 /** A day of the month in words, "1st", "22nd". */
 export function dayNth(n: number): string {
   return (

@@ -14,8 +14,6 @@ import type {
   Search,
   SearchField
 } from "../../../src/screen-types.ts";
-/** the tab, scope, search and view of the list of needs */
-export type NeedsUi = { tab: string; scope: number; q: string; view: string };
 /** the state of the page of one need */
 export type NeedPage = {
   tab: string;
@@ -99,6 +97,7 @@ import { O01FLOW } from "./flow.ts";
 import { O01CW, O01SEARCHFOR } from "./screen.ts";
 import { O01TABLE } from "./screen-table.ts";
 import { O01NEEDDOC } from "./need-doc.ts";
+import { copyAsk, COPYEMPTY, copyLine, heldIds, NOTEAM } from "./crm-copy.ts";
 import { O01REASON } from "./reason.ts";
 import { O01SRGO, O01SRTAKE } from "./screen-searches.ts";
 import { O01NSX } from "./screen-need-search.ts";
@@ -109,7 +108,7 @@ import { APP } from "../_kit/app.ts";
 import { O01SIDEBAR } from "./shell.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
-import { closesIn, daysLeft, lastRunAt, nearYear } from "./need-dates.ts";
+import { dayFull, daysLeft, lastRunAt, nearYear } from "./need-dates.ts";
 
 /** the people of the open need in the order the table shows */
 export type RankSet = {
@@ -163,6 +162,32 @@ export type NeedClose = {
   ask(ns: Need[]): void;
   reopen(ns: Need[]): void;
   outcomes: NeedOutcome[];
+  /** how a closed need ended, in a few words; null while it is open */
+  said(n: Need): { label: string; ours: boolean } | null;
+};
+/** what the list of needs (needs-list.ts) reads and does through this page */
+export type NeedList = {
+  data(K: App): Needs;
+  real(): boolean;
+  shut(n: Need): boolean;
+  /** its people at each of the six steps */
+  counts(n: Need): number[];
+  /** its people who wait for a yes or a no */
+  review(n: Need): number;
+  lastRun(n: Need): string;
+  searches(n: Need): number;
+  /** the day a closed need's searches stopped */
+  stopped(n: Need): string;
+  owners(n: Need): Member[];
+  fromCrm(n: Need): boolean;
+  /** the reference and the start day of its CRM request */
+  crmFacts(n: Need): string;
+  ticked: Set<Need>;
+  open(K: App, i: number): void;
+  close(K: App, ns: Need[], back?: Element | null): void;
+  reopen(K: App, ns: Need[]): void;
+  pause(K: App, ns: Need[], on: boolean): void;
+  snapshot(q: BqIn): Need["bq"];
 };
 /** the people of one need now */
 export type NeedPeople = {
@@ -227,6 +252,7 @@ export let O01NEED: NeedPageApi;
 export let O01NEEDCLOSE: NeedClose;
 export let O01NEEDCRIT: (n: Need) => boolean;
 export let O01NEEDLAST: { id: number; done: string; at: number };
+export let O01NEEDLIST: NeedList;
 export let O01NEEDMADE: WeakSet<Need>;
 export let O01NEEDOPEN: (k: number | string) => boolean;
 export let O01NEEDPPL: NeedPeopleApi;
@@ -359,12 +385,8 @@ export function start() {
       "November",
       "December"
     ];
-    const dayOf = (v: string | null | undefined) => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
-      return m ? `${+m[3]} ${MONS[+m[2] - 1]} ${m[1]}` : "";
-    };
     const startOf = (b: BoRef | null | undefined) =>
-      b ? (b.start ? dayOf(b.start) || String(b.start) : b.startText || "Not stated") : "";
+      b ? (b.start ? dayFull(b.start) || String(b.start) : b.startText || "Not stated") : "";
     const sinceOf = (p: Person) => {
       const y = /^(\d{4})/.exec(String((p && p.bo && p.bo.since) || ""));
       return y ? y[1] : "";
@@ -534,47 +556,15 @@ export function start() {
               : "Likely";
     const F = O01FLOW,
       SHORT = STEPS.map((_, i: number) => W.short(i));
-    const mini = (n: Need, c: number[]) =>
-      `<div class="o01mf"><div class="o01mfl">${STEPS.map((s, i: number) => `<span data-tip="${s}"><small>${SHORT[i]}</small><b class="num ${c[i] ? "" : "z"}">${c[i]}</b></span>`).join("")}</div>${F.svg([{ col: n.state === "paused" || SHUT(n) ? "#aab2bd" : "#0078d7", v: c }], { h: 40, min: 5, pad: 0.09, solid: true, cls: "mini", align: "left" })}</div>`;
-
-    /* ---------------- the list of needs ---------------- */
-    /*
-     And then, have a high-level view of like statistics".
-     One card: client, team, need, the funnel of its people, its searches, its members and its closing date. */
-    const N: { view: string; sel: number | null; last: string; u?: NeedsUi } = { view: "cards", sel: null, last: "" };
-    /* on a phone (a window of 760 px or less, phone.css) the list shows cards whatever view is kept; the list is drawn again when the width crosses that line */
-    const PHONE: { matches: boolean; addEventListener?: MediaQueryList["addEventListener"] } = window.matchMedia
-      ? window.matchMedia("(max-width:760px)")
-      : { matches: false };
-    if (PHONE.addEventListener)
-      PHONE.addEventListener("change", () => {
-        if (APP && document.querySelector("#view .o01nl")) APP.redraw();
-      });
-    /* need-close r1: the ticked lines of the needs table (places in X.needs), the open menu of three dots, the open popup, the last undo */
+    /** the ticked lines of the needs table */
+    const ticked = new Set<Need>();
+    /* need-close r1: the open menu of three dots, the open popup, the last undo */
     const NX: {
-      tick: Set<number>;
       menu: { el: HTMLElement; anchor: Element; n: Need } | null;
       pop: { el: HTMLElement; ns: Need[]; back: Element | null } | null;
       undo: NeedUndo[] | null;
       tt: ReturnType<typeof setTimeout> | number;
-    } = { tick: new Set(), menu: null, pop: null, undo: null, tt: 0 };
-    /* 4 Dec, v3-need: the tab, the scope, the search and the view of the list are kept in AppStore "ui.needs" */
-    const NOFF = !AppStore || AppStore.off;
-    const NU = () =>
-      NOFF
-        ? (N.u = N.u || { tab: "open", scope: 1, q: "", view: "cards" })
-        : AppStore.get("ui.needs", { tab: "open", scope: 1, q: "", view: "cards" }, 1);
-    const nsave = () => {
-      if (!NOFF) AppStore.save("ui.needs");
-    };
-    const ix = (n: Need) => (XX ? XX.needs.indexOf(n) : n.i);
-    const shown = (X: Needs, u: NeedsUi) =>
-      X.needs
-        .filter(n => (u.tab === "closed") === SHUT(n))
-        .filter(n => u.scope !== 0 || n.mine)
-        .filter(
-          n => !u.q || [n.need, n.client, n.clientTeam, n.team].join(" ").toLowerCase().includes(u.q.toLowerCase())
-        );
+    } = { menu: null, pop: null, undo: null, tt: 0 };
     /* ONE template of a new need, for every place that makes a need (the wizard of New need and "Create the need" of the Needs list): every key the needs of the store have, or,
      on a store that holds no need yet (the first day), the keys of the data file; every count 0, every text empty. */
     const NEED_KEYS = {
@@ -624,27 +614,9 @@ export function start() {
       keepOpen(X);
     }
     const LG = (K: App, n: Pick<Need, "client" | "domain" | "tone">, s: string) => O01LOGO(K, n, s);
-    /* need-close r1 (C2, C8): the three dots of a need (shown on hover and on keyboard focus) and, on a closed need, "Reopen" beside its label */
-    const dots = (K: App, n: Need, cls?: string) =>
-      `<button type="button" class="btn icon sm o01nx-dots ${cls || ""}" data-nx-dots="${ix(n)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${K.esc(n.need)}" data-tip="Actions">${K.ic("ellipsis")}</button>`;
+    const ix = (n: Need) => (XX ? XX.needs.indexOf(n) : n.i);
     const reopenBtn = (K: App, n: Need) =>
       `<button type="button" class="btn sm o01nx-reopen" data-nx-reopen="${ix(n)}" data-tip="Back to the open needs">${K.ic("rotate-ccw")}Reopen</button>`;
-    const chead = (K: App, n: Need) =>
-      `<header>${LG(K, n, "lg")}<div class="tt"><b>${K.esc(n.need)}</b><small><em>${K.esc(n.client)}</em>${n.clientTeam ? `<i></i>${K.esc(n.clientTeam)}` : ""}</small></div>${status(K, n)}${SHUT(n) ? reopenBtn(K, n) : ""}${dots(K, n)}</header>`;
-    const due = (K: App, n: Need) => {
-      if (SHUT(n))
-        return `<span class="o01due o01nx-due">${K.ic("calendar")}${n.closes ? K.esc(n.closes) : "No closing date"}</span>`; /* need-close r1 (C8): a closed need has no days left */
-      const d = n.closes ? daysLeft(n.closes) : null,
-        b = BO(n);
-      const bo = b
-        ? `<span class="o01due o01bref" data-tip="The CRM request of this need">${K.ic("database")}${b.reference ? `Ref ${K.esc(b.reference)} · ` : ""}Start ${K.esc(startOf(b))}</span>`
-        : "";
-      return `${bo}<span class="o01due ${d != null && d <= 10 ? "warn" : ""}">${K.ic("calendar")}${!n.closes ? "No closing date" : d == null ? `Closes ${K.esc(n.closes)}` : `${K.esc(n.closes)} · ${closesIn(d).toLowerCase()}`}</span>`;
-    };
-    const fresh = (K: App, n: Need) =>
-      reviewCount(n)
-        ? `<a class="lnk" data-go="o01-need" data-s-onew="${ix(n)}">Review ${reviewCount(n)} new${K.ic("arrow-right")}</a>`
-        : `<span class="muted">Nothing new</span>`;
     const meIni = (nm: string | null | undefined) =>
       String(nm || "")
         .split(/\s+/)
@@ -670,359 +642,28 @@ export function start() {
       );
     /* Sample mode: the first need is the one of the sample CRM request. */
     const fromCrm = (n: Need) => !!(n && (n.boId || (!REAL() && n.i === 0)));
-    const srcTag = (K: App, n: Need) =>
-      fromCrm(n)
-        ? `<span class="chip sm o01nsrc" data-s-src="crm">${K.ic("database")}Synced from the CRM</span>`
-        : `<span class="chip sm o01nsrc" data-s-src="app">${K.ic("pen-line")}Made in ${K.esc(APPBRAND.name)}</span>`;
-    const cfoot = (K: App, n: Need) =>
-      `<footer>${faces(K, n.own, 24)}${n.team ? `<span class="o01tm">${K.esc(n.team)} team</span>` : ""}${srcTag(K, n)}<span class="sp"></span>${due(K, n)}</footer>`;
-    const srcs = (K: App, n: Need) => {
-      if (REAL()) {
-        const X = data(K),
-          k = searchesOf(X, n).length; /* r12: a search with no need counts on no need */
-        return `<span data-tip="Searches of this need">${K.ic("search")}${k ? `${k} search${k > 1 ? "es" : ""}` : "No search yet"}</span>`;
-      }
-      const ns = n.i === 0 ? 2 : 1;
-      return `<span data-tip="Sources of its searches">${K.ic("search")}${ns > 1 ? K.ic("database") : ""}${ns} search${ns > 1 ? "es" : ""}</span>`;
-    };
-    function stats(K: App, n: Need, c: number[]) {
-      if (SHUT(n))
-        return `${mini(n, c)}<div class="o01nm">${srcs(K, n)}<span class="run o01nx-stop" data-nx-stopped>${K.ic("clock")}${K.esc(["Searches stopped", dayShort((n.closed || {}).day)].filter(Boolean).join(" "))}</span><span class="sp"></span></div>`; /* need-close r1 (C8) */
-      return `${mini(n, c)}<div class="o01nm">${srcs(K, n)}${lastRun(n) ? `<span class="run">${K.ic(n.state === "paused" ? "pause" : "clock")}${n.state === "paused" ? "Paused, last run" : "Last run"} ${K.esc(lastRun(n))}</span>` : ""}<span class="sp"></span>${fresh(K, n)}</div>`;
-    }
-    const card = (K: App, n: Need, j: number) =>
-      `<article class="card hov o01nc v-a ${N.sel === ix(n) ? "on" : ""} ${SHUT(n) ? "o01nx-closed" : ""}" data-s-need="${ix(n)}" style="--i:${j}">${chead(K, n)}${stats(K, n, counts(n))}${cfoot(K, n)}</article>`;
-    const cards = (K: App, ns: Need[]) => `<div class="o01ng v-a">${ns.map((x, j) => card(K, x, j)).join("")}</div>`;
-    /* need-close r1 (C3): a tick box on each line of the Open tab, the three dots at the end of each line, and with lines ticked the bar over the table */
-    const bulkBar = (K: App, X: Needs) => {
-      const ns = [...NX.tick].map(i => X.needs[i]).filter(n => n && !SHUT(n)),
-        k = ns.length,
-        w = k === 1 ? "need" : "needs";
-      return `<div class="o01nx-bulk" data-nx-bulk role="toolbar" aria-label="Ticked needs" ${k ? "" : "hidden"}><b data-nx-bn>${k} ${w} ticked</b><span class="o01nx-bnames">${K.esc(ns.map(n => n.need).join(", "))}</span><span class="sp"></span><button type="button" class="btn sm" data-nx-bpause>${K.ic("pause")}Pause the searches</button><button type="button" class="btn sm w" data-nx-bclose>${K.ic("circle-check")}Close ${k} ${w}…</button><button type="button" class="btn icon sm" data-nx-bx aria-label="Clear the ticks" data-tip="Clear the ticks  Esc">${K.ic("x")}</button></div>`;
-    };
-    const table = (
-      K: App,
-      ns: Need[],
-      closedTab: boolean
-    ) => `${closedTab ? "" : bulkBar(K, data(K))}<div class="card o01tbw"><div class="o01tb needs o01nx-tb ${closedTab ? "o01nx-tbc" : ""}"><div class="o01tr th"><span class="o01nx-tkc"></span><span>Need</span><span>Team of the client</span><span>members</span>${STEPS.map(s => `<span class="r">${s}</span>`).join("")}<span>Closes</span><span>Status</span><span></span></div>
-    ${ns
-      .map(
-        n =>
-          `<a class="o01tr ${N.sel === ix(n) ? "on" : ""} ${NX.tick.has(ix(n)) && !closedTab ? "o01nx-sel" : ""}" data-s-need="${ix(n)}"><span class="o01nx-tkc">${closedTab ? "" : `<input type="checkbox" class="o01nx-tk" data-nx-tick="${ix(n)}" aria-label="Tick ${K.esc(n.need)}" ${NX.tick.has(ix(n)) ? "checked" : ""}>`}</span><span class="who">${LG(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}</small></span></span><span class="e">${K.esc(n.clientTeam)}</span><span>${faces(K, n.own, 22)}</span>${counts(
-            n
-          )
-            .map(v => `<span class="r num">${v}</span>`)
-            .join(
-              ""
-            )}<span class="e">${K.esc(n.closes || "No date")}</span><span>${status(K, n)}</span><span class="o01nx-dc">${dots(K, n)}</span></a>`
-      )
-      .join("")}</div></div>`;
-    /* Sample mode: the sample requests of data.ts. ---- */
-    const CPY = "/api/v3/copy",
-      NOTEAM = /^no team stated$/i;
-    /* one line of the copy as the page lists it */
-    const copyLine = (l: CopyRequest | null | undefined) => {
-      l = l || {};
-      return {
-        id: l.id || null,
-        t: l.title || "",
-        c: (l.client && l.client.name) || "",
-        team: l.team && !NOTEAM.test(l.team) ? String(l.team) : "",
-        d: dayOf(l.received),
-        ad: dayOf(l.answerDue),
-        place: l.place || null
-      };
-    };
-    const copyEmpty = "The CRM copy is empty. Run the first import from the clients page.";
-    async function copyAsk(method: string, route: string, body?: CopyBody) {
-      try {
-        const r = await fetch(
-          CPY + route,
-          method === "GET"
-            ? { method, credentials: "same-origin" }
-            : {
-                method,
-                credentials: "same-origin",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify(body || {})
-              }
-        );
-        let j = null;
-        try {
-          j = await r.json();
-        } catch (e) {
-          j = null;
-        }
-        if (!r.ok)
-          return {
-            available: false,
-            reason: (j && (j.reason || (j.error && j.error.message))) || "The copy did not answer (" + r.status + ")"
-          };
-        return j && typeof j === "object" ? j : { available: false, reason: "The copy gave no answer" };
-      } catch (e) {
-        return { available: false, reason: "The copy could not be reached" };
-      }
-    }
-    const heldIds = (X: Needs) =>
-      [...new Set(X.needs.map(n => n.boId).filter(b => typeof b === "string" && /^opportunity:\d+$/.test(b)))].slice(
-        0,
-        500
-      );
-    const BG: {
-      st: string;
-      list: CopyLine[];
-      total: number;
-      show: number;
-      why: string;
-      q: string;
-      sig: string;
-      tok: number;
-      busy: boolean;
-    } = { st: "idle", list: [], total: 0, show: 20, why: "", q: "", sig: "", tok: 0, busy: false };
-    async function bgLoad(K: App, X: Needs, more: boolean) {
-      const q = String(NU().q || "").trim(),
-        held = heldIds(X),
-        sig = held.join(","),
-        tok = ++BG.tok,
-        offset = more ? BG.list.length : 0;
-      BG.sig = sig;
-      BG.busy = true;
-      if (!more) {
-        BG.q = q;
-        if (!BG.list.length) BG.st = "wait";
-      }
-      const again0 = () => {
-        if (document.querySelector("#view .o01nl")) K.redraw();
-      };
-      if (more || BG.st === "wait") again0();
-      const body: CopyBody = { open: true, limit: 20, offset };
-      if (q) body.q = q;
-      if (held.length) body.exclude = held;
-      const r = await copyAsk("POST", "/requests", body);
-      if (tok !== BG.tok) return; /* a later question was asked: this answer is dropped */
-      BG.busy = false;
-      if (!r || r.available === false || !Array.isArray(r.requests)) {
-        BG.why = (r && r.reason) || "";
-        BG.st = r && r.empty === true ? "empty" : BG.list.length && more ? "ok" : "off";
-        if (BG.why && BG.st !== "empty") console.info("[app needs] copy: " + BG.why);
-        return again0();
-      }
-      const rows = r.requests.map(copyLine);
-      BG.list = more ? BG.list.concat(rows) : rows;
-      BG.total = Number(r.total) || BG.list.length;
-      BG.q = q;
-      BG.st = "ok";
-      again0();
-    }
-    const bgRows = (X: Needs, u: NeedsUi) => {
-      const q = String(u.q || "")
-          .trim()
-          .toLowerCase(),
-        held = new Set(X.needs.map(n => n.boId).filter(Boolean));
-      if (REAL()) {
-        const all = BG.list.filter(r => !held.has(r.id));
-        return BG.q === String(u.q || "").trim()
-          ? all
-          : all.filter(r => !q || [r.t, r.c, r.team].join(" ").toLowerCase().includes(q));
-      }
-      return (X.crm || [])
-        .map((b, si) => ({ ...b, si }))
-        .filter(b => !b.on)
-        .filter(r => !q || [r.t, r.c].join(" ").toLowerCase().includes(q));
-    };
-    function bgroup(K: App, X: Needs, u: NeedsUi) {
-      if (REAL() && !BG.busy && (BG.st === "idle" || (BG.st === "ok" && BG.sig !== heldIds(X).join(","))))
-        setTimeout(() => bgLoad(K, X, false), 0);
-      const rows = bgRows(X, u),
-        real = REAL(),
-        shown = real ? rows : rows.slice(0, BG.show),
-        cur = BG.q === String(u.q || "").trim();
-      const count = real ? (cur ? BG.total : rows.length) : rows.length,
-        more = real ? Math.max(0, BG.total - BG.list.length) : Math.max(0, count - shown.length);
-      const line = (r: CopyLine, i: number) =>
-        `<div class="li o01bgr" data-s-bgrow="${i}">${LG(K, { client: r.c || "?", domain: "", tone: "soft" }, "sm")}<span class="t"><b>${K.esc(r.t || "Untitled request")}</b><small>${K.esc([r.c || "No client in the CRM", r.team, String(r.d || "").replace(/^Received /, ""), r.ad ? "answer by " + r.ad : ""].filter(Boolean).join(" · "))}</small></span><span class="chip sm o01nsrc" data-s-src="incrm">${K.ic("database")}In CRM</span><button class="btn sm" data-s-bgnew="${i}">${K.ic("plus")}Create the need</button></div>`;
-      const body =
-        real && BG.st === "empty"
-          ? `<p class="o01bgl" data-s-bgoff>${K.ic("database")}<span>${copyEmpty}</span></p>`
-          : real && BG.st === "off"
-            ? `<p class="o01bgl" data-s-bgoff>${K.ic("cloud-off")}<span>The CRM copy did not answer.</span><button class="btn xs" data-s-bgtry>${K.ic("rotate-ccw")}Try again</button></p>`
-            : real && (BG.st === "wait" || BG.st === "idle")
-              ? `<p class="o01bgl">${K.ic("loader")}<span>Reading the open requests of the copy</span></p>`
-              : !rows.length
-                ? `<p class="o01bgl">${K.ic(u.q ? "search-x" : "inbox")}<span>${u.q ? "No open request in the CRM matches" : "Every open request of the CRM is a need already"}</span></p>`
-                : `<div class="o01pl">${shown.map(line).join("")}</div>${more > 0 || BG.busy ? `<button class="btn sm o01bgm" data-s-bgmore ${BG.busy ? "disabled" : ""}>${K.ic(BG.busy ? "loader" : "chevrons-down")}Show more<span class="muted num">${shown.length} of ${shown.length + more}</span></button>` : ""}`;
-      return `<section class="card o01bg" data-s-bg><div class="mh"><h3>From CRM</h3>${real && (BG.st === "off" || BG.st === "empty") ? "" : `<span class="cntb" data-s-bgcount>${count}</span>`}</div>${body}</section>`;
-    }
-    /* "Create the need" on a line of the copy: the need is made from the copy's one-request read (client, team, place, text); no live CRM call */
     O01NEEDMADE = O01NEEDMADE || new WeakSet();
-    async function createFromCopy(K: App, X: Needs, r: CopyLine) {
-      const d = await copyAsk("GET", "/request?id=" + encodeURIComponent(String(r.id))),
-        q = d && d.available !== false && d.request ? d.request : null;
-      const tpl: Partial<Need> = X.needs.find(Boolean) || {},
-        n = O01NEEDTPL.blank(X);
-      const cl = (q && q.client && q.client.name) || r.c || "No client",
-        c = X.needs.find(x => x.client === cl),
-        tm = q ? copyLine(q).team : r.team,
-        i = X.needs.length;
-      Object.assign(n, {
-        need: (q && q.title) || r.t || "New need",
-        client: cl,
-        clientTeam: tm || "",
-        state: "running",
-        started: true,
-        mine: true,
-        i,
-        boId: r.id,
-        own: JSON.parse(JSON.stringify((tpl.own || []).filter((o: Member) => o && o.me).slice(0, 1))),
-        team: tpl.team || "",
-        g: c ? c.g : Math.max(-1, ...X.needs.filter(Boolean).map(x => x.g || 0)) + 1,
-        domain: c ? c.domain || "" : "",
-        tone: c ? c.tone || "soft" : "soft",
-        col: c ? c.col : "#aab2bd"
-      });
-      const place = (q && q.place) || r.place;
-      if (place && typeof place === "string") n.place = place;
-      if (q && q.text) n.jobText = String(q.text);
-      if (q) n.bq = bqSnap(q);
-      O01NEEDMADE.add(n);
-      X.needs.push(n);
-      X.ui.open = i;
-      X.open = n;
-      X.save("needs");
-      X.save("ui");
-      K.go("o01-need");
-    }
-    /* a nice icon and a button to start from existing need in CRM"). No need in any tab: no tabs, no search field, no view switch; the
-     three-card picture with the black tile, one sentence, three ways to start, and the 3 newest open requests of the copy of CRM (one POST
-     /api/v3/copy/requests, limit 3, newest received first). The box is not drawn while the copy is read, when it holds no open request, or
-     when its route fails. Every way opens New need: on its list of CRM requests, on its job description step, empty, or with one request picked. */
-    const RQ: { st: string; list: CopyLine[]; total: number } = { st: "idle", list: [], total: 0 };
-    const rqDay = (v: string | null | undefined) => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
-      return m ? `${+m[3]} ${MONS[+m[2] - 1]}${+m[1] === new Date().getFullYear() ? "" : " " + m[1]}` : "";
-    };
-    async function rqLoad(K: App) {
-      RQ.st = "wait";
-      const r = await copyAsk("POST", "/requests", { open: true, limit: 3, offset: 0, sort: "received", dir: "desc" });
-      const ok = r && r.available !== false && Array.isArray(r.requests) && r.requests.length;
-      Object.assign(
-        RQ,
-        ok
-          ? {
-              st: "ok",
-              list: r.requests.slice(0, 3).map((l: CopyRequest) => ({ ...copyLine(l), rd: rqDay(l.received) })),
-              total: Number(r.total) || r.requests.length
-            }
-          : { st: "none", list: [], total: 0 }
-      );
-      const box =
-        ok &&
-        document.querySelector(
-          "#view [data-e29-needs] .e29-box"
-        ); /* the box joins the drawn screen in place, with its own rise; nothing else is drawn again */
-      if (box && !box.querySelector("[data-e29-rq]")) {
-        box.insertAdjacentHTML("beforeend", rqBox(K));
-        K.icons();
-      }
-    } /* late-card: the box as drawn, no e29-in (the text-field class of lane-empty.css squeezed it on one line); it rises by its own --i */
-    const rqBox = (K: App) =>
-      RQ.st !== "ok"
-        ? ""
-        : `<div class="e29-list" data-e29-rq style="--i:5"><div class="hd">${K.ic("database")}From CRM <span class="cntb" data-e29-rqn>${fmt(RQ.total)}</span><span class="sp"></span><button class="lnk" data-e29-all>See all</button></div>` +
-          RQ.list
-            .map(
-              (r, i) =>
-                `<div class="e29-ln" data-e29-row="${i}"><span class="e29-lg">${K.esc((String(r.c || r.t || "?").trim()[0] || "?").toUpperCase())}</span><span class="e29-2"><b>${K.esc(r.t || "Untitled request")}</b><span>${K.esc([r.c || "No client in the CRM", r.rd ? "received " + r.rd : ""].filter(Boolean).join(" · "))}</span></span><button class="btn sm" data-e29-start="${i}">Start${K.ic("arrow-right")}</button></div>`
-            )
-            .join("") +
-          `</div>`;
-    const noNeeds = (K: App) => {
-      if (REAL() && RQ.st === "idle") setTimeout(() => rqLoad(K), 0);
-      return `<div class="o01 o01nl e29" data-e29-needs><div class="e29-box"><div class="e29-art" style="--i:0"><i></i><i></i><i></i><span class="tile">${K.ic("briefcase")}</span></div>
-      <h2 style="--i:1">No need yet</h2><p style="--i:2">A need is a role a client asks you to fill. ${K.esc(APPBRAND.name)} finds the people for it, scores them and follows your messages.</p>
-      <div class="e29-acts" style="--i:3"><button class="btn pri" data-e29-crm>${K.ic("database")}Start from a CRM request</button><button class="btn" data-e29-jd>${K.ic("file-text")}From a job description</button><button class="lnk" data-e29-blank>Start empty</button></div>${rqBox(K)}</div></div>`;
-    };
-    function e29Click(e: MouseEvent, K: App) {
-      const t = near(e, "[data-e29-blank],[data-e29-start]");
-      if (!t) return false;
-      if (t.hasAttribute("data-e29-start")) {
-        const r = RQ.list[Number(t.dataset.e29Start)];
-        if (!r) return true;
-        shared.O01NNPICK = {
-          id: r.id == null ? undefined : String(r.id),
-          t: r.t,
-          c: r.c,
-          d: r.d ? "Received " + r.d : "",
-          place: r.place ?? undefined
-        };
-        K.go("o01-newneed");
-      } else {
-        shared.O01NNPICK = null;
-        K.go("o01-newneed");
-      }
-      return true;
-    }
-    /*
-     A tab with no need to show, while needs exist, draws one card in the place of the old grey line: why it is empty, with the real counts of
-     the page, and the next step as buttons. The cases: a search that matches nothing; the Closed tab with no closed need; open needs only in
-     another scope; every need of the scope closed. The card rises once when it comes (a new case), not again at each redraw of the same case. */
-    const nempty = (K: App, X: Needs, u: NeedsUi) => {
-      const all = X.needs.filter(Boolean),
-        q = String(u.q || ""),
-        inSc = (n: Need) => u.scope !== 0 || n.mine;
-      const box = (key: string, ic: string, t: string, s: string, bs: string) => {
-        const old: HTMLElement | null = document.querySelector("#view [data-s-nempty]"),
-          rise = !old || old.dataset.sNempty !== key;
-        return `<section class="card o01ne${rise ? " o01ne-in" : ""}" data-s-nempty="${key}"><span class="tile t-soft">${K.ic(ic)}</span><b>${t}</b><p>${s}</p><div class="o01ne-b">${bs}</div></section>`;
-      };
-      const NEW = `<button class="btn" data-go="o01-newneed">${K.ic("plus")}New need</button>`,
-        ALL = (c: number) =>
-          `<button class="btn${c ? " pri" : ""}" data-s-scope="2">${K.ic("users")}Show all teams</button>`;
-      if (q)
-        return box(
-          u.tab + "-q",
-          "search-x",
-          "No need matches",
-          `No ${u.tab === "closed" ? "closed" : "open"} need of this scope matches “${K.esc(q)}”.`,
-          `<button class="btn pri" data-s-neclear>${K.ic("x")}Clear the search</button>`
-        );
-      if (u.tab === "closed")
-        return box(
-          "closed",
-          "archive",
-          "No closed need",
-          "A closed need comes here, with its people and its searches.",
-          `<button class="btn pri" data-s-tab="open">${K.ic("briefcase")}See the open needs</button>`
-        );
-      const open = all.filter(n => !SHUT(n)).length,
-        cl = all.filter(n => SHUT(n) && inSc(n)).length;
-      if (open)
-        return box(
-          "other",
-          "briefcase",
-          "No open need here",
-          `${open === 1 ? "1 open need is" : `${fmt(open)} open needs are`} in ${u.scope === 1 ? "other teams" : "All teams"}.`,
-          ALL(1) + NEW
-        );
-      const tail = bgRows(X, u).length ? "start a need from a CRM request below." : "create a need.";
-      if (!cl)
-        return box(
-          "none",
-          "briefcase",
-          "No open need",
-          `No need in this scope. ${tail[0].toUpperCase() + tail.slice(1)}`,
-          NEW.replace('class="btn"', 'class="btn pri"') + ALL(0)
-        );
-      return box(
-        "closed-all",
-        "briefcase",
-        "No open need",
-        cl === 1
-          ? `Your need is closed. Reopen it, or ${tail}`
-          : `Your ${fmt(cl)} needs are closed. Reopen one, or ${tail}`,
-        NEW.replace('class="btn"', 'class="btn pri"') +
-          `<button class="btn" data-s-tab="closed">${K.ic("archive")}${cl === 1 ? "See the closed need" : `See the ${fmt(cl)} closed needs`}</button>`
-      );
+    O01NEEDLIST = {
+      data,
+      real: REAL,
+      shut: SHUT,
+      counts,
+      review: (n: Need) => reviewCount(n),
+      lastRun: (n: Need) => lastRun(n),
+      searches: (n: Need) => (REAL() ? searchesOf(data(APP), n).length : n.i === 0 ? 2 : 1),
+      stopped: (n: Need) => dayShort(n.closed?.day),
+      owners: (n: Need) => (n.own || []).map(b => asMe(b)),
+      fromCrm,
+      crmFacts: (n: Need) => {
+        const b = BO(n);
+        return b ? `${b.reference ? `Ref ${b.reference} · ` : ""}Start ${startOf(b)}` : "";
+      },
+      ticked,
+      open: openNeed,
+      close: askClose,
+      reopen: reopenNeeds,
+      pause: setPause,
+      snapshot: q => bqSnap(q)
     };
     reg("o01-needs", {
       title: "Needs",
@@ -1030,137 +671,20 @@ export function start() {
       nav: "o01-needs",
       states: [
         ["loaded", "Cards"],
-        ["table", "Table"],
-        ["panel", "A need beside the list"]
+        ["table", "Table"]
       ],
       acts: (K: App) =>
         `<button class="btn pri" data-go="o01-newneed">${K.ic("plus")}<span class="lbl">New need</span>${K.kbd("N")}</button>`,
-      html(K: App, st: string) {
-        const X = data(K),
-          u = NU(),
-          ns = shown(X, u);
-        if (!X.count(X.needs)) return noNeeds(K); /* empty-states r1: no need in any tab */
-        if (st !== N.last) {
-          N.last = st;
-          N.view = st === "table" ? "table" : st === "loaded" && !NOFF ? u.view || "cards" : "cards";
-          N.sel = null;
-        }
-        const sel = N.sel != null ? X.needs[N.sel] : null,
-          nc = X.needs.filter((n: Need) => SHUT(n)).length;
-        return `<div class="o01 o01nl"><div class="o01tl"><div class="tabs"><button class="tab ${u.tab !== "closed" ? "on" : ""}" data-s-tab="open">Open<span class="cnt">${X.count(X.needs) - nc}</span></button><button class="tab ${u.tab === "closed" ? "on" : ""}" data-s-tab="closed">Closed<span class="cnt">${nc}</span></button></div>
-          <div class="o01seg">${["Mine", "My team", "All teams"].map((l, i) => `<button class="${i === u.scope ? "on" : ""}" data-s-scope="${i}">${l}</button>`).join("")}</div><span class="sp"></span>
-          <label class="o01in q">${K.ic("search")}<input placeholder="Client, team or title" data-s-nq value="${K.esc(u.q || "")}"></label>
-          <div class="o01seg">${[
-            ["cards", "layout-grid", "Cards"],
-            ["table", "table-2", "Table"]
-          ]
-            .map(
-              ([id, i, l]) => `<button class="${N.view === id ? "on" : ""}" data-s-view="${id}">${K.ic(i)}${l}</button>`
-            )
-            .join("")}</div></div>
-        <div class="o01split ${sel ? "open" : ""}"><div class="o01lw">${!X.count(X.needs) ? `<div class="o01nt-empty" data-s-noneed><span class="tile t-soft">${K.ic("briefcase")}</span><b>No need yet</b><small>Create a need from a CRM request</small><button class="btn sm pri" data-go="o01-newneed">${K.ic("plus")}Create a need from a CRM request</button></div>` : !ns.length ? nempty(K, X, u) : N.view === "table" && !PHONE.matches ? table(K, ns, u.tab === "closed") : cards(K, ns)}${u.tab === "closed" ? "" : bgroup(K, X, u)}</div></div></div>`;
+      view: () => import("./needs/needs.tsx"),
+      /* Escape clears the ticks of the table, after an open menu or window has closed */
+      esc(K: App) {
+        if (!ticked.size || NX.pop || document.querySelector('#view [aria-haspopup="menu"][aria-expanded="true"]'))
+          return;
+        ticked.clear();
+        K.redraw();
+        return true;
       },
-      mount(root: HTMLElement, K: App) {
-        const qi: HTMLInputElement | null = root.querySelector("[data-s-nq]");
-        if (qi)
-          qi.addEventListener("input", () => {
-            const u = NU(),
-              was = u.q;
-            u.q = qi.value.trim();
-            nsave();
-            const at = qi.selectionStart;
-            K.redraw();
-            if (REAL() && u.q !== was) bgLoad(K, data(K), false);
-            const q2: HTMLInputElement | null = document.querySelector("#view [data-s-nq]");
-            if (q2) {
-              q2.focus();
-              q2.setSelectionRange(at, at);
-            }
-          });
-        root.addEventListener("click", e => {
-          if (e29Click(e, K)) return; /* empty-states r1: the ways to start of the empty screen */
-          if (nxListClick(e, K, root))
-            return; /* need-close r1: the three dots, the tick boxes, the bar of the ticked and Reopen */
-          if (near(e, "[data-s-neclear]")) {
-            const u = NU();
-            u.q = "";
-            nsave();
-            K.redraw();
-            if (REAL()) bgLoad(K, data(K), false);
-            const q2: HTMLInputElement | null = document.querySelector("#view [data-s-nq]");
-            if (q2) q2.focus();
-            return;
-          } /* needs-empty r1: Clear the search keeps the scope */
-          const go = near(e, '[data-go="o01-need"]');
-          if (go && go.dataset.sOnew != null) openNeed(K, +go.dataset.sOnew);
-          else if (go && N.sel != null) openNeed(K, N.sel);
-          const bg = near(e, "[data-s-bgnew],[data-s-bgmore],[data-s-bgtry]");
-          if (bg) {
-            const X = data(K);
-            if (bg.dataset.sBgnew != null) {
-              const r = bgRows(X, NU())[+bg.dataset.sBgnew];
-              if (!r) return;
-              if (REAL()) return createFromCopy(K, X, r);
-              shared.O01NNPICK = { sample: r.si };
-              return K.go("o01-newneed");
-            }
-            if (bg.hasAttribute("data-s-bgmore")) {
-              if (REAL()) return BG.busy ? undefined : bgLoad(K, X, true);
-              BG.show += 20;
-              return K.redraw();
-            }
-            if (bg.hasAttribute("data-s-bgtry")) return bgLoad(K, X, false);
-          }
-          const ss = near(e, "[data-s-tab],[data-s-scope],[data-s-nst]");
-          if (ss) {
-            const u = NU(),
-              d = ss.dataset,
-              X = data(K);
-            if (d.sTab) {
-              u.tab = d.sTab;
-              N.sel = null;
-              NX.tick.clear();
-              nsave();
-            } else if (d.sScope != null) {
-              u.scope = +d.sScope;
-              nsave();
-            } else if (d.sNst && N.sel != null) {
-              const n = X.needs[N.sel];
-              n.state = d.sNst;
-              X.save("needs");
-              K.toast(
-                d.sNst === "closed"
-                  ? "Need closed. It is under Closed."
-                  : d.sNst === "paused"
-                    ? "Need paused: its searches stop"
-                    : "Need open: its searches run again"
-              );
-              if (d.sNst === "closed" || u.tab === "closed") N.sel = null;
-            }
-            return K.redraw();
-          }
-          const t = near(e, "[data-s-view],[data-s-need],[data-s-close]");
-          if (!t || near(e, "[data-go]")) return;
-          if (t.dataset.sView) {
-            N.view = t.dataset.sView;
-            const u = NU();
-            u.view = N.view;
-            nsave();
-            return K.redraw();
-          }
-          if (t.dataset.sNeed) {
-            openNeed(K, +t.dataset.sNeed);
-            N.sel = null;
-            return K.go("o01-need");
-          }
-          N.sel = null;
-          K.redraw();
-        });
-      },
-      esc() {
-        return false;
-      },
-      key(k: string, e: KeyboardEvent, K: App) {
+      key(k: string, _e: KeyboardEvent, K: App) {
         if (k === "n") {
           K.go("o01-newneed");
           return true;
@@ -1769,12 +1293,10 @@ export function start() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     };
-    const closedPill = (K: App, n: Need) => {
-      const c = n.closed || {},
-        o = OUTS.find(x => x[0] === c.outcome) || OUTS[3],
-        d = dayShort(c.day);
-      return `<span class="pill t-${o[3]} o01nx-pill" data-nx-out="${o[0]}">${K.esc(o[2] + (d ? " · " + d : ""))}</span>`;
-    };
+    const outOf = (n: Need) => OUTS.find(x => x[0] === n.closed?.outcome) || OUTS[3];
+    const closedText = (n: Need) => [outOf(n)[2], dayShort(n.closed?.day)].filter(Boolean).join(" · ");
+    const closedPill = (K: App, n: Need) =>
+      `<span class="pill t-${outOf(n)[3]} o01nx-pill" data-nx-out="${outOf(n)[0]}">${K.esc(closedText(n))}</span>`;
     const meName = () => {
       const T = O01TEAM,
         m = T && typeof T.me === "function" ? T.me() : null,
@@ -1849,7 +1371,7 @@ export function start() {
             was: n.state || "running"
           };
           n.state = "closed";
-          NX.tick.delete(X.needs.indexOf(n));
+          ticked.delete(n);
         });
         X.save("needs");
         redrawAll(K);
@@ -2364,23 +1886,6 @@ export function start() {
           if (i > -1) e.stopImmediatePropagation(); /* a letter in the menu is not a shortcut of the page */
           return;
         }
-        if (
-          e.key === "Escape" &&
-          NX.tick.size &&
-          !(e.target instanceof Element && /TEXTAREA|SELECT/.test(e.target.tagName)) &&
-          !(e.target instanceof Element && e.target.tagName === "INPUT" && !hit(e, "[data-nx-tick]"))
-        ) {
-          const v: HTMLElement | null = document.querySelector("#view .scr.v-o01-needs");
-          if (v) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            NX.tick.clear();
-            paintBulk(v, K);
-            qsa(v, "[data-nx-tick]").forEach(c => {
-              if (c instanceof HTMLInputElement) c.checked = false;
-            });
-          }
-        }
       },
       true
     );
@@ -2411,85 +1916,6 @@ export function start() {
       },
       true
     );
-    /* the clicks of the Needs list: the three dots, the tick boxes, the bar of the ticked and Reopen; true when the click was one of them */
-    function paintBulk(root: HTMLElement, K: App) {
-      const X = data(K),
-        old: HTMLElement | null = root.querySelector("[data-nx-bulk]");
-      if (!old) return;
-      const t = document.createElement("template");
-      t.innerHTML = bulkBar(K, X);
-      const nw = t.content.firstElementChild;
-      if (!(nw instanceof HTMLElement)) return;
-      const was = !old.hidden;
-      old.replaceWith(nw);
-      K.icons();
-      if (!nw.hidden && !was && !still() && nw.animate)
-        nw.animate(
-          [
-            { opacity: 0, transform: "translateY(-4px)" },
-            { opacity: 1, transform: "none" }
-          ],
-          { duration: 160, easing: EASE }
-        );
-      qsa(root, ".o01nx-tb [data-s-need]").forEach(a =>
-        a.classList.toggle("o01nx-sel", NX.tick.has(Number(a.dataset.sNeed)))
-      );
-    }
-    function nxListClick(e: MouseEvent, K: App, root: HTMLElement) {
-      if (e.__nx) return true; /* the list may hold this listener more than once after redraws: one click acts once */
-      const X = data(K),
-        t = near(
-          e,
-          "[data-nx-dots],[data-nx-tick],[data-nx-reopen],[data-nx-bpause],[data-nx-bclose],[data-nx-bx],.o01nx-tkc"
-        );
-      if (!t) return false;
-      e.__nx = true;
-      if (t.matches(".o01nx-tkc")) {
-        if (!t.querySelector("[data-nx-tick]")) return false;
-        if (e.target === t) must(t, "[data-nx-tick]", HTMLElement).click();
-        e.stopPropagation();
-        return true;
-      }
-      if (t.dataset.nxTick != null) {
-        e.stopPropagation();
-        const i = +t.dataset.nxTick;
-        if (t instanceof HTMLInputElement && t.checked) NX.tick.add(i);
-        else NX.tick.delete(i);
-        paintBulk(root, K);
-        return true;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      if (t.dataset.nxDots != null) {
-        const n = X.needs[+t.dataset.nxDots];
-        if (n) openMenu(K, t, n);
-        return true;
-      }
-      if (t.dataset.nxReopen != null) {
-        const n = X.needs[+t.dataset.nxReopen];
-        if (n) reopenNeeds(K, [n]);
-        return true;
-      }
-      const ns = [...NX.tick].map(i => X.needs[i]).filter(n => n && !SHUT(n));
-      if (t.hasAttribute("data-nx-bpause")) {
-        NX.tick.clear();
-        setPause(K, ns, true);
-        return true;
-      }
-      if (t.hasAttribute("data-nx-bclose")) {
-        askClose(K, ns, t);
-        return true;
-      }
-      if (t.hasAttribute("data-nx-bx")) {
-        NX.tick.clear();
-        paintBulk(root, K);
-        qsa(root, "[data-nx-tick]").forEach(c => {
-          if (c instanceof HTMLInputElement) c.checked = false;
-        });
-        return true;
-      }
-      return true;
-    }
     /* for the side bar (shell.ts): the same menu on a need's line */
     O01NEEDCLOSE = {
       menu: (anchor, n: Need) => {
@@ -2504,7 +1930,8 @@ export function start() {
         const K = APP;
         if (K) reopenNeeds(K, ns);
       },
-      outcomes: OUTS.map(o => ({ id: o[0], label: o[1], short: o[2] }))
+      outcomes: OUTS.map(o => ({ id: o[0], label: o[1], short: o[2] })),
+      said: n => (SHUT(n) ? { label: closedText(n), ours: outOf(n)[0] === "us" } : null)
     };
     /* On the need table the row shows the
      label beside the score, is greyed, ranks and sorts by score after every person who passes; the funnel counts are unchanged. */
@@ -2967,10 +2394,10 @@ export function start() {
           group: true,
           opts: [RUN0, "Yesterday 07:00", "1 December"],
           v: (p: Person) =>
-            REAL() ? dayOf(p.added) || "Not stated" : inB(p) ? "1 December" : fresh(p) ? RUN0 : "Yesterday 07:00",
+            REAL() ? dayFull(p.added) || "Not stated" : inB(p) ? "1 December" : fresh(p) ? RUN0 : "Yesterday 07:00",
           td: (p: Person) =>
             REAL()
-              ? `<span class="e">${K.esc(dayOf(p.added) || "Not stated")}</span>`
+              ? `<span class="e">${K.esc(dayFull(p.added) || "Not stated")}</span>`
               : `<span class="e">${inB(p) ? "1 December" : fresh(p) ? RUN0 : "Yesterday 07:00"}</span>`
         },
         {
@@ -3753,7 +3180,7 @@ export function start() {
       v == null
         ? ""
         : CL[k][2]
-          ? dayOf(String(v)) || String(v)
+          ? dayFull(String(v)) || String(v)
           : k === "contact" && typeof v === "object"
             ? v.name || ""
             : String(v);
@@ -4669,7 +4096,7 @@ export function start() {
         .then(r => {
           if (!r || r.available === false || !Array.isArray(r.requests)) {
             Q.rq.st = "off";
-            Q.rq.why = r && r.empty === true ? copyEmpty : "The CRM copy did not answer.";
+            Q.rq.why = r && r.empty === true ? COPYEMPTY : "The CRM copy did not answer.";
           } else {
             Q.rq.list = r.requests.map(copyLine);
             Q.rq.total = Number(r.total) || Q.rq.list.length;
