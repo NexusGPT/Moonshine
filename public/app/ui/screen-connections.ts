@@ -1,15 +1,15 @@
 /* Moonshine: Connections (docs/surfaces/connections.md: layout "2 What needs you first", style "C With a map strip";
    the picked page is design/connections/index.html, style C).
    One row per connector of the settings file, from GET /api/v3/connections (cards: kind, name, label, state, reason, source,
-   last4, testedAt, can, noAccount): "Needs attention", "Connected", "Switched off"; on the right "History" (from the cards'
-   own last test and key). A row is drawn by connector-row.ts and opens the connector's own window (connector-window.ts):
-   a key is typed there only, sent once to the server, never kept in this page and never logged.
+   last4, testedAt, can, noAccount): "Needs attention", "Not connected", "Sample data", "Switched off", "Connected";
+   on the right "History" (from the cards' own last test and key). A row is drawn by connector-row.ts and opens the
+   connector's own window (connector-window.ts): a key is typed there only, sent once to the server, never kept in this page and never logged.
    With ?nostore=1 (the pages' own sample mode) no server is asked: the cards are an invented sample and the head says so.
 
    O01CONN stays as the other screens read it (Inbox, Sequences, Team): accounts(), live(kind), refresh(), and the
    "o01conn" event after each answer. */
 import type { App, Screen } from "../../../src/screen-types.ts";
-import type { Card } from "./connector-row.ts";
+import type { Card, RowView } from "./connector-row.ts";
 export type AccountRow = {
   id: string;
   kind: string;
@@ -49,7 +49,7 @@ import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
+import { connectorGroups, isSample, partName } from "./connector-row.ts";
 import { windowKit } from "./connector-window.ts";
 import {
   connectionsDoc,
@@ -725,18 +725,17 @@ export function start() {
         ? t
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t;
     };
-    const row = (K: App, c: Card) =>
-      connectorRow(K, c, {
-        admin: !!N.me?.admin,
-        network: APPSERVICE.networkHead,
-        leaveWords: CHOICES.leave(c.kind),
-        leaving: N.leaving?.kind === c.kind ? N.leaving : null,
-        testing: N.busy[keyOf(c)],
-        says: N.says[keyOf(c)],
-        reason: safeMsg,
-        when,
-        below: canCopy(c) ? copyBlock(K, c) : ""
-      });
+    const rowView = (K: App, c: Card): RowView => ({
+      admin: !!N.me?.admin,
+      network: APPSERVICE.networkHead,
+      leaveWords: CHOICES.leave(c.kind),
+      leaving: N.leaving?.kind === c.kind ? N.leaving : null,
+      testing: N.busy[keyOf(c)],
+      says: N.says[keyOf(c)],
+      reason: safeMsg,
+      when,
+      below: canCopy(c) ? copyBlock(K, c) : ""
+    });
     /* the row above keeps its own state while a copy runs, or stops: the key works */
     const copyBlock = (K: App, c: Card) =>
       copyLine(K, copyView(K, copyNow(c), { account: (N.me?.admin && c.account) || null, product: APPBRAND.name }));
@@ -846,7 +845,7 @@ export function start() {
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       <div class="o01cx-cols"><div class="o01cx-left">
         ${OFFLINE ? "" : accountCard(K, ME, { admin: N.me?.admin !== false, network: APPSERVICE.networkHead, cards, when })}
-        ${connectorGroups(K, cards, c => row(K, c))}
+        ${connectorGroups(K, cards, c => rowView(K, c))}
       </div>${right(K, cards)}</div></div>`;
     }
 

@@ -8,8 +8,10 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
+import { cardOf as serverCard } from "../../../server/app/usecases/connections/connector-keys.ts";
+import { loadConnector } from "../../../server/connectors/registry.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
+import { connectorGroups, isSample, partName, type Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
 import { accountCard, messagingService } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
@@ -69,7 +71,6 @@ function screen(
     offerSignIn: async () => steps.push("offered"),
     connectorChoices,
     connectorGroups,
-    connectorRow,
     isSample,
     partName,
     openConnector: async (card: Card, deps: WindowDeps) => {
@@ -506,6 +507,37 @@ test("services on invented data have a place of their own, never under Connected
   assert.match(html, /Connect your own to start working\./);
 });
 
+const SERVICES = "crm/sample people-search/sample messaging/dry-run file-reading/builtin ai-steps/canned email/off";
+const NEW = SERVICES.split(" ").map(s => s.split("/"));
+/** The words of the page of a new installation, its cards as the server makes them for each start. */
+async function newInstallation(sampleChosen: boolean, admin: boolean) {
+  const cards = await Promise.all(
+    NEW.map(async ([kind, name]) =>
+      serverCard(await loadConnector(kind, name), {}, { env: {}, can: ["test"], sampleChosen })
+    )
+  );
+  const html = await drawn(
+    screen(
+      base("not connected", {
+        "GET /api/v3/connections": () => [200, { cards, me: { admin } }],
+        "GET /api/screens/connect-signin?a=li": own("not connected", { ready: false })
+      })
+    )
+  );
+  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+}
+
+test("a new installation on its own data: no word of the page speaks of a sample or of invented data", async () => {
+  for (const admin of [true, false]) {
+    const page = await newInstallation(false, admin);
+    assert.match(page, /Not connected 4 /);
+    assert.doesNotMatch(page, /sample|invented|practice|needs attention/i, admin ? "administrator" : "member");
+    assert.equal(page.match(/An administrator connects it\./g)?.length ?? 0, admin ? 0 : 4);
+    const agency = await newInstallation(true, admin);
+    assert.match(agency, /Sample data 4 .*Connect your own to start working\..*Sample people search/);
+  }
+});
+
 test("what is left to connect comes before what works; the history waits for something to tell", async () => {
   const cards = [
     cardOf("file-reading", "Built in", "builtin", "connected"),
@@ -552,7 +584,7 @@ test("a failed connector: the administrator reads the setting that is missing, a
 });
 
 const CRM = { kind: "crm", name: "folio", label: "Folio", source: "typed", last4: "7f3a", can: ["test", "put-key"] };
-const crmChoices: Answer = () => [
+const crmChoices: (sample: boolean) => Answer = sample => () => [
   200,
   {
     kinds: {
@@ -560,7 +592,7 @@ const crmChoices: Answer = () => [
         current: "folio",
         file: "folio",
         options: [
-          { name: "sample", label: "Invented clients and contacts", loads: true, idle: true },
+          { name: "sample", label: "Invented clients and contacts", loads: true, idle: true, sample },
           { name: "folio", label: "Folio", loads: true, idle: false }
         ]
       }
@@ -571,7 +603,7 @@ const asAdmin = (state: string, more: { [address: string]: Answer } = {}) =>
   screen(
     base("not connected", {
       "GET /api/v3/connections": () => [200, { cards: [{ ...CRM, state }], me: { admin: true } }],
-      "GET /api/v3/connections/choices": crmChoices,
+      "GET /api/v3/connections/choices": crmChoices(true),
       ...more
     })
   );
@@ -602,12 +634,21 @@ test("Stop using it on a failed row says what comes back, and switches on the se
   assert.match(t.s.html(K), /no address/, "a refusal is said on the row");
 });
 
+test("Stop using it on your own data says what stops", async () => {
+  const t = asAdmin("failed", { "GET /api/v3/connections/choices": crmChoices(false) });
+  await drawn(t);
+  t.clickOn("cxLeave", "crm");
+  assert.match(t.s.html(K), /<p>Nothing more is copied until a CRM is connected again\.<\/p>/);
+});
+
 test("Copy now sits under the CRM's own row, and only once a CRM is connected", async () => {
   const { html } = await copyRow(copied("none"));
   assert.match(html, /data-cx-tile="crm\/folio"[\s\S]*data-cx-copy=/);
   assert.doesNotMatch((await copyRow(copied("none"), { state: "failed" })).html, /data-cx-copy=/);
   const invented = await copyRow(copied("none"), { sample: true });
   assert.doesNotMatch(invented.html, /data-cx-copy=/, "invented clients are not copied");
+  const own = await copyRow(copied("none"), { state: "not connected", source: null });
+  assert.doesNotMatch(own.html, /data-cx-copy=/, "nor is anything, before a CRM is connected");
 });
 
 test("Try again on the CRM's row tests from there: no window opens, and the row reads what the test found", async () => {

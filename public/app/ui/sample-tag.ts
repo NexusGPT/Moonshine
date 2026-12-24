@@ -1,5 +1,6 @@
 /* The tag in the top bar of every screen while a part of the app is a stand-in: invented clients and people, messages that are not sent,
-   AI answers from test cases. A connector says it is one (sample: true); the boot answer carries it (app.connectors[kind].sample).
+   AI answers from test cases. A connector says it is one (sample: true); the boot answer carries it (app.connectors[kind].sample) only where the
+   sample agency was chosen, so an installation that works on its own data never has the tag.
    The tag names only the parts that are stand-ins now, and is not drawn once none is. It sits inside the top bar because
    many screens take the window's height less that bar: a line of its own would push their last buttons out of reach. */
 import { APPBOOT } from "./store.ts";

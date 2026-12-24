@@ -4,14 +4,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connectorChoices, leaveTo, leaveWords } from "./connector-pick.ts";
 
-const option = (name: string, more: { loads?: boolean; idle?: boolean } = {}) => ({
+const option = (name: string, more: { loads?: boolean; idle?: boolean; sample?: boolean } = {}) => ({
   name,
   label: `The ${name}`,
   loads: true,
   idle: false,
   ...more
 });
-const options = [option("sample", { idle: true }), option("folio"), option("other")];
+/* the service under the others, as each installation has it: the sample agency's, or one that brings nothing in */
+const agency = option("sample", { idle: true, sample: true });
+const nothing = option("sample", { idle: true, sample: false });
+const options = [agency, option("folio"), option("other")];
 
 test("Stop using it goes back to the default service, or to the sample when the default is the one in use", () => {
   assert.equal(leaveTo({ current: "folio", file: "other", options }), "other");
@@ -20,19 +23,40 @@ test("Stop using it goes back to the default service, or to the sample when the 
 });
 
 test("a default that does not load is passed over; with nothing to go back to, or on the sample already, there is no way out to show", () => {
-  const broken = [option("sample", { idle: true }), option("folio"), option("other", { loads: false })];
+  const broken = [agency, option("folio"), option("other", { loads: false })];
   assert.equal(leaveTo({ current: "folio", file: "other", options: broken }), "sample");
   assert.equal(leaveTo({ current: "folio", file: "folio", options: [option("folio"), option("other")] }), null);
   assert.equal(leaveTo({ current: "sample", file: "folio", options }), null);
 });
 
-test("the words say what comes back before anything changes", () => {
-  const sample = option("sample", { idle: true });
-  assert.equal(leaveWords("people-search", sample), "You'll see invented people again.");
-  assert.equal(leaveWords("crm", sample), "You'll see invented clients and contacts again.");
+const SAME = {
+  "messaging": "No message goes out until a service is connected again.",
+  "email": "The app sends no email until a service is connected again.",
+  "typing-suggestions": "Nothing is suggested while you type."
+};
+
+test("on the sample agency the words say which invented data comes back", () => {
+  const words = {
+    ...SAME,
+    "people-search": "You'll see invented people again.",
+    "crm": "You'll see invented clients and contacts again.",
+    "ai-steps": "Job descriptions and CVs get sample answers again."
+  };
+  for (const [kind, said] of Object.entries(words)) assert.equal(leaveWords(kind, agency), said, kind);
+});
+
+test("on your own data the words say what stops, and promise no invented data", () => {
+  const words = {
+    ...SAME,
+    "people-search": "Searches stop until a service is connected again.",
+    "crm": "Nothing more is copied until a CRM is connected again.",
+    "ai-steps": "Nothing is drafted or scored until an AI is connected again."
+  };
+  for (const [kind, said] of Object.entries(words)) assert.equal(leaveWords(kind, nothing), said, kind);
+});
+
+test("a service that takes the place of the one left is named, with either start", () => {
   assert.equal(leaveWords("crm", option("folio")), "The folio is used again.");
-  for (const kind of ["ai-steps", "messaging", "email", "typing-suggestions"])
-    assert.doesNotMatch(leaveWords(kind, sample), /The sample/, `${kind} says what the recruiter will see`);
 });
 
 test("the choices are read once, for an administrator only; a switch reads the page again, a refusal says so and changes nothing", async t => {

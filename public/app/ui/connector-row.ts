@@ -38,6 +38,8 @@ export type RowView = {
   /** the person pressed "Stop using it": its words show, with the problem when it did not work */
   leaving?: { problem: string } | null;
   testing?: boolean;
+  /** another row of its group is the next step: its button is not black */
+  quiet?: boolean;
   /** what the last click has to say, when the state does not say it already */
   says?: string | null;
   reason: (message: unknown, fallback: string) => string;
@@ -160,7 +162,7 @@ export function connectorRow(K: RowKit, c: Card, v: RowView): string {
       ? `<div class="o01cx-leave"><p>${e(v.leaveWords)}</p><button class="o01cx-btn" data-cx-leave-yes="${e(c.kind)}">Stop using it</button><button class="o01cx-btn" data-cx-stay>Keep it</button>${v.leaving.problem ? `<p class="o01cx-msg no" role="alert">${e(v.leaving.problem)}</p>` : ""}</div>`
       : `<div class="o01cx-leave"><button class="o01cx-link" data-cx-leave="${e(c.kind)}">Stop using it</button></div>`;
   const label = action === "Try again" ? `${action}: ${name}` : actOn(action, c.kind, v.network);
-  const button = `<button class="o01cx-btn${action === "Change" || off || canWait(c) ? "" : " pri"}" ${tries ? "data-cx-try" : "data-cx-open"}="${e(id)}" aria-label="${e(label)}" ${v.testing ? "disabled" : ""}>${action}</button>`;
+  const button = `<button class="o01cx-btn${action === "Change" || off || v.quiet || canWait(c) ? "" : " pri"}" ${tries ? "data-cx-try" : "data-cx-open"}="${e(id)}" aria-label="${e(label)}" ${v.testing ? "disabled" : ""}>${action}</button>`;
   return `<div class="o01cx-row${acts ? " can" : ""}" role="group" data-cx-tile="${e(id)}" aria-label="${e(name)}: ${e(v.testing ? "Testing" : state)}">
     <div class="o01cx-line"><span class="o01cx-tile">${c.logo && named ? logoOf(e, c.logo) : K.ic(icon)}</span><div class="o01cx-tt"><b>${e(name)}</b><small>${e(does)}</small></div>
     <span class="o01cx-by">${service(K, c, v, named)}</span>
@@ -169,20 +171,23 @@ export function connectorRow(K: RowKit, c: Card, v: RowView): string {
     ${words.join("")}${way}${v.below ?? ""}</div>`;
 }
 
-/** The rows in groups, what is left to do first: needs attention, on invented data, switched off, then what works. */
-export function connectorGroups(K: RowKit, cards: Card[], draw: (c: Card) => string): string {
+/** The rows in groups, what is left to do first: what broke, what was never connected (only its first row is the next step), what
+    is on invented data, what is switched off, then what works. */
+export function connectorGroups(K: RowKit, cards: Card[], view: (c: Card) => RowView): string {
   const works = (c: Card) => c.state === "connected",
-    off = (c: Card) => c.state === "switched off";
+    off = (c: Card) => c.state === "switched off",
+    never = (c: Card) => c.state === "not connected" || c.state === "waits for its key";
   const group = (label: string, list: Card[], words = "") =>
     list.length || label === "Connected"
-      ? `<section class="o01cx-card"><div class="o01cx-lab">${label} <span class="o01cx-n">${list.length}</span></div>${words && `<p class="o01cx-none">${K.esc(words)}</p>`}${list.map(draw).join("")}</section>`
+      ? `<section class="o01cx-card"><div class="o01cx-lab">${label} <span class="o01cx-n">${list.length}</span></div>${words && `<p class="o01cx-none">${K.esc(words)}</p>`}${list.map((c, i) => connectorRow(K, c, { ...view(c), quiet: i > 0 && never(c) })).join("")}</section>`
       : "";
   const own = cards.filter(c => works(c) && !isSample(c));
   return [
     group(
       "Needs attention",
-      cards.filter(c => !works(c) && !off(c))
+      cards.filter(c => !works(c) && !off(c) && !never(c))
     ),
+    group("Not connected", cards.filter(never)),
     group(
       "Sample data",
       cards.filter(isSample),

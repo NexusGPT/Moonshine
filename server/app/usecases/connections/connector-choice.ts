@@ -15,6 +15,7 @@ import { NAME, OPTIONAL_KINDS, PICKABLE } from "../../../connectors/kinds.ts";
 import { entryOf, installed, useConnector, tryConnector } from "../../../connectors/registry.ts";
 import { ROOT } from "../../../settings/load.ts";
 import { keepDefault, PEOPLE } from "../../adapters/providers/store.ts";
+import { sampleChosen } from "../setup/start.ts";
 import { ConnectionRefusal, connectorKey, needsKey, readDoc } from "./connector-keys.ts";
 
 export type Db = import("../../db/database.ts").Database;
@@ -94,11 +95,13 @@ export async function applyChoices(settings: Settings, db: Db | null) {
 }
 
 /** What an administrator can pick, by kind: the connector in use, the settings file's own, and every one of this installation.
-    keyed: it can be tested as it is, with a key typed here before or one the server gives. example: it shows how a connector is
-    written. */
+    keyed: it can be tested as it is, with a key typed here before or one the server gives. sample: it answers with the sample
+    agency, which this installation chose; without that choice a sample service brings nothing in. example: it shows how a
+    connector is written. */
 export async function choicesOf(settings: Settings, db: Db | null = null) {
   const file = fileOf(settings);
   const doc = db ? await readDoc(db) : {};
+  const chosen = db ? await sampleChosen(db) : false;
   const kinds = await Promise.all(
     PICKABLE.map(async kind => {
       const current = namesOf(settings)[kind];
@@ -117,6 +120,7 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
               label: label ?? name,
               loads: !problem,
               idle,
+              sample: chosen && loaded?.connector.sample === true,
               needsKey: waits,
               keyed,
               example,

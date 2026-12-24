@@ -10,7 +10,7 @@ import { JSDOM } from "jsdom";
 import { tryConnector } from "../../../server/connectors/registry.ts";
 import type { Mount } from "../../../server/connectors/contracts/_shapes.ts";
 import { loadSettings } from "../../../server/settings/load.ts";
-import { connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
+import { connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const K = {
@@ -328,6 +328,82 @@ test("invented data never reads Connected: it says so, and the next thing to do 
   assert.deepEqual(r.main, ["Connect"]);
   assert.deepEqual(row({ sample: true }, { admin: false }).main, [], "a member cannot connect it");
   assert.equal(row({ sample: true, state: "failed" }).said, "Your CRM: Failed", "a failure still says so");
+});
+
+/** The groups as they are read: the title of each, what it says, and its rows with their buttons. */
+function groups(cards: Partial<Card>[], view: Partial<RowView> = {}) {
+  const html = connectorGroups(
+    K,
+    cards.map(c => ({ ...CARD, source: null, last4: null, ...c })),
+    () => ({ ...VIEW, ...view })
+  );
+  const { document } = new JSDOM(`<!doctype html><body>${html}</body>`).window;
+  return [...document.querySelectorAll(".o01cx-card")].map(g => ({
+    title: g.querySelector(".o01cx-lab")?.firstChild?.textContent?.trim(),
+    says: g.querySelector(".o01cx-none")?.textContent ?? "",
+    rows: [...g.querySelectorAll("[data-cx-tile]")].map(r => r.getAttribute("aria-label")),
+    named: [...g.querySelectorAll(".o01cx-by span")].map(n => n.textContent),
+    icons: [...g.querySelectorAll(".o01cx-tile [data-lucide]")].map(n => n.getAttribute("data-lucide")),
+    black: [...g.querySelectorAll(".o01cx-do button.pri")].map(b => b.getAttribute("aria-label")),
+    buttons: g.querySelectorAll(".o01cx-do button").length,
+    why: [...g.querySelectorAll(".o01cx-why")].map(n => n.textContent)
+  }));
+}
+/* the four services of a new installation, as the server says them for each start */
+const FOUR = ["crm", "people-search", "messaging", "ai-steps"].map(kind => ({
+  kind,
+  name: "sample",
+  label: "Invented sample",
+  noAccount: true
+}));
+const OWN = FOUR.map(c => ({ ...c, state: "not connected", sample: false }));
+
+test("your own data: what is not connected is one group, with no sentence, no service's name and one black button", () => {
+  const [none, connected, ...more] = groups(OWN);
+  assert.deepEqual([none.title, none.says, more.length], ["Not connected", "", 0]);
+  assert.deepEqual(none.rows, [
+    "Your CRM: Not connected",
+    "People search: Not connected",
+    "LinkedIn messages: Not connected",
+    "AI: Not connected"
+  ]);
+  assert.deepEqual([none.named, none.why], [[], []]);
+  assert.deepEqual(none.icons.slice(0, 4), ["database", "search", "send", "sparkles"]);
+  assert.deepEqual([none.black, none.buttons], [["Connect your CRM"], 4]);
+  assert.equal(connected.title, "Connected");
+});
+
+test("someone who is not the administrator reads who connects each part, and gets no button", () => {
+  const [none] = groups(OWN, { admin: false, leaveWords: null });
+  assert.deepEqual([none.why, none.buttons], [Array(4).fill("An administrator connects it."), 0]);
+});
+
+test("the sample agency keeps its group and its sentence", () => {
+  const [sample] = groups(FOUR.map(c => ({ ...c, state: "connected", sample: true })));
+  assert.deepEqual(
+    [sample.title, sample.says],
+    ["Sample data", "Invented, so you can look around. Connect your own to start working."]
+  );
+  assert.equal(sample.rows.length, 4);
+});
+
+test("Needs attention holds only what broke: a service that waits for its key was never connected", () => {
+  const seen = groups([
+    { state: "failed", code: "refused" },
+    { kind: "messaging", state: "stopped" },
+    { kind: "people-search", label: "Harbour", state: "waits for its key" },
+    { kind: "ai-steps", state: "not connected" }
+  ]);
+  assert.deepEqual(
+    seen.map(g => [g.title, g.rows]),
+    [
+      ["Needs attention", ["Your CRM: Key refused", "LinkedIn messages: Stopped"]],
+      ["Not connected", ["People search: Waiting for its key", "AI: Not connected"]],
+      ["Connected", []]
+    ]
+  );
+  assert.deepEqual(seen[1].named, ["Harbour"], "a service that was picked keeps its name");
+  assert.deepEqual(seen[1].black, ["Connect people search"]);
 });
 
 test("a row shows the logo of the service in use, and nothing of it once it is off", () => {
