@@ -31,7 +31,7 @@
     "public/app/ui/reason.ts": 95,
     "public/app/ui/screen-client.ts": 547,
     "public/app/ui/screen-clients.ts": 735,
-    "public/app/ui/screen-connections.ts": 201,
+    "public/app/ui/screen-connections.ts": 200,
     "public/app/ui/screen-criteria.ts": 25,
     "public/app/ui/screen-dash.ts": 393,
     "public/app/ui/screen-inbox.ts": 1593,

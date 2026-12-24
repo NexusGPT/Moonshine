@@ -4,6 +4,8 @@
    A new service is not switched to here: its window tests it first and the server switches (connector-window.ts).
    Sign-in and scheduled jobs answer no choices: they are set in the settings file. */
 
+import type { WindowLogo } from "../../../server/connectors/contracts/_shapes.ts";
+
 export type Option = {
   name: string;
   label: string;
@@ -11,6 +13,9 @@ export type Option = {
   idle: boolean;
   needsKey?: boolean;
   keyed?: boolean;
+  /** shows how a connector is written, for no firm to use */
+  example?: boolean;
+  logo?: WindowLogo;
 };
 export type Choices = { current: string; file: string; options: Option[] };
 

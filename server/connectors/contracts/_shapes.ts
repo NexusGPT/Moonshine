@@ -175,7 +175,8 @@ export type WindowKit = {
     words?: string
   ) => { el: HTMLElement; set: (state: string, words?: string) => void; say: (words: string, good?: boolean) => void };
   cost: (text: string) => { el: HTMLElement };
-  pick: <O extends { label: string; logo: WindowLogo }>(
+  /** one tile per option, its logo or its first letter; an empty question when the title of the window asks it */
+  pick: <O extends { label: string; logo?: WindowLogo }>(
     question: string,
     options: O[],
     onPick: (o: O) => void

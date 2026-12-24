@@ -94,7 +94,8 @@ export async function applyChoices(settings: Settings, db: Db | null) {
 }
 
 /** What an administrator can pick, by kind: the connector in use, the settings file's own, and every one of this installation.
-    keyed: it can be tested as it is, with a key typed here before or one the server gives. */
+    keyed: it can be tested as it is, with a key typed here before or one the server gives. example: it shows how a connector is
+    written. */
 export async function choicesOf(settings: Settings, db: Db | null = null) {
   const file = fileOf(settings);
   const doc = db ? await readDoc(db) : {};
@@ -108,9 +109,9 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
           const idle = loaded?.connector.sample === true || loaded?.connector.off === true;
           const waits = !!loaded && (await needsKey(loaded));
           const keyed = !waits || !!(await connectorKey(db, kind, name, { doc })).key;
-          const last = name !== current && loaded?.connector.example === true;
+          const example = loaded?.connector.example === true;
           return {
-            last,
+            last: example && name !== current,
             option: {
               name,
               label: label ?? name,
@@ -118,6 +119,7 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
               idle,
               needsKey: waits,
               keyed,
+              example,
               logo: loaded?.connector.logo
             }
           };

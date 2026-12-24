@@ -11,6 +11,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
+import type { CopyState } from "./screen-connections.ts";
 import { accountCard, messagingService } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -38,11 +39,16 @@ type Win = {
   };
 };
 /** The page file in a context of its own: answers by address, the requests it made, the windows it opened, its timers. */
-function screen(answers: { [address: string]: Answer }, saved: Drawing | null = null) {
+function screen(
+  answers: { [address: string]: Answer },
+  saved: Drawing | null = null,
+  copySaid: CopyState | null = null
+) {
   const asked: { url: string; method: string; body: unknown }[] = [],
     opened: string[] = [],
     timers: (() => void)[] = [],
     steps: string[] = [],
+    kept: (CopyState | null)[] = [],
     windows: { card: Card; deps: WindowDeps }[] = [];
   const fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
@@ -72,6 +78,8 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
       windows.push({ card, deps });
     },
     windowKit: async () => ({ open: () => ({}) }),
+    copySaid: () => copySaid,
+    keepCopySaid: (copy: CopyState | null) => kept.push(copy),
     safeWords,
     AppStore: {
       off: false,
@@ -134,6 +142,7 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
     opened,
     timers,
     steps,
+    kept,
     windows,
     /* a click on the element whose data-* holds a value, as the page's one listener reads it */
     clickOn: (name: string, value: string) =>
@@ -242,17 +251,17 @@ test("messaging just connected: the sign-in is offered next, and also after the 
   t.clickOn("cxOpen", "messaging/practice");
   await tick();
   await tick();
-  await t.windows[0].deps.answered({ result: "failed", changed: false });
+  await t.windows[0].deps.answered({ result: "failed", changed: false, copy: false });
   assert.deepEqual(
     t.steps.filter(s => s === "kept"),
     [],
     "nothing connected"
   );
   t.steps.length = 0;
-  await t.windows[0].deps.answered({ result: "connected", changed: false });
+  await t.windows[0].deps.answered({ result: "connected", changed: false, copy: false });
   assert.deepEqual(t.steps, ["kept", "offered"]);
   t.steps.length = 0;
-  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  await t.windows[0].deps.answered({ result: "connected", changed: true, copy: false });
   assert.deepEqual([t.steps, t.at.reloads], [["kept"], 1], "the page that loads next offers it");
   const next = screen(base("not connected"));
   await drawn(next);
@@ -596,6 +605,81 @@ test("Copy now sits under the CRM's own row, and only once a CRM is connected", 
   assert.doesNotMatch(invented, /data-cx-copy /, "invented clients are not copied");
 });
 
+/** The window of the CRM's row, once it was opened. */
+async function crmWindow(started: Answer) {
+  const run = { progress: {}, state: "running" };
+  const t = asAdmin("connected", {
+    "POST /api/v3/crm-sync/start": started,
+    "GET /api/v3/crm-sync": () => [200, { run }]
+  });
+  await drawn(t);
+  t.clickOn("cxOpen", "crm/folio");
+  await tick();
+  await tick();
+  t.asked.length = 0;
+  t.timers.length = 0;
+  return { ...t, answered: t.windows[0].deps.answered, posts: () => t.asked.filter(a => a.method === "POST") };
+}
+const STARTED: Answer = () => [200, { started: true, id: "run-invented" }];
+
+test("Copy now in the window starts the copy here, and the row follows it; connected with no such press copies nothing", async () => {
+  const t = await crmWindow(STARTED);
+  await t.answered({ result: "connected", changed: false, copy: false });
+  assert.deepEqual(t.posts(), []);
+  assert.deepEqual(t.win.toasts, ["Your CRM: connected"]);
+  await t.answered({ result: "connected", changed: false, copy: true });
+  assert.deepEqual(
+    t.posts().map(a => [a.url, a.body]),
+    [["/api/v3/crm-sync/start", { kind: "manual" }]]
+  );
+  await tick();
+  assert.match(t.s.html(K), /data-cx-copy disabled[\s\S]*Copying/);
+  assert.equal(t.win.toasts.length, 1, "the row says it, a toast would say it twice");
+});
+
+test("another CRM: the copy is started before the page is read again, and a start that was refused is not lost with it", async () => {
+  const t = await crmWindow(STARTED);
+  const reloads: number[] = [];
+  const asked = t.asked.push.bind(t.asked);
+  t.asked.push = (...more) => {
+    reloads.push(t.at.reloads);
+    return asked(...more);
+  };
+  await t.answered({ result: "connected", changed: true, copy: true });
+  assert.equal(t.posts().length, 1);
+  assert.deepEqual([reloads[0], t.at.reloads], [0, 1]);
+  const refused = await crmWindow(() => [200, { started: false, reason: "not-connected" }]);
+  await refused.answered({ result: "connected", changed: true, copy: true });
+  assert.equal(refused.at.reloads, 1);
+  assert.deepEqual(
+    refused.kept.map(c => [c?.busy, c?.line]),
+    [[false, "The copy did not start."]]
+  );
+});
+
+test("a copy that did not start says so on the row, in words, also when the page was read again since", async () => {
+  const t = await crmWindow(() => [200, { started: false, reason: "not-connected" }]);
+  await t.answered({ result: "connected", changed: false, copy: true });
+  assert.match(t.s.html(K), /The copy did not start\./);
+  assert.doesNotMatch(t.s.html(K), /not-connected/, "a code word is for the program");
+  const cards = [{ ...CRM, state: "connected" }];
+  const again = screen(
+    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    null,
+    {
+      busy: false,
+      line: "The copy did not start.",
+      rows: null
+    }
+  );
+  assert.match(await drawn(again), /The copy did not start\./);
+  assert.equal(
+    again.asked.filter(a => a.url === "/api/v3/crm-sync").length,
+    0,
+    "the last copy does not take its place"
+  );
+});
+
 /* one key of the agency serves everybody's people search: a member who never opened its window can search all the same */
 const NEVER_OPENED = (): Drawing => ({
   accounts: { pd: { kind: "people", state: "off", real: true, lim: [200, 0, 0], rules: {} } },
@@ -621,7 +705,7 @@ test("a service connected in place of the sample is one the hourly check reads f
   await tick();
   await tick();
   assert.equal(t.windows.length, 1);
-  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  await t.windows[0].deps.answered({ result: "connected", changed: true, copy: false });
   assert.equal(saved.accounts.pd.state, "ok");
 });
 
@@ -636,7 +720,7 @@ test("a service that connects after its window was closed never reloads the page
   await tick();
   await tick();
   t.at.here = false;
-  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  await t.windows[0].deps.answered({ result: "connected", changed: true, copy: false });
   assert.equal(t.at.reloads, 0, "the person is on another screen, maybe typing");
   assert.deepEqual(t.win.toasts, ["People search: connected"]);
   t.at.here = true;
@@ -657,9 +741,9 @@ test("a service that connects late, under a second window, waits for that window
   await tick();
   await tick();
   t.at.window = true;
-  await t.windows[0].deps.answered({ result: "connected", changed: true });
+  await t.windows[0].deps.answered({ result: "connected", changed: true, copy: false });
   assert.equal(t.at.reloads, 0, "a key may be half typed there");
   t.at.window = false;
-  await t.windows[0].deps.answered({ result: "closed", changed: false });
+  await t.windows[0].deps.answered({ result: "closed", changed: false, copy: false });
   assert.equal(t.at.reloads, 1);
 });

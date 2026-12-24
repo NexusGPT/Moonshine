@@ -6,11 +6,19 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { openConnector, windowKit, type WindowDeps } from "./connector-window.ts";
+import type { Mount, WindowCtx } from "../../../server/connectors/contracts/_shapes.ts";
+import { keepCopySaid, copySaid, openConnector, windowKit, type WindowDeps } from "./connector-window.ts";
+import type { Option } from "./connector-pick.ts";
 import type { Card } from "./connector-row.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const option = (name: string, idle = false) => ({ name, label: `The ${name}`, loads: true, idle });
+const option = (name: string, idle = false, more: Partial<Option> = {}) => ({
+  name,
+  label: `The ${name}`,
+  loads: true,
+  idle,
+  ...more
+});
 const CRMS = { current: "folio", file: "folio", options: [option("sample", true), option("folio"), option("hubspot")] };
 const CARD: Card = { kind: "crm", name: "folio", state: "connected", source: "typed", last4: "7f3a", can: ["test"] };
 const settle = () => new Promise(ok => setTimeout(ok, 30));
@@ -80,7 +88,7 @@ test("the window opens on the service in use, with the others beside it; connect
       { url: "/api/v3/connections/crm/folio/test", body: JSON.stringify({ key: "invented-key-0001" }) }
     ]);
     assert.equal(w.veils(), 0);
-    assert.deepEqual(w.answers, [{ result: "connected", changed: false }]);
+    assert.deepEqual(w.answers, [{ result: "connected", changed: false, copy: false }]);
   } finally {
     w.restore();
   }
@@ -98,7 +106,7 @@ test("picking another service opens its window in place of this one, and says th
     w.type("invented-key-0002");
     await w.press(".ck-test");
     assert.equal(w.posts[0].url, "/api/v3/connections/crm/hubspot/test");
-    assert.deepEqual(w.answers, [{ result: "connected", changed: true }]);
+    assert.deepEqual(w.answers, [{ result: "connected", changed: true, copy: false }]);
   } finally {
     w.restore();
   }
@@ -129,7 +137,7 @@ test("a service connected in a window that stays open is the one in use, whateve
     await w.press(".ck-test");
     assert.equal(w.veils(), 1, "it waits for the sign-in");
     await w.press('[data-ck-service="prism"]');
-    assert.deepEqual(w.answers, [{ result: "connected", changed: true }]);
+    assert.deepEqual(w.answers, [{ result: "connected", changed: true, copy: false }]);
     const used = [...w.doc.querySelectorAll("[data-ck-service]")].filter(b => /In use/.test(b.textContent ?? ""));
     assert.deepEqual(
       used.map(b => b.getAttribute("data-ck-service")),
@@ -149,7 +157,11 @@ test("a failure stays in the window, with its reason", async () => {
     assert.match(w.doc.querySelector(".ck-state")?.textContent ?? "", /the key was refused\. Nothing has changed\./);
     await w.press(".ck-close");
     assert.equal(w.veils(), 0);
-    assert.deepEqual(w.answers.at(-1), { result: "closed", changed: false }, "the row is read again on closing");
+    assert.deepEqual(
+      w.answers.at(-1),
+      { result: "closed", changed: false, copy: false },
+      "the row is read again on closing"
+    );
   } finally {
     w.restore();
   }
@@ -265,16 +277,197 @@ test("on the sample or an off service, the only real one opens at once", async (
   } finally {
     w.restore();
   }
-  const several = { ...CRMS, current: "sample", file: "sample" };
-  const s = await opened({ name: "sample", last4: null }, { choices: several, leave: null });
+});
+
+/* "Connect your CRM", with none in use: the sample is in its place */
+const NO_CRM = {
+  current: "sample",
+  file: "sample",
+  options: [option("sample", true), option("folio"), option("harbour")]
+};
+const SAMPLE = { name: "sample", state: "not connected", last4: null };
+/** The files of the connectors as they are asked for, each a window of the test's own. */
+const windows = (mount: Mount) => {
+  const asked: string[] = [];
+  const load = async (kind: string, name: string) => {
+    asked.push(`${kind}/${name}`);
+    return { default: mount };
+  };
+  return { asked, load };
+};
+/** A window with the one button a connector's window has once its account is reached. */
+const copies: Mount = (kit, ctx) => {
+  const frame = kit.frame({ title: "Connect your CRM", onClose: () => ctx.done({ result: "closed" }) });
+  const test = kit.testButton(async () => {
+    const answer = await ctx.call("test", {});
+    if (answer.state === "connected") frame.body.replaceChildren(kit.connected(answer, { again() {} }).el);
+  });
+  frame.body.append(test.el);
+  return frame;
+};
+
+test("with no CRM in use the window asks which one first: one tile each, never the sample, and no window loaded yet", async () => {
+  const { asked, load } = windows(copies);
+  const w = await opened(SAMPLE, { choices: NO_CRM, leave: null, load });
   try {
-    assert.equal(
-      s.doc.querySelectorAll('[data-ck-service][aria-pressed="false"]').length,
-      2,
-      "several: the person picks"
+    assert.equal(w.title(), "Connect your CRM");
+    assert.equal(w.doc.querySelector("[role=dialog]")?.getAttribute("aria-label"), "Connect your CRM");
+    const tiles = [...w.doc.querySelectorAll("[data-ck-pick]")];
+    assert.deepEqual(
+      tiles.map(t => t.querySelector("span")?.textContent),
+      ["The folio", "The harbour"]
     );
+    assert.ok(
+      tiles.every(t => t.querySelector("svg, .ck-letter")),
+      "a service without a logo has its first letter"
+    );
+    assert.equal(w.doc.activeElement, tiles[0]);
+    assert.equal(w.doc.querySelectorAll("[data-ck-service], .ck-test, input").length, 0, "nothing but the tiles");
+    assert.equal(w.doc.querySelector(".ck-body p"), null, "the title is the question");
+    assert.deepEqual(asked, []);
+    /* the first press was Connect on the row, this one is the second and the last before the boxes */
+    await w.press("[data-ck-pick]:last-child");
+    assert.deepEqual(asked, ["crm/harbour"]);
+    assert.equal(w.veils(), 1);
+    assert.equal(w.doc.querySelectorAll("[data-ck-pick]").length, 0);
+    assert.deepEqual(
+      [...w.doc.querySelectorAll("[data-ck-service]")].map(b => [b.textContent, b.getAttribute("aria-pressed")]),
+      [
+        ["TThe folio", "false"],
+        ["TThe harbour", "true"]
+      ]
+    );
+    assert.deepEqual(w.answers, []);
   } finally {
-    s.restore();
+    w.restore();
+  }
+});
+
+test("the tiles closed say so; a window that does not come says that too", async () => {
+  const w = await opened(SAMPLE, { choices: NO_CRM, leave: null });
+  try {
+    await w.press(".ck-close");
+    assert.equal(w.veils(), 0);
+    assert.deepEqual(w.answers, [{ result: "closed", changed: false, copy: false }]);
+  } finally {
+    w.restore();
+  }
+  const load = async () => {
+    throw new Error("no such file");
+  };
+  const lost = await opened(SAMPLE, { choices: NO_CRM, leave: null, load });
+  try {
+    await lost.press("[data-ck-pick]");
+    assert.deepEqual(lost.answers, [{ result: "unopened", changed: false, copy: false }]);
+  } finally {
+    lost.restore();
+  }
+});
+
+test("an example service is offered only once it is in use or set up on the server", async () => {
+  const names = async (example: Partial<Option>, card: Partial<Card> = SAMPLE, current = "sample") => {
+    const options = [option("sample", true), option("harbour"), option("ledger"), option("folio", false, example)];
+    const { load } = windows(copies);
+    const w = await opened(card, { choices: { current, file: "sample", options }, leave: null, load });
+    try {
+      return [...w.doc.querySelectorAll("[data-ck-pick], [data-ck-service]")].map(
+        b => b.querySelector("span")?.textContent
+      );
+    } finally {
+      w.restore();
+    }
+  };
+  const firm = ["The harbour", "The ledger"];
+  assert.deepEqual(await names({ example: true, keyed: false }), firm);
+  assert.deepEqual(await names({ example: true, keyed: true }), [...firm, "The folio"]);
+  assert.deepEqual(await names({ example: true, keyed: false }, { name: "folio" }, "folio"), [...firm, "The folio"]);
+  assert.deepEqual(await names({}), [...firm, "The folio"], "a service that is no example");
+});
+
+test("one real CRM is no choice, a CRM in use neither, nor another part of the app: their window opens at once", async () => {
+  const at = async (card: Partial<Card>, choices: WindowDeps["choices"]) => {
+    const { asked, load } = windows(copies);
+    const w = await opened(card, { choices, leave: null, load });
+    w.restore();
+    return [asked, w.doc.querySelectorAll("[data-ck-pick]").length];
+  };
+  const one = {
+    ...NO_CRM,
+    options: [option("sample", true), option("folio", false, { example: true }), option("harbour")]
+  };
+  assert.deepEqual(await at(SAMPLE, one), [["crm/harbour"], 0]);
+  assert.deepEqual(await at({ state: "waits for its key" }, CRMS), [["crm/folio"], 0]);
+  const search = {
+    current: "sample",
+    file: "sample",
+    options: [option("sample", true), option("pdl"), option("prism")]
+  };
+  assert.deepEqual(await at({ kind: "people-search", name: "sample" }, search), [["people-search/sample"], 0]);
+});
+
+test("Copy now in the window is handed on once; closed with the ×, a connected window copies nothing", async () => {
+  const { load } = windows(copies);
+  for (const [press, copy] of [
+    [".ck-leads", true],
+    [".ck-close", false]
+  ] as const) {
+    const w = await opened(SAMPLE, { choices: NO_CRM, leave: null, load });
+    try {
+      await w.press("[data-ck-pick]");
+      await w.press(".ck-test");
+      assert.deepEqual(w.answers, [], "the window stays open on the account it reached");
+      await w.press(press);
+      assert.equal(w.veils(), 0);
+      assert.deepEqual(w.answers, [{ result: "connected", changed: true, copy }]);
+    } finally {
+      w.restore();
+    }
+  }
+});
+
+test("the window gets all that the last test found, so it opens on the same mark; another service gets none of it", async () => {
+  const seen: WindowCtx["state"][] = [];
+  const { load } = windows((kit, ctx) => {
+    seen.push(ctx.state);
+    return copies(kit, ctx);
+  });
+  const found = {
+    code: "refused",
+    missing: ["b.read"],
+    read: ["a.read"],
+    mark: "rights",
+    retryAfter: 42,
+    testAccount: true
+  } as const;
+  const facts = { ...found, missing: [...found.missing], read: [...found.read] };
+  const w = await opened(
+    { state: "failed", reason: "a right is missing", account: "Invented agency", ...facts },
+    { load, choices: { ...NO_CRM, current: "folio" } }
+  );
+  try {
+    await w.press('[data-ck-service="harbour"]');
+    assert.deepEqual(seen, [
+      { state: "failed", last4: "7f3a", reason: "a right is missing", account: "Invented agency", ...facts },
+      { state: "not-connected", last4: null }
+    ]);
+  } finally {
+    w.restore();
+  }
+});
+
+test("a copy that did not start is still said after the page is read again, once; one that runs says it by itself", () => {
+  const before = globalThis.sessionStorage;
+  Object.assign(globalThis, { sessionStorage: new JSDOM("", { url: "http://127.0.0.1/" }).window.sessionStorage });
+  try {
+    assert.equal(copySaid(), null);
+    keepCopySaid({ busy: true, line: "Copying", rows: null });
+    keepCopySaid(null);
+    assert.equal(copySaid(), null);
+    keepCopySaid({ busy: false, line: "The copy did not start.", rows: null });
+    assert.deepEqual(copySaid(), { busy: false, line: "The copy did not start.", rows: null });
+    assert.equal(copySaid(), null);
+  } finally {
+    Object.assign(globalThis, { sessionStorage: before });
   }
 });
 

@@ -265,7 +265,11 @@ test("the choices say which service does nothing real: a sample or off", async (
 });
 
 test("the services a firm may really use come before the examples", async () => {
-  const names: string[] = (await choicesOf(fresh())).crm.options.map((o: { name: string }) => o.name);
+  const options: { name: string; example: boolean }[] = (await choicesOf(fresh())).crm.options;
+  const names = options.map(o => o.name);
+  const examples = options.filter(o => o.example).map(o => o.name);
+  assert.ok(examples.includes("folio"), "the screen is told which ones only show how a connector is written");
+  assert.ok(!examples.includes("salesforce") && !examples.includes("sample"), examples.join(", "));
   assert.equal(names[0], "sample", "the one in use is first");
   assert.ok(names.indexOf("salesforce") < names.indexOf("folio"), names.join(", "));
 });

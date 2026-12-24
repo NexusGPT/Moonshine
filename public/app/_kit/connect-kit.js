@@ -28,7 +28,8 @@
      failed(given), connected(answer, { again })
                                         what a test that failed says and marks; the account that was reached, in place of the
                                         steps and the boxes (both in connect-kit-answers.js)
-     pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed
+     pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed. An empty
+                                        question when the title of the window asks it
      action(text, onPress), row(...els), good(text)
                                         a second button; buttons side by side; what works now, with a tick
      stateLine(state, words?)           the connector's state in words. -> { el, set(state, words?) }
@@ -785,7 +786,7 @@
     /** What a use of the service costs, above its button. @param {string} text */
     const cost = text => ({ el: el("p", { class: "ck-cost", text }) });
 
-    /** @template {{ label: string, logo: Logo }} O @param {string} question @param {O[]} options @param {(o: O) => void} onPick */
+    /** @template {{ label: string, logo?: Logo }} O @param {string} question @param {O[]} options @param {(o: O) => void} onPick */
     function pick(question, options, onPick) {
       asks = true;
       const tiles = options.map(o => {
@@ -793,11 +794,11 @@
           for (const t of tiles) t.setAttribute("aria-pressed", String(t === b));
           onPick(o);
         });
-        b.append(logoOf(o.logo), el("span", { text: o.label }));
+        b.append(o.logo ? logoOf(o.logo) : letter(o.label), el("span", { text: o.label }));
         return b;
       });
-      const box = el("div", { class: "ck-tiles", role: "group", "aria-label": question }, ...tiles);
-      return { el: el("div", { class: "ck-pick" }, el("p", { text: question }), box) };
+      const box = el("div", { class: "ck-tiles", role: "group", "aria-label": question || "Service" }, ...tiles);
+      return { el: el("div", { class: "ck-pick" }, question ? el("p", { text: question }) : null, box) };
     }
     /** @param {string} text @param {() => unknown} onPress @param {boolean} [leads] the black one */
     const action = (text, onPress, leads) => {

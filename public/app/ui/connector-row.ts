@@ -2,8 +2,11 @@
    state, and the one thing to do next. The whole row is that button (its ::after covers the row, lane-connections.css), and
    it opens the connector's own window (connector-window.ts): nothing expands or scrolls. */
 
+import type { TestFacts } from "../../../server/connectors/contracts/_shapes.ts";
+
 export type Logo = { box: string; paths?: string[][] };
-export type Card = {
+/** What the server says of one connector, with what its last test found. */
+export type Card = Omit<TestFacts, "field"> & {
   kind: string;
   kindWords?: string;
   name: string;
@@ -80,6 +83,9 @@ const logoOf = (esc: RowKit["esc"], { box, paths = [] }: Logo) =>
 /** The name of a part of the app, as a recruiter says it. */
 export const partName = (kind: string, network: string) =>
   PARTS[kind]?.[1] || (kind === "messaging" ? `${network} messages` : kind);
+/** An act with the part it is for, as a title or as a button's whole name: "Connect your CRM". */
+export const actOn = (act: string, kind: string, network = "") =>
+  `${act} ${partName(kind, network).replace(/^Your /, "your ")}`;
 
 function why(c: Card, v: RowView) {
   if (c.state === "stopped")

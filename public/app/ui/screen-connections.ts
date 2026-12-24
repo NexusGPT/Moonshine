@@ -87,7 +87,7 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
-import { openConnector, windowKit } from "./connector-window.ts";
+import { copySaid, keepCopySaid, openConnector, windowKit } from "./connector-window.ts";
 import { accountCard, messagingService, offerSignIn, signInNext, type MeData, type OwnAccount } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -427,7 +427,7 @@ export function start() {
       leaving: null,
       ev: null,
       all: null,
-      copy: null,
+      copy: copySaid(),
       asked: false,
       tab: "connectors"
     };
@@ -568,13 +568,16 @@ export function start() {
       const k = keyOf(c),
         words = CHOICES.leave(c.kind);
       N.says[k] = "";
-      const answered = async (a: { result: string; changed: boolean }) => {
+      const answered = async (a: { result: string; changed: boolean; copy: boolean }) => {
         /* another service took the place of c, which may be a sample with no account of its own */
         if (a.result === "connected") await keepOwn(a.changed ? { ...c, noAccount: false } : c, true, "connect");
         if (a.result === "connected" && c.kind === "messaging") signInNext();
+        /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
+        if (a.copy) await copyNow();
+        if (a.copy && a.changed) keepCopySaid(N.copy);
         N.stale ||= a.changed;
         if (readAgain()) return;
-        if (a.result === "connected" && APP) APP.toast(`${nameOf(c)}: connected`);
+        if (a.result === "connected" && !a.copy && APP) APP.toast(`${nameOf(c)}: connected`);
         if (a.result === "unopened") N.says[k] = "Its window could not open here. Try again.";
         await load();
         if (a.result === "failed") return;
@@ -598,7 +601,7 @@ export function start() {
         });
       } catch (e) {
         console.info("[app connections] window: " + (e instanceof Error ? e.message : String(e)));
-        await answered({ result: "unopened", changed: false });
+        await answered({ result: "unopened", changed: false, copy: false });
       }
     }
     /* the second click of "Stop using it" on a row */
@@ -621,10 +624,7 @@ export function start() {
       if (!(s.status === 200 && s.j && (s.j.started || s.j.reason === "already-running"))) {
         N.copy = {
           busy: false,
-          line:
-            s.j && s.j.available === false
-              ? safeMsg(s.j.reason, "No CRM is connected.")
-              : why(s, "The copy did not start."),
+          line: s.j?.started === false ? "The copy did not start." : why(s, "The copy did not start."),
           rows: null
         };
         return redraw();

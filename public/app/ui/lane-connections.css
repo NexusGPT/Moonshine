@@ -3557,9 +3557,9 @@
     border-color 0.12s,
     background 0.12s;
 }
-.ck-tile svg {
+.ck-tile > :is(svg, .ck-letter) {
   width: 28px;
-  height: 24px;
+  height: 28px;
   stroke: currentColor;
   stroke-width: 0;
 }

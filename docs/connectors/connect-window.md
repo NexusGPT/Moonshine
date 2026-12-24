@@ -19,7 +19,7 @@ An ES module whose default export is `mount(kit, ctx)`:
   - `keyBox({ label, last4, help, step })`: one key. A kept key shows only its last 4 characters.
   - `fields(list, { last4 })`: several boxes, for a service that needs an address, a user or a model as well. `missing()` names the first empty one, `typed()` says whether anything was typed, `values()` gives them by name. Once the service is set up, here or on the server, the boxes are empty: left so, what is set up is tested; one filled asks for all of them. `fresh: true` asks for new values only, whatever is set up. `beside: true` on a field draws it on the line of the box before it.
   - `step` on a box is the number of the step that fills it. The same round number stands before the step and before the box.
-  - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths). Use it when the answer decides which boxes to draw.
+  - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths; without one, the first letter). Use it when the answer decides which boxes to draw.
   - `pack(values)`: several values as the one key the server keeps sealed. The connector opens it with `unpack` of `connectors/_lib/packed-key.ts`.
   - `testButton(onTest)`: the main button. It reads Connect, then Try again beside Cancel after a failure. A window with steps or with `failed` has no Cancel: the × closes it.
   - `failed({ service, steps, boxes, marks, stillMissing })` and `connected(answer, { again })`: what the service answered (see "What the test answered" below).
@@ -27,7 +27,7 @@ An ES module whose default export is `mount(kit, ctx)`:
   - `good(text)`: what works now, with a tick. `action(text, onPress, leads)`: another button, black when it leads. `row(...els)`: buttons side by side.
   - `cost(text)`: one line above the button that says what a use of the service costs. A key is all a paid service needs: once it is connected, it may be used.
   - `help: { words, url }` on a box draws "Where do I find this?" under it. With `action`, the words and a button to that page stand above the box: for what a person has to do there first.
-- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`).
+- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`), with what its last test found: `code`, `missing`, `read`, `mark`, `retryAfter`, `testAccount`. Give it to `failed(...).set` and the window opens on the same mark.
 - `ctx.kept`: true when it is set up already, here or on the server, so it can be tested as it is.
 - `ctx.brand`: the brand styles of the settings (`{ name, colour, accent }`).
 - `ctx.call(path, body)`: the only way to reach the server. It calls `/api/v3/connections/<kind>/<name>/<path>`; the core forwards it to the connector's connect functions (`connect.test` and the others the connector defines).
