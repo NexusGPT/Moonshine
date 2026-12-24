@@ -1,10 +1,10 @@
-/* The first steps on Home (setup-card.js) */
+/* The first steps on Home (public/app/ui/setup-card.ts): one column, a line for each part */
 .setup-card {
-  padding: 16px 18px;
-  display: grid;
-  gap: 12px;
+  width: 100%;
+  max-width: 720px;
 }
 .setup-card h3 {
+  padding: 14px 18px 10px;
   font-size: 15px;
   font-weight: 650;
 }
@@ -12,55 +12,151 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px 24px;
 }
 .setup-card li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-top: 1px solid var(--line-2);
+  outline: 0;
 }
 .setup-card li b {
-  display: block;
+  flex: none;
   font-size: 13px;
   font-weight: 600;
 }
-.setup-card li small,
-.setup-clear p {
-  color: var(--sub);
-  font-size: 12.5px;
-  line-height: 1.45;
+.setup-card .tile.good {
+  background: var(--good-soft);
+  color: var(--good);
 }
-.setup-card li .ic {
+.setup-card .tile.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.setup-card .tile.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.setup-logos {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.setup-logos svg {
   width: 18px;
   height: 18px;
-  color: var(--faint);
 }
-.setup-card li.done .ic {
-  color: var(--good);
+.setup-who,
+.setup-how .o01cx-cpw {
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.setup-who {
+  min-width: 0;
+}
+/* where it stands never gives way to a long account */
+.setup-how {
+  flex: none;
+}
+.setup-how .o01cx-cpw {
+  color: inherit;
+}
+.setup-how.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.setup-how.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.setup-do {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+.setup-do .btn {
+  min-width: 72px;
+  justify-content: center;
+}
+.setup-link {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--sub);
+  font: 400 13px / 1.45 var(--font);
+  cursor: pointer;
+}
+.setup-link:hover {
+  color: var(--text);
 }
 .setup-clear {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding-top: 12px;
+  padding: 12px 18px;
   border-top: 1px solid var(--line-2);
 }
 .setup-clear p {
   flex: 1 1 260px;
   margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .setup-failed {
   margin: 0;
+  padding: 0 18px 14px;
   color: var(--bad);
-  font-size: 12.5px;
+  font-size: 13px;
 }
-/* a phone: Home orders its parts itself (screen.css); the card comes with the greeting, after it */
+/* a phone: Home orders its parts itself (screen.css), and the card comes after the greeting. A row with more to say than its name
+   and its button takes a second line, under the name */
 @media (max-width: 760px) {
   .o01h > .setup-card {
     order: 1;
+  }
+  .setup-card li {
+    padding: 4px 14px;
+  }
+  .setup-card li.two {
+    display: grid;
+    grid-template-columns: 32px auto auto minmax(0, 1fr);
+    gap: 0 12px;
+    padding-top: 10px;
+  }
+  .setup-card li.two > :is(.setup-how, .setup-do) {
+    grid-area: 2 / 2 / auto / -1;
+  }
+  .setup-card li.two > .setup-do {
+    justify-content: space-between;
+  }
+  .setup-card li.two > .setup-how + .setup-do {
+    justify-self: end;
+  }
+  .setup-do .btn,
+  .setup-clear .btn {
+    height: 44px;
+    font-size: 13px;
+  }
+  .setup-link {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* a spinner that does not turn says nothing: its word shows */
+  .setup-card .tile:has(.o01cx-spin) ~ .setup-how .o01cx-cps {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
 }

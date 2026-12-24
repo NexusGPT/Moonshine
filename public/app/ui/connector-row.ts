@@ -46,8 +46,8 @@ export type RowView = {
   below?: string;
 };
 
-/* each part: its icon, its name, and what it does for the person */
-const PARTS: { [kind: string]: [string, string, string] } = {
+/** Each part: its icon, its name, and what it does for the person. */
+export const PARTS: { [kind: string]: [string, string, string] } = {
   "people-search": ["search", "People search", "Finds people who fit a need"],
   "messaging": ["send", "", "Sends your messages and reads the replies"],
   "crm": ["database", "Your CRM", "Copies in your clients, contacts and needs"],
@@ -96,15 +96,19 @@ function lookOf(c: Card): Look {
 /** The state is the member's own account's, not the service's: each person connects theirs. */
 const ownAccount = (c: Card) => c.kind === "messaging" && c.state === "not connected" && !c.noAccount;
 
-const logoOf = (esc: RowKit["esc"], { box, paths = [] }: Logo) =>
+/** A service's logo, from its connector's own drawing. The name beside it says what it is. */
+export const logoOf = (esc: RowKit["esc"], { box, paths = [] }: Logo) =>
   `<svg viewBox="${esc(box)}" aria-hidden="true">${paths.map(([fill, d]) => `<path fill="${esc(fill)}" d="${esc(d)}"/>`).join("")}</svg>`;
 
 /** The name of a part of the app, as a recruiter says it. */
 export const partName = (kind: string, network: string) =>
   PARTS[kind]?.[1] || (kind === "messaging" ? `${network} messages` : kind);
-/** An act with the part it is for, as a title or as a button's whole name: "Connect your CRM". */
-export const actOn = (act: string, kind: string, network = "") =>
-  `${act} ${partName(kind, network).replace(/^Your /, "your ")}`;
+/** An act with the part it is for, as a title or as a button's whole name: "Connect your CRM", "Connect people search". The
+    network's name and "AI" keep their capitals. */
+export const actOn = (act: string, kind: string, network = "") => {
+  const name = partName(kind, network);
+  return `${act} ${kind === "messaging" ? name : name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`;
+};
 
 /** The one sentence of a row, only for what its chip does not say. */
 function why(c: Card, v: RowView, acts: boolean) {

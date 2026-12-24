@@ -222,6 +222,8 @@ test("the button names its connector, for the screen and for a screen reader", (
   assert.equal(named({ ...FAILED, code: "refused" }), "Reconnect your CRM");
   assert.equal(named({ ...FAILED, code: "unavailable" }), "Try again: Your CRM");
   assert.equal(named({ state: "stopped", kind: "messaging" }), "Reconnect LinkedIn messages");
+  assert.equal(named({ state: "not connected", kind: "people-search" }), "Connect people search");
+  assert.equal(named({ state: "not connected", kind: "ai-steps" }), "Connect AI");
   assert.equal(said, "Your CRM: Connected");
 });
 

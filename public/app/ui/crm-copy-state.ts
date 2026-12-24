@@ -25,7 +25,7 @@ export type CopyView = {
 };
 
 /** The words of the button of each act. */
-const COPY_ACTS = { copy: "Copy now", reconnect: "Reconnect", read: "Try again" };
+export const COPY_ACTS = { copy: "Copy now", reconnect: "Reconnect", read: "Try again" };
 const peopleWords = (n: number) => (n ? `${n.toLocaleString("en")} ${n === 1 ? "person" : "people"}` : "");
 
 /** What to draw for a state of the copy. */
