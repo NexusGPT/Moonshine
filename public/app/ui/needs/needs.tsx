@@ -22,8 +22,7 @@ import { Cards, Table } from "./rows.tsx";
 
 function Controls({ K, X, view }: { K: App; X: Needs; view: string }) {
   const u = list.ui(),
-    closed = X.needs.filter(n => O01NEEDLIST.shut(n)).length,
-    open = X.count(X.needs) - closed; /* a hidden sample need is in the list but does not count */
+    [open, closed] = ["open", "closed"].map(tab => list.listed(K, X, tab).length);
   return (
     <div className="o01nl-bar">
       <SegmentedControl
@@ -62,24 +61,17 @@ function Said({ ns }: { ns: Need[] }) {
   const closed = list.ui().tab === "closed",
     wait = closed ? 0 : ns.reduce((a, n) => a + O01NEEDLIST.review(n), 0);
   return (
-    <div>
+    <div className="o01nl-said">
       <Heading level={1}>
         {ns.length || "No"} {closed ? "closed" : "open"} need{ns.length === 1 ? "" : "s"}
       </Heading>
-      {/* always one line, so the tabs stay where they are when another one is picked */}
-      <p>
-        {closed
-          ? "Closed needs keep their people and searches"
-          : wait
-            ? `${wait} new ${wait === 1 ? "person" : "people"} to review`
-            : "Nobody new to review"}
-      </p>
+      {wait ? <p>{`${wait} new ${wait === 1 ? "person" : "people"} to review`}</p> : null}
     </div>
   );
 }
 
 function None({ K, X }: { K: App; X: Needs }) {
-  const why = list.whyNone(X),
+  const why = list.whyNone(K, X),
     button = {
       clear: (
         <Button key="clear" label="Clear the search" icon={<Icon name="x" />} onClick={() => list.search(K, "")} />
@@ -139,7 +131,7 @@ function FromCrm({ K, X }: { K: App; X: Needs }) {
                 ? `No open request in the CRM matches “${q}”.`
                 : "Every open request of the CRM is a need already";
   return (
-    <section>
+    <Card className="o01nl-crm">
       <div className="o01nl-h">
         <Heading level={2}>From the CRM</Heading>
         <small>{total && !line ? `${total} open request${total === 1 ? "" : "s"} with no need yet` : line}</small>
@@ -148,7 +140,7 @@ function FromCrm({ K, X }: { K: App; X: Needs }) {
         ) : null}
       </div>
       {line ? null : (
-        <List hasDividers className="o01nl-crm">
+        <List hasDividers>
           {rows.map((r, i) => (
             <Request key={r.id ?? r.si} K={K} X={X} r={r} i={i} />
           ))}
@@ -163,7 +155,7 @@ function FromCrm({ K, X }: { K: App; X: Needs }) {
           onClick={() => list.moreRequests(K, X)}
         />
       ) : null}
-    </section>
+    </Card>
   );
 }
 
@@ -268,12 +260,12 @@ const NeedsList: ScreenView = ({ K, state }) => {
     return () => list.PHONE.removeEventListener("change", redraw);
   }, [K]);
   if (!X.count(X.needs)) return <First K={K} />;
-  const all = list.listed(X),
+  const all = list.listed(K, X),
     ns = list.found(all),
     view = list.viewOf(state),
     closed = list.ui().tab === "closed";
   return (
-    <div className="o01nl ms-serif">
+    <div className="o01nl">
       <Sky className="o01nl-sky">
         <Said ns={all} />
         <Controls K={K} X={X} view={view} />

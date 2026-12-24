@@ -17,18 +17,22 @@
 :where(.o01nl) .z {
   color: var(--faint);
 }
-:where(.o01nl) .w,
-:where(.o01nl) .w .ic {
+:where(.o01nl) .w {
   color: var(--warn);
 }
 
 /* the painting, with the controls on it */
 .o01nl-sky {
-  gap: 18px;
+  gap: 10px;
 }
-:where(.o01nl-sky) p {
-  margin-top: 4px;
-  font: 500 17px / 1.2 var(--serif);
+.o01nl-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+:where(.o01nl-said) p {
+  font-size: 13px;
   color: #fff;
 }
 .o01nl-bar {
@@ -39,6 +43,9 @@
 :where(.o01nl-bar) .ic {
   color: var(--sub);
 }
+:where(.o01nl) .w .ic {
+  color: var(--warn);
+}
 :where(.o01nl-bar) > :nth-child(3) {
   width: 240px;
   margin-left: auto;
@@ -47,8 +54,8 @@
 .o01nl-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  padding: 22px 32px 40px;
+  gap: 24px;
+  padding: 14px 18px 32px;
 }
 .o01nl-h {
   display: flex;
@@ -56,6 +63,12 @@
   align-items: baseline;
   gap: 4px 12px;
   margin-bottom: 8px;
+}
+.o01nl-crm {
+  padding: 14px 8px 4px;
+}
+:where(.o01nl-crm) > .o01nl-h {
+  padding-inline: 8px;
 }
 .o01nl-none {
   padding: 48px 16px;
@@ -65,7 +78,7 @@
 .o01nl-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 .o01nl-card {
   display: grid;
@@ -80,6 +93,20 @@
 .o01nl-card:hover {
   border-color: color-mix(in srgb, var(--c0) 35%, var(--line));
   box-shadow: var(--sh);
+}
+.o01nl-six {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+:where(.o01nl-six) span {
+  display: grid;
+}
+:where(.o01nl-six) small {
+  font-size: 11.5px;
+}
+:where(.o01nl-six) b {
+  font-size: 16px;
+  line-height: 1.3;
 }
 :where(.o01nl-card) > header {
   display: flex;
@@ -96,6 +123,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.o01nl-card h2 {
+  font-size: 15px;
+}
+:where(.o01nl-card) .who small b {
+  font-weight: 500;
+  color: var(--text);
+}
 /* the need's name: it reads as a title and works as a button */
 .o01nl-open {
   display: block;
@@ -110,21 +144,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   background: none;
-}
-.o01nl-six {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-:where(.o01nl-six) span {
-  display: grid;
-  gap: 1px;
-}
-:where(.o01nl-six) small {
-  font-size: 11.5px;
-}
-:where(.o01nl-six) b {
-  font: 500 24px / 1.1 var(--serif);
-  font-feature-settings: "lnum";
 }
 :where(.o01nl-card) .o01fsvg {
   display: block;
@@ -220,7 +239,7 @@
   padding: 8px 8px 8px 16px;
   border-radius: var(--r);
   color: #fff;
-  background: #17131a;
+  background: var(--ink);
 }
 :where(.o01nl-bulk) > span {
   flex: 1;
@@ -255,10 +274,6 @@
   .o01nl-page {
     gap: 24px;
     padding: 16px 16px 32px;
-  }
-  /* the painting shows between the title and the controls */
-  .o01nl-bar {
-    margin-top: 26px;
   }
   :where(.o01nl-bar) > :nth-child(3) {
     width: 100%;

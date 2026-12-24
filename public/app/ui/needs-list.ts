@@ -4,16 +4,18 @@ import type { App, Member, Need, Needs } from "../../../src/screen-types.ts";
 import { copyAsk, copyLine, heldIds } from "./crm-copy.ts";
 import { dayFull } from "./need-dates.ts";
 import { O01NEEDLIST, O01NEEDMADE, O01NEEDTPL, type CopyBody, type CopyLine } from "./screen-need.ts";
+import { O01TEAM } from "./screen-team.ts";
 import { shared } from "./shared.ts";
 import { AppStore } from "./store.ts";
 
 /** the tab, scope, search and view of the list, kept from one visit to the next */
 export type NeedsUi = { tab: string; scope: number; q: string; view: string };
 
-const FRESH: NeedsUi = { tab: "open", scope: 1, q: "", view: "cards" },
+const FRESH: NeedsUi = { tab: "open", scope: 2, q: "", view: "cards" },
   OFF = !AppStore || AppStore.off,
   here = { ...FRESH };
-export const ui = (): NeedsUi => (OFF ? here : AppStore.get("ui.needs", { ...FRESH }, 1));
+export const ui = (): NeedsUi =>
+  OFF ? here : AppStore.get("ui.needs", { ...FRESH }, 2); /* 2: "My team" was kept while it still showed every team */
 const asked = () => ui().q.trim();
 
 /* on a phone the list shows cards whatever view is kept */
@@ -31,11 +33,20 @@ export function viewOf(state: string): string {
 }
 
 const holds = (q: string, words: (string | undefined)[]) => words.join(" ").toLowerCase().includes(q.toLowerCase());
-const inTab = (n: Need) => (ui().tab === "closed") === O01NEEDLIST.shut(n);
-const inScope = (n: Need) => ui().scope !== 0 || !!n.mine;
+/** Mine, My team (a need nobody owns yet is the team's to take) or All teams. */
+function inScope(K: App): (n: Need) => boolean {
+  const { scope } = ui();
+  if (scope === 0) return n => !!n.mine;
+  if (scope === 2) return () => true;
+  const team = O01TEAM.names(K);
+  return n => !team.size || !n.own?.length || n.own.some(o => o.me || team.has(o.n));
+}
 
 /** the needs of the tab and the scope, before the search */
-export const listed = (X: Needs) => X.needs.filter(n => inTab(n) && inScope(n));
+export function listed(K: App, X: Needs, tab = ui().tab): Need[] {
+  const mine = inScope(K);
+  return X.needs.filter(n => (tab === "closed") === O01NEEDLIST.shut(n) && mine(n));
+}
 export const found = (ns: Need[]) => ns.filter(n => holds(asked(), [n.need, n.client, n.clientTeam, n.team]));
 export const ticked = (X: Needs) =>
   X.needs.filter(n => O01NEEDLIST.ticked.has(n) && !O01NEEDLIST.shut(n)); /* one closed on another page is not */
@@ -230,11 +241,11 @@ export type Why = {
   text: string;
   does: ("clear" | "open" | "all" | "new" | "closed")[];
 };
-export function whyNone(X: Needs): Why {
+export function whyNone(K: App, X: Needs): Why {
   const u = ui(),
     tab = u.tab === "closed" ? "closed" : "open",
     open = X.needs.filter(n => !O01NEEDLIST.shut(n)).length,
-    closed = X.needs.filter(n => O01NEEDLIST.shut(n) && inScope(n)).length;
+    closed = listed(K, X, "closed").length;
   if (asked())
     return {
       key: `${tab}-q`,
@@ -255,7 +266,7 @@ export function whyNone(X: Needs): Why {
     return {
       key: "other",
       icon: "briefcase",
-      title: "No open need of yours",
+      title: ui().scope === 0 ? "No open need of yours" : "No open need in your team",
       text: `${open === 1 ? "1 open need is" : `${open} open needs are`} in All teams.`,
       does: ["all", "new"]
     };

@@ -210,7 +210,7 @@ const Dashboard: ScreenView = ({ K, state }) => {
   return (
     // biome-ignore lint/a11y: on a small screen the panel lies over the page: a tap beside it closes it, as Escape and its Close button do
     <div
-      className={`o01ds ms-serif ${pn ? "open" : ""}`}
+      className={`o01ds ${pn ? "open" : ""}`}
       onClick={e => {
         if (pn && e.target === e.currentTarget && DASH.SMALL.matches) DASH.close(K);
       }}
@@ -222,8 +222,8 @@ const Dashboard: ScreenView = ({ K, state }) => {
           <div className="o01ds-side">
             <States K={K} X={X} />
             <Stand K={K} X={X} />
+            <Week K={K} X={X} />
           </div>
-          <Week K={K} X={X} />
           <TheTeam K={K} X={X} />
           <Clients K={K} X={X} />
           <TheNeeds K={K} X={X} />

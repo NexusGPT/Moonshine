@@ -1,4 +1,4 @@
-/* The painting at the head of a React screen, and the colours taken from it. The painting is Caspar David Friedrich's
+/* The painting at the head of a React screen, and the colours its charts take. The painting is Caspar David Friedrich's
    Moonrise over the Sea (public domain). In no layer, so it wins over the app's older CSS and over Astryx. */
 @font-face {
   font-family: "EB Garamond";
@@ -9,30 +9,28 @@
 .ms-react {
   --serif: "EB Garamond", Georgia, serif;
   --moon: #f2b33d;
-  /* the colours of the painting: its dusk, its moon, its sea, its clouds */
-  --c0: #54477f;
-  --c1: #e9ab3c;
-  --c2: #2e7377;
-  --c3: #b9b0c9;
-}
-/* an agency with its own name: the colour of its charts */
-.ms-react:has(.ms-sky.own) {
+  /* the app's own chart colours */
   --c0: var(--chart);
   --c1: #4b5563;
   --c2: #7cc4ea;
   --c3: #aab2bd;
 }
-:where(.ms-sky, .ms-serif) :is(h1, h2) {
-  font: 500 22px / 1.1 var(--serif);
-  letter-spacing: -0.012em;
-}
+/* the painting's title is the one serif line of a screen; everything under it keeps the app's own type */
 :where(.ms-sky) h1 {
-  font-size: 28px;
+  font: 500 22px / 1.2 var(--serif);
+  letter-spacing: -0.012em;
   color: #fff;
+}
+:where(.ms-react) h2 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .ms-sky {
   display: grid;
-  padding: 20px 32px 22px;
+  align-content: center;
+  min-height: 104px;
+  padding: 14px 18px; /* in line with the title of the top bar */
   color: #fff;
   background:
     radial-gradient(120% 150% at 0 0, rgb(20 14 26 / 0.85), transparent 52%),
@@ -54,17 +52,18 @@
 /* nothing to show yet: the painting alone, with what to do */
 .ms-sky.first {
   min-height: 100cqh;
+  align-content: stretch;
   grid-template: 1fr auto auto / minmax(0, 520px);
   gap: 14px;
   padding: 44px;
 }
 :where(.ms-sky.first) h1 {
   align-self: end;
-  font-size: 46px;
+  font-size: 28px;
 }
 :where(.ms-sky.first) > p {
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 :where(.ms-sky.first) button {
@@ -75,13 +74,10 @@
   .ms-sky {
     grid-template: auto / minmax(0, 1fr);
     gap: 10px;
-    padding: 18px 16px;
+    padding: 14px 16px;
   }
   .ms-sky.first {
     padding: 24px 16px 110px;
     grid-template: 1fr auto auto / minmax(0, 1fr);
-  }
-  :where(.ms-sky.first) h1 {
-    font-size: 35px;
   }
 }

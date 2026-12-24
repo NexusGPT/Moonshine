@@ -94,13 +94,13 @@ function Runs({ n }: { n: Need }) {
   );
 }
 
-function NeedCard({ K, X, n }: Of) {
+function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
   const c = need.counts(n),
     shut = need.shut(n),
     fresh = shut ? 0 : need.review(n),
     crm = need.crmFacts(n);
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the whole card takes the click, its name takes the keyboard
+    /* the whole card takes the click, its name takes the keyboard */
     <Card className="o01nl-card" data-s-need={String(X.needs.indexOf(n))} onClick={() => list.openNeed(K, X, n)}>
       <header>
         <Logo K={K} n={n} size="lg" />
@@ -108,7 +108,10 @@ function NeedCard({ K, X, n }: Of) {
           <Heading level={2}>
             <Button variant="ghost" className="o01nl-open" label={n.need} />
           </Heading>
-          <small>{[n.client, n.clientTeam].filter(Boolean).join(" · ")}</small>
+          <small>
+            <b>{n.client}</b>
+            {n.clientTeam ? ` · ${n.clientTeam}` : ""}
+          </small>
         </div>
         <NeedState n={n} />
         <Actions K={K} X={X} n={n} />
@@ -154,8 +157,8 @@ function NeedCard({ K, X, n }: Of) {
         )}
       </div>
       <footer className="o01nl-line">
-        <Faces who={need.owners(n)} size={20} />
-        {n.team ? <span>{n.team} team</span> : null}
+        <Faces who={need.owners(n)} size={24} />
+        {n.team && teams ? <span>{n.team} team</span> : null}
         <span>
           <Icon name={need.fromCrm(n) ? "database" : "pen-line"} />
           {need.fromCrm(n) ? "Synced from the CRM" : `Made in ${APPBRAND.name}`}
@@ -167,13 +170,17 @@ function NeedCard({ K, X, n }: Of) {
   );
 }
 
-export const Cards = ({ K, X, ns }: { K: App; X: Needs; ns: Need[] }) => (
-  <div className="o01nl-cards">
-    {ns.map(n => (
-      <NeedCard key={X.needs.indexOf(n)} K={K} X={X} n={n} />
-    ))}
-  </div>
-);
+export const Cards = ({ K, X, ns }: { K: App; X: Needs; ns: Need[] }) => {
+  /* a card names its team only when the list holds more than one */
+  const teams = new Set(ns.map(n => n.team)).size > 1;
+  return (
+    <div className="o01nl-cards">
+      {ns.map(n => (
+        <NeedCard key={X.needs.indexOf(n)} K={K} X={X} n={n} teams={teams} />
+      ))}
+    </div>
+  );
+};
 
 /** what can be done to every ticked need at once */
 function Ticked({ K, X }: { K: App; X: Needs }) {
@@ -248,7 +255,7 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
             const c = need.counts(n),
               i = X.needs.indexOf(n);
             return (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the whole row takes the click, its name takes the keyboard
+              /* the whole row takes the click, its name takes the keyboard */
               <tr
                 key={i}
                 className={on.has(n) ? "on" : ""}

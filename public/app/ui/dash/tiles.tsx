@@ -194,12 +194,13 @@ export function Stand({ K, X }: Of) {
 }
 
 export function Week({ K, X }: Of) {
+  const v = DASH.sumOf(X.needs, "week");
   return (
-    <section className="o01ds-week">
+    <section>
       <Head title="This week">
-        <small>people added</small>
+        <small>{v[0] ? "people added" : "nobody added yet"}</small>
       </Head>
-      <Six K={K} k="week" v={DASH.sumOf(X.needs, "week")} />
+      {v[0] ? <Six K={K} k="week" v={v} /> : null}
     </section>
   );
 }

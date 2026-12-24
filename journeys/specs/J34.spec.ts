@@ -333,6 +333,19 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
       await expect(page.locator(`#view [data-o01cl2t-card="open"] [data-o01cl2t-need="${name}"]`), msg).toHaveCount(0);
     }
     await expect(past.locator(".o01cl2t-need").first().locator(".pill"), msg).toContainText("Filled by us");
+    /* a need of another team's member is under All teams only; one nobody owns is the team's to take */
+    await plantNeeds({});
+    await plant.sql(
+      `update app_state set value = jsonb_set(value, '{d,0,own}', '[{"n":"Invented Outsider","i":"IO"}]') where key = 'x.needs'`
+    );
+    await openNeeds(page, "open");
+    await expect(line(page, ALPHA), msg).toBeVisible();
+    await page.locator('#view [data-s-scope="1"]').click();
+    await expect(line(page, BETA), msg).toBeVisible();
+    await expect(line(page, ALPHA), msg).toHaveCount(0);
+    await expect(page.locator('#view .o01nl [data-s-tab="open"]'), msg).toHaveText("Open 5");
+    await page.locator('#view [data-s-scope="2"]').click();
+    await expect(line(page, ALPHA), msg).toBeVisible();
   });
   await plant.close();
 });
