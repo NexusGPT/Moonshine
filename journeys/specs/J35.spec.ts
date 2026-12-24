@@ -164,6 +164,7 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await page.locator("[data-s-bgrow]").filter({ hasText: "Freight planner" }).locator("[data-s-bgnew]").click();
     await expect(page.locator("#view .scr.v-o01-need"), msg).toBeVisible();
     await expect(page.locator('[data-tp="brief"] .ned-job'), msg).toContainText(REQUEST_TEXT);
+    const { person } = await (await page.request.get("/api/v3/boot")).json();
     await expect
       .poll(async () => (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value?.d?.at(-1), {
         message: msg
@@ -172,8 +173,16 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
         need: "Freight planner",
         client: WITH_REQUEST,
         boId: `opportunity:${reqId}`,
-        jobText: REQUEST_TEXT
+        jobText: REQUEST_TEXT,
+        own: [{ n: person.body.name }]
       });
+    /* the person who made it owns it: Mine shows it, and not a need nobody owns */
+    await page.goto("/app/ui/index.html?view=o01-needs");
+    await page.locator('#view [data-s-scope="0"]').click();
+    await expect(page.locator("#view .o01nl-card"), msg).toHaveCount(1);
+    await expect(page.locator("#view .o01nl-card"), msg).toContainText("Freight planner");
+    await page.locator('#view [data-s-scope="2"]').click();
+    await expect(page.locator("#view .o01nl-card"), msg).toHaveCount(2);
   });
 
   await step("J35#5", async () => {

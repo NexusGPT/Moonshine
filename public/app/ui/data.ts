@@ -1724,14 +1724,14 @@ export function start() {
     const confirmCrit = (n: Need | undefined) => {
       n = n || X.open;
       if (!n) return null;
-      n.critOK = { at: new Date().toISOString(), by: meName(n) };
+      n.critOK = { at: new Date().toISOString(), by: (REAL && O01ME.name) || meName(n) };
       X.save("needs");
       return n.critOK;
     };
     const searchOK = (s: Search) =>
       s.ok && s.ok.at ? s.ok : s.ok === undefined && !s.at ? { at: SAMPLE_AT, by: "", sample: true } : null;
     const confirmSearch = (s: Search, n: Need | undefined) => {
-      s.ok = { at: new Date().toISOString(), by: meName(n || X.open) };
+      s.ok = { at: new Date().toISOString(), by: (REAL && O01ME.name) || meName(n || X.open) };
       X.save("searches");
       return s.ok;
     };
