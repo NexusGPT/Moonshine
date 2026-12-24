@@ -299,13 +299,18 @@
 }
 @media (max-width: 760px) {
   body:has(.v-o01-connections) .ck-veil {
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
     align-items: flex-end !important;
   }
   body:has(.v-o01-connections) .ck-card {
     width: 100%;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
     min-width: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
     max-width: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
     border-radius: var(--r) var(--r) 0 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: over the inline style of _kit/connect-kit.js */
     padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
     font-size: 15px;
   }
