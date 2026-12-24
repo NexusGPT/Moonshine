@@ -11,6 +11,7 @@ type S = {
   jd: string;
   ai: string;
   aiSample: boolean;
+  autoRead?: string;
   ac: NewNeedCriterion[];
   calls: NewNeedCriterion[];
   w: { [id: string]: number };
@@ -23,7 +24,8 @@ type Clarify = {
   card(k: { ic(): string; esc(s: string): string }, s: S): string;
   questions(previous: Follow[], incoming: unknown): Follow[];
 };
-const win: { NeedClarification?: Clarify } = {};
+let aiOff = false;
+const win: { NeedClarification?: Clarify; notReady: () => boolean } = { notReady: () => aiOff };
 vm.runInNewContext(scriptOf(new URL("./clarify.ts", import.meta.url)), { window: win });
 assert.ok(win.NeedClarification);
 const { rows, decide, card, questions } = win.NeedClarification;
@@ -60,6 +62,22 @@ test("sample excerpts require a decision and never turn a waived degree into a m
   assert.match(card(kit, s), /confirm this on the first call/);
   assert.equal(s.ac.length, 0);
   s.aiSample = false;
+  assert.equal(rows(s).length, 0);
+});
+
+test("with no AI connected the lines of the text are offered at once, as nothing else will read it", () => {
+  const s = { ...state(), ai: "", aiSample: false };
+  assert.equal(rows(s).length, 0, "an AI is connected and has not read it yet");
+  aiOff = true;
+  assert.deepEqual(
+    Array.from(rows(s), c => c.name),
+    ["French required", "Dutch preferred", "Available within 30 days"]
+  );
+  assert.equal(s.ac.length, 0, "nothing is a criterion until the person chooses");
+  aiOff = false;
+  s.autoRead = s.jd;
+  assert.equal(rows(s).length, 3, "one connected over the page takes nothing away before it is asked to read");
+  s.ai = "ok";
   assert.equal(rows(s).length, 0);
 });
 

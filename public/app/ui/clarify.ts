@@ -6,6 +6,7 @@ import type {
   NewNeedState,
   NewNeedSuggestion
 } from "../../../src/screen-types.ts";
+import { notReady } from "./not-connected.ts";
 export function start() {
   (() => {
     const options = [
@@ -20,6 +21,8 @@ export function start() {
 
     // When there is no live reader, offer short excerpts verbatim. Nothing
     // enters the assessment until the recruiter chooses how to use it.
+    // An AI connected over the page has read nothing yet: they stay until it is asked to.
+    const unread = (s: NewNeedState) => notReady("ai-steps") || (!s.ai && s.autoRead === s.jd);
     function excerpts(text: string) {
       return [
         ...new Set(
@@ -42,7 +45,7 @@ export function start() {
     function rows(s: NewNeedState) {
       const list: (NewNeedCriterion | NewNeedSuggestion)[] = [...s.ac, ...s.calls];
       const names = new Set(list.map(c => key(c.name)));
-      if ((s.aiSample && s.ai === "ok") || s.ai === "fail") {
+      if ((s.aiSample && s.ai === "ok") || s.ai === "fail" || unread(s)) {
         for (const name of excerpts(s.jd)) {
           if (!names.has(key(name))) {
             list.push({ name, suggestion: true });

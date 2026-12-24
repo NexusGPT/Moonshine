@@ -191,6 +191,7 @@ export function start() {
       const c = chans.find((x: { id?: string; label?: string } | null) => x && x.id === id);
       return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null;
     };
+    /* a service nobody connected (the sample one, on own data) has no name to say: the neutral words are used */
     const lab = (k: string) => (con[k]?.label && con[k].state !== "none" ? String(con[k].label) : null);
     /* Four forms of each, so a sentence reads with a name and with the neutral word:
        search      "Scoutbase" | "the people search"   (after a preposition: "from", "in", "with")

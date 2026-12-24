@@ -31,7 +31,7 @@ export type NeedPage = {
   own: { [place: number]: string };
   mem: { [key: string]: PersonMark | undefined };
   doc?: { key: string; el: import("./need-doc.ts").NedHost; real: boolean; wsig: string } | null;
-  rq: { st: string; list: CopyLine[]; q: string; shown: CopyLine[]; why?: string; total?: number };
+  rq: { st: string; list: CopyLine[]; q: string; shown: CopyLine[]; total?: number };
   rs?: { i: number; kind: string; reason: ReasonValue | null } | null;
   rsLine?: ReasonLine | null;
   scroll: { [tab: string]: number };
@@ -109,6 +109,7 @@ import { APP } from "../_kit/app.ts";
 import { O01SIDEBAR } from "./shell.ts";
 import { shared } from "./shared.ts";
 import { saidOf } from "./verdicts.ts";
+import { requestsWait } from "./crm-requests.ts";
 import { closesIn, daysLeft, lastRunAt, nearYear } from "./need-dates.ts";
 
 /** the people of the open need in the order the table shows */
@@ -733,7 +734,6 @@ export function start() {
         place: l.place || null
       };
     };
-    const copyEmpty = "The CRM copy is empty. Run the first import from the clients page.";
     async function copyAsk(method: string, route: string, body?: CopyBody) {
       try {
         const r = await fetch(
@@ -773,12 +773,11 @@ export function start() {
       list: CopyLine[];
       total: number;
       show: number;
-      why: string;
       q: string;
       sig: string;
       tok: number;
       busy: boolean;
-    } = { st: "idle", list: [], total: 0, show: 20, why: "", q: "", sig: "", tok: 0, busy: false };
+    } = { st: "idle", list: [], total: 0, show: 20, q: "", sig: "", tok: 0, busy: false };
     async function bgLoad(K: App, X: Needs, more: boolean) {
       const q = String(NU().q || "").trim(),
         held = heldIds(X),
@@ -801,13 +800,12 @@ export function start() {
       const r = await copyAsk("POST", "/requests", body);
       if (tok !== BG.tok) return; /* a later question was asked: this answer is dropped */
       BG.busy = false;
-      if (!r || r.available === false || !Array.isArray(r.requests)) {
-        BG.why = (r && r.reason) || "";
-        BG.st = r && r.empty === true ? "empty" : BG.list.length && more ? "ok" : "off";
-        if (BG.why && BG.st !== "empty") console.info("[app needs] copy: " + BG.why);
+      if (!r || (!r.empty && (r.available === false || !Array.isArray(r.requests)))) {
+        BG.st = BG.list.length && more ? "ok" : "off";
+        if (r?.reason) console.info("[app needs] copy: " + r.reason);
         return again0();
       }
-      const rows = r.requests.map(copyLine);
+      const rows = (r.requests || []).map(copyLine);
       BG.list = more ? BG.list.concat(rows) : rows;
       BG.total = Number(r.total) || BG.list.length;
       BG.q = q;
@@ -841,17 +839,17 @@ export function start() {
         more = real ? Math.max(0, BG.total - BG.list.length) : Math.max(0, count - shown.length);
       const line = (r: CopyLine, i: number) =>
         `<div class="li o01bgr" data-s-bgrow="${i}">${LG(K, { client: r.c || "?", domain: "", tone: "soft" }, "sm")}<span class="t"><b>${K.esc(r.t || "Untitled request")}</b><small>${K.esc([r.c || "No client in the CRM", r.team, String(r.d || "").replace(/^Received /, ""), r.ad ? "answer by " + r.ad : ""].filter(Boolean).join(" · "))}</small></span><span class="chip sm o01nsrc" data-s-src="incrm">${K.ic("database")}In CRM</span><button class="btn sm" data-s-bgnew="${i}">${K.ic("plus")}Create the need</button></div>`;
-      const body =
-        real && BG.st === "empty"
-          ? `<p class="o01bgl" data-s-bgoff>${K.ic("database")}<span>${copyEmpty}</span></p>`
-          : real && BG.st === "off"
-            ? `<p class="o01bgl" data-s-bgoff>${K.ic("cloud-off")}<span>The CRM copy did not answer.</span><button class="btn xs" data-s-bgtry>${K.ic("rotate-ccw")}Try again</button></p>`
-            : real && (BG.st === "wait" || BG.st === "idle")
-              ? `<p class="o01bgl">${K.ic("loader")}<span>Reading the open requests of the copy</span></p>`
-              : !rows.length
-                ? `<p class="o01bgl">${K.ic(u.q ? "search-x" : "inbox")}<span>${u.q ? "No open request in the CRM matches" : "Every open request of the CRM is a need already"}</span></p>`
-                : `<div class="o01pl">${shown.map(line).join("")}</div>${more > 0 || BG.busy ? `<button class="btn sm o01bgm" data-s-bgmore ${BG.busy ? "disabled" : ""}>${K.ic(BG.busy ? "loader" : "chevrons-down")}Show more<span class="muted num">${shown.length} of ${shown.length + more}</span></button>` : ""}`;
-      return `<section class="card o01bg" data-s-bg><div class="mh"><h3>From CRM</h3>${real && (BG.st === "off" || BG.st === "empty") ? "" : `<span class="cntb" data-s-bgcount>${count}</span>`}</div>${body}</section>`;
+      const wait = real && !rows.length && !u.q ? requestsWait(K, "#view .o01nl", () => bgLoad(K, X, false)) : "";
+      const body = wait
+        ? `<div class="o01bgl">${wait}</div>`
+        : real && BG.st === "off"
+          ? `<p class="o01bgl" data-s-bgoff>${K.ic("cloud-off")}<span>The CRM copy did not answer.</span><button class="btn xs" data-s-bgtry>${K.ic("rotate-ccw")}Try again</button></p>`
+          : real && (BG.st === "wait" || BG.st === "idle")
+            ? `<p class="o01bgl">${K.ic("loader")}<span>Reading the open requests of the copy</span></p>`
+            : !rows.length
+              ? `<p class="o01bgl">${K.ic(u.q ? "search-x" : "inbox")}<span>${u.q ? "No open request in the CRM matches" : heldIds(X).length ? "Every open request of the CRM is a need already" : "No open request in the CRM"}</span></p>`
+              : `<div class="o01pl">${shown.map(line).join("")}</div>${more > 0 || BG.busy ? `<button class="btn sm o01bgm" data-s-bgmore ${BG.busy ? "disabled" : ""}>${K.ic(BG.busy ? "loader" : "chevrons-down")}Show more<span class="muted num">${shown.length} of ${shown.length + more}</span></button>` : ""}`;
+      return `<section class="card o01bg" data-s-bg><div class="mh"><h3>From CRM</h3>${wait || (real && BG.st === "off") ? "" : `<span class="cntb" data-s-bgcount>${count}</span>`}</div>${body}</section>`;
     }
     /* "Create the need" on a line of the copy: the need is made from the copy's one-request read (client, team, place, text); no live CRM call */
     O01NEEDMADE = O01NEEDMADE || new WeakSet();
@@ -4191,11 +4189,14 @@ export function start() {
           )
           .join("");
       if (REAL() && Q.rq.st === "off")
-        return `<p class="o01nt-rqm">${K.ic("cloud-off")}<span>${K.esc(Q.rq.why || "The CRM did not answer.")}</span></p>`;
+        return `<p class="o01nt-rqm">${K.ic("cloud-off")}<span>The CRM copy did not answer.</span></p>`;
       const all = rqRows(X, n);
       Q.rq.shown = all.slice(0, 3);
       if (!all.length)
-        return `<p class="o01nt-rqm">${K.ic("database")}<span>${Q.rq.q ? "No open request matches." : "No open request in the CRM."}</span></p>`;
+        return (
+          (REAL() && !Q.rq.q && requestsWait(K, "#view [data-s-rqbox]", () => loadRequests(K, X, n, true))) ||
+          `<p class="o01nt-rqm">${K.ic("database")}<span>${Q.rq.q ? "No open request matches." : "No open request in the CRM."}</span></p>`
+        );
       return (
         Q.rq.shown
           .map(
@@ -4659,19 +4660,17 @@ export function start() {
       return pop;
     }
     /* the open requests offered by "Use" on an empty need: read from the copy of CRM (the requests that are a need already left out), never from CRM live */
-    function loadRequests(K: App, X: Needs, n: Need) {
-      if (!REAL() || Q.rq.st !== "idle") return;
+    function loadRequests(K: App, X: Needs, n: Need, anew = false) {
+      if (!REAL() || (Q.rq.st !== "idle" && !anew)) return;
       Q.rq.st = "wait";
       const held = heldIds(X),
         body: CopyBody = { open: true, limit: 20 };
       if (held.length) body.exclude = held;
       copyAsk("POST", "/requests", body)
         .then(r => {
-          if (!r || r.available === false || !Array.isArray(r.requests)) {
-            Q.rq.st = "off";
-            Q.rq.why = r && r.empty === true ? copyEmpty : "The CRM copy did not answer.";
-          } else {
-            Q.rq.list = r.requests.map(copyLine);
+          if (!r || (!r.empty && (r.available === false || !Array.isArray(r.requests)))) Q.rq.st = "off";
+          else {
+            Q.rq.list = (r.requests || []).map(copyLine);
             Q.rq.total = Number(r.total) || Q.rq.list.length;
             Q.rq.st = "ok";
           }

@@ -14,6 +14,7 @@ const PUB = path.join(ROOT, "public/app");
 const APP: {
   brand: { name: string; logo: null; colour: string; chart?: string };
   words: { roles: { recruiter: string; lead: string }; stages: string[] };
+  connectors?: { [kind: string]: { label: string; state?: string } };
 } = {
   brand: { name: "Test Agency", logo: null, colour: "#336699" },
   words: {
@@ -99,6 +100,13 @@ test("the chart colour of the boot answer is the charts' colour, apart from the 
   const { w } = render("06", { ...APP, brand: { ...APP.brand, chart: "#2e8b57" } });
   assert.equal(w.document.documentElement.style.getPropertyValue("--chart"), "#2e8b57");
   assert.equal(w.document.documentElement.style.getPropertyValue("--blue"), "#336699");
+});
+
+test("a service is called by its name once it is connected; the sample one that stands in for nothing is not", () => {
+  const named = (state?: string) =>
+    render("06", { ...APP, connectors: { "people-search": { label: "Invented search", state } } }).w.APPSERVICE.search;
+  assert.equal(named("none"), "the people search");
+  for (const state of ["ready", "waiting", undefined]) assert.equal(named(state), "Invented search");
 });
 
 test("with no boot answer and no server, the product's own words: Moonshine, Recruiter, Team lead", () => {

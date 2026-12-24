@@ -168,6 +168,8 @@ import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
 import { field, near, one, oneOf, qsa } from "./dom.ts";
+import { copyAsk, requestsRead, requestsWait } from "./crm-requests.ts";
+import { nothingConnected, notReady } from "./not-connected.ts";
 
 export type NewNeedWeights = { k: string; ic: string; t: string; s: string; list?: { name: string; w: number }[] };
 export let O01NNADDKEY: number | undefined;
@@ -753,7 +755,7 @@ export function start() {
       };
     }
     function readJd(K: App, X: Needs, force?: boolean) {
-      if (S.ai === "busy") return;
+      if (S.ai === "busy" || notReady("ai-steps")) return;
       if (!S.jd.trim()) return K.toast("Paste the job description first");
       S.ai = "busy";
       S.wwH = wwHeight();
@@ -1024,7 +1026,6 @@ export function start() {
       busy: boolean;
       err: string | null;
       done: boolean;
-      empty?: boolean;
     } = { list: [], total: 0, page: 1, q: "", busy: false, err: null, done: false };
     const RC: {
       list: ClientLine[];
@@ -1032,14 +1033,18 @@ export function start() {
       busy: boolean;
       err: string | null;
       done: boolean;
-      empty?: boolean;
     } = { list: [], q: null, busy: false, err: null, done: false };
     const redraw = (K: App) => {
       if (document.querySelector("#view .o01nn")) again(K);
     };
-    /* The requests that are a need already are left out (`exclude`). An empty copy says so in one quiet line. */
-    const NOTEAM = /^no team stated$/i,
-      CPYEMPTY = "The CRM copy is empty. Run the first import from the clients page.";
+    /* The requests that are a need already are left out (`exclude`). */
+    const NOTEAM = /^no team stated$/i;
+    const noReqs = () => XR && !RB.list.length && notReady("crm");
+    /* with no AI nobody has read the job description, so nothing is said to be missing from it */
+    const notInJd = () => (notReady("ai-steps") ? "" : `<span class="o01nn-nonejd">Not in the job description</span>`);
+    const aiLine = (K: App) => nothingConnected(K, "ai-steps", "line");
+    /* no service to run a search on: the line for the people search, in the place of what would run or count it */
+    const searchLine = (K: App) => (notReady("crm") ? nothingConnected(K, "people-search", "line") : "");
     const cday = (v: string | undefined) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? `${+m[3]} ${MN[+m[2] - 1]} ${m[1]}` : "";
@@ -1058,40 +1063,11 @@ export function start() {
         noText: l.hasText === false
       };
     }; /* newneed-fixes N1: the list answer says when CRM holds no job text */
-    async function copyAsk(method: string, route: string, body?: unknown): Promise<CopyReply> {
-      try {
-        const r = await fetch(
-          "/api/v3/copy" + route,
-          method === "GET"
-            ? { method, credentials: "same-origin" }
-            : {
-                method,
-                credentials: "same-origin",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify(body || {})
-              }
-        );
-        let j = null;
-        try {
-          j = await r.json();
-        } catch (e) {
-          j = null;
-        }
-        if (!r.ok)
-          return {
-            available: false,
-            reason: (j && (j.reason || (j.error && j.error.message))) || "The copy did not answer (" + r.status + ")"
-          };
-        return j && typeof j === "object" ? j : { available: false, reason: "The copy gave no answer" };
-      } catch (e) {
-        return { available: false, reason: "The copy could not be reached" };
-      }
-    }
     async function loadReqs(K: App, X: Needs, more?: boolean) {
       if (RB.busy) return;
       RB.busy = true;
       RB.err = null;
-      RB.empty = false;
+      requestsRead();
       const q = RB.q,
         offset = more ? RB.list.length : 0;
       redraw(K);
@@ -1114,9 +1090,8 @@ export function start() {
       RB.done = true;
       if (q !== RB.q) return loadReqs(K, X, false);
       if (!r || r.available === false || !Array.isArray(r.requests)) {
-        RB.err = (r && r.reason) || "The copy did not answer";
-        RB.empty = !!(r && r.empty === true);
-        if (RB.empty) RB.err = null;
+        RB.err = r?.empty ? null : (r && r.reason) || "The copy did not answer";
+        if (r?.empty) RB.list = [];
         return redraw(K);
       }
       const rows = r.requests.map(reqLine);
@@ -1135,7 +1110,6 @@ export function start() {
       if (RC.busy) return;
       RC.busy = true;
       RC.err = null;
-      RC.empty = false;
       const q = S.q.trim();
       RC.q = q;
       redraw(K);
@@ -1144,8 +1118,7 @@ export function start() {
       RC.done = true;
       if (q !== S.q.trim()) return loadClients(K, X);
       if (!r || r.available === false || !Array.isArray(r.clients)) {
-        RC.empty = !!(r && r.empty === true);
-        RC.err = RC.empty ? null : (r && r.reason) || "The copy did not answer";
+        RC.err = r?.empty ? null : (r && r.reason) || "The copy did not answer";
         return redraw(K);
       }
       RC.list = r.clients
@@ -1250,6 +1223,7 @@ export function start() {
         : `<div class="o01nn-bnone" data-nn-bfail>${K.ic(off ? "plug" : "cloud-off")}<span>${t}</span>${off ? "" : btn || ""}</div>`;
     };
     function reqRows(K: App, X: Needs, size: string) {
+      if (noReqs()) return nothingConnected(K, "crm", "line");
       if (RB.err) {
         if (!BWHY.has(RB.err)) {
           BWHY.add(RB.err);
@@ -1257,16 +1231,13 @@ export function start() {
         }
         return `<p class="o01nn-bline" data-nn-bfail>${K.ic("cloud-off")}<span>The CRM copy did not answer.</span><button class="btn xs" data-s-rtry>${K.ic("rotate-ccw")}Try again</button></p>`;
       }
-      if (RB.empty) return bmsg(K, "database", CPYEMPTY);
       if (!RB.done || (RB.busy && !RB.list.length)) return bmsg(K, "loader", "Reading the open requests of the copy");
+      const copied = () => Promise.all([loadReqs(K, X), loadClients(K, X)]);
       if (!RB.list.length)
-        return bmsg(
-          K,
-          "inbox",
-          RB.q
-            ? `No open request in the CRM matches "${K.esc(RB.q)}"`
-            : "No open request in the CRM. Pick a client and paste the job description."
-        );
+        return RB.q
+          ? bmsg(K, "inbox", `No open request in the CRM matches "${K.esc(RB.q)}"`)
+          : requestsWait(K, "#view .o01nn", copied, () => again(K)) ||
+              bmsg(K, "inbox", "No open request in the CRM. Pick a client and paste the job description.");
       const held = new Set(X.needs.map(n => n.boId).filter(Boolean));
       return (
         RB.list
@@ -1691,24 +1662,26 @@ export function start() {
         : { criteria: { fields: f } };
     };
     /* the people search's count of these fields: { n } or { n: null, why } */
-    const psCount = (f: NNFields, place: string = S.place || ""): Promise<{ n: number | null; why?: string }> =>
-      fetch("/api/v3/people-search/count", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ criteria: reqOf(f, null, place).criteria })
-      })
-        .then(r => (r.ok ? r.json() : null))
-        .then(j =>
-          j && Number.isFinite(+j.total) && j.total !== null
-            ? { n: +j.total }
-            : { n: null, why: (j && j.why) || "The people search gave no count" }
-        )
-        .catch(() => ({ n: null, why: "The people search did not answer" }));
+    const psCount = async (f: NNFields, place: string = S.place || ""): Promise<{ n: number | null; why?: string }> =>
+      notReady("people-search")
+        ? { n: null, why: "No people search is connected" }
+        : fetch("/api/v3/people-search/count", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ criteria: reqOf(f, null, place).criteria })
+          })
+            .then(r => (r.ok ? r.json() : null))
+            .then(j =>
+              j && Number.isFinite(+j.total) && j.total !== null
+                ? { n: +j.total }
+                : { n: null, why: (j && j.why) || "The people search gave no count" }
+            )
+            .catch(() => ({ n: null, why: "The people search did not answer" }));
     function liveCounts(K: App, X: Needs) {
       const { f, out } = S.srch ? lcFields(S.srch) : { f: {}, out: [] },
         q = S.srch ? lcWords(S.srch) : "",
-        sig = JSON.stringify([f, q]);
+        sig = JSON.stringify([f, q, notReady("people-search")]);
       LC.out = out;
       if (sig === LC.sig) return;
       LC.sig = sig;
@@ -1735,6 +1708,8 @@ export function start() {
     }
     const cntHtml = (K: App, X: Needs) => {
       const sv = APPSERVICE.search;
+      const line = XR && searchLine(K);
+      if (line) return line;
       if (!XR)
         return `<span class="o01nn-cnt" data-s-counts data-tip="People who match in ${sv}, then in the CRM"><b class="num">${S.srch ? fmt(count()) : "0"}</b><small>in ${sv}</small><i></i><b class="num">${S.srch ? fmt(bcount()) : "0"}</b><small>in the CRM</small></span>`;
       liveCounts(K, X);
@@ -1867,7 +1842,7 @@ export function start() {
         ok = !!(S.client || S.pool) && named,
         last = st === "schedule";
       return `<footer class="o01nn-ft"><button class="btn" data-s-back ${i ? "" : "disabled"}>${K.ic("arrow-left")}Back</button><span class="sp"></span>
-      ${st === "jd" ? `<span class="o01nn-why muted" data-s-why ${named ? "hidden" : ""}>${K.ic("info")}Give the need a title, or pick a CRM request</span>` : ""}${last ? `<span class="o01nn-fn">${K.ic(S.src.has("LinkedIn") ? "search" : "database")}${K.esc(sentence())}</span>` : ""}<button class="btn pri" data-s-next ${ok ? "" : "disabled"}>${last ? `${K.ic("play")}Create the need and run the search` : `Next: ${nx[1].toLowerCase()}${K.ic("arrow-right")}`}</button></footer>`;
+      ${st === "jd" ? `<span class="o01nn-why muted" data-s-why ${named ? "hidden" : ""}>${K.ic("info")}Give the need a title, or pick a CRM request</span>` : ""}${last ? `<span class="o01nn-fn">${K.ic(S.src.has("LinkedIn") ? "search" : "database")}${K.esc(sentence())}</span>` : ""}<button class="btn pri" data-s-next ${ok ? "" : "disabled"}>${last ? (searchLine(K) ? "Create the need" : `${K.ic("play")}Create the need and run the search`) : `Next: ${nx[1].toLowerCase()}${K.ic("arrow-right")}`}</button></footer>`;
     }
 
     /* step 1: the client and its team, or an open request of CRM */
@@ -1927,7 +1902,7 @@ export function start() {
       return `<div class="o01nn-body">
       <div class="o01nn-col">
         <section class="card o01nn-c o01nn-in" style="--i:1"><div class="mh"><h3>Pick a client</h3><span class="cntb">${cs.length}</span><span class="sp"></span><span class="o01nn-sync">${K.ic("database")}From CRM</span><label class="o01in q">${K.ic("search")}<input data-s-cq placeholder="Find a client or a team" value="${K.esc(S.q)}"></label></div>
-          <div class="o01nn-cg">${other}${XR && RC.err ? bfail(K, X, RC.err, `<button class="btn xs" data-s-ctry>${K.ic("rotate-ccw")}Try again</button>`) : XR && RC.empty ? bmsg(K, "database", CPYEMPTY) : XR && (!RC.done || (RC.busy && !RC.list.length)) ? bmsg(K, "loader", "Reading the companies in the CRM") : ""}${list.map(card).join("")}${pool}${list.length || (XR && (RC.err || !RC.done || RC.busy)) ? "" : XR && !q ? `<div class="o01nn-none muted">${K.ic("building-2")}No company in the CRM yet. Type the name of the client.</div>` : `<div class="o01nn-none muted">${K.ic("search-x")}No client named "${K.esc(S.q)}" in the CRM</div>`}${q && !cs.some(c => c.name.toLowerCase() === q) && !X.crm.some(b => b.c.toLowerCase() === q) ? `<button class="btn sm o01nn-cnew" data-s-cnew>${K.ic("plus")}New client "${K.esc(S.q.trim())}"</button>` : ""}</div></section>
+          <div class="o01nn-cg">${other}${XR && RC.err ? bfail(K, X, RC.err, `<button class="btn xs" data-s-ctry>${K.ic("rotate-ccw")}Try again</button>`) : XR && (!RC.done || (RC.busy && !RC.list.length)) ? bmsg(K, "loader", "Reading the companies in the CRM") : ""}${list.map(card).join("")}${pool}${list.length || (XR && (RC.err || !RC.done || RC.busy)) ? "" : XR && !q ? `<div class="o01nn-none muted">${K.ic("building-2")}${notReady("crm") ? "" : "No company in the CRM yet. "}Type the name of the client.</div>` : XR && notReady("crm") ? "" : `<div class="o01nn-none muted">${K.ic("search-x")}No client named "${K.esc(S.q)}" in the CRM</div>`}${q && !cs.some(c => c.name.toLowerCase() === q) && !X.crm.some(b => b.c.toLowerCase() === q) ? `<button class="btn sm o01nn-cnew" data-s-cnew>${K.ic("plus")}New client "${K.esc(S.q.trim())}"</button>` : ""}</div></section>
         ${
           S.pool
             ? `<section class="card o01nn-c o01nn-in o01nn-pl" style="--i:2"><span class="tile t-soft">${K.ic("users")}</span><span class="t"><b>A need with no client</b><small>The people found join the pool of consultants. No weights to take over: set them in Calibration.</small></span></section>`
@@ -1943,9 +1918,9 @@ export function start() {
         }
       </div>
       <aside class="o01nn-col">
-        <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>Open requests in the CRM</h3><span class="cntb">${XR ? Math.max(0, RB.total - (RB.list.length - RB.list.filter(b => !new Set(X.needs.map(n => n.boId).filter(Boolean)).has(b.id)).length)) : X.crm.filter(b => !b.on).length}</span></div>${XR ? `<label class="o01in o01nn-rqs">${K.ic("search")}<input data-s-rq placeholder="Find a request by its title" value="${K.esc(RB.q)}"></label>` : ""}
+        <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>Open requests in the CRM</h3>${noReqs() ? "" : `<span class="cntb">${XR ? Math.max(0, RB.total - (RB.list.length - RB.list.filter(b => !new Set(X.needs.map(n => n.boId).filter(Boolean)).has(b.id)).length)) : X.crm.filter(b => !b.on).length}</span>`}</div>${XR && !noReqs() ? `<label class="o01in o01nn-rqs">${K.ic("search")}<input data-s-rq placeholder="Find a request by its title" value="${K.esc(RB.q)}"></label>` : ""}
           <div class="o01nn-rl">${reqs}</div>
-          ${XR ? reqNote(K) : ""}<div class="o01nn-rf ${curReq(X) ? "on" : ""}">${K.ic(curReq(X) ? "check-check" : "corner-down-right")}${curReq(X) ? `<span>${XR ? "Client, title, place and text" : "Client, team and text"} taken from <b>${K.esc(curReq(X)?.t)}</b></span><button class="btn xs" data-s-noreq>Clear</button>` : `<span>${XR ? "A request fills the client, the title, the place and the text" : "A request fills the client, the team and the text"}</span>`}</div></section>
+          ${XR ? reqNote(K) : ""}${noReqs() ? "" : `<div class="o01nn-rf ${curReq(X) ? "on" : ""}">${K.ic(curReq(X) ? "check-check" : "corner-down-right")}${curReq(X) ? `<span>${XR ? "Client, title, place and text" : "Client, team and text"} taken from <b>${K.esc(curReq(X)?.t)}</b></span><button class="btn xs" data-s-noreq>Clear</button>` : `<span>${XR ? "A request fills the client, the title, the place and the text" : "A request fills the client, the team and the text"}</span>`}</div>`}</section>
         <section class="card o01nn-c o01nn-in o01nn-mini" style="--i:3"><div class="o01lab">${K.ic("history")}Last needs of ${K.esc(S.pool ? "the pool" : S.client || "this client")}</div>
           ${
             (c ? c.needs.filter(X.needOpen).concat(c.needs.filter(n => !X.needOpen(n))) : [])
@@ -1964,7 +1939,7 @@ export function start() {
       /* newneed-fixes N3: real mode never offers the sample chips; with no text there is nothing to read, and the button says why it is off */
       if (XR && !S.jd.trim())
         return `<div class="mh"><h3>Found in the text</h3></div><div class="o01nn-fe" data-s-fempty><b>Nothing to read yet</b><small>Paste or upload the job description: ${K.esc(APPBRAND.name)} marks here what it finds in it.</small></div>
-      <div class="o01nn-rd2"><button class="btn sm" data-s-read disabled data-tip="Paste or upload the job description first: there is no text to read">${K.ic("sparkles")}Read the text</button></div>`;
+      <div class="o01nn-rd2">${aiLine(K) || `<button class="btn sm" data-s-read disabled data-tip="Paste or upload the job description first: there is no text to read">${K.ic("sparkles")}Read the text</button>`}</div>`;
       /* found or missing only, never a value read from the text; a reading of the AI route decides the fields it covers */
       const f = found(X, S.jd).map(d =>
           S.fpres && d.id in S.fpres ? { ...d, vals: S.fpres[d.id] ? (d.vals.length ? d.vals : ["found"]) : [] } : d
@@ -1979,7 +1954,7 @@ export function start() {
             : "";
       return `<div class="mh"><h3>Found in the text</h3><span class="cntb">${f.filter(d => d.vals.length).length} of ${f.length}</span></div>
       <div class="o01nn-loc" data-tip="A small decision model on this computer finds the fields at each key press. No language model is called.">${K.ic("cpu")}Read on this computer as you type</div>
-      <div class="o01nn-rd2"><button class="btn sm" data-s-read ${S.ai === "busy" || !S.jd.trim() ? "disabled" : ""}>${K.ic(S.ai === "busy" ? "loader" : "sparkles")}${S.ai === "busy" ? "Reading the text" : "Read the text"}</button>${S.ai === "fail" ? `<span class="o01nn-ain">${K.ic("cloud-off")}AI unavailable. Review the text in Criteria.</span>` : S.ai === "ok" ? `<span class="o01nn-ain ok">${K.ic("check-check")}${S.aiSample ? "Review the text in Criteria" : "Job description read"}</span>` : ""}</div>${S.ai === "ok" && S.aiSample ? sline() : ""}
+      <div class="o01nn-rd2">${aiLine(K) || `<button class="btn sm" data-s-read ${S.ai === "busy" || !S.jd.trim() ? "disabled" : ""}>${K.ic(S.ai === "busy" ? "loader" : "sparkles")}${S.ai === "busy" ? "Reading the text" : "Read the text"}</button>${S.ai === "fail" ? `<span class="o01nn-ain">${K.ic("cloud-off")}AI unavailable. Review the text in Criteria.</span>` : S.ai === "ok" ? `<span class="o01nn-ain ok">${K.ic("check-check")}${S.aiSample ? "Review the text in Criteria" : "Job description read"}</span>` : ""}`}</div>${S.ai === "ok" && S.aiSample ? sline() : ""}
       ${miss.length ? `<div class="o01nn-nf">${K.ic("circle-dashed")}<span>Not found: ${miss.map(d => `<b>${d.l}</b>`).join(", ")}</span></div>` : ""}
       <div class="o01nn-fl">${f
         .filter(d => d.vals.length)
@@ -2187,7 +2162,7 @@ export function start() {
       const from = [...new Set([...req, ...opt].map(i => String(s.keywords[i].from || "").trim()).filter(Boolean))]
         .map(t => `<small class="o01nn-q">“${E(t)}”</small>`)
         .join("");
-      return `<div class="o01nn-kb" data-kblock>${req.length ? req.map((i, n) => row(i, false, n)).join("") + from : `<span class="o01nn-nonejd">Not in the job description</span>`}<div class="o01nn-kfoot">${newg}</div>${nar}</div>`;
+      return `<div class="o01nn-kb" data-kblock>${req.length ? req.map((i, n) => row(i, false, n)).join("") + from : notInJd()}<div class="o01nn-kfoot">${newg}</div>${nar}</div>`;
     }
     const sNorm = (o: RawSearch) => {
       const a = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v.filter(x => x != null && x !== "") : []);
@@ -2333,7 +2308,7 @@ export function start() {
     function yrLine(K: App, y: NewNeedSearch["years"]) {
       const E = K.esc,
         an = S.yanim ? " o01nn-fi" : "",
-        note = `<small class="o01nn-ynote">${y && y.from ? `“${E(y.from)}”` : y ? "Set by you" : "Not in the job description"}</small>`;
+        note = `<small class="o01nn-ynote">${y && y.from ? `“${E(y.from)}”` : y ? "Set by you" : notInJd() && "Not in the job description"}</small>`;
       const box = (k: string, v: number | string, l: string) =>
         `<span class="o01nn-ys"><button data-s-yr="${k}|-1" aria-label="Fewer years ${l}">−</button><input class="num" type="number" min="0" max="${YMAX}" step="1" data-s-y${k} value="${v}"${y ? "" : ` placeholder="any"`} aria-label="Years of experience ${l}"><button data-s-yr="${k}|1" aria-label="More years ${l}">+</button></span>`;
       /* no range: the same two controls, empty; a number typed or a step of either starts the range; "Add a range" starts it at 5 to 15 */
@@ -2382,8 +2357,7 @@ export function start() {
         `<span class="chip sm${an}">${E(t)}${extra}<button data-s-xdel="${k}|${j}" data-tip="Remove">${K.ic("x")}</button></span>`;
       const add = (k: string, ph: string) =>
         `<label class="o01nn-ai o01nn-ai2">${K.ic("plus")}<input data-s-xadd="${k}"${k === "location" ? ' data-o01pk autocomplete="off"' : ""} placeholder="${ph}"></label>`; /* place-pick L2: Location offers the places of the people search */
-      const none = (k: string, ph: string) =>
-        `<span class="o01nn-nonejd">Not in the job description</span>${add(k, ph)}`;
+      const none = (k: string, ph: string) => `${notInJd()}${add(k, ph)}`;
       const rules = X.real ? teamRules() : (X.groups.find(g => g.id === "rules") || { exc: [] }).exc;
       const ww =
         !!O01WW &&
@@ -2400,13 +2374,17 @@ export function start() {
         ],
         WS = ["similar", "users", "A similar profile or CV", "The search grows round after round"],
         WB = ["boolean", "braces", "A Boolean", "Your expression, searched as written"];
-      const ntc = XR && S.reqNoText && !!S.reqObj && !txt; /* newneed-fixes N4 */
+      const ai = aiLine(K); /* what an AI would write or read is not offered while there is none */
+      const ntc = !ai && XR && S.reqNoText && !!S.reqObj && !txt; /* newneed-fixes N4 */
       if (!s)
         return card(
           "empty",
           `<div class="o01nn-stop"><span class="o01nn-by">${K.ic(ntc ? "file-question" : "sparkles")}<span>${ntc ? "The CRM holds no job description for this request. Start the search from its title, or describe the person." : "A need with no job description has <b>no search yet</b>. Start it one of these ways."}</span></span></div>
-      <div class="o01box o01nn-sbox"><div class="o01q"><textarea data-s-sq rows="2" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.sq || "")}</textarea></div>
-        <div class="o01bx"><label class="btn sm" data-s-sbriefl>${K.ic("paperclip")}${S.sbrief ? E(S.sbrief.name) : "Attach a client brief"}<input type="file" data-s-sbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">${K.esc(APPBRAND.name)} writes the search from your words${S.sbrief && S.sbrief.text ? " and the brief" : ""}</span><span class="sp"></span><button class="btn pri" data-s-sgo ${S.ai === "busy" ? "disabled" : ""}>${K.ic("sparkles")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " writes the search" : "Write the search"}</button></div></div>
+      ${
+        ai ||
+        `<div class="o01box o01nn-sbox"><div class="o01q"><textarea data-s-sq rows="2" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.sq || "")}</textarea></div>
+        <div class="o01bx"><label class="btn sm" data-s-sbriefl>${K.ic("paperclip")}${S.sbrief ? E(S.sbrief.name) : "Attach a client brief"}<input type="file" data-s-sbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">${K.esc(APPBRAND.name)} writes the search from your words${S.sbrief && S.sbrief.text ? " and the brief" : ""}</span><span class="sp"></span><button class="btn pri" data-s-sgo ${S.ai === "busy" ? "disabled" : ""}>${K.ic("sparkles")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " writes the search" : "Write the search"}</button></div></div>`
+      }
       <div class="o01nn-or2"><span>Or start from</span></div><div class="o01nn-ways">${[WS, WB, ["hand", "sliders-horizontal", "Filters by hand", `Every ${APPSERVICE.searchName} filter, one by one`]].map(wayA).join("")}</div>`
         );
       const vals = (k: "location" | "pastCompanies" | "currentCompanies" | "schools" | "fieldsOfStudy", ph: string) =>
@@ -2459,11 +2437,11 @@ export function start() {
               `<button role="tab" aria-selected="${S.sv === v}" class="${S.sv === v ? "on" : ""}" data-s-sv="${v}">${K.ic(i)}${l}</button>`
           )
           .join("")}</div></div>`;
-      const tail = `${rulesRow}${twLine}<div class="o01nn-or2"><span>Or start over from</span></div><div class="o01nn-ways">${[WP, WS, WB].map(wayA).join("")}</div>`;
+      const tail = `${rulesRow}${ai ? "" : twLine}<div class="o01nn-or2"><span>Or start over from</span></div><div class="o01nn-ways">${(ai ? [WS, WB] : [WP, WS, WB]).map(wayA).join("")}</div>`;
       if (S.sv === "bool")
         return card(
           "bool",
-          `${top("Written by " + K.esc(APPBRAND.name) + " from <b>the job description</b> · the same search, as a Boolean you can edit")}${S.reading ? `<div class="o01nn-gline" data-s-gline><i class="o01nn-spin"></i><span>${K.esc(APPBRAND.name)} reads the job description…</span></div>` : ""}
+          `${top(ai ? "The search of this job description, as a Boolean you can edit" : "Written by " + K.esc(APPBRAND.name) + " from <b>the job description</b> · the same search, as a Boolean you can edit")}${ai ? `<div class="o01nn-gline" data-s-gline>${ai}</div>` : S.reading ? `<div class="o01nn-gline" data-s-gline><i class="o01nn-spin"></i><span>${K.esc(APPBRAND.name)} reads the job description…</span></div>` : ""}
       <textarea class="o01nn-bool" data-s-bool2 spellcheck="false" rows="3">${E(S.boolTxt != null ? S.boolTxt : boolOf(s))}</textarea>
       <div class="o01nn-xp"><span class="muted">${K.ic("check")}${APPSERVICE.searchHead} filters kept beside the Boolean:</span>${s.location.map(x => `<span class="chip sm">${K.ic("map-pin")}${E(x.value)}</span>`).join("")}${s.languages.length ? `<span class="chip sm">${K.ic("languages")}${E(s.languages.map(x => x.value).join(", "))}</span>` : ""}${filled}</div>${tail}`
         );
@@ -2475,6 +2453,7 @@ export function start() {
       const jtx = String(S.jd || "").trim(),
         chg = !!jtx && S.srchFor != null && String(S.srchFor).trim() !== jtx,
         autoOk = !S.ac.length || (!S.dtouch && S.ac.every(c => c.drafted));
+      if (ai) S.autoRead = S.jd; /* an AI connected over this step reads the text when it is asked to, not by itself */
       if (
         (X.real === true || AUTOREAD) &&
         S.ai !== "busy" &&
@@ -2485,12 +2464,12 @@ export function start() {
         setTimeout(() => readJd(K, X), 0);
       }
       const gline =
-        !S.srch || S.snull || S.reading
-          ? `<div class="o01nn-gline" data-s-gline>${S.ai === "busy" ? `<i class="o01nn-spin"></i><span>${K.esc(APPBRAND.name)} reads the job description…</span>` : `${K.ic("info")}<span>${S.snull ? K.esc(APPBRAND.name) + " could not write the search from this text. Add filters by hand, or read the text again." : K.esc(APPBRAND.name) + " has not read this job description yet. Add filters by hand, or read the text."}</span><button class="btn sm" data-s-reread>${K.ic("rotate-ccw")}${S.snull ? "Read again" : "Read the text"}</button>`}</div>`
+        ai || !S.srch || S.snull || S.reading
+          ? `<div class="o01nn-gline" data-s-gline>${ai || (S.ai === "busy" ? `<i class="o01nn-spin"></i><span>${K.esc(APPBRAND.name)} reads the job description…</span>` : `${K.ic("info")}<span>${S.snull ? K.esc(APPBRAND.name) + " could not write the search from this text. Add filters by hand, or read the text again." : K.esc(APPBRAND.name) + " has not read this job description yet. Add filters by hand, or read the text."}</span><button class="btn sm" data-s-reread>${K.ic("rotate-ccw")}${S.snull ? "Read again" : "Read the text"}</button>`)}</div>`
           : "";
       return card(
         "manual",
-        `${top(S.srch && !S.snull ? `Written by ${K.esc(APPBRAND.name)} from <b>the job description</b>${S.req != null && !S.pool && S.tab === "crm" ? " · here it comes from the CRM" : ""}` : "The search of this job description")}${gline}
+        `${top(S.srch && !S.snull && !ai ? `Written by ${K.esc(APPBRAND.name)} from <b>the job description</b>${S.req != null && !S.pool && S.tab === "crm" ? " · here it comes from the CRM" : ""}` : "The search of this job description")}${gline}
       <div class="o01nn-srl o01nn-full">${row("map-pin", "Location", vals("location", "Add a place"), "location")}${row("languages", "Languages", lang, "languages")}${row("key-round", "Keywords", kwRow, "keywords")}${S.smore ? SMORE.map(([k, i, l, ph]) => row(i, l, vals(k, ph), k)).join("") + row("clock", "Years of experience", rng, "years") : ""}</div>${notes}
       ${
         S.smore
@@ -3397,7 +3376,8 @@ export function start() {
       const set = (S.sc || []).filter(g => g.inc.length || g.exc.length || g.id === S.open),
         musts = S.ac.filter(c => c.must),
         sc = S.ac.filter(c => !c.must),
-        src = wsrc(X);
+        src = wsrc(X),
+        ai = aiLine(K);
       const grow = (
         g: NewNeedSearchGroup
       ) => `<div class="o01nn-sr ${S.open === g.id ? "on" : ""}"><span class="l">${K.ic(g.ic)}${K.esc(g.l)}</span><div class="v">${g.inc.map(v => `<span class="chip sm">${K.esc(v)}<button data-s-sdel="${g.id}|inc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}${g.exc.map(v => `<span class="chip sm x">${K.ic("ban")}${K.esc(v)}<button data-s-sdel="${g.id}|exc|${K.esc(v)}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}
@@ -3458,11 +3438,11 @@ export function start() {
           }</section>`
         }
         <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>Assessment criteria</h3><span class="cntb">${S.ac.length}</span>${S.ac.length ? `<span class="o01cc-n" data-o01cc-count>${musts.length} must-have, ${sc.length} scored</span>` : ""}<span class="sp"></span><span class="o01nn-sync">${K.ic(S.drafted ? "sparkles" : "pen-line")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " reads the text" : S.drafted ? ("Drafted by " + K.esc(APPBRAND.name) + " from the text") : S.ac.length ? "Added by you" : "No criterion drafted yet"}</span>
-          <button class="btn sm pri" data-s-addwin data-tip="Add criteria  N">${K.ic("plus")}Add criteria<kbd class="o01nn-kbd">N</kbd></button><button class="btn sm" data-s-read ${S.ai === "busy" || !S.jd.trim() ? "disabled" : ""}>${K.ic("sparkles")}Draft from the job text</button></div>${S.aiSample && S.ai === "ok" ? sline() : ""}
+          <button class="btn sm pri" data-s-addwin data-tip="Add criteria  N">${K.ic("plus")}Add criteria<kbd class="o01nn-kbd">N</kbd></button>${ai ? "" : `<button class="btn sm" data-s-read ${S.ai === "busy" || !S.jd.trim() ? "disabled" : ""}>${K.ic("sparkles")}Draft from the job text</button>`}</div>${S.aiSample && S.ai === "ok" ? sline() : ""}
           ${S.undo ? `<p class="o01nn-none muted" data-s-undoline>${K.ic("trash-2")}Removed ${K.esc(S.undo.c.name)}.<button class="btn xs" data-s-undo>Undo  Z</button></p>` : ""}
           ${S.wline ? `<p class="o01nn-none muted" data-s-wline>${K.ic("scale")}${K.esc(S.wline)}</p>` : ""}
-          ${S.ac.length ? "" : `<p class="o01nn-none muted" data-s-nocrit>${K.ic(S.ai === "busy" ? "loader" : "list-plus")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " reads the text of the request" : S.ai === "fail" ? ("No criterion drafted yet: " + K.esc(APPBRAND.name) + " could not read the text now. Add criteria, or draft them again from the job text.") : (K.esc(APPBRAND.name) + " scores every person on these. Must-haves are a yes or a no; scored criteria count with a weight. Add criteria, or draft them from the job text.")}${S.ai !== "busy" ? `<span class="o01nn-emb"><button class="btn pri" data-s-addwin>${K.ic("plus")}Add criteria</button>${S.jd.trim() ? `<button class="btn" data-s-read>${K.ic("sparkles")}Draft from the job text</button>` : ""}</span>` : ""}</p>`}
-          ${staleTxt(X) ? `<p class="o01nn-none muted" data-s-txchg>${K.ic("file-diff")}The job text changed since ${K.esc(APPBRAND.name)} drafted these criteria.<button class="btn xs" data-s-redraft>${K.ic("sparkles")}Draft again from the text</button></p>` : ""}
+          ${S.ac.length ? "" : `<p class="o01nn-none muted" data-s-nocrit>${K.ic(S.ai === "busy" ? "loader" : "list-plus")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " reads the text of the request" : ai ? "Must-haves are a yes or a no; scored criteria count with a weight." : S.ai === "fail" ? "No criterion drafted yet: " + K.esc(APPBRAND.name) + " could not read the text now. Add criteria, or draft them again from the job text." : K.esc(APPBRAND.name) + " scores every person on these. Must-haves are a yes or a no; scored criteria count with a weight. Add criteria, or draft them from the job text."}${S.ai !== "busy" ? `<span class="o01nn-emb"><button class="btn pri" data-s-addwin>${K.ic("plus")}Add criteria</button>${S.jd.trim() && !ai ? `<button class="btn" data-s-read>${K.ic("sparkles")}Draft from the job text</button>` : ""}</span>` : ""}</p>`}
+          ${staleTxt(X) && !ai ? `<p class="o01nn-none muted" data-s-txchg>${K.ic("file-diff")}The job text changed since ${K.esc(APPBRAND.name)} drafted these criteria.<button class="btn xs" data-s-redraft>${K.ic("sparkles")}Draft again from the text</button></p>` : ""}
           <div class="o01nn-al"><div class="o01nn-ah"><span>Must-have, yes or no</span><span class="chip sm">${K.ic("shield")}A person who fails one is ranked below everyone who passes.</span></div>${musts.map(mrow).join("")}
             <div class="o01nn-ah"><span>Scored, with a weight</span><span class="sp"></span><b class="num ${wsum() === 100 ? "" : "bad"}" data-s-wsum>${wsum()}%</b></div>${sc.map(srow).join("")}</div>
           <p class="o01nn-lgd" data-s-legend>${K.ic("info")}<span>The AI reads each person against these words and quotes the line of the profile it relies on. You set the weight; a new scored criterion comes in at 15 and the others shrink so the sum stays 100.</span></p></section>
@@ -4052,7 +4032,7 @@ export function start() {
     function firstRun(K: App, X: Needs, n: Need) {
       const at = S.madeAt,
         s = at != null ? X.searches[at] : null;
-      if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
+      if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn") || notReady("people-search")) return;
       /* the places and languages go as values of the people search's own lists, as the count sends them (lcFields) */
       const f = S.srch ? lcFields(S.srch).f : {},
         body = reqOf(f, at, S.place || "");
@@ -4230,7 +4210,7 @@ export function start() {
       const n = X.open,
         top = needTop(X);
       if (!top.length) return "";
-      return `<div class="o01lab">Found so far, best score first</div>
+      return `<div class="o01lab">Found so far, best score first</div>${X.scoreLine(top)}
       <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}" data-s-top="${K.idx(p)}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short || p.name || "")}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic("search")}</span>${X.ringOf(p, 30, n)}</div>`).join("")}</div>`;
     }
 
@@ -4283,13 +4263,13 @@ export function start() {
             S.frun
               ? `<section class="card o01nn-c o01nn-in" style="--i:2" data-s-frun><div class="mh"><h3>First search</h3>${S.frun.busy ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Starting</span>` : S.frun.err && !S.frun.source ? `<span class="pill t-mute">${K.ic("cloud-off")}Not run</span>` : `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>`}<span class="sp"></span><span class="muted">Started today ${hm(new Date())}</span></div>
             ${S.frun.busy ? bmsg(K, "loader", `The first search starts on ${K.esc(onSearch(""))}`) : S.frun.err && !S.frun.source ? bmsg(K, "cloud-off", `${K.esc(S.frun.err)}. Open the need and run its search from Searches.`) : bmsg(K, "search", `The first search runs on ${K.esc(onSearch(S.frun.source))}: <b class="num">${S.frun.found}</b> found so far. They show under People on the need.`)}${S.src.has("CRM") ? bmsg(K, "database", LC.crm == null ? "The CRM is read from its copy in " + K.esc(APPBRAND.name) + ": it gave no count for this search." : `The CRM is read from its copy in ${K.esc(APPBRAND.name)}: <b class="num">${LC.crm}</b> found in the CRM.`) : ""}${firstFive(K, X)}</section>`
-              : `<section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(srcWord).join(" and ")}</span></div>
+              : `<section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? searchLine(K) || `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}${!top.length && searchLine(K) ? "" : `<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(srcWord).join(" and ")}</span>`}</div>
             ${
               !top.length
                 ? bmsg(
                     K,
                     "search",
-                    S.first === "now"
+                    S.first === "now" && !searchLine(K)
                       ? "The search has not run on this need yet. Press Run the search now: its people show here, and under People on the need, as they are found."
                       : "The search has not run on this need yet. Its people show here, and under People on the need, once it runs."
                   )

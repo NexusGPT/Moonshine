@@ -22,7 +22,8 @@ function page({
   lists,
   wizard = false,
   asked = [],
-  picker = false
+  picker = false,
+  off = []
 }: {
   defaultPlace?: unknown;
   needs?: object[];
@@ -31,6 +32,8 @@ function page({
   wizard?: boolean;
   asked?: unknown[];
   picker?: boolean;
+  /** the parts that are not connected */
+  off?: string[];
 } = {}): { [global: string]: ReturnType<typeof JSON.parse> } {
   const X = { needs, searches, groups: [] };
   const win = {
@@ -38,6 +41,7 @@ function page({
     O01: () => X,
     APP: { P: [] },
     O01SRC: { groups: () => [] },
+    notReady: (kind: string) => off.includes(kind),
     ...(lists ? { O01LISTS: lists } : {})
   };
   const ctx = vm.createContext({
@@ -292,6 +296,13 @@ test("a new need's count and its first run ask the same request, the default pla
     assert.deepEqual(asked[0].criteria, run.criteria, `the count asks what the run asks (${want})`);
     assert.deepEqual([run.criteria.locations, run.criteria.fields.loc.inc], [[want], [want]]);
   }
+});
+
+test("with no people search connected a new need asks for no count, and says why there is none", async () => {
+  const asked: unknown[] = [],
+    w = page({ wizard: true, asked, off: ["people-search"] });
+  const { n, why } = await w.O01NNASK.count({ titles: { inc: ["Planner"] } }, "Ghent");
+  assert.deepEqual([n, why, asked.length], [null, "No people search is connected", 0]);
 });
 
 test("one page's answer keeps its checks' lines, a page with nobody too, and says why it holds nobody", () => {
