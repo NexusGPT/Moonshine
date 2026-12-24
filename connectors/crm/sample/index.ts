@@ -130,7 +130,7 @@ export function createSample({
   const today = () => now().toISOString().slice(0, 10);
 
   return {
-    label: "Sample CRM",
+    label: "Sample clients",
     sample: true,
     connect: {
       async test() {

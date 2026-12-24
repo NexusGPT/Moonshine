@@ -18,17 +18,9 @@ What a switch never holds back: pausing or stopping a campaign, taking a person 
 
 ## Your own setup: `messaging: unipile`
 
-1. In `moonshine.settings.yaml`: `messaging: unipile`.
-2. In the server's environment:
-
-   | Variable | What it is |
-   |---|---|
-   | `APP_UNIPILE_DSN` | the address of your account at the service |
-   | `APP_UNIPILE_API_KEY` | its key; or type it on the Connections screen, or put it alone in the file `APP_UNIPILE_KEY_FILE` names (default `~/.app-secrets/unipile.key`). A key typed on Connections wins. |
-   | `APP_UNIPILE_NOTIFY_SECRET` | any long random text: it signs the addresses the service calls back when a member signs in and when an account's state changes |
-   | `APP_PUBLIC_URL` | the app's public address, for example `https://moonshine.example.com`. The sign-in reports back to it. Unset, the request's own address is used, and a sign-in started from this machine or a private network is refused, since the service could never call back. |
-
-3. Each member opens Connections and connects their own LinkedIn (and mailbox) on the service's sign-in page. The app tests each account right after its sign-in, then every hour. A step goes only from its owner's own account, never a colleague's.
+1. An administrator opens Connections, picks Unipile under Network messages, and types the account's address and access token. They can be set on the server instead: `APP_UNIPILE_DSN` and `APP_UNIPILE_API_KEY` (or the key alone in the file `APP_UNIPILE_KEY_FILE` names). What is typed on Connections wins.
+2. Set `APP_PUBLIC_URL` to the app's public address, for example `https://moonshine.example.com`: the service reports each member's sign-in to it. Unset, the request's own address is used, and a sign-in started from this machine or a private network is refused, since the service could never call back. With the address and token set on the server, set `APP_UNIPILE_NOTIFY_SECRET` too: any long random text, which signs that address.
+3. Each member opens Connections and connects their own LinkedIn (and mailbox) on the service's sign-in page. The card for it shows once messaging is connected, and the administrator is offered the sign-in right then. The app tests each account right after its sign-in, then every hour. A step goes only from its owner's own account, never a colleague's.
 4. Set `APP_LIVE_SENDS=on`.
 
 At each tick of the timer (every `timer.every_minutes` of the settings file, 5 by default), the sequences job sends the steps that are due, in the sending hours of the settings file (`sending_hours`; 09:00 to 17:00 Brussels time by default; weekdays only while that rule of the sequence is on), at most one step a person a tick. A later step goes from the same account as the steps before it. A step is held, with its reason on the Sequences screen, when the rule "Ask me before each send" is on, when a rule of contact refuses the person (do not contact in the CRM, a rule of contact, said no, contacted too recently), when the team's daily limit for the channel is reached, or while an invitation waits to be accepted. Before each later step the job asks the account whether the person wrote back; one who did is stopped.
@@ -37,15 +29,10 @@ What your own setup does not do yet: replies do not land in the Inbox, and the I
 
 ## The managed option: `messaging: prism`
 
-1. One key serves the people search and messaging. Type it once on the people search's `prism` card of the Connections screen: messaging reads it too (a key typed on the messaging card serves messaging only). Or set `APP_PRISM_API_KEY`, or put it alone in the file `APP_PRISM_KEY_FILE` names (default `~/.app-secrets/prism.key`).
+1. One key serves the people search and messaging. Type it once in the Prism window of People search on Connections: messaging reads it too (a key typed under Network messages serves messaging only). Or set `APP_PRISM_API_KEY`, or put it alone in the file `APP_PRISM_KEY_FILE` names (default `~/.app-secrets/prism.key`).
 2. In `moonshine.settings.yaml`: `messaging: prism`, and `people-search: prism` for the search.
-3. Each member opens Connections and connects their own LinkedIn on the service's own sign-in page. No public address is needed: nothing calls the app back. A sign-in finished while the server restarted is still applied.
-4. Two switches, each on its own:
-
-   | Variable | What it lets go |
-   |---|---|
-   | `APP_PRISM_LIVE=1` | the paid people search: searches, a profile read again, and "Get contact details" on the Searches screen (paid once a person, then kept) |
-   | `APP_LIVE_SENDS=on` | messages: a campaign starts, takes people and resumes; the Inbox's Send answers for real |
+3. Each member opens Connections and connects their own LinkedIn on the service's own sign-in page. The card for it shows once messaging is connected, and the administrator is offered the sign-in right then. No public address is needed: nothing calls the app back. A sign-in finished while the server restarted is still applied.
+4. Set `APP_LIVE_SENDS=on` for messages to leave: a campaign starts, takes people and resumes; the Inbox's Send answers for real. The people search needs no switch: a key is enough.
 
 At each tick of the timer:
 

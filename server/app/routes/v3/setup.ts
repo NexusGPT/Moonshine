@@ -26,6 +26,10 @@ const usable = (ctx: RouterCtx) => {
   if (!ctx.db || ctx.db.configured === false) ctx.fail("unavailable", "this server has no database");
 };
 
+/** Done: a real service, connected. */
+export const stepDone = (connector: { sample?: boolean }, card: { state: string } | undefined) =>
+  connector.sample !== true && card?.state === "connected";
+
 export const routes = [
   {
     method: "GET",
@@ -37,7 +41,10 @@ export const routes = [
       const connectors = await currentConnectors(loadSettings());
       const cards = await readCards({ db: ctx.db, connectors });
       const real = (kind: string) =>
-        connectors[kind].connector.sample !== true && cards.find(c => c.kind === kind)?.state === "connected";
+        stepDone(
+          connectors[kind].connector,
+          cards.find(c => c.kind === kind)
+        );
       const { rows } = await ctx.db.query(
         "select key, coalesce(value->'d', value) as doc from app_state where key = any($1::text[])",
         [["x.needs", "data"]]

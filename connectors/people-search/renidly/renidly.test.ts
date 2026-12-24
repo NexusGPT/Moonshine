@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.ts";
+import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { toPerson } from "./lib/connector/person.ts";
 
@@ -23,8 +23,8 @@ import { toPerson } from "./lib/connector/person.ts";
 const KEY = ["invented", "renidly", "test", "k3y", "9041"].join("-");
 const S = await startStandIn();
 after(() => S.stop());
-/* the paid switch on (the stand-in is free) and a key file that does not exist, so the key comes from the setting only */
-const ON = { [LIVE_VAR]: "1", [KEY_FILE_VAR]: new URL("./no-such-renidly-key-file", import.meta.url).pathname };
+/* a key file that does not exist, so the key comes from the setting only */
+const ON = { [KEY_FILE_VAR]: new URL("./no-such-renidly-key-file", import.meta.url).pathname };
 const live = (extra = {}) => create({ settings: {}, env: { [KEY_VAR]: KEY, [BASE_VAR]: S.base, ...ON, ...extra } });
 
 test("the kind's contract tests pass on the recorded replies, private-part and connect-window included", async () => {

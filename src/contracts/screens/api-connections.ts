@@ -87,6 +87,8 @@ export const connectSigninPayloadSchema = z
     stoppedAt: isoTimeSchema.nullable(),
     stopReason: z.string().nullable(),
     unipile: unipileConfigSchema,
+    /** A sign-in can start: the messaging service in use signs members in. */
+    ready: z.boolean(),
     sample: z.boolean()
   })
   .strict();

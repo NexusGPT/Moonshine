@@ -4,7 +4,7 @@ import type { Ctx } from "../../router.ts";
 import type { ActionNameKey } from "../../../../src/contracts/index.ts";
 import { ACTIONS, actionResultSchema, parseActionInput } from "../../../../src/contracts/index.ts";
 import { requestSignIn, testConnection } from "../../usecases/connections/index.ts";
-import { deps, ports } from "./_deps.ts";
+import { deps, envOf, ports } from "./_deps.ts";
 import { requireMember, actionFailed, isoNow, originOf } from "./_http.ts";
 
 function inputOf<T>(ctx: Ctx, action: string, parsed: import("zod").ZodSafeParseResult<T>): T | null {
@@ -46,7 +46,7 @@ export const routes = [
             product: input.product,
             origin: originOf(ctx, deps.env),
             now: deps.now(),
-            env: deps.env
+            env: await envOf(ctx.db)
           },
           ports()
         );
@@ -85,7 +85,7 @@ export const routes = [
       try {
         const r = await testConnection(
           ctx.db,
-          { memberId: me.member.id, connectionId: input.connectionId, now: deps.now(), env: deps.env },
+          { memberId: me.member.id, connectionId: input.connectionId, now: deps.now(), env: await envOf(ctx.db) },
           ports()
         );
         return done(action, [

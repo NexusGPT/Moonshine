@@ -30,3 +30,11 @@ test("a connector that reaches an outside account has one of a person's own", as
   const c = await card("people-search", "pdl");
   assert.equal(c.noAccount, false);
 });
+
+test("a card says whether its data is invented, and carries the logo of its service", async () => {
+  assert.equal((await card("crm", "sample")).sample, true);
+  const real = await card("crm", "hubspot");
+  assert.equal(real.sample, false);
+  assert.match(real.logo?.paths?.[0][1] ?? "", /^M/);
+  assert.equal((await card("crm", "sample")).logo, undefined);
+});

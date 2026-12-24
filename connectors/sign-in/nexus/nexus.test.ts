@@ -118,7 +118,7 @@ async function render(answer, state = { state: "not-connected" }) {
     name: "nexus",
     state,
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
@@ -149,7 +149,7 @@ test("connect-window: a failed test shows the reason and answers failed with it"
   const { doc, done } = await render({ state: "failed", reason });
   el(doc, ".ck-test").click();
   await tick();
-  assert.equal(el(doc, ".ck-state").textContent, `Not connected: the test failed: ${reason}`);
+  assert.equal(el(doc, ".ck-state").textContent, `Not connected: ${reason}.`);
   assert.deepEqual(done, [{ result: "failed", reason }]);
 });
 

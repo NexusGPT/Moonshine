@@ -51,11 +51,11 @@ export function History() {
   const cards = CONN.cards(),
     list = events(cards),
     [all, setAll] = useState(false);
+  if (!list.length) return null; /* nothing was tested yet */
   return (
     <section id="o01cx-history" tabIndex={-1} aria-label="History">
       <Title>History</Title>
       <Checks list={checkedCards(cards)} />
-      {list.length ? null : <small>No test yet. Test all runs one test per connector.</small>}
       {(all ? list : list.slice(0, FIRST)).map(e => {
         const k = `${e.at} ${e.what}`;
         return (

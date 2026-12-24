@@ -1,86 +1,102 @@
-/* One connector: what it waits for, the service picked for it, its key with Test and Connect, and the copy of a CRM. */
-import { useEffect, useState } from "react";
+/* One connector on its row: what it does, the service behind it, its state and the one thing to do next, which opens the
+   connector's own window; the copy of a CRM is under its row. */
+import { useEffect } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Selector } from "@astryxdesign/core/Selector";
-import { TextInput } from "@astryxdesign/core/TextInput";
 import { Icon } from "../../_kit/react/kit.tsx";
+import type { Logo } from "../connector-row.ts";
 import { CONN, type Card } from "../screen-connections.ts";
 import { COPY, copyNow, readCopy } from "./copy.ts";
-import { connect, repair, test, WAITS } from "./run.ts";
+import { connect, leave, stopUsing } from "./run.ts";
 
-const { N, PICK, OFFLINE } = CONN;
+const { N, CHOICES } = CONN;
 
-/** The service of this part of the app, picked by an administrator. */
-function Service({ kind }: { kind: string }) {
-  const pick = OFFLINE ? null : PICK.of(kind);
-  if (!pick) return null;
+const Mark = ({ box, paths = [] }: Logo) => (
+  <svg className="o01cx-logo" viewBox={box} aria-hidden="true">
+    {paths.map(([fill, d]) => (
+      <path key={d} fill={fill} d={d} />
+    ))}
+  </svg>
+);
+
+/** The way out of a service that does not work: a click says what comes back, a second one does it. */
+function Leave({ c }: { c: Card }) {
+  const words = CHOICES.leave(c.kind),
+    asked = N.leaving?.kind === c.kind ? N.leaving : null;
+  if (!words) return null;
+  if (!asked)
+    return (
+      <Button size="sm" variant="ghost" label="Stop using it" onClick={() => leave(c.kind)} data-cx-leave={c.kind} />
+    );
   return (
-    <div className="o01cx-key o01cx-service" data-cx-service="">
-      <Selector
-        label="Service"
-        options={pick.options}
-        value={pick.now}
-        onChange={name => PICK.pick(kind, name)}
-        isDisabled={pick.busy}
-        status={pick.failed ? { type: "error", message: pick.failed } : undefined}
-        data-cx-pick={kind}
+    <div className="o01cx-key">
+      <small>{words}</small>
+      <Button
+        size="sm"
+        variant="secondary"
+        label="Stop using it"
+        onClick={() => stopUsing(c.kind)}
+        data-cx-leave-yes={c.kind}
       />
-      {PICK.waits(kind) ? (
-        <Button
-          variant="secondary"
-          label="Use it"
-          isLoading={pick.busy}
-          onClick={() => PICK.use(kind)}
-          data-cx-use={kind}
-        />
+      <Button size="sm" variant="ghost" label="Keep it" onClick={() => leave(null)} data-cx-stay="" />
+      {asked.problem ? (
+        <p role="alert" className="o01cx-no">
+          {asked.problem}
+        </p>
       ) : null}
     </div>
   );
 }
 
-function Key({ c, note }: { c: Card; note: boolean }) {
-  const [key, setKey] = useState(""),
+export function Row({ c }: { c: Card }) {
+  const r = CONN.rowOf(c),
     k = CONN.keyOf(c),
-    busy = !!N.busy[k],
-    said = N.msg[k],
-    types = CONN.types(c),
-    run = () => {
-      setKey("");
-      test(c, key.trim());
-    };
+    off = c.state === "switched off",
+    says = [r.why, N.says[k]].filter(Boolean),
+    copies = c.kind === "crm" && c.state === "connected" && !CONN.isSample(c) && c.can.includes("test");
   return (
-    <>
-      <div className="o01cx-key">
-        <TextInput
-          type="password"
-          label={`Key of ${c.kindWords || c.kind}`}
-          isLabelHidden
-          autoComplete="off"
-          hasSpellCheck={false}
-          startIcon={<Icon name="key-round" />}
-          placeholder={
-            c.last4 ? `•••• ${c.last4.slice(-4)}` : types ? "Paste the key" : "The administrator types the key"
-          }
-          value={key}
-          onChange={setKey}
-          onEnter={run}
-          isDisabled={busy || !types}
-          status={said ? { type: said.ok ? "success" : "error", message: said.t } : undefined}
-          data-cx-key={k}
-        />
-        <Button variant="secondary" label="Test" isLoading={busy} onClick={run} data-cx-test={k} />
-        <Button variant="secondary" label="Connect" isDisabled={busy} onClick={() => connect(c)} data-cx-connect={k} />
-      </div>
-      {note ? (
+    // biome-ignore lint/a11y/useSemanticElements: a connector and its controls are one group, not a set of form fields
+    <div role="group" data-cx-tile={k} data-state={c.state} aria-label={`${r.name}: ${r.state}`}>
+      {/* the whole line takes the click, its button takes the keyboard */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the button on the line does the same */}
+      <div
+        className="o01cx-top o01cx-row"
+        data-open={r.action ? "" : undefined}
+        onClick={() => r.action && !N.busy[k] && connect(c)}
+      >
+        {c.logo && !off ? <Mark {...c.logo} /> : <Icon name={r.icon} size={16} />}
+        <b>{r.name}</b>
         <small>
-          {types
-            ? "The key stays on the server. This page shows only its last 4 characters."
-            : "Only the administrator types a key. Test and Connect use the key the server keeps."}
+          {off ? "" : <span className="o01cx-by">{c.label || c.name}</span>} {r.does}
         </small>
+        <Badge variant={r.tone} label={N.busy[k] ? "Testing" : r.state} />
+        <span className="o01cx-do">
+          {r.fixed ? <small>Set on the server</small> : null}
+          {r.action ? (
+            <Button
+              size="sm"
+              variant={r.action === "Change" || off ? "ghost" : "secondary"}
+              label={r.action}
+              aria-label={`${r.action}: ${r.name}`}
+              isDisabled={N.busy[k]}
+              data-cx-open={k}
+            />
+          ) : null}
+        </span>
+      </div>
+      {says.length || r.broken || copies ? (
+        <div className="o01cx-body">
+          {says.map(t => (
+            <p key={t} role="status">
+              {t}
+            </p>
+          ))}
+          {r.broken ? <Leave c={c} /> : null}
+          {copies ? <Copy /> : null}
+        </div>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -143,43 +159,6 @@ function Copy() {
           </tbody>
         </table>
       ) : null}
-    </div>
-  );
-}
-
-/** What an open connector holds, under its name; `note` says once in a list how a key is kept. */
-export function Body({ c, note = true }: { c: Card; note?: boolean }) {
-  const k = CONN.keyOf(c),
-    off = c.state === "switched off",
-    can = (c.can || []).includes("test"),
-    said = N.msg[k],
-    /* a test that just failed says why under the key */
-    why = c.state === "failed" && said ? "" : CONN.waits(c);
-  return (
-    <div className="o01cx-body" data-cx-card={k} data-state={c.state}>
-      {why ? <p role={c.state === "stopped" ? "alert" : undefined}>{why}</p> : null}
-      {c.state === "stopped" ? (
-        <div className="o01cx-stops">
-          <span>Waits until it is repaired</span>
-          {(WAITS[c.kind] || []).map(w => (
-            <Badge key={w} variant="warning" label={w} data-cx-waits="" />
-          ))}
-          <Button
-            variant="secondary"
-            label="Repair"
-            icon={<Icon name="wrench" />}
-            onClick={() => repair(c)}
-            data-cx-repair={k}
-          />
-        </div>
-      ) : null}
-      {CONN.types(c) ? <Service kind={c.kind} /> : null}
-      {off || PICK.waits(c.kind) ? null : can ? (
-        <Key c={c} note={note} />
-      ) : (
-        <small>{CONN.safeMsg(N.me?.reason, "Only an admin of the firm can change a key here.")}</small>
-      )}
-      {c.kind === "crm" && c.state === "connected" && can ? <Copy /> : null}
     </div>
   );
 }

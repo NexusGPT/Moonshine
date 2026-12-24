@@ -8,7 +8,7 @@ The job function signature: run(name) -> Promise<{ ok: boolean, note?: string }>
 
 - `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
-- A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
+- A key is never in the folder or in the settings file: it comes from the environment. Connections shows this part, and does not set it.
 
 ## The functions
 

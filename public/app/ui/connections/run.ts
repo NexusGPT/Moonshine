@@ -1,28 +1,35 @@
-/* What the buttons of Connections do: Test, Test all, Connect (the connector's own window,
-   /connectors/<kind>/<name>/connect-window.js, in the frame of _kit/connect-kit.js) and Repair.
-   A typed key is sent once to POST /api/v3/connections/<kind>/<name>/test and dropped: it is never kept in this page and
-   never logged. */
+/* What the buttons of Connections do: Test all, Connect (the connector's own window, ../connector-window.ts), Stop using it, and
+   the person's own sign-in once messaging works. A key is typed in the connector's window only: it is never kept in this
+   page and never logged. */
 import type { App } from "../../../../src/screen-types.ts";
+import { APP } from "../../_kit/app.ts";
+import { openConnector, windowKit } from "../connector-window.ts";
+import { messagingService, offerSignIn, signInNext } from "../own-account.ts";
 import { CONN, type Card } from "../screen-connections.ts";
 import { AppStore } from "../store.ts";
-import { APPBRAND } from "../words.ts";
+import { APPBRAND, APPSERVICE } from "../words.ts";
 
-const { N, OFFLINE, OWN, API, cards, doc, keyOf, load, nameOf, ownOf, post, redraw, safeMsg, why } = CONN;
-type Answer = { result?: string; reason?: string } | undefined;
-type ConnectKit = {
-  open(
-    mod: unknown,
-    opts: {
-      kind: string;
-      name: string;
-      state: { state: string; last4: string | null };
-      brand: unknown;
-      done(a: Answer): void;
-    }
-  ): { close?(): void };
-};
-const lower = (c: Card) => c.kindWords || c.kind;
-const at = (c: Card, file: string) => `${encodeURIComponent(c.kind)}/${encodeURIComponent(c.name)}/${file}`;
+const {
+  N,
+  ME,
+  CHOICES,
+  OFFLINE,
+  OWN,
+  API,
+  cards,
+  doc,
+  keyOf,
+  load,
+  loadMe,
+  nameOf,
+  ownOf,
+  post,
+  redraw,
+  safeMsg,
+  why
+} = CONN;
+const at = (kind: string, name: string, file: string) =>
+  `${encodeURIComponent(kind)}/${encodeURIComponent(name)}/${file}`;
 
 function log(c: Card, ev: string, t: string) {
   const D = doc();
@@ -36,7 +43,7 @@ async function keepOwn(c: Card, ok: boolean, how: string) {
   if (a && ok) {
     if (a.state === "down") {
       delete a.reason;
-      log(c, "repair", `Repaired: ${lower(c)}`);
+      log(c, "repair", `Repaired: ${nameOf(c)}`);
     }
     a.state = "ok";
   }
@@ -47,36 +54,27 @@ async function keepOwn(c: Card, ok: boolean, how: string) {
   await AppStore.flush().catch((e: unknown) => console.info(`[app connections] save: ${e}`));
 }
 
-/** Tests a connector with the typed key, or with the key the server keeps when none is typed. */
-export async function test(c: Card, key: string) {
+/** A test of the key the server keeps; the row says how it went by its own state. */
+async function test(c: Card) {
   const k = keyOf(c);
   if (N.busy[k]) return;
   N.busy[k] = true;
-  N.msg[k] = null;
+  N.says[k] = "";
   redraw();
   if (OFFLINE) {
     await new Promise(r => setTimeout(r, 300));
     N.busy[k] = false;
-    N.msg[k] = { ok: false, t: "Sample: no server is asked, nothing was tested." };
+    N.says[k] = "Sample: no server is asked, nothing was tested.";
     return redraw();
   }
-  const r = await post(`${API}/${at(c, "test")}`, key ? { key } : {}),
-    said = r.status === 200 ? r.j : null,
-    ok = said?.state === "connected";
+  const r = await post(`${API}/${at(c.kind, c.name, "test")}`);
   N.busy[k] = false;
-  if (said) await keepOwn(c, ok, "test");
-  N.msg[k] = {
-    ok,
-    t: ok
-      ? said?.last4
-        ? `Connected. The kept key ends in ${said.last4}.`
-        : "Connected."
-      : said
-        ? `Not connected: ${safeMsg(said.reason, "the test failed")}.`
-        : r.status === 0
-          ? `${APPBRAND.name}'s server does not answer. Check that it runs, then try again.`
-          : why(r, "The test could not run here.")
-  };
+  if (r.status === 200 && r.j) await keepOwn(c, r.j.state === "connected", "test");
+  else
+    N.says[k] =
+      r.status === 0
+        ? `${APPBRAND.name}'s server does not answer. Check that it runs, then try again.`
+        : why(r, "The test could not run here.");
   return load();
 }
 
@@ -87,7 +85,7 @@ export async function testAll(K: App) {
   N.all = { done: 0, of: list.length };
   redraw();
   for (const c of list) {
-    await test(c, "");
+    await test(c);
     N.all.done++;
     redraw();
   }
@@ -97,105 +95,68 @@ export async function testAll(K: App) {
   redraw();
 }
 
-/** _kit/connect-kit.js sets window.ConnectKit; it is read at the first Connect */
-let kitRead: Promise<ConnectKit> | null = null;
-const kit = () => {
-  kitRead ??= new Promise((res, rej) => {
-    const s = document.createElement("script"),
-      no = () => rej(new Error("the window kit did not load"));
-    s.src = "../_kit/connect-kit.js";
-    s.onload = () => {
-      const k: ConnectKit | undefined = Reflect.get(window, "ConnectKit");
-      if (k) res(k);
-      else no();
-    };
-    s.onerror = no;
-    document.head.appendChild(s);
+/** Another service changes the names, the sample line and the people shown too, so the page is read again: at once, or when the
+    person is back here with no window open, for they may be typing. */
+export function readAgain() {
+  if (!N.stale || document.body.dataset.cur !== "o01-connections" || document.querySelector("[data-ck-veil]"))
+    return false;
+  N.stale = false;
+  location.reload();
+  return true;
+}
+/** Messaging was connected just now: the person's own sign-in comes next. */
+export const nextStep = () =>
+  offerSignIn({
+    kit: windowKit,
+    me: () => loadMe().then(() => ME.d),
+    network: APPSERVICE.networkHead,
+    service: messagingService(cards()),
+    signIn: CONN.signIn
   });
-  return kitRead;
-};
-/** Opens the connector's own window; `then` hears its answer once it is kept. */
-export async function connect(c: Card, then?: (a: Answer) => void) {
-  const k = keyOf(c);
+/** Opens the connector's own window. Connected changes the row there and then. */
+export async function connect(c: Card) {
+  const k = keyOf(c),
+    words = CHOICES.leave(c.kind);
+  N.says[k] = "";
+  const answered = async (a: { result: string; changed: boolean }) => {
+    const connected = a.result === "connected";
+    /* another service took the place of c, which may be a sample with no account of its own */
+    if (connected) await keepOwn(a.changed ? { ...c, noAccount: false } : c, true, "connect");
+    if (connected && c.kind === "messaging") signInNext();
+    N.stale ||= a.changed;
+    if (readAgain()) return;
+    if (connected) APP.toast(`${nameOf(c)}: connected`);
+    if (a.result === "unopened") N.says[k] = "Its window could not open here. Try again.";
+    await load();
+    if (a.result !== "failed" && c.kind === "messaging") await nextStep();
+    const row = document.querySelector(`[data-cx-open="${CSS.escape(k)}"]`);
+    if (row instanceof HTMLElement && !document.querySelector("[data-ck-veil]")) row.focus();
+  };
   try {
-    const ck = await kit(),
-      mod = await import(/* @vite-ignore */ `/connectors/${at(c, "connect-window.js")}`);
-    N.win = true;
-    redraw();
-    let frame: { close?(): void } | null = null;
-    frame = ck.open(mod, {
-      kind: c.kind,
-      name: c.name,
-      state: {
-        state: c.state === "connected" || c.state === "failed" ? c.state : "not-connected",
-        last4: c.last4 || null
-      },
+    await openConnector(c, {
+      kit: windowKit,
+      load: (kind, name) => import(/* @vite-ignore */ `/connectors/${at(kind, name, "connect-window.js")}`),
       brand: APPBRAND || {},
-      async done(a) {
-        N.win = false;
-        /* a window that answered closes; its answer is kept for the person's own account */
-        if (a && a.result !== "closed") frame?.close?.();
-        if (a?.result === "connected") {
-          await keepOwn(c, true, "connect");
-          N.msg[k] = { ok: true, t: "Connected through its window." };
-        } else if (a?.result === "failed") {
-          await keepOwn(c, false, "connect");
-          N.msg[k] = { ok: false, t: `Not connected: ${safeMsg(a.reason, "the window says it failed")}.` };
-        }
-        then?.(a);
-        await load();
-      }
+      admin: !!N.me?.admin,
+      choices: CHOICES.of(c.kind),
+      leave: words ? { words, go: () => CHOICES.stop(c.kind) } : null,
+      say: safeMsg,
+      answered
     });
   } catch (e) {
-    kitRead = null;
-    N.win = false;
-    N.msg[k] = { ok: false, t: "Its Connect window could not open here." };
     console.info(`[app connections] window: ${e}`);
-    redraw();
+    await answered({ result: "unopened", changed: false });
   }
 }
 
-/** what waits while an own account is stopped */
-export const WAITS: { [kind: string]: string[] } = {
-  "messaging": ["Messages", "Replies"],
-  "people-search": ["Searches"]
-};
-/* Repair, three steps: 1 connect again (the server's test of the account; when it fails, the connector's own window),
-   2 the test runs by itself, 3 what waited runs now */
-export const repairing = () => {
-  const { repair } = N;
-  return repair ? cards().find(c => keyOf(c) === repair.key) : undefined;
-};
-export function repair(c: Card | null) {
-  N.repair = c && { key: keyOf(c), step: 1, res: null };
+/** "Stop using it" on a row: its words show, with the button that does it; null puts them away. */
+export function leave(kind: string | null) {
+  N.leaving = kind ? { kind, problem: "" } : null;
   redraw();
 }
-export async function repairNext() {
-  const R = N.repair,
-    c = repairing();
-  if (!R || !c) return;
-  if (R.step === 2) {
-    if (R.res?.ok) R.step = 3;
-    return redraw();
-  }
-  R.step = 2;
-  R.res = null;
+export async function stopUsing(kind: string) {
+  const problem = await CHOICES.stop(kind);
+  if (!problem) return;
+  N.leaving = { kind, problem };
   redraw();
-  await test(c, "");
-  R.res =
-    repairing()?.state === "connected"
-      ? { ok: true, t: "Connected: the test passed." }
-      : { ok: false, t: N.msg[R.key]?.t || "The test did not pass." };
-  redraw();
-}
-/** The connector's own window, when the test failed: connected there, the test runs again. */
-export function repairWindow() {
-  const R = N.repair,
-    c = repairing();
-  if (R && c)
-    connect(c, a => {
-      if (a?.result !== "connected") return;
-      R.step = 1;
-      repairNext();
-    });
 }

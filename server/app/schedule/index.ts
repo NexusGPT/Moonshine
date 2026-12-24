@@ -24,6 +24,7 @@ import { runMessagingEvents } from "./messaging-events.ts";
 import { runOptOuts } from "./opt-outs.ts";
 import { hooksOn, registerJob, now as hooksNow } from "../test-hooks/hooks.ts";
 import { loadConnector } from "../../connectors/registry.ts";
+import { mayRunAlone, readDoc } from "../usecases/connections/connector-keys.ts";
 
 export const JOB_NAMES = Object.freeze([
   "crm-copy",
@@ -76,8 +77,13 @@ export function createRunner({
   const periodMinutes = settings?.timer?.every_minutes ?? 5;
   const JOBS: { [name: string]: () => Promise<{ ok: boolean; note?: string }> } = {
     "crm-copy": () => runCrmCopy({ db, crm }),
-    searches: () =>
-      runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
+    searches: async () => {
+      const peopleSearch = connectorOf(connectors, "people-search"),
+        name = connectors?.["people-search"]?.name ?? "";
+      if (!mayRunAlone(name, (await readDoc(db))[`people-search/${name}`]))
+        return { ok: true, note: "searches wait: an administrator connects the people search on Connections first" };
+      return runSearches({ db, peopleSearch, now: now(), periodMinutes });
+    },
     sequences: () =>
       runSequences({
         db,

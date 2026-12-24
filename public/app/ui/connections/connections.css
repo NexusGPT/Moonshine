@@ -40,9 +40,26 @@
   font-weight: 600;
   min-width: 132px;
 }
-:where(.o01cx-top) > b span {
-  font-weight: 400;
-  color: var(--sub);
+.o01cx-row[data-open] {
+  cursor: pointer;
+}
+.o01cx-row[data-open]:hover {
+  background: var(--inset);
+}
+.o01cx-logo {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.o01cx-by {
+  margin-right: 8px;
+  color: var(--text);
+}
+/* one column for every row's button, so the states stand in line */
+.o01cx-do {
+  flex: none;
+  width: 116px;
+  text-align: right;
 }
 :where(.o01cx-top) > small {
   font-size: 13px;
@@ -72,18 +89,11 @@
 .o01cx-no {
   color: var(--bad);
 }
-.o01cx-key,
-.o01cx-stops {
+.o01cx-key {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
   gap: 8px;
-}
-.o01cx-service {
-  align-items: end;
-}
-.o01cx-stops {
-  align-items: center;
 }
 :where(.o01cx-key) > .astryx-field {
   flex: 0 1 420px;
@@ -153,12 +163,6 @@
   font-weight: 400;
 }
 
-.o01cx-repair {
-  display: grid;
-  gap: 16px;
-  font-size: 13px;
-}
-
 @container (max-width: 960px) {
   .o01cx-page {
     grid-template-columns: minmax(0, 1fr);
@@ -176,6 +180,24 @@
     order: 1;
     flex: 0 0 100%;
     padding-left: 26px;
+  }
+  /* two lines a connector: its name and its state, then what it is and its button */
+  .o01cx-row {
+    display: grid;
+    grid-template-columns: 16px 1fr auto;
+    gap: 2px 10px;
+  }
+  .o01cx-row > small:not(.o01cx-at) {
+    order: 1;
+    grid-column: 2;
+    padding-left: 0;
+  }
+  .o01cx-row > .o01cx-do {
+    order: 1;
+    width: auto;
+  }
+  .o01cx-row > .astryx-badge {
+    justify-self: end;
   }
   .o01cx-body {
     padding-left: 0;
@@ -218,7 +240,104 @@
 
 /* The Connect window on this page (public/app/_kit/connect-kit.js draws it; no stylesheet of the kit names its parts yet):
    the app's own type, field, buttons and state words, so a connector's window keeps the page's look */
+.ck-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.ck-service {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ck-service svg,
+.ck-letter {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.ck-letter {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--inset);
+  color: var(--sub);
+  font: 650 11px / 1 var(--font);
+}
+.ck-service small {
+  color: var(--sub);
+  font-weight: 400;
+}
+.ck-service:hover {
+  background: var(--inset);
+}
+.ck-service[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.ck-service[disabled] {
+  color: var(--faint);
+  cursor: default;
+  background: none;
+}
+.ck-service:focus-visible,
+.ck-plain:focus-visible,
+.ck-help summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-body > p {
+  margin: 0;
+}
+.ck-plain {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  font: 600 13px / 1 var(--font);
+  cursor: pointer;
+}
+.ck-help {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.ck-help summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.ck-help p {
+  margin: 4px 0;
+}
+.ck-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.ck-leave p {
+  margin: 0;
+  width: 100%;
+}
+.ck-leave .ck-why {
+  color: var(--bad);
+}
 .ck-card {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
   font: 400 13px / 1.45 var(--font);
   color: var(--text);
   border: 1px solid var(--line);
@@ -246,7 +365,7 @@
 .ck-close:focus-visible {
   outline: 2px solid var(--ink);
 }
-.ck-keybox > span {
+.ck-keybox label > span {
   font-size: 12px;
   font-weight: 600;
   color: var(--sub);
@@ -269,7 +388,8 @@
   color: var(--faint);
   font-size: 12px;
 }
-.ck-test {
+.ck-test,
+.ck-signin {
   height: 34px;
   padding: 0 13px;
   border-radius: 9px;
@@ -280,22 +400,139 @@
   cursor: pointer;
   justify-self: start;
 }
-.ck-test[disabled] {
+.ck-test[disabled],
+.ck-signin[disabled] {
   opacity: 0.7;
 }
-.ck-test:focus-visible {
+.ck-test:focus-visible,
+.ck-signin:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.ck-state {
+/* one width through its steps */
+.ck-card:has(.ck-pick, .ck-good) {
+  width: 460px;
+}
+.ck-leads {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+/* a question first, its answers as tiles; then only the boxes that answer needs */
+.ck-pick p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.ck-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ck-tile {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.ck-tile svg {
+  width: 28px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 0;
+}
+.ck-tile path[fill="none"] {
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ck-tile:hover {
+  background: var(--inset);
+}
+.ck-tile[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.ck-tile:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-fields {
+  grid-template-columns: minmax(0, 1fr) 96px;
+}
+.ck-fields > * {
+  grid-column: 1 / -1;
+  align-content: start;
+}
+.ck-fields .ck-key {
+  min-width: 0;
+}
+.ck-fields > :has(+ .ck-beside) {
+  grid-column: 1;
+}
+.ck-fields > .ck-beside {
+  grid-column: 2;
+}
+.ck-first {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 8px;
+}
+.ck-first p {
+  margin: 0;
+  text-wrap: balance;
+  color: var(--sub);
+}
+.ck-first a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ck-actions {
+  display: flex;
+  gap: 8px;
+}
+.ck-good {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ck-good::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    var(--good)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.5 3.5L17 9'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
+.ck-cost {
+  margin: 0;
   font-size: 12.5px;
   color: var(--sub);
 }
-.ck-state[data-state="connected"] {
-  color: var(--good);
+.ck-signin {
+  justify-self: start;
 }
-.ck-state[data-state="failed"] {
-  color: var(--bad);
+/* one black button: while a service waits for a sign-in, testing it comes second */
+.ck-signin ~ .ck-actions .ck-test {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--line);
 }
 @media (max-width: 760px) {
   body:has(.v-o01-connections) .ck-veil {
@@ -318,12 +555,23 @@
     height: 44px;
     font-size: 16px;
   }
-  body:has(.v-o01-connections) .ck-test {
-    justify-self: stretch;
+  body:has(.v-o01-connections) .ck-test,
+  body:has(.v-o01-connections) .ck-plain {
+    flex: 1;
     height: 44px;
   }
   body:has(.v-o01-connections) .ck-close {
     width: 44px;
     height: 44px;
   }
+}
+.ck-state {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.ck-state[data-state="connected"] {
+  color: var(--good);
+}
+.ck-state[data-state="failed"] {
+  color: var(--bad);
 }

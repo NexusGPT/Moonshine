@@ -276,7 +276,7 @@ describe("connect-window", () => {
       name: "caller",
       state: { state: "not-connected", last4: "invented9wxyz" },
       brand: {},
-      done: a => done.push(a)
+      done: a => done.push({ ...a })
     });
     return { doc: dom.window.document, calls, done };
   }

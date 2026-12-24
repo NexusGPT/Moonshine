@@ -39,7 +39,7 @@ test("a CRM connector whose index.mjs throws: one line naming it and the reason,
   ]);
 });
 
-test("the server serves the Connect window of the connector the settings chose, and no other file", async () => {
+test("the server serves the Connect window of the connector in use and of each one an administrator may pick, and no other file", async () => {
   const { loadConnectors, connectWindowFile } = await import("./registry.ts");
   const { loadSettings } = await import("../settings/load.ts");
   const cs = await loadConnectors(loadSettings("server/connectors/fixtures/settings.yaml"));
@@ -47,8 +47,14 @@ test("the server serves the Connect window of the connector the settings chose, 
     connectWindowFile(cs, "/connectors/crm/fixture/connect-window.js"),
     path.join(ROOT, "server/connectors/fixtures/crm/connect-window.js")
   );
+  assert.equal(
+    connectWindowFile(cs, "/connectors/crm/hubspot/connect-window.js"),
+    path.join(ROOT, "connectors/crm/hubspot/connect-window.js")
+  );
   for (const p of [
     "/connectors/crm/other/connect-window.js",
+    "/connectors/sign-in/nexus/connect-window.js",
+    "/connectors/scheduled-jobs/caller/connect-window.js",
     "/connectors/crm/fixture/index.mjs",
     "/connectors/crm/../crm/fixture/connect-window.js",
     "/connectors/nokind/fixture/connect-window.js"

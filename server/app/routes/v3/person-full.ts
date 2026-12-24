@@ -44,6 +44,8 @@ import {
   storeBudget
 } from "../../found/hooks.ts"; /* found-store W2: the permanent store gets the same profile */
 import { peopleDefault } from "../../adapters/providers/store.ts";
+import { MANAGED } from "../../found/people-connector.ts";
+import { loadSettings } from "../../../settings/load.ts";
 import { crmMode } from "../../../../src/contracts/crm-connector.ts";
 import { copyReady } from "../../crm-copy/read/common.ts";
 
@@ -56,7 +58,6 @@ export const SAY = Object.freeze({
   noAddress: "No LinkedIn address on this person.",
   fileAddress:
     "The LinkedIn address of this person was read from a file, not from the CRM: no full info is read for it.",
-  off: "The paid people search is switched off on this server. Nothing was read and no credit was used.",
   noKey: "The people search has no key on this server. Nothing was read and no credit was used.",
   keyRefused: "The people search refused its key. Nothing was read and no credit was used.",
   credits: "The people search has no credits left. Nothing was read.",
@@ -253,7 +254,9 @@ export const routes = [
       const b = await bodyOf(ctx, personFullBodySchema);
       const v = await peopleDefault(ctx.db);
       if (!v) ctx.fail("unavailable", UNKNOWN_VENDOR);
-      if (v !== "renidly") ctx.fail("unavailable", SAY.vendor);
+      /* a key stays kept when an administrator stops using the service: it is not paid any more */
+      const inUse = MANAGED.includes(loadSettings().connectors["people-search"]);
+      if (v !== "renidly" || !inUse) ctx.fail("unavailable", SAY.vendor);
       const p = await whoIs(ctx, b);
       if (!p.linkedin) ctx.fail("refused", SAY.noAddress, "linkedin");
       if (p.from === "file") ctx.fail("refused", SAY.fileAddress, "linkedin");
@@ -263,7 +266,7 @@ export const routes = [
       let s = await stored(ctx.db, p.vendorId, handle);
       if (s) return { ...answerOf(s, 0), ...(await foundToo(ctx.db, s, p.vendorId, handle)) };
       const acc = await renidlyAccess(ctx.db);
-      if (acc.error !== undefined) ctx.fail("unavailable", /switched off/.test(acc.error) ? SAY.off : SAY.noKey);
+      if (acc.error !== undefined) ctx.fail("unavailable", SAY.noKey);
       const holder = randomUUID(),
         ck = `${ASK_PREFIX}${p.vendorId ? p.vendorId : "h:" + handle}.record`;
       let held = false;

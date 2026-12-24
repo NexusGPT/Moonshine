@@ -125,10 +125,10 @@ Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default n
 | | `hubspot` | HubSpot's contacts, companies and deals, read only; on recorded invented replies until you give its key; checked against the public documentation, not yet run against a live account | yes, for live calls |
 | | `salesforce` | Salesforce's Contact, Account and Opportunity records, read only; on recorded invented replies until you give its keys; checked against the public guides, not yet run against a live org | yes, for live calls |
 | `people-search` | **`sample`** | the ten invented people of `sample/roster.json` | no |
-| | `pdl` | a people data service; recorded invented answers until its paid switch is on | yes |
+| | `pdl` | a people data service, searched by its fields | yes |
 | | `renidly` | a people search service | yes |
 | | `nexus-similar` | people search and similar people, through a hosted tool | yes |
-| | `prism` | a people search that takes a plain-English sentence; calls nothing until its paid switch is on | yes |
+| | `prism` | a people search that takes a plain-English sentence | yes |
 | `messaging` | **`dry-run`** | nothing: it writes down what it would send | no |
 | | `unipile` | your own setup: each member's own LinkedIn and mail accounts, through which the sequences job sends each step; sends only with its live switch on | yes |
 | | `prism` | the managed option: each member's own LinkedIn account, signed in on the service's page; the service runs each sequence as a campaign and the Inbox answers through it; sends only with its live switch on | yes |
@@ -137,7 +137,7 @@ Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default n
 | `typing-suggestions` | **`off`** | nothing | no |
 | | `ai-autocomplete` | a service that suggests search fields while you type | yes |
 | `company-logos` | **`site`** | the icon of the company's own web site | no |
-| | `people-search-lookup` | the company's page in a people search tool; recorded invented answers until its live switch is on | yes |
+| | `people-search-lookup` | the company's page in a people search tool; each company costs up to 3 credits of the account | yes |
 | `sign-in` | **`local`** | accounts kept in this app's own database | no |
 | | `nexus` | the sign-in of a hosting platform in front of the app | no |
 | `scheduled-jobs` | **`timer`** | a timer inside the app | no |
@@ -206,7 +206,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## What it deliberately does NOT do
 
-- It sends no message until the server's environment turns real sending on (`APP_LIVE_SENDS=on`). With the default `messaging: dry-run` nothing ever leaves the app. With `messaging: unipile` the switch lets the sequences job send the due steps, in the sending hours of the settings file (09:00 to 17:00 Brussels time by default), from each owner's own accounts. With `messaging: prism` it lets each sequence's campaign start and the Inbox's Send answer for real. With it off, every send is a dry run and the screens say so. A paid people search calls nothing until its own paid switch is on (`APP_PRISM_LIVE=1` for `prism`). It sends no e-mail unless you switch the e-mail connector on, and then only an invitation's one-time code. See [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
+- It sends no message until the server's environment turns real sending on (`APP_LIVE_SENDS=on`). With the default `messaging: dry-run` nothing ever leaves the app. With `messaging: unipile` the switch lets the sequences job send the due steps, in the sending hours of the settings file (09:00 to 17:00 Brussels time by default), from each owner's own accounts. With `messaging: prism` it lets each sequence's campaign start and the Inbox's Send answer for real. With it off, every send is a dry run and the screens say so. A people search with a key spends its account's credits on every search, scheduled ones included; the window that takes the key says the cost. It sends no e-mail unless you switch the e-mail connector on, and then only an invitation's one-time code. See [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
 - It stores no gender, birth date or age. No score, search or AI input uses age, gender, origin, religion, health or family situation.
 - The core names no vendor. The screens say "CRM"; a product's name stays inside its connector folder.
 - An AI answer with no connected runner is a sample answer, and the screen labels it as one.

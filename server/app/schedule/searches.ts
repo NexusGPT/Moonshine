@@ -214,6 +214,8 @@ export async function runSearches({
     ran = 0;
   const { list, needs } = await read();
   for (const [i, item] of list.entries()) {
+    /* the sample need's own search shows the app at work: nobody asked a paid service to run it */
+    if (item?.need != null && needs[Number(item.need)]?.seed === "sample" && !peopleSearch.sample) continue;
     const due = dueOf(item, now, periodMinutes, needs);
     if (!due) continue;
     const asks = askOf(item, door);

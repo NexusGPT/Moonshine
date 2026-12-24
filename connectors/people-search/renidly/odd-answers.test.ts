@@ -15,7 +15,7 @@ globalThis.fetch = async (url: string | URL | Request) =>
 const connector = () =>
   create({
     settings: {},
-    env: { APP_RENIDLY_KEY_FILE: "/nonexistent/key", APP_RENIDLY_API_KEY: "invented", APP_RENIDLY_LIVE: "1" }
+    env: { APP_RENIDLY_KEY_FILE: "/nonexistent/key", APP_RENIDLY_API_KEY: "invented" }
   });
 
 test("odd rows are skipped and a cursor that is no text ends the search, as it always did", async () => {

@@ -9,7 +9,10 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { connectorPick } from "./connector-pick.ts";
+import { connectorChoices } from "./connector-pick.ts";
+import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
+import { accountSaid } from "./own-account.ts";
+import { safeWords } from "./safe-words.ts";
 import type { CONN } from "./screen-connections.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +52,13 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   const win: Win = {
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" },
     APPBRAND: { name: "The app" },
-    connectorPick,
+    accountSaid,
+    connectorChoices,
+    connectorGroups,
+    connectorRow,
+    isSample,
+    partName,
+    safeWords,
     AppStore: {
       off: false,
       get: (k, make) => (k === "x.connections" && saved ? saved : make()),
@@ -83,6 +92,16 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
   assert.ok(page && O01CONN);
   return { page, win: { O01CONN }, asked, opened, timers };
 }
+/* a messaging service that works for the team: without one a person's own account has nothing to sign in through */
+const MESSAGING = {
+  kind: "messaging",
+  name: "invented-messaging",
+  label: "Invented messaging: dry run",
+  state: "connected",
+  source: null,
+  last4: null,
+  can: ["test"]
+} satisfies Card;
 const own: (state: string, extra?: { [field: string]: unknown }) => Answer =
   (state, extra = {}) =>
   () => [
@@ -100,6 +119,7 @@ const own: (state: string, extra?: { [field: string]: unknown }) => Answer =
         stopReason: null,
         unipile: { ok: true, missing: [] },
         sample: false,
+        ready: true,
         ...extra
       }
     }
@@ -108,7 +128,7 @@ const base: (state: string, more?: { [address: string]: Answer }) => { [address:
   state,
   more = {}
 ) => ({
-  "GET /api/v3/connections": () => [200, { cards: [], me: { admin: false } }],
+  "GET /api/v3/connections": () => [200, { cards: [MESSAGING], me: { admin: false } }],
   "GET /api/screens/connect-signin?a=li": own(state),
   ...more
 });
@@ -116,13 +136,18 @@ const base: (state: string, more?: { [address: string]: Answer }) => { [address:
 async function visit(t: ReturnType<typeof screen>) {
   t.page.open();
   for (let i = 0; i < 4; i++) await tick();
-  return t.page.own();
+  const said = t.page.own();
+  return said && "does" in said ? said : null;
 }
+const stateOf = ({ page }: ReturnType<typeof screen>) => {
+  const said = page.own();
+  return said && "state" in said ? said.state : null;
+};
 /** the connectors under each heading, as a screen reader hears them */
 function heard({ page }: ReturnType<typeof screen>) {
-  const { attention, connected, off } = page.groups(),
-    names = (list: typeof off) => list.map(c => `${page.nameOf(c)}: ${page.stateOf(c)[2]}`);
-  return { attention: names(attention), connected: names(connected), off: names(off) };
+  const { attention, sample, connected, off } = page.groups(),
+    names = (list: Card[]) => list.map(c => `${page.nameOf(c)}: ${page.rowOf(c).state}`);
+  return { attention: names(attention), sample: names(sample), connected: names(connected), off: names(off) };
 }
 
 test("the member's own account: not connected shows Connect, stopped shows Sign in again, connected shows no button", async () => {
@@ -179,7 +204,7 @@ test("Connect asks the action for a link with the product only, opens it, and re
   t.timers.shift()?.();
   await tick();
   await tick();
-  assert.equal(t.page.own()?.state, "Connected");
+  assert.equal(stateOf(t), "Connected");
 });
 
 test("a server with no public address says so in plain words; a server not set up for sign-in says so too", async () => {
@@ -275,7 +300,7 @@ test("a failed read forgets the last answer, and polling never says Connected fr
     "off",
     "the stopped answer is not kept: the drawing is read"
   );
-  assert.notEqual(t.page.own()?.state, "Connected");
+  assert.notEqual(stateOf(t), "Connected");
   assert.doesNotMatch(t.page.ME.msg?.t ?? "", /Connected\./);
   assert.equal(t.timers.length, 1, "the line is read again");
 });
@@ -294,7 +319,7 @@ test("a failed first read is asked again: by refresh, and by Try again", async (
   assert.equal(u.page.ME.failed, true);
   answer = own("connected");
   await u.page.loadMe();
-  assert.equal(u.page.own()?.state, "Connected");
+  assert.equal(stateOf(u), "Connected");
   assert.equal(u.asked.filter(a => a.url.startsWith("/api/screens/connect-signin")).length, 2);
 });
 
@@ -305,76 +330,91 @@ test("a sample row is never shown connected: no connected line, and Connect stay
   assert.deepEqual([says?.state, says?.does], ["Sample", "Connect"]);
 });
 
-test("the messaging card follows the member's own network account: its row connected, the card is not drawn as not connected", async () => {
-  const card = {
-    kind: "messaging",
-    kindWords: "Messaging",
-    name: "invented-messaging",
-    label: "Invented messaging",
-    state: "connected",
-    source: null,
-    last4: null,
-    can: ["test"]
-  };
-  const answers = state =>
-    base(state, { "GET /api/v3/connections": () => [200, { cards: [card], me: { admin: false } }] });
-  const off = screen(answers("not connected"));
-  await visit(off);
-  assert.match(
-    off.page.waits(off.page.groups().attention[0]),
-    /Your own account is not connected yet/,
-    "row not connected: the card says so, as before"
-  );
-  const on = screen(answers("connected"));
-  await visit(on);
-  assert.deepEqual(heard(on), { attention: [], connected: ["Messaging: Connected"], off: [] });
-});
-
-/* issue 1.4: the state of each card on a fresh install (sample people search, dry run, e-mail and typing help off) */
-const cardOf = (
-  kind: string,
-  kindWords: string,
-  name: string,
-  state: string,
-  more: { noAccount?: boolean; can?: string[] } = {}
-) => ({
-  kind,
-  kindWords,
-  name,
-  label: `Invented ${name}`,
-  state,
-  source: null,
-  last4: null,
-  can: ["test"],
-  ...more
-});
-const withCards = (cards: object[]) =>
-  base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: false } }] });
-
-test("a connector with no account of its own (sample people search, dry run) says the server's state: connected, not under Needs attention", async () => {
+/** the page with these connectors, opened by an administrator or a member */
+async function shows(cards: Card[], { admin = false, state = "connected", me = {} } = {}) {
   const t = screen(
-    withCards([
-      cardOf("people-search", "People search", "sample", "connected", { noAccount: true }),
-      cardOf("messaging", "Messaging", "dry-run", "connected", { noAccount: true })
-    ])
+    base(state, {
+      "GET /api/v3/connections": () => [200, { cards, me: { admin } }],
+      "GET /api/screens/connect-signin?a=li": own(state, me)
+    })
   );
   await visit(t);
+  return t;
+}
+const FAILED = {
+  ...MESSAGING,
+  kind: "crm",
+  name: "invented-crm",
+  label: "Invented CRM",
+  state: "failed",
+  reason: "APP_CRM_KEY is not set"
+};
+
+test("the messaging row follows the member's own network account: with none connected it says so", async () => {
+  const off = await shows([MESSAGING], { state: "not connected" });
+  assert.deepEqual(heard(off).attention, ["The network messages: Not connected"]);
+  assert.match(off.page.rowOf(off.page.cards()[0]).why, /Your own account is not connected yet/);
+  assert.deepEqual(heard(await shows([MESSAGING])).connected, ["The network messages: Connected"]);
+});
+
+test("no own account is offered while no messaging service works: a teammate reads why, the administrator connects it first", async () => {
+  const none: [Card[], object][] = [
+    [[{ ...MESSAGING, sample: true }], {}],
+    [[{ ...MESSAGING, sample: true }], { state: "connected" }] /* an account of before, while messages are practised */,
+    [[{ ...MESSAGING, state: "waits for its key" }], {}] /* a service of the settings with no key yet */,
+    [[], {}]
+  ];
+  for (const [cards, more] of none) {
+    const seen = { state: "not connected", ...more },
+      member = (await shows(cards, seen)).page.own(),
+      admin = (await shows(cards, { ...seen, admin: true })).page.own();
+    assert.ok(member && "waits" in member, JSON.stringify([cards, more]));
+    assert.equal(admin, null);
+  }
+  const unready = await shows([MESSAGING], { state: "not connected", me: { ready: false } });
+  assert.ok("waits" in (unready.page.own() ?? {}), "the server cannot start a sign-in");
+});
+
+test("the card names the service whose page the person signs in on", async () => {
+  const said = await visit(await shows([MESSAGING], { state: "not connected" }));
+  assert.match(said?.line ?? "", /You sign in on Invented messaging’s page/);
+});
+
+test("each connector is under one heading: to do, invented data, off, or working; a member gets no button they cannot use", async () => {
+  const logos = { ...MESSAGING, kind: "company-logos", name: "site" },
+    cards = [
+      FAILED,
+      { ...MESSAGING, sample: true, noAccount: true },
+      { ...MESSAGING, kind: "email", name: "off", state: "switched off", can: [] },
+      logos,
+      { ...MESSAGING, kind: "sign-in", name: "local", can: [] }
+    ],
+    t = await shows(cards);
   assert.deepEqual(heard(t), {
-    attention: [],
-    connected: ["People search: Connected", "Messaging: Connected"],
-    off: []
+    attention: ["Your CRM: Failed"],
+    sample: ["The network messages: Sample data"],
+    connected: ["Company logos: Connected", "Sign-in: Connected"],
+    off: ["Email: Off"]
   });
+  const buttons = (page: ReturnType<typeof screen>["page"]) => cards.map(c => page.rowOf(c).action);
+  assert.deepEqual(buttons(t.page), ["Try again", "", "", "", ""]);
+  const admin = await shows(cards, { admin: true });
+  assert.deepEqual(
+    buttons(admin.page),
+    ["Try again", "Connect", "Connect", "Change", ""],
+    "sign-in is set on the server"
+  );
 });
 
-test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected", async () => {
-  const t = screen(
-    withCards([
-      cardOf("email", "E-mail", "off", "switched off", { can: [] }),
-      cardOf("typing-suggestions", "Typing suggestions", "off", "switched off", { can: [] })
-    ])
-  );
-  await visit(t);
-  assert.deepEqual(heard(t), { attention: [], connected: [], off: ["E-mail: Off", "Typing suggestions: Off"] });
+test("a people search an administrator connected reads Connected for everybody", async () => {
+  const t = await shows([{ ...MESSAGING, kind: "people-search", name: "invented" }]);
+  assert.deepEqual(heard(t).connected, ["People search: Connected"]);
+});
+
+test("a failed connector: the administrator reads the setting that is missing, a member does not", async () => {
+  const why = async (admin: boolean) => (await shows([FAILED], { admin })).page.rowOf(FAILED).why;
+  assert.match(await why(true), /APP_CRM_KEY is not set/);
+  assert.equal(await why(false), "The last test failed: no reason was given.");
 });
 
 test("the parts of a Connect window keep their styles: the kit that draws them names them only as text", () => {

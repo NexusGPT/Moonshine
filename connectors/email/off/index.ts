@@ -8,7 +8,7 @@ import { ConnectorError } from "../../../server/connectors/errors.ts";
 export const OFF_WORDS = "e-mail is off: the app sends no e-mail";
 
 const off: import("../../../server/connectors/contracts/email.ts").EmailConnector = {
-  label: "No e-mail: the app sends none",
+  label: "Email off",
   off: true,
   connect: { test: async () => ({ state: "connected" }) },
   send: async () => {

@@ -20,6 +20,10 @@ export const KINDS = Object.freeze([
    keeps working, and sends no e-mail. */
 export const OPTIONAL_KINDS: { [kind: string]: string } = Object.freeze({ email: "off" });
 
+/* The kinds whose service an administrator picks on Connections. Sign-in and scheduled jobs are bound once at the server's
+   start, and a wrong sign-in would lock everybody out: the settings file alone names them. */
+export const PICKABLE = Object.freeze(KINDS.filter(k => k !== "sign-in" && k !== "scheduled-jobs"));
+
 /* The words a screen shows for a kind (the connector's own label comes from the connector). */
 export const KIND_WORDS: { [kind: string]: string } = Object.freeze({
   crm: "CRM",

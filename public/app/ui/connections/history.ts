@@ -4,6 +4,8 @@ import { CONN, type Card, type LogLine } from "../screen-connections.ts";
 
 const { OWN, doc, nameOf, safeMsg } = CONN;
 const WEEK = 7 * 864e5;
+/** the end of the kept key; "" when the server keeps none of it to show */
+const ends = (c: Card) => (c.last4 && c.last4 !== "····" ? c.last4 : "");
 export type Event = { at: string; what: string; more: string };
 
 /** The tests, the kept keys, the stops and the repairs, the newest first. */
@@ -18,21 +20,21 @@ export function events(cards: Card[]): Event[] {
           : {
               at: c.testedAt,
               /* the test of a messaging connector asks its account only, it sends no message: the line says so */
-              what: `${name} tested: connected${c.kind === "messaging" ? ". A dry run: Nothing was sent" : ""}`,
-              more: c.last4 ? `The key that ends in ${c.last4} works.` : "The connector answered."
+              what: `${name} tested: connected${c.kind === "messaging" ? ". Nothing was sent" : ""}`,
+              more: ends(c) ? `The key that ends in ${ends(c)} works.` : "The connector answered."
             }
       );
     if (c.typedAt)
       out.push({
         at: c.typedAt,
         what: `${name}: a key was kept`,
-        more: `Typed on this page. It ends in ${c.last4 || "····"}.`
+        more: `Typed on this page.${ends(c) ? ` It ends in ${ends(c)}.` : ""}`
       });
   }
   for (const l of doc().log || []) {
     const c = l && cards.find(x => OWN[x.kind] === l.id);
     if (!c || !(l.ev === "stop" || l.ev === "repair") || Date.now() - Date.parse(l.at) > WEEK) continue;
-    const name = c.kindWords || c.kind;
+    const name = nameOf(c);
     out.push(
       l.ev === "stop"
         ? {

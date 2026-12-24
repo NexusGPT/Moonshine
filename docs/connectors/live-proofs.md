@@ -32,9 +32,9 @@ The fixture's prompt was written for the stand-in and needs one clearer sentence
 | the connector of one agency's own CRM (its folder under `connectors/crm/` carries the product's name) | reads that agency's CRM; it has not run from this repository |
 | `messaging/unipile` | needs the address of an account; a proof may read, and must send no message |
 | `email/smtp` | a proof would send an e-mail; none is sent |
-| `people-search/pdl` | a paid search; it is switched off where these proofs run |
+| `people-search/pdl` | a paid search; no key where these proofs run |
 | `people-search/nexus-similar` | needs a search tool of an organisation on the service; none is set here |
-| `company-logos/people-search-lookup` | spends people-search credits; its paid switch is off |
+| `company-logos/people-search-lookup` | spends people-search credits; no key where these proofs run |
 | `sign-in/nexus` | needs a copy hosted behind the service's own sign-in; none exists yet |
 | `scheduled-jobs/caller` | is called by an outside scheduler; none is set |
 

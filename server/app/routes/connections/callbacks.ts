@@ -9,7 +9,7 @@ import {
   CONNECTIONS,
   ConnectionsError
 } from "../../usecases/connections/index.ts";
-import { deps, ports } from "./_deps.ts";
+import { deps, envOf, ports } from "./_deps.ts";
 import { failWith, isoNow } from "./_http.ts";
 import { productName } from "../../../settings/load.ts";
 import { z } from "zod";
@@ -50,26 +50,27 @@ export const statusReportSchema = z.preprocess(
 );
 export type StatusReport = z.infer<typeof statusReportSchema>;
 
-function requireToken(ctx: Ctx, purpose: string, subject: string) {
-  const secretSet = text(deps.env[CONNECTIONS.NOTIFY_SECRET_VAR]);
+async function requireToken(ctx: Ctx, purpose: string, subject: string) {
+  const env = await envOf(ctx.db);
+  const secretSet = text(env[CONNECTIONS.NOTIFY_SECRET_VAR]);
   if (!secretSet)
     return ctx.fail(
       "unavailable",
       `Unipile is not configured: the environment variable ${CONNECTIONS.NOTIFY_SECRET_VAR} is not set`
     );
-  if (!checkToken(purpose, subject, ctx.query.get("t"), deps.env))
+  if (!checkToken(purpose, subject, ctx.query.get("t"), env))
     return ctx.fail("forbidden", `This callback address was not signed by ${productName()}`);
   return true;
 }
 
 /** The test that runs by itself after a sign-in (J7.2). Its result is a test line; a throw is logged. */
 function selfTest(db: Database, memberId: string, connectionId: string) {
-  deps.lastSelfTest = testConnection(db, { memberId, connectionId, now: deps.now(), env: deps.env }, ports()).catch(
-    err => {
+  deps.lastSelfTest = envOf(db)
+    .then(env => testConnection(db, { memberId, connectionId, now: deps.now(), env }, ports()))
+    .catch(err => {
       console.error(`${CONNECTIONS.LOG} self test after sign-in connection=${connectionId}: ${err?.message ?? err}`);
       return null;
-    }
-  );
+    });
   return deps.lastSelfTest;
 }
 
@@ -80,7 +81,7 @@ export const routes = [
     handler: async (ctx: Ctx) => {
       const connectionId = text(ctx.query.get("c"));
       if (!connectionId) return ctx.fail("invalid", "The callback address names no account", "c");
-      requireToken(ctx, "notify", connectionId);
+      await requireToken(ctx, "notify", connectionId);
       const { account_id: accountId, name } = await bodyOf(ctx, signInReportSchema);
       try {
         const r = await applyStateReport(
@@ -108,7 +109,7 @@ export const routes = [
     method: "POST",
     path: CONNECTIONS.STATUS_PATH,
     handler: async (ctx: Ctx) => {
-      requireToken(ctx, "status", "account-status");
+      await requireToken(ctx, "status", "account-status");
       const { account_id: accountId, message: word } = await bodyOf(ctx, statusReportSchema);
       const state = CONNECTIONS.STATUS_WORDS[word] ?? "out of date";
       const reason = state === "connected" ? null : `${word}: ${WHY[word] ?? "Unipile reports an unknown status"}`;

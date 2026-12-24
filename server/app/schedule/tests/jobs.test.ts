@@ -225,6 +225,25 @@ describe("the job registry", () => {
     assert.deepEqual((await getDoc(db, "x.searches")).value, L, "the same time of the schedule never runs twice");
   });
 
+  it("the sample need's own search never runs on a real people search, which would be paid for", async () => {
+    const [need] = NEEDS().d;
+    await putDoc(db, "x.needs", { v: "1.1", d: [{ ...need, seed: "sample" }] });
+    await createRunner(deps())("searches");
+    assert.equal((await getDoc(db, "x.searches")).value[0].ranAt, undefined, "left as it was");
+    const sample = { ...peopleSearch, connector: { ...peopleSearch.connector, sample: true } };
+    await createRunner({ ...deps(), connectors: { ...connectors(), "people-search": sample } })("searches");
+    assert.ok((await getDoc(db, "x.searches")).value[0].ranAt, "on the sample people search it does");
+  });
+
+  it("a search of no need runs on a real people search, beside the sample need", async () => {
+    const [need] = NEEDS().d;
+    await putDoc(db, "x.needs", { v: "1.1", d: [{ ...need, seed: "sample" }] });
+    const [first] = SEARCHES();
+    await putDoc(db, "x.searches", [{ ...first, need: null }]);
+    await createRunner(deps())("searches");
+    assert.ok((await getDoc(db, "x.searches")).value[0].ranAt);
+  });
+
   it("a sequence step due now writes one dry-run send and moves its enrolment", async () => {
     await startSchedule({ ...deps(), now: () => SEQ_NOW });
     const before = await getDoc(db, "x.sequences");

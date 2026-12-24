@@ -31,7 +31,7 @@ async function render(answer, state = { state: "not-connected", last4: "invented
       name: NAME,
       state,
       brand: { colour: "#336699" },
-      done: a => done.push(a)
+      done: a => done.push({ ...a })
     });
   } finally {
     globalThis.document = saved;
@@ -53,7 +53,7 @@ test("the window shows a key box with the last 4 characters only, a Test button 
   assert.equal(el(doc, ".ck-key").getAttribute("placeholder"), "•••• 4d2e");
   assert.ok(!doc.body.innerHTML.includes("invented4d2e"), "the whole key is never in the page");
   assert.equal(doc.querySelectorAll(".ck-test").length, 1, "one main button");
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "");
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur\(6px\)/);
   assert.match(el(doc, "h3").textContent, /CRM/);
 });
@@ -74,10 +74,7 @@ test("a failed test shows the reason and answers failed with that reason", async
   const { doc, done } = await render({ state: "failed", reason: "the CRM tool is not set up on the server" });
   el(doc, ".ck-test").click();
   await settle();
-  assert.equal(
-    el(doc, ".ck-state").textContent,
-    "Not connected: the test failed: the CRM tool is not set up on the server"
-  );
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the CRM tool is not set up on the server.");
   assert.deepEqual(done, [{ result: "failed", reason: "the CRM tool is not set up on the server" }]);
 });
 

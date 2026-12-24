@@ -363,7 +363,7 @@ async function render(answer, state = { state: "not-connected", last4: "invented
     name: "nexus",
     state,
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
@@ -380,7 +380,7 @@ test("the window shows a key box with the last 4 characters only, the Test butto
   assert.equal(el(doc, ".ck-last4").textContent, "Kept key ends in 9xyz");
   assert.ok(!doc.body.innerHTML.includes("invented9xyz"));
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
+  assert.equal(el(doc, ".ck-state").textContent, "");
   assert.match(doc.body.textContent, /pnpm run setup:nexus-ai/);
   assert.match(el(doc, "[data-ck-veil]").getAttribute("style") ?? "", /backdrop-filter:blur/);
 });
@@ -401,7 +401,7 @@ test("a failed test shows the reason in words and answers nothing yet", async ()
   const { doc, done } = await render({ state: "failed", reason: "the service refused the key" });
   el(doc, ".ck-test").click();
   await new Promise(r => setTimeout(r, 20));
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the test failed: the service refused the key");
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the service refused the key.");
   assert.deepEqual(done, []);
 });
 

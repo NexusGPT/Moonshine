@@ -11,18 +11,17 @@
 
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { KINDS, NAME, OPTIONAL_KINDS } from "../../../connectors/kinds.ts";
-import { entryOf, useConnector, tryConnector } from "../../../connectors/registry.ts";
+import { NAME, OPTIONAL_KINDS, PICKABLE } from "../../../connectors/kinds.ts";
+import { entryOf, installed, useConnector, tryConnector } from "../../../connectors/registry.ts";
 import { ROOT } from "../../../settings/load.ts";
 import { keepDefault, PEOPLE } from "../../adapters/providers/store.ts";
-import { ConnectionRefusal } from "./connector-keys.ts";
+import { ConnectionRefusal, connectorKey, needsKey, readDoc } from "./connector-keys.ts";
 
 export type Db = import("../../db/database.ts").Database;
 export type Settings = import("../../../settings/schema.ts").Settings;
 export type Choice = { name: string; by: string; at: string };
 
 export const CHOICE_KEY = "@server/connector-choice";
-export const PICKABLE = Object.freeze(KINDS.filter(k => k !== "sign-in" && k !== "scheduled-jobs"));
 
 /** What the settings file itself names, kept the first time a pick changes the settings of this process. */
 const FILE: WeakMap<Settings, { connectors: Record<string, string>; runners: Record<string, string> }> = new WeakMap();
@@ -94,20 +93,38 @@ export async function applyChoices(settings: Settings, db: Db | null) {
   }
 }
 
-/** What an administrator can pick, by kind: the connector in use, the settings file's own, and every one of this installation. */
-export async function choicesOf(settings: Settings) {
+/** What an administrator can pick, by kind: the connector in use, the settings file's own, and every one of this installation.
+    keyed: it can be tested as it is, with a key typed here before or one the server gives. */
+export async function choicesOf(settings: Settings, db: Db | null = null) {
   const file = fileOf(settings);
+  const doc = db ? await readDoc(db) : {};
   const kinds = await Promise.all(
     PICKABLE.map(async kind => {
       const current = namesOf(settings)[kind];
       const names = [...new Set([current, file.connectors[kind], ...foldersOf(kind)])];
       const options = await Promise.all(
         names.map(async name => {
-          const { label, problem } = await tryConnector(kind, name, { settings });
-          return { name, label: label ?? name, loads: !problem };
+          const { loaded, label, problem } = await tryConnector(kind, name, { settings });
+          const idle = loaded?.connector.sample === true || loaded?.connector.off === true;
+          const waits = !!loaded && (await needsKey(loaded));
+          const keyed = !waits || !!(await connectorKey(db, kind, name, { doc })).key;
+          const last = name !== current && loaded?.connector.example === true;
+          return {
+            last,
+            option: {
+              name,
+              label: label ?? name,
+              loads: !problem,
+              idle,
+              needsKey: waits,
+              keyed,
+              logo: loaded?.connector.logo
+            }
+          };
         })
       );
-      return [kind, { current, file: file.connectors[kind], options }];
+      const inOrder = [...options.filter(o => !o.last), ...options.filter(o => o.last)].map(o => o.option);
+      return [kind, { current, file: file.connectors[kind], options: inOrder }];
     })
   );
   return Object.fromEntries(kinds);
@@ -132,7 +149,7 @@ export async function choose({
   if (!PICKABLE.includes(kind))
     throw new ConnectionRefusal("invalid", "this part is set in the settings file only, not on this page", "kind");
   const file = fileOf(settings).connectors[kind];
-  if (name !== file && !foldersOf(kind).includes(name))
+  if (name !== file && !installed(kind, name))
     throw new ConnectionRefusal("not-found", `this installation has no ${kind} connector with that name`, "name");
   const { loaded, problem } = await tryConnector(kind, name, { settings, db });
   if (!loaded) throw new ConnectionRefusal("refused", problem ?? "the connector did not load", "name");

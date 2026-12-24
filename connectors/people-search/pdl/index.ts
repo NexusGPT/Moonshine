@@ -2,12 +2,12 @@
    guide docs/connectors/people-search.md. Moved from the seed's routes (server/app/routes/v3/people-search.ts and
    people-run.ts); the private part of a record (gender, birth date, e-mails, phones, the raw record) is dropped (lib/map.ts).
 
-   create({ env }) answers the connector. Read from the environment:
-     APP_PDL_LIVE       the paid switch, read at each call: "1" calls the vendor; anything else calls nothing and answers
-                        the recorded, invented replies of recorded/ (the in-process stand-in, lib/stand-in.ts)
+   create({ settings, env, db }) answers the connector. Loaded without settings (the kind's contract tests) it answers the recorded,
+   invented replies of recorded/ (the in-process stand-in, lib/stand-in.ts); the server always loads it with its settings, so it
+   calls the vendor, and a key is all it needs. Read from the environment:
      APP_PDL_KEY_FILE   the file of the server's key (default ~/.app-secrets/pdl.key, the key alone; the file the Connections
                         screen reads too), else
-     APP_PDL_KEY        the server's key (a key typed on the Connections screen wins: connect.use, keyFor of server/connectors/keys.ts)
+     APP_PDL_KEY        the server's key (a key typed on the Connections screen wins: keyFor of server/connectors/keys.ts)
      APP_PDL_BASE       the vendor's address (default https://api.peopledatalabs.com/v5; else only 127.0.0.1, for the stand-in)
      APP_PDL_PAGE_SIZE  people a page, 1 to 100 (default 100, the seed's PAGE_SIZE); the vendor bills one credit a person returned
    Functions:
@@ -18,23 +18,22 @@
      cost({ action })                      credits: a search at most one page, a profile 1
      run(input, { max })                   the pages of a search one after the other, up to max people (default 100, the seed's RUN_MAX_DEFAULT)
      plan(input)                           { notSearched: [{ section, value }] }: the values the vendor cannot search (no call)
-     connect.test({ key? })                one search for a title nobody has, size 1 (free when nobody matches; the seed's key test)
-     connect.use({ key })                  keeps the key typed on the Connections screen, in memory -> connect.state()
-     connect.state()                       { state, last4, source }: never the key */
+     connect.test({ key? })                one search for a title nobody has, size 1 (free when nobody matches; the seed's key test) */
 
+import { refuseWhenOff } from "../../_lib/paid-switch.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
-import { keyFor, last4 } from "../../../server/connectors/keys.ts";
+import { keyFor } from "../../../server/connectors/keys.ts";
 import { isRecord, records } from "../../_lib/outside.ts";
+import { typedNow } from "../../_lib/typed-now.ts";
 import { planOf } from "./lib/query.ts";
 import { personOf } from "./lib/map.ts";
 import { answer } from "./lib/stand-in.ts";
 import { baseOf, refusalOf, transportOf } from "./lib/client.ts";
 import RECORDS from "./recorded/records.ts";
 
-export const LIVE_VAR = "APP_PDL_LIVE";
 export const KEY_VAR = "APP_PDL_KEY";
 export const KEY_FILE_VAR = "APP_PDL_KEY_FILE";
 export type SearchInput = import("../../../server/connectors/contracts/people-search.ts").SearchInput;
@@ -55,17 +54,18 @@ export const PAGE_SIZE = 100;
 export const RUN_MAX = 100;
 /** A title nobody has: the key test finds no one, so it costs nothing (server/app/adapters/providers/check.ts). */
 export const NOBODY = "app key test zq7x nobody";
-const SWITCH_OFF = `the paid switch is off on this server (${LIVE_VAR} is not 1): no call was made, and searches answer the recorded, invented replies`;
 const NO_KEY = `no key: type the key here, or set ${KEY_VAR} on the server`;
 const SEEN_MAX = 5000;
 
 export default function create({
-  env = process.env
+  settings = null,
+  env = process.env,
+  db = null,
+  typedKey = null
 }: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
-  let typed: string | null = null;
-  let tested = false;
-  const live = () => env[LIVE_VAR] === "1";
-  const key = () => keyFor({ typed, env: settingKey(env) });
+  const recorded = settings == null;
+  const keyNow = async () =>
+    keyFor({ typed: await typedNow({ db, typedKey, env }, "people-search", "pdl"), env: settingKey(env) }).key;
   const pageSize = () => {
     const n = Number(env.APP_PDL_PAGE_SIZE);
     return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE_SIZE;
@@ -87,10 +87,11 @@ export default function create({
     if (seen.size > SEEN_MAX && oldest !== undefined) seen.delete(oldest);
   };
 
-  /** One call: the stand-in when the paid switch is off, else the vendor with the key. */
+  /** One call: the vendor with the key, or the stand-in on the recorded replies. */
   async function call(req: Ask, withKey?: string): Promise<{ status: number; json: unknown }> {
-    if (!live()) return answer(RECORDS, req);
-    const k = withKey ?? key().key;
+    if (recorded) return answer(RECORDS, req);
+    refuseWhenOff(env, "APP_PDL_LIVE");
+    const k = withKey ?? (await keyNow());
     if (!k) throw new ConnectorError("not-connected", NO_KEY);
     return transportOf({ base: baseOf(env.APP_PDL_BASE), key: k })(req);
   }
@@ -155,8 +156,8 @@ export default function create({
     }: {
       key?: string;
     } = {}): Promise<import("../../../server/connectors/contracts/_shapes.ts").ConnectTestOutput> {
-      if (!live()) return { state: "failed", reason: SWITCH_OFF };
-      const k = keyFor({ typed: given ?? typed, env: settingKey(env) }).key;
+      if (recorded) return { state: "connected" };
+      const k = given?.trim() || (await keyNow());
       if (!k) return { state: "failed", reason: NO_KEY };
       try {
         const r = await call(
@@ -167,29 +168,16 @@ export default function create({
           },
           k
         );
-        if ((r.status >= 200 && r.status < 300) || r.status === 404 || r.status === 402) {
-          if (given) typed = given.trim();
-          tested = true;
-          return { state: "connected" };
-        }
+        if ((r.status >= 200 && r.status < 300) || r.status === 404 || r.status === 402) return { state: "connected" };
         return { state: "failed", reason: refusalOf(r.status, r.json).message };
       } catch (e) {
         return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test failed" };
       }
-    },
-    use({ key: k }: { key?: string | null } = {}) {
-      typed = typeof k === "string" && k.trim() ? k.trim() : null;
-      tested = false;
-      return connect.state();
-    },
-    state() {
-      const k = key();
-      return { state: tested ? "connected" : "not-connected", last4: last4(k.key), source: k.source };
     }
   };
 
   const connector = {
-    label: live() ? "People Data Labs" : "People Data Labs (recorded replies)",
+    label: recorded ? "People Data Labs (recorded replies)" : "People Data Labs",
     connect,
     search,
     getProfile,

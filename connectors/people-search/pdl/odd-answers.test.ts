@@ -12,8 +12,8 @@ globalThis.fetch = async (url: string | URL | Request) =>
 
 const connector = () =>
   create({
+    settings: {},
     env: {
-      APP_PDL_LIVE: "1",
       APP_PDL_KEY: "invented",
       APP_PDL_KEY_FILE: "/nonexistent/key",
       APP_PDL_BASE: "http://127.0.0.1:9/v5",

@@ -330,11 +330,9 @@ for (const [label, rec] of [
 }
 
 /** Puts the keys of the paid search back as they were. */
-function restoreKeys(saved: { live?: string; key?: string; L?: string; K?: string }) {
+function restoreKeys(saved: { key?: string; K?: string }) {
   const was: [string, string | undefined][] = [
-    ["APP_PDL_LIVE_FILE", saved.live],
     ["APP_PDL_KEY_FILE", saved.key],
-    ["APP_PDL_LIVE", saved.L],
     ["APP_PDL_KEY", saved.K]
   ];
   for (const [k, v] of was) {
@@ -352,17 +350,12 @@ async function driveRoute(answer, status = 200) {
     console[k] = (...a) => logs.push(a.map(String).join(" "));
   }
   const saved = {
-    live: process.env.APP_PDL_LIVE_FILE,
     key: process.env.APP_PDL_KEY_FILE,
-    L: process.env.APP_PDL_LIVE,
     K: process.env.APP_PDL_KEY
   };
   try {
-    writeFileSync(path.join(dir, "pdl.live"), "");
     writeFileSync(path.join(dir, "pdl.key"), "invented-key");
-    process.env.APP_PDL_LIVE_FILE = path.join(dir, "pdl.live");
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
-    delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
     globalThis.fetch = async () => new Response(JSON.stringify(answer), { status });
     const ctx = {
@@ -1167,7 +1160,7 @@ test("Z3 the study categories are read from study-categories.json; no study valu
    and widenSupported: true on every answer of a request with fields. Invented values only; the vendor is faked, nothing is billed. */
 async function driveWiden(
   body,
-  { answer = { status: 200, total: 0, data: [] }, status = 200, live = true, key = "invented-key" } = {}
+  { answer = { status: 200, total: 0, data: [] }, status = 200, key = "invented-key" } = {}
 ) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "app-pdl-wd-"));
   const realFetch = globalThis.fetch;
@@ -1179,17 +1172,12 @@ async function driveWiden(
     console[k] = (...a) => logs.push(a.map(String).join(" "));
   }
   const saved = {
-    live: process.env.APP_PDL_LIVE_FILE,
     key: process.env.APP_PDL_KEY_FILE,
-    L: process.env.APP_PDL_LIVE,
     K: process.env.APP_PDL_KEY
   };
   try {
-    if (live) writeFileSync(path.join(dir, "pdl.live"), "");
     if (key) writeFileSync(path.join(dir, "pdl.key"), key);
-    process.env.APP_PDL_LIVE_FILE = path.join(dir, "pdl.live");
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
-    delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
     globalThis.fetch = async (u: string | URL | Request, init: RequestInit | undefined) => {
       sent.push(JSON.parse(String(init?.body)));
@@ -1684,17 +1672,12 @@ async function driveUsage({
     console[k] = (...a) => logs.push(a.map(String).join(" "));
   }
   const saved = {
-    live: process.env.APP_PDL_LIVE_FILE,
     key: process.env.APP_PDL_KEY_FILE,
-    L: process.env.APP_PDL_LIVE,
     K: process.env.APP_PDL_KEY
   };
   try {
-    writeFileSync(path.join(dir, "pdl.live"), "");
     writeFileSync(path.join(dir, "pdl.key"), "invented-key");
-    process.env.APP_PDL_LIVE_FILE = path.join(dir, "pdl.live");
     process.env.APP_PDL_KEY_FILE = path.join(dir, "pdl.key");
-    delete process.env.APP_PDL_LIVE;
     delete process.env.APP_PDL_KEY;
     globalThis.fetch = async (u: string | URL | Request, init: RequestInit | undefined) => {
       sent.push(JSON.parse(String(init?.body)));

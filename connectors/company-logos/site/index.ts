@@ -55,7 +55,7 @@ export function makeSite({
   }
 
   return {
-    label: "Company web sites",
+    label: "Company websites",
     connect: { test: async () => ({ state: "connected" as const }) },
     async find(input: unknown) {
       const p = INPUT.safeParse(input);

@@ -189,7 +189,7 @@ async function render(answer) {
     name: "sample",
     state: { state: "not-connected" },
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return { doc: dom.window.document, calls, done };
 }
@@ -218,10 +218,7 @@ test("the Connect window answers failed with the reason after a failing test", a
   const { doc, done } = await render({ state: "failed", reason: "the invented roster could not be read" });
   el(doc, ".ck-test").click();
   await settle();
-  assert.equal(
-    el(doc, ".ck-state").textContent,
-    "Not connected: the test failed: the invented roster could not be read"
-  );
+  assert.equal(el(doc, ".ck-state").textContent, "Not connected: the invented roster could not be read.");
   assert.deepEqual(done, [{ result: "failed", reason: "the invented roster could not be read" }]);
 });
 

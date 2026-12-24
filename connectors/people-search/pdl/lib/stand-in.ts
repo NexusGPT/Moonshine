@@ -1,7 +1,7 @@
 /* The stand-in of the People Data Labs service: it answers the two addresses the connector calls from the recorded,
    invented records (../recorded/), never from the vendor.
 
-   answer(records, { method, path, query, body }) -> { status, json }      in process (the paid switch off)
+   answer(records, { method, path, query, body }) -> { status, json }      in process (loaded without settings)
      POST /person/search   body { query, size, scroll_token? }: the records the query matches (bool must / filter /
                            should / must_not, term, terms, match, match_phrase, prefix, exists, range on dotted paths),
                            `size` at a time; { status: 200, data, total, scroll_token } or the recorded 404

@@ -3,13 +3,11 @@
    settings (people-connector.ts). This file goes when the Connections route reads keys through server/connectors/keys.ts. */
 
 import type { Database } from "../db/database.ts";
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { providerKey, registerSettingKey } from "../adapters/providers/store.ts";
 
-const LIVE_VAR = "APP_PDL_LIVE_FILE";
 const KEY_VAR = "APP_PDL_KEY_FILE";
 const setting = (name: string, fallback: string) => {
   const v = process.env[name];
@@ -30,11 +28,6 @@ export async function pdlSettingKey() {
 registerSettingKey("pdl", pdlSettingKey);
 /** { key } or { error } with a plain reason. The key never leaves this value. */
 export async function vendorAccess(db: Database) {
-  const liveFile = setting(LIVE_VAR, "~/.app-secrets/pdl.live");
-  if (!existsSync(liveFile) && process.env.APP_PDL_LIVE !== "1")
-    return {
-      error: `The older people search is switched off on this server (the switch file named by ${LIVE_VAR} does not exist and the setting APP_PDL_LIVE is not 1)`
-    };
   const k = await providerKey("pdl", pdlSettingKey, db);
   if (k.error) return { error: `The older people search cannot use its key: ${k.error}` };
   if (!k.key)

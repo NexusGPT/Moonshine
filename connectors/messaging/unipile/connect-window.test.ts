@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { el } from "../../../server/page-of.ts";
+import { el, input } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -19,7 +19,7 @@ const LINK = "https://account.invented.test/sign-in/invented-link-0001";
 const tick = () => new Promise(r => setTimeout(r, 20));
 
 /** Renders the window with the server answering `answers[path]` for each call. */
-async function render(answers: { [path: string]: unknown }) {
+async function render(answers: { [path: string]: unknown }, mayType = true) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls: { url: string; method: string | undefined; body: unknown }[] = [],
     opened: { url: string | URL | undefined; features: string | undefined }[] = [],
@@ -54,7 +54,8 @@ async function render(answers: { [path: string]: unknown }) {
     name: "unipile",
     state: { state: "not-connected" },
     brand: { colour: "#336699" },
-    done: a => done.push(a)
+    mayType,
+    done: a => done.push({ ...a })
   });
   const doc = dom.window.document;
   const button = (words: string) => {
@@ -65,71 +66,92 @@ async function render(answers: { [path: string]: unknown }) {
   return { doc, calls, opened, done, button, dom };
 }
 
-test("connect-window.js is beside index.mjs, names no route and reads no key", () => {
+test("connect-window.js names no route: it calls through the kit only", () => {
   const src = readFileSync(WIN, "utf8");
-  assert.doesNotMatch(src, /\/api\//, "the window names no route: it calls through the kit only");
-  assert.doesNotMatch(src, /innerHTML|fetch\(/);
-  assert.doesNotMatch(src, /keyBox/, "the messaging account is signed in on the provider's page: no key box");
+  assert.doesNotMatch(src, /\/api\/|innerHTML|fetch\(/);
 });
 
-test("the window is the kit's pop-up: the page behind is darkened and blurred; one main button", async () => {
-  const { doc, button } = await render({});
-  const veil = el(doc, "[data-ck-veil]").getAttribute("style") ?? "";
-  assert.match(veil, /backdrop-filter:blur\(6px\)/);
-  assert.match(veil, /background:rgba\(15,17,21,\.5\)/);
-  assert.ok(button("Sign in"), "the Sign in button");
-  assert.ok(button("Test"), "the Test button");
-  assert.equal(doc.querySelectorAll("[data-main]").length, 1, "one main button");
-  assert.equal(el(doc, ".ck-state").textContent, "Not connected yet");
-});
-
-test("Sign in asks the connector's own link route and opens the hosted sign-in in a pop-up", async () => {
-  const { calls, opened, button, done } = await render({ link: { url: LINK, expiresAt: "2026-12-09T12:30:00.000Z" } });
-  button("Sign in").click();
+/** Types the address and the key, and presses Connect. */
+async function connect({ doc, button }: Awaited<ReturnType<typeof render>>) {
+  input(doc, "[data-ck-field=address]").value = "api1.invented.test:13111";
+  input(doc, "[data-ck-field=key]").value = "invented|key";
+  button("Connect").click();
   await tick();
+}
+const TEST_URL = "/api/v3/connections/messaging/unipile/test";
+const PACKED = "api1.invented.test%3A13111|invented%7Ckey";
+
+test("the window asks for the address and the key; with one of them missing, nothing is sent", async () => {
+  const w = await render({});
+  w.button("Connect").click();
+  await tick();
+  assert.match(el(w.doc, ".ck-state").textContent, /Type the API address/);
+  assert.deepEqual(w.calls, []);
+});
+
+test("an account signed in at the service already: the address and the key are sent together, and it is connected", async () => {
+  const w = await render({ test: { state: "connected", account: "Invented Person" } });
+  await connect(w);
   assert.deepEqual(
-    calls.map(c => [c.url, c.method]),
-    [["/api/v3/connections/messaging/unipile/link", "POST"]]
+    w.calls.map(c => [c.url, c.body]),
+    [[TEST_URL, { key: PACKED }]]
   );
-  assert.equal(opened.length, 1);
-  assert.equal(opened[0].url, LINK);
-  assert.match(opened[0].features ?? "", /popup/);
-  assert.deepEqual(done, [], "the window answers only after the test");
+  assert.deepEqual(w.done, [{ result: "connected" }]);
 });
 
-test("after the sign-in, Test answers connected", async () => {
-  const { doc, calls, button, done } = await render({ test: { state: "connected" } });
-  button("Test").click();
+test("no account signed in yet: Sign in opens the service's page in a pop-up, and Connect looks again with the kept key", async () => {
+  const answers: { [path: string]: unknown } = { test: { state: "connected" }, link: { url: LINK } };
+  const w = await render(answers);
+  await connect(w);
+  assert.deepEqual(w.done, [], "the window stays open for the sign-in");
+  assert.match(el(w.doc, ".ck-state").textContent, /^Connected: now sign in/);
+  w.button("Sign in").click();
   await tick();
-  assert.deepEqual(
-    calls.map(c => c.url),
-    ["/api/v3/connections/messaging/unipile/test"]
-  );
-  assert.equal(el(doc, ".ck-state").textContent, "Connected");
-  assert.deepEqual(done, [{ result: "connected" }]);
+  assert.equal(w.opened[0].url, LINK);
+  assert.match(w.opened[0].features ?? "", /popup/);
+  answers.test = { state: "connected", account: "Invented Person" };
+  w.button("Connect").click();
+  await tick();
+  assert.deepEqual(w.calls.at(-1), { url: TEST_URL, method: "POST", body: {} });
+  assert.deepEqual(w.done, [{ result: "connected" }]);
 });
 
-test("a failed test answers failed with the reason, in words", async () => {
-  const { doc, button, done } = await render({
-    test: { state: "failed", reason: "no messaging account is signed in yet" }
-  });
-  button("Test").click();
-  await tick();
-  assert.equal(
-    el(doc, ".ck-state").textContent,
-    "Not connected: the test failed: no messaging account is signed in yet"
-  );
-  assert.deepEqual(done, [{ result: "failed", reason: "no messaging account is signed in yet" }]);
+test("closed before the sign-in, the kept key still makes it connected", async () => {
+  const w = await render({ test: { state: "connected" } });
+  await connect(w);
+  el(w.doc, ".ck-close").click();
+  assert.deepEqual(w.done, [{ result: "connected" }]);
 });
 
-test("a link the server could not make answers failed with the reason, and opens nothing", async () => {
-  const { opened, button, done } = await render({
-    link: { error: { code: "unavailable", message: "the address of the messaging service is not set" } }
-  });
-  button("Sign in").click();
+test("closed while its test runs: the page is told once the service is in use", async () => {
+  const w = await render({ test: { state: "connected" } });
+  input(w.doc, "[data-ck-field=address]").value = "api1.invented.test:13111";
+  input(w.doc, "[data-ck-field=key]").value = "invented";
+  w.button("Connect").click();
+  el(w.doc, ".ck-close").click();
   await tick();
-  assert.equal(opened.length, 0);
-  assert.deepEqual(done, [{ result: "failed", reason: "the address of the messaging service is not set" }]);
+  assert.deepEqual(w.done, [{ result: "closed" }, { result: "connected" }]);
+});
+
+test("a member tests it and is done: the sign-in at the service is the administrator's", async () => {
+  const w = await render({ test: { state: "connected" } }, false);
+  w.button("Connect").click();
+  await tick();
+  assert.deepEqual(w.done, [{ result: "connected" }]);
+  assert.equal([...w.doc.querySelectorAll("button")].filter(b => b.textContent === "Sign in").length, 0);
+});
+
+test("a refused key, or a sign-in link that cannot be made, says why and leaves the window open", async () => {
+  const w = await render({ test: { state: "failed", reason: "the key was refused" } });
+  await connect(w);
+  assert.match(el(w.doc, ".ck-state").textContent, /^Not connected: the key was refused\./);
+  const l = await render({ test: { state: "connected" }, link: { error: { message: "the service is down" } } });
+  await connect(l);
+  l.button("Sign in").click();
+  await tick();
+  assert.match(el(l.doc, ".ck-state").textContent, /^Not connected: the service is down\./);
+  assert.equal(l.opened.length, 0);
+  assert.deepEqual([w.done, l.done], [[], []]);
 });
 
 test("the close button answers closed, once", async () => {

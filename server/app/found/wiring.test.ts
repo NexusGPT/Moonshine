@@ -10,8 +10,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadSettings } from "../../settings/load.ts";
 import { scratch } from "./_harness.ts";
 import { mayContact } from "./store.ts";
 
@@ -36,8 +37,6 @@ const ENV = [
   "APP_RENIDLY_BASE",
   "APP_RENIDLY_KEY_FILE",
   "APP_RENIDLY_API_KEY",
-  "APP_PDL_LIVE",
-  "APP_PDL_LIVE_FILE",
   "APP_PDL_KEY_FILE",
   "APP_PDL_KEY",
   "APP_PDL_RUN_PAGES",
@@ -163,12 +162,11 @@ describe("found store wiring (round 5)", () => {
     forgetSettings();
     DOOR.plantForTests();
     dir = mkdtempSync(path.join(os.tmpdir(), "app-wire-"));
-    writeFileSync(path.join(dir, "paid.live"), "");
+    loadSettings().connectors["people-search"] = "renidly";
     Object.assign(process.env, {
       APP_PEOPLE_VENDOR: "renidly",
       APP_RENIDLY_BASE: F.base,
       APP_RENIDLY_KEY_FILE: path.join(FIX, "invented-renidly.key"),
-      APP_PDL_LIVE_FILE: path.join(dir, "paid.live"),
       APP_PDL_KEY_FILE: path.join(FIX, "no-such-pdl-key")
     });
     globalThis.fetch = async (url, init) => {

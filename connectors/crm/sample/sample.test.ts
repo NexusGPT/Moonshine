@@ -59,7 +59,7 @@ test("the kind's contract tests all pass, the Connect window included", async ()
 test("the default export is the registry's create function; it answers the connector with a label", async () => {
   assert.equal(typeof create, "function");
   const c = await create({ settings: null, env: {}, db: null });
-  assert.equal(c.label, "Sample CRM");
+  assert.equal(c.label, "Sample clients");
 });
 
 test("listPeople answers the 10 people of sample/roster.json, with their names, headlines, e-mails and places", async () => {
@@ -236,20 +236,21 @@ test("every answer has the contract's shape, and no answer carries a protected p
 async function mountWindow(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8"));
-  const kit = dom.window.ConnectKit;
   const prev = globalThis.document;
   globalThis.document = dom.window.document;
-  const { default: mount } = await import(pathToFileURL(path.join(HERE, "connect-window.js")).href);
+  const mod = await import(pathToFileURL(path.join(HERE, "connect-window.js")).href);
   const done: unknown[] = [];
   const calls: [string, unknown][] = [];
-  const frame = mount(kit, {
+  dom.window.fetch = async (url, init) => {
+    calls.push([String(url).split("/").pop() ?? "", JSON.parse(String(init?.body))]);
+    return Response.json(answer);
+  };
+  const frame = dom.window.ConnectKit.open(mod, {
+    kind: "crm",
+    name: "sample",
     state: { state: "not-connected", last4: null },
     brand: { name: "Moonshine", colour: "#123456", accent: "#654321" },
-    call: async (p, body) => {
-      calls.push([p, body]);
-      return answer;
-    },
-    done: a => done.push(a)
+    done: a => done.push({ ...a })
   });
   return {
     dom,

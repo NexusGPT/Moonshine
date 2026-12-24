@@ -122,7 +122,7 @@ export async function callUnipile(
   }
 
   if (!res.ok) {
-    const reason = scrub(vendorReason(parsed ?? text) ?? `status ${res.status} with an empty body`);
+    const reason = scrub((parsed && vendorReason(parsed)) ?? "no reason was given");
     console.error(`${LOG} ${label}: Unipile answered ${res.status}: ${scrub(text).slice(0, 2000)}`);
     const code = res.status >= 500 || res.status === 401 ? "unavailable" : "refused";
     throw new UnipileAdapterError(code, `Unipile refused ${label} (${res.status}): ${reason}`, {

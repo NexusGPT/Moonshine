@@ -6,24 +6,11 @@
 
    O01CONN: accounts(), live(kind), refresh(), and the "o01conn" event after each answer. */
 import type { App } from "../../../src/screen-types.ts";
+import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
+export type { Card };
 export type Tone = "success" | "warning" | "error" | "neutral";
 /** what a test or a sign-in answered */
 export type Said = { ok: boolean; t: string };
-export type Card = {
-  kind: string;
-  kindWords?: string;
-  name: string;
-  label?: string;
-  state: string;
-  reason?: string | null;
-  source: string | null;
-  last4: string | null;
-  testedAt?: string | null;
-  typedAt?: string | null;
-  downAt?: string | null;
-  can: string[];
-  noAccount?: boolean;
-};
 export type Account = {
   kind: string;
   state: string;
@@ -69,7 +56,6 @@ type Run = {
   ended_at?: string;
 };
 export type TeamLine = { memberId?: string; id?: string; name?: string; access?: string; inviteEndsAt?: string | null };
-type MeData = { state: string; sample?: boolean; product?: string; stoppedAt?: string };
 export type MemberAccounts = { network?: boolean; email?: boolean };
 export type Body = {
   ok?: boolean;
@@ -98,7 +84,9 @@ import { APPBRAND, APPSERVICE } from "./words.ts";
 import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
-import { connectorPick } from "./connector-pick.ts";
+import { connectorChoices } from "./connector-pick.ts";
+import { accountSaid, type MeData } from "./own-account.ts";
+import { safeWords } from "./safe-words.ts";
 
 export let O01CONN: { refresh(): Promise<AccountRow[]>; accounts(): AccountRow[]; live(kind: string): boolean };
 export let CONN: ReturnType<typeof model>;
@@ -333,39 +321,13 @@ function model() {
 
   /* ---------- the Connections page ---------- */
   const API = "/api/v3/connections";
-  /** the icon of each kind of connector (server/connectors/kinds.ts) */
-  const ICON: { [kind: string]: string } = {
-    "crm": "database",
-    "people-search": "search",
-    "messaging": "send",
-    "ai-steps": "sparkles",
-    "file-reading": "file-text",
-    "typing-suggestions": "text-cursor-input",
-    "company-logos": "image",
-    "sign-in": "key-round",
-    "scheduled-jobs": "clock",
-    "email": "mail"
-  };
-  const iconOf = (c: Card) => ICON[c.kind] || "plug",
-    nameOf = (c: Card) => cap1(c.kindWords || c.kind);
-  /* A server message may name a setting, a file or an address: the page never shows those. The detail goes to the console only. */
-  const SECRETY = /[A-Z][A-Z0-9]*_[A-Z0-9_]+|https?:\/\/|~\/|\.key\b|\/[\w.-]+\/[\w.-]+|environment variable/i;
-  function safeMsg(m: unknown, fallback: string) {
-    const t = String(m || "").trim();
-    if (!t || SECRETY.test(t)) {
-      if (t) console.info("[app connections] " + t);
-      return fallback;
-    }
-    return t;
-  }
-  const cap1 = (s: string | null | undefined) => {
-    const t = String(s || "");
-    return t ? t[0].toUpperCase() + t.slice(1) : t;
-  };
+  const nameOf = (c: Card) => partName(c.kind, APPSERVICE.networkHead);
+  const safeMsg = (m: unknown, fallback: string) => safeWords(m, fallback, !!N.me?.admin);
   const keyOf = (c: Card) => c.kind + "/" + c.name;
   /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
    answers only the caller's: routes/v3/state.ts PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
-   over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes.
+   over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes. Only for
+   messaging: one key of the agency serves everybody's people search, so a member who never opened its window can search too.
    A card with noAccount (the sample people search, the dry run: no outside account) has no own account: the server's state stands. */
   const OWN: { [kind: string]: string } = { "messaging": "li", "people-search": "pd" };
   /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
@@ -387,83 +349,67 @@ function model() {
         reason: a.reason || "the hourly check could not reach the account",
         downAt: a.downAt || null
       };
-    return a && a.state === "off" && c.state === "connected" && !(c.kind === "messaging" && meOn())
+    return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
       ? { ...c, state: "not connected" }
       : c;
   };
   const cards = () => (N.cards || []).map(view);
-  /** the connectors in the order the page draws them */
-  const groups = () => {
-    const all = cards(),
-      on = (c: Card) => c.state === "connected",
-      off = (c: Card) => c.state === "switched off";
-    return { attention: all.filter(c => !on(c) && !off(c)), connected: all.filter(on), off: all.filter(off) };
-  };
+  const groups = () => connectorGroups(cards());
   const N: {
     cards: Card[] | null;
     me: { admin?: boolean; reason?: string } | null;
     err: string;
     busy: { [key: string]: boolean };
-    msg: { [key: string]: Said | null };
-    /** the opened connector, the opened line of the history, the part of the page shown */
-    open: string | null;
+    /** what a click has to say when the state of the row does not */
+    says: { [key: string]: string };
+    /** "Stop using it" was pressed on this kind: its words show, with the problem when it did not work */
+    leaving: { kind: string; problem: string } | null;
+    /** another service is in use: the page is read again once no window is open */
+    stale: boolean;
+    /** the opened line of the history, the part of the page shown */
     event: string | null;
     tab: string;
     all: { done: number; of: number } | null;
-    /** the open repair window, and whether a connector's own window lies over the page */
-    repair: { key: string; step: number; res: Said | null } | null;
-    win: boolean;
   } = {
     cards: null,
     me: null,
     err: "",
     busy: {},
-    msg: {},
-    open: null,
+    says: {},
+    leaving: null,
+    stale: false,
     event: null,
     tab: "connectors",
-    all: null,
-    repair: null,
-    win: false
+    all: null
   };
   /** the sample of ?nostore=1, as the picked page draws it */
   const card0 = (
     kind: string,
-    kindWords: string,
     name: string,
     label: string,
     state: string,
     can: string[],
-    more: { noAccount?: boolean } = {}
-  ): Card => ({
-    kind,
-    kindWords,
-    name,
-    label,
-    state,
-    source: null,
-    last4: null,
-    can,
-    ...more
-  });
+    more: { noAccount?: boolean; sample?: boolean } = {}
+  ): Card => ({ kind, name, label, state, source: null, last4: null, can, ...more });
   const SAMPLE = () => [
-    card0("crm", "CRM", "sample", "Invented CRM of the sample agency", "waits for its key", ["test"]),
-    card0("people-search", "people search", "sample", "Invented people", "connected", ["test"], { noAccount: true }),
-    card0("messaging", "messaging", "dry-run", "Sends nothing: every message is a dry run", "connected", ["test"], {
-      noAccount: true
+    card0("crm", "sample", "Sample clients", "waits for its key", ["test"], { sample: true }),
+    card0("people-search", "sample", "Sample people search", "connected", ["test"], { noAccount: true, sample: true }),
+    card0("messaging", "dry-run", "Practice, nothing is sent", "connected", ["test"], {
+      noAccount: true,
+      sample: true
     }),
-    card0("file-reading", "file reading", "builtin", "Reads PDF and Word files", "connected", ["test"]),
-    card0("typing-suggestions", "typing suggestions", "off", "No typing suggestions", "switched off", []),
-    card0("company-logos", "company logos", "site", "Reads a company's own site", "connected", ["test"]),
-    card0("sign-in", "sign-in", "local", "Accounts of this app", "connected", []),
-    card0("scheduled-jobs", "scheduled jobs", "timer", "Runs the nightly jobs", "connected", []),
-    card0("ai-steps", "AI steps", "canned", "Sample answers: no AI is connected", "connected", []),
-    card0("email", "e-mail", "off", "No e-mail: the app sends none", "switched off", [])
+    card0("file-reading", "builtin", "Built-in file reading", "connected", ["test"]),
+    card0("typing-suggestions", "off", "No typing suggestions", "switched off", []),
+    card0("company-logos", "site", "Reads a company's own site", "connected", ["test"]),
+    card0("sign-in", "local", "Accounts of this app", "connected", []),
+    card0("scheduled-jobs", "timer", "Runs the nightly jobs", "connected", []),
+    card0("ai-steps", "canned", "Sample answers, no AI yet", "connected", [], { sample: true }),
+    card0("email", "off", "Email off", "switched off", [])
   ];
   const redraw = () => {
     if (APP && document.body.dataset.cur === "o01-connections") APP.redraw();
   };
-  const PICK = connectorPick({ redraw, reload: () => location.reload(), say: safeMsg });
+  const CHOICES = connectorChoices({ reload: () => location.reload(), say: safeMsg });
   function load() {
     if (OFFLINE) {
       N.cards = N.cards || SAMPLE();
@@ -471,7 +417,7 @@ function model() {
       redraw();
       return Promise.resolve();
     }
-    return PICK.with(getJson(API))
+    return CHOICES.with(getJson(API))
       .then(j => {
         N.cards = Array.isArray(j.cards) ? j.cards : [];
         N.me = j.me || null;
@@ -517,12 +463,6 @@ function model() {
     link: string | null;
     wait: ReturnType<typeof setTimeout> | 0;
   } = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: 0 };
-  const ME_STATE: { [state: string]: [string, string] } = {
-    "connected": ["good", "Connected"],
-    "stopped": ["bad", "Needs signing in again"],
-    "out of date": ["bad", "Needs signing in again"],
-    "not connected": ["warn", "Not connected"]
-  };
   const loadMe = () =>
     ME.reading ||
     (ME.reading = getJson("/api/screens/connect-signin?a=li")
@@ -546,7 +486,7 @@ function model() {
       () =>
         loadMe().then(() => {
           if (meOn()) {
-            ME.msg = { ok: true, t: "Connected." };
+            ME.msg = null; /* the card says it is connected */
             ME.link = null;
             return redraw();
           }
@@ -591,64 +531,10 @@ function model() {
     followMe(Date.parse(link.expiresAt || "") || Date.now() + 30 * 6e4);
     redraw();
   }
-  /** the signed-in person's own account in words: its state, what it means and what its button does ("" for none) */
-  function own(): { tone: Tone; state: string; line: string; does: string } | null {
-    if (!ME.d) return null;
-    const { state, sample, stoppedAt } = ME.d;
-    if (meOn())
-      return {
-        tone: "success",
-        state: "Connected",
-        line: "Your own account is connected: sends go from it.",
-        does: ""
-      };
-    if (sample)
-      return {
-        tone: "warning",
-        state: "Sample",
-        line: "A sample account is drawn here: connect your own to send from it.",
-        does: "Connect"
-      };
-    if (state === "stopped" || state === "out of date")
-      return {
-        tone: "error",
-        state: "Needs signing in again",
-        line: `It stopped${stoppedAt ? ` at ${when(stoppedAt)}` : ""}. Sign in again to send from it.`,
-        does: "Sign in again"
-      };
-    return {
-      tone: "warning",
-      state: cap1(state),
-      line: "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.",
-      does: "Connect"
-    };
-  }
-
-  /** the state of a connector: the tone and words of its badge, and the short word a screen reader hears on its line */
-  const STATE: { [state: string]: [tone: Tone, words: string, short: string] } = {
-    "connected": ["success", "Connected", "Connected"],
-    "waits for its key": ["warning", "Waits for its key", "Waits"],
-    "not connected": ["warning", "Not connected", "Not connected"],
-    "failed": ["error", "Failed", "Failed"],
-    "stopped": ["error", "Stopped", "Stopped"],
-    "switched off": ["neutral", "Switched off", "Off"]
-  };
-  const stateOf = (c: Card) => STATE[c.state] || ["neutral", cap1(c.state), cap1(c.state)];
-  /** whether this person may type a key: the administrator, or a connector that lets everyone */
-  const types = (c: Card) => (c.can || []).includes("put-key") || !!N.me?.admin;
-  /** what a connector that is not connected waits for */
-  const waits = (c: Card) =>
-    c.state === "stopped"
-      ? `Stopped${c.downAt ? ` at ${when(c.downAt)}` : ""}: ${safeMsg(c.reason, "the hourly check could not reach the account")}.`
-      : c.state === "failed"
-        ? `The last test failed: ${safeMsg(c.reason, "no reason was given")}.`
-        : c.state === "waits for its key"
-          ? "Paste its key below and press Test."
-          : c.state === "not connected"
-            ? "Your own account is not connected yet. Press Connect: its window tests it and connects it."
-            : c.state === "switched off"
-              ? `${types(c) ? "Pick a service" : "An administrator picks a service"} to turn it on.`
-              : "";
+  /** the signed-in person's own account in words; null while there is nothing to do about it */
+  const own = () => (ME.d ? accountSaid(ME.d, { admin: N.me?.admin !== false, cards: cards(), when }) : null);
+  const rowOf = (c: Card) =>
+    connectorRow(c, { admin: !!N.me?.admin, network: APPSERVICE.networkHead, reason: safeMsg, when });
   const when = (v: string | null | undefined) => {
     const d = v ? new Date(v) : null;
     if (!d || Number.isNaN(d.getTime())) return "";
@@ -682,7 +568,7 @@ function model() {
     acts: (K: App) =>
       !N.cards || N.tab === "team"
         ? ""
-        : `<button class="btn o01cx-to" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button><button class="btn pri" data-cx-all ${N.all ? "disabled" : ""}>${N.all ? `Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}<span class="lbl">Test all</span>${K.kbd("T")}`}</button>`,
+        : `<button class="btn o01cx-to" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button><button class="btn" data-cx-all ${N.all ? "disabled" : ""}>${N.all ? `Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}<span class="lbl">Test all</span>${K.kbd("T")}`}</button>`,
     view: () => import("./connections/connections.tsx"),
     key(k, _e, K: App) {
       if (N.tab === "team") return;
@@ -691,16 +577,15 @@ function model() {
       else return;
       return true;
     },
-    /* Escape: a connector's own window first, then the opened line of the history, then the opened connector */
+    /* Escape: a connector's own window first, then the opened line of the history */
     esc() {
       const close = document.querySelector("[data-ck-veil] .ck-close");
       if (close instanceof HTMLElement) {
         close.click();
         return true;
       }
-      if (N.event != null) N.event = null;
-      else if (N.open) N.open = null;
-      else return;
+      if (N.event == null) return;
+      N.event = null;
       redraw();
       return true;
     }
@@ -708,10 +593,11 @@ function model() {
 
   /** The page opens: the connectors are read once, the person's own account again until an answer came. */
   let asked = false;
-  function open() {
-    if (!asked) load();
+  function open(): Promise<void> {
+    const read = asked ? Promise.resolve() : load();
     asked = true;
     if (!OFFLINE && !ME.d) loadMe();
+    return read;
   }
 
   return {
@@ -719,7 +605,7 @@ function model() {
     ME,
     OFFLINE,
     API,
-    PICK,
+    CHOICES,
     OWN,
     open,
     load,
@@ -730,10 +616,8 @@ function model() {
     ownOf,
     keyOf,
     nameOf,
-    iconOf,
-    stateOf,
-    types,
-    waits,
+    rowOf,
+    isSample,
     when,
     own,
     signIn,

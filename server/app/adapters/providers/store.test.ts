@@ -17,8 +17,6 @@ process.env.APP_RENIDLY_KEY_FILE = NO_FILE("renidly.key");
 process.env.APP_RENIDLY_API_KEY = INVENTED.renidlySetting;
 process.env.APP_PDL_KEY_FILE = NO_FILE("pdl.key");
 process.env.APP_PDL_KEY = INVENTED.pdlSetting;
-process.env.APP_PDL_LIVE = "1";
-process.env.APP_PDL_LIVE_FILE = NO_FILE("pdl.live");
 process.env.APP_UNIPILE_KEY_FILE = NO_FILE("unipile.key");
 delete process.env.APP_UNIPILE_KEY;
 delete process.env.APP_UNIPILE_API_KEY;
@@ -50,8 +48,6 @@ beforeEach(() => {
   delete process.env.APP_UNIPILE_DSN;
   process.env.APP_RENIDLY_API_KEY = INVENTED.renidlySetting;
   process.env.APP_PDL_KEY = INVENTED.pdlSetting;
-  process.env.APP_PDL_LIVE = "1";
-  process.env.APP_RENIDLY_LIVE = "1"; /* the paid switches on: these tests follow a key to the provider */
 });
 
 const ctxOf = (db, body?) => ({

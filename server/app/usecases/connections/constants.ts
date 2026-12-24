@@ -2,6 +2,8 @@
 
 import { DSN_VAR, KEY_VAR, STATE_MAP } from "../../../../connectors/messaging/unipile/lib/index.ts";
 
+export { DSN_VAR, KEY_VAR };
+
 /** Signs the address Unipile calls back (notify_url and the account-status webhook). Read at call time. */
 export const NOTIFY_SECRET_VAR = "APP_UNIPILE_NOTIFY_SECRET";
 /** The public address of Moonshine for the callback URL; when unset, the request's own host is used. */

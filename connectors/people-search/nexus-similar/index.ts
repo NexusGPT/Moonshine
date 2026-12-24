@@ -17,6 +17,7 @@
    missing setting is the error not-connected. Errors are ConnectorError words; no message carries a key, a name or the
    vendor's own words. */
 
+import { typedNow } from "../../_lib/typed-now.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { SECTIONS } from "../../../server/connectors/contracts/people-search.ts";
@@ -90,14 +91,15 @@ function connectorErrorOf(e: unknown) {
 }
 
 export default function create({
-  env = process.env
+  env = process.env,
+  db = null,
+  key: loadedKey = null,
+  typedKey = null
 }: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
-  let typedKey: string | null =
-    null; /* the key typed in the Connect window, kept in this process only after a connected test */
-
   /** { recorded: true } | { tool } (a createLinkdapi) | { missing: [setting names] } */
+  const keyNow = async () => (await typedNow({ db, typedKey, env }, "people-search", "nexus-similar")) || loadedKey;
   function setup(
-    typed = typedKey
+    typed: string | null
   ):
     | { recorded: true; missing?: undefined; tool?: undefined }
     | { recorded?: undefined; missing: string[]; tool?: undefined }
@@ -133,8 +135,8 @@ export default function create({
   }
 
   let recordedTool: ReturnType<typeof createLinkdapi> | null = null;
-  function tool() {
-    const s = setup();
+  async function tool() {
+    const s = setup(await keyNow());
     if (s.recorded)
       return (recordedTool ??= createLinkdapi({
         toolId: "recorded",
@@ -155,7 +157,7 @@ export default function create({
     }
   };
   const run = async <T>(fn: (t: ReturnType<typeof createLinkdapi>) => Promise<T>) => {
-    const t = tool();
+    const t = await tool();
     try {
       return await (t === recordedTool ? quietly(() => fn(t)) : fn(t));
     } catch (e) {
@@ -172,7 +174,7 @@ export default function create({
     label: "Similar people through the Nexus tool",
     connect: {
       async test({ key } = {}) {
-        const s = setup(filled(key) ? key.trim() : typedKey);
+        const s = setup(filled(key) ? key.trim() : await keyNow());
         if (s.recorded)
           return {
             state: "failed",
@@ -197,7 +199,6 @@ export default function create({
             return { state: "failed", reason: "the tool asks to wait: test again in a minute" };
           else return { state: "failed", reason: "the tool did not answer: check the Nexus address and test again" };
         }
-        if (filled(key)) typedKey = key.trim();
         console.log(`${LOG} connect test: connected`);
         return { state: "connected" };
       }

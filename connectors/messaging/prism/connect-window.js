@@ -13,7 +13,15 @@ export default function mount(kit, ctx) {
     brand: ctx.brand,
     onClose: () => ctx.done(failed ? { result: "failed", reason: failed } : { result: "closed" })
   });
-  const key = kit.keyBox({ label: "Prism key", last4: ctx.state.last4 });
+  const key = kit.keyBox({
+    label: "Prism key",
+    last4: ctx.state.last4,
+    help: {
+      words: "Prism sends you your first key by email. One key finds people and sends messages.",
+      url: "https://tryprism.com/developers",
+      action: "See how to get a key"
+    }
+  });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");
