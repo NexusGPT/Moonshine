@@ -217,7 +217,7 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
   await step("J34#6", async () => {
     const msg = "J34: expected: only the open needs are offered, and the closed ones are not";
     await page.goto("/app/ui/index.html?view=o01-people");
-    await page.locator("[data-t-tick]").first().check();
+    await page.locator('[data-t-row] input[type="checkbox"]').first().check();
     await page.locator('[data-pp-bulk="need"]').click();
     const offered = page.locator("[data-pp-to]");
     await expect(offered, msg).toHaveCount(4);
@@ -318,12 +318,14 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     await expect(count, msg).toHaveText(`${open} open, ${closed} closed`);
     for (const name of closedNames) await expect(view(page), msg).not.toContainText(name);
     await page.goto("/app/ui/index.html?view=o01-home");
-    const kpi = page.locator("#view .o01kp").filter({ hasText: "Open needs" });
+    const kpi = page.locator('#view [data-hm-fig="Open needs"]');
     await expect(kpi, msg).toBeVisible();
-    await expect.poll(async () => figure(await kpi.locator(".tx b").innerText()), { message: msg }).toBe(open);
-    const recent = page.locator("#view .o01card").filter({ has: page.locator("h3", { hasText: "Recent needs" }) });
+    await expect.poll(async () => figure(await kpi.locator("b").innerText()), { message: msg }).toBe(open);
+    const recent = page.locator("#view [data-hm-recent]");
     await expect
-      .poll(async () => figure((await recent.locator(".cntb").innerText()).split(" of ").pop()), { message: msg })
+      .poll(async () => figure((await recent.locator("[data-hm-count]").innerText()).split(" of ").pop()), {
+        message: msg
+      })
       .toBe(open);
     for (const name of closedNames) await expect(view(page), msg).not.toContainText(name);
     await page.goto(`/app/ui/index.html?view=o01-client&client=${encodeURIComponent(CLIENT)}&tab=needs`);

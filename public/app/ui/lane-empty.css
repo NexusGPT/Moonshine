@@ -1,26 +1,6 @@
 /* One shape for every empty
    screen: an icon, a title of three or four words, one sentence, its actions. Motion: the app's own list motion (screen.css, .view.fresh [--i]). */
 /* Needs, with no need: the three-card picture with the black tile, centred in the view */
-.e29 {
-  min-height: calc(100vh - 54px);
-  display: grid;
-  place-items: center;
-  padding: 28px;
-  box-sizing: border-box;
-}
-.e29 h2 {
-  font: 600 21px / 1.25 var(--font);
-  letter-spacing: -0.015em;
-  margin: 0;
-  color: var(--ink);
-}
-.e29 p {
-  color: var(--sub);
-  max-width: 470px;
-  margin: 6px auto 18px;
-  font-size: 13.5px;
-  line-height: 1.5;
-}
 .e29-acts {
   display: flex;
   gap: 8px;
@@ -137,19 +117,6 @@
   margin: 5px auto 14px;
   font-size: 13px;
   line-height: 1.5;
-}
-/* a tab of Needs that holds nothing while another tab holds needs: one small line */
-.e29-tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--sub);
-  font-size: 13px;
-  padding: 18px 4px;
-}
-.e29-tab svg {
-  width: 15px;
-  height: 15px;
 }
 /* the side bar of a first day: no client with a need yet */
 /* empty-spacing r1: the sentence starts on the left edge of the "Clients" label and of the side bar's links (the kit's .glabel and .ni: 8px) */
@@ -599,27 +566,6 @@
     transition: none;
   }
 }
-/*
-   An empty line lives INSIDE its card's own insets (the card head .mh of the kit: 12px 14px 9px). On Home's four lower cards the line is one row
-   as tall as a small button (28px), its icon on the title's left edge (14px), its button ending on the head link's right edge (14px), 3px under the
-   head (the same in the four cards) and 12px over the card's inner bottom (the card's top inset). The words, icons, buttons and colours stay. ---- */
-.o01h .o01card .o01sl-empty {
-  padding: 0;
-  margin: 3px 14px 12px;
-  min-height: 28px;
-  flex-wrap: nowrap;
-}
-.o01h .o01card .o01sl-empty > span {
-  min-width: 0;
-}
-.o01h .o01card .o01sl-empty > .btn {
-  flex: none;
-}
-/* two cards side by side are as tall as the taller one: a line placed straight in its card (People selected per week, Outreach funnel) fills the
-   card's free height and keeps its content centred in it, so its bottom stays 12px over the card's inner bottom when the other card's sentence wraps */
-.o01h .o01card > .o01sl-empty {
-  flex: 1 1 auto;
-}
 /* empty-spacing: in the client picker's list (.e29-list2, padding 4px) the line starts where an option's content starts (.e29-opt:
    8px inside the list's 4px), not at the rows box's 12px of the CRM list */
 .e29-list2 .e29-wait {
@@ -645,107 +591,4 @@
   letter-spacing: -0.02em;
   margin: 0;
   color: var(--ink);
-}
-.o01hf-sub {
-  color: var(--sub);
-  margin-top: 3px;
-}
-.o01hf-start {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-}
-.o01hf-start > .tile {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--ink);
-  color: #fff;
-}
-.o01hf-st {
-  flex: 1;
-  min-width: 0;
-}
-.o01hf-st b {
-  font: 600 15px / 1.3 var(--font);
-  display: block;
-}
-.o01hf-st span.t {
-  display: block;
-  color: var(--sub);
-  font-size: 13px;
-  text-wrap: balance;
-}
-.o01hf-start > .btn {
-  height: 36px;
-}
-.o01hf-tiles {
-  display: grid;
-  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
-  gap: 12px;
-}
-.o01hf-tile {
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.o01hf-tile > .tile {
-  background: var(--inset);
-  border: 1px solid var(--line);
-}
-.o01hf-tile b {
-  font: 600 19px / 1.1 var(--num);
-  display: block;
-}
-.o01hf-tile span.t {
-  color: var(--sub);
-  font-size: 12.5px;
-}
-.o01hf-zero {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.o01hf-cap {
-  font: 500 11.5px / 1 var(--font);
-  color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line-2);
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.o01hf-s {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 30px 22px;
-  min-height: 300px;
-  box-sizing: border-box;
-}
-.o01hf-s .tile {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--inset);
-  color: var(--text);
-  border: 1px solid var(--line);
-  margin: 0 auto 12px;
-}
-.o01hf-s h3 {
-  font: 600 15.5px / 1.25 var(--font);
-  margin: 0;
-}
-.o01hf-s p {
-  color: var(--sub);
-  max-width: 360px;
-  margin: 5px auto 14px;
-  font-size: 13px;
-  line-height: 1.5;
-  text-wrap: balance;
 }

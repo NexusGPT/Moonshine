@@ -120,7 +120,7 @@ function Facts({ K, n, bump }: PartOf) {
                 ) : (
                   <Press
                     label={`Add: ${x.label.toLowerCase()}`}
-                    className="nd-lnk"
+                    className="ms-lnk"
                     data-s-ced={x.id}
                     onClick={() => setOn(x.id)}
                   >

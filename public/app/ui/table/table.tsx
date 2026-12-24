@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import {
   Table,
   pixel,
@@ -46,6 +47,8 @@ type Props<R> = {
   /** a line on a phone */
   card: (r: R, rank: number) => ReactNode;
   lineClass?: (r: R) => string;
+  /** what stands in place of the lines when there are none, for a reason of the page's own */
+  none?: ReactNode;
 };
 
 const SMALL = matchMedia("(max-width:760px)");
@@ -98,14 +101,18 @@ export function BigTable<R>(p: Props<R>) {
       ) : (
         <Tools K={K} T={T} now={now} value={p.draw.value} />
       )}
-      {!now.rows.length ? (
-        <EmptyState
-          data-t-none=""
-          icon={<Icon name="search-x" size={22} />}
-          title="No one matches"
-          description={`${T.state.q ? `Nothing for “${T.state.q}”` : "The filters leave no one"} in the ${now.all.length} ${T.spec.noun[1]} of this list.`}
-          actions={<Button label="Clear the search and filters" onClick={T.clear} data-t-reset="" />}
-        />
+      {now.wait ? (
+        <Waiting />
+      ) : !now.rows.length ? (
+        (p.none ?? (
+          <EmptyState
+            data-t-none=""
+            icon={<Icon name="search-x" size={22} />}
+            title="No one matches"
+            description={`${T.state.q ? `Nothing for “${T.state.q}”` : "The filters leave no one"} in the ${now.total} ${T.spec.noun[1]} of this list.`}
+            actions={<Button label="Clear the search and filters" onClick={T.clear} data-t-reset="" />}
+          />
+        ))
       ) : phone ? (
         <Cards {...p} now={now} />
       ) : (
@@ -115,10 +122,21 @@ export function BigTable<R>(p: Props<R>) {
   );
 }
 
+/** the shape of the lines while the first ones are read */
+const Waiting = () => (
+  <div className="ms-twait" role="status" aria-label="Reading the list">
+    {Array.from({ length: 8 }, (_, i) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: grey lines, all the same
+      <Skeleton key={i} index={i} height={20} />
+    ))}
+  </div>
+);
+
 function Lines<R>({ T, now, draw, open, roll, lineClass }: Props<R> & { now: ReturnType<Model<R>["look"]> }) {
   const S = T.state,
     /* the drawing reads the newest of these; the plugin itself stays the same object, as the table asks */
-    live = useRef({ open, lineClass });
+    live = useRef({ open, lineClass }),
+    can = new Set(T.sortable(now.C).map(c => c.id));
   live.current = { open, lineClass };
   const columns: TableColumn<Line<R>>[] = [
     {
@@ -132,7 +150,7 @@ function Lines<R>({ T, now, draw, open, roll, lineClass }: Props<R> & { now: Ret
       key: c.id,
       header: draw.head?.(c) ?? c.l,
       width: pixel(S.wd[c.id] ?? c.w),
-      sortable: c.t && c.t !== "list" ? { sortKey: c.id, buttonDataAttributes: { "data-t-sort": c.id } } : undefined,
+      sortable: can.has(c.id) ? { sortKey: c.id, buttonDataAttributes: { "data-t-sort": c.id } } : undefined,
       renderCell: (l: Line<R>) => draw.cell(c, l.r)
     }))
   ];
@@ -143,7 +161,7 @@ function Lines<R>({ T, now, draw, open, roll, lineClass }: Props<R> & { now: Ret
     })),
     sortable = useTableSortable<Line<R>>({
       sort,
-      isMultiSortEnabled: true,
+      isMultiSortEnabled: T.most > 1,
       /* the header says which column was pressed; which way it sorts first is the model's to say */
       onSortChange: next => {
         const turned = next.find(a => !sort.some(b => b.sortKey === a.sortKey && b.direction === a.direction)),
@@ -223,7 +241,7 @@ function Lines<R>({ T, now, draw, open, roll, lineClass }: Props<R> & { now: Ret
         return (
           <span className="ms-tgroup" data-t-gh={k}>
             {(group && draw.value?.(group, k)) ?? <b>{k}</b>}
-            <small>{`${rs.length} ${T.spec.noun[rs.length === 1 ? 0 : 1]}`}</small>
+            <small>{T.many(now.sizeOf(k))}</small>
             {rs.length ? roll?.(rs) : null}
           </span>
         );
@@ -291,7 +309,7 @@ function Cards<R>({ T, now, draw, card, roll, lineClass }: Props<R> & { now: Ret
             >
               <Icon name={S.coll.has(k) ? "chevron-right" : "chevron-down"} />
               {(now.groupCol && draw.value?.(now.groupCol, k)) ?? <b>{k}</b>}
-              <small>{`${rs.length} ${T.spec.noun[rs.length === 1 ? 0 : 1]}`}</small>
+              <small>{T.many(now.sizeOf(k))}</small>
               {roll?.(rs)}
             </Press>
             {S.coll.has(k) ? null : <ul className="ms-tcards">{rs.slice(0, S.limit).map(one)}</ul>}

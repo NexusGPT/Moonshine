@@ -1,0 +1,533 @@
+/* The Team screen (view o01-team). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
+   class starts with o01cw. */
+.o01cw {
+  flex: none;
+  width: 100%;
+  min-height: 100%;
+  color: var(--ink);
+}
+:where(.o01cw) :is(.o01lgo, .tile).xs {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  font-size: 9px;
+  box-shadow: none;
+}
+.o01cw-sample {
+  font-weight: 400;
+}
+
+/* the sends of a week: a bar for each day, today dark */
+.o01cw-week {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 7px;
+  gap: 2px;
+  height: 22px;
+}
+:where(.o01cw-week) > span {
+  display: grid;
+  align-items: end;
+  min-width: 0;
+}
+:where(.o01cw-week) i {
+  height: max(calc(var(--v) * 100%), 1px);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c0) 45%, #fff);
+}
+:where(.o01cw-week.days) i {
+  border-radius: 4px;
+}
+:where(.o01cw-week) .now i {
+  background: var(--ink);
+}
+.o01cw-week.days {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  height: 116px;
+  margin-top: 14px;
+}
+.o01cw-week.none {
+  height: 28px;
+}
+:where(.o01cw-week.days) > span {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 5px;
+}
+/* the figures: five beside each other, the week's bars beside its number */
+:where(.o01cw-figs) .ms-figs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+:where(.o01cw-figs) .ms-fig:first-child {
+  grid-template-columns: auto 1fr;
+  column-gap: 14px;
+}
+:where(.o01cw-figs) .ms-fig:first-child > span:first-child {
+  grid-column: 1 / -1;
+}
+:where(.o01cw-figs) .ms-fig:first-child > .o01cw-week {
+  align-self: end;
+  margin-bottom: 5px;
+}
+:where(.o01cw-figs) .ms-fig:first-child > .o01cw-sample {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+:where(.o01cw-figs b) > small {
+  font-weight: 400;
+}
+
+/* the figures of one member's week stand on one line, also in the panel */
+:where(.o01cw-mine) .ms-figs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:where(.o01cw-mine) .ms-fig {
+  padding-left: 12px;
+  padding-right: 4px;
+}
+
+/* the list of the members */
+:where(.o01cw-list) .off td {
+  color: var(--faint);
+}
+.o01cw-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.o01cw-needs {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+:where(.o01cw-needs) > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+:where(.o01cw-needs) [data-tm-title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01cw-list {
+  table-layout: fixed;
+}
+:where(.o01cw-list) th:nth-child(1) {
+  width: 19%;
+}
+:where(.o01cw-list) th:nth-child(2) {
+  width: 9%;
+}
+:where(.o01cw-list) th:nth-child(4) {
+  width: 11%;
+}
+:where(.o01cw-list) th:nth-child(5) {
+  width: 13%;
+}
+:where(.o01cw-list) th:nth-child(6) {
+  width: 5%;
+}
+:where(.o01cw-list) th:nth-child(7) {
+  width: 12%;
+}
+:where(.o01cw-list) th:nth-child(8) {
+  width: 11%;
+}
+:where(.o01cw-list [data-ta-rolew]) small {
+  white-space: nowrap;
+}
+:where(.o01cw-list) [data-ta-rolew] {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.o01cw-acc {
+  display: grid;
+  gap: 2px;
+}
+:where(.o01cw-acc) > span {
+  display: flex;
+  gap: 8px;
+}
+:where(.o01cw-acc) [data-state="ok"] .ic {
+  color: var(--good);
+}
+:where(.o01cw-acc) [data-state="none"] .ic {
+  color: var(--faint);
+}
+:where(.o01cw-acc) [data-state="warn"] .ic {
+  color: var(--warn);
+}
+:where(.o01cw-acc) :is([data-state="bad"] .ic, .bad) {
+  color: var(--bad);
+}
+.o01cw-sends {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.o01cw-sends b {
+  font-weight: 500;
+}
+.o01cw-ints {
+  display: grid;
+  grid-template-columns: minmax(20px, 56px) auto;
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  white-space: nowrap;
+}
+.o01cw-last {
+  white-space: nowrap;
+}
+:where(.o01cw-last) .live {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: 2px;
+}
+.o01cw-inv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.o01cw-inv) > span {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.o01cw-foot {
+  display: block;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+/* the panel is open: the last columns are in it */
+.ms-beside .o01cw-list .o01cw-sample,
+.ms-beside .o01cw-list :is(th, td):nth-child(n + 6) {
+  display: none;
+}
+.ms-beside .o01cw-list :is(th:nth-child(1), th:nth-child(3)) {
+  width: 28%;
+}
+.ms-beside .o01cw-figs .ms-figs {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+/* the first colleague, and the code of an invitation */
+.o01cw-first,
+.o01cw-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.o01cw-first {
+  padding: 14px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.o01cw-first, .o01cw-code) > div:first-child {
+  flex: 1 1 280px;
+  display: grid;
+  gap: 2px;
+}
+:where(.o01cw-code) code {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+/* a member's accounts: the state of each, today's sends against the limits */
+:where(.o01cw-accs) > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.o01cw-accs) > div:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+:where(.o01cw-accs) > div > div:nth-child(2) {
+  display: grid;
+}
+:where(.o01cw-accs) > div > :nth-child(n + 4) {
+  grid-column: 2 / -1;
+}
+:where(.o01cw-use) * {
+  font-size: 12px;
+  font-weight: 400;
+}
+:where(.o01cw-accs) > div > button {
+  justify-self: start;
+}
+
+/* a form in a panel */
+.o01cw-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.o01cw-new {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+}
+:where(.o01cw-new) > :first-child {
+  flex: 1;
+}
+
+/* sections in two columns, each column as long as what it holds; one column beside an open panel, the rule it is about first */
+.o01cw-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+}
+.o01cw-two > div {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  min-width: 0;
+}
+.ms-beside .o01cw-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ms-beside .o01cw-two > div {
+  display: contents;
+}
+.ms-beside [data-rule="cli"] {
+  order: -1;
+}
+.o01cw-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+:where(.o01cw-rule) .ms-h {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 0;
+}
+:where(.o01cw-rule) .ms-h > :is(h2, small) {
+  grid-column: 1;
+}
+:where(.o01cw-rule) .ms-h > .ms-end {
+  grid-area: 1 / 2 / 3;
+}
+.o01cw-rule.on {
+  margin: -14px;
+  padding: 14px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+.o01cw-rule > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.o01cw-rule) > footer small {
+  flex: 1;
+}
+.o01cw-stop {
+  display: block;
+}
+/* a choice between a few, with its name over it as every other field has */
+.o01cw-field {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+:where(.o01cw-field) > span {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+/* the sends of each member today under the line of the limit */
+.o01cw-cols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 40px);
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+:where(.o01cw-cols) > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.o01cw-cols i {
+  width: 100%;
+  height: 26px;
+  border-top: 1.5px solid var(--ink);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--c0) 45%, #fff) calc(var(--v) * 100%), transparent 0);
+}
+:where(.o01cw-cols) .w i {
+  background: #e8a33d;
+}
+.o01cw-cols small {
+  font-size: 11.5px;
+}
+.o01cw-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+}
+:where(.o01cw-line) > span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.o01cw-line i {
+  width: 100%;
+  border-top: 2px solid color-mix(in srgb, var(--c0) 45%, #fff);
+}
+.o01cw-line b {
+  font-size: 16px;
+}
+.o01cw-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.o01cw-free {
+  padding-left: 28px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.o01cw-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.o01cw-sub {
+  font-size: 13px;
+}
+.o01cw-sub .num {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--sub);
+}
+
+:where(.o01cw) .ms-bar > .ms-end {
+  display: flex;
+  gap: 6px;
+}
+
+/* the invitation */
+.o01cw-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 32px;
+  padding: 0 16px 16px;
+}
+:where(.o01cw-form) > div:first-child {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.o01cw-first-day {
+  align-self: start;
+  font-size: 13px;
+}
+:where(.o01cw-first-day) :is(ol, ul) {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 20px;
+  padding-left: 18px;
+}
+:where(.o01cw-first-day) ol {
+  list-style: decimal;
+}
+:where(.o01cw-first-day) ul {
+  list-style: disc;
+}
+.o01cw-first-day small {
+  display: block;
+}
+.o01cw-send {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o01cw-send small {
+  flex: 1 1 200px;
+}
+
+@media (max-width: 760px) {
+  .o01cw-two,
+  .o01cw-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  :where(.o01cw-figs) .ms-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(.o01cw-figs) .ms-fig:first-child {
+    grid-column: 1 / -1;
+  }
+  /* a limit: its name and figures, the sends of each member under them */
+  .o01cw-lims thead {
+    display: none;
+  }
+  .o01cw-lims tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .o01cw-lims td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .o01cw-lims td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .o01cw-lims td[data-of]:not(:has(input))::after {
+    content: " " attr(data-of);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--sub);
+  }
+  /* a member is a block: the name, then what the columns say, two beside each other */
+  .o01cw-list thead {
+    display: none;
+  }
+  .o01cw-list tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .o01cw-list td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .o01cw-list td[data-of]::before {
+    content: attr(data-of);
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .o01cw-list td[colspan] {
+    grid-column: 1 / -1;
+  }
+}

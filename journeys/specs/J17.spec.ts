@@ -75,19 +75,19 @@ const LOC = {
   },
   toast: { sel: "#toast", src: "public/app/_kit/app.ts:374", screen: "o01-connections", pre: [] },
   todayEvent: {
-    sel: ".o01cx-hist .o01cx-ev",
+    sel: "[data-cx-ev]",
     src: "public/app/ui/screen-connections.ts:315",
     screen: "o01-connections",
     pre: []
   },
   banBad: {
-    sel: ".o01cx-ban",
+    sel: '[data-cx-card][data-state="stopped"] [role="alert"]',
     src: "public/app/ui/screen-connections.ts:320 (the banner of a stopped account: what waits, and Repair)",
     screen: "o01-connections",
     pre: []
   },
   cardDown: {
-    sel: ".o01cx-attn .o01cx-chip.bad",
+    sel: '[data-cx-tile]:has([data-state="stopped"]) .astryx-badge:has-text("Stopped")',
     src: "public/app/ui/screen-connections.ts:255 (the red card of the stopped account)",
     screen: "o01-connections",
     pre: []
@@ -148,7 +148,7 @@ const LOC = {
     pre: []
   },
   eventPanel: {
-    sel: "aside.o01cx-evp",
+    sel: "[data-cx-ev-open]",
     src: "public/app/ui/screen-connections.ts:316",
     screen: "o01-connections",
     pre: []
@@ -214,7 +214,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     const saysConnected = kind => at(page, "tileOf", kind).and(page.locator('[aria-label$=": Connected"]'));
     await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
     // the page counts its groups, and draws each connector once
-    const counts = await page.locator(".o01cx-left .o01cx-n").allTextContents();
+    const counts = await page.locator("[data-cx-n]").allTextContents();
     await expect(at(page, "tiles"), `${MSG} (each connector once)`).toHaveCount(
       counts.reduce((a, n) => a + Number(n), 0)
     );
@@ -317,7 +317,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await expect(at(page, "cardDown"), "J17: expected: the repair steps (a red card)").not.toHaveCount(0);
     await expect(at(page, "waits").first(), "J17: expected: the repair steps (abilities marked Waits)").toBeVisible();
     await expect(
-      page.locator(".o01cn-card.down.ok"),
+      page.locator('[data-cx-tile][aria-label$=": Connected"]:has([data-state="stopped"])'),
       "J17: expected: the repair steps (the card does not say connected)"
     ).toHaveCount(0);
     await expect(at(page, "sheet"), "J17: expected: the repair steps (absent before Repair)").toHaveCount(0);

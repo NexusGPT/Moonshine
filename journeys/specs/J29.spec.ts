@@ -11,11 +11,11 @@ const V = "o01-newneed";
 const RQ = '.o01nn-rq[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
 const TO3 = [RQ, "[data-s-next]", "[data-s-next]"]; // the Criteria step of a request that has a job text
 const L = {
-  homeNew: ["[data-s-new]", "o01-home", "screen.ts:86"],
+  homeNew: ["[data-s-new]", "o01-home", "home/home.tsx"],
   createNeed: [
-    '.o01menu a[data-go="o01-newneed"]',
+    '[role="menuitem"][data-go="o01-newneed"]',
     "o01-home",
-    "screen.ts:51",
+    "home/home.tsx",
     "after: Create new is clicked",
     "[data-s-new]"
   ],

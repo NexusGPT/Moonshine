@@ -1,0 +1,222 @@
+/* The Connections page (view o01-connections). Its rules are in no layer, so they win over the app's older CSS and over
+   Astryx; every class starts with o01cx. */
+.o01cx-page {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 40px;
+}
+.o01cx-main {
+  align-content: start;
+  padding: 0;
+}
+:where(.o01cx) section:focus {
+  outline: none;
+}
+/* the History button of the top bar is for the phone, where the history is below */
+@media (min-width: 761px) {
+  .o01cx-to {
+    display: none;
+  }
+}
+/* the person's own account has no heading over it: its name stands in line with the heading of the history */
+:where(.o01cx) [data-cx-me-card] {
+  margin-top: -13px;
+}
+
+/* one connector: icon, name, what it is, and its state or its last test at the end of the line */
+.o01cx-top {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 13px;
+}
+:where(.o01cx-top) > .ic {
+  flex: none;
+  color: var(--sub);
+}
+:where(.o01cx-top) > b {
+  font-weight: 600;
+  min-width: 132px;
+}
+:where(.o01cx-top) > b span {
+  font-weight: 400;
+  color: var(--sub);
+}
+:where(.o01cx-top) > small {
+  font-size: 13px;
+}
+:where(.o01cx-top) > :is(.o01cx-at, .astryx-badge) {
+  flex: none;
+  margin-left: auto;
+}
+:where(.o01cx-at) {
+  margin-right: 8px;
+  font-size: 12px;
+}
+:where(.o01cx) [data-cx-tile] {
+  border-top: 1px solid var(--line-2);
+}
+.o01cx-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 0 16px 26px;
+  font-size: 13px;
+}
+:where(.o01cx-body) > p {
+  max-width: 72ch;
+  color: var(--sub);
+}
+.o01cx-no {
+  color: var(--bad);
+}
+.o01cx-key,
+.o01cx-stops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+}
+.o01cx-service {
+  align-items: end;
+}
+.o01cx-stops {
+  align-items: center;
+}
+:where(.o01cx-key) > .astryx-field {
+  flex: 0 1 420px;
+  min-width: 200px;
+}
+:where(.o01cx-key) > small {
+  align-self: center;
+}
+:where(.o01cx-key) .ic {
+  color: var(--sub);
+}
+:where(.o01cx-copy) .ms-table {
+  margin-top: 14px;
+  max-width: 560px;
+}
+:where(.o01cx-copy) .ms-table td {
+  height: 34px;
+}
+
+/* the history */
+.o01cx-event {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+:where(.o01cx-event) time {
+  flex: none;
+  min-width: 78px;
+  color: var(--sub);
+}
+:where(.o01cx) [data-cx-ev-open] {
+  padding: 0 0 8px 88px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.o01cx-checks {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 14px;
+}
+:where(.o01cx-checks) > div:not([role]) {
+  display: grid;
+  grid-template-columns: 52px repeat(24, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+}
+:where(.o01cx-checks) i {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--inset);
+}
+:where(.o01cx-checks) i.good {
+  background: color-mix(in srgb, var(--good) 45%, #fff);
+}
+:where(.o01cx-checks) i.bad {
+  background: var(--bad);
+}
+
+/* the team */
+:where(.o01cx-team) small {
+  display: block;
+}
+:where(.o01cx-team) b small {
+  display: inline;
+  font-weight: 400;
+}
+
+.o01cx-repair {
+  display: grid;
+  gap: 16px;
+  padding: 0 16px 16px;
+  font-size: 13px;
+}
+:where(.o01cx-repair) > footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@container (max-width: 960px) {
+  .o01cx-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 760px) {
+  /* what it is goes under its name */
+  .o01cx-top {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 8px 0;
+  }
+  :where(.o01cx-top) > small:not(.o01cx-at) {
+    order: 1;
+    flex: 0 0 100%;
+    padding-left: 26px;
+  }
+  .o01cx-body {
+    padding-left: 0;
+  }
+  :where(.o01cx-key) > .astryx-field {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+  /* a member is a block: the name with what to do, then each account under its own name */
+  :where(.o01cx-team) thead {
+    display: none;
+  }
+  .o01cx-team tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .o01cx-team td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .o01cx-team td:last-child {
+    order: -1;
+  }
+  .o01cx-team td:first-child {
+    order: -2;
+    align-self: center;
+  }
+  :where(.o01cx-team) td[data-of]:not(:empty)::before {
+    content: attr(data-of);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: var(--sub);
+  }
+}

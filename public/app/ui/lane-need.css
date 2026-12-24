@@ -684,34 +684,6 @@
   color: var(--blue-ink);
   margin-left: -2px;
 }
-.o01nt-rk {
-  font: 600 11px / 1 var(--num);
-  font-style: normal;
-  color: var(--faint);
-  width: 16px;
-  text-align: right;
-  flex: none;
-  margin-right: -2px;
-}
-.o01nt-rel {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  min-width: 0;
-  max-width: 100%;
-  text-align: left;
-}
-.o01nt-rel:hover .e {
-  color: var(--blue-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .o01nt-pg {
   font-size: 12px;
   color: var(--faint);
@@ -761,22 +733,6 @@
 .o01nt-gn {
   font-size: 12px;
   color: var(--sub);
-}
-.o01nt-ga {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--faint);
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-.o01nt-ga b {
-  font: 600 12.5px / 1 var(--num);
-  color: var(--ink);
-}
-.o01nt-gf {
-  display: inline-flex;
 }
 
 /* no one matches */
@@ -909,52 +865,6 @@
 .o01flow.need .o01fc .v b,
 .o01flow.need .o01fc .l {
   transition: font-size 0.22s var(--ease);
-}
-/* the tabs: a black underline slides to the new tab */
-.o01nt-tabs {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 2px;
-  margin-top: 2px;
-}
-.o01nt-tabs [data-s-tab] {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  font: 500 12.5px / 1 var(--font);
-  color: var(--sub);
-  cursor: pointer;
-  border-radius: 8px 8px 0 0;
-  transition:
-    color 0.14s var(--ease),
-    background 0.14s var(--ease);
-}
-.o01nt-tabs [data-s-tab] .ic {
-  width: 14px;
-  height: 14px;
-}
-.o01nt-tabs [data-s-tab]:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-.o01nt-tabs [data-s-tab]:active {
-  background: var(--inset);
-}
-.o01nt-tabs [data-s-tab].on {
-  color: var(--ink);
-}
-.o01nt-tabs .n {
-  font: 500 11px / 1 var(--font);
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
 }
 /* cards of the right column */
 .o01nt-cd {
@@ -1297,7 +1207,6 @@
   color: var(--faint);
 }
 /* focus ring on every control of the page */
-.o01nt-tabs [data-s-tab]:focus-visible,
 .o01nt-bmr:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
@@ -1858,30 +1767,6 @@ html.still .o01nt-pop.o01nx-menu {
   .v-o01-need .o01flow.need .o01fc .pc {
     display: none;
   }
-  /* the tabs: one row that scrolls inside itself, under the top bar while the page scrolls */
-  .v-o01-need .o01nt-tabs {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    margin: 0 -16px;
-    padding: 0 16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    background: var(--canvas);
-  }
-  .v-o01-need .o01nt-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .v-o01-need .o01nt-tabs [data-s-tab] {
-    flex: none;
-    height: 44px;
-    padding: 0 12px;
-    font-size: 15px;
-  }
-  .v-o01-need .o01nt-tabs .n {
-    font-size: 13px;
-  }
   /* Brief, Searches and Notes: one column, the page's own part first, the side cards after it, every card of full width */
   .v-o01-need .o01nt-ch {
     min-height: 44px;
@@ -2019,7 +1904,6 @@ html.still .o01nt-pop.o01nx-menu {
     gap: 10px;
     min-height: 44px;
   }
-  .v-o01-need .o01nt-tb .o01tr > .bc.who .o01nt-rk,
   .v-o01-need .o01nt-tb .o01tr > .bc.who .pf {
     display: none;
   }

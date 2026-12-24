@@ -35,7 +35,7 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   rowInCrm: ["css", "[data-s-incrm]", "need/cells.tsx|data-s-incrm", "need-people", true],
   ring: ["css", ".ring b", "screen-need.ts:14|ring", "need-people", true],
   panel: ["css", "aside.person", "screen-need.ts:324|o01pn", "need-panel", true],
-  panelPlace: ["css", "aside.person [data-s-place]", "screen-need.ts:324|o01nt-pg", "need-panel", true],
+  panelPlace: ["css", "aside.person [data-ms-place]", "screen-need.ts:324|o01nt-pg", "need-panel", true],
   expand: [
     "css",
     'aside.person [data-go="o01-profile"]',

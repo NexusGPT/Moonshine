@@ -8,16 +8,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { el, input } from "../../page-of.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 const read = f => readFileSync(new URL(f, ROOT), "utf8");
-const esc = s =>
-  String(s ?? "").replace(
-    /[&<>"']/g,
-    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
-  );
-
 const ROSTER = JSON.parse(read("sample/roster.json")).people;
 const PEOPLE = ROSTER.slice(0, 10).map((r, i) => ({
   id: r.id,
@@ -86,7 +79,6 @@ function load({
     }
   };
   w.O01CLOCK = { todayAt: () => "09:00" };
-  w.O01LOGO = () => "";
   w.TEAM = {
     name: "Data platform",
     partner: { n: "Noor Example", i: "NE" },
@@ -116,18 +108,11 @@ function load({
     searches: [{ name: "First search" }]
   };
   w.O01 = () => X;
+  w.O01FIG = { needCounts: (_K, n) => [n.found, n.kept, n.contacted, n.replied, n.interview, n.submitted] };
   w.eval(scriptOf(new URL("public/app/ui/words.ts", ROOT)));
   w.eval(scriptOf(new URL("public/app/ui/screen-team.ts", ROOT)));
   w.eval(scriptOf(new URL("public/app/ui/team-list.ts", ROOT)));
   const K = {
-    esc,
-    ic: () => "",
-    kbd: () => "",
-    bav: b => `<span class="av">${esc(b.i)}</span>`,
-    av: () => "",
-    bfaces: () => "",
-    ring: () => "",
-    stepsN: () => "",
     T: w.TEAM,
     P: PEOPLE,
     H: { member: "Lena", accounts: [0, 1, 2].map(() => ({ state: "connected", detail: "Last sync 1 min ago" })) },
@@ -136,13 +121,7 @@ function load({
     toast() {}
   };
   w.APP = K;
-  const S = w.SCREENS["o01-team"];
-  const draw = st => {
-    const v = el(w.document, "#view");
-    v.innerHTML = `<div class="scr v-o01-team">${S.html(K, st)}</div>`;
-    return v;
-  };
-  return { w, K, S, draw, store, saved, asked };
+  return { w, K, saved, asked };
 }
 
 const MEMBERS = [
@@ -170,90 +149,99 @@ const RULES = {
   why: {}
 };
 
-test("the invite form (key I) lists the role names of the settings", () => {
-  const { draw } = load({ team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: RULES, seq: 0 } });
-  const roles = [...draw("invite").querySelectorAll(".o01tm-inv [data-s-role] b")].map(b => b.textContent);
-  assert.deepEqual(roles, ["Sourcer", "Desk head"]);
+test("the roles an invitation can have carry the names of the settings", () => {
+  const { w } = load({ team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: RULES, seq: 0 } });
+  assert.deepEqual(
+    Array.from(w.CREW.ROLES, r => w.APPWORDS.role(r)),
+    ["Sourcer", "Desk head"]
+  );
 });
 
-test("an invitation is listed among the member rows, as invited", () => {
-  const { draw } = load({
-    team: {
-      teams: ["Data platform"],
-      members: MEMBERS,
-      invites: [{ mail: "new.member@example.com", role: "recruiter", needs: [0], state: "dry run" }],
-      rules: RULES,
-      seq: 0
-    }
+test("an invitation is kept beside the members, with its role", () => {
+  const invite = { mail: "new.member@example.com", role: "recruiter", needs: [0], state: "dry run" };
+  const { w } = load({
+    team: { teams: ["Data platform"], members: MEMBERS, invites: [invite], rules: RULES, seq: 0 }
   });
-  const rows = [...draw("loaded").querySelectorAll(".o01tm-tr:not(.o01tm-th)")].filter(r =>
-    r.textContent.includes("new.member@example.com")
+  assert.deepEqual(
+    [...w.CREW.DOC.invites].map(v => [v.mail, w.APPWORDS.roleOf(v.role)]),
+    [["new.member@example.com", "Sourcer"]]
   );
-  assert.equal(rows.length, 1);
-  assert.match(rows[0].textContent, /Invited as Sourcer/);
 });
 
 test("a stored member at the kit's own place keeps the stored name; the signed-in name renames no one else", () => {
-  const { draw } = load({ team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: RULES, seq: 0 } });
-  const names = [...draw("loaded").querySelectorAll(".o01tm-tr:not(.o01tm-th) .o01tm-who b")].map(b => b.textContent);
+  const { w, K } = load({ team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: RULES, seq: 0 } });
+  const names = [...w.CREW.members(K)].map(m => m.b.n);
   assert.deepEqual(names, ["Noor Example", "Ilse Marvent", "Jodie Varn"]);
 });
 
 test("the sample team (nothing stored): the kit's own member is drawn as you, under the signed-in name", () => {
-  const { draw } = load({});
-  const me = draw("loaded").querySelector(".o01tm-tr:not(.o01tm-th) .o01tm-who b em");
-  assert.ok(me, "one member is marked you");
-  assert.ok(me.parentElement);
-  assert.match(me.parentElement.textContent, /^Lena/);
+  const { w, K } = load({});
+  const me = [...w.CREW.members(K)].filter(m => m.b.me);
+  assert.deepEqual(
+    me.map(m => m.b.n),
+    ["Lena"]
+  );
 });
 
-test("a new installation: the wait card shows the settings' first value, read from the reader's route", () => {
-  const { draw, asked } = load({});
-  const v = draw("rules");
-  assert.equal(el(v, '[data-rule="wait"] .o01tm-tt b').textContent, "30 days");
+test("a new installation: the wait is the settings' first value, read from the reader's route", () => {
+  const { w, asked } = load({});
+  assert.equal(w.CREW.waitOf(), 30);
   assert.ok(asked.includes("GET /api/v3/rules/contact"), asked.join(", "));
 });
 
 test("the team saved a wait: the screen shows it, not the file's value", () => {
-  const { draw } = load({
+  const { w } = load({
     team: { teams: ["Data platform"], members: MEMBERS, invites: [], rules: { ...RULES, wait: 14 }, seq: 0 }
   });
-  assert.equal(el(draw("rules"), '[data-rule="wait"] .o01tm-tt b').textContent, "14 days");
+  assert.equal(w.CREW.waitOf(), 14);
 });
 
 test("a save of something else writes no wait of the screen's own into x.team", () => {
-  const { w, draw, saved } = load({});
-  const v = draw("loaded");
-  w.SCREENS["o01-team"].mount(el(v, ".scr"), w.APP);
-  w.SCREENS["o01-team"].key("i", {}, w.APP); /* open the invite form */
-  const root = el(w.document, "#view");
-  root.innerHTML = `<div class="scr v-o01-team">${w.SCREENS["o01-team"].html(w.APP, "loaded")}</div>`;
-  w.SCREENS["o01-team"].mount(el(root, ".scr"), w.APP);
-  const mail = input(root, "[data-s-mail]");
-  mail.value = "new.member@example.com";
-  mail.dispatchEvent(new w.Event("input", { bubbles: true }));
-  el(root, "[data-s-send]").click();
+  const { w, K, saved } = load({});
+  w.SCREENS["o01-team"].key("i", {}, K); /* open the invite form */
+  w.CREW.send();
+  assert.equal("x.team" in saved, false, "nothing is sent without an address");
+  w.CREW.ui.invite.mail = "new.member@example.com";
+  w.CREW.send();
   assert.ok(saved["x.team"], "the invitation is saved in x.team");
   assert.equal(saved["x.team"].invites.length, 1);
   assert.equal("wait" in saved["x.team"].rules, false, "no wait was chosen by anyone");
 });
 
-test("the route is absent: the screen still draws a wait (the product's first value) and asks once", () => {
-  const { draw, asked } = load({ first: null });
-  draw("rules");
-  draw("rules");
-  assert.match(el(draw("rules"), '[data-rule="wait"] .o01tm-tt b').textContent, /^\d+ days$/);
+test("the route is absent: the screen still has a wait (the product's first value) and asks once", () => {
+  const { w, asked } = load({ first: null });
+  w.CREW.waitOf();
+  assert.ok(Number.isInteger(w.CREW.waitOf()));
   assert.equal(asked.filter(a => a === "GET /api/v3/rules/contact").length, 1);
 });
 
+const outOf = (o: Parameters<typeof load>[0]) => {
+  const { w, K } = load(o);
+  return w.CREW.atClient(K, w.CREW.clientList(K)).length;
+};
 test("the settings let people at the clients be contacted and no client list was saved: no one is ruled out", () => {
-  const { draw } = load({
-    first: { daysBetweenContacts: 30, maxOpenNeedsPerPerson: 2, contactOwnClientsPeople: true, from: "settings" }
-  });
-  assert.equal(draw("rules").querySelectorAll(".o01tm-or").length, 0);
+  assert.equal(
+    outOf({
+      first: { daysBetweenContacts: 30, maxOpenNeedsPerPerson: 2, contactOwnClientsPeople: true, from: "settings" }
+    }),
+    0
+  );
 });
 
 test("the settings rule people at the clients out: the two people at Brivane Group are ruled out", () => {
-  const { draw } = load({});
-  assert.equal(draw("rules").querySelectorAll(".o01tm-or").length, 2);
+  assert.equal(outOf({}), 2);
+});
+
+test("what a new wait stops is said beside the one in force, and a saved one is kept", () => {
+  const { w, K, saved } = load({});
+  w.CREW.startEdit(K, "wait");
+  assert.match(w.CREW.stops(K, []).lines[0], /^No change yet/);
+  w.CREW.startEdit(K, "wait", { wait: 45 });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.CREW.stops(K, []))), {
+    stops: true,
+    lines: ["A second contact waits 45 days, not 30"]
+  });
+  w.CREW.saveRule();
+  assert.equal(w.CREW.waitOf(), 45);
+  assert.equal(Reflect.get(saved["x.team"].rules, "wait"), 45);
 });

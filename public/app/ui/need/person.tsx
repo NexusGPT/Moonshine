@@ -4,10 +4,11 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
+import { Side, Walk } from "../../_kit/react/side.tsx";
 import { O01REASON, type Reason } from "../reason.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { saidOf } from "../verdicts.ts";
-import { NoContact, Pill, StepPill } from "./cells.tsx";
+import { NoContact, Pill, StepPill } from "../table/cells.tsx";
 
 /** a criterion that reads well goes to the strong points of a reason, any other to the weak ones */
 const reading = (K: App, p: Person, c: Criterion) => {
@@ -113,7 +114,7 @@ function Why({ K, p, onChange }: { K: App; p: Person; onChange: (r: Reason) => v
     };
   }, [p, kind]);
   return (
-    <footer className="nd-why" data-s-rspanel="">
+    <div className="nd-why" data-s-rspanel="">
       <div data-s-rsline="" ref={host} />
       <Button size="sm" variant="ghost" label="Cancel" data-s-rsundo="" onClick={() => P.askReason(K.idx(p), null)} />
       <Button
@@ -124,7 +125,7 @@ function Why({ K, p, onChange }: { K: App; p: Person; onChange: (r: Reason) => v
         data-s-rssave=""
         onClick={P.saveReason}
       />
-    </footer>
+    </div>
   );
 }
 
@@ -142,71 +143,88 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
       P.again(K);
     };
   return (
-    <aside className="nd-side person" aria-label={p.short}>
-      <header>
-        <Html html={K.av(p, 40)} />
-        <div>
-          <b>{p.short}</b>
-          <small title={p.current}>{p.current}</small>
-        </div>
-        <Html html={P.data(K).ringOf(p, 34)} />
-      </header>
-      <div className="nd-sidebar">
-        {skip ? <Pill tone="mute" icon="minus" label="Skipped" /> : <StepPill v={P.STEPS[P.stepOf(p)]} />}
-        {dnc ? <NoContact /> : null}
-        <small className="nd-ic">
-          <Icon name="map-pin" size={12} />
-          {K.city(p)}
-        </small>
-        <span className="ms-end">
-          {at < 0 ? null : (
-            <small className="num" data-s-place="" data-tip="Place in the table as it is sorted and filtered">
-              {at + 1} of {ids.length}
-            </small>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            label="Previous"
-            icon={<Icon name="chevron-up" />}
-            isDisabled={at === 0}
-            data-tip="Previous  K"
-            data-s-nav="-1"
-            onClick={() => P.stepPerson(-1)}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            label="Next"
-            icon={<Icon name="chevron-down" />}
-            isDisabled={at === ids.length - 1}
-            data-tip="Next  J"
-            data-s-nav="1"
-            onClick={() => P.stepPerson(1)}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            label="Open the full profile"
-            icon={<Icon name="maximize-2" />}
-            data-go="o01-profile"
-            data-arg={`p=${i}`}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            label="Close"
-            icon={<Icon name="x" />}
-            data-tip="Close  Esc"
-            data-s-close=""
-            onClick={close}
-          />
-        </span>
-      </div>
+    <Side
+      className="person"
+      label={p.short}
+      mark={<Html html={K.av(p, 40)} />}
+      title={p.short}
+      sub={p.current}
+      end={<Html html={P.data(K).ringOf(p, 34)} />}
+      onClose={close}
+      bar={
+        <>
+          {skip ? <Pill tone="mute" icon="minus" label="Skipped" /> : <StepPill v={P.STEPS[P.stepOf(p)]} />}
+          {dnc ? <NoContact /> : null}
+          <small className="ms-ic">
+            <Icon name="map-pin" size={12} />
+            {K.city(p)}
+          </small>
+          <Walk at={at} of={ids.length} by={P.stepPerson}>
+            <Button
+              size="sm"
+              variant="ghost"
+              isIconOnly
+              label="Open the full profile"
+              icon={<Icon name="maximize-2" />}
+              data-go="o01-profile"
+              data-arg={`p=${i}`}
+            />
+          </Walk>
+        </>
+      }
+      footer={
+        skip ? (
+          <>
+            {skip.reason ? (
+              <p data-s-skr-p="">
+                <b>Skipped:</b> {skip.reason}
+              </p>
+            ) : null}
+            <Button
+              variant="secondary"
+              label="Undo skip"
+              icon={<Icon name="undo-2" />}
+              data-s-unskip={i}
+              onClick={() => P.takeBackSkip(i)}
+            />
+          </>
+        ) : asked ? (
+          <Why key={Q.rs?.kind} K={K} p={p} onChange={setReason} />
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              label="Skip"
+              icon={<Icon name="minus" />}
+              data-tip="Skip  X"
+              data-s-skip={i}
+              onClick={() => P.askReason(i, "no")}
+            />
+            <Button
+              size="sm"
+              className="ms-end"
+              variant="secondary"
+              label="Add to a sequence"
+              icon={<Icon name="workflow" />}
+              isDisabled={dnc || P.stepOf(p) >= 2 || !!P.seqOf(p)}
+              data-tip={dnc ? "Marked Do not contact in the CRM" : undefined}
+              data-s-seq={i}
+              onClick={() => P.addToSequence([i])}
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              label="Select"
+              icon={<Icon name="bookmark" />}
+              data-tip="Select  S"
+              data-s-psel={i}
+              onClick={() => P.askReason(i, "yes")}
+            />
+          </>
+        )
+      }
+    >
       <div className="nd-sidebody">
         {P.data(K).scoreOf(p) != null && p.reason ? <p>{p.reason}</p> : null}
         <h3>Assessment criteria</h3>
@@ -222,56 +240,6 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
           </>
         ) : null}
       </div>
-      {skip ? (
-        <footer>
-          {skip.reason ? (
-            <p data-s-skr-p="">
-              <b>Skipped:</b> {skip.reason}
-            </p>
-          ) : null}
-          <Button
-            variant="secondary"
-            label="Undo skip"
-            icon={<Icon name="undo-2" />}
-            data-s-unskip={i}
-            onClick={() => P.takeBackSkip(i)}
-          />
-        </footer>
-      ) : asked ? (
-        <Why key={Q.rs?.kind} K={K} p={p} onChange={setReason} />
-      ) : (
-        <footer>
-          <Button
-            size="sm"
-            variant="secondary"
-            label="Skip"
-            icon={<Icon name="minus" />}
-            data-tip="Skip  X"
-            data-s-skip={i}
-            onClick={() => P.askReason(i, "no")}
-          />
-          <Button
-            size="sm"
-            className="ms-end"
-            variant="secondary"
-            label="Add to a sequence"
-            icon={<Icon name="workflow" />}
-            isDisabled={dnc || P.stepOf(p) >= 2 || !!P.seqOf(p)}
-            data-tip={dnc ? "Marked Do not contact in the CRM" : undefined}
-            data-s-seq={i}
-            onClick={() => P.addToSequence([i])}
-          />
-          <Button
-            size="sm"
-            variant="primary"
-            label="Select"
-            icon={<Icon name="bookmark" />}
-            data-tip="Select  S"
-            data-s-psel={i}
-            onClick={() => P.askReason(i, "yes")}
-          />
-        </footer>
-      )}
-    </aside>
+    </Side>
   );
 }

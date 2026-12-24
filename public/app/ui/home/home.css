@@ -1,0 +1,314 @@
+/* Home (view o01-home). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every class starts
+   with o01hm. The painting and its colours are in _kit/react/sky.css. */
+
+:where(.o01hm) .ms-page {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 28px 40px;
+}
+.o01hm-setup,
+.o01hm-four {
+  grid-column: 1 / -1;
+}
+.o01hm-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+/* the first steps */
+.o01hm-setup {
+  padding: 14px 16px 12px;
+}
+.o01hm-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 4px 24px;
+}
+:where(.o01hm-steps) li {
+  padding-inline: 0;
+}
+/* what to do is read whole */
+:where(.o01hm-steps, .o01hm-tasks) li * {
+  white-space: normal;
+}
+:where(.o01hm-steps) .ic {
+  color: var(--faint);
+}
+:where(.o01hm-steps) .done .ic {
+  color: var(--good);
+}
+.o01hm-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  font-size: 12.5px;
+  color: var(--sub);
+}
+:where(.o01hm-setup) .astryx-banner {
+  margin-top: 10px;
+}
+.o01hm-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:where(.ms-sky.first) .o01hm-setup {
+  margin-top: 14px;
+  color: var(--ink);
+}
+
+/* four figures, each opens what it counts: Astryx cuts a card at its round corners, these have no box to round */
+:where(.o01hm-four) .ms-figs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* and the figure itself answers the mouse, not the space around it */
+.o01hm-open {
+  --color-overlay-hover: transparent;
+  overflow: visible;
+  border-radius: 0;
+}
+:where(.o01hm-open) .ms-fig {
+  height: 100%;
+  padding: 0;
+  border: 0;
+}
+.o01hm-open:not(:first-child) .ms-fig {
+  padding: 0 16px;
+  border-left: 1px solid var(--line-2);
+}
+.o01hm-fig:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.o01hm-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01hm-leg) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.o01hm-leg) i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* the weeks: a bar each, the ones of the period in full colour */
+.o01hm-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+:where(.o01hm-sum) > b {
+  font-size: 22px;
+  line-height: 1.25;
+}
+:where(.o01hm-sum) .o01hm-leg {
+  margin-left: auto;
+}
+.o01hm-bars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 14px;
+  height: 212px;
+  margin-top: 6px;
+}
+:where(.o01hm-bars) > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 0;
+}
+/* the figure over the bar and the day under it keep 44px */
+:where(.o01hm-bars > span) > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  max-width: 44px;
+  height: calc((100% - 44px) * var(--v));
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+}
+:where(.o01hm-bars) b {
+  font-size: 12px;
+}
+:where(.o01hm-bars) i {
+  flex-basis: 0;
+}
+:where(.o01hm-bars .past) > span {
+  opacity: 0.4;
+}
+:where(.o01hm-bars .past) > b {
+  font-weight: 400;
+  color: var(--sub);
+}
+:where(.o01hm-bars) small {
+  white-space: nowrap;
+}
+
+/* the funnel: the ribbon under the six steps */
+.o01hm-six {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+:where(.o01hm-six) .o01fsvg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 150px;
+  pointer-events: none;
+}
+.o01hm-step {
+  display: grid;
+  align-content: start;
+  padding: 2px 0 162px 10px;
+  overflow: visible;
+  border-radius: 0;
+  border-left: 1px solid var(--line-2);
+}
+.o01hm-step:first-of-type {
+  padding-left: 0;
+  border-left: 0;
+}
+:where(.o01hm-step) > span {
+  font-size: 12.5px;
+}
+:where(.o01hm-step) > b {
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+/* the heading's own button ends where the lines under it end */
+:where(.o01hm) .ms-h {
+  align-items: center;
+}
+:where(.o01hm-needs, .o01hm-tasks) .ms-end {
+  margin-right: -12px;
+}
+
+/* the tasks: a ticked one is struck through */
+:where(.o01hm-tasks) li {
+  padding-inline: 0;
+}
+:where(.o01hm-tasks) .done {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+/* a phone: one under the other, what to do before what to look at */
+@media (max-width: 760px) {
+  /* beside the greeting: the filters have the line under it */
+  :where(.o01hm) .ms-head {
+    position: relative;
+  }
+  :where(.o01hm) .ms-bar > .ms-end {
+    position: absolute;
+    top: 2px;
+    right: 16px;
+  }
+  :where(.o01hm) .ms-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .o01hm-funnel {
+    order: 2;
+  }
+  .o01hm-weeks {
+    order: 3;
+  }
+  .o01hm-needs {
+    order: 1;
+  }
+  :where(.o01hm-four) .ms-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .o01hm-open:not(:first-child) .ms-fig {
+    padding: 0;
+    border-left: 0;
+  }
+  :where(.o01hm-sum) .o01hm-leg {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .o01hm-bars {
+    gap: 6px;
+  }
+  /* no room for each day: every second one, the last among them */
+  :where(.o01hm-bars) > :nth-child(odd) small {
+    visibility: hidden;
+  }
+
+  /* the steps in two rows, each over a line as long as its share of the first */
+  .o01hm-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+    margin-bottom: 10px;
+  }
+  :where(.o01hm-six) .o01fsvg {
+    display: none;
+  }
+  .o01hm-step {
+    padding: 0;
+    border: 0;
+  }
+  .o01hm-step::after {
+    content: "";
+    position: static;
+    height: 4px;
+    margin-top: 5px;
+    background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), #dfe5ec 0);
+  }
+
+  /* a need: its name and state, its three figures under them */
+  :where(.o01hm-needs) :is(thead, .c-own) {
+    display: none;
+  }
+  :where(.o01hm-needs) tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .o01hm-needs td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  :where(.o01hm-needs) td:first-child {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+  :where(.o01hm-needs) .c-state {
+    grid-area: 1 / 4;
+    justify-self: end;
+  }
+  :where(.o01hm-needs) td[data-l]::after {
+    content: " " attr(data-l);
+    font-size: 12px;
+    color: var(--sub);
+  }
+}

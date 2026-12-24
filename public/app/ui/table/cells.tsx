@@ -1,0 +1,71 @@
+/* The small cells the big tables share: a step, a mark, a text, two lines, a few tokens. */
+import { Badge } from "@astryxdesign/core/Badge";
+import { Token } from "@astryxdesign/core/Token";
+import { Icon } from "../../_kit/react/kit.tsx";
+import { webLink } from "../dom.ts";
+import { O01NEEDPAGE as P } from "../screen-need.ts";
+import { APPSERVICE } from "../words.ts";
+
+type Tone = "neutral" | "info" | "success" | "warning" | "error" | "cyan";
+/** the app's own names of the tones, as Astryx names them */
+const TONES: { [tone: string]: Tone } = { good: "success", warn: "warning", bad: "error", info: "info", sky: "cyan" };
+export const Pill = ({ tone, icon, label }: { tone: string; icon: string; label: string }) => (
+  <Badge
+    variant={TONES[tone] ?? "neutral"}
+    className={tone === "ink" ? "ms-ink" : ""}
+    label={label}
+    icon={<Icon name={icon} size={12} />}
+  />
+);
+export const StepPill = ({ v }: { v: string }) => {
+  const i = P.STEPS.indexOf(v);
+  return i < 0 ? <Pill tone="mute" icon="minus" label={v} /> : <Pill tone={P.STONE[i]} icon={P.SIC[i]} label={v} />;
+};
+export const NoContact = () => (
+  <span data-tip="Marked Do not contact in the CRM: no message, no sequence">
+    <Pill tone="bad" icon="ban" label="Do not contact" />
+  </span>
+);
+
+export const None = ({ said = "Not stated" }: { said?: string }) => <span className="z">{said}</span>;
+export const Text = ({ children }: { children: string }) =>
+  children ? <span title={children}>{children}</span> : <None />;
+export const Two = ({ a, b }: { a: string; b?: string }) =>
+  a ? (
+    <span className="ms-two" title={[a, b].filter(Boolean).join("\n")}>
+      <span>{a}</span>
+      {b ? <small>{b}</small> : null}
+    </span>
+  ) : (
+    <None />
+  );
+/** the person's own page on the network, when the address is one of the web */
+export const Profile = ({ of, href, from = "" }: { of: string; href: string | null | undefined; from?: string }) => {
+  const to = webLink(href);
+  return to ? (
+    <a
+      href={to}
+      target="_blank"
+      rel="noopener"
+      aria-label={`Open ${of} in ${APPSERVICE.search}`}
+      data-tip={`Open in ${APPSERVICE.search}${from}`}
+    >
+      <Icon name="external-link" />
+    </a>
+  ) : null;
+};
+/** two of the values and the count of the others; `first` brings those that hold a searched word to the front */
+export function Tokens({ xs: all, first = [] }: { xs: string[]; first?: string[] }) {
+  const has = (x: string) => first.some(w => x.toLowerCase().includes(w)),
+    xs = first.length ? [...all.filter(has), ...all.filter(x => !has(x))] : all;
+  return xs.length ? (
+    <span className="ms-toks" title={xs.join(", ")}>
+      {xs.slice(0, 2).map(x => (
+        <Token key={x} size="sm" label={x} />
+      ))}
+      {xs.length > 2 ? <small className="num">+{xs.length - 2}</small> : null}
+    </span>
+  ) : (
+    <None />
+  );
+}

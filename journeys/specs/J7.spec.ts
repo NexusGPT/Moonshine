@@ -10,9 +10,9 @@ import { test, expect, step } from "../lib/journey.ts";
 const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const L = {
   navHome: ['.side .nav a[data-go="o01-home"]', "o01-home", "drive-need.mjs:34"],
-  openNeeds: ["text=Open needs", "o01-home", "screen.ts:28"],
-  recentRow: ['.list a.li[data-go="o01-need"]', "o01-home", "screen.ts:90"],
-  allNeeds: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
+  openNeeds: ["text=Open needs", "o01-home", "home/home.tsx"],
+  recentRow: ["[data-hm-recent] tr[data-s-open]", "o01-home", "home/home.tsx"],
+  allNeeds: ["[data-hm-all]", "o01-home", "home/home.tsx"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   cardFunnel: [".o01nl-card .o01fsvg", "o01-needs", "drive-need.mjs:37"],
   needTitle: [".nd .ms-head h1", "o01-need&tab=people", "drive-need.mjs:79"],
@@ -39,14 +39,14 @@ const L = {
     '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelPage: [
-    "aside.person [data-s-place]",
+    "aside.person [data-ms-place]",
     "o01-need&tab=people",
     "drive-need.mjs:62",
     "after: a click on a person's name",
     '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelNext: [
-    'aside.person [data-s-nav="1"]',
+    'aside.person [data-ms-walk="1"]',
     "o01-need&tab=people",
     "drive-need.mjs:64",
     "after: a click on a person's name",

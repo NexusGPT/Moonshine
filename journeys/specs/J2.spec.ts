@@ -357,10 +357,14 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // one row [data-cx-row] under "Connected"; a click on the row opens its card in place, the key box then shows "•••• <last 4>".
     const card = page.locator('[data-cx-card="crm/talmerei"]'),
       row = page.locator('[data-cx-row="crm/talmerei"]');
-    await expect(card, msg).toContainText(/waits for its key/i);
-    await expect(card, msg).toContainText("CRM");
-    // a connector that waits for its key is under "Needs attention" (the card's class o01cx-attn)
-    await expect(card, msg).toHaveClass(/\bo01cx-attn\b/);
+    const tile = page.locator('[data-cx-tile="crm/talmerei"]');
+    await expect(tile, msg).toContainText(/waits for its key/i);
+    await expect(tile, msg).toContainText("CRM");
+    // a connector that waits for its key is under "Needs attention"
+    await expect(
+      page.locator("section", { has: page.getByRole("heading", { name: "Needs attention" }) }).locator(tile),
+      msg
+    ).toHaveCount(1);
     // a key the CRM refuses: Test says the connector's own reason, and nothing is connected
     await card.locator("[data-cx-key]").fill("wrong-key-of-J2");
     await card.locator("[data-cx-test]").click();
@@ -377,17 +381,17 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(row, msg).toBeVisible();
     await expect(page.locator('[data-cx-tile="crm/talmerei"]'), msg).toHaveAttribute("aria-label", /: Connected$/);
     await row.click();
-    await expect(card, msg).toContainText(/connected/i);
-    await expect(card, msg).not.toContainText(/waits for its key/i);
+    await expect(card, msg).toHaveAttribute("data-state", "connected");
+    await expect(tile, msg).not.toContainText(/waits for its key/i);
     const shown = (await card.locator("[data-cx-key]").getAttribute("placeholder")) ?? "";
     expect(shown.includes("7f3a") && !shown.includes("invented"), msg).toBe(true);
     expect(
       (await Promise.all(bodies)).some(b => b.includes(KEY)),
       msg
     ).toBe(false);
-    // the card's own words; its list of services (select) names every connector of the installation, the example one too
-    const list = (await card.locator("select").textContent()) ?? "",
-      own = ((await card.textContent()) ?? "").replace(list, "").toLowerCase();
+    // the card's own words; its list of services names every connector of the installation, the example one too
+    const list = (await card.locator("[data-cx-service]").textContent()) ?? "",
+      own = ((await tile.textContent()) ?? "").replace(list, "").toLowerCase();
     for (const word of st.productWords) expect(own, msg).not.toContain(word);
     await page.reload();
     await expect(row, msg).toBeVisible();
@@ -440,10 +444,13 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     if (!(await card.count())) await row.click();
     await card.locator("[data-cx-copy]").click();
     // waits for the end: the card says how the last copy ended, and when
-    await expect(card.locator(".o01cx-cl"), msg).toContainText(/the last copy/i, { timeout: 30_000 });
-    await expect(card, msg).toContainText(/read[^0-9]*3/i);
-    await expect(card, msg).toContainText(/written[^0-9]*3/i);
-    await expect(card, msg).toContainText(/failed[^0-9]*0/i);
+    await expect(card.locator("[data-cx-copied]"), msg).toContainText(/the last copy/i, { timeout: 30_000 });
+    for (const [what, n] of [
+      ["read", "3"],
+      ["written", "3"],
+      ["failed", "0"]
+    ])
+      await expect(card.locator(`[data-n="${what}"]`).first(), msg).toHaveText(n);
     st.cardTime = ((await card.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
@@ -466,16 +473,16 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = "J2: expected: the person opens beside the list";
     expect(typeof app.startCopy, `J2#10: needs the runner part L2: ${L2}`).toBe("function");
     // side menu group "Sourcing" > "People": a[data-go="o01-people"] (public/app/_kit/routes.ts:11). The people table is drawn with div rows [data-t-row] inside #view
-    // (public/app/ui/screen-table.ts:246); the person panel is aside.o01pp-pn (public/app/ui/screen-people.ts:533).
+    // (public/app/ui/screen-table.ts:246); the person panel is aside.pp-side (public/app/ui/people/panel.tsx).
     await page.locator('a[data-go="o01-people"]').click();
     const table = page.locator("#view");
     for (const p of PEOPLE) await expect(table, msg).toContainText(p.name);
     const roster = JSON.parse(readFileSync(path.join(copy, "sample", "roster.json"), "utf8")).people;
     for (const p of roster) await expect(table, msg).not.toContainText(p.name);
     await expect(page.getByText(st.cardTime).first(), msg).toBeVisible();
-    await expect(page.locator("aside.o01pp-pn"), msg).toHaveCount(0);
+    await expect(page.locator("aside.pp-side"), msg).toHaveCount(0);
     await page.locator("[data-t-row]").first().click();
-    await expect(page.locator("aside.o01pp-pn").first(), msg).toContainText(PEOPLE[0].name);
+    await expect(page.locator("aside.pp-side").first(), msg).toContainText(PEOPLE[0].name);
     await dbOf().close();
     await standInOf().stop();
   });

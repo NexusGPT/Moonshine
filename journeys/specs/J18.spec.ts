@@ -18,46 +18,56 @@ const LOC = {
     screen: "o01-team",
     pre: []
   },
-  figures: { sel: ".o01tm-k", src: "public/app/ui/screen-team.ts:117", screen: "o01-team", pre: [] },
+  figures: { sel: "[data-tm-figures] .ms-fig", src: "public/app/ui/screen-team.ts:117", screen: "o01-team", pre: [] },
   memberRows: {
-    sel: ".o01tm-tr:not(.o01tm-th)",
+    sel: "[data-s-mem], [data-tm-invited]",
     src: "journeys/seed-drives/drive-team.mjs:29",
     screen: "o01-team",
     pre: []
   },
-  accountDots: { sel: ".o01tm-ac", src: "journeys/seed-drives/drive-team.mjs:31", screen: "o01-team", pre: [] },
+  accountDots: {
+    sel: "[data-tm-accounts]",
+    src: "journeys/seed-drives/drive-team.mjs:31",
+    screen: "o01-team",
+    pre: []
+  },
   memberPanel: {
-    sel: "aside.o01tm-pn",
+    sel: "aside.ms-side",
     src: "journeys/seed-drives/drive-team.mjs:32",
     screen: "o01-team",
-    pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
+    pre: ["[data-s-mem] >> nth=2"]
   },
   panelName: {
-    sel: "aside.o01tm-pn header .tt b",
+    sel: "aside.ms-side .ms-side-t b",
     src: "journeys/seed-drives/drive-team.mjs:33",
     screen: "o01-team",
-    pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
+    pre: ["[data-s-mem] >> nth=2"]
   },
   weekChart: {
-    sel: "aside .o01tm-bars.o01tm-big i",
+    sel: "aside [data-tm-week] > span",
     src: "journeys/seed-drives/drive-team.mjs:34",
     screen: "o01-team",
-    pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
+    pre: ["[data-s-mem] >> nth=2"]
   },
   panelAccounts: {
-    sel: "aside .o01tm-ar",
+    sel: "aside [data-tm-acc]",
     src: "journeys/seed-drives/drive-team.mjs:34",
     screen: "o01-team",
-    pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
+    pre: ["[data-s-mem] >> nth=2"]
   },
   panelNeeds: {
-    sel: "aside .o01tm-nr",
+    sel: "aside [data-tm-needline]",
     src: "journeys/seed-drives/drive-team.mjs:34",
     screen: "o01-team",
-    pre: [".o01tm-tr:not(.o01tm-th) >> nth=2"]
+    pre: ["[data-s-mem] >> nth=2"]
   },
-  keyFigures: { sel: ".o01tm-ks", src: "public/app/ui/screen-team.ts:120", screen: "o01-team", pre: [] },
-  invite: { sel: ".o01tm-inv", src: "journeys/seed-drives/drive-team.mjs:39", screen: "o01-team", pre: ["key:i"] },
+  keyFigures: { sel: "[data-tm-figures]", src: "public/app/ui/screen-team.ts:120", screen: "o01-team", pre: [] },
+  invite: {
+    sel: "[data-tm-invite-form]",
+    src: "journeys/seed-drives/drive-team.mjs:39",
+    screen: "o01-team",
+    pre: ["key:i"]
+  },
   send: { sel: "[data-s-send]", src: "public/app/ui/screen-team.ts:292", screen: "o01-team", pre: ["key:i"] },
   mail: { sel: "[data-s-mail]", src: "public/app/ui/screen-team.ts:283", screen: "o01-team", pre: ["key:i"] },
   roleFirst: { sel: '[data-s-role="0"]', src: "public/app/ui/screen-team.ts:284", screen: "o01-team", pre: ["key:i"] },
@@ -69,88 +79,88 @@ const LOC = {
   },
   toast: { sel: "#toast", src: "journeys/seed-drives/drive-team.mjs:42", screen: "o01-team", pre: [] },
   tabRules: {
-    sel: '.o01tm-tabs [data-s-tab="rules"]',
+    sel: '[data-s-tab="rules"]',
     src: "journeys/seed-drives/drive-team.mjs:43",
     screen: "o01-team",
     pre: []
   },
   ruleCards: {
-    sel: ".o01tm-rc",
+    sel: "[data-rule]",
     src: "journeys/seed-drives/drive-team.mjs:43",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   editWait: {
     sel: '[data-rule="wait"] [data-s-edit="wait"]',
     src: "journeys/seed-drives/drive-team.mjs:47",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   editor: {
-    sel: ".o01tm-ed",
+    sel: "[data-editing]",
     src: "journeys/seed-drives/drive-team.mjs:46",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
+    pre: ['[data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
   },
   wait14: {
     sel: '[data-s-wait="14"]',
     src: "public/app/ui/screen-team.ts:234,234",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
+    pre: ['[data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]']
   },
   willStop: {
-    sel: '[data-rule="wait"] .o01tm-stop',
+    sel: '[data-rule="wait"] [data-tm-stops]',
     src: "journeys/seed-drives/drive-team.mjs:47",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]', '[data-s-wait="14"]']
+    pre: ['[data-s-tab="rules"]', '[data-rule="wait"] [data-s-edit="wait"]', '[data-s-wait="14"]']
   },
   waitValue: {
-    sel: '[data-rule="wait"] .o01tm-tt b',
+    sel: '[data-rule="wait"] [data-tm-wait]',
     src: "journeys/seed-drives/drive-team.mjs:47",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   limitRows: {
-    sel: '[data-rule="lim"] .o01tm-lr',
+    sel: '[data-rule="lim"] [data-tm-limit]',
     src: "journeys/seed-drives/drive-team.mjs:46",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   ruledOut: {
-    sel: ".o01tm-or",
+    sel: "[data-tm-out]",
     src: "journeys/seed-drives/drive-team.mjs:49",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   bringBackRow: {
-    sel: ".o01tm-or >> nth=1 >> button",
+    sel: '[data-tm-out] >> nth=1 >> button:has-text("Bring back")',
     src: "journeys/seed-drives/drive-team.mjs:59",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]']
+    pre: ['[data-s-tab="rules"]']
   },
   bringPanel: {
-    sel: "aside.o01tm-ro",
+    sel: "aside.tm-ruled",
     src: "journeys/seed-drives/drive-team.mjs:59",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button"]
+    pre: ['[data-s-tab="rules"]', '[data-tm-out] >> nth=1 >> button:has-text("Bring back")']
   },
   reason: {
     sel: "[data-s-reason]",
     src: "public/app/ui/screen-team.ts:270",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button"]
+    pre: ['[data-s-tab="rules"]', '[data-tm-out] >> nth=1 >> button:has-text("Bring back")']
   },
   broughtBack: {
-    sel: ".o01tm-done",
+    sel: "[data-tm-back]",
     src: "journeys/seed-drives/drive-team.mjs:60",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button", "key:b"]
+    pre: ['[data-s-tab="rules"]', '[data-tm-out] >> nth=1 >> button:has-text("Bring back")', "key:b"]
   },
   backRow: {
-    sel: ".o01tm-or.o01tm-bk2",
+    sel: '[data-tm-out="back"]',
     src: "journeys/seed-drives/drive-team.mjs:60",
     screen: "o01-team",
-    pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button", "key:b"]
+    pre: ['[data-s-tab="rules"]', '[data-tm-out] >> nth=1 >> button:has-text("Bring back")', "key:b"]
   },
   connTabTeam: {
     sel: '[data-cn-tab="team"]',
@@ -159,7 +169,7 @@ const LOC = {
     pre: []
   },
   connMemberRows: {
-    sel: ".o01cn-trw:not(.th)",
+    sel: "[data-cn-row]",
     src: "journeys/seed-drives/drive-connections.mjs:56",
     screen: "o01-connections&state=team",
     pre: []
@@ -171,7 +181,7 @@ const LOC = {
     pre: []
   },
   connRemind: {
-    sel: "[data-cn-remind]",
+    sel: '[data-cn-row]:has-text("Jodie Varn") [data-cn-remind]',
     src: "journeys/seed-drives/drive-connections.mjs:58",
     screen: "o01-connections&state=team",
     pre: ['[data-cn-tf="need"]']
@@ -466,7 +476,11 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
       at(page, "ruledOut").filter({ hasText: "Lena Morrow" }),
       "J18: expected: the person is back in the need (the client rule lists P12 with her employer)"
     ).toHaveCount(1);
-    await go(at(page, "ruledOut").filter({ hasText: "Lena Morrow" }).locator("button"));
+    await go(
+      at(page, "ruledOut")
+        .filter({ hasText: "Lena Morrow" })
+        .getByRole("button", { name: /^Bring back/ })
+    );
     await expect(
       at(page, "bringPanel"),
       "J18: expected: the person is back in the need (the person beside the rules)"
@@ -532,7 +546,6 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
       at(page, "connMemberRows").filter({ hasText: "Jodie Varn" }),
       "J18: expected: the reminder shows as a dry run (R2 under Needs attention)"
     ).toHaveCount(1);
-    await go(at(page, "connMemberRows").filter({ hasText: "Jodie Varn" }));
     await expect(
       at(page, "connToast"),
       "J18: expected: the reminder shows as a dry run (absent before Remind)"

@@ -1,7 +1,8 @@
 /* What stands over a big table: its views and files, then the search, the filters, the sort, the groups and the columns. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { CheckboxList, CheckboxListItem } from "@astryxdesign/core/CheckboxList";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
@@ -10,15 +11,17 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
+import { Tokenizer } from "@astryxdesign/core/Tokenizer";
 import type { ReactNode } from "react";
 import type { App } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { printPdf, saveCsv } from "./files.ts";
 import type { Col, Model } from "./model.ts";
-import { OPL, OPS, optionsOf, valuesOf, type TFilter } from "./rules.ts";
+import { OPL, optionsOf, valuesOf, type TFilter } from "./rules.ts";
 
 type Look<R> = ReturnType<Model<R>["look"]>;
 type Of<R> = { K: App; T: Model<R>; now: Look<R> };
+const fmt = (n: number) => n.toLocaleString("en-GB");
 /** how the page draws a value of a column */
 type Shown<R> = { value?: (c: Col<R>, v: string) => ReactNode };
 
@@ -28,7 +31,8 @@ function Menu<R>(props: {
   id: string;
   label: ReactNode;
   name: string;
-  icon: string;
+  /** an icon before the words; without one, an arrow after them */
+  icon?: string;
   width: number;
   children: ReactNode;
 }) {
@@ -48,7 +52,8 @@ function Menu<R>(props: {
           size="sm"
           variant="secondary"
           label={props.name}
-          icon={<Icon name={props.icon} />}
+          icon={props.icon ? <Icon name={props.icon} /> : undefined}
+          endContent={props.icon ? undefined : <Icon name="chevron-down" />}
           data-t-menu={id}
         >
           {props.label}
@@ -60,7 +65,7 @@ function Menu<R>(props: {
 
 function Views<R>({ T, now }: Of<R>) {
   const { saved, view } = T.state,
-    label = (v: (typeof saved)[number]) => `${v.name} ${T.countOf(v, now.C, now.all)}`;
+    label = (v: (typeof saved)[number]) => `${v.name} ${fmt(T.countOf(v, now.C, now.all))}`;
   if (saved.length > 6 || matchMedia("(max-width:760px)").matches)
     return (
       <Selector
@@ -101,7 +106,7 @@ function SaveView<R>({ K, T }: Of<R>) {
 
 function Export<R>({ K, T, now }: Of<R>) {
   const n = T.state.tick.size,
-    many = (k: number) => `${k} ${T.spec.noun[k === 1 ? 0 : 1]}`;
+    many = (k: number) => `${fmt(k)} ${T.spec.noun[k === 1 ? 0 : 1]}`;
   return (
     <DropdownMenu
       alignment="end"
@@ -117,7 +122,7 @@ function Export<R>({ K, T, now }: Of<R>) {
       items={[
         {
           label: <span data-t-csv="view">CSV of this view</span>,
-          description: `${many(now.rows.length)}, the columns shown`,
+          description: `${many(now.found)}, the columns shown`,
           icon: <Icon name="file-spreadsheet" />,
           onClick: () => saveCsv(K, T, "view")
         },
@@ -160,8 +165,8 @@ export function Top<R>({ children, ...of }: Of<R> & { children?: ReactNode }) {
         />
       ) : null}
       <small aria-live="polite">
-        <b data-t-count="">{now.rows.length}</b>
-        {now.rows.length < now.all.length ? ` of ${now.all.length}` : ` ${T.spec.noun[now.rows.length === 1 ? 0 : 1]}`}
+        <b data-t-count="">{fmt(now.found)}</b>
+        {now.found < now.total ? ` of ${fmt(now.total)}` : ` ${T.spec.noun[now.found === 1 ? 0 : 1]}`}
       </small>
       {children}
       <span className="ms-end">
@@ -178,13 +183,22 @@ function Search<R>({ T, now }: Of<R>) {
     { q } = T.state,
     found = open && q ? T.suggest(now.C, now.all) : [];
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears the search field inside it lose the focus
-    <div className="ms-tfind" onBlur={() => setOpen(false)}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears the search field inside it
+    <div
+      className="ms-tfind"
+      onBlur={() => setOpen(false)}
+      onKeyDown={e => {
+        if (e.key !== "Escape" || !q) return;
+        /* the first Escape empties the search, the next one is the page's */
+        e.stopPropagation();
+        T.find("");
+      }}
+    >
       <TextInput
         size="sm"
         label={`Search the ${T.spec.noun[1]}`}
         isLabelHidden
-        placeholder="Search, or type a value to filter"
+        placeholder={T.spec.findIn ?? "Search, or type a value to filter"}
         startIcon={<Icon name="search" />}
         hasClear
         value={q}
@@ -195,7 +209,7 @@ function Search<R>({ T, now }: Of<R>) {
         onEnter={() => setOpen(false)}
         data-t-q=""
       />
-      {open && q ? (
+      {open && q && !T.spec.remote ? (
         /* a press here must not take the focus out of the search before the click arrives */
         // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the focus, the buttons inside do the work
         <div className="ms-tsug" onMouseDown={e => e.preventDefault()}>
@@ -247,8 +261,59 @@ function Quick<R>({ T, now, c, value }: Of<R> & Shown<R> & { c: Col<R> }) {
   );
 }
 
+/** a quick filter of a remote table: its values come from the server, with a search for the long lists */
+function RemoteQuick<R>({ T, now, c }: Of<R> & Shown<R> & { c: Col<R> }) {
+  const on = [T.quick(c.id)?.v ?? []].flat(),
+    id = `qf:${c.id}`,
+    open = T.state.menu === id,
+    [word, setWord] = useState(""),
+    [found, setFound] = useState<{ v: string; n: number }[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked when the menu opens, for each word, and when the lines change
+  useEffect(() => {
+    if (!open) return setWord("");
+    let live = true;
+    T.values(c, word).then(vs => live && vs && setFound(vs));
+    return () => {
+      live = false;
+    };
+  }, [open, word, now.found]);
+  /* what is picked stays in the list, also when the word leaves it out */
+  const list = [...on.filter(v => !found?.some(x => x.v === v)).map(v => ({ v, n: null })), ...(found ?? [])];
+  return (
+    <Menu T={T} id={id} name={c.l} label={on.length ? `${c.l} ${on.length}` : c.l} width={260}>
+      <TextInput
+        size="sm"
+        label={`Find in ${c.l}`}
+        isLabelHidden
+        placeholder="Find"
+        startIcon={<Icon name="search" />}
+        hasClear
+        value={word}
+        onChange={setWord}
+        data-t-qfind={c.id}
+      />
+      {found && !list.length ? <small>Nothing to pick</small> : null}
+      <div className="ms-tpick">
+        <CheckboxList label={c.l} isLabelHidden density="compact" value={on} onChange={vs => T.pick(c.id, vs)}>
+          {list.map(o => (
+            <CheckboxListItem
+              key={o.v}
+              value={o.v}
+              label={o.v}
+              endContent={o.n == null ? null : <small className="num">{fmt(o.n)}</small>}
+              data-t-qv={c.id}
+              data-v={o.v}
+            />
+          ))}
+        </CheckboxList>
+      </div>
+      {on.length ? <Button size="sm" variant="ghost" label="Clear" onClick={() => T.pick(c.id, [])} /> : null}
+    </Menu>
+  );
+}
+
 function FilterLine<R>({ T, now, f, i }: Of<R> & { f: TFilter; i: number }) {
-  const can = [{ id: "name", l: T.spec.name.l, t: "text" }, ...now.C.filter(c => c.t)],
+  const can = [...(T.spec.remote ? [] : [{ id: "name", l: T.spec.name.l, t: "text" }]), ...T.filterable(now.C)],
     c = now.C.find(x => x.id === f.c),
     t = c?.t ?? "text",
     v = [f.v].flat();
@@ -269,12 +334,26 @@ function FilterLine<R>({ T, now, f, i }: Of<R> & { f: TFilter; i: number }) {
         label="Rule"
         isLabelHidden
         value={f.op}
-        options={OPS[t].map(([op, l]) => ({ value: op, label: l }))}
+        options={T.opsOf(t).map(([op, l]) => ({ value: op, label: l }))}
         onChange={op => T.setFilter(i, { op })}
         data-t-fo={String(i)}
       />
       {f.op === "empty" || f.op === "full" ? (
         <span />
+      ) : c && T.spec.remote && t !== "num" ? (
+        <Tokenizer
+          size="sm"
+          label="Value"
+          isLabelHidden
+          hasEntriesOnFocus
+          value={v.filter(Boolean).map(x => ({ id: x, label: x }))}
+          searchSource={{
+            search: async word => ((await T.values(c, word)) ?? []).map(o => ({ id: o.v, label: o.v })),
+            bootstrap: async () => ((await T.values(c)) ?? []).map(o => ({ id: o.v, label: o.v }))
+          }}
+          onChange={xs => T.setFilter(i, { v: xs.map(x => x.id) })}
+          data-t-fv={String(i)}
+        />
       ) : c && t === "enum" ? (
         <MultiSelector
           size="sm"
@@ -352,7 +431,7 @@ function Filters<R>(of: Of<R>) {
 
 function Sorts<R>({ T, now }: Of<R>) {
   const { sort } = T.state,
-    can = [{ id: "name", l: T.spec.name.l, t: "text", dir: undefined }, ...now.C.filter(c => c.t && c.t !== "list")],
+    can = [{ id: "name", l: T.spec.name.l, t: "text", dir: undefined }, ...T.sortable(now.C)],
     first = (id: string) => (can.find(c => c.id === id)?.t === "num" ? -1 : 1),
     set = (i: number, s: { k: string; d: number }) => T.sort(sort.map((x, j) => (j === i ? s : x))),
     free =
@@ -404,7 +483,7 @@ function Sorts<R>({ T, now }: Of<R>) {
           </div>
         );
       })}
-      {free && sort.length < 3 ? (
+      {free && sort.length < T.most ? (
         <div className="ms-tend">
           <Button
             size="sm"
@@ -423,6 +502,7 @@ function Groups<R>({ T, now }: Of<R>) {
   const can = now.C.filter(c => c.group),
     { group, coll } = T.state,
     all = now.groups.size > 0 && coll.size >= now.groups.size;
+  if (!can.length) return null;
   return (
     <>
       <Selector
@@ -565,9 +645,10 @@ export function Tools<R>({ value, ...of }: Of<R> & Shown<R>) {
     <>
       <div className="ms-tbar">
         <Search {...of} />
-        {now.C.filter(c => c.quick).map(c => (
-          <Quick key={c.id} {...of} c={c} value={value} />
-        ))}
+        {now.C.filter(c => c.quick).map(c => {
+          const Pick = T.spec.remote ? RemoteQuick : Quick;
+          return <Pick key={c.id} {...of} c={c} value={value} />;
+        })}
         <span className="ms-end">
           <Filters {...of} />
           <Sorts {...of} />

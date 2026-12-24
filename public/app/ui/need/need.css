@@ -1,27 +1,10 @@
 /* The page of one need (need.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with nd-.
    The document (ned-*), the searches read in place (o01nt-sx*, o01nsx-*) and the line of a reason (o01rs-*) bring their own. */
-.nd {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
+
 .nd-title {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-}
-.nd-lnk {
-  display: inline;
-  height: auto;
-  padding: 0;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: inherit;
-  color: inherit;
-  background: none;
-}
-.nd-lnk:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 .nd-acts {
   display: flex;
@@ -43,17 +26,6 @@
 }
 :where(.nd) .ms-end {
   margin-left: auto;
-}
-.nd-ic {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-:where(.nd-ic, .nd-two, .nd-toks) > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* the funnel; folded, its six figures stay on one line */
@@ -200,8 +172,6 @@
 }
 
 /* the people in the table */
-.nd-who,
-.nd-name,
 .nd-status,
 .nd-score,
 .nd-skh,
@@ -211,32 +181,10 @@
   gap: 8px;
   min-width: 0;
 }
-.nd-who {
-  gap: 10px;
-}
-:where(.nd-who) > .nd-db {
-  margin-left: auto;
-}
-:where(.nd-who) > small:first-child {
-  width: 16px;
-  text-align: right;
-}
-:where(.nd-who) > span:nth-of-type(2) {
-  display: grid;
-  min-width: 0;
-}
-:where(.nd-who) small,
 :where(.nd-status) small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-:where(.nd-who) > a {
-  color: var(--faint);
-}
-.nd-two {
-  display: grid;
-  min-width: 0;
 }
 .nd-th {
   display: block;
@@ -257,15 +205,6 @@
   text-indent: 100%; /* a dot to the eye, a word to a screen reader */
   background: var(--c0);
 }
-.nd-db {
-  color: var(--faint);
-}
-.nd-toks {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
 .nd-st {
   height: auto;
   gap: 2px;
@@ -281,76 +220,6 @@
 }
 .nd-read i.warn {
   background: linear-gradient(90deg, var(--warn) calc(var(--v) * 100%), var(--s0) 0);
-}
-.nd-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 12px;
-}
-:where(.nd-card) > :is(p, .nd-status) {
-  grid-column: 1 / -1;
-  font-size: 13px;
-}
-.nd-top {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* a person beside the table */
-.nd.open {
-  grid-template-columns: minmax(0, 1fr) 372px;
-}
-.nd-side {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100cqh;
-  border-left: 1px solid var(--line);
-  background: #fff;
-}
-:where(.nd-side) > header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 16px 8px;
-}
-:where(.nd-side) header small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.nd-sidebar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 0 16px 10px;
-  border-bottom: 1px solid var(--line-2);
-}
-:where(.nd-sidebar) .ms-end {
-  display: flex;
-  align-items: center;
-}
-.nd-sidebody {
-  flex: 1;
-  overflow: auto;
-  padding: 14px 16px;
-  font-size: 13px;
-}
-:where(.nd-sidebody) h3 {
-  margin: 18px 0 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-:where(.nd-sidebody) h3:first-child {
-  margin-top: 0;
 }
 .nd-reads {
   gap: 0;
@@ -413,19 +282,6 @@
   padding-left: 16px;
   font-size: 13px;
   list-style: disc;
-}
-:where(.nd-side) > footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 12px;
-  border-top: 1px solid var(--line);
-}
-:where(.nd-side) > footer > :is(p, [data-s-rsline]) {
-  flex: 1 1 100%;
-  font-size: 13px;
 }
 
 /* the document or the notes, with the client beside */
@@ -601,12 +457,6 @@
   color: var(--ink);
   background: #fff;
 }
-
-@container (max-width: 1180px) {
-  .nd.open {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-}
 @container (max-width: 960px) {
   .nd-three,
   .nd-two-col {
@@ -639,11 +489,6 @@
 .nd-out td > * {
   opacity: 0.55;
 }
-:where(.nd-side) header b {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-}
 :where(.nd-fun .ms-step) .l {
   grid-column: 1 / -1;
 }
@@ -655,29 +500,7 @@
   text-decoration-color: var(--faint);
   text-underline-offset: 3px;
 }
-@media (max-width: 1023px) {
-  /* no room beside the page: the person lies over it */
-  .nd.open {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .nd-side {
-    position: fixed;
-    inset: 0 0 0 auto;
-    z-index: 30;
-    width: min(420px, 100vw);
-    height: auto;
-    padding-bottom: env(safe-area-inset-bottom);
-    box-shadow: var(--sh);
-  }
-}
 @media (max-width: 760px) {
-  /* the whole screen but the bar of the app at its foot */
-  .nd-side {
-    bottom: calc(56px + env(safe-area-inset-bottom));
-    width: 100vw;
-    padding-bottom: 0;
-    border: 0;
-  }
   :where(.nd-fun) .ms-step small {
     display: none;
   }
@@ -691,4 +514,28 @@
   .nd-fun.fold .ms-step {
     display: grid;
   }
+}
+
+/* a person beside the table */
+.nd-sidebody {
+  font-size: 13px;
+}
+:where(.nd-sidebody) h3 {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+:where(.nd-sidebody) h3:first-child {
+  margin-top: 0;
+}
+.nd-why {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+:where(.nd-why) > [data-s-rsline] {
+  flex: 1 1 100%;
+  font-size: 13px;
 }

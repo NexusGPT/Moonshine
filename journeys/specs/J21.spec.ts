@@ -13,7 +13,7 @@ const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "S
 const V = "o01-need&tab=brief";
 const EMPTY = "after: an empty need (only the planted N4 is empty; the sample's needs are not)";
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
+  needsList: ["[data-hm-all]", "o01-home", "home/home.tsx"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   title: [".nd .ms-head h1", V, "drive-need.mjs:79"],
   tabBrief: ["role=tab[name=/^Brief/]", V, "drive-need-6a.mjs; the tab a person sees"],

@@ -110,7 +110,7 @@ test("self-test: plant.data writes a whole people document in the page's own sha
     await page.locator('.side a[data-go="o01-people"]').click();
     // one row per planted person (the table draws the people document's people; its name cell is not text of the row today)
     await expect(
-      page.locator(".o01pp-page .o01tb.ppl [data-t-row]"),
+      page.locator(".pp [data-t-row]"),
       "self-test: the People table has one row per planted person"
     ).toHaveCount(2);
   });

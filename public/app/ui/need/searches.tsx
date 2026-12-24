@@ -14,7 +14,7 @@ import { O01NSX } from "../screen-need-search.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { O01SEARCHFOR } from "../screen.ts";
 import { APPSERVICE } from "../words.ts";
-import { Pill } from "./cells.tsx";
+import { Pill } from "../table/cells.tsx";
 import { isReal } from "./facts.ts";
 import { type PartOf, many } from "./parts.tsx";
 

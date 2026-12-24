@@ -260,7 +260,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       if (/: Connected$/.test(await said(kind))) continue;
       const card = page.locator(`[data-cx-card^="${kind}/"]`);
       if (/: Waits$/.test(await said(kind))) {
-        await expect(card, msg).toContainText("waits for its key");
+        await expect(tileOf(kind), msg).toContainText("Waits for its key");
         const key = `invented-key-J5-${String(ids.next()).slice(-4)}`;
         st.typedKeys.push({ kind, key });
         await card.locator("[data-cx-key]").fill(key);
@@ -274,7 +274,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     for (const { kind, key } of st.typedKeys) {
       await page.locator(`[data-cx-row^="${kind}/"]`).click();
       const card = page.locator(`[data-cx-card^="${kind}/"]`);
-      await expect(card, msg).toContainText(key.slice(-4));
+      await expect(card.locator("[data-cx-key]"), msg).toHaveAttribute("placeholder", `•••• ${key.slice(-4)}`);
       const shown = `${await card.textContent()} ${await card.locator("[data-cx-key]").getAttribute("placeholder")}`;
       expect(shown.includes(key.slice(-4)) && !shown.includes("invented"), msg).toBe(true);
     }

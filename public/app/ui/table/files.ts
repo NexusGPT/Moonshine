@@ -1,6 +1,7 @@
 /* The files a table makes: a CSV that is downloaded, and a PDF through the print view of the browser. */
 import type { App } from "../../../../src/screen-types.ts";
 import type { Model } from "./model.ts";
+import { csvOf } from "./rules.ts";
 
 const day = () => {
   const d = new Date();
@@ -11,11 +12,11 @@ const day = () => {
 };
 const people = <R>(T: Model<R>, n: number) => `${n} ${T.spec.noun[n === 1 ? 0 : 1]}`;
 
-export function saveCsv<R>(K: App, T: Model<R>, which: "view" | "ticked") {
-  const { head, lines } = T.sheet(which),
+export async function saveCsv<R>(K: App, T: Model<R>, which: "view" | "ticked") {
+  const { head, lines } = await T.sheet(which),
     name = `${T.spec.file}-${day().file}.csv`,
     a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([T.csv(which)], { type: "text/csv" }));
+  a.href = URL.createObjectURL(new Blob([csvOf([head, ...lines])], { type: "text/csv" }));
   a.download = name;
   document.body.appendChild(a);
   a.click();
@@ -26,8 +27,8 @@ export function saveCsv<R>(K: App, T: Model<R>, which: "view" | "ticked") {
 
 const PRINT = `body{font:11px Inter,system-ui,sans-serif;margin:24px;color:#111827}h1{font-size:16px;margin:0 0 4px}small{color:#6b7280}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border-bottom:1px solid #e5e7eb;padding:4px 6px;text-align:left;vertical-align:top}th{font-weight:600;background:#f9fafb}`;
 
-export function printPdf<R>(K: App, T: Model<R>) {
-  const { head, lines } = T.sheet("view"),
+export async function printPdf<R>(K: App, T: Model<R>) {
+  const { head, lines } = await T.sheet("view"),
     cells = (tag: string, vs: unknown[]) =>
       `<tr>${vs.map(v => `<${tag}>${K.esc(Array.isArray(v) ? v.join(", ") : String(v ?? ""))}</${tag}>`).join("")}</tr>`,
     f = document.createElement("iframe");

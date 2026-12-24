@@ -11,7 +11,7 @@ const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "S
 const V = "o01-need&tab=people";
 const NEEDS = "o01-needs";
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
+  needsList: ["[data-hm-all]", "o01-home", "home/home.tsx"],
   needCard: [".o01nl-card", NEEDS, "drive-need.mjs:36"],
   colsButton: ['[data-t-menu="cols"]', V, "screen-table.ts:224"],
   colsCount: ["[data-t-ncols]", V, "screen-table.ts:224"],

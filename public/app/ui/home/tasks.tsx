@@ -1,0 +1,70 @@
+/* The tasks of the person: a box to tick each off, and where to do it. */
+import { useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { List, ListItem } from "@astryxdesign/core/List";
+import type { App, Needs } from "../../../../src/screen-types.ts";
+import { Icon } from "../../_kit/react/kit.tsx";
+import { Title } from "../../_kit/react/page.tsx";
+import * as home from "../screen-home.ts";
+
+const SHOWN = 6;
+const TONE = new Map<string, "warning" | "error" | "info">([
+  ["warn", "warning"],
+  ["bad", "error"],
+  ["info", "info"]
+]);
+
+export function Tasks({ K, X }: { K: App; X: Needs }) {
+  const [all, setAll] = useState(false),
+    { tasks } = X;
+  return (
+    <section className="o01hm-tasks">
+      <Title
+        said={tasks.length || null}
+        end={
+          <Button
+            size="sm"
+            variant="ghost"
+            label="Add reminder"
+            icon={<Icon name="plus" />}
+            data-s-rem=""
+            onClick={() => home.addReminder(K)}
+          />
+        }
+      >
+        Tasks
+      </Title>
+      {tasks.length ? (
+        <List hasDividers>
+          {(all ? tasks : tasks.slice(0, SHOWN)).map((t, i) => (
+            <ListItem
+              // biome-ignore lint/suspicious/noArrayIndexKey: a task has no id, and none is taken out or moved
+              key={i}
+              className={t.done ? "done" : ""}
+              label={t.t}
+              description={t.s}
+              onClick={() => K.go(t.go)}
+              startContent={
+                <CheckboxInput
+                  label={`Mark “${t.t}” as done`}
+                  isLabelHidden
+                  value={!!t.done}
+                  onChange={() => home.tick(K, i)}
+                  data-s-done=""
+                />
+              }
+              endContent={<Badge variant={TONE.get(t.tone) ?? "neutral"} label={t.due} />}
+            />
+          ))}
+        </List>
+      ) : (
+        <p className="o01hm-none">No task yet. A reminder you add shows here.</p>
+      )}
+      {tasks.length > SHOWN && !all ? (
+        <Button size="sm" variant="ghost" label={`Show all ${tasks.length}`} onClick={() => setAll(true)} />
+      ) : null}
+    </section>
+  );
+}

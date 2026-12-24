@@ -9,10 +9,9 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { connectorPick } from "./connector-pick.ts";
+import type { CONN } from "./screen-connections.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const K = { esc, ic: () => "", kbd: () => "", toast() {} };
 const tick = () => new Promise(r => setImmediate(r));
 
 /** what the fake server says to one address: the status and the JSON */
@@ -26,7 +25,7 @@ export type Drawing = {
 };
 type Win = {
   [key: string]: unknown;
-  SCREENS?: { [id: string]: { mount(root: object, k: typeof K): void; html(k: typeof K): string } };
+  CONN?: typeof CONN;
   O01CONN?: {
     accounts(): { id: string; state: string; live: boolean; sample: boolean }[];
     refresh(): Promise<void>;
@@ -79,27 +78,9 @@ function screen(answers: { [address: string]: Answer }, saved: Drawing | null = 
       HTMLInputElement: Object
     })
   );
-  const { SCREENS, O01CONN } = win;
-  assert.ok(SCREENS && O01CONN);
-  const s = SCREENS["o01-connections"];
-  let click: ((e: object) => void) | undefined;
-  s.mount(
-    {
-      addEventListener: (type, fn) => {
-        if (type === "click") click = click || fn;
-      },
-      querySelector: () => null
-    },
-    K
-  );
-  return {
-    s,
-    win: { O01CONN },
-    asked,
-    opened,
-    timers,
-    press: (attr = "[data-cx-me]") => click?.({ target: { closest: sel => (sel.startsWith(attr) ? {} : null) } })
-  };
+  const { CONN: page, O01CONN } = win;
+  assert.ok(page && O01CONN);
+  return { page, win: { O01CONN }, asked, opened, timers };
 }
 const own: (state: string, extra?: { [field: string]: unknown }) => Answer =
   (state, extra = {}) =>
@@ -130,26 +111,28 @@ const base: (state: string, more?: { [address: string]: Answer }) => { [address:
   "GET /api/screens/connect-signin?a=li": own(state),
   ...more
 });
-async function drawn(t) {
-  t.s.html(K);
-  await tick();
-  t.s.html(K);
-  await tick();
-  await tick();
-  return t.s.html(K);
+/** the page opened and its answers read; what it says of the member's own account */
+async function visit(t: ReturnType<typeof screen>) {
+  t.page.open();
+  for (let i = 0; i < 4; i++) await tick();
+  return t.page.own();
+}
+/** the connectors under each heading, as a screen reader hears them */
+function heard({ page }: ReturnType<typeof screen>) {
+  const { attention, connected, off } = page.groups(),
+    names = (list: typeof off) => list.map(c => `${page.nameOf(c)}: ${page.stateOf(c)[2]}`);
+  return { attention: names(attention), connected: names(connected), off: names(off) };
 }
 
 test("the member's own account: not connected shows Connect, stopped shows Sign in again, connected shows no button", async () => {
-  let html = await drawn(screen(base("not connected")));
-  assert.match(html, /Your The network account/);
-  assert.match(html, /Not connected/);
-  assert.match(html, /data-cx-me [^>]*>Connect</);
-  html = await drawn(screen(base("stopped")));
-  assert.match(html, /Needs signing in again/);
-  assert.match(html, />Sign in again</);
-  html = await drawn(screen(base("connected")));
-  assert.match(html, /Your own account is connected/);
-  assert.doesNotMatch(html, /data-cx-me /);
+  for (const [state, says, does] of [
+    ["not connected", "Not connected", "Connect"],
+    ["stopped", "Needs signing in again", "Sign in again"],
+    ["connected", "Connected", ""]
+  ]) {
+    const own = await visit(screen(base(state)));
+    assert.deepEqual([own?.state, own?.does], [says, does]);
+  }
 });
 
 test("Connect asks the action for a link with the product only, opens it, and reads the line again until it is connected", async () => {
@@ -180,8 +163,8 @@ test("Connect asks the action for a link with the product only, opens it, and re
       ]
     })
   );
-  await drawn(t);
-  await t.press();
+  await visit(t);
+  await t.page.signIn();
   const sent = t.asked.find(a => a.method === "POST");
   assert.ok(sent);
   assert.deepEqual(
@@ -190,12 +173,12 @@ test("Connect asks the action for a link with the product only, opens it, and re
     "the page never names a member"
   );
   assert.deepEqual(t.opened, ["https://example.com/sign-in/invented"]);
-  assert.match(t.s.html(K), /Finish signing in/);
+  assert.match(t.page.ME.msg?.t ?? "", /Finish signing in/);
   state = "connected";
   t.timers.shift()?.();
   await tick();
   await tick();
-  assert.match(t.s.html(K), /Your own account is connected/);
+  assert.equal(t.page.own()?.state, "Connected");
 });
 
 test("a server with no public address says so in plain words; a server not set up for sign-in says so too", async () => {
@@ -212,11 +195,11 @@ test("a server with no public address says so in plain words; a server not set u
         "POST /api/actions/connect-connection": () => [503, { ok: false, action: "connect-connection", error }]
       })
     );
-    await drawn(t);
-    await t.press();
-    const html = t.s.html(K);
-    assert.match(html, words);
-    assert.doesNotMatch(html, /APP_/, "a setting's name never shows");
+    await visit(t);
+    await t.page.signIn();
+    const said = t.page.ME.msg?.t ?? "";
+    assert.match(said, words);
+    assert.doesNotMatch(said, /APP_/, "a setting's name never shows");
     assert.deepEqual(t.opened, []);
   }
 });
@@ -280,8 +263,8 @@ test("a failed read forgets the last answer, and polling never says Connected fr
       ]
     })
   );
-  await drawn(t);
-  await t.press();
+  await visit(t);
+  await t.page.signIn();
   answer = failing;
   t.timers.shift()?.();
   await tick();
@@ -291,7 +274,8 @@ test("a failed read forgets the last answer, and polling never says Connected fr
     "off",
     "the stopped answer is not kept: the drawing is read"
   );
-  assert.doesNotMatch(t.s.html(K), /Connected\.|Your own account is connected/);
+  assert.notEqual(t.page.own()?.state, "Connected");
+  assert.doesNotMatch(t.page.ME.msg?.t ?? "", /Connected\./);
   assert.equal(t.timers.length, 1, "the line is read again");
 });
 
@@ -305,20 +289,19 @@ test("a failed first read is asked again: by refresh, and by Try again", async (
   assert.equal(t.win.O01CONN.live("linkedin"), true);
   const u = screen(base("connected", { "GET /api/screens/connect-signin?a=li": () => answer() }));
   answer = failing;
-  assert.match(await drawn(u), /data-cx-me-again/);
+  assert.equal(await visit(u), null);
+  assert.equal(u.page.ME.failed, true);
   answer = own("connected");
-  await u.press("[data-cx-me-again]");
-  assert.match(u.s.html(K), /Your own account is connected/);
+  await u.page.loadMe();
+  assert.equal(u.page.own()?.state, "Connected");
   assert.equal(u.asked.filter(a => a.url.startsWith("/api/screens/connect-signin")).length, 2);
 });
 
 test("a sample row is never shown connected: no connected line, and Connect stays", async () => {
-  const html = await drawn(
+  const says = await visit(
     screen(base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) }))
   );
-  assert.doesNotMatch(html, /Your own account is connected/);
-  assert.match(html, />Sample</);
-  assert.match(html, /data-cx-me [^>]*>Connect</);
+  assert.deepEqual([says?.state, says?.does], ["Sample", "Connect"]);
 });
 
 test("the messaging card follows the member's own network account: its row connected, the card is not drawn as not connected", async () => {
@@ -334,10 +317,16 @@ test("the messaging card follows the member's own network account: its row conne
   };
   const answers = state =>
     base(state, { "GET /api/v3/connections": () => [200, { cards: [card], me: { admin: false } }] });
-  const off = await drawn(screen(answers("not connected")));
-  assert.match(off, /Your own account is not connected yet/, "row not connected: the card says so, as before");
-  const on = await drawn(screen(answers("connected")));
-  assert.doesNotMatch(on, /Your own account is not connected yet/);
+  const off = screen(answers("not connected"));
+  await visit(off);
+  assert.match(
+    off.page.waits(off.page.groups().attention[0]),
+    /Your own account is not connected yet/,
+    "row not connected: the card says so, as before"
+  );
+  const on = screen(answers("connected"));
+  await visit(on);
+  assert.deepEqual(heard(on), { attention: [], connected: ["Messaging: Connected"], off: [] });
 });
 
 /* issue 1.4: the state of each card on a fresh install (sample people search, dry run, e-mail and typing help off) */
@@ -362,33 +351,27 @@ const withCards = (cards: object[]) =>
   base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: false } }] });
 
 test("a connector with no account of its own (sample people search, dry run) says the server's state: connected, not under Needs attention", async () => {
-  const html = await drawn(
-    screen(
-      withCards([
-        cardOf("people-search", "People search", "sample", "connected", { noAccount: true }),
-        cardOf("messaging", "Messaging", "dry-run", "connected", { noAccount: true })
-      ])
-    )
+  const t = screen(
+    withCards([
+      cardOf("people-search", "People search", "sample", "connected", { noAccount: true }),
+      cardOf("messaging", "Messaging", "dry-run", "connected", { noAccount: true })
+    ])
   );
-  assert.match(html, /aria-label="People search: Connected"/);
-  assert.match(html, /aria-label="Messaging: Connected"/);
-  assert.doesNotMatch(html, /Needs attention/);
-  assert.doesNotMatch(html, /Your own account is not connected yet/);
-  assert.match(html, /Connected <span class="o01cx-n">2</);
+  await visit(t);
+  assert.deepEqual(heard(t), {
+    attention: [],
+    connected: ["People search: Connected", "Messaging: Connected"],
+    off: []
+  });
 });
 
-test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected, and offers no key box", async () => {
+test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected", async () => {
   const t = screen(
     withCards([
       cardOf("email", "E-mail", "off", "switched off", { can: [] }),
       cardOf("typing-suggestions", "Typing suggestions", "off", "switched off", { can: [] })
     ])
   );
-  const html = await drawn(t);
-  assert.match(html, /aria-label="E-mail: Off"/);
-  assert.match(html, /aria-label="Typing suggestions: Off"/);
-  assert.doesNotMatch(html, /Needs attention/);
-  assert.match(html, /Connected <span class="o01cx-n">0</);
-  assert.match(html, /Switched off <span class="o01cx-n">2</);
-  assert.doesNotMatch(html, /data-cx-key=/);
+  await visit(t);
+  assert.deepEqual(heard(t), { attention: [], connected: [], off: ["E-mail: Off", "Typing suggestions: Off"] });
 });

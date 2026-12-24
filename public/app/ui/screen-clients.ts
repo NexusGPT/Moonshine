@@ -8,7 +8,7 @@
    NOT IN THE LINES: the time to answer of a proposal (the copy keeps one date per proposal), who decides at the client, CRM's answer dates:
    the panel shows the last contact in the place of the first; "answers due" counts the closing dates of the needs of Moonshine. */
 import type { App, InboxDoc, Need, Needs, Screen } from "../../../src/screen-types.ts";
-import type { CopyStatus } from "./screen-people.ts";
+import type { CopyStatus } from "./people/types.ts";
 import type { TCol } from "./screen-table.ts";
 import type { ClientDoc, ClientFound } from "./screen-client.ts";
 export type PropRow = ClientFound["proposals"]["rows"][number];
