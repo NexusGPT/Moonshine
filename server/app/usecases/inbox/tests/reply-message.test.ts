@@ -6,6 +6,8 @@ import type { Rows } from "../../../db/database.ts";
 export type Thrown = { name?: string; code?: string; message: string };
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
+import { readStep } from "../../../../ai/step.ts";
 import { replyMessage, keepServiceThread, SERVICE_THREAD } from "../reply-message.ts";
 
 const NOW = new Date("2026-12-21T10:00:00Z");
@@ -154,6 +156,21 @@ test("refused before any request: no such conversation, a sample, no thread of t
     ),
     (e: Thrown) => e.code === "refused"
   );
+});
+
+test("the sample letter of the step write-message is refused in words, and the messaging service is not asked", async () => {
+  const { text } = z.object({ text: z.string() }).parse(readStep("write-message").cases[0].expected);
+  const db = rows(),
+    m = messaging();
+  await assert.rejects(
+    replyMessage({ db, publish: () => {}, messaging: m }, { ...ASK, text }),
+    (e: Thrown) =>
+      e.name === "InboxError" &&
+      e.code === "refused" &&
+      e.message === "Not sent: this is a sample text. Write your own message."
+  );
+  assert.equal(m.asked.length, 0);
+  assert.equal(db.messages.size, 0);
 });
 
 test("a connector's error is said in plain words, never its own message, and nothing is written", async () => {
