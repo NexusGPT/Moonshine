@@ -11,7 +11,7 @@ import vm from "node:vm";
 import { JSDOM } from "jsdom";
 import { untypedText, withImports } from "../../../scripts/lib/module-as-script.ts";
 import { type Card, connectorRow } from "./connector-row.ts";
-import { mountNotConnected, nothingConnected, type PartState, partState } from "./not-connected.ts";
+import { mountNotConnected, nothingConnected, notReady, type PartState, partState } from "./not-connected.ts";
 import { readAnew } from "./read-ahead.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
 import { start as startWords } from "./words.ts";
@@ -101,6 +101,7 @@ test("nothing is drawn for a part that is ready, not known yet, or not one of th
     assert.equal(nothingConnected(K, "email", size, { state: none }), "");
   }
   assert.equal(partState("crm"), null);
+  assert.equal(notReady("crm"), false, "not known is not the same as not connected");
 });
 
 test("the words of a line can describe the action that waits, and messaging's button may name the network", () => {
@@ -221,11 +222,13 @@ async function list(rows: string) {
 test("a press opens the window once; after a success the page is drawn again without the part, and the focus is on what took its place", async () => {
   const h = await list(`<a href="#ines" id="first">Ines Vandaal</a><a href="#noor">Noor Example</a>`);
   assert.deepEqual(partState("crm"), { state: "none", label: "Folio", admin: true });
+  assert.equal(notReady("crm"), true);
   await h.press();
   assert.deepEqual([h.windows(), h.at.cards, h.at.redraws], [1, 1, 0]);
   await h.connectIt();
   assert.deepEqual([h.windows(), h.at.redraws, h.connect()], [0, 1, null]);
   assert.equal(partState("crm")?.state, "ready", "the state is read at each call");
+  assert.equal(notReady("crm"), false);
   assert.equal(APPBOOT?.app?.admin, true, "who may connect is kept");
   assert.equal(h.document.activeElement?.id, "first");
 });

@@ -31,7 +31,8 @@ import { O01SEQSAMPLE } from "./screen-sequences.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
-import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.ts";
+import { NOAI, UNREAD, mustRank, noScore, profileReader, verdictOf } from "./verdicts.ts";
+import { nothingConnected, notReady } from "./not-connected.ts";
 import { qsa } from "./dom.ts";
 
 export type ModeAnswer = { mode: string; available: boolean; reason: string | null; unread?: boolean; part?: string };
@@ -140,6 +141,9 @@ export let O01NEEDSHUT: NeedShut;
 export let O01SAMPLEN: SampleNeeds;
 export let O01SNAME: (s: { name?: unknown } | string | null | undefined) => unknown;
 export let O01X: Needs;
+
+/** Nobody is read: no AI is connected, or it is the sample agency's. Asked at each use, as one may be connected over the screen. */
+export const noAi = () => notReady("ai-steps") || APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
 
 /** One of the page's built-in sample people: not the seeded sample agency's (a roster id), nor one found by a search. */
 export function builtInSample(p: { id?: string | number; xf?: unknown; roster?: unknown }) {
@@ -1272,7 +1276,6 @@ export function start() {
      holds, only who is in the need, or whom a screen names (X.judge). A screen learns of a new reading by "app:readings" ({ id }). */
     const needKey = (n: Need) => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
-    const noAi = [APPBOOT?.app?.connectors?.["ai-steps"]].some(c => c?.sample || (c?.state ?? "ready") !== "ready");
     const verdict = (p: Person, c: Criterion) => {
       const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
       return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);
@@ -1286,7 +1289,7 @@ export function start() {
       }
     });
     const readPeople = (ps: Person[], n = openNeed()) =>
-      ST.off || noAi || n !== openNeed() || !O01X?.critOK?.(n)
+      ST.off || noAi() || n !== openNeed() || !O01X?.critOK?.(n)
         ? Promise.resolve()
         : reader(
             ps.filter(p => p?.id && crit.some(c => !verdict(p, c))),
@@ -1313,7 +1316,7 @@ export function start() {
           v: 0,
           sure: 0,
           status: "not_stated",
-          ev: noAi ? "Not read: connect an AI on Connections." : "Not read yet: the AI reads each person of the need.",
+          ev: noAi() ? "" : "Not read yet: the AI reads each person of the need.",
           computed: true,
           pending: true
         };
@@ -1705,6 +1708,7 @@ export function start() {
        X.confirmSearch(s, n)  the member confirms them now; saved with the searches
        X.scoreOf(p, n)        the score of a person in a need, or null while the criteria of the need are not confirmed
        X.ringOf(p, size, n)   the score ring, or the quiet place holder X.noScore(size)
+       X.scoreLine(people)    "No AI connected", once at the head of a list where some have no score; "" when an AI is there
        X.critLine(n)          one line that leads to the Criteria page, or "" when the criteria are confirmed
        X.okDate(ok)           "1 December" */
     const SEEDN = REAL ? 0 : K.NEEDS().length,
@@ -1737,26 +1741,22 @@ export function start() {
     };
     const okDate = (ok: Confirmation | null) =>
       ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
-    const noScore = (
-      s = 34,
-      why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
-    ) =>
-      `<span data-noscore data-tip="${why}" style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;color:var(--sub);font-weight:500">–</span>`;
+    Object.defineProperty(X, "noAi", { get: noAi });
     Object.assign(X, {
-      noAi,
       critOK,
       confirmCrit,
       searchOK,
       confirmSearch,
       okDate,
-      noScore,
+      noScore: (s?: number, why?: string) => noScore(s, notReady("ai-steps") ? "" : why),
+      scoreLine: (ps: Person[]) => (ps.some(p => X.scoreOf(p) == null) ? nothingConnected(K, "ai-steps", "line") : ""),
       scoreOf: (p: Person, n: Need | undefined) => {
         if (!critOK(n)) return null;
         if (p.score == null) askFor(p);
         return p.score;
       },
       ringOf: (p: Person, s: number | undefined, n: Need | undefined) =>
-        !critOK(n) ? noScore(s) : X.scoreOf(p, n) == null ? noScore(s, noAi ? NOAI : UNREAD) : K.ring(p, s),
+        X.scoreOf(p, n) == null ? X.noScore(s, critOK(n) ? (noAi() ? NOAI : UNREAD) : undefined) : K.ring(p, s),
       critLine: (n: Need | undefined) =>
         critOK(n)
           ? ""

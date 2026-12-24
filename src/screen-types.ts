@@ -652,7 +652,8 @@ export interface Needs {
   searchOK(s: Search): Confirmation | null;
   confirmSearch(s: Search, n?: Need): void;
   okDate(ok: Confirmation | null): string;
-  noScore(size?: number): string;
+  noScore(size?: number, why?: string): string;
+  scoreLine(people: Person[]): string;
   scoreOf(p: Person, n?: Need): number | null;
   ringOf(p: Person, size?: number, n?: Need): string;
   critLine(n?: Need): string;

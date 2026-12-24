@@ -313,7 +313,7 @@ export function start() {
       };
       const s = ok() ? X.scoreOf(p) : null;
       return `<section class="card o01yc"><div class="mh"><h3>How a score is computed</h3><span class="sp"></span><button class="btn icon sm" data-s-p="-1" data-tip="Previous person" aria-label="Previous person">${K.ic("chevron-left")}</button><button class="btn icon sm" data-s-p="1" data-tip="Next person" aria-label="Next person">${K.ic("chevron-right")}</button></div>
-      <div class="o01ywho">${K.av(p, 34)}<div class="t"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small></div>${X.ringOf(p, 34)}</div>
+      ${X.scoreLine([p])}<div class="o01ywho">${K.av(p, 34)}<div class="t"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small></div>${X.ringOf(p, 34)}</div>
       <div class="o01yx o01cr-yx"><div class="th"><span>Criterion</span><span>Read by the AI</span><span>Weight</span><span>Points</span></div>
         ${ok() ? [...m.musts, ...m.scored].map(row).join("") : `<div><span class="e muted">No score yet</span></div>`}
         <div class="sum"><span>Score</span><span></span><span class="num">100%</span><span class="num b" data-s-score>${s ?? "–"}</span></div></div>
@@ -897,9 +897,7 @@ export function start() {
           else if (at("[data-cr-confirm]")) {
             X.confirmCrit();
             const wait = calPeople(K, X.open).some(p => X.scoreOf(p) == null);
-            K.toast(
-              `Criteria confirmed.${!wait ? "" : X.noAi ? " Connect an AI on Connections to get the scores." : " The AI now reads the people of this need."}`
-            );
+            K.toast(`Criteria confirmed.${wait && !X.noAi ? " The AI now reads the people of this need." : ""}`);
             again(K, false, true);
           } else if (step) {
             const top = calPeople(K, X.open),

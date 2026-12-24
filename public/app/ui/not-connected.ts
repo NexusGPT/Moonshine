@@ -28,6 +28,9 @@ export function partState(kind: string): PartState {
   return c?.state ? { state: c.state, label: c.label || c.name, admin: app?.admin === true } : null;
 }
 
+/** Whether the service cannot be asked now: none is connected, or it waits for its key. False while that is not known yet. */
+export const notReady = (kind: string): boolean => (partState(kind)?.state ?? "ready") !== "ready";
+
 /**
  * The part a screen draws where the result would be; "" when the service may be used, or when that is not known yet.
  * The words of a line have the id nc-line-<kind>, for the aria-describedby of the action that waits.
