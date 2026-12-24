@@ -215,7 +215,11 @@ test("a test stored before this change gives the card it gave", async () => {
 
 test("a stored part that does not hold is dropped, and a damaged key is never taken for no key", async () => {
   const { card } = setUp({ ...sealed(KEY), test: { state: "failed", reason: 7, code: "raw words" } });
-  assert.deepEqual(part(await card(), ...FACTS), { state: "connected" }, "a test that does not hold counts for none");
+  assert.deepEqual(
+    part(await card(), ...FACTS),
+    { state: "not connected" },
+    "a test that does not hold counts for none"
+  );
   const damaged = setUp({ box: { n: "invented" }, last4: "4471" });
   const k = await connectorKey(damaged.db, "crm", NAME, { env: { ...env, [ENV_NAME]: SERVER_KEY } });
   assert.deepEqual([k.key, k.source], [null, null], "the server's own key does not take its place");

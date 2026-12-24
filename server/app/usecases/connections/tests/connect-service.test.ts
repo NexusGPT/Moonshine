@@ -163,6 +163,60 @@ test("a service that answers invented replies without its key is not put in use 
   assert.equal(connectors.crm.name, "sample");
 });
 
+test("a service that a key alone would not connect says what is missing; one that needs only its key asks for it", {
+  skip
+}, async () => {
+  const ids = { APP_LINKDAPI_TOOL_ID: "invented-tool", APP_LINKDAPI_CREDENTIAL_ID: "invented-sign-in" };
+  const base = { NEXUS_BASE_URL: process.env.APP_PRISM_BASE };
+  const ask = async () => {
+    forgetConnectors();
+    const settings = fresh();
+    const connectors = await currentConnectors(settings, { db });
+    asked.length = 0;
+    const r = await connectService({
+      db,
+      settings,
+      connectors,
+      kind: "people-search",
+      name: "nexus-similar",
+      body: {},
+      by
+    });
+    assert.equal(r.state, "failed");
+    assert.notEqual(connectors["people-search"].name, "nexus-similar");
+    assert.equal((await readDoc(db))["people-search/nexus-similar"], undefined, "nothing is kept");
+    assert.deepEqual(asked, [], "nobody is asked");
+    return r.reason;
+  };
+  try {
+    assert.match((await ask()) ?? "", /APP_LINKDAPI_TOOL_ID and APP_LINKDAPI_CREDENTIAL_ID/);
+    Object.assign(process.env, ids, base);
+    assert.equal(await ask(), "type its key first");
+  } finally {
+    for (const k of Object.keys({ ...ids, ...base })) delete process.env[k];
+  }
+});
+
+test("a CRM whose key is on the server is not connected before a test; connecting it tests that key at once", {
+  skip
+}, async () => {
+  const env = { MOONSHINE_FOLIO_URL: process.env.APP_PRISM_BASE, MOONSHINE_KEY_CRM_FOLIO: GOOD };
+  Object.assign(process.env, env);
+  try {
+    forgetConnectors();
+    const settings = fresh();
+    settings.connectors.crm = "folio";
+    const connectors = await currentConnectors(settings, { db });
+    const before = await cardOf(connectors, "crm");
+    assert.deepEqual([before?.state, before?.source], ["not connected", "environment"]);
+    const r = await windowCall({ db, connectors, kind: "crm", name: "folio", fn: "test", body: {}, by });
+    assert.deepEqual([r.state, r.source], ["connected", "environment"]);
+    assert.equal((await cardOf(connectors, "crm"))?.state, "connected");
+  } finally {
+    for (const k of Object.keys(env)) delete process.env[k];
+  }
+});
+
 test("a service that works without a key is put in use without one", { skip }, async () => {
   forgetConnectors();
   /* the invented connector of the fixtures says needsKey: false, as a firm's own connector may */

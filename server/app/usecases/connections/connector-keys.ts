@@ -11,9 +11,11 @@
    "environment" or null. A typed key that does not open on this server (its secret is another one) still wins: the service
    refuses until the key is typed again, because the environment's copy may be the key of another account.
 
-   The state of a card in words: "connected", "waits for its key" (a connector whose window has a key box and that has no key),
-   "failed" with the reason of its last test, or "switched off" (a connector that declares off: true does nothing, so it
-   is never "connected"). A GET makes no call to a connector: the state comes from the last test.
+   The state of a card in words: "connected"; "not connected" (a CRM nobody tested yet, so nobody knows whether its key works,
+   or a sample service on an installation that did not choose the sample agency); "waits for its key" (a connector whose window
+   has a key box and that has no key); "failed" with what its last test answered, or because it has a key and still
+   waits; "switched off" (a connector that declares off: true does nothing, so it is never "connected"). A GET runs no test and
+   makes no outside call: the state comes from the last test.
    noAccount: true on a card whose connector declares it (the sample people search, the dry run): it reaches no outside
    account, so a person has none of their own to connect on the page. */
 
@@ -82,6 +84,7 @@ import { KINDS, KIND_WORDS } from "../../../connectors/kinds.ts";
 import { keyFor, last4 } from "../../../connectors/keys.ts";
 import { ConnectorError, ERROR_CODES, codeOf } from "../../../connectors/errors.ts";
 import { masterSecret, seal, open } from "../../adapters/providers/store.ts";
+import { sampleChosen } from "../setup/start.ts";
 
 /** The words of the error codes, looked up by a code of unknown value. */
 const WORDS: { [code: string]: string | undefined } = ERROR_CODES;
@@ -89,6 +92,7 @@ export const KEYS_DOC = "@server/connector-keys";
 export const ENV_PREFIX = "MOONSHINE_KEY_";
 export const STATE_WORDS = Object.freeze({
   connected: "connected",
+  none: "not connected",
   waits: "waits for its key",
   failed: "failed",
   off: "switched off"
@@ -204,11 +208,16 @@ export async function typedKeyState(
 /** The opened key only, for a connector that reads it again at each call: one that does not open never gets that far (gate.ts). */
 export const typedKeyOf = async (...asked: Parameters<typeof typedKeyState>) => (await typedKeyState(...asked)).key;
 
-/** One card of a loaded connector (registry.ts loadConnector's answer), never a key. */
+/** One card of a loaded connector (registry.ts loadConnector's answer), never a key. sampleChosen: whether this installation
+    chose the sample agency (setup/start.ts); not said, it did not. */
 export async function cardOf(
   c: Connector,
   doc: Doc,
-  { env = process.env, can = [] }: { env?: NodeJS.Dict<string>; can?: string[] } = {}
+  {
+    env = process.env,
+    can = [],
+    sampleChosen = false
+  }: { env?: NodeJS.Dict<string>; can?: string[]; sampleChosen?: boolean } = {}
 ) {
   const id = idOf(c.kind, c.name),
     e = doc[id] || {};
@@ -242,6 +251,17 @@ export async function cardOf(
   /* its window draws a key box, and its test passed without one: it works on a setting of the server */
   const works = test?.state === "connected" && c.connector?.connect?.needsKey === undefined;
   if (!k.key && !works && (await needsKey(c))) return { ...base, state: STATE_WORDS.waits, can };
+  /* it has a key and still waits, and no failed test says why: it may be the key or a setting, so the key is not blamed */
+  if (k.key && typeof c.connector?.connect?.needsKey === "function" && (await needsKey(c)))
+    return {
+      ...base,
+      state: STATE_WORDS.failed,
+      reason: "waits for its settings",
+      code: "not-connected" as const,
+      can
+    };
+  if (base.sample ? !sampleChosen : c.kind === "crm" && !test)
+    return { ...base, sample: false, state: STATE_WORDS.none, can };
   return {
     ...base,
     state: STATE_WORDS.connected,
@@ -265,8 +285,9 @@ export async function readCards({
   can?: string[];
 }) {
   const doc = db ? await readDoc(db) : {};
+  const given = { env, can, sampleChosen: db ? await sampleChosen(db) : false };
   const out: Awaited<ReturnType<typeof cardOf>>[] = [];
-  for (const kind of KINDS) if (connectors[kind]) out.push(await cardOf(connectors[kind], doc, { env, can }));
+  for (const kind of KINDS) if (connectors[kind]) out.push(await cardOf(connectors[kind], doc, given));
   return out;
 }
 
@@ -293,13 +314,13 @@ export function windowTarget(
   return c;
 }
 
+const NO_END = "the test of the connector did not end";
 /** The connector's test, always as an answer of the contract's shape: a throw keeps its error word and the facts it holds, never
     its sentence; an answer of another shape is dropped whole. */
 async function testOf(
   connect: NonNullable<ConnectorObject["connect"]>,
   key: string | null
 ): Promise<ConnectTestOutput> {
-  const NO_END = "the test of the connector did not end";
   try {
     if (!connect.test) throw new TypeError("test is not a function");
     const answer = connectTestOutput.safeParse(await connect.test({ ...(key ? { key } : {}) }));
@@ -309,6 +330,14 @@ async function testOf(
     const reason = (typeof word === "string" ? WORDS[word] : undefined) ?? NO_END;
     return { state: "failed", reason, ...said(factsSchema.catch({}).parse(e)) };
   }
+}
+
+/** What a connector that waits says is missing: its own test, asked with no key, so it has nothing to call its service with. Null
+    when it cannot say: its test passes on recorded replies, or does not end. */
+export async function whyItWaits(c: Connector) {
+  const answer = await testOf(c.connector.connect || {}, null);
+  if (answer.state !== "failed" || answer.reason === NO_END) return null;
+  return { ...answer, code: answer.code ?? ("not-connected" as const) };
 }
 
 /**
