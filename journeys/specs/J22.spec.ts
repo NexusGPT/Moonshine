@@ -9,14 +9,14 @@ import { test, expect, step } from "../lib/journey.ts";
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it) */
 const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.ts line 76)
 const V = "o01-need&tab=people";
-const ROW0 = ".o01tb.ppl [data-t-row] >> nth=0";
-const TICK0 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=0`; // a Sourced row (the seed click test takes the same)
-const TICK1 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=1`;
+const ROW0 = '[data-tp="people"] [data-t-row] >> nth=0';
+const TICK0 = `[data-tp="people"] [data-t-row]:has([data-t-menu^="st:"]:text-is("${STAGES[0]}")) input[type="checkbox"] >> nth=0`; // a Sourced row (the seed click test takes the same)
+const TICK1 = `[data-tp="people"] [data-t-row]:has([data-t-menu^="st:"]:text-is("${STAGES[0]}")) input[type="checkbox"] >> nth=1`;
 const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
-  row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
-  tick: ["[data-t-tick]", V, "drive-need.mjs:76"],
+  row: ['[data-tp="people"] [data-t-row]', V, "drive-need.mjs:20"],
+  tick: ['[data-tp="people"] [data-t-row] input[type="checkbox"]', V, "drive-need.mjs:76"],
   markSelected: [
     `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`,
     V,
@@ -25,8 +25,8 @@ const L = {
     TICK0
   ],
   bulkSkip: ["[data-s-bskip]", V, "screen-need.ts:725", "after: a row is ticked", TICK0],
-  statusCell: [".o01tb.ppl [data-t-row] .o01stt", V, "drive-need.mjs:21"],
-  name: [".o01tb.ppl [data-t-row] .who .t", V, "drive-need.mjs:62"],
+  statusCell: ['[data-tp="people"] [data-t-row] [data-t-menu^="st:"]', V, "drive-need.mjs:21"],
+  name: ['[data-tp="people"] [data-t-row] .ms-open', V, "drive-need.mjs:62"],
   popup: [
     "[data-rs-pop]",
     V,
@@ -75,7 +75,7 @@ const L = {
     "drive-need-reasons.mjs:143",
     "after: the status menu of a row, Selected",
     [
-      `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-menu^="st:"] >> nth=0`,
+      `[data-tp="people"] [data-t-row]:has([data-t-menu^="st:"]:text-is("${STAGES[0]}")) [data-t-menu^="st:"] >> nth=0`,
       `[data-t-cedit="status"][data-v="${STAGES[1]}"]`
     ]
   ],
@@ -92,33 +92,33 @@ const L = {
     "after: a criterion is picked in the reason line"
   ],
   panel: [
-    "aside.o01pn.person",
+    "aside.person",
     V,
     "drive-need.mjs:62",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelLine: [
-    "aside.o01pn.person [data-s-rsline] [data-rs-line]",
+    "aside.person [data-s-rsline] [data-rs-line]",
     V,
     "drive-need-reasons.mjs:180",
     "after: key s in the panel",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelCrit: [
-    "aside.o01pn.person .o01cr[data-s-crow]",
+    "aside.person [data-s-crow]",
     V,
     "drive-need-reasons.mjs:181",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelSave: ["[data-s-rssave]", V, "drive-need-reasons.mjs:180", "after: key s in the panel"],
   panelExpand: [
-    'aside.o01pn.person [data-go="o01-profile"]',
+    'aside.person [data-go="o01-profile"]',
     V,
     "drive-need.mjs:65",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   profSelect: ["[data-pf-select]", "o01-profile&p=2", "drive-need-reasons.mjs:190"],
   profReason: [
@@ -138,7 +138,7 @@ const L = {
   ],
   sugRefuse: ["[data-ned-sugno]", V, "drive-need-doc.mjs", "after: five choices exist (the block shows from five on)"],
   briefTab: ['[data-s-tab="brief"]', V, "drive-need-6a.mjs"],
-  funnelNum: [".o01fc .num", V, "drive-need.mjs:107"]
+  funnelNum: ["[data-s-step] .num", V, "drive-need.mjs:107"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -240,13 +240,13 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Data engineer" }).first();
-  const tick = (p, m) => hit(row(p).locator("[data-t-tick]"), m, "check");
+  const tick = (p, m) => hit(row(p).locator('input[type="checkbox"]'), m, "check");
   /* "Mark as selected" keeps the ticks (data-s-keep, screen-table.ts:492) and a reload keeps them too (ui.table): the bar's "Clear"
      drops them first, so the skip is of this one person only */
   const untick = async m => {
     const clear = page.locator("[data-t-untick]");
     if (await clear.count()) await hit(clear.first(), m, "click");
-    await expect(page.locator(".o01tb.ppl [data-t-tick]:checked"), m).toHaveCount(0);
+    await expect(page.locator('[data-tp="people"] [data-t-row] input[type="checkbox"]:checked'), m).toHaveCount(0);
   };
   const openSkip = async (p, m) => {
     await untick(m);
@@ -291,11 +291,11 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.keyboard.press("Enter");
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await stored(2, m + " (two choices stored)");
-    for (const p of [p05, p06]) await expect(row(p).locator(".o01stt"), m).toHaveText(STAGES[1]);
-    await hit(row(p05).locator(".who .t"), m, "click");
+    for (const p of [p05, p06]) await expect(row(p).locator('[data-t-menu^="st:"]'), m).toHaveText(STAGES[1]);
+    await hit(row(p05).locator(".ms-open"), m, "click");
     await expect(panel(), m + " (compare: the side panel says Selected too)").toContainText(STAGES[1]);
     await page.reload();
-    for (const p of [p05, p06]) await expect(row(p).locator(".o01stt"), m).toHaveText(STAGES[1]); // the reload check
+    for (const p of [p05, p06]) await expect(row(p).locator('[data-t-menu^="st:"]'), m).toHaveText(STAGES[1]); // the reload check
     const found = await choices();
     expect(found.length, m + " (two choices stored)").toBe(2);
     expect(JSON.stringify(found.map(c => c.value)), m).toContain("Strong pipeline work");
@@ -322,7 +322,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.keyboard.press("Enter"); // Save's key in the reason line (reason.ts:151); the menu of criteria covers the button
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await expect(
-      row(p10).locator(".o01stt"),
+      row(p10).locator('[data-t-menu^="st:"]'),
       m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.ts:326)"
     ).toContainText("Skipped");
     await expect(row(p10), m).toContainText(/skipped/i);
@@ -365,12 +365,12 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   await step("J22#4", async () => {
     const m = "J22: expected: the choice saved and the next person open";
     const before = (await choices()).length;
-    await hit(row(p07).locator(".who .t"), m, "click");
+    await hit(row(p07).locator(".ms-open"), m, "click");
     await expect(panel(), m).toContainText(p07.name);
     await page.keyboard.press("s");
     await expect(page.locator(sel("panelLine")), m + " (the buttons become one reason line)").toBeVisible();
     await hit(page.locator(sel("panelCrit")).filter({ hasText: "Data pipelines" }), m, "click");
-    await expect(page.locator("aside.o01pn .o01rs-tk"), m).toContainText("Data pipelines");
+    await expect(page.locator("aside.person .o01rs-tk"), m).toContainText("Data pipelines");
     await page.keyboard.press("Enter");
     await expect(panel(), m + " (the next person opens)").toContainText(p08.name);
     await stored(before + 1, m + " (one more choice)");
@@ -401,7 +401,9 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     expect((await choices()).length, m + " (the choices of J22#1 to J22#5: 6)").toBe(6);
     await page.keyboard.press("Escape");
     await expect(page.locator(".o01pf-who h1"), m + " (Escape leaves the person)").toHaveCount(0);
-    await expect(page.locator(".o01nh h1"), m + " (Escape is back on the Need page)").toContainText("Data engineer");
+    await expect(page.locator(".nd .ms-head h1"), m + " (Escape is back on the Need page)").toContainText(
+      "Data engineer"
+    );
     await hit(page.locator(sel("briefTab")), m, "click"); // signed J22.6: the Brief tab shows "From your choices" once five choices exist (need-doc.ts:698)
     await expect(page.locator(sel("suggestions")), m).toContainText("From your choices");
     const changes = page.locator(".ned-sug-l");

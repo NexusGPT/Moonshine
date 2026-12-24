@@ -1379,7 +1379,7 @@ export function start() {
       e => {
         const a = near(e, '[data-go="o01-search"]');
         if (!a) return;
-        DR.for = document.querySelector("#view .scr.v-o01-need") ? needKey() : null;
+        DR.for = document.body.dataset.cur === "o01-need" ? needKey() : null;
         DR.at = Date.now();
       },
       true
@@ -2862,7 +2862,7 @@ export function start() {
           if (Array.isArray(r.src)) M.src = new Set(r.src.filter(x => x === "LinkedIn" || x === "CRM"));
         }
         if (!(B.box && B.box.isConnected) && !document.querySelector("#view .scr.v-o01-search")) {
-          if (Date.now() - DR.at > 600) DR.for = null;
+          if (!DR.at) DR.for = null; /* no click asked for it: opened by its address, or by a key */
           DR.at = 0;
         } /* a new visit only: a sheet opened or closed on this screen keeps the need's sentence */
         if (DR.shown !== DR.for) {

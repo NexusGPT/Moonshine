@@ -1,0 +1,217 @@
+/* The big table (table.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
+.ms-tbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ms-tbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+:where(.ms-tbar) > .ms-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+:where(.ms-tbar) > [role="radiogroup"] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+/* a quick filter reads as the buttons beside it */
+.ms-tbar .astryx-multi-selector {
+  border: 1px solid var(--line);
+  background: #fff;
+}
+:where(.ms-tbox) .ms-bulk {
+  position: static;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 6px 6px 6px 14px;
+}
+
+/* the search and what its words could mean */
+.ms-tfind {
+  position: relative;
+  width: 250px;
+}
+.ms-tsug {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: var(--sh);
+}
+:where(.ms-tsug) button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+}
+:where(.ms-tsug) button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+:where(.ms-tsug) span {
+  flex: 1;
+}
+:where(.ms-tsug) b {
+  font-weight: 600;
+}
+.ms-topt {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* what a menu of the table holds */
+.ms-tpop {
+  display: grid;
+  gap: 10px;
+}
+:where(.ms-tpop) small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.ms-tend {
+  display: flex;
+  gap: 8px;
+}
+.ms-tline {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) 28px;
+  align-items: center;
+  gap: 6px;
+}
+.ms-tline.two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+}
+.ms-tcols {
+  columns: 3;
+  column-gap: 20px;
+}
+:where(.ms-tcols) fieldset {
+  break-inside: avoid;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+:where(.ms-tcols) legend {
+  padding: 0 0 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.ms-tcol {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+:where(.ms-tcol) > button {
+  padding: 4px;
+  color: var(--faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* the lines: they scroll in their own box, under their headers and beside their names */
+.ms-tscroll {
+  max-height: calc(100cqh - 32px);
+  overflow: auto;
+}
+:where(.ms-tgrid) {
+  font-size: 13px;
+}
+:where(.ms-tgrid) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sub);
+}
+:where(.ms-tgrid) tbody tr[data-t-row] {
+  cursor: pointer;
+}
+.ms-tgrid tbody tr:is(.on, .fc) > td {
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+.ms-tgrid tbody tr[aria-selected="true"] > td::before {
+  background: none;
+}
+.ms-tgrid tbody tr[aria-selected="true"] > td {
+  background: color-mix(in srgb, var(--c0) 10%, #fff);
+}
+/* the sort arrow of a column that sorts nothing shows under the pointer and with the keyboard */
+.ms-tgrid thead th:not([aria-sort]) .astryx-button:not(:focus-visible) {
+  position: absolute;
+  opacity: 0;
+}
+.ms-tgrid thead th:not([aria-sort]):hover .astryx-button {
+  right: 2px;
+  opacity: 1;
+  background: #fff;
+}
+.ms-tgroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.ms-tcards {
+  display: grid;
+  gap: 8px;
+}
+:where(.ms-tcards) > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fff;
+}
+:where(.ms-tcards) > li.on {
+  border-color: var(--c0);
+}
+:where(.ms-tbar) > small b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  /* a phone shows cards: they have no columns, and the filters are all in Filter */
+  .ms-tbar > .astryx-field:has([data-t-menu^="qf:"]),
+  .ms-tbar [data-t-menu="cols"] {
+    display: none;
+  }
+  .ms-tfind {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .ms-tcols {
+    columns: 1;
+  }
+  :where(.ms-tbox) .ms-bulk {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .ms-tline {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+  }
+}

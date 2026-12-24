@@ -4126,7 +4126,7 @@ export function start() {
           s.runIn = true;
           X.save("searches");
           if (document.querySelector("#view .o01nn")) again(K);
-          else if (qs.length && document.querySelector("#view .scr.v-o01-need")) K.redraw();
+          else if (qs.length && document.body.dataset.cur === "o01-need") K.redraw();
         });
     }
     /* runBack: a page that was left (a reload) before the first run answered reads that run and adds its people to the need, once:

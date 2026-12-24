@@ -7,8 +7,13 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 // LOC-BEGIN
 const LOC = {
   menuDash: { sel: '.side .nav a[data-go="o01-dash"]', src: "public/app/ui/shell.ts", screen: "o01-home", pre: [] },
-  figures: { sel: ".o01ds-step b", src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
-  selected: { sel: '.o01ds-step[data-s-a="1"]', src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  figures: { sel: '[data-s-k="step"] b', src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  selected: {
+    sel: '[data-s-k="step"][data-s-a="1"]',
+    src: "public/app/ui/dash/tiles.tsx",
+    screen: "o01-dash",
+    pre: []
+  },
   headline: { sel: ".o01ds-say", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
   needRows: { sel: ".o01ds-ndr", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
   memberRows: { sel: ".o01ds-mr", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
@@ -16,31 +21,31 @@ const LOC = {
     sel: "aside.o01ds-pn",
     src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-step[data-s-a="1"]']
+    pre: ['[data-s-k="step"][data-s-a="1"]']
   },
   panelCount: {
     sel: "aside.o01ds-pn .o01ds-pc",
     src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-step[data-s-a="1"]']
+    pre: ['[data-s-k="step"][data-s-a="1"]']
   },
   panelClose: {
     sel: "aside.o01ds-pn [data-s-close]",
     src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-step[data-s-a="1"]']
+    pre: ['[data-s-k="step"][data-s-a="1"]']
   },
   panelNeedValues: {
     sel: "aside.o01ds-pn .o01ds-nv b",
     src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-step[data-s-a="1"]']
+    pre: ['[data-s-k="step"][data-s-a="1"]']
   },
   panelPeopleFirst: {
     sel: "aside.o01ds-pn .o01ds-nb >> nth=0 >> .o01ds-pr",
     src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-step[data-s-a="1"]']
+    pre: ['[data-s-k="step"][data-s-a="1"]']
   },
   panelNeeds: {
     sel: "aside.o01ds-pn .o01ds-nb",

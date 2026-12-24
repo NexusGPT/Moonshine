@@ -5,10 +5,11 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Count } from "../../_kit/react/kit.tsx";
+import { plus } from "../../_kit/react/page.tsx";
 import { Logo, Ribbon } from "../need-parts.tsx";
 import { DASH, fourLayers } from "../screen-dash.ts";
 import { APPSERVICE } from "../words.ts";
-import { Bar, Figure, Num, Row, people, picked, plus } from "./parts.tsx";
+import { Bar, Figure, Num, Row, people, picked } from "./parts.tsx";
 
 type Of = { K: App; X: Needs };
 
@@ -47,7 +48,7 @@ export function Funnel({ K, X }: Of) {
           <SegmentedControlItem value="source" label="Source" data-s-split="source" />
         </SegmentedControl>
       </Head>
-      <div className="o01ds-six">
+      <div className="ms-six">
         <Ribbon layers={layers.map(({ v }, i) => ({ col: DASH.PAL[i], v }))} look={{ h: 190, pad: 0.1 }} />
         {DASH.STEPS.map((step, i) => (
           <Figure
@@ -56,7 +57,7 @@ export function Funnel({ K, X }: Of) {
             k="step"
             a={i}
             label={`${step}: ${people(c[i])}`}
-            className="o01ds-step"
+            className="ms-step"
             style={{ "--v": c[0] ? Math.min(1, c[i] / c[0]) : 0 }}
           >
             <span>{step}</span>

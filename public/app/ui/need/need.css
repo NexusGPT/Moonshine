@@ -1,0 +1,694 @@
+/* The page of one need (need.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with nd-.
+   The document (ned-*), the searches read in place (o01nt-sx*, o01nsx-*) and the line of a reason (o01rs-*) bring their own. */
+.nd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nd-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.nd-lnk {
+  display: inline;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  color: inherit;
+  background: none;
+}
+.nd-lnk:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.nd-acts {
+  display: flex;
+  gap: 8px;
+}
+.nd-part {
+  padding-top: 16px;
+}
+.nd-hosted {
+  display: block;
+}
+.nd-stack > :empty {
+  display: none;
+}
+.nd-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+:where(.nd) .ms-end {
+  margin-left: auto;
+}
+.nd-ic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+:where(.nd-ic, .nd-two, .nd-toks) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the funnel; folded, its six figures stay on one line */
+.nd-fun {
+  position: relative;
+}
+:where(.nd-fun) .ms-six {
+  --rib: 92px;
+}
+.nd-leg {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.nd-leg) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.nd-leg) b {
+  font-weight: 500;
+  color: var(--text);
+}
+:where(.nd-leg) i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+:where(.nd-fun) .ms-step {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+/* what the searches and the scores go by */
+.nd-setup {
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-2);
+}
+.nd-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 0 0 12px;
+  font-size: 13px;
+  text-align: left;
+}
+:where(.nd-open) b {
+  font-weight: 600;
+}
+.nd-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding: 4px 0 20px;
+}
+.nd-facts,
+.nd-crit,
+.nd-runs,
+.nd-reads {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+:where(.nd-facts) > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+:where(.nd-facts, .nd-runs) dt {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+:where(.nd-facts) dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+:where(.nd-crit) li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 34px;
+  align-items: center;
+  gap: 10px;
+}
+:where(.nd-crit) li > :nth-child(2):last-child {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
+:where(.nd-crit) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.nd-crit) b {
+  font-weight: 500;
+  text-align: right;
+}
+:where(.nd-crit, .nd-read) i {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+}
+.nd-unsure {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.nd-runs {
+  gap: 4px;
+  margin-top: 10px;
+}
+:where(.nd-runs) > div {
+  display: flex;
+  justify-content: space-between;
+}
+.nd-first {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  max-width: 720px;
+  margin-bottom: 18px;
+}
+.nd-prop {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+:where(.nd-prop) ul {
+  flex: 1 1 200px;
+}
+
+/* the people in the table */
+.nd-who,
+.nd-name,
+.nd-status,
+.nd-score,
+.nd-skh,
+.nd-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.nd-who {
+  gap: 10px;
+}
+:where(.nd-who) > .nd-db {
+  margin-left: auto;
+}
+:where(.nd-who) > small:first-child {
+  width: 16px;
+  text-align: right;
+}
+:where(.nd-who) > span:nth-of-type(2) {
+  display: grid;
+  min-width: 0;
+}
+:where(.nd-who) small,
+:where(.nd-status) small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.nd-who) > a {
+  color: var(--faint);
+}
+.nd-two {
+  display: grid;
+  min-width: 0;
+}
+.nd-th {
+  display: block;
+  white-space: normal;
+  line-height: 1.3;
+}
+:where(.nd-th) b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.nd-new {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  overflow: hidden;
+  text-indent: 100%; /* a dot to the eye, a word to a screen reader */
+  background: var(--c0);
+}
+.nd-db {
+  color: var(--faint);
+}
+.nd-toks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.nd-st {
+  height: auto;
+  gap: 2px;
+  padding: 0;
+}
+.nd-read {
+  display: grid;
+  gap: 4px;
+  width: 56px;
+}
+.nd-read i.bad {
+  background: linear-gradient(90deg, var(--bad) calc(var(--v) * 100%), var(--s0) 0);
+}
+.nd-read i.warn {
+  background: linear-gradient(90deg, var(--warn) calc(var(--v) * 100%), var(--s0) 0);
+}
+.nd-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+:where(.nd-card) > :is(p, .nd-status) {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.nd-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* a person beside the table */
+.nd.open {
+  grid-template-columns: minmax(0, 1fr) 372px;
+}
+.nd-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100cqh;
+  border-left: 1px solid var(--line);
+  background: #fff;
+}
+:where(.nd-side) > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 8px;
+}
+:where(.nd-side) header small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nd-sidebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--line-2);
+}
+:where(.nd-sidebar) .ms-end {
+  display: flex;
+  align-items: center;
+}
+.nd-sidebody {
+  flex: 1;
+  overflow: auto;
+  padding: 14px 16px;
+  font-size: 13px;
+}
+:where(.nd-sidebody) h3 {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+:where(.nd-sidebody) h3:first-child {
+  margin-top: 0;
+}
+.nd-reads {
+  gap: 0;
+}
+:where(.nd-reads.bare) b {
+  grid-column: 1 / -1;
+}
+:where(.nd-reads) > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.nd-reads) > li:first-child {
+  border-top: 0;
+}
+:where(.nd-reads) > li.on {
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+:where(.nd-reads) b {
+  font-weight: 500;
+}
+/* while a reason is asked for, the whole line takes the click */
+:where(.nd-reads) > li {
+  position: relative;
+}
+:where(.nd-reads) button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+:where(.nd-reads) button {
+  position: static;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+:where(.nd-reads) :is(p, .nd-yours) {
+  grid-column: 2 / -1;
+  color: var(--sub);
+}
+.nd-mk {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.nd-yours {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.nd-ask {
+  display: grid;
+  gap: 6px;
+  padding-left: 16px;
+  font-size: 13px;
+  list-style: disc;
+}
+:where(.nd-side) > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+:where(.nd-side) > footer > :is(p, [data-s-rsline]) {
+  flex: 1 1 100%;
+  font-size: 13px;
+}
+
+/* the document or the notes, with the client beside */
+.nd-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 40px;
+}
+.nd-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+.nd-doc {
+  position: relative;
+  min-width: 0;
+}
+.nd-saved {
+  position: absolute;
+  top: -48px;
+  right: 0;
+}
+.nd-two-col:has(.nd-doc.viewer) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.nd-two-col):has(.nd-doc.viewer) > .nd-rail {
+  display: none;
+}
+.nd-client {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.nd-meta {
+  font-size: 13px;
+}
+:where(.nd-meta) dl {
+  align-items: start;
+}
+.nd-meta :is(dt, dd) {
+  min-height: 24px;
+  padding-block: 2px;
+  line-height: 20px;
+}
+.nd-val {
+  display: grid;
+  height: auto;
+  max-width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+:where(.nd-val) :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nd-in {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--c0);
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+.nd-miss {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.nd-form,
+.nd-found {
+  display: grid;
+  gap: 12px;
+}
+.nd-found {
+  justify-items: start;
+  gap: 2px;
+  margin: 6px 0;
+}
+.nd-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.nd-best {
+  width: 100%;
+  height: auto;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-2);
+  font-size: 13px;
+  text-align: left;
+}
+:where(.nd-best) .t {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+:where(.nd-best) b {
+  font-weight: 600;
+}
+.nd-none {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.nd-qa {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+:where(.nd-qa) dt {
+  font-weight: 600;
+}
+
+/* the notes */
+.nd-write {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+:where(.nd-write) > :first-child {
+  grid-column: 1 / -1;
+}
+:where(.nd-write) > .ms-end {
+  justify-self: end;
+}
+.nd-note {
+  display: block;
+}
+.nd-rec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--sub);
+}
+.nd-slot:empty {
+  display: none;
+}
+.nd-two-col:has(.nd-slot:not(:empty)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+:where(.nd-two-col):has(.nd-slot:not(:empty)) > .nd-rail {
+  display: none;
+}
+
+/* the sentence of a search */
+.nd-sent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+:where(.nd-sent) > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.nd-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px -4px -2px;
+}
+/* the document's own Calibrate stands beside the one of the top bar: the black button of the page is up there */
+.nd-doc [data-ned-cal].pri {
+  border-color: var(--line);
+  color: var(--ink);
+  background: #fff;
+}
+
+@container (max-width: 1180px) {
+  .nd.open {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+@container (max-width: 960px) {
+  .nd-three,
+  .nd-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.nd-fun.fold {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  border-block: 1px solid var(--line-2);
+}
+:where(.nd-fun.fold) .ms-six {
+  flex: 1;
+  order: -1;
+}
+:where(.nd-fun.fold) .nd-leg {
+  margin: 0;
+}
+:where(.nd-fun.fold) .nd-leg > :is(span, small) {
+  display: none;
+}
+.nd-fun.fold .ms-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 4px;
+}
+.nd-out td > * {
+  opacity: 0.55;
+}
+:where(.nd-side) header b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+:where(.nd-fun .ms-step) .l {
+  grid-column: 1 / -1;
+}
+:where(.nd-fun.fold) .ms-step b {
+  font-size: 15px;
+}
+.nd-val:hover span {
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  /* no room beside the page: the person lies over it */
+  .nd.open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nd-side {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 30;
+    width: min(420px, 100vw);
+    height: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: var(--sh);
+  }
+}
+@media (max-width: 760px) {
+  /* the whole screen but the bar of the app at its foot */
+  .nd-side {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    width: 100vw;
+    padding-bottom: 0;
+    border: 0;
+  }
+  :where(.nd-fun) .ms-step small {
+    display: none;
+  }
+  .nd-acts {
+    margin-left: 0;
+  }
+  .nd-fun.fold {
+    height: auto;
+    padding-block: 10px;
+  }
+  .nd-fun.fold .ms-step {
+    display: grid;
+  }
+}

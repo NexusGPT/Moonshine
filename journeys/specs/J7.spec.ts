@@ -15,58 +15,58 @@ const L = {
   allNeeds: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   cardFunnel: [".o01nl-card .o01fsvg", "o01-needs", "drive-need.mjs:37"],
-  needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
-  funnelStep: [".o01flow.need .o01fc", "o01-need&tab=people", "drive-need.mjs:42"],
-  stepContacted: ['.o01fc[data-s-step="2"]', "o01-need&tab=people", "drive-need.mjs:43"],
-  row: [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
-  head: [".o01tb.ppl .o01tr.th:not(.grp) .bc", "o01-need&tab=people", "drive-need.mjs:23"],
-  rank: [".o01tb.ppl [data-t-row] .o01nt-rk", "o01-need&tab=people", "drive-need.mjs:45"],
-  statusCell: [".o01tb.ppl [data-t-row] .o01stt", "o01-need&tab=people", "drive-need.mjs:21"],
+  needTitle: [".nd .ms-head h1", "o01-need&tab=people", "drive-need.mjs:79"],
+  funnelStep: ["[data-s-funnel] [data-s-step]", "o01-need&tab=people", "drive-need.mjs:42"],
+  stepContacted: ['[data-s-step="2"]', "o01-need&tab=people", "drive-need.mjs:43"],
+  row: ['[data-tp="people"] [data-t-row]', "o01-need&tab=people", "drive-need.mjs:20"],
+  head: ['[data-tp="people"] thead th', "o01-need&tab=people", "drive-need.mjs:23"],
+  rank: ['[data-tp="people"] [data-t-row] [data-s-rank]', "o01-need&tab=people", "drive-need.mjs:45"],
+  statusCell: ['[data-tp="people"] [data-t-row] [data-t-menu^="st:"]', "o01-need&tab=people", "drive-need.mjs:21"],
   sheetOpen: ["[data-s-open]", "o01-need&tab=people", "drive-need.mjs:60"],
   sheetCols: [
-    ".o01dg > div",
+    ".nd-three > div",
     "o01-need&tab=people",
     "drive-need.mjs:60",
     "after: the sheet opens on the click of [data-s-open]",
     "[data-s-open]"
   ],
-  personName: [".o01tb.ppl [data-t-row] .who .t", "o01-need&tab=people", "drive-need.mjs:62"],
+  personName: ['[data-tp="people"] [data-t-row] .ms-open', "o01-need&tab=people", "drive-need.mjs:62"],
   panel: [
-    "aside.o01pn.person",
+    "aside.person",
     "o01-need&tab=people",
     "drive-need.mjs:62",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelPage: [
-    "aside.o01pn .o01nt-pg",
+    "aside.person [data-s-place]",
     "o01-need&tab=people",
     "drive-need.mjs:62",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelNext: [
-    'aside.o01pn [data-s-nav="1"]',
+    'aside.person [data-s-nav="1"]',
     "o01-need&tab=people",
     "drive-need.mjs:64",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   panelName: [
-    "aside.o01pn.person header .tt b",
+    "aside.person header b",
     "o01-need&tab=people",
     "drive-need.mjs:63",
     "after: a click on a person's name",
-    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+    '[data-tp="people"] [data-t-row] >> nth=2 >> .ms-open'
   ],
   statusEdit: [
     `[data-t-cedit="status"][data-v="${STAGES[2]}"]`,
     "o01-need&tab=people",
     "drive-need.mjs:106",
     "after: a click on a status cell",
-    ".o01tb.ppl [data-t-row] >> nth=0 >> .o01stt"
+    '[data-tp="people"] [data-t-row] >> nth=0 >> [data-t-menu^="st:"]'
   ],
-  funnelNum: [".o01fc .num", "o01-need&tab=people", "drive-need.mjs:107"]
+  funnelNum: ["[data-s-step] .num", "o01-need&tab=people", "drive-need.mjs:107"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -216,7 +216,7 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     // a reading step: the arrival of the click of J7#2, read before any other click
     const m = "J7: expected: the page of the need";
     await expect(page.locator(sel("needTitle")), m).toContainText("Data engineer");
-    await expect(page.locator("aside.o01pn"), m + " (no side panel)").toHaveCount(0);
+    await expect(page.locator("aside.person"), m + " (no side panel)").toHaveCount(0);
   });
 
   await step("J7#4", async () => {
@@ -271,21 +271,21 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
 
   await step("J7#6", async () => {
     const m = "J7: expected: the table again";
-    await expect(page.locator(".o01dg"), m + " (absent before the click)").toHaveCount(0);
+    await expect(page.locator(".nd-three"), m + " (absent before the click)").toHaveCount(0);
     await hit(page.locator(sel("sheetOpen")), m, "click");
     await expect(page.locator(sel("sheetCols")), m + " (three columns)").toHaveCount(3);
-    await expect(page.locator(".o01dg"), m).toContainText("Weekly, Monday 09:00");
+    await expect(page.locator(".nd-three"), m).toContainText("Weekly, Monday 09:00");
     for (const c of ["Data pipelines", "Cloud platforms", "Mentoring"])
-      await expect(page.locator(".o01dg"), m).toContainText(c);
+      await expect(page.locator(".nd-three"), m).toContainText(c);
     await hit(page.locator(sel("sheetOpen")), m, "click"); // the same control closes it
-    await expect(page.locator(".o01dg"), m).toHaveCount(0);
+    await expect(page.locator(".nd-three"), m).toHaveCount(0);
     await expect(rows(), m).toHaveCount(10);
   });
 
   await step("J7#7", async () => {
     const m = "J7: expected: the fourth person, then the table";
     await expect(page.locator(sel("panel")), m + " (no panel before the click)").toHaveCount(0);
-    await hit(rows().nth(2).locator(".who .t"), m, "click");
+    await hit(rows().nth(2).locator(".ms-open"), m, "click");
     await expect(page.locator(sel("panel")), m).toBeVisible();
     await expect(page.locator(sel("panelName")), m).toHaveText(people[2].name);
     await expect(page.locator(sel("panelPage")), m).toHaveText("3 of 10");
@@ -304,14 +304,14 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     await expect(page.locator(sel("stepContacted")).locator(".num").first(), m + " (Contacted 3 before)").toHaveText(
       "3"
     );
-    await hit(first.locator(".o01stt"), m, "click");
+    await hit(first.locator('[data-t-menu^="st:"]'), m, "click");
     await hit(page.locator(sel("statusEdit")), m, "click");
     // each step counts the people who reached it (as the card of J7#2): P01 moved to Contacted gives Contacted 4 and Selected 6
     const after = STEP_OF.map((v, i) => (i === 0 ? 2 : v)),
       reachedAfter = k => String(after.filter(v => v >= k).length);
     const counts = async () => {
       await expect(page.locator(sel("stepContacted")).locator(".num").first(), m).toHaveText(reachedAfter(2));
-      await expect(page.locator('.o01fc[data-s-step="1"] .num').first(), m).toHaveText(reachedAfter(1)); // Selected
+      await expect(page.locator('[data-s-step="1"] .num').first(), m).toHaveText(reachedAfter(1)); // Selected
     };
     await counts();
     await page.reload();

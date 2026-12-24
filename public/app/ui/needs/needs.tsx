@@ -1,6 +1,5 @@
 /* The list of needs as React draws it: the painting with what the list counts and its controls, the needs as cards or as a
    table, and the open requests of the CRM under them. needs-list.ts holds the state; every control calls it. */
-import "./needs.css";
 import { useEffect } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -9,8 +8,9 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import type { App, Need, Needs, ScreenView } from "../../../../src/screen-types.ts";
+import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { Head, Title, plus } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
 import { COPYEMPTY } from "../crm-copy.ts";
 import { Logo } from "../need-parts.tsx";
@@ -19,12 +19,13 @@ import type { CopyLine } from "../screen-need.ts";
 import { O01NEEDLIST } from "../screen-need.ts";
 import { APPBRAND } from "../words.ts";
 import { Cards, Table } from "./rows.tsx";
+import "./needs.css";
 
 function Controls({ K, X, view }: { K: App; X: Needs; view: string }) {
   const u = list.ui(),
     [open, closed] = ["open", "closed"].map(tab => list.listed(K, X, tab).length);
   return (
-    <div className="o01nl-bar">
+    <>
       <SegmentedControl
         label="Open or closed"
         value={u.tab === "closed" ? "closed" : "open"}
@@ -38,35 +39,23 @@ function Controls({ K, X, view }: { K: App; X: Needs; view: string }) {
           <SegmentedControlItem key={label} value={String(i)} label={label} data-s-scope={String(i)} />
         ))}
       </SegmentedControl>
-      <TextInput
-        label="Search the needs"
-        isLabelHidden
-        placeholder="Client, team or title"
-        startIcon={<Icon name="search" />}
-        hasClear
-        value={u.q}
-        onChange={q => list.search(K, q)}
-        data-s-nq=""
-      />
+      <div className="o01nl-find ms-end">
+        <TextInput
+          label="Search the needs"
+          isLabelHidden
+          placeholder="Client, team or title"
+          startIcon={<Icon name="search" />}
+          hasClear
+          value={u.q}
+          onChange={q => list.search(K, q)}
+          data-s-nq=""
+        />
+      </div>
       <SegmentedControl className="o01nl-view" label="Show as" value={view} onChange={v => list.pickView(K, v)}>
         <SegmentedControlItem value="cards" label="Cards" icon={<Icon name="layout-grid" />} data-s-view="cards" />
         <SegmentedControlItem value="table" label="Table" icon={<Icon name="table-2" />} data-s-view="table" />
       </SegmentedControl>
-    </div>
-  );
-}
-
-/** what the list counts, in words: the needs of the tab and the scope, and the people who wait for a yes or a no */
-function Said({ ns }: { ns: Need[] }) {
-  const closed = list.ui().tab === "closed",
-    wait = closed ? 0 : ns.reduce((a, n) => a + O01NEEDLIST.review(n), 0);
-  return (
-    <div className="o01nl-said">
-      <Heading level={1}>
-        {ns.length || "No"} {closed ? "closed" : "open"} need{ns.length === 1 ? "" : "s"}
-      </Heading>
-      {wait ? <p>{`${wait} new ${wait === 1 ? "person" : "people"} to review`}</p> : null}
-    </div>
+    </>
   );
 }
 
@@ -132,13 +121,16 @@ function FromCrm({ K, X }: { K: App; X: Needs }) {
                 : "Every open request of the CRM is a need already";
   return (
     <Card className="o01nl-crm">
-      <div className="o01nl-h">
-        <Heading level={2}>From the CRM</Heading>
-        <small>{total && !line ? `${total} open request${total === 1 ? "" : "s"} with no need yet` : line}</small>
-        {st === "off" ? (
-          <Button size="sm" variant="secondary" label="Try again" onClick={() => list.readCopy(K, X)} />
-        ) : null}
-      </div>
+      <Title
+        said={total && !line ? `${plus(total, "open request")} with no need yet` : line}
+        end={
+          st === "off" ? (
+            <Button size="sm" variant="secondary" label="Try again" onClick={() => list.readCopy(K, X)} />
+          ) : null
+        }
+      >
+        From the CRM
+      </Title>
       {line ? null : (
         <List hasDividers>
           {rows.map((r, i) => (
@@ -194,7 +186,7 @@ function First({ K }: { K: App }) {
     list.readNewest(K);
   }, [K]);
   return (
-    <div className="o01nl" data-e29-needs="">
+    <div className="ms-screen o01nl" data-e29-needs="">
       <Sky className="first">
         <Heading level={1}>No need yet</Heading>
         <p>
@@ -218,11 +210,12 @@ function First({ K }: { K: App }) {
         </div>
         {rows.length ? (
           <Card className="o01nl-new" data-e29-rq="">
-            <div className="o01nl-h">
-              <Heading level={2}>From the CRM</Heading>
-              <small>{total} open</small>
-              <Button size="sm" variant="ghost" label="See all" aria-haspopup="dialog" data-e29-all="" />
-            </div>
+            <Title
+              said={`${total} open`}
+              end={<Button size="sm" variant="ghost" label="See all" aria-haspopup="dialog" data-e29-all="" />}
+            >
+              From the CRM
+            </Title>
             <List hasDividers>
               {rows.map(r => (
                 <ListItem
@@ -263,14 +256,17 @@ const NeedsList: ScreenView = ({ K, state }) => {
   const all = list.listed(K, X),
     ns = list.found(all),
     view = list.viewOf(state),
-    closed = list.ui().tab === "closed";
+    closed = list.ui().tab === "closed",
+    wait = closed ? 0 : all.reduce((a, n) => a + O01NEEDLIST.review(n), 0);
   return (
-    <div className="o01nl">
-      <Sky className="o01nl-sky">
-        <Said ns={all} />
+    <div className="ms-screen o01nl">
+      <Head
+        title={`${all.length || "No"} ${closed ? "closed" : "open"} need${all.length === 1 ? "" : "s"}`}
+        said={wait ? `${plus(wait, "new person", "new people")} to review` : null}
+      >
         <Controls K={K} X={X} view={view} />
-      </Sky>
-      <div className="o01nl-page">
+      </Head>
+      <div className="ms-page">
         {!ns.length ? (
           <None K={K} X={X} />
         ) : view === "table" ? (

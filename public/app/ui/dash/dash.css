@@ -1,22 +1,12 @@
 /* The dashboard (view o01-dash). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
    class starts with o01ds-. The painting and its colours are in _kit/react/sky.css. */
-.scr.v-o01-dash {
-  height: 100%;
-  padding: 0;
-  overflow: auto;
-  container-type: size;
-}
 .o01ds {
   /* one step after another, from pale to dark */
-  --s0: #dfe5ec;
   --s1: color-mix(in srgb, var(--c0) 30%, #fff);
   --s2: color-mix(in srgb, var(--c0) 55%, #fff);
   --s3: color-mix(in srgb, var(--c0) 80%, #fff);
   --s4: var(--c0);
   --s5: var(--ink);
-  /* as tall as what it holds, so the panel can stay in view all the way down */
-  flex: none;
-  min-height: 100%;
 }
 .o01ds.open {
   display: grid;
@@ -25,14 +15,6 @@
 .o01ds-main {
   container: dash / inline-size;
   min-width: 0;
-}
-:where(.o01ds) small {
-  font-size: 12px;
-  color: var(--sub);
-}
-/* a figure of zero is quiet; one that waits is amber */
-:where(.o01ds) .z {
-  color: var(--faint);
 }
 :where(.o01ds) .w {
   color: var(--warn);
@@ -91,35 +73,6 @@
 .o01ds-all {
   grid-column: 1 / -1;
 }
-.o01ds-six {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-:where(.o01ds-six) .o01fsvg {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 190px;
-  pointer-events: none;
-}
-.o01ds-step {
-  display: grid;
-  align-content: start;
-  padding: 2px 0 202px 12px;
-  border-left: 1px solid var(--line-2);
-}
-.o01ds-step:first-of-type {
-  padding-left: 0;
-  border-left: 0;
-}
-.o01ds-step:is(:hover, .on) {
-  background: linear-gradient(rgb(from var(--c0) r g b / 0.08), rgb(from var(--c0) r g b / 0.02));
-}
-:where(.o01ds-step) span {
-  font-size: 12.5px;
-}
-:where(.o01ds-step) b,
 :where(.o01ds-big) b {
   font-size: 22px;
   line-height: 1.25;
@@ -428,12 +381,6 @@
   :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4) {
     display: none;
   }
-  .o01ds-step {
-    padding-left: 8px;
-  }
-  :where(.o01ds-step) small {
-    font-size: 11px;
-  }
 }
 
 /* no room beside the page: the panel lies over it */
@@ -482,28 +429,12 @@
     flex-basis: 100%;
     justify-content: flex-start;
   }
-  .o01ds-six {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 12px;
-  }
-  :where(.o01ds-six) .o01fsvg,
   :where(.o01ds-mr) td:nth-child(2),
   :where(.o01ds-page) th.c-s {
     display: none;
   }
   :where(.o01ds-all) th.c-n {
     width: 64px;
-  }
-  .o01ds-step {
-    padding: 0;
-    border: 0;
-  }
-  .o01ds-step::after {
-    content: "";
-    position: static;
-    height: 4px;
-    margin-top: 5px;
-    background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
   }
   .o01ds-pn {
     inset: auto 0 0;

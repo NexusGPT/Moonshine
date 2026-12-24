@@ -5,6 +5,7 @@ import "./kit.css";
 import { createElement, memo, useLayoutEffect, useRef } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
+import { Button, type ButtonProps } from "@astryxdesign/core/Button";
 import type { Member, Person } from "../../../../src/screen-types.ts";
 
 /** "file-check-2" as the icon set names it: FileCheck2 */
@@ -36,6 +37,11 @@ export const Html = memo(function Html({ html, className = "ms-html" }: { html: 
   // biome-ignore lint/security/noDangerouslySetInnerHtml: the app's own parts, which escape every value they draw
   return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 });
+
+/** A button that looks like what it holds: a figure, a person, a word of a sentence. `label` is what a screen reader says. */
+export const Press = ({ className = "", ...rest }: Omit<ButtonProps, "variant">) => (
+  <Button {...rest} variant="ghost" className={`ms-press ${className}`} />
+);
 
 /** A figure that runs up from 0 when the screen opens and each time `run` changes. */
 export function Count({ n, run }: { n: number; run: number }) {

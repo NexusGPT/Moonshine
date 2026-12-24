@@ -631,8 +631,8 @@ export function start() {
         /* the need page reads its tab from the address only on a need it was not showing: on the same need, the line's tab (People) is picked by its own tab button */
         if (tb)
           requestAnimationFrame(() => {
-            const b = one(document, `.o01nt-tabs [data-s-tab="${CSS.escape(tb)}"]`);
-            if (b && !b.classList.contains("on")) b.click();
+            const b = one(document, `#view [role="tab"][data-s-tab="${CSS.escape(tb)}"]`);
+            if (b && b.getAttribute("aria-selected") !== "true") b.click();
           });
         return;
       } /* "To review": own link, so the first bar line that names the need page stays the plain one */

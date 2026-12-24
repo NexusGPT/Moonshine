@@ -143,9 +143,9 @@ const L = {
     "screen-newneed.ts:1126",
     "after: Create is clicked and the first search has found people"
   ],
-  needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
-  funnelStep: [".o01flow.need .o01fc", "o01-need&tab=people", "drive-need.mjs:42"],
-  row: [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"]
+  needTitle: [".nd .ms-head h1", "o01-need&tab=people", "drive-need.mjs:79"],
+  funnelStep: ["[data-s-funnel] [data-s-step]", "o01-need&tab=people", "drive-need.mjs:42"],
+  row: ['[data-tp="people"] [data-t-row]', "o01-need&tab=people", "drive-need.mjs:20"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -271,15 +271,17 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   const firstFive = async k =>
     page.locator(sel(k)).evaluateAll(rows =>
       rows.slice(0, 5).map(r => {
-        const b = r.querySelector(".t b"),
+        const b = r.querySelector(".t b, .ms-open"),
           ring = r.querySelector(".ring b");
-        const name = b
-          ? [...b.childNodes]
-              .filter(x => x.nodeType === 3)
-              .map(x => x.textContent)
-              .join("")
-              .trim()
-          : "";
+        const name = b?.matches(".ms-open")
+          ? b.textContent.trim()
+          : b
+            ? [...b.childNodes]
+                .filter(x => x.nodeType === 3)
+                .map(x => x.textContent)
+                .join("")
+                .trim()
+            : "";
         return `${name} ${ring ? ring.textContent.trim() : "no score"}`;
       })
     );
@@ -504,7 +506,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("openNeed")), m, "click");
     await expect(page.locator(sel("needTitle")), m).toContainText("Platform engineer, Payments");
     await expect(page.locator(sel("funnelStep")), m + " (the six stage names of the settings, Q9)").toHaveCount(6);
-    await expect(page.locator(".o01tb.ppl"), m + " (ONE table)").toHaveCount(1);
+    await expect(page.locator('[data-tp="people"] table'), m + " (ONE table)").toHaveCount(1);
     await expect(page.locator(sel("row")).first(), m).toBeVisible();
     expect(await firstFive("row"), m + " (the first five equal the five of J6#7)").toEqual(seven);
 

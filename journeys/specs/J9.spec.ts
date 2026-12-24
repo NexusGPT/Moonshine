@@ -41,7 +41,7 @@ const LOC = {
   "side:need": ".side .o01cl-n", // a need's line in the side menu: shell.ts nline
   "side:nextRun": '.side [data-sb-k="run"]', // the open need's "Next run" line, to its Searches list: shell.ts info
   "need:peopleTab": "[data-s-tab]", // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.ts)
-  "need:row": ".o01tr[data-t-row]" // the need's people table rows: public/app/ui/screen-table.ts:246
+  "need:row": '[data-tp="people"] [data-t-row]' // the need's people table rows: public/app/ui/table/table.tsx
 };
 /* WORDS: "<screen state>:<name>" -> the words the row names (a regular expression source). The plan row is the source where no code word is cited. */
 const WORDS = {

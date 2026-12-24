@@ -1,0 +1,275 @@
+/* What every React screen is laid out with: the page under the painting, a section and its heading, a row of figures, a
+   table and the bar of what is ticked. In no layer, so it wins over the app's older CSS and over Astryx. */
+.scr.ms-react {
+  height: 100%;
+  padding: 0;
+  overflow: auto;
+  container-type: size;
+}
+/* the screen's own box */
+.ms-screen {
+  flex: none;
+  min-height: 100%;
+}
+.ms-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding: 14px 18px 32px;
+}
+.ms-screen {
+  --s0: #dfe5ec; /* the empty part of a bar */
+}
+:where(.ms-screen) small {
+  font-size: 12px;
+  color: var(--sub);
+}
+/* a figure of zero is quiet; one that waits is amber */
+:where(.ms-screen) .z {
+  color: var(--faint);
+}
+:where(.ms-screen) :is(.w, .w .ic) {
+  color: var(--warn);
+}
+
+/* the painting: what the screen shows on one line, its controls under it */
+.ms-head {
+  gap: 10px;
+}
+.ms-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+:where(.ms-said) p {
+  font-size: 13px;
+  color: #fff;
+}
+.ms-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+:where(.ms-bar) .ic {
+  color: var(--sub);
+}
+:where(.ms-bar) .ms-end {
+  margin-left: auto;
+}
+
+/* a section: its heading, a few words beside it, what can be done at the end of the line */
+.ms-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+:where(.ms-h) > .ms-end {
+  align-self: center;
+  margin-block: -6px;
+  margin-left: auto;
+}
+
+/* figures beside each other, with a line between them and no box around them */
+.ms-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 0;
+}
+.ms-fig {
+  display: grid;
+  align-content: start;
+  padding: 0 16px;
+  border-left: 1px solid var(--line-2);
+}
+.ms-fig:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+:where(.ms-fig) > b {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+:where(.ms-fig) > span {
+  font-size: 12.5px;
+}
+
+/* six steps beside each other over their ribbon; a step shows its figure and takes a click. --rib is the height of the ribbon */
+.ms-six {
+  --rib: 190px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+:where(.ms-six) .o01fsvg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--rib);
+  pointer-events: none;
+}
+.ms-step {
+  display: grid;
+  align-content: start;
+  height: auto;
+  padding: 2px 0 calc(var(--rib) + 12px) 12px;
+  border-left: 1px solid var(--line-2);
+  text-align: left;
+}
+.ms-step:first-of-type {
+  padding-left: 0;
+  border-left: 0;
+}
+.ms-step:is(:hover, .on) {
+  background: linear-gradient(rgb(from var(--c0) r g b / 0.08), rgb(from var(--c0) r g b / 0.02));
+}
+:where(.ms-step) span {
+  font-size: 12.5px;
+}
+:where(.ms-step) b {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+@container (max-width: 1060px) {
+  .ms-step {
+    padding-left: 8px;
+  }
+  :where(.ms-step) small {
+    font-size: 11px;
+  }
+}
+
+/* a table: one line for each thing, the whole line takes the click */
+.ms-table {
+  width: 100%;
+  font-size: 13px;
+}
+:where(.ms-table) th {
+  padding: 0 14px 8px 0;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--sub);
+}
+:where(.ms-table) td {
+  height: 52px;
+  padding: 4px 14px 4px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.ms-table) :is(th, td):last-child {
+  padding-right: 0;
+}
+:where(.ms-table) .r {
+  text-align: right;
+}
+:where(.ms-table) .tk {
+  width: 34px;
+}
+:where(.ms-table) tbody tr[data-open] {
+  cursor: pointer;
+}
+:where(.ms-table) tbody tr:is([data-open]:hover, .on) {
+  background: color-mix(in srgb, var(--c0) 6%, #fff);
+}
+/* a mark and two lines beside it: a client, a need, a person */
+.ms-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+:where(.ms-who) > :last-child {
+  display: grid;
+  min-width: 0;
+}
+:where(.ms-who) small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a name that reads as a title and works as a button */
+.ms-open {
+  display: block;
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+}
+
+/* what can be done to every ticked line at once */
+.ms-bulk {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r);
+  color: #fff;
+  background: var(--ink);
+}
+:where(.ms-bulk) > :is(b, button) {
+  flex: none;
+}
+:where(.ms-bulk) > span:not(.ms-html) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+@media (max-width: 760px) {
+  .ms-page {
+    padding: 16px 16px 32px;
+  }
+  .ms-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ms-fig,
+  .ms-fig:first-child {
+    padding: 0;
+    border: 0;
+  }
+  /* on a phone a step has its own bar in place of the ribbon */
+  .ms-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  :where(.ms-six) .o01fsvg {
+    display: none;
+  }
+  .ms-step,
+  .ms-step:first-of-type {
+    padding: 0;
+    border: 0;
+  }
+  .ms-step::after {
+    content: "";
+    position: static;
+    grid-column: 1 / -1;
+    height: 4px;
+    margin-top: 5px;
+    background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+  }
+  .ms-open {
+    white-space: normal;
+  }
+}

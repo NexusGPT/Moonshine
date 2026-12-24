@@ -2205,7 +2205,6 @@ video.ned-mv {
   .ned-sug,
   .ned-sug-l,
   .ned-sug-qs,
-  .ned-sug-spin,
   .ned-spin {
     animation: none !important;
     transition: none !important;
