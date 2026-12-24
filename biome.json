@@ -30,6 +30,12 @@
       "suspicious": { "noImplicitAnyLet": "off" }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**", "!**/*.tsx"],
+      "linter": { "rules": { "correctness": { "useHookAtTopLevel": "off" } } }
+    }
+  ],
   "javascript": {
     "formatter": {
       "arrowParentheses": "asNeeded",

@@ -1,5 +1,6 @@
 /* The shapes the screens share. Types only: no code, and the browser never loads this file. A screen's file names the ones it
    uses in a JSDoc import. A field that only some records hold is optional here. */
+import type { ComponentType } from "react";
 import type {
   AiRead,
   CrmLine,
@@ -462,12 +463,18 @@ export interface App {
 }
 
 /** One screen of the registry shared.SCREENS. */
+/** a screen written as a React component; it is drawn again on each K.redraw() */
+export type ScreenView = ComponentType<{ K: App; state: string }>;
+
 export interface Screen {
   title: string;
   icon?: string;
   nav?: string;
   states: string[][];
-  html(K: App, state: string): string;
+  /** the screen as text; a screen has this or `view` */
+  html?(K: App, state: string): string;
+  /** the screen as a React component, read when the person opens it */
+  view?(): Promise<{ default: ScreenView }>;
   mount?(root: HTMLElement, K: App, state?: string): void;
   crumbs?(K: App, state: string): string;
   acts?(K: App, state: string): string;

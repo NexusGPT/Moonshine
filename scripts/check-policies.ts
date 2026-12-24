@@ -111,11 +111,6 @@ const WORDS_KEPT: Kept[] = [
     file: "public/app/ui/screen-team.ts",
     part: '<div class="o01tm-tr o01tm-th"><span>Member</span>',
     why: "a member of the team: the plain word, not a role"
-  },
-  {
-    file: "public/app/ui/screen-dash.ts",
-    part: '<div class="o01ds-mr th"><span>Member</span>',
-    why: "a member of the team: the plain word, not a role"
   }
 ];
 const NOTES: { [rule: string]: string } = {};
@@ -205,7 +200,6 @@ const SERVICE_KEPT: Kept[] = [
   { file: "public/app/ui/screen.ts", part: 'x === "LinkedIn" || x === "CRM"', why: SRC_KEY },
   { file: "public/app/ui/screen.ts", part: 's === "LinkedIn" ? APPSERVICE.search', why: SRC_KEY },
   { file: "public/app/ui/data.ts", part: 'src: "LinkedIn", ic: "linkedin"', why: SRC_KEY },
-  { file: "public/app/ui/screen-dash.ts", part: '[["LinkedIn", "linkedin", li, "#0078d7"]', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: '[...S.src].join(" and ") || "LinkedIn"', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.ts", part: 'S.src.has("LinkedIn")', why: SRC_KEY },
@@ -315,7 +309,7 @@ async function serviceHits(root: string) {
   const stopped: string[] = [];
   for (const f of walk(
     "public/app",
-    f => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.includes("/_vendor/") && !f.endsWith("/lists.ts")
+    f => /\.tsx?$/.test(f) && !f.endsWith(".test.ts") && !f.includes("/_vendor/") && !f.endsWith("/lists.ts")
   )) {
     if (SERVICE_STOPPED.some(s => s.file === f)) {
       stopped.push(f);
@@ -498,7 +492,7 @@ const CHECKS: { [rule: string]: () => string | Promise<string> } = {
     const bad: string[] = [];
     for (const f of walk(
       "public/app",
-      f => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.includes("/_vendor/") && !f.endsWith("/lists.ts")
+      f => /\.tsx?$/.test(f) && !f.endsWith(".test.ts") && !f.includes("/_vendor/") && !f.endsWith("/lists.ts")
     )) {
       read(f)
         .split("\n")
@@ -652,7 +646,7 @@ const CHECKS: { [rule: string]: () => string | Promise<string> } = {
     for (const f of walk(
       "public/app",
       f =>
-        f.endsWith(".ts") &&
+        /\.tsx?$/.test(f) &&
         !f.endsWith(".test.ts") &&
         !f.includes("/_vendor/") &&
         !f.endsWith("/lists.ts") &&

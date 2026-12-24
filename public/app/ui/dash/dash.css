@@ -1,0 +1,616 @@
+/* The dashboard (view o01-dash). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
+   class starts with o01ds-. The painting is Caspar David Friedrich's Moonrise over the Sea (public domain). */
+@font-face {
+  font-family: "EB Garamond";
+  src: url(../../welcome/EBGaramond-500.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+.scr.v-o01-dash {
+  height: 100%;
+  padding: 0;
+  overflow: auto;
+  container-type: size;
+}
+.o01ds {
+  --serif: "EB Garamond", Georgia, serif;
+  --moon: #f2b33d;
+  /* the colours of the painting: its dusk, its moon, its sea, its clouds */
+  --c0: #54477f;
+  --c1: #e9ab3c;
+  --c2: #2e7377;
+  --c3: #b9b0c9;
+  /* one step after another, from pale to dark */
+  --s0: #e4e0ea;
+  --s1: color-mix(in srgb, var(--c0) 30%, #fff);
+  --s2: color-mix(in srgb, var(--c0) 55%, #fff);
+  --s3: color-mix(in srgb, var(--c0) 80%, #fff);
+  --s4: var(--c1);
+  --s5: #17131a;
+  /* as tall as what it holds, so the panel can stay in view all the way down */
+  flex: none;
+  min-height: 100%;
+}
+.o01ds.open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.o01ds-main {
+  container: dash / inline-size;
+  min-width: 0;
+}
+:where(.o01ds) small {
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01ds) :is(h1, h2) {
+  font: 500 28px / 1.1 var(--serif);
+  letter-spacing: -0.012em;
+}
+:where(.o01ds) h2 {
+  font-size: 22px;
+}
+/* a figure of zero is quiet; one that waits is amber */
+:where(.o01ds) .z {
+  color: var(--faint);
+}
+:where(.o01ds) .w {
+  color: var(--warn);
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* an agency with its own name: the colour of its charts */
+.o01ds:has(> .o01ds-main > .own) {
+  --c0: var(--chart);
+  --c1: #4b5563;
+  --c2: #7cc4ea;
+  --c3: #aab2bd;
+}
+
+/* the painting */
+.o01ds-sky {
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr) auto;
+  gap: 0 20px;
+  height: 148px;
+  padding: 20px 32px 22px;
+  color: #fff;
+  background:
+    radial-gradient(120% 150% at 0 0, rgb(20 14 26 / 0.85), transparent 52%),
+    linear-gradient(
+      180deg,
+      rgb(20 14 26 / 0.5),
+      rgb(20 14 26 / 0.12) 40%,
+      rgb(16 11 14 / 0.3) 58%,
+      rgb(16 11 14 / 0.88) 92%
+    ),
+    #17131a url(moonrise.webp) 50% 48% / cover;
+}
+.o01ds-sky.own {
+  background: color-mix(in srgb, var(--brand) 40%, #101114);
+}
+:where(.o01ds-sky) h1 {
+  color: #fff;
+}
+.o01ds-fil {
+  display: flex;
+  gap: 8px;
+}
+.o01ds-say {
+  grid-column: 1 / -1;
+  justify-self: start;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 24px / 1.1 var(--serif);
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 1px 12px rgb(24 16 34 / 0.6);
+}
+:where(.o01ds-say) .ic {
+  transition: transform 0.2s var(--ease);
+}
+.o01ds-say:hover .ic {
+  transform: translateX(4px);
+}
+.o01ds-sky :focus-visible {
+  outline-color: var(--moon);
+}
+/* nothing to count yet: the painting alone, with what to do */
+.o01ds-sky.first {
+  height: 100cqh;
+  grid-template: 1fr auto auto / minmax(0, 520px);
+  gap: 14px;
+  padding: 44px;
+}
+:where(.o01ds-sky.first) h1 {
+  align-self: end;
+  font-size: 46px;
+}
+:where(.o01ds-sky.first) p {
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+}
+:where(.o01ds-sky.first) button {
+  justify-self: start;
+  color: var(--ink);
+}
+
+/* Astryx cuts a card at its round corners: these have no box to round */
+.o01ds-fig {
+  overflow: visible;
+  border-radius: 0;
+}
+
+/* the page: the funnel with what is short beside it; the team, the clients and the week; every need under them */
+.o01ds-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr) minmax(0, 0.98fr);
+  gap: 28px 40px;
+  padding: 22px 32px 40px;
+}
+.o01ds-fun {
+  grid-column: 1 / 3;
+}
+.o01ds-side {
+  grid-area: 1 / 3;
+  display: grid;
+  align-content: start;
+  gap: 28px;
+}
+.o01ds-week {
+  grid-area: 2 / 3;
+}
+.o01ds-all {
+  grid-column: 1 / -1;
+}
+.o01ds-six {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+:where(.o01ds-six) .o01fsvg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 190px;
+  pointer-events: none;
+}
+.o01ds-step {
+  display: grid;
+  align-content: start;
+  padding: 2px 0 202px 12px;
+  border-left: 1px solid var(--line-2);
+}
+.o01ds-step:first-of-type {
+  padding-left: 0;
+  border-left: 0;
+}
+.o01ds-step:is(:hover, .on) {
+  background: linear-gradient(rgb(84 71 127 / 0.09), rgb(84 71 127 / 0.02));
+}
+:where(.o01ds-step) span {
+  font-size: 12.5px;
+}
+:where(.o01ds-step) b,
+:where(.o01ds-big) b {
+  font: 500 34px / 1.05 var(--serif);
+  font-feature-settings: "lnum";
+  letter-spacing: -0.015em;
+}
+.o01ds-leg {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 14px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01ds-leg) b {
+  color: var(--text);
+}
+:where(.o01ds-leg, .o01ds-sm) i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.o01ds-bar {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  height: 9px;
+}
+:where(.o01ds-bar) i {
+  min-width: 4px;
+  border-radius: 2px;
+}
+.o01ds-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.o01ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.o01ds-chip.warn {
+  color: var(--warn);
+}
+.o01ds-chip.on {
+  background: var(--hover);
+}
+.o01ds-sm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+:where(.o01ds-sm) b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.2;
+}
+:where(.o01ds-sm .on) b {
+  text-decoration: underline;
+}
+
+.o01ds-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+:where(.o01ds-h) > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.o01ds-page) table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 13.5px;
+}
+:where(.o01ds-page) :is(th, td) {
+  max-width: none;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+:where(.o01ds-page) th {
+  font-size: 12px;
+  font-weight: 400;
+  text-align: start;
+  color: var(--sub);
+}
+:where(.o01ds-page) td {
+  height: 46px;
+}
+:where(.o01ds-page) .r {
+  text-align: end;
+}
+:where(.o01ds-page) th.c-n {
+  width: 57px;
+}
+:where(.o01ds-page) th.c-s {
+  width: 44px;
+}
+:where(.o01ds-page) th.c-w {
+  width: 70px;
+}
+:where(.o01ds-all) th.c-n {
+  width: 84px;
+}
+:where(.o01ds-page) th.c-bar {
+  width: 30%;
+}
+:where(.o01ds-cr) td:first-child {
+  padding-right: 10px;
+}
+:where(.o01ds-page) th.c-own {
+  width: 72px;
+}
+:where(.o01ds-page) :is(.o01ds-ndr, .o01ds-mr) {
+  cursor: pointer;
+}
+:where(.o01ds-page tr.on) td {
+  background: var(--hover);
+}
+:where(.o01ds-page) .o01ds-open {
+  width: 100%;
+  height: auto;
+  padding: 0;
+  justify-content: flex-start;
+  background: none;
+  font-weight: 400;
+}
+:where(.o01ds) .who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  text-align: start;
+}
+:where(.o01ds) .who.two {
+  display: grid;
+  gap: 0;
+  line-height: 1.35;
+}
+:where(.o01ds .who) :is(b, small) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+:where(.o01ds .who) small {
+  font-weight: 400;
+}
+
+/* the panel beside the page */
+.o01ds-pn {
+  position: sticky;
+  top: 0;
+  height: 100cqh;
+  max-height: none;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: none;
+}
+:where(.o01ds-pn .tt) :is(b, small) {
+  white-space: normal;
+  line-height: 1.25;
+}
+:where(.o01ds-pn .tt) > b {
+  font: 500 22px / 1.3 var(--serif);
+}
+:where(.o01ds-pn .tt) .o01ds-pc {
+  margin-left: 8px;
+  font-family: inherit;
+  font-feature-settings: "lnum";
+  color: var(--sub);
+}
+.o01ds-pbd {
+  gap: 10px;
+  padding-top: 12px;
+}
+:where(.o01ds-more) > .o01pb {
+  mask-image: linear-gradient(#000 calc(100% - 48px), rgb(0 0 0 / 0.12));
+}
+:where(.o01ds-pn) > footer > button {
+  flex: 1;
+}
+.o01ds-pls {
+  display: grid;
+  gap: 18px;
+}
+.o01ds-nb {
+  border: 0;
+  border-radius: 0;
+}
+.o01ds-nh {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 0;
+}
+:where(.o01ds-nh) .t {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.3;
+}
+.o01ds-nv {
+  display: grid;
+  justify-items: end;
+  line-height: 1.1;
+}
+:where(.o01ds-nv) b {
+  font-size: 15px;
+}
+:where(.o01ds-nh) .go {
+  color: var(--faint);
+}
+.o01ds-pp {
+  border-top: 1px solid var(--line-2);
+}
+.o01ds-pe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.o01ds-pz {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.o01ds-nf {
+  display: grid;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-2);
+}
+.o01ds-pbd > .o01ds-nf {
+  padding-top: 0;
+  border: 0;
+}
+.o01ds-mini,
+.o01ds-pk {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+:where(.o01ds-mini, .o01ds-pk) span {
+  display: grid;
+}
+:where(.o01ds-mini) small {
+  font-size: 10.5px;
+}
+:where(.o01ds-pk) b {
+  font: 500 32px / 1.1 var(--serif);
+  font-feature-settings: "lnum";
+}
+.o01ds-nh:hover .t b {
+  text-decoration: underline;
+}
+.o01ds-nm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01ds-nm) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* the panel is open, or the window is narrow */
+@container dash (max-width: 1060px) {
+  .o01ds-page {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 28px;
+  }
+  .o01ds-page > * {
+    grid-area: auto / span 3;
+  }
+  .o01ds-page > :is(.o01ds-fun, .o01ds-all) {
+    grid-column: 1 / -1;
+  }
+  .o01ds-page > .o01ds-side {
+    grid-column: span 4;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .o01ds-page > .o01ds-week {
+    grid-column: span 2;
+  }
+}
+/* no room for two beside each other, nor for every column */
+@container dash (max-width: 700px) {
+  :where(.o01ds-sky) h1 {
+    font-size: 24px;
+  }
+  .o01ds-page,
+  .o01ds-page > .o01ds-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .o01ds-page > :is(*, .o01ds-side, .o01ds-week) {
+    grid-column: 1;
+  }
+  :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4) {
+    display: none;
+  }
+  .o01ds-step {
+    padding-left: 8px;
+  }
+  :where(.o01ds-step) small {
+    font-size: 11px;
+  }
+}
+
+/* no room beside the page: the panel lies over it */
+@media (max-width: 1023px) {
+  .o01ds.open {
+    display: block;
+  }
+  .o01ds.open::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(15 17 21 / 0.5);
+    pointer-events: none;
+  }
+  .o01ds.open > .o01ds-main {
+    pointer-events: none;
+  }
+  .o01ds-pn {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 41;
+    width: 380px;
+    height: auto;
+  }
+}
+
+/* a phone: it is a sheet from the bottom; the steps stand in two rows, each over a line as long as its share of the first */
+@media (max-width: 760px) {
+  .o01ds-sky {
+    grid-template: auto / minmax(0, 1fr);
+    gap: 10px;
+    height: auto;
+    padding: 18px 16px;
+  }
+  .o01ds-say {
+    font-size: 24px;
+  }
+  .o01ds-fil {
+    flex-wrap: wrap;
+    order: 1;
+    margin-top: 34px;
+  }
+  .o01ds-sky.first {
+    height: 100cqh;
+    padding: 24px 16px 110px;
+    grid-template: 1fr auto auto / minmax(0, 1fr);
+  }
+  :where(.o01ds-sky.first) h1 {
+    font-size: 35px;
+  }
+  .o01ds-page {
+    padding: 22px 16px 32px;
+  }
+  :where(.o01ds-fun) .o01ds-h {
+    flex-wrap: wrap;
+  }
+  .o01ds-leg {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .o01ds-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  :where(.o01ds-six) .o01fsvg,
+  :where(.o01ds-mr) td:nth-child(2),
+  :where(.o01ds-page) th.c-s {
+    display: none;
+  }
+  :where(.o01ds-all) th.c-n {
+    width: 64px;
+  }
+  .o01ds-step {
+    padding: 0;
+    border: 0;
+  }
+  .o01ds-step::after {
+    content: "";
+    position: static;
+    height: 4px;
+    margin-top: 5px;
+    background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+  }
+  .o01ds-pn {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 85dvh;
+    border-radius: var(--r) var(--r) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .o01ds * {
+    transition: none;
+  }
+}

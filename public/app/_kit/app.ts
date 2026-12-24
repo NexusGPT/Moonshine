@@ -1,6 +1,7 @@
 /*
    Data: ../_data/data.ts (10 profiles of the people search). Each alternative sets its layout in alts.ts and its look in skins.css. */
 import type { App, AppData, AppState, Counts, Member, Person } from "../../../src/screen-types.ts";
+import { liveScreen, openSig, swapMark } from "../ui/live-screen.ts";
 export type Filter = { f: string; op: string; v: string | number };
 export type FieldDef = {
   label: string;
@@ -1390,27 +1391,23 @@ export function start() {
     const icons = () => window.lucide && window.lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
     /* A window, side panel or menu that is already open stays still on a redraw: only what changed inside fades in. */
     const OPENERS = ".o01ov,.o01sheet,.o01pn,.o01menu,[data-opens]";
-    const openSig = (el: Element) =>
-      el.tagName +
-      "|" +
-      String(el.className)
-        .replace(/\s*\bo01-(keep|swap)\b/g, "")
-        .trim();
-    const openHtml = (el: Element) => el.outerHTML.replace(/\s*\bo01-(keep|swap)\b/g, "");
-    function swapMark(o: Element, n: Element, d: number) {
-      if (openHtml(o) === openHtml(n)) return;
-      const oc = o.children,
-        nc = n.children;
-      if (d >= 4 || !nc.length || oc.length !== nc.length) {
-        if (d > 0) n.classList.add("o01-swap");
-        return;
-      }
-      for (let i = 0; i < nc.length; i++) swapMark(oc[i], nc[i], d + 1);
+    const LIVE = liveScreen();
+    function drawTop() {
+      must(document, "#top", HTMLElement).innerHTML = topHTML();
+      $$(".ni:not(.nneed)").forEach(n => n.classList.toggle("on", n.dataset.go === navOn()));
     }
     function drawView() {
-      document.body.dataset.cur = S.view;
-      if (A.hero) document.body.dataset.hero = "1";
       const sc = SC[S.view];
+      if (A.hero) document.body.dataset.hero = "1";
+      if (sc?.view) {
+        fresh = false;
+        LIVE.draw(K, sc.view);
+        drawTop();
+        drawPeek();
+        return icons();
+      }
+      LIVE.close();
+      document.body.dataset.cur = S.view;
       const v = must(document, "#view", HTMLElement);
       const was = new Map(),
         seen = new Set(),
@@ -1424,14 +1421,13 @@ export function start() {
       v.dataset.arg = S.arg ? S.arg.toString() : "";
       v.className = "view" + (fresh ? " fresh" : "");
       v.innerHTML = sc
-        ? `<div class="scr v-${S.view}" data-st="${esc(S.state)}">${sc.html(K, S.state)}</div>`
+        ? `<div class="scr v-${S.view}" data-st="${esc(S.state)}">${sc.html?.(K, S.state) ?? ""}</div>`
         : S.view === "people"
           ? peopleHTML()
           : S.view === "dash"
             ? dashHTML()
             : homeHTML();
-      must(document, "#top", HTMLElement).innerHTML = topHTML();
-      $$(".ni:not(.nneed)").forEach(n => n.classList.toggle("on", n.dataset.go === navOn()));
+      drawTop();
       const kept: [Element, Element][] = [];
       if (was.size)
         v.querySelectorAll(OPENERS).forEach(el => {

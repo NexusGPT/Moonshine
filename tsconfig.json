@@ -4,6 +4,7 @@
     "checkJs": true,
     "noEmit": true,
     "strict": true,
+    "jsx": "react-jsx",
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "target": "es2022",

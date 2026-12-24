@@ -309,10 +309,8 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     const closed = figure(await page.locator('#view .o01tl [data-s-tab="closed"] .cnt').textContent());
     expect([open, closed], msg).toEqual([4, 2]);
     await page.goto("/app/ui/index.html?view=o01-dash");
-    const states = page.locator("#view .t-states");
-    await expect(states.locator(".o01ds-bg"), msg).toBeVisible();
-    await expect.poll(async () => figure(await states.locator(".o01ds-bg").innerText()), { message: msg }).toBe(open);
-    await expect.poll(async () => figure(await states.locator(".o01ds-cl").innerText()), { message: msg }).toBe(closed);
+    const count = page.locator("#view .o01ds-open-n");
+    await expect(count, msg).toHaveText(`${open} open, ${closed} closed`);
     for (const name of closedNames) await expect(view(page), msg).not.toContainText(name);
     await page.goto("/app/ui/index.html?view=o01-home");
     const kpi = page.locator("#view .o01kp").filter({ hasText: "Open needs" });

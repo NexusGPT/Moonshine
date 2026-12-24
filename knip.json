@@ -34,7 +34,7 @@
     "connectors/*/*/live-check/*.ts",
     "journeys/lib/ids-check.ts"
   ],
-  "project": ["**/*.{mjs,js,ts,mts}", "!public/app/_vendor/**", "!scan/fixtures/**", "!**/testfiles/**"],
+  "project": ["**/*.{mjs,js,ts,tsx,mts}", "!public/app/_vendor/**", "!scan/fixtures/**", "!**/testfiles/**"],
   "ignoreBinaries": ["openssl"],
   "ignoreUnresolved": ["./cut/words.mjs", "./cut/mapped.mjs", "./_absent-seed-module.mjs"]
 }

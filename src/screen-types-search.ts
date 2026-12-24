@@ -371,7 +371,11 @@ declare global {
       questions(previous: NewNeedFollowUp[], incoming: unknown): NewNeedFollowUp[];
     };
     /** the icon library of the page (a script tag); it draws the icons named in data-lucide */
-    lucide?: { createIcons(options?: object): void };
+    lucide?: {
+      createIcons(options?: object): void;
+      /** each icon by its name in capitals (FileCheck2): the svg tag, its attributes and the shapes inside */
+      icons?: { [name: string]: [string, object, [tag: string, attributes: object][]] };
+    };
     /** the value lists of the manual search, by field id (lists.ts) */
     O01LISTS?: { [fieldId: string]: ListDef };
   }

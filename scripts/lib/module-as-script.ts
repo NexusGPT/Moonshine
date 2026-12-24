@@ -6,8 +6,9 @@
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 
-/* dom.ts asks what kind of element something is and store-merge.ts merges two documents: a test gets the real helpers, not a name on its window. */
-const HELPER_IMPORT = /^import \{[^}]*\} from "[^"]*\/(dom|store-merge)\.ts";\n/gm;
+/* dom.ts asks what kind of element something is and store-merge.ts merges two documents, live-screen.ts
+   keeps an open window still: a test gets the real helpers, not a name on its window. */
+const HELPER_IMPORT = /^import \{[^}]*\} from "[^"]*\/(dom|store-merge|live-screen)\.ts";\n/gm;
 const helpersOf = (source: string) =>
   [...new Set([...source.matchAll(HELPER_IMPORT)].map(m => m[1]))]
     .map(name =>

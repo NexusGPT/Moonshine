@@ -15,7 +15,11 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     target: "es2022",
-    rolldownOptions: { input: ["ui", "welcome"].map(p => `${import.meta.dirname}/public/app/${p}/index.html`) }
+    rolldownOptions: {
+      /* Astryx marks its files "use client" for server-rendering frameworks; here every file runs in the browser */
+      onLog: (level, log, print) => log.code !== "MODULE_LEVEL_DIRECTIVE" && print(level, log),
+      input: ["ui", "welcome"].map(p => `${import.meta.dirname}/public/app/${p}/index.html`)
+    }
   },
   server: { proxy: { "/api": APP, "/connectors": APP, "/brand": APP } },
   plugins: [
