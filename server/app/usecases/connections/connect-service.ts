@@ -38,7 +38,9 @@ export async function connectService({
   const none = { state: "failed", reason: "type its key first", source: null, last4: null };
   /* a connector that says it has no key would answer invented replies, and its test would pass on them */
   const says = loaded.connector.connect.needsKey !== undefined && (await needsKey(loaded));
-  if (!typed && says && !(await connectorKey(db, kind, name)).key) return none;
+  const saved = await connectorKey(db, kind, name);
+  /* a saved key that does not open is there: the test below says so */
+  if (!typed && says && !saved.key && !saved.error) return none;
   const answer = await windowCall(ask);
   if (answer.state === "connected") await choose({ db, settings, kind, name, by });
   return answer;

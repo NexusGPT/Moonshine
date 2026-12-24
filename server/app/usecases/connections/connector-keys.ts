@@ -1,7 +1,8 @@
 /* The keys of the connectors of the settings, their cards, and the calls of their Connect windows.
 
    One row of app_state, key KEYS_DOC ("@server/connector-keys"); the screens cannot read it (the state route refuses the scope
-   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test?: { state, reason?, at, account? } }.
+   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test? } (entrySchema below); test
+   is what the last test answered (connectTestOutput of connectors/contracts/_shapes.ts) and when.
    The key is sealed with AES-256-GCM under the keys secret APP_KEYS_SECRET (adapters/providers/store.ts seal/open), with
    "<kind>/<name>" as additional data: a box cannot be moved to another connector. A key is never logged, never answered.
 
@@ -15,23 +16,58 @@
    noAccount: true on a card whose connector declares it (the sample people search, the dry run): it reaches no outside
    account, so a person has none of their own to connect on the page. */
 
-import type { Database, Rows } from "../../db/database.ts";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import {
+  type AnyConnector,
+  type ConnectTestOutput,
+  connectTestFailed,
+  connectTestOutput
+} from "../../../connectors/contracts/_shapes.ts";
+import type { Database, Queryable, Rows } from "../../db/database.ts";
 import type { ErrorCode } from "../../router.ts";
-/** What is kept of one connector's key and its last test (the row's value, one entry per "<kind>/<name>"). */
-export type Entry = {
-  box?: { n: string; t: string; c: string };
-  last4?: string | null;
-  by?: string | null;
-  at?: string;
-  test?: { state: string; reason?: string; at?: string; account?: string };
-};
+
+/** The facts of a failure, one by one: one that does not hold is dropped and the others stay. */
+const FAILED = connectTestFailed.shape;
+const factsSchema = z.object({
+  code: FAILED.code.catch(undefined),
+  missing: FAILED.missing.catch(undefined),
+  read: FAILED.read.catch(undefined),
+  retryAfter: FAILED.retryAfter.catch(undefined),
+  mark: FAILED.mark.catch(undefined)
+});
+const maybe = z.string().nullish().catch(undefined);
+/** What is kept of one connector's key and its last test (the row's value, one entry per "<kind>/<name>"). A part that does not
+    hold is dropped, but a damaged box stays one that does not open: it must never read as "no key typed". */
+const entrySchema = z.object({
+  box: z.object({ n: z.string(), t: z.string(), c: z.string() }).catch({ n: "", t: "", c: "" }).optional(),
+  last4: maybe,
+  by: maybe,
+  at: z.string().optional().catch(undefined),
+  test: factsSchema
+    .extend({
+      state: z.enum(["connected", "failed"]),
+      reason: z.string().optional(),
+      at: z.string().optional(),
+      account: z.string().optional(),
+      testAccount: z.boolean().optional()
+    })
+    .optional()
+    .catch(undefined)
+});
+const docSchema = z
+  .record(
+    z.string(),
+    entrySchema.catch(() => ({}))
+  )
+  .catch(() => ({}));
+export type Entry = z.infer<typeof entrySchema>;
 export type Doc = { [id: string]: Entry };
 export type ConnectorObject = {
   connect?: {
     needsKey?: boolean | (() => Promise<boolean>);
-    test?: (input: {
-      key?: string;
-    }) => Promise<{ state?: string; reason?: string; account?: string } | null | undefined>;
+    test?: AnyConnector["connect"]["test"];
   } & { [fn: string]: unknown };
   noAccount?: boolean;
   sample?: boolean;
@@ -41,8 +77,6 @@ export type ConnectorObject = {
 };
 export type Connector = { kind: string; name: string; dir: string; label: string; connector: ConnectorObject };
 export type Connectors = { [kind: string]: Connector | undefined };
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { KINDS, KIND_WORDS } from "../../../connectors/kinds.ts";
 import { keyFor, last4 } from "../../../connectors/keys.ts";
 import { ConnectorError, ERROR_CODES, codeOf } from "../../../connectors/errors.ts";
@@ -79,17 +113,24 @@ const idOf = (kind: string, name: string) => `${kind}/${name}`;
 export const envName = (kind: string, name: string) =>
   ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 
-export async function readDoc(db: Database): Promise<Doc> {
-  const { rows }: Rows<{ value: Doc | null }> = await db.query("select value from app_state where key = $1", [
-    KEYS_DOC
-  ]);
-  return rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
+/** The parts of a test that were said, and only those: nothing is written or answered empty. */
+const said = <T extends object>(facts: T): Partial<T> => {
+  const out: Partial<T> = { ...facts };
+  for (const name in out) if (out[name] === undefined) delete out[name];
+  return out;
+};
+/** What a failed test of a saved key that does not open says beside its reason: the window marks the key to type again. */
+const UNREADABLE = { code: "refused", mark: "saved-key" } as const;
+
+export async function readDoc(db: Queryable): Promise<Doc> {
+  const { rows }: Rows<{ value: unknown }> = await db.query("select value from app_state where key = $1", [KEYS_DOC]);
+  return docSchema.parse(rows[0]?.value);
 }
-async function writeEntry(db: Database, id: string, entry: Entry, by: string | null | undefined) {
+async function writeEntry(db: Queryable, id: string, entry: Entry, by: string | null | undefined) {
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $4)
      on conflict (key) do update set value = (app_state.value || excluded.value) - $3::text[], updated_at = now(), updated_by = excluded.updated_by`,
-    [KEYS_DOC, JSON.stringify({ [id]: entry }), [], by == null ? null : String(by)]
+    [KEYS_DOC, JSON.stringify({ [id]: entrySchema.parse(entry) }), [], by == null ? null : String(by)]
   );
 }
 
@@ -183,13 +224,14 @@ export async function cardOf(
   };
   /* nothing to test and no key to type: the connector does nothing */
   if (c.connector?.off === true) return { ...base, state: STATE_WORDS.off, can: [] };
-  if (k.error) return { ...base, state: STATE_WORDS.failed, reason: k.error, can };
-  const test = e.test && typeof e.test === "object" ? e.test : null;
-  if (test && test.state === "failed")
+  if (k.error) return { ...base, state: STATE_WORDS.failed, reason: k.error, ...UNREADABLE, can };
+  const test = e.test ?? null;
+  if (test?.state === "failed")
     return {
       ...base,
       state: STATE_WORDS.failed,
       reason: test.reason || "the last test failed",
+      ...said(factsSchema.parse(test)),
       testedAt: test.at ?? null,
       can
     };
@@ -199,7 +241,9 @@ export async function cardOf(
   return {
     ...base,
     state: STATE_WORDS.connected,
-    ...(test ? { testedAt: test.at ?? null, account: test.account ?? null } : {}),
+    ...(test
+      ? { testedAt: test.at ?? null, account: test.account ?? null, ...said({ testAccount: test.testAccount }) }
+      : {}),
     can
   };
 }
@@ -245,12 +289,31 @@ export function windowTarget(
   return c;
 }
 
+/** The connector's test, always as an answer of the contract's shape: a throw keeps its error word and the facts it holds, never
+    its sentence; an answer of another shape is dropped whole. */
+async function testOf(
+  connect: NonNullable<ConnectorObject["connect"]>,
+  key: string | null
+): Promise<ConnectTestOutput> {
+  const NO_END = "the test of the connector did not end";
+  try {
+    if (!connect.test) throw new TypeError("test is not a function");
+    const answer = connectTestOutput.safeParse(await connect.test({ ...(key ? { key } : {}) }));
+    return answer.success ? answer.data : { state: "failed", reason: NO_END };
+  } catch (e) {
+    const word = codeOf(e);
+    const reason = (typeof word === "string" ? WORDS[word] : undefined) ?? NO_END;
+    return { state: "failed", reason, ...said(factsSchema.catch({}).parse(e)) };
+  }
+}
+
 /**
  * A call of a Connect window, forwarded to connect[fn] of its own connector.
  * test with a typed key: the connector judges it; a key it accepts is kept sealed (source "typed"); a refused key is not kept, and
- * the state on the card stays the one of the key the server uses.
+ * the state on the card stays the one of the key the server uses. Of two keys typed at once, the one typed last stays.
  * test without a key: the key the server uses now (typed, else the environment's copy).
- * The test's state is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
+ * A saved key that does not open is a failed test of that key: the server's own key is not tried in its place.
+ * What the test answered is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
  */
 export async function windowCall({
   db,
@@ -300,6 +363,7 @@ export async function windowCall({
   const typed = typeof b.key === "string" ? b.key.trim() : "";
   if (typed && (typed.length > KEY_MAX || /\s/.test(typed)))
     throw new ConnectionRefusal("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
+  const typedAt = now().toISOString();
   let secret = null;
   if (typed) {
     const m = masterSecret(env);
@@ -310,41 +374,35 @@ export async function windowCall({
   const k: Awaited<ReturnType<typeof connectorKey>> = typed
     ? { key: typed, source: "typed" }
     : await connectorKey(db, kind, name, { env, doc });
-  if (k.error) throw new ConnectionRefusal("unavailable", k.error);
-  let r;
-  try {
-    if (!connect.test) throw new TypeError("test is not a function");
-    r = (await connect.test({ ...(k.key ? { key: k.key } : {}) })) || {};
-  } catch (e) {
-    const code = codeOf(e);
-    r = {
-      state: "failed",
-      reason: (typeof code === "string" ? WORDS[code] : undefined) ?? "the test of the connector did not end"
-    };
-  }
-  const state = r.state === "connected" ? "connected" : "failed";
-  const reason = state === "failed" ? String(r.reason || "the connector did not accept the key") : null;
+  if (k.error) return { state: "failed", reason: k.error, ...UNREADABLE, source: null, last4: null };
+  const answer = await testOf(connect, k.key);
+  const passed = answer.state === "connected";
   const at = now().toISOString();
-  const account = state === "connected" && r.account ? { account: String(r.account) } : {};
-  /* read again: a key typed while a slow test of the one before it ran is the one that stays */
-  const before = (await readDoc(db))[id];
-  const replaced = !typed && before?.box !== doc[id]?.box;
-  const entry = { ...(before || {}), test: { state, ...(reason ? { reason } : {}), at, ...account } };
-  if (typed && secret && state === "connected")
-    Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at });
-  if (!replaced && ((!typed && !trial) || state === "connected")) await writeEntry(db, id, entry, by);
+  /* one test at a time reads the entry again and writes it: another key accepted while this test ran stays, unless this one
+     was typed after it */
+  const replaced = await db.transaction(async tx => {
+    await tx.query("select pg_advisory_xact_lock(hashtext($1))", [KEYS_DOC]);
+    const before = (await readDoc(tx))[id];
+    const changed = before?.box?.n !== doc[id]?.box?.n;
+    if (changed && (!typed || (before?.at ?? "") > typedAt)) return true;
+    const entry: Entry = { ...before, test: { ...answer, at } };
+    if (typed && secret && passed)
+      Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at: typedAt });
+    if ((!typed && !trial) || passed) await writeEntry(tx, id, entry, by);
+    return false;
+  });
   /* the accepted key reaches every function of the connector now, with no restart: the registry makes it again with that key
      (a dynamic import: the registry reads typedKeyOf above at start) */
-  if (typed && state === "connected") {
+  if (typed && passed && !replaced) {
     const { reloadConnector } = await import("../../../connectors/registry.ts");
     await reloadConnector(kind, name, { key: typed, connectors });
   }
   const kept = typed
-    ? state === "connected"
+    ? passed && !replaced
       ? { source: "typed", last4: last4(typed) }
       : await shownKey(db, kind, name, env)
     : { source: k.source, last4: k.source === "typed" ? (doc[id]?.last4 ?? null) : null };
-  return { state, ...(reason ? { reason } : {}), ...account, ...kept };
+  return { ...answer, ...kept };
 }
 async function shownKey(db: Database, kind: string, name: string, env: NodeJS.Dict<string>) {
   const doc = await readDoc(db),

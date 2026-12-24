@@ -259,7 +259,7 @@
     "server/app/schedule/sequences.ts": 1,
     "server/app/schedule/when.ts": 3,
     "server/app/test-hooks/hooks.test.ts": 1,
-    "server/app/usecases/connections/connector-keys.ts": 4,
+    "server/app/usecases/connections/connector-keys.ts": 3,
     "server/app/usecases/connections/team-accounts.ts": 1,
     "server/app/usecases/people/read-candidate.ts": 1,
     "server/app/usecases/settings/me.ts": 1,
