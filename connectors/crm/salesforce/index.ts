@@ -13,9 +13,10 @@
    Connections, else MOONSHINE_KEY_CRM_SALESFORCE. The access token is kept in memory only. Neither is ever logged,
    answered or written to a file.
 
-   With no key or no address it answers from recorded/replies.json (invented replies shaped as Salesforce's) and calls
-   nothing. The default export is the registry's create({ own, env, key }); createSalesforce({ address, key, own, fetch,
-   replies }) is the same connector with each of them given (tests). */
+   With no key at all it answers from recorded/replies.json (invented replies shaped as Salesforce's) and calls nothing. A key
+   that is there and does not hold (cut short, no address, an address that is not Salesforce's: address.ts) is refused at every
+   call: it never brings an invented person. The default export is the registry's create({ own, env, key });
+   createSalesforce({ address, key, own, fetch, replies }) is the same connector with each of them given (tests). */
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -23,6 +24,8 @@ import { fileURLToPath } from "node:url";
 import type { z } from "zod";
 import { ConnectorError, messageOf } from "../../../server/connectors/errors.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
+import type { ConnectTestInput, ConnectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
+import { instanceOf } from "./address.ts";
 
 /* the shape of its logo, from Simple Icons (CC0) */
 const LOGO =
@@ -138,24 +141,17 @@ export function objectsOf(own: Own = {}) {
   return out;
 }
 
-/** The key -> { address, clientId, clientSecret }, or null when it is not "[address|]client id|client secret". */
-export function splitKey(key: unknown) {
-  const parts = typeof key === "string" ? key.trim().split("|") : [];
-  if (parts.length === 2 && parts.every(Boolean)) return { address: null, clientId: parts[0], clientSecret: parts[1] };
-  if (parts.length === 3 && parts.every(Boolean))
-    return { address: parts[0], clientId: parts[1], clientSecret: parts[2] };
-  return null;
-}
+/** What a key opens: the instance and the app it signs in with. */
+export type Creds = { origin: string; clientId: string; clientSecret: string };
+/** A key that is there and does not hold: why, and the box of the window to mark when one is known. */
+type NotHeld = { reason: string; mark?: "address" };
 
-/** An https address -> its origin, or null. */
-function originOf(address: string | null | undefined) {
-  if (!address) return null;
-  try {
-    const u = new URL(address);
-    return u.protocol === "https:" ? u.origin : null;
-  } catch {
-    return null;
-  }
+/** The key -> its parts, or null when it is not "[address|]client id|client secret". */
+function splitKey(key: string) {
+  const parts = key.trim().split("|");
+  const [clientSecret, clientId, address = ""] = parts.reverse();
+  if (parts.length > 3 || !clientId || !clientSecret) return null;
+  return { address: address || null, clientId, clientSecret };
 }
 
 /** A Salesforce date-time (2025-03-04T09:15:00.000+0000) -> YYYY-MM-DDThh:mm in UTC, or null. */
@@ -215,13 +211,16 @@ export function createSalesforce({
   key = null,
   own = {},
   fetch = globalThis.fetch,
-  replies = null
+  replies = null,
+  testHosts = []
 }: {
   address?: string | null;
   key?: string | null;
   own?: Own;
   fetch?: (url: string, init: RequestInit) => Promise<Pick<Response, "status" | "json">>;
   replies?: { [route: string]: { status: number; body: SfBody } } | null;
+  /** hosts a test answers itself, taken for a Salesforce; create() never gives them, so no setting and no key reaches them */
+  testHosts?: readonly string[];
 } = {}) {
   const set: Own = { ...DEFAULTS, ...own };
   if (!VERSION_RE.test(String(set.api_version)))
@@ -235,17 +234,35 @@ export function createSalesforce({
   let typedKey: string | null = null;
   let token: string | null = null;
   let recorded = replies;
-  const creds = () => {
-    const k = splitKey(typedKey || key);
-    if (!k) return null;
-    const origin = originOf(k.address || address);
-    return origin ? { ...k, origin } : null;
+  /** The address the secret may be sent to, or null. */
+  const originOf = (typed: string) => {
+    const test = testHosts.find(h => typed === `https://${h}`);
+    return test ? `https://${test}` : instanceOf(typed);
+  };
+  const held = (given: string): Creds | NotHeld => {
+    const k = splitKey(given);
+    if (!k) return { reason: "This key is not complete." };
+    const typed = k.address ?? text(address);
+    if (!typed) return { reason: "The address of your Salesforce is missing.", mark: "address" };
+    const origin = originOf(typed);
+    if (!origin) return { reason: "This is not the address of a Salesforce.", mark: "address" };
+    return { origin, clientId: k.clientId, clientSecret: k.clientSecret };
+  };
+  const keyInUse = () => typedKey || key;
+  /** What the key in use opens; null with no key at all, and only then: a key that does not hold is refused. */
+  const creds = (): Creds | null => {
+    const given = keyInUse();
+    if (!given) return null;
+    const k = held(given);
+    if ("origin" in k) return k;
+    throw Object.assign(new ConnectorError("refused", k.reason), k.mark ? { mark: k.mark } : {});
   };
 
   async function call(url: string, init: RequestInit): Promise<{ status: number; body: SfBody }> {
     let res;
     try {
-      res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      /* a redirect is an answer like another, never followed: it could carry the secret to another host */
+      res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch {
       throw new ConnectorError("unavailable", "Salesforce did not answer");
     }
@@ -259,7 +276,7 @@ export function createSalesforce({
   }
 
   /** A new access token from the token address of the instance; kept in memory only. */
-  async function signIn(c: { origin: string; clientId: string; clientSecret: string }) {
+  async function signIn(c: Creds) {
     const form = new URLSearchParams({
       grant_type: "client_credentials",
       client_id: c.clientId,
@@ -283,7 +300,7 @@ export function createSalesforce({
 
   /** One GET of the REST API (or its recorded reply): the body of a 2xx, else ConnectorError. An answer 401 (the token
       ended; told by the status alone, whatever the body) signs in again once. */
-  async function get(route: string, c: ReturnType<typeof creds> = creds()): Promise<SfBodyObj> {
+  async function get(route: string, c: Creds | null = creds()): Promise<SfBodyObj> {
     if (!c) {
       recorded ??= loadReplies();
       const r = recorded[`GET ${decodeURIComponent(route)}`];
@@ -419,35 +436,25 @@ export function createSalesforce({
     label: "Salesforce",
     logo: { box: "0 0 24 24", paths: [["#00a1e0", LOGO]] },
     connect: {
-      needsKey: async () => !creds(),
+      /** true with no key, and with one that does not hold: the server tells the two apart */
+      needsKey: async () => {
+        const given = keyInUse();
+        return !given || !("origin" in held(given));
+      },
       /* With a key: a new access token and one query of the person object; an accepted key is kept in memory for the
-         calls that follow. With no key: the key of the environment when the address is set, else the recorded replies. */
-      async test({ key: given }: { key?: string } = {}) {
-        let c: ReturnType<typeof creds> = null;
-        if (given) {
-          const k = splitKey(given);
-          if (!k)
-            return {
-              state: "failed",
-              reason: "the key is the client id and the client secret of the connected app, joined by |"
-            };
-          const origin = originOf(k.address || address);
-          if (!origin)
-            return {
-              state: "failed",
-              reason:
-                "the instance address is not set (an https address: connector_settings.crm.salesforce.address or the Connect window)"
-            };
-          c = { ...k, origin };
-        }
+         calls that follow. With no key: the key in use, else the recorded replies. */
+      async test({ key: given }: ConnectTestInput = {}): Promise<ConnectTestOutput> {
+        const tested = given || keyInUse();
+        const c = tested ? held(tested) : null;
+        if (c && !("origin" in c)) return { state: "failed", code: "refused", ...c };
         const before = token;
         try {
-          if (c) token = null;
-          await get(queryRoute(`SELECT ${O.person.fields.id} FROM ${O.person.object} LIMIT 1`), c || creds());
+          if (given) token = null;
+          await get(queryRoute(`SELECT ${O.person.fields.id} FROM ${O.person.object} LIMIT 1`), c);
           if (given) typedKey = given;
           return { state: "connected" };
         } catch (e) {
-          if (c) token = before;
+          if (given) token = before;
           return { state: "failed", reason: messageOf(e) };
         }
       }
@@ -484,8 +491,8 @@ export function createSalesforce({
       return { items: page.records.map(clientOf), next: page.next };
     },
 
-    /* The mode in use: "live" (address and key set) or "recorded". */
-    mode: () => (creds() ? "live" : "recorded")
+    /* The mode in use: "live" (a key is there, whether it holds or not) or "recorded". */
+    mode: () => (keyInUse() ? "live" : "recorded")
   };
 }
 

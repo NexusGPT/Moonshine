@@ -10,7 +10,8 @@ import { person, need, client } from "../../../server/connectors/contracts/crm.t
 import create, { createSalesforce, objectsOf, isoTime } from "./index.ts";
 
 const LIVE = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).live;
-const ADDRESS = "https://invented-agency.example.test";
+const HOST = "invented-agency.example.test";
+const ADDRESS = `https://${HOST}`;
 const KEY = "invented-client-id-3MVGinvented|invented-client-secret-77AB";
 const SECRET = "invented-client-secret-77AB";
 const noCall = () => {
@@ -38,7 +39,7 @@ function fakeFetch({
   };
   return { fetch, calls };
 }
-const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch });
+const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch, testHosts: [HOST] });
 const code = c => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === c;
 
 test("a Contact comes back as a person: name, title, account, mailing city and country, e-mail, Task and Event history", async () => {
@@ -321,23 +322,14 @@ test("the key never leaves: the secret goes only in the body of the token reques
   }
 });
 
-test("connect.test: a typed key is tested and kept in memory; a key with no address or the wrong form fails", async () => {
+test("connect.test: a typed key is tested and kept in memory", async () => {
   const f = fakeFetch();
-  const c = createSalesforce({ fetch: f.fetch });
+  const c = createSalesforce({ fetch: f.fetch, testHosts: [HOST] });
   assert.equal(c.mode(), "recorded");
-  const onePart = await c.connect.test({ key: "only-one-part" });
-  assert.ok(onePart.reason != null);
-  assert.match(onePart.reason, /client id and the client secret/);
-  const noAddress = await c.connect.test({ key: KEY });
-  assert.ok(noAddress.reason != null);
-  assert.match(noAddress.reason, /instance address is not set/);
   assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected" });
   assert.equal(c.mode(), "live");
   await c.listClients({});
   assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v62.0/query?q=`));
-  const plain = await createSalesforce({ fetch: f.fetch }).connect.test({ key: `http://plain.example.test|${KEY}` });
-  assert.ok(plain.reason != null);
-  assert.match(plain.reason, /instance address/);
   assert.deepEqual(await sf().connect.test({}), { state: "connected" }, "no key: the recorded replies answer");
 });
 
@@ -384,17 +376,19 @@ test("no answer carries gender, birth date or age", async () => {
   );
 });
 
-test("create(): the address of the settings, else of the environment; the key of the registry, else of the environment", () => {
+test("create(): the address of the settings, else of the environment; the key of the registry, else of the environment", async () => {
+  const waits = (given: Parameters<typeof create>[0]) => create(given).connect.needsKey();
+  const instance = "https://agency.my.salesforce.com";
   assert.equal(create({ env: {} }).mode(), "recorded");
   assert.equal(
     create({ env: { MOONSHINE_KEY_CRM_SALESFORCE: KEY } }).mode(),
-    "recorded",
-    "a key with no address answers recorded"
+    "live",
+    "a key is never answered recorded"
   );
-  assert.equal(create({ own: { address: ADDRESS }, env: {}, key: KEY }).mode(), "live");
-  assert.equal(
-    create({ env: { MOONSHINE_SALESFORCE_URL: ADDRESS, MOONSHINE_KEY_CRM_SALESFORCE: KEY } }).mode(),
-    "live"
-  );
+  assert.equal(await waits({ env: { MOONSHINE_KEY_CRM_SALESFORCE: KEY } }), true, "a key with no address");
+  assert.equal(await waits({ own: { address: instance }, env: {}, key: KEY }), false);
+  assert.equal(await waits({ env: { MOONSHINE_SALESFORCE_URL: instance, MOONSHINE_KEY_CRM_SALESFORCE: KEY } }), false);
+  const own = { address: ADDRESS, testHosts: HOST };
+  assert.equal(await waits({ own, env: {}, key: KEY }), true, "a setting names no other host");
   assert.equal(isoTime("2025-11-03T09:30:00.000+0100"), "2025-11-03T08:30");
 });
