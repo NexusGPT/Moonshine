@@ -18,7 +18,8 @@ const TONE = new Map<string, "warning" | "error" | "info">([
 
 export function Tasks({ K, X }: { K: App; X: Needs }) {
   const [all, setAll] = useState(false),
-    { tasks } = X;
+    /* a hidden sample task leaves a hole in the list: flatMap skips it, and each task keeps its place */
+    tasks = X.tasks.flatMap((t, i) => ({ t, i }));
   return (
     <section className="o01hm-tasks">
       <Title
@@ -38,9 +39,8 @@ export function Tasks({ K, X }: { K: App; X: Needs }) {
       </Title>
       {tasks.length ? (
         <List hasDividers>
-          {(all ? tasks : tasks.slice(0, SHOWN)).map((t, i) => (
+          {(all ? tasks : tasks.slice(0, SHOWN)).map(({ t, i }) => (
             <ListItem
-              // biome-ignore lint/suspicious/noArrayIndexKey: a task has no id, and none is taken out or moved
               key={i}
               className={t.done ? "done" : ""}
               label={t.t}
