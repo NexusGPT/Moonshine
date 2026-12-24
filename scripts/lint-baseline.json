@@ -80,7 +80,6 @@
     "public/app/ui/screen-search-read.ts": 1,
     "public/app/ui/screen-searches-cols.ts": 1,
     "public/app/ui/screen-searches-crit.ts": 1,
-    "public/app/ui/screen-sequences.ts": 1,
     "public/app/ui/screen-table.ts": 4,
     "public/app/ui/screen-team.ts": 1,
     "public/app/ui/shell.ts": 4,
@@ -202,8 +201,6 @@
     "public/app/ui/screen-searches-prof.ts": 21,
     "public/app/ui/screen-searches-score.ts": 2,
     "public/app/ui/screen-searches.ts": 202,
-    "public/app/ui/screen-sequences.test.ts": 1,
-    "public/app/ui/screen-sequences.ts": 23,
     "public/app/ui/screen-table.ts": 34,
     "public/app/ui/screen-team.ts": 34,
     "public/app/ui/screen.ts": 75,
@@ -321,7 +318,6 @@
     "public/app/ui/screen-profile.ts": 4,
     "public/app/ui/screen-searches-prof.ts": 1,
     "public/app/ui/screen-searches.ts": 17,
-    "public/app/ui/screen-sequences.ts": 1,
     "public/app/ui/screen-table.ts": 8,
     "public/app/ui/screen-team.test.ts": 1,
     "public/app/ui/screen-team.ts": 4,
@@ -438,7 +434,6 @@
     "public/app/ui/screen-search-read.ts": 1,
     "public/app/ui/screen-searches-prof.ts": 8,
     "public/app/ui/screen-searches.ts": 8,
-    "public/app/ui/screen-sequences.ts": 4,
     "public/app/ui/screen-table.ts": 4,
     "public/app/ui/screen-team.ts": 7,
     "public/app/ui/screen.ts": 9,
@@ -497,7 +492,6 @@
     "public/app/ui/lane-reason.css": 4,
     "public/app/ui/lane-search.css": 70,
     "public/app/ui/lane-searches.css": 203,
-    "public/app/ui/lane-sequences.css": 125,
     "public/app/ui/lane-team.css": 136,
     "public/app/ui/screen.css": 203,
     "public/app/welcome/welcome.css": 4
@@ -557,7 +551,7 @@
     "public/app/ui/screen-search-read.ts": 1,
     "public/app/ui/screen-searches-prof.ts": 1,
     "public/app/ui/screen-searches.ts": 17,
-    "public/app/ui/screen-sequences.ts": 6,
+    "public/app/ui/screen-sequences.ts": 3,
     "public/app/ui/screen-table.ts": 5,
     "public/app/ui/screen-team.ts": 2,
     "public/app/ui/screen.ts": 14,
@@ -590,7 +584,6 @@
     "public/app/ui/lane-need.css": 2,
     "public/app/ui/lane-people.css": 3,
     "public/app/ui/lane-person.css": 1,
-    "public/app/ui/lane-sequences.css": 1,
     "public/app/ui/lane-team.css": 1,
     "public/app/ui/phone.css": 3
   },
@@ -620,7 +613,6 @@
     "public/app/ui/calib-engine.ts": 1,
     "public/app/ui/crm-write.ts": 1,
     "public/app/ui/screen-inbox.ts": 1,
-    "public/app/ui/screen-sequences.ts": 1,
     "server/app/usecases/connections/connector-keys.ts": 1
   },
   "lint/suspicious/noRedundantUseStrict": {
@@ -650,8 +642,7 @@
     "public/app/ui/lane-criteria.css": 1,
     "public/app/ui/lane-empty.css": 1,
     "public/app/ui/lane-inbox.css": 1,
-    "public/app/ui/lane-newneed.css": 2,
-    "public/app/ui/lane-sequences.css": 1
+    "public/app/ui/lane-newneed.css": 2
   },
   "lint/suspicious/noSparseArray": {
     "public/app/ui/screen.ts": 1
@@ -721,7 +712,6 @@
     "public/app/ui/screen-searches-crit.ts": 1,
     "public/app/ui/screen-searches-prof.ts": 2,
     "public/app/ui/screen-searches.ts": 19,
-    "public/app/ui/screen-sequences.ts": 2,
     "public/app/ui/screen-table.ts": 9,
     "public/app/ui/screen.ts": 10,
     "public/app/ui/shell.ts": 8,

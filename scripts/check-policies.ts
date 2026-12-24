@@ -233,26 +233,12 @@ const SERVICE_KEPT: Kept[] = [
     part: 'v === "LinkedIn" && APPSERVICE',
     why: "the same source value, compared before its label is drawn"
   },
-  { file: "public/app/ui/screen-sequences.ts", part: 'from: "LinkedIn", max: 300', why: ACC_KEY },
-  { file: "public/app/ui/screen-sequences.ts", part: 'from: "LinkedIn", max: 1900 }', why: ACC_KEY },
-  { file: "public/app/ui/screen-sequences.ts", part: 'from: "Outlook", subj: true', why: ACC_KEY },
-  { file: "public/app/ui/screen-sequences.ts", part: 'from: "LinkedIn Recruiter"', why: SEAT },
-  {
-    file: "public/app/ui/screen-sequences.ts",
-    part: 'const ACC: { [label: string]: string } = { "LinkedIn": "li", "LinkedIn Recruiter": "li", "Outlook": "ol" }',
-    why: ACC_KEY
-  },
-  {
-    file: "public/app/ui/screen-sequences.ts",
-    part: 'f === "Outlook" ? APPSERVICE.emailName : f === "LinkedIn"',
-    why: ACC_KEY
-  },
-  {
-    file: "public/app/ui/screen-sequences.ts",
-    part: '["LinkedIn", "LinkedIn Recruiter", "Outlook"].filter',
-    why: ACC_KEY
-  },
-  { file: "public/app/ui/screen-sequences.ts", part: '${f === "Outlook" ?', why: ACC_KEY },
+  { file: "public/app/ui/sequences/ready.ts", part: 'from: "LinkedIn"', why: ACC_KEY },
+  { file: "public/app/ui/sequences/ready.ts", part: 'from: "LinkedIn Recruiter"', why: SEAT },
+  { file: "public/app/ui/sequences/ready.ts", part: 'from: "Outlook"', why: ACC_KEY },
+  { file: "public/app/ui/sequences/said.ts", part: 'from === "Outlook"', why: ACC_KEY },
+  { file: "public/app/ui/sequences/said.ts", part: 'from === "LinkedIn" ?', why: ACC_KEY },
+  { file: "public/app/ui/sequences/one.tsx", part: 'f === "Outlook"', why: ACC_KEY },
   {
     file: "public/app/_kit/app.ts",
     part: 'n === "LinkedIn" ? APPSERVICE.networkHead : n === "Outlook"',

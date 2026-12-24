@@ -1,0 +1,626 @@
+/* The Sequences screen (view o01-sequences). In no layer, so it wins over the app's older CSS and over Astryx; every class
+   starts with o01sq. The page, its tables and its side panel are in _kit/react. */
+.o01sq-find {
+  width: 220px;
+}
+:where(.o01sq-does) > .ms-end {
+  margin-left: auto;
+}
+/* things of one line, side by side */
+.o01sq-does {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o01sq-ok {
+  color: var(--good);
+}
+.o01sq-bad {
+  color: var(--bad);
+}
+.o01sq-first {
+  margin-top: 14px;
+  padding: 14px 8px 4px;
+  color: var(--ink);
+  text-align: left;
+}
+
+/* ---- the list ---- */
+.o01sq-ov {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px 40px;
+}
+:where(.o01sq-ov) > .ms-figs {
+  grid-column: 1 / -1;
+}
+.o01sq-leg {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.o01sq-leg) i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--c0);
+}
+/* what is planned is a pale bar, what went a full one */
+:where(.o01sq-leg) i:where(.f) {
+  background: color-mix(in srgb, var(--c0) 30%, #fff);
+}
+.o01sq-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  height: 156px;
+}
+:where(.o01sq-days) li {
+  display: grid;
+  grid-template-rows: 16px minmax(0, 1fr) 18px;
+  text-align: center;
+}
+:where(.o01sq-days) b {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+:where(.o01sq-days) i {
+  align-self: end;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--c0);
+}
+:where(.o01sq-days .f) i {
+  background: color-mix(in srgb, var(--c0) 30%, #fff);
+}
+/* a day with nothing */
+:where(.o01sq-days li:has(b:empty)) i {
+  background: var(--line);
+}
+:where(.o01sq-days) small {
+  align-self: end;
+  font-size: 11.5px;
+}
+:where(.o01sq-days .on) small {
+  font-weight: 600;
+  color: var(--ink);
+}
+.o01sq-lim {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+:where(.o01sq-lim) .ms-h {
+  margin-bottom: 0;
+}
+:where(.o01sq-list) td:first-child {
+  max-width: 320px;
+}
+:where(.o01sq-list .c-steps) small {
+  display: block;
+}
+:where(.o01sq-list .c-state) > * {
+  margin: 2px 0;
+}
+.o01sq-rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.o01sq-rate) i {
+  width: 64px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-2);
+}
+:where(.o01sq-rate) u {
+  display: block;
+  height: 100%;
+  background: var(--c0);
+}
+
+/* ---- a step's channel, and steps on a line ---- */
+.o01sq-ch {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--sub);
+}
+.o01sq-chain {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+:where(.o01sq-chain) > span {
+  display: inline-flex;
+  align-items: center;
+}
+:where(.o01sq-chain) em {
+  margin: 0 5px;
+  font-size: 11.5px;
+  font-style: normal;
+  color: var(--sub);
+}
+.o01sq-line {
+  display: grid;
+}
+:where(.o01sq-line) > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 14px;
+}
+:where(.o01sq-line) > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  bottom: 0;
+  left: 12.5px;
+  width: 1px;
+  background: var(--line);
+}
+:where(.o01sq-line) > li:last-child {
+  padding-bottom: 0;
+}
+:where(.o01sq-line) .o01sq-ch {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+:where(.o01sq-line .done) .o01sq-ch {
+  border-color: transparent;
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 10%, #fff);
+}
+:where(.o01sq-line .now) .o01sq-ch {
+  border-color: var(--c0);
+  color: var(--c0);
+}
+:where(.o01sq-line) b {
+  display: block;
+  font-size: 13px;
+}
+:where(.o01sq-line) small {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+/* what a step says, two lines of it */
+:where(.o01sq-line.short) small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.o01sq-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+:where(.o01sq-stats) span {
+  display: grid;
+}
+:where(.o01sq-stats) b {
+  font-size: 16px;
+}
+.o01sq-next {
+  padding: 6px 0;
+}
+:where(.o01sq-next) > :nth-child(2) {
+  display: grid;
+}
+:where(.o01sq-next) > .num {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+/* a variable in a text, and what it was filled with */
+.o01sq-var {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.93em;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--c0);
+  background: color-mix(in srgb, var(--c0) 9%, #fff);
+}
+.o01sq-val {
+  border-bottom: 1px solid color-mix(in srgb, var(--c0) 45%, #fff);
+}
+.o01sq-val.miss {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+/* ---- one sequence ---- */
+:where(.o01sq-head) .ms-bar {
+  align-items: center;
+}
+.o01sq-name {
+  font-weight: inherit;
+  white-space: normal;
+  color: inherit;
+}
+.o01sq-guide {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+:where(.o01sq-guide) > * {
+  width: 100%;
+}
+:where(.o01sq-guide) > button {
+  width: auto;
+}
+.o01sq-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.o01sq-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 40px;
+}
+.o01sq-steps > li {
+  position: relative;
+  padding: 0 0 20px 42px;
+}
+.o01sq-steps > li:not(.end)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 14.5px;
+  width: 1px;
+  background: var(--line);
+}
+:where(.o01sq-steps > li) > .o01sq-ch {
+  position: absolute;
+  bottom: auto;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+}
+/* the wait stands above the step it leads to, on the line between the two */
+.o01sq-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--sub);
+}
+:where(.o01sq-wait) b {
+  color: var(--ink);
+}
+:where(.o01sq-wait) em {
+  font-style: normal;
+}
+:where(.o01sq-steps > li:has(> .o01sq-wait)) > .o01sq-ch {
+  top: 42px;
+}
+:where(.o01sq-steps) h3 {
+  font-size: 14px;
+  line-height: 30px;
+}
+.o01sq-text {
+  max-width: 68ch;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+:where(.o01sq-steps) .o01sq-text {
+  cursor: pointer;
+}
+.o01sq-subject {
+  margin-bottom: 6px;
+}
+:where(.o01sq-subject) small {
+  margin-right: 6px;
+}
+.o01sq-rail {
+  display: grid;
+  gap: 24px;
+}
+:where(.o01sq-rail) > section {
+  display: grid;
+  gap: 12px;
+}
+:where(.o01sq-rail) .ms-h {
+  margin-bottom: 0;
+}
+:where(.o01sq-acc) small {
+  white-space: normal;
+}
+
+/* ---- the editor of a step ---- */
+.o01sq-edit {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.o01sq-nav {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+:where(.o01sq-nav) > :not(button) {
+  width: 100%;
+}
+.o01sq-ed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 760px;
+}
+:where(.o01sq-ed) > .ms-h {
+  margin-bottom: 0;
+}
+.o01sq-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  font-size: 13px;
+}
+.o01sq-daysin {
+  width: 116px;
+}
+.o01sq-field {
+  min-height: 190px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.o01sq-field:focus {
+  border-color: var(--c0);
+  outline: 2px solid color-mix(in srgb, var(--c0) 25%, transparent);
+}
+:where(.o01sq-ed) > footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+
+/* ---- the people ---- */
+.o01sq-tools {
+  margin-bottom: 14px;
+}
+.o01sq-dots {
+  display: flex;
+  gap: 4px;
+}
+:where(.o01sq-dots) i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+:where(.o01sq-dots .done) .o01sq-ch {
+  color: var(--good);
+}
+:where(.o01sq-dots) .now {
+  border-color: var(--c0);
+}
+:where(.o01sq-dots .now) .o01sq-ch {
+  color: var(--c0);
+}
+:where(.o01sq-people td) small {
+  display: block;
+}
+.o01sq-bubble {
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: var(--inset);
+}
+.o01sq-dry {
+  display: block;
+  margin-top: 8px;
+}
+
+/* ---- the windows ---- */
+.o01sq-reader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+:where(.o01sq-reader) > :nth-child(2) {
+  display: grid;
+  margin-right: auto;
+}
+.o01sq-pvb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 32px;
+}
+:where(.o01sq-pvb) > aside {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+:where(.o01sq-ticks li) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--line-2);
+}
+:where(.o01sq-ticks) .ms-who {
+  flex: 1;
+  cursor: pointer;
+}
+:where(.o01sq-ticks) .z {
+  opacity: 0.6;
+}
+.o01sq-ways {
+  padding-bottom: 14px;
+}
+.o01sq-nb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+}
+.o01sq-nb.one {
+  display: block;
+}
+.o01sq-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-content: start;
+  gap: 10px;
+}
+.o01sq-start {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+:where(.o01sq-start) :is(b, small) {
+  display: block;
+}
+:where(.o01sq-start) small:where(.num) {
+  display: flex;
+  justify-content: space-between;
+}
+:where(.o01sq-nb) > aside {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+@container (max-width: 1080px) {
+  :where(.o01sq-list) :is(.c-own, .c-sent) {
+    display: none;
+  }
+}
+@container (max-width: 860px) {
+  .o01sq-ov {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .o01sq-lim {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px 24px;
+  }
+  :where(.o01sq-lim) > .ms-h {
+    grid-column: 1 / -1;
+  }
+  :where(.o01sq-list) :is(.c-steps, .c-rate) {
+    display: none;
+  }
+  .o01sq-two,
+  .o01sq-edit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  :where(.o01sq-people) :is(.c-own) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .o01sq-find {
+    width: 100%;
+  }
+  :where(.o01sq-list) .c-rep {
+    display: none;
+  }
+  /* a person takes two lines: who and how it stands, then the step and its hour */
+  .o01sq-people thead {
+    display: none;
+  }
+  .o01sq-people tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .o01sq-people td {
+    height: auto;
+    padding: 2px 0;
+    border: 0;
+  }
+  .o01sq-people .c-at {
+    grid-area: 2 / 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 40px;
+  }
+  :where(.o01sq-people) .o01sq-dots {
+    display: none;
+  }
+  .o01sq-people .c-next {
+    grid-area: 2 / 2;
+    display: flex;
+    gap: 6px;
+    justify-self: end;
+    font-size: 12px;
+  }
+  .o01sq-pvb,
+  .o01sq-nb {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* the word Today is wider than its bar */
+  :where(.o01sq-days :is(.on + li, li:has(+ .on))) small {
+    visibility: hidden;
+  }
+  .o01sq-lim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .o01sq-days {
+    height: 120px;
+  }
+  :where(.o01sq-kinds) :has(> .ic) {
+    display: none;
+  }
+  :where(.o01sq-first li) span {
+    white-space: normal;
+  }
+  /* the steps are one tap back: the step itself comes first */
+  :where(.o01sq-nav) > :not([data-sq-back]) {
+    display: none;
+  }
+  .o01sq-kinds [role="radio"] {
+    padding-inline: 8px;
+  }
+  /* where the person stands takes its own line */
+  :where(.o01sq-ticks li) {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 0;
+  }
+  :where(.o01sq-ticks) .ms-who {
+    flex: 1 0 60%;
+  }
+  :where(.o01sq-ticks .ms-who + *) {
+    margin-left: 70px;
+  }
+}

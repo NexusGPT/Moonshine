@@ -1,0 +1,86 @@
+/* The panel beside a page (side.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
+.ms-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.ms-main {
+  container-type: inline-size;
+  min-width: 0;
+}
+.ms-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100cqh;
+  border-left: 1px solid var(--line);
+  background: #fff;
+}
+:where(.ms-side) > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 10px 12px 16px;
+}
+.ms-side-t {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(.ms-side-t) > b {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.ms-side-b {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
+  padding: 4px 16px 20px;
+  overflow: auto;
+}
+:where(.ms-side) > footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-2);
+}
+:where(.ms-side) > footer > button {
+  flex: 1;
+}
+.ms-scrim {
+  display: none;
+}
+/* no room beside the page: the panel lies over it */
+@media (max-width: 1023px) {
+  .ms-beside {
+    display: block;
+  }
+  .ms-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(15 17 21 / 0.5);
+  }
+  .ms-side {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 41;
+    width: 380px;
+    height: auto;
+  }
+}
+@media (max-width: 760px) {
+  .ms-side {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 85dvh;
+    border: 0;
+    border-radius: var(--r) var(--r) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

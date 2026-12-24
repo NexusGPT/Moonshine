@@ -1,0 +1,19 @@
+/* The window over a page (window.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
+:where(.ms-win) small {
+  font-size: 12px;
+  color: var(--sub);
+}
+:where(.ms-win) .w {
+  color: var(--warn);
+}
+.ms-win-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+:where(.ms-win-f) > .ms-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
