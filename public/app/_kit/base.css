@@ -2740,12 +2740,12 @@ em.nice {
   width: min(470px, 94%);
   background: #fff;
   border-left: 1px solid var(--line);
-  box-shadow: -28px 0 56px -28px rgba(16, 24, 40, 0.22);
   transform: translateX(104%);
   transition: transform 0.3s var(--ease);
   z-index: 8;
 }
 .peek.open {
+  box-shadow: -28px 0 56px -28px rgba(16, 24, 40, 0.22);
   transform: none;
 }
 

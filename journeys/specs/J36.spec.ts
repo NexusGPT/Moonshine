@@ -68,8 +68,8 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
   };
   const openTab = async (client: string, tab: string) => {
     await open(`view=o01-client&client=${encodeURIComponent(client)}`);
-    await page.locator(`.o01cl2-menu [data-cl2-tab="${tab}"]`).click();
-    await expect(page.locator(".o01cl2-panel.on"), `J36: expected: the tab ${tab} opens`).toBeVisible();
+    await page.locator(`[role=tab][data-cl2-tab="${tab}"]`).click();
+    await expect(page.locator("[data-cl2-panel]"), `J36: expected: the tab ${tab} opens`).toBeVisible();
   };
   const notes = page.locator('[data-cl2r-note="app"]');
   const files = page.locator("[data-cl2r-file]");
@@ -110,9 +110,9 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
         message: "J36: expected: the note is stored before anything else is done"
       })
       .toContain(NOTE);
-    await page.locator('.o01cl2-menu [data-cl2-tab="files"]').click();
+    await page.locator('[role=tab][data-cl2-tab="files"]').click();
     await page
-      .locator("[data-cl2r-input]")
+      .locator("[data-cl2-panel] input[type=file]")
       .setInputFiles({ name: "rate-card.bin", mimeType: "application/octet-stream", buffer: BYTES });
     await expect(files, "J36: expected: the file shows at once").toHaveCount(1);
     await page.evaluate(() => window.moonshine.AppStore.flush());
@@ -122,9 +122,9 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
     const msg = "J36: expected: the note and the file are still on the client after a reload";
     await page.reload();
     await expect(page.locator("#view .scr"), msg).toBeVisible();
-    await page.locator('.o01cl2-menu [data-cl2-tab="notes"]').click();
+    await page.locator('[role=tab][data-cl2-tab="notes"]').click();
     await expect(notes, msg).toContainText(NOTE);
-    await page.locator('.o01cl2-menu [data-cl2-tab="files"]').click();
+    await page.locator('[role=tab][data-cl2-tab="files"]').click();
     await expect(files, msg).toHaveCount(1);
     await expect(files, msg).toContainText("rate-card.bin");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-cl2r-dl]").click()]);
@@ -136,7 +136,7 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
     const msg = "J36: expected: nothing saved on one client shows on another";
     await openTab(OTHER, "notes");
     await expect(notes, msg).toHaveCount(0);
-    await page.locator('.o01cl2-menu [data-cl2-tab="files"]').click();
+    await page.locator('[role=tab][data-cl2-tab="files"]').click();
     await expect(files, msg).toHaveCount(0);
   });
 
@@ -150,7 +150,7 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
         ])
       )[0]?.value?.d?.files?.length;
     await openTab(CLIENT, "files");
-    await page.locator("[data-cl2r-input]").setInputFiles({
+    await page.locator("[data-cl2-panel] input[type=file]").setInputFiles({
       name: "six-megabytes.bin",
       mimeType: "application/octet-stream",
       buffer: Buffer.alloc(6 * 1024 * 1024)
@@ -166,8 +166,8 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
     await expect.poll(kept, { message: msg }).toBe(0);
     await page.reload();
     await expect(page.locator("#view .scr"), msg).toBeVisible();
-    await page.locator('.o01cl2-menu [data-cl2-tab="files"]').click();
-    await expect(page.locator(".o01cl2-panel.on"), msg).toBeVisible();
+    await page.locator('[role=tab][data-cl2-tab="files"]').click();
+    await expect(page.locator("[data-cl2-panel]"), msg).toBeVisible();
     await expect(files, msg).toHaveCount(0);
     await expect
       .poll(
@@ -189,7 +189,7 @@ test("J36: What I save on a client stays", async ({ page, app }: Fixtures) => {
     await page.evaluate(() => window.moonshine.AppStore.flush());
     await page.reload();
     await expect(page.locator("#view .scr"), msg).toBeVisible();
-    await page.locator('.o01cl2-menu [data-cl2-tab="contacts"]').click();
+    await page.locator('[role=tab][data-cl2-tab="contacts"]').click();
     await expect(page.locator("[data-cl2r-decide]").first(), msg).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("[data-cl2r-decide]").nth(1), msg).toHaveAttribute("aria-pressed", "false");
   });

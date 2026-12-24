@@ -59,7 +59,7 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   panelNeed: ["css", "[data-pp-need]", "people/panel.tsx|data-pp-need", "people-panel", true],
   panelFull: ["css", "aside.pp-side [data-pp-full]", "people/panel.tsx|data-pp-full", "people-panel", true],
   panelNext: ["css", 'aside.pp-side [data-ms-walk="1"]', "side.tsx|data-ms-walk", "people-panel", true],
-  personPage: ["css", ".v-o01-person", "screen-person.ts:1|o01-person", "person", true],
+  personPage: ["css", ".v-o01-person", "screen-person.ts|o01-person", "person", true],
   tick: ["css", 'input[type="checkbox"]', "table/table.tsx|getIsItemSelected", "people", true],
   bulkNeed: ["css", '[data-pp-bulk="need"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],
   bulkSeq: ["css", '[data-pp-bulk="seq"]', "screen-people.ts:585|data-pp-bulk", "people-bulk", true],

@@ -427,7 +427,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 32px;
-  padding: 0 16px 16px;
 }
 :where(.o01cw-form) > div:first-child {
   display: grid;
@@ -453,17 +452,6 @@
 .o01cw-first-day small {
   display: block;
 }
-.o01cw-send {
-  padding: 0 16px 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.o01cw-send small {
-  flex: 1 1 200px;
-}
-
 @media (max-width: 760px) {
   .o01cw-two,
   .o01cw-form {

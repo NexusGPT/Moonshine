@@ -20,6 +20,7 @@ import { Q, again, here, isReal, mode, ms, newForm, openNeeds, steps } from "./m
 import { dayOf, many } from "./said.ts";
 import { openSheet } from "./state.ts";
 import type { NewPerson } from "./types.ts";
+import "./people.css";
 
 const people = (n: number) => plural(n, "person", "people");
 const shut = () => openSheet(null);
@@ -28,7 +29,7 @@ export const Cancel = ({ label = "Cancel" }: { label?: string }) => (
 );
 const End = ({ children }: { children: ReactNode }) => <span className="ms-end">{children}</span>;
 
-function AddToNeed({ K }: { K: App }) {
+export function AddToNeed({ K }: { K: App }) {
   const ps = Q.add.ids.map(i => K.P[i]).filter(Boolean),
     needs = openNeeds(K),
     to = needs.find(n => n.i === Q.add.to) ?? needs[0],

@@ -3918,7 +3918,7 @@ export function start() {
       const ps = places.map(i => per(K, i)).filter(p => p && !inNeed(K, p)),
         k = ps.length;
       if (!k) return go();
-      RS.ask(K, data(K), n, ps, "yes", {
+      RS.ask(K, n, ps, "yes", {
         sub:
           k === 1
             ? "1 person, from the search to the need"
@@ -3926,7 +3926,7 @@ export function start() {
               ? `${k} people, from the search to the need`
               : `${k} people, one line each`
       }).then(res => {
-        if (!res || !Array.isArray(res)) return again(K);
+        if (!res) return again(K);
         /* reason-b (R1): a reason only for the people the add really added (keepAdded's `added`, read by identity: the need holds them now and did not before,
            or a removal of them was cleared); none for `failed`, none for `had`. Sample mode or a search with no need of its own (need null): every asked person not failed. */
         const real = !!(SS && SS.real && needOfS(K, S) === n),

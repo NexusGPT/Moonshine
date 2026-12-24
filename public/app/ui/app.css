@@ -11,7 +11,6 @@
 @import "./lane-criteria.css" layer(legacy);
 @import "./lane-searches.css" layer(legacy);
 @import "./lane-search-own.css" layer(legacy);
-@import "./lane-profile.css" layer(legacy);
 @import "./sample-tag.css" layer(legacy);
 @import "./lane-newneed.css" layer(legacy);
 @import "./calib-profile.css" layer(legacy);
@@ -20,11 +19,6 @@
 @import "./lane-person.css" layer(legacy);
 @import "./lane-welcome.css" layer(legacy);
 @import "./lane-need-doc.css" layer(legacy);
-@import "./lane-reason.css" layer(legacy);
-@import "./lane-client.css" layer(legacy);
-@import "./lane-client-tabs.css" layer(legacy);
-@import "./lane-client-tabs-records.css" layer(legacy);
-@import "./lane-clients.css" layer(legacy);
 @import "./lane-need-card.css" layer(legacy);
 @import "./lane-crm-write.css" layer(legacy);
 @import "./lane-empty.css" layer(legacy);

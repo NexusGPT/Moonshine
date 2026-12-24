@@ -2,8 +2,8 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Step, Stepper } from "@astryxdesign/core/Stepper";
+import { Window } from "../../_kit/react/window.tsx";
 import { CONN } from "../screen-connections.ts";
 import { WAITS, repair, repairNext, repairWindow, repairing } from "./run.ts";
 
@@ -17,8 +17,35 @@ export function Repair() {
     close = () => repair(null);
   return (
     /* a connector's own window opened from here lies over the page, so this one steps aside for it */
-    <Dialog isOpen={!CONN.N.win} purpose="form" width={460} onOpenChange={open => open || close()}>
-      <DialogHeader title={`Repair ${name}`} onOpenChange={close} />
+    <Window
+      title={`Repair ${name}`}
+      isOpen={!CONN.N.win}
+      purpose="form"
+      width={460}
+      onClose={close}
+      footer={
+        <span className="ms-end">
+          {R.step === 2 && R.res && !R.res.ok ? (
+            <Button
+              variant="primary"
+              label="Open its Connect window"
+              onClick={() => repairWindow()}
+              data-cx-repair-again=""
+            />
+          ) : R.step === 3 ? (
+            <Button variant="primary" label="Done" onClick={close} data-cx-repair-done="" />
+          ) : (
+            <Button
+              variant="primary"
+              label={R.step === 1 ? "Connect again" : "Next"}
+              isLoading={R.step === 2 && !R.res}
+              onClick={() => repairNext()}
+              data-cx-repair-next=""
+            />
+          )}
+        </span>
+      }
+    >
       <div className="o01cx-repair">
         <Stepper activeStep={R.step - 1} label="Steps of the repair" density="compact">
           {STEPS.map((label, i) => (
@@ -47,27 +74,7 @@ export function Repair() {
             ))}
           </p>
         ) : null}
-        <footer>
-          {R.step === 2 && R.res && !R.res.ok ? (
-            <Button
-              variant="primary"
-              label="Open its Connect window"
-              onClick={() => repairWindow()}
-              data-cx-repair-again=""
-            />
-          ) : R.step === 3 ? (
-            <Button variant="primary" label="Done" onClick={close} data-cx-repair-done="" />
-          ) : (
-            <Button
-              variant="primary"
-              label={R.step === 1 ? "Connect again" : "Next"}
-              isLoading={R.step === 2 && !R.res}
-              onClick={() => repairNext()}
-              data-cx-repair-next=""
-            />
-          )}
-        </footer>
       </div>
-    </Dialog>
+    </Window>
   );
 }

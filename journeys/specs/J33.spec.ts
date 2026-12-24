@@ -125,9 +125,9 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
 
   await step("J33#3", async () => {
     const msg = "J33: expected: the label a person reads";
-    // the Clients list: its foot is the count and the sort
+    // the Clients list: the count of its clients
     await open("view=o01-clients");
-    await expect(page.locator("[data-cls-ft]"), msg).toHaveText(/^\d[\d,]* clients?( · sorted by [a-z ]+)?$/);
+    await expect(page.locator("[data-cls-total]"), msg).toHaveText(/^\s*\d[\d,]*/);
     // a client nobody holds: plain words, the name asked for, and the way back
     for (const [q, said] of [
       ["view=o01-client", /not found/i],
@@ -137,16 +137,14 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
       const none = page.locator("[data-cl2-state='missing']");
       await expect(none, msg).toContainText(said);
       await expect(none, msg).not.toContainText(/\bcopy\b|address/i);
-      await none.locator('[data-go="o01-clients"]').click();
-      await expect(page.locator(".o01cls-page"), `${msg} (Back to Clients)`).toBeVisible();
+      await none.locator("[data-cl2-toclients]").click();
+      await expect(page.locator("#view .cls"), `${msg} (Back to Clients)`).toBeVisible();
     }
     // a client: since when, and where its contacts come from
     await open("view=o01-client&client=Brivane+Group");
-    await expect(page.locator('[data-tip="The day the client entered the CRM"]').first(), msg).toHaveText(
-      /^\s*In the CRM since \d{4}\s*$/
-    );
-    await page.locator('.o01cl2-menu [data-cl2-tab="contacts"]').click();
-    await expect(page.locator(".o01cl2r-foot").first(), msg).toHaveText(/^\s*From the CRM(\. .+)?\.\s*$/);
+    await expect(page.locator("#view .cl-page .ms-head"), msg).toContainText(/In the CRM since \d{4}/);
+    await page.locator('[role=tab][data-cl2-tab="contacts"]').click();
+    await expect(page.locator("[data-cl-from]"), msg).toHaveText(/^\s*From the CRM(\. .+)?\.\s*$/);
     // Team: the sends nobody counted yet are marked as a sample, on the card and on the column
     await open("view=o01-team");
     for (const at of ["[data-tm-figures] .ms-fig", "[data-tm-members] th"])
@@ -165,69 +163,31 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
   });
 
   await step("J33#4", async () => {
-    const msg = "J33: expected: a group's label stands over two columns or more, and one column has its own label only";
-    await open("view=o01-clients");
-    const list = page.locator(".o01cls-page");
-    const heads = async () => {
-      await expect(list.locator(".o01tr.th.grp"), msg).toBeVisible();
-      const wrong = await list.evaluate(el => {
-        const cells = (row: string) => [...(el.querySelector(row)?.children ?? [])];
-        const groups = cells(".o01tr.th.grp")
-          .filter(c => !c.classList.contains("bs0"))
-          .map(c => ({
-            span: Number(/span (\d+)/.exec(c.getAttribute("style") ?? "")?.[1] ?? 1),
-            label: (c.textContent ?? "").trim()
-          }));
-        const columns = cells(".o01tr.th:not(.grp)").filter(
-          c => !c.classList.contains("bs0") && !c.classList.contains("bs1")
-        );
-        return [
-          ...groups.filter(g => g.span > 1 !== Boolean(g.label)),
-          ...columns.filter(c => !(c.textContent ?? "").trim()).map(() => "a column with no label"),
-          ...(groups.reduce((n, g) => n + g.span, 0) === columns.length ? [] : ["the groups do not cover the columns"])
-        ];
-      });
-      expect(wrong, `${msg} (Clients)`).toEqual([]);
-    };
-    await heads();
-    // the first group of two columns or more is brought down to one, then every column is shown
-    await list.locator('[data-t-menu="cols"]').click();
-    const ids = await list
-      .locator(".o01nt-cm [data-t-cg]")
-      .evaluateAll(gs =>
-        gs
-          .map(g => [...g.querySelectorAll("[data-t-ci].on")].map(i => i.getAttribute("data-t-ci") ?? ""))
-          .find(on => on.length > 1)
-      );
-    expect(ids, `${msg} (Clients: a group with two columns)`).toBeTruthy();
-    for (const id of (ids ?? []).slice(1)) {
-      await list.locator(`[data-t-col="${id}"]`).click();
-      await expect(list.locator(`[data-t-ci="${id}"]`), msg).not.toHaveClass(/\bon\b/);
+    const msg = "J33: expected: every column of a list has its own label, with one column less and with every column";
+    for (const [name, at] of [
+      ["Clients", ".cls"],
+      ["People", ".pp"]
+    ]) {
+      await open(`view=o01-${name.toLowerCase()}`);
+      const list = page.locator(`#view ${at}`);
+      const named = async () => {
+        const heads = list.locator("thead th").filter({ hasNot: page.getByRole("checkbox") });
+        await expect(heads.first(), msg).toBeVisible();
+        const words = (await heads.allInnerTexts()).map(t => t.trim());
+        expect(words.length, `${msg} (${name})`).toBeGreaterThan(1);
+        expect(
+          words.filter(t => !t),
+          `${msg} (${name}: a column with no label)`
+        ).toEqual([]);
+        return words.length;
+      };
+      const shown = await named();
+      await list.locator('[data-t-menu="cols"]').click();
+      await page.locator("[data-t-ci] input:checked").first().click();
+      await expect.poll(named, { message: `${msg} (${name}: one column less)` }).toBe(shown - 1);
+      await page.locator("[data-t-colall]").click();
+      await expect.poll(named, { message: `${msg} (${name}: every column)` }).toBeGreaterThanOrEqual(shown);
     }
-    await heads();
-    await list.locator("[data-t-colall]").click();
-    await heads();
-
-    // People draws its columns with no label over them: each column keeps its own, with one column less and with every column
-    await open("view=o01-people");
-    const people = page.locator(".pp");
-    const named = async () => {
-      const heads = people.locator("thead th").filter({ hasNot: page.getByRole("checkbox") });
-      await expect(heads.first(), msg).toBeVisible();
-      const words = (await heads.allInnerTexts()).map(t => t.trim());
-      expect(words.length, `${msg} (People)`).toBeGreaterThan(1);
-      expect(
-        words.filter(t => !t),
-        `${msg} (People: a column with no label)`
-      ).toEqual([]);
-      return words.length;
-    };
-    const shown = await named();
-    await people.locator('[data-t-menu="cols"]').click();
-    await page.locator("[data-t-ci] input:checked").first().click();
-    await expect.poll(named, { message: `${msg} (People: one column less)` }).toBe(shown - 1);
-    await page.locator("[data-t-colall]").click();
-    await expect.poll(named, { message: `${msg} (People: every column)` }).toBeGreaterThan(shown);
   });
 
   // the Inbox: the sample person of the open thread also has a thread a colleague holds

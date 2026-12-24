@@ -5,7 +5,7 @@
    Red first today: J26#1, "J26: expected: the viewer opens" (no person is signed in; the People page draws no planted person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J26#1  "a click on a person, then expand": the Files block is on the full page of the person (class o01pn-main, screen-person.ts), reached from the People page:
+     J26#1  "a click on a person, then expand": the Files block is on the full page of the person ([data-pn-main], person/person.tsx), reached from the People page:
             side menu People, a click on the row, then "Full profile" in the panel (screen-people.ts:630). The need page's panel has no Files block.
      J26#1  the file names of the plan carry a name from outside the roster's ten; the planted names use the roster person's name (P04 = the roster's fourth person).
      J26#2  the viewer is the one of need-doc.ts (class o01fl-ov): zoom (data-zi), download (data-vd), full window (data-vx), thumbnails (data-th); "find" has no locator of its own in the code today.
@@ -29,12 +29,12 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
     "people-panel",
     true
   ], // an icon button: its words are its label and tip
-  main: ["css", ".o01pn-main", "screen-person.ts:239|o01pn-main", "person", true],
+  main: ["css", "[data-pn-main]", "person/person.tsx|data-pn-main", "person", true],
   filesWord: ["text", "Files", "screen-person.ts:88|Files", "person", true],
-  fileLine: ["css", ".o01pn-main [data-fl-open]", "screen-person.ts:124|data-fl-open", "person", true],
-  fileMeta: ["css", ".o01pn-main .o01fl-ln small", "screen-person.ts:124|o01fl-ln", "person", true],
-  noFile: ["text", "No file for this person yet.", "screen-person.ts:130|No file for this person yet.", "person", true],
-  viewer: ["css", ".o01fl-ov", "screen-person.ts:151|o01fl-ov", "viewer", true],
+  fileLine: ["css", "[data-pn-main] [data-fl-open]", "person/parts.tsx|data-fl-open", "person", true],
+  fileMeta: ["css", "[data-pn-main] [data-fl-open] small", "person/parts.tsx|data-fl-open", "person", true],
+  noFile: ["text", "No file for this person yet.", "person/parts.tsx|No file for this person yet.", "person", true],
+  viewer: ["css", ".o01fl-ov", "person/files.ts|o01fl-ov", "viewer", true],
   pages: ["css", ".o01fl-ov .ned-pages [data-ned-page]", "need-doc.ts:1003|dataset.nedPage", "viewer", true],
   zoomIn: ["css", ".o01fl-ov [data-zi]", "need-doc.ts:994|data-zi", "viewer", true],
   download: ["css", ".o01fl-ov [data-vd]", "need-doc.ts:905|data-vd", "viewer", true],

@@ -24,6 +24,7 @@ import {
   newForm,
   openNeeds,
   openPlace,
+  page,
   placeOf,
   recordOf,
   table
@@ -170,8 +171,8 @@ export async function addToNeed(K: App) {
   if (!n || !fresh.length) return;
   const ask = O01REASON.noYes(n, fresh);
   if (ask.length) {
-    const said = await O01REASON.ask(K, X, n, ask, "yes", { sub: `${people(ask.length)}, into the need ${n.need}` });
-    if (!Array.isArray(said)) return again();
+    const said = await O01REASON.ask(K, n, ask, "yes", { sub: `${people(ask.length)}, into the need ${n.need}` });
+    if (!said) return again();
     for (const r of said) O01REASON.save(n, r.person, "yes", r.reason);
   }
   const at = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }),
@@ -185,7 +186,8 @@ export async function addToNeed(K: App) {
   X.save("needs");
   X.save("data");
   Q.M = null;
-  table().state.tick = new Set();
+  /* asked from the page of a person, the table may not be made yet */
+  if (page.T) page.T.state.tick = new Set();
   K.toast(`${people(fresh.length)} added to ${n.need}. Not scored yet for this need`);
   again();
 }
@@ -197,7 +199,7 @@ const sequence = () => {
   const all = O01SEQ?.all() ?? [];
   return all.find(s => /run/i.test(s.state)) ?? all[0];
 };
-export function addToSequence(K: App, ps: Person[]) {
+export async function addToSequence(K: App, ps: Person[]) {
   const X = data(K),
     can = ps.filter(p => X.canContact(p)),
     s = sequence();
@@ -217,9 +219,8 @@ export function addToSequence(K: App, ps: Person[]) {
       `Not sent: dry run. ${people(can.length)} would start ${s.name} from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}`
     );
   };
-  /* the reasons are asked first for those who have none; the page is drawn again when that window closes */
-  if (O01REASON.askSeq(K, X, can, s.name, go, again)) return;
-  go();
+  /* the reasons are asked first for those who have none */
+  if (await O01REASON.askSequence(K, X, can, s.name)) go();
   again();
 }
 /** the write panel shows what it would write for one person at a time; the next one opens when it is closed */

@@ -1,5 +1,5 @@
 /* The page of one need (need.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with nd-.
-   The document (ned-*), the searches read in place (o01nt-sx*, o01nsx-*) and the line of a reason (o01rs-*) bring their own. */
+   The document (ned-*) and the searches read in place (o01nt-sx*, o01nsx-*) bring their own. */
 
 .nd-title {
   display: inline-flex;
@@ -362,11 +362,6 @@
   gap: 2px;
   margin: 6px 0;
 }
-.nd-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
 .nd-best {
   width: 100%;
   height: auto;
@@ -527,15 +522,4 @@
 }
 :where(.nd-sidebody) h3:first-child {
   margin-top: 0;
-}
-.nd-why {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-:where(.nd-why) > [data-s-rsline] {
-  flex: 1 1 100%;
-  font-size: 13px;
 }

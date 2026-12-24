@@ -1,0 +1,74 @@
+/* The parts of a client shared by the list and the page (parts.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
+.cl-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+:where(.cl-level) > :first-child {
+  display: inline-flex;
+  gap: 3px;
+}
+:where(.cl-level) i {
+  width: 4px;
+  height: 13px;
+  border-radius: 1px;
+  background: var(--s0);
+}
+:where(.cl-level) i.on {
+  background: var(--c0);
+}
+/* the mark of a line of time */
+.cl-ico {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--sub);
+  background: var(--soft, #f3f4f6);
+}
+.cl-ico.good {
+  color: var(--good);
+}
+.cl-ico.bad {
+  color: var(--bad);
+}
+.cl-ico.info {
+  color: var(--c0);
+}
+.cl-ico.warn {
+  color: var(--warn);
+}
+/* words of a person are read whole, on as many lines as they need */
+.cl-whole li * {
+  white-space: normal;
+}
+.cl-fold {
+  margin: 4px 0 0 -12px;
+}
+.cl-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* words with how often each was said */
+.cl-bars {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+:where(.cl-bars) li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+:where(.cl-bars) b {
+  font-weight: 500;
+}
+:where(.cl-bars) i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+}

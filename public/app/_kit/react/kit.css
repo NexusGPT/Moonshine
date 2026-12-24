@@ -60,8 +60,9 @@
 .ms-press > span:first-child > span:only-child {
   display: contents;
 }
-/* an empty tick box is a control, so its edge shows */
-.astryx-checkbox-indicator:not([data-checked]) {
+/* an empty tick box or round button is a control, so its edge shows */
+.astryx-checkbox-indicator:not([data-checked]),
+input:not(:checked) + span > .astryx-radio-indicator {
   border-color: #868e99;
 }
 /* an open menu stands clear of the cards under it */

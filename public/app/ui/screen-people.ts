@@ -1,26 +1,14 @@
 /* The People screen (view o01-people): everyone the CRM and the searches hold. people/people.tsx draws it; the state and the rules are in the
    files beside it. In the sample, who is in which other need, the sources and the CRM records are invented values (people/members.ts). */
-import type { App } from "../../../src/screen-types.ts";
 import { APP } from "../_kit/app.ts";
 import { near } from "./dom.ts";
-import { joinAdded, openNew, personOf } from "./people/actions.ts";
-import { data, idx, ms, shown } from "./people/members.ts";
-import { panelText } from "./people/panel-text.ts";
-import { esc, key, openPerson, sampleState } from "./people/state.ts";
-import type { CopyRecord } from "./people/types.ts";
+import { joinAdded, openNew } from "./people/actions.ts";
+import { data, ms, shown } from "./people/members.ts";
+import { esc, key, sampleState } from "./people/state.ts";
 import { shared } from "./shared.ts";
 
-/** What other screens ask of People: the open needs of a person, and one person of the CRM opened here or drawn on their own page. */
-export const O01PEOPLE = {
-  ms,
-  openPerson,
-  panelFor: panelText,
-  /** the place in the app of a person of the CRM, who joins it when it does not hold them yet; -1 when the copy gave nobody */
-  placeFor(K: App, id: string, record: CopyRecord | null) {
-    const p = personOf(K, id, record?.person);
-    return p ? idx(K, p) : -1;
-  }
-};
+/** What other screens ask of People: the open needs of a person. */
+export const O01PEOPLE = { ms };
 
 const phone = () => matchMedia("(max-width:760px)");
 

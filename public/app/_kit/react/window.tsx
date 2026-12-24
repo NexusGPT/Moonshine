@@ -11,24 +11,31 @@ export function Window(props: {
   className?: string;
   /** false hides it and keeps it, while another window asks something */
   isOpen?: boolean;
+  /** "form" keeps what is typed when the page behind is pressed */
+  purpose?: "form";
   onClose: () => void;
   footer: ReactNode;
   children: ReactNode;
+  /** what the older code and the journeys find it by */
+  [hook: `data-${string}`]: string;
 }) {
+  const { title, sub, width, className, isOpen, purpose, onClose, footer, children, ...hooks } = props;
   return (
     <Dialog
-      isOpen={props.isOpen ?? true}
-      onOpenChange={props.onClose}
-      width={props.width}
+      {...hooks}
+      isOpen={isOpen ?? true}
+      purpose={purpose}
+      onOpenChange={onClose}
+      width={width}
       maxHeight="88dvh"
-      className={`ms-win ${props.className ?? ""}`}
+      className={`ms-win ${className ?? ""}`}
     >
       <Layout
-        header={<DialogHeader title={props.title} subtitle={props.sub} onOpenChange={props.onClose} />}
-        content={<LayoutContent>{props.children}</LayoutContent>}
+        header={<DialogHeader title={title} subtitle={sub} onOpenChange={onClose} />}
+        content={<LayoutContent>{children}</LayoutContent>}
         footer={
           <LayoutFooter hasDivider>
-            <div className="ms-win-f">{props.footer}</div>
+            <div className="ms-win-f">{footer}</div>
           </LayoutFooter>
         }
       />

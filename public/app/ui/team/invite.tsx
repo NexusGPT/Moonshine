@@ -1,11 +1,11 @@
 /* The invitation of a member: who, the role and the needs to share; beside it what the member does first and the rules they follow. */
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxList, CheckboxListItem } from "@astryxdesign/core/CheckboxList";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App } from "../../../../src/screen-types.ts";
 import { Faces, Icon } from "../../_kit/react/kit.tsx";
+import { Window } from "../../_kit/react/window.tsx";
 import { Logo } from "../need-parts.tsx";
 import { CREW, type MemberRow } from "../screen-team.ts";
 import { APPBRAND, APPWORDS } from "../words.ts";
@@ -23,8 +23,30 @@ export function Invite({ K, ms }: { K: App; ms: MemberRow[] }) {
     change = (to: Partial<typeof v>) => set({ invite: { ...v, ...to } }),
     { lim, who } = CREW.R;
   return (
-    <Dialog isOpen purpose="form" width={820} onOpenChange={open => open || close()} data-tm-invite-form="">
-      <DialogHeader title={`Invite a member to ${CREW.head(K, ms).name}`} onOpenChange={close} />
+    <Window
+      title={`Invite a member to ${CREW.head(K, ms).name}`}
+      width={820}
+      purpose="form"
+      onClose={close}
+      data-tm-invite-form=""
+      footer={
+        <>
+          <small>Dry run: {APPBRAND.name} sends nothing for real.</small>
+          <span className="ms-end">
+            <Button variant="secondary" label="Cancel" onClick={close} />
+            <Button
+              variant="primary"
+              label="Send the invitation"
+              icon={<Icon name="send" />}
+              isDisabled={!CREW.mailOk()}
+              tooltip={CREW.mailOk() ? undefined : "Type the work email to send"}
+              onClick={CREW.send}
+              data-s-send=""
+            />
+          </span>
+        </>
+      }
+    >
       <div className="o01cw-form">
         <div>
           <TextInput
@@ -96,19 +118,6 @@ export function Invite({ K, ms }: { K: App; ms: MemberRow[] }) {
           </ul>
         </div>
       </div>
-      <footer className="o01cw-send">
-        <small>Dry run: {APPBRAND.name} sends nothing for real.</small>
-        <Button variant="secondary" label="Cancel" onClick={close} />
-        <Button
-          variant="primary"
-          label="Send the invitation"
-          icon={<Icon name="send" />}
-          isDisabled={!CREW.mailOk()}
-          tooltip={CREW.mailOk() ? undefined : "Type the work email to send"}
-          onClick={CREW.send}
-          data-s-send=""
-        />
-      </footer>
-    </Dialog>
+    </Window>
   );
 }
