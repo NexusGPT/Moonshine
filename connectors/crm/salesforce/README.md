@@ -55,7 +55,7 @@ How to make it at Salesforce, as the Connect window says it step by step. Salesf
 Every call has the rights of the Run As user. An administrator can name their own account (tried on a test account); any other user needs:
 
 - `API Enabled`
-- Contact: Read. Create too, to save a person in Salesforce, which this connector does not do yet
+- Contact: Read. Saving a person in Salesforce is not built; the day it is, this user will need Create too
 - Account: Read
 - Opportunity: Read
 - Lead: Read, only with `lead_people`

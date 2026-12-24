@@ -147,8 +147,8 @@ test("a service nobody chose is not named, nor one that is off; one that waits f
 });
 
 test("the account and what a key lacks are for the administrator alone", () => {
-  assert.equal(row({ account: "Invented Ltd" }).who, "Invented Ltd");
-  assert.equal(row({ account: "Invented Ltd" }, { admin: false }).who, "");
+  assert.equal(row({ account: "Invented agency" }).who, "Invented agency");
+  assert.equal(row({ account: "Invented agency" }, { admin: false }).who, "");
   const lacks = { state: "failed", code: "refused", missing: ["Read people"] } satisfies Partial<Card>;
   assert.deepEqual(row(lacks, { admin: false }).lacks, []);
 });

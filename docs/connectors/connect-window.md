@@ -124,7 +124,7 @@ if (ctx.state.state === "connected") reached(ctx.state);
 
 - Red is something of the person's to fix. Amber is a wait: it marks nothing of theirs.
 - A `mark` wins over the code. `saved-key` needs no declaration: the box is emptied, "The saved key cannot be read."
-- A permission is found by its whole name, or by the part before a colon: "Contact: Title" marks the line "Contact: Read, Create".
+- A permission is found by its whole name, or by the part before a colon: "Contact: Title" marks the line "Contact: Read".
 - `stillMissing` is for a service that takes a moment to give a permission. It is said in place of "Missing: ..." when what is missing was already missing at the test before. The mark stays.
 - What was typed stays in the boxes.
 - `failed.set(ctx.state)` draws the failure the window opens on. A state that is no failure draws nothing.

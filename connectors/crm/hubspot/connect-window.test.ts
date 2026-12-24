@@ -15,14 +15,13 @@ const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf
 const KIT = ["connect-kit.js", "connect-kit-answers.js"].map(f => read(`../../../public/app/_kit/${f}`));
 const TYPED = "invented-key-5555";
 const PAGE = "https://app.hubspot.com/l/service-keys";
-const [CONTACTS, COMPANIES, DEALS, OWNERS, WRITE] = [
+const [CONTACTS, COMPANIES, DEALS, OWNERS] = [
   "crm.objects.contacts.read",
   "crm.objects.companies.read",
   "crm.objects.deals.read",
-  "crm.objects.owners.read",
-  "crm.objects.contacts.write"
+  "crm.objects.owners.read"
 ];
-const SCOPES = [CONTACTS, COMPANIES, DEALS, OWNERS, WRITE];
+const SCOPES = [CONTACTS, COMPANIES, DEALS, OWNERS];
 const NO_DEALS = {
   state: "failed",
   code: "refused" as const,
@@ -102,12 +101,12 @@ test("five steps at once, a link to HubSpot's page in a new tab, and one box tha
   assert.equal(el(w.doc, ".ck-test").textContent, "Connect");
 });
 
-test("the permissions, one per line in one order, are those the connector reads with, and the one that saves a person", async () => {
+test("the permissions, one per line in one order, are those the connector reads with", async () => {
   const refused = async () => Response.json({ status: "error", category: "MISSING_SCOPES" }, { status: 403 });
   const answer = await createHubspot({ key: TYPED, fetch: refused }).connect.test();
   assert.ok("missing" in answer && answer.missing, "the connector names each permission of its table of reads");
   const w = open();
-  assert.deepEqual(w.texts(".ck-perm code"), [...answer.missing, WRITE]);
+  assert.deepEqual(w.texts(".ck-perm code"), answer.missing);
   assert.deepEqual(w.texts(".ck-perm code"), SCOPES);
   for (const scope of SCOPES) await w.press(`[aria-label="Copy ${scope}"]`);
   assert.deepEqual(w.copied, SCOPES, "each has its own button, which copies its exact name");
@@ -150,21 +149,6 @@ test("a missing permission is marked in its step, the ones that were read get a 
   assert.equal(w.key().value, TYPED);
   assert.equal(el(w.doc, ".ck-test").textContent, "Try again");
   assert.deepEqual(w.done, []);
-});
-
-test("reading contacts and saving one are two permissions: neither a mark nor a check on the first touches the second", async () => {
-  const w = open([
-    { ...NO_DEALS, missing: [CONTACTS], read: [COMPANIES, DEALS, OWNERS] },
-    { ...NO_DEALS, missing: [OWNERS], read: [CONTACTS, COMPANIES, DEALS] }
-  ]);
-  const write = () => el(w.doc, `.ck-perm:has([aria-label="Copy ${WRITE}"])`).outerHTML;
-  const before = write();
-  await w.connect();
-  assert.deepEqual(w.marks().missing, [CONTACTS]);
-  assert.equal(write(), before);
-  await w.connect();
-  assert.deepEqual(w.marks().read, [CONTACTS, COMPANIES, DEALS]);
-  assert.equal(write(), before, "the test does not write, so it cannot know");
 });
 
 test("a permission still missing at the next test: HubSpot may need a few minutes, and the mark stays", async () => {

@@ -21,7 +21,7 @@ const ADDRESS = "https://agency.my.salesforce.com";
 const CLIENT_ID = "invented-client-id-3MVG";
 const SECRET = "invented-client-secret-77AB";
 const TYPED = { address: ADDRESS, id: CLIENT_ID, secret: SECRET };
-const RIGHTS = ["API Enabled", "Contact: Read, Create", "Account: Read", "Opportunity: Read", "Access Activities"];
+const RIGHTS = ["API Enabled", "Contact: Read", "Account: Read", "Opportunity: Read", "Access Activities"];
 const FLOW = "Enable Client Credentials Flow";
 const settle = () => new Promise(r => setTimeout(r, 20));
 
@@ -265,7 +265,7 @@ test("each mark points at the box or the step to fix", async () => {
 test("a right that is missing is marked in step 5, and a hidden field marks its object", async () => {
   const cases: [string, string][] = [
     ["Account: Read", "Account: Read"],
-    ["Contact: Title", "Contact: Read, Create"]
+    ["Contact: Title", "Contact: Read"]
   ];
   for (const [missing, line] of cases) {
     const page = open({ state: "failed", code: "refused", missing: [missing], read: ["Opportunity: Read"] });

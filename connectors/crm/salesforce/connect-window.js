@@ -38,7 +38,7 @@ const STEPS = {
         { go: ["Run As (Username)"] },
         { say: "from Setup › Users, not your email: you, or a user with:" },
         { copy: "API Enabled", permission: true },
-        { copy: "Contact: Read, Create", permission: true },
+        { copy: "Contact: Read", permission: true },
         { copy: "Account: Read", permission: true },
         { copy: "Opportunity: Read", permission: true },
         { copy: "Access Activities", permission: true },
@@ -128,7 +128,7 @@ export default function mount(kit, ctx) {
   frame.body.prepend(steps.el);
   frame.side.append(boxes.el, failed.el, test.el);
   const whole = [...frame.body.children];
-  /** @param {{ account?: string, testAccount?: boolean }} answer */
+  /** @param {{ account?: string | null, testAccount?: boolean }} answer */
   function reached(answer) {
     const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
     frame.body.replaceChildren(panel.el);
