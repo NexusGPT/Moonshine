@@ -66,7 +66,8 @@ export type WindowAnswer = TestFacts & {
   to?: string;
   on?: boolean;
   locked?: boolean;
-  error?: { message?: string };
+  /** the refusal of the app's own server, which asked nobody: its code and its field stand above as well */
+  error?: { code?: string; message?: string; field?: string | null };
 };
 /** The Connect kit (public/app/_kit/connect-kit.js) as a window uses it. */
 export type WindowField = {
@@ -147,6 +148,20 @@ export type WindowKit = {
     stepOf: (permission: string) => number | null;
     text: () => string;
   };
+  /** Where a test that failed shows, between the boxes and the button: one sentence with its icon, and what it marks. set draws
+      the answer of a test, or the state the window opens on; an answer that is no failure draws nothing. */
+  failed: (given: {
+    /** the service's name, for the sentence */
+    service: string;
+    steps?: ReturnType<WindowKit["steps"]>;
+    boxes: { el: HTMLElement };
+    /** what each mark of this connector points at: a box by its name, or a step and one of its acts; words replace the usual
+        sentence */
+    marks?: { [mark: string]: { box?: string; step?: number; item?: string; words?: string } };
+    /** said in place of "Missing: ..." when what is missing was missing at the last test already: a service that takes a
+        moment to give a permission says so here */
+    stillMissing?: string;
+  }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
   stateLine: (
@@ -162,6 +177,30 @@ export type WindowKit = {
   action: (text: string, onPress: () => unknown, leads?: boolean) => { el: HTMLElement };
   row: (...els: HTMLElement[]) => { el: HTMLElement };
   good: (text: string) => { el: HTMLElement };
+};
+/** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
+export type KitTools = {
+  ctx: { brand?: { name?: string } };
+  el: <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    attrs?: { [name: string]: string } | null,
+    ...kids: (Node | string | null)[]
+  ) => HTMLElementTagNameMap[K];
+  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert") => Element;
+  /** the boxes on screen */
+  boxes: () => { name: string; input: HTMLInputElement }[];
+  last: {
+    failed: boolean;
+    trial: boolean;
+    /** the seconds the service asked to wait */
+    wait: number;
+    /** the box the failure on screen marks, which has the focus */
+    box: HTMLInputElement | null;
+    /** takes the failure away; null in a window with no place for one */
+    clear: (() => void) | null;
+    /** writes the main button again */
+    label: () => void;
+  };
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {

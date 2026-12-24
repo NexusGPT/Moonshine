@@ -27,7 +27,8 @@ async function opened(
     posts.push({ url: String(url), body: String(init?.body) });
     return Response.json(answer);
   };
-  dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8"));
+  for (const file of ["connect-kit.js", "connect-kit-answers.js"])
+    dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit", file), "utf8"));
   const answers: object[] = [];
   const before = globalThis.document;
   globalThis.document = doc; /* a few windows write a paragraph with the page's own document */
@@ -208,20 +209,26 @@ test("one window at a time: a second press while it is on its way, or on screen,
   }
 });
 
-test("a kit that did not load is asked for again at the next press", async () => {
+test("the kit is its two files, asked for in their order; one that did not load is asked for again at the next press", async () => {
   const dom = new JSDOM("<!doctype html><body></body>", { url: "http://127.0.0.1/app/ui/index.html" });
   const was = { document: globalThis.document, window: globalThis.window };
   Object.assign(globalThis, { document: dom.window.document, window: dom.window });
   const scripts = () => [...dom.window.document.querySelectorAll("script")];
   try {
     const first = windowKit();
-    scripts()[0].dispatchEvent(new dom.window.Event("error"));
-    await assert.rejects(first, /did not load/);
+    assert.deepEqual(
+      scripts().map(s => [s.getAttribute("src"), s.async]),
+      ["connect-kit.js", "connect-kit-answers.js"].map(f => [`../_kit/${f}`, false])
+    );
+    Object.assign(dom.window, { ConnectKit: { open: () => ({}) } });
+    scripts()[0].dispatchEvent(new dom.window.Event("load"));
+    scripts()[1].dispatchEvent(new dom.window.Event("error"));
+    await assert.rejects(first, /did not load/, "half a kit is no kit");
     const second = windowKit();
-    assert.equal(scripts().length, 2, "asked again");
-    const kit = { open: () => ({}) };
+    assert.equal(scripts().length, 4, "asked again");
+    const kit = { open: () => ({}), answers: () => ({}) };
     Object.assign(dom.window, { ConnectKit: kit });
-    scripts()[1].dispatchEvent(new dom.window.Event("load"));
+    for (const s of scripts().slice(2)) s.dispatchEvent(new dom.window.Event("load"));
     assert.equal(await second, kit);
   } finally {
     Object.assign(globalThis, was);

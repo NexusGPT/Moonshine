@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 const APP = process.env.MOONSHINE_URL ?? "http://127.0.0.1:4000";
 
 /** Files the screens load by address while they run: copied as they are. */
-const AS_IS = ["app/_vendor", "app/_kit/connect-kit.js"];
+const AS_IS = ["app/_vendor", "app/_kit/connect-kit.js", "app/_kit/connect-kit-answers.js"];
 
 export default defineConfig({
   root: "public",

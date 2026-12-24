@@ -23,7 +23,9 @@
      pack(values)                       several values as one key: one word, whatever each value holds. The connector
                                         opens it with connectors/_lib/packed-key.ts
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
-                                        "Cancel" when the test failed; Enter in a box presses it. -> { el }
+                                        "Cancel" when the test failed (no "Cancel" where failed() or steps() are drawn); Enter in a
+                                        box presses it. -> { el }
+     failed(given)                      what a test that failed says, and what it marks (connect-kit-answers.js)
      pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed
      action(text, onPress), row(...els), good(text)
                                         a second button; buttons side by side; what works now, with a tick
@@ -32,7 +34,7 @@
 /**
  * @typedef {{ [prop: string]: string }} Style
  * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
- * @typedef {{ colour?: string }} Brand
+ * @typedef {{ name?: string, colour?: string }} Brand
  * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean, logo?: Logo,
  *   keyed?: boolean }} Service
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowHelp} Help
@@ -47,7 +49,9 @@
  *   done?: (answer: { result?: string, reason?: string }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
- * @typedef {{ open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools what connect-kit-answers.js draws with
+ * @typedef {Pick<import("../../../server/connectors/contracts/_shapes.ts").WindowKit, "failed">} Answers
+ * @typedef {{ answers?: (tools: Tools) => Answers, open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (
   /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
@@ -109,7 +113,13 @@
     check: "M20 6 9 17l-5-5",
     cross: "M18 6 6 18M6 6l12 12",
     who: "M21 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM10 15H6a4 4 0 0 0-4 4v2M21.7 16.4l-.9-.3M15.2 13.9l-.9-.3M16.6 18.7l.3-.9M19.1 12.2l.3-.9M19.6 18.7l-.4-1M16.8 12.3l-.4-1M14.3 16.6l1-.4M20.7 13.8l1-.4",
-    away: "M7 7h10v10M7 17 17 7"
+    away: "M7 7h10v10M7 17 17 7",
+    key: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4zM17 7.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z",
+    lock: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4",
+    cloud:
+      "m2 2 20 20M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
+    clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 6v6l4 2",
+    alert: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 8v4M12 16h.01"
   };
   const icon = (/** @type {keyof typeof ICONS} */ name) => {
     const svg = logoOf({ box: "0 0 24 24", line: ICONS[name] });
@@ -199,8 +209,17 @@
     const mine = others.find(s => s.name === ctx.name);
     /* a sample or "off" service in use has nothing to connect: the way on is another one of the list */
     const resting = !!mine?.idle && mine.current && others.some(s => s.loads && !s.idle);
-    /* what the last call sent and got: the button and the state line read it */
-    const last = { failed: false, trial: false };
+    /* what the last call sent and got: the button and the state line read it, and failed() of connect-kit-answers.js */
+    const /** @type {Tools["last"]} */ last = {
+        failed: false,
+        trial: false,
+        wait: 0,
+        box: null,
+        clear: null,
+        label() {}
+      };
+    /** @type {number | undefined} */
+    let counting;
     /** @type {() => void} */
     let shut = () => {};
     /** @type {() => void} */
@@ -300,6 +319,7 @@
       const remove = () => {
         veil.remove();
         doc().removeEventListener("keydown", onKey);
+        root.clearTimeout(counting);
         root.clearTimeout(waiting);
         /* a service that was picked and never comes leaves no window to close */
         if (going) waiting = root.setTimeout(forget, 30000);
@@ -650,6 +670,24 @@
       if (resting) return { el: el("p", { text: "Pick a service above to connect your own." }) };
       const b = el("button", { class: "ck-test", type: "button", text: "Connect" });
       const row = el("div", { class: "ck-actions", style: { display: "flex", gap: "8px" } }, b);
+      /* when a service that asked to wait may be asked again */
+      let until = 0;
+      const label = () => {
+        const left = until - Date.now();
+        b.textContent = last.failed ? "Try again" : "Connect";
+        if (left > 0) {
+          b.textContent += ` in ${Math.ceil(left / 1000)} s`;
+          /* it keeps the focus, and one name: the seconds are not read out one by one */
+          if (!b.hasAttribute("aria-disabled")) b.setAttribute("aria-label", b.textContent);
+          b.setAttribute("aria-disabled", "true");
+          counting = root.setTimeout(label, left % 1000 || 1000);
+        } else for (const name of ["aria-disabled", "aria-label"]) b.removeAttribute(name);
+      };
+      last.label = () => {
+        if (!b.disabled) label();
+      };
+      /* a kept failure is drawn before this button; in a window that draws none, a new button is a new start */
+      if (last.clear) label();
       /** @param {boolean} on */
       const busy = on => {
         b.disabled = on;
@@ -659,6 +697,7 @@
         if (said) said.textContent = on ? "Testing…" : "";
       };
       b.addEventListener("click", async () => {
+        if (b.hasAttribute("aria-disabled")) return;
         /* beside its steps an empty box says it by itself; a window without steps has its own sentence */
         const empty = said && drawnBoxes().find(x => x.needed() && !x.input.value.trim());
         if (empty) {
@@ -666,6 +705,7 @@
           empty.input.focus();
           return;
         }
+        last.clear?.();
         busy(true);
         b.textContent = "Testing…";
         last.failed = false;
@@ -673,8 +713,10 @@
           await onTest();
         } finally {
           busy(false);
-          b.textContent = last.failed ? "Try again" : "Connect";
-          if (last.failed && row.children.length < 2)
+          if (last.failed && last.clear && b.isConnected) until = Date.now() + last.wait * 1000;
+          label();
+          if (last.failed && last.clear && !last.box) b.focus({ preventScroll: true });
+          if (last.failed && !last.clear && !said && row.children.length < 2)
             row.append(button({ class: "ck-plain", "data-ck-cancel": "", text: "Cancel" }, () => shut()));
         }
       });
@@ -724,9 +766,13 @@
           body: JSON.stringify(body || {})
         })
         .then(r => r.json())
-        .catch(() => ({ state: "failed", reason: "the server does not answer; try again in a moment" }));
-      if (answer?.state !== "connected" && answer?.error)
-        Object.assign(answer, { state: "failed", reason: answer.error.message });
+        .catch(() => ({
+          error: { code: "unavailable", message: "the server does not answer; try again in a moment" }
+        }));
+      if (answer?.state !== "connected" && answer?.error) {
+        const { code, field, message } = answer.error;
+        Object.assign(answer, { state: "failed", reason: message, code, field });
+      }
       return answer;
     }
 
@@ -766,6 +812,7 @@
       last.trial = !!body?.key || !!(mine && !mine.current);
       const answer = await send(p, body);
       last.failed = answer?.state === "failed";
+      last.wait = (answer?.code === "rate-limited" && answer.retryAfter) || 0;
       /* the server put it in use: a window that stays open says so */
       if (p === "test" && answer?.state === "connected" && mine && !mine.current) {
         for (const s of others) s.current = s === mine;
@@ -776,6 +823,7 @@
       return answer;
     }
     return {
+      ...root.ConnectKit?.answers?.({ ctx, el, icon, boxes: drawnBoxes, last }),
       frame,
       keyBox,
       fields,
@@ -838,9 +886,12 @@
       kept: !!ctx.state?.last4 || !!ctx.services?.find(s => s.name === ctx.name)?.keyed
     });
     askKey();
+    /* a window that opens on a failure starts at the box to fix */
+    const wrong = doc().querySelector("[data-ck-veil] [aria-invalid]");
     /* a window with nothing to fill and no button of its own waits for a pick: the first other service */
     const empty = [...doc().querySelectorAll("[data-ck-veil] input")].find(i => "value" in i && !i.value);
     const first =
+      wrong ??
       empty ??
       doc().querySelector("[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test") ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??

@@ -11,7 +11,9 @@ import { el } from "../page-of.ts";
 import { ROOT } from "../settings/load.ts";
 import { KINDS } from "./kinds.ts";
 
-const KIT = readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8");
+const KIT = ["connect-kit.js", "connect-kit-answers.js"].map(f =>
+  readFileSync(path.join(ROOT, "public/app/_kit", f), "utf8")
+);
 const windows = KINDS.flatMap(kind =>
   readdirSync(path.join(ROOT, "connectors", kind))
     .map(name => ({ kind, name, file: path.join(ROOT, "connectors", kind, name, "connect-window.js") }))
@@ -39,7 +41,7 @@ for (const { kind, name, file } of windows)
   test(`${kind}/${name}: one main button, a close button, its services and a way out`, async t => {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
     dom.window.fetch = async () => Response.json({ state: "failed", reason: "an invented refusal" });
-    dom.window.eval(KIT);
+    for (const file of KIT) dom.window.eval(file);
     const had = globalThis.document;
     globalThis.document = dom.window.document;
     t.after(() => {

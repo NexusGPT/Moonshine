@@ -3508,6 +3508,14 @@
 .ck-signin[disabled] {
   opacity: 0.7;
 }
+/* waiting for a service that asked to: its seconds can be read */
+.ck-test[aria-disabled="true"] {
+  border-color: var(--line);
+  background: var(--inset);
+  color: var(--sub);
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
 .ck-test:focus-visible,
 .ck-signin:focus-visible {
   outline: 2px solid var(--ink);
@@ -3726,6 +3734,10 @@
   color: var(--text);
   font: 600 12px / 1 var(--font);
   font-variant-numeric: tabular-nums;
+  transition:
+    background 0.16s var(--ease),
+    border-color 0.16s var(--ease),
+    color 0.16s var(--ease);
 }
 .ck-does {
   display: grid;
@@ -3750,6 +3762,7 @@
   gap: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
+  transition: color 0.16s var(--ease);
 }
 .ck-name {
   min-width: 0;
@@ -3911,8 +3924,45 @@
     transform: rotate(360deg);
   }
 }
+/* what the test that failed says, above the button: red is something to fix, amber a wait */
+.ck-failed:empty {
+  display: none;
+}
+.ck-failed p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--bad);
+  font-weight: 600;
+  animation: ck-fade 0.16s var(--ease);
+}
+.ck-failed p[data-tone="wait"] {
+  color: var(--warn);
+}
+.ck-failed .ck-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.ck-says {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-failed code {
+  font:
+    600 12px / 1.45 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+@keyframes ck-fade {
+  from {
+    opacity: 0;
+  }
+}
 /* what a failed test marks: the thing to fix, where it is */
-.ck-bad > .ck-num {
+.ck-bad > .ck-num,
+.ck-keybox:has([aria-invalid="true"]) .ck-num {
   border-color: var(--bad);
   background: var(--bad);
   color: #fff;
@@ -3932,6 +3982,13 @@
   stroke-width: 2.6;
 }
 @media (prefers-reduced-motion: reduce) {
+  .ck-num,
+  .ck-act {
+    transition: none;
+  }
+  .ck-failed p {
+    animation: none;
+  }
   .ck-copied .ck-icon {
     animation: none;
   }
@@ -4155,6 +4212,17 @@
     bottom: calc(-20px - env(safe-area-inset-bottom));
     padding: 12px 0 calc(20px + env(safe-area-inset-bottom));
     background: var(--canvas);
+  }
+  /* what failed stays above the button, wherever the sheet has scrolled to show the mark */
+  .ck-side > .ck-failed {
+    position: sticky;
+    bottom: 56px;
+    margin-bottom: -16px;
+    padding: 12px 0 4px;
+    background: var(--canvas);
+  }
+  .ck-wide:has(.ck-failed p) {
+    scroll-padding-bottom: 160px;
   }
   /* the last thing of the sheet: its own space below is the sheet's */
   .ck-body:last-child > .ck-side > .ck-actions {

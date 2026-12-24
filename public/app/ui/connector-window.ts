@@ -18,7 +18,7 @@ export type KitWindow = {
   say?: (message: unknown, fallback: string) => string;
   done: (answer: KitAnswer) => void;
 };
-export type ConnectKitApi = { open(mod: unknown, opts: KitWindow): { close?(): void } };
+export type ConnectKitApi = { answers?: unknown; open(mod: unknown, opts: KitWindow): { close?(): void } };
 export type WindowDeps = {
   kit: () => Promise<ConnectKitApi>;
   /** the connector's own connect-window.js */
@@ -34,29 +34,32 @@ export type WindowDeps = {
 };
 
 let coming: Promise<ConnectKitApi> | null = null;
+/** The kit once both its files are here: connect-kit.js sets window.ConnectKit, connect-kit-answers.js adds answers to it. */
 const kitNow = () => {
   const k: ConnectKitApi | undefined = Reflect.get(window, "ConnectKit");
-  return k;
+  return k?.answers ? k : undefined;
 };
-/** The kit, from _kit/connect-kit.js, which sets window.ConnectKit: loaded at the first window. */
-export function windowKit(): Promise<ConnectKitApi> {
-  const loaded = kitNow();
-  if (loaded) return Promise.resolve(loaded);
-  coming ||= new Promise((res, rej) => {
+const script = (file: string) =>
+  new Promise((ok, no) => {
     const s = document.createElement("script");
-    const no = () => {
-      coming = null; /* the next press asks again */
-      rej(new Error("the window kit did not load"));
-    };
-    s.src = "../_kit/connect-kit.js";
-    s.onload = () => {
-      const k = kitNow();
-      if (k) res(k);
-      else no();
-    };
+    s.src = `../_kit/${file}`;
+    s.async = false; /* both are asked for at once and run in this order */
+    s.onload = ok;
     s.onerror = no;
     document.head.appendChild(s);
   });
+/** The kit, loaded at the first window. */
+export function windowKit(): Promise<ConnectKitApi> {
+  const loaded = kitNow();
+  if (loaded) return Promise.resolve(loaded);
+  coming ||= Promise.all([script("connect-kit.js"), script("connect-kit-answers.js")])
+    .catch(() => {})
+    .then(() => {
+      const k = kitNow();
+      if (k) return k;
+      coming = null; /* the next press asks again */
+      throw new Error("the window kit did not load");
+    });
   return coming;
 }
 

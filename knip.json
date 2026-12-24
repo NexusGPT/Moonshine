@@ -10,6 +10,7 @@
     "public/app/ui/main.ts",
     "public/app/ui/lists.ts",
     "public/app/_kit/connect-kit.js",
+    "public/app/_kit/connect-kit-answers.js",
     "public/app/welcome/welcome.ts",
     "scripts/*.ts",
     ".github/scripts/*.ts",
