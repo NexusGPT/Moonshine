@@ -691,7 +691,7 @@ test("a copy shows below the CRM's row, and leaves its chip alone: the key works
   const black = "o01cx-btn pri";
   for (const [state, words, button] of [
     ["none", "", [black, "copy", "Copy now"]],
-    ["whole", "Invented agency", ["o01cx-btn", "copy", "Copy now"]],
+    ["whole", "Copied", ["o01cx-btn", "copy", "Copy now"]],
     ["partial", "Copied in part", [black, "copy", "Copy now"]],
     ["stopped", "The copy stopped.", [black, "copy", "Copy now"]]
   ] satisfies [string, string, string[]][]) {

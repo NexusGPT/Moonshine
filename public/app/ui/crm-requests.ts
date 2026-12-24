@@ -79,9 +79,9 @@ export function requestsWait(
   const crm = partState("crm");
   if (crm?.state !== "ready" || APPBOOT?.app?.connectors?.crm?.sample) return nothingConnected(K, "crm", "line");
   const f = follower(),
-    v = copyView(K, f.now(), { account: null, product: APPBRAND.name });
+    v = copyView(K, f.now(), { product: APPBRAND.name });
   f.follow();
-  if (v.said === "Copied") return "";
+  if (v.tone === "good") return "";
   /* a line of its own while the state is not known, so that nothing said here is wrong for a moment */
   if (!f.now())
     return `<div class="nc-line" data-crm-wait tabindex="-1">${K.ic("loader")}<span>Reading the CRM's requests</span></div>`;

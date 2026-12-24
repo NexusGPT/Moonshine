@@ -9,7 +9,7 @@ import { APPBRAND } from "./words.ts";
 
 /** unread: its progress could not be read for 30 seconds; null: not known yet, or no CRM is connected */
 export type CopySeen = CopyState | "unread" | null;
-type ViewGiven = { /** of the CRM */ account: string | null /** the name of this app */; product: string };
+type ViewGiven = { /** the name of this app */ product: string };
 export type CopyView = {
   /** HTML, for the tile */
   icon: string;
@@ -46,8 +46,8 @@ export function copyView(K: Pick<RowKit, "ic">, copy: CopySeen, given: ViewGiven
       return {
         icon: K.ic("check"),
         tone: "good",
-        words: given.account ?? "",
-        said: "Copied",
+        words: "Copied",
+        said: "",
         act: "copy",
         main: false
       };
@@ -161,7 +161,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
   function show(c: CopySeen) {
     const before = copy;
     copy = c;
-    const v = copyView({ ic: () => "" }, c, { account: null, product: APPBRAND?.name ?? "The app" });
+    const v = copyView({ ic: () => "" }, c, { product: APPBRAND?.name ?? "The app" });
     if (!isCopying(before)) return redraw();
     if (isCopying(c)) {
       const places = document.querySelectorAll("[data-copy-people]");

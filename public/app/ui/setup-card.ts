@@ -78,7 +78,7 @@ function partRow(K: RowKit, state: Setup, { kind, step, ...o }: (typeof ORDER)[n
     return { ...row, tile: check(K), how: told(K, step === "crm" ? "Copied" : "Connected"), act: null };
   /* a CRM whose key works and that was never copied whole: how its first copy stands */
   if (kind === "crm" && state.copy) {
-    const v = copyView(K, state.copy, { account: null, product: APPBRAND.name });
+    const v = copyView(K, state.copy, { product: APPBRAND.name });
     const act = v.act && {
       says: COPY_ACTS[v.act],
       name: v.act === "reconnect" ? actOn(COPY_ACTS[v.act], kind) : `${COPY_ACTS[v.act]}: ${row.name}`,

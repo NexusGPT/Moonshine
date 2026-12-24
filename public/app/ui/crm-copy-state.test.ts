@@ -10,10 +10,10 @@ const K = {
   esc: (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
   ic: (n: string) => `[${n}]`
 };
-const GIVEN: { account: string | null; product: string } = { account: "Invented agency", product: "The app" };
+const GIVEN = { product: "The app" };
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
-const seen = (copy: CopyState | "unread" | null, given = GIVEN) => {
-  const v = copyView(K, copy, given);
+const seen = (copy: CopyState | "unread" | null) => {
+  const v = copyView(K, copy, GIVEN);
   return [v.icon.includes("o01cx-spin") ? "spinner" : v.icon, v.tone, v.words, v.act, v.main];
 };
 
@@ -21,7 +21,7 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
   assert.deepEqual(seen(copyIs("none")), ["[database]", "plain", "", "copy", true]);
   assert.deepEqual(seen(copyIs("copying", 1240)), ["spinner", "plain", "1,240 people", null, false]);
   assert.deepEqual(seen(copyIs("copying", 1)), ["spinner", "plain", "1 person", null, false]);
-  assert.deepEqual(seen(copyIs("whole", 1240)), ["[check]", "good", "Invented agency", "copy", false]);
+  assert.deepEqual(seen(copyIs("whole", 1240)), ["[check]", "good", "Copied", "copy", false]);
   assert.deepEqual(seen(copyIs("whole", 0)), seen(copyIs("whole", 1240)), "a CRM with nobody in it was copied whole");
   assert.deepEqual(seen(copyIs("partial", 900)), ["[circle-alert]", "warn", "Copied in part", "copy", true]);
   assert.deepEqual(seen(copyIs("stopped", 900)), ["[circle-alert]", "warn", "The copy stopped.", "copy", true]);
@@ -32,19 +32,17 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
 test("nothing known yet, or nobody read yet: no figure, no word and no button that would be wrong a moment later", () => {
   assert.deepEqual(seen(null), ["[database]", "plain", "", null, false]);
   assert.deepEqual(seen(copyIs("copying")), ["spinner", "plain", "", null, false]);
-  assert.deepEqual(seen(copyIs("whole"), { ...GIVEN, account: null }), ["[check]", "good", "", "copy", false]);
 });
 
-test("what an icon says to the eye is there in words, and an account is text, never HTML", () => {
-  const words = (copy: CopyState, account: string = "Invented agency") => {
-    const v = copyView(K, copy, { ...GIVEN, account });
+test("what an icon says to the eye is there in words", () => {
+  const words = (copy: CopyState) => {
+    const v = copyView(K, copy, GIVEN);
     return new JSDOM(copyWords(K, v)).window.document.body.textContent?.trim();
   };
   assert.equal(words(copyIs("none")), "Nothing copied yet");
   assert.equal(words(copyIs("copying", 2)), "Copying 2 people");
-  assert.equal(words(copyIs("whole", 2)), "Copied Invented agency");
+  assert.equal(words(copyIs("whole", 2)), "Copied");
   assert.equal(words(copyIs("partial", 2)), "Copied in part");
-  assert.equal(words(copyIs("whole", 2), "<b>x</b>"), "Copied <b>x</b>");
 });
 
 const tick = () => new Promise(r => setImmediate(r));

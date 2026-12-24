@@ -737,8 +737,7 @@ export function start() {
       below: canCopy(c) ? copyBlock(K, c) : ""
     });
     /* the row above keeps its own state while a copy runs, or stops: the key works */
-    const copyBlock = (K: App, c: Card) =>
-      copyLine(K, copyView(K, copyNow(c), { account: (N.me?.admin && c.account) || null, product: APPBRAND.name }));
+    const copyBlock = (K: App, c: Card) => copyLine(K, copyView(K, copyNow(c), { product: APPBRAND.name }));
     function events(cards: Card[]): { at: string; c: Card; t: string; d: string }[] {
       const out: { at: string; c: Card; t: string; d: string }[] = [];
       cards.forEach(c => {

@@ -47,8 +47,7 @@ function actOf(v: CopyView, admin: boolean, size: string) {
   const does = v.act === "reconnect" ? `data-nc-connect="crm" aria-label="Reconnect CRM"` : `data-list-copy="${v.act}"`;
   return `<button type="button" class="btn ${size}" ${does}>${COPY_ACTS[v.act]}</button>`;
 }
-const viewOf = (K: RowKit, copy: CopySeen) =>
-  copyView(K, copy, { account: null, product: APPBRAND?.name ?? "The app" });
+const viewOf = (K: RowKit, copy: CopySeen) => copyView(K, copy, { product: APPBRAND?.name ?? "The app" });
 
 /** What the list says of itself, and where: in the place of its rows, in a line above them, or nothing. */
 export function emptyList(K: RowKit, list: List, given: EmptyGiven): EmptySaid {
