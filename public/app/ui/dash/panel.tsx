@@ -4,13 +4,13 @@ import { Badge, type BadgeVariant } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Heading } from "@astryxdesign/core/Heading";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import type { App, Need, Needs, Person } from "../../../../src/screen-types.ts";
 import { Face, Faces, Html, Icon, Score } from "../../_kit/react/kit.tsx";
 import { O01X } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
-import { repliesByNeed } from "../replies-waiting.ts";
 import { DASH, type Panel } from "../screen-dash.ts";
 import { O01NEED } from "../screen-need.ts";
 import { APPWORDS } from "../words.ts";
@@ -38,47 +38,59 @@ const tone: { [t: string]: { variant?: BadgeVariant; className?: string } } = {
   info: { variant: "info" }
 };
 
-function People({ K, list }: { K: App; list: { p: Person; step: number }[] }) {
+/** people, the first ones until the rest is asked for: a step of a large team holds thousands */
+function People({ K, list, first }: { K: App; list: { p: Person; step: number }[]; first: number }) {
+  const [all, setAll] = useState(false);
   if (!list.length) return null;
   return (
-    <List density="compact" hasDividers className="o01ds-pp">
-      {list.map(({ p, step }) => {
-        const i = K.idx(p);
-        return (
-          <ListItem
-            key={p.id}
-            className="o01ds-pr"
-            startContent={<Html html={K.av(p, 30)} />}
-            label={p.short || p.name || ""}
-            description={p.current || ""}
-            endContent={
-              <span className="o01ds-pe">
-                {O01X.canContact(p) === false ? (
-                  <Badge variant="error" label="Do not contact" icon={<Icon name="ban" size={12} />} />
-                ) : null}
-                <Badge
-                  {...tone[DASH.STONE[step]]}
-                  label={DASH.STEPS[step]}
-                  icon={<Icon name={DASH.SIC[step]} size={12} />}
-                />
-                <Score of={p} />
-                <IconButton
-                  size="sm"
-                  variant="ghost"
-                  label={`Open the profile of ${p.short || p.name}`}
-                  icon={<Icon name="arrow-up-right" />}
-                  onClick={e => {
-                    e.stopPropagation();
-                    DASH.person(K, i);
-                  }}
-                />
-              </span>
-            }
-            onClick={() => K.openPeek(i)}
-          />
-        );
-      })}
-    </List>
+    <>
+      <List density="compact" hasDividers className="o01ds-pp">
+        {(all ? list : list.slice(0, first)).map(({ p, step }) => {
+          const i = K.idx(p);
+          return (
+            <ListItem
+              key={p.id}
+              className="o01ds-pr"
+              startContent={<Html html={K.av(p, 30)} />}
+              label={p.short || p.name || ""}
+              description={p.current || ""}
+              endContent={
+                <span className="o01ds-pe">
+                  {O01X.canContact(p) === false ? (
+                    <Badge variant="error" label="Do not contact" icon={<Icon name="ban" size={12} />} />
+                  ) : null}
+                  <Badge
+                    {...tone[DASH.STONE[step]]}
+                    label={DASH.STEPS[step]}
+                    icon={<Icon name={DASH.SIC[step]} size={12} />}
+                  />
+                  <Score of={p} />
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    label={`Open the profile of ${p.short || p.name}`}
+                    icon={<Icon name="arrow-up-right" />}
+                    onClick={e => {
+                      e.stopPropagation();
+                      DASH.person(K, i);
+                    }}
+                  />
+                </span>
+              }
+              onClick={() => K.openPeek(i)}
+            />
+          );
+        })}
+      </List>
+      {list.length > first ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          label={all ? "Show fewer" : `Show ${list.length - first} more`}
+          onClick={() => setAll(!all)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -118,10 +130,10 @@ const Note = ({ icon, children }: { icon: string; children: ReactNode }) => (
   </div>
 );
 const Label = ({ text, n }: { text: string; n: number }) => (
-  <h4 className="o01lab">
+  <Heading level={3} className="o01lab">
     {text}
     <span className="cntb">{n}</span>
-  </h4>
+  </Heading>
 );
 /** a few figures side by side; the first one is the panel's number */
 const Stats = ({ of }: { of: [number, string][] }) => (
@@ -162,9 +174,9 @@ function stepPanel(K: App, X: Needs, k: string, i: number): Shown {
           <NeedCard key={n.i} K={K} n={n} v={v} unit={v === 1 ? "person" : "people"}>
             <People
               K={K}
-              list={DASH.peopleOf(n, p)
-                .map(q => ({ p: q, step: DASH.stepOf(n, q) }))
-                .filter(x => (at ? x.step === i : x.step >= i))
+              first={5}
+              list={DASH.counted(n, p)
+                .people.filter(x => (at ? x.step === i : x.step >= i))
                 .sort((a, b) => (b.p.score || 0) - (a.p.score || 0))}
             />
           </NeedCard>
@@ -240,7 +252,7 @@ function clientPanel(K: App, X: Needs, i: number): Shown {
             [c[0], "sourced"],
             [c[1], "selected"],
             [c[3], "replied"],
-            [c[5], "sent"]
+            [c[5], "submitted"]
           ]}
         />
         <Label text="Needs" n={needs.length} />
@@ -265,7 +277,7 @@ function Closes({ n }: { n: Need }) {
 }
 
 function repliesPanel(K: App, X: Needs): Shown {
-  const by = repliesByNeed(K),
+  const by = DASH.replies(),
     ns = X.needs.filter(n => by[n.i]),
     count = DASH.waiting(K, X),
     rest = count - ns.reduce((a, n) => a + by[n.i], 0);
@@ -303,7 +315,7 @@ function memberPanel(K: App, X: Needs, i: number): Shown {
         <Stats
           of={[
             [c[1], "selected"],
-            [DASH.waits(K, X)[i], "replies waiting"],
+            [DASH.waits(X)[i], "replies waiting"],
             [c[4], "at interview"]
           ]}
         />
@@ -327,9 +339,7 @@ function needPanel(K: App, X: Needs, i: number): Shown {
     p = DASH.per(),
     c = DASH.cnt(n, p),
     ran = O01NEED.lastRun(n),
-    ppl = DASH.peopleOf(n, p)
-      .map(q => ({ p: q, step: DASH.stepOf(n, q) }))
-      .sort((a, b) => b.step - a.step);
+    ppl = DASH.counted(n, p).people.toSorted((a, b) => b.step - a.step);
   return {
     mark: mark("briefcase"),
     title: n.need,
@@ -357,7 +367,7 @@ function needPanel(K: App, X: Needs, i: number): Shown {
           <>
             <Label text="People" n={ppl.length} />
             <Card padding={0} className="o01ds-nb">
-              <People K={K} list={ppl} />
+              <People K={K} first={20} list={ppl} />
             </Card>
           </>
         ) : c[0] ? null : (
@@ -408,7 +418,8 @@ export function SidePanel({ K, X, of }: { K: App; X: Needs; of: Panel }) {
           onClick={() => DASH.close(K)}
         />
       </header>
-      <div className="o01pb o01ds-pbd" ref={body} onScroll={look}>
+      {/* another figure starts at the top, with its first people */}
+      <div key={`${of.k} ${of.a}`} className="o01pb o01ds-pbd" ref={body} onScroll={look}>
         {s.body}
       </div>
       <footer>

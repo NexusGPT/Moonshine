@@ -96,19 +96,6 @@ export const theme = defineTheme({
         boxShadow: "var(--sh-xs)"
       }
     },
-    "kbd-key": {
-      base: {
-        minWidth: "18px",
-        height: "18px",
-        backgroundColor: "#fafbfc",
-        borderWidth: "1px",
-        borderStyle: "solid",
-        borderColor: "var(--line)",
-        borderRadius: "5px",
-        color: "var(--sub)",
-        fontSize: "10.5px"
-      }
-    },
     "segmented-control": { base: { backgroundColor: "var(--inset)" } }
   },
   /* a finger needs a taller control: the app's own phone layout starts at the same width */

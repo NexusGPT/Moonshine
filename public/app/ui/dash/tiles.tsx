@@ -89,7 +89,7 @@ export function Clients({ K, X }: Of) {
             <th>Client</th>
             <th className="c-bar">At each step</th>
             <th className="r c-n" data-tip="People sent to the client">
-              Sent
+              {DASH.SHORT[5]}
             </th>
           </tr>
         </thead>

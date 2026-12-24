@@ -10,6 +10,8 @@ type Doc = { by: { [user: string]: Mine } };
 /** a member as the Dashboard counts them: a lead has every need of the team, as on the Team screen */
 type Dasher = Member & { lead?: boolean };
 type Added = Extract<NonNullable<Need["added"]>[number], object>;
+/** the people of a need, each with the step they are at, and how many reached each step */
+type Counted = { people: { p: Person; step: number }[]; c: number[] };
 /** the counts the other screens read */
 type Fig = {
   version: number;
@@ -96,20 +98,43 @@ function model() {
 
   /* The people of a need and their steps come from the need page's one function (O01NEEDPPL, screen-need.ts), so the Dashboard, Home and Team
    say what the need's People tab lists */
-  const stepOf = (n: Need, p: Person) => O01NEEDPPL.step(n, p);
   const isAdded = (a: NonNullable<Need["added"]>[number]): a is Added => !!a && typeof a === "object";
-  const addedThisWeek = (n: Need, p: Person) =>
-    (n.added || []).filter(isAdded).some(a => {
-      const v = a.who || a.id,
-        d = daysLeft(a.at);
-      return v != null && (v === p.id || v === O01NEEDPPL.who(p)) && d != null && d > -7;
-    });
-  const peopleOf = (n: Need, per: string): Person[] =>
-    O01NEEDPPL.of(n).people.filter(p => per !== "week" || addedThisWeek(n, p));
-  const stepsOf = (n: Need, ppl: Person[]) => STEPS.map((_, i) => ppl.filter(p => stepOf(n, p) >= i).length);
-  /* a sample need holds its figures only, with no people */
-  const cnt = (n: Need, per: string) =>
-    per !== "week" && O01NEEDPPL.of(n).saved ? KEYS.map(k => Number(n[k]) || 0) : stepsOf(n, peopleOf(n, per));
+  /** who was added to a need in the last seven days */
+  const addedThisWeek = (n: Need) =>
+    new Set(
+      (n.added || []).filter(isAdded).flatMap(a => {
+        const d = daysLeft(a.at),
+          who = a.who || a.id;
+        return who && d != null && d > -7 ? [who] : [];
+      })
+    );
+  /** how many people reached each step */
+  const reach = (people: Counted["people"]) => STEPS.map((_, i) => people.filter(x => x.step >= i).length);
+  const countNeed = (n: Need, per: string): Counted => {
+    const { people, saved } = O01NEEDPPL.of(n),
+      week = per === "week" ? addedThisWeek(n) : null,
+      at = people
+        .filter(p => !week || week.has(p.id) || week.has(O01NEEDPPL.who(p) || ""))
+        .map(p => ({ p, step: O01NEEDPPL.step(n, p) }));
+    /* a sample need holds its figures only, with no people */
+    return {
+      people: at,
+      c: saved && !week ? KEYS.map(k => Number(n[k]) || 0) : reach(at)
+    };
+  };
+  /* what one draw has read already: every section and the panel ask for the same needs. read() starts it afresh */
+  let kept = new Map<Need, { [per: string]: Counted }>(),
+    replies: { [need: number]: number } = {};
+  const counted = (n: Need, per: string) => {
+    const of = kept.get(n) ?? {};
+    of[per] ??= countNeed(n, per);
+    kept.set(n, of);
+    return of[per];
+  };
+  const cnt = (n: Need, per: string) => counted(n, per).c;
+  /** each step's count over some needs */
+  const add = (of: number[][]) => STEPS.map((_, i) => of.reduce((a, c) => a + c[i], 0));
+  const sumOf = (needs: Need[], p: string) => add(needs.map(n => cnt(n, p)));
 
   /* ---- state of the screen ---- */
   const D: {
@@ -153,12 +178,8 @@ function model() {
   /** the clients that have an open need, in the order of the needs */
   const clients = (X: Needs) => [...new Set(X.needs.map(n => n.client))];
   /* the replies that wait on the needs a member owns */
-  const waits = (K: App, X: Needs) => {
-    const by = repliesByNeed(K);
-    return TM.map(b => owned(X, b).reduce((a, n) => a + (by[n.i] || 0), 0));
-  };
-  /** each step's count over some needs */
-  const sumOf = (needs: Need[], p: string) => STEPS.map((_, i) => needs.reduce((a, n) => a + cnt(n, p)[i], 0));
+  const waitsOf = (needs: Need[]) => needs.reduce((a, n) => a + (replies[n.i] || 0), 0);
+  const waits = (X: Needs) => TM.map(b => waitsOf(owned(X, b)));
   const ini = (n: string) =>
     String(n || "")
       .split(/\s+/)
@@ -178,17 +199,13 @@ function model() {
   };
   O01FIG = {
     version: 1,
-    needCounts: (_K: App, n: Need) => cnt(n, "all"),
-    replied: (_K: App, needs: Need[]) => (needs || []).reduce((a, n) => a + cnt(n, "all")[3], 0),
-    memberCounts: (_K: App, b: Member) => sumOf(owned(O01X, b), "all"),
-    interviews: (_K: App, needs?: Need[]) => (needs || O01X.needs).reduce((a, n) => a + cnt(n, "all")[4], 0)
+    needCounts: (_K: App, n: Need) => countNeed(n, "all").c,
+    replied: (_K: App, needs: Need[]) => (needs || []).reduce((a, n) => a + countNeed(n, "all").c[3], 0),
+    memberCounts: (_K: App, b: Member) => add(owned(O01X, b).map(n => countNeed(n, "all").c)),
+    interviews: (_K: App, needs?: Need[]) => (needs || O01X.needs).reduce((a, n) => a + countNeed(n, "all").c[4], 0)
   };
   /** the people who wait for an answer, in the needs counted now */
-  const waiting = (K: App, X: Needs) => {
-    if (!D.client && !D.member) return O01INBOX.waiting(K);
-    const by = repliesByNeed(K);
-    return X.needs.reduce((a, n) => a + (by[n.i] || 0), 0);
-  };
+  const waiting = (K: App, X: Needs) => (D.client || D.member ? waitsOf(X.needs) : O01INBOX.waiting(K));
 
   /* the colours of the drawings: they are in dash.css, taken from the painting */
   const PAL = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)"],
@@ -196,14 +213,7 @@ function model() {
   const byClient = (X: Needs) => clients(X).map(name => ({ name, needs: X.needs.filter(n => n.client === name) }));
   /** the people who came from the CRM, at each step */
   const crmOf = (needs: Need[], p: string) =>
-    needs
-      .map(n =>
-        stepsOf(
-          n,
-          peopleOf(n, p).filter(q => q.src === "crm")
-        )
-      )
-      .reduce((a, c) => a.map((v, i) => v + c[i]), [0, 0, 0, 0, 0, 0]);
+    reach(needs.flatMap(n => counted(n, p).people.filter(x => x.p.src === "crm")));
   /** how many people stand at each step now, from how many reached it */
   const now = (c: number[]) => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
   const closingSoon = (needs: Need[]) =>
@@ -227,6 +237,8 @@ function model() {
   function read(K: App, st: string): Needs | null {
     const X0 = data(K);
     TM = readTeam(K);
+    kept = new Map();
+    replies = repliesByNeed(K);
     if (X0.real && !X0.count(X0.needs)) return null;
     if (st !== D.last) setState(st);
     /* a member who left the team filters nothing */
@@ -324,8 +336,8 @@ function model() {
     per,
     cnt,
     sumOf,
-    stepOf,
-    peopleOf,
+    counted,
+    replies: () => replies,
     owned,
     clients,
     byClient,

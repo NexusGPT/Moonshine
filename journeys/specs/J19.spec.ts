@@ -24,6 +24,12 @@ const LOC = {
     screen: "o01-dash",
     pre: ['.o01ds-step[data-s-a="1"]']
   },
+  panelClose: {
+    sel: "aside.o01ds-pn [data-s-close]",
+    src: "public/app/ui/dash/panel.tsx",
+    screen: "o01-dash",
+    pre: ['.o01ds-step[data-s-a="1"]']
+  },
   panelNeedValues: {
     sel: "aside.o01ds-pn .o01ds-nv b",
     src: "public/app/ui/dash/panel.tsx",
@@ -246,6 +252,10 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     await expect(at(page, "needRows"), `${MSG} (only N1 and N2)`).toHaveCount(2);
     await go(at(page, "everyone"));
     await expect(at(page, "needRows"), `${MSG} (every need again)`).toHaveCount(3);
+    // the last row is far down the page: its panel opens beside it, not up at the page's top
+    await go(at(page, "needRows").last());
+    await expect(at(page, "panelClose"), `${MSG} (the panel is in view)`).toBeInViewport();
+    await page.keyboard.press("Escape");
   });
 
   await step("J19#5", async () => {

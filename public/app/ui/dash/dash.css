@@ -27,6 +27,8 @@
   --s3: color-mix(in srgb, var(--c0) 80%, #fff);
   --s4: var(--c1);
   --s5: #17131a;
+  /* as tall as what it holds, so the panel can stay in view all the way down */
+  flex: none;
   min-height: 100%;
 }
 .o01ds.open {
@@ -507,6 +509,9 @@
   }
   :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4) {
     display: none;
+  }
+  .o01ds-step {
+    padding-left: 8px;
   }
   :where(.o01ds-step) small {
     font-size: 11px;

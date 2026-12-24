@@ -51,10 +51,14 @@ function Filters({ K }: { K: App }) {
 /** an agency that gives the app its own name gets its own colour, not Moonshine's painting */
 const sky = () => (APPBRAND.name === "Moonshine" ? "o01ds-sky" : "o01ds-sky own");
 
+/* asked for with the code of the screen, not once the page is drawn: the painting and its typeface are there from the start */
+if (APPBRAND.name === "Moonshine") new Image().src = new URL("./moonrise.webp", import.meta.url).href;
+document.fonts.load('500 22px "EB Garamond"');
+
 /** The painting: the team, who waits for it, and what the page counts. */
 function Moonrise({ K, X }: { K: App; X: Needs }) {
   const wait = DASH.waiting(K, X),
-    waits = DASH.waits(K, X),
+    waits = DASH.waits(X),
     team = O01ME?.team || K.T.name;
   return (
     <header className={sky()}>
@@ -129,7 +133,7 @@ function TheNeeds({ K, X }: { K: App; X: Needs }) {
 }
 
 function TheTeam({ K, X }: { K: App; X: Needs }) {
-  const waits = DASH.waits(K, X);
+  const waits = DASH.waits(X);
   return (
     <section>
       <Head title="Team" />
@@ -141,7 +145,10 @@ function TheTeam({ K, X }: { K: App; X: Needs }) {
               Needs
             </th>
             <th className="r c-n">{APPWORDS.short(1)}</th>
-            <th className="r c-n" data-tip="Replies that wait for the member's answer">
+            <th
+              className="r c-n"
+              data-tip="Replies that wait in the member's needs; a need with two owners counts for both"
+            >
               Waiting
             </th>
             <th className="r c-w" data-tip="People who reached an interview in the member's needs">
