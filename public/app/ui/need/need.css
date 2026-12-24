@@ -279,6 +279,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  overflow: hidden;
+  text-indent: 100%; /* a dot to the eye, a word to a screen reader */
   background: var(--c0);
 }
 .nd-db {
@@ -406,6 +408,15 @@
 }
 :where(.nd-reads) b {
   font-weight: 500;
+}
+/* while a reason is asked for, the whole line takes the click */
+:where(.nd-reads) > li {
+  position: relative;
+}
+:where(.nd-reads) button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 :where(.nd-reads) button {
   height: auto;

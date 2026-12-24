@@ -70,6 +70,7 @@ export function StatusMenu(props: {
 }) {
   const { K, menu, bulk } = props,
     { T } = P,
+    open = T.state.menu === menu,
     to = async (v: string) => {
       const said = await T.edit(props.ids(), v, !!bulk, true);
       if (said) K.toast(said);
@@ -77,8 +78,8 @@ export function StatusMenu(props: {
   return (
     <DropdownMenu
       alignment="start"
-      isMenuOpen={T.state.menu === menu}
-      onOpenChange={open => (open || T.state.menu === menu) && T.menu(open ? menu : null)}
+      isMenuOpen={open}
+      onOpenChange={on => (on || open) && T.menu(on ? menu : null)}
       button={{
         size: "sm",
         variant: bulk ? "secondary" : "ghost",
@@ -88,7 +89,8 @@ export function StatusMenu(props: {
         "data-t-menu": menu,
         "data-v": props.now
       }}
-      items={[...P.STEPS, "Skipped"].map((v, i) => ({
+      /* a line of the table draws its choices only while they show */
+      items={(open ? [...P.STEPS, "Skipped"] : []).map((v, i) => ({
         label: (
           <span data-t-bedit={bulk ? "status" : undefined} data-t-cedit={bulk ? undefined : "status"} data-v={v}>
             {v}
@@ -190,7 +192,7 @@ function Sequence({ K, p }: { K: App; p: Person }) {
         children: "Add to a sequence",
         "data-s-seqm": String(i)
       }}
-      items={P.SEQS.map((s, j) => ({
+      items={(T.state.menu === menu ? P.SEQS : []).map((s, j) => ({
         label: <span data-s-seqpick={j}>{s}</span>,
         icon: <Icon name="workflow" />,
         onClick: () => {
@@ -220,7 +222,7 @@ function Crm({ K, p }: { K: App; p: Person }) {
             : "";
   if (said)
     return (
-      <span className="nd-ic">
+      <span className="nd-ic" data-s-incrm="">
         <Icon name="database" />
         {said}
       </span>
@@ -316,7 +318,7 @@ function cell(K: App, c: Col<Person>, p: Person): ReactNode {
 
 const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
   <span className="nd-who">
-    <small className="num" data-tip="Rank by score">
+    <small className="num" data-tip="Rank by score" data-s-rank="">
       {P.skipped(p) ? "" : rank}
     </small>
     <Html html={K.av(p, 30)} />
@@ -326,7 +328,9 @@ const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
           {p.short}
         </button>
         {P.isNew(p) ? (
-          <i className="nd-new" role="img" aria-label="New since the last run" data-tip="New since the last run" />
+          <span className="nd-new" data-tip="New since the last run">
+            {" New "}
+          </span>
         ) : null}
       </span>
       <small>

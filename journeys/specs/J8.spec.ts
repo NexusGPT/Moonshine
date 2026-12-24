@@ -14,19 +14,19 @@ const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nl-card", NEEDS, "drive-need.mjs:36"],
   colsButton: ['[data-t-menu="cols"]', V, "screen-table.ts:224"],
-  colsCount: ['[data-t-menu="cols"] em.num', V, "screen-table.ts:224"],
-  colsMenu: [".o01cm.o01nt-cm", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
+  colsCount: ["[data-t-ncols]", V, "screen-table.ts:224"],
+  colsMenu: [".ms-tcols", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
   colsGroup: ["[data-t-cg]", V, "screen-table.ts:182", "after: Columns is clicked", '[data-t-menu="cols"]'],
   colSkills: ['[data-t-col="skills"]', V, "drive-need.mjs:50", "after: Columns is clicked", '[data-t-menu="cols"]'],
   gripCompany: ['[data-t-grip="company"]', V, "drive-need.mjs:53", "after: Columns is clicked", '[data-t-menu="cols"]'],
   ciTitle: ['[data-t-ci="title"]', V, "drive-need.mjs:53", "after: Columns is clicked", '[data-t-menu="cols"]'],
-  head: [".o01tb.ppl .o01tr.th:not(.grp) .bc", V, "drive-need.mjs:23"],
-  scroller: [".o01bw", V, "drive-need.mjs:47"],
-  row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
+  head: ['[data-tp="people"] thead th', V, "drive-need.mjs:23"],
+  scroller: ["[data-t-scroll]", V, "drive-need.mjs:47"],
+  row: ['[data-tp="people"] [data-t-row]', V, "drive-need.mjs:20"],
   sortScore: ['[data-t-sort="score"]', V, "drive-need.mjs:80"],
   sortExp: ['[data-t-sort="exp"]', V, "screen-need.ts:681"],
   sortMark: [
-    ".o01sh sup",
+    "thead [data-t-sort] + span",
     V,
     "drive-need.mjs:94",
     "after: two sorts are set (a click and a shift-click: the probe does not press shift)"
@@ -34,7 +34,7 @@ const L = {
   groupMenu: ['[data-t-menu="group"]', V, "drive-need.mjs:90"],
   groupStatus: ['[data-t-grp="status"]', V, "drive-need.mjs:90", "after: Group is clicked", '[data-t-menu="group"]'],
   groupHead: [
-    ".o01nt-gh",
+    "[data-t-gh]",
     V,
     "drive-need.mjs:90",
     "after: grouped by status",
@@ -44,11 +44,11 @@ const L = {
   filterAdd: ["[data-t-fadd]", V, "drive-need.mjs:100", "after: Filter is clicked", '[data-t-menu="filter"]'],
   search: ["[data-t-q]", V, "drive-need.mjs:75"],
   sugAll: ["[data-t-sugq]", V, "screen-table.ts:205", "after: a word is typed in the find box", "[data-t-q]"],
-  empty: [".o01nt-empty", V, "screen-table.ts:256", "after: a search no one matches"],
+  empty: ["[data-t-none]", V, "screen-table.ts:256", "after: a search no one matches"],
   reset: ["[data-t-reset]", V, "screen-table.ts:255", "after: a search no one matches"],
   viewAll: ['[data-t-view="all"]', V, "drive-need.mjs:111"],
   viewBest: ['[data-t-view="best"]', V, "drive-need.mjs:111"],
-  viewTabs: [".o01nt-vt button", V, "drive-need.mjs:112"],
+  viewTabs: ["[data-t-view]", V, "drive-need.mjs:112"],
   saveButton: [
     '[data-t-menu="save"]',
     V,
@@ -56,21 +56,33 @@ const L = {
     "after: the table is changed (a view becomes dirty)",
     ['[data-t-menu="group"]', '[data-t-grp="status"]']
   ],
-  tick: ["[data-t-tick]", V, "drive-need.mjs:76"],
-  bulkBar: [".o01nt-bar.sel", V, "drive-need.mjs:76", "after: a row is ticked", "[data-t-tick] >> nth=0"],
-  bulkCount: [".o01nt-n b", V, "drive-need.mjs:76", "after: a row is ticked", "[data-t-tick] >> nth=0"],
-  setStatus: ['[data-t-menu="edit"]', V, "drive-need.mjs:121", "after: a row is ticked", "[data-t-tick] >> nth=0"],
-  exportMenu: ['[data-t-menu="export"]', V, "drive-need.mjs:115"],
-  csvTicked: [
-    '.o01nt-pop [data-t-csv="ticked"]',
+  tick: ['[data-tp="people"] [data-t-row] input[type="checkbox"]', V, "drive-need.mjs:76"],
+  bulkBar: [
+    "[data-t-bulk]",
     V,
-    "screen-table.ts:130",
-    "after: Export is clicked",
-    '[data-t-menu="export"]'
+    "drive-need.mjs:76",
+    "after: a row is ticked",
+    '[data-tp="people"] [data-t-row] input[type="checkbox"] >> nth=0'
   ],
+  bulkCount: [
+    "[data-t-nticked]",
+    V,
+    "drive-need.mjs:76",
+    "after: a row is ticked",
+    '[data-tp="people"] [data-t-row] input[type="checkbox"] >> nth=0'
+  ],
+  setStatus: [
+    '[data-t-menu="edit"]',
+    V,
+    "drive-need.mjs:121",
+    "after: a row is ticked",
+    '[data-tp="people"] [data-t-row] input[type="checkbox"] >> nth=0'
+  ],
+  exportMenu: ['[data-t-menu="export"]', V, "drive-need.mjs:115"],
+  csvTicked: ['[data-t-csv="ticked"]', V, "screen-table.ts:130", "after: Export is clicked", '[data-t-menu="export"]'],
   csvView: ['[data-t-csv="view"]', V, "drive-need.mjs:115", "after: Export is clicked", '[data-t-menu="export"]'],
   pdfButton: ["[data-t-pdf]", V, "screen-table.ts:466", "after: Export is clicked", '[data-t-menu="export"]'],
-  funnelNum: [".o01fc .num", V, "drive-need.mjs:107"]
+  funnelNum: ["[data-s-step] .num", V, "drive-need.mjs:107"]
 };
 /* L:end */
 const sel = k => L[k][0];
@@ -175,9 +187,14 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
   };
   const head = name =>
     page
-      .locator(sel("head"))
-      .filter({ hasText: new RegExp(`^\\s*${name}`, "i") })
+      .locator('[data-tp="people"]')
+      .getByRole("columnheader", { name: new RegExp(`^${name}`, "i") })
       .first();
+  // a line of the filter builder: the column ("fc") or the value ("fv") is a list that opens on a click
+  const pick = async (part: string, line: number, option: string, m: string) => {
+    await hit(page.locator(`[data-t-${part}="${line}"]`), m, "click");
+    await hit(page.getByRole("option", { name: option, exact: true }), m, "click");
+  };
   let said = ""; // the message of the step now running: x() waits for the header inside an expect with it
   const x = async loc => {
     await expect(loc, said).toBeVisible();
@@ -190,7 +207,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
       [1, selected],
       [2, contacted]
     ])
-      if (n != null) await expect(page.locator(`.o01fc[data-s-step="${i}"] .num`).first(), m).toHaveText(String(n));
+      if (n != null) await expect(page.locator(`[data-s-step="${i}"] .num`).first(), m).toHaveText(String(n));
   };
   let csv: string[] | null = null;
 
@@ -317,8 +334,9 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator("[data-t-fadd]"), m, "click");
     // no filter is set before this step, so the added filter is the first line of the builder (data-t-fc="0")
     await expect(page.locator('[data-t-fc="0"]'), m).toBeVisible();
-    await page.selectOption('[data-t-fc="0"]', { label: "Python in production" });
-    await page.selectOption('[data-t-fv="0"]', { label: "Yes" });
+    await pick("fc", 0, "Python in production", m);
+    await pick("fv", 0, "Yes", m);
+    await page.keyboard.press("Escape"); // the list of values
     await page.keyboard.press("Escape");
     await expect(rows(), m).toHaveCount(6);
     for (let i = 0; i < 6; i++) await expect(rows().filter({ hasText: people[i].name }), m).toHaveCount(1);
@@ -369,13 +387,14 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     // the view the name says: "Best matches" with the filter Python in production is Yes; the change makes "Save view" appear (screen-table.ts dirty)
     await hit(page.locator(sel("filterMenu")), m, "click");
     await hit(page.locator("[data-t-fadd]"), m, "click");
-    const fi = String((await page.locator("[data-t-fc]").count()) - 1);
-    await page.selectOption(`[data-t-fc="${fi}"]`, { label: "Python in production" });
-    await page.selectOption(`[data-t-fv="${fi}"]`, { label: "Yes" });
+    const fi = (await page.locator("[data-t-fc]").count()) - 1;
+    await pick("fc", fi, "Python in production", m);
+    await pick("fv", fi, "Yes", m);
+    await page.keyboard.press("Escape"); // the list of values
     await page.keyboard.press("Escape");
     await expect(rows(), m + " (the four best hold the must-have)").toHaveCount(4);
     await hit(page.locator(sel("saveButton")), m, "click");
-    await expect(page.locator(".o01nt-svp"), m).toContainText(/team sees it/); // the plan says "Your team sees it"; the screen says "Your member team sees it"
+    await expect(page.getByRole("dialog", { name: "Save view" }), m).toContainText(/team sees it/); // the plan says "Your team sees it"; the screen says "Your member team sees it"
     await hit(page.locator("[data-t-vname]"), m, "fill", "Python yes, top four");
     await hit(page.locator("[data-t-vsave]"), m, "click");
     await expect(tab, m).toHaveCount(1);
@@ -393,8 +412,8 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const m = "J8: expected: the list of steps opens";
     await expect(page.locator(sel("bulkBar")), m + " (no bulk bar before the ticks)").toHaveCount(0);
     for (let i = 0; i < 3; i++)
-      await hit(rows().filter({ hasText: people[i].name }).locator("[data-t-tick]"), m, "check");
-    await expect(page.locator(sel("bulkCount")), m).toHaveText("3");
+      await hit(rows().filter({ hasText: people[i].name }).locator('input[type="checkbox"]'), m, "check");
+    await expect(page.locator(sel("bulkCount")), m).toHaveText("3 ticked");
     await expect(page.locator(sel("bulkBar")), m).toContainText("ticked");
     // the signed "Add to CRM" is the button the screen words "Add to the CRM"
     for (const b of [
@@ -413,12 +432,12 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     // the list of steps is the menu under "Set status"; the bar's own "Mark as selected" is a status button too
     for (const s of STAGES.slice(0, 3))
       await expect(
-        page.locator(`.o01nt-pop [data-t-bedit="status"][data-v="${s}"]`),
+        page.locator(`[role="menu"] [data-t-bedit="status"][data-v="${s}"]`),
         m + " (step " + s + ")"
       ).toHaveCount(1);
     // the menu holds the six steps of the settings, in order, then "Skipped" (a skip asks its reason, screen-need.ts edit)
     expect(
-      await page.locator('.o01nt-pop [data-t-bedit="status"]').evaluateAll(b => b.map(e => e.dataset.v)),
+      await page.locator('[role="menu"] [data-t-bedit="status"]').evaluateAll(b => b.map(e => e.dataset.v)),
       m + " (the six steps of the settings)"
     ).toEqual([...STAGES, "Skipped"]);
   });
@@ -427,7 +446,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     const m = "J8: expected: the funnel counts follow";
     // each step counts the people who reached it (as J7#8 and the Needs list card): Selected 5 (2 at Selected, 3 further), Contacted 3
     await counts(m + " (" + STAGES[1] + " 5 before)", null, 3, 5);
-    await hit(page.locator(`.o01nt-pop [data-t-bedit="status"][data-v="${STAGES[1]}"]`), m, "click");
+    await hit(page.locator(`[role="menu"] [data-t-bedit="status"][data-v="${STAGES[1]}"]`), m, "click");
     // a move to Selected asks a reason per person first (signed J22.1, reason.ts): one reason for all, then Enter saves
     await hit(
       page.locator("[data-rs-pop] [data-rs-all] input"),
@@ -454,7 +473,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
   await step("J8#12", async () => {
     const m = "J8: expected: a CSV file of the ticked people";
     for (let i = 0; i < 3; i++)
-      await hit(rows().filter({ hasText: people[i].name }).locator("[data-t-tick]"), m, "check");
+      await hit(rows().filter({ hasText: people[i].name }).locator('input[type="checkbox"]'), m, "check");
     await hit(page.locator(sel("exportMenu")), m, "click");
     await expect(page.locator(sel("csvView")), m).toContainText("this view");
     await expect(page.locator(sel("csvTicked")), m).toContainText("the ticked people");

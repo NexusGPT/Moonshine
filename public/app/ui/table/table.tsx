@@ -146,8 +146,11 @@ function Lines<R>({ T, now, draw, open, roll, lineClass }: Props<R> & { now: Ret
       isMultiSortEnabled: true,
       /* the header says which column was pressed; which way it sorts first is the model's to say */
       onSortChange: next => {
-        const hit = next.find(a => !sort.some(b => b.sortKey === a.sortKey && b.direction === a.direction)) ?? next[0];
-        if (hit) T.sortBy(hit.sortKey, next.length > 1);
+        const turned = next.find(a => !sort.some(b => b.sortKey === a.sortKey && b.direction === a.direction)),
+          /* the third press of a header would clear its sort: here it turns the order round again */
+          cleared = sort.find(a => !next.some(b => b.sortKey === a.sortKey));
+        if (turned) T.sortBy(turned.sortKey, next.length > 1);
+        else if (cleared) T.sortBy(cleared.sortKey, next.length > 0);
       }
     }),
     selection = useTableSelection<Line<R>>({

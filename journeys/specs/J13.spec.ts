@@ -48,8 +48,8 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
   peopleButton: ["css", '[data-go="o01-need"]', 'screen-criteria.ts:789|data-go="o01-need"', "criteria-list", true],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
-  needRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.ts:357|data-t-row", "need-people", true],
-  ringScore: ["css", ".o01tb.ppl [data-t-row] .ring b", "screen-need.ts:14|ring", "need-people", true],
+  needRow: ["css", '[data-tp="people"] [data-t-row]', "screen-need.ts:357|data-t-row", "need-people", true],
+  ringScore: ["css", '[data-tp="people"] [data-t-row] .ring b', "screen-need.ts:14|ring", "need-people", true],
   sampleLine: ["text", "Sample answer", "ai-badge.ts:11|Sample answer", "criteria-round", true]
 };
 /*LOC-END*/

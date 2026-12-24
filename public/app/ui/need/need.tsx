@@ -12,7 +12,8 @@ import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
 import { Brief } from "./brief.tsx";
-import { requestOf, startOf } from "./facts.ts";
+import { KeepDocument } from "./document.tsx";
+import { factOf, requestOf, startOf } from "./facts.ts";
 import { Notes } from "./notes.tsx";
 import { ClientLink, many, noClient, type PartOf } from "./parts.tsx";
 import { People } from "./people.tsx";
@@ -31,7 +32,7 @@ function About({ n }: { n: Need }) {
           ? `filled on ${P.dayTxt(String(n.filledAt).slice(0, 10))}`
           : ""
         : n.closes
-          ? `closes ${n.closes}`
+          ? `closes ${factOf(n, "closes").said}`
           : ""
     ].filter(Boolean);
   return (
@@ -200,21 +201,30 @@ const NeedPage: ScreenView = ({ K, state }) => {
           <Faces who={(n.own || []).map(b => P.asMe(b))} />
           <Actions n={n} />
         </Head>
+        <KeepDocument {...part} />
         <div className="ms-page">
           <Funnel n={n} />
           <div>
-            <TabList value={tab} onChange={P.pickTab} hasDivider aria-label="Parts of the need">
+            <TabList
+              role="tablist"
+              edge="outsetStart"
+              value={tab}
+              onChange={P.pickTab}
+              hasDivider
+              aria-label="Parts of the need"
+            >
               {P.TABS.map(t => (
                 <Tab
                   key={t.id}
                   value={t.id}
                   label={t.id === "brief" ? t.l : `${t.l} ${many(count[t.id])}`}
                   icon={<Icon name={t.ic} />}
+                  panelId="nd-part"
                   data-s-tab={t.id}
                 />
               ))}
             </TabList>
-            <div className="nd-part" data-tp={tab} key={tab}>
+            <div className="nd-part" id="nd-part" role="tabpanel" data-tp={tab} key={tab}>
               {tab === "brief" ? (
                 <Brief {...part} />
               ) : tab === "people" ? (

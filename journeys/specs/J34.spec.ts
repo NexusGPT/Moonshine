@@ -232,24 +232,24 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     page.on("request", r => {
       if (r.method() !== "GET" && /crm/i.test(r.url())) sent.push(`${r.method()} ${r.url()}`);
     });
-    const place = page.locator('[data-tp="brief"] [data-s-client] .o01nt-pr:has(> .k:text-is("Place"))');
+    const place = page.locator('[data-tp="brief"] [data-s-client] [data-s-cl="place"] + dd');
     const openCard = async () => {
       await openNeeds(page, "open");
       await menuDo(page, ZETA, "Open the need");
       await page.locator('#view [role="tab"][data-s-tab="brief"]').click();
     };
     await openCard();
-    await expect(place.locator(".v"), msg).toContainText("Invented Town");
-    await place.locator(".v").click();
+    await expect(place.locator("[data-s-ced]"), msg).toContainText("Invented Town");
+    await place.locator("[data-s-ced]").click();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("Invented Harbour");
     await page.keyboard.press("Enter");
-    await expect(place.locator(".v"), msg).toContainText("Invented Harbour");
-    await expect(place.locator(".o01nc-edm"), msg).toHaveText("edited");
+    await expect(place.locator("[data-s-ced]"), msg).toContainText("Invented Harbour");
+    await expect(place.getByText("edited", { exact: true }), msg).toBeVisible();
     await page.evaluate(() => window.moonshine.AppStore.flush());
     await openCard();
-    await expect(place.locator(".v"), msg).toContainText("Invented Harbour");
-    await expect(place.locator(".o01nc-edm"), msg).toHaveText("edited");
+    await expect(place.locator("[data-s-ced]"), msg).toContainText("Invented Harbour");
+    await expect(place.getByText("edited", { exact: true }), msg).toBeVisible();
     expect(sent, msg).toEqual([]);
     const [row] = await plant.sql("select place from crm_opportunity where crm_id = $1", [String(REQUEST)]);
     expect(row.place, msg).toBe("Invented Town");

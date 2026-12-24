@@ -443,18 +443,18 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
   await step("J1#7", async () => {
     expect(typeof app.startCopy, `J1#7: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     const msg = "J1: expected: the people of the new need, not scored without an AI; no step asked for a key";
-    // "Open the need" button [data-go=o01-need] (screen-newneed.ts:926). The Need page draws its table with div rows: header row .o01tr.th, one row [data-t-row] per person,
-    // cells .bc (public/app/ui/screen-table.ts:242 and 246); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
+    // "Open the need" button [data-go=o01-need] (screen-newneed.ts:926). The Need page draws its table with one row [data-t-row] per person
+    // (public/app/ui/table/table.tsx); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
     await expect(page.locator("[data-t-row]"), msg).toHaveCount(0);
     await page.locator("button[data-go=o01-need]").click();
     await expect(page.getByText(state.needName).first(), msg).toBeVisible();
     await expect(page.getByText(/Sourced/).first(), msg).toBeVisible();
     await expect(page.locator("[data-t-row]").first(), msg).toBeVisible();
-    const heads = await page.locator(".o01tr.th:not(.grp)").first().locator(".bc").allTextContents();
+    const heads = await page.locator('[data-tp="people"] thead th').allTextContents();
     const col = heads.findIndex(h => /score/i.test(h));
     expect(col >= 0, msg).toBe(true);
     // a new installation has no AI connected: nobody has a score, and the cell says why; no number is made up
-    const cells = await page.locator(`[data-t-row] > .bc:nth-child(${col + 1})`).allTextContents();
+    const cells = await page.locator(`[data-t-row] > td:nth-child(${col + 1})`).allTextContents();
     expect(cells.length > 0 && cells.every(c => c.trim() === "–"), msg).toBe(true);
     await expect(page.locator("[data-t-row] [data-noscore]").first(), msg).toHaveAttribute("data-tip", /Connect one/);
     state.keyBoxes += await keyBoxCount();

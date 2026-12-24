@@ -70,8 +70,8 @@ const LOC = {
     true
   ],
   kinds: ["css", '[data-cr-win] [data-a="type"]', "screen-criteria.ts:473|data-a", "criteria-window", true],
-  noScore: ["css", ".o01tb.ppl [data-t-row] [data-noscore]", "data.ts:1390|data-noscore", "need-people", true],
-  personRow: ["css", ".o01tb.ppl [data-t-row]", "screen-table.ts:246|data-t-row", "need-people", true],
+  noScore: ["css", '[data-tp="people"] [data-t-row] [data-noscore]', "data.ts:1390|data-noscore", "need-people", true],
+  personRow: ["css", '[data-tp="people"] [data-t-row]', "screen-table.ts:246|data-t-row", "need-people", true],
   close: ["css", '[data-cr-win] .ed-foot [data-a="close"]', "screen-criteria.ts:398|ed-foot", "criteria-window", true],
   save: ["css", "[data-cr-win] [data-cr-save]", "screen-criteria.ts:398|data-cr-save", "criteria-window", true],
   keep: ["css", '[data-cr-win] [data-ch="keep"]', 'screen-criteria.ts:398|data-ch="keep"', "criteria-window", true],
@@ -105,7 +105,7 @@ const LOC = {
   toCheck: ["text", "Must-have to check", "screen-need.ts:2533|Must-have to check", "need-people", true],
   rowRing: [
     "css",
-    ".o01tb.ppl [data-t-row] .ring b",
+    '[data-tp="people"] [data-t-row] .ring b',
     "journeys/seed-drives/drive-need.mjs:23|.ring b",
     "need-people",
     true

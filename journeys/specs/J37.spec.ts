@@ -141,13 +141,13 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
     await page.goto(`${HOME}?view=o01-need&tab=people`);
     await expect(page.locator("#view"), m).toContainText(a.name);
   });
-  const rowsOf = (name: string) => page.locator("#view .o01tb.ppl [data-t-row]").filter({ hasText: name });
+  const rowsOf = (name: string) => page.locator('#view [data-tp="people"] [data-t-row]').filter({ hasText: name });
   const openNeed = async (title: string) => {
     await page.goto(`${HOME}?view=o01-needs`);
     await page.locator("#view [data-s-need]").filter({ hasText: title }).first().click();
     await page.goto(`${HOME}?view=o01-need&tab=people`);
     await expect(
-      page.locator("#view .o01tb.ppl [data-t-row]").first(),
+      page.locator('#view [data-tp="people"] [data-t-row]').first(),
       "J37: expected: the need's People tab draws"
     ).toBeVisible();
   };

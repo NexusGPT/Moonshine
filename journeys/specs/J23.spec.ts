@@ -44,8 +44,8 @@ const L = {
     "screen-newneed.ts:328 (the head of New need names the client)",
     "after: the flow is opened by the plus of a client line"
   ],
-  needTitle: [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
-  row: [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"]
+  needTitle: [".nd .ms-head h1", "o01-need&tab=people", "drive-need.mjs:79"],
+  row: ['[data-tp="people"] [data-t-row]', "o01-need&tab=people", "drive-need.mjs:20"]
 };
 /* L:end */
 const sel = k => L[k][0];

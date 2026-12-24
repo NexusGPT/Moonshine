@@ -91,7 +91,7 @@ function SaveView<R>({ K, T }: Of<R>) {
       K.toast(`View “${name.trim()}” saved for your team`);
     };
   return (
-    <Menu T={T} id="save" name="Save this view" label="Save view" icon="bookmark-plus" width={280}>
+    <Menu T={T} id="save" name="Save view" label="Save view" icon="bookmark-plus" width={280}>
       <TextInput label="Name of the view" value={name} onChange={setName} onEnter={save} data-t-vname="" />
       <small>Saved with its filters, sort, groups and columns. Your team sees it.</small>
       <Button size="sm" variant="primary" label="Save view" onClick={save} data-t-vsave="" />
@@ -506,6 +506,12 @@ function Columns<R>({ T, now }: Of<R>) {
       width={640}
     >
       <div className="ms-tcols">
+        <fieldset data-t-cg="Person">
+          <legend>Person</legend>
+          <div className="ms-tcol">
+            <CheckboxInput size="sm" label={`${T.spec.name.l}, always shown`} value isDisabled onChange={() => {}} />
+          </div>
+        </fieldset>
         {[...new Set(now.C.map(c => c.g))].map(g => {
           const all = now.C.filter(c => c.g === g);
           return (

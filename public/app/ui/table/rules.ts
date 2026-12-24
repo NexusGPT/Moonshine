@@ -61,7 +61,8 @@ export function test<R>(c: Values<R>, f: TFilter, r: R) {
   if (v === null && (f.op === "gte" || f.op === "lte" || f.op === "eq")) return true;
   switch (f.op) {
     case "in":
-      return valuesOf(c, r).some(x => vs.includes(x));
+      /* nothing is picked yet: the filter holds nobody back */
+      return !vs.length || valuesOf(c, r).some(x => vs.includes(x));
     case "out":
       return !valuesOf(c, r).some(x => vs.includes(x));
     case "has":

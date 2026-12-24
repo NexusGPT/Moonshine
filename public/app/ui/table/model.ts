@@ -245,7 +245,7 @@ export function tableModel<R>(spec: Spec<R>) {
       c = colOf(spec.cols(), f.c);
     if (patch.c && c) {
       f.op = OPS[c.t ?? "text"][0][0];
-      f.v = c.t === "enum" ? [optionsOf(c, spec.rows())[0] ?? ""] : "";
+      f.v = c.t === "enum" ? [] : "";
     }
     if ((f.op === "in" || f.op === "out") && !Array.isArray(f.v)) f.v = [f.v];
     change(() => S.f.splice(i, 1, f));

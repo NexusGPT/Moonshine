@@ -30,15 +30,15 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
     true
   ],
   tabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
-  tableRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.ts:357|data-t-row", "need-people", true],
-  rowName: ["css", ".who .t", "screen-need.ts:152|who", "need-people", true],
-  rowInCrm: ["css", ".o01ib:not(.o01na)", "screen-need.ts:696|o01ib", "need-people", true],
+  tableRow: ["css", '[data-tp="people"] [data-t-row]', "screen-need.ts:357|data-t-row", "need-people", true],
+  rowName: ["css", ".ms-open", "screen-need.ts:152|who", "need-people", true],
+  rowInCrm: ["css", "[data-s-incrm]", "need/cells.tsx|data-s-incrm", "need-people", true],
   ring: ["css", ".ring b", "screen-need.ts:14|ring", "need-people", true],
-  panel: ["css", "aside.o01pn.person", "screen-need.ts:324|o01pn", "need-panel", true],
-  panelPlace: ["css", "aside.o01pn .o01nt-pg", "screen-need.ts:324|o01nt-pg", "need-panel", true],
+  panel: ["css", "aside.person", "screen-need.ts:324|o01pn", "need-panel", true],
+  panelPlace: ["css", "aside.person [data-s-place]", "screen-need.ts:324|o01nt-pg", "need-panel", true],
   expand: [
     "css",
-    'aside.o01pn.person [data-go="o01-profile"]',
+    'aside.person [data-go="o01-profile"]',
     'screen-need.ts:325|data-go="o01-profile"',
     "need-panel",
     true

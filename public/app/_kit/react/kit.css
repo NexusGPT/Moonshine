@@ -50,3 +50,9 @@
     0 0 0 1px var(--line),
     var(--sh-lg);
 }
+
+/* a window darkens and blurs the page behind it, as every window of the app does */
+.astryx-dialog::backdrop {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}

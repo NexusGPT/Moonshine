@@ -1,5 +1,4 @@
 /* The Brief part: what waits, the document of the need, and beside it the answers of the team, the client and the best people. */
-import { useLayoutEffect, useRef, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
@@ -7,13 +6,11 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
-import { type Detail, O01NEEDDOC } from "../need-doc.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
 import { Client } from "./client.tsx";
-import { isReal } from "./facts.ts";
+import { Document } from "./document.tsx";
 import { type PartOf, many } from "./parts.tsx";
-import * as requests from "./requests.ts";
 
 function Banners({ n }: { K: App; n: Need }) {
   const top = P.ranked(),
@@ -107,72 +104,6 @@ function Banners({ n }: { K: App; n: Need }) {
         </>
       }
     />
-  );
-}
-
-/* The document draws and saves itself (need-doc.ts): one element for one need, kept while the page is drawn again so that nothing being
-   typed is lost, and taken away with its need. */
-type Held = { key: string; el: HTMLElement; weights: string };
-let held: Held | null = null;
-let tell: (kind: string, detail?: Detail) => void = () => {};
-
-function Document({ K, n, bump }: PartOf) {
-  const box = useRef<HTMLDivElement>(null),
-    X = P.data(K),
-    [viewer, setViewer] = useState(false),
-    said = O01NEEDDOC.state(P.docId(n));
-  useLayoutEffect(() => {
-    tell = (kind, detail) => {
-      if (kind === "start") {
-        if (held) requests.openSlot(K, X, n, held.el, detail?.way, detail?.slot);
-      } else if (kind === "viewer-open" || kind === "viewer-close") setViewer(kind === "viewer-open");
-      else if (kind === "notes-all") P.pickTab("notes");
-      else {
-        if (kind === "criteria" && !n.critMade && !isReal()) {
-          n.critMade = true;
-          X.save("needs");
-        }
-        bump();
-      }
-    };
-    if (!box.current) return;
-    const key = [X.needs.indexOf(n), P.docId(n), n.boId || ""].join("|"),
-      { model } = X,
-      weights = P.critOwn(n) ? JSON.stringify([model.crit.map(c => c.id), model.S.w]) : "";
-    if (held && held.key !== key) {
-      O01NEEDDOC.unmount(held.el);
-      held.el.remove();
-      held = null;
-    }
-    if (!held) {
-      const el = document.createElement("div");
-      box.current.append(el);
-      O01NEEDDOC.mount(el, {
-        K,
-        X,
-        need: n,
-        readOnly: P.shut(n),
-        noCriteria: () => !P.critOwn(n),
-        jobNote: () => requests.filledNote(K, X, n),
-        onChange: (kind, detail) => tell(kind, detail)
-      });
-      requests.wire(K, X, n, el, () => O01NEEDDOC.refresh(el));
-      requests.load(K, X, n, el);
-      held = { key, el, weights };
-    } else {
-      if (held.el.parentElement !== box.current) box.current.append(held.el);
-      const ned: { redrawCrit?: () => void } | undefined = Reflect.get(held.el, "__ned");
-      if (held.weights !== weights && !held.el.contains(document.activeElement)) ned?.redrawCrit?.();
-      held.weights = weights;
-    }
-  });
-  return (
-    <div className={`nd-doc ${viewer ? "viewer" : ""}`}>
-      <small className="nd-saved" data-s-saved="" aria-live="polite">
-        {said === "saving" ? "Saving" : said === "saved" ? "Saved" : ""}
-      </small>
-      <div ref={box} data-s-docmount="" />
-    </div>
   );
 }
 

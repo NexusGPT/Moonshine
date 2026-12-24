@@ -15,7 +15,7 @@ const EMPTY = "after: an empty need (only the planted N4 is empty; the sample's 
 const L = {
   needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
-  title: [".o01nh h1", V, "drive-need.mjs:79"],
+  title: [".nd .ms-head h1", V, "drive-need.mjs:79"],
   tabBrief: ["role=tab[name=/^Brief/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabPeople: ["role=tab[name=/^People/]", V, "drive-need-6a.mjs; the tab a person sees"],
   tabSearches: ["role=tab[name=/^Searches/]", V, "drive-need-6a.mjs; the tab a person sees"],
@@ -73,7 +73,7 @@ const L = {
   ],
   readBox: ["[data-s-read]", V, "drive-need-6a.mjs:116", "after: Run search is clicked with a sentence"],
   funnelFold: ["[data-s-fold]", V, "drive-need-6a.mjs"],
-  funnelStep: [".o01flow.need .o01fc", V, "drive-need.mjs:42"],
+  funnelStep: ["[data-s-funnel] [data-s-step]", V, "drive-need.mjs:42"],
   calibrate: [
     "[data-ned-cal]",
     V,
@@ -87,8 +87,8 @@ const L = {
     "after: Calibrate is clicked",
     "[data-ned-cal]"
   ],
-  row: [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
-  statusCell: [".o01tb.ppl [data-t-row] .o01stt", "o01-need&tab=people", "drive-need.mjs:21"],
+  row: ['[data-tp="people"] [data-t-row]', "o01-need&tab=people", "drive-need.mjs:20"],
+  statusCell: ['[data-tp="people"] [data-t-row] [data-t-menu^="st:"]', "o01-need&tab=people", "drive-need.mjs:21"],
   viewBest: ['[data-t-view="best"]', "o01-need&tab=people", "drive-need.mjs:111"],
   noteIn: ["[data-s-notein]", "o01-need&tab=notes", "screen-need.ts:1063"],
   noteAdd: ["[data-s-noteadd]", "o01-need&tab=notes", "screen-need.ts:1171"],
@@ -252,7 +252,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(sel("title")), m).toContainText("Field sales lead");
     for (const t of ["tabBrief", "tabPeople", "tabSearches", "tabNotes"])
       await expect(page.locator(sel(t)), m + " (four tabs)").toBeVisible();
-    await expect(page.locator(".o01flow.need .o01fc"), m + " (the funnel)").toHaveCount(6);
+    await expect(page.locator("[data-s-funnel] [data-s-step]"), m + " (the funnel)").toHaveCount(6);
     for (const w of ["crm", "paste", "write"])
       await expect(
         page.locator(sel("start" + w[0].toUpperCase() + w.slice(1))),
@@ -400,7 +400,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     // the folded funnel is one line of 44 px that keeps its six counts readable (lane-need.css .o01flow.need.fold; drive-need-6a.mjs:318),
     // so the check is the line's height, not the count of its steps. A search open in the tab folds the funnel for as long as it is
     // open (screen-need.ts foldView, screen-need-search.ts fold); on the Brief tab the funnel has the form the person keeps.
-    const flow = page.locator(".o01flow.need");
+    const flow = page.locator("[data-s-funnel]");
     const height = () => flow.evaluate(e => Math.round(e.getBoundingClientRect().height));
     await hit(page.locator(sel("tabBrief")), m, "click"); // the Brief tab: the funnel in the form the person keeps
     await expect(page.locator(sel("funnelStep")), m + " (the six steps)").toHaveCount(6);
@@ -522,14 +522,17 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("tabPeople")), m, "click");
     const first = page.locator(sel("row")).filter({ hasText: worked.name }).first();
     await expect(first, m).toBeVisible();
-    await expect(first.locator(".o01stt"), m + " (not at " + SIXTH + " before)").not.toHaveText(SIXTH);
-    await hit(first.locator(".o01stt"), m, "click");
+    await expect(first.locator('[data-t-menu^="st:"]'), m + " (not at " + SIXTH + " before)").not.toHaveText(SIXTH);
+    await hit(first.locator('[data-t-menu^="st:"]'), m, "click");
     await hit(page.locator(`[data-t-cedit="status"][data-v="${SIXTH}"]`), m, "click");
     await hit(page.locator(sel("viewBest")), m, "click");
     const check = async () => {
-      await expect(page.locator(sel("row")).filter({ hasText: worked.name }).locator(".o01stt"), m).toHaveText(SIXTH);
       await expect(
-        page.locator(`.o01fc[data-s-step="5"] .num`).first(),
+        page.locator(sel("row")).filter({ hasText: worked.name }).locator('[data-t-menu^="st:"]'),
+        m
+      ).toHaveText(SIXTH);
+      await expect(
+        page.locator(`[data-s-step="5"] .num`).first(),
         m + " (compare: the funnel's count equals the rows at " + SIXTH + ")"
       ).toHaveText("1");
       await expect(page.locator(sel("viewBest")), m + " (the picked view)").toHaveClass(/on/);
