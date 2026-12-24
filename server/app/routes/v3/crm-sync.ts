@@ -1,6 +1,8 @@
 /* The CRM copy: start, stop, follow and resume the import of CRM into Moonshine's own tables (server/app/crm-copy/).
 
-     GET  /api/v3/crm-sync        { mode, available, run, last, counts }
+     GET  /api/v3/crm-sync        { mode, available, copy, run, last, counts }
+            copy   how the copy stands, for a screen to draw: { state: "none" | "copying" | "whole" | "partial" | "stopped" | "refused",
+                   people, at } (crm-copy/copy-state.ts). A run that ended "done" with a page not read is "partial", not "whole"
             run    the running run, or null: { id, kind, state, startedAt, endedAt, heartbeatAt, progress }
             last   the last run that ended (done, failed or stopped), same fields, or null
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
@@ -39,6 +41,7 @@ import { resolveCaller } from "../../identity/caller.ts";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import { createSyncEngine } from "../../crm-copy/run.ts";
 import { createContractCopy } from "../../crm-copy/contract-copy.ts";
+import { BUILT_IN, copyStateOf } from "../../crm-copy/copy-state.ts";
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
@@ -147,7 +150,8 @@ export const routes = [
         ctx.db
       ); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
       const { run, last, counts } = await engineFor(ctx, s).status();
-      return { mode: s.mode, available: true, ...(s.crm ? { connector: s.crm.name } : {}), run, last, counts };
+      const copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
+      return { mode: s.mode, available: true, ...(s.crm ? { connector: s.crm.name } : {}), copy, run, last, counts };
     }
   },
   {

@@ -1,0 +1,61 @@
+/* How the copy of a CRM stands, in one word: the one judge every screen reads (GET /api/v3/crm-sync and GET /api/v3/setup).
+
+   The end of a run is not enough to say it: an engine ends a copy as "done" although a page could not be read, so the pages of
+   each list are looked at. Pure: it takes what an engine's status() answers, and the hour. */
+
+import { z } from "zod";
+import type { CopyState } from "../../../src/contracts/setup.ts";
+import { STALE_HEARTBEAT_SECONDS } from "./contract-copy.ts";
+import type { SyncRunRow } from "./schema.ts";
+
+export type Run = Pick<SyncRunRow, "state" | "endedAt" | "heartbeatAt" | "progress">;
+
+/** The name asked for the built-in copy (run.ts), whose runs name no connector. */
+export const BUILT_IN = "";
+/** The lists that hold people: the first of a connector's copy, the two others of the built-in one. */
+const PEOPLE = ["people", "candidate", "resource"];
+
+const figure = z.number().default(0);
+/** What is read of a run's progress, of either engine (contract-copy.ts and run-state.ts, Progress). */
+const progressSchema = z.object({
+  connector: z.string().default(BUILT_IN),
+  objects: z.record(z.string(), z.object({ read: figure, failed: figure, pagesFailed: figure })).default({}),
+  details: z.record(z.string(), z.object({ failed: figure })).default({}),
+  lastCode: z.string().optional(),
+  error: z.string().optional()
+});
+type Kept = z.infer<typeof progressSchema>;
+
+/** Whether everything was read. A connector's copy counts a line it could not use as failed too, and that is no missing page;
+    the built-in one counts there what it could not fetch. */
+function readWhole({ connector, objects, details }: Kept) {
+  const lists = Object.values(objects);
+  if (!lists.length || lists.some(l => l.pagesFailed > 0)) return false;
+  return connector !== BUILT_IN || ![...lists, ...Object.values(details)].some(l => l.failed > 0);
+}
+
+/**
+ * The state of the copy of one connector, from the run now and the last one that ended. A run of another connector says nothing
+ * about this one, and neither does a run whose progress cannot be read.
+ */
+export function copyStateOf(
+  { run, last }: { run: Run | null; last: Run | null },
+  connector: string,
+  now: Date
+): CopyState {
+  for (const r of [run, last]) {
+    const kept = progressSchema.safeParse(r?.progress);
+    if (!r || !kept.success || kept.data.connector !== connector) continue;
+    const people = PEOPLE.reduce((n, list) => n + (kept.data.objects[list]?.read ?? 0), 0);
+    return { state: stateOf(r, kept.data, now), people, at: r.endedAt };
+  }
+  return { state: "none", people: 0, at: null };
+}
+
+function stateOf(run: Run, kept: Kept, now: Date): CopyState["state"] {
+  const alive = now.getTime() - Date.parse(run.heartbeatAt) <= STALE_HEARTBEAT_SECONDS * 1000;
+  if (run.state === "running" && alive) return "copying";
+  if ((kept.lastCode ?? kept.error) === "refused") return "refused";
+  if (run.state !== "done") return "stopped";
+  return readWhole(kept) ? "whole" : "partial";
+}
