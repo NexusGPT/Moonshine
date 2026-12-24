@@ -28,6 +28,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { scratch } from "./_harness.ts";
+import { MARK } from "../usecases/setup/start.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const V3 = path.join(HERE, "../routes/v3");
@@ -61,6 +62,8 @@ before(async () => {
     encoding: "utf8"
   });
   assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
+  /* the sample connector answers only where the sample agency was written (server/connectors/gate.ts) */
+  await S.db.query("insert into app_state (key, value, updated_by) values ($1, '{}'::jsonb, 'core-guards')", [MARK]);
   RUN.WAIT.askMs = 3000;
   RUN.WAIT.pollMs = 20;
 });
