@@ -2,22 +2,25 @@
    Plain script, no library, no file of the app's kit: it draws before any session exists.
 
    What it reads, all on this server:
-     GET /api/welcome         which state: firstAccountOpen, signUpCode ("setup" | "invitation" | null), signIn.start.kind, signUpClosed
+     GET /api/welcome         which state: firstAccountOpen, signUpCode ("setup" | "invitation" | null), signIn.start.kind, signUpClosed,
+                              sample (whether "Name your team" offers the sample agency)
      GET /api/auth/get-session  a visitor who is signed in: to the app (here, in go() below), or to "Name your team" while the first team is missing
      GET /api/v3/boot/app     the brand of the settings file (name, logo)
      GET /api/healthz         the version of this installation
-   What it sends: POST /api/auth/sign-in/email, POST /api/auth/sign-up/email, POST /api/welcome/first-team.
+   What it sends: POST /api/auth/sign-in/email, POST /api/auth/sign-up/email, POST /api/welcome/first-team
+   (the team's name and its start: "own" or "sample").
    After a success the browser loads the app's first page again (/app/ui/index.html), so the app starts with the person's session. */
 (function () {
   "use strict";
   const APP = "/app/ui/index.html";
   const NO_ANSWER = () => W.product + "'s server does not answer. Check that it runs, then try again.";
   const WRONG = "The e-mail or the password is wrong.";
-  type Fault = { message?: string; error?: { message?: string } } | null;
+  type Fault = { message?: string; error?: { message?: string; field?: string | null } } | null;
   type Reply = { status: number; body: Fault; retry?: string | null };
   type Answer = {
     firstAccountOpen?: boolean;
     signUpCode?: string | null;
+    sample?: boolean;
     signIn?: { label?: string; way?: string; start?: { kind?: string; url?: string } };
     brand?: { name?: string; logo?: string; accent?: string };
     words?: { roles?: { lead?: string } };
@@ -29,19 +32,25 @@
     title: string;
     sub: string;
     fields: string[];
+    /** whether the state asks how to start: with the installation's own data or with the sample agency */
+    start?: boolean;
     button: string;
     note: string;
     top: { text: string; link: string; to: string } | null;
   };
-  const RULES: { [key: string]: { ok(v: string): boolean; why: string } } = {
-    name: { ok: (v: string) => v.trim().length > 1, why: "Type your name." },
+  const RULES: { [key: string]: { ok(v: string): boolean; why(v: string): string } } = {
+    name: { ok: (v: string) => v.trim().length > 1, why: () => "Type your name." },
     email: {
       ok: (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()),
-      why: "Type a full e-mail address."
+      why: () => "Type a full e-mail address."
     },
-    password: { ok: (v: string) => v.length >= 10, why: "Use at least 10 characters." },
-    code: { ok: (v: string) => v.trim().length > 0, why: "Type the code." },
-    team: { ok: (v: string) => v.trim().length > 0, why: "Type a team name." }
+    password: { ok: (v: string) => v.length >= 10, why: () => "Use at least 10 characters." },
+    code: { ok: (v: string) => v.trim().length > 0, why: () => "Type the code." },
+    /* the longest name the server takes (TEAM_NAME_MAX of routes/settings/welcome.ts) */
+    team: {
+      ok: (v: string) => v.trim().length > 0 && v.trim().length <= 120,
+      why: (v: string) => (v.trim() ? "Use at most 120 characters." : "Type a team name.")
+    }
   };
   const ARROW = '<path d="M5 12h14M13 6l6 6-6 6"/>',
     TURN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
@@ -127,8 +136,9 @@
     }),
     team: () => ({
       title: "Name your team",
-      sub: "You can change it later on the Team screen.",
+      sub: "",
       fields: ["team"],
+      start: W.info?.sample === true,
       button: "Open " + W.product,
       note: "",
       top: null
@@ -191,16 +201,23 @@
       '<span class="why" id="' +
       id +
       '-why" aria-live="polite">' +
-      esc(RULES[k === "team" ? "team" : k].why) +
+      esc(RULES[k].why("")) +
       "</span></label>"
     );
   }
+
+  /* how to start, shown as two small pictures: an empty page, already chosen, and a full one */
+  const card = (value: string, picture: string, name: string) =>
+    `<label><span class="pic ${picture}" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i></span><span>${name}</span><input type="radio" name="start" value="${value}"${value === "own" ? " checked" : ""}></label>`;
+  const starts = (delay: number) =>
+    `<fieldset class="start in" style="animation-delay:${delay.toFixed(2)}s" role="radiogroup" aria-label="Start with">${card("own", "empty", "My own data")}${card("sample", "full", "A sample agency")}</fieldset>`;
 
   function draw(state: string) {
     W.state = state;
     W.busy = false;
     const s = STATES[state](),
-      f = form();
+      f = form(),
+      rows = s.fields.length + (s.start ? 1 : 0);
     document.body.dataset.state = state;
     f.innerHTML =
       '<h1 class="in" style="animation-delay:.3s" id="h">' +
@@ -208,11 +225,12 @@
       "</h1>" +
       (s.sub ? '<p class="sub in" style="animation-delay:.36s">' + esc(s.sub) + "</p>" : "") +
       s.fields.map(field).join("") +
+      (s.start ? starts(0.44 + s.fields.length * 0.06) : "") +
       '<p class="refused" id="refused" role="alert" aria-live="assertive">' +
       esc(W.refusal) +
       "</p>" +
       '<button class="in" style="animation-delay:' +
-      (0.5 + s.fields.length * 0.06).toFixed(2) +
+      (0.5 + rows * 0.06).toFixed(2) +
       's" id="go" type="submit"><span>' +
       esc(s.button) +
       '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -220,7 +238,7 @@
       "</svg></button>" +
       (s.note
         ? '<div class="note in" style="animation-delay:' +
-          (0.6 + s.fields.length * 0.06).toFixed(2) +
+          (0.6 + rows * 0.06).toFixed(2) +
           's"><i></i>' +
           esc(s.note) +
           "</div>"
@@ -245,6 +263,7 @@
     if (show || good) {
       lab.classList.toggle("bad", !good);
       inp.setAttribute("aria-invalid", good ? "false" : "true");
+      if (!good) need("x-" + k + "-why").textContent = RULES[k].why(inp.value);
     }
     return good;
   }
@@ -261,6 +280,11 @@
   document.addEventListener("click", e => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
+    /* a radio ignores readOnly: while the team is made, the choice stays the one that was sent (an arrow key clicks too) */
+    if (W.busy && t.closest(".start")) {
+      e.preventDefault();
+      return;
+    }
     const sh = t.closest("[data-show]");
     if (sh) {
       e.preventDefault();
@@ -359,7 +383,7 @@
       busy(true);
       return start();
     }
-    const keys = [...form().querySelectorAll("input")].map(i => i.name);
+    const keys = [...form().querySelectorAll<HTMLInputElement>("input:not([type=radio])")].map(i => i.name);
     let first: string | null = null;
     for (const k of keys) {
       if (!check(k, true) && !first) first = k;
@@ -385,7 +409,12 @@
       body.password = v("password");
       if (keys.indexOf("code") >= 0) body.code = v("code").trim();
       a = await post("/api/auth/sign-up/email", body);
-    } else if (s === "team") a = await post("/api/welcome/first-team", { teamName: v("team").trim() });
+    } else if (s === "team") {
+      body.teamName = v("team").trim();
+      const chosen = form().querySelector<HTMLInputElement>("input[name=start]:checked");
+      if (chosen) body.start = chosen.value;
+      a = await post("/api/welcome/first-team", body);
+    }
     if (!a) return;
     if (a.status === 200) {
       if (s === "first") {
@@ -397,7 +426,8 @@
     }
     busy(false);
     refuse(sentence(s === "signin" ? "signin" : "other", a));
-    if (s === "team" && a.status === 409) return go(); /* the first team exists already: the app opens */
+    /* the first team exists already: the app opens. A start that is refused made no team: the person chooses again here */
+    if (s === "team" && a.status === 409 && a.body?.error?.field !== "start") return go();
   });
 
   /* the one place where a signed-in visitor is sent to the app */
@@ -461,6 +491,7 @@
     if (signedIn) {
       if (wel.body.firstAccountOpen || location.hash === "#team") {
         draw("team");
+        focusFirst();
         return;
       }
       return go();
