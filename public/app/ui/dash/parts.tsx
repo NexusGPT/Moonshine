@@ -93,5 +93,4 @@ export const Bar = ({ parts, label }: { parts: number[]; label: string }) => (
   </span>
 );
 
-export const plus = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);

@@ -5,10 +5,11 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Count } from "../../_kit/react/kit.tsx";
+import { plus } from "../../_kit/react/page.tsx";
 import { Logo, Ribbon } from "../need-parts.tsx";
 import { DASH, fourLayers } from "../screen-dash.ts";
 import { APPSERVICE } from "../words.ts";
-import { Bar, Figure, Num, Row, people, picked, plus } from "./parts.tsx";
+import { Bar, Figure, Num, Row, people, picked } from "./parts.tsx";
 
 type Of = { K: App; X: Needs };
 

@@ -9,13 +9,14 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import type { App, Need, Needs, Person } from "../../../../src/screen-types.ts";
 import { Face, Faces, Html, Icon, Score } from "../../_kit/react/kit.tsx";
+import { plus } from "../../_kit/react/page.tsx";
 import { O01X } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
 import { DASH, type Panel } from "../screen-dash.ts";
 import { O01NEED } from "../screen-need.ts";
 import { APPWORDS } from "../words.ts";
 import { Logo, NeedState } from "../need-parts.tsx";
-import { Mini, plus } from "./parts.tsx";
+import { Mini } from "./parts.tsx";
 
 /** What a panel shows; `count` is its one number, drawn in the head or, where a figure below says it already, on that figure. */
 type Shown = {

@@ -1,11 +1,5 @@
 /* The dashboard (view o01-dash). Its rules are in no layer, so they win over the app's older CSS and over Astryx; every
    class starts with o01ds-. The painting and its colours are in _kit/react/sky.css. */
-.scr.v-o01-dash {
-  height: 100%;
-  padding: 0;
-  overflow: auto;
-  container-type: size;
-}
 .o01ds {
   /* one step after another, from pale to dark */
   --s0: #dfe5ec;

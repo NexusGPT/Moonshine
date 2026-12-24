@@ -106,7 +106,7 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
         <Logo K={K} n={n} size="lg" />
         <div className="who">
           <Heading level={2}>
-            <Button variant="ghost" className="o01nl-open" label={n.need} />
+            <Button variant="ghost" className="ms-open" label={n.need} />
           </Heading>
           <small>
             <b>{n.client}</b>
@@ -188,7 +188,7 @@ function Ticked({ K, X }: { K: App; X: Needs }) {
     needs = `${ns.length} need${ns.length === 1 ? "" : "s"}`;
   if (!ns.length) return null;
   return (
-    <div className="o01nl-bulk" role="toolbar" aria-label="Ticked needs">
+    <div className="ms-bulk" role="toolbar" aria-label="Ticked needs">
       <b>{needs} ticked</b>
       <span>{ns.map(n => n.need).join(", ")}</span>
       <Button
@@ -223,7 +223,7 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
       }}
     >
       {closed ? null : <Ticked K={K} X={X} />}
-      <table className="o01nl-table">
+      <table className="ms-table o01nl-table">
         <thead>
           <tr>
             {closed ? null : (
@@ -259,6 +259,7 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
               <tr
                 key={i}
                 className={on.has(n) ? "on" : ""}
+                data-open=""
                 data-s-need={String(i)}
                 onClick={() => list.openNeed(K, X, n)}
               >
@@ -275,10 +276,10 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
                   </td>
                 )}
                 <td>
-                  <span className="who">
+                  <span className="ms-who">
                     <Logo K={K} n={n} size="sm" />
                     <span>
-                      <Button variant="ghost" className="o01nl-open" label={n.need} />
+                      <Button variant="ghost" className="ms-open" label={n.need} />
                       <small>{n.client}</small>
                     </span>
                   </span>
