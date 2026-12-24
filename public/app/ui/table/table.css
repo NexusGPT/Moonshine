@@ -24,8 +24,14 @@
   max-width: 100%;
   overflow-x: auto;
 }
+/* a quick filter reads as the buttons beside it */
+.ms-tbar .astryx-multi-selector {
+  border: 1px solid var(--line);
+  background: #fff;
+}
 :where(.ms-tbox) .ms-bulk {
   position: static;
+  flex-wrap: wrap;
   margin: 0;
   padding: 6px 6px 6px 14px;
 }
@@ -148,6 +154,22 @@
 .ms-tgrid tbody tr:is(.on, .fc) > td {
   background: color-mix(in srgb, var(--c0) 6%, #fff);
 }
+.ms-tgrid tbody tr[aria-selected="true"] > td::before {
+  background: none;
+}
+.ms-tgrid tbody tr[aria-selected="true"] > td {
+  background: color-mix(in srgb, var(--c0) 10%, #fff);
+}
+/* the sort arrow of a column that sorts nothing shows under the pointer and with the keyboard */
+.ms-tgrid thead th:not([aria-sort]) .astryx-button:not(:focus-visible) {
+  position: absolute;
+  opacity: 0;
+}
+.ms-tgrid thead th:not([aria-sort]):hover .astryx-button {
+  right: 2px;
+  opacity: 1;
+  background: #fff;
+}
 .ms-tgroup {
   display: inline-flex;
   align-items: center;
@@ -173,12 +195,21 @@
 }
 
 @media (max-width: 760px) {
+  /* a phone shows cards: they have no columns, and the filters are all in Filter */
+  .ms-tbar > .astryx-field:has([data-t-menu^="qf:"]),
+  .ms-tbar [data-t-menu="cols"] {
+    display: none;
+  }
   .ms-tfind {
     flex: 1 1 100%;
     width: auto;
   }
   .ms-tcols {
     columns: 1;
+  }
+  :where(.ms-tbox) .ms-bulk {
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
   .ms-tline {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;

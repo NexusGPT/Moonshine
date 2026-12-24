@@ -171,7 +171,7 @@ export type TableFactory = {
 import { AppStore } from "./store.ts";
 import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
-import { OPL, OPS, has, low, test } from "./table/rules.ts";
+import { OPL, OPS, csvCell, has, low, test } from "./table/rules.ts";
 import { hit, near, one, oneOf, qsa } from "./dom.ts";
 
 export let O01TABLE: TableFactory;
@@ -1171,11 +1171,9 @@ export function start() {
         write(K, vis, which === "ticked" ? base(K).filter(p => S.tick.has(spec.key(p))) : rowsOf(K, C));
       }
       function write(K: App, vis: TCol<R>[], ps: R[]) {
-        const q = (v: TCell) =>
-          `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`;
         const csv = [
-          [spec.name.l, ...vis.map(c => c.l)].map(q).join(","),
-          ...ps.map(p => [spec.name.v(p), ...vis.map(c => (c.v ? c.v(p) : ""))].map(q).join(","))
+          [spec.name.l, ...vis.map(c => c.l)].map(csvCell).join(","),
+          ...ps.map(p => [spec.name.v(p), ...vis.map(c => (c.v ? c.v(p) : ""))].map(csvCell).join(","))
         ].join("\n");
         const name = `${spec.file || "people"}-2026-12-04.csv`;
         try {

@@ -48,7 +48,7 @@ export function Funnel({ K, X }: Of) {
           <SegmentedControlItem value="source" label="Source" data-s-split="source" />
         </SegmentedControl>
       </Head>
-      <div className="o01ds-six">
+      <div className="ms-six">
         <Ribbon layers={layers.map(({ v }, i) => ({ col: DASH.PAL[i], v }))} look={{ h: 190, pad: 0.1 }} />
         {DASH.STEPS.map((step, i) => (
           <Figure
@@ -57,7 +57,7 @@ export function Funnel({ K, X }: Of) {
             k="step"
             a={i}
             label={`${step}: ${people(c[i])}`}
-            className="o01ds-step"
+            className="ms-step"
             style={{ "--v": c[0] ? Math.min(1, c[i] / c[0]) : 0 }}
           >
             <span>{step}</span>

@@ -95,11 +95,10 @@ export function compare<R>(c: Values<R>, a: R, b: R) {
 export const optionsOf = <R>(c: Values<R>, rows: R[]) =>
   c.opts ? [...c.opts] : [...new Set(rows.flatMap(r => valuesOf(c, r)))].filter(Boolean).sort();
 
-export const csvOf = (lines: TCell[][]) =>
-  lines
-    .map(cells =>
-      cells
-        .map(v => `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`)
-        .join(",")
-    )
-    .join("\n");
+/** a cell of a file; words that start like a formula get a quote before them, so that no spreadsheet runs them */
+export const csvCell = (v: TCell | undefined) => {
+  const said = Array.isArray(v) ? v.join("; ") : v,
+    text = typeof said === "string" && /^[=+\-@\t\r]/.test(said) ? `'${said}` : String(said ?? "");
+  return `"${text.replaceAll('"', '""')}"`;
+};
+export const csvOf = (lines: TCell[][]) => lines.map(cells => cells.map(csvCell).join(",")).join("\n");

@@ -143,6 +143,7 @@ import { shared } from "./shared.ts";
 import { dayNth, nextDates, nextDay, storedRun, timeWords } from "./need-dates.ts";
 import { saidOf } from "./verdicts.ts";
 import { must, oneOf, qsa } from "./dom.ts";
+import { csvCell } from "./table/rules.ts";
 
 export type KwState = import("./screen-searches-crit.ts").KwState;
 export type DfltPlace = { place: string | null; unlisted?: string; why: string };
@@ -6502,7 +6503,7 @@ export function start() {
           if (t.hasAttribute("data-sr-export")) {
             const S = M.L[R.sel ?? -1],
               rs = rowsOf(K, S),
-              q = (v: unknown) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+              q = (v: unknown) => csvCell(String(v ?? ""));
             const csv = [
               ["Name", "Job title", "Company", "City", "Score", "Found"],
               ...rs.map(p => [

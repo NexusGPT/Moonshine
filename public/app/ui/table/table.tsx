@@ -84,7 +84,16 @@ export function BigTable<R>(p: Props<R>) {
           {tick.size < now.rows.length ? (
             <Button size="sm" variant="secondary" label={`Tick all ${now.rows.length}`} onClick={T.tickShown} />
           ) : null}
-          <Button size="sm" variant="secondary" label="Clear the ticks" onClick={T.untick} data-t-untick="" />
+          <Button
+            size="sm"
+            variant="secondary"
+            isIconOnly
+            label="Clear the ticks"
+            icon={<Icon name="x" />}
+            data-tip="Clear the ticks"
+            onClick={T.untick}
+            data-t-untick=""
+          />
         </div>
       ) : (
         <Tools K={K} T={T} now={now} value={p.draw.value} />

@@ -499,7 +499,7 @@ function Columns<R>({ T, now }: Of<R>) {
       name="Columns"
       label={
         <span>
-          Columns <span data-t-ncols="">{hide.size ? `${now.vis.length} of ${n}` : n}</span>
+          Columns <span data-t-ncols="">{`${now.vis.length} of ${n}`}</span>
         </span>
       }
       icon="columns-3"

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tableModel, type Spec } from "./model.ts";
+import { csvCell } from "./rules.ts";
 
 type P = { id: number; name: string; step: string; score: number | null; skills: string[]; skipped?: boolean };
 const PEOPLE: P[] = [
@@ -144,6 +145,8 @@ test("the file holds the shown columns, and quotes stay whole", () => {
     t.csv("view"),
     '"Name","Status","Score","Skills"\n"Ada ""A"" Lo","Sourced","91","Python; SQL"\n"Bo","Contacted","47","Go"'
   );
+  assert.equal(csvCell("=HYPERLINK(1)"), `"'=HYPERLINK(1)"`, "a name is never run as a formula");
+  assert.equal(csvCell(-3), '"-3"');
   t.tick([2], true);
   assert.equal(t.csv("ticked").split("\n").length, 2);
 });
