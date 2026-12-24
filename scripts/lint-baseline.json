@@ -212,7 +212,7 @@
     "public/app/ui/store-outbox.test.ts": 2,
     "public/app/ui/store.ts": 6,
     "public/app/ui/team-list.ts": 13,
-    "public/app/ui/words.ts": 5,
+    "public/app/ui/words.ts": 4,
     "public/app/ui/writer-wait.ts": 4,
     "public/app/welcome/welcome.ts": 12,
     "scripts/lib/source-text.ts": 1,

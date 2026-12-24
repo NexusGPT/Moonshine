@@ -176,7 +176,8 @@ export function start() {
        APPSERVICE.network   the label of the messaging channel "network" or "linkedin" (invitations, messages, paid messages, conversations)
        APPSERVICE.email     the label of the messaging channel "email" (the mailbox the emails go from)
        APPSERVICE.messaging the messaging connector's label (the service the accounts connect through)
-     With no answer, or an answer with no label, neutral words: never an outside service's name. */
+     With no answer, an answer with no label, or a service nobody chose (state "none"), neutral words: never an outside
+     service's name. */
     const SBASE: { [key: string]: string } = {
       search: "the people search",
       network: "the network",
@@ -190,7 +191,7 @@ export function start() {
       const c = chans.find((x: { id?: string; label?: string } | null) => x && x.id === id);
       return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null;
     };
-    const lab = (k: string) => (con[k] && con[k].label ? String(con[k].label) : null);
+    const lab = (k: string) => (con[k]?.label && con[k].state !== "none" ? String(con[k].label) : null);
     /* Four forms of each, so a sentence reads with a name and with the neutral word:
        search      "Scoutbase" | "the people search"   (after a preposition: "from", "in", "with")
        searchName  "Scoutbase" | "people search"       (after "a", "the", "your", "no", "every", or before a noun)
